@@ -1,0 +1,36 @@
+{
+  "schema": 1,
+  "candidate": "d126efc0e00640f346c01fd7570d4cf37d8bc000",
+  "platform": "macOS ARM64",
+  "postgres": "PostgreSQL 16.16",
+  "client": "stock micromamba 2.9.0",
+  "client_sha256": "ec2a072f028e1a7cf20f3e2e74d5a8127cf5a5f27636375b5359811565f4e5be",
+  "client_selected_subdir": "linux-64",
+  "scope": "Require-review admission for one modern .conda app and noarch dependency in an authenticated proxy repository",
+  "checks": {
+    "real_postgresql_stock_client_normal": "passed",
+    "real_postgresql_stock_client_race": "passed",
+    "make_lint": "passed with owned loopback ports",
+    "before_approval": "both modern archives were absent from repodata; requests to both digest-pinned URLs fetched the original bytes but returned HTTP 403",
+    "after_approval": "an administrator allowed both exact digests; repodata advertised them, direct reads matched the original bytes, and stock micromamba searched and downloaded the exact graph in download-only mode",
+    "after_denial": "a current administrator denial returned HTTP 403 for the app and removed it from repodata",
+    "previous_scope": "legacy and modern unreviewed proxy paths, source/catalog replacement and digest denial remained in the same passing regression"
+  },
+  "source_sha256": {
+    "internal/server/conda_proxy_integration_test.go": "f95c59cdb88fb7048c65c96a6602aab6c0506eec877a6fb45e597da30a5d9896",
+    "internal/server/conda_proxy.go": "1a11f2e809dd8c027020a4e12a67f79ca356a34defd27ae33e36fbad84b88d46",
+    "internal/store/conda_proxy.go": "90237d3d9e560147f7c1c72e03af7372ee6ae5c0c7a2c900d54b44c65d0269cf"
+  },
+  "native_ci": {
+    "prior_candidate": "cbc14f8b785b938daee056eb7f1b0606e0963a34",
+    "run": 46653912948,
+    "status_at_record": "queued on both Linux architectures; no hosted review pass claimed"
+  },
+  "limits": [
+    "A test administrator set digest decisions through the common store. Operator review UI/API, policy workflow and independent reviewer roles remain open.",
+    "The macOS ARM64 client selected linux-64 and used download-only. Native platform linking and package scripts were not exercised.",
+    "One configured loopback origin, one tenant and one inert modern dependency graph were covered. Tenant isolation, source grant revocation, restart/offline cache, interruption, concurrency, lifecycle and proxy group members remain open.",
+    "The stock branch ran only with CRATECTL_CONDA_MICROMAMBA set to the pinned binary. Ordinary integration runs without it do not prove stock-client behavior.",
+    "Full GOAL.md and broad release gates remain open."
+  ]
+}

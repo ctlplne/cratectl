@@ -2886,11 +2886,12 @@
       "id": "J.CONDA.PROXY",
       "capability": "FMT.CONDA.PROXY",
       "state": "implementing",
-      "candidate": "c988ba9c6357c64c22b7cdcf4e96ae2f57cb754d",
+      "candidate": "d126efc0e00640f346c01fd7570d4cf37d8bc000",
       "evidence": [
         "evidence/2026-12-01/conda-752256e-proxy-local.json",
         "evidence/2026-12-01/conda-0e892ed-stock-proxy-local.json",
-        "evidence/2026-12-01/conda-c988ba9-modern-proxy-local.json"
+        "evidence/2026-12-01/conda-c988ba9-modern-proxy-local.json",
+        "evidence/2026-12-01/conda-d126efc-proxy-review-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -2898,8 +2899,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock macOS ARM64 micromamba 2.9.0 searched and downloaded exact legacy and modern Linux/native plus noarch proxy graphs in download-only mode. Real PostgreSQL normal/race tests also checked current denial and catalog replacement. Hosted Linux jobs are queued and unverified. Native platform install, tenant, review, interruption, restart, lifecycle and proxy group cases remain open.",
-      "next_action": "Inspect Linux-host proxy CI, then run platform-native stock installs and qualify review, tenants, restart, interruption, lifecycle and proxy group cases."
+      "limits": "Stock macOS ARM64 micromamba 2.9.0 searched and downloaded exact legacy and modern Linux/native plus noarch proxy graphs in download-only mode. Real PostgreSQL normal/race tests checked current denial, catalog replacement and basic require-review admission. Hosted Linux jobs are queued and unverified. Native platform install, tenant, operator review workflow, interruption, restart, lifecycle and proxy group cases remain open.",
+      "next_action": "Inspect Linux-host proxy CI, then run platform-native stock installs and qualify operator review, tenants, restart, interruption, lifecycle and proxy group cases."
     },
     {
       "id": "J.CONDA.GROUP",

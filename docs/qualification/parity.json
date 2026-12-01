@@ -9238,14 +9238,15 @@
         "delete/restore"
       ],
       "state": "implementing",
-      "candidate": "c988ba9c6357c64c22b7cdcf4e96ae2f57cb754d",
+      "candidate": "d126efc0e00640f346c01fd7570d4cf37d8bc000",
       "evidence": [
         "evidence/2026-12-01/conda-752256e-proxy-local.json",
         "evidence/2026-12-01/conda-0e892ed-stock-proxy-local.json",
-        "evidence/2026-12-01/conda-c988ba9-modern-proxy-local.json"
+        "evidence/2026-12-01/conda-c988ba9-modern-proxy-local.json",
+        "evidence/2026-12-01/conda-d126efc-proxy-review-local.json"
       ],
-      "limits": "Stock micromamba 2.9.0 on macOS ARM64 searched and downloaded inert legacy and modern Linux/native plus noarch dependency graphs through authenticated pinned channels. Exact original archives, digest denial and catalog replacement fences passed with real PostgreSQL in normal/race modes. Native platform linking, Linux-host proxy runs, review admission, tenant isolation, restart/offline cache, interruption, concurrency, lifecycle and proxy group members remain open.",
-      "next_action": "Inspect Linux-host proxy CI, then qualify native macOS and Linux stock-client installs, current review and tenant isolation, restart/offline cache, interrupted/concurrent transfer, lifecycle and proxy group members."
+      "limits": "Stock micromamba 2.9.0 on macOS ARM64 searched and downloaded inert legacy and modern Linux/native plus noarch dependency graphs through authenticated pinned channels. Exact original archives, digest denial, catalog replacement and basic require-review admission passed with real PostgreSQL in normal/race modes. Native platform linking, Linux-host proxy runs, operator review workflow, tenant isolation, restart/offline cache, interruption, concurrency, lifecycle and proxy group members remain open.",
+      "next_action": "Inspect Linux-host proxy CI, then qualify native platform installs, operator review workflow and tenant isolation, restart/offline cache, interrupted/concurrent transfer, lifecycle and proxy group members."
     },
     {
       "id": "FMT.CONDA.GROUP",
