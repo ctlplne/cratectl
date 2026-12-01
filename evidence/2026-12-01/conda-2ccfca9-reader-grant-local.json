@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "candidate": "2ccfca9dfb51a34cfc4a418d2b991464c344f46c",
+  "platform": "macOS ARM64",
+  "postgres": "PostgreSQL 16.16",
+  "client": "stock micromamba 2.9.0",
+  "client_sha256": "ec2a072f028e1a7cf20f3e2e74d5a8127cf5a5f27636375b5359811565f4e5be",
+  "client_selected_subdir": "linux-64",
+  "scope": "Current repository read grant on a cached modern Conda proxy graph after a fresh Server instance and an offline origin",
+  "checks": {
+    "make_build": "passed",
+    "make_lint": "passed with owned loopback ports",
+    "real_postgresql_stock_client_normal": "passed",
+    "real_postgresql_stock_client_race": "passed",
+    "before_grant": "a separately provisioned reader could not read the cached pinned modern archive",
+    "with_grant": "the reader resolved the cached pinned channel, directly read exact original archive bytes, and stock micromamba searched and downloaded the exact modern app and noarch dependency graph",
+    "after_revocation": "removing the reader's repository read grant blocked both snapshot metadata and pinned archive reads while the administrator still read the exact bytes",
+    "upstream_requests": "zero origin requests after the server-instance restart and offline transition"
+  },
+  "source_sha256": {
+    "internal/server/conda_proxy_integration_test.go": "cfd2a86448c69a932223864ca65e5e653580508bc80714b307700f5271b99205",
+    "internal/server/conda_proxy.go": "1a11f2e809dd8c027020a4e12a67f79ca356a34defd27ae33e36fbad84b88d46",
+    "internal/store/conda_proxy.go": "90237d3d9e560147f7c1c72e03af7372ee6ae5c0c7a2c900d54b44c65d0269cf"
+  },
+  "limits": [
+    "The test administrator inserted and revoked a repository grant through the common store transaction. Operator grant-management API/UI workflow and independent authorization roles were not exercised.",
+    "Stock micromamba ran only while the grant was active; after revocation, direct authenticated HTTP requests checked metadata and bytes. The test did not prove every status-code or timing property.",
+    "The cached catalog was still fresh under its 180-second policy. Full process restart, stale-cache behavior and remote origin recovery remain open.",
+    "The macOS ARM64 stock client selected linux-64 packages and used download-only; native linking and package scripts were not exercised.",
+    "The stock branch ran only with CRATECTL_CONDA_MICROMAMBA set to the pinned binary. Ordinary integration runs without it do not prove stock-client behavior.",
+    "Native Linux execution of this later candidate is pending push and CI. Interrupted transfer, lifecycle, proxy group members and broad GOAL.md readiness remain open."
+  ]
+}

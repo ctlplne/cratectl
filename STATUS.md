@@ -24,6 +24,12 @@ stock tests used download-only. Full process restart, stale-cache policy,
 native platform installs and the remaining journey are open.
 [Tenant checkpoint](evidence/2026-12-01/conda-18c9475-tenant-proxy-local.json)
 
+`2ccfca9` also passed a local macOS ARM64 stock-client normal/race replay of
+repository read-grant admission and revocation over the cached proxy graph.
+The revoked reader could no longer read metadata or bytes; the administrator
+still read the exact archive. Native Linux replay and operator grant workflow
+remain open. [Grant checkpoint](evidence/2026-12-01/conda-2ccfca9-reader-grant-local.json)
+
 ## Latest whole accepted source
 
 `fc54a58` passed all 35 original jobs across ten workflows. The unchanged
