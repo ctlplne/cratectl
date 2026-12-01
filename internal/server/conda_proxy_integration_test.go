@@ -652,6 +652,34 @@ WHERE repository=$1 AND path=ANY($2::text[]) AND state='ready'`, repo, paths)
 			modernAppCoordinate, map[string]string{modernAppCoordinate.FileName(): crypt.Digest(modernApp),
 				modernDataCoordinate.FileName(): crypt.Digest(modernData)}, nativeRequests)
 	}
+	// A changed source must produce a different channel after the outage. The
+	// recovered old channel cannot silently switch to the replacement graph.
+	modernEnabled.Store(false)
+	noarchRevised.Store(false)
+	var changed struct {
+		Channel string `json:"channel"`
+	}
+	if err := json.Unmarshal(get("snapshot.json?subdir=linux-64", 200, "Cache-Control", "no-cache").Body.Bytes(), &changed); err != nil ||
+		changed.Channel == recovered.Channel || !strings.HasPrefix(changed.Channel, origin.URL+route+"snapshots/channel/") {
+		t.Fatal("changed upstream catalogs did not advance the pinned channel", err)
+	}
+	oldChannelPath := strings.TrimPrefix(recovered.Channel, origin.URL+route)
+	get(oldChannelPath+"linux-64/repodata.json", 409)
+	get(oldChannelPath+"noarch/repodata.json", 409)
+	get(oldChannelPath+modernAppCoordinate.Path(), 409)
+	get(oldChannelPath+modernDataCoordinate.Path(), 409)
+	get(modernPinned, 503)
+	for _, subdir := range []string{"linux-64", "noarch"} {
+		state, err := s.DB.Retrieval(context.Background(), admin, repo, store.CondaProxyCatalogPath(subdir))
+		if err != nil || state.State != "ready" || state.LastStatus != http.StatusOK || !state.Fresh() {
+			t.Fatal("changed upstream catalog did not retain fresh replacement authority", subdir, state.State, state.LastStatus, err)
+		}
+	}
+	if client := os.Getenv("CRATECTL_CONDA_MICROMAMBA"); client != "" {
+		stockCondaProxySearch(t, client, owner, changed.Channel, coordinate, crypt.Digest(second),
+			noarchCoordinate, map[string]string{coordinate.FileName(): crypt.Digest(second),
+				noarchCoordinate.FileName(): crypt.Digest(noarchArchive)}, nativeRequests)
+	}
 }
 
 // The optional stock-client branch is run by a dedicated native qualification
