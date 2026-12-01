@@ -12,14 +12,14 @@ if __package__:
 else:
     from terraform_provider_evidence import BASE_CHECKS as MANIFEST_CHECKS, hashes, matches, postgres_version
 
-PROFILE = 'cratectl-native-conda-hosted-tar-bz2-v1'
-GROUP_PROFILE = 'cratectl-native-conda-hosted-and-ordered-group-tar-bz2-v1'
+PROFILE = 'cratectl-native-conda-hosted-tar-bz2-v2'
+GROUP_PROFILE = 'cratectl-native-conda-hosted-and-ordered-group-tar-bz2-v2'
 PROFILES = {
     (False, False, False): PROFILE,
     (True, False, False): GROUP_PROFILE,
-    (False, True, False): 'cratectl-native-conda-hosted-modern-v1',
-    (True, True, False): 'cratectl-native-conda-hosted-modern-and-ordered-group-v1',
-    (True, True, True): 'cratectl-native-conda-hosted-modern-and-modern-group-v1',
+    (False, True, False): 'cratectl-native-conda-hosted-modern-v2',
+    (True, True, False): 'cratectl-native-conda-hosted-modern-and-ordered-group-v2',
+    (True, True, True): 'cratectl-native-conda-hosted-modern-and-modern-group-v2',
 }
 BASE_CHECKS = tuple(item for item in MANIFEST_CHECKS if item != 'provider matches the clean candidate')
 CHECKS = (
@@ -29,6 +29,7 @@ CHECKS = (
     'unreviewed archives stay out of both indexes and cannot be downloaded',
     'the archive platform and immutable bytes must match the coordinate',
     'approved repodata binds each isolated platform, build, constraint and archive digest',
+    'compressed hosted repodata and current indexes decode to the governed JSON bytes',
     'the isolated reader receives exact approved archive bytes under trusted TLS',
     'stock micromamba downloads the native graph and selects the newest compatible noarch build',
     'fresh stock micromamba links the two exact inert archives after restart',
@@ -41,6 +42,7 @@ GROUP_CHECKS = (
     'when the preferred source lacks the name the lower source supplies its native and foreign builds',
     'an unreviewed preferred owner fences the earlier view and all lower platforms for its name',
     'the approved graph uses two pinned platform snapshots and retains only the current owner builds',
+    'compressed current and pinned Conda group indexes decode to their governed JSON snapshots',
     'stock micromamba fetches the exact Conda group dependency graph through the pinned native channel root',
     'fresh stock micromamba links the original inert Conda group archives after restart',
     'current denial removes the native app and refuses both prior snapshot URLs without fallback',
@@ -49,10 +51,10 @@ GROUP_CHECKS = (
 )
 FILES = (
     '.github/workflows/conda-hosted.yml', 'Makefile', 'go.mod', 'go.sum',
-    'scripts/ci/conda_hosted_evidence.py', 'scripts/ci/terraform_provider_evidence.py',
+    'scripts/ci/conda_hosted_evidence.py', 'scripts/ci/test_campaign_reports.py', 'scripts/ci/terraform_provider_evidence.py',
     'scripts/conda_hosted_fixture.py', 'scripts/conformance_repository_manifest.py', 'scripts/bounded_client.py',
     'scripts/qualification_contract.py', 'internal/conda/package.go', 'internal/conda/package_test.go',
-    'internal/server/conda.go', 'internal/server/conda_integration_test.go', 'internal/server/server.go',
+    'internal/server/conda.go', 'internal/server/conda_index_test.go', 'internal/server/conda_integration_test.go', 'internal/server/server.go',
     'internal/store/conda.go', 'internal/store/artifact_read.go', 'internal/store/lifecycle_artifact.go',
     'internal/store/repository.go', 'internal/store/migrations.go', 'internal/blob/local.go',
 )

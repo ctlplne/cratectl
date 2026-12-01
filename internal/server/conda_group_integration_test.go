@@ -141,10 +141,15 @@ func TestCondaGroupBindsCurrentPlatformSnapshotAndOwnership(t *testing.T) {
 	request(lower, token, "PUT", portablePath, portableBytes, 201)
 	approve(lower, portablePath, portableDigest)
 	request(group, reader, "GET", index, nil, 403)
+	request(group, reader, "GET", index+".zst", nil, 403)
 	grant(first, true)
 	view(group, index, nil)
 	approve(lower, appPath, baseDigest)
 	lowerView := view(group, index, map[string]string{appFile: baseDigest})
+	if compressed := decodedCondaIndex(t, request(group, reader, "GET", index+".zst", nil, 200)); compressed != request(group, reader, "GET", index, nil, 200).Body.String() {
+		t.Fatal("compressed group view diverged from the current JSON snapshot")
+	}
+	request(group, token, "PUT", index+".zst", nil, 405)
 	portableView := view(group, portableIndex, map[string]string{portableFile: portableDigest})
 	lowerChannel := channel()
 	got := request(group, reader, "GET", lowerView+appFile, nil, 200)
@@ -168,6 +173,7 @@ func TestCondaGroupBindsCurrentPlatformSnapshotAndOwnership(t *testing.T) {
 	request(group, token, "PUT", appPath, preferredBytes, 405)
 	request(group, reader, "GET", lowerView+appFile, nil, 409)
 	request(group, reader, "GET", lowerChannel+index, nil, 409)
+	request(group, reader, "GET", lowerChannel+index+".zst", nil, 409)
 	if _, err := s.guardResolved(ctx, identity, prior); !errors.Is(err, store.ErrCondaSnapshotChanged) {
 		t.Fatal("post-hash admission did not fence the prior owner", err)
 	}
@@ -178,11 +184,17 @@ func TestCondaGroupBindsCurrentPlatformSnapshotAndOwnership(t *testing.T) {
 		strings.Contains(w.Body.String(), `"base_url"`) || !strings.Contains(w.Body.String(), preferredDigest) {
 		t.Fatal("the pinned root did not expose the standard channel index", w.Body.String())
 	}
+	if compressed := decodedCondaIndex(t, request(group, reader, "GET", preferredChannel+index+".zst", nil, 200)); compressed != request(group, reader, "GET", preferredChannel+index, nil, 200).Body.String() {
+		t.Fatal("compressed pinned channel diverged from its JSON snapshot")
+	}
 	if w := request(group, reader, "GET", preferredChannel+appPath, nil, 200); !bytes.Equal(w.Body.Bytes(), preferredBytes) {
 		t.Fatal("standard pinned channel did not fetch the exact preferred bytes")
 	}
 	if view(group, "linux-64/current_repodata.json", map[string]string{appFile: preferredDigest}) != preferredView {
 		t.Fatal("the two metadata routes did not agree on a snapshot")
+	}
+	if compressed := decodedCondaIndex(t, request(group, reader, "GET", "linux-64/current_repodata.json.zst", nil, 200)); compressed != request(group, reader, "GET", index, nil, 200).Body.String() {
+		t.Fatal("compressed current group index changed the snapshot")
 	}
 	if view(group, portableIndex, map[string]string{portableFile: portableDigest}) != portableView {
 		t.Fatal("publication in the native subdirectory changed an independent noarch snapshot")
@@ -209,5 +221,6 @@ func TestCondaGroupBindsCurrentPlatformSnapshotAndOwnership(t *testing.T) {
 	request(group, reader, "GET", preferredChannel+portablePath, nil, 409)
 	grant(lower, false)
 	request(group, reader, "GET", index, nil, 403)
+	request(group, reader, "GET", index+".zst", nil, 403)
 	request(group, reader, "GET", portableView+portableFile, nil, 403)
 }

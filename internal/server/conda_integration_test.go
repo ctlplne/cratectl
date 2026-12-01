@@ -84,6 +84,10 @@ func TestCondaHostedPlatformReviewAndRetainedBytes(t *testing.T) {
 	call(s, owner, "PUT", linux, otherDependency, 409)
 	call(s, owner, "GET", linux, nil, 403)
 	index(call(s, owner, "GET", linuxData, nil, 200), "linux-64", 0)
+	indexBody := call(s, owner, "GET", linuxData, nil, 200).Body.String()
+	if compressed := decodedCondaIndex(t, call(s, owner, "GET", linuxData+".zst", nil, 200)); compressed != indexBody {
+		t.Fatal("unreviewed compressed index diverged from the JSON view")
+	}
 	index(call(s, owner, "GET", "noarch/repodata.json", nil, 200), "noarch", 0)
 
 	decide := func(path, digest, decision string) {
@@ -106,6 +110,7 @@ func TestCondaHostedPlatformReviewAndRetainedBytes(t *testing.T) {
 		t.Fatal(err)
 	}
 	call(s, reader, "GET", linuxData, nil, 403)
+	call(s, reader, "GET", linuxData+".zst", nil, 403)
 	api := lifecycleHTTP(t, s, owner)
 	if w := api("PUT", "/api/v1/repositories/"+repo+"/grants", map[string]any{"actor": actor, "read": true}, "cratectl-conda-grant"); w.Code != 200 {
 		t.Fatalf("grant reader: %d %.250s", w.Code, w.Body.String())
@@ -114,6 +119,13 @@ func TestCondaHostedPlatformReviewAndRetainedBytes(t *testing.T) {
 	w := call(s, reader, "GET", linuxData, nil, 200)
 	etag := w.Header().Get("ETag")
 	dependencyRecord := index(w, "linux-64", 1)[linuxFilename]
+	if compressed := decodedCondaIndex(t, call(s, reader, "GET", linuxData+".zst", nil, 200)); compressed != w.Body.String() {
+		t.Fatal("compressed hosted index diverged from the governed JSON view")
+	}
+	if compressed := decodedCondaIndex(t, call(s, reader, "GET", "linux-64/current_repodata.json.zst", nil, 200)); compressed != w.Body.String() {
+		t.Fatal("compressed current hosted index diverged from the full view")
+	}
+	call(s, owner, "PUT", linuxData+".zst", nil, 405)
 	md5 := crypt.CompatibilityHash("md5")
 	md5.Write(dependency)
 	if dependencyRecord.SHA256 != digest || dependencyRecord.MD5 != hex.EncodeToString(md5.Sum(nil)) || dependencyRecord.Size != int64(len(dependency)) {
@@ -136,6 +148,9 @@ func TestCondaHostedPlatformReviewAndRetainedBytes(t *testing.T) {
 	}
 	decide(linux, digest, "denied")
 	index(call(s, reader, "GET", linuxData, nil, 200, "If-None-Match", etag), "linux-64", 0)
+	if compressed := decodedCondaIndex(t, call(s, reader, "GET", linuxData+".zst", nil, 200)); !bytes.Equal([]byte(compressed), []byte(indexBody)) {
+		t.Fatal("denied archive remained in the compressed index")
+	}
 	call(s, reader, "GET", linux, nil, 403)
 	decide(linux, digest, "allowed")
 
@@ -177,6 +192,7 @@ func TestCondaHostedPlatformReviewAndRetainedBytes(t *testing.T) {
 		t.Fatal(err)
 	}
 	call(s, otherToken, "GET", linuxData, nil, 404)
+	call(s, otherToken, "GET", linuxData+".zst", nil, 404)
 	mavenRepositories(t, s, other, store.Repository{Name: repo, Format: "conda"})
 	call(s, otherToken, "PUT", linux, otherDependency, 201)
 	if got := index(call(s, otherToken, "GET", linuxData, nil, 200), "linux-64", 1)[linuxFilename].SHA256; got != crypt.Digest(otherDependency) {

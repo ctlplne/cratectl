@@ -12,6 +12,7 @@ import stat
 import tarfile
 import urllib.error
 import urllib.request
+from compression import zstd
 from urllib.parse import urlsplit
 
 VERSION = '2.9.0'
@@ -25,6 +26,14 @@ REPOSITORY = 'cratectl-conda-stock'
 APP = 'cratectl-conda-app'
 DEPENDENCY = 'cratectl-conda-data'
 SPEC = DEPENDENCY + ' >=1.0,<2'
+
+
+def decode_repodata_zstd(raw):
+    with zstd.ZstdFile(io.BytesIO(raw), 'rb') as stream:
+        data = stream.read((128 << 10) + 1)
+    if len(data) > 128 << 10:
+        raise ValueError('decompressed Conda index exceeded the owned fixture bound')
+    return data
 
 
 @dataclass(frozen=True)
@@ -159,6 +168,10 @@ def evaluate_conda(work, installation, authority, call, api, restart, sha, execu
             raise ValueError('owned Conda index returned an incompatible platform view')
         return data['packages']
 
+    def compressed_matches(path):
+        plain, packed = request(path), request(path + '.zst')
+        return plain[0] == packed[0] == 200 and decode_repodata_zstd(packed[1]) == plain[1]
+
     check('platform metadata requires the current repository and tenant grants',
           request(f'{native}/repodata.json')[0] == 403 and request(f'{native}/repodata.json', 'other')[0] == 404)
     api('conda-grant-reader', management + REPOSITORY + '/grants', 'PUT',
@@ -183,6 +196,9 @@ def evaluate_conda(work, installation, authority, call, api, restart, sha, execu
           set(native_view) == {app.filename} and set(portable_view) == {dependency.filename, *(p.filename for p in alternatives[:2])}
           and native_view[app.filename]['depends'] == [SPEC] and view(native, 'current_repodata.json') == native_view
           and all(view(p.subdir)[p.filename]['sha256'] == digests[p.path] for p in packages))
+    check('compressed hosted repodata and current indexes decode to the governed JSON bytes',
+          all(compressed_matches(path) for path in
+              (native + '/repodata.json', native + '/current_repodata.json', 'noarch/repodata.json')))
     check('the isolated reader receives exact approved archive bytes under trusted TLS',
           all(request(path)[:2] == (200, body) for path, body in bodies.items()))
 
@@ -238,7 +254,8 @@ def evaluate_conda(work, installation, authority, call, api, restart, sha, execu
     for package in (dependency, alternatives[0]):
         decide('deny-' + package.build, package, 'denied')
     check('current digest denial removes both compatible noarch builds and their bytes',
-          set(view('noarch')) == {alternatives[1].filename} and request(dependency.path)[0] == 403)
+          set(view('noarch')) == {alternatives[1].filename} and request(dependency.path)[0] == 403
+          and compressed_matches('noarch/repodata.json'))
     check('fresh stock micromamba refuses the graph after compatible build denial', consume('denied', expected_failure=True))
     report = {'client_version': runtime, 'client_sha256': PINS[native], 'subdir': native, 'checks': checks,
               'archive_sha256': digests, 'selected': {p.path: digests[p.path] for p in (app, dependency)}}

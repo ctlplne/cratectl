@@ -6,7 +6,7 @@ import hashlib
 import json
 import re
 
-from conda_hosted_fixture import fixtures
+from conda_hosted_fixture import decode_repodata_zstd, fixtures
 
 GROUP = 'cratectl-conda-stock-group'
 FIRST = 'cratectl-conda-stock-first'
@@ -109,6 +109,14 @@ def evaluate_conda_group(native, authority, request, api, consume, restart):
           and get(native_view + lower_only.filename)[0] == 404)
     digest, channel = snapshot()
     relative = channel.removeprefix(root)
+    def compressed_matches(path):
+        plain, packed = get(path), get(path + '.zst')
+        return plain[0] == packed[0] == 200 and decode_repodata_zstd(packed[1]) == plain[1]
+
+    check('compressed current and pinned Conda group indexes decode to their governed JSON snapshots',
+          all(compressed_matches(path) for path in
+              (native + '/repodata.json', native + '/current_repodata.json', 'noarch/repodata.json',
+               relative + native + '/repodata.json')))
     urls = {channel + p.path for p in (app, dependency)}
     check('stock micromamba fetches the exact Conda group dependency graph through the pinned native channel root',
           consume('group-first', repository=GROUP, graph=(app, dependency), expected_urls=urls, snapshot=digest, download_only=True))
@@ -120,12 +128,14 @@ def evaluate_conda_group(native, authority, request, api, consume, restart):
     next_digest, _ = snapshot()
     check('current denial removes the native app and refuses both prior snapshot URLs without fallback',
           not view(native)[1] and view('noarch') == (noarch_view, portable) and get(native_view + app.filename)[0] == 409
-          and next_digest != digest and get(relative + app.path)[0] == 409 and get(relative + native + '/repodata.json')[0] == 409)
+          and next_digest != digest and get(relative + app.path)[0] == 409 and get(relative + native + '/repodata.json')[0] == 409
+          and get(relative + native + '/repodata.json.zst')[0] == 409)
     check('fresh stock micromamba refuses the Conda group graph after the owning digest is denied',
           consume('group-denied', repository=GROUP, graph=(app, dependency), snapshot=next_digest, expected_failure=True))
     grant(LOWER, False)
     check('revoking an underlying grant stops Conda group metadata and the previously advertised noarch download',
-          get('noarch/repodata.json')[0] == 403 and get(noarch_view + dependency.filename)[0] == 403
+          get('noarch/repodata.json')[0] == 403 and get('noarch/repodata.json.zst')[0] == 403
+          and get(noarch_view + dependency.filename)[0] == 403
           and get('snapshot.json')[0] == 403)
     return {'checks': checks, 'selected': {p.path: digests[p] for p in (app, dependency)},
             'lower_collision_sha256': digests[collision], 'lower_only_sha256': digests[lower_only],

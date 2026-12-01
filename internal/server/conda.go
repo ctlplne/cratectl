@@ -2,6 +2,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"encoding/hex"
 	"encoding/json/v2"
@@ -14,6 +15,7 @@ import (
 	"ctlplne.dev/cratectl/internal/conda"
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
+	"github.com/klauspost/compress/zstd"
 )
 
 func (s *Server) conda(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, request string) {
@@ -22,7 +24,7 @@ func (s *Server) conda(w http.ResponseWriter, r *http.Request, i store.Identity,
 		return
 	}
 	if subdir, name, found := strings.Cut(request, "/"); found && conda.ValidSubdir(subdir) &&
-		(name == "repodata.json" || name == "current_repodata.json") {
+		condaIndexName(name) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			w.Header().Set("Allow", "GET, HEAD")
 			fail(w, 405, "method_not_allowed", "Read Conda channel metadata with GET or HEAD.")
@@ -56,15 +58,37 @@ func (s *Server) conda(w http.ResponseWriter, r *http.Request, i store.Identity,
 	}
 }
 
+func condaIndexName(name string) bool {
+	name = strings.TrimSuffix(name, ".zst")
+	return name == "repodata.json" || name == "current_repodata.json"
+}
+
 func serveCondaIndex(w http.ResponseWriter, r *http.Request, name, index string, err error) {
 	if err != nil {
 		respondErr(w, err)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
+	var body []byte
+	if strings.HasSuffix(name, ".zst") {
+		encoder, err := zstd.NewWriter(nil, zstd.WithEncoderConcurrency(1), zstd.WithEncoderLevel(zstd.SpeedFastest),
+			zstd.WithLowerEncoderMem(true))
+		if err != nil {
+			respondErr(w, err)
+			return
+		}
+		body = encoder.EncodeAll([]byte(index), nil)
+		if err := encoder.Close(); err != nil {
+			respondErr(w, err)
+			return
+		}
+		w.Header().Set("Content-Type", "application/zstd")
+	} else {
+		body = []byte(index)
+		w.Header().Set("Content-Type", "application/json")
+	}
 	w.Header().Set("Cache-Control", "private, no-cache")
-	w.Header().Set("ETag", `"sha256:`+crypt.Digest([]byte(index))+`"`)
-	http.ServeContent(w, r, name, time.Time{}, strings.NewReader(index))
+	w.Header().Set("ETag", `"sha256:`+crypt.Digest(body)+`"`)
+	http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(body))
 }
 
 func (s *Server) serveCondaGroup(w http.ResponseWriter, r *http.Request, i store.Identity, group store.Repository, request string) {
@@ -95,7 +119,12 @@ func (s *Server) serveCondaGroup(w http.ResponseWriter, r *http.Request, i store
 		respondErr(w, store.ErrNotFound)
 		return
 	}
-	if name == "repodata.json" || name == "current_repodata.json" {
+	if condaIndexName(name) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Allow", "GET, HEAD")
+			fail(w, 405, "method_not_allowed", "Read Conda channel metadata with GET or HEAD.")
+			return
+		}
 		index, err := s.DB.CondaGroupRepodata(ctx, i, group.Name, subdir, channel, snapshot.Digest, group.SourceRevision, s.NativeVersionLimit, s.NativeMetadataBytes)
 		serveCondaIndex(w, r, name, index, err)
 		return
