@@ -977,6 +977,15 @@ denied. Modern packages through the group endpoint have direct PostgreSQL
 coverage and still need stock client qualification.
 [Original Linux modern Conda reports](evidence/2026-12-01/github-dfd629b-conda-modern-native.json)
 
+Exact `7c51914` passed 55 scoped checks on macOS ARM64 with stock
+micromamba 2.9.0 and PostgreSQL 16.16. Seven new checks installed modern
+application and portable dependency archives from separate hosted members
+through one pinned group channel. A fresh client fetched and linked the
+exact bytes after restart. Current denial invalidated the old snapshot,
+kept a lower collision hidden, and made the new solve fail. Both original
+Linux architectures now include this profile and remain to be qualified.
+[Exact modern Conda group result](evidence/2026-12-01/conda-7c51914-modern-group-native.json)
+
 `d25394c` passed the hosted CRAN, Conda and protected console integration
 tests with PostgreSQL 16.16 and the four source gates. On macOS ARM64,
 exact `530472a` passed ten stock R 4.6.2 checks and 19 declarative checks.
