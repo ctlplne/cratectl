@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "candidate": "0b2a1741e7807a5b60bae2f7f78fe3beee383d62",
+  "platform": "macOS ARM64",
+  "postgres": "PostgreSQL 16.16",
+  "client": "stock micromamba 2.9.0",
+  "client_sha256": "ec2a072f028e1a7cf20f3e2e74d5a8127cf5a5f27636375b5359811565f4e5be",
+  "client_selected_subdir": "linux-64",
+  "scope": "Fresh proxy server instance reuses durable catalog and archive cache while the configured origin returns HTTP 503",
+  "checks": {
+    "make_build": "passed",
+    "make_lint": "passed with owned loopback ports",
+    "real_postgresql_stock_client_normal": "passed",
+    "real_postgresql_stock_client_race": "passed",
+    "fresh_server": "a new Server object reused the same PostgreSQL store and local blob store",
+    "offline_channel": "snapshot.json returned a pinned native and noarch catalog channel from durable cache",
+    "offline_direct_archives": "both modern .conda archive requests returned the original bytes from durable cache",
+    "offline_stock_client": "a fresh stock micromamba home searched and downloaded the exact modern app and noarch dependency through the cached pinned channel",
+    "upstream_requests": "zero requests reached the origin after it was configured to return HTTP 503"
+  },
+  "source_sha256": {
+    "internal/server/conda_proxy_integration_test.go": "882097fbf467dc2c7bac8b2dcb33e2d8ec5248c569daf96ab713d8e6efc9149e",
+    "internal/server/conda_proxy.go": "1a11f2e809dd8c027020a4e12a67f79ca356a34defd27ae33e36fbad84b88d46",
+    "internal/store/conda_proxy.go": "90237d3d9e560147f7c1c72e03af7372ee6ae5c0c7a2c900d54b44c65d0269cf"
+  },
+  "limits": [
+    "This creates a fresh Server object within one test process. It does not prove a full service process restart, database reconnection, expired-cache offline policy, or persistent volume remount.",
+    "The cached catalog was still fresh under its 180-second policy. A stale cache or source change may have different behavior.",
+    "The macOS ARM64 client selected linux-64 packages and used download-only; native platform linking and package scripts were not exercised.",
+    "One configured loopback origin and one inert modern dependency graph were covered. Tenant isolation, source grant revocation, interrupted/concurrent transfer, lifecycle and proxy group members remain open.",
+    "The stock branch ran only with CRATECTL_CONDA_MICROMAMBA set to the pinned binary. Ordinary integration runs without it do not prove stock-client behavior.",
+    "Native Linux execution of this later candidate is pending push and CI; broad GOAL.md readiness remains false."
+  ]
+}

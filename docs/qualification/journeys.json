@@ -2886,13 +2886,14 @@
       "id": "J.CONDA.PROXY",
       "capability": "FMT.CONDA.PROXY",
       "state": "implementing",
-      "candidate": "d126efc0e00640f346c01fd7570d4cf37d8bc000",
+      "candidate": "0b2a1741e7807a5b60bae2f7f78fe3beee383d62",
       "evidence": [
         "evidence/2026-12-01/conda-752256e-proxy-local.json",
         "evidence/2026-12-01/conda-0e892ed-stock-proxy-local.json",
         "evidence/2026-12-01/github-cbc14f8-conda-proxy-native.json",
         "evidence/2026-12-01/conda-c988ba9-modern-proxy-local.json",
-        "evidence/2026-12-01/conda-d126efc-proxy-review-local.json"
+        "evidence/2026-12-01/conda-d126efc-proxy-review-local.json",
+        "evidence/2026-12-01/conda-0b2a174-offline-proxy-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -2900,8 +2901,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock macOS ARM64 micromamba 2.9.0 searched and downloaded exact legacy and modern Linux/native plus noarch proxy graphs in download-only mode. Real PostgreSQL normal/race tests checked current denial, catalog replacement and basic require-review admission. The earlier cbc14f8 legacy graph passed original Linux x64 and ARM64 normal/race jobs from job metadata; modern and review cases remain local. Native platform install, tenant, operator review workflow, interruption, restart, lifecycle and proxy group cases remain open.",
-      "next_action": "Run the modern/review candidate on Linux hosts, then platform-native stock installs and operator review, tenant, restart, interruption, lifecycle and proxy group cases."
+      "limits": "Stock macOS ARM64 micromamba 2.9.0 searched and downloaded exact legacy and modern Linux/native plus noarch proxy graphs in download-only mode. Real PostgreSQL normal/race tests checked current denial, catalog replacement, basic require-review admission and still-fresh offline cache reuse with a new Server instance. The earlier cbc14f8 legacy graph passed original Linux x64 and ARM64 normal/race jobs from job metadata; later cases remain local. Native platform install, tenant, operator review workflow, full process restart, stale-cache policy, interruption, lifecycle and proxy group cases remain open.",
+      "next_action": "Run the modern/review/offline candidate on Linux hosts, then platform-native stock installs and operator review, tenant, full restart, stale-cache, interruption, lifecycle and proxy group cases."
     },
     {
       "id": "J.CONDA.GROUP",
