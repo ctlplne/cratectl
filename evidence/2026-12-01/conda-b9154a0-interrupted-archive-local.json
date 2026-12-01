@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "candidate": "b9154a0dd804398a8dc513946ebeda8fffa45d8e",
+  "platform": "macOS ARM64",
+  "postgres": "isolated project-owned PostgreSQL 16.16",
+  "client": "digest-pinned stock micromamba 2.9.0",
+  "client_sha256": "ec2a072f028e1a7cf20f3e2e74d5a8127cf5a5f27636375b5359811565f4e5be",
+  "scope": "A client cancels an in-progress checksum-bound Conda proxy archive retrieval after the origin sends a partial body; an authorized forced retry then serves and caches only the complete original archive.",
+  "checks": {
+    "make_build": "passed",
+    "make_lint": "passed with owned loopback fixture access",
+    "real_postgresql_stock_client_normal": "passed",
+    "real_postgresql_stock_client_race": "passed",
+    "cancelled_transfer": "the origin flushed half of a declared complete archive before the client canceled; the request exited, PostgreSQL recorded retrieval_cancelled, no artifact reference appeared, and the staged blob directory was empty",
+    "revalidation": "after the origin resumed, an authorized no-cache request acquired a new retrieval generation and committed the checksum-matched full archive with upstream status 200; exactly two origin archive requests occurred",
+    "stock_client": "fresh authenticated stock micromamba selected and downloaded the exact archive from the pinned channel, and the cached SHA-256 matched the inert fixture"
+  },
+  "source_sha256": {
+    "internal/server/conda_proxy_interruption_integration_test.go": "59ca35cc1db85939006365ae1b146e7ac453adb195fb26cdb10b8e860e402305",
+    ".github/workflows/conda-proxy.yml": "308142fec6473c7247dab373dbe9bd1c4a7a4022c0a3415a9a080a65661240d9",
+    "docs/operator/conda.md": "4635f68bd7cca8e9f26af80bcf2ec9d1130349eca9bc083c8ee3877d151c57f8",
+    "internal/server/conda_proxy.go": "1a11f2e809dd8c027020a4e12a67f79ca356a34defd27ae33e36fbad84b88d46",
+    "internal/store/conda_proxy.go": "90237d3d9e560147f7c1c72e03af7372ee6ae5c0c7a2c900d54b44c65d0269cf"
+  },
+  "limits": [
+    "This is one local macOS ARM64 host, one controlled loopback origin and one inert linux-64 legacy archive. The pinned stock client ran in download-only mode.",
+    "The test cancels the client request during one archive fill; it does not kill the daemon mid-fill, qualify resumable range transfer, or cover larger dependency graphs.",
+    "GitHub Linux jobs for this exact source have not completed. Full GOAL.md readiness remains false."
+  ]
+}

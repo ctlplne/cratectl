@@ -70,7 +70,7 @@ catalog Linux replay and broader service-restart fault coverage remain open.
 changed upstream after that recovery. Both catalog digests moved to a new
 pinned channel; old native and `noarch` channel URLs failed, and fresh stock
 micromamba downloaded only the exact replacement graph. Linux replay,
-interrupted transfer, lifecycle and proxy group members remain open.
+broader interrupted transfer, lifecycle and proxy group members remain open.
 [Changed catalog checkpoint](evidence/2026-12-01/conda-e3db6bf-changed-catalog-local.json)
 
 `c3af8ae` passed local macOS ARM64 normal/race tests with isolated PostgreSQL
@@ -80,6 +80,15 @@ closed. Each returned the unchanged pinned channel and served the exact
 replacement native and `noarch` archives to a fresh client. Linux jobs for
 this source and broader restart/fault cases remain open.
 [Full daemon restart checkpoint](evidence/2026-12-01/conda-c3af8ae-daemon-restart-local.json)
+
+`b9154a0` passed local macOS ARM64 normal/race tests with isolated PostgreSQL
+16.16 and stock micromamba 2.9.0. A client canceled a proxy archive fetch
+after the origin sent half its body. PostgreSQL recorded a canceled retrieval;
+no archive reference or staged partial blob remained. An authorized forced
+retry committed the complete checksum-bound archive in a new generation, and
+fresh micromamba downloaded the exact bytes. Linux replay, daemon crash during
+a fill, resumable range transfer and larger graphs remain open.
+[Interrupted archive checkpoint](evidence/2026-12-01/conda-b9154a0-interrupted-archive-local.json)
 
 ## Latest whole accepted source
 

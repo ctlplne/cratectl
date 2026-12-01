@@ -2886,7 +2886,7 @@
       "id": "J.CONDA.PROXY",
       "capability": "FMT.CONDA.PROXY",
       "state": "implementing",
-      "candidate": "c3af8ae5e0234b32d7fa2adb1063ba2f7aebee8f",
+      "candidate": "b9154a0dd804398a8dc513946ebeda8fffa45d8e",
       "evidence": [
         "evidence/2026-12-01/conda-752256e-proxy-local.json",
         "evidence/2026-12-01/conda-0e892ed-stock-proxy-local.json",
@@ -2906,7 +2906,8 @@
         "evidence/2026-12-01/conda-ba477cb-conditional-recovery-local.json",
         "evidence/2026-12-01/conda-e3db6bf-changed-catalog-local.json",
         "evidence/2026-12-01/github-055ffd8-conda-conditional-recovery-native.json",
-        "evidence/2026-12-01/conda-c3af8ae-daemon-restart-local.json"
+        "evidence/2026-12-01/conda-c3af8ae-daemon-restart-local.json",
+        "evidence/2026-12-01/conda-b9154a0-interrupted-archive-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -2914,8 +2915,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "The edf65b2, 92e2c78, 28341ed and 9872614 original Linux x64/ARM64 stock micromamba normal/race jobs passed earlier proxy, tenant, reader-grant, cross-platform download and fail-closed expiry cases. Original 055ffd8 Linux x64/ARM64 jobs passed the conditional 304 recovery source normally and under race. These native observations use job and named-step metadata without independent raw-log comparison; Linux did not link a native macOS application. Local macOS ARM64 PostgreSQL normal/race tests linked an inert osx-arm64 modern app and noarch dependency, changed both upstream catalogs, fenced old channel URLs and downloaded exact replacement archives. Exact c3af8ae local normal/race tests started two sequential full cratectld processes against the same nonsuperuser PostgreSQL and durable blobs while the origin was offline; fresh stock clients consumed the exact pinned replacement graph after each start. Linux jobs for e3db6bf and c3af8ae have not run. Broader origin cache behavior, operator grant/review workflow, interrupted transfer, broader concurrency, lifecycle, additional native installs and proxy group members remain open.",
-      "next_action": "Run changed-catalog and full daemon restart recovery on Linux hosts; then qualify native ARM64 package linking, broader origin cache behavior, operator grant/review workflow, interruption, lifecycle and proxy group members."
+      "limits": "The edf65b2, 92e2c78, 28341ed and 9872614 original Linux x64/ARM64 stock micromamba normal/race jobs passed earlier proxy, tenant, reader-grant, cross-platform download and fail-closed expiry cases. Original 055ffd8 Linux x64/ARM64 jobs passed the conditional 304 recovery source normally and under race. These native observations use job and named-step metadata without independent raw-log comparison; Linux did not link a native macOS application. Local macOS ARM64 PostgreSQL normal/race tests linked an inert osx-arm64 modern app and noarch dependency, changed both upstream catalogs, fenced old channel URLs and downloaded exact replacement archives. Exact c3af8ae local normal/race tests started two sequential full cratectld processes against the same nonsuperuser PostgreSQL and durable blobs while the origin was offline; fresh stock clients consumed the exact pinned replacement graph after each start. Linux jobs for e3db6bf and c3af8ae have not run. Broader origin cache behavior, operator grant/review workflow, daemon crash mid-transfer, resumable range transfer, broader concurrency, lifecycle, additional native installs and proxy group members remain open. Exact b9154a0 local macOS ARM64 normal/race tests canceled one archive fill after a partial origin body, found no committed reference or staged bytes, forced a complete checksum-bound retry, and used fresh stock micromamba to download the exact archive. Native Linux jobs for this source have not completed.",
+      "next_action": "Run changed-catalog, full daemon restart and interrupted-archive recovery on Linux hosts; then qualify native ARM64 linking, daemon crash mid-transfer, resumable ranges, broader origin cache behavior, operator grant/review workflow, lifecycle and proxy group members."
     },
     {
       "id": "J.CONDA.GROUP",
