@@ -1,0 +1,129 @@
+{
+  "candidate": "0835d8f2ca3d4c9b86dc48a9a5ae12ea40ee953c",
+  "run_id": 46606720058,
+  "attempt": 1,
+  "observed_at": "2026-12-01T09:03:15.606948+00:00",
+  "status": "metadata_passed",
+  "jobs": [
+    {
+      "job_id": 142501264828,
+      "name": "Real Ant and Ivy publication and resolution (amd64)",
+      "arch": "amd64",
+      "kind": "ivy",
+      "required_steps_succeeded": [
+        "Stock Ivy publication, transitive resolution, policy and recovery",
+        "Prepare bounded native evidence summary"
+      ],
+      "artifact_id": 15467393304,
+      "artifact_name": "ci-summary-ivy-amd64",
+      "artifact_digest": "sha256:2c65a08f92516be9f0a660bd72b2e63adc71d8f6090fe37a83f8febfc326b5ad",
+      "artifact_bytes": 3390
+    },
+    {
+      "job_id": 142501264569,
+      "name": "Real Ant and Ivy publication and resolution (arm64)",
+      "arch": "arm64",
+      "kind": "ivy",
+      "required_steps_succeeded": [
+        "Stock Ivy publication, transitive resolution, policy and recovery",
+        "Prepare bounded native evidence summary"
+      ],
+      "artifact_id": 15467157259,
+      "artifact_name": "ci-summary-ivy-arm64",
+      "artifact_digest": "sha256:35c008a52f158b7696a29aed7c6ab10c438a4bc69e169694cc434557259da4d0",
+      "artifact_bytes": 3388
+    },
+    {
+      "job_id": 142501264167,
+      "name": "Real Gradle publication and resolution (amd64)",
+      "arch": "amd64",
+      "kind": "gradle",
+      "required_steps_succeeded": [
+        "Stock Gradle publication, module/POM resolution, policy and recovery",
+        "Prepare bounded native evidence summary"
+      ],
+      "artifact_id": 15465704256,
+      "artifact_name": "ci-summary-gradle-amd64",
+      "artifact_digest": "sha256:4f40aa49805167a9bccf59c22fe6332d6ee876fd410ddb1c8e608245f13083bc",
+      "artifact_bytes": 2347
+    },
+    {
+      "job_id": 142501264733,
+      "name": "Real Gradle publication and resolution (arm64)",
+      "arch": "arm64",
+      "kind": "gradle",
+      "required_steps_succeeded": [
+        "Stock Gradle publication, module/POM resolution, policy and recovery",
+        "Prepare bounded native evidence summary"
+      ],
+      "artifact_id": 15466767972,
+      "artifact_name": "ci-summary-gradle-arm64",
+      "artifact_digest": "sha256:44bc75e281b59ad176d7915c2bf820eca9a263a52be1a36b5b87b0597e1524ae",
+      "artifact_bytes": 2348
+    },
+    {
+      "job_id": 142501264795,
+      "name": "Real SBT publication and resolution (sbt1 amd64)",
+      "arch": "amd64",
+      "kind": "sbt",
+      "required_steps_succeeded": [
+        "Stock SBT publication, transitive resolution, policy and recovery",
+        "Prepare bounded native evidence summary"
+      ],
+      "artifact_id": 15466499549,
+      "artifact_name": "ci-summary-sbt1-amd64",
+      "artifact_digest": "sha256:bbdc875e0df65e14f7b181065d76912601cd8daf2de3ebeac4b48b1e5b45e183",
+      "artifact_bytes": 2283
+    },
+    {
+      "job_id": 142501264820,
+      "name": "Real SBT publication and resolution (sbt1 arm64)",
+      "arch": "arm64",
+      "kind": "sbt",
+      "required_steps_succeeded": [
+        "Stock SBT publication, transitive resolution, policy and recovery",
+        "Prepare bounded native evidence summary"
+      ],
+      "artifact_id": 15467512421,
+      "artifact_name": "ci-summary-sbt1-arm64",
+      "artifact_digest": "sha256:56194c2b5e0678d87c80e5b142ebddfeab94c0431a0473738483755fe787fbb4",
+      "artifact_bytes": 2279
+    },
+    {
+      "job_id": 142501264751,
+      "name": "Real SBT publication and resolution (sbt2 amd64)",
+      "arch": "amd64",
+      "kind": "sbt",
+      "required_steps_succeeded": [
+        "Stock SBT publication, transitive resolution, policy and recovery",
+        "Prepare bounded native evidence summary"
+      ],
+      "artifact_id": 15468450911,
+      "artifact_name": "ci-summary-sbt2-amd64",
+      "artifact_digest": "sha256:a4271f30f00133f25d40a4bfc62507c536666e386d8645dd2cdd1206cee954d1",
+      "artifact_bytes": 2283
+    },
+    {
+      "job_id": 142501264947,
+      "name": "Real SBT publication and resolution (sbt2 arm64)",
+      "arch": "arm64",
+      "kind": "sbt",
+      "required_steps_succeeded": [
+        "Stock SBT publication, transitive resolution, policy and recovery",
+        "Prepare bounded native evidence summary"
+      ],
+      "artifact_id": 15468225900,
+      "artifact_name": "ci-summary-sbt2-arm64",
+      "artifact_digest": "sha256:f6f75bde9d27111d6e627a73103ca82eab752c2132ab52055a9c3195810928b6",
+      "artifact_bytes": 2284
+    }
+  ],
+  "limits": [
+    "GitHub step and artifact metadata show eight original successful Gradle, Ivy, SBT1 and SBT2 Linux jobs.",
+    "The job logs and report artifacts were not downloaded or validated. Stock-client assertion counts, PostgreSQL versions and exact report source hashes remain unverified for this run.",
+    "Automatic approval review rejected raw JVM logs and artifacts outside the previously authorized single SBT2 diagnostic."
+  ],
+  "whole_accepted": false,
+  "goal_complete": false,
+  "broad_readiness": false
+}

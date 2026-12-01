@@ -901,6 +901,13 @@ replay. The other seven JVM jobs passed. The retained step result leaves
 the failing command and cause open.
 [Original SBT1 job result](evidence/2026-11-19/github-08ab66c-jvm-sbt1-x64-terminal.json)
 
+The original `0835d8f` JVM run reports success for all eight Linux Gradle,
+Ivy, SBT1 and SBT2 jobs. Each required stock-client step and report upload
+completed on the original attempt. GitHub artifact metadata names and
+digests match the eight jobs. This is a metadata result; the job logs and
+report bytes have not been independently checked against source.
+[Original JVM job metadata](evidence/2026-12-01/github-0835d8f-jvm-metadata.json)
+
 Exact `60cd693` passed nine Composer and NuGet regressions on PostgreSQL
 16.16 and the build, test, race and lint gates. Composer proxy discovery
 and byte retrieval use separate configured credentials and require the
