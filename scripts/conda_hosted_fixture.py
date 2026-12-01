@@ -267,10 +267,18 @@ def evaluate_conda(work, installation, authority, call, api, restart, sha, execu
         if log.stat().st_size > 2 << 20:
             raise ValueError('stock micromamba index trace exceeded its private output bound')
         trace = json.loads(log.read_bytes())
-        messages = {item['message'] for item in trace.get('log_history', [])
-                    if type(item) is dict and item.get('level') == 'info' and type(item.get('message')) is str}
-        expected = {f'Checked: {channel}/{subdir}/repodata.json.zst [200]' for subdir in (native, 'noarch')}
-        return code != 0 and trace.get('success') is False and bool(trace.get('solver_problems')) and expected <= messages
+        paths = set()
+        for item in trace.get('log_history', []):
+            if type(item) is not dict or item.get('level') != 'info':
+                continue
+            message = item.get('message')
+            if type(message) is not str or not message.startswith('Checked: ') or not message.endswith(' [200]'):
+                continue
+            checked = urlsplit(message[len('Checked: '):-len(' [200]')])
+            if checked.scheme == 'https' and checked.hostname == '127.0.0.1' and checked.port == 38443 and not checked.query and not checked.fragment:
+                paths.add(checked.path)
+        expected = {scope + f'/{subdir}/repodata.json.zst' for subdir in (native, 'noarch')}
+        return code != 0 and trace.get('success') is False and bool(trace.get('solver_problems')) and expected <= paths
 
     check('stock micromamba downloads the native graph and selects the newest compatible noarch build',
           consume('first', download_only=True))
