@@ -1,0 +1,127 @@
+{
+  "candidate": "6f81eb3027161826749626fcad70c528f1cf7b3e",
+  "status": "passed locally",
+  "platform": "macOS-27.2-arm64-arm-64bit-Mach-O",
+  "postgres": "postgres (PostgreSQL) 16.16",
+  "micromamba": {
+    "version": "2.9.0",
+    "sha256": "ec2a072f028e1a7cf20f3e2e74d5a8127cf5a5f27636375b5359811565f4e5be",
+    "subdir": "osx-arm64"
+  },
+  "scoped_checks": {
+    "declarative": 19,
+    "hosted": 13,
+    "group": 12,
+    "modern": 8,
+    "modern_group": 7
+  },
+  "total_scoped_checks": 59,
+  "stock_zstandard_trace": {
+    "hosted": {
+      "observed": {
+        "noarch": {
+          "path_pattern": "/conda/cratectl-conda-stock/noarch/repodata\\.json\\.zst",
+          "http_status": 200
+        },
+        "osx-arm64": {
+          "path_pattern": "/conda/cratectl-conda-stock/osx-arm64/repodata\\.json\\.zst",
+          "http_status": 200
+        }
+      },
+      "private_log": {
+        "path": ".private/cratectl-manifest-s8ff5frx/conda-trace-index-hosted.log",
+        "sha256": "cb51cc3ac18ffbc1f10b7593cdda7fcb14fb886ef463d78e6cbcc13843727741",
+        "bytes": 144175
+      },
+      "probe_exit": "expected unresolved inert package; no package scripts or model code executed"
+    },
+    "group": {
+      "observed": {
+        "noarch": {
+          "path_pattern": "/conda/cratectl-conda-stock-group/snapshots/[a-f0-9]{64}/noarch/repodata\\.json\\.zst",
+          "http_status": 200
+        },
+        "osx-arm64": {
+          "path_pattern": "/conda/cratectl-conda-stock-group/snapshots/[a-f0-9]{64}/osx-arm64/repodata\\.json\\.zst",
+          "http_status": 200
+        }
+      },
+      "private_log": {
+        "path": ".private/cratectl-manifest-s8ff5frx/conda-trace-index-group.log",
+        "sha256": "a61492830f33fd7118a9880fb8870fc5f90e5cae7309d3ac2c4708cca955029d",
+        "bytes": 146584
+      },
+      "probe_exit": "expected unresolved inert package; no package scripts or model code executed"
+    }
+  },
+  "safe_private_report": {
+    "path": ".private/cratectl-manifest-s8ff5frx/safe-report.json",
+    "sha256": "48e144dcfd4e1bb4e4094441a3004460e058a3dd0ccdfdb44d02b337f43a1c2f",
+    "bytes": 9025
+  },
+  "lint": {
+    "path": ".private/cratectl-6f81eb3-conda-zst-lint.log",
+    "sha256": "be6cd48c92b59bff8733bee529f075de2e29dd276872c14768f2ee6c3627f72c"
+  },
+  "source_sha256": {
+    ".github/workflows/conda-hosted.yml": "2c12ed2de7bd12e8edfe71fc3fe28b943aeb87967679fc1e43011606cca0c08e",
+    "Makefile": "12f2a8b5cfbc2f322822b82e4446f51ff017374acab1f3a8921db8cc8e833bf6",
+    "go.mod": "fa77139804f565cf40b7cafb007ceed4c4fd815d8571a4ecec67abaf95bb14cc",
+    "go.sum": "14d38aeb9c9282f3f2e3fda6d423656f8914b0dc341197d88071ab5d75f8f0af",
+    "scripts/ci/conda_hosted_evidence.py": "94caa666e30abb1c89878bc40a9edc1efac33907a220f1326ffa4b9b39420d49",
+    "scripts/ci/test_campaign_reports.py": "747a2a7dfa5d24235c84e15d4221dfa3373c81d4fc4882bcb5dffcda6be74f24",
+    "scripts/ci/terraform_provider_evidence.py": "130de2ec92ed288a6fa6c744c67003a76cafa2dfb9835e48f653abccda1a50ca",
+    "scripts/conda_hosted_fixture.py": "3e7cf3540dfa81c6c2836f550e965c790497c8a385ac67088b6ecce68049044d",
+    "scripts/conformance_repository_manifest.py": "6ae1e571a7d31a311970efcb31936d12dd3ebf72b047170adc3ce0c26d442af4",
+    "scripts/bounded_client.py": "6b10b1379c5192d8b1e5218e42f36050d9dc9a26b2c75d34e1d880d5bf508098",
+    "scripts/qualification_contract.py": "c40a9d0209a9dc1fb9838f49cdb316ad5a762d45c0359b97fce156746564e5ba",
+    "internal/conda/package.go": "c094f46e3ef8e40ddc76a1a1c9e6a659b94793f79e6c7f041c5c79bf92ceb9c8",
+    "internal/conda/package_test.go": "addfefdbad16b0cc49340e7276b5f17373f8fcd520dcc9578b55f5b92356832f",
+    "internal/server/conda.go": "ab6f52dae081fa9ba9ba036d353316bae36f1268af09c5ed7205edcdb7907675",
+    "internal/server/conda_index_test.go": "6106ce99626a37c05dd440e0d7ca89530245ccdf0f51cc8a5122488af8d8185a",
+    "internal/server/conda_integration_test.go": "5fccfb2fb9931f78460d7bb1ff5d0ae6b8f46583663db1cc9b07bfa3315167cc",
+    "internal/server/server.go": "37537d318f9918f53ea7c33cfc11fc50e961d15a4f63541bae3c3a63958a69ee",
+    "internal/store/conda.go": "e4e9bdab3fcde7039e39a662eb419590d46c54346b6500f1ca89b75655337339",
+    "internal/store/artifact_read.go": "29309051deb86dffa676dde15ae6c8dfaae9045ee7752405b9b09ad84897067d",
+    "internal/store/lifecycle_artifact.go": "9f70cfc1e1b4ec0ba3cd4ca63f0ad9b070e0f57b8de042d32daabeef4668e85a",
+    "internal/store/repository.go": "10095a36351e9c82a2768e7866ea3664f2f5edd38f096b2504c6a2f4c355bf5c",
+    "internal/store/migrations.go": "59f3478fbc77b7c969e43719f7eea92844a5bb1b2cd5b0d63ec2f356e368594b",
+    "internal/blob/local.go": "3cdbb9ecd323808a6f0d6d866fe66260fbcb355c6cda416bf5b4e11f19cb9e37",
+    "scripts/conda_group_fixture.py": "85298ec72334076c1a6c0bfeecd2648020378a8f628b03f9a07b63843149eee8",
+    "internal/server/conda_group_integration_test.go": "9c39d11e6f237b3ba9d161e40560423dc542f95de5004f47ecdc660cf5ff71f7",
+    "internal/server/resolve.go": "92088b3bfcb17304eb78c6a179d7ee20857a0a79072d333eeb8d70ad2bc82990",
+    "internal/store/conda_group.go": "7f9f78946cbbba3de771bf7e65ce3cbc24c4132462dcf5b0971721c6136f5dbe",
+    "internal/store/source_configuration.go": "cb7f0434c9492ab4264a7a50b5879655a3faa821a21329d94fc805bfbc1e8086",
+    "scripts/conda_modern_fixture.py": "d19669a1e5d0ae9ed5fe306ff5db6dbe17139f3c6fa82989508d450387f341d2",
+    "internal/conda/modern.go": "fab247ef2fee80848582bebbecb6c8d6fa674f23af3b9f563a5ddc63c3a79e44",
+    "internal/ziparchive/archive.go": "34c3d6b2c0b3454c815bfb57bc7e9729ba5b5e961204e70813529a532b5633d6",
+    "internal/conda/testdata/cratectl-conda-modern-app.conda": "4313028f71e03ce9e025a68b6073b7ffda1a15a5252cb2c82b215ea94c03af5b",
+    "internal/conda/testdata/cratectl-conda-modern-data.conda": "1e64472ef846bce252db25abe81726246adddcfdc90175e778722f33d76f3a40",
+    "internal/server/conda_modern_integration_test.go": "d9ac8162bfe977370d34a5355020495e43d83dc6a192f5975619239725e45045",
+    "third_party/go-zstd/LICENSE": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad",
+    "third_party/go-zstd/bits.go": "6f9235b3e7827c80606e25f9b536ebe3c88b05eb2c366139404ce146ff516f57",
+    "third_party/go-zstd/block.go": "7b0479fbe719c92a4112d6258c976fabbbab7c6b2cafab550f40d2e34727724f",
+    "third_party/go-zstd/fse.go": "3e250ec2640ac73381b4689227bbb21c2610a280022714c68ff44666510a28d0",
+    "third_party/go-zstd/huff.go": "5f7fbd4b3470b5620a46fd880e2a2a5530d9bdaa6d4b17afb0c24989484ae276",
+    "third_party/go-zstd/literals.go": "24480c9f7fc20e05dcbefd3caea5487def845b0b07e48af90047da2932753cd0",
+    "third_party/go-zstd/window.go": "c0fbd759f898b724e239f5b6c672399a0ec8d3f2409c93c9ec861f2672893d44",
+    "third_party/go-zstd/xxhash.go": "f58eec158622514c6c98672b0e278712bb99c586bcd71ec42921e4c32c54b54b",
+    "third_party/go-zstd/zstd.go": "c67c7b243c4b4a2c769a1696130f378264ed86975c4c0bd1fc0df5ed81c061a2",
+    "scripts/conda_modern_group_fixture.py": "c585a8293e1b90dc0352a731f6746d92b214a8ab86ca097440c97666f5092864"
+  },
+  "source_hashes": 44,
+  "first_local_trace_failure": {
+    "candidate": "07d6e05faeefb346d2d08067eb62f9cd767c6320",
+    "finding": "The first matcher required a literal URL without client userinfo. The private trace showed both HTTP 200 compressed-index responses; the corrected matcher compares bounded URL paths and status.",
+    "private_log": ".private/cratectl-manifest-c07uy9_s/conda-trace-index-hosted.log",
+    "sha256": "d84ec001f9fb6fc0f622ce3343060a27316ab28ad08201f8fd157d4bcac68b44"
+  },
+  "limits": [
+    "The macOS fixture used an ignored project-owned initdb wrapper selecting mmap shared memory after this host rejected a System V segment. PostgreSQL 16.16 used a restricted nonowner runtime role and was stopped after the run.",
+    "The successful stock traces proved HTTP 200 responses at native and noarch Zstandard paths for hosted and pinned group channels. The trace probes intentionally requested an absent inert package and exited with an expected solver failure; separate successful stock journeys installed the exact graph.",
+    "Raw traces can contain authenticated URLs and remain owner-only in .private. This public record stores only bounded URL path patterns, response status, counts and hashes.",
+    "Original Linux x64 and ARM64 jobs for this candidate have not run. Proxy members, retained snapshot behavior across unrelated changes, scale and broad readiness remain open."
+  ],
+  "goal_complete": false,
+  "broad_readiness": false
+}

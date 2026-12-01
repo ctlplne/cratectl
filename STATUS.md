@@ -1031,6 +1031,19 @@ production workloads remain open.
 [Original Linux default-client Conda reports](evidence/2026-12-01/github-0e8f7a5-conda-modern-group-native.json)
 [Local Zstandard Conda result](evidence/2026-12-01/conda-559b283-zstd-local.json)
 
+Exact `6f81eb3` strengthened the stock client fixture to require observed
+HTTP 200 responses from the native and `noarch` Zstandard indexes on both
+hosted and pinned group channels. Its clean macOS ARM64 run passed 59 scoped
+checks with stock micromamba 2.9.0, PostgreSQL 16.16 and 44 matched source
+files; the full lint gate passed. Each bounded trace probe intentionally
+requested an absent inert package, while separate successful stock commands
+downloaded and installed the exact dependency graphs. Raw authenticated URLs
+remain private. The first `07d6e05` local replay failed a literal URL matcher
+because micromamba included user information; `6f81eb3` compares the parsed
+owned path and status. Original Linux jobs have not run because the existing
+push guard still holds the `go.mod` change pending a decision.
+[Stock compressed-index trace result](evidence/2026-12-01/conda-6f81eb3-zstd-stock-trace-local.json)
+
 `d25394c` passed the hosted CRAN, Conda and protected console integration
 tests with PostgreSQL 16.16 and the four source gates. On macOS ARM64,
 exact `530472a` passed ten stock R 4.6.2 checks and 19 declarative checks.
