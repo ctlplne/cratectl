@@ -88,10 +88,18 @@ micromamba create --download-only --name cratectl --override-channels \
 Choose the consumer's native subdirectory in `subdir`. A changed native or
 `noarch` catalog invalidates the entire pinned channel, including its old
 archive URLs. Current digest denial removes an entry from metadata and
-refuses its pinned URL. Resolve a new channel after a source change. Local
-stock micromamba qualification currently covers one inert native and noarch
-dependency graph over the authenticated proxy; proxy group members and
-broader origin layouts remain open.
+refuses its pinned URL. Resolve a new channel after a source change.
+
+If the proxy requires review, its index hides each archive until cratectl has
+fetched and inspected its original bytes and an administrator has approved
+that exact digest. A request to the digest-pinned archive URL can populate
+the cache but returns a denial while review is pending. Review both the
+native package and any `noarch` dependencies before asking a stock client to
+solve the graph. A later denial removes the archive from fresh metadata and
+refuses the pinned URL. Local stock micromamba qualification covers inert
+legacy and modern native plus `noarch` graphs, including approval of a modern
+graph, on macOS ARM64 selecting `linux-64` in download-only mode. Proxy group
+members, broader origin layouts and native platform installs remain open.
 
 ## Consume an ordered group
 
