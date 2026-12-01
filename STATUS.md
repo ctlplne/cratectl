@@ -1017,10 +1017,19 @@ checks with PostgreSQL 16.16 on macOS ARM64. Both original `0e8f7a5` Linux
 x64 and ARM64 jobs passed the same 55-check fixture with the override absent,
 PostgreSQL 16.16, and 42 exact source files matched per job. The original
 reports do not record a compressed-index request or response; the fixture
-serves plain JSON indexes. Compressed index endpoints, proxy members,
-retained snapshot compatibility and production workloads remain open.
+served plain JSON indexes for that candidate. Exact `559b283` now serves
+bounded Zstandard indexes for hosted, current, group and pinned channels.
+On macOS ARM64, stock micromamba 2.9.0 passed 57 scoped checks with
+PostgreSQL 16.16 and 44 exact source hashes. Direct bounded decompression
+matched the governed JSON bytes; two real PostgreSQL route tests covered
+authorization, source changes and stale snapshots. The client output did not
+record its index URL. The new `go.mod` dependency selects unresolved strict
+Go checksum-client jobs, so the existing push guard held this commit locally.
+Original Linux qualification, proxy members, unrelated snapshot changes and
+production workloads remain open.
 [Default micromamba result](evidence/2026-12-01/conda-8da8745-default-client-native.json)
 [Original Linux default-client Conda reports](evidence/2026-12-01/github-0e8f7a5-conda-modern-group-native.json)
+[Local Zstandard Conda result](evidence/2026-12-01/conda-559b283-zstd-local.json)
 
 `d25394c` passed the hosted CRAN, Conda and protected console integration
 tests with PostgreSQL 16.16 and the four source gates. On macOS ARM64,
