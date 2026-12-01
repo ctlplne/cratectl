@@ -62,11 +62,13 @@ FILES = (
     'scripts/qualification_contract.py', 'internal/conda/package.go', 'internal/conda/package_test.go',
     'internal/conda/repodata.go', 'internal/conda/repodata_test.go',
     'internal/server/conda.go', 'internal/server/conda_index_test.go', 'internal/server/conda_integration_test.go', 'internal/server/server.go',
+    'internal/server/conda_proxy.go', 'internal/server/conda_proxy_integration_test.go', 'internal/server/resolve.go',
     'internal/store/conda.go', 'internal/store/artifact_read.go', 'internal/store/lifecycle_artifact.go',
-    'internal/store/repository.go', 'internal/store/migrations.go', 'internal/blob/local.go',
+    'internal/store/conda_proxy.go', 'internal/store/conda_proxy_test.go', 'internal/store/native_source.go',
+    'internal/store/retrieval.go', 'internal/store/repository.go', 'internal/store/migrations.go', 'internal/blob/local.go',
 )
 GROUP_FILES = (*FILES, 'scripts/conda_group_fixture.py', 'internal/server/conda_group_integration_test.go',
-               'internal/server/resolve.go', 'internal/store/conda_group.go', 'internal/store/source_configuration.go')
+               'internal/store/conda_group.go', 'internal/store/source_configuration.go')
 MODERN_FILES = (
     'scripts/conda_modern_fixture.py', 'internal/conda/modern.go', 'internal/ziparchive/archive.go',
     'internal/conda/testdata/cratectl-conda-modern-app.conda', 'internal/conda/testdata/cratectl-conda-modern-data.conda',

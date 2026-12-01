@@ -59,6 +59,25 @@ micromamba search --override-channels --channel "$CHANNEL" \
   --ssl-verify /private/path/ca.crt --repodata-ttl 0 PACKAGE
 ```
 
+## Proxy a configured Conda source
+
+Create a `format: conda`, `mode: proxy` repository with one exact
+`settings.upstream` URL and an optional credential reference. The upstream
+base path must be the channel root. cratectl requests each platform's plain
+`repodata.json` from that path, checks a bounded record set and requires both
+SHA-256 and MD5 for every advertised archive. It accepts original `.conda`
+and `.tar.bz2` files up to 64 MiB and rejects upstream `base_url` overrides;
+downloads stay at the configured authority. Origins with missing checksums or
+repodata version 2 are currently rejected rather than treated as clean.
+
+The client-facing index uses a version 2 `base_url` containing the catalog
+digest. An archive fetched through that URL must match the source's size,
+SHA-256 and MD5, pass archive inspection, and still belong to the current
+catalog. A changed catalog invalidates earlier download URLs. Current digest
+denial removes an entry from metadata and refuses its pinned URL. Refresh
+repodata after a source change. Stock-client proxy consumption, proxy group
+members and broader origin layouts still require qualification.
+
 ## Consume an ordered group
 
 Create a repository with `format: conda`, `mode: group` and an ordered

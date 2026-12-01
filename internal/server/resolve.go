@@ -36,6 +36,7 @@ type resolvedArtifact struct {
 	cargo                *cargoRead
 	composerProxy        *composerProxyRead
 	cranProxy            *store.CRANProxyAdmission
+	condaProxy           *store.CondaProxyAdmission
 	condaGroupView       store.CondaSnapshot
 }
 
@@ -110,7 +111,7 @@ func (s *Server) resolve(ctx context.Context, i store.Identity, repo store.Repos
 func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.Repository, p string, force bool) (resolvedArtifact, error) {
 	result := resolvedArtifact{source: repo}
 	nugetCatalog := repo.Format == "nuget" && strings.HasPrefix(p, "nuget-catalog/")
-	needsFreshCatalog := repo.Format == "composer" || repo.Format == "cran"
+	needsFreshCatalog := repo.Format == "composer" || repo.Format == "cran" || repo.Format == "conda"
 	admitGeneration := repo.Format == "oci" || repo.Format == "go" || repo.Format == "cargo" || repo.Format == "nuget" || needsFreshCatalog
 	allowStale := func(entry store.Retrieval) bool {
 		return !nugetCatalog && !needsFreshCatalog && entry.StalePermitted() && (repo.Format != "cargo" || entry.SourceStale > 0)
@@ -365,6 +366,16 @@ func (s *Server) proxyArtifact(ctx context.Context, i store.Identity, repo store
 		}
 		return s.DB.CRANProxyArtifact(ctx, i, repo, p, "", admissions)
 	}
+	if repo.Format == "conda" {
+		if subdir, catalog := strings.CutPrefix(p, "conda-catalog/"); catalog {
+			return s.DB.NativeCatalogArtifact(ctx, i, repo.Name, subdir, "conda", store.CondaProxyCatalogMedia)
+		}
+		plan, _ := ctx.Value(condaProxyContextKey{}).(*store.CondaProxyAdmission)
+		if plan == nil {
+			return store.Artifact{}, store.ErrSourceChanged
+		}
+		return s.DB.CondaProxyArtifact(ctx, i, repo, p, *plan, admissions)
+	}
 	return s.DB.Artifact(ctx, i, repo.Name, p)
 }
 func cachePolicy(h http.Header, repo store.Repository, lease store.Retrieval, status int) (int, int, error) {
@@ -432,6 +443,9 @@ func (s *Server) fillProxy(parent context.Context, i store.Identity, repo store.
 	return e
 }
 func (s *Server) fillProxyOnce(parent context.Context, i store.Identity, repo store.Repository, lease store.Retrieval) error {
+	if repo.Format == "conda" {
+		return s.fillCondaProxy(parent, i, repo, lease)
+	}
 	if repo.Format == "composer" {
 		return s.fillComposerProxy(parent, i, repo, lease)
 	}
@@ -665,6 +679,9 @@ func (s *Server) guardResolved(ctx context.Context, i store.Identity, a resolved
 	}
 	if a.cranProxy != nil {
 		return s.DB.CRANProxyArtifact(ctx, i, a.source, a.artifact.Path, a.cranProxy.CatalogDigest, a.admissions)
+	}
+	if a.condaProxy != nil {
+		return s.DB.CondaProxyArtifact(ctx, i, a.source, a.artifact.Path, *a.condaProxy, a.admissions)
 	}
 	if a.condaGroupView.Digest != "" {
 		group := a.groups[0]

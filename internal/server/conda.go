@@ -30,8 +30,18 @@ func (s *Server) conda(w http.ResponseWriter, r *http.Request, i store.Identity,
 			fail(w, 405, "method_not_allowed", "Read Conda channel metadata with GET or HEAD.")
 			return
 		}
-		index, err := s.DB.CondaRepodata(r.Context(), i, repo.Name, subdir, s.NativeVersionLimit, s.NativeMetadataBytes)
+		var index string
+		var err error
+		if repo.Mode == "proxy" {
+			index, err = s.condaProxyIndex(r, i, repo, subdir)
+		} else {
+			index, err = s.DB.CondaRepodata(r.Context(), i, repo.Name, subdir, s.NativeVersionLimit, s.NativeMetadataBytes)
+		}
 		serveCondaIndex(w, r, name, index, err)
+		return
+	}
+	if repo.Mode == "proxy" {
+		s.serveCondaProxyPackage(w, r, i, repo, request)
 		return
 	}
 	coordinate, ok := conda.ParsePath(request)
