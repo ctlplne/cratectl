@@ -59,6 +59,24 @@ func TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	osxApp, err := os.ReadFile("../conda/testdata/cratectl-conda-osx-arm64-modern-app.conda")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// These inert fixtures contain index, file lists and text payloads only.
+	// Pin both before the stock native client is allowed to link them.
+	if crypt.Digest(osxApp) != "47ba65887ac77745143143d0f9be3f6929cbf649e61764652645251de1b55a2c" ||
+		crypt.Digest(modernData) != "1e64472ef846bce252db25abe81726246adddcfdc90175e778722f33d76f3a40" {
+		t.Fatal("native link fixtures changed without script-free review")
+	}
+	osxAppCoordinate, ok := conda.ParsePath("osx-arm64/cratectl-conda-app-1.4.0-fixture_3.conda")
+	if !ok {
+		t.Fatal("macOS ARM64 app fixture coordinate invalid")
+	}
+	osxAppMetadata, err := conda.Inspect(context.Background(), bytes.NewReader(osxApp), int64(len(osxApp)), osxAppCoordinate)
+	if err != nil {
+		t.Fatal(err)
+	}
 	modernAppCoordinate, ok := conda.ParsePath("linux-64/cratectl-conda-app-1.4.0-fixture_3.conda")
 	if !ok {
 		t.Fatal("modern app fixture coordinate invalid")
@@ -177,6 +195,8 @@ func TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement(t *testing.T) {
 			} else {
 				_, _ = w.Write(indexFor(coordinate, metadata, archive))
 			}
+		case originBase + "osx-arm64/repodata.json":
+			_, _ = w.Write(indexFor(osxAppCoordinate, osxAppMetadata, osxApp))
 		case originBase + native:
 			archiveCalls.Add(1)
 			_, _ = w.Write(archive)
@@ -190,6 +210,8 @@ func TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement(t *testing.T) {
 			_, _ = w.Write(modernApp)
 		case originBase + modernDataCoordinate.Path():
 			_, _ = w.Write(modernData)
+		case originBase + osxAppCoordinate.Path():
+			_, _ = w.Write(osxApp)
 		case tenantOriginBase + "linux-64/repodata.json":
 			_, _ = w.Write(indexFor(coordinate, secondMetadata, second))
 		case tenantOriginBase + "noarch/repodata.json":
@@ -349,6 +371,15 @@ func TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement(t *testing.T) {
 		stockCondaProxySearch(t, client, owner, snapshot.Channel, modernAppCoordinate, crypt.Digest(modernApp),
 			modernAppCoordinate, map[string]string{modernAppCoordinate.FileName(): crypt.Digest(modernApp),
 				modernDataCoordinate.FileName(): crypt.Digest(modernData)}, nativeRequests)
+		if err := json.Unmarshal(get("snapshot.json?subdir=osx-arm64", 200).Body.Bytes(), &snapshot); err != nil {
+			t.Fatal(err)
+		}
+		root := stockCondaProxySearch(t, client, owner, snapshot.Channel, osxAppCoordinate, crypt.Digest(osxApp),
+			osxAppCoordinate, map[string]string{osxAppCoordinate.FileName(): crypt.Digest(osxApp),
+				modernDataCoordinate.FileName(): crypt.Digest(modernData)}, nativeRequests)
+		if runtime.GOOS == "darwin" && runtime.GOARCH == "arm64" {
+			stockCondaProxyLink(t, client, owner, root, snapshot.Channel, osxAppCoordinate)
+		}
 	}
 	mavenRepositories(t, s, admin, store.Repository{Name: reviewRepo, Format: "conda", Mode: "proxy", Access: "restricted",
 		RequireReview: true, Settings: store.RepositorySettings{Upstream: &config,
@@ -554,7 +585,7 @@ WHERE tenant=$1 AND repository=$2 AND actor=$3`, admin.Tenant, repo, readerActor
 // command with an explicitly pinned micromamba binary. A default integration
 // pass makes no stock-client claim.
 func stockCondaProxySearch(t *testing.T, client, token, channel string, coordinate conda.Coordinate, expectedSHA string,
-	app conda.Coordinate, expected map[string]string, requests <-chan string) {
+	app conda.Coordinate, expected map[string]string, requests <-chan string) string {
 	t.Helper()
 	pins := map[string]string{
 		"darwin/arm64": "ec2a072f028e1a7cf20f3e2e74d5a8127cf5a5f27636375b5359811565f4e5be",
@@ -643,5 +674,34 @@ func stockCondaProxySearch(t *testing.T, client, token, channel string, coordina
 		return nil
 	}); err != nil || len(seen) != len(expected) {
 		t.Fatalf("stock micromamba did not cache the exact proxy dependency graph: %v, %d", err, len(seen))
+	}
+	return root
+}
+
+func stockCondaProxyLink(t *testing.T, client, token, root, channel string, app conda.Coordinate) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 80*time.Second)
+	defer cancel()
+	env := []string{"PATH=/usr/bin:/bin", "HOME=" + root, "MAMBA_ROOT_PREFIX=" + root + "/root",
+		"XDG_CONFIG_HOME=" + root + "/config", "XDG_CACHE_HOME=" + root + "/cache", "LC_ALL=C"}
+	linked := exec.CommandContext(ctx, client, "--no-rc", "create", "--prefix", root+"/linked",
+		"--override-channels", "--channel", strings.TrimSuffix(channel, "/"), "--platform", app.Subdir,
+		"--repodata-ttl", "0", "--json", "--yes", app.Name+"="+app.Version)
+	linked.Env, linked.Dir = env, root
+	if output, err := linked.CombinedOutput(); err != nil {
+		message := strings.ReplaceAll(string(output), token, "[redacted]")
+		if len(message) > 1000 {
+			message = message[len(message)-1000:]
+		}
+		t.Fatalf("stock micromamba did not link the inert native proxy graph: %v, %s", err, message)
+	}
+	for path, want := range map[string]string{
+		"cratectl-conda-app.txt":  "Owned per-platform application bytes.\n",
+		"cratectl-conda-data.txt": "Owned selected portable dependency bytes.\n",
+	} {
+		actual, err := os.ReadFile(root + "/linked/share/cratectl/" + path)
+		if err != nil || string(actual) != want {
+			t.Fatal("native proxy graph linked different payload bytes", path, err)
+		}
 	}
 }
