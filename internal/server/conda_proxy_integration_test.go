@@ -131,7 +131,7 @@ func TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement(t *testing.T) {
 		}
 		body, err := json.Marshal(map[string]any{"info": map[string]string{"subdir": c.Subdir},
 			"packages": legacy, "packages.conda": modern,
-			"removed": []string{}, "repodata_version": 1})
+			"removed": []string{}, "repodata_version": 1}, json.Deterministic(true))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -145,8 +145,21 @@ func TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var revised, noarchRevised, modernEnabled, concurrentModern, offlineOrigin atomic.Bool
-	var catalogCalls, archiveCalls, offlineCalls atomic.Int64
+	var revised, noarchRevised, modernEnabled, concurrentModern, offlineOrigin, conditionalRevalidation atomic.Bool
+	var catalogCalls, archiveCalls, offlineCalls, conditionalRequests, notModifiedCalls atomic.Int64
+	writeCatalog := func(w http.ResponseWriter, r *http.Request, body []byte) {
+		tag := `"` + crypt.Digest(body) + `"`
+		w.Header().Set("ETag", tag)
+		if conditionalRevalidation.Load() && r.Header.Get("If-None-Match") != "" {
+			conditionalRequests.Add(1)
+		}
+		if conditionalRevalidation.Load() && r.Header.Get("If-None-Match") == tag {
+			notModifiedCalls.Add(1)
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+		_, _ = w.Write(body)
+	}
 	nativeRequests := make(chan string, 64)
 	listener, err := testnet.ListenOwned()
 	if err != nil {
@@ -182,18 +195,18 @@ func TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement(t *testing.T) {
 		switch r.URL.Path {
 		case originBase + "noarch/repodata.json":
 			if modernEnabled.Load() {
-				_, _ = w.Write(indexFor(modernDataCoordinate, modernDataMetadata, modernData))
+				writeCatalog(w, r, indexFor(modernDataCoordinate, modernDataMetadata, modernData))
 			} else if noarchRevised.Load() {
-				_, _ = w.Write([]byte(`{"info":{"subdir":"noarch"},"packages":{},"packages.conda":{},"removed":[],"repodata_version":1}`))
+				writeCatalog(w, r, []byte(`{"info":{"subdir":"noarch"},"packages":{},"packages.conda":{},"removed":[],"repodata_version":1}`))
 			} else {
-				_, _ = w.Write(indexFor(noarchCoordinate, noarchMetadata, noarchArchive))
+				writeCatalog(w, r, indexFor(noarchCoordinate, noarchMetadata, noarchArchive))
 			}
 		case originBase + "linux-64/repodata.json":
 			catalogCalls.Add(1)
 			if modernEnabled.Load() {
-				_, _ = w.Write(indexFor(modernAppCoordinate, modernAppMetadata, modernApp))
+				writeCatalog(w, r, indexFor(modernAppCoordinate, modernAppMetadata, modernApp))
 			} else {
-				_, _ = w.Write(indexFor(coordinate, metadata, archive))
+				writeCatalog(w, r, indexFor(coordinate, metadata, archive))
 			}
 		case originBase + "osx-arm64/repodata.json":
 			_, _ = w.Write(indexFor(osxAppCoordinate, osxAppMetadata, osxApp))
@@ -612,6 +625,32 @@ WHERE repository=$1 AND path=ANY($2::text[]) AND state='ready'`, repo, paths)
 	}
 	if offlineCalls.Load() < 2 {
 		t.Fatal("expired Conda catalogs did not attempt upstream revalidation", offlineCalls.Load())
+	}
+	offlineOrigin.Store(false)
+	conditionalRevalidation.Store(true)
+	var recovered struct {
+		Channel string `json:"channel"`
+	}
+	if err := json.Unmarshal(get("snapshot.json?subdir=linux-64", 200, "Cache-Control", "no-cache").Body.Bytes(), &recovered); err != nil ||
+		recovered.Channel != offlineSnapshot.Channel || notModifiedCalls.Load() != 2 {
+		t.Fatal("unchanged upstream catalogs did not restore the original pinned channel through conditional revalidation", err,
+			"conditional requests", conditionalRequests.Load(), "not modified", notModifiedCalls.Load(),
+			"same channel", recovered.Channel == offlineSnapshot.Channel)
+	}
+	for _, subdir := range []string{"linux-64", "noarch"} {
+		state, err := s.DB.Retrieval(context.Background(), admin, repo, store.CondaProxyCatalogPath(subdir))
+		if err != nil || state.State != "ready" || state.LastStatus != http.StatusNotModified || !state.Fresh() {
+			t.Fatal("conditional revalidation did not restore fresh catalog authority", subdir, state.State, state.LastStatus, err)
+		}
+	}
+	if !bytes.Equal(get(modernPinned, 200).Body.Bytes(), modernApp) ||
+		!bytes.Equal(get("snapshots/"+offlineSnapshot.NoarchSHA256+"/"+modernDataCoordinate.Path(), 200).Body.Bytes(), modernData) {
+		t.Fatal("conditional revalidation changed cached original archive bytes")
+	}
+	if client := os.Getenv("CRATECTL_CONDA_MICROMAMBA"); client != "" {
+		stockCondaProxySearch(t, client, owner, recovered.Channel, modernAppCoordinate, crypt.Digest(modernApp),
+			modernAppCoordinate, map[string]string{modernAppCoordinate.FileName(): crypt.Digest(modernApp),
+				modernDataCoordinate.FileName(): crypt.Digest(modernData)}, nativeRequests)
 	}
 }
 

@@ -96,6 +96,9 @@ revalidation and returns `502 upstream_unavailable` if the source is down.
 It also refuses old pinned archive URLs. A configured `stale_seconds` window
 does not authorize an expired Conda solver graph. Inspect the repository's
 retrieval state, restore the configured upstream, and resolve a new channel.
+If the origin confirms both catalogs unchanged with conditional `304`
+responses, the original catalog digests and pinned channel remain valid. If
+either catalog changes, use the new channel returned by `snapshot.json`.
 
 If the proxy requires review, its index hides each archive until cratectl has
 fetched and inspected its original bytes and an administrator has approved
