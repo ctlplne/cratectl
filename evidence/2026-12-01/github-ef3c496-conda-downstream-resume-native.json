@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "candidate": "ef3c49623d762030cb632bdb379d0b0aeff80351",
+  "workflow_run": "https://github.com/ctlplne/cratectl/actions/runs/46696137699",
+  "status": "completed",
+  "conclusion": "success",
+  "client": "digest-pinned stock micromamba 2.9.0",
+  "jobs": [
+    {
+      "architecture": "linux/amd64",
+      "job_id": 142816544958,
+      "conclusion": "success",
+      "named_steps": [
+        "Prepare isolated PostgreSQL and the clean candidate",
+        "Prepare digest-pinned stock micromamba",
+        "Stock Conda proxy graph with real PostgreSQL",
+        "Race-check the stock Conda proxy graph"
+      ]
+    },
+    {
+      "architecture": "linux/arm64",
+      "job_id": 142816545338,
+      "conclusion": "success",
+      "named_steps": [
+        "Prepare isolated PostgreSQL and the clean candidate",
+        "Prepare digest-pinned stock micromamba",
+        "Stock Conda proxy graph with real PostgreSQL",
+        "Race-check the stock Conda proxy graph"
+      ]
+    }
+  ],
+  "source_sha256": {
+    "internal/server/conda_proxy_interruption_integration_test.go": "1795cfcff21daeb3ef504fb7bdf28b600cc5d06666d15331a14076a20a6e8ccb",
+    "docs/operator/conda.md": "c10e73affff91acb82ac0e8f970965fa97d50734c3670ab49881c40fc5f50846",
+    ".github/workflows/conda-proxy.yml": "308142fec6473c7247dab373dbe9bd1c4a7a4022c0a3415a9a080a65661240d9",
+    "scripts/ci/bootstrap_linux.sh": "74037a13da2e7dfe30c074bddb2740ecdc1cd05b225eebadd2bf1317e8bd7fc1"
+  },
+  "scope": "Original Linux x64 and ARM64 jobs passed normal and race real-PostgreSQL Conda proxy tests selected by the committed workflow. The selected interruption test source closes a real downstream HTTP response after half of a fully verified cached archive, then joins it with an authenticated HTTP 206 suffix from the same pinned URL; stock micromamba downloads the archive separately.",
+  "limits": [
+    "This checkpoint uses workflow job and named-step metadata. No structured report or independent raw-log comparison was available; exact branch assertions are inferred from the committed test, workflow selector and passing named steps.",
+    "The stock client download is separate from the canceled downstream transfer. Micromamba itself resuming a canceled download, daemon crash mid-fill, proxy group members, larger graphs and broad GOAL.md readiness remain open."
+  ]
+}

@@ -114,9 +114,12 @@ named-step metadata without independent raw-log comparison.
 half of the verified cached archive, closed the connection, then resumed
 from that offset with an authenticated `206` request. The joined bytes matched
 the original checksum and caused no new origin archive fetch. Stock micromamba
-downloaded the archive separately; its own interrupted-download resume and
-native Linux replay remain unverified.
+downloaded the archive separately; its own interrupted-download resume
+remains unverified. Both original `ef3c496` Linux x64 and ARM64 normal/race
+jobs passed the same source. This native observation uses job and named-step
+metadata without independent raw-log comparison.
 [Downstream cancellation checkpoint](evidence/2026-12-01/conda-aa6174e-downstream-resume-local.json)
+[Native downstream cancellation checkpoint](evidence/2026-12-01/github-ef3c496-conda-downstream-resume-native.json)
 
 ## Latest whole accepted source
 
