@@ -1,0 +1,45 @@
+{
+  "candidate": "b2677271535653814d87f0e02e704450d44dcf97",
+  "observed_on": "2026-12-02",
+  "result": "both original Linux jobs passed normal and race phases",
+  "workflow": "Conda proxy stock clients",
+  "run_id": 46716770447,
+  "run_url": "https://github.com/ctlplne/cratectl/actions/runs/46716770447",
+  "run_conclusion": "success",
+  "verification": "python3 scripts/ci/conda_proxy_evidence.py verify REPORT accepted each downloaded bounded report against the exact candidate and its ten source hashes",
+  "jobs": [
+    {
+      "architecture": "amd64",
+      "job_id": 142890880251,
+      "conclusion": "success",
+      "artifact_id": 15524454645,
+      "artifact_digest": "sha256:483b202d5f96dd294d09c97a179bbb40d562ab3bb5e322fdb42d585d7e21f8a2",
+      "report": "evidence/2026-12-02/github-b267727/ci-summary-conda-proxy-amd64.json",
+      "report_sha256": "179dff81ed1c67e5ac3c0376abe23bce1f9c5a258c41014c155065d3654cd286"
+    },
+    {
+      "architecture": "arm64",
+      "job_id": 142890879814,
+      "conclusion": "success",
+      "artifact_id": 15525131214,
+      "artifact_digest": "sha256:1feada96d66cccb8a76385f91665ae5707477e6a3352da858e6a966f2fc6cdbc",
+      "report": "evidence/2026-12-02/github-b267727/ci-summary-conda-proxy-arm64.json",
+      "report_sha256": "d0ba171453285808c1e772ffda3bb9df539a5e9b1c15229221f72d0c3b2dc378"
+    }
+  ],
+  "exact_tests_per_job_and_phase": [
+    "TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement",
+    "TestCondaProxyInterruptedArchiveDoesNotPublishPartialBytes"
+  ],
+  "postgres_version_num": 160016,
+  "stock_client": "digest-pinned micromamba 2.9.0",
+  "source_dirty": false,
+  "raw_go_output_downloaded": false,
+  "limits": [
+    "The bounded reports prove named test verdicts, source and clean daemon identity; they do not independently replay raw Go output.",
+    "The new regression checks mismatched noarch catalog rejection by the final archive admission transaction. It does not force an actual concurrent catalog rewrite during byte streaming.",
+    "Stock-client interrupted-download resume, proxy members in groups, larger graphs and broad release qualification remain open."
+  ],
+  "goal_complete": false,
+  "broad_readiness": false
+}

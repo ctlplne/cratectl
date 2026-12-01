@@ -1,0 +1,48 @@
+{
+  "candidate": "b2677271535653814d87f0e02e704450d44dcf97",
+  "observed_on": "2026-12-02",
+  "host": "Darwin arm64",
+  "result": "local focused verification passed; native Linux pending",
+  "change": "The final post-hash Conda proxy archive admission now checks both pinned platform catalogs, source revision, archive retrieval generation, review decision, exact catalog binding, and inspected archive metadata in one PostgreSQL read transaction.",
+  "runtime": {
+    "postgresql": "project-owned isolated PostgreSQL 16.16 on 127.0.0.1:35432",
+    "stock_client": "micromamba 2.9.0",
+    "test": "TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement"
+  },
+  "passes": [
+    {
+      "gate": "make build",
+      "result": "pass"
+    },
+    {
+      "gate": "make lint",
+      "result": "pass",
+      "raw_log": ".private/cratectl-conda-atomic-channel-lint.log"
+    },
+    {
+      "gate": "focused real PostgreSQL and stock micromamba integration",
+      "result": "pass",
+      "raw_log": ".private/cratectl-conda-proxy-pg-fbwtmcfb/integration.log",
+      "raw_sha256": "0153f0b994584eb0709435f5664e54bd7dbe4ba17ad93bf23b5ebd055a11c103",
+      "raw_bytes": 428,
+      "daemon_restarts": 2
+    },
+    {
+      "gate": "focused real PostgreSQL and stock micromamba integration under Go race detector",
+      "result": "pass",
+      "raw_log": ".private/cratectl-conda-proxy-pg-tcx4f4jm/integration.log",
+      "raw_sha256": "676fa3c272ca4885f4bcea64024878743a2097e8af12272da4dd0b3b1b423623",
+      "raw_bytes": 428,
+      "daemon_restarts": 2
+    }
+  ],
+  "regression": "A fresh unchanged cached archive passes joint admission; changing only the pinned noarch catalog digest fails with ErrCondaSnapshotChanged.",
+  "attempts_not_counted_as_passes": [
+    "Two local race replays without the pinned stock client environment returned 502 for a previously cached noarch archive before the new regression assertion, after its short catalog freshness window expired. Their private logs are retained under .private/cratectl-conda-proxy-pg-0co4u0yw and .private/cratectl-conda-proxy-pg-vkroj6at."
+  ],
+  "limits": [
+    "This is one focused Conda proxy test. It does not qualify all formats or broad release readiness.",
+    "Proxy members in Conda groups, a stock micromamba resumed canceled downstream transfer, daemon crash during an archive fill, and larger dependency graphs remain open.",
+    "The final guard is atomic within one PostgreSQL snapshot; this test does not force a concurrent catalog mutation at the instant of byte serving."
+  ]
+}

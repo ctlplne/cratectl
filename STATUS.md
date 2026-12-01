@@ -130,6 +130,18 @@ stock micromamba transfer resume, proxy group members and larger graphs remain
 open.
 [Structured native Conda proxy reports](evidence/2026-12-01/github-88dd4ce-conda-proxy-structured-native.json)
 
+`b267727` moved the final pinned Conda proxy channel and archive check into
+one PostgreSQL read transaction. A cached archive still passes with both
+current catalogs; a mismatched `noarch` catalog digest is rejected. The full
+local macOS ARM64 stock micromamba 2.9.0 integration passed normally and under
+the race detector with PostgreSQL 16.16. Both original Linux x64 and ARM64
+jobs passed the two selected tests in normal and race phases. Each bounded
+native report independently matched the exact candidate and ten source hashes;
+raw Go output stayed on the runners. Proxy group members, native client
+interrupted-download resume and broader workloads remain open.
+[Local atomic channel checkpoint](evidence/2026-12-02/conda-b267727-atomic-channel-local.json)
+[Native atomic channel checkpoint](evidence/2026-12-02/github-b267727-conda-atomic-channel-native.json)
+
 ## Latest whole accepted source
 
 `fc54a58` passed all 35 original jobs across ten workflows. The unchanged
