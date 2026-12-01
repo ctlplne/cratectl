@@ -112,7 +112,7 @@ def evaluate_conda(work, installation, authority, call, api, restart, sha, execu
         target.mkdir(mode=0o700)
         return {'PATH': '/usr/bin:/bin', 'HOME': str(target), 'MAMBA_ROOT_PREFIX': str(target / 'root'),
                 'XDG_CONFIG_HOME': str(target / 'config'), 'XDG_CACHE_HOME': str(target / 'cache'),
-                'LC_ALL': 'C', 'MAMBA_REPODATA_USE_ZST': 'false'}
+                'LC_ALL': 'C'}
 
     env = isolated_environment(root / 'version')
     runtime = call('conda-client-version', executable, '--no-rc', '--version', cwd=root, environment=env)[1].strip()
