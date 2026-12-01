@@ -81,7 +81,10 @@ and current digest review before sending bytes. Refresh the channel snapshot
 or repodata and resolve again when the registry returns `conda_snapshot_changed`.
 
 The hosted and grouped channels serve both archive formats and plain JSON
-indexes. Proxy members and compressed indexes remain open.
+or Zstandard-compressed `.zst` indexes for `repodata.json` and
+`current_repodata.json`. The compressed indexes carry the same governed
+records and snapshot binding as their JSON counterparts. Proxy members
+remain open.
 
 [Conda package specification](https://docs.conda.io/projects/conda/en/stable/user-guide/concepts/pkg-specs.html)
 [Conda repodata version 2](https://conda.org/learn/ceps/cep-0015/)
