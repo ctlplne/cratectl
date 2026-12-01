@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "candidate": "8d5a56863f5ab54ee56815fe40c349adb3f1b4dc",
+  "workflow_run": "https://github.com/ctlplne/cratectl/actions/runs/46689934729",
+  "status": "completed",
+  "conclusion": "success",
+  "client": "digest-pinned stock micromamba 2.9.0",
+  "jobs": [
+    {
+      "architecture": "linux/amd64",
+      "job_id": 142794208986,
+      "conclusion": "success",
+      "named_steps": [
+        "Prepare isolated PostgreSQL and the clean candidate",
+        "Prepare digest-pinned stock micromamba",
+        "Stock Conda proxy graph with real PostgreSQL",
+        "Race-check the stock Conda proxy graph"
+      ]
+    },
+    {
+      "architecture": "linux/arm64",
+      "job_id": 142794209594,
+      "conclusion": "success",
+      "named_steps": [
+        "Prepare isolated PostgreSQL and the clean candidate",
+        "Prepare digest-pinned stock micromamba",
+        "Stock Conda proxy graph with real PostgreSQL",
+        "Race-check the stock Conda proxy graph"
+      ]
+    }
+  ],
+  "source_sha256": {
+    "internal/server/conda_proxy_interruption_integration_test.go": "556a4e62495208663b6f82e45704fa84bf2b1345a1dc68893d8f4cb5a3c981ff",
+    ".github/workflows/conda-proxy.yml": "308142fec6473c7247dab373dbe9bd1c4a7a4022c0a3415a9a080a65661240d9",
+    "scripts/ci/bootstrap_linux.sh": "74037a13da2e7dfe30c074bddb2740ecdc1cd05b225eebadd2bf1317e8bd7fc1"
+  },
+  "scope": "Original Linux x64 and ARM64 jobs passed normal and race real-PostgreSQL Conda proxy tests selected by the committed workflow. The selected interrupted-archive test source includes two adjacent authenticated HTTP 206 range reads after a canceled upstream fill and complete forced retry, exact archive reconstruction, and no additional origin archive call.",
+  "limits": [
+    "This checkpoint uses workflow job and named-step metadata. No structured report or independent raw-log comparison was available; exact branch assertions are inferred from the committed test, workflow selector and passing named steps.",
+    "The stock micromamba download is separate from in-process HTTP Range requests. Native-client resume after a canceled downstream transfer, daemon crash mid-fill, proxy group members, larger graphs and broad GOAL.md readiness remain open."
+  ]
+}
