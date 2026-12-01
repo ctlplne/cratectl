@@ -986,6 +986,14 @@ kept a lower collision hidden, and made the new solve fail. Both original
 Linux architectures now include this profile and remain to be qualified.
 [Exact modern Conda group result](evidence/2026-12-01/conda-7c51914-modern-group-native.json)
 
+Both original `0835d8f` Linux jobs passed the 55-check modern Conda group
+profile with stock micromamba 2.9.0 and PostgreSQL 16.16. Each report
+matched 42 exact source files. The x64 client selected `linux-64`; the
+ARM64 client selected `linux-aarch64`. Both used the approved portable
+dependency, linked the two original modern archives after restart, and
+refused the graph after current denial of its owner.
+[Original Linux modern Conda group reports](evidence/2026-12-01/github-0835d8f-conda-modern-group-native.json)
+
 `d25394c` passed the hosted CRAN, Conda and protected console integration
 tests with PostgreSQL 16.16 and the four source gates. On macOS ARM64,
 exact `530472a` passed ten stock R 4.6.2 checks and 19 declarative checks.
