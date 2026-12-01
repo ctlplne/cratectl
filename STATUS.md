@@ -109,6 +109,15 @@ named-step metadata without independent raw-log comparison.
 [Range reconstruction checkpoint](evidence/2026-12-01/conda-a9cca83-range-resume-local.json)
 [Native range reconstruction checkpoint](evidence/2026-12-01/github-8d5a568-conda-range-native.json)
 
+`aa6174e` passed local macOS ARM64 normal/race tests with isolated PostgreSQL
+16.16 and stock micromamba 2.9.0. A real downstream HTTP client received
+half of the verified cached archive, closed the connection, then resumed
+from that offset with an authenticated `206` request. The joined bytes matched
+the original checksum and caused no new origin archive fetch. Stock micromamba
+downloaded the archive separately; its own interrupted-download resume and
+native Linux replay remain unverified.
+[Downstream cancellation checkpoint](evidence/2026-12-01/conda-aa6174e-downstream-resume-local.json)
+
 ## Latest whole accepted source
 
 `fc54a58` passed all 35 original jobs across ten workflows. The unchanged
