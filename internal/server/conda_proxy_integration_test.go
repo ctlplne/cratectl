@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -117,7 +118,7 @@ func TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var revised, noarchRevised, modernEnabled, offlineOrigin atomic.Bool
+	var revised, noarchRevised, modernEnabled, concurrentModern, offlineOrigin atomic.Bool
 	var catalogCalls, archiveCalls, offlineCalls atomic.Int64
 	nativeRequests := make(chan string, 64)
 	listener, err := testnet.ListenOwned()
@@ -170,6 +171,9 @@ func TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement(t *testing.T) {
 			_, _ = w.Write(noarchArchive)
 		case originBase + modernAppCoordinate.Path():
 			archiveCalls.Add(1)
+			if concurrentModern.Load() {
+				time.Sleep(80 * time.Millisecond)
+			}
 			_, _ = w.Write(modernApp)
 		case originBase + modernDataCoordinate.Path():
 			_, _ = w.Write(modernData)
@@ -279,6 +283,36 @@ func TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement(t *testing.T) {
 		t.Fatal("modern proxy index omitted the exact original app", err)
 	}
 	modernPinned := strings.TrimPrefix(modernIndex.Info.BaseURL, s.PublicURL+route) + modernAppCoordinate.FileName()
+	beforeModern := archiveCalls.Load()
+	concurrentModern.Store(true)
+	const readers = 8
+	start := make(chan struct{})
+	responses := make(chan *httptest.ResponseRecorder, readers)
+	var waiting sync.WaitGroup
+	for range readers {
+		waiting.Add(1)
+		go func() {
+			defer waiting.Done()
+			<-start
+			r := httptest.NewRequest(http.MethodGet, route+modernPinned, nil)
+			r.Header.Set("Authorization", "Bearer "+owner)
+			w := httptest.NewRecorder()
+			s.ServeHTTP(w, r)
+			responses <- w
+		}()
+	}
+	close(start)
+	waiting.Wait()
+	close(responses)
+	for w := range responses {
+		if w.Code != 200 || !bytes.Equal(w.Body.Bytes(), modernApp) {
+			t.Fatalf("concurrent proxy reader got %d or changed original bytes: %.200s", w.Code, w.Body.String())
+		}
+	}
+	concurrentModern.Store(false)
+	if archiveCalls.Load() != beforeModern+1 {
+		t.Fatalf("concurrent readers fetched the modern archive %d times", archiveCalls.Load()-beforeModern)
+	}
 	if w := get(modernPinned, 200); !bytes.Equal(w.Body.Bytes(), modernApp) ||
 		w.Header().Get("Content-Type") != conda.ModernMedia {
 		t.Fatal("modern proxy did not serve the exact archive and media type")
