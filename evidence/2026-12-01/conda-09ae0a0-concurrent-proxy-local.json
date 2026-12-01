@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "candidate": "09ae0a0c6b4a671edb125b3e1bac753b7d75f51e",
+  "platform": "macOS ARM64",
+  "postgres": "PostgreSQL 16.16",
+  "client": "stock micromamba 2.9.0",
+  "client_sha256": "ec2a072f028e1a7cf20f3e2e74d5a8127cf5a5f27636375b5359811565f4e5be",
+  "scope": "Eight concurrent authenticated readers of one uncached modern .conda archive through the Conda proxy",
+  "checks": {
+    "make_build": "passed",
+    "make_lint": "passed with owned loopback ports",
+    "real_postgresql_stock_client_normal": "passed",
+    "real_postgresql_stock_client_race": "passed",
+    "concurrent_archive_reads": "all eight readers returned HTTP 200 and the exact original modern archive bytes",
+    "origin_fetches": "one origin archive fetch served all eight readers",
+    "continuing_stock_client": "the same regression continued to pass legacy, modern, review and offline fresh-cache stock-client cases"
+  },
+  "source_sha256": {
+    "internal/server/conda_proxy_integration_test.go": "fdba144b97e80cd2a073a7facf1d7b2a605f13a4532a0ae1116cfe0886b3c853",
+    "internal/server/conda_proxy.go": "1a11f2e809dd8c027020a4e12a67f79ca356a34defd27ae33e36fbad84b88d46",
+    "internal/store/conda_proxy.go": "90237d3d9e560147f7c1c72e03af7372ee6ae5c0c7a2c900d54b44c65d0269cf"
+  },
+  "limits": [
+    "The eight-reader fixture used one archive and an 80-millisecond origin delay. Larger workloads, cancellation, interrupted transfers and saturation remain open.",
+    "Stock micromamba did not issue the eight concurrent requests; direct authenticated HTTP readers did. Stock client search/download ran separately in the same passing test.",
+    "The macOS ARM64 stock client selected linux-64 packages and used download-only; native linking and package scripts were not exercised.",
+    "One configured loopback origin and one inert modern graph were covered. Tenant isolation, source grant revocation, lifecycle and proxy group members remain open.",
+    "Native Linux execution of this later candidate is pending push and CI; broad GOAL.md readiness remains false."
+  ]
+}
