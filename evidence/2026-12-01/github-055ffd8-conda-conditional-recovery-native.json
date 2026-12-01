@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "candidate": "055ffd8380d9a28a68acb73c5c3f56b4e98a3f1b",
+  "workflow_run": "https://github.com/ctlplne/cratectl/actions/runs/46677975229",
+  "status": "completed",
+  "conclusion": "success",
+  "client": "digest-pinned stock micromamba 2.9.0",
+  "jobs": [
+    {
+      "architecture": "linux/amd64",
+      "job_id": 142751035840,
+      "conclusion": "success",
+      "named_steps": [
+        "Prepare isolated PostgreSQL and the clean candidate",
+        "Prepare digest-pinned stock micromamba",
+        "Stock Conda proxy graph with real PostgreSQL",
+        "Race-check the stock Conda proxy graph"
+      ]
+    },
+    {
+      "architecture": "linux/arm64",
+      "job_id": 142751035364,
+      "conclusion": "success",
+      "named_steps": [
+        "Prepare isolated PostgreSQL and the clean candidate",
+        "Prepare digest-pinned stock micromamba",
+        "Stock Conda proxy graph with real PostgreSQL",
+        "Race-check the stock Conda proxy graph"
+      ]
+    }
+  ],
+  "source_sha256": {
+    "internal/server/conda_proxy_integration_test.go": "61a5453f14467c7de16809f3d08745684138036ec96fc8f6990bde7088a8cab7",
+    ".github/workflows/conda-proxy.yml": "a0e156f4e8097e453310ed97b97c7c491698fcece693ff14ba1eee7b78436d41"
+  },
+  "scope": "Original native Linux x64 and ARM64 jobs passed normal and race stock-client proxy tests including fail-closed expired catalogs and conditional 304 recovery of the same pinned graph.",
+  "limits": [
+    "This checkpoint uses workflow job and named-step metadata. No structured report or independent raw-log comparison was available; exact branch assertions are inferred from the committed test and passing named steps.",
+    "The later changed-catalog and full service process restart source was not part of this run. Broad GOAL.md readiness remains false."
+  ]
+}

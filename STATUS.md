@@ -59,17 +59,27 @@ metadata passed; independent raw-log comparison was not available.
 after that expiry. The configured origin returned `304` for both unchanged
 catalogs; PostgreSQL restored fresh retrieval authority, kept the same pinned
 channel, and stock micromamba downloaded the exact original graph again.
-Native Linux jobs for this later source, changed-catalog recovery and a full
-service process restart remain open.
+Both original `055ffd8` Linux x64 and ARM64 stock-client normal/race jobs
+passed this conditional recovery source. Workflow job and named-step metadata
+was available; no independent raw-log comparison was performed. Changed-
+catalog Linux replay and broader service-restart fault coverage remain open.
 [Conditional recovery checkpoint](evidence/2026-12-01/conda-ba477cb-conditional-recovery-local.json)
+[Native conditional recovery checkpoint](evidence/2026-12-01/github-055ffd8-conda-conditional-recovery-native.json)
 
 `e3db6bf` passed local macOS ARM64 stock-client normal/race tests for a
 changed upstream after that recovery. Both catalog digests moved to a new
 pinned channel; old native and `noarch` channel URLs failed, and fresh stock
-micromamba downloaded only the exact replacement graph. Linux replay, a full
-service process restart, interrupted transfer, lifecycle and proxy group
-members remain open.
+micromamba downloaded only the exact replacement graph. Linux replay,
+interrupted transfer, lifecycle and proxy group members remain open.
 [Changed catalog checkpoint](evidence/2026-12-01/conda-e3db6bf-changed-catalog-local.json)
+
+`c3af8ae` passed local macOS ARM64 normal/race tests with isolated PostgreSQL
+16.16 and stock micromamba 2.9.0. Two sequential full `cratectld serve`
+processes used the same runtime PostgreSQL and durable blobs with the origin
+closed. Each returned the unchanged pinned channel and served the exact
+replacement native and `noarch` archives to a fresh client. Linux jobs for
+this source and broader restart/fault cases remain open.
+[Full daemon restart checkpoint](evidence/2026-12-01/conda-c3af8ae-daemon-restart-local.json)
 
 ## Latest whole accepted source
 

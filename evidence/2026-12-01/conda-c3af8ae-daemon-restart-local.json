@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "candidate": "c3af8ae5e0234b32d7fa2adb1063ba2f7aebee8f",
+  "platform": "macOS ARM64",
+  "postgres": "isolated project-owned PostgreSQL 16.16",
+  "client": "digest-pinned stock micromamba 2.9.0",
+  "client_sha256": "ec2a072f028e1a7cf20f3e2e74d5a8127cf5a5f27636375b5359811565f4e5be",
+  "scope": "Cached changed-catalog Conda graph after full service process replacement with an unavailable origin",
+  "checks": {
+    "make_build": "passed",
+    "make_lint": "passed with owned loopback fixture access",
+    "real_postgresql_stock_client_normal": "passed",
+    "real_postgresql_stock_client_race": "passed",
+    "restart": "the origin released owned port 38443; two sequential cratectld serve processes used only the runtime nonsuperuser PostgreSQL DSN and the same durable blob directory; the first process was killed before the second started",
+    "pinned_graph": "each process reported the unchanged pinned channel, and a fresh authenticated stock micromamba client searched and downloaded the exact replacement native and noarch fixture archives; both cached SHA-256 values matched",
+    "origin": "the origin was closed throughout both daemon replays, so successful graph consumption used previously committed PostgreSQL and blob state"
+  },
+  "source_sha256": {
+    "internal/server/conda_proxy_integration_test.go": "88fac64a5f57ddbca9c7de32db0590331da4f9380412929b8491e38e786ffe35",
+    ".github/workflows/conda-proxy.yml": "15511aaf281a5229a83e03b5f873bf2543c8f1eaa8cfc5a1576f18df309db77c",
+    "internal/server/conda_proxy.go": "1a11f2e809dd8c027020a4e12a67f79ca356a34defd27ae33e36fbad84b88d46",
+    "internal/server/resolve.go": "23613b6e0d2f1a5a626c0b9630003ee38005aceaf59c16a57525d5f48ada6903",
+    "internal/store/conda_proxy.go": "90237d3d9e560147f7c1c72e03af7372ee6ae5c0c7a2c900d54b44c65d0269cf"
+  },
+  "limits": [
+    "This is one local macOS ARM64 host with a controlled loopback origin and a two archive legacy replacement graph. GitHub Linux jobs for this source have not run.",
+    "The daemon used an explicit development loopback HTTP mode. TLS deployment, multi-node storage, crash during an active transfer, scheduled retention and broader dependency graphs remain open.",
+    "Stock micromamba selected linux-64 in download-only mode; no native Linux package link or production origin was qualified. Broad GOAL.md readiness remains false."
+  ]
+}

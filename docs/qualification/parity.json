@@ -2504,7 +2504,7 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": "Bounded Python name and summary search through pip’s read-only XML-RPC operation for hosted, cached proxy and ordered groups, with current archive evidence, grants, digest review, source order, lifecycle and yanks.",
+      "implementation": "Bounded Python name and summary search through pip\u2019s read-only XML-RPC operation for hosted, cached proxy and ordered groups, with current archive evidence, grants, digest review, source order, lifecycle and yanks.",
       "surfaces": {
         "api": "/pypi/{repository}/search",
         "cli": "pip search --index",
@@ -9238,7 +9238,7 @@
         "delete/restore"
       ],
       "state": "implementing",
-      "candidate": "e3db6bf583b22f5548b119ec4206ae677ba902b1",
+      "candidate": "c3af8ae5e0234b32d7fa2adb1063ba2f7aebee8f",
       "evidence": [
         "evidence/2026-12-01/conda-752256e-proxy-local.json",
         "evidence/2026-12-01/conda-0e892ed-stock-proxy-local.json",
@@ -9256,10 +9256,12 @@
         "evidence/2026-12-01/conda-ccd6016-expired-catalog-local.json",
         "evidence/2026-12-01/github-9872614-conda-expired-catalog-native.json",
         "evidence/2026-12-01/conda-ba477cb-conditional-recovery-local.json",
-        "evidence/2026-12-01/conda-e3db6bf-changed-catalog-local.json"
+        "evidence/2026-12-01/conda-e3db6bf-changed-catalog-local.json",
+        "evidence/2026-12-01/github-055ffd8-conda-conditional-recovery-native.json",
+        "evidence/2026-12-01/conda-c3af8ae-daemon-restart-local.json"
       ],
-      "limits": "The edf65b2, 92e2c78, 28341ed and 9872614 original Linux x64/ARM64 stock micromamba normal/race jobs passed legacy/modern exact archives, basic review, current denial, catalog replacement, fresh offline Server-instance replay, eight concurrent readers, two-tenant source/byte isolation, cached reader-grant revocation, cross-platform osx-arm64 download and fail-closed expired-catalog outage. Job metadata is retained without independent raw-log comparison; Linux did not link a native macOS application. Local macOS ARM64 PostgreSQL normal/race stock-client tests linked an inert osx-arm64 modern app plus noarch dependency with exact installed payloads. The later ba477cb local tests restored the original pinned graph through conditional 304 revalidation; e3db6bf local tests changed both catalogs, fenced old channel URLs and downloaded exact replacement archives through a new channel. Linux jobs for ba477cb and e3db6bf have not run. Full service process restart, broader origin cache behavior, operator grant/review workflow, interrupted transfer, broader concurrency, lifecycle, additional native installs and proxy group members remain open.",
-      "next_action": "Run conditional and changed-catalog recovery on Linux hosts, then qualify native ARM64 package linking, full service process restart, broader origin cache behavior, operator grant/review workflow, interrupted transfer, larger concurrency, lifecycle and proxy group members."
+      "limits": "The edf65b2, 92e2c78, 28341ed and 9872614 original Linux x64/ARM64 stock micromamba normal/race jobs passed earlier proxy, tenant, reader-grant, cross-platform download and fail-closed expiry cases. Original 055ffd8 Linux x64/ARM64 jobs passed the conditional 304 recovery source normally and under race. These native observations use job and named-step metadata without independent raw-log comparison; Linux did not link a native macOS application. Local macOS ARM64 PostgreSQL normal/race tests linked an inert osx-arm64 modern app and noarch dependency, changed both upstream catalogs, fenced old channel URLs and downloaded exact replacement archives. Exact c3af8ae local normal/race tests started two sequential full cratectld processes against the same nonsuperuser PostgreSQL and durable blobs while the origin was offline; fresh stock clients consumed the exact pinned replacement graph after each start. Linux jobs for e3db6bf and c3af8ae have not run. Broader origin cache behavior, operator grant/review workflow, interrupted transfer, broader concurrency, lifecycle, additional native installs and proxy group members remain open.",
+      "next_action": "Run changed-catalog and full daemon restart recovery on Linux hosts; then qualify native ARM64 package linking, broader origin cache behavior, operator grant/review workflow, interruption, lifecycle and proxy group members."
     },
     {
       "id": "FMT.CONDA.GROUP",
