@@ -1,0 +1,302 @@
+{
+  "candidate": "0e8f7a5cb40c1ba70c32659be8f9834999344966",
+  "status": "passed",
+  "checks": [
+    "clean exact source",
+    "cratectl matches the clean candidate",
+    "cratectld matches the clean candidate",
+    "real reviewed PostgreSQL 16 patch release",
+    "absent repository has an authority and tenant bound creation plan",
+    "plan, wrong approval and denied callers leave the tenant journal unchanged",
+    "concurrent approved requests produce one creation or a safe retry",
+    "retry after successful creation returns unchanged",
+    "one repository creation event despite concurrent retry",
+    "second tenant can plan an independent same-name repository",
+    "import returns the exact active hosted fields",
+    "plan exposes review drift without writing",
+    "stock npm published its exact bytes and unassessed input was denied",
+    "registry restart preserves the declared state",
+    "fresh stock npm downloads the exact approved archive after restart",
+    "stale approval leaves suspended repository retained",
+    "suspended repository cannot be imported as active",
+    "revoked administrator cannot plan",
+    "schema 19 with all 59 tenant tables forced RLS and a restricted runtime role"
+  ],
+  "binary_sha256": {
+    "cratectl": "ceaa6b77df17cd309d1156959bab0125cd0e0385785cec83386af1b3ccb545b9",
+    "cratectld": "29141db6146e83e03bed100d5f65884b823c125ad040a604149745cd9ea25eb5"
+  },
+  "archive_sha256": "eb88cfbb43de75bcfb7e6ec35e9cf45e90e0288fcdcf1f05d76e4b3b5f3f6b28",
+  "postgres": "postgres (PostgreSQL) 16.16 (Ubuntu 16.16-1.pgdg24.04+1)",
+  "npm": "10.9.9",
+  "conda_hosted": {
+    "client_version": "2.9.0",
+    "client_sha256": "366cd9cd8be14df1ab8ed50352a82111082a36686b2d389fdb79a92c3fafb3e3",
+    "subdir": "linux-64",
+    "checks": [
+      "the native stock micromamba version and release digest match",
+      "platform metadata requires the current repository and tenant grants",
+      "five exact platform and noarch coordinates publish original SHA-256 identities",
+      "unreviewed archives stay out of both indexes and cannot be downloaded",
+      "the archive platform and immutable bytes must match the coordinate",
+      "approved repodata binds each isolated platform, build, constraint and archive digest",
+      "the isolated reader receives exact approved archive bytes under trusted TLS",
+      "stock micromamba downloads the native graph and selects the newest compatible noarch build",
+      "fresh stock micromamba links the two exact inert archives after restart",
+      "current digest denial removes both compatible noarch builds and their bytes",
+      "fresh stock micromamba refuses the graph after compatible build denial"
+    ],
+    "archive_sha256": {
+      "linux-64/cratectl-conda-app-1.4.0-fixture_3.tar.bz2": "7fecfea0eb002d21f2212e4d1b73d98aaac4645d5246806e509fe9a141374223",
+      "noarch/cratectl-conda-data-1.3.0-fixture_1.tar.bz2": "bba26a2cdef57af977f62012401b05a76d13958e0799534aa645d9fb3b76cc73",
+      "noarch/cratectl-conda-data-1.3.0-fixture_0.tar.bz2": "15e4499d293776a25149d149c7c0e5b2ed2f40a8cb7158ec797c32c58625a859",
+      "noarch/cratectl-conda-data-2.0.0-fixture_0.tar.bz2": "a1ce2f45dc14b3e9a5d580a30d7ae711c90d32d68ac96adeb1e7c39697fccd5a",
+      "linux-aarch64/cratectl-conda-app-1.4.0-fixture_3.tar.bz2": "78a68249b7fb9625c8d1ab7051f044616d70c3540df055226f61a9ac0892cf2f"
+    },
+    "selected": {
+      "linux-64/cratectl-conda-app-1.4.0-fixture_3.tar.bz2": "7fecfea0eb002d21f2212e4d1b73d98aaac4645d5246806e509fe9a141374223",
+      "noarch/cratectl-conda-data-1.3.0-fixture_1.tar.bz2": "bba26a2cdef57af977f62012401b05a76d13958e0799534aa645d9fb3b76cc73"
+    },
+    "group": {
+      "checks": [
+        "the Conda group requires grants on the endpoint and all owning channels",
+        "unreviewed retained Conda builds stay out of both current group indexes",
+        "when the preferred source lacks the name the lower source supplies its native and foreign builds",
+        "an unreviewed preferred owner fences the earlier view and all lower platforms for its name",
+        "the approved graph uses two pinned platform snapshots and retains only the current owner builds",
+        "stock micromamba fetches the exact Conda group dependency graph through the pinned native channel root",
+        "fresh stock micromamba links the original inert Conda group archives after restart",
+        "current denial removes the native app and refuses both prior snapshot URLs without fallback",
+        "fresh stock micromamba refuses the Conda group graph after the owning digest is denied",
+        "revoking an underlying grant stops Conda group metadata and the previously advertised noarch download"
+      ],
+      "selected": {
+        "linux-64/cratectl-conda-app-1.4.0-fixture_3.tar.bz2": "7fecfea0eb002d21f2212e4d1b73d98aaac4645d5246806e509fe9a141374223",
+        "noarch/cratectl-conda-data-1.3.0-fixture_1.tar.bz2": "bba26a2cdef57af977f62012401b05a76d13958e0799534aa645d9fb3b76cc73"
+      },
+      "lower_collision_sha256": "fac7839a30e289f6cf1715887c8373aa5118b1626804d0061a26851905ca897a",
+      "lower_only_sha256": "7eb94d4cd4b37e96bd47b30883f221d78e1ea9e7da7b7a78741f785a7278d649",
+      "foreign_sha256": "78a68249b7fb9625c8d1ab7051f044616d70c3540df055226f61a9ac0892cf2f"
+    },
+    "modern": {
+      "checks": [
+        "modern Conda publication binds the platform and preserves original ZIP bytes",
+        "unreviewed modern and legacy archives stay out of both repodata buckets",
+        "plain repodata keeps both archive formats under their exact native filenames and digests",
+        "stock micromamba selects .conda archives over equivalent approved legacy archives",
+        "fresh stock micromamba installs the exact inert .conda graph after restart",
+        "current modern digest denial leaves bounded approved legacy fallback metadata",
+        "stock micromamba uses the exact approved legacy dependency after modern digest denial",
+        "fresh stock micromamba refuses the graph after denial of both compatible dependency archives"
+      ],
+      "archive_sha256": {
+        "linux-64/cratectl-conda-app-1.4.0-fixture_3.tar.bz2": "7fecfea0eb002d21f2212e4d1b73d98aaac4645d5246806e509fe9a141374223",
+        "noarch/cratectl-conda-data-1.3.0-fixture_1.tar.bz2": "bba26a2cdef57af977f62012401b05a76d13958e0799534aa645d9fb3b76cc73",
+        "linux-64/cratectl-conda-app-1.4.0-fixture_3.conda": "4313028f71e03ce9e025a68b6073b7ffda1a15a5252cb2c82b215ea94c03af5b",
+        "noarch/cratectl-conda-data-1.3.0-fixture_1.conda": "1e64472ef846bce252db25abe81726246adddcfdc90175e778722f33d76f3a40"
+      },
+      "selected": {
+        "linux-64/cratectl-conda-app-1.4.0-fixture_3.conda": "4313028f71e03ce9e025a68b6073b7ffda1a15a5252cb2c82b215ea94c03af5b",
+        "noarch/cratectl-conda-data-1.3.0-fixture_1.conda": "1e64472ef846bce252db25abe81726246adddcfdc90175e778722f33d76f3a40"
+      },
+      "fallback": {
+        "linux-64/cratectl-conda-app-1.4.0-fixture_3.conda": "4313028f71e03ce9e025a68b6073b7ffda1a15a5252cb2c82b215ea94c03af5b",
+        "noarch/cratectl-conda-data-1.3.0-fixture_1.tar.bz2": "bba26a2cdef57af977f62012401b05a76d13958e0799534aa645d9fb3b76cc73"
+      }
+    },
+    "modern_group": {
+      "checks": [
+        "modern group discovery requires endpoint and member grants",
+        "unreviewed modern group members stay hidden from both platform indexes",
+        "current modern group metadata selects exact archives from separate owners",
+        "stock micromamba downloads both modern archives through one pinned group channel",
+        "fresh stock micromamba installs both exact modern group archives after restart",
+        "current review denial invalidates the pinned group channel without lower-owner fallback",
+        "fresh stock micromamba refuses the modern group graph after owning digest denial"
+      ],
+      "selected": {
+        "linux-64/cratectl-conda-app-1.4.0-fixture_3.conda": "4313028f71e03ce9e025a68b6073b7ffda1a15a5252cb2c82b215ea94c03af5b",
+        "noarch/cratectl-conda-data-1.3.0-fixture_1.conda": "1e64472ef846bce252db25abe81726246adddcfdc90175e778722f33d76f3a40"
+      },
+      "lower_collision_sha256": "1714e019620de44c3584668388b464dee036f6ed2d1d50556cc936d7a8e5f062"
+    }
+  },
+  "goal_complete": false,
+  "broad_readiness": false,
+  "schema": 1,
+  "profile": "cratectl-native-conda-hosted-modern-and-modern-group-v1",
+  "runner_os": "Linux",
+  "runner_arch": "X64",
+  "run_id": "46613201880",
+  "source_dirty": false,
+  "source_sha256": [
+    {
+      "path": ".github/workflows/conda-hosted.yml",
+      "sha256": "2c12ed2de7bd12e8edfe71fc3fe28b943aeb87967679fc1e43011606cca0c08e"
+    },
+    {
+      "path": "Makefile",
+      "sha256": "12f2a8b5cfbc2f322822b82e4446f51ff017374acab1f3a8921db8cc8e833bf6"
+    },
+    {
+      "path": "go.mod",
+      "sha256": "1d4aecc2732cd54db4534e0afc862ffe14d5c24890f106008682fd9bbc8e5ba9"
+    },
+    {
+      "path": "go.sum",
+      "sha256": "5e364e4e1eff09d8d39617427d7775012304b09a7be26778dc2b46fdabae3f15"
+    },
+    {
+      "path": "scripts/ci/conda_hosted_evidence.py",
+      "sha256": "99c3427593c3fab38c4a4ae019e257a20ab0a058758a079d859e096c61769b0a"
+    },
+    {
+      "path": "scripts/ci/terraform_provider_evidence.py",
+      "sha256": "130de2ec92ed288a6fa6c744c67003a76cafa2dfb9835e48f653abccda1a50ca"
+    },
+    {
+      "path": "scripts/conda_hosted_fixture.py",
+      "sha256": "db09bdb868daa10afd0ffc8fceff22cb85e00d854e8e75da890325039ce0cd5e"
+    },
+    {
+      "path": "scripts/conformance_repository_manifest.py",
+      "sha256": "6ae1e571a7d31a311970efcb31936d12dd3ebf72b047170adc3ce0c26d442af4"
+    },
+    {
+      "path": "scripts/bounded_client.py",
+      "sha256": "6b10b1379c5192d8b1e5218e42f36050d9dc9a26b2c75d34e1d880d5bf508098"
+    },
+    {
+      "path": "scripts/qualification_contract.py",
+      "sha256": "c40a9d0209a9dc1fb9838f49cdb316ad5a762d45c0359b97fce156746564e5ba"
+    },
+    {
+      "path": "internal/conda/package.go",
+      "sha256": "c094f46e3ef8e40ddc76a1a1c9e6a659b94793f79e6c7f041c5c79bf92ceb9c8"
+    },
+    {
+      "path": "internal/conda/package_test.go",
+      "sha256": "addfefdbad16b0cc49340e7276b5f17373f8fcd520dcc9578b55f5b92356832f"
+    },
+    {
+      "path": "internal/server/conda.go",
+      "sha256": "d63c4042c3bf05ff35db2523f8792eac6b81f480263c6511a881d50dbaa6b56a"
+    },
+    {
+      "path": "internal/server/conda_integration_test.go",
+      "sha256": "b74211c52597a7618c679d6378b905a162065cd174cde9f31530badf30f891be"
+    },
+    {
+      "path": "internal/server/server.go",
+      "sha256": "37537d318f9918f53ea7c33cfc11fc50e961d15a4f63541bae3c3a63958a69ee"
+    },
+    {
+      "path": "internal/store/conda.go",
+      "sha256": "e4e9bdab3fcde7039e39a662eb419590d46c54346b6500f1ca89b75655337339"
+    },
+    {
+      "path": "internal/store/artifact_read.go",
+      "sha256": "29309051deb86dffa676dde15ae6c8dfaae9045ee7752405b9b09ad84897067d"
+    },
+    {
+      "path": "internal/store/lifecycle_artifact.go",
+      "sha256": "9f70cfc1e1b4ec0ba3cd4ca63f0ad9b070e0f57b8de042d32daabeef4668e85a"
+    },
+    {
+      "path": "internal/store/repository.go",
+      "sha256": "10095a36351e9c82a2768e7866ea3664f2f5edd38f096b2504c6a2f4c355bf5c"
+    },
+    {
+      "path": "internal/store/migrations.go",
+      "sha256": "59f3478fbc77b7c969e43719f7eea92844a5bb1b2cd5b0d63ec2f356e368594b"
+    },
+    {
+      "path": "internal/blob/local.go",
+      "sha256": "3cdbb9ecd323808a6f0d6d866fe66260fbcb355c6cda416bf5b4e11f19cb9e37"
+    },
+    {
+      "path": "scripts/conda_group_fixture.py",
+      "sha256": "83181b7d2eda8b3ad342495b25194da096e74c1315d440cf91c448ca399a4b5a"
+    },
+    {
+      "path": "internal/server/conda_group_integration_test.go",
+      "sha256": "26740136123be4f7c7af29da5b7af47c1e72aa39331366a808da14d2d05ac2df"
+    },
+    {
+      "path": "internal/server/resolve.go",
+      "sha256": "92088b3bfcb17304eb78c6a179d7ee20857a0a79072d333eeb8d70ad2bc82990"
+    },
+    {
+      "path": "internal/store/conda_group.go",
+      "sha256": "7f9f78946cbbba3de771bf7e65ce3cbc24c4132462dcf5b0971721c6136f5dbe"
+    },
+    {
+      "path": "internal/store/source_configuration.go",
+      "sha256": "cb7f0434c9492ab4264a7a50b5879655a3faa821a21329d94fc805bfbc1e8086"
+    },
+    {
+      "path": "scripts/conda_modern_fixture.py",
+      "sha256": "d19669a1e5d0ae9ed5fe306ff5db6dbe17139f3c6fa82989508d450387f341d2"
+    },
+    {
+      "path": "internal/conda/modern.go",
+      "sha256": "fab247ef2fee80848582bebbecb6c8d6fa674f23af3b9f563a5ddc63c3a79e44"
+    },
+    {
+      "path": "internal/ziparchive/archive.go",
+      "sha256": "34c3d6b2c0b3454c815bfb57bc7e9729ba5b5e961204e70813529a532b5633d6"
+    },
+    {
+      "path": "internal/conda/testdata/cratectl-conda-modern-app.conda",
+      "sha256": "4313028f71e03ce9e025a68b6073b7ffda1a15a5252cb2c82b215ea94c03af5b"
+    },
+    {
+      "path": "internal/conda/testdata/cratectl-conda-modern-data.conda",
+      "sha256": "1e64472ef846bce252db25abe81726246adddcfdc90175e778722f33d76f3a40"
+    },
+    {
+      "path": "internal/server/conda_modern_integration_test.go",
+      "sha256": "d9ac8162bfe977370d34a5355020495e43d83dc6a192f5975619239725e45045"
+    },
+    {
+      "path": "third_party/go-zstd/LICENSE",
+      "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
+    },
+    {
+      "path": "third_party/go-zstd/bits.go",
+      "sha256": "6f9235b3e7827c80606e25f9b536ebe3c88b05eb2c366139404ce146ff516f57"
+    },
+    {
+      "path": "third_party/go-zstd/block.go",
+      "sha256": "7b0479fbe719c92a4112d6258c976fabbbab7c6b2cafab550f40d2e34727724f"
+    },
+    {
+      "path": "third_party/go-zstd/fse.go",
+      "sha256": "3e250ec2640ac73381b4689227bbb21c2610a280022714c68ff44666510a28d0"
+    },
+    {
+      "path": "third_party/go-zstd/huff.go",
+      "sha256": "5f7fbd4b3470b5620a46fd880e2a2a5530d9bdaa6d4b17afb0c24989484ae276"
+    },
+    {
+      "path": "third_party/go-zstd/literals.go",
+      "sha256": "24480c9f7fc20e05dcbefd3caea5487def845b0b07e48af90047da2932753cd0"
+    },
+    {
+      "path": "third_party/go-zstd/window.go",
+      "sha256": "c0fbd759f898b724e239f5b6c672399a0ec8d3f2409c93c9ec861f2672893d44"
+    },
+    {
+      "path": "third_party/go-zstd/xxhash.go",
+      "sha256": "f58eec158622514c6c98672b0e278712bb99c586bcd71ec42921e4c32c54b54b"
+    },
+    {
+      "path": "third_party/go-zstd/zstd.go",
+      "sha256": "c67c7b243c4b4a2c769a1696130f378264ed86975c4c0bd1fc0df5ed81c061a2"
+    },
+    {
+      "path": "scripts/conda_modern_group_fixture.py",
+      "sha256": "c585a8293e1b90dc0352a731f6746d92b214a8ab86ca097440c97666f5092864"
+    }
+  ]
+}
