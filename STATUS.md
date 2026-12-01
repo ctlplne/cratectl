@@ -45,10 +45,23 @@ named-step metadata, without independent raw-log comparison.
 PostgreSQL for Conda proxy catalog expiry during an upstream outage. The
 retrievals retained an explicit stale window, but snapshot discovery and
 cached archive URLs returned `502 upstream_unavailable` without serving old
-bytes. Full service process restart, conditional revalidation, interrupted
+bytes. Full service process restart, changed-catalog recovery, interrupted
 transfer, lifecycle, proxy group members, additional native installs and the
 remaining journey are open.
 [Expired catalog checkpoint](evidence/2026-12-01/conda-ccd6016-expired-catalog-local.json)
+
+`9872614` passed both original Linux x64 and ARM64 stock micromamba normal/race
+jobs for the same fail-closed expired-catalog case. The original job and step
+metadata passed; independent raw-log comparison was not available.
+[Native expired catalog checkpoint](evidence/2026-12-01/github-9872614-conda-expired-catalog-native.json)
+
+`ba477cb` passed local macOS ARM64 stock-client normal/race tests for recovery
+after that expiry. The configured origin returned `304` for both unchanged
+catalogs; PostgreSQL restored fresh retrieval authority, kept the same pinned
+channel, and stock micromamba downloaded the exact original graph again.
+Native Linux jobs for this later source, changed-catalog recovery and a full
+service process restart remain open.
+[Conditional recovery checkpoint](evidence/2026-12-01/conda-ba477cb-conditional-recovery-local.json)
 
 ## Latest whole accepted source
 

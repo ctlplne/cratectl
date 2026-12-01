@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "candidate": "ba477cb1bb13d6d3e14e2719dd5ae93d7d48e5eb",
+  "platform": "macOS ARM64",
+  "postgres": "PostgreSQL 16.16",
+  "client": "stock micromamba 2.9.0",
+  "client_sha256": "ec2a072f028e1a7cf20f3e2e74d5a8127cf5a5f27636375b5359811565f4e5be",
+  "scope": "Conditional revalidation of both unchanged Conda proxy catalogs after an expired-catalog upstream outage",
+  "checks": {
+    "make_build": "passed",
+    "make_lint": "passed with owned loopback ports",
+    "real_postgresql_stock_client_normal": "passed",
+    "real_postgresql_stock_client_race": "passed",
+    "outage": "after a fresh cached stock-client replay, both catalog freshness deadlines were advanced into the past while stale windows remained; offline origin responses caused 502 upstream_unavailable for snapshots and cached archive URLs",
+    "conditional_revalidation": "after the origin returned, the proxy sent retained If-None-Match validators; the origin returned 304 for unchanged native and noarch catalogs",
+    "durable_recovery": "both PostgreSQL retrievals became ready and fresh with last status 304, retaining the original catalog digests and pinned channel URL",
+    "client_recovery": "cached native and noarch archives retained exact fixture bytes; a fresh authenticated stock micromamba search and download resolved the same original graph"
+  },
+  "source_sha256": {
+    "internal/server/conda_proxy_integration_test.go": "61a5453f14467c7de16809f3d08745684138036ec96fc8f6990bde7088a8cab7",
+    "internal/server/conda_proxy.go": "1a11f2e809dd8c027020a4e12a67f79ca356a34defd27ae33e36fbad84b88d46",
+    "internal/server/resolve.go": "23613b6e0d2f1a5a626c0b9630003ee38005aceaf59c16a57525d5f48ada6903",
+    "internal/store/conda_proxy.go": "90237d3d9e560147f7c1c72e03af7372ee6ae5c0c7a2c900d54b44c65d0269cf",
+    "docs/operator/conda.md": "2b260b8736b1a72d960245b893685b379b5e7120a74c3847631116b514ce391b"
+  },
+  "limits": [
+    "This is one local macOS ARM64 host, one isolated project-owned PostgreSQL instance and one loopback origin. The test advances database freshness timestamps rather than waiting for wall-clock expiry.",
+    "The origin returns deterministic JSON and ETags for the fixture. Changed-catalog recovery, weak or absent validators, longer outages and other origin cache directives remain open.",
+    "The replay re-creates a Server within one test process; it is not a full service process restart. Broader native platforms, interrupted transfer, lifecycle and proxy group members remain open.",
+    "GitHub Linux jobs for this later source have not run; broad GOAL.md readiness remains false."
+  ]
+}

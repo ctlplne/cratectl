@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "candidate": "987261480933411c5dafe285eb912738d44b5a1e",
+  "run": 46673653710,
+  "url": "https://github.com/ctlplne/cratectl/actions/runs/46673653710",
+  "workflow": "Native Conda proxy client",
+  "status": "completed",
+  "conclusion": "success",
+  "jobs": [
+    {
+      "id": 142735433469,
+      "arch": "linux/amd64",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-01T15:03:27Z",
+      "completed_at": "2026-12-01T15:05:42Z",
+      "normal_integration_step": "success",
+      "race_integration_step": "success"
+    },
+    {
+      "id": 142735434203,
+      "arch": "linux/arm64",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-01T15:05:32Z",
+      "completed_at": "2026-12-01T15:07:37Z",
+      "normal_integration_step": "success",
+      "race_integration_step": "success"
+    }
+  ],
+  "source_sha256": {
+    ".github/workflows/conda-proxy.yml": "a0e156f4e8097e453310ed97b97c7c491698fcece693ff14ba1eee7b78436d41",
+    "internal/server/conda_proxy_integration_test.go": "70ce21c57f556b8ed1c8be712c34e9112bcea558a7282818879279f493c1a2d4",
+    "scripts/ci/bootstrap_linux.sh": "74037a13da2e7dfe30c074bddb2740ecdc1cd05b225eebadd2bf1317e8bd7fc1"
+  },
+  "checks": {
+    "client": "each job verifies its native stock micromamba 2.9.0 executable against a pinned SHA-256",
+    "database": "each job bootstraps the project-owned PostgreSQL 16.16 service with a nonowner runtime role",
+    "normal_and_race": "both original Linux jobs and their named normal and race integration steps completed successfully",
+    "expired_catalog_case": "the exact-source test expires both PostgreSQL catalog freshness deadlines while preserving configured stale windows, then confirms the unavailable origin causes 502 for snapshot discovery and cached pinned archive URLs"
+  },
+  "limits": [
+    "GitHub job and named-step metadata are the basis of this record. The workflow did not upload a structured report, and raw job logs were not independently compared.",
+    "The test advances PostgreSQL freshness timestamps instead of waiting for wall-clock expiry, and uses one configured loopback origin with stock micromamba in download-only mode on Linux.",
+    "The later conditional 304 recovery test at ba477cb was not part of this pushed source. Full service process restart, changed-catalog recovery, interrupted transfer, lifecycle, proxy group members and broad GOAL.md readiness remain open."
+  ]
+}
