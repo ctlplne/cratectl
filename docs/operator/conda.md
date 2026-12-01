@@ -99,6 +99,12 @@ retrieval state, restore the configured upstream, and resolve a new channel.
 If the origin confirms both catalogs unchanged with conditional `304`
 responses, the original catalog digests and pinned channel remain valid. If
 either catalog changes, use the new channel returned by `snapshot.json`.
+If a client cancels an archive fetch mid-transfer, cratectl discards staged
+partial bytes and leaves no successful package reference. A failed retrieval
+can return `502` during its short retry backoff. After the source is healthy,
+retry the pinned URL; an authorized request with `Cache-Control: no-cache`
+forces revalidation immediately. Keep using the same pinned channel only while
+both catalogs still match; otherwise resolve a new one.
 
 If the proxy requires review, its index hides each archive until cratectl has
 fetched and inspected its original bytes and an administrator has approved
@@ -111,8 +117,11 @@ legacy and modern native plus `noarch` graphs, including approval of a modern
 graph. Both original Linux CI runners selected `linux-64` in download-only
 mode. A local macOS ARM64 client also selected `osx-arm64`, downloaded and
 linked a pinned script-free modern app and `noarch` dependency, and retained
-their exact text payloads. Proxy group members, broader origin layouts, full
-process restart and additional native platform installs remain open.
+their exact text payloads. A local macOS ARM64 normal/race replay also started
+two fresh `cratectld` processes against the same PostgreSQL and blob state
+while the origin was unavailable; each served the pinned graph to a fresh
+client. Proxy group members, broader origin layouts, native Linux process
+restart and additional native platform installs remain open.
 
 ## Consume an ordered group
 

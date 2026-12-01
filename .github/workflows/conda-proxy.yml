@@ -89,6 +89,6 @@ jobs:
           printf '%s  %s\n' '${{ matrix.sha256 }}' "$CRATECTL_CONDA_MICROMAMBA" | sha256sum --check -
           chmod 700 "$CRATECTL_CONDA_MICROMAMBA"
       - name: Stock Conda proxy graph with real PostgreSQL
-        run: go test -count=1 -tags=integration -run '^TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement$' ./internal/server
+        run: go test -count=1 -tags=integration -run '^TestCondaProxy(PinsOriginalBytesAndFencesCatalogReplacement|InterruptedArchiveDoesNotPublishPartialBytes)$' ./internal/server
       - name: Race-check the stock Conda proxy graph
-        run: go test -race -count=1 -tags=integration -run '^TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement$' ./internal/server
+        run: go test -race -count=1 -tags=integration -run '^TestCondaProxy(PinsOriginalBytesAndFencesCatalogReplacement|InterruptedArchiveDoesNotPublishPartialBytes)$' ./internal/server
