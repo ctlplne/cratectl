@@ -9238,7 +9238,7 @@
         "delete/restore"
       ],
       "state": "implementing",
-      "candidate": "ba477cb1bb13d6d3e14e2719dd5ae93d7d48e5eb",
+      "candidate": "e3db6bf583b22f5548b119ec4206ae677ba902b1",
       "evidence": [
         "evidence/2026-12-01/conda-752256e-proxy-local.json",
         "evidence/2026-12-01/conda-0e892ed-stock-proxy-local.json",
@@ -9255,10 +9255,11 @@
         "evidence/2026-12-01/github-28341ed-conda-proxy-native.json",
         "evidence/2026-12-01/conda-ccd6016-expired-catalog-local.json",
         "evidence/2026-12-01/github-9872614-conda-expired-catalog-native.json",
-        "evidence/2026-12-01/conda-ba477cb-conditional-recovery-local.json"
+        "evidence/2026-12-01/conda-ba477cb-conditional-recovery-local.json",
+        "evidence/2026-12-01/conda-e3db6bf-changed-catalog-local.json"
       ],
-      "limits": "The edf65b2, 92e2c78, 28341ed and 9872614 original Linux x64/ARM64 stock micromamba normal/race jobs passed legacy/modern exact archives, basic review, current denial, catalog replacement, fresh offline Server-instance replay, eight concurrent readers, two-tenant source/byte isolation, cached reader-grant revocation, cross-platform osx-arm64 download and fail-closed expired-catalog outage. Job metadata is retained without independent raw-log comparison; Linux did not link a native macOS application. Local macOS ARM64 PostgreSQL normal/race stock-client tests linked an inert osx-arm64 modern app plus noarch dependency with exact installed payloads. Later ba477cb local normal/race tests restored the original pinned graph through two conditional 304 catalog revalidations after the outage. Linux jobs for ba477cb have not run. Full service process restart, changed-catalog recovery, operator grant/review workflow, interrupted transfer, broader concurrency, lifecycle, additional native installs and proxy group members remain open.",
-      "next_action": "Run conditional-recovery source on Linux hosts, then qualify native ARM64 package linking, full service process restart, changed-catalog recovery, operator grant/review workflow, interrupted transfer, larger concurrency, lifecycle and proxy group members."
+      "limits": "The edf65b2, 92e2c78, 28341ed and 9872614 original Linux x64/ARM64 stock micromamba normal/race jobs passed legacy/modern exact archives, basic review, current denial, catalog replacement, fresh offline Server-instance replay, eight concurrent readers, two-tenant source/byte isolation, cached reader-grant revocation, cross-platform osx-arm64 download and fail-closed expired-catalog outage. Job metadata is retained without independent raw-log comparison; Linux did not link a native macOS application. Local macOS ARM64 PostgreSQL normal/race stock-client tests linked an inert osx-arm64 modern app plus noarch dependency with exact installed payloads. The later ba477cb local tests restored the original pinned graph through conditional 304 revalidation; e3db6bf local tests changed both catalogs, fenced old channel URLs and downloaded exact replacement archives through a new channel. Linux jobs for ba477cb and e3db6bf have not run. Full service process restart, broader origin cache behavior, operator grant/review workflow, interrupted transfer, broader concurrency, lifecycle, additional native installs and proxy group members remain open.",
+      "next_action": "Run conditional and changed-catalog recovery on Linux hosts, then qualify native ARM64 package linking, full service process restart, broader origin cache behavior, operator grant/review workflow, interrupted transfer, larger concurrency, lifecycle and proxy group members."
     },
     {
       "id": "FMT.CONDA.GROUP",

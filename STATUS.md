@@ -63,6 +63,14 @@ Native Linux jobs for this later source, changed-catalog recovery and a full
 service process restart remain open.
 [Conditional recovery checkpoint](evidence/2026-12-01/conda-ba477cb-conditional-recovery-local.json)
 
+`e3db6bf` passed local macOS ARM64 stock-client normal/race tests for a
+changed upstream after that recovery. Both catalog digests moved to a new
+pinned channel; old native and `noarch` channel URLs failed, and fresh stock
+micromamba downloaded only the exact replacement graph. Linux replay, a full
+service process restart, interrupted transfer, lifecycle and proxy group
+members remain open.
+[Changed catalog checkpoint](evidence/2026-12-01/conda-e3db6bf-changed-catalog-local.json)
+
 ## Latest whole accepted source
 
 `fc54a58` passed all 35 original jobs across ten workflows. The unchanged

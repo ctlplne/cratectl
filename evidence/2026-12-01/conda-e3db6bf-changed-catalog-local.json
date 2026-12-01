@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "candidate": "e3db6bf583b22f5548b119ec4206ae677ba902b1",
+  "platform": "macOS ARM64",
+  "postgres": "PostgreSQL 16.16",
+  "client": "stock micromamba 2.9.0",
+  "client_sha256": "ec2a072f028e1a7cf20f3e2e74d5a8127cf5a5f27636375b5359811565f4e5be",
+  "scope": "Changed native and noarch Conda catalogs after outage and conditional recovery, with old pinned channel fencing and exact replacement graph download",
+  "checks": {
+    "make_build": "passed",
+    "make_lint": "passed with owned loopback ports",
+    "real_postgresql_stock_client_normal": "passed",
+    "real_postgresql_stock_client_race": "passed",
+    "changed_catalog": "after restoring the origin and proving unchanged 304 recovery, the test switched both native and noarch source catalogs to different checksum-bearing archives; forced revalidation produced a different pinned channel and fresh PostgreSQL retrievals with last status 200",
+    "old_channel_fence": "the old native and noarch channel indexes and archive URLs returned 409; the old digest-pinned direct archive URL returned 503",
+    "replacement_client": "fresh authenticated stock micromamba selected and downloaded the replacement native and noarch archives through the new channel, and both cached SHA-256 values matched the original fixture bytes"
+  },
+  "source_sha256": {
+    "internal/server/conda_proxy_integration_test.go": "fb6e613d646140a8af54f1a39987a4745814b74e1c24da8139a0c5a9a4a4b2cc",
+    "internal/server/conda_proxy.go": "1a11f2e809dd8c027020a4e12a67f79ca356a34defd27ae33e36fbad84b88d46",
+    "internal/server/resolve.go": "23613b6e0d2f1a5a626c0b9630003ee38005aceaf59c16a57525d5f48ada6903",
+    "internal/store/conda_proxy.go": "90237d3d9e560147f7c1c72e03af7372ee6ae5c0c7a2c900d54b44c65d0269cf",
+    "docs/operator/conda.md": "2b260b8736b1a72d960245b893685b379b5e7120a74c3847631116b514ce391b"
+  },
+  "limits": [
+    "This is one local macOS ARM64 host, an isolated project-owned PostgreSQL instance and a controlled loopback origin. The origin changed from the modern fixture graph back to a previously known legacy fixture graph; broader package histories and origin layouts remain open.",
+    "The test changes source catalog responses directly and uses a forced revalidation request. It does not prove scheduled refresh, a full service process restart or real wall-clock expiry.",
+    "The stock client selected linux-64 in download-only mode for this replacement; native macOS linking of this legacy graph was not performed. Additional native platforms, interrupted transfer, lifecycle and proxy group members remain open.",
+    "GitHub Linux jobs for this later source have not run; broad GOAL.md readiness remains false."
+  ]
+}
