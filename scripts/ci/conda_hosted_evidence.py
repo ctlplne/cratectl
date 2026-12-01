@@ -60,6 +60,7 @@ FILES = (
     'scripts/ci/conda_hosted_evidence.py', 'scripts/ci/test_campaign_reports.py', 'scripts/ci/terraform_provider_evidence.py',
     'scripts/conda_hosted_fixture.py', 'scripts/conformance_repository_manifest.py', 'scripts/bounded_client.py',
     'scripts/qualification_contract.py', 'internal/conda/package.go', 'internal/conda/package_test.go',
+    'internal/conda/repodata.go', 'internal/conda/repodata_test.go',
     'internal/server/conda.go', 'internal/server/conda_index_test.go', 'internal/server/conda_integration_test.go', 'internal/server/server.go',
     'internal/store/conda.go', 'internal/store/artifact_read.go', 'internal/store/lifecycle_artifact.go',
     'internal/store/repository.go', 'internal/store/migrations.go', 'internal/blob/local.go',
