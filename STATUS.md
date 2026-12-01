@@ -6,6 +6,24 @@ seven environments and every later stage. Both commit identities must be
 imfeelingtheagi on main. The owner authorized using GitHub CI for this work.
 Broad readiness,security and packaging remain unqualified.
 
+## Current Conda proxy checkpoint
+
+`edf65b2` passed both original Linux x64 and ARM64 stock micromamba 2.9.0
+proxy jobs normally and under the Go race detector with PostgreSQL 16.16.
+The source test covers exact legacy and modern archives, basic review,
+current denial, catalog replacement, fresh cached replay after a new server
+instance, and eight concurrent direct readers sharing one origin fetch. Job
+metadata confirms the steps; no structured report or independent raw-log
+comparison was available. [Native checkpoint](evidence/2026-12-01/github-edf65b2-conda-proxy-native.json)
+
+The later `18c9475` source passed a local macOS ARM64 stock-client normal/race
+test with two tenants using the same repository name and coordinate but
+separate upstream credentials and exact archive bytes. Native Linux replay
+is pending. Both native Linux runners selected `linux-64` packages, and the
+stock tests used download-only. Full process restart, stale-cache policy,
+native platform installs and the remaining journey are open.
+[Tenant checkpoint](evidence/2026-12-01/conda-18c9475-tenant-proxy-local.json)
+
 ## Latest whole accepted source
 
 `fc54a58` passed all 35 original jobs across ten workflows. The unchanged

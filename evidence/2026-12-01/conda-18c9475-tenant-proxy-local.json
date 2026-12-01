@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "candidate": "18c9475cba300c0b7cb545dd4577f23ab91e8f72",
+  "platform": "macOS ARM64",
+  "postgres": "PostgreSQL 16.16",
+  "client": "stock micromamba 2.9.0",
+  "client_sha256": "ec2a072f028e1a7cf20f3e2e74d5a8127cf5a5f27636375b5359811565f4e5be",
+  "client_selected_subdir": "linux-64",
+  "scope": "Two PostgreSQL tenants use the same Conda proxy repository name and archive coordinate with separate upstream credentials and different original archive bytes",
+  "checks": {
+    "make_build": "passed",
+    "make_lint": "passed with owned loopback ports",
+    "real_postgresql_stock_client_normal": "passed",
+    "real_postgresql_stock_client_race": "passed",
+    "tenant_catalog": "the second tenant's repodata advertised only its configured origin's archive SHA-256 for the shared coordinate",
+    "tenant_download": "stock micromamba authenticated as the second tenant searched and downloaded that tenant's exact native archive plus noarch dependency",
+    "cross_tenant_pinned_path": "the second tenant could not read the first tenant's modern pinned archive path",
+    "first_tenant_retention": "the first tenant's pinned modern archive still served its original bytes after the second tenant's catalog and archive were cached"
+  },
+  "source_sha256": {
+    "internal/server/conda_proxy_integration_test.go": "002a6a86c8138a4f553963b8c845f4415daddc9085bbed145b034aa936a991cf",
+    "internal/server/conda_proxy.go": "1a11f2e809dd8c027020a4e12a67f79ca356a34defd27ae33e36fbad84b88d46",
+    "internal/store/conda_proxy.go": "90237d3d9e560147f7c1c72e03af7372ee6ae5c0c7a2c900d54b44c65d0269cf"
+  },
+  "limits": [
+    "The test provisions two isolated tenants in one PostgreSQL 16.16 fixture and uses one loopback HTTP server with two source paths and credentials. Independent deployments and more source layouts remain open.",
+    "The stock client selected linux-64 archives on macOS ARM64 and used download-only; native linking and package scripts were not exercised.",
+    "The cross-tenant path assertion rejects success or matching bytes, but does not establish every error-code or timing property.",
+    "The stock branch ran only with CRATECTL_CONDA_MICROMAMBA set to the pinned binary. Ordinary integration runs without it do not prove stock-client behavior.",
+    "The earlier edf65b2 original Linux CI does not include this tenant test. Native Linux qualification awaits this candidate's push and jobs.",
+    "Source grant revocation, full process restart, stale-cache policy, interrupted transfer, larger concurrency, lifecycle, proxy group members and broad GOAL.md readiness remain open."
+  ]
+}

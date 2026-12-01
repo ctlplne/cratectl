@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "candidate": "edf65b28804eddbedd53d00d2892acc35335e549",
+  "run": 46661630746,
+  "url": "https://github.com/ctlplne/cratectl/actions/runs/46661630746",
+  "workflow": "Native Conda proxy client",
+  "status": "completed",
+  "conclusion": "success",
+  "jobs": [
+    {
+      "id": 142692458414,
+      "arch": "linux/amd64",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-01T13:57:06Z",
+      "completed_at": "2026-12-01T13:59:12Z",
+      "normal_integration_step": "success",
+      "race_integration_step": "success"
+    },
+    {
+      "id": 142692458906,
+      "arch": "linux/arm64",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-01T13:57:50Z",
+      "completed_at": "2026-12-01T13:59:46Z",
+      "normal_integration_step": "success",
+      "race_integration_step": "success"
+    }
+  ],
+  "source_sha256": {
+    ".github/workflows/conda-proxy.yml": "a0e156f4e8097e453310ed97b97c7c491698fcece693ff14ba1eee7b78436d41",
+    "internal/server/conda_proxy_integration_test.go": "fdba144b97e80cd2a073a7facf1d7b2a605f13a4532a0ae1116cfe0886b3c853",
+    "scripts/ci/bootstrap_linux.sh": "74037a13da2e7dfe30c074bddb2740ecdc1cd05b225eebadd2bf1317e8bd7fc1"
+  },
+  "checks": {
+    "client": "workflow verifies pinned stock micromamba 2.9.0 executable SHA-256 for each native runner architecture",
+    "database": "workflow bootstraps the project-owned PostgreSQL 16.16 service with a nonowner runtime role",
+    "test": "the exact-source legacy and modern archive graph, basic require-review admission, current denial, catalog replacement, fresh offline Server-instance replay and eight-reader one-origin-fill regression passed normally and under the Go race detector on both original Linux runners",
+    "platform_selection": "both native runner binaries selected linux-64 package archives and used download-only"
+  },
+  "limits": [
+    "GitHub job and named-step metadata are the basis of this record. The workflow did not upload a structured report, and raw job logs were not independently compared.",
+    "The ARM64 runner used a native ARM64 micromamba executable but selected linux-64 packages. Native ARM64 package selection and linking remain open.",
+    "The offline case creates a new Server object while the same process, database connection and blob store remain live; full process restart and stale-cache policy remain open.",
+    "The concurrency case uses eight direct authenticated HTTP readers, not eight stock clients; larger workloads, cancellation and interruption remain open.",
+    "Tenant isolation was added in a later source commit and is not covered by these original Linux jobs.",
+    "Operator review workflow, source grant revocation, lifecycle, proxy group members and production workloads remain open; broad GOAL.md readiness is false."
+  ]
+}
