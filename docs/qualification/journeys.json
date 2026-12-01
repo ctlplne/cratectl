@@ -2886,10 +2886,11 @@
       "id": "J.CONDA.PROXY",
       "capability": "FMT.CONDA.PROXY",
       "state": "implementing",
-      "candidate": "0e892edab0cb8d26f31dd5c221a217a3f1ed0359",
+      "candidate": "c988ba9c6357c64c22b7cdcf4e96ae2f57cb754d",
       "evidence": [
         "evidence/2026-12-01/conda-752256e-proxy-local.json",
-        "evidence/2026-12-01/conda-0e892ed-stock-proxy-local.json"
+        "evidence/2026-12-01/conda-0e892ed-stock-proxy-local.json",
+        "evidence/2026-12-01/conda-c988ba9-modern-proxy-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -2897,8 +2898,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock macOS ARM64 micromamba 2.9.0 searched and downloaded the exact Linux/native plus noarch proxy graph in download-only mode. Real PostgreSQL normal/race tests also checked current denial and catalog replacement. Native platform install, tenant, review, interruption, restart, lifecycle and proxy group cases remain open.",
-      "next_action": "Run platform-native stock installs on macOS and Linux and qualify review, tenants, restart, interruption, lifecycle and proxy group cases."
+      "limits": "Stock macOS ARM64 micromamba 2.9.0 searched and downloaded exact legacy and modern Linux/native plus noarch proxy graphs in download-only mode. Real PostgreSQL normal/race tests also checked current denial and catalog replacement. Hosted Linux jobs are queued and unverified. Native platform install, tenant, review, interruption, restart, lifecycle and proxy group cases remain open.",
+      "next_action": "Inspect Linux-host proxy CI, then run platform-native stock installs and qualify review, tenants, restart, interruption, lifecycle and proxy group cases."
     },
     {
       "id": "J.CONDA.GROUP",
