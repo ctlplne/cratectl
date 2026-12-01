@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json/v2"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -21,6 +22,7 @@ import (
 	"testing"
 	"time"
 
+	"ctlplne.dev/cratectl/internal/blob"
 	"ctlplne.dev/cratectl/internal/conda"
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
@@ -31,6 +33,12 @@ import (
 
 func TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement(t *testing.T) {
 	s, database, owner, admin := schemaServer(t)
+	blobRoot := t.TempDir()
+	blobs, blobErr := blob.New(blobRoot, 1<<20)
+	if blobErr != nil {
+		t.Fatal(blobErr)
+	}
+	s.Blobs = blobs
 	s.PrivateUpstreamNetworks = []string{"127.0.0.1/32"}
 	const repo = "cratectl-conda-proxy"
 	const reviewRepo = "cratectl-conda-proxy-review"
@@ -680,6 +688,18 @@ WHERE repository=$1 AND path=ANY($2::text[]) AND state='ready'`, repo, paths)
 			noarchCoordinate, map[string]string{coordinate.FileName(): crypt.Digest(second),
 				noarchCoordinate.FileName(): crypt.Digest(noarchArchive)}, nativeRequests)
 	}
+	if daemon := os.Getenv("CRATECTL_CONDA_DAEMON"); daemon != "" {
+		client := os.Getenv("CRATECTL_CONDA_MICROMAMBA")
+		if client == "" {
+			t.Fatal("full-process Conda replay requires the pinned stock client")
+		}
+		// The origin owns the same project loopback port used by cratectld. Shut
+		// it down before the daemon binds, leaving only durable PostgreSQL and
+		// blob state available to each new process.
+		origin.Close()
+		stockCondaProxyProcessRestart(t, daemon, client, database.RuntimeDSN, blobRoot, admin.Tenant, config.URL,
+			credential, owner, changed.Channel, coordinate, second, noarchCoordinate, noarchArchive, nativeRequests)
+	}
 }
 
 // The optional stock-client branch is run by a dedicated native qualification
@@ -804,5 +824,89 @@ func stockCondaProxyLink(t *testing.T, client, token, root, channel string, app 
 		if err != nil || string(actual) != want {
 			t.Fatal("native proxy graph linked different payload bytes", path, err)
 		}
+	}
+}
+
+func stockCondaProxyProcessRestart(t *testing.T, daemon, client, runtimeDSN, blobRoot, tenant, upstreamURL,
+	upstreamToken, readerToken, channel string, native conda.Coordinate, nativeBytes []byte,
+	noarch conda.Coordinate, noarchBytes []byte, requests <-chan string) {
+	t.Helper()
+	private := t.TempDir()
+	credentials, err := json.Marshal(map[string]UpstreamCredential{
+		tenant + "/cratectl-conda-origin": {Value: upstreamToken, AllowedURL: upstreamURL},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	credentialPath := filepath.Join(private, "upstream-credentials.json")
+	if err := os.WriteFile(credentialPath, credentials, 0600); err != nil {
+		t.Fatal(err)
+	}
+	clear(credentials)
+	publicURL := "http://127.0.0.1:38443"
+	for restart := 1; restart <= 2; restart++ {
+		func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+			defer cancel()
+			log, err := os.OpenFile(filepath.Join(private, "cratectl-daemon-"+[]string{"first", "second"}[restart-1]+".log"),
+				os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer log.Close()
+			cmd := exec.CommandContext(ctx, daemon, "serve", "--dev-loopback-http",
+				"--listen", "127.0.0.1:38443", "--public-url", publicURL,
+				"--objects", blobRoot, "--upstream-credentials", credentialPath,
+				"--pagination-key-file", filepath.Join(private, "pagination.key"),
+				"--allow-private-upstreams", "127.0.0.1/32")
+			cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + private, "CRATECTL_DSN=" + runtimeDSN}
+			cmd.Dir, cmd.Stdout, cmd.Stderr = private, log, log
+			if err := cmd.Start(); err != nil {
+				t.Fatal("start owned cratectld process", err)
+			}
+			defer func() {
+				_ = cmd.Process.Kill()
+				_ = cmd.Wait()
+			}()
+			probe := &http.Client{Timeout: time.Second, Transport: &http.Transport{Proxy: nil, DisableKeepAlives: true}}
+			ready := false
+			for deadline := time.Now().Add(15 * time.Second); time.Now().Before(deadline); {
+				response, err := probe.Get(publicURL + "/health/ready")
+				if err == nil {
+					response.Body.Close()
+					if response.StatusCode == http.StatusOK {
+						ready = true
+						break
+					}
+				}
+				time.Sleep(50 * time.Millisecond)
+			}
+			if !ready {
+				t.Fatal("owned cratectld process did not become ready; inspect the private fixture log", restart)
+			}
+			request, err := http.NewRequestWithContext(ctx, http.MethodGet,
+				publicURL+"/conda/cratectl-conda-proxy/snapshot.json?subdir="+native.Subdir, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			request.Header.Set("Authorization", "Bearer "+readerToken)
+			response, err := probe.Do(request)
+			if err != nil {
+				t.Fatal("restarted daemon could not resolve cached Conda channel", err)
+			}
+			var snapshot struct {
+				Channel string `json:"channel"`
+			}
+			body, readErr := io.ReadAll(io.LimitReader(response.Body, 4097))
+			decodeErr := json.Unmarshal(body, &snapshot)
+			response.Body.Close()
+			if response.StatusCode != http.StatusOK || readErr != nil || len(body) > 4096 || decodeErr != nil || snapshot.Channel != channel {
+				t.Fatal("restarted daemon changed or lost the pinned Conda channel", restart, response.StatusCode, readErr, decodeErr)
+			}
+			stockCondaProxySearch(t, client, readerToken, channel, native, crypt.Digest(nativeBytes),
+				noarch, map[string]string{native.FileName(): crypt.Digest(nativeBytes),
+					noarch.FileName(): crypt.Digest(noarchBytes)}, requests)
+			t.Logf("stock micromamba replayed the pinned Conda graph after daemon process %d", restart)
+		}()
 	}
 }

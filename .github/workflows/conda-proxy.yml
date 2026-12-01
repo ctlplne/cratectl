@@ -51,6 +51,7 @@ jobs:
       CRATECTL_DEV_DATABASE: native
       CRATECTL_QUALIFICATION_BIN_DIR: .cache/ci-build
       CRATECTL_CONDA_MICROMAMBA: ${{ github.workspace }}/.cache/cratectl-conda-tools/micromamba
+      CRATECTL_CONDA_DAEMON: ${{ github.workspace }}/.cache/ci-build/cratectld
     services:
       cratectl-postgres:
         image: docker.io/library/postgres:16.16-alpine@sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e
