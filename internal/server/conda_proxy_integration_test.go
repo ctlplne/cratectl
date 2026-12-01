@@ -32,8 +32,10 @@ func TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement(t *testing.T) {
 	s, _, owner, admin := schemaServer(t)
 	s.PrivateUpstreamNetworks = []string{"127.0.0.1/32"}
 	const repo = "cratectl-conda-proxy"
+	const reviewRepo = "cratectl-conda-proxy-review"
 	const native = "linux-64/cratectl-conda-dependency-1.0.0-hfixture_0.tar.bz2"
 	const route = "/conda/" + repo + "/"
+	const reviewRoute = "/conda/" + reviewRepo + "/"
 	const originBase = "/cratectl-conda-origin/"
 	first, err := os.ReadFile("../conda/testdata/cratectl-conda-linux-dependency.tar.bz2")
 	if err != nil {
@@ -123,7 +125,7 @@ func TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement(t *testing.T) {
 		t.Fatal(err)
 	}
 	origin := &httptest.Server{Listener: listener, Config: &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, route) {
+		if strings.HasPrefix(r.URL.Path, route) || strings.HasPrefix(r.URL.Path, reviewRoute) {
 			select {
 			case nativeRequests <- r.URL.Path:
 			default:
@@ -287,6 +289,70 @@ func TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement(t *testing.T) {
 		stockCondaProxySearch(t, client, owner, snapshot.Channel, modernAppCoordinate, crypt.Digest(modernApp),
 			modernAppCoordinate, map[string]string{modernAppCoordinate.FileName(): crypt.Digest(modernApp),
 				modernDataCoordinate.FileName(): crypt.Digest(modernData)}, nativeRequests)
+	}
+	mavenRepositories(t, s, admin, store.Repository{Name: reviewRepo, Format: "conda", Mode: "proxy", Access: "restricted",
+		RequireReview: true, Settings: store.RepositorySettings{Upstream: &config,
+			Cache: store.CacheSettings{FreshSeconds: 180, NegativeSeconds: 20}}})
+	getReview := func(path string, want int) *httptest.ResponseRecorder {
+		t.Helper()
+		w := nugetHTTP(t, s, owner, http.MethodGet, reviewRoute+path, nil, "")
+		if w.Code != want {
+			t.Fatalf("reviewed Conda proxy %s: got %d, want %d: %.300s", path, w.Code, want, w.Body.String())
+		}
+		return w
+	}
+	for _, scope := range []struct{ subdir, file string }{{"linux-64", modernAppCoordinate.FileName()},
+		{"noarch", modernDataCoordinate.FileName()}} {
+		if strings.Contains(getReview(scope.subdir+"/repodata.json", 200).Body.String(), scope.file) {
+			t.Fatal("review-required proxy advertised an unreviewed archive", scope.file)
+		}
+	}
+	var reviewed struct {
+		Channel      string `json:"channel"`
+		NativeSHA256 string `json:"native_sha256"`
+		NoarchSHA256 string `json:"noarch_sha256"`
+	}
+	if err := json.Unmarshal(getReview("snapshot.json?subdir=linux-64", 200).Body.Bytes(), &reviewed); err != nil ||
+		!strings.HasPrefix(reviewed.Channel, origin.URL+reviewRoute+"snapshots/channel/") {
+		t.Fatal("reviewed proxy did not provide a pinned channel", err)
+	}
+	nativeReviewPath := "snapshots/" + reviewed.NativeSHA256 + "/" + modernAppCoordinate.Path()
+	noarchReviewPath := "snapshots/" + reviewed.NoarchSHA256 + "/" + modernDataCoordinate.Path()
+	getReview(nativeReviewPath, 403)
+	getReview(noarchReviewPath, 403)
+	for _, item := range []struct{ path, digest string }{{nativeReviewPath, crypt.Digest(modernApp)},
+		{noarchReviewPath, crypt.Digest(modernData)}} {
+		if err := s.DB.Tx(context.Background(), admin, true, func(tx pgx.Tx) error {
+			_, err := store.Decide(context.Background(), tx, admin, reviewRepo, item.path, item.digest, "allowed")
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, scope := range []struct{ subdir, file string }{{"linux-64", modernAppCoordinate.FileName()},
+		{"noarch", modernDataCoordinate.FileName()}} {
+		if !strings.Contains(getReview(scope.subdir+"/repodata.json", 200).Body.String(), scope.file) {
+			t.Fatal("reviewed archive remained hidden after approval", scope.file)
+		}
+	}
+	if !bytes.Equal(getReview(nativeReviewPath, 200).Body.Bytes(), modernApp) ||
+		!bytes.Equal(getReview(noarchReviewPath, 200).Body.Bytes(), modernData) {
+		t.Fatal("approved proxy archives did not retain the original bytes")
+	}
+	if client := os.Getenv("CRATECTL_CONDA_MICROMAMBA"); client != "" {
+		stockCondaProxySearch(t, client, owner, reviewed.Channel, modernAppCoordinate, crypt.Digest(modernApp),
+			modernAppCoordinate, map[string]string{modernAppCoordinate.FileName(): crypt.Digest(modernApp),
+				modernDataCoordinate.FileName(): crypt.Digest(modernData)}, nativeRequests)
+	}
+	if err := s.DB.Tx(context.Background(), admin, true, func(tx pgx.Tx) error {
+		_, err := store.Decide(context.Background(), tx, admin, reviewRepo, nativeReviewPath, crypt.Digest(modernApp), "denied")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	getReview(nativeReviewPath, 403)
+	if strings.Contains(getReview("linux-64/repodata.json", 200).Body.String(), modernAppCoordinate.FileName()) {
+		t.Fatal("reviewed proxy still advertised an archive after current denial")
 	}
 }
 
