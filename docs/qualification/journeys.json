@@ -2934,9 +2934,10 @@
       "id": "J.CONDA.SEARCH",
       "capability": "FMT.CONDA.SEARCH",
       "state": "implementing",
-      "candidate": "db6609ebb020ec1647268186ed361c3dda8de6b0",
+      "candidate": "7e8c2778882ec5aaf4c8a4961621b3b4fe67e730",
       "evidence": [
-        "evidence/2026-12-01/conda-db6609e-search-local.json"
+        "evidence/2026-12-01/conda-db6609e-search-local.json",
+        "evidence/2026-12-01/github-7e8c277-conda-search-native.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -2944,8 +2945,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Exact db6609e passed 63 scoped checks on macOS ARM64 with stock micromamba 2.9.0 and PostgreSQL 16.16. Six fresh stock search commands returned exact approved hosted native and noarch builds, only the selected approved group owner and dependency from an authenticated pinned channel, and current results after digest denial. The six private outputs were independently matched to fixture archive SHA-256 values; all 44 source files matched the clean candidate, and full lint passed. This is a verified local subset. Original Linux stock search, proxy channels, alternate clients, tenant and grant changes during search, larger graphs, interruption, lifecycle and production workloads remain open.",
-      "next_action": "Qualify original Linux stock search, proxy and group search, authorization and lifecycle changes, alternate clients, larger graphs and production workloads."
+      "limits": "Exact db6609e passed 63 scoped checks on macOS ARM64 with stock micromamba 2.9.0 and PostgreSQL 16.16. Six fresh stock search commands returned exact approved hosted native and noarch builds, only the selected approved group owner and dependency from an authenticated pinned channel, and current results after digest denial. The six private outputs were independently matched to fixture archive SHA-256 values; all 44 source files matched the clean candidate, and full lint passed. This is a verified local subset. Both original 7e8c277 Linux jobs passed 63 scoped checks with PostgreSQL 16.16 and stock micromamba 2.9.0; their structured reports matched all 44 source hashes per job to the exact candidate. Raw original job logs were not independently reviewed. Proxy channels, alternate clients, tenant and grant changes during search, larger graphs, interruption, lifecycle and production workloads remain open.",
+      "next_action": "Qualify proxy and group search, authorization and lifecycle changes, alternate clients, larger graphs and production workloads."
     },
     {
       "id": "J.CONDA.AUTHORIZATION",

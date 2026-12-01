@@ -1,0 +1,65 @@
+{
+  "candidate": "7e8c2778882ec5aaf4c8a4961621b3b4fe67e730",
+  "observed_at": "2026-12-01T12:18:36.252642+00:00",
+  "status": "passed_conda_only",
+  "workflow_url": "https://github.com/ctlplne/cratectl/actions/runs/46643623692",
+  "attempt": 1,
+  "jobs": [
+    {
+      "arch": "amd64",
+      "run_id": 46643623692,
+      "job_id": 142628973123,
+      "job_url": "https://github.com/ctlplne/cratectl/actions/runs/46643623692/job/142628973123",
+      "artifact_id": 15486332896,
+      "artifact_digest": "sha256:29e4aaad8472e37d21f14b7e4030a1545d4e0e4228187336b790845f6c29765b",
+      "original_private_summary": {
+        "path": ".private/ci-diagnostics/github-7e8c277-conda/amd64/ci-conda-hosted.json",
+        "bytes": 13939,
+        "sha256": "2f55a7b4e471c58d3d3cd312617850394ac51a92849875a25cd90849aa4b70f4"
+      },
+      "safe_summary": {
+        "path": "evidence/2026-12-01/github-7e8c277/ci-summary-conda-hosted-amd64.json",
+        "bytes": 15611,
+        "sha256": "20d75f5d47f9e2d80513505cadedf1f64e3f40e70f817bd973aa307f2292669b"
+      },
+      "summary_projection": "Original report fields retained; source hash map expressed as path/hash records.",
+      "source_hashes_matched_to_candidate": 44,
+      "scoped_checks": 63,
+      "observed_postgres": "postgres (PostgreSQL) 16.16 (Ubuntu 16.16-1.pgdg24.04+1)",
+      "observed_micromamba": "2.9.0",
+      "observed_subdir": "linux-64"
+    },
+    {
+      "arch": "arm64",
+      "run_id": 46643623692,
+      "job_id": 142628971336,
+      "job_url": "https://github.com/ctlplne/cratectl/actions/runs/46643623692/job/142628971336",
+      "artifact_id": 15487505344,
+      "artifact_digest": "sha256:89d9a980d7ef48cf6aff33363e594f10946b875c816dcc45db97970fb57e28fa",
+      "original_private_summary": {
+        "path": ".private/ci-diagnostics/github-7e8c277-conda/arm64/ci-conda-hosted.json",
+        "bytes": 13981,
+        "sha256": "2a9e6ea1293ca83a2b3d24d5a3e01c3f8bcbd719ff99b807c7f3bd78d1ccfbb8"
+      },
+      "safe_summary": {
+        "path": "evidence/2026-12-01/github-7e8c277/ci-summary-conda-hosted-arm64.json",
+        "bytes": 15653,
+        "sha256": "50296a320ca859ca62ea5cd8f33ee065ee8800a47bea10f064697fd95daf4260"
+      },
+      "summary_projection": "Original report fields retained; source hash map expressed as path/hash records.",
+      "source_hashes_matched_to_candidate": 44,
+      "scoped_checks": 63,
+      "observed_postgres": "postgres (PostgreSQL) 16.16 (Ubuntu 16.16-1.pgdg24.04+1)",
+      "observed_micromamba": "2.9.0",
+      "observed_subdir": "linux-aarch64"
+    }
+  ],
+  "limits": [
+    "Both original Linux stock micromamba jobs completed successfully. The structured reports passed the committed validator, included all 63 scoped checks and matched all 44 reported source hashes per job to the exact pushed candidate. Raw GitHub job logs were not independently reviewed for this checkpoint.",
+    "The six new stock search commands cover current approved hosted native/noarch results and authenticated pinned group ownership, plus results after current digest denial. Proxy channels, unrelated-publication snapshot retention, alternate clients, larger graphs and production workloads remain open.",
+    "This Conda workflow result does not establish whole-campaign acceptance, broad readiness or goal completion."
+  ],
+  "whole_accepted": false,
+  "goal_complete": false,
+  "broad_readiness": false
+}

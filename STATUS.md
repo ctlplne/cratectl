@@ -1063,9 +1063,19 @@ selected only the current group owner, removed denied hosted builds and hid
 the denied group name with its lower collision. Independent comparison of
 the private client outputs matched the fixture SHA-256 values; full lint
 passed. The Conda search capability and journey remain `implementing`:
-original Linux search, proxy channels, broader authorization and lifecycle
-changes, alternate clients and production workloads are still open.
+proxy channels, broader authorization and lifecycle changes, alternate
+clients and production workloads are still open.
 [Local stock Conda search result](evidence/2026-12-01/conda-db6609e-search-local.json)
+
+Both original `7e8c277` Linux x64 and ARM64 Conda jobs passed the 63-check
+stock micromamba 2.9.0 profile with PostgreSQL 16.16. Their structured
+reports passed the committed validator and matched 44 exact source files per
+job. The added search checks covered approved native and portable hosted
+builds, selected group ownership and current denial. Original raw job logs
+were not independently reviewed. Proxy search, retained snapshots across
+unrelated publication, additional clients and production workloads remain
+open; broad readiness stays false.
+[Original Linux Conda search reports](evidence/2026-12-01/github-7e8c277-conda-search-native.json)
 
 `d25394c` passed the hosted CRAN, Conda and protected console integration
 tests with PostgreSQL 16.16 and the four source gates. On macOS ARM64,
