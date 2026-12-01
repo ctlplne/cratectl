@@ -454,7 +454,7 @@ def evaluate(args):
 
             report['conda_hosted'] = evaluate_conda(work, app, authority, call, api, restart_server, sha,
                                                     args.conda_micromamba.resolve(), grouped=args.conda_group,
-                                                    modern=args.conda_modern)
+                                                    modern=args.conda_modern, modern_group=args.conda_modern_group)
         if args.cran_r:
             from cran_hosted_fixture import evaluate_cran
 
@@ -576,6 +576,8 @@ def evaluate(args):
         print(f"PASS: {len(report['conda_hosted']['group']['checks'])} stock micromamba ordered Conda group checks")
     if args.conda_modern:
         print(f"PASS: {len(report['conda_hosted']['modern']['checks'])} stock micromamba modern Conda checks")
+    if args.conda_modern_group:
+        print(f"PASS: {len(report['conda_hosted']['modern_group']['checks'])} stock micromamba modern Conda group checks")
     if args.cran_r:
         print(f"PASS: {len(report['cran_hosted']['checks'])} stock R hosted CRAN source checks")
     if args.cran_install:
@@ -792,9 +794,10 @@ def record_conda_ci(report, architecture):
                                                 'postgres', 'npm', 'conda_hosted', 'goal_complete', 'broad_readiness')}
     grouped = 'group' in projection['conda_hosted']
     modern = 'modern' in projection['conda_hosted']
-    projection.update(schema=1, profile=PROFILES[grouped, modern], runner_os='Linux', runner_arch=runner,
+    modern_group = 'modern_group' in projection['conda_hosted']
+    projection.update(schema=1, profile=PROFILES[grouped, modern, modern_group], runner_os='Linux', runner_arch=runner,
                       run_id=os.environ.get('GITHUB_RUN_ID'), source_dirty=False,
-                      source_sha256={name: sha(ROOT / name) for name in source_files(grouped, modern)})
+                      source_sha256={name: sha(ROOT / name) for name in source_files(grouped, modern, modern_group)})
     with (ROOT / '.cache/ci-conda-hosted.json').open('x') as stream:
         json.dump(validate_conda(projection), stream, indent=2)
         stream.write('\n')
@@ -853,6 +856,8 @@ if __name__ == '__main__':
     parser.add_argument('--conda-micromamba', type=Path, help='the digest-pinned stock micromamba binary')
     parser.add_argument('--conda-group', action='store_true', help='also exercise the ordered Conda group with stock micromamba')
     parser.add_argument('--conda-modern', action='store_true', help='also install modern Conda archives with stock micromamba')
+    parser.add_argument('--conda-modern-group', action='store_true',
+                        help='also install modern archives through an ordered Conda group')
     parser.add_argument('--conda-ci-architecture', choices=('amd64', 'arm64'))
     parser.add_argument('--cran-r', type=Path, help='the original interpreter in the pinned R distribution')
     parser.add_argument('--cran-r-home', type=Path, help='the private R home unpacked from the pinned distribution')
@@ -901,6 +906,8 @@ if __name__ == '__main__':
         parser.error('the native Conda group requires the pinned micromamba binary')
     if options.conda_modern and not options.conda_micromamba:
         parser.error('the modern Conda journey requires the pinned micromamba binary')
+    if options.conda_modern_group and not (options.conda_group and options.conda_modern):
+        parser.error('the modern Conda group requires both Conda group and modern profiles')
     if options.conda_micromamba and any((options.provider_binary, options.npm_search, options.python_search_client,
                                         options.cargo_toolchain, options.mcp_binary, options.oci_catalog_client,
                                         options.maven_index_reader, options.promtool, options.debian_apt, options.composer_phar)):

@@ -94,7 +94,8 @@ def fixtures(native):
             Fixture(foreign, APP, '1.4.0', 3, b'Owned alternate platform bytes.\n'))
 
 
-def evaluate_conda(work, installation, authority, call, api, restart, sha, executable, *, grouped=False, modern=False):
+def evaluate_conda(work, installation, authority, call, api, restart, sha, executable, *, grouped=False, modern=False,
+                   modern_group=False):
     native = HOSTS.get((platform.system(), platform.machine()))
     if native is None or sha(executable) != PINS[native]:
         raise ValueError('use the pinned stock micromamba binary for this native host')
@@ -249,4 +250,8 @@ def evaluate_conda(work, installation, authority, call, api, restart, sha, execu
         from conda_modern_fixture import evaluate_conda_modern
 
         report['modern'] = evaluate_conda_modern(native, request, api, consume, restart)
+    if modern_group:
+        from conda_modern_group_fixture import evaluate_conda_modern_group
+
+        report['modern_group'] = evaluate_conda_modern_group(native, authority, request, api, consume, restart)
     return report

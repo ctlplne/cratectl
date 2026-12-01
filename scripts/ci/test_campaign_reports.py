@@ -35,6 +35,7 @@ from conda_hosted_evidence import (BASE_CHECKS as CONDA_BASE, CHECKS as CONDA_CH
                                   fixtures as conda_fixtures, source_files as conda_source_files)
 from conda_group_fixture import group_packages as conda_group_packages
 from conda_modern_fixture import modern_packages as conda_modern_packages
+from conda_modern_group_fixture import CHECKS as CONDA_MODERN_GROUP_CHECKS, group_modern_packages
 from cran_hosted_evidence import (BASE_CHECKS as CRAN_BASE, CHECKS as CRAN_CHECKS, FILES as CRAN_FILES, PROFILE as CRAN_PROFILE,
                                  INSTALL_CHECKS as CRAN_INSTALL_CHECKS, INSTALL_FILES as CRAN_INSTALL_FILES,
                                  INSTALL_PROFILE as CRAN_INSTALL_PROFILE, LAUNCHER as CRAN_LAUNCHER,
@@ -190,11 +191,29 @@ class CampaignReports(unittest.TestCase):
         fallback = {app.path: selected[app.path], packages[1].path: chosen[packages[1].path]}
         modern = {'checks': list(CONDA_MODERN_CHECKS), 'archive_sha256': {**chosen, **selected},
                   'selected': selected, 'fallback': fallback}
-        combined = {**grouped, 'profile': CONDA_PROFILES[True, True],
+        combined = {**grouped, 'profile': CONDA_PROFILES[True, True, False],
                     'conda_hosted': {**grouped['conda_hosted'], 'modern': modern},
                     'source_sha256': {path: hashlib.sha256(modern_source(path)).hexdigest()
                                       for path in conda_source_files(True, True)}}
         self.assertEqual(validate_custom(combined, candidate, 12, spec, modern_source), {'checks': 48, 'records': 1})
+
+        def modern_group_source(path):
+            if path == '.github/workflows/conda-hosted.yml':
+                return b'--conda-group --conda-modern --conda-modern-group'
+            return source(path)
+
+        group_app, group_dependency, group_collision = group_modern_packages(platform)
+        modern_group = {'checks': list(CONDA_MODERN_GROUP_CHECKS),
+                        'selected': {p.path: digest(p) for p in (group_app, group_dependency)},
+                        'lower_collision_sha256': digest(group_collision)}
+        full = {**combined, 'profile': CONDA_PROFILES[True, True, True],
+                'conda_hosted': {**combined['conda_hosted'], 'modern_group': modern_group},
+                'source_sha256': {path: hashlib.sha256(modern_group_source(path)).hexdigest()
+                                  for path in conda_source_files(True, True, True)}}
+        self.assertEqual(validate_custom(full, candidate, 12, spec, modern_group_source), {'checks': 55, 'records': 1})
+        modern_group['lower_collision_sha256'] = chosen[packages[0].path]
+        with self.assertRaisesRegex(EvidenceError, 'conda_hosted_report_contract'):
+            validate_custom(full, candidate, 12, spec, modern_group_source)
         fallback[packages[1].path] = selected[dependency.path]
         with self.assertRaisesRegex(EvidenceError, 'conda_hosted_report_contract'):
             validate_custom(combined, candidate, 12, spec, modern_source)
