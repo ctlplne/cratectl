@@ -1055,6 +1055,18 @@ retained snapshots across unrelated publication, larger graphs and broad
 release readiness remain open.
 [Original Linux Zstandard Conda reports](evidence/2026-12-01/github-bc22bce-conda-zstandard-native.json)
 
+Exact `db6609e` added stock micromamba `search` assertions for hosted and
+authenticated pinned group channels. Its clean macOS ARM64 run passed 63
+scoped checks on PostgreSQL 16.16 and matched 44 source files. Six fresh
+search commands returned exact approved native and `noarch` archive digests,
+selected only the current group owner, removed denied hosted builds and hid
+the denied group name with its lower collision. Independent comparison of
+the private client outputs matched the fixture SHA-256 values; full lint
+passed. The Conda search capability and journey remain `implementing`:
+original Linux search, proxy channels, broader authorization and lifecycle
+changes, alternate clients and production workloads are still open.
+[Local stock Conda search result](evidence/2026-12-01/conda-db6609e-search-local.json)
+
 `d25394c` passed the hosted CRAN, Conda and protected console integration
 tests with PostgreSQL 16.16 and the four source gates. On macOS ARM64,
 exact `530472a` passed ten stock R 4.6.2 checks and 19 declarative checks.

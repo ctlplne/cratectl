@@ -50,6 +50,15 @@ size and SHA-256, with MD5 for older client compatibility. A denied or
 retired archive disappears from the next index. Restoration requires the
 retained exact bytes and the current lifecycle revision.
 
+To discover approved builds with the same channel credential and trusted CA,
+use the stock client's search command. A fresh index fetch reflects current
+review decisions; a cached client index can lag until refreshed.
+
+```sh
+micromamba search --override-channels --channel "$CHANNEL" \
+  --ssl-verify /private/path/ca.crt --repodata-ttl 0 PACKAGE
+```
+
 ## Consume an ordered group
 
 Create a repository with `format: conda`, `mode: group` and an ordered
