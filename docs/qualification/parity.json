@@ -9242,11 +9242,12 @@
       "evidence": [
         "evidence/2026-12-01/conda-752256e-proxy-local.json",
         "evidence/2026-12-01/conda-0e892ed-stock-proxy-local.json",
+        "evidence/2026-12-01/github-cbc14f8-conda-proxy-native.json",
         "evidence/2026-12-01/conda-c988ba9-modern-proxy-local.json",
         "evidence/2026-12-01/conda-d126efc-proxy-review-local.json"
       ],
-      "limits": "Stock micromamba 2.9.0 on macOS ARM64 searched and downloaded inert legacy and modern Linux/native plus noarch dependency graphs through authenticated pinned channels. Exact original archives, digest denial, catalog replacement and basic require-review admission passed with real PostgreSQL in normal/race modes. Native platform linking, Linux-host proxy runs, operator review workflow, tenant isolation, restart/offline cache, interruption, concurrency, lifecycle and proxy group members remain open.",
-      "next_action": "Inspect Linux-host proxy CI, then qualify native platform installs, operator review workflow and tenant isolation, restart/offline cache, interrupted/concurrent transfer, lifecycle and proxy group members."
+      "limits": "Stock micromamba 2.9.0 on macOS ARM64 searched and downloaded inert legacy and modern Linux/native plus noarch dependency graphs through authenticated pinned channels. Exact original archives, digest denial, catalog replacement and basic require-review admission passed with real PostgreSQL in normal/race modes. The earlier cbc14f8 legacy graph passed original Linux x64 and ARM64 stock-client normal/race jobs; job metadata is retained, without independent raw-log comparison. Modern and review cases remain local. Native platform linking, operator review workflow, tenant isolation, restart/offline cache, interruption, concurrency, lifecycle and proxy group members remain open.",
+      "next_action": "Run the modern/review candidate on Linux hosts, then qualify native platform installs, operator review workflow and tenant isolation, restart/offline cache, interrupted/concurrent transfer, lifecycle and proxy group members."
     },
     {
       "id": "FMT.CONDA.GROUP",

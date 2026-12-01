@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "candidate": "cbc14f8b785b938daee056eb7f1b0606e0963a34",
+  "run": 46653912948,
+  "url": "https://github.com/ctlplne/cratectl/actions/runs/46653912948",
+  "workflow": "Native Conda proxy client",
+  "status": "completed",
+  "conclusion": "success",
+  "jobs": [
+    {
+      "id": 142665105762,
+      "arch": "linux/amd64",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-01T13:29:07Z",
+      "completed_at": "2026-12-01T13:31:24Z",
+      "normal_integration_step": "success",
+      "race_integration_step": "success"
+    },
+    {
+      "id": 142665106604,
+      "arch": "linux/arm64",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-01T13:34:26Z",
+      "completed_at": "2026-12-01T13:36:09Z",
+      "normal_integration_step": "success",
+      "race_integration_step": "success"
+    }
+  ],
+  "source_sha256": {
+    ".github/workflows/conda-proxy.yml": "a0e156f4e8097e453310ed97b97c7c491698fcece693ff14ba1eee7b78436d41",
+    "internal/server/conda_proxy_integration_test.go": "95fc287ec5047acda607751e27ac4083ce639b7a66d251f0b2d386acefafe414",
+    "scripts/ci/bootstrap_linux.sh": "74037a13da2e7dfe30c074bddb2740ecdc1cd05b225eebadd2bf1317e8bd7fc1"
+  },
+  "checks": {
+    "client": "workflow verifies pinned stock micromamba 2.9.0 executable SHA-256 for each runner architecture",
+    "database": "workflow bootstraps the project-owned PostgreSQL 16.16 service, with a nonowner runtime role",
+    "test": "the exact legacy Linux/native and noarch proxy graph integration test passed normally and under the Go race detector on both original Linux runners",
+    "platform_selection": "both native runner binaries selected the linux-64 package subdirectory and used download-only"
+  },
+  "limits": [
+    "GitHub job and named-step metadata are the basis of this record. The workflow did not upload a structured report, and raw job logs were not independently compared.",
+    "The candidate tests the legacy graph only. Modern .conda and require-review additions were committed later and have only local PostgreSQL stock-client results at this checkpoint.",
+    "The ARM64 runner used a native ARM64 micromamba binary but selected linux-64 packages; this does not prove a native ARM64 package install or linking on either host.",
+    "Tenant isolation, source grant revocation, restart/offline cache, interrupted/concurrent transfer, lifecycle, proxy group members and production workloads remain open.",
+    "Broad GOAL.md readiness, security and packaging are not established."
+  ]
+}
