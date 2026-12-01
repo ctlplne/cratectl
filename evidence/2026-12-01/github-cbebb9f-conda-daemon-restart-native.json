@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "candidate": "cbebb9f336c37753beded55825e402d76854815f",
+  "workflow_run": "https://github.com/ctlplne/cratectl/actions/runs/46682477861",
+  "status": "completed",
+  "conclusion": "success",
+  "client": "digest-pinned stock micromamba 2.9.0",
+  "jobs": [
+    {
+      "architecture": "linux/amd64",
+      "job_id": 142767345314,
+      "conclusion": "success",
+      "named_steps": [
+        "Prepare isolated PostgreSQL and the clean candidate",
+        "Prepare digest-pinned stock micromamba",
+        "Stock Conda proxy graph with real PostgreSQL",
+        "Race-check the stock Conda proxy graph"
+      ]
+    },
+    {
+      "architecture": "linux/arm64",
+      "job_id": 142767344915,
+      "conclusion": "success",
+      "named_steps": [
+        "Prepare isolated PostgreSQL and the clean candidate",
+        "Prepare digest-pinned stock micromamba",
+        "Stock Conda proxy graph with real PostgreSQL",
+        "Race-check the stock Conda proxy graph"
+      ]
+    }
+  ],
+  "source_sha256": {
+    "internal/server/conda_proxy_integration_test.go": "88fac64a5f57ddbca9c7de32db0590331da4f9380412929b8491e38e786ffe35",
+    ".github/workflows/conda-proxy.yml": "15511aaf281a5229a83e03b5f873bf2543c8f1eaa8cfc5a1576f18df309db77c",
+    "scripts/ci/bootstrap_linux.sh": "74037a13da2e7dfe30c074bddb2740ecdc1cd05b225eebadd2bf1317e8bd7fc1"
+  },
+  "scope": "Original Linux x64 and ARM64 jobs passed normal and race stock-client Conda proxy tests with the full cratectld process restart branch enabled, including cached pinned graph replay from the same PostgreSQL and blob state after the origin was closed.",
+  "limits": [
+    "This checkpoint uses workflow job and named-step metadata. No structured report or independent raw-log comparison was available; exact branch assertions are inferred from the committed test, workflow environment and passing named steps.",
+    "The later interrupted-archive source was not part of this run. TLS deployment, multi-node storage, daemon crash mid-fill, resumable transfer, proxy group members and broad GOAL.md readiness remain open."
+  ]
+}

@@ -120,8 +120,9 @@ linked a pinned script-free modern app and `noarch` dependency, and retained
 their exact text payloads. A local macOS ARM64 normal/race replay also started
 two fresh `cratectld` processes against the same PostgreSQL and blob state
 while the origin was unavailable; each served the pinned graph to a fresh
-client. Proxy group members, broader origin layouts, native Linux process
-restart and additional native platform installs remain open.
+client. Both original Linux x64 and ARM64 normal/race jobs also passed that
+source. Proxy group members, broader origin layouts, daemon crash during an
+active transfer and additional native platform installs remain open.
 
 ## Consume an ordered group
 

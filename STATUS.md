@@ -69,17 +69,21 @@ catalog Linux replay and broader service-restart fault coverage remain open.
 `e3db6bf` passed local macOS ARM64 stock-client normal/race tests for a
 changed upstream after that recovery. Both catalog digests moved to a new
 pinned channel; old native and `noarch` channel URLs failed, and fresh stock
-micromamba downloaded only the exact replacement graph. Linux replay,
-broader interrupted transfer, lifecycle and proxy group members remain open.
+micromamba downloaded only the exact replacement graph. Broader interrupted
+transfer, lifecycle and proxy group members remain open.
 [Changed catalog checkpoint](evidence/2026-12-01/conda-e3db6bf-changed-catalog-local.json)
 
 `c3af8ae` passed local macOS ARM64 normal/race tests with isolated PostgreSQL
 16.16 and stock micromamba 2.9.0. Two sequential full `cratectld serve`
 processes used the same runtime PostgreSQL and durable blobs with the origin
 closed. Each returned the unchanged pinned channel and served the exact
-replacement native and `noarch` archives to a fresh client. Linux jobs for
-this source and broader restart/fault cases remain open.
+replacement native and `noarch` archives to a fresh client. Both original
+`cbebb9f` Linux x64 and ARM64 normal/race jobs passed the same source, including
+the changed-catalog and daemon-restart branches. This native observation uses
+job and named-step metadata without independent raw-log comparison. Broader
+restart/fault cases remain open.
 [Full daemon restart checkpoint](evidence/2026-12-01/conda-c3af8ae-daemon-restart-local.json)
+[Native full daemon restart checkpoint](evidence/2026-12-01/github-cbebb9f-conda-daemon-restart-native.json)
 
 `b9154a0` passed local macOS ARM64 normal/race tests with isolated PostgreSQL
 16.16 and stock micromamba 2.9.0. A client canceled a proxy archive fetch
