@@ -951,6 +951,12 @@ download. Real PostgreSQL also exercised explicit ownership, retained name
 ownership after deletion, and the transfer fence after byte verification.
 [Exact Conda group result](evidence/2026-11-21/conda-826cb8c-ordered-group-native.json)
 
+Both original `826cb8c` Linux jobs passed the 40-check group profile with
+stock micromamba 2.9.0 and PostgreSQL 16.16. Each report matched 26 exact
+source files and selected its native archive and portable dependency
+through the authenticated group endpoint.
+[Original Linux Conda group reports](evidence/2026-12-01/github-826cb8c-conda-group-native.json)
+
 Exact `5d07270` passed 48 checks with stock micromamba 2.9.0 and
 PostgreSQL 16.16 on macOS ARM64. Hosted repodata kept the original
 `.conda` and `.tar.bz2` archives in separate native buckets. Micromamba
@@ -961,6 +967,15 @@ Real PostgreSQL separately verified modern hosted and group byte reads,
 ranges, and the group snapshot fence after a review change. The native
 Linux workflow includes the modern profile on x64 and ARM64.
 [Exact modern Conda result](evidence/2026-11-21/conda-5d07270-modern-native.json)
+
+Both original `dfd629b` Linux jobs passed the 48-check profile with
+stock micromamba 2.9.0 and PostgreSQL 16.16. Each report matched 41 exact
+source files. Stock clients installed the selected modern native and
+portable archives after restart, used the approved legacy dependency after
+modern denial, and refused the graph after both dependency archives were
+denied. Modern packages through the group endpoint have direct PostgreSQL
+coverage and still need stock client qualification.
+[Original Linux modern Conda reports](evidence/2026-12-01/github-dfd629b-conda-modern-native.json)
 
 `d25394c` passed the hosted CRAN, Conda and protected console integration
 tests with PostgreSQL 16.16 and the four source gates. On macOS ARM64,
