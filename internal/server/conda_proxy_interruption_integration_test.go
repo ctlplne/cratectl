@@ -185,6 +185,17 @@ func TestCondaProxyInterruptedArchiveDoesNotPublishPartialBytes(t *testing.T) {
 	if err != nil || retried.State != "ready" || retried.Generation <= state.Generation || retried.LastStatus != http.StatusOK || archiveCalls.Load() != 2 {
 		t.Fatal("Conda retry did not commit a fresh complete archive", retried.State, retried.Generation, retried.LastStatus, archiveCalls.Load(), err)
 	}
+	// A consumer that kept only the first part of a completed download can
+	// resume from the next byte. Neither request may fetch the origin again,
+	// and their concatenation must be the exact checksum-bound archive.
+	split := len(archive) / 2
+	first := get(path, http.StatusPartialContent, "Range", "bytes=0-"+strconv.Itoa(split-1))
+	last := get(path, http.StatusPartialContent, "Range", "bytes="+strconv.Itoa(split)+"-")
+	if first.Header().Get("Content-Range") != "bytes 0-"+strconv.Itoa(split-1)+"/"+strconv.Itoa(len(archive)) ||
+		last.Header().Get("Content-Range") != "bytes "+strconv.Itoa(split)+"-"+strconv.Itoa(len(archive)-1)+"/"+strconv.Itoa(len(archive)) ||
+		!bytes.Equal(append(append([]byte(nil), first.Body.Bytes()...), last.Body.Bytes()...), archive) || archiveCalls.Load() != 2 {
+		t.Fatal("Conda proxy range resume changed bytes or contacted the origin")
+	}
 	if client := os.Getenv("CRATECTL_CONDA_MICROMAMBA"); client != "" {
 		stockCondaProxySearch(t, client, owner, snapshot.Channel, coordinate, crypt.Digest(archive), coordinate,
 			map[string]string{coordinate.FileName(): crypt.Digest(archive)}, requests)

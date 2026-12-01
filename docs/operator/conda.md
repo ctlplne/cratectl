@@ -105,6 +105,10 @@ can return `502` during its short retry backoff. After the source is healthy,
 retry the pinned URL; an authorized request with `Cache-Control: no-cache`
 forces revalidation immediately. Keep using the same pinned channel only while
 both catalogs still match; otherwise resolve a new one.
+After a complete archive is cached and verified, ordinary HTTP byte ranges
+allow a client to resume its download from a known offset. The two responses
+must join into the original checksum-bound bytes. A canceled upstream fill
+never becomes a source for range responses.
 
 If the proxy requires review, its index hides each archive until cratectl has
 fetched and inspected its original bytes and an administrator has approved
