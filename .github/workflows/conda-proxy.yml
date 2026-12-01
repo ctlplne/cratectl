@@ -14,6 +14,9 @@ on:
       - 'internal/store/native_source.go'
       - 'internal/store/repository.go'
       - 'scripts/ci/bootstrap_linux.sh'
+      - 'scripts/ci/conda_proxy_evidence.py'
+      - 'scripts/ci/test_conda_proxy_evidence.py'
+      - 'Makefile'
       - 'scripts/check_architecture.py'
       - 'go.mod'
       - 'go.sum'
@@ -76,6 +79,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.14'
+      - name: Validate bounded Conda report contract
+        run: python3 scripts/ci/test_conda_proxy_evidence.py
       - name: Prepare isolated PostgreSQL and the clean candidate
         env:
           CRATECTL_CI_POSTGRES_CONTAINER_ID: ${{ job.services['cratectl-postgres'].id }}
@@ -89,6 +94,21 @@ jobs:
           printf '%s  %s\n' '${{ matrix.sha256 }}' "$CRATECTL_CONDA_MICROMAMBA" | sha256sum --check -
           chmod 700 "$CRATECTL_CONDA_MICROMAMBA"
       - name: Stock Conda proxy graph with real PostgreSQL
-        run: go test -count=1 -tags=integration -run '^TestCondaProxy(PinsOriginalBytesAndFencesCatalogReplacement|InterruptedArchiveDoesNotPublishPartialBytes)$' ./internal/server
+        run: |
+          umask 077
+          go test -json -count=1 -tags=integration -run '^TestCondaProxy(PinsOriginalBytesAndFencesCatalogReplacement|InterruptedArchiveDoesNotPublishPartialBytes)$' ./internal/server > .private/ci-conda-normal.jsonl 2> .private/ci-conda-normal.stderr
       - name: Race-check the stock Conda proxy graph
-        run: go test -race -count=1 -tags=integration -run '^TestCondaProxy(PinsOriginalBytesAndFencesCatalogReplacement|InterruptedArchiveDoesNotPublishPartialBytes)$' ./internal/server
+        run: |
+          umask 077
+          go test -json -race -count=1 -tags=integration -run '^TestCondaProxy(PinsOriginalBytesAndFencesCatalogReplacement|InterruptedArchiveDoesNotPublishPartialBytes)$' ./internal/server > .private/ci-conda-race.jsonl 2> .private/ci-conda-race.stderr
+      - name: Verify exact Conda tests and export bounded native evidence
+        env:
+          CRATECTL_CI_POSTGRES_CONTAINER_ID: ${{ job.services['cratectl-postgres'].id }}
+        run: python3 scripts/ci/conda_proxy_evidence.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ci-summary-conda-proxy-${{ matrix.arch }}
+          path: .cache/ci-conda-proxy.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
