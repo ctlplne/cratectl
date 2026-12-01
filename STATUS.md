@@ -1003,6 +1003,14 @@ client consumption; the Go checksum test ran locally.
 [Inner checksum regression](evidence/2026-12-01/conda-a3bba0f-inner-checksum.json)
 [Original Linux source-matched reports](evidence/2026-12-01/github-a3bba0f-conda-modern-group-native.json)
 
+Exact `8da8745` removed the fixture override that disabled micromamba's
+compressed-index preference. Stock micromamba 2.9.0 reported its default
+`repodata_use_zst=true` and passed the same 55 local hosted and group
+checks with PostgreSQL 16.16 on macOS ARM64. The server serves plain JSON
+indexes; compressed index endpoints and original Linux qualification under
+the default client setting remain open.
+[Default micromamba result](evidence/2026-12-01/conda-8da8745-default-client-native.json)
+
 `d25394c` passed the hosted CRAN, Conda and protected console integration
 tests with PostgreSQL 16.16 and the four source gates. On macOS ARM64,
 exact `530472a` passed ten stock R 4.6.2 checks and 19 declarative checks.

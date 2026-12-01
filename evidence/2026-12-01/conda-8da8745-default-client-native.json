@@ -1,0 +1,46 @@
+{
+  "candidate": "8da8745577640cd0435e610f75b072faf74fdfb5",
+  "status": "passed",
+  "platform": "macOS-27.2-arm64-arm-64bit-Mach-O",
+  "postgres": "postgres (PostgreSQL) 16.16",
+  "binary_sha256": {
+    "cratectl": "a66fecf8d4d492d928ffdc57f67ffb22af181b7683142b0594e9f5e519dd2eac",
+    "cratectld": "14233928559c9aeab9c0fb29d408c3e2a3b537fc5ccc847f50fc3962f0adb02e"
+  },
+  "archive_sha256": "a2694827c507c96f5fa663bf6216761bb74777d84f49d9b0d9ab8cc6c58e58de",
+  "goal_complete": false,
+  "broad_readiness": false,
+  "observed_at": "2026-12-01T08:54:13.726694+00:00",
+  "source_dirty": false,
+  "total_checks": 55,
+  "stock_micromamba": {
+    "client_version": "2.9.0",
+    "client_sha256": "ec2a072f028e1a7cf20f3e2e74d5a8127cf5a5f27636375b5359811565f4e5be",
+    "subdir": "osx-arm64"
+  },
+  "client_default": {
+    "repodata_use_zst": true,
+    "configured_override": false
+  },
+  "scoped_checks": {
+    "native_declarative": 19,
+    "hosted": 11,
+    "legacy_group": 10,
+    "modern_hosted": 8,
+    "modern_group": 7
+  },
+  "source_gates": [
+    "make build"
+  ],
+  "raw_stage_sha256": {
+    "build": "a13cbf56b8af5178411e9ac0f4440ec2367a83fba8858243e9f54165e6490751",
+    "native": "b4c18df4abdfb4159a1829dd908a6dd982d5861e2d3f6bd4b124878fd6afe0c4",
+    "micromamba_default_config": "82bca140bf9c72a97a8b6c9f6ef071d3dfd1d79ba73949a1a63cfec29cf14054",
+    "report": "9179379f0b002e35015de6c32f8cd30360bb8b9a29e7029c519e6e4d571a3fdb"
+  },
+  "limits": [
+    "Stock micromamba 2.9.0 ran its default repodata configuration with no test override on macOS ARM64. The configured default reports repodata_use_zst=true.",
+    "The 55-check fixture verified hosted legacy, ordered legacy group, modern hosted and modern ordered group journeys against PostgreSQL 16.16 and trusted loopback TLS.",
+    "The server still publishes plain JSON indexes. Serving compressed indexes, original Linux validation of this configuration, proxy members and production workloads remain open."
+  ]
+}
