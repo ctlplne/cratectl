@@ -8,12 +8,17 @@ import (
 	"context"
 	"encoding/hex"
 	"encoding/json/v2"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"ctlplne.dev/cratectl/internal/conda"
 	crypt "ctlplne.dev/cratectl/internal/crypto"
@@ -25,7 +30,6 @@ import (
 
 func TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement(t *testing.T) {
 	s, _, owner, admin := schemaServer(t)
-	s.PublicURL = "https://cratectl.example"
 	s.PrivateUpstreamNetworks = []string{"127.0.0.1/32"}
 	const repo = "cratectl-conda-proxy"
 	const native = "linux-64/cratectl-conda-dependency-1.0.0-hfixture_0.tar.bz2"
@@ -39,6 +43,18 @@ func TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	noarchArchive, err := os.ReadFile("../conda/testdata/cratectl-conda-valid.tar.bz2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	noarchCoordinate, ok := conda.ParsePath("noarch/cratectl-conda-archive-1.2.0-hfixture_1.tar.bz2")
+	if !ok {
+		t.Fatal("noarch fixture coordinate invalid")
+	}
+	noarchMetadata, err := conda.Inspect(context.Background(), bytes.NewReader(noarchArchive), int64(len(noarchArchive)), noarchCoordinate)
+	if err != nil {
+		t.Fatal(err)
+	}
 	coordinate, ok := conda.ParsePath(native)
 	if !ok {
 		t.Fatal("fixture coordinate invalid")
@@ -47,7 +63,7 @@ func TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	indexFor := func(archive []byte) []byte {
+	indexFor := func(c conda.Coordinate, packageInfo conda.Package, archive []byte) []byte {
 		t.Helper()
 		md5 := crypt.CompatibilityHash("md5")
 		_, _ = md5.Write(archive)
@@ -56,9 +72,9 @@ func TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement(t *testing.T) {
 			Size          int64  `json:"size"`
 			SHA256        string `json:"sha256"`
 			MD5           string `json:"md5"`
-		}{metadata, int64(len(archive)), crypt.Digest(archive), hex.EncodeToString(md5.Sum(nil))}
-		body, err := json.Marshal(map[string]any{"info": map[string]string{"subdir": coordinate.Subdir},
-			"packages": map[string]any{coordinate.FileName(): record}, "packages.conda": map[string]any{},
+		}{packageInfo, int64(len(archive)), crypt.Digest(archive), hex.EncodeToString(md5.Sum(nil))}
+		body, err := json.Marshal(map[string]any{"info": map[string]string{"subdir": c.Subdir},
+			"packages": map[string]any{c.FileName(): record}, "packages.conda": map[string]any{},
 			"removed": []string{}, "repodata_version": 1})
 		if err != nil {
 			t.Fatal(err)
@@ -69,13 +85,22 @@ func TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var revised atomic.Bool
+	var revised, noarchRevised atomic.Bool
 	var catalogCalls, archiveCalls atomic.Int64
+	nativeRequests := make(chan string, 64)
 	listener, err := testnet.ListenOwned()
 	if err != nil {
 		t.Fatal(err)
 	}
 	origin := &httptest.Server{Listener: listener, Config: &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, route) {
+			select {
+			case nativeRequests <- r.URL.Path:
+			default:
+			}
+			s.ServeHTTP(w, r)
+			return
+		}
 		if r.Header.Get("Authorization") != "Bearer "+credential {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
@@ -86,18 +111,27 @@ func TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement(t *testing.T) {
 		}
 		w.Header().Set("Cache-Control", "max-age=180")
 		switch r.URL.Path {
+		case originBase + "noarch/repodata.json":
+			if noarchRevised.Load() {
+				_, _ = w.Write([]byte(`{"info":{"subdir":"noarch"},"packages":{},"packages.conda":{},"removed":[],"repodata_version":1}`))
+			} else {
+				_, _ = w.Write(indexFor(noarchCoordinate, noarchMetadata, noarchArchive))
+			}
 		case originBase + "linux-64/repodata.json":
 			catalogCalls.Add(1)
-			_, _ = w.Write(indexFor(archive))
+			_, _ = w.Write(indexFor(coordinate, metadata, archive))
 		case originBase + native:
 			archiveCalls.Add(1)
 			_, _ = w.Write(archive)
+		case originBase + noarchCoordinate.Path():
+			_, _ = w.Write(noarchArchive)
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
 	})}}
 	origin.Start()
 	defer origin.Close()
+	s.PublicURL = origin.URL
 	config := upstream.Config{URL: origin.URL + originBase, Networks: s.PrivateUpstreamNetworks, CredentialRef: "cratectl-conda-origin"}
 	s.UpstreamCredentials[admin.Tenant+"/"+config.CredentialRef] = UpstreamCredential{Value: credential, AllowedURL: config.URL}
 	mavenRepositories(t, s, admin, store.Repository{Name: repo, Format: "conda", Mode: "proxy", Access: "restricted",
@@ -142,6 +176,25 @@ func TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement(t *testing.T) {
 	if catalogCalls.Load() != 1 || archiveCalls.Load() != 1 {
 		t.Fatal("unexpected origin requests on first indexed download")
 	}
+	if client := os.Getenv("CRATECTL_CONDA_MICROMAMBA"); client != "" {
+		var snapshot struct {
+			Channel string `json:"channel"`
+		}
+		if err := json.Unmarshal(get("snapshot.json?subdir=linux-64", 200).Body.Bytes(), &snapshot); err != nil ||
+			!strings.HasPrefix(snapshot.Channel, origin.URL+route+"snapshots/channel/") {
+			t.Fatal("Conda proxy did not return a pinned native channel", err)
+		}
+		snapshotPath := strings.TrimPrefix(snapshot.Channel, origin.URL+route)
+		if w := get(snapshotPath+"linux-64/repodata.json", 200); !strings.Contains(w.Body.String(), coordinate.FileName()) {
+			t.Fatal("pinned native channel omitted the original archive")
+		}
+		stockCondaProxySearch(t, client, owner, snapshot.Channel, coordinate, advertised,
+			noarchCoordinate, crypt.Digest(noarchArchive), nativeRequests)
+		noarchRevised.Store(true)
+		get("noarch/repodata.json", 200, "Cache-Control", "no-cache")
+		get(snapshotPath+"linux-64/repodata.json", 409)
+		get(snapshotPath+native, 409)
+	}
 	if err := s.DB.Tx(context.Background(), admin, true, func(tx pgx.Tx) error {
 		_, err := store.Decide(context.Background(), tx, admin, repo, oldPath, advertised, "denied")
 		return err
@@ -160,5 +213,102 @@ func TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement(t *testing.T) {
 	get(oldPath, 503)
 	if w := get(newPath, 200); !bytes.Equal(w.Body.Bytes(), second) {
 		t.Fatal("replacement catalog did not serve exact new archive bytes")
+	}
+}
+
+// The optional stock-client branch is run by a dedicated native qualification
+// command with an explicitly pinned micromamba binary. A default integration
+// pass makes no stock-client claim.
+func stockCondaProxySearch(t *testing.T, client, token, channel string, coordinate conda.Coordinate, expectedSHA string,
+	app conda.Coordinate, appSHA string, requests <-chan string) {
+	t.Helper()
+	pins := map[string]string{
+		"darwin/arm64": "ec2a072f028e1a7cf20f3e2e74d5a8127cf5a5f27636375b5359811565f4e5be",
+		"linux/amd64":  "366cd9cd8be14df1ab8ed50352a82111082a36686b2d389fdb79a92c3fafb3e3",
+		"linux/arm64":  "9f93b974adcb4d166996af969b6cd371287d1a3e52733704727884d9b74cb7a7",
+	}
+	binary, err := os.ReadFile(client)
+	if err != nil || crypt.Digest(binary) != pins[runtime.GOOS+"/"+runtime.GOARCH] {
+		t.Fatal("stock micromamba binary does not match the native release pin", err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 80*time.Second)
+	defer cancel()
+	root := t.TempDir()
+	env := []string{"PATH=/usr/bin:/bin", "HOME=" + root, "MAMBA_ROOT_PREFIX=" + root + "/root",
+		"XDG_CONFIG_HOME=" + root + "/config", "XDG_CACHE_HOME=" + root + "/cache", "LC_ALL=C"}
+	version := exec.CommandContext(ctx, client, "--no-rc", "--version")
+	version.Env, version.Dir = env, root
+	if value, err := version.Output(); err != nil || strings.TrimSpace(string(value)) != "2.9.0" {
+		t.Fatal("stock micromamba version does not match the native release pin", err)
+	}
+	login := exec.CommandContext(ctx, client, "--no-rc", "auth", "login", strings.TrimSuffix(channel, "/"),
+		"--username", "token", "--password-stdin")
+	login.Env, login.Dir, login.Stdin = env, root, strings.NewReader(token+"\n")
+	if err := login.Run(); err != nil {
+		t.Fatalf("stock micromamba proxy authentication failed: %v", err)
+	}
+	search := exec.CommandContext(ctx, client, "--no-rc", "search", "--override-channels", "--channel",
+		strings.TrimSuffix(channel, "/"), "--platform", coordinate.Subdir, "--repodata-ttl", "0", "--json", coordinate.Name)
+	search.Env, search.Dir = env, root
+	output, err := search.Output()
+	if err != nil {
+		t.Fatalf("stock micromamba proxy search failed: %v", err)
+	}
+	if len(output) > 1<<20 {
+		t.Fatal("stock micromamba search output exceeded its fixture budget")
+	}
+	var found struct {
+		Result struct {
+			Status string `json:"status"`
+			Pkgs   []struct {
+				Name   string `json:"name"`
+				Subdir string `json:"subdir"`
+				SHA256 string `json:"sha256"`
+				File   string `json:"fn"`
+			} `json:"pkgs"`
+		} `json:"result"`
+	}
+	if err := json.Unmarshal(output, &found); err != nil || found.Result.Status != "OK" || len(found.Result.Pkgs) != 1 ||
+		found.Result.Pkgs[0].Name != coordinate.Name || found.Result.Pkgs[0].Subdir != coordinate.Subdir ||
+		found.Result.Pkgs[0].File != coordinate.FileName() || found.Result.Pkgs[0].SHA256 != expectedSHA {
+		paths := make([]string, 0, len(requests))
+		for len(requests) > 0 {
+			paths = append(paths, <-requests)
+		}
+		t.Fatalf("stock micromamba search did not bind the advertised proxy archive: decode=%v status=%s count=%d rows=%+v requests=%v",
+			err, found.Result.Status, len(found.Result.Pkgs), found.Result.Pkgs, paths)
+	}
+	download := exec.CommandContext(ctx, client, "--no-rc", "create", "--prefix", root+"/environment",
+		"--download-only", "--override-channels", "--channel", strings.TrimSuffix(channel, "/"),
+		"--platform", coordinate.Subdir, "--repodata-ttl", "0", "--json", "--yes", app.Name+"="+app.Version)
+	download.Env, download.Dir = env, root
+	diagnostic, err := download.CombinedOutput()
+	if err != nil {
+		message := strings.ReplaceAll(string(diagnostic), token, "[redacted]")
+		if len(message) > 1000 {
+			message = message[len(message)-1000:]
+		}
+		t.Fatalf("stock micromamba proxy download failed: %v, %s", err, message)
+	}
+	expected := map[string]string{coordinate.FileName(): expectedSHA, app.FileName(): appSHA}
+	seen := map[string]bool{}
+	if err := filepath.WalkDir(root+"/root/pkgs", func(path string, item os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if item.IsDir() || expected[filepath.Base(path)] == "" {
+			return nil
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if crypt.Digest(data) != expected[filepath.Base(path)] {
+			return errors.New("stock micromamba cached different archive bytes")
+		}
+		seen[filepath.Base(path)] = true
+		return nil
+	}); err != nil || len(seen) != len(expected) {
+		t.Fatalf("stock micromamba did not cache the exact proxy dependency graph: %v, %d", err, len(seen))
 	}
 }

@@ -58,6 +58,7 @@ GROUP_CHECKS = (
 FILES = (
     '.github/workflows/conda-hosted.yml', 'Makefile', 'go.mod', 'go.sum',
     'scripts/ci/conda_hosted_evidence.py', 'scripts/ci/test_campaign_reports.py', 'scripts/ci/terraform_provider_evidence.py',
+    'scripts/check_architecture.py', 'scripts/test_architecture.py',
     'scripts/conda_hosted_fixture.py', 'scripts/conformance_repository_manifest.py', 'scripts/bounded_client.py',
     'scripts/qualification_contract.py', 'internal/conda/package.go', 'internal/conda/package_test.go',
     'internal/conda/repodata.go', 'internal/conda/repodata_test.go',

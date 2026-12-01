@@ -9,6 +9,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -21,17 +22,115 @@ import (
 
 type condaProxyContextKey struct{}
 
+// Authenticated micromamba reconstructs archive URLs from its configured
+// channel root. This native channel carries both platform catalogs and the
+// source revision in that root, so reconstructed URLs retain the same fence.
+func (s *Server) serveCondaProxySnapshot(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, request string) bool {
+	if request == "snapshot.json" {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Allow", "GET, HEAD")
+			fail(w, 405, "method_not_allowed", "Read the current Conda proxy channel with GET or HEAD.")
+			return true
+		}
+		subdir := r.URL.Query().Get("subdir")
+		if !conda.ValidSubdir(subdir) || subdir == "noarch" {
+			respondErr(w, store.ErrNotFound)
+			return true
+		}
+		native, err := s.resolveProxy(r.Context(), i, repo, store.CondaProxyCatalogPath(subdir), forceRefresh(r))
+		if err != nil {
+			respondErr(w, err)
+			return true
+		}
+		noarch, err := s.resolveProxy(r.Context(), i, repo, store.CondaProxyCatalogPath("noarch"), forceRefresh(r))
+		if err != nil {
+			respondErr(w, err)
+			return true
+		}
+		channel := s.PublicURL + "/conda/" + repo.Name + "/snapshots/channel/" + strconv.FormatInt(repo.SourceRevision, 10) + "/" +
+			"platform-" + subdir + "/" + native.artifact.Digest + "/" + noarch.artifact.Digest + "/"
+		w.Header().Set("Cache-Control", "private, no-cache")
+		writeJSON(w, 200, map[string]string{"channel": channel, "native_sha256": native.artifact.Digest,
+			"noarch_sha256": noarch.artifact.Digest})
+		return true
+	}
+	rest, matched := strings.CutPrefix(request, "snapshots/channel/")
+	if !matched {
+		return false
+	}
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		w.Header().Set("Allow", "GET, HEAD")
+		fail(w, 405, "method_not_allowed", "Read a pinned Conda proxy channel with GET or HEAD.")
+		return true
+	}
+	parts := strings.SplitN(rest, "/", 5)
+	if len(parts) != 5 {
+		respondErr(w, store.ErrNotFound)
+		return true
+	}
+	platform, labeled := strings.CutPrefix(parts[1], "platform-")
+	if parts[0] != strconv.FormatInt(repo.SourceRevision, 10) || !labeled || !conda.ValidSubdir(platform) || platform == "noarch" ||
+		len(parts[2]) != 64 || len(parts[3]) != 64 {
+		respondErr(w, store.ErrNotFound)
+		return true
+	}
+	requestedSubdir, name, found := strings.Cut(parts[4], "/")
+	if !found || (requestedSubdir != platform && requestedSubdir != "noarch") {
+		respondErr(w, store.ErrNotFound)
+		return true
+	}
+	var catalog resolvedArtifact
+	expected := parts[2]
+	channel := &store.CondaProxyChannel{Platform: platform, NativeDigest: parts[2], NoarchDigest: parts[3],
+		SourceRevision: repo.SourceRevision}
+	for _, scope := range []struct{ subdir, digest string }{{platform, parts[2]}, {"noarch", parts[3]}} {
+		current, err := s.resolveProxy(r.Context(), i, repo, store.CondaProxyCatalogPath(scope.subdir), false)
+		if err != nil {
+			respondErr(w, err)
+			return true
+		}
+		if current.artifact.Digest != scope.digest {
+			respondErr(w, store.ErrCondaSnapshotChanged)
+			return true
+		}
+		if scope.subdir == requestedSubdir {
+			catalog, expected = current, scope.digest
+		}
+		if scope.subdir == platform {
+			channel.NativeGenerations = current.admissions
+		} else {
+			channel.NoarchGenerations = current.admissions
+		}
+	}
+	if condaIndexName(name) {
+		channelURL := s.PublicURL + "/conda/" + repo.Name + "/snapshots/channel/" + strings.Join(parts[:4], "/") + "/"
+		index, err := s.DB.CondaProxyIndex(r.Context(), i, repo, requestedSubdir,
+			channelURL+requestedSubdir+"/", expected, s.NativeVersionLimit, s.NativeMetadataBytes, catalog.admissions, channel)
+		serveCondaIndex(w, r, name, index, err)
+		return true
+	}
+	pinned, ok := store.CondaProxyPinnedPath(expected, requestedSubdir+"/"+name)
+	if !ok {
+		respondErr(w, store.ErrNotFound)
+		return true
+	}
+	s.serveCondaProxyPackage(w, r, i, repo, pinned, channel)
+	return true
+}
+
 func (s *Server) condaProxyIndex(r *http.Request, i store.Identity, repo store.Repository, subdir string) (string, error) {
 	path := store.CondaProxyCatalogPath(subdir)
 	catalog, err := s.resolveProxy(r.Context(), i, repo, path, forceRefresh(r))
 	if err != nil {
 		return "", err
 	}
-	return s.DB.CondaProxyIndex(r.Context(), i, repo, subdir, s.PublicURL+"/conda/"+repo.Name+"/", catalog.artifact.Digest,
-		s.NativeVersionLimit, s.NativeMetadataBytes, catalog.admissions)
+	return s.DB.CondaProxyIndex(r.Context(), i, repo, subdir,
+		s.PublicURL+"/conda/"+repo.Name+"/snapshots/"+catalog.artifact.Digest+"/"+subdir+"/", catalog.artifact.Digest,
+		s.NativeVersionLimit, s.NativeMetadataBytes, catalog.admissions, nil)
 }
 
-func (s *Server) serveCondaProxyPackage(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, path string) {
+func (s *Server) serveCondaProxyPackage(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, path string,
+	channel ...*store.CondaProxyChannel) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.Header().Set("Allow", "GET, HEAD")
 		fail(w, 405, "method_not_allowed", "Read Conda proxy archives with GET or HEAD.")
@@ -65,6 +164,9 @@ func (s *Server) serveCondaProxyPackage(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	resolved.condaProxy = plan
+	if len(channel) > 0 {
+		resolved.condaProxyChannel = channel[0]
+	}
 	resolved.admissions = append(resolved.admissions, plan.Generations...)
 	s.serveResolvedArtifact(w, r, i, resolved)
 }

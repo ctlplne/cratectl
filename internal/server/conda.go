@@ -23,6 +23,9 @@ func (s *Server) conda(w http.ResponseWriter, r *http.Request, i store.Identity,
 		s.serveCondaGroup(w, r, i, repo, request)
 		return
 	}
+	if repo.Mode == "proxy" && s.serveCondaProxySnapshot(w, r, i, repo, request) {
+		return
+	}
 	if subdir, name, found := strings.Cut(request, "/"); found && conda.ValidSubdir(subdir) &&
 		condaIndexName(name) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {

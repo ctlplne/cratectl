@@ -70,13 +70,28 @@ and `.tar.bz2` files up to 64 MiB and rejects upstream `base_url` overrides;
 downloads stay at the configured authority. Origins with missing checksums or
 repodata version 2 are currently rejected rather than treated as clean.
 
-The client-facing index uses a version 2 `base_url` containing the catalog
-digest. An archive fetched through that URL must match the source's size,
-SHA-256 and MD5, pass archive inspection, and still belong to the current
-catalog. A changed catalog invalidates earlier download URLs. Current digest
-denial removes an entry from metadata and refuses its pinned URL. Refresh
-repodata after a source change. Stock-client proxy consumption, proxy group
-members and broader origin layouts still require qualification.
+The direct client-facing index uses a version 2 `base_url` containing the
+platform catalog digest. An archive fetched through that URL must match the
+source's size, SHA-256 and MD5, pass archive inspection, and still belong to
+the current catalog. Authenticated micromamba 2.9.0 reconstructs package
+addresses from its configured channel root. Resolve a pinned channel that
+includes the source revision and both native and `noarch` catalog digests:
+
+```sh
+CHANNEL=$(cratectl --config /private/path/reader.json \
+  --path '/conda/PROXY/snapshot.json?subdir=linux-64' | jq -er '.channel')
+micromamba auth login "$CHANNEL" --username token --password-stdin < /private/path/reader.token
+micromamba create --download-only --name cratectl --override-channels \
+  --channel "$CHANNEL" --ssl-verify /private/path/ca.crt PACKAGE
+```
+
+Choose the consumer's native subdirectory in `subdir`. A changed native or
+`noarch` catalog invalidates the entire pinned channel, including its old
+archive URLs. Current digest denial removes an entry from metadata and
+refuses its pinned URL. Resolve a new channel after a source change. Local
+stock micromamba qualification currently covers one inert native and noarch
+dependency graph over the authenticated proxy; proxy group members and
+broader origin layouts remain open.
 
 ## Consume an ordered group
 

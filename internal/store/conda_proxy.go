@@ -61,6 +61,49 @@ type CondaProxyAdmission struct {
 	Generations   []NativeAdmission
 }
 
+type CondaProxyChannel struct {
+	Platform, NativeDigest, NoarchDigest string
+	SourceRevision                       int64
+	NativeGenerations, NoarchGenerations []NativeAdmission
+}
+
+func condaProxyChannelCurrent(ctx context.Context, tx pgx.Tx, repo Repository, channel CondaProxyChannel) error {
+	if !conda.ValidSubdir(channel.Platform) || channel.Platform == "noarch" ||
+		channel.SourceRevision != repo.SourceRevision || !uploadDigest.MatchString(channel.NativeDigest) ||
+		!uploadDigest.MatchString(channel.NoarchDigest) {
+		return ErrCondaSnapshotChanged
+	}
+	for _, scope := range []struct {
+		subdir, digest string
+		admissions     []NativeAdmission
+	}{{channel.Platform, channel.NativeDigest, channel.NativeGenerations}, {"noarch", channel.NoarchDigest, channel.NoarchGenerations}} {
+		path := CondaProxyCatalogPath(scope.subdir)
+		if err := checkCondaProxyGeneration(ctx, tx, repo, path, scope.admissions); err != nil {
+			return err
+		}
+		budget := repositoryReadBudget(repo)
+		budget.sqlMetadataBytes = conda.MaxRepodataBytes
+		a, err := readArtifact(ctx, tx, repo.Name, path, false, budget)
+		if err != nil {
+			return err
+		}
+		if a.Digest != scope.digest {
+			return ErrCondaSnapshotChanged
+		}
+	}
+	return nil
+}
+
+func (s *Store) CondaProxyChannelCurrent(ctx context.Context, i Identity, repo Repository, channel CondaProxyChannel) error {
+	return s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		current, err := checkCondaProxySource(ctx, tx, i, repo)
+		if err != nil {
+			return err
+		}
+		return condaProxyChannelCurrent(ctx, tx, current, channel)
+	})
+}
+
 func condaProxyBinding(ctx context.Context, tx pgx.Tx, repo Repository, path string, plan CondaProxyAdmission) (conda.ProxyCatalogRecord, error) {
 	catalogDigest, coordinate, ok := ParseCondaProxyPinnedPath(path)
 	if !ok {
@@ -231,8 +274,8 @@ func checkCondaProxyGeneration(ctx context.Context, tx pgx.Tx, repo Repository, 
 // CondaProxyIndex emits only entries allowed by current repository, content
 // and retrieval state. Source metadata may include upstream dependency patches;
 // an archive is still independently checked before its bytes are cached.
-func (s *Store) CondaProxyIndex(ctx context.Context, i Identity, repo Repository, subdir, channelURL, expected string,
-	limit int, byteLimit int64, admissions []NativeAdmission) (string, error) {
+func (s *Store) CondaProxyIndex(ctx context.Context, i Identity, repo Repository, subdir, archiveBaseURL, expected string,
+	limit int, byteLimit int64, admissions []NativeAdmission, channel *CondaProxyChannel) (string, error) {
 	if !conda.ValidSubdir(subdir) || !uploadDigest.MatchString(expected) {
 		return "", ErrNotFound
 	}
@@ -241,6 +284,11 @@ func (s *Store) CondaProxyIndex(ctx context.Context, i Identity, repo Repository
 		current, err := checkCondaProxySource(ctx, tx, i, repo)
 		if err != nil {
 			return err
+		}
+		if channel != nil {
+			if err := condaProxyChannelCurrent(ctx, tx, current, *channel); err != nil {
+				return err
+			}
 		}
 		catalogPath := CondaProxyCatalogPath(subdir)
 		if err := checkCondaProxyGeneration(ctx, tx, current, catalogPath, admissions); err != nil {
@@ -273,7 +321,7 @@ func (s *Store) CondaProxyIndex(ctx context.Context, i Identity, repo Repository
 			}
 			pinned, digests, md5s = append(pinned, locator), append(digests, entry.SHA256), append(md5s, entry.MD5)
 		}
-		index, err := newCondaIndex(subdir, channelURL+"snapshots/"+a.Digest+"/"+subdir+"/", byteLimit)
+		index, err := newCondaIndex(subdir, archiveBaseURL, byteLimit)
 		if err != nil {
 			return err
 		}

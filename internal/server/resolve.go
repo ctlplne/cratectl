@@ -37,6 +37,7 @@ type resolvedArtifact struct {
 	composerProxy        *composerProxyRead
 	cranProxy            *store.CRANProxyAdmission
 	condaProxy           *store.CondaProxyAdmission
+	condaProxyChannel    *store.CondaProxyChannel
 	condaGroupView       store.CondaSnapshot
 }
 
@@ -681,6 +682,11 @@ func (s *Server) guardResolved(ctx context.Context, i store.Identity, a resolved
 		return s.DB.CRANProxyArtifact(ctx, i, a.source, a.artifact.Path, a.cranProxy.CatalogDigest, a.admissions)
 	}
 	if a.condaProxy != nil {
+		if a.condaProxyChannel != nil {
+			if err := s.DB.CondaProxyChannelCurrent(ctx, i, a.source, *a.condaProxyChannel); err != nil {
+				return store.Artifact{}, err
+			}
+		}
 		return s.DB.CondaProxyArtifact(ctx, i, a.source, a.artifact.Path, *a.condaProxy, a.admissions)
 	}
 	if a.condaGroupView.Digest != "" {
