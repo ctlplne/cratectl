@@ -496,6 +496,55 @@ func TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement(t *testing.T) {
 			modernAppCoordinate, map[string]string{modernAppCoordinate.FileName(): crypt.Digest(modernApp),
 				modernDataCoordinate.FileName(): crypt.Digest(modernData)}, nativeRequests)
 	}
+	readerToken, err := crypt.Token()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const readerActor = "cratectl-conda-reader"
+	if err := store.Provision(context.Background(), database.OwnerDSN, admin.Tenant, readerActor, "reader",
+		readerToken, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	readAsReader := func(path string) *httptest.ResponseRecorder {
+		t.Helper()
+		return nugetHTTP(t, s, readerToken, http.MethodGet, route+path, nil, "")
+	}
+	if w := readAsReader(modernPinned); w.Code == 200 || bytes.Equal(w.Body.Bytes(), modernApp) {
+		t.Fatal("ungranted reader obtained a cached proxy archive")
+	}
+	if err := s.DB.Tx(context.Background(), admin, true, func(tx pgx.Tx) error {
+		_, err := tx.Exec(context.Background(), `INSERT INTO cratectl.repository_grants(tenant,repository,actor,can_read,can_write)
+VALUES($1,$2,$3,true,false)`, admin.Tenant, repo, readerActor)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if w := readAsReader("snapshot.json?subdir=linux-64"); w.Code != 200 {
+		t.Fatal("granted reader could not resolve the pinned channel", w.Code)
+	}
+	if w := readAsReader(modernPinned); w.Code != 200 || !bytes.Equal(w.Body.Bytes(), modernApp) {
+		t.Fatal("granted reader could not read the exact cached archive", w.Code)
+	}
+	if client := os.Getenv("CRATECTL_CONDA_MICROMAMBA"); client != "" {
+		stockCondaProxySearch(t, client, readerToken, offlineSnapshot.Channel, modernAppCoordinate, crypt.Digest(modernApp),
+			modernAppCoordinate, map[string]string{modernAppCoordinate.FileName(): crypt.Digest(modernApp),
+				modernDataCoordinate.FileName(): crypt.Digest(modernData)}, nativeRequests)
+	}
+	if err := s.DB.Tx(context.Background(), admin, true, func(tx pgx.Tx) error {
+		_, err := tx.Exec(context.Background(), `UPDATE cratectl.repository_grants SET can_read=false
+WHERE tenant=$1 AND repository=$2 AND actor=$3`, admin.Tenant, repo, readerActor)
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"snapshot.json?subdir=linux-64", modernPinned} {
+		if w := readAsReader(path); w.Code == 200 || bytes.Equal(w.Body.Bytes(), modernApp) {
+			t.Fatal("revoked reader retained access to the cached proxy", path)
+		}
+	}
+	if !bytes.Equal(get(modernPinned, 200).Body.Bytes(), modernApp) {
+		t.Fatal("revoking one reader changed the administrator's cached archive")
+	}
 	if offlineCalls.Load() != 0 {
 		t.Fatal("restarted proxy contacted the unavailable upstream for a fresh cached graph", offlineCalls.Load())
 	}
