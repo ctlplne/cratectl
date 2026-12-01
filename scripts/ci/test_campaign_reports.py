@@ -164,7 +164,7 @@ class CampaignReports(unittest.TestCase):
                   'postgres': 'postgres (PostgreSQL) 16.16', 'npm': '10.9.9', 'checks': list(CONDA_BASE),
                   'conda_hosted': native, 'goal_complete': False, 'broad_readiness': False}
         spec = SPECS['ci-summary-conda-hosted-arm64']
-        self.assertEqual(validate_custom(report, candidate, 12, spec, source), {'checks': 32, 'records': 1})
+        self.assertEqual(validate_custom(report, candidate, 12, spec, source), {'checks': 34, 'records': 1})
         changed = {packages[0].path: chosen[packages[0].path], packages[2].path: archives[packages[2].path]}
         for patch in ({'client_sha256': CONDA_PINS['linux-64']}, {'selected': changed}, {'checks': native['checks'][:-1]}):
             with self.assertRaisesRegex(EvidenceError, 'conda_hosted_report_contract'):
@@ -179,7 +179,7 @@ class CampaignReports(unittest.TestCase):
                  'lower_only_sha256': digest(lower_only), 'foreign_sha256': digest(foreign)}
         grouped = {**report, 'profile': CONDA_GROUP_PROFILE, 'conda_hosted': {**native, 'group': group},
                    'source_sha256': {path: hashlib.sha256(group_source(path)).hexdigest() for path in CONDA_GROUP_FILES}}
-        self.assertEqual(validate_custom(grouped, candidate, 12, spec, group_source), {'checks': 44, 'records': 1})
+        self.assertEqual(validate_custom(grouped, candidate, 12, spec, group_source), {'checks': 48, 'records': 1})
 
         def modern_source(path):
             if path == '.github/workflows/conda-hosted.yml':
@@ -195,7 +195,7 @@ class CampaignReports(unittest.TestCase):
                     'conda_hosted': {**grouped['conda_hosted'], 'modern': modern},
                     'source_sha256': {path: hashlib.sha256(modern_source(path)).hexdigest()
                                       for path in conda_source_files(True, True)}}
-        self.assertEqual(validate_custom(combined, candidate, 12, spec, modern_source), {'checks': 52, 'records': 1})
+        self.assertEqual(validate_custom(combined, candidate, 12, spec, modern_source), {'checks': 56, 'records': 1})
 
         def modern_group_source(path):
             if path == '.github/workflows/conda-hosted.yml':
@@ -210,7 +210,7 @@ class CampaignReports(unittest.TestCase):
                 'conda_hosted': {**combined['conda_hosted'], 'modern_group': modern_group},
                 'source_sha256': {path: hashlib.sha256(modern_group_source(path)).hexdigest()
                                   for path in conda_source_files(True, True, True)}}
-        self.assertEqual(validate_custom(full, candidate, 12, spec, modern_group_source), {'checks': 59, 'records': 1})
+        self.assertEqual(validate_custom(full, candidate, 12, spec, modern_group_source), {'checks': 63, 'records': 1})
         modern_group['lower_collision_sha256'] = chosen[packages[0].path]
         with self.assertRaisesRegex(EvidenceError, 'conda_hosted_report_contract'):
             validate_custom(full, candidate, 12, spec, modern_group_source)

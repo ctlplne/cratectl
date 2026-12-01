@@ -31,10 +31,12 @@ CHECKS = (
     'approved repodata binds each isolated platform, build, constraint and archive digest',
     'compressed hosted repodata and current indexes decode to the governed JSON bytes',
     'the isolated reader receives exact approved archive bytes under trusted TLS',
+    'stock micromamba search finds exact approved native and noarch hosted builds',
     'stock micromamba downloads the native graph and selects the newest compatible noarch build',
     'stock micromamba receives hosted native and noarch Zstandard indexes with HTTP 200',
     'fresh stock micromamba links the two exact inert archives after restart',
     'current digest denial removes both compatible noarch builds and their bytes',
+    'stock micromamba search excludes denied hosted builds after review changes',
     'fresh stock micromamba refuses the graph after compatible build denial',
 )
 GROUP_CHECKS = (
@@ -44,10 +46,12 @@ GROUP_CHECKS = (
     'an unreviewed preferred owner fences the earlier view and all lower platforms for its name',
     'the approved graph uses two pinned platform snapshots and retains only the current owner builds',
     'compressed current and pinned Conda group indexes decode to their governed JSON snapshots',
+    'stock micromamba search sees only the approved group owner and dependency',
     'stock micromamba fetches the exact Conda group dependency graph through the pinned native channel root',
     'stock micromamba receives pinned group native and noarch Zstandard indexes with HTTP 200',
     'fresh stock micromamba links the original inert Conda group archives after restart',
     'current denial removes the native app and refuses both prior snapshot URLs without fallback',
+    'stock micromamba search does not expose the denied group name or lower collision',
     'fresh stock micromamba refuses the Conda group graph after the owning digest is denied',
     'revoking an underlying grant stops Conda group metadata and the previously advertised noarch download',
 )

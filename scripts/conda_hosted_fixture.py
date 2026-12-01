@@ -247,6 +247,38 @@ def evaluate_conda(work, installation, authority, call, api, restart, sha, execu
         return (exact_fetch and installed == {p.filename.removesuffix('.tar.bz2').removesuffix('.conda') for p in graph}
                 and all((env_prefix / p.payload_path).read_bytes() == p.payload for p in graph))
 
+    def search(label, name, *, repository=REPOSITORY, snapshot=None):
+        target = root / ('search-' + label)
+        environment = isolated_environment(target)
+        scope = '/conda/' + repository
+        if snapshot is not None:
+            scope += '/snapshots/' + snapshot
+        channel = authority + scope
+        call('conda-search-auth-' + label, executable, '--no-rc', 'auth', 'login', channel,
+             '--username', 'token', '--password-stdin', cwd=target, environment=environment,
+             input_text=tokens['reader'] + '\n')
+        code, output = call('conda-search-' + label, executable, '--no-rc', 'search',
+                            '--override-channels', '--channel', channel, '--platform', native,
+                            '--ssl-verify', ca, '--repodata-ttl', '0', '--json', name,
+                            cwd=target, environment=environment, status=None, timeout=80)
+        if code:
+            raise ValueError(f'stock micromamba search {label} returned {code}')
+        result = json.loads(output)
+        if result.get('query') != {'query': name, 'type': 'search'} or result.get('result', {}).get('status') != 'OK':
+            raise ValueError('stock micromamba returned an incompatible search result')
+        rows = result['result'].get('pkgs')
+        if type(rows) is not list or len(rows) > 64 or any(type(row) is not dict for row in rows):
+            raise ValueError('stock micromamba search result exceeded its owned fixture bound')
+        records = [(row['name'], row['version'], row['build_string'], row['subdir'], row['sha256'], row['fn'])
+                   for row in rows]
+        if len(records) != len(set(records)):
+            raise ValueError('stock micromamba search repeated a package record')
+        return set(records)
+
+    def search_record(package):
+        return (package.name, package.version, package.build, package.subdir,
+                digests[package.path], package.filename)
+
     def trace_index_urls(label, *, repository=REPOSITORY, snapshot=None):
         target = root / ('index-trace-' + label)
         environment = isolated_environment(target)
@@ -280,6 +312,9 @@ def evaluate_conda(work, installation, authority, call, api, restart, sha, execu
         expected = {scope + f'/{subdir}/repodata.json.zst' for subdir in (native, 'noarch')}
         return code != 0 and trace.get('success') is False and bool(trace.get('solver_problems')) and expected <= paths
 
+    check('stock micromamba search finds exact approved native and noarch hosted builds',
+          search('hosted-native', APP) == {search_record(app)}
+          and search('hosted-portable', DEPENDENCY) == {search_record(p) for p in (dependency, *alternatives[:2])})
     check('stock micromamba downloads the native graph and selects the newest compatible noarch build',
           consume('first', download_only=True))
     check('stock micromamba receives hosted native and noarch Zstandard indexes with HTTP 200',
@@ -291,13 +326,15 @@ def evaluate_conda(work, installation, authority, call, api, restart, sha, execu
     check('current digest denial removes both compatible noarch builds and their bytes',
           set(view('noarch')) == {alternatives[1].filename} and request(dependency.path)[0] == 403
           and compressed_matches('noarch/repodata.json'))
+    check('stock micromamba search excludes denied hosted builds after review changes',
+          search('hosted-after-denial', DEPENDENCY) == {search_record(alternatives[1])})
     check('fresh stock micromamba refuses the graph after compatible build denial', consume('denied', expected_failure=True))
     report = {'client_version': runtime, 'client_sha256': PINS[native], 'subdir': native, 'checks': checks,
               'archive_sha256': digests, 'selected': {p.path: digests[p.path] for p in (app, dependency)}}
     if grouped:
         from conda_group_fixture import evaluate_conda_group
 
-        report['group'] = evaluate_conda_group(native, authority, request, api, consume, restart, trace_index_urls)
+        report['group'] = evaluate_conda_group(native, authority, request, api, consume, restart, trace_index_urls, search)
     if modern:
         from conda_modern_fixture import evaluate_conda_modern
 

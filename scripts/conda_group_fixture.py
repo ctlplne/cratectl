@@ -20,7 +20,7 @@ def group_packages(native):
     return app, dependency, collision, lower_only, foreign
 
 
-def evaluate_conda_group(native, authority, request, api, consume, restart, trace_index_urls):
+def evaluate_conda_group(native, authority, request, api, consume, restart, trace_index_urls, search):
     app, dependency, collision, lower_only, foreign = group_packages(native)
     checks = []
     root = f'{authority}/conda/{GROUP}/'
@@ -117,6 +117,13 @@ def evaluate_conda_group(native, authority, request, api, consume, restart, trac
           all(compressed_matches(path) for path in
               (native + '/repodata.json', native + '/current_repodata.json', 'noarch/repodata.json',
                relative + native + '/repodata.json')))
+    def record(package):
+        return (package.name, package.version, package.build, package.subdir,
+                digests[package], package.filename)
+
+    check('stock micromamba search sees only the approved group owner and dependency',
+          search('group-app', app.name, repository=GROUP, snapshot=digest) == {record(app)}
+          and search('group-dependency', dependency.name, repository=GROUP, snapshot=digest) == {record(dependency)})
     urls = {channel + p.path for p in (app, dependency)}
     check('stock micromamba fetches the exact Conda group dependency graph through the pinned native channel root',
           consume('group-first', repository=GROUP, graph=(app, dependency), expected_urls=urls, snapshot=digest, download_only=True))
@@ -132,6 +139,8 @@ def evaluate_conda_group(native, authority, request, api, consume, restart, trac
           not view(native)[1] and view('noarch') == (noarch_view, portable) and get(native_view + app.filename)[0] == 409
           and next_digest != digest and get(relative + app.path)[0] == 409 and get(relative + native + '/repodata.json')[0] == 409
           and get(relative + native + '/repodata.json.zst')[0] == 409)
+    check('stock micromamba search does not expose the denied group name or lower collision',
+          search('group-after-denial', app.name, repository=GROUP, snapshot=next_digest) == set())
     check('fresh stock micromamba refuses the Conda group graph after the owning digest is denied',
           consume('group-denied', repository=GROUP, graph=(app, dependency), snapshot=next_digest, expected_failure=True))
     grant(LOWER, False)
