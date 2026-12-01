@@ -1,0 +1,93 @@
+name: Native Conda proxy client
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/conda-proxy.yml'
+      - 'internal/conda/**'
+      - 'internal/server/conda*.go'
+      - 'internal/server/resolve.go'
+      - 'internal/store/conda*.go'
+      - 'internal/store/retrieval.go'
+      - 'internal/store/native_source.go'
+      - 'internal/store/repository.go'
+      - 'scripts/ci/bootstrap_linux.sh'
+      - 'scripts/check_architecture.py'
+      - 'go.mod'
+      - 'go.sum'
+
+permissions:
+  contents: read
+
+jobs:
+  conda-proxy:
+    if: github.ref == 'refs/heads/main' && github.repository == 'ctlplne/cratectl'
+    name: Stock micromamba proxy and real PostgreSQL (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    concurrency:
+      group: cratectl-conda-proxy-${{ github.ref }}-${{ matrix.arch }}-${{ github.sha }}
+      cancel-in-progress: false
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+            package: linux-64
+            sha256: 366cd9cd8be14df1ab8ed50352a82111082a36686b2d389fdb79a92c3fafb3e3
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            package: linux-aarch64
+            sha256: 9f93b974adcb4d166996af969b6cd371287d1a3e52733704727884d9b74cb7a7
+    env:
+      GOCACHE: ${{ github.workspace }}/.cache/go-build
+      GOMODCACHE: ${{ github.workspace }}/.cache/go-mod
+      GOTOOLCHAIN: local
+      CRATECTL_CI_CLIENT_SET: conda
+      CRATECTL_CONFORMANCE_DATABASE_FILE: .private/ci-db.json
+      CRATECTL_DEV_DATABASE: native
+      CRATECTL_QUALIFICATION_BIN_DIR: .cache/ci-build
+      CRATECTL_CONDA_MICROMAMBA: ${{ github.workspace }}/.cache/cratectl-conda-tools/micromamba
+    services:
+      cratectl-postgres:
+        image: docker.io/library/postgres:16.16-alpine@sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e
+        env:
+          POSTGRES_USER: cratectl_owner
+          POSTGRES_DB: cratectl
+          POSTGRES_HOST_AUTH_METHOD: trust
+        options: >-
+          --publish 127.0.0.1:35432:5432
+          --health-cmd "pg_isready -U cratectl_owner -d cratectl"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - name: Prepare isolated PostgreSQL and the clean candidate
+        env:
+          CRATECTL_CI_POSTGRES_CONTAINER_ID: ${{ job.services['cratectl-postgres'].id }}
+        run: bash scripts/ci/bootstrap_linux.sh
+      - name: Prepare digest-pinned stock micromamba
+        run: |
+          mkdir -p .cache/cratectl-conda-tools
+          curl --disable --fail --silent --show-error --location --max-time 90 --max-filesize 30000000 \
+            --proto '=https' --proto-redir '=https' --output "$CRATECTL_CONDA_MICROMAMBA" \
+            'https://github.com/mamba-org/micromamba-releases/releases/download/2.9.0-0/micromamba-${{ matrix.package }}'
+          printf '%s  %s\n' '${{ matrix.sha256 }}' "$CRATECTL_CONDA_MICROMAMBA" | sha256sum --check -
+          chmod 700 "$CRATECTL_CONDA_MICROMAMBA"
+      - name: Stock Conda proxy graph with real PostgreSQL
+        run: go test -count=1 -tags=integration -run '^TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement$' ./internal/server
+      - name: Race-check the stock Conda proxy graph
+        run: go test -race -count=1 -tags=integration -run '^TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement$' ./internal/server

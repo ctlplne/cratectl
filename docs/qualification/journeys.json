@@ -2886,9 +2886,10 @@
       "id": "J.CONDA.PROXY",
       "capability": "FMT.CONDA.PROXY",
       "state": "implementing",
-      "candidate": "752256ea708c30dada375fdc7f7047c45389d123",
+      "candidate": "0e892edab0cb8d26f31dd5c221a217a3f1ed0359",
       "evidence": [
-        "evidence/2026-12-01/conda-752256e-proxy-local.json"
+        "evidence/2026-12-01/conda-752256e-proxy-local.json",
+        "evidence/2026-12-01/conda-0e892ed-stock-proxy-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -2896,8 +2897,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Real PostgreSQL normal/race tests cover one authenticated origin, exact legacy bytes, current denial and catalog replacement. Stock micromamba proxy consumption and the remaining journey cases are unverified.",
-      "next_action": "Run stock micromamba through the digest-pinned proxy channel with a native/noarch dependency graph, then close policy, tenant and recovery cases."
+      "limits": "Stock macOS ARM64 micromamba 2.9.0 searched and downloaded the exact Linux/native plus noarch proxy graph in download-only mode. Real PostgreSQL normal/race tests also checked current denial and catalog replacement. Native platform install, tenant, review, interruption, restart, lifecycle and proxy group cases remain open.",
+      "next_action": "Run platform-native stock installs on macOS and Linux and qualify review, tenants, restart, interruption, lifecycle and proxy group cases."
     },
     {
       "id": "J.CONDA.GROUP",

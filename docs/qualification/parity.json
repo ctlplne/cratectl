@@ -9207,7 +9207,7 @@
       ],
       "implementation": "A Conda proxy retrieves bounded checksum-bearing platform repodata from one configured upstream, advertises digest-pinned package URLs, validates original archives and rechecks current catalog, source revision, grants and digest decisions before delivery.",
       "surfaces": {
-        "api": "/conda/{repository}/{subdir}/repodata.json and /conda/{repository}/snapshots/{catalog_digest}/{subdir}/{archive}",
+        "api": "/conda/{repository}/{subdir}/repodata.json, /conda/{repository}/snapshot.json?subdir={platform}, and digest-pinned direct/channel archive URLs",
         "cli": null,
         "ui": null
       },
@@ -9238,12 +9238,13 @@
         "delete/restore"
       ],
       "state": "implementing",
-      "candidate": "752256ea708c30dada375fdc7f7047c45389d123",
+      "candidate": "0e892edab0cb8d26f31dd5c221a217a3f1ed0359",
       "evidence": [
-        "evidence/2026-12-01/conda-752256e-proxy-local.json"
+        "evidence/2026-12-01/conda-752256e-proxy-local.json",
+        "evidence/2026-12-01/conda-0e892ed-stock-proxy-local.json"
       ],
-      "limits": "One authenticated loopback origin and legacy archive passed isolated PostgreSQL normal/race checks for exact bytes, denial and catalog replacement. No stock Conda proxy consumption or complete proxy journey yet; review admission, noarch dependencies, modern files, restart, outage, concurrency, lifecycle, tenant collision and proxy group members remain open.",
-      "next_action": "Execute a complete stock micromamba proxy dependency graph on macOS ARM64 and native Linux, then qualify review, tenancy, interruption, lifecycle and proxy group members."
+      "limits": "Stock micromamba 2.9.0 on macOS ARM64 searched and downloaded an inert Linux/native plus noarch dependency graph through an authenticated pinned channel. Original archives, denial and both catalog replacement fences passed with real PostgreSQL in normal/race modes. Native macOS linking, Linux-host proxy runs, review admission, tenant isolation, modern files, restart/offline cache, interruption, concurrency, lifecycle and proxy group members remain open.",
+      "next_action": "Qualify native macOS and Linux stock-client installs, current review and tenant isolation, restart/offline cache, interrupted/concurrent transfer, lifecycle and proxy group members."
     },
     {
       "id": "FMT.CONDA.GROUP",

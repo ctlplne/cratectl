@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "candidate": "0e892edab0cb8d26f31dd5c221a217a3f1ed0359",
+  "platform": "macOS ARM64",
+  "postgres": "PostgreSQL 16.16",
+  "client": "stock micromamba 2.9.0",
+  "client_sha256": "ec2a072f028e1a7cf20f3e2e74d5a8127cf5a5f27636375b5359811565f4e5be",
+  "client_selected_subdir": "linux-64",
+  "scope": "Authenticated checksum-pinned Conda proxy with a Linux archive and an inert noarch application that depends on it",
+  "checks": {
+    "make_build": "passed",
+    "make_lint": "passed, including the exact integration-only process boundary regression",
+    "store_and_server_race": "passed",
+    "real_postgresql_stock_client_normal": "passed",
+    "real_postgresql_stock_client_race": "passed",
+    "client_search": "stock micromamba returned the exact native archive SHA-256 from the pinned channel",
+    "client_download": "stock micromamba downloaded and cached both original dependency graph archives with exact SHA-256 values; download-only did not link or run package scripts",
+    "catalog_change": "replacing the noarch catalog rejected native metadata and archive requests through the prior channel",
+    "current_policy": "denying the native digest removed its direct-index entry and refused the prior direct pinned URL",
+    "source_change": "replacing the native catalog fenced the old direct pinned URL and served newly checksum-bound bytes"
+  },
+  "first_failure": "Authenticated micromamba ignored a direct repodata v2 base_url and reconstructed an unpinned archive URL under its configured channel root, which returned 404. The channel root now carries the source revision and native/noarch catalog digests. A literal platform segment was then normalized out by the client; a labeled platform segment fixed that path. Both failures remained local and are not counted as passes.",
+  "source_sha256": {
+    "internal/server/conda_proxy.go": "1a11f2e809dd8c027020a4e12a67f79ca356a34defd27ae33e36fbad84b88d46",
+    "internal/server/conda_proxy_integration_test.go": "95fc287ec5047acda607751e27ac4083ce639b7a66d251f0b2d386acefafe414",
+    "internal/store/conda_proxy.go": "90237d3d9e560147f7c1c72e03af7372ee6ae5c0c7a2c900d54b44c65d0269cf",
+    "scripts/check_architecture.py": "6932a3a7ae0ca4d3a35d0f1bec481e9c69f5fd886279a5ad3bcdb4f660ed4429",
+    "scripts/ci/conda_hosted_evidence.py": "74214c7f7a41fde781179ebe5deb0f719b1f201d5dc68dcf67e6594f82c4bc3d"
+  },
+  "limits": [
+    "The macOS ARM64 stock client deliberately selected linux-64 and used download-only; native macOS linking and Linux-host stock proxy runs are not yet verified.",
+    "One configured loopback origin and one legacy native/noarch dependency graph are covered. Modern archives, broader graphs, public and independent private origins remain open.",
+    "Require-review admission, tenant collisions, concurrent/interrupted transfer, restart/offline cache, lifecycle and proxy group members remain open.",
+    "The optional stock branch of the integration test ran with CRATECTL_CONDA_MICROMAMBA set to the pinned binary. Ordinary integration runs without that variable do not prove stock-client behavior.",
+    "The earlier 752256e implementation result remains a separate scoped baseline. Broad GOAL.md readiness remains false."
+  ]
+}
