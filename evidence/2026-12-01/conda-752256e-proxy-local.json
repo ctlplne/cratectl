@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "candidate": "752256ea708c30dada375fdc7f7047c45389d123",
+  "platform": "macOS ARM64",
+  "postgres": "PostgreSQL 16.16",
+  "scope": "Conda checksum-bearing proxy catalog and one exact legacy archive over an authenticated owned loopback origin",
+  "checks": {
+    "make_build": "passed",
+    "make_lint": "passed with owned loopback access",
+    "store_and_server_race": "passed",
+    "postgres_integration_normal": "TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement passed",
+    "postgres_integration_race": "TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement passed",
+    "catalog_rejects_missing_digests_unsafe_paths_and_unconfigured_base_url": "unit tests passed",
+    "exact_original_archive_digest_size_and_md5": "passed in real PostgreSQL integration",
+    "current_digest_denial_removes_advertisement_and_refuses_old_url": "passed in real PostgreSQL integration",
+    "replaced_catalog_fences_previous_url_and_serves_new_exact_bytes": "passed in real PostgreSQL integration"
+  },
+  "source_sha256": {
+    "internal/conda/repodata.go": "f6398bcce646fb151f2c9e73564c6e5751201ad4ca810f7c165f68e67cf10446",
+    "internal/store/conda_proxy.go": "3e51eb900014f30f6650d7373015ab179f7ac85f958d4309148eac640abc0c30",
+    "internal/server/conda_proxy.go": "c60e6f1bebd18c2642bc6630fad4f02056da47ec9200dcfe2c1a514ebdc82fdf",
+    "internal/server/conda_proxy_integration_test.go": "a7eef1e319b5792b428f8359318645f63c74184b4fa785cdbd4b228306155d4a",
+    "scripts/ci/conda_hosted_evidence.py": "247208eca9848a0e5aafadb0711bd52b07b3cb20e1b60ee01c4226ef69eb0c8b"
+  },
+  "limits": [
+    "No stock Conda client was run through this proxy; client interpretation of authenticated repodata v2 base_url remains unverified.",
+    "This run covers one legacy Linux platform archive and a configured loopback origin; modern archives, noarch dependencies, alternate origins and package layouts remain open.",
+    "Require-review admission, tenant collisions, interrupted or concurrent transfer, restart, outage, lifecycle and proxy group members remain open.",
+    "The original c0822c1 native Conda hosted/group CI jobs were still queued at observation; they do not qualify this later proxy candidate.",
+    "Broad GOAL.md readiness remains false."
+  ]
+}

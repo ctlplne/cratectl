@@ -2885,15 +2885,19 @@
     {
       "id": "J.CONDA.PROXY",
       "capability": "FMT.CONDA.PROXY",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "752256ea708c30dada375fdc7f7047c45389d123",
+      "evidence": [
+        "evidence/2026-12-01/conda-752256e-proxy-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Real PostgreSQL normal/race tests cover one authenticated origin, exact legacy bytes, current denial and catalog replacement. Stock micromamba proxy consumption and the remaining journey cases are unverified.",
+      "next_action": "Run stock micromamba through the digest-pinned proxy channel with a native/noarch dependency graph, then close policy, tenant and recovery cases."
     },
     {
       "id": "J.CONDA.GROUP",

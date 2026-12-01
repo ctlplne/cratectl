@@ -9205,9 +9205,9 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "A Conda proxy retrieves bounded checksum-bearing platform repodata from one configured upstream, advertises digest-pinned package URLs, validates original archives and rechecks current catalog, source revision, grants and digest decisions before delivery.",
       "surfaces": {
-        "api": null,
+        "api": "/conda/{repository}/{subdir}/repodata.json and /conda/{repository}/snapshots/{catalog_digest}/{subdir}/{archive}",
         "cli": null,
         "ui": null
       },
@@ -9237,11 +9237,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement conda proxy and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "752256ea708c30dada375fdc7f7047c45389d123",
+      "evidence": [
+        "evidence/2026-12-01/conda-752256e-proxy-local.json"
+      ],
+      "limits": "One authenticated loopback origin and legacy archive passed isolated PostgreSQL normal/race checks for exact bytes, denial and catalog replacement. No stock Conda proxy consumption or complete proxy journey yet; review admission, noarch dependencies, modern files, restart, outage, concurrency, lifecycle, tenant collision and proxy group members remain open.",
+      "next_action": "Execute a complete stock micromamba proxy dependency graph on macOS ARM64 and native Linux, then qualify review, tenancy, interruption, lifecycle and proxy group members."
     },
     {
       "id": "FMT.CONDA.GROUP",
