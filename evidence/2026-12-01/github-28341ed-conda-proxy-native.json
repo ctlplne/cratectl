@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "candidate": "28341ed72e290ff6e24747eb024e576d448fcd6e",
+  "run": 46668223304,
+  "url": "https://github.com/ctlplne/cratectl/actions/runs/46668223304",
+  "workflow": "Native Conda proxy client",
+  "status": "completed",
+  "conclusion": "success",
+  "jobs": [
+    {
+      "id": 142715923752,
+      "arch": "linux/amd64",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-01T14:37:24Z",
+      "completed_at": "2026-12-01T14:39:41Z",
+      "normal_integration_step": "success",
+      "race_integration_step": "success"
+    },
+    {
+      "id": 142715924670,
+      "arch": "linux/arm64",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-01T14:39:28Z",
+      "completed_at": "2026-12-01T14:43:09Z",
+      "normal_integration_step": "success",
+      "race_integration_step": "success"
+    }
+  ],
+  "source_sha256": {
+    ".github/workflows/conda-proxy.yml": "a0e156f4e8097e453310ed97b97c7c491698fcece693ff14ba1eee7b78436d41",
+    "internal/server/conda_proxy_integration_test.go": "e340742f1a2bc4daec980d097358bb9184b545790f03eb2bc964bd0ad7ebc925",
+    "scripts/ci/bootstrap_linux.sh": "74037a13da2e7dfe30c074bddb2740ecdc1cd05b225eebadd2bf1317e8bd7fc1"
+  },
+  "checks": {
+    "client": "each job verifies the native runner's stock micromamba 2.9.0 executable against its pinned SHA-256",
+    "database": "each job bootstraps the project-owned PostgreSQL 16.16 service with a nonowner runtime role",
+    "normal_and_race": "both original Linux jobs and their named normal and race integration steps completed successfully",
+    "new_cases": "the exact-source test checks cached reader-grant admission and revocation and stock-client osx-arm64 modern app/noarch graph search and download",
+    "platform_selection": "the original Linux archive branches select linux-64; the new macOS branch selects osx-arm64 in download-only mode on Linux"
+  },
+  "limits": [
+    "GitHub job and named-step metadata are the basis of this record. The workflow did not upload a structured report, and raw job logs were not independently compared.",
+    "The Linux runners cross-selected the osx-arm64 fixture and downloaded it; they did not link it as a native application. Native macOS ARM64 linking is recorded separately in local evidence for source 42cfd2f.",
+    "The later expired-catalog fail-closed regression at ccd6016 was not part of this pushed source. Full service process restart, conditional cache revalidation, interrupted transfer, lifecycle, proxy group members and production workloads remain open; broad GOAL.md readiness is false."
+  ]
+}

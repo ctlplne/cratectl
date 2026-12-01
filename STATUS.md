@@ -32,10 +32,23 @@ remain open. [Grant checkpoint](evidence/2026-12-01/conda-2ccfca9-reader-grant-l
 `42cfd2f` passed local macOS ARM64 stock-client normal/race tests selecting,
 downloading and linking a pinned inert `osx-arm64` modern app and `noarch`
 dependency through the authenticated proxy. Both installed text payloads
-matched their exact fixture bytes. Linux jobs for this later source are
-pending; full process restart, stale-cache policy, additional native installs
-and the remaining journey are open.
+matched their exact fixture bytes.
 [Native macOS link checkpoint](evidence/2026-12-01/conda-42cfd2f-native-macos-proxy-local.json)
+
+`28341ed` passed both original Linux x64 and ARM64 stock micromamba normal/race
+jobs for the reader-grant and cross-platform `osx-arm64` download branches.
+Linux did not perform native macOS linking. The workflow supplied job and
+named-step metadata, without independent raw-log comparison.
+[Native proxy checkpoint](evidence/2026-12-01/github-28341ed-conda-proxy-native.json)
+
+`ccd6016` passed local macOS ARM64 stock-client normal/race tests with real
+PostgreSQL for Conda proxy catalog expiry during an upstream outage. The
+retrievals retained an explicit stale window, but snapshot discovery and
+cached archive URLs returned `502 upstream_unavailable` without serving old
+bytes. Full service process restart, conditional revalidation, interrupted
+transfer, lifecycle, proxy group members, additional native installs and the
+remaining journey are open.
+[Expired catalog checkpoint](evidence/2026-12-01/conda-ccd6016-expired-catalog-local.json)
 
 ## Latest whole accepted source
 

@@ -9238,7 +9238,7 @@
         "delete/restore"
       ],
       "state": "implementing",
-      "candidate": "42cfd2fbf8b4ffd7d152f179ec38e03e2a9371c0",
+      "candidate": "ccd60168399eb8b617b5254fbe721a30048a87c4",
       "evidence": [
         "evidence/2026-12-01/conda-752256e-proxy-local.json",
         "evidence/2026-12-01/conda-0e892ed-stock-proxy-local.json",
@@ -9251,10 +9251,12 @@
         "evidence/2026-12-01/conda-18c9475-tenant-proxy-local.json",
         "evidence/2026-12-01/github-92e2c78-conda-proxy-tenant-native.json",
         "evidence/2026-12-01/conda-2ccfca9-reader-grant-local.json",
-        "evidence/2026-12-01/conda-42cfd2f-native-macos-proxy-local.json"
+        "evidence/2026-12-01/conda-42cfd2f-native-macos-proxy-local.json",
+        "evidence/2026-12-01/github-28341ed-conda-proxy-native.json",
+        "evidence/2026-12-01/conda-ccd6016-expired-catalog-local.json"
       ],
-      "limits": "The edf65b2 and 92e2c78 original Linux x64 and ARM64 stock micromamba normal/race jobs passed legacy/modern exact archives, basic review, current denial, catalog replacement, fresh offline Server-instance replay, eight concurrent readers and two-tenant source/byte isolation. Job metadata is retained without independent raw-log comparison; Linux runners selected linux-64 packages in download-only mode. Local macOS ARM64 PostgreSQL normal/race stock-client tests passed cached reader-grant revocation and selected, downloaded and linked an inert osx-arm64 modern app plus noarch dependency with exact installed payloads. Linux jobs for these later cases remain pending. Full process restart, stale-cache policy, operator grant/review workflow, interrupted transfer, broader concurrency, lifecycle, additional native installs and proxy group members remain open.",
-      "next_action": "Run the reader-grant and macOS-fixture candidate on Linux hosts, then qualify native ARM64 package selection, full process restart and stale-cache policy, operator grant/review workflow, interrupted transfer, larger concurrency, lifecycle and proxy group members."
+      "limits": "The edf65b2, 92e2c78 and 28341ed original Linux x64/ARM64 stock micromamba normal/race jobs passed legacy/modern exact archives, basic review, current denial, catalog replacement, fresh offline Server-instance replay, eight concurrent readers, two-tenant source/byte isolation, cached reader-grant revocation and cross-platform osx-arm64 download. Job metadata is retained without independent raw-log comparison; Linux did not link a native macOS application. Local macOS ARM64 PostgreSQL normal/race stock-client tests selected, downloaded and linked an inert osx-arm64 modern app plus noarch dependency with exact installed payloads. Later ccd6016 local normal/race tests demonstrated fail-closed catalog expiry during an outage despite a configured stale window. Linux jobs for ccd6016 have not run. Full service process restart, conditional revalidation, operator grant/review workflow, interrupted transfer, broader concurrency, lifecycle, additional native installs and proxy group members remain open.",
+      "next_action": "Run the expired-catalog candidate on Linux hosts, then qualify native ARM64 package linking, full service process restart, conditional cache revalidation, operator grant/review workflow, interrupted transfer, larger concurrency, lifecycle and proxy group members."
     },
     {
       "id": "FMT.CONDA.GROUP",

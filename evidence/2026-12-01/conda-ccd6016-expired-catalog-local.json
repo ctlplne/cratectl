@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "candidate": "ccd60168399eb8b617b5254fbe721a30048a87c4",
+  "platform": "macOS ARM64",
+  "postgres": "PostgreSQL 16.16",
+  "client": "stock micromamba 2.9.0",
+  "client_sha256": "ec2a072f028e1a7cf20f3e2e74d5a8127cf5a5f27636375b5359811565f4e5be",
+  "scope": "Fail-closed Conda proxy catalog expiry during a configured upstream outage, after a fresh cached stock-client replay",
+  "checks": {
+    "real_postgresql_stock_client_normal": "passed",
+    "real_postgresql_stock_client_race": "passed",
+    "fresh_offline_replay": "after a new Server instance, stock micromamba used the still-fresh pinned modern native/noarch graph without contacting the offline origin",
+    "expired_catalogs": "the integration test moved both durable catalog freshness deadlines into the past while retaining an explicit future stale window, then the origin returned HTTP 503",
+    "failure_response": "snapshot discovery and cached native/noarch archive URLs returned 502 upstream_unavailable, with no original archive bytes served",
+    "retrieval_state": "both catalog retrievals recorded failed transient upstream revalidation and still reported StalePermitted, demonstrating that the Conda graph path refused the configured stale window"
+  },
+  "source_sha256": {
+    "internal/server/conda_proxy_integration_test.go": "70ce21c57f556b8ed1c8be712c34e9112bcea558a7282818879279f493c1a2d4",
+    "internal/server/resolve.go": "23613b6e0d2f1a5a626c0b9630003ee38005aceaf59c16a57525d5f48ada6903",
+    "internal/store/conda_proxy.go": "90237d3d9e560147f7c1c72e03af7372ee6ae5c0c7a2c900d54b44c65d0269cf",
+    "docs/operator/conda.md": "43b0f8280454df7d5ab578392be84f34fad7acbe65ca0596085a8d1d61bcd3e4"
+  },
+  "limits": [
+    "This is one local macOS ARM64 host, an isolated project-owned PostgreSQL instance and one configured loopback origin. The test advances database freshness timestamps instead of waiting for wall-clock expiry.",
+    "It verifies the current fail-closed expired-catalog policy. Conditional revalidation, recovery after the origin returns, longer outages and alternate origin cache directives remain open.",
+    "It re-creates Server in one test process, not the full service process. Broader native platforms, interrupted transfer, lifecycle and proxy group members remain open.",
+    "GitHub Linux jobs for this later source have not run; broad GOAL.md readiness remains false."
+  ]
+}
