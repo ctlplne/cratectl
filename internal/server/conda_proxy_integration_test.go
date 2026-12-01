@@ -30,7 +30,7 @@ import (
 )
 
 func TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement(t *testing.T) {
-	s, _, owner, admin := schemaServer(t)
+	s, database, owner, admin := schemaServer(t)
 	s.PrivateUpstreamNetworks = []string{"127.0.0.1/32"}
 	const repo = "cratectl-conda-proxy"
 	const reviewRepo = "cratectl-conda-proxy-review"
@@ -38,6 +38,7 @@ func TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement(t *testing.T) {
 	const route = "/conda/" + repo + "/"
 	const reviewRoute = "/conda/" + reviewRepo + "/"
 	const originBase = "/cratectl-conda-origin/"
+	const tenantOriginBase = "/cratectl-conda-tenant-origin/"
 	first, err := os.ReadFile("../conda/testdata/cratectl-conda-linux-dependency.tar.bz2")
 	if err != nil {
 		t.Fatal(err)
@@ -90,6 +91,10 @@ func TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	secondMetadata, err := conda.Inspect(context.Background(), bytes.NewReader(second), int64(len(second)), coordinate)
+	if err != nil {
+		t.Fatal(err)
+	}
 	indexFor := func(c conda.Coordinate, packageInfo conda.Package, archive []byte) []byte {
 		t.Helper()
 		md5 := crypt.CompatibilityHash("md5")
@@ -118,6 +123,10 @@ func TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	tenantCredential, err := crypt.Token()
+	if err != nil {
+		t.Fatal(err)
+	}
 	var revised, noarchRevised, modernEnabled, concurrentModern, offlineOrigin atomic.Bool
 	var catalogCalls, archiveCalls, offlineCalls atomic.Int64
 	nativeRequests := make(chan string, 64)
@@ -139,7 +148,11 @@ func TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement(t *testing.T) {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
-		if r.Header.Get("Authorization") != "Bearer "+credential {
+		expectedCredential := credential
+		if strings.HasPrefix(r.URL.Path, tenantOriginBase) {
+			expectedCredential = tenantCredential
+		}
+		if r.Header.Get("Authorization") != "Bearer "+expectedCredential {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
@@ -177,6 +190,14 @@ func TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement(t *testing.T) {
 			_, _ = w.Write(modernApp)
 		case originBase + modernDataCoordinate.Path():
 			_, _ = w.Write(modernData)
+		case tenantOriginBase + "linux-64/repodata.json":
+			_, _ = w.Write(indexFor(coordinate, secondMetadata, second))
+		case tenantOriginBase + "noarch/repodata.json":
+			_, _ = w.Write(indexFor(noarchCoordinate, noarchMetadata, noarchArchive))
+		case tenantOriginBase + native:
+			_, _ = w.Write(second)
+		case tenantOriginBase + noarchCoordinate.Path():
+			_, _ = w.Write(noarchArchive)
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -392,6 +413,66 @@ func TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement(t *testing.T) {
 	getReview(nativeReviewPath, 403)
 	if strings.Contains(getReview("linux-64/repodata.json", 200).Body.String(), modernAppCoordinate.FileName()) {
 		t.Fatal("reviewed proxy still advertised an archive after current denial")
+	}
+	tenantToken, err := crypt.Token()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Provision(context.Background(), database.OwnerDSN, "cratectl-conda-tenant-two", "operator", "admin",
+		tenantToken, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	tenantIdentity, err := s.DB.Authenticate(context.Background(), tenantToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tenantConfig := upstream.Config{URL: origin.URL + tenantOriginBase, Networks: s.PrivateUpstreamNetworks,
+		CredentialRef: "cratectl-conda-tenant-origin"}
+	s.UpstreamCredentials[tenantIdentity.Tenant+"/"+tenantConfig.CredentialRef] = UpstreamCredential{
+		Value: tenantCredential, AllowedURL: tenantConfig.URL}
+	mavenRepositories(t, s, tenantIdentity, store.Repository{Name: repo, Format: "conda", Mode: "proxy", Access: "restricted",
+		Settings: store.RepositorySettings{Upstream: &tenantConfig, Cache: store.CacheSettings{FreshSeconds: 180, NegativeSeconds: 20}}})
+	getTenant := func(path string, want int) *httptest.ResponseRecorder {
+		t.Helper()
+		w := nugetHTTP(t, s, tenantToken, http.MethodGet, route+path, nil, "")
+		if w.Code != want {
+			t.Fatalf("second tenant Conda proxy %s: got %d, want %d: %.300s", path, w.Code, want, w.Body.String())
+		}
+		return w
+	}
+	var tenantIndex struct {
+		Info struct {
+			BaseURL string `json:"base_url"`
+		} `json:"info"`
+		Packages map[string]struct {
+			SHA256 string `json:"sha256"`
+		} `json:"packages"`
+	}
+	if err := json.Unmarshal(getTenant("linux-64/repodata.json", 200).Body.Bytes(), &tenantIndex); err != nil ||
+		tenantIndex.Packages[coordinate.FileName()].SHA256 != crypt.Digest(second) {
+		t.Fatal("second tenant received another tenant's catalog", err)
+	}
+	tenantPinned := strings.TrimPrefix(tenantIndex.Info.BaseURL, origin.URL+route) + coordinate.FileName()
+	if !bytes.Equal(getTenant(tenantPinned, 200).Body.Bytes(), second) {
+		t.Fatal("second tenant received another tenant's archive bytes")
+	}
+	if w := nugetHTTP(t, s, tenantToken, http.MethodGet, route+modernPinned, nil, ""); w.Code == 200 ||
+		bytes.Equal(w.Body.Bytes(), modernApp) {
+		t.Fatal("second tenant read the first tenant's pinned archive")
+	}
+	if !bytes.Equal(get(modernPinned, 200).Body.Bytes(), modernApp) {
+		t.Fatal("second tenant's catalog changed the first tenant's archive")
+	}
+	if client := os.Getenv("CRATECTL_CONDA_MICROMAMBA"); client != "" {
+		var tenantSnapshot struct {
+			Channel string `json:"channel"`
+		}
+		if err := json.Unmarshal(getTenant("snapshot.json?subdir=linux-64", 200).Body.Bytes(), &tenantSnapshot); err != nil {
+			t.Fatal(err)
+		}
+		stockCondaProxySearch(t, client, tenantToken, tenantSnapshot.Channel, coordinate, crypt.Digest(second),
+			noarchCoordinate, map[string]string{coordinate.FileName(): crypt.Digest(second),
+				noarchCoordinate.FileName(): crypt.Digest(noarchArchive)}, nativeRequests)
 	}
 	offlineOrigin.Store(true)
 	db, blobs := s.DB, s.Blobs
