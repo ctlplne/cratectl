@@ -90,6 +90,13 @@ Choose the consumer's native subdirectory in `subdir`. A changed native or
 archive URLs. Current digest denial removes an entry from metadata and
 refuses its pinned URL. Resolve a new channel after a source change.
 
+Fresh cached catalogs and verified archives remain available during an
+upstream outage. Once either catalog's freshness expires, cratectl attempts
+revalidation and returns `502 upstream_unavailable` if the source is down.
+It also refuses old pinned archive URLs. A configured `stale_seconds` window
+does not authorize an expired Conda solver graph. Inspect the repository's
+retrieval state, restore the configured upstream, and resolve a new channel.
+
 If the proxy requires review, its index hides each archive until cratectl has
 fetched and inspected its original bytes and an administrator has approved
 that exact digest. A request to the digest-pinned archive URL can populate

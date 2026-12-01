@@ -230,7 +230,7 @@ func TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement(t *testing.T) {
 	config := upstream.Config{URL: origin.URL + originBase, Networks: s.PrivateUpstreamNetworks, CredentialRef: "cratectl-conda-origin"}
 	s.UpstreamCredentials[admin.Tenant+"/"+config.CredentialRef] = UpstreamCredential{Value: credential, AllowedURL: config.URL}
 	mavenRepositories(t, s, admin, store.Repository{Name: repo, Format: "conda", Mode: "proxy", Access: "restricted",
-		Settings: store.RepositorySettings{Upstream: &config, Cache: store.CacheSettings{FreshSeconds: 180, NegativeSeconds: 20}}})
+		Settings: store.RepositorySettings{Upstream: &config, Cache: store.CacheSettings{FreshSeconds: 180, StaleSeconds: 120, NegativeSeconds: 20}}})
 	get := func(path string, want int, headers ...string) *httptest.ResponseRecorder {
 		t.Helper()
 		w := nugetHTTP(t, s, owner, http.MethodGet, route+path, nil, "", headers...)
@@ -578,6 +578,40 @@ WHERE tenant=$1 AND repository=$2 AND actor=$3`, admin.Tenant, repo, readerActor
 	}
 	if offlineCalls.Load() != 0 {
 		t.Fatal("restarted proxy contacted the unavailable upstream for a fresh cached graph", offlineCalls.Load())
+	}
+	// Even a configured stale interval must not authorize a Conda solver graph
+	// after its catalog freshness expires. The upstream may have changed package
+	// ownership, and the old cached bytes cannot prove the current selection.
+	if err := s.DB.Tx(context.Background(), admin, true, func(tx pgx.Tx) error {
+		paths := []string{store.CondaProxyCatalogPath("linux-64"), store.CondaProxyCatalogPath("noarch")}
+		tag, err := tx.Exec(context.Background(), `UPDATE cratectl.retrievals
+SET fresh_until=clock_timestamp()-interval '1 second', stale_until=clock_timestamp()+interval '60 seconds'
+WHERE repository=$1 AND path=ANY($2::text[]) AND state='ready'`, repo, paths)
+		if err == nil && tag.RowsAffected() != int64(len(paths)) {
+			return errors.New("expected both proxy catalogs to have a ready cached generation")
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if w := get("snapshot.json?subdir=linux-64", 502); !strings.Contains(w.Body.String(), `"code":"upstream_unavailable"`) {
+		t.Fatal("expired Conda snapshot did not explain the unavailable upstream", w.Body.String())
+	}
+	for _, path := range []string{modernPinned, "snapshots/" + offlineSnapshot.NoarchSHA256 + "/" + modernDataCoordinate.Path()} {
+		w := get(path, 502)
+		if !strings.Contains(w.Body.String(), `"code":"upstream_unavailable"`) ||
+			bytes.Equal(w.Body.Bytes(), modernApp) || bytes.Equal(w.Body.Bytes(), modernData) {
+			t.Fatal("expired Conda proxy catalog served cached archive bytes", path)
+		}
+	}
+	for _, subdir := range []string{"linux-64", "noarch"} {
+		state, err := s.DB.Retrieval(context.Background(), admin, repo, store.CondaProxyCatalogPath(subdir))
+		if err != nil || state.State != "failed" || !state.StalePermitted() {
+			t.Fatal("outage did not retain the explicitly configured stale window", subdir, state.State, err)
+		}
+	}
+	if offlineCalls.Load() < 2 {
+		t.Fatal("expired Conda catalogs did not attempt upstream revalidation", offlineCalls.Load())
 	}
 }
 
