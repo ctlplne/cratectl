@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "candidate": "c7585f8bf77eeef57bebffa18bd11ad48556b1b1",
+  "workflow_run": "https://github.com/ctlplne/cratectl/actions/runs/46684976931",
+  "status": "completed",
+  "conclusion": "success",
+  "client": "digest-pinned stock micromamba 2.9.0",
+  "jobs": [
+    {
+      "architecture": "linux/amd64",
+      "job_id": 142776349501,
+      "conclusion": "success",
+      "named_steps": [
+        "Prepare isolated PostgreSQL and the clean candidate",
+        "Prepare digest-pinned stock micromamba",
+        "Stock Conda proxy graph with real PostgreSQL",
+        "Race-check the stock Conda proxy graph"
+      ]
+    },
+    {
+      "architecture": "linux/arm64",
+      "job_id": 142776348968,
+      "conclusion": "success",
+      "named_steps": [
+        "Prepare isolated PostgreSQL and the clean candidate",
+        "Prepare digest-pinned stock micromamba",
+        "Stock Conda proxy graph with real PostgreSQL",
+        "Race-check the stock Conda proxy graph"
+      ]
+    }
+  ],
+  "source_sha256": {
+    "internal/server/conda_proxy_interruption_integration_test.go": "59ca35cc1db85939006365ae1b146e7ac453adb195fb26cdb10b8e860e402305",
+    ".github/workflows/conda-proxy.yml": "308142fec6473c7247dab373dbe9bd1c4a7a4022c0a3415a9a080a65661240d9",
+    "scripts/ci/bootstrap_linux.sh": "74037a13da2e7dfe30c074bddb2740ecdc1cd05b225eebadd2bf1317e8bd7fc1"
+  },
+  "scope": "Original Linux x64 and ARM64 jobs passed normal and race real-PostgreSQL Conda tests with the interrupted archive branch selected. The committed branch cancels a partial upstream transfer, checks no successful reference or staged blob remains, forces a complete checksum-bound retry and runs stock micromamba against the exact archive.",
+  "limits": [
+    "This checkpoint uses workflow job and named-step metadata. No structured report or independent raw-log comparison was available; exact branch assertions are inferred from the committed test, workflow selector and passing named steps.",
+    "The fixture is one inert linux-64 legacy archive with a controlled loopback origin and download-only native client. Daemon crash mid-fill, resumable range transfer, proxy group members, larger graphs and broad GOAL.md readiness remain open."
+  ]
+}

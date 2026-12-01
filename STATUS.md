@@ -90,9 +90,13 @@ restart/fault cases remain open.
 after the origin sent half its body. PostgreSQL recorded a canceled retrieval;
 no archive reference or staged partial blob remained. An authorized forced
 retry committed the complete checksum-bound archive in a new generation, and
-fresh micromamba downloaded the exact bytes. Linux replay, daemon crash during
-a fill, resumable range transfer and larger graphs remain open.
+fresh micromamba downloaded the exact bytes. Both original `c7585f8` Linux
+x64 and ARM64 normal/race jobs passed this source. That native observation
+uses job and named-step metadata without independent raw-log comparison.
+Daemon crash during a fill, resumable range transfer and larger graphs remain
+open.
 [Interrupted archive checkpoint](evidence/2026-12-01/conda-b9154a0-interrupted-archive-local.json)
+[Native interrupted archive checkpoint](evidence/2026-12-01/github-c7585f8-conda-interrupted-archive-native.json)
 
 ## Latest whole accepted source
 
