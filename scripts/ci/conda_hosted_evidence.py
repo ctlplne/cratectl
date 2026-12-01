@@ -12,14 +12,14 @@ if __package__:
 else:
     from terraform_provider_evidence import BASE_CHECKS as MANIFEST_CHECKS, hashes, matches, postgres_version
 
-PROFILE = 'cratectl-native-conda-hosted-tar-bz2-v2'
-GROUP_PROFILE = 'cratectl-native-conda-hosted-and-ordered-group-tar-bz2-v2'
+PROFILE = 'cratectl-native-conda-hosted-tar-bz2-v3'
+GROUP_PROFILE = 'cratectl-native-conda-hosted-and-ordered-group-tar-bz2-v3'
 PROFILES = {
     (False, False, False): PROFILE,
     (True, False, False): GROUP_PROFILE,
-    (False, True, False): 'cratectl-native-conda-hosted-modern-v2',
-    (True, True, False): 'cratectl-native-conda-hosted-modern-and-ordered-group-v2',
-    (True, True, True): 'cratectl-native-conda-hosted-modern-and-modern-group-v2',
+    (False, True, False): 'cratectl-native-conda-hosted-modern-v3',
+    (True, True, False): 'cratectl-native-conda-hosted-modern-and-ordered-group-v3',
+    (True, True, True): 'cratectl-native-conda-hosted-modern-and-modern-group-v3',
 }
 BASE_CHECKS = tuple(item for item in MANIFEST_CHECKS if item != 'provider matches the clean candidate')
 CHECKS = (
@@ -32,6 +32,7 @@ CHECKS = (
     'compressed hosted repodata and current indexes decode to the governed JSON bytes',
     'the isolated reader receives exact approved archive bytes under trusted TLS',
     'stock micromamba downloads the native graph and selects the newest compatible noarch build',
+    'stock micromamba receives hosted native and noarch Zstandard indexes with HTTP 200',
     'fresh stock micromamba links the two exact inert archives after restart',
     'current digest denial removes both compatible noarch builds and their bytes',
     'fresh stock micromamba refuses the graph after compatible build denial',
@@ -44,6 +45,7 @@ GROUP_CHECKS = (
     'the approved graph uses two pinned platform snapshots and retains only the current owner builds',
     'compressed current and pinned Conda group indexes decode to their governed JSON snapshots',
     'stock micromamba fetches the exact Conda group dependency graph through the pinned native channel root',
+    'stock micromamba receives pinned group native and noarch Zstandard indexes with HTTP 200',
     'fresh stock micromamba links the original inert Conda group archives after restart',
     'current denial removes the native app and refuses both prior snapshot URLs without fallback',
     'fresh stock micromamba refuses the Conda group graph after the owning digest is denied',

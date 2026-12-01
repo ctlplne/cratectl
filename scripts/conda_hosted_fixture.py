@@ -247,8 +247,35 @@ def evaluate_conda(work, installation, authority, call, api, restart, sha, execu
         return (exact_fetch and installed == {p.filename.removesuffix('.tar.bz2').removesuffix('.conda') for p in graph}
                 and all((env_prefix / p.payload_path).read_bytes() == p.payload for p in graph))
 
+    def trace_index_urls(label, *, repository=REPOSITORY, snapshot=None):
+        target = root / ('index-trace-' + label)
+        environment = isolated_environment(target)
+        scope = '/conda/' + repository
+        if snapshot is not None:
+            scope += '/snapshots/' + snapshot
+        channel = authority + scope
+        call('conda-trace-auth-' + label, executable, '--no-rc', 'auth', 'login', channel,
+             '--username', 'token', '--password-stdin', cwd=target, environment=environment,
+             input_text=tokens['reader'] + '\n')
+        name = 'conda-trace-index-' + label
+        code, _ = call(name, executable, '--no-rc', '--log-level', 'trace', 'create', '--dry-run',
+                       '--prefix', target / 'environment', '--override-channels', '--channel', channel,
+                       '--ssl-verify', ca, '--repodata-ttl', '0', '--json', '--yes',
+                       'cratectl-unpublished-probe=1', cwd=target, environment=environment,
+                       status=None, timeout=80)
+        log = work / (name + '.log')
+        if log.stat().st_size > 2 << 20:
+            raise ValueError('stock micromamba index trace exceeded its private output bound')
+        trace = json.loads(log.read_bytes())
+        messages = {item['message'] for item in trace.get('log_history', [])
+                    if type(item) is dict and item.get('level') == 'info' and type(item.get('message')) is str}
+        expected = {f'Checked: {channel}/{subdir}/repodata.json.zst [200]' for subdir in (native, 'noarch')}
+        return code != 0 and trace.get('success') is False and bool(trace.get('solver_problems')) and expected <= messages
+
     check('stock micromamba downloads the native graph and selects the newest compatible noarch build',
           consume('first', download_only=True))
+    check('stock micromamba receives hosted native and noarch Zstandard indexes with HTTP 200',
+          trace_index_urls('hosted'))
     restart()
     check('fresh stock micromamba links the two exact inert archives after restart', consume('after-restart'))
     for package in (dependency, alternatives[0]):
@@ -262,7 +289,7 @@ def evaluate_conda(work, installation, authority, call, api, restart, sha, execu
     if grouped:
         from conda_group_fixture import evaluate_conda_group
 
-        report['group'] = evaluate_conda_group(native, authority, request, api, consume, restart)
+        report['group'] = evaluate_conda_group(native, authority, request, api, consume, restart, trace_index_urls)
     if modern:
         from conda_modern_fixture import evaluate_conda_modern
 

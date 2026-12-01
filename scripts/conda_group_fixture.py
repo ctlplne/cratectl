@@ -20,7 +20,7 @@ def group_packages(native):
     return app, dependency, collision, lower_only, foreign
 
 
-def evaluate_conda_group(native, authority, request, api, consume, restart):
+def evaluate_conda_group(native, authority, request, api, consume, restart, trace_index_urls):
     app, dependency, collision, lower_only, foreign = group_packages(native)
     checks = []
     root = f'{authority}/conda/{GROUP}/'
@@ -120,6 +120,8 @@ def evaluate_conda_group(native, authority, request, api, consume, restart):
     urls = {channel + p.path for p in (app, dependency)}
     check('stock micromamba fetches the exact Conda group dependency graph through the pinned native channel root',
           consume('group-first', repository=GROUP, graph=(app, dependency), expected_urls=urls, snapshot=digest, download_only=True))
+    check('stock micromamba receives pinned group native and noarch Zstandard indexes with HTTP 200',
+          trace_index_urls('group', repository=GROUP, snapshot=digest))
     restart()
     check('fresh stock micromamba links the original inert Conda group archives after restart',
           snapshot() == (digest, channel)
