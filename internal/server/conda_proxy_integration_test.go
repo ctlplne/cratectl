@@ -117,8 +117,8 @@ func TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var revised, noarchRevised, modernEnabled atomic.Bool
-	var catalogCalls, archiveCalls atomic.Int64
+	var revised, noarchRevised, modernEnabled, offlineOrigin atomic.Bool
+	var catalogCalls, archiveCalls, offlineCalls atomic.Int64
 	nativeRequests := make(chan string, 64)
 	listener, err := testnet.ListenOwned()
 	if err != nil {
@@ -131,6 +131,11 @@ func TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement(t *testing.T) {
 			default:
 			}
 			s.ServeHTTP(w, r)
+			return
+		}
+		if offlineOrigin.Load() {
+			offlineCalls.Add(1)
+			w.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
 		if r.Header.Get("Authorization") != "Bearer "+credential {
@@ -353,6 +358,31 @@ func TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement(t *testing.T) {
 	getReview(nativeReviewPath, 403)
 	if strings.Contains(getReview("linux-64/repodata.json", 200).Body.String(), modernAppCoordinate.FileName()) {
 		t.Fatal("reviewed proxy still advertised an archive after current denial")
+	}
+	offlineOrigin.Store(true)
+	db, blobs := s.DB, s.Blobs
+	s = New(db, blobs, origin.URL)
+	s.PrivateUpstreamNetworks = []string{"127.0.0.1/32"}
+	s.UpstreamCredentials[admin.Tenant+"/"+config.CredentialRef] = UpstreamCredential{Value: credential, AllowedURL: config.URL}
+	var offlineSnapshot struct {
+		Channel      string `json:"channel"`
+		NoarchSHA256 string `json:"noarch_sha256"`
+	}
+	if err := json.Unmarshal(get("snapshot.json?subdir=linux-64", 200).Body.Bytes(), &offlineSnapshot); err != nil ||
+		!strings.HasPrefix(offlineSnapshot.Channel, origin.URL+route+"snapshots/channel/") {
+		t.Fatal("restarted proxy lost its cached pinned channel", err)
+	}
+	if !bytes.Equal(get(modernPinned, 200).Body.Bytes(), modernApp) ||
+		!bytes.Equal(get("snapshots/"+offlineSnapshot.NoarchSHA256+"/"+modernDataCoordinate.Path(), 200).Body.Bytes(), modernData) {
+		t.Fatal("restarted proxy lost cached original archives")
+	}
+	if client := os.Getenv("CRATECTL_CONDA_MICROMAMBA"); client != "" {
+		stockCondaProxySearch(t, client, owner, offlineSnapshot.Channel, modernAppCoordinate, crypt.Digest(modernApp),
+			modernAppCoordinate, map[string]string{modernAppCoordinate.FileName(): crypt.Digest(modernApp),
+				modernDataCoordinate.FileName(): crypt.Digest(modernData)}, nativeRequests)
+	}
+	if offlineCalls.Load() != 0 {
+		t.Fatal("restarted proxy contacted the unavailable upstream for a fresh cached graph", offlineCalls.Load())
 	}
 }
 
