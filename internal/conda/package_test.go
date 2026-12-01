@@ -2,11 +2,14 @@
 package conda
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
 	"errors"
+	"io"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -99,5 +102,54 @@ func TestInspectModernCondaArchiveKeepsBoundedZIPAndTarIdentity(t *testing.T) {
 		if _, err := Inspect(context.Background(), bytes.NewReader(candidate.data), int64(len(candidate.data)), candidate.coordinate); !errors.Is(err, ErrPackage) {
 			t.Fatal("unexpected modern archive admission", candidate.coordinate, err)
 		}
+	}
+}
+
+func TestInspectModernCondaRejectsInvalidInnerZstandardChecksum(t *testing.T) {
+	original, err := os.ReadFile("testdata/cratectl-conda-modern-app.conda")
+	if err != nil {
+		t.Fatal(err)
+	}
+	coordinate, valid := ParsePath("linux-64/cratectl-conda-app-1.4.0-fixture_3.conda")
+	if !valid {
+		t.Fatal("invalid fixture coordinate")
+	}
+	for _, component := range []string{"info-", "pkg-"} {
+		t.Run(component, func(t *testing.T) {
+			archive, err := zip.NewReader(bytes.NewReader(original), int64(len(original)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var output bytes.Buffer
+			writer := zip.NewWriter(&output)
+			for _, file := range archive.File {
+				reader, err := file.Open()
+				if err != nil {
+					t.Fatal(err)
+				}
+				body, err := io.ReadAll(reader)
+				reader.Close()
+				if err != nil {
+					t.Fatal(err)
+				}
+				if strings.HasPrefix(file.Name, component) {
+					body[len(body)-1] ^= 1
+				}
+				member, err := writer.CreateHeader(&zip.FileHeader{Name: file.Name, Method: zip.Store})
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := member.Write(body); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := writer.Close(); err != nil {
+				t.Fatal(err)
+			}
+			invalid := output.Bytes()
+			if _, err := Inspect(context.Background(), bytes.NewReader(invalid), int64(len(invalid)), coordinate); !errors.Is(err, ErrPackage) {
+				t.Fatalf("accepted an archive with an invalid %s checksum: %v", component, err)
+			}
+		})
 	}
 }
