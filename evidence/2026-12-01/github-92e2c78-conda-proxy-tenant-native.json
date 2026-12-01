@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "candidate": "92e2c78be28cafaf6b03cdecf3fc4d980c50d1f4",
+  "run": 46662963553,
+  "url": "https://github.com/ctlplne/cratectl/actions/runs/46662963553",
+  "workflow": "Native Conda proxy client",
+  "status": "completed",
+  "conclusion": "success",
+  "jobs": [
+    {
+      "id": 142697170459,
+      "arch": "linux/amd64",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-01T14:09:40Z",
+      "completed_at": "2026-12-01T14:11:54Z",
+      "normal_integration_step": "success",
+      "race_integration_step": "success"
+    },
+    {
+      "id": 142697170785,
+      "arch": "linux/arm64",
+      "status": "completed",
+      "conclusion": "success",
+      "started_at": "2026-12-01T14:12:33Z",
+      "completed_at": "2026-12-01T14:14:35Z",
+      "normal_integration_step": "success",
+      "race_integration_step": "success"
+    }
+  ],
+  "source_sha256": {
+    ".github/workflows/conda-proxy.yml": "a0e156f4e8097e453310ed97b97c7c491698fcece693ff14ba1eee7b78436d41",
+    "internal/server/conda_proxy_integration_test.go": "002a6a86c8138a4f553963b8c845f4415daddc9085bbed145b034aa936a991cf",
+    "scripts/ci/bootstrap_linux.sh": "74037a13da2e7dfe30c074bddb2740ecdc1cd05b225eebadd2bf1317e8bd7fc1"
+  },
+  "checks": {
+    "client": "workflow verifies pinned stock micromamba 2.9.0 executable SHA-256 for each native runner architecture",
+    "database": "workflow bootstraps the project-owned PostgreSQL 16.16 service with a nonowner runtime role",
+    "tenant_scope": "the exact-source test creates two PostgreSQL tenants with the same proxy repository name and package coordinate, separate upstream credential references and different original archive bytes; stock micromamba authenticates as each tenant and downloads its own graph",
+    "regression_scope": "the preceding legacy/modern archive, basic review, current denial, catalog replacement, fresh offline Server-instance and eight-reader concurrency cases continued to pass normally and under the race detector",
+    "platform_selection": "both native Linux runner binaries selected linux-64 package archives and used download-only"
+  },
+  "limits": [
+    "GitHub job and named-step metadata are the basis of this record. The workflow did not upload a structured report, and raw job logs were not independently compared.",
+    "The ARM64 runner used a native ARM64 micromamba executable but selected linux-64 packages. Native ARM64 package selection and linking remain open.",
+    "The reader grant revocation and native macOS ARM64 link tests were committed later and are not covered by this original run.",
+    "Full process restart, stale-cache policy, interrupted transfer, lifecycle, proxy group members and production workloads remain open; broad GOAL.md readiness is false."
+  ]
+}

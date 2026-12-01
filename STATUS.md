@@ -16,19 +16,26 @@ instance, and eight concurrent direct readers sharing one origin fetch. Job
 metadata confirms the steps; no structured report or independent raw-log
 comparison was available. [Native checkpoint](evidence/2026-12-01/github-edf65b2-conda-proxy-native.json)
 
-The later `18c9475` source passed a local macOS ARM64 stock-client normal/race
-test with two tenants using the same repository name and coordinate but
-separate upstream credentials and exact archive bytes. Native Linux replay
-is pending. Both native Linux runners selected `linux-64` packages, and the
-stock tests used download-only. Full process restart, stale-cache policy,
-native platform installs and the remaining journey are open.
-[Tenant checkpoint](evidence/2026-12-01/conda-18c9475-tenant-proxy-local.json)
+`92e2c78` passed both original Linux stock-client normal/race jobs for two
+tenants using the same repository name and coordinate but separate upstream
+credentials and exact archive bytes. Both runners selected `linux-64`
+packages and used download-only. Job metadata confirms the steps without an
+independent raw-log comparison.
+[Native tenant checkpoint](evidence/2026-12-01/github-92e2c78-conda-proxy-tenant-native.json)
 
 `2ccfca9` also passed a local macOS ARM64 stock-client normal/race replay of
 repository read-grant admission and revocation over the cached proxy graph.
 The revoked reader could no longer read metadata or bytes; the administrator
 still read the exact archive. Native Linux replay and operator grant workflow
 remain open. [Grant checkpoint](evidence/2026-12-01/conda-2ccfca9-reader-grant-local.json)
+
+`42cfd2f` passed local macOS ARM64 stock-client normal/race tests selecting,
+downloading and linking a pinned inert `osx-arm64` modern app and `noarch`
+dependency through the authenticated proxy. Both installed text payloads
+matched their exact fixture bytes. Linux jobs for this later source are
+pending; full process restart, stale-cache policy, additional native installs
+and the remaining journey are open.
+[Native macOS link checkpoint](evidence/2026-12-01/conda-42cfd2f-native-macos-proxy-local.json)
 
 ## Latest whole accepted source
 

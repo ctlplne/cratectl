@@ -2886,7 +2886,7 @@
       "id": "J.CONDA.PROXY",
       "capability": "FMT.CONDA.PROXY",
       "state": "implementing",
-      "candidate": "2ccfca9dfb51a34cfc4a418d2b991464c344f46c",
+      "candidate": "42cfd2fbf8b4ffd7d152f179ec38e03e2a9371c0",
       "evidence": [
         "evidence/2026-12-01/conda-752256e-proxy-local.json",
         "evidence/2026-12-01/conda-0e892ed-stock-proxy-local.json",
@@ -2897,7 +2897,9 @@
         "evidence/2026-12-01/conda-09ae0a0-concurrent-proxy-local.json",
         "evidence/2026-12-01/github-edf65b2-conda-proxy-native.json",
         "evidence/2026-12-01/conda-18c9475-tenant-proxy-local.json",
-        "evidence/2026-12-01/conda-2ccfca9-reader-grant-local.json"
+        "evidence/2026-12-01/github-92e2c78-conda-proxy-tenant-native.json",
+        "evidence/2026-12-01/conda-2ccfca9-reader-grant-local.json",
+        "evidence/2026-12-01/conda-42cfd2f-native-macos-proxy-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -2905,8 +2907,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "The edf65b2 original Linux x64 and ARM64 stock micromamba normal/race jobs passed legacy and modern exact archives, basic require-review, current denial, catalog replacement, fresh offline Server-instance replay and eight direct concurrent readers from one origin fetch. Job metadata was retained without independent raw-log comparison. Later macOS ARM64 PostgreSQL normal/race tests gave two tenants the same repository name and coordinate with distinct upstream credentials/bytes, and blocked a cached pinned channel after reader-grant revocation; native Linux replay is pending. The stock client selected linux-64 archives in download-only mode. Native platform install, operator grant/review workflow, full process restart, stale-cache policy, interrupted transfer, larger concurrency, lifecycle and proxy group cases remain open.",
-      "next_action": "Run tenant and grant cases on Linux hosts, then native package selection and installs, operator grant/review, full restart, stale-cache, interruption, lifecycle and proxy group cases."
+      "limits": "The edf65b2 and 92e2c78 original Linux x64 and ARM64 stock micromamba normal/race jobs passed legacy/modern exact archives, basic review, current denial, catalog replacement, fresh offline Server-instance replay, eight concurrent readers and two-tenant source/byte isolation. Job metadata was retained without independent raw-log comparison; Linux runners selected linux-64 packages in download-only mode. Local macOS ARM64 PostgreSQL normal/race stock-client tests passed cached reader-grant revocation and selected, downloaded and linked an inert osx-arm64 modern app plus noarch dependency with exact installed payloads. Linux jobs for these later cases remain pending. Full process restart, stale-cache policy, operator grant/review workflow, interrupted transfer, broader concurrency, lifecycle, additional native installs and proxy group cases remain open.",
+      "next_action": "Run reader grant and macOS fixture on Linux hosts, then native ARM64 package selection, operator grant/review, full restart, stale-cache, interruption, lifecycle and proxy group cases."
     },
     {
       "id": "J.CONDA.GROUP",

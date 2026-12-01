@@ -98,8 +98,11 @@ native package and any `noarch` dependencies before asking a stock client to
 solve the graph. A later denial removes the archive from fresh metadata and
 refuses the pinned URL. Local stock micromamba qualification covers inert
 legacy and modern native plus `noarch` graphs, including approval of a modern
-graph, on macOS ARM64 selecting `linux-64` in download-only mode. Proxy group
-members, broader origin layouts and native platform installs remain open.
+graph. Both original Linux CI runners selected `linux-64` in download-only
+mode. A local macOS ARM64 client also selected `osx-arm64`, downloaded and
+linked a pinned script-free modern app and `noarch` dependency, and retained
+their exact text payloads. Proxy group members, broader origin layouts, full
+process restart and additional native platform installs remain open.
 
 ## Consume an ordered group
 
