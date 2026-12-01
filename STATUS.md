@@ -1024,9 +1024,9 @@ PostgreSQL 16.16 and 44 exact source hashes. Direct bounded decompression
 matched the governed JSON bytes; two real PostgreSQL route tests covered
 authorization, source changes and stale snapshots. The client output did not
 record its index URL. The new `go.mod` dependency selects unresolved strict
-Go checksum-client jobs, so the existing push guard held this commit locally.
-Original Linux qualification, proxy members, unrelated snapshot changes and
-production workloads remain open.
+Go checksum-client jobs. The owner subsequently authorized pushing this
+candidate with those failures retained. Proxy members, unrelated snapshot
+changes and production workloads remain open.
 [Default micromamba result](evidence/2026-12-01/conda-8da8745-default-client-native.json)
 [Original Linux default-client Conda reports](evidence/2026-12-01/github-0e8f7a5-conda-modern-group-native.json)
 [Local Zstandard Conda result](evidence/2026-12-01/conda-559b283-zstd-local.json)
@@ -1040,9 +1040,20 @@ requested an absent inert package, while separate successful stock commands
 downloaded and installed the exact dependency graphs. Raw authenticated URLs
 remain private. The first `07d6e05` local replay failed a literal URL matcher
 because micromamba included user information; `6f81eb3` compares the parsed
-owned path and status. Original Linux jobs have not run because the existing
-push guard still holds the `go.mod` change pending a decision.
+owned path and status.
 [Stock compressed-index trace result](evidence/2026-12-01/conda-6f81eb3-zstd-stock-trace-local.json)
+
+Both original `bc22bce` Linux x64 and ARM64 Conda jobs passed the 59-check
+stock micromamba 2.9.0 profile on PostgreSQL 16.16. Their structured reports
+passed the committed validator and matched all 44 reported source hashes per
+job to the exact pushed commit. The checks observed HTTP 200 for native and
+`noarch` Zstandard indexes on hosted and pinned group channels. Original raw
+job logs were not independently reviewed for this checkpoint. The same commit's
+strict Go checksum workflow failed on three architectures, and aggregate CI
+failed with its macOS ARM64 bounded fuzz job cancelled. Proxy members,
+retained snapshots across unrelated publication, larger graphs and broad
+release readiness remain open.
+[Original Linux Zstandard Conda reports](evidence/2026-12-01/github-bc22bce-conda-zstandard-native.json)
 
 `d25394c` passed the hosted CRAN, Conda and protected console integration
 tests with PostgreSQL 16.16 and the four source gates. On macOS ARM64,

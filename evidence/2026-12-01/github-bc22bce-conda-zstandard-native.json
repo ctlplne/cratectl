@@ -1,0 +1,84 @@
+{
+  "candidate": "bc22bce005cb55fcbb4de75799fcf52dc7a357f4",
+  "observed_at": "2026-12-01T11:53:58.628299+00:00",
+  "status": "passed_conda_only",
+  "workflow_url": "https://github.com/ctlplne/cratectl/actions/runs/46620058604",
+  "attempt": 1,
+  "jobs": [
+    {
+      "family": "conda-hosted",
+      "arch": "amd64",
+      "run_id": 46620058604,
+      "job_id": 142547124174,
+      "job_url": "https://github.com/ctlplne/cratectl/actions/runs/46620058604/job/142547124174",
+      "artifact_id": 15473761533,
+      "artifact_digest": "sha256:530d824474b7a6bc742abc96d18e76cd0183b532f3d2f81b6ce45e14920d40f0",
+      "original_private_summary": {
+        "path": ".private/ci-diagnostics/github-bc22bce-conda/ci-summary-conda-hosted-amd64/ci-conda-hosted.json",
+        "bytes": 13592,
+        "sha256": "2b74705e509b506116b39d94671a9d67f069fce13b70838a03e61e4e62013ae0"
+      },
+      "safe_summary": {
+        "path": "evidence/2026-12-01/github-bc22bce/ci-summary-conda-hosted-amd64.json",
+        "bytes": 15264,
+        "sha256": "82295f9121062ee74cef21161568e44d041a645bc64cf1e87ed77a31d3a9599d"
+      },
+      "summary_projection": "Original report fields retained; source hash map expressed as path/hash records.",
+      "source_hashes_matched_to_candidate": 44,
+      "scoped_checks": 59,
+      "observed_postgres": "postgres (PostgreSQL) 16.16 (Ubuntu 16.16-1.pgdg24.04+1)",
+      "observed_micromamba": "2.9.0",
+      "observed_subdir": "linux-64"
+    },
+    {
+      "family": "conda-hosted",
+      "arch": "arm64",
+      "run_id": 46620058604,
+      "job_id": 142547123632,
+      "job_url": "https://github.com/ctlplne/cratectl/actions/runs/46620058604/job/142547123632",
+      "artifact_id": 15473846022,
+      "artifact_digest": "sha256:7eb51724aa8a8e55ec6db87a23601cab6393ee69f7419edd9a28af6d47c4c29f",
+      "original_private_summary": {
+        "path": ".private/ci-diagnostics/github-bc22bce-conda/ci-summary-conda-hosted-arm64/ci-conda-hosted.json",
+        "bytes": 13634,
+        "sha256": "b62efbda0e8cac2539464dab1af987046d4438c0cde90960896b1c8f5a86f142"
+      },
+      "safe_summary": {
+        "path": "evidence/2026-12-01/github-bc22bce/ci-summary-conda-hosted-arm64.json",
+        "bytes": 15306,
+        "sha256": "63f825fa1c464f46fd0f6aa5d5cae14dbb0185ceb1c79549a25075263740dae7"
+      },
+      "summary_projection": "Original report fields retained; source hash map expressed as path/hash records.",
+      "source_hashes_matched_to_candidate": 44,
+      "scoped_checks": 59,
+      "observed_postgres": "postgres (PostgreSQL) 16.16 (Ubuntu 16.16-1.pgdg24.04+1)",
+      "observed_micromamba": "2.9.0",
+      "observed_subdir": "linux-aarch64"
+    }
+  ],
+  "other_ci": {
+    "go_checksum_client_workflow": {
+      "run_id": 46620058438,
+      "conclusion": "failure",
+      "failed_jobs": [
+        "linux-amd64",
+        "darwin-arm64",
+        "linux-arm64"
+      ]
+    },
+    "aggregate_ci_workflow": {
+      "run_id": 46620058495,
+      "conclusion": "failure",
+      "cancelled_job": "Bounded native Go fuzz (darwin-arm64)"
+    },
+    "root_cause_from_this_evidence": "not established"
+  },
+  "limits": [
+    "The original Conda workflow and both stock-client jobs completed successfully. The structured reports passed the committed validator and all 44 reported source hashes per job matched the exact candidate blobs. Raw job logs were not independently inspected for this checkpoint.",
+    "The trace checks require HTTP 200 for native and noarch compressed indexes on hosted and pinned group channels. These bounded fixtures do not qualify proxy members, retained snapshots across unrelated publication, larger production graphs or all GOAL formats.",
+    "The strict Go checksum workflow and aggregate CI remained failed on this candidate. Broad readiness and goal completion remain false."
+  ],
+  "whole_accepted": false,
+  "goal_complete": false,
+  "broad_readiness": false
+}
