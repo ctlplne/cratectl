@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json/v2"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -26,6 +27,26 @@ import (
 	"ctlplne.dev/cratectl/internal/testnet"
 	"ctlplne.dev/cratectl/internal/upstream"
 )
+
+type condaCutResponse struct {
+	http.ResponseWriter
+	request context.Context
+	first   int
+	done    chan<- struct{}
+}
+
+func (w condaCutResponse) Write(body []byte) (int, error) {
+	n, err := w.ResponseWriter.Write(body[:min(len(body), w.first)])
+	if flush, ok := w.ResponseWriter.(http.Flusher); ok {
+		flush.Flush()
+	}
+	if err != nil {
+		return n, err
+	}
+	<-w.request.Done()
+	w.done <- struct{}{}
+	return n, w.request.Err()
+}
 
 func TestCondaProxyInterruptedArchiveDoesNotPublishPartialBytes(t *testing.T) {
 	s, _, owner, admin := schemaServer(t)
@@ -75,6 +96,8 @@ func TestCondaProxyInterruptedArchiveDoesNotPublishPartialBytes(t *testing.T) {
 	var interrupt atomic.Bool
 	interrupt.Store(true)
 	var archiveCalls atomic.Int64
+	var cutDownstream atomic.Bool
+	downstreamDone := make(chan struct{}, 1)
 	requests := make(chan string, 16)
 	listener, err := testnet.ListenOwned()
 	if err != nil {
@@ -86,7 +109,11 @@ func TestCondaProxyInterruptedArchiveDoesNotPublishPartialBytes(t *testing.T) {
 			case requests <- r.URL.Path:
 			default:
 			}
-			s.ServeHTTP(w, r)
+			if strings.HasSuffix(r.URL.Path, "/"+coordinate.Path()) && cutDownstream.CompareAndSwap(true, false) {
+				s.ServeHTTP(condaCutResponse{ResponseWriter: w, request: r.Context(), first: len(archive) / 2, done: downstreamDone}, r)
+			} else {
+				s.ServeHTTP(w, r)
+			}
 			return
 		}
 		if r.Header.Get("Authorization") != "Bearer "+credential {
@@ -195,6 +222,38 @@ func TestCondaProxyInterruptedArchiveDoesNotPublishPartialBytes(t *testing.T) {
 		last.Header().Get("Content-Range") != "bytes "+strconv.Itoa(split)+"-"+strconv.Itoa(len(archive)-1)+"/"+strconv.Itoa(len(archive)) ||
 		!bytes.Equal(append(append([]byte(nil), first.Body.Bytes()...), last.Body.Bytes()...), archive) || archiveCalls.Load() != 2 {
 		t.Fatal("Conda proxy range resume changed bytes or contacted the origin")
+	}
+	// Close a real downstream HTTP response after receiving only its first
+	// half. The server is held at that boundary until the client disconnects.
+	cutDownstream.Store(true)
+	request, err = http.NewRequest(http.MethodGet, origin.URL+"/conda/"+repo+"/"+path, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Authorization", "Bearer "+owner)
+	response, err := origin.Client().Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if response.StatusCode != http.StatusOK || response.ContentLength != int64(len(archive)) {
+		response.Body.Close()
+		t.Fatal("Conda downstream transfer did not start with the complete archive response", response.StatusCode, response.ContentLength)
+	}
+	partial := make([]byte, split)
+	_, err = io.ReadFull(response.Body, partial)
+	response.Body.Close()
+	if err != nil || !bytes.Equal(partial, archive[:split]) {
+		t.Fatal("Conda downstream transfer did not deliver the exact first half", err)
+	}
+	select {
+	case <-downstreamDone:
+	case <-time.After(10 * time.Second):
+		t.Fatal("Conda downstream cancellation did not release the response")
+	}
+	resumed := get(path, http.StatusPartialContent, "Range", "bytes="+strconv.Itoa(split)+"-")
+	if resumed.Header().Get("Content-Range") != last.Header().Get("Content-Range") ||
+		!bytes.Equal(append(partial, resumed.Body.Bytes()...), archive) || archiveCalls.Load() != 2 {
+		t.Fatal("Conda downstream cancellation could not resume exact cached bytes")
 	}
 	if client := os.Getenv("CRATECTL_CONDA_MICROMAMBA"); client != "" {
 		stockCondaProxySearch(t, client, owner, snapshot.Channel, coordinate, crypt.Digest(archive), coordinate,

@@ -109,6 +109,12 @@ After a complete archive is cached and verified, ordinary HTTP byte ranges
 allow a client to resume its download from a known offset. The two responses
 must join into the original checksum-bound bytes. A canceled upstream fill
 never becomes a source for range responses.
+If a downstream HTTP connection closes after receiving a prefix, request
+`Range: bytes=OFFSET-` from the same pinned archive URL, where `OFFSET` is the
+number of bytes already retained. The `206` response must start at that byte;
+verify the joined archive against its advertised SHA-256 before using it.
+This HTTP recovery path does not establish that micromamba itself resumes an
+interrupted download.
 
 If the proxy requires review, its index hides each archive until cratectl has
 fetched and inspected its original bytes and an administrator has approved
