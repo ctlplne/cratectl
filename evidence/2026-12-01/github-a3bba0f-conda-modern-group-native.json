@@ -1,0 +1,74 @@
+{
+  "candidate": "a3bba0f2480006561033c25c0d30f06697b5e256",
+  "observed_at": "2026-12-01T08:44:41.281877+00:00",
+  "status": "passed",
+  "attempt": 1,
+  "jobs": [
+    {
+      "family": "conda-hosted",
+      "arch": "arm64",
+      "run_id": 46608706976,
+      "job_id": 142508036972,
+      "job_url": "https://github.com/ctlplne/cratectl/actions/runs/46608706976/job/142508036972",
+      "original_private_log": {
+        "path": ".private/ci-diagnostics/github-a3bba0f-conda/142508036972.txt",
+        "bytes": 30108,
+        "sha256": "a92fa732167fe6c785419c34e115793e02b61caaef84d85a63973883a7fbaa4b"
+      },
+      "artifact_id": 15466504556,
+      "artifact_digest": "sha256:d11d280ca7e046c3c63c8df1cf6989d6010b5f9913c0b761480dc3672988b39c",
+      "safe_summary": {
+        "path": "evidence/2026-12-01/github-a3bba0f/ci-summary-conda-hosted-arm64.json",
+        "bytes": 14625,
+        "sha256": "f969bfbdd32cb9a0e2ae07a69f83c410020c5bc7b0a80e6c22d4483adabfc8bd"
+      },
+      "unchanged_original_summary": {
+        "path": ".private/ci-diagnostics/github-a3bba0f-conda/ci-summary-conda-hosted-arm64.json",
+        "bytes": 13029,
+        "sha256": "657a6d02eb7ed621122bdd29fdfe3659de801be1604d8f3a504f3c9e600b783c"
+      },
+      "summary_projection": "File paths and digest values are on separate lines.",
+      "source_hashes": 42,
+      "scoped_checks": 55,
+      "observed_postgres": "postgres (PostgreSQL) 16.16 (Ubuntu 16.16-1.pgdg24.04+1)",
+      "observed_micromamba": "2.9.0",
+      "observed_subdir": "linux-aarch64"
+    },
+    {
+      "family": "conda-hosted",
+      "arch": "amd64",
+      "run_id": 46608706976,
+      "job_id": 142508037538,
+      "job_url": "https://github.com/ctlplne/cratectl/actions/runs/46608706976/job/142508037538",
+      "original_private_log": {
+        "path": ".private/ci-diagnostics/github-a3bba0f-conda/142508037538.txt",
+        "bytes": 30005,
+        "sha256": "c160fdc5c45ac60b5a3b2b36097ea70f902254e06dadd5295c85cbf26bd82557"
+      },
+      "artifact_id": 15467800600,
+      "artifact_digest": "sha256:ef8846271c5d322a3d6e3707876f2a04ad7d34cd8b5d45730609b7251a2fd805",
+      "safe_summary": {
+        "path": "evidence/2026-12-01/github-a3bba0f/ci-summary-conda-hosted-amd64.json",
+        "bytes": 14583,
+        "sha256": "550463751da948aaf1d0ea70251b029f99e2ba300a432b4645e71f2ee3f19917"
+      },
+      "unchanged_original_summary": {
+        "path": ".private/ci-diagnostics/github-a3bba0f-conda/ci-summary-conda-hosted-amd64.json",
+        "bytes": 12987,
+        "sha256": "3557a51c2e236ad9120e8bc4d2509f0646960bd260552b3373861c801d635f9d"
+      },
+      "summary_projection": "File paths and digest values are on separate lines.",
+      "source_hashes": 42,
+      "scoped_checks": 55,
+      "observed_postgres": "postgres (PostgreSQL) 16.16 (Ubuntu 16.16-1.pgdg24.04+1)",
+      "observed_micromamba": "2.9.0",
+      "observed_subdir": "linux-64"
+    }
+  ],
+  "limits": [
+    "Each original Linux job passed 19 declarative, 11 hosted, 10 legacy ordered-group, eight modern hosted and seven modern ordered-group stock micromamba checks with real PostgreSQL. The inner Zstandard checksum regression matched the committed source. Its execution is established by separate local normal and race tests; the native workflow exercised stock client consumption. Proxy members, retained snapshot compatibility and production workloads remain open."
+  ],
+  "whole_accepted": false,
+  "goal_complete": false,
+  "broad_readiness": false
+}

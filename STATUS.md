@@ -994,6 +994,15 @@ dependency, linked the two original modern archives after restart, and
 refused the graph after current denial of its owner.
 [Original Linux modern Conda group reports](evidence/2026-12-01/github-0835d8f-conda-modern-group-native.json)
 
+Exact `a3bba0f` added a regression that corrupts each inner Zstandard
+checksum while keeping the outer ZIP valid. The archive inspector refused
+both damaged packages in local normal and race tests. Both original Linux
+Conda jobs passed their 55-check stock micromamba profile with PostgreSQL
+16.16 and matched 42 exact source files per job. That workflow exercised
+client consumption; the Go checksum test ran locally.
+[Inner checksum regression](evidence/2026-12-01/conda-a3bba0f-inner-checksum.json)
+[Original Linux source-matched reports](evidence/2026-12-01/github-a3bba0f-conda-modern-group-native.json)
+
 `d25394c` passed the hosted CRAN, Conda and protected console integration
 tests with PostgreSQL 16.16 and the four source gates. On macOS ARM64,
 exact `530472a` passed ten stock R 4.6.2 checks and 19 declarative checks.

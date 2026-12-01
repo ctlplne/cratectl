@@ -1,0 +1,27 @@
+{
+  "candidate": "a3bba0f2480006561033c25c0d30f06697b5e256",
+  "observed_at": "2026-12-01T08:45:27.687588+00:00",
+  "status": "passed",
+  "source_sha256": {
+    "internal/conda/package_test.go": "addfefdbad16b0cc49340e7276b5f17373f8fcd520dcc9578b55f5b92356832f"
+  },
+  "scope": [
+    "Rebuilt ZIP central and local records with valid outer checksums after corrupting the final checksum byte of each inner Zstandard tar stream in separate cases.",
+    "Both damaged streams were refused by the original Conda archive inspector. The normal and race package suites also passed."
+  ],
+  "tests": [
+    "TestInspectModernCondaRejectsInvalidInnerZstandardChecksum/info-",
+    "TestInspectModernCondaRejectsInvalidInnerZstandardChecksum/pkg-"
+  ],
+  "raw_stage_sha256": {
+    "normal": "d84f46931102c4f4122e080f36d2705b4fd4d7d9d89648f6070fede3e9d8b3c0",
+    "race": "d42bd9fb9768a52ad06480462f25c60a7ce36dd12d232c8c3b322f2a483e3d6f",
+    "checksum": "fe87f781f0e9e95092fc64c1ab2f1e468df6506eabcd82ead08203f8cab456c1"
+  },
+  "limits": [
+    "The regression used an inert checked-in fixture and local Go unit/race tests. The original native workflow exercised stock micromamba and matched the changed source file, but did not execute this Go test.",
+    "Other archive layouts, package clients and production workloads remain open."
+  ],
+  "goal_complete": false,
+  "broad_readiness": false
+}
