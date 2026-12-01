@@ -1,0 +1,56 @@
+{
+  "schema": 1,
+  "profile": "cratectl-conda-proxy-native-v1",
+  "candidate": "88dd4ce010b1ddeaef52f57554bf7f1836beda60",
+  "run_id": "46701339260",
+  "runner_os": "Linux",
+  "runner_arch": "ARM64",
+  "status": "passed",
+  "source_dirty": false,
+  "source_sha256": {
+    ".github/workflows/conda-proxy.yml": "f649cd05fc1b41f0c3e2eb1b56fe198fcd0abcbfa5112265b5040f33472e5b1f",
+    "Makefile": "df069193556e2982e5bd8e57ac4df7159118aa02d0ca35e1457df121d0fdd2d4",
+    "scripts/ci/bootstrap_linux.sh": "74037a13da2e7dfe30c074bddb2740ecdc1cd05b225eebadd2bf1317e8bd7fc1",
+    "scripts/ci/conda_proxy_evidence.py": "12b07e6d43106d0ba712a48c6de16c4370510d6ade26f19d036dc7c0ec420033",
+    "scripts/ci/test_conda_proxy_evidence.py": "2945d4b8d48a02afb4b4847a3dd50471b6288d5d770439bb1b3ba43629346de1",
+    "internal/server/conda_proxy.go": "1a11f2e809dd8c027020a4e12a67f79ca356a34defd27ae33e36fbad84b88d46",
+    "internal/server/conda_proxy_integration_test.go": "88fac64a5f57ddbca9c7de32db0590331da4f9380412929b8491e38e786ffe35",
+    "internal/server/conda_proxy_interruption_integration_test.go": "1795cfcff21daeb3ef504fb7bdf28b600cc5d06666d15331a14076a20a6e8ccb",
+    "internal/server/resolve.go": "23613b6e0d2f1a5a626c0b9630003ee38005aceaf59c16a57525d5f48ada6903",
+    "internal/store/conda_proxy.go": "90237d3d9e560147f7c1c72e03af7372ee6ae5c0c7a2c900d54b44c65d0269cf"
+  },
+  "daemon_sha256": "29cabd49c547356cec9e4493d1b43fc17b3d35308ab16c81ba8dcd5f0b042014",
+  "daemon_build": {
+    "GOARCH": "arm64",
+    "GOOS": "linux",
+    "vcs.revision": "88dd4ce010b1ddeaef52f57554bf7f1836beda60",
+    "vcs.modified": "false"
+  },
+  "client_version": "2.9.0",
+  "client_sha256": "9f93b974adcb4d166996af969b6cd371287d1a3e52733704727884d9b74cb7a7",
+  "postgres_version_num": 160016,
+  "phases": {
+    "normal": {
+      "tests": [
+        "TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement",
+        "TestCondaProxyInterruptedArchiveDoesNotPublishPartialBytes"
+      ],
+      "jsonl_sha256": "1e5fcdf88df8cdd785228ffd8c868ef4ac4fb800789b44a8401399dfb33b24dd",
+      "jsonl_bytes": 3026
+    },
+    "race": {
+      "tests": [
+        "TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement",
+        "TestCondaProxyInterruptedArchiveDoesNotPublishPartialBytes"
+      ],
+      "jsonl_sha256": "18844f283e00fbac98039f450cd0477ca963522ef4c1e7b3e2104266ae25d2c4",
+      "jsonl_bytes": 3025
+    }
+  },
+  "goal_complete": false,
+  "broad_readiness": false,
+  "limits": [
+    "Only exact test verdicts, reviewed source/binary digests and clean build identity are exported; raw Go output and private runner credentials stay on the disposable runner.",
+    "The selected tests cover a controlled Conda proxy graph and HTTP cancellation/range recovery. They do not prove micromamba itself resumes an interrupted transfer, proxy group members, production scale or full GOAL.md readiness."
+  ]
+}

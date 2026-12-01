@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "candidate": "88dd4ce010b1ddeaef52f57554bf7f1836beda60",
+  "observed_at": "2026-12-01T17:32:17.833362+00:00",
+  "workflow_run": "https://github.com/ctlplne/cratectl/actions/runs/46701339260",
+  "status": "passed_conda_proxy_only",
+  "jobs": [
+    {
+      "architecture": "linux/amd64",
+      "job_id": 142835394491,
+      "conclusion": "success",
+      "artifact_id": 15515584261,
+      "artifact_digest": "sha256:a2323c818aba0590aebe572ad03644f48ab1b48b7d5a5e974435309c18be80e8",
+      "safe_report": {
+        "path": "evidence/2026-12-01/github-88dd4ce/ci-summary-conda-proxy-amd64.json",
+        "bytes": 2874,
+        "sha256": "6877bb0ef57d4691d01dda6c9bed85d88f15891a57e3e772e01ed3fc6eb15ad9"
+      },
+      "source_hashes_matched_to_candidate": 10,
+      "tests_per_phase": 2,
+      "phases": [
+        "normal",
+        "race"
+      ],
+      "postgres_version_num": 160016,
+      "client_version": "2.9.0",
+      "client_sha256": "366cd9cd8be14df1ab8ed50352a82111082a36686b2d389fdb79a92c3fafb3e3",
+      "daemon_build": {
+        "GOARCH": "amd64",
+        "GOOS": "linux",
+        "vcs.revision": "88dd4ce010b1ddeaef52f57554bf7f1836beda60",
+        "vcs.modified": "false"
+      }
+    },
+    {
+      "architecture": "linux/arm64",
+      "job_id": 142835393780,
+      "conclusion": "success",
+      "artifact_id": 15517163706,
+      "artifact_digest": "sha256:a45f0469848ce559ac2d96432d9b28b4df76ab964fd75e0697b219d7ccae9f63",
+      "safe_report": {
+        "path": "evidence/2026-12-01/github-88dd4ce/ci-summary-conda-proxy-arm64.json",
+        "bytes": 2876,
+        "sha256": "7f56be32e65cdc8e720a12da4b233e4a93ceb176210661a61e038d6d5500906e"
+      },
+      "source_hashes_matched_to_candidate": 10,
+      "tests_per_phase": 2,
+      "phases": [
+        "normal",
+        "race"
+      ],
+      "postgres_version_num": 160016,
+      "client_version": "2.9.0",
+      "client_sha256": "9f93b974adcb4d166996af969b6cd371287d1a3e52733704727884d9b74cb7a7",
+      "daemon_build": {
+        "GOARCH": "arm64",
+        "GOOS": "linux",
+        "vcs.revision": "88dd4ce010b1ddeaef52f57554bf7f1836beda60",
+        "vcs.modified": "false"
+      }
+    }
+  ],
+  "scope": "Both original Linux x64 and ARM64 jobs passed the exact two selected Conda proxy integration tests normally and under the Go race detector with stock micromamba 2.9.0 and PostgreSQL 16.16. Each safe report validates ten source hashes, clean native daemon build identity and both exact Go test verdicts.",
+  "limits": [
+    "The reviewed artifact contains only bounded test verdicts and source/binary identities. Raw Go test output and private runner credentials were not downloaded or independently compared; the report proves the named test passed, while its internal assertions are grounded in the committed source.",
+    "The tests cover controlled checksum-bearing Conda proxy fixtures and HTTP cancellation/range recovery. Micromamba transfer resume, proxy group members, daemon crash mid-fill, larger graphs and broad GOAL.md readiness remain open. Other CI workflow outcomes are outside this checkpoint."
+  ],
+  "goal_complete": false,
+  "broad_readiness": false
+}

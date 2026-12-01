@@ -121,6 +121,15 @@ metadata without independent raw-log comparison.
 [Downstream cancellation checkpoint](evidence/2026-12-01/conda-aa6174e-downstream-resume-local.json)
 [Native downstream cancellation checkpoint](evidence/2026-12-01/github-ef3c496-conda-downstream-resume-native.json)
 
+`88dd4ce` passed both original Linux x64 and ARM64 Conda proxy jobs with
+PostgreSQL 16.16 and pinned stock micromamba 2.9.0. Each normal and race
+phase exported a bounded report proving the two exact selected tests ran and
+passed. Both reports independently matched ten candidate source hashes and
+the clean native daemon build. Raw Go output stayed on the disposable runner;
+stock micromamba transfer resume, proxy group members and larger graphs remain
+open.
+[Structured native Conda proxy reports](evidence/2026-12-01/github-88dd4ce-conda-proxy-structured-native.json)
+
 ## Latest whole accepted source
 
 `fc54a58` passed all 35 original jobs across ten workflows. The unchanged
