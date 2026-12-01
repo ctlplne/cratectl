@@ -375,7 +375,7 @@ func (s *Server) proxyArtifact(ctx context.Context, i store.Identity, repo store
 		if plan == nil {
 			return store.Artifact{}, store.ErrSourceChanged
 		}
-		return s.DB.CondaProxyArtifact(ctx, i, repo, p, *plan, admissions)
+		return s.DB.CondaProxyArtifact(ctx, i, repo, p, *plan, admissions, nil)
 	}
 	return s.DB.Artifact(ctx, i, repo.Name, p)
 }
@@ -682,12 +682,7 @@ func (s *Server) guardResolved(ctx context.Context, i store.Identity, a resolved
 		return s.DB.CRANProxyArtifact(ctx, i, a.source, a.artifact.Path, a.cranProxy.CatalogDigest, a.admissions)
 	}
 	if a.condaProxy != nil {
-		if a.condaProxyChannel != nil {
-			if err := s.DB.CondaProxyChannelCurrent(ctx, i, a.source, *a.condaProxyChannel); err != nil {
-				return store.Artifact{}, err
-			}
-		}
-		return s.DB.CondaProxyArtifact(ctx, i, a.source, a.artifact.Path, *a.condaProxy, a.admissions)
+		return s.DB.CondaProxyArtifact(ctx, i, a.source, a.artifact.Path, *a.condaProxy, a.admissions, a.condaProxyChannel)
 	}
 	if a.condaGroupView.Digest != "" {
 		group := a.groups[0]

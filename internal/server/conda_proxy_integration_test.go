@@ -651,6 +651,25 @@ WHERE repository=$1 AND path=ANY($2::text[]) AND state='ready'`, repo, paths)
 			t.Fatal("conditional revalidation did not restore fresh catalog authority", subdir, state.State, state.LastStatus, err)
 		}
 	}
+	proxy, err := s.DB.Repository(context.Background(), admin, repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	nativeDigest, _, valid := store.ParseCondaProxyPinnedPath(modernPinned)
+	if !valid {
+		t.Fatal("cached modern archive lost its catalog binding")
+	}
+	channel := store.CondaProxyChannel{Platform: "linux-64", NativeDigest: nativeDigest,
+		NoarchDigest: offlineSnapshot.NoarchSHA256, SourceRevision: proxy.SourceRevision}
+	plan := store.CondaProxyAdmission{CatalogDigest: nativeDigest}
+	if archive, err := s.DB.CondaProxyArtifact(context.Background(), admin, proxy, modernPinned, plan, nil, &channel); err != nil ||
+		archive.Digest != crypt.Digest(modernApp) {
+		t.Fatal("atomic channel and archive admission rejected unchanged cached bytes", err)
+	}
+	channel.NoarchDigest = strings.Repeat("0", 64)
+	if _, err := s.DB.CondaProxyArtifact(context.Background(), admin, proxy, modernPinned, plan, nil, &channel); !errors.Is(err, store.ErrCondaSnapshotChanged) {
+		t.Fatal("archive admission ignored a changed noarch catalog", err)
+	}
 	if !bytes.Equal(get(modernPinned, 200).Body.Bytes(), modernApp) ||
 		!bytes.Equal(get("snapshots/"+offlineSnapshot.NoarchSHA256+"/"+modernDataCoordinate.Path(), 200).Body.Bytes(), modernData) {
 		t.Fatal("conditional revalidation changed cached original archive bytes")

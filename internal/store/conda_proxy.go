@@ -177,12 +177,17 @@ func validateCondaProxyArchive(a Artifact) (CondaPackage, error) {
 }
 
 func (s *Store) CondaProxyArtifact(ctx context.Context, i Identity, repo Repository, path string, plan CondaProxyAdmission,
-	admissions []NativeAdmission) (Artifact, error) {
+	admissions []NativeAdmission, channel *CondaProxyChannel) (Artifact, error) {
 	var a Artifact
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
 		current, err := checkCondaProxySource(ctx, tx, i, repo)
 		if err != nil {
 			return err
+		}
+		if channel != nil {
+			if err := condaProxyChannelCurrent(ctx, tx, current, *channel); err != nil {
+				return err
+			}
 		}
 		if err := checkCondaProxyGeneration(ctx, tx, current, path, admissions); err != nil {
 			return err
