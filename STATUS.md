@@ -98,6 +98,14 @@ open.
 [Interrupted archive checkpoint](evidence/2026-12-01/conda-b9154a0-interrupted-archive-local.json)
 [Native interrupted archive checkpoint](evidence/2026-12-01/github-c7585f8-conda-interrupted-archive-native.json)
 
+`a9cca83` passed local macOS ARM64 normal/race tests for two adjacent
+authenticated `206` byte ranges after the canceled fill was retried and fully
+verified. Their bodies reconstructed the exact archive without another origin
+fetch. The pinned stock micromamba download still passed separately. Native
+client resume after a canceled downstream transfer, daemon crash mid-fill,
+larger graphs and Linux replay of this later source remain open.
+[Range reconstruction checkpoint](evidence/2026-12-01/conda-a9cca83-range-resume-local.json)
+
 ## Latest whole accepted source
 
 `fc54a58` passed all 35 original jobs across ten workflows. The unchanged

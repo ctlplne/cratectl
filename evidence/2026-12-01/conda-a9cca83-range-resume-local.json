@@ -1,0 +1,28 @@
+{
+  "schema": 1,
+  "candidate": "a9cca83dc9abd19dfddd4f6b46da04f5bd96301f",
+  "platform": "macOS ARM64",
+  "postgres": "isolated project-owned PostgreSQL 16.16",
+  "client": "digest-pinned stock micromamba 2.9.0",
+  "client_sha256": "ec2a072f028e1a7cf20f3e2e74d5a8127cf5a5f27636375b5359811565f4e5be",
+  "scope": "Downstream byte-range reconstruction of a fully verified Conda proxy archive after an interrupted upstream fill and a successful forced retry",
+  "checks": {
+    "make_build": "passed",
+    "make_lint": "passed with owned loopback fixture access",
+    "real_postgresql_stock_client_normal": "passed",
+    "real_postgresql_stock_client_race": "passed",
+    "range_resume": "two adjacent authenticated HTTP Range requests returned 206 with exact Content-Range boundaries; concatenating their bodies reproduced the complete checksum-bound inert archive",
+    "cache": "the range requests made no additional origin archive fetch after the complete retry; the earlier canceled half-body remained unpublished",
+    "stock_client": "fresh authenticated stock micromamba still selected and downloaded the exact archive from the pinned channel"
+  },
+  "source_sha256": {
+    "internal/server/conda_proxy_interruption_integration_test.go": "556a4e62495208663b6f82e45704fa84bf2b1345a1dc68893d8f4cb5a3c981ff",
+    "docs/operator/conda.md": "1fa70f011dff7968c72b631dd3e98d181b5df4a8b2a6294a0da14b8087059274",
+    ".github/workflows/conda-proxy.yml": "308142fec6473c7247dab373dbe9bd1c4a7a4022c0a3415a9a080a65661240d9"
+  },
+  "limits": [
+    "This is one local macOS ARM64 real-PostgreSQL test with a controlled loopback origin and one inert linux-64 archive. The stock client download is separate from the in-process HTTP Range requests.",
+    "The test reconstructs two adjacent ranges after a complete cache fill. It does not prove micromamba itself resumes a canceled download, an upstream partial-object resume, a daemon crash mid-fill or larger graphs.",
+    "Linux jobs for this exact source have not run; full GOAL.md readiness remains false."
+  ]
+}
