@@ -2865,11 +2865,13 @@
       "id": "J.CONDA.HOSTED",
       "capability": "FMT.CONDA.HOSTED",
       "state": "implementing",
-      "candidate": "85fcca521aa09993de0d5d259accdf953ac84d52",
+      "candidate": "bc22bce005cb55fcbb4de75799fcf52dc7a357f4",
       "evidence": [
         "evidence/2026-11-19/conda-5b86b01-hosted-postgres.json",
         "evidence/2026-11-19/conda-85fcca5-hosted-micromamba-native.json",
-        "evidence/2026-11-19/github-85fcca5-conda-hosted-micromamba-native.json"
+        "evidence/2026-11-19/github-85fcca5-conda-hosted-micromamba-native.json",
+        "evidence/2026-12-01/conda-6f81eb3-zstd-stock-trace-local.json",
+        "evidence/2026-12-01/github-bc22bce-conda-zstandard-native.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -2877,8 +2879,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Exact 85fcca5 passed 11 stock micromamba 2.9.0 checks and 19 declarative checks on macOS ARM64 with PostgreSQL 16.16. Stock micromamba selected the native application and compatible noarch build from five legacy archives, verified exact bytes, and linked both inert packages after restart. The direct PostgreSQL test verified same-coordinate tenant isolation and byte ranges. Both original Linux architectures passed the same 30 combined checks with PostgreSQL 16.15 and 21 matched source files per job. The stock client selected the correct linux-64 or linux-aarch64 package and the same portable dependency.",
-      "next_action": "Qualify modern Conda archives, additional native clients and larger dependency graphs."
+      "limits": "Exact bc22bce passed 59 scoped stock micromamba 2.9.0 and declarative checks on both original Linux architectures with PostgreSQL 16.16; each structured report matched 44 exact source files. A clean macOS ARM64 replay observed HTTP 200 for native and noarch Zstandard indexes, selected and installed the exact hosted graph after restart, and enforced current review. The original Linux reports assert those compressed-index responses, but raw job logs were not independently reviewed for this checkpoint. The full journey still lacks additional native clients, interrupted/concurrent transfer, broader graph and lifecycle cases, and production workloads.",
+      "next_action": "Qualify additional native clients, interrupted and concurrent transfer, broader dependency graphs, retained lifecycle and production workloads."
     },
     {
       "id": "J.CONDA.PROXY",
@@ -2897,12 +2899,14 @@
       "id": "J.CONDA.GROUP",
       "capability": "FMT.CONDA.GROUP",
       "state": "implementing",
-      "candidate": "826cb8c8c95c50b73534801c7cfc3281f84d68b5",
+      "candidate": "bc22bce005cb55fcbb4de75799fcf52dc7a357f4",
       "evidence": [
         "evidence/2026-11-21/conda-826cb8c-ordered-group-native.json",
         "evidence/2026-11-21/conda-4de0859-group-review-label-first-failure.json",
         "evidence/2026-11-21/conda-bc40e8e-micromamba-authenticated-base-url-first-failure.json",
-        "evidence/2026-11-21/conda-1ac183c-stock-plan-userinfo-first-failure.json"
+        "evidence/2026-11-21/conda-1ac183c-stock-plan-userinfo-first-failure.json",
+        "evidence/2026-12-01/conda-6f81eb3-zstd-stock-trace-local.json",
+        "evidence/2026-12-01/github-bc22bce-conda-zstandard-native.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -2910,8 +2914,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Exact 826cb8c passed 10 ordered Conda group checks within a 40-check profile using stock micromamba 2.9.0 on macOS ARM64 and PostgreSQL 16.16. It used the pinned authenticated channel root, fetched original native and noarch archives from separate members and installed the same inert graph after restart. A preferred publication fenced a lower collision on all platforms. Current denial and member grant revocation stopped the corresponding reads.",
-      "next_action": "Qualify the original Linux group jobs, retained snapshot compatibility across unrelated publication, modern archives, proxy members and production workloads."
+      "limits": "Exact bc22bce passed 59 scoped stock micromamba 2.9.0 and declarative checks on both original Linux architectures with PostgreSQL 16.16; each structured report matched 44 exact source files. The group fixture installed exact native and noarch archives from separate approved members after restart, fenced the lower collision on preferred ownership and denial, checked current grants, and asserted HTTP 200 on pinned Zstandard indexes. A clean macOS ARM64 replay observed the compressed requests directly. Raw original Linux job logs were not independently reviewed for this checkpoint. Proxy members, retained snapshots across unrelated publication, additional package layouts, larger graphs and production workloads remain open.",
+      "next_action": "Implement and qualify proxy members, retained snapshots across unrelated publication, additional layouts and production workloads."
     },
     {
       "id": "J.CONDA.REPLICATION",
