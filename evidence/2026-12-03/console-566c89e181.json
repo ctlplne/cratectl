@@ -1,0 +1,109 @@
+{
+  "run": "566c89e181",
+  "candidate": "a93206ab51bdf221296f8fe7b08b39cc97eeed52",
+  "source_scope": [
+    "cmd",
+    "internal",
+    "scripts",
+    "web",
+    "api",
+    "go.mod",
+    "go.sum",
+    "Makefile"
+  ],
+  "source_dirty": false,
+  "artifact_digests": {
+    ".private/cratectl-console-workflow-pg-8rjh_tjc/bin/cratectld": "4df918d985cde542367c9d018e366c1728c9534a53a6a9229abc614921e4d0a2",
+    ".private/cratectl-console-workflow-pg-8rjh_tjc/bin/cratectl": "b6e0bb92a63ea799c8b366a9ec53ae7158a5426c3c46deb5fea276da3d9c5f76"
+  },
+  "build_identity": {
+    ".private/cratectl-console-workflow-pg-8rjh_tjc/bin/cratectld": {
+      "-buildmode": "exe",
+      "-compiler": "gc",
+      "-trimpath": "true",
+      "CGO_ENABLED": "1",
+      "GOARCH": "arm64",
+      "GOOS": "darwin",
+      "GOARM64": "v8.0",
+      "vcs": "git",
+      "vcs.revision": "a93206ab51bdf221296f8fe7b08b39cc97eeed52",
+      "vcs.time": "2026-12-03T17:35:20Z",
+      "vcs.modified": "false"
+    },
+    ".private/cratectl-console-workflow-pg-8rjh_tjc/bin/cratectl": {
+      "-buildmode": "exe",
+      "-compiler": "gc",
+      "-trimpath": "true",
+      "CGO_ENABLED": "1",
+      "GOARCH": "arm64",
+      "GOOS": "darwin",
+      "GOARM64": "v8.0",
+      "vcs": "git",
+      "vcs.revision": "a93206ab51bdf221296f8fe7b08b39cc97eeed52",
+      "vcs.time": "2026-12-03T17:35:20Z",
+      "vcs.modified": "false"
+    }
+  },
+  "checks": [
+    "packaged console shell is public and contains no tenant credential",
+    "selected real-browser workflows passed without skips or flaky results",
+    "console keeps the supported proxy mode for Helm HTTP, offers hosted, proxy and group, and requires review by default",
+    "Helm configuration names the exact chart repository and keeps credentials in private files",
+    "reader publication is denied and unreviewed chart bytes stay out of the index and direct download",
+    "console approval lists the exact chart digest in index.yaml and serves its original bytes",
+    "console denial withdraws the chart from the index and download, and approval restores it",
+    "console delete removes the release from index and download, refuses republication, and restore recovers the exact bytes",
+    "Helm operator journey exposes no active credential in DOM or persistent browser storage"
+  ],
+  "topology": "Real Chromium, native registry/worker and nonowner forced-RLS PostgreSQL. An empty owned database and two newly provisioned tenants; explicit loopback-only HTTP development profile on port 38443.",
+  "limits": [
+    "This browser run exercises the explicit loopback HTTP test profile. Normal native TLS trust remains separately qualified; browser CA deployment and network/production PKI are not established by this run.",
+    "Only tested views and named interactions are qualified. Full console, all WCAG behavior/assistive technologies/native browsers, production packaging and complete product scope remain open.",
+    "Management repository/artifact pages use current grants/policy, scoped encrypted scan cursors, bounded live traversal and server search. This is not a multi-page snapshot or full native-format index qualification.",
+    "Only the helm browser workflow is selected; the complete console remains a separate 19-workflow gate."
+  ],
+  "build_source_matches_candidate": true,
+  "workflow": "helm",
+  "browser_stats": {
+    "expected": 1,
+    "unexpected": 0,
+    "skipped": 0,
+    "flaky": 0
+  },
+  "helm_browser": {
+    "phase": "complete",
+    "checks": [
+      "console keeps the supported proxy mode for Helm HTTP, offers hosted, proxy and group, and requires review by default",
+      "Helm configuration names the exact chart repository and keeps credentials in private files",
+      "reader publication is denied and unreviewed chart bytes stay out of the index and direct download",
+      "console approval lists the exact chart digest in index.yaml and serves its original bytes",
+      "console denial withdraws the chart from the index and download, and approval restores it",
+      "console delete removes the release from index and download, refuses republication, and restore recovers the exact bytes",
+      "Helm operator journey exposes no active credential in DOM or persistent browser storage"
+    ],
+    "accessibility": [
+      {
+        "state": "Helm hosted repository creation",
+        "violations": 0
+      },
+      {
+        "state": "Helm private client configuration",
+        "violations": 0
+      },
+      {
+        "state": "Helm exact-digest review",
+        "violations": 0
+      },
+      {
+        "state": "deleted Helm chart",
+        "violations": 0
+      }
+    ],
+    "browser": "156.0.8078.4",
+    "chart_sha256": "685af18ea4e57fe0ef000d9d6fd5038664248f0bb6997f705c89b4d45bd83f01",
+    "scope": "One real PostgreSQL/Chromium hosted Helm HTTP operator journey with direct native index and archive observations. Stock helm consumption is a separate journey. Proxy and group journeys are covered by stock Helm process tests; no provenance, other browser/platform, production TLS or full-format/readiness claim."
+  },
+  "database": "cratectl_console_566c89e181",
+  "worker_controls": [],
+  "status": "passed"
+}

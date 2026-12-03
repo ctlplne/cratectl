@@ -2056,8 +2056,8 @@
       "summary": "Source configuration form could discard an advanced JSON edit when its details element closed",
       "state": "The full console suite at cc64535 failed the source-configuration journey: after the complete settings JSON was edited and the advanced section closed, the structured members field still showed both members. The toggle handler read React state captured at render, while details toggle events are delivered asynchronously.",
       "first_failure": "evidence/2026-12-03/console-ce62865f14.json",
-      "replay": null,
-      "repair": "Read the open state, edit flag and JSON text from synchronously updated refs and the element itself in the toggle handler, so a late toggle event cannot act on stale state."
+      "replay": "evidence/2026-12-03/console-a4f91052ff.json",
+      "repair": "Read the open state, edit flag and JSON text from synchronously updated refs and the element itself in the toggle handler, so a late toggle event cannot act on stale state. Repaired at 309b9cf; the source-configuration journey passed all 7 checks in the full console run at 63ee8dc."
     }
   ]
 }

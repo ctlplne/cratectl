@@ -1,0 +1,59 @@
+{
+  "candidate": "63ee8dced7c847d8a268e902a7f2b9e2d1b0fd50",
+  "observed_on": "2026-12-03",
+  "host": "Darwin arm64",
+  "result": "stock Helm consumes a Helm HTTP proxy over a stock-Helm-generated upstream index with digest-pinned locators, exact cached bytes, refused changed origin bytes, denial, review, tenant isolation, offline origin and restart",
+  "runtime": {
+    "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; nonsuperuser, nonowner, NOBYPASSRLS runtime role",
+    "server": "in-process cratectl server on a project-owned loopback listener that also serves the owned origin",
+    "clients": {"helm": "v4.2.2+gb05881c (Homebrew, macOS arm64)"},
+    "test": "TestHelmHTTPProxyWithStockHelmPinsUpstreamDigestsAcrossPolicyAndRestart"
+  },
+  "observed": [
+    "helm package and helm repo index --merge produced a YAML origin index with relative archive URLs and one version hosted on another host.",
+    "The proxy index listed web 1.0.0, web 1.1.0 and lib 0.1.0 with sha256/DIGEST/NAME-VERSION.tgz locators and the upstream digests; the foreign-hosted version was not listed; reading the index fetched no archive and presented no credential elsewhere.",
+    "helm search repo found the three versions; helm pull returned byte-identical archives; a repeated download was a cache hit without an origin request.",
+    "A locator naming another digest and an unpinned charts/ path returned 404; PUT returned 405.",
+    "Origin bytes for lib 0.1.0 with the same coordinate and resolution metadata but a different digest returned 502, were not cached, and helm pull failed.",
+    "A current denial removed web 1.0.0 from the index and download (403); allowing it restored it.",
+    "Under required review the proxy index listed nothing; a fetched archive was not served until its digest was allowed, then the index listed exactly that version.",
+    "Another tenant's credential could not read the cached archive.",
+    "With the origin returning 503 and the server restarted, the admitted index and the cached web 1.0.0 were served to helm pull byte-identically; uncached lib stayed unavailable."
+  ],
+  "passes": [
+    {"gate": "stock Helm tests (hosted/group and proxy), -count=2, clean candidate binaries", "result": "pass: 4 test runs, 0 failures, 0 skips",
+     "raw_log": ".private/cratectl-conda-group-proxy-pg-a8bpj186/integration.log", "raw_sha256": "883a4d111e0f7096978539d7b7a8f869c6e9fb3d4eeb221b0b99e77bc7430792"},
+    {"gate": "stock Helm tests with the Go race detector", "result": "pass: 2 tests",
+     "raw_log": ".private/cratectl-conda-group-proxy-pg-389ausyv/integration.log", "raw_sha256": "5f880a5c03642a3b8a2d026d3dcc1a1ae70c13c5801b51b1f9ac51527484b41b"},
+    {"gate": "full internal/store integration package", "result": "pass: 267 top-level passes, 0 failures, 0 skips",
+     "raw_log": ".private/cratectl-conda-group-proxy-pg-gnug4kcj/integration.log", "raw_sha256": "030ce344f358051fdda0d568f440542576050bc9f248a9fb20d8f4fd0cb3e5bf"},
+    {"gate": "full internal/server integration package", "result": "273 top-level passes; only the three Go module tests that require native Linux failed; 0 skips",
+     "raw_log": ".private/cratectl-conda-group-proxy-pg-12tjq9by/integration.log", "raw_sha256": "d0450ca31e50d3da10e744b87e5c96a85ade328fa43cece9b2f85d90b98c3cf1"},
+    {"gate": "Helm console workflow at a93206a (adds only the corrected mode expectation)", "result": "pass: 9 assertions",
+     "evidence": "evidence/2026-12-03/console-566c89e181.json"},
+    {"gate": "make lint, make test, CI script tests, unit tests for internal/helmchart and internal/store", "result": "pass", "scope": "candidate tree"}
+  ],
+  "failures": [
+    {"gate": "Helm console workflow at the candidate", "result": "failed: the journey still expected Helm to reset a chosen proxy mode to hosted; corrected at a93206a",
+     "evidence": "evidence/2026-12-03/console-a7df765457.json"},
+    {"gate": "full console suite at the candidate", "result": "20 of 22 workflows reported, 19 passed; the only failure was the same stale Helm mode expectation. The source-configuration journey passed all 7 checks (DEFECT.0202 replay).",
+     "evidence": "evidence/2026-12-03/console-a4f91052ff.json"}
+  ],
+  "mutations": [
+    {"change": "catalog admits archive URLs outside the configured source", "result": "killed: foreign-hosted version advertised",
+     "raw_log": ".private/cratectl-conda-group-proxy-pg-o0q2fmng/integration.log", "raw_sha256": "bf57826735e1a4103225f62af93299c1fe07956eaf36d5f527481dfb12142e82"},
+    {"change": "fill ignores the advertised digest", "result": "killed: the store's retrieval check still refused the bytes (409 instead of 502)",
+     "raw_log": ".private/cratectl-conda-group-proxy-pg-n_qm2c59/integration.log", "raw_sha256": "a3bac88098bc8319c3b6ffdacd711a76e38893b7c161abafa9abd6d524101c9b"},
+    {"change": "index omits the denial filter", "result": "killed: denied digest listed",
+     "raw_log": ".private/cratectl-conda-group-proxy-pg-cwo5ty75/integration.log", "raw_sha256": "1fa817225d76b181fc0beb99f135a8c5a3acf22a4622df391d83e18826ef2297"},
+    {"change": "binding ignores the locator digest", "result": "killed: other-digest locator reached the origin (502 instead of 404)",
+     "raw_log": ".private/cratectl-conda-group-proxy-pg-8z37uvmc/integration.log", "raw_sha256": "db6440b91da03464f87391a287d1a524b54cb2c143d0d88073b728ec2bd1de61"}
+  ],
+  "ci_selection": "Runs in make integration (stock helm on PATH). Linux CI for the candidate was queued at recording time.",
+  "limits": [
+    "Local macOS ARM64 only; Linux replay remains.",
+    "Archives hosted outside the configured source are not proxied; proxies are not group members yet.",
+    "In-process server with stock Helm; no separate daemon process restart for the proxy.",
+    "No provenance files or replication."
+  ]
+}

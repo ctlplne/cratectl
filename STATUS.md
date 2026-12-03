@@ -345,6 +345,19 @@ the race detector. Store integration passed (266). The server package passed
 The full console suite failed one source-configuration step (DEFECT.0202).
 [Helm HTTP group checkpoint](evidence/2026-12-03/helm-http-group-cc64535-stock-helm-local.json)
 
+`63ee8dc` adds Helm HTTP proxies (FMT.HELM-HTTP.PROXY implementing; ADR 0081).
+An upstream index is admitted only for versions with a sha256 digest and an
+archive inside the configured source, and served as digest-pinned locators.
+Stock Helm searched and pulled exact cached bytes. Changed origin bytes were
+refused, and denial, review and another tenant failed closed. An offline origin
+plus a restart still served the admitted index and cached archives. Four
+mutations each failed the test. Store integration passed 267. Server passed 273,
+with only the three Linux-only failures. The Helm console journey passed after
+its mode expectation was corrected (a93206a). Main CI failures from the Conda
+replay without micromamba and Helm 3's exit status are fixed (16a44ee).
+DEFECT.0202 is repaired (309b9cf) and its journey passed at 63ee8dc.
+[Helm HTTP proxy checkpoint](evidence/2026-12-03/helm-http-proxy-63ee8dc-stock-helm-local.json)
+
 ## Latest whole accepted source
 
 `fc54a58` passed all 35 original jobs across ten workflows. The unchanged

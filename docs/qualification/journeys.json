@@ -2490,15 +2490,20 @@
     {
       "id": "J.HELM-HTTP.PROXY",
       "capability": "FMT.HELM-HTTP.PROXY",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "63ee8dced7c847d8a268e902a7f2b9e2d1b0fd50",
+      "evidence": [
+        "evidence/2026-12-03/helm-http-proxy-63ee8dc-stock-helm-local.json",
+        "evidence/2026-12-03/console-566c89e181.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock Helm v4.2.2 on macOS ARM64 with PostgreSQL 16 at 63ee8dc: stock-Helm-generated upstream index, sha256-pinned locators, exact cached pulls, refused changed origin bytes, denial, review, tenant isolation, offline origin and restart. Archives outside the configured source, proxy group members, Linux replay and replication remain.",
+      "next_action": "Replay the stock Helm proxy journey on both native Linux architectures."
     },
     {
       "id": "J.HELM-HTTP.GROUP",
