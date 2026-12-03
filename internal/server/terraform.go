@@ -14,6 +14,7 @@ import (
 
 	"ctlplne.dev/cratectl/internal/store"
 	"ctlplne.dev/cratectl/internal/tfmodule"
+	"ctlplne.dev/cratectl/internal/tfprovider"
 	"github.com/Masterminds/semver/v3"
 )
 
@@ -21,18 +22,24 @@ const terraformGrantScope = "terraform-module-download"
 const terraformGrantLifetime = 5 * time.Minute
 
 // terraformDiscovery is the host's service discovery document. Modules are
-// addressed as HOST/REPOSITORY__NAMESPACE/NAME/SYSTEM.
-const terraformDiscovery = `{"modules.v1":"/terraform/_/modules/"}`
+// addressed as HOST/REPOSITORY__NAMESPACE/NAME/SYSTEM. Provider namespaces may
+// contain neither underscores nor consecutive dashes, so a repository's name
+// is its provider namespace: providers are HOST/REPOSITORY/TYPE.
+const terraformDiscovery = `{"modules.v1":"/terraform/_/modules/","providers.v1":"/terraform/_/providers/"}`
 
-// terraformAddressed maps the discovery route modules/REPO__NS/... onto the
-// repository's own v1/modules/NS/... route.
+// terraformAddressed maps the discovery routes modules/REPO__NS/... and
+// providers/REPO/... onto the repository's own v1 routes.
 func terraformAddressed(rest string) (string, string, bool) {
 	parts := strings.SplitN(rest, "/", 3)
-	if len(parts) != 3 || parts[0] != "modules" {
+	if len(parts) != 3 {
 		return "", "", false
 	}
+	if parts[0] == "providers" {
+		repo := strings.ToLower(parts[1])
+		return repo, "v1/providers/" + repo + "/" + parts[2], store.Name.MatchString(repo)
+	}
 	repo, namespace, ok := strings.Cut(parts[1], "__")
-	if !ok || !store.Name.MatchString(repo) || namespace == "" {
+	if parts[0] != "modules" || !ok || !store.Name.MatchString(repo) || namespace == "" {
 		return "", "", false
 	}
 	return repo, "v1/modules/" + namespace + "/" + parts[2], true
@@ -51,13 +58,17 @@ func (s *Server) terraform(w http.ResponseWriter, r *http.Request, i store.Ident
 		}
 		return
 	}
-	if strings.HasPrefix(request, tfmodule.ArchiveDirectory) {
+	if strings.HasPrefix(request, tfmodule.ArchiveDirectory) || strings.HasPrefix(request, tfprovider.Directory) {
 		if terraformRead(w, r) {
 			s.terraformArchive(w, r, i, repo, request)
 		}
 		return
 	}
 	parts := strings.Split(request, "/")
+	if len(parts) >= 5 && parts[0] == "v1" && parts[1] == "providers" {
+		s.terraformProviderRoute(w, r, i, repo, parts[2:])
+		return
+	}
 	if len(parts) < 6 || len(parts) > 7 || parts[0] != "v1" || parts[1] != "modules" {
 		respondErr(w, store.ErrNotFound)
 		return
@@ -88,7 +99,7 @@ func terraformRead(w http.ResponseWriter, r *http.Request) bool {
 		return true
 	}
 	w.Header().Set("Allow", "GET, HEAD")
-	fail(w, 405, "method_not_allowed", "Read the module registry with GET or HEAD; publish a version with PUT.")
+	fail(w, 405, "method_not_allowed", "Read the registry with GET or HEAD; publish a version with PUT.")
 	return false
 }
 
@@ -177,13 +188,37 @@ func (s *Server) terraformModule(ctx context.Context, i store.Identity, repo sto
 }
 
 func (s *Server) terraformArchive(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, path string) {
-	resolved, module, err := s.terraformModule(r.Context(), i, repo, path)
+	resolved, name, err := s.terraformFile(r.Context(), i, repo, path)
 	if err != nil {
 		respondErr(w, err)
 		return
 	}
-	w.Header().Set("Content-Disposition", `attachment; filename="`+module.Name+"-"+module.Version+`.tar.gz"`)
+	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
 	s.serveResolvedArtifact(w, r, i, resolved)
+}
+
+// terraformProviderRoute serves NAMESPACE/TYPE/versions,
+// NAMESPACE/TYPE/VERSION/download/OS/ARCH and PUT NAMESPACE/TYPE/VERSION.
+func (s *Server) terraformProviderRoute(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, parts []string) {
+	address, ok := tfprovider.ParseAddress(parts[0], parts[1])
+	if !ok || address.Namespace != repo.Name {
+		fail(w, 400, "invalid_terraform_address", "Use REPOSITORY/TYPE: a repository's name is its provider namespace, for example "+repo.Name+"/widget.")
+		return
+	}
+	switch {
+	case len(parts) == 3 && parts[2] == "versions":
+		if terraformRead(w, r) {
+			s.terraformProviderVersionList(w, r, i, repo, address)
+		}
+	case len(parts) == 6 && parts[3] == "download":
+		if terraformRead(w, r) {
+			s.terraformProviderDownload(w, r, i, repo, address, parts[2], parts[4], parts[5])
+		}
+	case len(parts) == 3 && r.Method == http.MethodPut:
+		s.publishTerraformProvider(w, r, i, repo, address, parts[2])
+	default:
+		respondErr(w, store.ErrNotFound)
+	}
 }
 
 // terraformDownload answers the registry download request. Stock clients
@@ -203,7 +238,7 @@ func (s *Server) terraformDownload(w http.ResponseWriter, r *http.Request, i sto
 	grant, err := s.PaginationKey.SealGrant(terraformGrantScope, []string{i.Tenant, i.Actor, i.Role, i.CredentialHash, repo.Name, path,
 		resolved.artifact.Digest}, time.Now().Add(terraformGrantLifetime))
 	if err != nil {
-		fail(w, 503, "terraform_grant_unavailable", "Configure the shared pagination key so module download grants can be issued.")
+		fail(w, 503, "terraform_grant_unavailable", "Configure the shared pagination key so download grants can be issued.")
 		return
 	}
 	w.Header().Set("X-Terraform-Get", s.url("/terraform/_grant/"+grant+"/"+module.Name+"-"+module.Version+".tar.gz"))
@@ -221,7 +256,7 @@ func (s *Server) serveTerraformGrant(w http.ResponseWriter, r *http.Request, res
 	}
 	fields, err := s.PaginationKey.OpenGrant(terraformGrantScope, token, time.Now())
 	if !ok || err != nil || len(fields) != 7 {
-		fail(w, 404, "not_found", "Request a new download location from the module registry.")
+		fail(w, 404, "not_found", "Request a new download location from the registry.")
 		return
 	}
 	i := store.Identity{Tenant: fields[0], Actor: fields[1], Role: fields[2], CredentialHash: fields[3]}
@@ -230,7 +265,7 @@ func (s *Server) serveTerraformGrant(w http.ResponseWriter, r *http.Request, res
 		respondErr(w, err)
 		return
 	}
-	resolved, _, err := s.terraformModule(r.Context(), i, repo, fields[5])
+	resolved, _, err := s.terraformFile(r.Context(), i, repo, fields[5])
 	if err == nil && resolved.artifact.Digest != fields[6] {
 		err = store.ErrNotFound
 	}

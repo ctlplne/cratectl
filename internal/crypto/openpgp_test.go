@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: BUSL-1.1
+package crypto
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func openPGPVector(t *testing.T, name string) []byte {
+	t.Helper()
+	b, err := os.ReadFile(filepath.Join("testdata", "openpgp", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+func TestVerifyOpenPGPDetachedAcceptsPublisherSignatures(t *testing.T) {
+	message := openPGPVector(t, "SHA256SUMS")
+	var ids map[string]string
+	if err := json.Unmarshal(openPGPVector(t, "key-ids.json"), &ids); err != nil {
+		t.Fatal(err)
+	}
+	for name, sig := range map[string]string{"ed25519": "ed25519.sig", "rsa": "rsa.sig.asc", "subkey": "subkey.sig"} {
+		id, err := VerifyOpenPGPDetached(openPGPVector(t, name+"-key.asc"), openPGPVector(t, sig), message)
+		if err != nil || id != ids[name] || len(id) != 16 {
+			t.Fatal(name, id, err)
+		}
+	}
+}
+
+func TestVerifyOpenPGPDetachedRefusesMismatchesAndMalformedInput(t *testing.T) {
+	message := openPGPVector(t, "SHA256SUMS")
+	key, sig := openPGPVector(t, "ed25519-key.asc"), openPGPVector(t, "ed25519.sig")
+	changed := bytes.Replace(message, []byte("linux_amd64"), []byte("linux_arm64"), 1)
+	flipped := bytes.Clone(sig)
+	flipped[len(flipped)-1] ^= 1
+	weakHash := bytes.Clone(sig)
+	weakHash[2+3] = 2 // SHA-1 digest algorithm in the signature packet body
+	textMode := bytes.Clone(sig)
+	textMode[2+1] = 1
+	lines := strings.Split(string(key), "\n")
+	badCRC := strings.Join(append(append([]string{}, lines[:len(lines)-3]...), "=AAAA", lines[len(lines)-2], ""), "\n")
+	cases := map[string][3][]byte{
+		"changed message":          {key, sig, changed},
+		"another key":              {openPGPVector(t, "rsa-key.asc"), sig, message},
+		"subkey owner's primary":   {openPGPVector(t, "subkey-key.asc"), sig, message},
+		"flipped signature":        {key, flipped, message},
+		"SHA-1 digest":             {key, weakHash, message},
+		"text-mode signature":      {key, textMode, message},
+		"armor checksum":           {[]byte(badCRC), sig, message},
+		"signature as key":         {sig, sig, message},
+		"empty key":                {nil, sig, message},
+		"trailing garbage":         {append(bytes.Clone(key), "junk"...), sig, message},
+		"two signatures":           {key, append(bytes.Clone(sig), sig...), message},
+		"oversized key":            {bytes.Repeat([]byte{'a'}, MaxOpenPGPKeyBytes+1), sig, message},
+		"oversized signature":      {key, bytes.Repeat([]byte{0x88}, MaxOpenPGPSignatureBytes+1), message},
+		"truncated signature":      {key, sig[:len(sig)-10], message},
+		"public key block as sig ": {key, key, message},
+	}
+	for name, c := range cases {
+		if id, err := VerifyOpenPGPDetached(c[0], c[1], c[2]); !errors.Is(err, ErrOpenPGP) || id != "" {
+			t.Fatal(name, id, err)
+		}
+	}
+}

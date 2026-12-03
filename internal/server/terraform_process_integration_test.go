@@ -134,7 +134,7 @@ func TestTerraformModuleRegistryWithStockOpenTofuAcrossPolicyLifecycleAndTenants
 	// Registry protocol reads.
 	discovery := httptest.NewRecorder()
 	s.ServeHTTP(discovery, httptest.NewRequest(http.MethodGet, "/.well-known/terraform.json", nil))
-	if discovery.Code != 200 || discovery.Body.String() != `{"modules.v1":"/terraform/_/modules/"}` {
+	if discovery.Code != 200 || discovery.Body.String() != `{"modules.v1":"/terraform/_/modules/","providers.v1":"/terraform/_/providers/"}` {
 		t.Fatal("service discovery", discovery.Code, discovery.Body.String())
 	}
 	versions := func(token, name, address string) []string {
