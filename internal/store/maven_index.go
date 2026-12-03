@@ -117,9 +117,9 @@ ORDER BY path LIMIT $6`, i.Tenant, endpoint.Settings.Members, i.Actor, i.Role ==
 		if byteLimit < 0 {
 			return nil, ErrMetadataLimit
 		}
-		jar, err := mavenIndexGroupArtifact(ctx, tx, i, endpoint, jarPath, sources)
+		jar, err := groupCatalogArtifact(ctx, tx, i, endpoint, jarPath, sources)
 		if err == nil {
-			_, err = mavenIndexGroupArtifact(ctx, tx, i, endpoint, strings.TrimSuffix(jarPath, ".jar")+".pom", sources)
+			_, err = groupCatalogArtifact(ctx, tx, i, endpoint, strings.TrimSuffix(jarPath, ".jar")+".pom", sources)
 		}
 		if nativeSearchSourceUnavailable(err) || errors.Is(err, ErrDeleted) || errors.Is(err, errNativeSearchCatalog) {
 			continue
@@ -132,9 +132,11 @@ ORDER BY path LIMIT $6`, i.Tenant, endpoint.Settings.Members, i.Actor, i.Role ==
 	return files, nil
 }
 
-// The group can select the JAR and POM from different members. Each path must
-// follow the live pull order. Unknown preferred proxy authority fences discovery.
-func mavenIndexGroupArtifact(ctx context.Context, tx pgx.Tx, i Identity, endpoint Repository, path string, sources map[string]Repository) (Artifact, error) {
+// groupCatalogArtifact resolves one path through a group's live pull order
+// using only local state, so discovery never names bytes a read would not
+// serve. The group can select different paths from different members. An
+// unknown, stale or rebound preferred proxy authority fences the path.
+func groupCatalogArtifact(ctx context.Context, tx pgx.Tx, i Identity, endpoint Repository, path string, sources map[string]Repository) (Artifact, error) {
 	for _, member := range MembersForPath(endpoint, path) {
 		source, present := sources[member]
 		if !present {
@@ -145,7 +147,7 @@ func mavenIndexGroupArtifact(ctx context.Context, tx pgx.Tx, i Identity, endpoin
 			}
 			sources[member] = source
 		}
-		if source.Format != "maven" || source.Mode == "group" {
+		if source.Format != endpoint.Format || source.Mode == "group" {
 			return Artifact{}, ErrConflict
 		}
 		if err := notDeletedInTx(ctx, tx, source.Name, path); err != nil {

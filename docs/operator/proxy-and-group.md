@@ -139,6 +139,25 @@ snapshot extension/classifier mappings under current grants and digest policy.
 Recursive groups, complete format/client/lifecycle/scale campaigns and broader
 per-content selectors remain unfinished in the capability ledger.
 
+### Search generic and Maven groups
+
+`GET /api/v1/repositories/NAME/artifacts?q=TEXT` searches a generic or Maven
+repository by case-insensitive literal substring of path or digest. On a
+group it lists, for each matching path, the reference the group's pull order
+serves from local state. A proxy member contributes only paths it has cached
+with a current, fresh retrieval from its configured source. Search never
+fetches upstream content. When a preferred proxy member's cached copy is
+stale or unknown, a read could fetch different bytes, so the path is omitted
+rather than listed from a lower member. Paths from members you cannot read,
+and denied or deleted references, are omitted too. A page examines at most
+1,000 member paths and continues with its cursor.
+
+```sh
+curl --get --header @/private/auth.header \
+  --data-urlencode q=acme/app --data-urlencode limit=50 \
+  https://registry.example/api/v1/repositories/all/artifacts
+```
+
 ## Explain and recover a request
 
 - GET `/api/v1/repositories/NAME/cache?path=COORDINATE` shows the retrieval state,

@@ -976,7 +976,7 @@ paths:
           description: Optional bounded summary. Every returned reference sets metadata_omitted=true and metadata={}; fetch its current full reference separately.
       responses:
         '200':
-          description: Current tenant references; administrator inventory includes quarantine, other roles see permitted references after complete OCI graph policy.
+          description: Current tenant references; administrator inventory includes quarantine, other roles see permitted references after complete OCI graph policy. On a generic or Maven group, each matching path lists the reference its pull order serves from local state; a path whose preferred proxy member has no fresh current retrieval is omitted, and upstream is never fetched. Groups of other formats list nothing here.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ManagementPage'}

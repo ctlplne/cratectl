@@ -118,6 +118,10 @@ func (s *Store) ArtifactPage(ctx context.Context, i Identity, repo, prefix strin
 		if e != nil {
 			return e
 		}
+		if r.Mode == "group" {
+			out, window, e = groupArtifactPage(ctx, tx, i, r, prefix, req)
+			return e
+		}
 		columns := artifactColumns
 		if req.Summary {
 			columns = strings.Replace(columns, "a.metadata", "'{}'::jsonb", 1)
