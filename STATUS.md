@@ -234,6 +234,29 @@ file, and job detail showed both outcomes. Axe found no violations in four
 states. Only this selected workflow ran; the full console suite did not.
 [Console checkpoint](evidence/2026-12-03/staging-reclaim-b648e47-console-local.json)
 
+`146f0bc` implements ADR 0077 reclamation of unreferenced CAS objects. Every
+`Put` now renames a fresh verified inode over an existing object. Migration 20
+records each reclamation under forced RLS. A trigger on every digest-bearing
+column takes a shared per-tenant lock and fails a reference insert with 40001
+if its transaction began before the digest was reclaimed. An administrator
+previews aged, hash-verified, unreferenced objects from a completed inventory
+and applies the exact preview. The worker rechecks references under the
+exclusive lock, records intent, quarantines the object, and unlinks it only if
+its inode still matches the inventory. Real PostgreSQL tests kept referenced,
+recent, re-stored and later-published objects, and refused a REPEATABLE READ
+writer. A schema test checks that every digest column is fenced. Five
+mutations of the safety checks each failed a test. Full store and server runs
+before commit failed only on three stale version pins (fixed, then passed) and
+the three Linux-only tests. No CLI or killed-process run yet.
+[CAS reclamation checkpoint](evidence/2026-12-03/cas-reclaim-146f0bc-local.json)
+
+The full console suite then failed twice. At `6b1dce8` the staging inventory
+wait was too short. At `146f0bc` the reclamation specs looked for their job
+only on the first jobs page, and 21 serial workflows outgrew the 600 second
+owned bound. `3f203db` pages to the job and runs the suite in two bounded
+batches; all 21 workflows then passed from clean binaries.
+[Full console run](evidence/2026-12-03/console-5fae5ead50.json)
+
 ## Latest whole accepted source
 
 `fc54a58` passed all 35 original jobs across ten workflows. The unchanged

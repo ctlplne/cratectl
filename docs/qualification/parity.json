@@ -22529,11 +22529,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": "internal/blob/reclaim.go; internal/store/staging_reclaim.go; internal/server/staging_reclaim.go; internal/worker/staging_reclaim.go; web/src/staging-reclaim.tsx",
+      "implementation": "internal/blob/reclaim.go; internal/blob/local.go; internal/store/staging_reclaim.go; internal/store/cas_reclaim.go; internal/store/cas_reclaim_schema.go; internal/server/staging_reclaim.go; internal/server/cas_reclaim.go; internal/worker/staging_reclaim.go; internal/worker/cas_reclaim.go; web/src/staging-reclaim.tsx; web/src/cas-reclaim.tsx",
       "surfaces": {
-        "api": "POST /api/v1/maintenance/staging-reclamations; jobs/control",
+        "api": "POST /api/v1/maintenance/staging-reclamations; POST /api/v1/maintenance/cas-reclamations; jobs/control",
         "cli": "cratectl --method POST --body-file; cratectld worker",
-        "ui": "Storage > Filesystem inventories > Reclaim staging files; Jobs > Inspect job outcomes"
+        "ui": "Storage > Filesystem inventories > Reclaim staging files / Reclaim unreferenced objects; Jobs > Inspect job outcomes"
       },
       "core": true,
       "dependencies": [],
@@ -22542,7 +22542,7 @@
         "cratectl"
       ],
       "client_versions": {},
-      "test_data": "Aged abandoned upload- staging files beside a recorded repair source and backup, a recent file, a non-staging name, a file rewritten after admission and a file referenced after admission.",
+      "test_data": "Aged abandoned upload- staging files beside a recorded repair source and backup, a recent file, a non-staging name, a file rewritten after admission and a file referenced after admission. Aged unreferenced CAS objects beside a referenced object, a recent object, an object with an integrity finding, an object re-stored after admission and an object published after admission.",
       "permission_cases": [
         "least privilege",
         "tenant collision",
@@ -22555,14 +22555,16 @@
         "recovery"
       ],
       "state": "implementing",
-      "candidate": "b648e475d946bad33be644cc3410006a9ab257ed",
+      "candidate": "146f0bc2aa371beabecd5ca46518cce7aeb8d603",
       "evidence": [
         "evidence/2026-12-03/staging-reclaim-5f831ce-local.json",
         "evidence/2026-12-03/staging-reclaim-a2d9d68-process-local.json",
-        "evidence/2026-12-03/staging-reclaim-b648e47-console-local.json"
+        "evidence/2026-12-03/staging-reclaim-b648e47-console-local.json",
+        "evidence/2026-12-03/cas-reclaim-146f0bc-local.json",
+        "evidence/2026-12-03/console-5fae5ead50.json"
       ],
-      "limits": "Implemented subset only: previewed, acknowledged removal of abandoned local staging files observed by a completed inventory, with per-file reference and identity rechecks, intent before effect and tombstones (local macOS evidence at 5f831ce and a2d9d68: real PostgreSQL, race, stock cratectl CLI against separate cratectld serve and worker processes after a real mid-fill kill; real Chromium console preview, post-preview rewrite, lost-admission replay and per-file outcomes at b648e47 with zero axe violations in four states). Not implemented: reclamation of unreferenced CAS objects and legacy uploads/, retention-driven deletion, holds integration, scheduling, S3, native Windows. No Linux or CI replay.",
-      "next_action": "Design unreferenced CAS reclamation with holds/retention/upload-session fences; replay staging reclamation on Linux."
+      "limits": "Implemented subset only: previewed, acknowledged removal of abandoned local staging files (ADR 0076; local macOS evidence at 5f831ce, a2d9d68 and b648e47) and of unreferenced local CAS objects (ADR 0077 at 146f0bc: fresh inode on every Put, forced-RLS reclamation record with a per-tenant advisory fence trigger on every digest-bearing column, inode-checked quarantine; real PostgreSQL integration incl. race and five killed mutations; full real-Chromium console suite of 21 workflows at 3f203db). Not implemented: legacy uploads/, retention-driven deletion, scheduling, S3, native Windows. CAS reclamation has no stock CLI or killed-process run yet. No Linux or CI replay.",
+      "next_action": "Qualify CAS reclamation through the stock CLI against separate processes; replay staging and CAS reclamation on Linux."
     },
     {
       "id": "REPO.BULK-PREVIEW",

@@ -5822,11 +5822,13 @@
       "id": "J.REPO.GC",
       "capability": "REPO.GC",
       "state": "implementing",
-      "candidate": "b648e475d946bad33be644cc3410006a9ab257ed",
+      "candidate": "146f0bc2aa371beabecd5ca46518cce7aeb8d603",
       "evidence": [
         "evidence/2026-12-03/staging-reclaim-5f831ce-local.json",
         "evidence/2026-12-03/staging-reclaim-a2d9d68-process-local.json",
-        "evidence/2026-12-03/staging-reclaim-b648e47-console-local.json"
+        "evidence/2026-12-03/staging-reclaim-b648e47-console-local.json",
+        "evidence/2026-12-03/cas-reclaim-146f0bc-local.json",
+        "evidence/2026-12-03/console-5fae5ead50.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -5834,8 +5836,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Staging reclamation subset only (API/worker at 5f831ce, CLI/process at a2d9d68, console at b648e47); CAS garbage collection, retention, holds and platform replay remain.",
-      "next_action": "Implement CAS garbage collection and replay on Linux."
+      "limits": "Staging reclamation (API/worker at 5f831ce, CLI/process at a2d9d68, console at b648e47) and unreferenced CAS reclamation (API/worker and fence at 146f0bc, full console suite at 3f203db); CAS CLI/process qualification, retention, legacy uploads/ and platform replay remain.",
+      "next_action": "Qualify CAS reclamation through the CLI against separate processes and replay on Linux."
     },
     {
       "id": "J.REPO.BULK-PREVIEW",

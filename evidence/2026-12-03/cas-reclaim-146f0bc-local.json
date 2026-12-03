@@ -1,0 +1,134 @@
+{
+  "candidate": "146f0bc2aa371beabecd5ca46518cce7aeb8d603",
+  "console_candidate": "3f203db0c8737b630a7e57881e9bf9cf99796ff9",
+  "observed_on": "2026-12-03",
+  "host": "Darwin arm64",
+  "result": "unreferenced, hash-verified CAS objects older than 24 hours 5 minutes that a completed inventory observed are previewed and removed by a fenced integrity job; objects referenced, re-stored or newer than the age rule are kept, and a reference insert that began before a reclamation fails with a serialization error",
+  "design": "docs/adr/0077-unreferenced-cas-reclamation.md (accepted)",
+  "runtime": {
+    "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; nonsuperuser, nonowner, NOBYPASSRLS runtime role; schema 20",
+    "worker": "in-process worker.Run for Go integration tests; separate cratectld worker process for the console runs",
+    "tests": [
+      "TestCASReclamationRemovesOnlyUnreferencedObservedObjects",
+      "TestCASReferenceFenceCoversEveryDigestColumn",
+      "TestDuplicatePutReplacesTheObjectInode",
+      "TestReclaimCASRemovesOnlyTheObservedInode",
+      "TestReadsSurviveConcurrentDuplicatePuts"
+    ]
+  },
+  "observed": [
+    "The preview selected only aged unreferenced objects and counted referenced, recent and integrity-finding exclusions. Reader (403), other-tenant (404), malformed (400) and stale-preview (409) requests were refused, and a second admission while one was pending was refused as busy (409).",
+    "After admission one previewed object was stored again by a duplicate Put and another was published. The worker recorded changed and referenced for them, removed only the untouched object and journalled one tombstone per removal.",
+    "A read-committed transaction that began before the reclamation was recorded failed with 40001 when it inserted a reference to the removed digest. A transaction that began afterwards succeeded. A REPEATABLE READ writer was refused with 0A000.",
+    "Every digest-bearing column in the live schema is either fenced by an enabled trigger or on an explained allowlist of non-byte references.",
+    "Concurrent duplicate Puts and readers of the same object completed without storage-changed errors (20 race runs before commit, 3 after).",
+    "Console (real Chromium): an operator previewed two aged unreferenced objects, saw recent and referenced exclusions, re-stored one object after the preview, lost and replayed the admission with the same key and body, and saw removed and changed outcomes. Axe reported no violations in four states. The published file still downloaded."
+  ],
+  "passes": [
+    {
+      "gate": "make lint, make test",
+      "result": "pass",
+      "scope": "identical Go and console source to the candidate before commit",
+      "raw_log": ".cache/lint-cas.log; .cache/test-cas.log",
+      "raw_sha256": "67ddd5e336d8345573814c8e43de634d78e3084f9cf2b9d9e3d62eb98d09a86c; 8464ad61ecf0848119e11df06c198e0a45e9d1ba7110501f0294c5fa22a28e5b"
+    },
+    {
+      "gate": "both CAS reclamation integration tests, -count=3, clean candidate binaries",
+      "result": "pass",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-j796eabk/integration.log",
+      "raw_sha256": "45c2d5dad112aafcc51b4e255279e4a5015829c7603785ff93da9682d7e3da25"
+    },
+    {
+      "gate": "both CAS reclamation integration tests with the Go race detector",
+      "result": "pass",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-t4txd44v/integration.log",
+      "raw_sha256": "d8a9f020835c7689f215d53d4b82738731801fad6754c41f9097167924e0783c"
+    },
+    {
+      "gate": "blob CAS tests with the race detector, -count=3",
+      "result": "pass",
+      "scope": "clean candidate"
+    },
+    {
+      "gate": "selected console workflow cas-reclaim",
+      "result": "pass: 1 expected, 0 unexpected, 0 skipped",
+      "raw_report": "evidence/2026-12-03/console-155cb24770.json"
+    },
+    {
+      "gate": "full console suite (21 workflows in two bounded batches)",
+      "result": "pass: 21 expected, 0 unexpected, 0 skipped, 0 flaky",
+      "candidate": "3f203db0c8737b630a7e57881e9bf9cf99796ff9",
+      "raw_report": "evidence/2026-12-03/console-5fae5ead50.json"
+    }
+  ],
+  "full_packages_before_commit": {
+    "store": {
+      "result": "262 top-level passes, 3 failures, 0 skips",
+      "failures": "three legacy Go checksum migration tests pinned the pending list to versions 14-19; the pins now derive from the migration list, and all 11 legacy checksum tests then passed",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-ynlfvrxw/integration.log",
+      "raw_sha256": "52a59ba0f01f6999375c2f059a034190b36c0dfd699106293009ea6ab794684c",
+      "rerun_log": ".private/cratectl-conda-group-proxy-pg-s473shy8/integration.log",
+      "rerun_sha256": "e99924f7d3147be36e3222f2a469a897145f46fc574fb7b6ef6fa6dd0d999b47"
+    },
+    "server": {
+      "result": "264 top-level passes, 3 failures, 0 skips",
+      "failures": "the three Go tests that fail closed with 'Native ordinary-user Linux required' on macOS",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-kld2nprk/integration.log",
+      "raw_sha256": "5c1d57340ac4e55c84b2b9d42cdb7f250a507bec970f64d74292188fc4bb1de6"
+    },
+    "scope": "tree identical to the candidate except those three test pins and one OpenAPI description quote; the full store package was not rerun after the pin fix"
+  },
+  "failed_runs_retained": [
+    {
+      "report": "evidence/2026-12-03/console-3413d3ec54.json",
+      "candidate": "6b1dce8",
+      "cause": "full suite: staging inventory exceeded its wait (fixed in a585597)"
+    },
+    {
+      "report": "evidence/2026-12-03/console-04b3dfa08f.json",
+      "candidate": "146f0bc",
+      "cause": "full suite: the staging spec looked for its job only on the first jobs page, then the suite exceeded the 600 second owned bound (fixed in ec8f2d9 and 3f203db)"
+    },
+    {
+      "report": "evidence/2026-12-03/console-5ed56f2d03.json",
+      "candidate": "ec8f2d9",
+      "cause": "a 1500 second suite bound exceeded the bounded client's 600 second maximum; replaced by two batches in 3f203db"
+    }
+  ],
+  "mutations": [
+    {
+      "change": "ReclaimCAS skips the inode comparison after quarantine",
+      "result": "blob test failed: quarantined replacement was not restored",
+      "raw_sha256": "cf2a3c3755a49f38a65ca9012644378b5b85522ee49a4cca3edbf2b6dc10fe67"
+    },
+    {
+      "change": "fence trigger never raises",
+      "result": "main test failed: an older transaction recorded a reference to removed bytes",
+      "raw_sha256": "a15e6b19dd60729accc6de65139606f9e69f66588a70f14a89fdda2f09272751"
+    },
+    {
+      "change": "worker skips its per-object reference recheck",
+      "result": "main test failed: recorded outcomes differ",
+      "raw_sha256": "bff4c7a80ae83114f35d57354df8c36c190740ebcd255b4df985d70a8e52a558"
+    },
+    {
+      "change": "duplicate Put keeps the existing inode",
+      "result": "main test failed: reclamation changed the wrong object",
+      "raw_sha256": "ca7e241d8feb7c8fef9c3f28c62044d66627d76c11247247c265590bf652fdcd"
+    },
+    {
+      "change": "go_checksum_failures left unfenced",
+      "result": "fence coverage test failed: digest column is neither fenced nor explained",
+      "raw_sha256": "9e22c05f50b94ce16a1e6cf7a4d417461ba58c38022b706ac0ee89ae400629b2"
+    }
+  ],
+  "ci_selection": "Runs in make integration and integration-race (ci.yml). No CI run has been triggered for this candidate.",
+  "limits": [
+    "Local macOS ARM64 only; Linux replay remains open.",
+    "Unreferenced objects were planted by tests and aged with chtimes; the 24 hour 5 minute age rule was not observed in real time.",
+    "Exercised through the HTTP handler, an in-process worker and the console with a separate worker process; no stock cratectl CLI or killed-process run for CAS reclamation yet.",
+    "Local filesystem object store only. Legacy uploads/, retention-driven deletion, scheduling, S3 and native Windows identities are not reclaimed.",
+    "Upgrade from schema 19 to 20 is covered by the migration tests and the schema-19 baseline entry; no historical-binary upgrade campaign has run for schema 20."
+  ],
+  "goal_complete": false
+}
