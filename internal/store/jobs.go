@@ -367,6 +367,35 @@ func leasedJob(ctx context.Context, tx pgx.Tx, j Job) (string, error) {
 	}
 	return state, nil
 }
+
+// ReleaseJob returns an attempt that a stopping worker did not finish. The
+// attempt's fence is revoked at once and the job is immediately claimable by a
+// newer generation, so a graceful stop neither holds the queue's running slot
+// until the lease expires nor spends the attempt budget: stopping is not a job
+// failure. A pending cancellation is acknowledged instead. Hard process death
+// cannot release, so its lease still expires and counts as an attempt.
+func (s *Store) ReleaseJob(ctx context.Context, i WorkerIdentity, j Job) (string, error) {
+	outcome := ""
+	e := s.workerTx(ctx, i, func(tx pgx.Tx) error {
+		state, e := leasedJob(ctx, tx, j)
+		if e != nil {
+			return e
+		}
+		if state == "cancel_requested" {
+			outcome = "cancelled"
+			_, e = tx.Exec(ctx, `UPDATE cratectl.jobs SET state='cancelled',last_error='cancelled',lease_token='',lease_until='epoch',finished_at=clock_timestamp(),updated_at=clock_timestamp() WHERE sequence=$1 AND task=$2`, j.Sequence, j.Task)
+		} else {
+			outcome = "retry"
+			_, e = tx.Exec(ctx, `UPDATE cratectl.jobs SET state='retry',last_error='worker_stopped',cycle_attempts=GREATEST(cycle_attempts-1,0),lease_token='',lease_until='epoch',available_at=clock_timestamp(),finished_at=NULL,updated_at=clock_timestamp() WHERE sequence=$1 AND task=$2`, j.Sequence, j.Task)
+		}
+		if e != nil {
+			return e
+		}
+		j.State = outcome
+		return jobAudit(ctx, tx, i, "job.released", j)
+	})
+	return outcome, e
+}
 func (s *Store) RenewJob(ctx context.Context, i WorkerIdentity, j Job, lease time.Duration) error {
 	if lease < time.Second || lease > 5*time.Minute {
 		return ErrConflict

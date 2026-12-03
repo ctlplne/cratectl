@@ -1,0 +1,43 @@
+{
+  "candidate": "eca758fc0e0aa91a6c40c9b0299fb441b43849d5",
+  "observed_on": "2026-12-04",
+  "source": {
+    "workflow": "ci.yml",
+    "run_id": 47164350018,
+    "job_id": 144482198466,
+    "job": "Real PostgreSQL and stock clients (arm64)",
+    "step": "Durable jobs and interrupted upload leases",
+    "runner": "GitHub-hosted Linux ARM64"
+  },
+  "result": "failed: native durable jobs stopped after 68 completed assertions with 'timeout: remaining event work drains'",
+  "diagnostics": {
+    "artifact": "encrypted-native-diagnostics-arm64",
+    "ciphertext_sha256": "4b80f48f1f46568cc5abddf5535595c6932eb7a59877230c9a151eacff53708c",
+    "recipient_certificate_sha256": "c8d71045bbd45288ba426e4cad940ae4a2f3e33388f15b090a76c54a5b46173e",
+    "decrypted": "locally with the retained recipient key; plaintext kept only under .private/ci-diagnostics/"
+  },
+  "findings": [
+    "The last completed check was 'credential rollover advances the execution fence'; the next waited 15 seconds for every tenant-a events job to succeed.",
+    "Worker notices show event job 26 claimed at generation 1 by the 'recovered' worker and reported 'abandoned' when that worker was stopped gracefully, then claimed at generation 2 by the 'repair' worker and again 'abandoned' at its graceful stop.",
+    "The script's queue policy allows two attempts per cycle. A gracefully stopped attempt kept its lease until expiry and the reclaim counted as an attempt, so the next claim marked job 26 failed with attempts_exhausted although it had never run to completion; the drain check could not succeed.",
+    "Whether a stop lands during an event attempt depends on timing, which is why the same script passed on arm64 at 309b9cf and on other runs."
+  ],
+  "other_jobs": [
+    {
+      "job_id": 144482198420,
+      "job": "Real PostgreSQL and stock clients (amd64)",
+      "result": "integration and race passed; the stock client compatibility step failed because Maven Central answered HTTP 429 while resolving maven-deploy-plugin 3.1.4 (external rate limit)"
+    },
+    {
+      "run_id": 47159820944,
+      "job_id": 144477205274,
+      "job": "Real PostgreSQL and stock clients (amd64) at 63ee8dc",
+      "result": "the same Maven Central HTTP 429 in the stock client compatibility step"
+    }
+  ],
+  "defect": "DEFECT.0203",
+  "limits": [
+    "Diagnostic interpretation of a CI failure, not a test pass.",
+    "Worker notices and the failing check are taken from the encrypted payload; credentials and database configuration were excluded by the collector."
+  ]
+}

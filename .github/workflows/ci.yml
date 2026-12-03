@@ -253,6 +253,11 @@ jobs:
         env:
           CRATECTL_CI_POSTGRES_CONTAINER_ID: ${{ job.services['cratectl-postgres'].id }}
         run: bash scripts/ci/bootstrap_linux.sh
+      - name: Prepare pinned stock OpenTofu and Terraform clients
+        run: |
+          umask 077
+          clients="$(python3 scripts/ci/bootstrap_iac_clients.py '${{ matrix.arch }}')"
+          printf '%s\n' "$clients" >> "$GITHUB_PATH"
       - name: Real PostgreSQL integration and timing
         run: make integration BINDIR=.cache/ci-build
       - name: Real PostgreSQL integration with Go race detector

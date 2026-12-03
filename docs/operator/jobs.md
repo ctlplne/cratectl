@@ -117,8 +117,12 @@ retry after the operator reconciles the remote outcome.
 
 Hard process death leaves a lease for later reclaim. The next generation fences
 the old owner; an expired heartbeat cannot resurrect it. Cancellation is checked
-by heartbeat and before committing the effect. Graceful shutdown may leave an
-unfinished lease, and a lost completion acknowledgment requires reading job state
+by heartbeat and before committing the effect. Graceful shutdown releases an
+unfinished attempt: its fence is revoked, the job returns to `retry` with
+`worker_stopped` and can be claimed at once, and the stop does not spend the
+attempt budget (a pending cancellation is acknowledged instead). If the release
+cannot be confirmed within three seconds the lease is left to expire and counts
+as an attempt. A lost completion acknowledgment requires reading job state
 instead of assuming success. The builtin database effect and job transition are
 one transaction. External exactly-once effects are not claimed.
 

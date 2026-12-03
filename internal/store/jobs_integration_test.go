@@ -203,6 +203,52 @@ func TestDurableJobsPublicationFencesCancellationAndCapacity(t *testing.T) {
 		t.Fatal("revoked worker retained execution authority", e)
 	}
 }
+func TestStoppingWorkerReleasesUnfinishedAttemptWithoutSpendingBudget(t *testing.T) {
+	db, ctx, admin, worker, _, _ := jobFixture(t)
+	// One attempt per cycle: before release existed, a stopped worker's
+	// expired lease was reclaimed as exhausted and the job failed unrun.
+	jobPolicy(t, db, ctx, admin, 10, 1, 1)
+	a := Artifact{Path: "stopped", Digest: strings.Repeat("d", 64), Size: 10, MediaType: "application/octet-stream"}
+	if e := db.Publish(ctx, admin, "packages", []Artifact{a}); e != nil {
+		t.Fatal(e)
+	}
+	first, e := db.ClaimJob(ctx, worker, "integrity", "stopping", time.Minute)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if state, e := db.ReleaseJob(ctx, worker, first); e != nil || state != "retry" {
+		t.Fatal("stopping worker could not release its attempt", state, e)
+	}
+	released, e := db.WorkerJob(ctx, worker, first.Sequence, first.Task)
+	if e != nil || released.State != "retry" || released.LastError != "worker_stopped" || released.CycleAttempts != 0 || released.Attempts != 1 {
+		t.Fatalf("released attempt was not returned to the queue: %+v %v", released, e)
+	}
+	if state, e := db.ReleaseJob(ctx, worker, first); !errors.Is(e, ErrJobLeaseLost) {
+		t.Fatal("released fence was released again", state, e)
+	}
+	// The released lease no longer holds the only running slot or the budget.
+	second, e := db.ClaimJob(ctx, worker, "integrity", "replacement", time.Minute)
+	if e != nil || second.Generation <= first.Generation || second.Token == first.Token || second.Attempts != 2 || second.CycleAttempts != 1 {
+		t.Fatalf("replacement could not claim the released attempt at once: %+v %v", second, e)
+	}
+	if _, e = db.FinishIntegrity(ctx, worker, first, "verified"); !errors.Is(e, ErrJobLeaseLost) {
+		t.Fatal("released attempt committed an observation", e)
+	}
+	// A cancellation requested before the stop is acknowledged, not requeued.
+	if _, e = db.ControlJob(ctx, admin, "cancel-stopped", "same", second.ID(), "cancel", false); e != nil {
+		t.Fatal(e)
+	}
+	if state, e := db.ReleaseJob(ctx, worker, second); e != nil || state != "cancelled" {
+		t.Fatal("stop requeued a cancelled attempt", state, e)
+	}
+	if _, e = db.ClaimJob(ctx, worker, "integrity", "after-cancel", time.Minute); !errors.Is(e, ErrNotFound) {
+		t.Fatal("cancelled attempt was claimable again", e)
+	}
+	observations, _, e := db.JobObservations(ctx, admin, first.ID(), 0, 100)
+	if e != nil || len(observations) != 0 {
+		t.Fatal("released attempts produced integrity evidence", e)
+	}
+}
 func TestDurableJobsConcurrentClaimsRLSAndExpiredCancellation(t *testing.T) {
 	db, ctx, admin, worker, _, _ := jobFixture(t)
 	jobPolicy(t, db, ctx, admin, 10, 2, 3)

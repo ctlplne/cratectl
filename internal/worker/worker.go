@@ -111,6 +111,9 @@ func Run(ctx context.Context, db *store.Store, objects *blob.Local, o Options) e
 						claimed = true
 						emit(Notice{i.Tenant, queue, job.ID(), job.Generation, "running"})
 						state := execute(ctx, db, objects, o, i, job)
+						if state == "abandoned" {
+							state = release(ctx, db, i, job)
+						}
 						if queue == "events" {
 							checkpoints.nudge(i.Tenant)
 						}
@@ -131,6 +134,20 @@ func Run(ctx context.Context, db *store.Store, objects *blob.Local, o Options) e
 	}
 	all.Wait()
 	return nil
+}
+
+// release hands an attempt that a stopping worker did not finish back to the
+// queue at once. If that cannot be confirmed, the lease is left to expire.
+func release(parent context.Context, db *store.Store, i store.WorkerIdentity, j store.Job) string {
+	ctx, done := context.WithTimeout(context.WithoutCancel(parent), 3*time.Second)
+	defer done()
+	if outcome, e := db.ReleaseJob(ctx, i, j); e == nil {
+		if outcome == "cancelled" {
+			return outcome
+		}
+		return "released"
+	}
+	return "abandoned"
 }
 func execute(parent context.Context, db *store.Store, objects *blob.Local, o Options, i store.WorkerIdentity, j store.Job) string {
 	if j.Kind == "hold.matter.operation" {
