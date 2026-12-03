@@ -22555,16 +22555,17 @@
         "recovery"
       ],
       "state": "implementing",
-      "candidate": "146f0bc2aa371beabecd5ca46518cce7aeb8d603",
+      "candidate": "5eeee0f03700d7b09097cfc19eb0c0c0fa6efabe",
       "evidence": [
         "evidence/2026-12-03/staging-reclaim-5f831ce-local.json",
         "evidence/2026-12-03/staging-reclaim-a2d9d68-process-local.json",
         "evidence/2026-12-03/staging-reclaim-b648e47-console-local.json",
         "evidence/2026-12-03/cas-reclaim-146f0bc-local.json",
-        "evidence/2026-12-03/console-5fae5ead50.json"
+        "evidence/2026-12-03/console-5fae5ead50.json",
+        "evidence/2026-12-03/cas-reclaim-b74223d-process-local.json"
       ],
-      "limits": "Implemented subset only: previewed, acknowledged removal of abandoned local staging files (ADR 0076; local macOS evidence at 5f831ce, a2d9d68 and b648e47) and of unreferenced local CAS objects (ADR 0077 at 146f0bc: fresh inode on every Put, forced-RLS reclamation record with a per-tenant advisory fence trigger on every digest-bearing column, inode-checked quarantine; real PostgreSQL integration incl. race and five killed mutations; full real-Chromium console suite of 21 workflows at 3f203db). Not implemented: legacy uploads/, retention-driven deletion, scheduling, S3, native Windows. CAS reclamation has no stock CLI or killed-process run yet. No Linux or CI replay.",
-      "next_action": "Qualify CAS reclamation through the stock CLI against separate processes; replay staging and CAS reclamation on Linux."
+      "limits": "Implemented subset only: previewed, acknowledged removal of abandoned local staging files (ADR 0076; local macOS evidence at 5f831ce, a2d9d68 and b648e47) and of unreferenced local CAS objects (ADR 0077 at 146f0bc: fresh inode on every Put, forced-RLS reclamation record with a per-tenant advisory fence trigger on every digest-bearing column, inode-checked quarantine; real PostgreSQL integration incl. race and five killed mutations; full real-Chromium console suite of 21 workflows at 3f203db). Not implemented: legacy uploads/, retention-driven deletion, scheduling, S3, native Windows. CAS reclamation passed the stock CLI against separate daemon and worker processes with a killed admitting daemon at b74223d, and worker-loss resume after removal intent at 5eeee0f. No Linux or CI replay.",
+      "next_action": "Replay staging and CAS reclamation on Linux; design legacy uploads/ and retention-driven deletion."
     },
     {
       "id": "REPO.BULK-PREVIEW",

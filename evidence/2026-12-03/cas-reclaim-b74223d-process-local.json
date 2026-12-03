@@ -1,0 +1,95 @@
+{
+  "candidate": "b74223d177a3083065ad085c2297a40ea31f6905",
+  "observed_on": "2026-12-03",
+  "host": "Darwin arm64",
+  "result": "bytes replaced by a Maven snapshot redeploy through a real cratectld were inventoried, previewed and applied with the stock cratectl CLI, and removed by a separate cratectld worker process after the admitting daemon was killed and restarted",
+  "runtime": {
+    "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; nonsuperuser, nonowner, NOBYPASSRLS runtime role; schema 20",
+    "daemon": "candidate cratectld serve --dev-loopback-http on 127.0.0.1:38443",
+    "worker": "candidate cratectld worker with a dedicated worker credential, --lease 2s",
+    "client": "candidate cratectl CLI with --body-file and --idempotency-key over loopback HTTP; artifact deploys and downloads over loopback HTTP",
+    "test": "TestCASReclamationThroughCLIAndSeparateDaemonProcesses"
+  },
+  "observed": [
+    "The repository was created through the CLI with the redeploy_nonunique snapshot policy. Two deploys of the same non-unique snapshot JAR stored both byte sets; only the second remained referenced.",
+    "The CLI inventory completed through the worker process. The CLI preview listed exactly the replaced bytes at their size and counted the current bytes as referenced. Apply without an idempotency key was refused; apply with a key was admitted.",
+    "The admitting daemon was killed with SIGKILL and a new daemon started. Replaying the apply with the same key returned the original admission byte for byte.",
+    "The separate worker removed only the replaced object and recorded result removed. The storage.cas.reclaimed tombstone names the digest and the worker actor. The job view contains no requester.",
+    "The current snapshot still downloaded with its exact bytes. Publishing the reclaimed bytes again at a release path stored them anew and they downloaded exactly."
+  ],
+  "passes": [
+    {
+      "gate": "both reclamation process tests, -count=2, real PostgreSQL, clean candidate binaries",
+      "result": "pass",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-29c7og8u/integration.log",
+      "raw_sha256": "ff8350365e974a6d44bdf82eab7b0e8c9b8b73e0ef347c638fa8f6987435740f"
+    },
+    {
+      "gate": "both reclamation process tests with the Go race detector (test process)",
+      "result": "pass",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-d8j3a0va/integration.log",
+      "raw_sha256": "92bc30d6b2d45d76d04f4b65c1e9f8bef19c037bdd8859102b18e64a7eeef063"
+    },
+    {
+      "gate": "full internal/store integration package",
+      "result": "pass: 265 top-level passes, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-f82gm9ze/integration.log",
+      "raw_sha256": "d784ab846387901e91e2cd7aa82ed18ddab85f69e1462ce0a123365f3a46fdcb"
+    },
+    {
+      "gate": "make lint, make test",
+      "result": "pass",
+      "scope": "identical tree to the candidate before commit"
+    }
+  ],
+  "full_server_package": {
+    "result": "fail: 265 top-level passes, 3 failures, 0 skips",
+    "failures": "the three Go tests that fail closed with 'Native ordinary-user Linux required' on macOS",
+    "raw_log": ".private/cratectl-conda-group-proxy-pg-p1ju7i2y/integration.log",
+    "raw_sha256": "9e8fcb265961d9dd681aea7371cedeeafce29887ee0dd35e75711c6a1b84abe0"
+  },
+  "mutations": [
+    {
+      "change": "preview ignores references (mutant daemon binary)",
+      "result": "process test failed: CLI preview did not select exactly the replaced snapshot bytes",
+      "raw_sha256": "fdbc5e6057b837071e414e0e3759f6e03ea3243b6a3ed5eebadce5f5d3f2801b"
+    }
+  ],
+  "ci_selection": "Runs in make integration (ci.yml exports CRATECTL_QUALIFICATION_BIN_DIR). No CI run has been triggered for this candidate.",
+  "limits": [
+    "Local macOS ARM64 only; Linux replay remains open.",
+    "The objects were aged with chtimes because the 24 hour 5 minute rule cannot pass in real time.",
+    "The worker process was not killed during the process run. Worker loss after removal intent is modelled at 5eeee0f by an expired lease, not a killed process.",
+    "Local filesystem object store only; legacy uploads/, retention-driven deletion, scheduling and S3 are not reclaimed."
+  ],
+  "goal_complete": false,
+  "worker_loss": {
+    "candidate": "5eeee0f03700d7b09097cfc19eb0c0c0fa6efabe",
+    "test": "TestCASReclamationRecordsRemovalIntentAcrossLostWorker",
+    "observed": "A worker committed removal intent and unlinked the object, then stopped without recording and its lease was expired. A new worker recorded absent_after_intent in the job and the journal; the object stayed absent; a transaction opened before the intent still failed with 40001 when it referenced the digest.",
+    "passes": [
+      {
+        "gate": "all CAS reclamation, fence coverage and both process tests, -count=3, clean candidate binaries",
+        "result": "pass: 15 top-level passes",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-2_ikmo3g/integration.log",
+        "raw_sha256": "9a73be52030f75147f86d4de12cb1432f5c0f7077f38fde537e0c42299aa9654"
+      },
+      {
+        "gate": "the same five tests with the Go race detector",
+        "result": "pass",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-ia7ak2e0/integration.log",
+        "raw_sha256": "4364f6c84a0efc63ec09693ee3e342066b14fd4920eaa065f4d226e31c6092d1"
+      }
+    ],
+    "failed_run_retained": {
+      "result": "one race run failed: a hosted publish returned 503 dependency_failure because the owned macOS PostgreSQL logged 'could not open file ...: Interrupted system call' on a repository lookup; the server failed closed. Six further race runs of that test and the full race gate then passed.",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-oy2izrmh/integration.log",
+      "raw_sha256": "9b0169e245e437c8550ddfc0a07ea8eacf8e7567ecd0812c1d2393bc4efd6263"
+    },
+    "mutation": {
+      "change": "worker does not commit removal intent",
+      "result": "worker-loss test failed at the first step",
+      "raw_sha256": "971493bdbeaaae8d7b5ba43ab5f3adf49208735ece8a6f97fb2c16621c454561"
+    }
+  }
+}

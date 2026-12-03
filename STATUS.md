@@ -257,6 +257,18 @@ owned bound. `3f203db` pages to the job and runs the suite in two bounded
 batches; all 21 workflows then passed from clean binaries.
 [Full console run](evidence/2026-12-03/console-5fae5ead50.json)
 
+`b74223d` runs CAS reclamation across real processes. A Maven snapshot
+redeployed through `cratectld` left the replaced bytes unreferenced. The stock
+`cratectl` CLI inventoried, previewed and applied. The admitting daemon was
+killed and restarted, and the replayed apply returned the original admission.
+A separate `cratectld worker` removed only the replaced bytes. The current
+snapshot still downloaded, and the reclaimed bytes published again. The full
+store package passed at this commit; the server package had only the three
+Linux-only failures. `5eeee0f` adds worker-loss resume after removal intent.
+One race run failed when the owned PostgreSQL returned an interrupted system
+call on a file open; the server failed closed, and the gate then passed.
+[CAS process checkpoint](evidence/2026-12-03/cas-reclaim-b74223d-process-local.json)
+
 ## Latest whole accepted source
 
 `fc54a58` passed all 35 original jobs across ten workflows. The unchanged
