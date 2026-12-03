@@ -111,6 +111,27 @@ else:
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(len(self.requests()), 1)
 
+    def test_only_the_reviewed_dart_sdk_may_use_the_largest_archive_budget(self):
+        root = 'https://storage.googleapis.com/dart-archive/channels/stable/release/3.14.2/sdk/'
+        filename = 'dartsdk-linux-x64-release.zip'
+        for name, url, maximum in (
+            (filename, root.replace('3.14.2', '3.14.3')+filename, 320 << 20),
+            (filename, root.replace('/stable/', '/dev/')+filename, 320 << 20),
+            ('dartsdk-macos-arm64-release.zip', root+'dartsdk-macos-arm64-release.zip', 320 << 20),
+            ('tool.tar.xz', 'https://static.rust-lang.org/dist/2026-11-12/tool.tar.xz', 320 << 20),
+            (filename, root+filename, (320 << 20) + 1024),
+        ):
+            result = self.run_fetch(archive=name, url=url, maximum=str(maximum))
+            self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.requests(), [])
+        for architecture in ('x64', 'arm64'):
+            name = filename.replace('x64', architecture)
+            result = self.run_fetch(archive=name, url=root+name, maximum=str(320 << 20))
+            self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(len(self.requests()), 2)
+        self.assertEqual(fetch_archive.transfer_seconds(64 << 20), 180)
+        self.assertEqual(fetch_archive.transfer_seconds(320 << 20), 372)
+
     def test_approved_sources_are_bounded_pinned_and_published_without_executing_payload(self):
         for archive,url in [(ORAS,ORAS_URL),('helm-v4.3.1-linux-arm64.tar.gz','https://get.helm.sh/helm-v4.3.1-linux-arm64.tar.gz'),('gitleaks_8.30.1_linux_x64.tar.gz','https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz')]:
             result=self.run_fetch(archive=archive,url=url)

@@ -485,7 +485,8 @@ package now exceeds `go test`'s default 10-minute timeout on Linux runners:
 the run panicked in the Swift test, apart from the known missing Bundler.
 `make integration` and `make integration-race` now set a 45-minute package
 timeout, within the job's 120 minutes. The same run's sbt 1 bootstrap failure
-on amd64 is under review.
+on amd64 was transient: every JVM job, sbt 1 on amd64 included, passed at
+`34023b5`.
 
 Main CI run 47158836145 at `309b9cf` passed all ten jobs. This includes the
 real PostgreSQL and stock-client jobs on Linux amd64 (job 144474225495) and

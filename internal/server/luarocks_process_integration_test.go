@@ -17,6 +17,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -38,10 +39,6 @@ func TestLuaRocksWithStockLuaRocksAcrossPolicyLifecycleAndTenants(t *testing.T) 
 	luarocks, err := exec.LookPath("luarocks")
 	if err != nil {
 		t.Fatal("stock luarocks is required; integration never silently skips", err)
-	}
-	lua, err := exec.LookPath("lua")
-	if err != nil {
-		t.Fatal("stock lua is required; integration never silently skips", err)
 	}
 	curl, err := exec.LookPath("curl")
 	if err != nil {
@@ -89,6 +86,26 @@ func TestLuaRocksWithStockLuaRocksAcrossPolicyLifecycleAndTenants(t *testing.T) 
 	if err := os.MkdirAll(filepath.Join(home, ".luarocks"), 0700); err != nil {
 		t.Fatal(err)
 	}
+	// The interpreter and Lua version are the ones this luarocks is configured
+	// for, whatever the platform packages: Homebrew's Lua 5.5 or Ubuntu's.
+	configured := func(key string) string {
+		t.Helper()
+		cmd := exec.Command(luarocks, "config", key)
+		cmd.Env = []string{"PATH=" + filepath.Dir(luarocks) + ":/usr/bin:/bin", "HOME=" + home}
+		out, err := cmd.Output()
+		if err != nil {
+			return ""
+		}
+		return strings.TrimSpace(string(out))
+	}
+	luaVersion := configured("lua_version")
+	lua := configured("variables.LUA")
+	if lua == "" {
+		lua = filepath.Join(configured("variables.LUA_BINDIR"), configured("lua_interpreter"))
+	}
+	if !regexp.MustCompile(`^5\.[1-9]$`).MatchString(luaVersion) || !filepath.IsAbs(lua) {
+		t.Fatal("stock luarocks names no Lua interpreter; integration never silently skips", luaVersion, lua)
+	}
 	pathEnv := "PATH=" + strings.Join([]string{filepath.Dir(luarocks), filepath.Dir(lua), filepath.Dir(curl), "/usr/bin", "/bin"}, ":")
 	runs := 0
 	run := func(dir string, args ...string) (string, error) {
@@ -96,7 +113,7 @@ func TestLuaRocksWithStockLuaRocksAcrossPolicyLifecycleAndTenants(t *testing.T) 
 		runs++
 		cache := filepath.Join(private, "cache", strconv.Itoa(runs))
 		config := "variables = { WGET = " + luaString(filepath.Join(private, "no-wget")) + ", CURL = " + luaString(curl) + " }\nlocal_cache = " + luaString(cache) + "\n"
-		if err := os.WriteFile(filepath.Join(home, ".luarocks", "config-5.5.lua"), []byte(config), 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(home, ".luarocks", "config-"+luaVersion+".lua"), []byte(config), 0600); err != nil {
 			t.Fatal(err)
 		}
 		var out bytes.Buffer
@@ -115,11 +132,11 @@ func TestLuaRocksWithStockLuaRocksAcrossPolicyLifecycleAndTenants(t *testing.T) 
 		return out
 	}
 	version := strings.TrimSpace(must(private, "--version"))
-	luaVersion, err := exec.Command(lua, "-v").CombinedOutput()
+	interpreter, err := exec.Command(lua, "-v").CombinedOutput()
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("stock %s; %s; config lua_version %s", strings.ReplaceAll(version, "\n", " "), strings.TrimSpace(string(luaVersion)), strings.TrimSpace(must(private, "config", "lua_version")))
+	t.Logf("stock %s; %s at %s; lua_version %s", strings.ReplaceAll(version, "\n", " "), strings.TrimSpace(string(interpreter)), lua, luaVersion)
 
 	// Two rocks: greeter depends on words. Sources are local tarballs the
 	// client packs into source rocks itself.
@@ -181,8 +198,8 @@ func TestLuaRocksWithStockLuaRocksAcrossPolicyLifecycleAndTenants(t *testing.T) 
 	}
 	greet := func(tree string) string {
 		t.Helper()
-		cmd := exec.Command(lua, "-e", `package.path = os.getenv("CRATECTL_ROCK_TREE") .. "/share/lua/5.5/?.lua"; io.write(require("greeter").greet())`)
-		cmd.Env = []string{pathEnv, "HOME=" + home, "CRATECTL_ROCK_TREE=" + tree, "LUA_PATH=", "LUA_CPATH="}
+		cmd := exec.Command(lua, "-e", `package.path = os.getenv("CRATECTL_ROCK_TREE") .. "/share/lua/" .. os.getenv("CRATECTL_LUA_VERSION") .. "/?.lua"; io.write(require("greeter").greet())`)
+		cmd.Env = []string{pathEnv, "HOME=" + home, "CRATECTL_ROCK_TREE=" + tree, "CRATECTL_LUA_VERSION=" + luaVersion, "LUA_PATH=", "LUA_CPATH="}
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			t.Fatal("lua", err, string(out))
@@ -370,7 +387,7 @@ func TestLuaRocksWithStockLuaRocksAcrossPolicyLifecycleAndTenants(t *testing.T) 
 	if w := call("GET", "/luarocks/"+repo+"/words-1.1-1.src.rock", reader, nil, ""); w.Code != 403 {
 		t.Fatal("denied rock served", w.Code)
 	}
-	if w := call("GET", "/luarocks/"+repo+"/manifest-5.5", reader, nil, ""); w.Code != 200 || strings.Contains(w.Body.String(), `"1.1-1"`) || !strings.Contains(w.Body.String(), `"1.0-1"`) {
+	if w := call("GET", "/luarocks/"+repo+"/manifest-"+luaVersion, reader, nil, ""); w.Code != 200 || strings.Contains(w.Body.String(), `"1.1-1"`) || !strings.Contains(w.Body.String(), `"1.0-1"`) {
 		t.Fatal("manifest after denial", w.Code, w.Body.String())
 	}
 	fallback := tree()

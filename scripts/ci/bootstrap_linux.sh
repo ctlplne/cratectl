@@ -61,10 +61,26 @@ if test "$client_set" = all; then
 fi
 sudo apt-get update -qq
 if test "$client_set" = all; then
-  # Stock Ruby, RubyGems, Bundler and Git LFS from Ubuntu's signed archive:
-  # the runner image ships gem but not bundle, and the stock-client journeys
-  # fail rather than skip without each of them.
-  sudo apt-get install --yes --quiet postgresql-client-16 ruby ruby-bundler git-lfs
+  # Stock Ruby, RubyGems, Bundler, Git LFS and LuaRocks with its Lua from
+  # Ubuntu's signed archive: the runner image ships gem but not bundle, and
+  # the stock-client journeys fail rather than skip without each of them.
+  sudo apt-get install --yes --quiet postgresql-client-16 ruby ruby-bundler git-lfs luarocks zip unzip
+  # The stock Dart SDK, pinned to the reviewed release archive's SHA-256.
+  case "$architecture" in
+    amd64) dart_arch=x64; dart_sha=0cd47a07ebb8dc45d97ad8451448c08db545441005b4592773441e58640acd61 ;;
+    arm64) dart_arch=arm64; dart_sha=f650677bdd7686bf8bc56932b57e21983a570f327a3c089a24a3e8a62b22eb53 ;;
+    *) printf 'Unsupported CI architecture: %s\n' "$architecture" >&2; exit 1 ;;
+  esac
+  dart_archive="dartsdk-linux-${dart_arch}-release.zip"
+  python3 scripts/ci/fetch_archive.py --archive "$dart_archive" \
+    --url "https://storage.googleapis.com/dart-archive/channels/stable/release/3.14.2/sdk/$dart_archive" \
+    --sha256 "$dart_sha" --max-bytes 335544320
+  printf '%s  %s\n' "$dart_sha" ".cache/$dart_archive" | sha256sum --check --status
+  rm -rf .cache/dart-3.14.2
+  mkdir -p .cache/dart-3.14.2
+  unzip -q ".cache/$dart_archive" -d .cache/dart-3.14.2
+  : "${GITHUB_PATH:?Run this bootstrap in GitHub Actions}"
+  printf '%s\n' "$root/.cache/dart-3.14.2/dart-sdk/bin" >> "$GITHUB_PATH"
 else
   sudo apt-get install --yes --quiet postgresql-client-16
 fi
@@ -107,6 +123,9 @@ if test "$client_set" = all; then
   gem --version
   bundle --version
   git lfs version
+  luarocks --version
+  printf 'luarocks Lua %s at %s\n' "$(luarocks config lua_version)" "$(luarocks config variables.LUA 2>/dev/null || luarocks config variables.LUA_BINDIR)"
+  .cache/dart-3.14.2/dart-sdk/bin/dart --suppress-analytics --version
 fi
 .cache/postgresql-16.15-install/bin/psql --version
 printf 'Real PostgreSQL and native binaries are ready for the %s client set on this %s runner.\n' "$client_set" "$architecture"
