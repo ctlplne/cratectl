@@ -114,6 +114,9 @@ func materializedLifecycleReference(r Repository, a Artifact) bool {
 		}
 		_, err := ValidateCRANArtifact(a)
 		return err == nil
+	case HelmFormat:
+		_, err := ValidateHelmArtifact(a)
+		return err == nil
 	case "cargo":
 		if r.Mode == "proxy" {
 			var binding CargoArchiveBinding

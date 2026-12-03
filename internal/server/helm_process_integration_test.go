@@ -1,0 +1,456 @@
+//go:build integration
+
+// SPDX-License-Identifier: BUSL-1.1
+package server
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	crypt "ctlplne.dev/cratectl/internal/crypto"
+	"ctlplne.dev/cratectl/internal/store"
+)
+
+type helmIndexFile struct {
+	APIVersion string `json:"apiVersion"`
+	Entries    map[string][]struct {
+		Version string   `json:"version"`
+		Digest  string   `json:"digest"`
+		URLs    []string `json:"urls"`
+	} `json:"entries"`
+}
+
+var cliStatus = regexp.MustCompile(`returned HTTP ([0-9]{3})`)
+
+// Stock Helm consumes a hosted HTTP chart repository served by a real
+// cratectld process: it resolves a published dependency while packaging, finds
+// two versions, pulls exact bytes and builds an umbrella chart. Review, digest
+// denial, delete and restore, restart, revocation, an interrupted upload,
+// concurrent publication and an equal coordinate in another tenant all keep
+// the index bound to current, authorized, exact archives.
+func TestHelmHTTPRepositoryWithStockHelmAcrossPolicyLifecycleAndTenants(t *testing.T) {
+	const tenant, other = "helm-charts", "helm-charts-other"
+	f := newReclaimProcesses(t, tenant)
+	ctx := context.Background()
+	helm, err := exec.LookPath("helm")
+	if err != nil {
+		t.Fatal("stock helm is required; integration never silently skips", err)
+	}
+	tokens := map[string]string{"admin": f.admin}
+	provision := func(name, tenantName, role string) {
+		t.Helper()
+		token, err := crypt.Token()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = store.Provision(ctx, f.database.OwnerDSN, tenantName, name, role, token, time.Now().Add(time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+		tokens[name] = token
+		if err = os.WriteFile(filepath.Join(f.private, name+".token"), []byte(token+"\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	provision("reader", tenant, "reader")
+	provision("other-admin", other, "admin")
+	provision("other-reader", other, "reader")
+	if err = os.WriteFile(filepath.Join(f.private, "admin.token"), []byte(f.admin+"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	serve := f.serve("cratectld-helm")
+	cli := func(token string, args ...string) (int, []byte) {
+		t.Helper()
+		var stdout, stderr bytes.Buffer
+		cmd := exec.Command(f.cli, append([]string{"--url", reclaimPublicURL, "--token-file", filepath.Join(f.private, token+".token")}, args...)...)
+		cmd.Env, cmd.Dir, cmd.Stdout, cmd.Stderr = []string{"PATH=/usr/bin:/bin", "HOME=" + f.private}, f.private, &stdout, &stderr
+		if err := cmd.Run(); err != nil {
+			match := cliStatus.FindStringSubmatch(stderr.String())
+			if match == nil {
+				t.Fatal("cratectl failed before a response", args, err, stderr.String())
+			}
+			var code int
+			fmt.Sscan(match[1], &code)
+			return code, stdout.Bytes()
+		}
+		return 200, stdout.Bytes()
+	}
+	for _, r := range []struct {
+		token, name string
+		review      bool
+	}{{"admin", "charts", false}, {"admin", "reviewed", true}, {"other-admin", "charts", false}} {
+		body := filepath.Join(f.private, "repository.json")
+		raw, _ := json.Marshal(map[string]any{"name": r.name, "format": "helm-http", "mode": "hosted", "require_review": r.review})
+		if err := os.WriteFile(body, raw, 0600); err != nil {
+			t.Fatal(err)
+		}
+		if code, out := cli(r.token, "--method", "POST", "--path", "/api/v1/repositories", "--body-file", body, "--idempotency-key", "helm-"+r.token+"-"+r.name); code != 200 {
+			t.Fatal("create Helm repository", r, code, string(out))
+		}
+	}
+	proxy := filepath.Join(f.private, "proxy.json")
+	raw, _ := json.Marshal(map[string]any{"name": "mirror", "format": "helm-http", "mode": "proxy", "settings": map[string]any{"upstream": map[string]any{"url": "https://charts.example.test/", "networks": []string{"0.0.0.0/0"}}}})
+	if err := os.WriteFile(proxy, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if code, out := cli("admin", "--method", "POST", "--path", "/api/v1/repositories", "--body-file", proxy, "--idempotency-key", "helm-proxy"); code != 400 {
+		t.Fatal("Helm HTTP proxy creation was not refused", code, string(out))
+	}
+	curl, err := exec.LookPath("curl")
+	if err != nil {
+		t.Fatal("stock curl is required; integration never silently skips", err)
+	}
+	native := func(token, method, path, file string) int {
+		t.Helper()
+		header := filepath.Join(f.private, token+".header")
+		if err := os.WriteFile(header, []byte("Authorization: Bearer "+tokens[token]+"\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		args := []string{"--silent", "--show-error", "--noproxy", "*", "--max-time", "30", "--output", "/dev/null", "--write-out", "%{http_code}",
+			"--header", "@" + header, "--request", method}
+		if file != "" {
+			args = append(args, "--upload-file", file)
+		}
+		var out bytes.Buffer
+		cmd := exec.Command(curl, append(args, reclaimPublicURL+path)...)
+		cmd.Env, cmd.Dir, cmd.Stdout, cmd.Stderr = []string{"PATH=/usr/bin:/bin", "HOME=" + f.private}, f.private, &out, os.Stderr
+		if err := cmd.Run(); err != nil {
+			t.Fatal("curl", method, path, err)
+		}
+		var code int
+		fmt.Sscan(out.String(), &code)
+		return code
+	}
+
+	home := filepath.Join(f.private, "helm-home")
+	helmEnv := func(user string) []string {
+		base := filepath.Join(home, user)
+		return []string{"PATH=/usr/bin:/bin:" + filepath.Dir(helm), "HOME=" + base, "HELM_CONFIG_HOME=" + filepath.Join(base, "config"),
+			"HELM_CACHE_HOME=" + filepath.Join(base, "cache"), "HELM_DATA_HOME=" + filepath.Join(base, "data"), "NO_PROXY=*", "no_proxy=*"}
+	}
+	runHelm := func(user, stdin string, args ...string) (string, error) {
+		t.Helper()
+		var out bytes.Buffer
+		cmd := exec.Command(helm, args...)
+		cmd.Env, cmd.Dir, cmd.Stdout, cmd.Stderr = helmEnv(user), f.private, &out, &out
+		cmd.Stdin = strings.NewReader(stdin)
+		err := cmd.Run()
+		return out.String(), err
+	}
+	mustHelm := func(user string, args ...string) string {
+		t.Helper()
+		out, err := runHelm(user, "", args...)
+		if err != nil {
+			t.Fatal("helm", args, err, out)
+		}
+		return out
+	}
+	repoURL := func(repo string) string { return reclaimPublicURL + "/helm/" + repo }
+	addRepo := func(user, token, repo string) {
+		t.Helper()
+		if out, err := runHelm(user, tokens[token], "repo", "add", "cratectl", repoURL(repo), "--force-update", "--username", "token", "--password-stdin"); err != nil {
+			t.Fatal("helm repo add", user, repo, err, out)
+		}
+	}
+	index := func(user string) helmIndexFile {
+		t.Helper()
+		mustHelm(user, "repo", "update", "cratectl")
+		raw, err := os.ReadFile(filepath.Join(home, user, "cache", "repository", "cratectl-index.yaml"))
+		var out helmIndexFile
+		if err != nil || json.Unmarshal(raw, &out) != nil || out.APIVersion != "v1" {
+			t.Fatal("cached Helm index", err, string(raw))
+		}
+		return out
+	}
+	versions := func(user, name string) []string {
+		t.Helper()
+		var out []string
+		for _, v := range index(user).Entries[name] {
+			out = append(out, v.Version)
+		}
+		return out
+	}
+	charts := filepath.Join(f.private, "charts")
+	writeChart := func(dir, name, version, description, dependencies string) {
+		t.Helper()
+		files := map[string]string{
+			"Chart.yaml":               "apiVersion: v2\nname: " + name + "\nversion: " + version + "\nappVersion: \"" + version + "\"\ndescription: " + description + "\ntype: application\n" + dependencies,
+			"values.yaml":              "replicas: 1\n",
+			"templates/configmap.yaml": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: {{ .Release.Name }}-{{ .Chart.Name }}\ndata:\n  chart: {{ .Chart.Name }}-{{ .Chart.Version }}\n",
+		}
+		for file, body := range files {
+			path := filepath.Join(dir, file)
+			if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil || os.WriteFile(path, []byte(body), 0600) != nil {
+				t.Fatal("chart source", path, err)
+			}
+		}
+	}
+	pack := func(user, name, version, description, dependencies string) string {
+		t.Helper()
+		dir := filepath.Join(charts, user+"-"+name+"-"+version+"-"+crypt.Digest([]byte(description))[:8], name)
+		writeChart(dir, name, version, description, dependencies)
+		if dependencies != "" {
+			mustHelm(user, "dependency", "update", dir)
+		}
+		mustHelm(user, "package", dir, "--destination", filepath.Dir(dir))
+		return filepath.Join(filepath.Dir(dir), name+"-"+version+".tgz")
+	}
+	publish := func(token, repo, file, path string) int {
+		t.Helper()
+		if path == "" {
+			path = "charts/" + filepath.Base(file)
+		}
+		return native(token, "PUT", "/helm/"+repo+"/"+path, file)
+	}
+	digest := func(file string) string {
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return crypt.Digest(raw)
+	}
+
+	// The dependency is published first; packaging the application with stock
+	// Helm then resolves it from cratectl with the reader credential.
+	cache := pack("reader", "cache", "0.1.0", "Shared cache library", "")
+	if code := publish("admin", "charts", cache, ""); code != 201 {
+		t.Fatal("publish cache", code)
+	}
+	addRepo("reader", "reader", "charts")
+	dependency := "dependencies:\n  - name: cache\n    version: 0.1.0\n    repository: " + repoURL("charts") + "\n"
+	web1 := pack("reader", "web", "1.0.0", "Web application first release", dependency)
+	web2 := pack("reader", "web", "2.0.0", "Web application second release", dependency)
+	for _, file := range []string{web1, web2} {
+		if code := publish("admin", "charts", file, ""); code != 201 {
+			t.Fatal("publish", file, code)
+		}
+	}
+	if code := publish("reader", "charts", web1, "charts/web-1.0.1.tgz"); code != 403 {
+		t.Fatal("reader publication was not denied", code)
+	}
+	if code := publish("admin", "charts", web1, "charts/other-1.0.0.tgz"); code != 400 {
+		t.Fatal("mismatched chart coordinate accepted", code)
+	}
+	if code := publish("admin", "charts", web1, ""); code != 201 {
+		t.Fatal("identical republication was not idempotent", code)
+	}
+	changed := pack("reader", "web", "1.0.0", "Different bytes for the same release", dependency)
+	if code := publish("admin", "charts", changed, ""); code != 409 {
+		t.Fatal("immutable chart coordinate accepted different bytes", code)
+	}
+	if got := versions("reader", "web"); !slices.Equal(got, []string{"2.0.0", "1.0.0"}) {
+		t.Fatal("Helm index versions", got)
+	}
+	var found []struct {
+		Name    string `json:"name"`
+		Version string `json:"version"`
+	}
+	if out := mustHelm("reader", "search", "repo", "cratectl/", "--versions", "-o", "json"); json.Unmarshal([]byte(out), &found) != nil || len(found) != 3 {
+		t.Fatal("helm search", out)
+	}
+	pull := func(user, chart, version string) (string, error) {
+		t.Helper()
+		destination, err := os.MkdirTemp(f.private, "pull-*")
+		if err != nil {
+			t.Fatal(err)
+		}
+		args := []string{"pull", "cratectl/" + chart, "--destination", destination}
+		if version != "" {
+			args = append(args, "--version", version)
+		}
+		if out, err := runHelm(user, "", args...); err != nil {
+			return out, err
+		}
+		matches, _ := filepath.Glob(filepath.Join(destination, chart+"-*.tgz"))
+		if len(matches) != 1 {
+			t.Fatal("pulled archives", matches)
+		}
+		return matches[0], nil
+	}
+	for file, version := range map[string]string{web1: "1.0.0", web2: "2.0.0", cache: "0.1.0"} {
+		name := strings.Split(filepath.Base(file), "-")[0]
+		pulled, err := pull("reader", name, version)
+		if err != nil || digest(pulled) != digest(file) {
+			t.Fatal("pulled bytes differ", name, version, err)
+		}
+	}
+	umbrella := filepath.Join(charts, "umbrella", "platform")
+	writeChart(umbrella, "platform", "0.1.0", "Umbrella", "dependencies:\n  - name: web\n    version: \">=1.0.0\"\n    repository: "+repoURL("charts")+"\n")
+	mustHelm("reader", "dependency", "update", umbrella)
+	if rendered := mustHelm("reader", "template", "demo", umbrella); !strings.Contains(rendered, "chart: web-2.0.0") || !strings.Contains(rendered, "chart: cache-0.1.0") {
+		t.Fatal("umbrella chart did not render the newest web release and its nested dependency", rendered)
+	}
+
+	// Review: unapproved bytes are absent until an exact digest is allowed.
+	if code := publish("admin", "reviewed", cache, ""); code != 201 {
+		t.Fatal("publish reviewed", code)
+	}
+	addRepo("review", "reader", "reviewed")
+	if got := versions("review", "cache"); len(got) != 0 {
+		t.Fatal("unreviewed chart listed", got)
+	}
+	decide := func(repo, path, file, decision string) {
+		t.Helper()
+		body := filepath.Join(f.private, "decision.json")
+		raw, _ := json.Marshal(map[string]string{"path": path, "digest": digest(file), "decision": decision})
+		if err := os.WriteFile(body, raw, 0600); err != nil {
+			t.Fatal(err)
+		}
+		if code, out := cli("admin", "--method", "PUT", "--path", "/api/v1/repositories/"+repo+"/decisions", "--body-file", body,
+			"--idempotency-key", "helm-decision-"+repo+"-"+decision+"-"+filepath.Base(file)); code != 200 {
+			t.Fatal("decision", code, string(out))
+		}
+	}
+	decide("reviewed", "charts/cache-0.1.0.tgz", cache, "allowed")
+	if got := versions("review", "cache"); !slices.Equal(got, []string{"0.1.0"}) {
+		t.Fatal("approved chart missing", got)
+	}
+
+	// Denial withdraws exact bytes from the index and from direct download.
+	decide("charts", "charts/web-2.0.0.tgz", web2, "denied")
+	if got := versions("reader", "web"); !slices.Equal(got, []string{"1.0.0"}) {
+		t.Fatal("denied chart still listed", got)
+	}
+	if _, err := pull("reader", "web", "2.0.0"); err == nil {
+		t.Fatal("denied chart pulled")
+	}
+	if code := native("reader", "GET", "/helm/charts/charts/web-2.0.0.tgz", ""); code != 403 {
+		t.Fatal("denied chart downloaded directly", code)
+	}
+	if pulled, err := pull("reader", "web", ""); err != nil || digest(pulled) != digest(web1) {
+		t.Fatal("latest after denial", err)
+	}
+	decide("charts", "charts/web-2.0.0.tgz", web2, "allowed")
+
+	// Delete and restore through the lifecycle API.
+	lifecycle := func(action string, revision int64) int64 {
+		t.Helper()
+		body := filepath.Join(f.private, "lifecycle.json")
+		raw, _ := json.Marshal(store.ArtifactStateRequest{Path: "charts/web-1.0.0.tgz", Digest: digest(web1), Action: action, ExpectedRevision: revision, Reason: "Helm chart " + action})
+		if err := os.WriteFile(body, raw, 0600); err != nil {
+			t.Fatal(err)
+		}
+		code, out := cli("admin", "--method", "PUT", "--path", "/api/v1/repositories/charts/artifacts/lifecycle", "--body-file", body, "--idempotency-key", "helm-"+action)
+		if code != 200 {
+			t.Fatal("lifecycle", action, code, string(out))
+		}
+		code, out = cli("admin", "--method", "GET", "--path", "/api/v1/repositories/charts/artifacts/lifecycle?path=charts/web-1.0.0.tgz")
+		var state store.ArtifactState
+		if code != 200 || json.Unmarshal(out, &state) != nil || state.Deleted != (action == "delete") {
+			t.Fatal("lifecycle state", action, code, string(out))
+		}
+		return state.Revision
+	}
+	revision := lifecycle("delete", 0)
+	if got := versions("reader", "web"); !slices.Equal(got, []string{"2.0.0"}) {
+		t.Fatal("deleted chart still listed", got)
+	}
+	if _, err := pull("reader", "web", "1.0.0"); err == nil {
+		t.Fatal("deleted chart pulled")
+	}
+	if code := native("reader", "GET", "/helm/charts/charts/web-1.0.0.tgz", ""); code != 404 {
+		t.Fatal("deleted chart downloaded directly", code)
+	}
+	if code := publish("admin", "charts", web1, ""); code/100 == 2 {
+		t.Fatal("deleted coordinate was republished")
+	}
+	lifecycle("restore", revision)
+	if got := versions("reader", "web"); !slices.Equal(got, []string{"2.0.0", "1.0.0"}) {
+		t.Fatal("restored chart missing", got)
+	}
+
+	// An interrupted upload leaves no reference.
+	conn, err := net.Dial("tcp", strings.TrimPrefix(reclaimPublicURL, "http://"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fmt.Fprintf(conn, "PUT /helm/charts/charts/partial-1.0.0.tgz HTTP/1.1\r\nHost: 127.0.0.1:38443\r\nAuthorization: Bearer %s\r\nContent-Length: 65536\r\n\r\n", f.admin)
+	partial, _ := os.ReadFile(cache)
+	conn.Write(partial[:len(partial)/2])
+	conn.Close()
+	if code, _ := f.hosted("GET", "/helm/charts/charts/partial-1.0.0.tgz", nil); code != 404 {
+		t.Fatal("interrupted upload became visible", code)
+	}
+
+	// Concurrent publication of different bytes to one coordinate has one winner.
+	race := make([]string, 6)
+	for n := range race {
+		race[n] = pack("reader", "race", "1.0.0", fmt.Sprintf("Contender %d", n), "")
+	}
+	results := make([]int, len(race))
+	var group sync.WaitGroup
+	for n, file := range race {
+		group.Add(1)
+		go func() {
+			defer group.Done()
+			raw, _ := os.ReadFile(file)
+			request, _ := http.NewRequest("PUT", reclaimPublicURL+"/helm/charts/charts/race-1.0.0.tgz", bytes.NewReader(raw))
+			request.Header.Set("Authorization", "Bearer "+f.admin)
+			response, err := (&http.Client{Timeout: 30 * time.Second, Transport: &http.Transport{Proxy: nil}}).Do(request)
+			if err == nil {
+				results[n] = response.StatusCode
+				response.Body.Close()
+			}
+		}()
+	}
+	group.Wait()
+	winner := slices.Index(results, 201)
+	if winner < 0 || slices.IndexFunc(results, func(code int) bool { return code != 201 && code != 409 }) >= 0 ||
+		len(slices.DeleteFunc(slices.Clone(results), func(code int) bool { return code != 201 })) != 1 {
+		t.Fatal("concurrent publication outcomes", results)
+	}
+	if got := versions("reader", "race"); !slices.Equal(got, []string{"1.0.0"}) {
+		t.Fatal("concurrent winner listing", got)
+	}
+	if pulled, err := pull("reader", "race", "1.0.0"); err != nil || digest(pulled) != digest(race[winner]) {
+		t.Fatal("concurrent winner bytes", err)
+	}
+
+	// Restart: a new daemon process serves the same index and exact bytes.
+	_ = serve.Process.Kill()
+	_ = serve.Wait()
+	f.serve("cratectld-helm-restarted")
+	if pulled, err := pull("reader", "web", "2.0.0"); err != nil || digest(pulled) != digest(web2) {
+		t.Fatal("pull after restart", err)
+	}
+
+	// Another tenant's equal coordinate has its own bytes and cannot see ours.
+	otherWeb := pack("other", "web", "1.0.0", "Other tenant release", "")
+	if code := publish("other-admin", "charts", otherWeb, ""); code != 201 {
+		t.Fatal("other tenant publication", code)
+	}
+	addRepo("other", "other-reader", "charts")
+	otherIndex := index("other")
+	if len(otherIndex.Entries) != 1 || len(otherIndex.Entries["web"]) != 1 || otherIndex.Entries["web"][0].Digest != digest(otherWeb) {
+		t.Fatal("other tenant index", otherIndex)
+	}
+	if pulled, err := pull("other", "web", "1.0.0"); err != nil || digest(pulled) != digest(otherWeb) || digest(otherWeb) == digest(web1) {
+		t.Fatal("other tenant bytes", err)
+	}
+	if code := native("other-reader", "GET", "/helm/reviewed/index.yaml", ""); code != 404 {
+		t.Fatal("other tenant saw this tenant's repository", code)
+	}
+
+	// Revocation ends consumption with the configured credential.
+	if err := store.Revoke(ctx, f.database.OwnerDSN, tokens["reader"]); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runHelm("reader", "", "repo", "update", "cratectl"); err == nil {
+		t.Fatal("revoked credential refreshed the index", out)
+	}
+	if code := native("reader", "GET", "/helm/charts/charts/web-1.0.0.tgz", ""); code != 401 {
+		t.Fatal("revoked credential downloaded a chart", code)
+	}
+}
