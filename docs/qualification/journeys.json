@@ -3509,15 +3509,20 @@
     {
       "id": "J.TERRAFORM.HOSTED",
       "capability": "FMT.TERRAFORM.HOSTED",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "832b0567a7d90cb5de524be794c5203496d91f7b",
+      "evidence": [
+        "evidence/2026-12-04/terraform-modules-832b056-stock-opentofu-local.json",
+        "evidence/2026-12-03/console-8becb64108.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock OpenTofu 1.12.6 on macOS ARM64 with PostgreSQL 16 at 832b056: PUT publication of two versions of a module and of its dependency module, identical-bytes idempotency, changed-bytes refusal, inert bounded inspection refusing links, escaping names and archives without root configuration, strict versions; tofu init resolved the nested module graph through service discovery, version lists and sealed download grants, and tofu apply produced the expected output. Module registries only: provider registries, HashiCorp Terraform, native Linux, daemon restart and interrupted publication remain.",
+      "next_action": "Add the provider registry protocol with publisher signatures through an external signing adapter, then replay modules with Terraform and OpenTofu on native Linux."
     },
     {
       "id": "J.TERRAFORM.PROXY",
@@ -3561,41 +3566,56 @@
     {
       "id": "J.TERRAFORM.SEARCH",
       "capability": "FMT.TERRAFORM.SEARCH",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "832b0567a7d90cb5de524be794c5203496d91f7b",
+      "evidence": [
+        "evidence/2026-12-04/terraform-modules-832b056-stock-opentofu-local.json",
+        "evidence/2026-12-03/console-8becb64108.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock OpenTofu 1.12.6 on macOS ARM64 with PostgreSQL 16 at 832b056: v1/modules/search returns the newest current version of each matching module, and version lists compare addresses without case; both are filtered by review, current denial and lifecycle. Provider search, HashiCorp Terraform and native Linux replay remain.",
+      "next_action": "Replay module search and version listing with Terraform and OpenTofu on native Linux."
     },
     {
       "id": "J.TERRAFORM.AUTHORIZATION",
       "capability": "FMT.TERRAFORM.AUTHORIZATION",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "832b0567a7d90cb5de524be794c5203496d91f7b",
+      "evidence": [
+        "evidence/2026-12-04/terraform-modules-832b056-stock-opentofu-local.json",
+        "evidence/2026-12-03/console-8becb64108.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock OpenTofu 1.12.6 on macOS ARM64 with PostgreSQL 16 at 832b056: Bearer credentials from the CLI configuration for discovery-addressed reads, writer-only publication (reader 403), uncredentialed archive fetches through short-lived grants bound to the issuing credential digest, tampered grants 404, a revoked credential's grant 401, a grant issued before a denial 403, review-gated reads and cross-tenant 404 for identical coordinates. Native Linux replay remains.",
+      "next_action": "Replay grant issuance and revocation with Terraform and OpenTofu on native Linux."
     },
     {
       "id": "J.TERRAFORM.LIFECYCLE",
       "capability": "FMT.TERRAFORM.LIFECYCLE",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "832b0567a7d90cb5de524be794c5203496d91f7b",
+      "evidence": [
+        "evidence/2026-12-04/terraform-modules-832b056-stock-opentofu-local.json",
+        "evidence/2026-12-03/console-8becb64108.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock OpenTofu 1.12.6 on macOS ARM64 with PostgreSQL 16 at 832b056: deny removed the newest version so tofu init -upgrade selected the previous one; allow restored it; lifecycle delete removed a version from version lists and download locations and refused republication until restore returned the exact bytes. Retention, HashiCorp Terraform and native Linux replay remain.",
+      "next_action": "Replay denial, delete and restore with Terraform and OpenTofu on native Linux and add retention."
     },
     {
       "id": "J.ANSIBLE.HOSTED",

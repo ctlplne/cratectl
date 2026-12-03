@@ -1,0 +1,107 @@
+{
+  "candidate": "832b0567a7d90cb5de524be794c5203496d91f7b",
+  "observed_on": "2026-12-04",
+  "host": "Darwin arm64 (macOS 27.2)",
+  "result": "stock OpenTofu discovers, resolves, installs and applies nested modules from a hosted cratectl Terraform module registry across review, denial, delete and restore, sealed download grants, authorization and tenant isolation",
+  "runtime": {
+    "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; nonsuperuser, nonowner, NOBYPASSRLS runtime role",
+    "server": "in-process cratectl server on a project-owned loopback listener (port 38443, HTTP loopback development profile)",
+    "clients": {
+      "tofu": "OpenTofu v1.12.6 (darwin_arm64)"
+    },
+    "test": "TestTerraformModuleRegistryWithStockOpenTofuAcrossPolicyLifecycleAndTenants"
+  },
+  "observed": [
+    "PUT published words 1.0.0 and 1.1.0 and greeter 1.0.0 (addressed Example/Greeter) and 1.1.0; greeter calls words through a registry source; identical bytes were accepted again.",
+    "/.well-known/terraform.json returned modules.v1; version lists matched addresses without case.",
+    "A download location was a 204 with X-Terraform-Get naming a sealed grant URL; redeeming it returned the exact archive; a tampered grant returned 404 and a grant issued to a credential that was then revoked returned 401.",
+    "Direct archive reads and v1/modules/search returned the exact bytes and the newest current version.",
+    "tofu init resolved greeter 1.1.0 and the nested words 1.1.0 through service discovery and grants, recorded both in modules.json, and tofu apply output the expected greeting.",
+    "A reader could not publish (403); different bytes for a published version were refused (409); archives with a link, an escaping name or no root configuration were refused (422); a leading-v version was refused (400).",
+    "A current denial of greeter 1.1.0 made an already issued grant return 403 and tofu init -upgrade selected greeter 1.0.0; allowing restored it.",
+    "Lifecycle delete removed greeter 1.1.0 from version lists and download locations and refused republication; restore returned the exact bytes through a new grant.",
+    "Under required review a published module was absent from version lists and its download location returned 403 until its exact digest was allowed.",
+    "Another tenant's credential saw no module at the same address."
+  ],
+  "passes": [
+    {
+      "gate": "stock OpenTofu test, -count=2, clean candidate binaries",
+      "result": "pass: 2 test runs, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-gy9c6ztg/integration.log",
+      "raw_sha256": "dd41692910dae3100af1d9407c1fd8bc1a0e4fc828615134a5b4018efbe80355"
+    },
+    {
+      "gate": "stock OpenTofu test with the Go race detector",
+      "result": "pass: 1 test",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-t83olsi_/integration.log",
+      "raw_sha256": "0eb4dccbb41860a0d7485d8e99cc65caecb20c570b6a69d2205d420e2c7c4390"
+    },
+    {
+      "gate": "full internal/store integration package",
+      "result": "pass: 267 top-level passes, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-21hzvpvk/integration.log",
+      "raw_sha256": "91e79b23b7f73ee82a8907baa38d0dfeffaddc5ee72b95b065988f296472d16c"
+    },
+    {
+      "gate": "full internal/server integration package",
+      "result": "276 top-level passes; only the three Go module tests that require native Linux failed; 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-gaa4em85/integration.log",
+      "raw_sha256": "19a6da63df69615ed8c3e07b4435cf850b3905fbf7dd0c7d3d7bc77ae3746cc5"
+    },
+    {
+      "gate": "full console suite at the candidate",
+      "result": "pass: 169 checks, all workflows",
+      "evidence": "evidence/2026-12-03/console-8becb64108.json"
+    },
+    {
+      "gate": "internal/tfmodule and internal/crypto grant unit tests: address, version and archive path rules, bounded inert archive refusals, grant expiry, scope, tampering, other secrets and cursor separation",
+      "result": "pass",
+      "scope": "candidate tree"
+    },
+    {
+      "gate": "make lint (with gofmt), make test, make console with check_console_assets, CI script tests",
+      "result": "pass",
+      "scope": "candidate tree"
+    }
+  ],
+  "failures": [
+    {
+      "gate": "full internal/server integration package",
+      "result": "TestGoModuleRequirementNativeReplacementAndExclusionDifferentials, TestGoModuleRequirementCollectionNativeSignedCompetingVersionsAndOffline and TestGoModuleCommonSetOfflineNativeGraphAndUncertainAcknowledgement failed as on every macOS run; they are qualified only on native Linux"
+    }
+  ],
+  "mutations": [
+    {
+      "change": "version index query omits the current denial filter",
+      "result": "killed: denied version listed",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-suh883n5/integration.log",
+      "raw_sha256": "d74eb5b410614134ce0592e9619d17143dffb06c65cea4019f097a482454b7c0"
+    },
+    {
+      "change": "grant redemption skips the credential recheck",
+      "result": "killed: revoked credential's grant redeemed with 200",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-af5vb1dj/integration.log",
+      "raw_sha256": "8bae30e6e08404c00f338acc2fef104856d86b8e2dbba285a12263f1420493b6"
+    },
+    {
+      "change": "linked archive members accepted",
+      "result": "killed: linked archive published with 201",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-eohuhlh6/integration.log",
+      "raw_sha256": "b73f2b561731c1bd8628a66c907ce266cc337dcd110c75deb52e4b16e5bfeaff"
+    },
+    {
+      "change": "module addresses compare with case",
+      "result": "killed: case-insensitive version list empty",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-tw51kebz/integration.log",
+      "raw_sha256": "73966d0c34ed0bd8d9ea6789685b4420cbc56001f0e04bccb990314a80ab5b8e"
+    }
+  ],
+  "mutation_scope": "Mutations ran against development builds of the source committed as the candidate, before one failure message was shortened to print only the status code; no assertion changed.",
+  "ci_selection": "Runs in make integration and requires tofu or terraform on PATH; it fails rather than skips without one. The main CI integration job did not install either client at this candidate, so its Linux run is expected to fail until a later commit installs the pinned clients.",
+  "limits": [
+    "Local macOS ARM64 with OpenTofu 1.12.6 only; HashiCorp Terraform and native Linux remain.",
+    "Module registries only: the provider registry protocol (providers.v1) is not implemented.",
+    "Hosted mode only: proxy, group and replication are not implemented.",
+    "A grant issued before a delete is not separately exercised; in-process server; no daemon restart or interrupted publication case; no Terraform-specific console workflow."
+  ]
+}

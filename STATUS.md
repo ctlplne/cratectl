@@ -384,6 +384,22 @@ only the three Linux-only failures. The full console suite passed 169 checks.
 Linux, proxy, group and replication remain.
 [RubyGems checkpoint](evidence/2026-12-04/rubygems-623190c-stock-gem-bundler-local.json)
 
+`832b056` adds hosted Terraform/OpenTofu module registries (FMT.TERRAFORM
+hosted, search, authorization and lifecycle implementing; ADR 0084). Stock
+OpenTofu 1.12.6 found the registry through service discovery, then resolved,
+installed and applied a module that depends on another registry module. It
+fetches archives without credentials, so downloads go through five-minute
+sealed grants. Each grant is bound to the issuing credential and exact digest
+and is checked again when used. Tampered grants, a revoked credential's grant
+and a grant issued before a denial failed closed. So did reader publication,
+changed bytes, linked or escaping members, archives without configuration,
+review, delete and another tenant. Four mutations each failed the test. The
+test passed with `-count=2` and the race detector. Store integration passed
+267. Server passed 276, with only the three Linux-only failures. The full
+console suite passed 169 checks. Provider registries, Terraform itself, Linux,
+proxy, group and replication remain.
+[Terraform module checkpoint](evidence/2026-12-04/terraform-modules-832b056-stock-opentofu-local.json)
+
 Main CI run 47158836145 at `309b9cf` passed all ten jobs. This includes the
 real PostgreSQL and stock-client jobs on Linux amd64 (job 144474225495) and
 arm64 (job 144474225759), and source and unit on macOS ARM64. It is the first
