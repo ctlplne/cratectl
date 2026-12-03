@@ -219,6 +219,12 @@ store package passed in full; the server package had only the three Linux-only
 failures. REPO.GC moves to implementing for this subset only.
 [Staging reclamation checkpoint](evidence/2026-12-03/staging-reclaim-5f831ce-local.json)
 
+`a2d9d68` runs the same flow across real processes. A `cratectld` killed
+mid-fill left a half-body staging file. The stock `cratectl` CLI inventoried,
+previewed and applied against a restarted `cratectld`. A separate
+`cratectld worker` removed exactly that file and journalled the tombstone.
+[Process checkpoint](evidence/2026-12-03/staging-reclaim-a2d9d68-process-local.json)
+
 ## Latest whole accepted source
 
 `fc54a58` passed all 35 original jobs across ten workflows. The unchanged

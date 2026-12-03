@@ -22555,12 +22555,13 @@
         "recovery"
       ],
       "state": "implementing",
-      "candidate": "5f831ced79b274c92b7903694606e4685fe874cc",
+      "candidate": "a2d9d68549f48175101269c592fe221ecd2f819c",
       "evidence": [
-        "evidence/2026-12-03/staging-reclaim-5f831ce-local.json"
+        "evidence/2026-12-03/staging-reclaim-5f831ce-local.json",
+        "evidence/2026-12-03/staging-reclaim-a2d9d68-process-local.json"
       ],
-      "limits": "Implemented subset only: previewed, acknowledged removal of abandoned local staging files observed by a completed inventory, with per-file reference and identity rechecks, intent before effect and tombstones (local macOS evidence at 5f831ce, real PostgreSQL and race). Not implemented: reclamation of unreferenced CAS objects and legacy uploads/, retention-driven deletion, holds integration, scheduling, console workflow, S3, native Windows. No Linux or CI replay.",
-      "next_action": "Design unreferenced CAS reclamation with holds/retention/upload-session fences; replay staging reclamation on Linux and through the CLI against separate daemon processes."
+      "limits": "Implemented subset only: previewed, acknowledged removal of abandoned local staging files observed by a completed inventory, with per-file reference and identity rechecks, intent before effect and tombstones (local macOS evidence at 5f831ce and a2d9d68: real PostgreSQL, race, stock cratectl CLI against separate cratectld serve and worker processes after a real mid-fill kill). Not implemented: reclamation of unreferenced CAS objects and legacy uploads/, retention-driven deletion, holds integration, scheduling, console workflow, S3, native Windows. No Linux or CI replay.",
+      "next_action": "Design unreferenced CAS reclamation with holds/retention/upload-session fences; replay staging reclamation on Linux; add a console workflow."
     },
     {
       "id": "REPO.BULK-PREVIEW",

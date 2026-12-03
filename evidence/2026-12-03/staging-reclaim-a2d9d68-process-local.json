@@ -1,0 +1,46 @@
+{
+  "candidate": "a2d9d68549f48175101269c592fe221ecd2f819c",
+  "observed_on": "2026-12-03",
+  "host": "Darwin arm64",
+  "result": "a partial staging file left by a real cratectld killed mid-fill was inventoried, previewed and applied with the stock cratectl CLI against a restarted cratectld, and removed by a separate cratectld worker process",
+  "runtime": {
+    "postgresql": "isolated project-owned PostgreSQL 16.16 on 127.0.0.1:35432; nonsuperuser, NOINHERIT, NOBYPASSRLS runtime role",
+    "daemon": "candidate cratectld serve --dev-loopback-http on 127.0.0.1:38443, --proxy-lease 2s",
+    "worker": "candidate cratectld worker with a dedicated worker credential, --lease 2s",
+    "client": "candidate cratectl CLI with --body-file and --idempotency-key over loopback HTTP",
+    "origin": "test-owned origin on [::1]:38443 stalling after half the body",
+    "test": "TestStagingReclamationThroughCLIAndSeparateDaemonProcesses"
+  },
+  "observed": [
+    "SIGKILL during the fill left exactly one staging file with exactly half the origin body.",
+    "The CLI inventory completed through the worker process. The CLI preview listed only that file at its observed size. Apply without an idempotency key was refused. Apply with a key queued the job.",
+    "The worker process removed the file and recorded result removed. The storage.staging.reclaimed tombstone names the file and the worker actor. The job view contains no requester."
+  ],
+  "passes": [
+    {
+      "gate": "process test, -count=2, real PostgreSQL",
+      "result": "pass",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-6035r_7m/integration.log",
+      "raw_sha256": "4d483900654fcfa4cb14c9844fcb9a9480e92d6f417cc3c89e434f4052f0cf0e"
+    },
+    {
+      "gate": "all three ^TestStagingReclamation tests with the Go race detector (test process)",
+      "result": "pass",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-9k2v49w8/integration.log",
+      "raw_sha256": "2511785e514056bbc4d87e5c6c65822518f5a0b15ff3cf268533eb6b84f340e0"
+    },
+    {
+      "gate": "make lint (architecture exec allowlist updated)",
+      "result": "pass",
+      "raw_log": ".private/cratectl-reclaim-process-lint.log",
+      "raw_sha256": "d39c9e5e9b9161c59b38a0dc5a55a85ce1186f530042cba9dde3df77db198276"
+    }
+  ],
+  "ci_selection": "Runs in make integration (ci.yml exports CRATECTL_QUALIFICATION_BIN_DIR). No CI run has been triggered for this candidate.",
+  "limits": [
+    "Local macOS ARM64 only.",
+    "The file was aged with chtimes because the 24 hour 5 minute rule cannot pass in real time.",
+    "No console workflow. Unreferenced CAS objects, legacy uploads/, holds/retention, S3 and native Windows remain outside reclamation."
+  ],
+  "goal_complete": false
+}
