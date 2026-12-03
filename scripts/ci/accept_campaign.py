@@ -68,7 +68,8 @@ def compatible_contract(name, original, current, schema):
         approved = original.replace('schema 2–16 upgrade'.encode(), 'schema 2–17 upgrade'.encode()).replace(b'14 15 16; do', b'14 15 16 17; do')
         patched = approved.replace(b'image: postgres:16.15-alpine', b'image: ' + PATCHED_POSTGRES)
         extended = patched.replace('schema 2–17 upgrade'.encode(), 'schema 2–18 upgrade'.encode()).replace(b'15 16 17; do', b'15 16 17 18; do')
-        if current in (patched, extended):
+        extended19 = extended.replace('schema 2–18 upgrade'.encode(), 'schema 2–19 upgrade'.encode()).replace(b'16 17 18; do', b'16 17 18 19; do')
+        if current in (patched, extended, extended19):
             # Historical records retain their original job and database contract.
             approved = current
     elif name == 'scripts/ci/evidence_summary.py':
@@ -126,7 +127,7 @@ class Source:
         self.cache = {}
         self.remaining = 64 << 20
         targets = re.findall(rb'^CURRENT_SCHEMA = (\d+)$', self('scripts/qualification_contract.py'), re.M)
-        require(len(targets) == 1 and int(targets[0]) in (17, 18, 19), 'unsupported_schema_target')
+        require(len(targets) == 1 and int(targets[0]) in (17, 18, 19, 20), 'unsupported_schema_target')
         self.schema = int(targets[0])
         self.compatibility = []
         optional = []

@@ -68,10 +68,11 @@ class HistoricalBaselineAdmission(unittest.TestCase):
         self.assertNotIn('compatibility', acceptance.compatible_contract(name, current, current, 18))
         self.assertIn('every schema 2–16 upgrade', jobs('upgrades', 17)['Real PostgreSQL controlled upgrades (amd64)']['required'][2])
         self.assertIn('every schema 2–17 upgrade', jobs('upgrades', 18)['Real PostgreSQL controlled upgrades (amd64)']['required'][2])
+        self.assertIn('every schema 2–19 upgrade', jobs('upgrades', 20)['Real PostgreSQL controlled upgrades (amd64)']['required'][2])
         for original, verifier, path, schema in [
                 (old, current, name, 18), (old, current, '.github/workflows/ci.yml', 17),
                 (old + b'\n', current, name, 17), (old, current + b'\n', name, 17),
-                (old, current.replace(b'14 15 16 17 18; do', b'14 15 17 18; do'), name, 17),
+                (old, current.replace(b'14 15 16 17 18 19; do', b'14 15 17 18 19; do'), name, 17),
                 (old, current.replace(b'ubuntu-24.04', b'ubuntu-latest'), name, 17)]:
             with self.subTest(path=path, schema=schema), self.assertRaises(EvidenceError):
                 acceptance.compatible_contract(path, original, verifier, schema)
