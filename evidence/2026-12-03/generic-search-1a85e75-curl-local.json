@@ -1,0 +1,77 @@
+{
+  "candidate": "1a85e75863e0a66aca82fcc400671ffb16414d60",
+  "observed_on": "2026-12-03",
+  "host": "Darwin arm64",
+  "result": "stock curl searches generic packages in hosted, cached proxy and ordered group repositories served by a real cratectld process, with tenant isolation",
+  "runtime": {
+    "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; nonsuperuser, nonowner, NOBYPASSRLS runtime role",
+    "daemon": "candidate cratectld serve --dev-loopback-http on 127.0.0.1:38443; owned IPv6 loopback origin for the proxy",
+    "client": "stock curl 8.7.1 (macOS) for publish, proxy fill, group read and search; candidate cratectl CLI for repository creation",
+    "test": "TestGenericSearchWithStockCurlAcrossHostedProxyGroupAndTenants"
+  },
+  "observed": [
+    "Two nontrivial versions (acme/app 1.0 and 2.0) and a dependency (acme/lib 1.0) were published with curl to a hosted repository; a proxy cached the dependency and a tool through curl reads from the origin.",
+    "Hosted search returned exactly both app versions; cached proxy search, case-insensitive, returned exactly the two cached paths.",
+    "Group [hosted, proxy] search returned both versions, the hosted dependency digest and the proxy-only tool; group [proxy, hosted] returned the proxy's dependency digest. The group read of the dependency served the listed digest.",
+    "After the preferred proxy's cached copy became stale, the proxy-first group omitted the dependency instead of listing the hosted bytes, while the hosted-first group still listed them.",
+    "Another tenant with different bytes at the same coordinate saw only its own digest, and received 404 for this tenant's group."
+  ],
+  "passes": [
+    {
+      "gate": "generic search process test and Maven index/group tests, -count=2, clean candidate binaries",
+      "result": "pass: 8 top-level passes, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-wxs2mene/integration.log",
+      "raw_sha256": "6b816601e4d4f79ca5696ce27d76d04b1c9cdaa52cc98007f9ea30cceab45eca"
+    },
+    {
+      "gate": "generic search process test with the Go race detector (test process)",
+      "result": "pass",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-vnuu3vjx/integration.log",
+      "raw_sha256": "b089a4c8aeb026db38711172fbf68876be1c950bb0b5b4d3061a85fd055398b0"
+    },
+    {
+      "gate": "full 21-workflow console suite, real operator console, clean binaries",
+      "result": "pass: 162 assertions",
+      "evidence": "evidence/2026-12-03/console-75d3742e47.json"
+    },
+    {
+      "gate": "full internal/store integration package",
+      "result": "pass: 266 top-level passes, 0 failures, 0 skips",
+      "scope": "tree identical to the candidate except the test build tag, architecture allowlist and documentation",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-3bxg_jbt/integration.log",
+      "raw_sha256": "42514658fe678aea84fd973e529dabd311240bff90db85af775c0fea8ed71309"
+    },
+    {
+      "gate": "make lint, make test",
+      "result": "pass",
+      "scope": "identical tree to the candidate before commit"
+    }
+  ],
+  "full_server_package": {
+    "result": "fail: 271 top-level passes, 3 failures, 0 skips",
+    "failures": "the three Go tests that fail closed with 'Native ordinary-user Linux required' on macOS",
+    "raw_log": ".private/cratectl-conda-group-proxy-pg-cpmi6mmw/integration.log",
+    "raw_sha256": "c2cbdcad5e281bee328b60cccb042bee5e713ce1624d1ad6d436b1bc5c09e8bf"
+  },
+  "mutations": [
+    {
+      "change": "group listing branch removed",
+      "result": "killed: ordered group search returned nothing",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-ok8wq36s/integration.log",
+      "raw_sha256": "8e57ff64aa1947e493ff1876726012acb907134bee529d43e1a53e8607965c3d"
+    },
+    {
+      "change": "stale preferred proxy falls through to a lower member",
+      "result": "killed: proxy-first group listed the hosted bytes",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-jmcdk0i1/integration.log",
+      "raw_sha256": "3a24eb8ad61db664af5d4acb73c8332bc99174be6f093d1b0c1ae2ba84f90569"
+    }
+  ],
+  "ci_selection": "Runs in make integration. No CI run has been triggered for this candidate.",
+  "limits": [
+    "Local macOS ARM64 only; Linux replay remains open.",
+    "Search is a literal substring of path or digest through the management listing API; there is no generic package/version model or console search view for groups beyond the repository browser.",
+    "A group page examines at most 1,000 member paths per request.",
+    "Proxy search covers locally cached paths only; uncached upstream enumeration is not performed."
+  ]
+}

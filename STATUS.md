@@ -311,6 +311,17 @@ terminal purged lifecycle state: schema migration 21. Migrations are appended
 only after the previous schema is whole-campaign qualified. Schema 20 needs a
 GitHub CI campaign, which needs push authority.
 
+`1a85e75` implements generic search (FMT.GENERIC.SEARCH, now implementing).
+The artifact listing API answers on generic and Maven groups: each matching
+path lists the reference the group's pull order serves from local state, and
+a stale preferred proxy omits the path rather than listing a lower member.
+Stock curl against a real `cratectld` searched two versions and a dependency
+across hosted, cached proxy and both group orders, and a second tenant saw
+only its own bytes. Two mutations each failed the test. The full 21-workflow
+console suite passed. The store package passed; the server package had only
+the three Linux-only failures.
+[Generic search checkpoint](evidence/2026-12-03/generic-search-1a85e75-curl-local.json)
+
 ## Latest whole accepted source
 
 `fc54a58` passed all 35 original jobs across ten workflows. The unchanged

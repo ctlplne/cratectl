@@ -4507,15 +4507,20 @@
     {
       "id": "J.GENERIC.SEARCH",
       "capability": "FMT.GENERIC.SEARCH",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "1a85e75863e0a66aca82fcc400671ffb16414d60",
+      "evidence": [
+        "evidence/2026-12-03/generic-search-1a85e75-curl-local.json",
+        "evidence/2026-12-03/console-75d3742e47.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock curl hosted/proxy/group/tenant search at 1a85e75 on macOS ARM64; Linux replay remains.",
+      "next_action": "Replay generic search with stock curl on both native Linux architectures."
     },
     {
       "id": "J.GENERIC.AUTHORIZATION",

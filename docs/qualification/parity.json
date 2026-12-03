@@ -17238,11 +17238,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Literal case-insensitive path/digest search through GET /api/v1/repositories/{repository}/artifacts?q= for hosted and cached proxy repositories; generic and Maven groups resolve each path through the live pull order from local state only, omitting paths whose preferred proxy member has no fresh current retrieval (internal/store/management_pages.go, internal/store/group_pages.go, internal/store/maven_index.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET /api/v1/repositories/{repository}/artifacts?q=",
+        "cli": "curl --get --data-urlencode q=...",
+        "ui": "Repositories > browse artifacts"
       },
       "core": true,
       "dependencies": [
@@ -17270,10 +17270,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
+      "state": "implementing",
+      "candidate": "1a85e75863e0a66aca82fcc400671ffb16414d60",
+      "evidence": [
+        "evidence/2026-12-03/generic-search-1a85e75-curl-local.json",
+        "evidence/2026-12-03/console-75d3742e47.json"
+      ],
+      "limits": "Stock curl verifies hosted, cached proxy, ordered group and cross-tenant search against a real cratectld on macOS ARM64 at 1a85e75. Linux replay, uncached upstream enumeration and larger workloads remain.",
       "next_action": "Implement generic search and execute the complete stock-client journey."
     },
     {
