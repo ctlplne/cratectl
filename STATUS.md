@@ -225,6 +225,15 @@ previewed and applied against a restarted `cratectld`. A separate
 `cratectld worker` removed exactly that file and journalled the tombstone.
 [Process checkpoint](evidence/2026-12-03/staging-reclaim-a2d9d68-process-local.json)
 
+The console workflow for staging reclamation (b648e47) passed a clean real
+Chromium run against owned PostgreSQL and a separate worker. An operator
+previewed two aged files and saw the recent one excluded. One previewed file
+was rewritten after the preview, then the first admission response was lost
+and replayed with the same key and body. The worker removed only the unchanged
+file, and job detail showed both outcomes. Axe found no violations in four
+states. Only this selected workflow ran; the full console suite did not.
+[Console checkpoint](evidence/2026-12-03/staging-reclaim-b648e47-console-local.json)
+
 ## Latest whole accepted source
 
 `fc54a58` passed all 35 original jobs across ten workflows. The unchanged

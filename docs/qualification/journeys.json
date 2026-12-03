@@ -5822,10 +5822,11 @@
       "id": "J.REPO.GC",
       "capability": "REPO.GC",
       "state": "implementing",
-      "candidate": "a2d9d68549f48175101269c592fe221ecd2f819c",
+      "candidate": "b648e475d946bad33be644cc3410006a9ab257ed",
       "evidence": [
         "evidence/2026-12-03/staging-reclaim-5f831ce-local.json",
-        "evidence/2026-12-03/staging-reclaim-a2d9d68-process-local.json"
+        "evidence/2026-12-03/staging-reclaim-a2d9d68-process-local.json",
+        "evidence/2026-12-03/staging-reclaim-b648e47-console-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -5833,7 +5834,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Staging reclamation subset only at 5f831ce; CAS garbage collection, retention, holds and platform replay remain.",
+      "limits": "Staging reclamation subset only (API/worker at 5f831ce, CLI/process at a2d9d68, console at b648e47); CAS garbage collection, retention, holds and platform replay remain.",
       "next_action": "Implement CAS garbage collection and replay on Linux."
     },
     {
