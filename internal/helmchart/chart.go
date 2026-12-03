@@ -353,3 +353,21 @@ func plainTree(node *yaml.Node, depth int) bool {
 	}
 	return true
 }
+
+// DigestDirectory holds group archive locators. A group index points each
+// version at sha256/DIGEST/NAME-VERSION.tgz so a download binds the exact
+// bytes the index advertised, whichever member owns the chart name.
+const DigestDirectory = "sha256/"
+
+var sha256Hex = regexp.MustCompile(`^[a-f0-9]{64}$`)
+
+func (c Coordinate) PinnedPath(digest string) string {
+	return DigestDirectory + digest + "/" + c.Name + "-" + c.Version + ".tgz"
+}
+
+func ParsePinnedPath(value string) (Coordinate, string, bool) {
+	rest, prefixed := strings.CutPrefix(value, DigestDirectory)
+	digest, file, split := strings.Cut(rest, "/")
+	coordinate, valid := ParsePath(ChartDirectory + file)
+	return coordinate, digest, prefixed && split && valid && sha256Hex.MatchString(digest)
+}

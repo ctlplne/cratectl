@@ -142,3 +142,18 @@ func TestParsePathRequiresCanonicalCoordinate(t *testing.T) {
 		t.Fatalf("%#v %v", c, ok)
 	}
 }
+
+func TestPinnedPathBindsDigestAndCoordinate(t *testing.T) {
+	digest := strings.Repeat("ab", 32)
+	c := Coordinate{"web-app", "1.2.0-rc.1"}
+	got, pinned, ok := ParsePinnedPath(c.PinnedPath(digest))
+	if !ok || got != c || pinned != digest || c.PinnedPath(digest) != "sha256/"+digest+"/web-app-1.2.0-rc.1.tgz" {
+		t.Fatalf("%#v %s %v", got, pinned, ok)
+	}
+	for _, value := range []string{"sha256/" + digest[:63] + "/web-1.0.0.tgz", "sha256/" + strings.ToUpper(digest) + "/web-1.0.0.tgz",
+		"sha256/" + digest + "/web.tgz", "sha256/" + digest + "/a/web-1.0.0.tgz", "charts/web-1.0.0.tgz", "sha256/" + digest} {
+		if _, _, ok := ParsePinnedPath(value); ok {
+			t.Errorf("%s accepted", value)
+		}
+	}
+}

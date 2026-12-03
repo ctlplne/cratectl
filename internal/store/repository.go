@@ -13,6 +13,7 @@ import (
 	"ctlplne.dev/cratectl/internal/cran"
 	"ctlplne.dev/cratectl/internal/debian"
 	"ctlplne.dev/cratectl/internal/gomodule"
+	"ctlplne.dev/cratectl/internal/helmchart"
 	"ctlplne.dev/cratectl/internal/nuget"
 	"ctlplne.dev/cratectl/internal/upstream"
 	"github.com/jackc/pgx/v5"
@@ -156,8 +157,11 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 	if retainedGoProxy && (r.Format != "go" || r.Mode != "proxy" || r.Settings.GoChecksumAuthority == nil || !r.Settings.Cache.RequireChecksum) {
 		return errors.New("retained Go proxy configuration requires explicit checksum authority and checksum enforcement")
 	}
+	if r.Format == HelmFormat && r.Mode == "proxy" {
+		return errors.New("Helm HTTP proxies are not yet implemented; use hosted repositories or a group of hosted members")
+	}
 	if r.Mode != "hosted" && r.Format != "generic" && r.Format != "maven" && r.Format != "npm" && r.Format != "pypi" && r.Format != "oci" && r.Format != "cargo" && r.Format != "nuget" &&
-		r.Format != "composer" && r.Format != "cran" && r.Format != "conda" &&
+		r.Format != "composer" && r.Format != "cran" && r.Format != "conda" && r.Format != HelmFormat &&
 		!(r.Format == "go" && (r.Mode == "group" || r.Mode == "proxy" && retainedGoProxy)) {
 		return errors.New("proxy/group native adapters not yet implemented for this format")
 	}
@@ -278,6 +282,9 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 			if r.Format == "cran" && !cran.ValidName(strings.TrimSuffix(prefix, "/")) {
 				return errors.New("CRAN namespace owners require an exact case-sensitive package name followed by a slash")
 			}
+			if r.Format == HelmFormat && !helmchart.ValidName(strings.TrimSuffix(prefix, "/")) {
+				return errors.New("Helm namespace owners require an exact chart name followed by a slash")
+			}
 			if r.Format == "conda" && !conda.ValidName(strings.TrimSuffix(prefix, "/")) {
 				return errors.New("Conda namespace owners require an exact lowercase package name followed by a slash")
 			}
@@ -294,7 +301,7 @@ func validGroupMember(group, member Repository) bool {
 	}
 	// Conda proxy members are admitted only through a pinned platform channel,
 	// which decides package ownership over that platform and noarch together.
-	return member.Mode == "hosted" || (group.Format != "composer" && group.Format != "cran")
+	return member.Mode == "hosted" || (group.Format != "composer" && group.Format != "cran" && group.Format != HelmFormat)
 }
 
 func CreateRepository(ctx context.Context, tx pgx.Tx, i Identity, r Repository) error {

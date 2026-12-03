@@ -1,7 +1,7 @@
 # 0080: Serve hosted Helm HTTP chart repositories
 
-Status: accepted. Hosted mode only. Local macOS ARM64 evidence; no Linux or CI
-replay yet.
+Status: accepted. Hosted and group modes. Local macOS ARM64 evidence; no
+Linux or CI replay yet.
 
 ## Problem
 
@@ -14,8 +14,8 @@ Artifactory accept an HTTP upload of the packaged archive.
 ## Decision
 
 1. **Format and endpoint.** Repositories use `format: helm-http` and are served
-   at `/helm/REPOSITORY/`. Only hosted mode exists. Proxy and group creation
-   is refused until each has its own qualified design.
+   at `/helm/REPOSITORY/`. Hosted and group modes exist. Proxy creation is
+   refused until it has its own qualified design.
 2. **Immutable coordinates.** A writer publishes a `helm package` archive with
    `PUT /helm/REPOSITORY/charts/NAME-VERSION.tgz`. The bytes are staged and
    synced before the reference commits. One coordinate holds one digest; the
@@ -48,10 +48,18 @@ Artifactory accept an HTTP upload of the packaged archive.
    Downloads go through the shared resolution path, so decisions, lifecycle
    state and repository grants apply as they do for other formats.
 
+7. **Groups.** A group's members are hosted Helm HTTP repositories, read in
+   order with the requester's own grant for each. Each chart name belongs to
+   its explicit namespace owner or else the first member holding any version
+   of it; a denied or deleted release in the owner keeps the name owned, so a
+   lower member never substitutes different bytes. Index entries use
+   `sha256/DIGEST/NAME-VERSION.tgz`, and a download is served only when the
+   current owner holds exactly that digest under current policy.
+
 ## Consequences
 
 - Provenance files (`.prov`), ChartMuseum's API and `helm push` plugins are
   not supported. Publication uses curl or another HTTP client.
 - A chart file name that splits into two valid name/version pairs resolves to
   the first; publication then fails unless Chart.yaml names that pair.
-- Proxy, group, search beyond the index and replication remain planned.
+- Proxy, search beyond the index and replication remain planned.

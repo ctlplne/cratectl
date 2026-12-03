@@ -53,8 +53,29 @@ with `PUT /api/v1/repositories/REPOSITORY/artifacts/lifecycle`
 ([Native lifecycle](native-lifecycle.md)). A deleted coordinate cannot be
 republished until it is restored.
 
+## Group hosted chart repositories
+
+A group (`mode: group`) serves one `index.yaml` over ordered hosted members of
+format `helm-http`. The first member that holds any version of a chart name
+owns that name: the group lists only the owner's current, permitted versions
+and never fills gaps from a lower member. A denied or deleted release in the
+owner keeps the name owned. Set `namespace_owners` (for example
+`{"web/": "platform-charts"}`) to assign a chart name to a specific member.
+
+```json
+{"name": "all-charts", "format": "helm-http", "mode": "group",
+ "settings": {"members": ["team-charts", "platform-charts"]}}
+```
+
+Group index entries point to `sha256/DIGEST/CHART-VERSION.tgz`. A download is
+served only when the current owner still holds exactly that digest; otherwise
+it returns `409` and the client should refresh the index. Groups are
+read-only: publish to a hosted member. Readers need read access to the group
+and to every member it consults, so a group never widens access to a
+restricted member. Add the group with `helm repo add` like any repository.
+
 ## Limits
 
-Hosted mode only: proxy and group creation is refused. Search uses
+Proxy creation is refused. Search uses
 `helm search repo` over the index or the management listing API. There is no
 replication, ChartMuseum API or `helm push` plugin endpoint.

@@ -40,8 +40,11 @@ var cliStatus = regexp.MustCompile(`returned HTTP ([0-9]{3})`)
 // two versions, pulls exact bytes and builds an umbrella chart. Review, digest
 // denial, delete and restore, restart, revocation, an interrupted upload,
 // concurrent publication and an equal coordinate in another tenant all keep
-// the index bound to current, authorized, exact archives.
-func TestHelmHTTPRepositoryWithStockHelmAcrossPolicyLifecycleAndTenants(t *testing.T) {
+// the index bound to current, authorized, exact archives. Ordered groups give
+// each chart name to its first holding member, pin downloads to advertised
+// digests, keep a denied owner release from falling through and require
+// access to every consulted member.
+func TestHelmHTTPRepositoryAndGroupsWithStockHelmAcrossPolicyLifecycleAndTenants(t *testing.T) {
 	const tenant, other = "helm-charts", "helm-charts-other"
 	f := newReclaimProcesses(t, tenant)
 	ctx := context.Background()
@@ -441,6 +444,102 @@ func TestHelmHTTPRepositoryWithStockHelmAcrossPolicyLifecycleAndTenants(t *testi
 	}
 	if code := native("other-reader", "GET", "/helm/reviewed/index.yaml", ""); code != 404 {
 		t.Fatal("other tenant saw this tenant's repository", code)
+	}
+
+	// Groups: hosted members in order. The first member holding a chart name
+	// owns all of its versions; downloads use digest-pinned group locators.
+	create := func(key string, body map[string]any) {
+		t.Helper()
+		file := filepath.Join(f.private, "create-"+key+".json")
+		raw, _ := json.Marshal(body)
+		if err := os.WriteFile(file, raw, 0600); err != nil {
+			t.Fatal(err)
+		}
+		if code, out := cli("admin", "--method", "POST", "--path", "/api/v1/repositories", "--body-file", file, "--idempotency-key", "helm-group-"+key); code != 200 {
+			t.Fatal("create", key, code, string(out))
+		}
+	}
+	createGroup := func(name string, members []string, owners map[string]string) {
+		settings := map[string]any{"members": members}
+		if owners != nil {
+			settings["namespace_owners"] = owners
+		}
+		create(name, map[string]any{"name": name, "format": "helm-http", "mode": "group", "require_review": false, "settings": settings})
+	}
+	create("team", map[string]any{"name": "team", "format": "helm-http", "mode": "hosted", "require_review": false})
+	teamWeb := pack("reader", "web", "1.0.0", "Team web release", "")
+	if code := publish("admin", "team", teamWeb, ""); code != 201 {
+		t.Fatal("publish team web", code)
+	}
+	createGroup("all", []string{"team", "charts"}, nil)
+	createGroup("charts-first", []string{"charts", "team"}, nil)
+	createGroup("explicit", []string{"team", "charts"}, map[string]string{"web/": "charts"})
+	groupDigests := func(user, repo, chart string) []string {
+		t.Helper()
+		addRepo(user, "reader", repo)
+		var out []string
+		for _, v := range index(user).Entries[chart] {
+			if len(v.URLs) != 1 || v.URLs[0] != "sha256/"+v.Digest+"/"+chart+"-"+v.Version+".tgz" {
+				t.Fatal("group locator", repo, v.URLs)
+			}
+			out = append(out, v.Version+"@"+v.Digest)
+		}
+		return out
+	}
+	if got := groupDigests("group-all", "all", "web"); !slices.Equal(got, []string{"1.0.0@" + digest(teamWeb)}) {
+		t.Fatal("first member did not own every web version", got)
+	}
+	if got := groupDigests("group-all", "all", "cache"); !slices.Equal(got, []string{"0.1.0@" + digest(cache)}) {
+		t.Fatal("dependency from the second member", got)
+	}
+	for file, chart := range map[string]string{teamWeb: "web", cache: "cache"} {
+		if pulled, err := pull("group-all", chart, ""); err != nil || digest(pulled) != digest(file) {
+			t.Fatal("group pull", chart, err)
+		}
+	}
+	consumer := filepath.Join(charts, "group-consumer", "consumer")
+	writeChart(consumer, "consumer", "0.1.0", "Group consumer", "dependencies:\n  - name: web\n    version: \">=1.0.0\"\n    repository: "+repoURL("all")+"\n")
+	mustHelm("group-all", "dependency", "update", consumer)
+	if rendered := mustHelm("group-all", "template", "demo", consumer); !strings.Contains(rendered, "chart: web-1.0.0") || strings.Contains(rendered, "web-2.0.0") {
+		t.Fatal("group dependency did not resolve the owning member's release", rendered)
+	}
+	if got := groupDigests("group-first", "charts-first", "web"); !slices.Equal(got, []string{"2.0.0@" + digest(web2), "1.0.0@" + digest(web1)}) {
+		t.Fatal("reordered group ownership", got)
+	}
+	if got := groupDigests("group-explicit", "explicit", "web"); !slices.Equal(got, []string{"2.0.0@" + digest(web2), "1.0.0@" + digest(web1)}) {
+		t.Fatal("explicit namespace owner", got)
+	}
+	if code := native("admin", "PUT", "/helm/all/charts/web-3.0.0.tgz", web2); code != 405 {
+		t.Fatal("group accepted publication", code)
+	}
+	if code := native("reader", "GET", "/helm/all/sha256/"+digest(web1)+"/web-1.0.0.tgz", ""); code != 409 {
+		t.Fatal("group served a lower member's bytes for an owned name", code)
+	}
+	decide("team", "charts/web-1.0.0.tgz", teamWeb, "denied")
+	if got := groupDigests("group-all", "all", "web"); len(got) != 0 {
+		t.Fatal("a denied owner release released the name to a lower member", got)
+	}
+	if code := native("reader", "GET", "/helm/all/sha256/"+digest(teamWeb)+"/web-1.0.0.tgz", ""); code != 403 {
+		t.Fatal("denied owner release downloaded through the group", code)
+	}
+	create("restricted", map[string]any{"name": "restricted", "format": "helm-http", "mode": "hosted", "access": "restricted", "require_review": false})
+	secret := pack("reader", "secret", "1.0.0", "Restricted chart", "")
+	if code := publish("admin", "restricted", secret, ""); code != 201 {
+		t.Fatal("publish restricted", code)
+	}
+	createGroup("guarded", []string{"charts", "restricted"}, nil)
+	if code := native("reader", "GET", "/helm/guarded/index.yaml", ""); code != 403 {
+		t.Fatal("group widened access to a restricted member", code)
+	}
+	grantFile := filepath.Join(f.private, "grant.json")
+	if err := os.WriteFile(grantFile, []byte(`{"actor":"reader","read":true,"write":false}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if code, out := cli("admin", "--method", "PUT", "--path", "/api/v1/repositories/restricted/grants", "--body-file", grantFile, "--idempotency-key", "helm-grant"); code != 200 {
+		t.Fatal("grant", code, string(out))
+	}
+	if got := groupDigests("group-guarded", "guarded", "secret"); !slices.Equal(got, []string{"1.0.0@" + digest(secret)}) {
+		t.Fatal("granted restricted member", got)
 	}
 
 	// Revocation ends consumption with the configured credential.

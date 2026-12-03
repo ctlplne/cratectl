@@ -33,6 +33,10 @@ type helmIndex struct {
 // helm serves a classic HTTP chart repository: index.yaml and immutable
 // charts/NAME-VERSION.tgz archives. The index is JSON, which is valid YAML.
 func (s *Server) helm(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, request string) {
+	if repo.Mode == "group" {
+		s.helmGroup(w, r, i, repo, request)
+		return
+	}
 	if repo.Mode != "hosted" {
 		respondErr(w, store.ErrNotFound)
 		return
@@ -70,8 +74,34 @@ func (s *Server) helm(w http.ResponseWriter, r *http.Request, i store.Identity, 
 	}
 }
 
+// helmGroup serves the merged index and digest-pinned archive locators. A
+// group is read-only; publication goes to a hosted member.
+func (s *Server) helmGroup(w http.ResponseWriter, r *http.Request, i store.Identity, group store.Repository, request string) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		w.Header().Set("Allow", "GET, HEAD")
+		fail(w, 405, "method_not_allowed", "A Helm group is read-only; publish to a hosted member.")
+		return
+	}
+	if request == "index.yaml" {
+		entries, err := s.DB.HelmGroupIndex(r.Context(), i, group.Name, group.SourceRevision, s.NativeVersionLimit)
+		s.writeHelmIndex(w, r, entries, err)
+		return
+	}
+	artifact, source, err := s.DB.HelmGroupArtifact(r.Context(), i, group.Name, request, group.SourceRevision)
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	s.serveResolvedArtifact(w, r, i, resolvedArtifact{artifact: artifact, source: source,
+		groups: []string{group.Name}, groupRevisions: map[string]int64{group.Name: group.SourceRevision}})
+}
+
 func (s *Server) serveHelmIndex(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository) {
 	entries, err := s.DB.HelmIndex(r.Context(), i, repo.Name, s.NativeVersionLimit)
+	s.writeHelmIndex(w, r, entries, err)
+}
+
+func (s *Server) writeHelmIndex(w http.ResponseWriter, r *http.Request, entries []store.HelmIndexEntry, err error) {
 	if err != nil {
 		respondErr(w, err)
 		return
