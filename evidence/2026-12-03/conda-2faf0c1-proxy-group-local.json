@@ -1,0 +1,78 @@
+{
+  "candidate": "2faf0c120efe9f0afb57927232ba169424e19564",
+  "observed_on": "2026-12-03",
+  "host": "Darwin arm64",
+  "result": "Conda groups with hosted and proxy members passed local real-PostgreSQL normal and race tests, including stock micromamba",
+  "runtime": {
+    "postgresql": "isolated project-owned PostgreSQL 16.16 on 127.0.0.1:35432; nonsuperuser, NOBYPASSRLS runtime role",
+    "stock_client": "digest-pinned micromamba 2.9.0 (sha256 ec2a072f028e1a7cf20f3e2e74d5a8127cf5a5f27636375b5359811565f4e5be)",
+    "new_test": "TestCondaGroupComposesProxyMemberUnderPlatformOwnership"
+  },
+  "behavior_observed": [
+    "A group with a proxy member refuses unpinned subdirectory indexes and an entire-channel snapshot with 409 conda_group_platform_channel and an actionable instruction.",
+    "snapshot.json?subdir=linux-64 returns /conda/GROUP/snapshots/platform-linux-64/DIGEST/; its linux-64 index exposes the exact upstream record and its noarch index merges hosted and proxy records.",
+    "Metadata discovery fetched no upstream archive. The first group download filled and checksum-verified the proxy archive once; repeat downloads reused that cache.",
+    "Stock micromamba installed a hosted noarch package whose native dependency came from the proxy member through the same pinned group channel, caching both exact archives with one upstream archive fetch.",
+    "A review-required group hid the unapproved proxy archive until its digest was allowed on the proxy member.",
+    "When an earlier hosted member published the same package name, old pinned metadata and archive URLs returned 409 and post-hash admission rejected the prior proxy selection with conda_snapshot_changed; the new snapshot served the hosted bytes.",
+    "An explicit namespace owner kept the package with the proxy; after denial on the proxy it disappeared without falling back to the hosted member.",
+    "Revoking the reader's proxy grant made the whole group return 403."
+  ],
+  "mutation_check": "Temporarily removing the ownership comparison made the new test fail with duplicate package records from both members; the code was restored before commit.",
+  "passes": [
+    {
+      "gate": "make build",
+      "result": "pass",
+      "raw_log": ".private/cratectl-2faf0c1-build.log"
+    },
+    {
+      "gate": "make lint",
+      "result": "pass",
+      "scope": "identical tree to the candidate before commit",
+      "raw_log": ".private/cratectl-conda-group-proxy-lint.log",
+      "raw_sha256": "cfdeb9840458d28fcb35d740198e12e4e6d2cc0b2c689fcbb171a51a0b9fc9ff"
+    },
+    {
+      "gate": "make test",
+      "result": "pass",
+      "scope": "same Go sources; later documentation and CI-selection edits only",
+      "raw_log": ".private/cratectl-conda-group-proxy-unit.log"
+    },
+    {
+      "gate": "all seven ^TestConda server integration tests with real PostgreSQL and stock micromamba",
+      "result": "pass",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-1tv9c11y/integration.log",
+      "raw_sha256": "f008b103180843aee41ba20398e7b424ad59a0f797a9e244b848586f23afcdc0",
+      "raw_bytes": 1645
+    },
+    {
+      "gate": "same seven tests under the Go race detector",
+      "result": "pass",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-uvmrklwf/integration.log",
+      "raw_sha256": "dcaa83eb947acbfbe8dd4bb385e72001aa774fa150f8635f3805c4113131a113",
+      "raw_bytes": 1645
+    },
+    {
+      "gate": "python3 scripts/ci/test_conda_proxy_evidence.py",
+      "result": "pass"
+    }
+  ],
+  "not_counted_as_pass": {
+    "gate": "focused full internal/store integration package under the same disposable runner",
+    "result": "23 failures on both this candidate and parent 6823bbf, with identical failing test names",
+    "candidate_log": ".private/cratectl-conda-group-proxy-pg-7d95ant4/integration.log",
+    "candidate_sha256": "534bb6b28a749f106d9ff96949019909c8f7c0599fe43184cf8b9b33269dffc2",
+    "parent_log": ".private/cratectl-conda-group-proxy-pg-4uwwcoi8/integration.log",
+    "parent_sha256": "791f03bf89401bb270f756b6552cd4fd2b732a570c4a90a4025d73fcebf1e517",
+    "cause": "The failing older tests insert repositories for a tenant that this focused runner does not pre-provision (repositories_tenant_fkey), and three Go export tests need CRATECTL_QUALIFICATION_BIN_DIR, which the runner strips. No new failure was introduced; the canonical make integration gate was not run here."
+  },
+  "ci_selection": "The conda-proxy workflow and its bounded evidence exporter now select the new group test and hash its sources, but no CI run has been triggered for this candidate.",
+  "limits": [
+    "Local macOS ARM64 only. Original Linux x64/ARM64 runs, independent hosts and production workloads remain open.",
+    "Proxy members are served only through a pinned platform channel; clients that cannot use that channel cannot consume such a group.",
+    "Upstream catalog refresh between selection and post-hash admission fails the request with a retryable conflict rather than serving it.",
+    "Retained snapshots across unrelated publication, daemon crash mid-fill, micromamba partial-byte resume and broader layouts remain open."
+  ],
+  "goal_complete": false,
+  "broad_readiness": false
+}

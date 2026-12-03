@@ -150,6 +150,20 @@ extra fetch. This proves stock retry, not micromamba partial-byte resume.
 Native Linux replay, daemon crash mid-fill and proxy group members remain open.
 [Stock retry checkpoint](evidence/2026-12-03/conda-407d37e-stock-retry-local.json)
 
+`2faf0c1` lets an ordered Conda group include proxy members. Such a group
+serves only a pinned platform channel (`snapshot.json?subdir=PLATFORM`), so
+package ownership is decided over that platform and `noarch` together; other
+views return `409 conda_group_platform_channel`. Local macOS ARM64
+normal/race tests with PostgreSQL 16.16 passed all seven Conda integration
+tests. Stock micromamba 2.9.0 installed a hosted `noarch` package whose native
+dependency came from the proxy member through one group channel, with a single
+upstream archive fetch. The test also covered review gating, hosted shadowing
+with a post-hash fence, explicit proxy ownership, denial and grant revocation.
+The full store package had the same 23 tenant-fixture failures on this
+candidate and its parent under the focused runner; they are not counted as
+passes. Native Linux replay remains open.
+[Proxy group checkpoint](evidence/2026-12-03/conda-2faf0c1-proxy-group-local.json)
+
 ## Latest whole accepted source
 
 `fc54a58` passed all 35 original jobs across ten workflows. The unchanged
