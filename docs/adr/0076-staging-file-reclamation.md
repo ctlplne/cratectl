@@ -1,7 +1,10 @@
 # 0076: Reclaim abandoned local staging files only by recorded identity
 
-Status: proposed. Item 1 is implemented for retained repair backups; items 2
-and 3 are not implemented. Recorded at `fa5c702` from local crash evidence.
+Status: accepted. Item 1 is implemented for retained repair backups
+(`ac96f27`). Items 2 and 3 are implemented by
+`POST /api/v1/maintenance/staging-reclamations` and the
+`storage.staging_reclaim` integrity job. Recorded at `fa5c702` from local crash
+evidence.
 
 ## Problem
 
@@ -67,8 +70,11 @@ evidence. Name patterns, sizes and modification times cannot settle it.
 
 Item 1 changes the repair worker. A PostgreSQL integration test rolls back the
 installation commit after the backup link and checks that the backup is still
-named. Repair jobs that ran before this change may have left unrecorded backups,
-and the reclaimer must not ship before it can tell them apart. Until it ships,
-operators should treat `temporary_files` in inventory results as possibly
-holding repair evidence and must not delete staging files by hand. This record covers the
+named. Repair jobs created before this change may have left unrecorded backups.
+Jobs created afterwards carry a private `backup_reservations` marker. The
+reclaimer lists every repair job without it, and an apply must acknowledge
+exactly those job IDs. The worker commits each file's removal intent before it
+unlinks the file. A worker lost between the unlink and the record is therefore
+resumed and recorded as `absent_after_intent`. Operators must still not delete
+staging files by hand. This record covers the
 local filesystem object store, the only object backend in this checkout.

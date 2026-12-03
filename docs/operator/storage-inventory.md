@@ -85,6 +85,60 @@ and special files. A named pipe cannot block the normal integrity-open path.
 Worker credentials are checked again after metadata callbacks, and timed-out
 attempts stop renewing their leases even if OS I/O stalls.
 
+## Reclaim abandoned staging files
+
+A process killed during an upload or proxy fill can leave a partial
+`staged/upload-…` file. Repair sources and retained repair backups live in the
+same folder. Remove abandoned files only through this endpoint, never by hand.
+
+1. Run an inventory to completion. Its storage identity must match the current
+   root.
+2. Preview with a tenant administrator credential:
+
+   ```sh
+   printf '%s' '{"inventory":"JOB_ID","reason":"crash leftovers","dry_run":true}' > /private/path/reclaim.json
+   bin/cratectl --token-file /private/path/admin.token --method POST \
+     --path /api/v1/maintenance/staging-reclamations --body-file /private/path/reclaim.json
+   ```
+
+   A file is eligible only when all of these hold:
+   - the inventory saw it as a regular file with a generated `upload-` name
+   - it is older than 24 hours 5 minutes, the longest transfer timeout plus
+     the longest lease
+   - no repair job, in any state, names it as a source or recorded backup, or
+     records its file identity
+
+   The preview lists at most 200 eligible files and counts the rest by reason.
+   `more` reports eligible files beyond that batch. `safe_to_delete` stays
+   false.
+3. If `legacy_repairs` is not empty, those repair jobs predate recorded backup
+   names and may have left an unrecorded backup of corrupt bytes. Inspect their
+   staged files first.
+4. Apply with an `Idempotency-Key`, the exact `preview_digest`, and
+   `acknowledged_legacy_repairs` set to exactly the sorted listed IDs. A
+   changed preview returns `409 staging_reclamation_preview_changed`; preview
+   again.
+
+The integrity worker handles one file at a time. For each file it:
+
+1. rechecks the requesting administrator, repair references and unacknowledged
+   legacy repair jobs
+2. commits the file name as the job's removal intent
+3. removes the file only if its identity, size and modification time still
+   match the inventory
+
+Results are `removed`, `changed` (kept), `repair_reference` (kept) or
+`absent_after_intent`. The last means a removal was in progress when its worker
+stopped. Removed and absent files are journalled as `storage.staging.reclaimed`
+events. The job view shows the outcomes, but never the requester fence. Cancelling
+stops before the next file; a file whose intent was already committed is still
+completed and recorded.
+
+The endpoint never touches `sha256/` or `uploads/`. If a removed name belonged
+to a writer that is still running, that writer fails and publishes nothing,
+because no reference can point at a staging path. Reclamation does not cover
+S3, cross-host roots or native Windows identities yet.
+
 Use [exact-byte repair](byte-repair.md) to recover retained missing/corrupt
 references from an independently retained matching copy. Original inventory and
 integrity observations remain immutable. Scheduling/sampling, metadata/provider/

@@ -1979,6 +1979,33 @@ paths:
         '200': {description: Receipts ordered by generation with ordinal/pass/digest/size/status/worker/engine/time and more.}
         '403': {description: Tenant administrator required.}
         '404': {description: No such inventory in this tenant.}
+  /api/v1/maintenance/staging-reclamations:
+    post:
+      operationId: reclaimStagingFiles
+      description: "Preview with dry_run true, or apply an exact preview as an integrity job, removing abandoned local staging files observed by a completed inventory of the current storage root. Eligible files have a generated upload- name, are older than 24 hours 5 minutes and are named by no repair job source, recorded backup or retained file identity. Repair jobs from earlier releases are listed and must be acknowledged exactly. The worker commits removal intent per file, rechecks references and file identity, size and time, and journals a storage.staging.reclaimed tombstone. Never touches sha256/ or uploads/. The JSON limit is 16 KiB; duplicate or unknown fields are rejected."
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [inventory, reason, dry_run]
+              properties:
+                inventory: {$ref: '#/components/schemas/JobId'}
+                reason: {type: string, maxLength: 1024}
+                dry_run: {type: boolean}
+                preview_digest: {type: string, pattern: '^[a-f0-9]{64}$', description: Required to apply; the preview's digest.}
+                acknowledged_legacy_repairs: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/JobId'}, description: Sorted; exactly the preview's legacy_repairs.}
+      responses:
+        '200': {description: "Preview: at most 200 entries with name/file_identity/size/modified_ns/inventory_ordinal, excluded counts by reason, legacy_repairs, more, preview_digest and safe_to_delete false."}
+        '202': {description: Queued reclamation job; replays return the original response. Inspect outcomes through the jobs API.}
+        '400': {description: Malformed request or missing idempotency key.}
+        '403': {description: Tenant administrator required.}
+        '404': {description: No such inventory in this tenant.}
+        '409': {description: "Inventory incomplete or for another storage root, preview changed, unacknowledged legacy repair jobs or nothing eligible."}
   /api/v1/repositories/{repository}/artifacts/repairs:
     parameters:
       - {$ref: '#/components/parameters/Repository'}

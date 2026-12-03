@@ -195,6 +195,18 @@ func respondErr(w http.ResponseWriter, e error) {
 		fail(w, 403, "repair_authorization_changed", "Use the original still-valid requesting administrator credential for source submission. If it expired or was revoked, create a new authorized plan.")
 	case errors.Is(e, store.ErrRepairReferences):
 		fail(w, 409, "repair_reference_conflict", "References disagree on the size of these exact bytes. Inspect metadata consistency before repair; no bytes were replaced.")
+	case errors.Is(e, store.ErrStagingReclaimInput):
+		fail(w, 400, "invalid_staging_reclamation", "Supply a storage inventory job, a nonempty reason of at most 1024 UTF-8 bytes and dry_run true; to apply, add its exact preview_digest and the sorted legacy repair job IDs it listed.")
+	case errors.Is(e, store.ErrStagingReclaimInventory):
+		fail(w, 409, "staging_reclamation_inventory", "Run a new storage inventory to completion against the current storage root, then preview again.")
+	case errors.Is(e, store.ErrStagingReclaimChanged):
+		fail(w, 409, "staging_reclamation_preview_changed", "Eligible staging files changed since that preview. Preview again and review the new entries before applying.")
+	case errors.Is(e, store.ErrStagingReclaimLegacy):
+		fail(w, 409, "staging_reclamation_legacy_repairs", "Inspect every listed repair job's staged files first; earlier releases may have left unrecorded backups of corrupt bytes. Then apply with exactly those job IDs in acknowledged_legacy_repairs.")
+	case errors.Is(e, store.ErrStagingReclaimEmpty):
+		fail(w, 409, "staging_reclamation_empty", "No staging file in this inventory is eligible. Nothing was queued.")
+	case errors.Is(e, store.ErrStagingReclaimAuthorization):
+		fail(w, 403, "staging_reclamation_authorization", "Use a current tenant administrator credential.")
 	case errors.Is(e, store.ErrDeleted):
 		fail(w, 404, "artifact_deleted", "This retained reference was deleted. A writer must preview and explicitly restore its verified bytes; cache refresh cannot restore it.")
 	case errors.Is(e, store.ErrRepositorySuspended):
@@ -457,6 +469,10 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request, i store.Iden
 		return
 	}
 	if s.repairManagement(w, r, i, p) {
+		return
+	}
+	if p == "maintenance/staging-reclamations" {
+		s.stagingReclaimManagement(w, r, i)
 		return
 	}
 	if s.configurationManagement(w, r, i, p) {

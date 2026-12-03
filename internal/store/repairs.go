@@ -60,6 +60,10 @@ type repairPayload struct {
 	// Backups are private staging names reserved, and committed, before the
 	// worker links retained corrupt bytes under them.
 	Backups []string `json:"retained_backups,omitempty"`
+	// BackupReservations marks jobs created by releases whose workers commit
+	// every backup name before linking it. Staging reclamation treats jobs
+	// without it as possibly having left unrecorded backups.
+	BackupReservations bool `json:"backup_reservations,omitempty"`
 }
 
 // Job payloads may carry private execution fences. Only this allowlisted view
@@ -169,7 +173,7 @@ func (s *Store) StartRepair(ctx context.Context, i Identity, repo, key, fp, root
 			return nil, 0, e
 		}
 		task := "repair-" + crypt.Digest([]byte(i.Actor+"\x00"+key+"\x00"+fp))
-		raw, e := json.Marshal(repairPayload{RepairPlan: plan, Requester: i})
+		raw, e := json.Marshal(repairPayload{RepairPlan: plan, Requester: i, BackupReservations: true})
 		if e != nil {
 			return nil, 0, e
 		}
