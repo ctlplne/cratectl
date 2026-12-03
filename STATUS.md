@@ -488,6 +488,40 @@ timeout, within the job's 120 minutes. The same run's sbt 1 bootstrap failure
 on amd64 was transient: every JVM job, sbt 1 on amd64 included, passed at
 `34023b5`.
 
+`be19540` adds hosted pub repositories (ADR 0087) and `5e7dc36` hosted
+LuaRocks repositories (ADR 0088); `fd5934a` installs both stock clients on the
+Linux integration runner.
+- **Pub.** Stock Dart 3.14.2 published two packages with two versions each,
+  resolved and ran them. Archives are inspected as inert files, and a
+  pubspec's `publish_to` must name the repository it is sent to.
+- **LuaRocks.** Stock LuaRocks 3.13.0 uploaded rockspecs and the source rocks
+  it packed, then searched and installed them, and Lua 5.5.1 ran them.
+  Rockspec identity is read by a literal-only lexer that never evaluates Lua.
+  The API key travels in the path, as the stock client sends it.
+- **Policy.** For both formats, readers could not publish. Denial and delete
+  made clients fall back to the previous version, and restore returned them.
+  Review held versions until allowed, and another tenant's equal names were
+  not visible.
+- **Mutations.** Eight mutations were killed; ineffective and invalid
+  variants are retained.
+- **Failures.** The first full store run lost PostgreSQL to the macOS
+  "Interrupted system call" fault and is retained; its unchanged rerun
+  passed. Besides the three Linux-only Go tests, the server run failed one
+  proxy test, a real latency defect described below. The full console suite
+  passed.
+
+FMT.PUB and FMT.LUAROCKS hosted, authorization and lifecycle, and LuaRocks
+search, are implementing. Flutter, binary rocks, proxies, groups, search for
+pub and Linux replay remain.
+[Pub checkpoint](evidence/2026-12-04/pub-fd5934a-stock-dart-local.json)
+[LuaRocks checkpoint](evidence/2026-12-04/luarocks-fd5934a-stock-luarocks-local.json)
+
+That server run exposed a proxy defect. With a tenant at its fetch limit, a
+request for another path should be refused within about two seconds. The
+resolver counted 40 polls instead of measuring time, so under host load each
+poll's transaction stretched the refusal to 8.9 seconds. A wall-clock limit
+alongside the poll count is next.
+
 Main CI run 47158836145 at `309b9cf` passed all ten jobs. This includes the
 real PostgreSQL and stock-client jobs on Linux amd64 (job 144474225495) and
 arm64 (job 144474225759), and source and unit on macOS ARM64. It is the first

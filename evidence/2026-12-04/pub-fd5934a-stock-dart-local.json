@@ -1,0 +1,131 @@
+{
+  "candidate": "fd5934ac3ca2a339fa325fe780ef9f38c4d30562",
+  "observed_on": "2026-12-04",
+  "host": "Darwin arm64 (macOS 27.2)",
+  "result": "stock dart publishes, resolves and runs packages through a hosted cratectl pub repository across reader and writer authorization, inert archive inspection, review, denial, delete and restore and tenant isolation",
+  "runtime": {
+    "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; nonsuperuser, nonowner, NOBYPASSRLS runtime role",
+    "server": "in-process cratectl server on a project-owned loopback listener (HTTP loopback development profile)",
+    "clients": {
+      "dart": "Dart SDK 3.14.2 (stable) on macos_arm64"
+    },
+    "client_isolation": "HOME, PUB_CACHE and PUB_HOSTED_URL are private to the test; the token is registered with dart pub token add --env-var",
+    "tests": [
+      "TestPubWithStockDartAcrossPolicyLifecycleAndTenants"
+    ]
+  },
+  "observed": [
+    "dart pub publish --force published words 1.0.0 and 1.1.0 and greeter 1.0.0 and 1.1.0 (greeter depends on words ^1.0.0) through the new, upload and finalize steps with a writer token.",
+    "A version listing returned both versions oldest first with the newest stable as latest, the pubspec as JSON, archive URLs under the repository prefix and archive SHA-256 digests matching the downloaded bytes; an anonymous listing returned 401.",
+    "A reader's dart pub get resolved greeter 1.1.0 and words 1.1.0, every lockfile URL named this repository, and dart run printed the expected greeting.",
+    "A reader was refused an upload URL (403) and an upload (403); changed bytes for a published version conflicted (409).",
+    "Archives with a symlink, a path escape, an invalid name, a YAML alias or a foreign publish_to were refused (422) and never listed; an archive whose publish_to names another repository was refused there.",
+    "Denying greeter 1.1.0 removed it from the listing, made its archive return 403 and made dart pub upgrade resolve 1.0.0; allowing it restored it.",
+    "Lifecycle delete removed the version from the listing and refused republication; restore let dart pub upgrade return to 1.1.0.",
+    "Under required review a published version was not listed until allowed.",
+    "Another tenant's equal repository and package name returned 404."
+  ],
+  "passes": [
+    {
+      "gate": "TestPubWith and TestLuaRocksWith, -count=2, clean candidate binaries",
+      "result": "pass: 4 test runs, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-8u859es4/integration.log",
+      "raw_sha256": "469446f675bfc69586c973cac7bca010913bbda5774838026af24889b006a647"
+    },
+    {
+      "gate": "TestPubWith and TestLuaRocksWith with the Go race detector",
+      "result": "pass: 2 tests",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-k9yxxy2d/integration.log",
+      "raw_sha256": "b06e9254e192efd06745c732e1aa8b8bd1e822b197bbb79805296cc0421940f8"
+    },
+    {
+      "gate": "full internal/store integration package (rerun)",
+      "result": "269 top-level passes, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-199_gwux/integration.log",
+      "raw_sha256": "b055521373c8c6597910708a75898149a13f9fad31d8724fc3b4c49867f80976"
+    },
+    {
+      "gate": "full internal/server integration package",
+      "result": "283 top-level passes; failures: TestGoModuleRequirementNativeReplacementAndExclusionDifferentials, TestGoModuleRequirementCollectionNativeSignedCompetingVersionsAndOffline, TestGoModuleCommonSetOfflineNativeGraphAndUncertainAcknowledgement, TestProxyContenderJoinsSlowLiveLeaseButSaturationRefusesQuickly; see failures; 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-_jd2jdlq/integration.log",
+      "raw_sha256": "dc2f57f008a1fad9152f8499767d824d27694204cc031a3290ebc4d3f1c04fc8"
+    },
+    {
+      "gate": "full console suite at the candidate",
+      "result": "pass: 170 checks, all 20 workflows",
+      "evidence": "evidence/2026-12-03/console-fa13d5dbc7.json"
+    },
+    {
+      "gate": "make lint (go vet, gofmt, architecture, console assets, OpenAPI, qualification contract and CI script tests) and make test",
+      "result": "pass",
+      "scope": "candidate tree with this evidence's ledger changes",
+      "raw_log": ".private/cratectl-fd5934a-lint-test.log",
+      "raw_sha256": "e8b5e60414c811f7c3c5c9648ca7d7a5bbabac232b53493ebd14af0116b35fbe"
+    },
+    {
+      "gate": "internal/pubpkg archive and pubspec unit tests",
+      "result": "pass",
+      "scope": "candidate tree"
+    }
+  ],
+  "failures": [
+    {
+      "gate": "full internal/server integration package",
+      "result": "TestGoModuleRequirementNativeReplacementAndExclusionDifferentials, TestGoModuleRequirementCollectionNativeSignedCompetingVersionsAndOffline and TestGoModuleCommonSetOfflineNativeGraphAndUncertainAcknowledgement failed as on every macOS run; they are qualified only on native Linux"
+    },
+    {
+      "gate": "full internal/store integration package (first run)",
+      "result": "248 top-level passes then 21 failures: at 04:16:08 the PostgreSQL autovacuum launcher failed to open global/pg_filenode.map with Interrupted system call, the postmaster terminated every server process and reinitialized, and each later test failed to connect to the owned fixture cluster. This is the recurring macOS EINTR fixture failure, under host load above 75 from processes outside the workspace; the package was rerun unchanged at the same candidate",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-na28aa79/integration.log",
+      "raw_sha256": "e949be0e7abe2d136e087ffd7ef4cb274f5f6bc83433a905682f4bce38f16dcd",
+      "failed_run_retained": true
+    },
+    {
+      "gate": "full internal/server integration package",
+      "result": "TestProxyContenderJoinsSlowLiveLeaseButSaturationRefusesQuickly failed: with the tenant at its fetch limit, a request for another path was refused with ErrBusy after 8.94 s instead of within 6 s, without contacting the origin. The resolver bounded tenant saturation by 40 polls of a 50 ms sleep plus one acquisition transaction each, so under host load near 90 the transactions stretched the intended two-second refusal. This is a product latency defect independent of Pub and LuaRocks; it is repaired after this candidate by a wall-clock limit alongside the poll count",
+      "test": "TestProxyContenderJoinsSlowLiveLeaseButSaturationRefusesQuickly"
+    }
+  ],
+  "mutations": [
+    {
+      "change": "version listing omits the current denial filter",
+      "result": "killed: denied version listed",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-e73eecug/integration.log",
+      "raw_sha256": "50bb606ead3dd7a50f7984fc3277b9f4a3501a34f051bf15dbb53e7385d3a6f8"
+    },
+    {
+      "change": "upload start admits any authenticated credential (role and write authorization removed)",
+      "result": "killed: reader asked to publish returned 200 with an upload URL",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-narryezb/integration.log",
+      "raw_sha256": "0f90c575541b539be49fd3f05658e857272be1c2a07b57de11983d081bc241af"
+    },
+    {
+      "change": "publish_to is not compared with this repository",
+      "result": "killed: a foreign publish_to was accepted (204)",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-ce6qgs0b/integration.log",
+      "raw_sha256": "d99f6b1992231bec07999a9d8a307749185f9111067f35ee6b45121c7c5f6844"
+    },
+    {
+      "change": "archive inspection accepts symlink members",
+      "result": "killed: a symlink member was accepted (204)",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-cdbvuext/integration.log",
+      "raw_sha256": "743fa23792574b5cdfac3401c948d0bd898f5d98261ace4141d3582a893ff3fa"
+    }
+  ],
+  "ineffective_mutation_retained": [
+    {
+      "change": "upload start skips only the writer-role check",
+      "result": "survived: repository write authorization independently refuses a reader (403), so the mutant is equivalent; the stronger mutation above removes both checks",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-wmwlm9ps/integration.log",
+      "raw_sha256": "d58bac57fab18155e0b1d1c7f217ba1b9a75fe9512efeb1da78ebbb9ca2089d0"
+    }
+  ],
+  "mutation_scope": "Mutations ran against development builds of the source committed as the candidate.",
+  "ci_selection": "Runs in make integration; the Linux bootstrap installs the Dart 3.14.2 SDK pinned by SHA-256, and the test fails rather than skips without dart.",
+  "limits": [
+    "Local macOS ARM64 with Dart 3.14.2 only; Flutter and native Linux remain.",
+    "Hosted mode only: proxies (pub.dev), groups and replication are not implemented.",
+    "No package search, advisories, retraction or discontinuation endpoints.",
+    "In-process server; no daemon restart or interrupted publication case; no pub console workflow."
+  ]
+}

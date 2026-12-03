@@ -11323,11 +11323,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted pub repositories (internal/server/pub.go, internal/store/pub.go, internal/pubpkg, ADR 0087). The hosted pub repository API under /pub/{repo} serves version listings (application/vnd.pub.v2+json) with archive URLs and SHA-256 digests and archives through the shared resolution path, so review, denial and lifecycle apply. Publication follows the new/upload/finalize flow with Bearer tokens, requires a writer and repository write authorization, and inspects each archive as inert files within byte, member and expansion bounds: regular files and directories only, contained case-distinct names, a pubspec.yaml without aliases or anchors that declares a valid name and version and whose publish_to, when present, names this repository. Bytes are staged and synced before the archive and pubspec commit through the mutation journal; changed bytes for a published version conflict.",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET /pub/{repo}/api/packages/{name}; GET /pub/{repo}/packages/{name}/versions/{version}.tar.gz; GET /pub/{repo}/api/packages/versions/new; POST upload; GET finalize; POST /api/v1/repositories format pub mode hosted; shared decision and artifact lifecycle APIs",
+        "cli": "dart pub token add, dart pub publish --force, dart pub get, dart pub upgrade, dart run with PUB_HOSTED_URL or hosted dependencies naming the repository",
+        "ui": "Repositories > Create repository (pub, hosted), Packages view filtered to pub, client configuration snippet"
       },
       "core": true,
       "dependencies": [
@@ -11340,7 +11340,9 @@
         "dart",
         "flutter"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "dart": "Dart SDK 3.14.2 (stable)"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -11356,11 +11358,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement pub hosted and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "fd5934ac3ca2a339fa325fe780ef9f38c4d30562",
+      "evidence": [
+        "evidence/2026-12-04/pub-fd5934a-stock-dart-local.json"
+      ],
+      "limits": "Stock Dart 3.14.2 on macOS ARM64 with PostgreSQL 16 at fd5934a: dart pub publish published two packages with two versions each, dart pub get resolved the dependency graph from this repository only, dart run printed the expected output, identical bytes were idempotent and changed bytes conflicted (409), and archives with links, escapes, invalid names, YAML aliases or a foreign publish_to never committed (422). Flutter, native Linux, daemon restart and interrupted publication remain.",
+      "next_action": "Replay with stock dart on native Linux in CI, add Flutter, then daemon restart and interrupted publication."
     },
     {
       "id": "FMT.PUB.PROXY",
@@ -11683,11 +11687,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted pub repositories (internal/server/pub.go, internal/store/pub.go, internal/pubpkg, ADR 0087). The hosted pub repository API under /pub/{repo} serves version listings (application/vnd.pub.v2+json) with archive URLs and SHA-256 digests and archives through the shared resolution path, so review, denial and lifecycle apply. Publication follows the new/upload/finalize flow with Bearer tokens, requires a writer and repository write authorization, and inspects each archive as inert files within byte, member and expansion bounds: regular files and directories only, contained case-distinct names, a pubspec.yaml without aliases or anchors that declares a valid name and version and whose publish_to, when present, names this repository. Bytes are staged and synced before the archive and pubspec commit through the mutation journal; changed bytes for a published version conflict.",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET /pub/{repo}/api/packages/{name}; GET /pub/{repo}/packages/{name}/versions/{version}.tar.gz; GET /pub/{repo}/api/packages/versions/new; POST upload; GET finalize; POST /api/v1/repositories format pub mode hosted; shared decision and artifact lifecycle APIs",
+        "cli": "dart pub token add, dart pub publish --force, dart pub get, dart pub upgrade, dart run with PUB_HOSTED_URL or hosted dependencies naming the repository",
+        "ui": "Repositories > Create repository (pub, hosted), Packages view filtered to pub, client configuration snippet"
       },
       "core": true,
       "dependencies": [
@@ -11700,7 +11704,9 @@
         "dart",
         "flutter"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "dart": "Dart SDK 3.14.2 (stable)"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -11716,11 +11722,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement pub authorization and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "fd5934ac3ca2a339fa325fe780ef9f38c4d30562",
+      "evidence": [
+        "evidence/2026-12-04/pub-fd5934a-stock-dart-local.json"
+      ],
+      "limits": "Stock Dart 3.14.2 on macOS ARM64 with PostgreSQL 16 at fd5934a: Bearer tokens through dart pub token add, anonymous listing 401, reader upload URL and upload refused (403), review-gated versions hidden until allowed and cross-tenant 404 for an identical repository and package. Revoked-token and native Linux replay remain.",
+      "next_action": "Replay token, reader and review authorization with stock dart on native Linux and add revoked-token cases."
     },
     {
       "id": "FMT.PUB.LIFECYCLE",
@@ -11755,11 +11763,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted pub repositories (internal/server/pub.go, internal/store/pub.go, internal/pubpkg, ADR 0087). The hosted pub repository API under /pub/{repo} serves version listings (application/vnd.pub.v2+json) with archive URLs and SHA-256 digests and archives through the shared resolution path, so review, denial and lifecycle apply. Publication follows the new/upload/finalize flow with Bearer tokens, requires a writer and repository write authorization, and inspects each archive as inert files within byte, member and expansion bounds: regular files and directories only, contained case-distinct names, a pubspec.yaml without aliases or anchors that declares a valid name and version and whose publish_to, when present, names this repository. Bytes are staged and synced before the archive and pubspec commit through the mutation journal; changed bytes for a published version conflict.",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET /pub/{repo}/api/packages/{name}; GET /pub/{repo}/packages/{name}/versions/{version}.tar.gz; GET /pub/{repo}/api/packages/versions/new; POST upload; GET finalize; POST /api/v1/repositories format pub mode hosted; shared decision and artifact lifecycle APIs",
+        "cli": "dart pub token add, dart pub publish --force, dart pub get, dart pub upgrade, dart run with PUB_HOSTED_URL or hosted dependencies naming the repository",
+        "ui": "Repositories > Create repository (pub, hosted), Packages view filtered to pub, client configuration snippet"
       },
       "core": true,
       "dependencies": [
@@ -11772,7 +11780,9 @@
         "dart",
         "flutter"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "dart": "Dart SDK 3.14.2 (stable)"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -11788,11 +11798,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement pub lifecycle and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "fd5934ac3ca2a339fa325fe780ef9f38c4d30562",
+      "evidence": [
+        "evidence/2026-12-04/pub-fd5934a-stock-dart-local.json"
+      ],
+      "limits": "Stock Dart 3.14.2 on macOS ARM64 with PostgreSQL 16 at fd5934a: denying a version removed it from the listing, made its archive 403 and made dart pub upgrade resolve the previous version; delete removed it and refused republication, and restore let dart pub upgrade return to it. Retention and native Linux replay remain.",
+      "next_action": "Replay denial, delete and restore with stock dart on native Linux and add retention."
     },
     {
       "id": "FMT.TERRAFORM.HOSTED",
@@ -18945,11 +18957,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted LuaRocks repositories (internal/server/luarocks.go, internal/store/luarocks.go, internal/luarock, ADR 0088). The repository serves a manifest generated from published versions (manifest and manifest-5.x, listing only versions whose rockspec and source rock are both consumable) and rockspec and source rock files through the shared resolution path. The stock upload API (/luarocks/{repo}/api/1/{key}/...: tool_version, status, check_rockspec, upload, upload_rock) takes the API key in the path as luarocks sends it, requires a writer and repository write authorization, reads rockspec identity with a literal-only lexer that never evaluates Lua, binds each source rock to its stored rockspec bytes, and commits staged and synced bytes through the mutation journal.",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET /luarocks/{repo}/manifest[-5.x]; GET /luarocks/{repo}/{file}.rockspec|.src.rock; /luarocks/{repo}/api/1/{key}/{status|check_rockspec|upload|upload_rock/{id}}; GET /luarocks/{repo}/api/tool_version; POST /api/v1/repositories format luarocks mode hosted; shared decision and artifact lifecycle APIs",
+        "cli": "luarocks upload --server --api-key, luarocks install --server, luarocks search --server, lua",
+        "ui": "Repositories > Create repository (LuaRocks, hosted), Packages view filtered to LuaRocks, client configuration snippet"
       },
       "core": true,
       "dependencies": [
@@ -18961,7 +18973,9 @@
       "clients": [
         "luarocks"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "luarocks": "LuaRocks 3.13.0 with Lua 5.5.1"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -18977,11 +18991,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement luarocks hosted and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "fd5934ac3ca2a339fa325fe780ef9f38c4d30562",
+      "evidence": [
+        "evidence/2026-12-04/luarocks-fd5934a-stock-luarocks-local.json"
+      ],
+      "limits": "Stock LuaRocks 3.13.0 with Lua 5.5.1 on macOS ARM64 with PostgreSQL 16 at fd5934a: luarocks upload published rockspecs and the source rocks the client packed, luarocks install resolved a dependency from the generated manifest and Lua ran it, identical bytes were idempotent, changed or repacked bytes were refused and rockspecs with computed identity or source rocks with tampered or mismatched rockspecs never committed (422). Binary rocks, signatures, native Linux, daemon restart and interrupted upload remain.",
+      "next_action": "Replay with Ubuntu's luarocks on native Linux in CI, then binary rocks, daemon restart and interrupted upload."
     },
     {
       "id": "FMT.LUAROCKS.PROXY",
@@ -19197,11 +19213,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted LuaRocks repositories (internal/server/luarocks.go, internal/store/luarocks.go, internal/luarock, ADR 0088). The repository serves a manifest generated from published versions (manifest and manifest-5.x, listing only versions whose rockspec and source rock are both consumable) and rockspec and source rock files through the shared resolution path. The stock upload API (/luarocks/{repo}/api/1/{key}/...: tool_version, status, check_rockspec, upload, upload_rock) takes the API key in the path as luarocks sends it, requires a writer and repository write authorization, reads rockspec identity with a literal-only lexer that never evaluates Lua, binds each source rock to its stored rockspec bytes, and commits staged and synced bytes through the mutation journal.",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET /luarocks/{repo}/manifest[-5.x]; GET /luarocks/{repo}/{file}.rockspec|.src.rock; /luarocks/{repo}/api/1/{key}/{status|check_rockspec|upload|upload_rock/{id}}; GET /luarocks/{repo}/api/tool_version; POST /api/v1/repositories format luarocks mode hosted; shared decision and artifact lifecycle APIs",
+        "cli": "luarocks upload --server --api-key, luarocks install --server, luarocks search --server, lua",
+        "ui": "Repositories > Create repository (LuaRocks, hosted), Packages view filtered to LuaRocks, client configuration snippet"
       },
       "core": true,
       "dependencies": [
@@ -19213,7 +19229,9 @@
       "clients": [
         "luarocks"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "luarocks": "LuaRocks 3.13.0 with Lua 5.5.1"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -19229,11 +19247,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement luarocks search and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "fd5934ac3ca2a339fa325fe780ef9f38c4d30562",
+      "evidence": [
+        "evidence/2026-12-04/luarocks-fd5934a-stock-luarocks-local.json"
+      ],
+      "limits": "Stock LuaRocks 3.13.0 with Lua 5.5.1 on macOS ARM64 with PostgreSQL 16 at fd5934a: luarocks search with a reader credential listed both published versions of a package from the manifest. Search is manifest-based only (the manifest's policy filtering is covered by the lifecycle journey, not a search after denial); native Linux replay remains.",
+      "next_action": "Replay luarocks search on native Linux."
     },
     {
       "id": "FMT.LUAROCKS.AUTHORIZATION",
@@ -19260,11 +19280,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted LuaRocks repositories (internal/server/luarocks.go, internal/store/luarocks.go, internal/luarock, ADR 0088). The repository serves a manifest generated from published versions (manifest and manifest-5.x, listing only versions whose rockspec and source rock are both consumable) and rockspec and source rock files through the shared resolution path. The stock upload API (/luarocks/{repo}/api/1/{key}/...: tool_version, status, check_rockspec, upload, upload_rock) takes the API key in the path as luarocks sends it, requires a writer and repository write authorization, reads rockspec identity with a literal-only lexer that never evaluates Lua, binds each source rock to its stored rockspec bytes, and commits staged and synced bytes through the mutation journal.",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET /luarocks/{repo}/manifest[-5.x]; GET /luarocks/{repo}/{file}.rockspec|.src.rock; /luarocks/{repo}/api/1/{key}/{status|check_rockspec|upload|upload_rock/{id}}; GET /luarocks/{repo}/api/tool_version; POST /api/v1/repositories format luarocks mode hosted; shared decision and artifact lifecycle APIs",
+        "cli": "luarocks upload --server --api-key, luarocks install --server, luarocks search --server, lua",
+        "ui": "Repositories > Create repository (LuaRocks, hosted), Packages view filtered to LuaRocks, client configuration snippet"
       },
       "core": true,
       "dependencies": [
@@ -19276,7 +19296,9 @@
       "clients": [
         "luarocks"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "luarocks": "LuaRocks 3.13.0 with Lua 5.5.1"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -19292,11 +19314,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement luarocks authorization and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "fd5934ac3ca2a339fa325fe780ef9f38c4d30562",
+      "evidence": [
+        "evidence/2026-12-04/luarocks-fd5934a-stock-luarocks-local.json"
+      ],
+      "limits": "Stock LuaRocks 3.13.0 with Lua 5.5.1 on macOS ARM64 with PostgreSQL 16 at fd5934a: upload API keys in the request path, anonymous manifest 401, reader keys refused for status and check_rockspec (403) and reader uploads failed, malformed key 401, review hiding versions until both files were allowed and cross-tenant 404. Revoked-key and native Linux replay remain.",
+      "next_action": "Replay key, reader and review authorization with stock luarocks on native Linux and add revoked-key cases."
     },
     {
       "id": "FMT.LUAROCKS.LIFECYCLE",
@@ -19323,11 +19347,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted LuaRocks repositories (internal/server/luarocks.go, internal/store/luarocks.go, internal/luarock, ADR 0088). The repository serves a manifest generated from published versions (manifest and manifest-5.x, listing only versions whose rockspec and source rock are both consumable) and rockspec and source rock files through the shared resolution path. The stock upload API (/luarocks/{repo}/api/1/{key}/...: tool_version, status, check_rockspec, upload, upload_rock) takes the API key in the path as luarocks sends it, requires a writer and repository write authorization, reads rockspec identity with a literal-only lexer that never evaluates Lua, binds each source rock to its stored rockspec bytes, and commits staged and synced bytes through the mutation journal.",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET /luarocks/{repo}/manifest[-5.x]; GET /luarocks/{repo}/{file}.rockspec|.src.rock; /luarocks/{repo}/api/1/{key}/{status|check_rockspec|upload|upload_rock/{id}}; GET /luarocks/{repo}/api/tool_version; POST /api/v1/repositories format luarocks mode hosted; shared decision and artifact lifecycle APIs",
+        "cli": "luarocks upload --server --api-key, luarocks install --server, luarocks search --server, lua",
+        "ui": "Repositories > Create repository (LuaRocks, hosted), Packages view filtered to LuaRocks, client configuration snippet"
       },
       "core": true,
       "dependencies": [
@@ -19339,7 +19363,9 @@
       "clients": [
         "luarocks"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "luarocks": "LuaRocks 3.13.0 with Lua 5.5.1"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -19355,11 +19381,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement luarocks lifecycle and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "fd5934ac3ca2a339fa325fe780ef9f38c4d30562",
+      "evidence": [
+        "evidence/2026-12-04/luarocks-fd5934a-stock-luarocks-local.json"
+      ],
+      "limits": "Stock LuaRocks 3.13.0 with Lua 5.5.1 on macOS ARM64 with PostgreSQL 16 at fd5934a: denying a source rock removed its version from the manifest, made the file 403 and made install resolve the previous version; delete left no installable version and restore with allow made it installable again. Retention and native Linux replay remain.",
+      "next_action": "Replay denial, delete and restore with stock luarocks on native Linux and add retention."
     },
     {
       "id": "FMT.NIX.HOSTED",

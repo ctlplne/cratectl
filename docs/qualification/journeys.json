@@ -3418,15 +3418,19 @@
     {
       "id": "J.PUB.HOSTED",
       "capability": "FMT.PUB.HOSTED",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "fd5934ac3ca2a339fa325fe780ef9f38c4d30562",
+      "evidence": [
+        "evidence/2026-12-04/pub-fd5934a-stock-dart-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock Dart 3.14.2 on macOS ARM64 with PostgreSQL 16 at fd5934a: dart pub publish published two packages with two versions each, dart pub get resolved the dependency graph from this repository only, dart run printed the expected output, identical bytes were idempotent and changed bytes conflicted (409), and archives with links, escapes, invalid names, YAML aliases or a foreign publish_to never committed (422). Flutter, native Linux, daemon restart and interrupted publication remain.",
+      "next_action": "Replay with stock dart on native Linux in CI, add Flutter, then daemon restart and interrupted publication."
     },
     {
       "id": "J.PUB.PROXY",
@@ -3483,28 +3487,36 @@
     {
       "id": "J.PUB.AUTHORIZATION",
       "capability": "FMT.PUB.AUTHORIZATION",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "fd5934ac3ca2a339fa325fe780ef9f38c4d30562",
+      "evidence": [
+        "evidence/2026-12-04/pub-fd5934a-stock-dart-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock Dart 3.14.2 on macOS ARM64 with PostgreSQL 16 at fd5934a: Bearer tokens through dart pub token add, anonymous listing 401, reader upload URL and upload refused (403), review-gated versions hidden until allowed and cross-tenant 404 for an identical repository and package. Revoked-token and native Linux replay remain.",
+      "next_action": "Replay token, reader and review authorization with stock dart on native Linux and add revoked-token cases."
     },
     {
       "id": "J.PUB.LIFECYCLE",
       "capability": "FMT.PUB.LIFECYCLE",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "fd5934ac3ca2a339fa325fe780ef9f38c4d30562",
+      "evidence": [
+        "evidence/2026-12-04/pub-fd5934a-stock-dart-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock Dart 3.14.2 on macOS ARM64 with PostgreSQL 16 at fd5934a: denying a version removed it from the listing, made its archive 403 and made dart pub upgrade resolve the previous version; delete removed it and refused republication, and restore let dart pub upgrade return to it. Retention and native Linux replay remain.",
+      "next_action": "Replay denial, delete and restore with stock dart on native Linux and add retention."
     },
     {
       "id": "J.TERRAFORM.HOSTED",
@@ -4972,15 +4984,19 @@
     {
       "id": "J.LUAROCKS.HOSTED",
       "capability": "FMT.LUAROCKS.HOSTED",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "fd5934ac3ca2a339fa325fe780ef9f38c4d30562",
+      "evidence": [
+        "evidence/2026-12-04/luarocks-fd5934a-stock-luarocks-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock LuaRocks 3.13.0 with Lua 5.5.1 on macOS ARM64 with PostgreSQL 16 at fd5934a: luarocks upload published rockspecs and the source rocks the client packed, luarocks install resolved a dependency from the generated manifest and Lua ran it, identical bytes were idempotent, changed or repacked bytes were refused and rockspecs with computed identity or source rocks with tampered or mismatched rockspecs never committed (422). Binary rocks, signatures, native Linux, daemon restart and interrupted upload remain.",
+      "next_action": "Replay with Ubuntu's luarocks on native Linux in CI, then binary rocks, daemon restart and interrupted upload."
     },
     {
       "id": "J.LUAROCKS.PROXY",
@@ -5024,41 +5040,53 @@
     {
       "id": "J.LUAROCKS.SEARCH",
       "capability": "FMT.LUAROCKS.SEARCH",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "fd5934ac3ca2a339fa325fe780ef9f38c4d30562",
+      "evidence": [
+        "evidence/2026-12-04/luarocks-fd5934a-stock-luarocks-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock LuaRocks 3.13.0 with Lua 5.5.1 on macOS ARM64 with PostgreSQL 16 at fd5934a: luarocks search with a reader credential listed both published versions of a package from the manifest. Search is manifest-based only (the manifest's policy filtering is covered by the lifecycle journey, not a search after denial); native Linux replay remains.",
+      "next_action": "Replay luarocks search on native Linux."
     },
     {
       "id": "J.LUAROCKS.AUTHORIZATION",
       "capability": "FMT.LUAROCKS.AUTHORIZATION",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "fd5934ac3ca2a339fa325fe780ef9f38c4d30562",
+      "evidence": [
+        "evidence/2026-12-04/luarocks-fd5934a-stock-luarocks-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock LuaRocks 3.13.0 with Lua 5.5.1 on macOS ARM64 with PostgreSQL 16 at fd5934a: upload API keys in the request path, anonymous manifest 401, reader keys refused for status and check_rockspec (403) and reader uploads failed, malformed key 401, review hiding versions until both files were allowed and cross-tenant 404. Revoked-key and native Linux replay remain.",
+      "next_action": "Replay key, reader and review authorization with stock luarocks on native Linux and add revoked-key cases."
     },
     {
       "id": "J.LUAROCKS.LIFECYCLE",
       "capability": "FMT.LUAROCKS.LIFECYCLE",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "fd5934ac3ca2a339fa325fe780ef9f38c4d30562",
+      "evidence": [
+        "evidence/2026-12-04/luarocks-fd5934a-stock-luarocks-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock LuaRocks 3.13.0 with Lua 5.5.1 on macOS ARM64 with PostgreSQL 16 at fd5934a: denying a source rock removed its version from the manifest, made the file 403 and made install resolve the previous version; delete left no installable version and restore with allow made it installable again. Retention and native Linux replay remain.",
+      "next_action": "Replay denial, delete and restore with stock luarocks on native Linux and add retention."
     },
     {
       "id": "J.NIX.HOSTED",

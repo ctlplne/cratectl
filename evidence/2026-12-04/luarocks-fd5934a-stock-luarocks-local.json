@@ -1,0 +1,151 @@
+{
+  "candidate": "fd5934ac3ca2a339fa325fe780ef9f38c4d30562",
+  "observed_on": "2026-12-04",
+  "host": "Darwin arm64 (macOS 27.2)",
+  "result": "stock luarocks uploads, searches and installs rocks through a hosted cratectl LuaRocks repository, and stock Lua runs them, across upload API keys, literal-only rockspec inspection, source rock binding, review, denial, delete and restore and tenant isolation",
+  "runtime": {
+    "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; nonsuperuser, nonowner, NOBYPASSRLS runtime role",
+    "server": "in-process cratectl server on a project-owned loopback listener (HTTP loopback development profile)",
+    "clients": {
+      "luarocks": "LuaRocks 3.13.0 with Lua 5.5.1 (Homebrew)",
+      "curl": "system curl as the luarocks downloader"
+    },
+    "client_isolation": "HOME, the luarocks user configuration, the download cache (fresh per command) and the rock trees are private to the test; credentials are an API key per upload and Basic userinfo in the server URL",
+    "tests": [
+      "TestLuaRocksWithStockLuaRocksAcrossPolicyLifecycleAndTenants"
+    ]
+  },
+  "observed": [
+    "luarocks upload --temp-key published words 1.0-1 and 1.1-1 and greeter 1.0-1 (depending on words >= 1.0): each rockspec through check_rockspec and upload, then the source rock the client packed through upload_rock; stored bytes equal the client's files.",
+    "A reader's luarocks install greeter resolved greeter and words 1.1-1 from the generated manifest, stock Lua printed the expected greeting, and luarocks search listed both words versions.",
+    "The version probe answered without a key; an anonymous manifest returned 401; a reader's key was refused for check_rockspec and status (403) and a reader's upload failed; a malformed key returned 401.",
+    "Resending identical rockspec and source rock bytes succeeded; a repacked source rock with new bytes and a changed rockspec for a published version were refused.",
+    "Rockspecs with a concatenated, escaped, conditional, shadowed, repeated or parenthesized identity, without a revision or with an unterminated table were refused (422) and never stored.",
+    "Source rocks with a tampered rockspec, another version's rockspec, an unpublished rockspec or no zip structure were refused (422) and the published rock was unchanged.",
+    "Denying words 1.1-1's source rock removed that version from the manifest, made the file return 403 and made a fresh install resolve words 1.0-1; delete of words 1.0-1's source rock left no installable words, and restore with allow made 1.1-1 installable again.",
+    "Under required review a version was listed only after both its rockspec and source rock were allowed.",
+    "Another tenant's equal repository returned 404 for the rock and could not install it."
+  ],
+  "passes": [
+    {
+      "gate": "TestPubWith and TestLuaRocksWith, -count=2, clean candidate binaries",
+      "result": "pass: 4 test runs, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-8u859es4/integration.log",
+      "raw_sha256": "469446f675bfc69586c973cac7bca010913bbda5774838026af24889b006a647"
+    },
+    {
+      "gate": "TestPubWith and TestLuaRocksWith with the Go race detector",
+      "result": "pass: 2 tests",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-k9yxxy2d/integration.log",
+      "raw_sha256": "b06e9254e192efd06745c732e1aa8b8bd1e822b197bbb79805296cc0421940f8"
+    },
+    {
+      "gate": "full internal/store integration package (rerun)",
+      "result": "269 top-level passes, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-199_gwux/integration.log",
+      "raw_sha256": "b055521373c8c6597910708a75898149a13f9fad31d8724fc3b4c49867f80976"
+    },
+    {
+      "gate": "full internal/server integration package",
+      "result": "283 top-level passes; failures: TestGoModuleRequirementNativeReplacementAndExclusionDifferentials, TestGoModuleRequirementCollectionNativeSignedCompetingVersionsAndOffline, TestGoModuleCommonSetOfflineNativeGraphAndUncertainAcknowledgement, TestProxyContenderJoinsSlowLiveLeaseButSaturationRefusesQuickly; see failures; 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-_jd2jdlq/integration.log",
+      "raw_sha256": "dc2f57f008a1fad9152f8499767d824d27694204cc031a3290ebc4d3f1c04fc8"
+    },
+    {
+      "gate": "full console suite at the candidate",
+      "result": "pass: 170 checks, all 20 workflows",
+      "evidence": "evidence/2026-12-03/console-fa13d5dbc7.json"
+    },
+    {
+      "gate": "make lint (go vet, gofmt, architecture, console assets, OpenAPI, qualification contract and CI script tests) and make test",
+      "result": "pass",
+      "scope": "candidate tree with this evidence's ledger changes",
+      "raw_log": ".private/cratectl-fd5934a-lint-test.log",
+      "raw_sha256": "e8b5e60414c811f7c3c5c9648ca7d7a5bbabac232b53493ebd14af0116b35fbe"
+    },
+    {
+      "gate": "internal/luarock lexer, file name, source rock and manifest unit tests; internal/server LuaRocks key, version ID and tool version unit tests",
+      "result": "pass",
+      "scope": "candidate tree"
+    }
+  ],
+  "failures": [
+    {
+      "gate": "full internal/server integration package",
+      "result": "TestGoModuleRequirementNativeReplacementAndExclusionDifferentials, TestGoModuleRequirementCollectionNativeSignedCompetingVersionsAndOffline and TestGoModuleCommonSetOfflineNativeGraphAndUncertainAcknowledgement failed as on every macOS run; they are qualified only on native Linux"
+    },
+    {
+      "gate": "full internal/store integration package (first run)",
+      "result": "248 top-level passes then 21 failures: at 04:16:08 the PostgreSQL autovacuum launcher failed to open global/pg_filenode.map with Interrupted system call, the postmaster terminated every server process and reinitialized, and each later test failed to connect to the owned fixture cluster. This is the recurring macOS EINTR fixture failure, under host load above 75 from processes outside the workspace; the package was rerun unchanged at the same candidate",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-na28aa79/integration.log",
+      "raw_sha256": "e949be0e7abe2d136e087ffd7ef4cb274f5f6bc83433a905682f4bce38f16dcd",
+      "failed_run_retained": true
+    },
+    {
+      "gate": "full internal/server integration package",
+      "result": "TestProxyContenderJoinsSlowLiveLeaseButSaturationRefusesQuickly failed: with the tenant at its fetch limit, a request for another path was refused with ErrBusy after 8.94 s instead of within 6 s, without contacting the origin. The resolver bounded tenant saturation by 40 polls of a 50 ms sleep plus one acquisition transaction each, so under host load near 90 the transactions stretched the intended two-second refusal. This is a product latency defect independent of Pub and LuaRocks; it is repaired after this candidate by a wall-clock limit alongside the poll count",
+      "test": "TestProxyContenderJoinsSlowLiveLeaseButSaturationRefusesQuickly"
+    }
+  ],
+  "mutations": [
+    {
+      "change": "manifest lists a version with either file consumable instead of both",
+      "result": "killed: manifest after denial still listed the denied version",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-qyotb1ac/integration.log",
+      "raw_sha256": "e23608d387b49663578ded53bb323b837f69bb67b9ac01fbc3a8ce3137302d59"
+    },
+    {
+      "change": "upload API admits any authenticated key (role and write authorization removed)",
+      "result": "killed: a reader's key received 200 from the status call",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-_jykmkns/integration.log",
+      "raw_sha256": "1a651afb7db39f19fc47a45131e6f5d46308110ad3a7f418a9cd448192f77cd1"
+    },
+    {
+      "change": "source rock inspection skips the rockspec byte comparison",
+      "result": "killed: a source rock with a tampered rockspec was not refused with 422",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-xbi4uzpc/integration.log",
+      "raw_sha256": "21a0cfdb87867ec7e9cd74b5e45fb2f32d22774d39e61c9c544dbaef74ab3c83"
+    },
+    {
+      "change": "rock listing omits the current denial filter",
+      "result": "killed: manifest after denial still listed the denied version",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-ql5ki12i/integration.log",
+      "raw_sha256": "94df6d46e763c1ba02072c2c0413b940741434011ce7f22513bdcebe4a315c42"
+    }
+  ],
+  "ineffective_mutation_retained": [
+    {
+      "change": "upload API skips only the writer-role check",
+      "result": "survived: repository write authorization and the writer-only publication view independently refuse readers; equivalent",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-qaib5u6n/integration.log",
+      "raw_sha256": "f32cab573935300835153d9a1c9a543725c02aebfd458d2005156f5d4d2f53d9"
+    },
+    {
+      "change": "upload API admits any authenticated key, before the test called status with a reader key",
+      "result": "survived; the test was strengthened and the mutation then killed (above)",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-ybqii8_d/integration.log",
+      "raw_sha256": "99e602bcfc3ed374a96f775015d84b883dc31b288e5602c7ab917d26225b2eee"
+    },
+    {
+      "change": "first variant of the source rock mutation",
+      "result": "did not compile, so it proved nothing; replaced",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-qs43t4l7/integration.log",
+      "raw_sha256": "38074446718c0044450b69e19ff6389270db664d79993d4c68b60d26b2afbb72"
+    },
+    {
+      "change": "first run of the listing denial mutation",
+      "result": "ran on a tree still holding the uncompiled variant, so it proved nothing; rerun above",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-z5sbr0p1/integration.log",
+      "raw_sha256": "38074446718c0044450b69e19ff6389270db664d79993d4c68b60d26b2afbb72"
+    }
+  ],
+  "mutation_scope": "Mutations ran against development builds of the source committed as the candidate.",
+  "ci_selection": "Runs in make integration; the Linux bootstrap installs Ubuntu's luarocks with its Lua, and the test takes the Lua version and interpreter from the luarocks configuration and fails rather than skips without them.",
+  "limits": [
+    "Local macOS ARM64 with LuaRocks 3.13.0 and Lua 5.5.1 only; Ubuntu's LuaRocks and Lua on native Linux remain.",
+    "Hosted mode only: proxies, groups and replication are not implemented.",
+    "Only rockspecs and source rocks; binary and all-arch rocks and signature upload are not supported.",
+    "The upload API key travels in the request path as the stock protocol requires.",
+    "In-process server; no daemon restart or interrupted upload case; no LuaRocks console workflow."
+  ]
+}
