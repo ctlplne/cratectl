@@ -2503,15 +2503,20 @@
     {
       "id": "J.HELM-HTTP.GROUP",
       "capability": "FMT.HELM-HTTP.GROUP",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "cc645358764736d3992f7b3c5e56e4c16dfffbfa",
+      "evidence": [
+        "evidence/2026-12-03/helm-http-group-cc64535-stock-helm-local.json",
+        "evidence/2026-12-03/console-c0dc6057c4.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock Helm v4.2.2 against a real cratectld on macOS ARM64 with PostgreSQL 16 at cc64535: ordered hosted members, first-holder name ownership, explicit namespace owners, sha256-pinned locators, owner denial without fall-through, read-only refusal, per-member access and dependency resolution through the group. Proxy members, Linux replay and replication remain.",
+      "next_action": "Replay the stock Helm group journey on both native Linux architectures."
     },
     {
       "id": "J.HELM-HTTP.REPLICATION",

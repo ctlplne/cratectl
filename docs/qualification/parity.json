@@ -7247,11 +7247,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Helm HTTP group at /helm/GROUP/: index.yaml merges ordered hosted members; each chart name belongs to its namespace owner or first holding member; entries point to sha256/DIGEST/NAME-VERSION.tgz served only while the owner holds that digest under current policy (internal/store/helm_group.go, internal/server/helm.go, ADR 0080 item 7).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET /helm/{group}/index.yaml; GET /helm/{group}/sha256/{digest}/{name}-{version}.tgz; POST /api/v1/repositories format helm-http mode group",
+        "cli": "helm repo add/update, helm search repo, helm pull, helm dependency update",
+        "ui": "Repositories > Create repository (Helm charts (HTTP), group), read-only client configuration"
       },
       "core": true,
       "dependencies": [
@@ -7263,7 +7263,10 @@
       "clients": [
         "helm"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "helm": "v4.2.2+gb05881c",
+        "curl": "8.7.1"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -7279,11 +7282,14 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement helm-http group and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "cc645358764736d3992f7b3c5e56e4c16dfffbfa",
+      "evidence": [
+        "evidence/2026-12-03/helm-http-group-cc64535-stock-helm-local.json",
+        "evidence/2026-12-03/console-c0dc6057c4.json"
+      ],
+      "limits": "Stock Helm v4.2.2 against a real cratectld on macOS ARM64 with PostgreSQL 16 at cc64535: ordered hosted members, first-holder name ownership, explicit namespace owners, sha256-pinned locators, owner denial without fall-through, read-only refusal, per-member access and dependency resolution through the group. Proxy members, Linux replay and replication remain.",
+      "next_action": "Replay the stock Helm group journey on both native Linux architectures and admit proxy members once Helm proxies are qualified."
     },
     {
       "id": "FMT.HELM-HTTP.REPLICATION",

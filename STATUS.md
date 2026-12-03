@@ -334,6 +334,17 @@ workflows at 8e55be9 after DEFECT.0201 widened the retention wait. CI now admits
 schema 20 and upgrades from every baseline 2–19 (ec4bc15). `main` is pushed.
 [Helm HTTP checkpoint](evidence/2026-12-03/helm-http-b05a7b3-stock-helm-local.json)
 
+`cc64535` adds Helm HTTP groups over ordered hosted members (FMT.HELM-HTTP.GROUP
+implementing). Each chart name belongs to its namespace owner or first holding
+member, and group locators pin the owner's digest. Stock Helm pulled exact
+bytes and resolved a dependency through the group. A denied owner release did
+not fall through, and a restricted member stayed hidden until granted. Two
+mutations each failed the test. The test passed twice, and passed again under
+the race detector. Store integration passed (266). The server package passed
+272, with only the three Linux-only failures. The Helm console journey passed.
+The full console suite failed one source-configuration step (DEFECT.0202).
+[Helm HTTP group checkpoint](evidence/2026-12-03/helm-http-group-cc64535-stock-helm-local.json)
+
 ## Latest whole accepted source
 
 `fc54a58` passed all 35 original jobs across ten workflows. The unchanged

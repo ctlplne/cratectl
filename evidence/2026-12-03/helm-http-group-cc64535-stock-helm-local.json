@@ -1,0 +1,86 @@
+{
+  "candidate": "cc645358764736d3992f7b3c5e56e4c16dfffbfa",
+  "observed_on": "2026-12-03",
+  "host": "Darwin arm64",
+  "result": "stock Helm consumes ordered Helm HTTP groups over hosted members served by a real cratectld process, with first-holder name ownership, explicit namespace owners, digest-pinned locators, owner denial, read-only enforcement and per-member access",
+  "runtime": {
+    "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; nonsuperuser, nonowner, NOBYPASSRLS runtime role",
+    "daemon": "candidate cratectld serve --dev-loopback-http on 127.0.0.1:38443",
+    "clients": {
+      "helm": "v4.2.2+gb05881c (Homebrew, macOS arm64)",
+      "curl": "8.7.1 (macOS)",
+      "cratectl": "candidate CLI for repository, grant, decision and lifecycle requests"
+    },
+    "test": "TestHelmHTTPRepositoryAndGroupsWithStockHelmAcrossPolicyLifecycleAndTenants"
+  },
+  "observed": [
+    "Every group index entry pointed to sha256/DIGEST/NAME-VERSION.tgz with the owning member's digest.",
+    "The first member holding web owned every web version; a lower member's web release was never listed; a chart only the second member held (cache) was listed from it.",
+    "helm pull through the group returned byte-identical archives; an umbrella chart depending on the group resolved the owning member's release and helm template rendered it.",
+    "Reordering members moved ownership; an explicit namespace owner overrode member order.",
+    "PUT to the group returned 405; a pinned locator naming a lower member's bytes for an owned name was refused.",
+    "A denied owner release kept the name owned: the lower member's version was not substituted and the denied release did not download through the group.",
+    "A restricted member stayed hidden through the group until the reader received a grant on it.",
+    "The hosted-repository journey (review, denial, delete/restore, interrupted and concurrent upload, restart, tenant collision, revocation) passed in the same test."
+  ],
+  "passes": [
+    {
+      "gate": "stock Helm process test, -count=2, clean candidate binaries",
+      "result": "pass: 2 runs, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-5kqlyh2u/integration.log",
+      "raw_sha256": "c5737cd72d51f40d2061df0a2bcecfefdf78031f91cae2bc56f4866738458373"
+    },
+    {
+      "gate": "stock Helm process test with the Go race detector (test process)",
+      "result": "pass",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-ucfj6ke8/integration.log",
+      "raw_sha256": "e6aa81f27800a6f738bdb6c2dfc83ecd3d2cb7a1586dcf7dfbd9788b801dd6f8"
+    },
+    {
+      "gate": "full internal/store integration package",
+      "result": "pass: 266 top-level passes, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-5i4l6wzo/integration.log",
+      "raw_sha256": "6d7a9cf1e56c4e1f91649a16f1db12b0b130b83290e2160f4c753c3d122b6d53"
+    },
+    {
+      "gate": "full internal/server integration package",
+      "result": "272 top-level passes; only the three Go module tests that require native Linux failed; 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-ww1te31s/integration.log",
+      "raw_sha256": "f584d1eaa651ca1a377cf428e42afed4d9bcb89edb8bb7937875e758cc41cae4"
+    },
+    {
+      "gate": "Helm console workflow (Chromium, real PostgreSQL), clean binaries",
+      "result": "pass: 9 assertions, 1 browser workflow",
+      "evidence": "evidence/2026-12-03/console-c0dc6057c4.json"
+    }
+  ],
+  "failures": [
+    {
+      "gate": "full console suite at the candidate",
+      "result": "20 of 22 browser workflows reported (19 passed, 1 failed): the source-configuration journey lost an advanced JSON edit when its details element closed (DEFECT.0202). The Helm journey passed in the separate run above.",
+      "evidence": "evidence/2026-12-03/console-ce62865f14.json"
+    }
+  ],
+  "mutations": [
+    {
+      "change": "group ownership ignores the first holding member",
+      "result": "killed: lower member's version listed",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-6q4t8yhe/integration.log",
+      "raw_sha256": "6aedec1b8f7c17b0e0a85f3de135605dee015b626dbd68d239089b74e05efcd8",
+      "note": "recorded against the uncommitted group implementation before cc64535"
+    },
+    {
+      "change": "group archive read ignores the pinned digest",
+      "result": "killed: lower member's bytes served",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-cektdw8i/integration.log",
+      "raw_sha256": "48490280afb7f80eb51c2607f9d99100de0255b60f4dd729421b3b17c8d3c3b2",
+      "note": "recorded against the uncommitted group implementation before cc64535"
+    }
+  ],
+  "ci_selection": "Runs in make integration. The Linux CI run for the earlier hosted candidate failed this test only because Helm 3 exits zero after a 401 repo update; the assertion fix follows this candidate.",
+  "limits": [
+    "Local macOS ARM64 only; Linux replay remains.",
+    "Group members are hosted only; proxy members and replication are not implemented.",
+    "No provenance files, ChartMuseum API or helm push plugin."
+  ]
+}
