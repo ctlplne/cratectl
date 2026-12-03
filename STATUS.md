@@ -370,6 +370,20 @@ failed closed. Four mutations each failed the test. The test passed with
 replay remain.
 [Swift checkpoint](evidence/2026-12-03/swift-f13d489-stock-swiftpm-local.json)
 
+`623190c` adds hosted RubyGems sources (FMT.RUBYGEMS hosted, search,
+authorization and lifecycle implementing; ADR 0083). Stock gem 3.0.3 pushed
+two versions of a gem and its dependency. Through the dependency API and
+generated Marshal gemspecs, it installed, ran and searched them. Stock Bundler
+1.17.2 installed and ran them through the compact index. Reader push, changed
+bytes, linked members, unexpected YAML object tags and unsafe names were
+refused. Denial, gem yank with restore, review and another tenant failed
+closed. Four mutations each failed the test. The test passed with `-count=2`
+and the race detector. Store integration passed 267. Server passed 275, with
+only the three Linux-only failures. The full console suite passed 169 checks.
+`make lint` now refuses unformatted Go source. Current RubyGems and Bundler on
+Linux, proxy, group and replication remain.
+[RubyGems checkpoint](evidence/2026-12-04/rubygems-623190c-stock-gem-bundler-local.json)
+
 ## Latest whole accepted source
 
 `fc54a58` passed all 35 original jobs across ten workflows. The unchanged

@@ -8656,11 +8656,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted RubyGems source at /rubygems/REPOSITORY/ (internal/server/rubygems.go): compact index, dependency API, specs indexes, generated Marshal gemspecs, archives, gem push and gem yank; bounded inert .gem inspection and a write-only Marshal encoder (internal/rubygem); gems share the store resolution path for review, denial, lifecycle and grants (internal/store/rubygems.go, ADR 0083).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET /rubygems/{repo}/versions|names|info/{name}|api/v1/dependencies[.json]|specs.4.8.gz|latest_specs.4.8.gz|prerelease_specs.4.8.gz|quick/Marshal.4.8/{full}.gemspec.rz|gems/{full}.gem; POST /rubygems/{repo}/api/v1/gems; DELETE /rubygems/{repo}/api/v1/gems/yank; POST /api/v1/repositories format rubygems mode hosted",
+        "cli": "gem build/push/install/search/yank, bundle config/install/exec",
+        "ui": "Repositories > Create repository (Ruby gems, hosted), Packages view, client configuration snippet"
       },
       "core": true,
       "dependencies": [
@@ -8673,7 +8673,10 @@
         "gem",
         "bundler"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "gem": "RubyGems 3.0.3.1",
+        "bundler": "Bundler 1.17.2"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -8689,11 +8692,14 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement rubygems hosted and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "623190cc696e29e77b4112fb5506316584caf835",
+      "evidence": [
+        "evidence/2026-12-04/rubygems-623190c-stock-gem-bundler-local.json",
+        "evidence/2026-12-03/console-09f32ac526.json"
+      ],
+      "limits": "Stock RubyGems 3.0.3 and Bundler 1.17.2 on macOS ARM64 with PostgreSQL 16 at 623190c: gem build/push of two versions of a gem and its dependency, identical-bytes idempotency, changed-bytes refusal, inert bounded inspection refusing links, object tags and unsafe names; gem install through the dependency API and generated Marshal gemspecs and Bundler through the compact index both installed and ran the dependency graph. Current RubyGems/Bundler on Linux, daemon restart and interrupted push remain.",
+      "next_action": "Replay the stock gem/Bundler journey with current clients on native Linux and add daemon restart and interrupted-push cases."
     },
     {
       "id": "FMT.RUBYGEMS.PROXY",
@@ -8944,11 +8950,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted RubyGems source at /rubygems/REPOSITORY/ (internal/server/rubygems.go): compact index, dependency API, specs indexes, generated Marshal gemspecs, archives, gem push and gem yank; bounded inert .gem inspection and a write-only Marshal encoder (internal/rubygem); gems share the store resolution path for review, denial, lifecycle and grants (internal/store/rubygems.go, ADR 0083).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET /rubygems/{repo}/versions|names|info/{name}|api/v1/dependencies[.json]|specs.4.8.gz|latest_specs.4.8.gz|prerelease_specs.4.8.gz|quick/Marshal.4.8/{full}.gemspec.rz|gems/{full}.gem; POST /rubygems/{repo}/api/v1/gems; DELETE /rubygems/{repo}/api/v1/gems/yank; POST /api/v1/repositories format rubygems mode hosted",
+        "cli": "gem build/push/install/search/yank, bundle config/install/exec",
+        "ui": "Repositories > Create repository (Ruby gems, hosted), Packages view, client configuration snippet"
       },
       "core": true,
       "dependencies": [
@@ -8961,7 +8967,10 @@
         "gem",
         "bundler"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "gem": "RubyGems 3.0.3.1",
+        "bundler": "Bundler 1.17.2"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -8977,11 +8986,14 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement rubygems search and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "623190cc696e29e77b4112fb5506316584caf835",
+      "evidence": [
+        "evidence/2026-12-04/rubygems-623190c-stock-gem-bundler-local.json",
+        "evidence/2026-12-03/console-09f32ac526.json"
+      ],
+      "limits": "Stock RubyGems 3.0.3 and Bundler 1.17.2 on macOS ARM64 with PostgreSQL 16 at 623190c: gem search -r over the specs indexes, compact index versions/names/info and the dependency API, each filtered by review, current denial and lifecycle. Linux replay with current clients remains.",
+      "next_action": "Replay gem search and the compact index with current clients on native Linux."
     },
     {
       "id": "FMT.RUBYGEMS.AUTHORIZATION",
@@ -9016,11 +9028,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted RubyGems source at /rubygems/REPOSITORY/ (internal/server/rubygems.go): compact index, dependency API, specs indexes, generated Marshal gemspecs, archives, gem push and gem yank; bounded inert .gem inspection and a write-only Marshal encoder (internal/rubygem); gems share the store resolution path for review, denial, lifecycle and grants (internal/store/rubygems.go, ADR 0083).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET /rubygems/{repo}/versions|names|info/{name}|api/v1/dependencies[.json]|specs.4.8.gz|latest_specs.4.8.gz|prerelease_specs.4.8.gz|quick/Marshal.4.8/{full}.gemspec.rz|gems/{full}.gem; POST /rubygems/{repo}/api/v1/gems; DELETE /rubygems/{repo}/api/v1/gems/yank; POST /api/v1/repositories format rubygems mode hosted",
+        "cli": "gem build/push/install/search/yank, bundle config/install/exec",
+        "ui": "Repositories > Create repository (Ruby gems, hosted), Packages view, client configuration snippet"
       },
       "core": true,
       "dependencies": [
@@ -9033,7 +9045,10 @@
         "gem",
         "bundler"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "gem": "RubyGems 3.0.3.1",
+        "bundler": "Bundler 1.17.2"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -9049,11 +9064,14 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement rubygems authorization and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "623190cc696e29e77b4112fb5506316584caf835",
+      "evidence": [
+        "evidence/2026-12-04/rubygems-623190c-stock-gem-bundler-local.json",
+        "evidence/2026-12-03/console-09f32ac526.json"
+      ],
+      "limits": "Stock RubyGems 3.0.3 and Bundler 1.17.2 on macOS ARM64 with PostgreSQL 16 at 623190c: raw API-key push with ~/.gem/credentials, Basic reads from the source URL and Bundler configuration, reader push and yank refused, review-gated reads and cross-tenant 404 for identical names. Token revocation for RubyGems and Linux replay remain.",
+      "next_action": "Add RubyGems token revocation and replay on native Linux."
     },
     {
       "id": "FMT.RUBYGEMS.LIFECYCLE",
@@ -9088,11 +9106,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted RubyGems source at /rubygems/REPOSITORY/ (internal/server/rubygems.go): compact index, dependency API, specs indexes, generated Marshal gemspecs, archives, gem push and gem yank; bounded inert .gem inspection and a write-only Marshal encoder (internal/rubygem); gems share the store resolution path for review, denial, lifecycle and grants (internal/store/rubygems.go, ADR 0083).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET /rubygems/{repo}/versions|names|info/{name}|api/v1/dependencies[.json]|specs.4.8.gz|latest_specs.4.8.gz|prerelease_specs.4.8.gz|quick/Marshal.4.8/{full}.gemspec.rz|gems/{full}.gem; POST /rubygems/{repo}/api/v1/gems; DELETE /rubygems/{repo}/api/v1/gems/yank; POST /api/v1/repositories format rubygems mode hosted",
+        "cli": "gem build/push/install/search/yank, bundle config/install/exec",
+        "ui": "Repositories > Create repository (Ruby gems, hosted), Packages view, client configuration snippet"
       },
       "core": true,
       "dependencies": [
@@ -9105,7 +9123,10 @@
         "gem",
         "bundler"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "gem": "RubyGems 3.0.3.1",
+        "bundler": "Bundler 1.17.2"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -9121,11 +9142,14 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement rubygems lifecycle and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "623190cc696e29e77b4112fb5506316584caf835",
+      "evidence": [
+        "evidence/2026-12-04/rubygems-623190c-stock-gem-bundler-local.json",
+        "evidence/2026-12-03/console-09f32ac526.json"
+      ],
+      "limits": "Stock RubyGems 3.0.3 and Bundler 1.17.2 on macOS ARM64 with PostgreSQL 16 at 623190c: stock gem yank removes a version from every index and download and refuses republication; lifecycle restore returns the exact bytes; deny and allow act on the exact digest. Retention and Linux replay remain.",
+      "next_action": "Add RubyGems retention coverage and replay on native Linux."
     },
     {
       "id": "FMT.CONDA.HOSTED",

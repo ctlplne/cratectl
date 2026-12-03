@@ -2803,15 +2803,20 @@
     {
       "id": "J.RUBYGEMS.HOSTED",
       "capability": "FMT.RUBYGEMS.HOSTED",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "623190cc696e29e77b4112fb5506316584caf835",
+      "evidence": [
+        "evidence/2026-12-04/rubygems-623190c-stock-gem-bundler-local.json",
+        "evidence/2026-12-03/console-09f32ac526.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock RubyGems 3.0.3 and Bundler 1.17.2 on macOS ARM64 with PostgreSQL 16 at 623190c: gem build/push of two versions of a gem and its dependency, identical-bytes idempotency, changed-bytes refusal, inert bounded inspection refusing links, object tags and unsafe names; gem install through the dependency API and generated Marshal gemspecs and Bundler through the compact index both installed and ran the dependency graph. Current RubyGems/Bundler on Linux, daemon restart and interrupted push remain.",
+      "next_action": "Replay the stock gem/Bundler journey with current clients on native Linux and add daemon restart and interrupted-push cases."
     },
     {
       "id": "J.RUBYGEMS.PROXY",
@@ -2855,41 +2860,56 @@
     {
       "id": "J.RUBYGEMS.SEARCH",
       "capability": "FMT.RUBYGEMS.SEARCH",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "623190cc696e29e77b4112fb5506316584caf835",
+      "evidence": [
+        "evidence/2026-12-04/rubygems-623190c-stock-gem-bundler-local.json",
+        "evidence/2026-12-03/console-09f32ac526.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock RubyGems 3.0.3 and Bundler 1.17.2 on macOS ARM64 with PostgreSQL 16 at 623190c: gem search -r over the specs indexes, compact index versions/names/info and the dependency API, each filtered by review, current denial and lifecycle. Linux replay with current clients remains.",
+      "next_action": "Replay gem search and the compact index with current clients on native Linux."
     },
     {
       "id": "J.RUBYGEMS.AUTHORIZATION",
       "capability": "FMT.RUBYGEMS.AUTHORIZATION",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "623190cc696e29e77b4112fb5506316584caf835",
+      "evidence": [
+        "evidence/2026-12-04/rubygems-623190c-stock-gem-bundler-local.json",
+        "evidence/2026-12-03/console-09f32ac526.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock RubyGems 3.0.3 and Bundler 1.17.2 on macOS ARM64 with PostgreSQL 16 at 623190c: raw API-key push with ~/.gem/credentials, Basic reads from the source URL and Bundler configuration, reader push and yank refused, review-gated reads and cross-tenant 404 for identical names. Token revocation for RubyGems and Linux replay remain.",
+      "next_action": "Add RubyGems token revocation and replay on native Linux."
     },
     {
       "id": "J.RUBYGEMS.LIFECYCLE",
       "capability": "FMT.RUBYGEMS.LIFECYCLE",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "623190cc696e29e77b4112fb5506316584caf835",
+      "evidence": [
+        "evidence/2026-12-04/rubygems-623190c-stock-gem-bundler-local.json",
+        "evidence/2026-12-03/console-09f32ac526.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock RubyGems 3.0.3 and Bundler 1.17.2 on macOS ARM64 with PostgreSQL 16 at 623190c: stock gem yank removes a version from every index and download and refuses republication; lifecycle restore returns the exact bytes; deny and allow act on the exact digest. Retention and Linux replay remain.",
+      "next_action": "Add RubyGems retention coverage and replay on native Linux."
     },
     {
       "id": "J.CONDA.HOSTED",

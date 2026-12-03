@@ -1,0 +1,59 @@
+{
+  "candidate": "623190cc696e29e77b4112fb5506316584caf835",
+  "observed_on": "2026-12-04",
+  "host": "Darwin arm64 (macOS 27.2)",
+  "result": "stock gem and Bundler publish to, search, resolve and install from a hosted cratectl RubyGems source across review, denial, yank and restore, authorization and tenant isolation",
+  "runtime": {
+    "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; nonsuperuser, nonowner, NOBYPASSRLS runtime role",
+    "server": "in-process cratectl server on a project-owned loopback listener (port 38443, HTTP loopback development profile)",
+    "clients": {"gem": "RubyGems 3.0.3.1", "bundler": "Bundler 1.17.2", "ruby": "ruby 2.6.10p210 (macOS system Ruby, arm64)"},
+    "test": "TestRubyGemsWithStockGemAndBundlerAcrossPolicyLifecycleAndTenants"
+  },
+  "observed": [
+    "gem build produced words 1.0.0 and 1.1.0 and greeter 1.0.0 and 1.1.0 (runtime dependency words ~> 1.0, development dependency rake); gem push registered all four and accepted identical bytes again.",
+    "info/greeter listed both versions with the archive sha256 as checksum and only the runtime dependency; versions and names listed both gems; the archive downloaded byte-identically.",
+    "gem install greeter (remote only) resolved and installed greeter 1.1.0 and words 1.1.0 through the dependency API, specs indexes and generated Marshal gemspecs, without the development dependency; ruby printed the dependency output.",
+    "gem search -r found greeter (1.1.0) and not words.",
+    "Bundler 1.17.2 resolved the Gemfile through the compact index with credentials from bundle config, installed greeter 1.1.0 and words 1.1.0, wrote Gemfile.lock with the source and no credential, and bundle exec printed the dependency output.",
+    "A reader token could not push; different bytes for a published version were refused; archives with a linked data member, an unexpected YAML object tag or an unsafe name were refused with 422 at unpublished versions.",
+    "A current denial removed greeter 1.1.0 from info, versions, the gemspec and download (403); gem install then installed greeter 1.0.0; allowing restored it.",
+    "A reader's gem yank was refused; the writer's gem yank deleted greeter 1.1.0 from indexes and download and refused republication; the lifecycle restore returned the exact bytes.",
+    "Under required review a pushed gem was absent from info and downloads until its exact digest was allowed.",
+    "Another tenant's credential saw no gem of the same name and received 404 for the archive."
+  ],
+  "passes": [
+    {"gate": "stock gem/Bundler test, -count=2, clean candidate binaries", "result": "pass: 2 test runs, 0 failures, 0 skips",
+     "raw_log": ".private/cratectl-conda-group-proxy-pg-g8btorjl/integration.log", "raw_sha256": "bb9505d0cea46259ae9945ffd57c0cb97a0a9285858c286ac3b7ffbe8e80154c"},
+    {"gate": "stock gem/Bundler test with the Go race detector", "result": "pass: 1 test",
+     "raw_log": ".private/cratectl-conda-group-proxy-pg-12vw01pq/integration.log", "raw_sha256": "fbb02ea105e098348438f5c669bd7841068eb82009faa615457fb16fede40d62"},
+    {"gate": "full internal/store integration package", "result": "pass: 267 top-level passes, 0 failures, 0 skips",
+     "raw_log": ".private/cratectl-conda-group-proxy-pg-wfp_3l8a/integration.log", "raw_sha256": "aaf5891d0b632fdb8f80e3727c53ab37203293afbec5024e58773127405d7014"},
+    {"gate": "full internal/server integration package", "result": "275 top-level passes; only the three Go module tests that require native Linux failed; 0 skips",
+     "raw_log": ".private/cratectl-conda-group-proxy-pg-144qj88t/integration.log", "raw_sha256": "adb9b004d578c92aaecdeb6760743dae87946679b4d367db038407057a8d06cd"},
+    {"gate": "full console suite at the candidate", "result": "pass: 169 checks, all workflows",
+     "evidence": "evidence/2026-12-03/console-09f32ac526.json"},
+    {"gate": "internal/rubygem unit tests: gemspec Marshal byte-identical to stock RubyGems output apart from one object link, compact info lines, refusals, version order", "result": "pass", "scope": "candidate tree"},
+    {"gate": "make lint (now including gofmt), make test, make console with check_console_assets, CI script tests", "result": "pass", "scope": "candidate tree"}
+  ],
+  "failures": [
+    {"gate": "full internal/server integration package", "result": "TestGoModuleRequirementNativeReplacementAndExclusionDifferentials, TestGoModuleRequirementCollectionNativeSignedCompetingVersionsAndOffline and TestGoModuleCommonSetOfflineNativeGraphAndUncertainAcknowledgement failed as on every macOS run; they are qualified only on native Linux"}
+  ],
+  "mutations": [
+    {"change": "index query omits the current denial filter", "result": "killed: denied version listed",
+     "raw_log": ".private/cratectl-conda-group-proxy-pg-ya3ug764/integration.log", "raw_sha256": "9c7db925621fb37b2961a9f6475fcefa809126ec16211249d4647a9f143bb73d"},
+    {"change": "linked data members accepted", "result": "killed: linked archive registered as words 9.1.0",
+     "raw_log": ".private/cratectl-conda-group-proxy-pg-7ezai4vo/integration.log", "raw_sha256": "5263e37a343b775e03e9078b62992e60dfc8850e73a2a3e9ef03a9646ac2d0d6"},
+    {"change": "arbitrary YAML object tags accepted", "result": "killed: tagged specification registered as words 9.2.0",
+     "raw_log": ".private/cratectl-conda-group-proxy-pg-i29gdf4x/integration.log", "raw_sha256": "9ba31d13df9a661b5dfe9c7d0ef250254fc330dc6a2c2bc018eeee2f33108a05"},
+    {"change": "gem yank reports success without deleting", "result": "killed: yanked version listed",
+     "raw_log": ".private/cratectl-conda-group-proxy-pg-q_ao_w92/integration.log", "raw_sha256": "08a29e03509cda5f36a16cb8e2147116c37935cb04faf4cec4511f314dd69615"}
+  ],
+  "mutation_scope": "Mutations ran against development builds of the source committed as the candidate. An earlier pass of the same four mutations, whose unsafe archives reused a published coordinate, was replaced by these runs because two of its kills relied on the coordinate conflict.",
+  "ci_selection": "Runs in make integration when gem, bundle and ruby are on PATH. Linux CI for the candidate was queued at recording time.",
+  "limits": [
+    "Local macOS ARM64 with RubyGems 3.0.3 and Bundler 1.17.2 only; current RubyGems/Bundler on Linux remain.",
+    "Hosted mode only: proxy, group and replication are not implemented.",
+    "Gem signatures are stored, not verified; structured platform objects in specifications are refused.",
+    "In-process server; no separate daemon restart or interrupted-push case; no RubyGems-specific console workflow."
+  ]
+}
