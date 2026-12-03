@@ -1,0 +1,359 @@
+// SPDX-License-Identifier: BUSL-1.1
+package server
+
+import (
+	"bytes"
+	"context"
+	"encoding/json/v2"
+	"errors"
+	"io"
+	"mime"
+	"net/http"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"ctlplne.dev/cratectl/internal/blob"
+	crypt "ctlplne.dev/cratectl/internal/crypto"
+	"ctlplne.dev/cratectl/internal/luarock"
+	"ctlplne.dev/cratectl/internal/store"
+)
+
+const (
+	luaRocksAPIVersion    = "1"
+	luaRocksUploadTimeout = 10 * time.Minute
+	luaRocksFormParts     = 8
+)
+
+// luaRocksProtocolResponse marks a LuaRocks request, whose upload API reports
+// errors as {"errors":[message]}.
+type luaRocksProtocolResponse struct{ http.ResponseWriter }
+
+func (w luaRocksProtocolResponse) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+var luaRocksToolVersion = regexp.MustCompile(`^[0-9]{1,4}(?:\.[0-9]{1,4}){0,3}$`)
+
+// luaRocksAPIKey returns the credential in /luarocks/REPO/api/1/KEY/..., the
+// only place the stock upload client sends it.
+func luaRocksAPIKey(parts []string) (string, bool) {
+	if len(parts) != 3 || parts[0] != "luarocks" || !store.Name.MatchString(parts[1]) {
+		return "", false
+	}
+	rest, ok := strings.CutPrefix(parts[2], "api/"+luaRocksAPIVersion+"/")
+	key, _, found := strings.Cut(rest, "/")
+	if !ok || !found || key == "" {
+		return "", false
+	}
+	return key, true
+}
+
+// serveLuaRocksToolVersion answers the unauthenticated version probe the
+// upload client sends before any keyed call.
+func serveLuaRocksToolVersion(w http.ResponseWriter, r *http.Request) {
+	current := r.URL.Query().Get("current")
+	if !luaRocksToolVersion.MatchString(current) {
+		current = "3.0.0"
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"version": current, "force_update": false})
+}
+
+// luaRocks serves a hosted LuaRocks repository at /luarocks/REPOSITORY: the
+// Lua manifest, rockspecs and source rocks for luarocks install and search,
+// and the upload API used by luarocks upload.
+func (s *Server) luaRocks(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, p string) {
+	if repo.Mode != "hosted" {
+		respondErr(w, store.ErrNotFound)
+		return
+	}
+	if rest, ok := strings.CutPrefix(p, "api/"+luaRocksAPIVersion+"/"); ok {
+		_, method, _ := strings.Cut(rest, "/")
+		s.luaRocksAPI(w, r, i, repo, method)
+		return
+	}
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		w.Header().Set("Allow", "GET, HEAD")
+		fail(w, 405, "method_not_allowed", "Read the repository with GET; publish with luarocks upload.")
+		return
+	}
+	switch {
+	case p == "manifest" || strings.HasPrefix(p, "manifest-5.") && luaRocksToolVersion.MatchString(strings.TrimPrefix(p, "manifest-")):
+		s.luaRocksManifest(w, r, i, repo)
+	default:
+		if _, _, _, ok := luarock.ParseFileName(p); !ok {
+			respondErr(w, store.ErrNotFound)
+			return
+		}
+		resolved, err := s.resolve(r.Context(), i, repo, p, false)
+		if err == nil {
+			_, err = store.ValidateLuaRockArtifact(resolved.artifact)
+		}
+		if err != nil {
+			respondErr(w, err)
+			return
+		}
+		s.serveResolvedArtifact(w, r, i, resolved)
+	}
+}
+
+// luaRocksManifest renders the manifest from current, consumable files, so
+// review, denial and lifecycle apply to install and search alike. A version is
+// listed only while both its rockspec and its source rock are consumable: a
+// rockspec alone would send clients to fetch sources from outside cratectl.
+// The manifest carries no validators; clients refetch it.
+func (s *Server) luaRocksManifest(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository) {
+	entries, err := s.DB.LuaRocks(r.Context(), i, repo.Name, s.NativeVersionLimit)
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	present := map[[2]string]map[string]bool{}
+	for _, entry := range entries {
+		key := [2]string{entry.Rock.Package, entry.Rock.Version}
+		if present[key] == nil {
+			present[key] = map[string]bool{}
+		}
+		present[key][entry.Rock.Arch] = true
+	}
+	rocks := map[string]map[string][]string{}
+	for key, arches := range present {
+		if !arches[luarock.ArchRockspec] || !arches[luarock.ArchSource] {
+			continue
+		}
+		if rocks[key[0]] == nil {
+			rocks[key[0]] = map[string][]string{}
+		}
+		rocks[key[0]][key[1]] = []string{luarock.ArchRockspec, luarock.ArchSource}
+	}
+	text, err := luarock.Manifest(rocks)
+	if err == nil && int64(len(text)) > s.NativeMetadataBytes {
+		err = store.ErrMetadataLimit
+	}
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "text/x-lua; charset=utf-8")
+	w.Header().Set("Cache-Control", "private, no-cache")
+	w.WriteHeader(http.StatusOK)
+	if r.Method != http.MethodHead {
+		_, _ = io.WriteString(w, text)
+	}
+}
+
+// luaRocksVersionID names a rock version in the two-step upload without
+// server-side state: the first six bytes of SHA-256(name@version).
+func luaRocksVersionID(name, version string) int64 {
+	digest := crypt.Digest([]byte(name + "@" + version))
+	id, _ := strconv.ParseInt(digest[:12], 16, 64)
+	return id
+}
+
+func (s *Server) luaRocksAPI(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, method string) {
+	if !i.CanWrite() {
+		fail(w, 403, "forbidden", "Invalid key: a repository writer or administrator token is required to upload rocks.")
+		return
+	}
+	if err := s.DB.AuthorizeWrite(r.Context(), i, repo.Name); err != nil {
+		respondErr(w, err)
+		return
+	}
+	base := "/luarocks/" + repo.Name
+	switch {
+	case method == "status" && r.Method == http.MethodGet:
+		writeJSON(w, http.StatusOK, map[string]any{"user_id": i.Actor})
+	case method == "check_rockspec" && r.Method == http.MethodGet:
+		name, version := strings.ToLower(r.URL.Query().Get("package")), r.URL.Query().Get("version")
+		if !luarock.ValidName(name) || !luarock.ValidVersion(version) {
+			fail(w, 400, "invalid_rockspec", "Name a valid package and version-revision such as 1.0-1.")
+			return
+		}
+		out := map[string]any{}
+		_, err := s.DB.ArtifactForPublication(r.Context(), i, repo.Name, luarock.FileName(name, version, luarock.ArchRockspec))
+		switch {
+		case err == nil:
+			out["module"] = map[string]any{"name": name}
+			out["version"] = map[string]any{"id": luaRocksVersionID(name, version), "version": version}
+		case !errors.Is(err, store.ErrNotFound):
+			respondErr(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, out)
+	case method == "upload" && r.Method == http.MethodPost:
+		body, ok := s.luaRocksFormFile(w, r, i, "rockspec_file", luarock.MaxRockspecBytes)
+		if !ok {
+			return
+		}
+		spec, err := luarock.ParseRockspec(body)
+		if err != nil {
+			fail(w, 422, "invalid_rockspec", "Upload a rockspec whose package and version are literal top-level assignments such as version = \"1.0-1\".")
+			return
+		}
+		name := luarock.FileName(spec.Package, spec.Version, luarock.ArchRockspec)
+		if !s.luaRocksPublish(w, r, i, repo, name, spec, luarock.ArchRockspec, bytes.NewReader(body), int64(len(body)), "") {
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"is_new": true, "manifests": []string{"root"},
+			"module_url": s.url(base + "/" + name), "version": map[string]any{"id": luaRocksVersionID(spec.Package, spec.Version)}})
+	case strings.HasPrefix(method, "upload_rock/") && r.Method == http.MethodPost:
+		s.luaRocksUploadRock(w, r, i, repo, base, strings.TrimPrefix(method, "upload_rock/"))
+	default:
+		respondErr(w, store.ErrNotFound)
+	}
+}
+
+// luaRocksFormFile reads one bounded file field of a multipart upload into
+// memory; rockspecs are small.
+func (s *Server) luaRocksFormFile(w http.ResponseWriter, r *http.Request, i store.Identity, field string, limit int) ([]byte, bool) {
+	var body []byte
+	err := s.luaRocksForm(w, r, field, func(part io.Reader) error {
+		var err error
+		body, err = io.ReadAll(io.LimitReader(part, int64(limit)+1))
+		if err == nil && len(body) > limit {
+			err = store.ErrMetadataLimit
+		}
+		return err
+	})
+	if err != nil {
+		s.luaRocksFormError(w, err)
+		return nil, false
+	}
+	return body, true
+}
+
+var errLuaRocksForm = errors.New("invalid luarocks upload form")
+
+func (s *Server) luaRocksForm(w http.ResponseWriter, r *http.Request, field string, read func(io.Reader) error) error {
+	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || media != "multipart/form-data" {
+		return errLuaRocksForm
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, luarock.MaxRockBytes+1<<20)
+	reader, err := r.MultipartReader()
+	if err != nil {
+		return errLuaRocksForm
+	}
+	found := false
+	for parts := 0; ; parts++ {
+		part, err := reader.NextPart()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil || parts == luaRocksFormParts {
+			return errLuaRocksForm
+		}
+		if part.FormName() != field || found {
+			if _, err := io.Copy(io.Discard, io.LimitReader(part, 64<<10)); err != nil {
+				return errLuaRocksForm
+			}
+			continue
+		}
+		found = true
+		if err := read(part); err != nil {
+			return err
+		}
+	}
+	if !found {
+		return errLuaRocksForm
+	}
+	return nil
+}
+
+func (s *Server) luaRocksFormError(w http.ResponseWriter, err error) {
+	var tooLarge *http.MaxBytesError
+	switch {
+	case errors.As(err, &tooLarge), errors.Is(err, store.ErrMetadataLimit), errors.Is(err, blob.ErrLimit):
+		fail(w, 413, "luarocks_upload_budget", "Reduce the rockspec or source rock within the upload limit.")
+	case errors.Is(err, errLuaRocksForm):
+		fail(w, 400, "invalid_luarocks_upload", "Upload the file as a multipart/form-data field, as luarocks upload does.")
+	default:
+		respondErr(w, err)
+	}
+}
+
+// luaRocksUploadRock stores the source rock for a version whose rockspec is
+// already published. The rock must carry exactly that rockspec at its root.
+func (s *Server) luaRocksUploadRock(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, base, id string) {
+	ctx, cancel := context.WithTimeout(r.Context(), luaRocksUploadTimeout)
+	defer cancel()
+	var object blob.Object
+	err := s.luaRocksForm(w, r, "rock_file", func(part io.Reader) error {
+		var err error
+		object, err = s.Blobs.Put(ctx, i.Tenant, io.LimitReader(part, luarock.MaxRockBytes+1), "", -1)
+		if err == nil && object.Size > luarock.MaxRockBytes {
+			err = blob.ErrLimit
+		}
+		return err
+	})
+	if err != nil {
+		s.luaRocksFormError(w, err)
+		return
+	}
+	file, err := s.Blobs.OpenVerified(ctx, i.Tenant, object.Digest, object.Size)
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	defer file.Close()
+	name, version, rockspec, ok := s.luaRocksSourceIdentity(ctx, i, repo, file, object.Size, id)
+	if !ok {
+		fail(w, 422, "invalid_source_rock", "Upload a .src.rock zip of regular files that holds exactly the published rockspec of this version at its root.")
+		return
+	}
+	if _, err := file.Seek(0, io.SeekStart); err != nil {
+		respondErr(w, err)
+		return
+	}
+	spec := luarock.Rockspec{Package: name, Version: version}
+	if !s.luaRocksPublish(w, r, i, repo, luarock.FileName(name, version, luarock.ArchSource), spec, luarock.ArchSource, file, object.Size, rockspec.Digest) {
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"module_url": s.url(base + "/" + luarock.FileName(name, version, luarock.ArchSource))})
+}
+
+// luaRocksSourceIdentity finds which published version a source rock belongs
+// to: the version ID must name a rockspec that the rock carries unchanged.
+func (s *Server) luaRocksSourceIdentity(ctx context.Context, i store.Identity, repo store.Repository, file io.ReaderAt, size int64, id string) (string, string, store.Artifact, bool) {
+	archive, err := luarock.RootRockspecs(file, size)
+	if err != nil {
+		return "", "", store.Artifact{}, false
+	}
+	for _, entry := range archive {
+		name, version, arch, ok := luarock.ParseFileName(entry)
+		if !ok || arch != luarock.ArchRockspec || strconv.FormatInt(luaRocksVersionID(name, version), 10) != id {
+			continue
+		}
+		rockspec, err := s.DB.ArtifactForPublication(ctx, i, repo.Name, entry)
+		if err != nil {
+			return "", "", store.Artifact{}, false
+		}
+		body, err := s.readSmallArtifact(ctx, i.Tenant, rockspec, luarock.MaxRockspecBytes)
+		if err != nil || luarock.InspectSourceRock(file, size, name, version, body) != nil {
+			return "", "", store.Artifact{}, false
+		}
+		return name, version, rockspec, true
+	}
+	return "", "", store.Artifact{}, false
+}
+
+func (s *Server) luaRocksPublish(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, file string, spec luarock.Rockspec,
+	arch string, body io.Reader, size int64, rockspecDigest string) bool {
+	object, err := s.Blobs.Put(r.Context(), i.Tenant, body, "", size)
+	if err != nil {
+		respondErr(w, err)
+		return false
+	}
+	metadata, err := json.Marshal(store.LuaRock{Package: spec.Package, Version: spec.Version, Arch: arch, Validated: true})
+	if err == nil {
+		media := store.LuaRockspecMedia
+		if arch == luarock.ArchSource {
+			media = store.LuaSourceRockMedia
+		}
+		err = s.DB.PublishLuaRock(r.Context(), i, repo.Name, store.Artifact{Path: file, Digest: object.Digest, Size: object.Size, MediaType: media, Metadata: metadata}, rockspecDigest)
+	}
+	if err != nil {
+		respondErr(w, err)
+		return false
+	}
+	return true
+}

@@ -126,6 +126,9 @@ func materializedLifecycleReference(r Repository, a Artifact) bool {
 	case GitLFSFormat:
 		_, err := ValidateGitLFSArtifact(a)
 		return err == nil
+	case LuaRocksFormat:
+		_, err := ValidateLuaRockArtifact(a)
+		return err == nil
 	case TerraformFormat:
 		if _, err := ValidateTerraformModuleArtifact(a); err == nil {
 			return true

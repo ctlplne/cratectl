@@ -1,0 +1,81 @@
+# 0088: Serve hosted LuaRocks repositories
+
+Status: accepted. Hosted rockspecs and source rocks through the LuaRocks
+upload API and generated manifests. Local macOS ARM64 evidence with stock
+luarocks and Lua; Linux and CI replay pending. Binary rocks, proxies, groups,
+signatures (`--sign`) and replication are not implemented yet.
+
+## Problem
+
+FMT.LUAROCKS requires LuaRocks repositories that the stock `luarocks` client
+uses unchanged, for `install`, `search`, `download` and `upload`. A LuaRocks
+server is a flat directory:
+- a `manifest` written in Lua lists every rock name, version and arch;
+- rockspecs (`NAME-VERSION.rockspec`) and rocks (`NAME-VERSION.ARCH.rock`)
+  sit beside it.
+
+`luarocks upload` speaks a small JSON API, with the API key in the path.
+
+Rockspecs and manifests are Lua programs. The client executes them; cratectl
+must not.
+
+## Decision
+
+1. **Endpoint.** A hosted repository with `format: luarocks` is served at
+   `/luarocks/REPOSITORY`. Clients pass that URL as `--server` or
+   `--only-server`.
+2. **Files.** Two arches are accepted:
+   - `rockspec`, stored as `NAME-VERSION.rockspec`;
+   - `src`, stored as `NAME-VERSION.src.rock`.
+
+   Names are lowercase and versions are `UPSTREAM-REVISION`, as LuaRocks
+   writes them. A file never changes: identical bytes are accepted again and
+   different bytes conflict (409).
+3. **No Lua execution.** cratectl reads a rockspec's identity with a
+   literal-only lexer:
+   - `package` and `version` must each be assigned exactly once at the top
+     level, as plain string literals;
+   - concatenation, escapes, calls, `local` declarations and top-level
+     control flow are refused (422);
+   - nothing else in the rockspec is interpreted.
+
+   A source rock is inspected as a bounded zip of regular files with
+   contained, distinct names. It is never extracted, and it must carry, at
+   its root, exactly the published rockspec bytes of its version.
+4. **Upload API.** cratectl implements the subset that stock
+   `luarocks upload` uses, under `/luarocks/REPOSITORY/api/1/KEY/`:
+   - `check_rockspec`;
+   - `upload` (multipart `rockspec_file`);
+   - `upload_rock/ID` (multipart `rock_file`).
+
+   KEY is a tenant token, and keyed calls need a writer role and the
+   repository write authorization. `api/tool_version` answers without a key,
+   because the client sends it first; it reveals nothing.
+
+   A version ID is the first 48 bits of SHA-256(`NAME@VERSION`), so the
+   two-step upload needs no server state. The source rock must belong to the
+   named, already-published rockspec. Errors are `{"errors": [...]}`, which
+   the client prints.
+5. **Manifest.** `manifest`, `manifest-5.x` and their siblings are generated
+   from current, consumable files on each request, so review, denial and
+   lifecycle apply to install and search alike.
+
+   A version is listed only while both its rockspec and its source rock are
+   consumable. A rockspec alone would make the client fetch sources from the
+   rockspec's own URL, outside cratectl's policy. The zip and JSON manifest
+   forms answer 404, and the client falls back to plain Lua.
+6. **Reads.** Each file resolves through the shared read path. Clients
+   authenticate with Basic credentials carried in the server URL's userinfo.
+
+## Consequences
+
+- Denying either file of a version withdraws the whole version from the
+  manifest, so resolvers fall back to other versions. Direct downloads of a
+  denied file are refused (403), and deleted files are not served.
+- Tokens appear in client URLs. Operators should keep them in private
+  configuration on trusted machines only. The upload key travels in the
+  request path, as the stock protocol requires. cratectl writes no access
+  log, but a reverse proxy in front of it must not record request paths
+  under `/luarocks/`.
+- Binary rocks (`ARCH.rock` other than `src`), `.all.rock`, signature upload,
+  proxies, groups and replication remain.

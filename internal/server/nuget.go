@@ -37,6 +37,12 @@ func requestCredential(r *http.Request) (string, error) {
 	if len(parts) >= 2 && parts[0] == "cargo" && store.Name.MatchString(parts[1]) {
 		return cargoCredential(r)
 	}
+	if key, ok := luaRocksAPIKey(parts); ok {
+		if len(key) < 32 || len(key) > 256 || strings.ContainsAny(key, ",\r\n\x00 ") {
+			return "", store.ErrUnauthenticated
+		}
+		return key, nil
+	}
 	useKey := false
 	if len(parts) == 3 && parts[0] == "nuget" && store.Name.MatchString(parts[1]) {
 		_, _, listing := nugetListingCoordinate(parts[2])
