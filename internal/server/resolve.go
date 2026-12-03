@@ -148,8 +148,10 @@ func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.
 	var leaseWaitUntil time.Time
 	leaseWaits := 0
 	// Tenant fetch saturation refuses within both a poll count and a wall-clock
-	// budget, so slow transactions under load cannot stretch the refusal.
-	saturation := pollBudget{polls: 40, elapsed: 2 * time.Second}
+	// budget. The 40 polls end the wait first on an idle host; the five-second
+	// cap stops slow transactions under load from stretching the refusal, while
+	// leaving room for saturation that a concurrent multi-request fill clears.
+	saturation := pollBudget{polls: 40, elapsed: 5 * time.Second}
 	waitLease := func() error {
 		now := time.Now()
 		if leaseWaitUntil.IsZero() {

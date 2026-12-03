@@ -9,7 +9,7 @@ import (
 func TestPollBudgetEndsOnAttemptsOrElapsedTime(t *testing.T) {
 	start := time.Unix(1_800_000_000, 0)
 	attempts := func(step time.Duration) int {
-		b := pollBudget{polls: 40, elapsed: 2 * time.Second}
+		b := pollBudget{polls: 40, elapsed: 5 * time.Second}
 		n := 0
 		for now := start; b.next(now); now = now.Add(step) {
 			n++
@@ -24,13 +24,13 @@ func TestPollBudgetEndsOnAttemptsOrElapsedTime(t *testing.T) {
 		t.Fatal("fast polls", n)
 	}
 	// Under load each poll takes far longer than its 50 ms sleep; the
-	// wall-clock budget must still end the wait near two seconds.
-	if n := attempts(220 * time.Millisecond); n != 10 {
+	// wall-clock budget must still end the wait at five seconds.
+	if n := attempts(500 * time.Millisecond); n != 10 {
 		t.Fatal("slow polls", n)
 	}
 	// A single attempt that already outlasts the budget gets no retry.
-	b := pollBudget{polls: 40, elapsed: 2 * time.Second}
-	if !b.next(start) || b.next(start.Add(2*time.Second)) {
+	b := pollBudget{polls: 40, elapsed: 5 * time.Second}
+	if !b.next(start) || b.next(start.Add(5*time.Second)) {
 		t.Fatal("first attempt or exhausted budget")
 	}
 }
