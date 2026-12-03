@@ -110,28 +110,6 @@ func (s *Server) resolve(ctx context.Context, i store.Identity, repo store.Repos
 		return resolvedArtifact{}, store.ErrConflict
 	}
 }
-
-// pollBudget bounds a retry loop by attempts and by time since its first
-// attempt; whichever runs out first ends it.
-type pollBudget struct {
-	polls   int
-	elapsed time.Duration
-	used    int
-	since   time.Time
-}
-
-// next records an attempt at now and reports whether it may proceed.
-func (b *pollBudget) next(now time.Time) bool {
-	if b.since.IsZero() {
-		b.since = now
-	}
-	if b.used >= b.polls || now.Sub(b.since) >= b.elapsed {
-		return false
-	}
-	b.used++
-	return true
-}
-
 func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.Repository, p string, force bool) (resolvedArtifact, error) {
 	result := resolvedArtifact{source: repo}
 	nugetCatalog := repo.Format == "nuget" && strings.HasPrefix(p, "nuget-catalog/")
@@ -147,9 +125,6 @@ func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.
 	// saturation keeps the short fixed budget.
 	var leaseWaitUntil time.Time
 	leaseWaits := 0
-	// Tenant fetch saturation refuses within both a poll count and a wall-clock
-	// budget, so slow transactions under load cannot stretch the refusal.
-	saturation := pollBudget{polls: 40, elapsed: 2 * time.Second}
 	waitLease := func() error {
 		now := time.Now()
 		if leaseWaitUntil.IsZero() {
@@ -267,9 +242,10 @@ func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.
 			// Tenant-wide saturation: no holder is filling this path for us.
 			<-s.fillSlots
 			force = false
-			if !saturation.next(time.Now()) {
+			if waits >= 40 {
 				return result, store.ErrBusy
 			}
+			waits++
 			timer := time.NewTimer(50 * time.Millisecond)
 			select {
 			case <-ctx.Done():
