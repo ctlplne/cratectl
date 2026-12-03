@@ -46,6 +46,13 @@ Server resource controls:
 | `--proxy-lease` | 150s renewable source lease; 1s–5m |
 | `--max-object-bytes` | 1 GiB across the complete upload |
 
+Requests for a path whose proxy retrieval another process is filling wait on
+that live lease for up to one `--proxy-lease` period, within the request
+deadline, and then share its result. If the lease is still live after that,
+they receive `503 retrieval_in_progress` with `Retry-After: 1`. When the tenant
+already has its maximum number of concurrent fetches, a request for a different
+path gets the same response after about two seconds.
+
 Heartbeats fail closed if credentials expire/revoke, repository grants change,
 the database is unavailable or ownership changes. An unacknowledged chunk may
 leave immutable bytes for future inventory; retries use the committed offset.

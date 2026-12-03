@@ -76,6 +76,108 @@ func TestOCIReadGuardRejectsRetargetedTag(t *testing.T) {
 	}
 }
 
+// A contender must join a live, renewed retrieval lease for longer than the old
+// fixed poll budget (40 x 50 ms), while tenant fetch saturation on a different
+// path still refuses quickly instead of waiting out a lease period.
+func TestProxyContenderJoinsSlowLiveLeaseButSaturationRefusesQuickly(t *testing.T) {
+	if os.Getenv("CRATECTL_DSN") == "" {
+		t.Fatal("CRATECTL_DSN required; integration never silently skips")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	db, e := store.Open(ctx, os.Getenv("CRATECTL_DSN"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer db.Pool.Close()
+	var slowFetches, otherFetches atomic.Int32
+	release := make(chan struct{})
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "max-age=60")
+		if r.URL.Path != "/slow-object" {
+			otherFetches.Add(1)
+			w.Write([]byte("other bytes"))
+			return
+		}
+		slowFetches.Add(1)
+		select {
+		case <-release:
+		case <-time.After(20 * time.Second):
+		}
+		w.Write([]byte("slow shared bytes"))
+	}))
+	defer origin.Close()
+	i := store.Identity{Tenant: "test-a", Actor: "operator", Role: "admin"}
+	repo := store.Repository{Name: fmt.Sprintf("slow-lease-%d", time.Now().UnixNano()), Format: "generic", Mode: "proxy", Settings: store.RepositorySettings{Upstream: &upstream.Config{URL: origin.URL + "/", Networks: []string{"127.0.0.1/32"}}, Cache: store.CacheSettings{FreshSeconds: 60}}}
+	var live int
+	if e = db.Tx(ctx, i, true, func(tx pgx.Tx) error {
+		if e := store.CreateRepository(ctx, tx, i, repo); e != nil {
+			return e
+		}
+		return tx.QueryRow(ctx, `SELECT count(*) FROM cratectl.retrievals WHERE state='fetching' AND lease_until>clock_timestamp()`).Scan(&live)
+	}); e != nil {
+		t.Fatal(e)
+	}
+	objects, e := blob.New(t.TempDir(), 1<<20)
+	if e != nil {
+		t.Fatal(e)
+	}
+	server := New(db, objects, "")
+	server.PrivateUpstreamNetworks = []string{"127.0.0.1/32"}
+	server.ProxyLease = 10 * time.Second
+	// Exactly one more live fetch fits in this tenant.
+	if e = server.ConfigureConcurrency(16, 8, live+1); e != nil {
+		t.Fatal(e)
+	}
+	type outcome struct {
+		bytes string
+		err   error
+	}
+	read := func(path string) outcome {
+		resolved, e := server.resolveProxy(ctx, i, repo, path, false)
+		if e != nil {
+			return outcome{err: e}
+		}
+		f, e := objects.OpenVerified(ctx, i.Tenant, resolved.artifact.Digest, resolved.artifact.Size)
+		if e != nil {
+			return outcome{err: e}
+		}
+		defer f.Close()
+		data := make([]byte, resolved.artifact.Size)
+		_, e = f.ReadAt(data, 0)
+		return outcome{bytes: string(data), err: e}
+	}
+	results := make(chan outcome, 5)
+	go func() { results <- read("slow-object") }()
+	for slowFetches.Load() == 0 {
+		select {
+		case <-ctx.Done():
+			t.Fatal("holder never reached the origin")
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+	for n := 0; n < 4; n++ {
+		go func() { results <- read("slow-object") }()
+	}
+	began := time.Now()
+	saturated := read("other-object")
+	if !errors.Is(saturated.err, store.ErrBusy) || time.Since(began) > 6*time.Second || otherFetches.Load() != 0 {
+		t.Fatal("tenant fetch saturation did not refuse promptly", saturated.err, time.Since(began), otherFetches.Load())
+	}
+	if wait := 3500*time.Millisecond - time.Since(began); wait > 0 {
+		time.Sleep(wait)
+	}
+	close(release)
+	for n := 0; n < 5; n++ {
+		if got := <-results; got.err != nil || got.bytes != "slow shared bytes" {
+			t.Errorf("contender on a live renewed lease failed: %v %q", got.err, got.bytes)
+		}
+	}
+	if slowFetches.Load() != 1 {
+		t.Errorf("slow origin fetches: %d", slowFetches.Load())
+	}
+}
+
 func TestSameProxyMissWaitsForSharedFillAdmission(t *testing.T) {
 	if os.Getenv("CRATECTL_DSN") == "" {
 		t.Fatal("CRATECTL_DSN required")

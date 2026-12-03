@@ -118,6 +118,38 @@ func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.
 		return !nugetCatalog && !needsFreshCatalog && entry.StalePermitted() && (repo.Format != "cargo" || entry.SourceStale > 0)
 	}
 	waits := 0
+	// A live retrieval lease is renewed by its holder while the fill makes
+	// progress, so contenders wait on it for up to one lease period instead of
+	// a fixed poll count that load alone could exhaust. Local fill-slot
+	// saturation keeps the short fixed budget.
+	var leaseWaitUntil time.Time
+	leaseWaits := 0
+	waitLease := func() error {
+		now := time.Now()
+		if leaseWaitUntil.IsZero() {
+			budget := s.ProxyLease
+			if budget < 2*time.Second {
+				budget = 2 * time.Second
+			}
+			leaseWaitUntil = now.Add(budget)
+		}
+		if !now.Before(leaseWaitUntil) {
+			return store.ErrBusy
+		}
+		delay := 50 * time.Millisecond << min(leaseWaits, 3)
+		leaseWaits++
+		if remaining := leaseWaitUntil.Sub(now); delay > remaining {
+			delay = remaining
+		}
+		timer := time.NewTimer(delay)
+		defer timer.Stop()
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-timer.C:
+			return nil
+		}
+	}
 	sourceRetries := 0
 	proofRetries := 0
 	var proofRefresh *store.Retrieval
@@ -169,19 +201,11 @@ func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.
 			}
 		}
 		if e == nil && lease.State == "fetching" && lease.LeaseUntil.After(lease.Now) {
-			if waits >= 40 {
-				return result, store.ErrBusy
-			}
-			waits++
 			force = false
-			timer := time.NewTimer(50 * time.Millisecond)
-			select {
-			case <-ctx.Done():
-				timer.Stop()
-				return result, ctx.Err()
-			case <-timer.C:
-				continue
+			if e = waitLease(); e != nil {
+				return result, e
 			}
+			continue
 		}
 		select {
 		case s.fillSlots <- struct{}{}:
@@ -213,19 +237,29 @@ func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.
 		} else {
 			lease, e = s.DB.AcquireRetrievalWithLease(ctx, i, repo.Name, p, token, force, s.TenantProxyLimit, s.ProxyLease, repo.SourceRevision)
 		}
-		if errors.Is(e, store.ErrBusy) {
+		if errors.Is(e, store.ErrFetchLimit) {
+			// Tenant-wide saturation: no holder is filling this path for us.
 			<-s.fillSlots
 			force = false
-			waits++
 			if waits >= 40 {
 				return result, store.ErrBusy
 			}
+			waits++
 			timer := time.NewTimer(50 * time.Millisecond)
 			select {
 			case <-ctx.Done():
 				timer.Stop()
 				return result, ctx.Err()
 			case <-timer.C:
+			}
+			continue
+		}
+		if errors.Is(e, store.ErrBusy) {
+			// Another holder owns a live lease; join it on the next read.
+			<-s.fillSlots
+			force = false
+			if e = waitLease(); e != nil {
+				return result, e
 			}
 			continue
 		}

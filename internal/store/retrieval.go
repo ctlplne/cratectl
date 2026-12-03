@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -14,6 +15,10 @@ import (
 )
 
 var ErrBusy = errors.New("retrieval already running")
+
+// ErrFetchLimit reports tenant-wide fetch saturation rather than a live lease on
+// the requested path. It still matches ErrBusy for responses.
+var ErrFetchLimit = fmt.Errorf("%w: tenant fetch limit reached", ErrBusy)
 var ErrLeaseLost = errors.New("retrieval lease expired or was superseded")
 
 type Retrieval struct {
@@ -136,7 +141,7 @@ func (s *Store) acquireRetrievalWithLease(ctx context.Context, i Identity, repo,
 			return e
 		}
 		if n >= limit {
-			return ErrBusy
+			return ErrFetchLimit
 		}
 		sequence, e := nextEventSequence(ctx, tx, i)
 		if e != nil {
