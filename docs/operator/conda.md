@@ -135,9 +135,20 @@ their exact text payloads. A local macOS ARM64 normal/race replay also started
 two fresh `cratectld` processes against the same PostgreSQL and blob state
 while the origin was unavailable; each served the pinned graph to a fresh
 client. Both original Linux x64 and ARM64 normal/race jobs also passed that
-source. Broader origin layouts, daemon crash during an active transfer and
-additional native platform installs remain open. Proxy members of ordered
-groups are described below.
+source.
+
+A process crash during an upstream archive fill publishes nothing. The
+retrieval row keeps the dead process's lease until `--proxy-lease` (default
+150 seconds) expires, and no archive reference exists. Until then, readers of
+that archive get a retryable busy response. The next request after expiry
+starts a new retrieval generation, fetches the complete archive again and
+verifies it against the catalog. A local macOS ARM64 replay killed a real
+`cratectld` after half of an archive, restarted it and served the exact bytes
+to a fresh stock micromamba. The killed process leaves its partial staging
+file under the tenant's `staged/` directory. It is never a reference, and the
+storage inventory job reports it as a temporary file; automatic reclamation is
+not yet implemented. Broader origin layouts and additional native platform
+installs remain open. Proxy members of ordered groups are described below.
 
 ## Consume an ordered group
 

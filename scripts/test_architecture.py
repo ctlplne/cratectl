@@ -11,7 +11,7 @@ class ArchitectureBoundary(unittest.TestCase):
  def write(self,name,text):
   p=self.root/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(text)
  def test_owned_integration_fixture_is_excluded_from_product_and_keeps_crypto_boundary(self):
-  for p in ('internal/server/go_module_export_collect_integration_test.go','internal/server/conda_proxy_integration_test.go'):
+  for p in ('internal/server/go_module_export_collect_integration_test.go','internal/server/conda_proxy_integration_test.go','internal/server/conda_proxy_crash_integration_test.go'):
    with self.subTest(path=p):
     self.write(p,'//go:build integration\n\n// SPDX-License-Identifier: BUSL-1.1\npackage server\nimport "os/exec"\n')
     self.assertEqual(architecture_errors(self.root),[])
@@ -19,7 +19,7 @@ class ArchitectureBoundary(unittest.TestCase):
     self.assertTrue(any('crypto outside boundary'in e for e in architecture_errors(self.root)))
     (self.root/p).unlink()
  def test_test_filename_or_tags_cannot_broaden_the_production_execution_exception(self):
-  for name,tag in [('server.go','//go:build integration'),('other_integration_test.go','//go:build integration'),('go_module_export_collect_integration_test.go',''),('go_module_export_collect_integration_test.go','//go:build integration || production'),('conda_proxy_integration_test.go',''),('conda_proxy_integration_test.go','//go:build integration || production')]:
+  for name,tag in [('server.go','//go:build integration'),('other_integration_test.go','//go:build integration'),('go_module_export_collect_integration_test.go',''),('go_module_export_collect_integration_test.go','//go:build integration || production'),('conda_proxy_integration_test.go',''),('conda_proxy_integration_test.go','//go:build integration || production'),('conda_proxy_crash_integration_test.go',''),('conda_proxy_crash_integration_test.go','//go:build integration || production')]:
    with self.subTest(name=name,tag=tag):
     p=self.root/'internal/server';p.mkdir(exist_ok=True)
     for old in p.glob('*.go'):old.unlink()
