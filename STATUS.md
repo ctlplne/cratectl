@@ -269,6 +269,18 @@ One race run failed when the owned PostgreSQL returned an interrupted system
 call on a file open; the server failed closed, and the gate then passed.
 [CAS process checkpoint](evidence/2026-12-03/cas-reclaim-b74223d-process-local.json)
 
+`324c4dd` implements ADR 0078. Staging reclamation now also removes legacy
+`uploads/` files, written by the pre-parts upload protocol, that no session can
+still import. A file is kept while its session is active, unexpired, has
+acknowledged bytes and has not moved to parts. The worker locks the session row
+and rechecks before recording intent. Real PostgreSQL tests (three runs and
+race) removed files of expired, cancelled, moved, empty and sessionless
+uploads. They kept a needed file and a forcibly revived one, and the kept
+session then finished. Three mutations each failed the test. The staging
+console workflow still passed. No CLI or console journey covers a legacy file
+yet.
+[Legacy upload checkpoint](evidence/2026-12-03/legacy-upload-reclaim-324c4dd-local.json)
+
 ## Latest whole accepted source
 
 `fc54a58` passed all 35 original jobs across ten workflows. The unchanged

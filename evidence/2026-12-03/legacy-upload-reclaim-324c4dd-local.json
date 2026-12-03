@@ -1,0 +1,75 @@
+{
+  "candidate": "324c4ddf842cecb5e4a7b621f26e98e71d15d57f",
+  "observed_on": "2026-12-03",
+  "host": "Darwin arm64",
+  "result": "legacy upload files under uploads/ that no old-protocol session can still import are previewed and removed by the staging reclamation job; a file an active, unexpired session still needs is kept and that session still finishes",
+  "design": "docs/adr/0078-legacy-upload-file-reclamation.md (accepted)",
+  "runtime": {
+    "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; nonsuperuser, nonowner, NOBYPASSRLS runtime role",
+    "worker": "in-process worker.Run against the runtime role and local object store",
+    "tests": [
+      "TestStagingReclamationRemovesOnlyDeadLegacyUploadFiles",
+      "TestReclaimStagedRemovesLegacyUploadFilesOnlyUnderUploads"
+    ]
+  },
+  "observed": [
+    "Real OCI upload sessions were given legacy files and states: still needed, expired, cancelled, moved to parts, empty, and one later revived; plus an aged file with no session, a recent file and a non-identifier name.",
+    "The preview listed exactly the expired, cancelled, moved, empty, to-be-revived and sessionless files with area uploads, and counted upload_session_active 1, recent 1 and unexpected_name 1.",
+    "A session was forced back to needing its file after admission. The worker's row-locked recheck kept it as upload_session_active and removed the five others, each with a storage.staging.reclaimed tombstone carrying area uploads.",
+    "The retained session then finished from its acknowledged prefix through the OCI upload API.",
+    "The blob layer refused observations with a staging area for an upload identifier, an uploads area for a staging name, other areas and path traversal, without touching the file."
+  ],
+  "passes": [
+    {
+      "gate": "staging, CAS, legacy upload and upload session integration tests, -count=3, clean candidate binaries",
+      "result": "pass: 27 top-level passes",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-_3lfkak_/integration.log",
+      "raw_sha256": "9a8b1bf9f41b5bc918d97897c716463d7d7c907d21fc4bd62f9eb45344b5c369"
+    },
+    {
+      "gate": "the same nine tests with the Go race detector",
+      "result": "pass",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-osyasmv3/integration.log",
+      "raw_sha256": "cef59ae0fbd9468fd1241f8307aa0676942bf0bd99581419c2db9d51de167018"
+    },
+    {
+      "gate": "blob reclaim tests with the race detector, -count=3",
+      "result": "pass"
+    },
+    {
+      "gate": "selected console workflow staging-reclaim (regression)",
+      "result": "pass: 1 expected, 0 unexpected; zero axe violations in four states",
+      "raw_report": "evidence/2026-12-03/console-bb90eb8736.json"
+    },
+    {
+      "gate": "make lint, make test, make console-check",
+      "result": "pass",
+      "scope": "identical tree to the candidate before commit"
+    }
+  ],
+  "mutations": [
+    {
+      "change": "preview ignores sessions that still need their file",
+      "result": "test failed: legacy upload preview",
+      "raw_sha256": "702f9c67fac4105a0045b99723df9dae15b61fa36e221b7dcc4430e91ab3b4a7"
+    },
+    {
+      "change": "worker skips its per-session recheck",
+      "result": "test failed: worker removed a file its session needs",
+      "raw_sha256": "f455980387d9a556044caae197f90564a430b2bac83c5e616701b8afe4bd4199"
+    },
+    {
+      "change": "removal ignores the area directory",
+      "result": "test failed: dead legacy file outcome",
+      "raw_sha256": "2651f443c215a25a63b19caaccbd3a508015d4844fe2eb21fca5a8f6e5d8966d"
+    }
+  ],
+  "ci_selection": "Runs in make integration and integration-race (ci.yml). No CI run has been triggered for this candidate.",
+  "limits": [
+    "Local macOS ARM64 only; Linux replay remains open.",
+    "Legacy files were written by the test through the retained AppendUpload helper, and session states were set directly; no release that wrote uploads/ was run. Files were aged with chtimes.",
+    "No CLI/process or console journey includes a legacy upload file yet; the console change only labels entries and reasons.",
+    "The full server and store packages were not rerun at this candidate."
+  ],
+  "goal_complete": false
+}
