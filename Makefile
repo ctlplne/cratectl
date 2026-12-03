@@ -27,6 +27,7 @@ race:
 	$(GO) test -race ./...
 lint:
 	$(GO) vet ./...
+	@unformatted="$$("$$($(GO) env GOROOT)/bin/gofmt" -l cmd internal)"; if test -n "$$unformatted"; then printf 'gofmt required:\n%s\n' "$$unformatted"; exit 1; fi
 	python3 scripts/check_architecture.py
 	python3 scripts/test_architecture.py
 	python3 scripts/check_console_assets.py

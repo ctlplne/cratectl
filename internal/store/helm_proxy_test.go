@@ -14,7 +14,7 @@ func TestHelmProxyCatalogBindsCoordinateDigestAndSourceURL(t *testing.T) {
 	chart := helmchart.Chart{APIVersion: "v2", Name: "web", Version: "1.0.0", Type: "application",
 		Dependencies: []helmchart.Dependency{{Name: "lib", Version: "0.1.0", Repository: "https://charts.example.test/"}}}
 	entry := HelmProxyEntry{Chart: chart, Digest: strings.Repeat("a", 64), URL: "https://charts.example.test/stable/web-1.0.0.tgz"}
-	if !entry.Valid("charts/web-1.0.0.tgz") || entry.Valid("charts/web-1.0.1.tgz") || entry.Valid("sha256/" + entry.Digest + "/web-1.0.0.tgz") {
+	if !entry.Valid("charts/web-1.0.0.tgz") || entry.Valid("charts/web-1.0.1.tgz") || entry.Valid("sha256/"+entry.Digest+"/web-1.0.0.tgz") {
 		t.Fatal("entry coordinate binding")
 	}
 	for _, bad := range []HelmProxyEntry{

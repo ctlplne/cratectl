@@ -235,7 +235,7 @@ func TestSwiftRegistryWithStockSwiftPMAcrossPolicyLifecycleAndTenants(t *testing
 	// Stock consumption: resolve, build and run an application.
 	app := filepath.Join(private, "source", "App")
 	write(app, map[string]string{
-		"Package.swift":           "// swift-tools-version:5.9\nimport PackageDescription\nlet package = Package(name: \"App\",\n  dependencies: [.package(id: \"example.greeter\", from: \"1.0.0\")],\n  targets: [.executableTarget(name: \"App\", dependencies: [.product(name: \"Greeter\", package: \"example.greeter\")])])\n",
+		"Package.swift":          "// swift-tools-version:5.9\nimport PackageDescription\nlet package = Package(name: \"App\",\n  dependencies: [.package(id: \"example.greeter\", from: \"1.0.0\")],\n  targets: [.executableTarget(name: \"App\", dependencies: [.product(name: \"Greeter\", package: \"example.greeter\")])])\n",
 		"Sources/App/main.swift": "import Greeter\nprint(greet(\"registry\"))\n",
 	})
 	login("reader", repo)
