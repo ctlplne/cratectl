@@ -526,6 +526,18 @@ func TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement(t *testing.T) {
 			noarchCoordinate, map[string]string{coordinate.FileName(): crypt.Digest(second),
 				noarchCoordinate.FileName(): crypt.Digest(noarchArchive)}, nativeRequests)
 	}
+	// The offline replay reads the modern noarch archive from the cache. Stock
+	// micromamba fills it when configured; fill it directly so the replay
+	// proves the same cache without a stock client.
+	var onlineSnapshot struct {
+		NoarchSHA256 string `json:"noarch_sha256"`
+	}
+	if err := json.Unmarshal(get("snapshot.json?subdir=linux-64", 200).Body.Bytes(), &onlineSnapshot); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(get("snapshots/"+onlineSnapshot.NoarchSHA256+"/"+modernDataCoordinate.Path(), 200).Body.Bytes(), modernData) {
+		t.Fatal("online proxy changed the modern noarch archive")
+	}
 	offlineOrigin.Store(true)
 	db, blobs := s.DB, s.Blobs
 	s = New(db, blobs, origin.URL)

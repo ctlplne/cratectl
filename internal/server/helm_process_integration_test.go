@@ -185,6 +185,7 @@ func TestHelmHTTPRepositoryAndGroupsWithStockHelmAcrossPolicyLifecycleAndTenants
 		}
 		return out
 	}
+	t.Logf("stock helm %s", strings.TrimSpace(mustHelm("", "version", "--short")))
 	charts := filepath.Join(f.private, "charts")
 	writeChart := func(dir, name, version, description, dependencies string) {
 		t.Helper()
@@ -546,7 +547,10 @@ func TestHelmHTTPRepositoryAndGroupsWithStockHelmAcrossPolicyLifecycleAndTenants
 	if err := store.Revoke(ctx, f.database.OwnerDSN, tokens["reader"]); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := runHelm("reader", "", "repo", "update", "cratectl"); err == nil {
+	// Helm 4 exits nonzero when a named repository fails to update; Helm 3
+	// reports the failure and exits zero. Either way the index must not refresh.
+	if out, err := runHelm("reader", "", "repo", "update", "cratectl"); err == nil &&
+		(!strings.Contains(out, "401 Unauthorized") || strings.Contains(out, `Successfully got an update from the "cratectl"`)) {
 		t.Fatal("revoked credential refreshed the index", out)
 	}
 	if code := native("reader", "GET", "/helm/charts/charts/web-1.0.0.tgz", ""); code != 401 {
