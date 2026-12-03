@@ -6,6 +6,8 @@ import path from 'node:path';
 import {randomBytes} from 'node:crypto';
 
 test('operator previews and reclaims only observed abandoned staging files',async({page,browser,request})=>{
+  // The full suite leaves hundreds of entries; a real inventory pages through them.
+  test.setTimeout(300000);
   const fixture=JSON.parse(await fs.readFile(process.env.CRATECTL_CONSOLE_FIXTURE_JSON,'utf8'));
   const admin=(await fs.readFile(fixture.staging_admin_token,'utf8')).trim();
   const name='staging-ui-'+fixture.run,checks=[],accessibility=[],errors=[],attempts=[];
@@ -36,7 +38,7 @@ test('operator previews and reclaims only observed abandoned staging files',asyn
     await page.getByRole('link',{name:'Storage',exact:true}).click();await expect(page.getByRole('region',{name:'Filesystem inventories'}).or(page.getByRole('heading',{name:'No inventories on this page'}))).toBeVisible();
     await page.getByRole('button',{name:'Start inventory',exact:true}).click();await page.getByRole('button',{name:'Start filesystem inventory',exact:true}).click();const admitted=page.getByRole('status').filter({hasText:'is admitted'});await expect(admitted).toBeVisible();
     const inventory=(await admitted.textContent()).match(/Job (\S+) is admitted/)[1];const row=page.getByRole('row').filter({hasText:inventory});
-    await expect(async()=>{await page.getByRole('button',{name:'Refresh inventories'}).click();await expect(row.getByText('succeeded',{exact:true})).toBeVisible()}).toPass({timeout:30000});
+    await expect(async()=>{await page.getByRole('button',{name:'Refresh inventories'}).click();await expect(row.getByText('succeeded',{exact:true})).toBeVisible()}).toPass({intervals:[1000],timeout:120000});
     await row.getByRole('button',{name:'Inspect inventory'}).click();await expect(page.getByText('Supported layout accounted',{exact:true})).toBeVisible();
 
     phase='preview';
