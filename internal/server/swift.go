@@ -1,0 +1,348 @@
+// SPDX-License-Identifier: BUSL-1.1
+package server
+
+import (
+	"cmp"
+	"context"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json/v2"
+	"errors"
+	"io"
+	"mime"
+	"mime/multipart"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+
+	"ctlplne.dev/cratectl/internal/store"
+	"ctlplne.dev/cratectl/internal/swiftpkg"
+	"github.com/Masterminds/semver/v3"
+)
+
+const swiftJSON = "application/vnd.swift.registry.v1+json"
+
+// swift serves the Swift package registry protocol (SE-0292 registry API v1).
+// Manifests are returned as stored text; nothing in a release is evaluated.
+func (s *Server) swift(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, request string) {
+	w.Header().Set("Content-Version", "1")
+	if repo.Mode != "hosted" {
+		respondErr(w, store.ErrNotFound)
+		return
+	}
+	switch request {
+	case "login":
+		if r.Method != http.MethodPost {
+			w.Header().Set("Allow", "POST")
+			fail(w, 405, "method_not_allowed", "Log in to the registry with POST.")
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+		return
+	case "identifiers":
+		if !swiftRead(w, r) {
+			return
+		}
+		source := r.URL.Query().Get("url")
+		if source == "" || len(source) > 2048 {
+			fail(w, 400, "invalid_swift_lookup", "Supply one source repository URL.")
+			return
+		}
+		identifiers, err := s.DB.SwiftIdentifiers(r.Context(), i, repo.Name, source, 100)
+		if err == nil && len(identifiers) == 0 {
+			err = store.ErrNotFound
+		}
+		if err != nil {
+			respondErr(w, err)
+			return
+		}
+		s.writeSwiftJSON(w, r, map[string]any{"identifiers": identifiers})
+		return
+	}
+	parts := strings.Split(request, "/")
+	if len(parts) < 2 || len(parts) > 4 {
+		respondErr(w, store.ErrNotFound)
+		return
+	}
+	id, valid := swiftpkg.ParseIdentity(parts[0], strings.TrimSuffix(parts[1], ".json"))
+	if !valid {
+		fail(w, 400, "invalid_swift_identity", "Use a registry scope and package name such as example.greeter.")
+		return
+	}
+	switch {
+	case len(parts) == 2:
+		if swiftRead(w, r) {
+			s.swiftReleases(w, r, i, repo, id)
+		}
+	case len(parts) == 3 && strings.HasSuffix(parts[2], ".zip") && r.Method != http.MethodPut:
+		if swiftRead(w, r) {
+			s.swiftArchive(w, r, i, repo, id, strings.TrimSuffix(parts[2], ".zip"))
+		}
+	case len(parts) == 3 && r.Method == http.MethodPut:
+		s.publishSwift(w, r, i, repo, id, parts[2])
+	case len(parts) == 3:
+		if swiftRead(w, r) {
+			s.swiftReleaseMetadata(w, r, i, repo, id, strings.TrimSuffix(parts[2], ".json"))
+		}
+	case len(parts) == 4 && parts[3] == "Package.swift":
+		if swiftRead(w, r) {
+			s.swiftManifest(w, r, i, repo, id, parts[2])
+		}
+	default:
+		respondErr(w, store.ErrNotFound)
+	}
+}
+
+func swiftRead(w http.ResponseWriter, r *http.Request) bool {
+	if r.Method == http.MethodGet || r.Method == http.MethodHead {
+		return true
+	}
+	w.Header().Set("Allow", "GET, HEAD")
+	fail(w, 405, "method_not_allowed", "Read registry resources with GET or HEAD.")
+	return false
+}
+
+func (s *Server) writeSwiftJSON(w http.ResponseWriter, r *http.Request, value any) {
+	body, err := json.Marshal(value)
+	if err == nil && int64(len(body)) > s.NativeMetadataBytes {
+		err = store.ErrMetadataLimit
+	}
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "private, no-cache")
+	w.WriteHeader(http.StatusOK)
+	if r.Method != http.MethodHead {
+		_, _ = w.Write(body)
+	}
+}
+
+func (s *Server) swiftBase(repo store.Repository) string {
+	return s.url("/swift/" + repo.Name + "/")
+}
+
+func (s *Server) swiftReleases(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, id swiftpkg.Identity) {
+	entries, err := s.DB.SwiftReleases(r.Context(), i, repo.Name, id, s.NativeVersionLimit)
+	if err == nil && len(entries) == 0 {
+		err = store.ErrNotFound
+	}
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	slices.SortFunc(entries, func(a, b store.SwiftReleaseEntry) int {
+		left, _ := semver.StrictNewVersion(a.Version)
+		right, _ := semver.StrictNewVersion(b.Version)
+		return cmp.Or(right.Compare(left), cmp.Compare(a.Version, b.Version))
+	})
+	base := s.swiftBase(repo) + id.Scope + "/" + id.Name + "/"
+	releases := map[string]map[string]string{}
+	for _, entry := range entries {
+		releases[entry.Version] = map[string]string{"url": base + entry.Version}
+	}
+	w.Header().Set("Link", `<`+base+entries[0].Version+`>; rel="latest-version"`)
+	s.writeSwiftJSON(w, r, map[string]any{"releases": releases})
+}
+
+// swiftRelease reads a release through the shared resolution path, so review,
+// denial, lifecycle and repository grants apply exactly as for downloads.
+func (s *Server) swiftRelease(ctx context.Context, i store.Identity, repo store.Repository, id swiftpkg.Identity, version string) (resolvedArtifact, store.SwiftRelease, error) {
+	if !swiftpkg.ValidVersion(version) {
+		return resolvedArtifact{}, store.SwiftRelease{}, store.ErrNotFound
+	}
+	resolved, err := s.resolve(ctx, i, repo, swiftpkg.ArchivePath(id, version), false)
+	if err != nil {
+		return resolved, store.SwiftRelease{}, err
+	}
+	release, err := store.ValidateSwiftArtifact(resolved.artifact)
+	return resolved, release, err
+}
+
+func (s *Server) swiftReleaseMetadata(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, id swiftpkg.Identity, version string) {
+	resolved, release, err := s.swiftRelease(r.Context(), i, repo, id, version)
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	metadata := any(map[string]any{})
+	if release.Metadata != nil {
+		metadata = release.Metadata
+	}
+	s.writeSwiftJSON(w, r, map[string]any{
+		"id": release.ID, "version": release.Version, "metadata": metadata,
+		"resources":   []map[string]string{{"name": "source-archive", "type": "application/zip", "checksum": resolved.artifact.Digest}},
+		"publishedAt": resolved.artifact.Created.UTC().Format(time.RFC3339Nano),
+	})
+}
+
+func (s *Server) swiftManifest(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, id swiftpkg.Identity, version string) {
+	_, release, err := s.swiftRelease(r.Context(), i, repo, id, version)
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	wanted := r.URL.Query().Get("swift-version")
+	index := slices.IndexFunc(release.Manifests, func(m swiftpkg.Manifest) bool { return m.SwiftVersion == wanted })
+	if index < 0 {
+		// A client asking for a language-specific manifest that was not
+		// published is redirected to the primary manifest.
+		if wanted != "" {
+			http.Redirect(w, r, s.swiftBase(repo)+id.Scope+"/"+id.Name+"/"+version+"/Package.swift", http.StatusSeeOther)
+			return
+		}
+		respondErr(w, store.ErrNotFound)
+		return
+	}
+	manifest := release.Manifests[index]
+	if wanted == "" {
+		var links []string
+		for _, alternate := range release.Manifests[1:] {
+			links = append(links, `<`+s.swiftBase(repo)+id.Scope+"/"+id.Name+"/"+version+`/Package.swift?swift-version=`+alternate.SwiftVersion+
+				`>; rel="alternate"; filename="`+alternate.File()+`"; swift-tools-version="`+alternate.ToolsVersion+`"`)
+		}
+		if len(links) > 0 {
+			w.Header().Set("Link", strings.Join(links, ", "))
+		}
+	}
+	w.Header().Set("Content-Type", "text/x-swift")
+	w.Header().Set("Content-Disposition", `attachment; filename="`+manifest.File()+`"`)
+	w.Header().Set("Cache-Control", "private, no-cache")
+	w.WriteHeader(http.StatusOK)
+	if r.Method != http.MethodHead {
+		_, _ = io.WriteString(w, manifest.Content)
+	}
+}
+
+func (s *Server) swiftArchive(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, id swiftpkg.Identity, version string) {
+	resolved, _, err := s.swiftRelease(r.Context(), i, repo, id, version)
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	if sum, err := hex.DecodeString(resolved.artifact.Digest); err == nil {
+		w.Header().Set("Digest", "sha-256="+base64.StdEncoding.EncodeToString(sum))
+	}
+	w.Header().Set("Content-Disposition", `attachment; filename="`+id.Name+"-"+version+`.zip"`)
+	s.serveResolvedArtifact(w, r, i, resolved)
+}
+
+// publishSwift accepts the stock multipart publication. The archive is staged
+// and synced before inspection; signed releases are refused until signature
+// verification is designed, rather than accepted without verification.
+func (s *Server) publishSwift(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, id swiftpkg.Identity, version string) {
+	if !swiftpkg.ValidVersion(version) {
+		fail(w, 400, "invalid_swift_version", "Publish a strict SemVer 2 version such as 1.2.0.")
+		return
+	}
+	media, params, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || media != "multipart/form-data" || params["boundary"] == "" {
+		fail(w, 415, "invalid_swift_publication", "Publish with swift package-registry publish (multipart/form-data).")
+		return
+	}
+	if r.ContentLength > swiftpkg.MaxArchiveBytes+2*swiftpkg.MaxMetadataBytes {
+		fail(w, 413, "swift_archive_budget", "Reduce the source archive within the upload limit.")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 120*time.Second)
+	defer cancel()
+	reader := multipart.NewReader(http.MaxBytesReader(w, r.Body, swiftpkg.MaxArchiveBytes+2*swiftpkg.MaxMetadataBytes), params["boundary"])
+	var archive *store.Artifact
+	var metadata *swiftpkg.Metadata
+	for {
+		part, err := reader.NextPart()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			s.swiftPublicationError(w, err)
+			return
+		}
+		switch part.FormName() {
+		case "source-archive":
+			if archive != nil {
+				fail(w, 400, "invalid_swift_publication", "Send exactly one source-archive part.")
+				return
+			}
+			object, err := s.Blobs.Put(ctx, i.Tenant, io.LimitReader(part, swiftpkg.MaxArchiveBytes+1), "", -1)
+			if err != nil {
+				s.swiftPublicationError(w, err)
+				return
+			}
+			if object.Size > swiftpkg.MaxArchiveBytes {
+				fail(w, 413, "swift_archive_budget", "Reduce the source archive within the upload limit.")
+				return
+			}
+			archive = &store.Artifact{Digest: object.Digest, Size: object.Size}
+		case "metadata":
+			raw, err := io.ReadAll(io.LimitReader(part, swiftpkg.MaxMetadataBytes+1))
+			if err != nil {
+				s.swiftPublicationError(w, err)
+				return
+			}
+			parsed, err := swiftpkg.ParseMetadata(raw)
+			if err != nil || metadata != nil {
+				fail(w, 422, "invalid_swift_metadata", "Supply bounded release metadata JSON with HTTP(S) links and no embedded credentials.")
+				return
+			}
+			metadata = &parsed
+		case "source-archive-signature", "metadata-signature":
+			fail(w, 422, "swift_signature_unsupported", "Publish without --signing-identity; this registry does not yet verify release signatures.")
+			return
+		default:
+			fail(w, 400, "invalid_swift_publication", "Send only source-archive and metadata parts.")
+			return
+		}
+	}
+	if archive == nil {
+		fail(w, 400, "invalid_swift_publication", "Include the source-archive part.")
+		return
+	}
+	file, err := s.Blobs.OpenVerified(ctx, i.Tenant, archive.Digest, archive.Size)
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	manifests, err := swiftpkg.Inspect(ctx, file, archive.Size)
+	file.Close()
+	if ctx.Err() != nil {
+		respondErr(w, ctx.Err())
+		return
+	}
+	if errors.Is(err, swiftpkg.ErrPackage) {
+		fail(w, 422, "invalid_swift_archive", "Publish a bounded zip with one root directory containing Package.swift with a swift-tools-version line.")
+		return
+	}
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	encoded, err := json.Marshal(store.SwiftRelease{ID: id.String(), Version: version, Manifests: manifests, Metadata: metadata, Validated: true})
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	archive.Path, archive.MediaType, archive.Metadata = swiftpkg.ArchivePath(id, version), store.SwiftMedia, encoded
+	if err := s.DB.PublishSwift(ctx, i, repo.Name, *archive); err != nil {
+		respondErr(w, err)
+		return
+	}
+	w.Header().Set("Location", s.swiftBase(repo)+id.Scope+"/"+id.Name+"/"+version)
+	w.Header().Set("X-Checksum-Sha256", archive.Digest)
+	w.WriteHeader(http.StatusCreated)
+}
+
+func (s *Server) swiftPublicationError(w http.ResponseWriter, err error) {
+	var tooLarge *http.MaxBytesError
+	if errors.As(err, &tooLarge) {
+		fail(w, 413, "swift_archive_budget", "Reduce the source archive within the upload limit.")
+		return
+	}
+	if errors.Is(err, multipart.ErrMessageTooLarge) || strings.Contains(err.Error(), "multipart") {
+		fail(w, 400, "invalid_swift_publication", "Publish with swift package-registry publish (multipart/form-data).")
+		return
+	}
+	respondErr(w, err)
+}
