@@ -22556,7 +22556,7 @@
         "restart"
       ],
       "state": "implementing",
-      "candidate": "1bb009b094a8b1ca5d272588be02ae0ea65cae48",
+      "candidate": "f54ec45b9576f10a773f2e0d8209e91f769432f8",
       "evidence": [
         "evidence/2026-12-03/staging-reclaim-5f831ce-local.json",
         "evidence/2026-12-03/staging-reclaim-a2d9d68-process-local.json",
@@ -22568,9 +22568,11 @@
         "evidence/2026-12-03/console-bb90eb8736.json",
         "evidence/2026-12-03/cas-restore-1bb009b-local.json",
         "evidence/2026-12-03/console-0df94bcfb1.json",
-        "evidence/2026-12-03/console-5dd960a97a.json"
+        "evidence/2026-12-03/console-5dd960a97a.json",
+        "evidence/2026-12-03/legacy-upload-reclaim-f54ec45-process-console-local.json",
+        "evidence/2026-12-03/console-1c24a35ad4.json"
       ],
-      "limits": "Implemented subset only: previewed, acknowledged removal of abandoned local staging files (ADR 0076; local macOS evidence at 5f831ce, a2d9d68 and b648e47) and of unreferenced local CAS objects (ADR 0077 at 146f0bc: fresh inode on every Put, forced-RLS reclamation record with a per-tenant advisory fence trigger on every digest-bearing column, inode-checked quarantine; real PostgreSQL integration incl. race and five killed mutations; full real-Chromium console suite of 21 workflows at 3f203db). Legacy uploads/ files that no session can still import are reclaimed at 324c4dd (ADR 0078; real PostgreSQL, race, three killed mutations; no CLI or console journey with a legacy file). Not implemented: retention-driven deletion, scheduling, S3, native Windows. CAS reclamation passed the stock CLI against separate daemon and worker processes with a killed admitting daemon at b74223d, and worker-loss resume after removal intent at 5eeee0f. No Linux or CI replay. ADR 0079 at 1bb009b: storage-side hash-chained journal checkpoints keep bytes a metadata restore may have lost references to, at preview, admission and each worker step (restore process test, divergence-after-admission test, race, five killed mutations, CAS and staging console workflows).",
+      "limits": "Implemented subset only: previewed, acknowledged removal of abandoned local staging files (ADR 0076; local macOS evidence at 5f831ce, a2d9d68 and b648e47) and of unreferenced local CAS objects (ADR 0077 at 146f0bc: fresh inode on every Put, forced-RLS reclamation record with a per-tenant advisory fence trigger on every digest-bearing column, inode-checked quarantine; real PostgreSQL integration incl. race and five killed mutations; full real-Chromium console suite of 21 workflows at 3f203db). Legacy uploads/ files that no session can still import are reclaimed at 324c4dd (ADR 0078; real PostgreSQL, race, three killed mutations; no CLI or console journey with a legacy file). Not implemented: retention-driven deletion, scheduling, S3, native Windows. CAS reclamation passed the stock CLI against separate daemon and worker processes with a killed admitting daemon at b74223d, and worker-loss resume after removal intent at 5eeee0f. No Linux or CI replay. ADR 0079 at 1bb009b: storage-side hash-chained journal checkpoints keep bytes a metadata restore may have lost references to, at preview, admission and each worker step (restore process test, divergence-after-admission test, race, five killed mutations, CAS and staging console workflows). Legacy uploads/ reclamation through the stock CLI and separate processes, and the console, at f54ec45. Purging retired tombstones so their bytes become reclaimable needs a terminal purged lifecycle state, which is schema migration 21. Project policy appends a migration only after the previous schema is whole-campaign qualified; schema 20 needs a GitHub CI campaign, which needs push authority.",
       "next_action": "Replay staging, legacy upload and CAS reclamation on Linux; design retention-driven deletion and scheduled reclamation."
     },
     {

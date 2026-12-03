@@ -1,0 +1,120 @@
+{
+  "run": "1c24a35ad4",
+  "candidate": "f54ec45b9576f10a773f2e0d8209e91f769432f8",
+  "source_scope": [
+    "cmd",
+    "internal",
+    "scripts",
+    "web",
+    "api",
+    "go.mod",
+    "go.sum",
+    "Makefile"
+  ],
+  "source_dirty": false,
+  "artifact_digests": {
+    ".private/cratectl-console-workflow-pg-8bja7m8e/bin/cratectld": "207c09ea92034bb6e4b9d63c14b53bc2e17c7a50cc1de19ef64e8a7e43fe4fee",
+    ".private/cratectl-console-workflow-pg-8bja7m8e/bin/cratectl": "8ddb1ef62112b0cc93613e381529f138e6b11e91992794882704652f1f515321"
+  },
+  "build_identity": {
+    ".private/cratectl-console-workflow-pg-8bja7m8e/bin/cratectld": {
+      "-buildmode": "exe",
+      "-compiler": "gc",
+      "-trimpath": "true",
+      "CGO_ENABLED": "1",
+      "GOARCH": "arm64",
+      "GOOS": "darwin",
+      "GOARM64": "v8.0",
+      "vcs": "git",
+      "vcs.revision": "f54ec45b9576f10a773f2e0d8209e91f769432f8",
+      "vcs.time": "2026-12-03T15:06:09Z",
+      "vcs.modified": "false"
+    },
+    ".private/cratectl-console-workflow-pg-8bja7m8e/bin/cratectl": {
+      "-buildmode": "exe",
+      "-compiler": "gc",
+      "-trimpath": "true",
+      "CGO_ENABLED": "1",
+      "GOARCH": "arm64",
+      "GOOS": "darwin",
+      "GOARM64": "v8.0",
+      "vcs": "git",
+      "vcs.revision": "f54ec45b9576f10a773f2e0d8209e91f769432f8",
+      "vcs.time": "2026-12-03T15:06:09Z",
+      "vcs.modified": "false"
+    }
+  },
+  "checks": [
+    "packaged console shell is public and contains no tenant credential",
+    "selected real-browser workflows passed without skips or flaky results",
+    "planted two abandoned staging files and one sessionless legacy upload file older than the minimum age, and one recent staging file",
+    "server preview lists exactly the two old observed staging files and the legacy upload file under uploads/, excludes the recent one and removes nothing",
+    "a lost admission response is replayed with the identical key and body and returns the original durable job",
+    "the worker removed the unchanged observed staging file and the legacy upload file, and retained the rewritten and recent files",
+    "job detail renders each recorded per-file outcome",
+    "staging reclamation journey exposes no credential in DOM or persistent browser storage"
+  ],
+  "topology": "Real Chromium, native registry/worker and nonowner forced-RLS PostgreSQL. An empty owned database and two newly provisioned tenants; explicit loopback-only HTTP development profile on port 38443.",
+  "limits": [
+    "This browser run exercises the explicit loopback HTTP test profile. Normal native TLS trust remains separately qualified; browser CA deployment and network/production PKI are not established by this run.",
+    "Only tested views and named interactions are qualified. Full console, all WCAG behavior/assistive technologies/native browsers, production packaging and complete product scope remain open.",
+    "Management repository/artifact pages use current grants/policy, scoped encrypted scan cursors, bounded live traversal and server search. This is not a multi-page snapshot or full native-format index qualification.",
+    "Only the staging-reclaim browser workflow is selected; the complete console remains a separate 19-workflow gate."
+  ],
+  "build_source_matches_candidate": true,
+  "workflow": "staging-reclaim",
+  "browser_stats": {
+    "expected": 1,
+    "unexpected": 0,
+    "skipped": 0,
+    "flaky": 0
+  },
+  "staging_reclaim_browser": {
+    "phase": "complete",
+    "checks": [
+      "planted two abandoned staging files and one sessionless legacy upload file older than the minimum age, and one recent staging file",
+      "server preview lists exactly the two old observed staging files and the legacy upload file under uploads/, excludes the recent one and removes nothing",
+      "a lost admission response is replayed with the identical key and body and returns the original durable job",
+      "the worker removed the unchanged observed staging file and the legacy upload file, and retained the rewritten and recent files",
+      "job detail renders each recorded per-file outcome",
+      "staging reclamation journey exposes no credential in DOM or persistent browser storage"
+    ],
+    "accessibility": [
+      {
+        "state": "staging reclamation reason form",
+        "violations": 0,
+        "findings": []
+      },
+      {
+        "state": "staging reclamation preview",
+        "violations": 0,
+        "findings": []
+      },
+      {
+        "state": "staging reclamation confirmation",
+        "violations": 0,
+        "findings": []
+      },
+      {
+        "state": "staging reclamation outcomes",
+        "violations": 0,
+        "findings": []
+      }
+    ],
+    "browser": "156.0.8078.4",
+    "attempts": [
+      {
+        "status": 202,
+        "replayed": false
+      },
+      {
+        "status": 202,
+        "replayed": true
+      }
+    ],
+    "scope": "One real PostgreSQL/Chromium staging reclamation journey: inventory, server preview, post-preview rewrite, lost-admission replay and worker outcomes. It includes one sessionless legacy uploads/ file. Legacy repair acknowledgement, upload-session exclusion and stale-preview rejection have separate Go integration tests."
+  },
+  "database": "cratectl_console_1c24a35ad4",
+  "worker_controls": [],
+  "status": "passed"
+}

@@ -1,0 +1,54 @@
+{
+  "candidate": "f54ec45b9576f10a773f2e0d8209e91f769432f8",
+  "observed_on": "2026-12-03",
+  "host": "Darwin arm64",
+  "result": "legacy uploads/ reclamation (ADR 0078) passes through the stock cratectl CLI against separate cratectld daemon and worker processes, and through the real operator console",
+  "runtime": {
+    "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; nonsuperuser, nonowner, NOBYPASSRLS runtime role",
+    "daemon": "candidate cratectld serve --dev-loopback-http on 127.0.0.1:38443",
+    "worker": "candidate cratectld worker with a dedicated worker credential",
+    "client": "candidate cratectl CLI for management; OCI distribution upload requests over loopback HTTP with basic authentication",
+    "console": "owned Chromium console workflow staging-reclaim",
+    "test": "TestLegacyUploadReclamationThroughCLIAndSeparateDaemonProcesses"
+  },
+  "observed": [
+    "Two OCI upload sessions were begun through the daemon; the owner connection gave both a 27-byte legacy acknowledged prefix (parts_version 0) and expired one, and matching uploads/ files were planted and aged 48 hours.",
+    "The CLI preview listed exactly the expired session's file under area uploads and counted the needed one as upload_session_active. The CLI apply was admitted; the separate worker removed only that file, recorded result removed and journalled a storage.staging.reclaimed tombstone with area uploads and the worker actor. The job view contains no requester.",
+    "The kept session then finished with an OCI PUT: the daemon imported its legacy prefix, and the assembled blob downloaded exactly.",
+    "In the console the staging preview listed the sessionless legacy file as uploads/<id> beside two staging files; the worker removed it, and the job detail reported it removed."
+  ],
+  "passes": [
+    {
+      "gate": "legacy process test and all staging reclamation tests, -count=2, real PostgreSQL, clean candidate binaries",
+      "result": "pass: 10 top-level passes, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-hjq49zf0/integration.log",
+      "raw_sha256": "8d49fb34aca8705a40bf899efcae6c42b5c7e177c955a975999f82ea1b321ed8"
+    },
+    {
+      "gate": "legacy process and integration tests with the Go race detector (test process)",
+      "result": "pass: 2 top-level passes",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-6n_tbjfi/integration.log",
+      "raw_sha256": "eaa1eb9ae0630059b4ab00a852556ad1960cf7931dc36861ae551b0beb413895"
+    },
+    {
+      "gate": "staging-reclaim console workflow including a legacy upload file, real operator console, clean binaries",
+      "result": "pass: 8 assertions",
+      "evidence": "evidence/2026-12-03/console-1c24a35ad4.json"
+    }
+  ],
+  "mutations": [
+    {
+      "change": "legacy session-needed predicate replaced with false (mutant daemon binary, pre-commit tree)",
+      "result": "process test failed: the CLI preview also listed the needed session's file",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-uyxkxey2/integration.log",
+      "raw_sha256": "ffe26d0d76b77f058b65178c6089de5d2622e489c0031079ff38aeb1dde28d05"
+    }
+  ],
+  "ci_selection": "Runs in make integration and the console suite. No CI run has been triggered for this candidate.",
+  "limits": [
+    "Local macOS ARM64 only; Linux replay remains open.",
+    "Legacy session state is created by owner SQL: current code never writes the pre-parts protocol.",
+    "File times were shifted by 48 hours to satisfy the age rule.",
+    "Local filesystem object store only."
+  ]
+}

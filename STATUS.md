@@ -297,6 +297,20 @@ within about a second of their commit, or while no worker ran, are not
 detected.
 [Restore fence checkpoint](evidence/2026-12-03/cas-restore-1bb009b-local.json)
 
+`f54ec45` covers legacy upload reclamation end to end. Two OCI upload
+sessions were begun through a real `cratectld` and given legacy prefixes; one
+was expired. The stock `cratectl` CLI inventoried, previewed and applied, and a
+separate worker removed only the expired session's file. The kept session then
+finished through the OCI upload protocol, and the blob downloaded exactly. The
+staging console workflow now also removes and reports a sessionless legacy
+file. Tests ran twice and under race; one mutation failed the process test.
+[Legacy upload journeys](evidence/2026-12-03/legacy-upload-reclaim-f54ec45-process-console-local.json)
+
+Purging retired tombstones, so their bytes become reclaimable, needs a
+terminal purged lifecycle state: schema migration 21. Migrations are appended
+only after the previous schema is whole-campaign qualified. Schema 20 needs a
+GitHub CI campaign, which needs push authority.
+
 ## Latest whole accepted source
 
 `fc54a58` passed all 35 original jobs across ten workflows. The unchanged

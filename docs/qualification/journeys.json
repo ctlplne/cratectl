@@ -5822,7 +5822,7 @@
       "id": "J.REPO.GC",
       "capability": "REPO.GC",
       "state": "implementing",
-      "candidate": "1bb009b094a8b1ca5d272588be02ae0ea65cae48",
+      "candidate": "f54ec45b9576f10a773f2e0d8209e91f769432f8",
       "evidence": [
         "evidence/2026-12-03/staging-reclaim-5f831ce-local.json",
         "evidence/2026-12-03/staging-reclaim-a2d9d68-process-local.json",
@@ -5833,7 +5833,9 @@
         "evidence/2026-12-03/legacy-upload-reclaim-324c4dd-local.json",
         "evidence/2026-12-03/cas-restore-1bb009b-local.json",
         "evidence/2026-12-03/console-0df94bcfb1.json",
-        "evidence/2026-12-03/console-5dd960a97a.json"
+        "evidence/2026-12-03/console-5dd960a97a.json",
+        "evidence/2026-12-03/legacy-upload-reclaim-f54ec45-process-console-local.json",
+        "evidence/2026-12-03/console-1c24a35ad4.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -5841,7 +5843,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Staging reclamation (API/worker at 5f831ce, CLI/process at a2d9d68, console at b648e47) and unreferenced CAS reclamation (API/worker and fence at 146f0bc, full console suite at 3f203db, CLI/process at b74223d, worker-loss resume at 5eeee0f); legacy uploads/ reclamation at 324c4dd (API/worker only); metadata-restore fence at 1bb009b (CLI/process restore from a real PostgreSQL clone, console); retention-driven deletion, scheduling and platform replay remain.",
+      "limits": "Staging reclamation (API/worker at 5f831ce, CLI/process at a2d9d68, console at b648e47) and unreferenced CAS reclamation (API/worker and fence at 146f0bc, full console suite at 3f203db, CLI/process at b74223d, worker-loss resume at 5eeee0f); legacy uploads/ reclamation at 324c4dd (API/worker), CLI/process and console at f54ec45; metadata-restore fence at 1bb009b (CLI/process restore from a real PostgreSQL clone, console); retention-driven deletion, scheduling and platform replay remain. Purging retired tombstones so their bytes become reclaimable needs a terminal purged lifecycle state, which is schema migration 21. Project policy appends a migration only after the previous schema is whole-campaign qualified; schema 20 needs a GitHub CI campaign, which needs push authority.",
       "next_action": "Replay staging and CAS reclamation on Linux."
     },
     {
