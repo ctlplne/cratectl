@@ -341,3 +341,132 @@ func TestCASReferenceFenceCoversEveryDigestColumn(t *testing.T) {
 		}
 	}
 }
+
+// A worker that commits removal intent and unlinks the object, then dies
+// before recording, is resumed by another worker. The outcome and tombstone
+// are absent_after_intent, and the reclamation record still fences
+// transactions that began before it.
+func TestCASReclamationRecordsRemovalIntentAcrossLostWorker(t *testing.T) {
+	s, d, token, i := schemaServer(t)
+	api := lifecycleHTTP(t, s, token)
+	ctx := context.Background()
+	owner, e := pgx.Connect(ctx, d.OwnerDSN)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer owner.Close(ctx)
+	if w := api("POST", "/api/v1/repositories", map[string]string{"name": "cas-intent", "format": "generic"}, "create-cas-intent"); w.Code != 201 {
+		t.Fatal(w.Body.String())
+	}
+	// A published file creates the tenant's checked storage root.
+	if w := repairBytes(t, s, token, "PUT", "/r/cas-intent/file", "", []byte("cas intent published")); w.Code != 201 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	o, e := s.Blobs.Put(ctx, i.Tenant, strings.NewReader("cas intent orphan"), "", -1)
+	if e != nil {
+		t.Fatal(e)
+	}
+	f, e := s.Blobs.Open(i.Tenant, o.Digest)
+	if e != nil {
+		t.Fatal(e)
+	}
+	object := f.Name()
+	f.Close()
+	old := time.Now().Add(-48 * time.Hour)
+	if e = os.Chtimes(object, old, old); e != nil {
+		t.Fatal(e)
+	}
+	w := api("POST", "/api/v1/maintenance/storage-inventories", map[string]int{"page_size": 100}, "cas-intent-inventory")
+	var admitted struct {
+		Job string `json:"job"`
+	}
+	if w.Code != 202 || json.Unmarshal(w.Body.Bytes(), &admitted) != nil {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	stop := repairWorker(t, s, d)
+	waitRepair(t, s, i, admitted.Job, func(j store.Job) bool { return j.State == "succeeded" })
+	stop()
+	request := map[string]any{"inventory": admitted.Job, "reason": "intent recovery", "dry_run": true}
+	w = api("POST", "/api/v1/maintenance/cas-reclamations", request, "")
+	var plan casPreview
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &plan) != nil || len(plan.Entries) != 1 || plan.Entries[0].Digest != o.Digest {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	request["dry_run"] = false
+	request["preview_digest"] = plan.Digest
+	w = api("POST", "/api/v1/maintenance/cas-reclamations", request, "cas-intent-apply")
+	var job struct {
+		Job string `json:"job"`
+	}
+	if w.Code != 202 || json.Unmarshal(w.Body.Bytes(), &job) != nil {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	// A transaction, on its own connection, that is open before the removal
+	// intent commits.
+	other, e := pgx.Connect(ctx, d.OwnerDSN)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer other.Close(ctx)
+	early, e := other.Begin(ctx)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer early.Rollback(ctx)
+	if _, e = early.Exec(ctx, `SELECT 1`); e != nil {
+		t.Fatal(e)
+	}
+
+	credential, _ := crypt.Token()
+	if e = store.Provision(ctx, d.OwnerDSN, i.Tenant, "lost-worker", "worker", credential, time.Now().Add(time.Hour)); e != nil {
+		t.Fatal(e)
+	}
+	wi, e := s.DB.AuthenticateWorker(ctx, credential)
+	if e != nil {
+		t.Fatal(e)
+	}
+	claimed, e := s.DB.ClaimJob(ctx, wi, "integrity", "lost-worker", time.Minute)
+	if e != nil || claimed.ID() != job.Job {
+		t.Fatal("reclamation was not claimed", claimed.ID(), e)
+	}
+	step, e := s.DB.NextCASReclaim(ctx, wi, claimed)
+	if e != nil || step.Done || step.Entry.Digest != o.Digest {
+		t.Fatal(step, e)
+	}
+	result, e := s.Blobs.ReclaimCAS(ctx, i.Tenant, step.Root, step.Entry.CASFile, step.Quarantine)
+	if e != nil || result != "removed" {
+		t.Fatal(result, e)
+	}
+	// The process dies here: no result is recorded and its lease lapses.
+	var removing string
+	if e = owner.QueryRow(ctx, `SELECT payload->>'removing' FROM cratectl.jobs WHERE kind='storage.cas_reclaim'`).Scan(&removing); e != nil || removing != o.Digest {
+		t.Fatal("removal intent was not committed before the effect", removing, e)
+	}
+	if _, e = owner.Exec(ctx, `UPDATE cratectl.jobs SET lease_until='epoch' WHERE kind='storage.cas_reclaim'`); e != nil {
+		t.Fatal(e)
+	}
+	stop = repairWorker(t, s, d)
+	defer stop()
+	waitRepair(t, s, i, job.Job, func(j store.Job) bool { return j.State == "succeeded" })
+	var outcome, tombstone string
+	if e = owner.QueryRow(ctx, `SELECT payload->'outcomes'->0->>'result' FROM cratectl.jobs WHERE kind='storage.cas_reclaim'`).Scan(&outcome); e != nil {
+		t.Fatal(e)
+	}
+	if e = owner.QueryRow(ctx, `SELECT payload::jsonb->'data'->>'result' FROM cratectl.events WHERE tenant=$1 AND payload::jsonb->>'kind'='storage.cas.reclaimed'`, i.Tenant).Scan(&tombstone); e != nil {
+		t.Fatal(e)
+	}
+	if outcome != "absent_after_intent" || tombstone != "absent_after_intent" {
+		t.Fatal("resumed worker did not record the lost removal", outcome, tombstone)
+	}
+	if _, e = os.Lstat(object); !os.IsNotExist(e) {
+		t.Fatal("object reappeared", e)
+	}
+	// The transaction opened before the intent still cannot reference it.
+	var pg *pgconn.PgError
+	if _, e = early.Exec(ctx, `SELECT set_config('cratectl.tenant',$1,true)`, i.Tenant); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = early.Exec(ctx, `INSERT INTO cratectl.tags(tenant,repository,image,tag,digest) VALUES($1,'cas-intent','image','late',$2)`, i.Tenant, o.Digest); !errors.As(e, &pg) || pg.Code != "40001" {
+		t.Fatal("a transaction older than the lost worker's intent referenced removed bytes", e)
+	}
+}
