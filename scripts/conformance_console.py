@@ -31,9 +31,9 @@ def private(path,data):
     p=PRIVATE/path;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(data if isinstance(data,bytes)else json.dumps(data).encode());p.chmod(0o600);return p
 def command(argv,runenv=env,cwd=ROOT):
     if Path(str(argv[0])).name=='playwright':
-        # The full suite runs 21 workflows serially. Each retains its own
-        # Playwright timeout, while the owned process group bounds the suite.
-        timeout = 1500 if args.workflow == 'all' else 300
+        # The full suite runs in serial batches. Each test retains its own
+        # Playwright timeout, while the owned process group bounds each batch.
+        timeout = 600 if args.workflow == 'all' else 300
         with (PRIVATE/'commands.log').open('ab')as log:
             code,_=run_owned_client(argv,cwd,runenv,timeout=timeout,poll_hook=worker_control,output_sink=log)
         if code:raise AssertionError('real browser suite failed; inspect its private report')
@@ -116,8 +116,17 @@ try:
         raise AssertionError('owned process exited during UI review')
     browser_env=dict(runtime_env,CRATECTL_CONSOLE_FIXTURE_JSON=str(fixture_path),PLAYWRIGHT_BROWSERS_PATH=str(ROOT/'.cache/playwright-browsers'),PLAYWRIGHT_JSON_OUTPUT_NAME=str(PRIVATE/'browser-results.json'))
     selected={'repair':['zzzz-repair.spec.mjs'],'retention':['zzzzzz-retention.spec.mjs'],'nuget':['zzzzzzzzzzzz-nuget.spec.mjs'],'staging-reclaim':['zzzzzzzzzzzzz-staging-reclaim.spec.mjs'],'cas-reclaim':['zzzzzzzzzzzzzz-cas-reclaim.spec.mjs']}.get(args.workflow,[])
-    command([ROOT/'web/node_modules/.bin/playwright','test','--config',ROOT/'web/playwright.config.mjs',*selected],browser_env)
-    report=json.loads((PRIVATE/'browser-results.json').read_text());result['browser_stats']=report['stats'];check('selected real-browser workflows passed without skips or flaky results',report['stats']['unexpected']==0 and report['stats']['skipped']==0 and report['stats']['flaky']==0 and report['stats']['expected']==(21 if args.workflow=='all' else 1))
+    # The reclamation journeys inventory everything earlier workflows stored, so
+    # the full suite runs them as a second batch within the owned client bound.
+    reclaim=['zzzzzzzzzzzzz-staging-reclaim.spec.mjs','zzzzzzzzzzzzzz-cas-reclaim.spec.mjs']
+    batches=[['--grep-invert','previews and reclaims only'],reclaim] if args.workflow=='all' else [selected]
+    report={'stats':{key:0 for key in ['expected','unexpected','skipped','flaky']}}
+    for n,batch in enumerate(batches):
+        output=PRIVATE/f'browser-results-{n}.json'
+        command([ROOT/'web/node_modules/.bin/playwright','test','--config',ROOT/'web/playwright.config.mjs',*batch],dict(browser_env,PLAYWRIGHT_JSON_OUTPUT_NAME=str(output)))
+        stats=json.loads(output.read_text())['stats']
+        for key in report['stats']:report['stats'][key]+=stats[key]
+    (PRIVATE/'browser-results.json').write_text(json.dumps(report)+'\n');result['browser_stats']=report['stats'];check('selected real-browser workflows passed without skips or flaky results',report['stats']['unexpected']==0 and report['stats']['skipped']==0 and report['stats']['flaky']==0 and report['stats']['expected']==(21 if args.workflow=='all' else 1))
     proofs=[(args.workflow.replace('-','_')+'_browser',args.workflow+'-browser-proof.json')] if args.workflow!='all' else [
         ('go_export_browser','go-export-browser-proof.json'),
         ('journal_export_browser','journal-export-browser-proof.json'),
@@ -155,11 +164,16 @@ finally:
     for name in list(processes):stop(name)
     # Keep counts from a failed browser process too. Its nonzero exit prevents
     # the success-path report reader above from running.
-    browser_report=PRIVATE/'browser-results.json'
-    if browser_report.is_file()and browser_report.stat().st_size<=16<<20:
+    # Batched runs sum each batch report that was written.
+    browser_reports=[PRIVATE/'browser-results.json']if(PRIVATE/'browser-results.json').is_file()else sorted(PRIVATE.glob('browser-results-*.json'))
+    totals={key:0 for key in ['expected','unexpected','skipped','flaky']}
+    for browser_report in browser_reports:
+        if browser_report.stat().st_size>16<<20:continue
         try:
             browser_data=json.loads(browser_report.read_text());stats=browser_data.get('stats',{})if isinstance(browser_data,dict)else{}
-            if isinstance(stats,dict)and all(type(stats.get(key))is int and 0<=stats[key]<=10000 for key in ['expected','unexpected','skipped','flaky']):result['browser_stats']={key:stats[key]for key in ['expected','unexpected','skipped','flaky']}
+            if isinstance(stats,dict)and all(type(stats.get(key))is int and 0<=stats[key]<=10000 for key in totals):
+                for key in totals:totals[key]+=stats[key]
+                result['browser_stats']=dict(totals)
         except(ValueError,OSError):pass
     target=ROOT/'evidence'/datetime.datetime.now(datetime.timezone.utc).date().isoformat();target.mkdir(parents=True,exist_ok=True);path=target/('console-'+RUN+'.json');path.write_text(json.dumps(result,indent=2)+'\n')
     print(result['status'].upper()+': '+str(len(checks))+' assertions; real operator console; '+str(path))
