@@ -64,7 +64,7 @@ if test "$client_set" = all; then
   # Stock Ruby, RubyGems, Bundler, Git LFS and LuaRocks with its Lua from
   # Ubuntu's signed archive: the runner image ships gem but not bundle, and
   # the stock-client journeys fail rather than skip without each of them.
-  sudo apt-get install --yes --quiet postgresql-client-16 ruby ruby-bundler git-lfs luarocks zip unzip
+  sudo apt-get install --yes --quiet postgresql-client-16 ruby ruby-bundler git-lfs luarocks lua-cjson zip unzip
   # The stock Dart SDK, pinned to the reviewed release archive's SHA-256.
   case "$architecture" in
     amd64) dart_arch=x64; dart_sha=0cd47a07ebb8dc45d97ad8451448c08db545441005b4592773441e58640acd61 ;;
@@ -125,6 +125,8 @@ if test "$client_set" = all; then
   git lfs version
   luarocks --version
   printf 'luarocks Lua %s at %s\n' "$(luarocks config lua_version)" "$(luarocks config variables.LUA 2>/dev/null || luarocks config variables.LUA_BINDIR)"
+  # Ubuntu's luarocks needs a Lua JSON library for upload; fail here, not in the test.
+  "lua$(luarocks config lua_version)" -e 'require("cjson")'
   .cache/dart-3.14.2/dart-sdk/bin/dart --suppress-analytics --version
 fi
 .cache/postgresql-16.15-install/bin/psql --version

@@ -1,0 +1,126 @@
+{
+  "candidate": "16e3018 (reverts f5ef332 and d622324; source identical to 1f05160 and to fd5934a outside evidence)",
+  "observed_on": "2026-12-04",
+  "host": "Darwin arm64 (macOS 27.2), host load average 21 to 35 from processes outside the workspace",
+  "result": "attempted repair reverted; the tenant saturation latency defect remains open",
+  "defect": "In the full server run at fd5934a (evidence/2026-12-04/pub-fd5934a-stock-dart-local.json), TestProxyContenderJoinsSlowLiveLeaseButSaturationRefusesQuickly saw tenant fetch saturation refused after 8.94 s instead of within 6 s at host load near 90: the refusal is bounded by 40 polls of a 50 ms sleep plus an acquisition transaction each, not by time.",
+  "attempts": [
+    {
+      "commit": "d622324",
+      "change": "a separate saturation budget of 40 polls or 2 s, whichever ends first",
+      "unit_test": "TestPollBudgetEndsOnAttemptsOrElapsedTime; removing the time limit failed it"
+    },
+    {
+      "commit": "f5ef332",
+      "change": "the same budget capped at 5 s"
+    },
+    {
+      "commit": "uncommitted",
+      "change": "the 5 s cap sharing the original 40-poll counter with fill-slot waits"
+    },
+    {
+      "commit": "uncommitted control",
+      "change": "the shared counter with the cap set to one hour, logically identical to fd5934a"
+    }
+  ],
+  "observed": [
+    {
+      "run": "d622324: saturation, same-path and proof refresh tests -count=3",
+      "result": "TestGoModuleChecksumProofPolicyRefreshesExpiredHitWithoutServingExpiredStale failed 2 of 3: one of 12 concurrent expired proof refreshes returned 'retrieval already running'",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-xmixhay_/integration.log",
+      "raw_sha256": "e1409f64e2081d0ef117cf535d21355df259459d239350387b256de488c29991"
+    },
+    {
+      "run": "d622324: 17 wait-related tests with the race detector",
+      "result": "pass",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-5lerqy7x/integration.log",
+      "raw_sha256": "508389ccd7f12908798b29da416f3bc47ef89cdc21a3969db68ac12fbf1a9ef9"
+    },
+    {
+      "run": "d622324: full server package",
+      "result": "285 passes; only the three Linux-only Go tests failed",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-_a959_mh/integration.log",
+      "raw_sha256": "101a1217207477aaea54c18c4f32e90eae964c50f82b03cd0cf009cd8516742f"
+    },
+    {
+      "run": "f5ef332: the three tests -count=5",
+      "result": "TestGoModuleChecksumProofPolicyRefreshesExpiredHitWithoutServingExpiredStale failed 4 of 5, each within about 1 to 3 s",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-komg2a70/integration.log",
+      "raw_sha256": "36b190cc0f6d1c39d613dcd53a83f59ab8a95da88bd4df99f8be6879cdd60a8b"
+    },
+    {
+      "run": "f5ef332: 17 wait-related tests with the race detector",
+      "result": "pass",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-z4ytbnjq/integration.log",
+      "raw_sha256": "9c0bf6a5a0b9652c5b9584f20f95f08c6cc94faf5a595c158fbeb39b7e798f67"
+    },
+    {
+      "run": "f5ef332: full server package",
+      "result": "284 passes; the three Linux-only Go tests and TestGoModuleChecksumProofPolicyRefreshesExpiredHitWithoutServingExpiredStale failed",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-iyfx3wcr/integration.log",
+      "raw_sha256": "48b2c022535ccab5bda7a2e11514f8cd85ff7c87b641183b10db52f25a853d7a"
+    },
+    {
+      "run": "fd5934a worktree: proof refresh test -count=5",
+      "result": "5 of 5 passed",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-urzkbzck/integration.log",
+      "raw_sha256": "e5d0c8b678047785ad8aeb3e459de40ba3a1f565e365c38c3bb993dbd07549f9"
+    },
+    {
+      "run": "fd5934a worktree: the three tests -count=5",
+      "result": "15 of 15 passed",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-lvhfys_i/integration.log",
+      "raw_sha256": "802cda423adc7097eb6141c2cb29dd2e3d1260bc333175683ddb8e96593bc189"
+    },
+    {
+      "run": "separate counter with each resolver busy return tagged: proof refresh test -count=4",
+      "result": "3 of 4 passed; the failure carried no resolver tag, so the busy error came from below the resolver loop",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-n9z5zxi1/integration.log",
+      "raw_sha256": "3db2ff5acb0813f6164cb6ddfc287d54482600df313fb047ac14804a041315ad"
+    },
+    {
+      "run": "shared counter with 5 s cap: the three tests -count=5",
+      "result": "14 of 15 passed; the proof refresh test failed once",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-8vt3r8af/integration.log",
+      "raw_sha256": "0db3d708328e85f9f9c26d8f51c8dea86771dbb63555a607b614f1e6fcd6344a"
+    },
+    {
+      "run": "fd5934a worktree: proof refresh test -count=10",
+      "result": "10 of 10 passed",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-9w5b5a30/integration.log",
+      "raw_sha256": "91c732e3fc0087f9b215e616bd2bad2b40c259cf8b4602fb83a470d2d86f0c44"
+    },
+    {
+      "run": "shared counter with 5 s cap: proof refresh test -count=10",
+      "result": "8 of 10 passed",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-qeo6e6te/integration.log",
+      "raw_sha256": "8fa63c82528ca935bebcfb7ca7383c54bd592c23c21961d4d11f48d37207ea1a"
+    },
+    {
+      "run": "control with the cap at one hour: proof refresh test -count=10",
+      "result": "8 of 10 passed",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-skwr1qzp/integration.log",
+      "raw_sha256": "2fa148123348c190f4713d8ecc0785a2bf9c14453ac2b6f7af5779b9788f209b"
+    },
+    {
+      "run": "main tree with the fd5934a resolver and no new unit test: proof refresh test -count=10",
+      "result": "10 of 10 passed",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-rxtr49ey/integration.log",
+      "raw_sha256": "858c43b3f6f3e680e3e9f6186311b74dfff6c90a104d97a97ffe49bccfbad976"
+    }
+  ],
+  "analysis": "The resolver code at fd5934a passed 40 of 40 proof refresh runs. Every variant with the new budget type failed about one run in five, including a control whose behaviour is logically identical to fd5934a, and the failing error does not come from any resolver return site. Concurrent expired Go proof refresh therefore has a timing-sensitive path that returns 'retrieval already running' to a client; these builds expose it and fd5934a's build masks it. Shipping the repair would ship that measurable regression, so both commits were reverted.",
+  "failures": [
+    {
+      "gate": "saturation repair qualification",
+      "result": "regressed concurrent expired Go proof refresh; reverted",
+      "failed_run_retained": true
+    }
+  ],
+  "limits": [
+    "The saturation refusal can still exceed 6 s under extreme host load.",
+    "The concurrent proof refresh busy path is located only to below the resolver loop; its source and a repair remain open.",
+    "macOS only; the unit test was removed with the revert."
+  ],
+  "next_action": "Locate the busy error in concurrent expired Go proof refresh (readback during a sibling refresh), repair it with a deterministic test, then reapply a wall-clock saturation bound."
+}

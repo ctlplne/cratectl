@@ -519,8 +519,18 @@ pub and Linux replay remain.
 That server run exposed a proxy defect. With a tenant at its fetch limit, a
 request for another path should be refused within about two seconds. The
 resolver counted 40 polls instead of measuring time, so under host load each
-poll's transaction stretched the refusal to 8.9 seconds. A wall-clock limit
-alongside the poll count is next.
+poll's transaction stretched the refusal to 8.9 seconds. Two repairs added a
+wall-clock limit (`d622324`, `f5ef332`). Both made the concurrent expired Go
+proof refresh test fail about one run in five, while the original resolver
+passed 40 of 40. A logically identical control also failed, and the busy
+error comes from below the resolver loop. So the repair exposes a separate
+timing-sensitive defect in concurrent proof refresh rather than causing it.
+Both commits are reverted. That defect is next, then the time limit.
+[Reverted saturation repair](evidence/2026-12-04/proxy-saturation-bound-reverted-local.json)
+
+Linux CI at `fd5934a` passed Pub with stock Dart on arm64. LuaRocks failed
+there: Ubuntu's LuaRocks 3.8.0 with Lua 5.1 needs a JSON library to upload.
+The bootstrap now installs Ubuntu's `lua-cjson` and checks it loads.
 
 Main CI run 47158836145 at `309b9cf` passed all ten jobs. This includes the
 real PostgreSQL and stock-client jobs on Linux amd64 (job 144474225495) and
