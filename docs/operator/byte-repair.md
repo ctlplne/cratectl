@@ -64,6 +64,14 @@ without claiming reclaimed storage. Symlinks, special files and replaced storage
 identities fail closed. The original source and corrupt files remain staged for
 later supported retention handling.
 
+Before it keeps prior corrupt bytes, the worker commits a fresh private backup
+name to the job and only then links the corrupt file under that name. A worker
+or database failure in between therefore leaves no backup or a backup that the
+job still names. Each job can reserve at most 16 backup names. After that it
+fails permanently with `repair_backup_reservations_exhausted`. Backup names,
+like source names, never appear in job views. Jobs run by earlier releases may
+have left backups that nothing names, so do not delete staged files by hand.
+
 A process or database failure can occur after filesystem installation and before
 its database receipt. The durable job can then retry, check the actual current
 bytes and record completion. A failed or cancelled job does not prove that an

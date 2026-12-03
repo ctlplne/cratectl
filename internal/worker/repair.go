@@ -22,8 +22,12 @@ func executeRepair(parent context.Context, db *store.Store, objects *blob.Local,
 	if prepared != nil {
 		defer prepared.Close()
 	}
+	backup := ""
+	if e == nil && prepared.RetainsPrevious() {
+		backup, e = db.ReserveRepairBackup(ctx, i, j)
+	}
 	if e == nil {
-		e = db.ApplyRepair(ctx, i, j, func(effect context.Context) (blob.RepairInstallation, error) { return prepared.Install(effect) })
+		e = db.ApplyRepair(ctx, i, j, func(effect context.Context) (blob.RepairInstallation, error) { return prepared.Install(effect, backup) })
 	}
 	status := ""
 	if e == nil {
@@ -57,6 +61,8 @@ func executeRepair(parent context.Context, db *store.Store, objects *blob.Local,
 			code, permanent = "repair_source_integrity", true
 		case errors.Is(e, blob.ErrLimit):
 			code, permanent = "repair_object_limit", true
+		case errors.Is(e, store.ErrRepairBackups):
+			code, permanent = "repair_backup_reservations_exhausted", true
 		case errors.Is(e, store.ErrRepairInput):
 			code, permanent = "repair_invalid_intent", true
 		case errors.Is(e, store.ErrJobCancelled):

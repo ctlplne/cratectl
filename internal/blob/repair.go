@@ -227,12 +227,22 @@ func (s *Local) PrepareRepair(ctx context.Context, tenant string, source RepairS
 	return p, nil
 }
 
+// RetainsPrevious reports whether Install will keep the current corrupt bytes
+// under a staging backup name. The caller must durably record that name before
+// Install creates it, so a crash never leaves unrecorded repair evidence.
+func (p *PreparedRepair) RetainsPrevious() bool { return p.status == "corrupt" }
+
 // Install performs no unbounded reads. Call only under a live, uncancelled job
 // fence. The source is retained for idempotent recovery after a lost DB commit.
-func (p *PreparedRepair) Install(ctx context.Context) (RepairInstallation, error) {
+// backup is the already recorded staging name for retained corrupt bytes; it is
+// required exactly when RetainsPrevious reports true and ignored otherwise.
+func (p *PreparedRepair) Install(ctx context.Context, backup string) (RepairInstallation, error) {
 	out := RepairInstallation{Before: p.status}
 	if e := ctx.Err(); e != nil {
 		return out, e
+	}
+	if p.RetainsPrevious() && (!repairStageName.MatchString(backup) || backup == p.source.Name) {
+		return out, ErrLimit
 	}
 	current, e := p.store.InventoryRoot(p.tenant)
 	if e != nil {
@@ -264,11 +274,8 @@ func (p *PreparedRepair) Install(ctx context.Context) (RepairInstallation, error
 		return out, nil
 	}
 	if p.status == "corrupt" {
-		token, e := crypt.Token()
-		if e != nil {
-			return out, e
-		}
-		backup := "upload-" + token
+		// Link refuses an existing name, so a reused reservation cannot replace
+		// earlier evidence.
 		if e = p.root.Link("sha256/"+p.source.Digest[:2]+"/"+p.source.Digest, "staged/"+backup); e != nil {
 			return out, e
 		}

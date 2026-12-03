@@ -10,6 +10,7 @@ import (
 	"errors"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -234,6 +235,104 @@ func TestRepairInstallationSurvivesLostDatabaseReceiptAndReplaysReadback(t *test
 	}
 }
 
+// A worker that dies after linking retained corrupt bytes but before its
+// installation commit must leave a backup that PostgreSQL already names. The
+// commit fault rolls back exactly that window while the physical links remain.
+func TestRepairRetainedBackupIsRecordedBeforeLinkAcrossLostCommit(t *testing.T) {
+	s, d, token, i := schemaServer(t)
+	api := lifecycleHTTP(t, s, token)
+	ctx := context.Background()
+	data := []byte("retain corrupt evidence across a lost installation commit")
+	digest := crypt.Digest(data)
+	if w := api("POST", "/api/v1/repositories", map[string]string{"name": "repair-backup", "format": "generic"}, "create-backup"); w.Code != 201 {
+		t.Fatal(w.Body.String())
+	}
+	if w := repairBytes(t, s, token, "PUT", "/r/repair-backup/file", "", data); w.Code != 201 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	f, e := s.Blobs.Open(i.Tenant, digest)
+	if e != nil {
+		t.Fatal(e)
+	}
+	path := f.Name()
+	f.Close()
+	staged := filepath.Join(filepath.Dir(filepath.Dir(filepath.Dir(path))), "staged")
+	bad := bytes.Repeat([]byte("#"), len(data))
+	if e = os.WriteFile(path, bad, 0600); e != nil {
+		t.Fatal(e)
+	}
+	id := repairPlanHTTP(t, s, token, "repair-backup", "file", digest, "repair-backup-plan")
+	if w := repairBytes(t, s, token, "PUT", "/api/v1/maintenance/repairs/"+id+"/source", "repair-backup-source", data); w.Code != 202 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	sequence, task, e := store.ParseJobID(id)
+	if e != nil {
+		t.Fatal(e)
+	}
+	owner, e := pgx.Connect(ctx, d.OwnerDSN)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer owner.Close(ctx)
+	private := func() (string, []string) {
+		t.Helper()
+		var payload struct {
+			Source  struct{ Name string } `json:"source"`
+			Backups []string              `json:"retained_backups"`
+		}
+		var raw []byte
+		if e := owner.QueryRow(ctx, `SELECT payload FROM cratectl.jobs WHERE sequence=$1 AND task=$2`, sequence, task).Scan(&raw); e != nil {
+			t.Fatal(e)
+		}
+		if e := json.Unmarshal(raw, &payload); e != nil {
+			t.Fatal(e)
+		}
+		return payload.Source.Name, payload.Backups
+	}
+	if _, e = owner.Exec(ctx, `CREATE FUNCTION cratectl_private.repair_backup_fault() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.payload::jsonb->>'kind'='storage.repair.installed' THEN RAISE EXCEPTION 'owned repair backup receipt fault'; END IF; RETURN NEW;END $$;CREATE TRIGGER repair_backup_fault BEFORE INSERT ON cratectl.events FOR EACH ROW EXECUTE FUNCTION cratectl_private.repair_backup_fault()`); e != nil {
+		t.Fatal(e)
+	}
+	stop := repairWorker(t, s, d)
+	waitRepair(t, s, i, id, func(j store.Job) bool { return j.State == "retry" && j.LastError == "repair_attempt_unconfirmed" })
+	stop()
+	source, backups := private()
+	if len(backups) != 1 || backups[0] == source {
+		t.Fatal("retained backup was not recorded before the lost commit", source, backups)
+	}
+	retained, e := os.ReadFile(filepath.Join(staged, backups[0]))
+	if e != nil || !bytes.Equal(retained, bad) {
+		t.Fatal("recorded backup does not hold the original corrupt bytes", e)
+	}
+	verified, e := s.Blobs.OpenVerified(ctx, i.Tenant, digest, int64(len(data)))
+	if e != nil {
+		t.Fatal("physical recovery did not occur before the lost commit", e)
+	}
+	verified.Close()
+	for _, view := range []string{"/api/v1/jobs/" + id, "/api/v1/jobs?limit=100"} {
+		if w := api("GET", view, nil, ""); w.Code != 200 || strings.Contains(w.Body.String(), backups[0]) || strings.Contains(w.Body.String(), "retained_backups") {
+			t.Fatal("private backup name left the store", view, w.Code, w.Body.String())
+		}
+	}
+	if _, e = owner.Exec(ctx, `DROP TRIGGER repair_backup_fault ON cratectl.events;DROP FUNCTION cratectl_private.repair_backup_fault()`); e != nil {
+		t.Fatal(e)
+	}
+	stop = repairWorker(t, s, d)
+	defer stop()
+	waitRepair(t, s, i, id, func(j store.Job) bool { return j.State == "succeeded" })
+	if _, after := private(); len(after) != 1 || after[0] != backups[0] {
+		t.Fatal("verified retry reserved or dropped backup names", after)
+	}
+	entries, e := os.ReadDir(staged)
+	if e != nil {
+		t.Fatal(e)
+	}
+	for _, entry := range entries {
+		if name := entry.Name(); name != source && name != backups[0] {
+			t.Fatal("repair left an unrecorded staging file", name)
+		}
+	}
+}
+
 func TestRepairRevokedRequesterAndCancellationFencePhysicalEffects(t *testing.T) {
 	for _, action := range []string{"revoke", "cancel"} {
 		t.Run(action, func(t *testing.T) {
@@ -411,13 +510,18 @@ func TestRepairRechecksPreparedEffectAgainstAuthoritySourceCancellationAndLease(
 			if e != nil {
 				t.Fatal(e)
 			}
+			if action != "deadline" {
+				if name, e := s.DB.ReserveRepairBackup(ctx, wi, job); !errors.Is(e, want) || name != "" {
+					t.Fatal("backup reservation ignored changed fence", action, name, e)
+				}
+			}
 			called := false
 			e = s.DB.ApplyRepair(ctx, wi, job, func(effect context.Context) (blob.RepairInstallation, error) {
 				called = true
 				if action == "deadline" {
 					<-effect.Done()
 				}
-				return prepared.Install(effect)
+				return prepared.Install(effect, "")
 			})
 			if !errors.Is(e, want) || called != (action == "deadline") {
 				t.Fatal("prepared effect ignored changed fence", action, called, e)

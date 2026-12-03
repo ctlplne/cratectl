@@ -109,7 +109,7 @@ func TestRepairRejectsStorageRootRebindingAfterPreparation(t *testing.T) {
 	if e = os.Mkdir(filepath.Join(root, "tenant-a"), 0700); e != nil {
 		t.Fatal(e)
 	}
-	if _, e = prepared.Install(ctx); !errors.Is(e, ErrStorageChanged) {
+	if _, e = prepared.Install(ctx, repairBackupName(t)); !errors.Is(e, ErrStorageChanged) {
 		t.Fatal("storage root rebind admitted", e)
 	}
 	after, e := os.ReadFile(filepath.Join(root, "retained-original", "sha256", digest[:2], digest))

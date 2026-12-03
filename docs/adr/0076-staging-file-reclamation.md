@@ -1,6 +1,7 @@
 # 0076: Reclaim abandoned local staging files only by recorded identity
 
-Status: proposed. Not implemented. Recorded at `fa5c702` from local crash evidence.
+Status: proposed. Item 1 is implemented for retained repair backups; items 2
+and 3 are not implemented. Recorded at `fa5c702` from local crash evidence.
 
 ## Problem
 
@@ -32,15 +33,22 @@ evidence. Name patterns, sizes and modification times cannot settle it.
 
 ## Decision
 
-1. Record before creating. Every path that intends a durable staging file
-   (repair source acceptance and retained repair backups) records its exact
-   staging name in PostgreSQL before it creates the file. The record lives in
-   the same transaction that admits the repair step. A crash then leaves either
-   no file or a file named by a durable record.
+1. Record before creating. A retained repair backup is the only staging file
+   whose loss would destroy evidence nobody else holds. The worker commits a
+   fresh backup name into the repair job's private payload
+   (`retained_backups`, at most 16 per job) under the job lease and requester
+   fence, and only then links the corrupt inode under that name. Linking
+   refuses an existing name. A crash then leaves either no backup or a backup
+   that a durable record names. A repair source is different: the operator
+   still holds those bytes, and the source is staged before
+   `AcceptRepairSource` records it. An unaccepted source left by a crash is
+   transient. Reclamation must still recheck acceptance immediately before
+   removing it (item 3).
 2. Treat everything else as transient. A staging file is reclaimable only if
    all of these hold:
    - its name matches `upload-[A-Za-z0-9_-]{43}`
-   - no repair job, in any state, names it or records its file identity
+   - no repair job, in any state, names it as its source or in
+     `retained_backups`, or records its file identity
    - the inventory job observed it at least once, with the same file identity
      and size, and it is older than the longest permitted transfer
      (`--transfer-timeout`, at most 24 hours) plus one proxy lease
@@ -57,8 +65,10 @@ evidence. Name patterns, sizes and modification times cannot settle it.
 
 ## Consequences
 
-Item 1 changes the repair worker and needs crash tests between backup creation
-and recording before any reclamation code ships. Until both exist, operators
-should treat `temporary_files` in inventory results as possibly holding repair
-evidence and must not delete staging files by hand. This record covers the
+Item 1 changes the repair worker. A PostgreSQL integration test rolls back the
+installation commit after the backup link and checks that the backup is still
+named. Repair jobs that ran before this change may have left unrecorded backups,
+and the reclaimer must not ship before it can tell them apart. Until it ships,
+operators should treat `temporary_files` in inventory results as possibly
+holding repair evidence and must not delete staging files by hand. This record covers the
 local filesystem object store, the only object backend in this checkout.

@@ -19,6 +19,11 @@ var ErrRepairInput = errors.New("invalid repair request")
 var ErrRepairChanged = errors.New("repair reference or source configuration changed")
 var ErrRepairAuthorization = errors.New("repair requester authorization changed")
 var ErrRepairReferences = errors.New("repair digest has conflicting retained size references")
+var ErrRepairBackups = errors.New("repair backup reservations exhausted")
+
+// maxRepairBackups bounds the private backup names one repair job may reserve.
+// Each installation attempt over corrupt bytes reserves one before linking.
+const maxRepairBackups = 16
 
 type RepairRequest struct {
 	Path                   string `json:"path"`
@@ -52,6 +57,9 @@ type repairPayload struct {
 	RepairPlan
 	Requester Identity           `json:"requester"`
 	Source    *blob.RepairSource `json:"source,omitempty"`
+	// Backups are private staging names reserved, and committed, before the
+	// worker links retained corrupt bytes under them.
+	Backups []string `json:"retained_backups,omitempty"`
 }
 
 // Job payloads may carry private execution fences. Only this allowlisted view
@@ -306,6 +314,51 @@ func (s *Store) JobRepair(ctx context.Context, i WorkerIdentity, j Job) (RepairP
 	}
 	return p.RepairPlan, *p.Source, nil
 }
+
+// ReserveRepairBackup durably records a fresh staging name for retained corrupt
+// bytes before any file exists under it. A crash after the link but before
+// ApplyRepair commits leaves a backup that this record still names.
+func (s *Store) ReserveRepairBackup(ctx context.Context, i WorkerIdentity, j Job) (string, error) {
+	token, e := crypt.Token()
+	if e != nil {
+		return "", e
+	}
+	name := "upload-" + token
+	e = s.workerTx(ctx, i, func(tx pgx.Tx) error {
+		state, e := leasedJob(ctx, tx, j)
+		if e != nil {
+			return e
+		}
+		if state == "cancel_requested" {
+			return ErrJobCancelled
+		}
+		p, e := repairInTx(ctx, tx, j.Sequence, j.Task)
+		if e != nil {
+			return e
+		}
+		if !p.SourceReady || p.Source == nil || p.Source.Name == name {
+			return ErrRepairInput
+		}
+		if e = currentRepair(ctx, tx, p); e != nil {
+			return e
+		}
+		if len(p.Backups) >= maxRepairBackups {
+			return ErrRepairBackups
+		}
+		p.Backups = append(p.Backups, name)
+		raw, e := json.Marshal(p)
+		if e != nil {
+			return e
+		}
+		_, e = tx.Exec(ctx, `UPDATE cratectl.jobs SET payload=$1,updated_at=clock_timestamp() WHERE sequence=$2 AND task=$3`, raw, j.Sequence, j.Task)
+		return e
+	})
+	if e != nil {
+		return "", e
+	}
+	return name, nil
+}
+
 func (s *Store) ApplyRepair(ctx context.Context, i WorkerIdentity, j Job, install func(context.Context) (blob.RepairInstallation, error)) error {
 	return s.workerTx(ctx, i, func(tx pgx.Tx) error {
 		state, e := leasedJob(ctx, tx, j)

@@ -46,7 +46,28 @@ func TestRepairExactBytesRetainsCorruptionAndLeavesHealthyInode(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	result, e := prepared.Install(ctx)
+	if !prepared.RetainsPrevious() {
+		t.Fatal("corrupt target did not require a recorded backup name")
+	}
+	staged := filepath.Join(root, "tenant-a", "staged")
+	occupied := repairBackupName(t)
+	if e = os.WriteFile(filepath.Join(staged, occupied), []byte("unrelated"), 0600); e != nil {
+		t.Fatal(e)
+	}
+	for _, backup := range []string{"", source.Name, "upload-short", "../" + repairBackupName(t), occupied} {
+		result, e := prepared.Install(ctx, backup)
+		if e == nil || result.Installed || result.RetainedPrevious {
+			t.Fatal("unrecorded or occupied backup name admitted", backup, result, e)
+		}
+		if body, e := os.ReadFile(path); e != nil || !bytes.Equal(body, corrupt) {
+			t.Fatal("refused backup name changed the target", backup, e)
+		}
+	}
+	if body, e := os.ReadFile(filepath.Join(staged, occupied)); e != nil || string(body) != "unrelated" {
+		t.Fatal("existing staging name was replaced", e)
+	}
+	backup := repairBackupName(t)
+	result, e := prepared.Install(ctx, backup)
 	prepared.Close()
 	if e != nil || result.Before != "corrupt" || !result.Installed || !result.RetainedPrevious {
 		t.Fatal(result, e)
@@ -56,22 +77,18 @@ func TestRepairExactBytesRetainsCorruptionAndLeavesHealthyInode(t *testing.T) {
 		t.Fatal(e)
 	}
 	verified.Close()
-	found := false
-	entries, e := os.ReadDir(filepath.Join(root, "tenant-a", "staged"))
+	retained, e := os.ReadFile(filepath.Join(staged, backup))
+	if e != nil || !bytes.Equal(retained, corrupt) {
+		t.Fatal("original corrupt inode was not retained under the recorded name", e)
+	}
+	entries, e := os.ReadDir(staged)
 	if e != nil {
 		t.Fatal(e)
 	}
 	for _, entry := range entries {
-		body, e := os.ReadFile(filepath.Join(root, "tenant-a", "staged", entry.Name()))
-		if e != nil {
-			t.Fatal(e)
+		if name := entry.Name(); name != source.Name && name != backup && name != occupied {
+			t.Fatal("installation left an unrecorded staging file", name)
 		}
-		if bytes.Equal(body, corrupt) {
-			found = true
-		}
-	}
-	if !found {
-		t.Fatal("original corrupt inode was not retained")
 	}
 	before, e := os.Stat(path)
 	if e != nil {
@@ -81,7 +98,10 @@ func TestRepairExactBytesRetainsCorruptionAndLeavesHealthyInode(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	result, e = prepared.Install(ctx)
+	if prepared.RetainsPrevious() {
+		t.Fatal("healthy target asked for a backup name")
+	}
+	result, e = prepared.Install(ctx, "")
 	prepared.Close()
 	if e != nil || result.Installed || result.Before != "verified" {
 		t.Fatal(result, e)
@@ -127,7 +147,10 @@ func TestRepairMissingAndSourceValidationFailClosed(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	result, e := prepared.Install(ctx)
+	if prepared.RetainsPrevious() {
+		t.Fatal("missing target asked for a backup name")
+	}
+	result, e := prepared.Install(ctx, "")
 	prepared.Close()
 	if e != nil || result.Before != "missing" || !result.Installed {
 		t.Fatal(result, e)
@@ -177,9 +200,18 @@ func TestRepairRejectsChangedTargetAndSourceAfterPrepare(t *testing.T) {
 			if e = os.WriteFile(change, []byte("changed!"), 0600); e != nil {
 				t.Fatal(e)
 			}
-			if _, e = prepared.Install(ctx); !errors.Is(e, ErrStorageChanged) {
+			if _, e = prepared.Install(ctx, repairBackupName(t)); !errors.Is(e, ErrStorageChanged) {
 				t.Fatal("changed file admitted", e)
 			}
 		})
 	}
+}
+
+func repairBackupName(t *testing.T) string {
+	t.Helper()
+	token, e := crypt.Token()
+	if e != nil {
+		t.Fatal(e)
+	}
+	return "upload-" + token
 }
