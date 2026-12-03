@@ -197,6 +197,14 @@ require native Linux. The fourth is a load-sensitive contender wait in expired
 Go proof refresh, which passed in isolation. That fix is recorded as open work.
 [Server integration run](evidence/2026-12-03/server-fa5c702-integration-local.json)
 
+`101c15d` fixes that wait. A contender now joins a live, renewed retrieval lease
+for up to one `--proxy-lease` period instead of 40 fixed polls. Tenant fetch
+saturation on another path still refuses after about two seconds. A new test
+stalls the origin for 3.5 seconds; it fails with the old wait and passes with
+the new one. The full local server package then had 259 passes, no skips and
+only the three Linux-only failures.
+[Live lease wait checkpoint](evidence/2026-12-03/proxy-101c15d-live-lease-wait-local.json)
+
 ## Latest whole accepted source
 
 `fc54a58` passed all 35 original jobs across ten workflows. The unchanged

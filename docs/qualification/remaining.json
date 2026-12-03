@@ -56,7 +56,7 @@
     "Retain original704/f780/976/aaf failures. StrictGo1.27.3 DEFECT0126 and original unresolved durable-jobs0122 stayopen.0147 bounded read MaxInt64 overflow repaired4092 andsourceunit/racepassat2a onthreeactualnonWindowshosts;nativeWindowsstillpending. No skipped/unselected/compileonly/empty evidence passes; broadreadiness/security/packaging unqualified.",
     "Preserve ignored .private (0700), .cache and original evidence. Both commit identities are imfeelingtheagi on main. The owner authorized use of GitHub CI. The full goal remains active.",
     "Implement reclamation of abandoned staged/ blob files per ADR 0076. Item 1 is done at ac96f27: retained repair backups get a committed name before the link. Still needed: inventory-observed identity tracking, an age threshold above the maximum transfer timeout plus one lease, a preview/apply job with per-file recheck and tombstones, and crash tests. Backups from repair jobs that ran before ac96f27 may be unrecorded, so they must stay excluded.",
-    "Make proxy contender waits robust under load. In the full fa5c702 server integration run on macOS, one of 12 concurrent expired-proof refreshes returned 'retrieval already running' after the fixed 40 x 50 ms wait; it passed in isolation. Bound waits by live lease progress and the request deadline, not a fixed count, and keep a quick refusal for a dead lease."
+    "Proxy contender waits were fixed at 101c15d: contenders wait on a live lease for up to one --proxy-lease period, and tenant fetch saturation keeps the short budget. The full local server package then had 259 passes and only the three Linux-only Go failures. Linux replay remains open."
   ],
   "external_inputs": [
     {
@@ -1279,5 +1279,6 @@
   "conda_proxy_daemon_crash_local_checkpoint": "evidence/2026-12-03/conda-eb1dce1-daemon-crash-mid-fill-local.json",
   "conda_proxy_daemon_crash_catalog_local_checkpoint": "evidence/2026-12-03/conda-c1e998e-daemon-crash-mid-catalog-local.json",
   "repair_backup_reservation_local_checkpoint": "evidence/2026-12-03/repair-ac96f27-backup-reservation-local.json",
-  "server_integration_full_local_checkpoint": "evidence/2026-12-03/server-fa5c702-integration-local.json"
+  "server_integration_full_local_checkpoint": "evidence/2026-12-03/server-fa5c702-integration-local.json",
+  "proxy_live_lease_wait_local_checkpoint": "evidence/2026-12-03/proxy-101c15d-live-lease-wait-local.json"
 }

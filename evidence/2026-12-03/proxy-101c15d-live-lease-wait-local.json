@@ -1,0 +1,67 @@
+{
+  "candidate": "101c15db9a5b83eb289db8f2201aaf4b0360ffe3",
+  "observed_on": "2026-12-03",
+  "host": "Darwin arm64",
+  "result": "proxy contenders join a live, renewed retrieval lease for up to one --proxy-lease period; tenant fetch saturation on another path still refuses after the short fixed budget",
+  "defect": "In the full fa5c702 server run, one of 12 concurrent expired Go proof refreshes returned 'retrieval already running' after a fixed 40 x 50 ms poll budget although the holder was alive (evidence/2026-12-03/server-fa5c702-integration-local.json).",
+  "runtime": {
+    "postgresql": "isolated project-owned PostgreSQL 16.16 on 127.0.0.1:35432; nonsuperuser, NOINHERIT, NOBYPASSRLS runtime role",
+    "tests": [
+      "TestProxyContenderJoinsSlowLiveLeaseButSaturationRefusesQuickly",
+      "TestSameProxyMissWaitsForSharedFillAdmission",
+      "TestGoModuleChecksumProofPolicyRefreshesExpiredHitWithoutServingExpiredStale"
+    ]
+  },
+  "observed": [
+    "A holder stalled at the origin for 3.5 s while four contenders waited; all five received the exact bytes from one origin fetch.",
+    "With the tenant at its fetch limit, a request for a different path returned ErrBusy without contacting the origin, well under 6 s, rather than waiting out the 10 s lease.",
+    "The store reports tenant saturation as ErrFetchLimit, which still matches ErrBusy, so the 503 retrieval_in_progress response is unchanged."
+  ],
+  "passes": [
+    {
+      "gate": "make build, make test",
+      "result": "pass",
+      "scope": "identical tree to the candidate before commit",
+      "raw_log": ".private/cratectl-lease-wait-test-lint.log",
+      "raw_sha256": "1964618399be33141e863fb447c9c3698818467cdaca849b2cc4978977db84c5",
+      "note": "make lint in that log failed only because scripts/test_go_tls_proxy.py could not bind 38443 while the integration suite held it; rerun below"
+    },
+    {
+      "gate": "make lint",
+      "result": "pass",
+      "raw_log": ".private/cratectl-lease-wait-lint.log",
+      "raw_sha256": "cd152a73f9c03c2451f4776271c6538524a9c0c2912334fd60b669b331e763b6"
+    },
+    {
+      "gate": "the three tests above, -count=2, real PostgreSQL",
+      "result": "pass",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-tbspznn1/integration.log"
+    },
+    {
+      "gate": "17 wait-related tests (above plus TestGoModuleProxyCaller* and TestConda*) with the Go race detector",
+      "result": "pass",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-mt_9fo2t/integration.log",
+      "raw_sha256": "88f4de5e70db60403a86d150e19a0441254b7fc08ac57644de7675324765c1bb",
+      "raw_bytes": 9553
+    }
+  ],
+  "full_package": {
+    "gate": "go test -v -p=1 -count=1 -tags=integration -run . ./internal/server",
+    "result": "fail: 259 top-level passes, 3 failures, 0 skips",
+    "failures": "TestGoModuleRequirementNativeReplacementAndExclusionDifferentials, TestGoModuleRequirementCollectionNativeSignedCompetingVersionsAndOffline and TestGoModuleCommonSetOfflineNativeGraphAndUncertainAcknowledgement each fail closed with 'Native ordinary-user Linux required' on macOS",
+    "raw_log": ".private/cratectl-conda-group-proxy-pg-znyoa2yj/integration.log",
+    "raw_sha256": "5181bc0daa2ac31dc942ad3aaadd10138431a033d6c0f785633eb81a0d7b461d",
+    "raw_bytes": 133209
+  },
+  "mutation": {
+    "change": "restored the fixed 40 x 50 ms resolver wait",
+    "result": "all four contenders failed with 'retrieval already running'",
+    "raw_log": ".private/cratectl-conda-group-proxy-pg-9p8q0q_s/integration.log"
+  },
+  "ci_selection": "Runs in make integration and integration-race (ci.yml). No CI run has been triggered for this candidate.",
+  "limits": [
+    "Local macOS ARM64 only; Linux replay and the three Linux-only Go tests remain open.",
+    "A holder that renews its lease for longer than one lease period still makes contenders receive 503 with Retry-After: 1."
+  ],
+  "goal_complete": false
+}

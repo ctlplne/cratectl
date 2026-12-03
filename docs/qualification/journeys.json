@@ -4463,7 +4463,8 @@
       "candidate": "a848b9d7e3bc12b99d5269ed4e7669bf7e055e2c",
       "evidence": [
         "evidence/2026-10-28/conformance-732d2ed67e.json",
-        "evidence/2026-10-28/conformance-122db557f4.json"
+        "evidence/2026-10-28/conformance-122db557f4.json",
+        "evidence/2026-12-03/proxy-101c15d-live-lease-wait-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -4471,7 +4472,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Hosted and raw proxy/group exact-byte proof only. Full lifecycle, replication, export, interrupted-process recovery and complete fault qualification remain open."
+      "limits": "Hosted and raw proxy/group exact-byte proof only. Full lifecycle, replication, export, interrupted-process recovery and complete fault qualification remain open. Development evidence at 101c15d (local macOS, real PostgreSQL, race): contenders join a slow live renewed lease, while tenant fetch saturation refuses promptly."
     },
     {
       "id": "J.GENERIC.GROUP",
@@ -5539,7 +5540,8 @@
       "evidence": [
         "evidence/2026-10-28/conformance-732d2ed67e.json",
         "evidence/2026-10-29/source-configuration-checkpoint.json",
-        "evidence/2026-10-29/source-clean-postgres-race.txt"
+        "evidence/2026-10-29/source-clean-postgres-race.txt",
+        "evidence/2026-12-03/proxy-101c15d-live-lease-wait-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -5547,7 +5549,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required.",
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. Development evidence at 101c15d (local macOS, real PostgreSQL, race): contenders join a slow live renewed lease, while tenant fetch saturation refuses promptly.",
       "next_action": "Complete broader source/grant/fault/scale/client/provider outcomes and supported repair/retention/GC; retain every later-stage requirement."
     },
     {
