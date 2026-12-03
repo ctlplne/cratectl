@@ -436,6 +436,14 @@ and Terraform clients. Linux replay of both remains.
 Terraform itself, Linux, provider mirrors and proxies remain.
 [Terraform provider checkpoint](evidence/2026-12-04/terraform-providers-81deca6-stock-opentofu-local.json)
 
+Main CI at `d4962d3` (run 47194601951) failed on both Linux hosts for one
+reason: the runner image has `gem` but not `bundle`, so the RubyGems stock-client
+test refused to run. Every other integration test passed there, including
+Swift, the Terraform module test with the newly installed OpenTofu, and the
+whole store package. The integration bootstrap now installs Ruby, Bundler and
+Git LFS from Ubuntu's signed archive. A Linux replay of the RubyGems journey
+remains.
+
 Main CI run 47158836145 at `309b9cf` passed all ten jobs. This includes the
 real PostgreSQL and stock-client jobs on Linux amd64 (job 144474225495) and
 arm64 (job 144474225759), and source and unit on macOS ARM64. It is the first

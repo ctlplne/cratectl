@@ -60,7 +60,14 @@ if test "$client_set" = all; then
   python -m pip install --disable-pip-version-check twine==7.0.0 build==1.3.0
 fi
 sudo apt-get update -qq
-sudo apt-get install --yes --quiet postgresql-client-16
+if test "$client_set" = all; then
+  # Stock Ruby, RubyGems, Bundler and Git LFS from Ubuntu's signed archive:
+  # the runner image ships gem but not bundle, and the stock-client journeys
+  # fail rather than skip without each of them.
+  sudo apt-get install --yes --quiet postgresql-client-16 ruby ruby-bundler git-lfs
+else
+  sudo apt-get install --yes --quiet postgresql-client-16
+fi
 mkdir -p .cache/postgresql-16.15-install/bin
 ln -s "$(command -v psql)" .cache/postgresql-16.15-install/bin/psql
 
@@ -96,6 +103,10 @@ if test "$client_set" = all; then
   java -version
   .cache/apache-maven-3.10.0/bin/mvn -version
   .cache/bin/oras version
+  ruby --version
+  gem --version
+  bundle --version
+  git lfs version
 fi
 .cache/postgresql-16.15-install/bin/psql --version
 printf 'Real PostgreSQL and native binaries are ready for the %s client set on this %s runner.\n' "$client_set" "$architecture"
