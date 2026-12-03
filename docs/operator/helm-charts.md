@@ -74,8 +74,33 @@ read-only: publish to a hosted member. Readers need read access to the group
 and to every member it consults, so a group never widens access to a
 restricted member. Add the group with `helm repo add` like any repository.
 
+## Proxy an upstream chart repository
+
+A proxy (`mode: proxy`) reads an upstream `index.yaml` and serves its
+versions read-only. Configure the source, its permitted networks and a
+credential reference like other proxies:
+
+```json
+{"name": "stable-mirror", "format": "helm-http", "mode": "proxy",
+ "settings": {"upstream": {"url": "https://charts.example.test/stable/",
+   "networks": ["203.0.113.0/24"], "credential_ref": "stable-charts"},
+  "cache": {"fresh_seconds": 300, "stale_seconds": 3600, "negative_seconds": 60}}}
+```
+
+The proxy advertises a version only when the upstream entry has a sha256
+`digest` and its archive URL resolves inside the configured source URL.
+Versions whose archives live on another host (for example release assets) are
+not listed. Every served URL is `sha256/DIGEST/CHART-VERSION.tgz`; the proxy
+fetches the archive on first download, checks the digest and Chart.yaml
+against the index and caches the exact bytes. Changed origin bytes fail with
+`502` and are not cached. Denials, deletion and review apply to proxied
+digests. When the source is down the admitted index and cached archives are
+served within the cache windows. Add the proxy with `helm repo add` like any
+repository; it refuses publication.
+
 ## Limits
 
-Proxy creation is refused. Search uses
+Proxies take archives only from the configured source and cannot be group
+members yet. Search uses
 `helm search repo` over the index or the management listing API. There is no
 replication, ChartMuseum API or `helm push` plugin endpoint.

@@ -36,6 +36,7 @@ type resolvedArtifact struct {
 	cargo                *cargoRead
 	composerProxy        *composerProxyRead
 	cranProxy            *store.CRANProxyAdmission
+	helmProxy            *store.HelmProxyAdmission
 	condaProxy           *store.CondaProxyAdmission
 	condaProxyChannel    *store.CondaProxyChannel
 	condaGroupView       store.CondaSnapshot
@@ -401,6 +402,12 @@ func (s *Server) proxyArtifact(ctx context.Context, i store.Identity, repo store
 		}
 		return s.DB.CRANProxyArtifact(ctx, i, repo, p, "", admissions)
 	}
+	if repo.Format == store.HelmFormat {
+		if p == store.HelmProxyCatalogPath {
+			return s.DB.NativeCatalogArtifact(ctx, i, repo.Name, "index", store.HelmFormat, store.HelmProxyCatalogMedia)
+		}
+		return s.DB.HelmProxyArtifact(ctx, i, repo, p, "", admissions)
+	}
 	if repo.Format == "conda" {
 		if subdir, catalog := strings.CutPrefix(p, "conda-catalog/"); catalog {
 			return s.DB.NativeCatalogArtifact(ctx, i, repo.Name, subdir, "conda", store.CondaProxyCatalogMedia)
@@ -486,6 +493,9 @@ func (s *Server) fillProxyOnce(parent context.Context, i store.Identity, repo st
 	}
 	if repo.Format == "cran" {
 		return s.fillCRANProxy(parent, i, repo, lease)
+	}
+	if repo.Format == store.HelmFormat {
+		return s.fillHelmProxy(parent, i, repo, lease)
 	}
 	if repo.Format == "go" {
 		return s.fillGoModuleProxy(parent, i, repo, lease)
@@ -714,6 +724,9 @@ func (s *Server) guardResolved(ctx context.Context, i store.Identity, a resolved
 	}
 	if a.cranProxy != nil {
 		return s.DB.CRANProxyArtifact(ctx, i, a.source, a.artifact.Path, a.cranProxy.CatalogDigest, a.admissions)
+	}
+	if a.helmProxy != nil {
+		return s.DB.HelmProxyArtifact(ctx, i, a.source, a.artifact.Path, a.helmProxy.CatalogDigest, a.admissions)
 	}
 	if a.condaGroupView.Digest != "" {
 		group := a.groups[0]

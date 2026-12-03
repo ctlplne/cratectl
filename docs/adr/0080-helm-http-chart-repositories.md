@@ -14,8 +14,8 @@ Artifactory accept an HTTP upload of the packaged archive.
 ## Decision
 
 1. **Format and endpoint.** Repositories use `format: helm-http` and are served
-   at `/helm/REPOSITORY/`. Hosted and group modes exist. Proxy creation is
-   refused until it has its own qualified design.
+   at `/helm/REPOSITORY/`. Hosted and group modes are described here; proxy
+   mode is ADR 0081.
 2. **Immutable coordinates.** A writer publishes a `helm package` archive with
    `PUT /helm/REPOSITORY/charts/NAME-VERSION.tgz`. The bytes are staged and
    synced before the reference commits. One coordinate holds one digest; the
@@ -62,4 +62,5 @@ Artifactory accept an HTTP upload of the packaged archive.
   not supported. Publication uses curl or another HTTP client.
 - A chart file name that splits into two valid name/version pairs resolves to
   the first; publication then fails unless Chart.yaml names that pair.
-- Proxy, search beyond the index and replication remain planned.
+- Proxies are ADR 0081. Search beyond the index and replication remain
+  planned.

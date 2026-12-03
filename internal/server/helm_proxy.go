@@ -1,0 +1,234 @@
+// SPDX-License-Identifier: BUSL-1.1
+package server
+
+import (
+	"bytes"
+	"context"
+	"encoding/json/v2"
+	"errors"
+	"io"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"ctlplne.dev/cratectl/internal/blob"
+	"ctlplne.dev/cratectl/internal/helmchart"
+	"ctlplne.dev/cratectl/internal/store"
+	"ctlplne.dev/cratectl/internal/upstream"
+)
+
+type helmProxyContextKey struct{}
+
+// helmProxy serves a read-only Helm HTTP proxy: index.yaml is rebuilt from
+// the admitted upstream index and every archive is a digest-pinned locator.
+func (s *Server) helmProxy(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, request string) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		w.Header().Set("Allow", "GET, HEAD")
+		fail(w, 405, "method_not_allowed", "A Helm proxy is read-only; publish to a hosted repository.")
+		return
+	}
+	ctx := r.Context()
+	force := forceRefresh(r)
+	catalog, err := s.resolveProxy(ctx, i, repo, store.HelmProxyCatalogPath, force)
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	if request == helmchart.IndexFile {
+		entries, err := s.DB.HelmProxyIndex(ctx, i, repo, catalog.artifact.Digest, s.NativeVersionLimit, catalog.admissions)
+		s.writeHelmIndex(w, r, entries, err)
+		return
+	}
+	if _, _, valid := helmchart.ParsePinnedPath(request); !valid {
+		respondErr(w, store.ErrNotFound)
+		return
+	}
+	plan := &store.HelmProxyAdmission{CatalogDigest: catalog.artifact.Digest, Generations: catalog.admissions}
+	if _, err := s.DB.HelmProxyBinding(ctx, i, repo, request, plan.CatalogDigest, plan.Generations); err != nil {
+		respondErr(w, err)
+		return
+	}
+	resolved, err := s.resolveProxy(context.WithValue(ctx, helmProxyContextKey{}, plan), i, repo, request, force)
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	resolved.helmProxy = plan
+	resolved.admissions = append(resolved.admissions, plan.Generations...)
+	s.serveResolvedArtifact(w, r, i, resolved)
+}
+
+func (s *Server) fillHelmProxy(parent context.Context, i store.Identity, repo store.Repository, lease store.Retrieval) error {
+	ctx, cancel := context.WithTimeout(parent, 120*time.Second)
+	defer cancel()
+	result := s.fetchHelmProxy(ctx, i, repo, lease)
+	if ctx.Err() == nil {
+		return s.DB.CompleteRetrieval(ctx, i, lease, result)
+	}
+	complete, stop := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+	defer stop()
+	return s.DB.CompleteRetrieval(complete, i, lease, store.RetrievalResult{Failure: "retrieval_cancelled"})
+}
+
+func (s *Server) fetchHelmProxy(ctx context.Context, i store.Identity, repo store.Repository, lease store.Retrieval) store.RetrievalResult {
+	if repo.Settings.Upstream == nil {
+		return store.RetrievalResult{Failure: "upstream_authority_failure"}
+	}
+	catalog := lease.Path == store.HelmProxyCatalogPath
+	var entry store.HelmProxyEntry
+	var plan *store.HelmProxyAdmission
+	if !catalog {
+		plan, _ = ctx.Value(helmProxyContextKey{}).(*store.HelmProxyAdmission)
+		if plan == nil {
+			return store.RetrievalResult{Failure: "upstream_helm_binding_changed"}
+		}
+		var err error
+		entry, err = s.DB.HelmProxyBinding(ctx, i, repo, lease.Path, plan.CatalogDigest, plan.Generations)
+		if err != nil {
+			return store.RetrievalResult{Failure: "upstream_helm_binding_changed"}
+		}
+	}
+	config := *repo.Settings.Upstream
+	credential, err := s.credential(i.Tenant, config)
+	if err != nil {
+		return store.RetrievalResult{Failure: "upstream_credential_authority"}
+	}
+	endpoint, err := upstream.New(config, credential, s.PrivateUpstreamNetworks...)
+	if err != nil {
+		return store.RetrievalResult{Failure: "upstream_authority_failure"}
+	}
+	defer endpoint.Close()
+	validators := http.Header{"If-None-Match": {lease.ETag}, "If-Modified-Since": {lease.Modified}}
+	var response *http.Response
+	if catalog {
+		response, err = endpoint.Get(ctx, helmchart.IndexFile, validators)
+	} else {
+		// The binding admitted this URL inside the configured source; GetURL
+		// checks it again so a changed source cannot redirect the credential.
+		response, err = endpoint.GetURL(ctx, entry.URL, validators)
+	}
+	if err != nil {
+		return store.RetrievalResult{Failure: cargoTransportFailure(err)}
+	}
+	defer response.Body.Close()
+	result := store.RetrievalResult{Status: response.StatusCode, HelmProxy: plan}
+	switch response.StatusCode {
+	case http.StatusOK, http.StatusNotModified:
+		result.FreshSeconds, _, err = cachePolicy(response.Header, repo, lease, response.StatusCode)
+		if err != nil {
+			result.Failure = "upstream_cache_policy_failure"
+			return result
+		}
+		if !cargoIdentityEncoding(response) {
+			result.Failure = "unexpected_upstream_encoding"
+			return result
+		}
+		result.ETag, result.Modified = response.Header.Get("ETag"), response.Header.Get("Last-Modified")
+		if len(result.ETag) > 1024 || len(result.Modified) > 128 {
+			result.Failure = "upstream_header_limit"
+			return result
+		}
+		if response.StatusCode == http.StatusNotModified {
+			return result
+		}
+		if catalog {
+			result.Failure = s.stageHelmProxyCatalog(ctx, i, endpoint, config.URL, response.Body, &result)
+		} else {
+			result.Failure = s.stageHelmProxyArchive(ctx, i, lease.Path, entry, response, &result)
+		}
+	case http.StatusNotFound:
+		repo.Settings.Cache.FreshSeconds = repo.Settings.Cache.NegativeSeconds
+		result.FreshSeconds, _, _ = cachePolicy(response.Header, repo, lease, response.StatusCode)
+	default:
+		result.Failure = "upstream_rejected_request"
+		if response.StatusCode >= 500 {
+			result.Failure = "transient_upstream_failure"
+		}
+	}
+	return result
+}
+
+// stageHelmProxyCatalog keeps each version whose first archive URL resolves
+// inside the configured source. Other versions are never advertised.
+func (s *Server) stageHelmProxyCatalog(ctx context.Context, i store.Identity, endpoint *upstream.Endpoint, source string, input io.Reader, result *store.RetrievalResult) string {
+	limit := min(int64(helmchart.MaxIndexBytes), s.NativeMetadataBytes)
+	raw, err := io.ReadAll(io.LimitReader(input, limit+1))
+	if err != nil || int64(len(raw)) > limit {
+		return "upstream_metadata_budget"
+	}
+	entries, _, err := helmchart.ParseIndex(ctx, raw, s.NativeVersionLimit)
+	if err != nil {
+		return "upstream_metadata_invalid"
+	}
+	// Helm resolves relative archive URLs against the repository URL.
+	base, err := url.Parse(source)
+	if err != nil {
+		return "upstream_authority_failure"
+	}
+	if !strings.HasSuffix(base.Path, "/") {
+		base.Path += "/"
+	}
+	catalog := make(map[string]store.HelmProxyEntry, len(entries))
+	for _, remote := range entries {
+		link, err := url.Parse(remote.URLs[0])
+		if err != nil {
+			continue
+		}
+		resolved := base.ResolveReference(link)
+		resolved.RawQuery, resolved.ForceQuery = "", false
+		if link.RawQuery != "" || link.Fragment != "" || !endpoint.AllowsURL(resolved.String()) {
+			continue
+		}
+		coordinate := helmchart.Coordinate{Name: remote.Chart.Name, Version: remote.Chart.Version}
+		entry := store.HelmProxyEntry{Chart: remote.Chart, Digest: remote.Digest, URL: resolved.String(), Created: remote.Created}
+		if entry.Valid(coordinate.Path()) {
+			catalog[coordinate.Path()] = entry
+		}
+	}
+	metadata, err := json.Marshal(catalog)
+	if err != nil || int64(len(metadata)) > 16<<20 {
+		return "upstream_metadata_budget"
+	}
+	object, err := s.Blobs.Put(ctx, i.Tenant, bytes.NewReader(metadata), "", int64(len(metadata)))
+	if err != nil {
+		return "upstream_transfer_failure"
+	}
+	result.Object, result.MediaType, result.Metadata = &object, store.HelmProxyCatalogMedia, metadata
+	return ""
+}
+
+func (s *Server) stageHelmProxyArchive(ctx context.Context, i store.Identity, path string, entry store.HelmProxyEntry, response *http.Response, result *store.RetrievalResult) string {
+	if response.ContentLength > helmchart.MaxArchiveBytes {
+		return "upstream_archive_budget"
+	}
+	coordinate, digest, ok := helmchart.ParsePinnedPath(path)
+	if !ok || digest != entry.Digest {
+		return "upstream_helm_binding_changed"
+	}
+	object, err := s.Blobs.Put(ctx, i.Tenant, io.LimitReader(response.Body, helmchart.MaxArchiveBytes+1), entry.Digest, response.ContentLength)
+	if errors.Is(err, blob.ErrDigest) || errors.Is(err, blob.ErrIntegrity) {
+		return "upstream_integrity_failure"
+	}
+	if err != nil || object.Size > helmchart.MaxArchiveBytes {
+		return "upstream_transfer_failure"
+	}
+	file, err := s.Blobs.OpenVerified(ctx, i.Tenant, object.Digest, object.Size)
+	if err != nil {
+		return "upstream_integrity_failure"
+	}
+	defer file.Close()
+	chart, err := helmchart.Inspect(ctx, file, object.Size, coordinate)
+	if err != nil {
+		return "upstream_archive_invalid"
+	}
+	if !entry.Binds(chart) {
+		return "upstream_helm_binding_changed"
+	}
+	encoded, err := json.Marshal(store.HelmChart{Chart: chart, Validated: true})
+	if err != nil {
+		return "upstream_metadata_invalid"
+	}
+	result.Object, result.MediaType, result.Metadata = &object, store.HelmMedia, encoded
+	return ""
+}

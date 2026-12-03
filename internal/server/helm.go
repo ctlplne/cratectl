@@ -37,6 +37,10 @@ func (s *Server) helm(w http.ResponseWriter, r *http.Request, i store.Identity, 
 		s.helmGroup(w, r, i, repo, request)
 		return
 	}
+	if repo.Mode == "proxy" {
+		s.helmProxy(w, r, i, repo, request)
+		return
+	}
 	if repo.Mode != "hosted" {
 		respondErr(w, store.ErrNotFound)
 		return

@@ -104,12 +104,12 @@ func TestHelmHTTPRepositoryAndGroupsWithStockHelmAcrossPolicyLifecycleAndTenants
 		}
 	}
 	proxy := filepath.Join(f.private, "proxy.json")
-	raw, _ := json.Marshal(map[string]any{"name": "mirror", "format": "helm-http", "mode": "proxy", "settings": map[string]any{"upstream": map[string]any{"url": "https://charts.example.test/", "networks": []string{"0.0.0.0/0"}}}})
+	raw, _ := json.Marshal(map[string]any{"name": "mirror", "format": "helm-http", "mode": "proxy"})
 	if err := os.WriteFile(proxy, raw, 0600); err != nil {
 		t.Fatal(err)
 	}
 	if code, out := cli("admin", "--method", "POST", "--path", "/api/v1/repositories", "--body-file", proxy, "--idempotency-key", "helm-proxy"); code != 400 {
-		t.Fatal("Helm HTTP proxy creation was not refused", code, string(out))
+		t.Fatal("Helm HTTP proxy without a source was not refused", code, string(out))
 	}
 	curl, err := exec.LookPath("curl")
 	if err != nil {

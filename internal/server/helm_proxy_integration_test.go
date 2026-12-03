@@ -1,0 +1,325 @@
+//go:build integration
+
+// SPDX-License-Identifier: BUSL-1.1
+package server
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	crypt "ctlplne.dev/cratectl/internal/crypto"
+	"ctlplne.dev/cratectl/internal/helmchart"
+	"ctlplne.dev/cratectl/internal/store"
+	"ctlplne.dev/cratectl/internal/testnet"
+	"ctlplne.dev/cratectl/internal/upstream"
+	"github.com/jackc/pgx/v5"
+)
+
+// Stock Helm consumes a Helm HTTP proxy whose origin index stock Helm wrote.
+// Only versions with a sha256 digest and an archive URL inside the configured
+// source are advertised, every advertised URL pins the upstream digest, and
+// cached exact bytes survive an offline origin and a restart. Changed origin
+// bytes, current denial, review, another tenant and publication all fail closed.
+func TestHelmHTTPProxyWithStockHelmPinsUpstreamDigestsAcrossPolicyAndRestart(t *testing.T) {
+	helm, err := exec.LookPath("helm")
+	if err != nil {
+		t.Fatal("stock helm is required; integration never silently skips", err)
+	}
+	s, database, owner, admin := schemaServer(t)
+	ctx := context.Background()
+	s.PrivateUpstreamNetworks = []string{"127.0.0.1/32"}
+	const repo, reviewRepo = "cratectl-helm-proxy", "cratectl-helm-proxy-review"
+	const originBase = "/cratectl-helm-origin/stable/"
+	private := t.TempDir()
+	runHelm := func(args ...string) (string, error) {
+		t.Helper()
+		var out bytes.Buffer
+		cmd := exec.Command(helm, args...)
+		cmd.Env = []string{"PATH=/usr/bin:/bin:" + filepath.Dir(helm), "HOME=" + private, "HELM_CONFIG_HOME=" + filepath.Join(private, "config"),
+			"HELM_CACHE_HOME=" + filepath.Join(private, "cache"), "HELM_DATA_HOME=" + filepath.Join(private, "data"), "NO_PROXY=*", "no_proxy=*"}
+		cmd.Dir, cmd.Stdout, cmd.Stderr, cmd.Stdin = private, &out, &out, strings.NewReader(owner)
+		err := cmd.Run()
+		return out.String(), err
+	}
+	mustHelm := func(args ...string) string {
+		t.Helper()
+		out, err := runHelm(args...)
+		if err != nil {
+			t.Fatal("helm", args, err, out)
+		}
+		return out
+	}
+	t.Logf("stock helm %s", strings.TrimSpace(mustHelm("version", "--short")))
+	pack := func(dir, name, version, kind string) []byte {
+		t.Helper()
+		source := filepath.Join(private, "source", name+"-"+version, name)
+		files := map[string]string{
+			"Chart.yaml":  "apiVersion: v2\nname: " + name + "\nversion: " + version + "\ndescription: Owned " + name + " " + version + "\ntype: " + kind + "\n",
+			"values.yaml": "replicas: 1\n",
+		}
+		if kind == "application" {
+			files["templates/configmap.yaml"] = "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: {{ .Release.Name }}\ndata:\n  chart: " + name + "-" + version + "\n"
+		}
+		for file, body := range files {
+			path := filepath.Join(source, file)
+			if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil || os.WriteFile(path, []byte(body), 0600) != nil {
+				t.Fatal("chart source", path, err)
+			}
+		}
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+		mustHelm("package", source, "--destination", dir)
+		raw, err := os.ReadFile(filepath.Join(dir, name+"-"+version+".tgz"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+
+	// The origin is a real stock-Helm index: relative archive URLs for owned
+	// charts, merged with one version whose archive lives on another host.
+	origin := filepath.Join(private, "origin")
+	foreign := filepath.Join(private, "foreign")
+	for _, dir := range []string{origin, foreign} {
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	web1, web2, lib := pack(origin, "web", "1.0.0", "application"), pack(origin, "web", "1.1.0", "application"), pack(origin, "lib", "0.1.0", "library")
+	pack(foreign, "elsewhere", "1.0.0", "application")
+	// Same coordinate and resolution metadata, different bytes: only the
+	// advertised digest can tell the origin changed the archive.
+	tampered := filepath.Join(private, "tampered")
+	mustHelm("package", filepath.Join(private, "source", "lib-0.1.0", "lib"), "--destination", tampered, "--app-version", "9.9.9")
+	changedLib, err := os.ReadFile(filepath.Join(tampered, "lib-0.1.0.tgz"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Equal(changedLib, lib) {
+		t.Fatal("changed library chart has identical bytes")
+	}
+	mustHelm("repo", "index", foreign, "--url", "https://charts.invalid/elsewhere")
+	mustHelm("repo", "index", origin, "--merge", filepath.Join(foreign, "index.yaml"))
+	index, err := os.ReadFile(filepath.Join(origin, "index.yaml"))
+	if err != nil || !bytes.Contains(index, []byte("https://charts.invalid/elsewhere")) || bytes.HasPrefix(bytes.TrimSpace(index), []byte("{")) {
+		t.Fatal("stock helm did not write a merged YAML index", err)
+	}
+	archives := map[string][]byte{"web-1.0.0.tgz": web1, "web-1.1.0.tgz": web2, "lib-0.1.0.tgz": lib}
+
+	credential, err := crypt.Token()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var offline, tamper atomic.Bool
+	var indexCalls, archiveCalls, foreignAuth atomic.Int64
+	listener, err := testnet.ListenOwned()
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/helm/") {
+			s.ServeHTTP(w, r)
+			return
+		}
+		if offline.Load() {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		if r.Header.Get("Authorization") != "Bearer "+credential {
+			foreignAuth.Add(1)
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		w.Header().Set("Cache-Control", "max-age=180")
+		file, ok := strings.CutPrefix(r.URL.Path, originBase)
+		switch {
+		case ok && file == "index.yaml":
+			indexCalls.Add(1)
+			w.Header().Set("Content-Type", "text/yaml")
+			_, _ = w.Write(index)
+		case ok && archives[file] != nil:
+			archiveCalls.Add(1)
+			body := archives[file]
+			if tamper.Load() && file == "lib-0.1.0.tgz" {
+				body = changedLib
+			}
+			_, _ = w.Write(body)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	})}}
+	server.Start()
+	defer server.Close()
+	s.PublicURL = server.URL
+	config := upstream.Config{URL: server.URL + originBase, Networks: s.PrivateUpstreamNetworks, CredentialRef: "cratectl-helm-origin"}
+	s.UpstreamCredentials[admin.Tenant+"/"+config.CredentialRef] = UpstreamCredential{Value: credential, AllowedURL: config.URL}
+	cache := store.CacheSettings{FreshSeconds: 180, StaleSeconds: 120, NegativeSeconds: 20}
+	mavenRepositories(t, s, admin,
+		store.Repository{Name: repo, Format: store.HelmFormat, Mode: "proxy", Access: "restricted", Settings: store.RepositorySettings{Upstream: &config, Cache: cache}},
+		store.Repository{Name: reviewRepo, Format: store.HelmFormat, Mode: "proxy", Access: "restricted", RequireReview: true,
+			Settings: store.RepositorySettings{Upstream: &config, Cache: cache}})
+	get := func(name, path string, want int) *httptest.ResponseRecorder {
+		t.Helper()
+		w := nugetHTTP(t, s, owner, http.MethodGet, "/helm/"+name+"/"+path, nil, "")
+		if w.Code != want {
+			t.Fatalf("Helm proxy %s %s: got %d, want %d: %.300s", name, path, w.Code, want, w.Body.String())
+		}
+		return w
+	}
+	readIndex := func(name string) helmIndexFile {
+		t.Helper()
+		var out helmIndexFile
+		if err := json.Unmarshal(get(name, "index.yaml", 200).Body.Bytes(), &out); err != nil || out.APIVersion != "v1" {
+			t.Fatal("proxy index", err)
+		}
+		return out
+	}
+	pinned := func(name, version string, body []byte) string {
+		return helmchart.Coordinate{Name: name, Version: version}.PinnedPath(crypt.Digest(body))
+	}
+
+	advertised := readIndex(repo)
+	if len(advertised.Entries) != 2 || len(advertised.Entries["web"]) != 2 || len(advertised.Entries["lib"]) != 1 || advertised.Entries["elsewhere"] != nil {
+		t.Fatalf("proxy advertised the wrong versions: %#v", advertised.Entries)
+	}
+	for _, version := range append(advertised.Entries["web"], advertised.Entries["lib"]...) {
+		name := "web"
+		if strings.Contains(version.URLs[0], "/lib-") {
+			name = "lib"
+		}
+		body := archives[name+"-"+version.Version+".tgz"]
+		if !slices.Equal(version.URLs, []string{pinned(name, version.Version, body)}) || version.Digest != crypt.Digest(body) {
+			t.Fatalf("proxy index did not pin the upstream digest: %#v", version)
+		}
+	}
+	if archiveCalls.Load() != 0 || indexCalls.Load() != 1 || foreignAuth.Load() != 0 {
+		t.Fatal("index read fetched archives or presented another credential", archiveCalls.Load(), indexCalls.Load(), foreignAuth.Load())
+	}
+	if code := nugetHTTP(t, s, owner, http.MethodPut, "/helm/"+repo+"/charts/web-9.0.0.tgz", web1, "application/gzip").Code; code != 405 {
+		t.Fatal("proxy accepted publication", code)
+	}
+	get(repo, helmchart.Coordinate{Name: "web", Version: "1.0.0"}.PinnedPath(crypt.Digest(web2)), 404)
+	get(repo, "charts/web-1.0.0.tgz", 404)
+
+	// Stock Helm resolves pinned URLs relative to the proxy and verifies bytes.
+	if out, err := runHelm("repo", "add", "cratectl", server.URL+"/helm/"+repo, "--username", "token", "--password-stdin"); err != nil {
+		t.Fatal("helm repo add", err, out)
+	}
+	search := mustHelm("search", "repo", "cratectl/", "--versions", "--output", "json")
+	for _, want := range []string{`"cratectl/web","version":"1.1.0"`, `"cratectl/web","version":"1.0.0"`, `"cratectl/lib","version":"0.1.0"`} {
+		if !strings.Contains(search, want) || strings.Contains(search, "elsewhere") {
+			t.Fatal("stock helm search", search)
+		}
+	}
+	pulls := filepath.Join(private, "pulls")
+	if err := os.MkdirAll(pulls, 0700); err != nil {
+		t.Fatal(err)
+	}
+	for _, version := range []string{"1.0.0", "1.1.0"} {
+		mustHelm("pull", "cratectl/web", "--version", version, "--destination", pulls)
+		raw, err := os.ReadFile(filepath.Join(pulls, "web-"+version+".tgz"))
+		if err != nil || !bytes.Equal(raw, archives["web-"+version+".tgz"]) {
+			t.Fatal("stock helm pulled changed bytes", version, err)
+		}
+	}
+	if archiveCalls.Load() != 2 {
+		t.Fatal("origin archive requests", archiveCalls.Load())
+	}
+	if w := get(repo, pinned("web", "1.0.0", web1), 200); !bytes.Equal(w.Body.Bytes(), web1) || w.Header().Get("X-Checksum-Sha256") != crypt.Digest(web1) {
+		t.Fatal("cached archive changed")
+	}
+	if archiveCalls.Load() != 2 {
+		t.Fatal("cache hit contacted the origin")
+	}
+
+	// Origin bytes that do not match the advertised digest are never cached.
+	tamper.Store(true)
+	get(repo, pinned("lib", "0.1.0", lib), 502)
+	if out, err := runHelm("pull", "cratectl/lib", "--version", "0.1.0", "--destination", pulls); err == nil {
+		t.Fatal("stock helm pulled changed origin bytes", out)
+	}
+	tamper.Store(false)
+
+	// Current denial withdraws the exact digest from the index and download.
+	if err := s.DB.Tx(ctx, admin, true, func(tx pgx.Tx) error {
+		_, err := store.Decide(ctx, tx, admin, repo, pinned("web", "1.0.0", web1), crypt.Digest(web1), "denied")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	get(repo, pinned("web", "1.0.0", web1), 403)
+	if got := readIndex(repo).Entries["web"]; len(got) != 1 || got[0].Version != "1.1.0" {
+		t.Fatal("denied digest remained in the proxy index", got)
+	}
+	if err := s.DB.Tx(ctx, admin, true, func(tx pgx.Tx) error {
+		_, err := store.Decide(ctx, tx, admin, repo, pinned("web", "1.0.0", web1), crypt.Digest(web1), "allowed")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Under review nothing is advertised until exact cached bytes are allowed.
+	if got := readIndex(reviewRepo); len(got.Entries) != 0 {
+		t.Fatal("review proxy advertised unreviewed charts", got.Entries)
+	}
+	reviewPath := pinned("web", "1.1.0", web2)
+	if w := nugetHTTP(t, s, owner, http.MethodGet, "/helm/"+reviewRepo+"/"+reviewPath, nil, ""); w.Code == 200 {
+		t.Fatal("review proxy served unreviewed bytes")
+	}
+	if err := s.DB.Tx(ctx, admin, true, func(tx pgx.Tx) error {
+		_, err := store.Decide(ctx, tx, admin, reviewRepo, reviewPath, crypt.Digest(web2), "allowed")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(get(reviewRepo, reviewPath, 200).Body.Bytes(), web2) {
+		t.Fatal("approved review proxy changed bytes")
+	}
+	if got := readIndex(reviewRepo).Entries; len(got) != 1 || len(got["web"]) != 1 || got["web"][0].Version != "1.1.0" {
+		t.Fatal("review proxy index after approval", got)
+	}
+
+	// Another tenant cannot see this tenant's proxy or its cached bytes.
+	otherToken, err := crypt.Token()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Provision(ctx, database.OwnerDSN, "cratectl-helm-proxy-other", "operator", "admin", otherToken, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if w := nugetHTTP(t, s, otherToken, http.MethodGet, "/helm/"+repo+"/"+pinned("web", "1.0.0", web1), nil, ""); w.Code == 200 || bytes.Equal(w.Body.Bytes(), web1) {
+		t.Fatal("another tenant read the cached chart", w.Code)
+	}
+
+	// An offline origin and a restarted server keep serving the admitted index
+	// and exact cached archives; an uncached version stays unavailable.
+	offline.Store(true)
+	db, blobs := s.DB, s.Blobs
+	s = New(db, blobs, server.URL)
+	s.PrivateUpstreamNetworks = []string{"127.0.0.1/32"}
+	s.UpstreamCredentials[admin.Tenant+"/"+config.CredentialRef] = UpstreamCredential{Value: credential, AllowedURL: config.URL}
+	if got := readIndex(repo).Entries["web"]; len(got) != 2 {
+		t.Fatal("restarted proxy lost its admitted index", got)
+	}
+	mustHelm("repo", "update", "cratectl")
+	if err := os.RemoveAll(pulls); err != nil || os.MkdirAll(pulls, 0700) != nil {
+		t.Fatal(err)
+	}
+	mustHelm("pull", "cratectl/web", "--version", "1.0.0", "--destination", pulls)
+	if raw, err := os.ReadFile(filepath.Join(pulls, "web-1.0.0.tgz")); err != nil || !bytes.Equal(raw, web1) {
+		t.Fatal("restarted offline proxy changed cached bytes", err)
+	}
+	get(repo, pinned("lib", "0.1.0", lib), 502)
+}

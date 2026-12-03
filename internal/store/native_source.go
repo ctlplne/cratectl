@@ -118,6 +118,8 @@ func nativeCatalogArtifact(ctx context.Context, tx pgx.Tx, i Identity, repo, nam
 	budget := repositoryReadBudget(r)
 	if format == "cargo" {
 		budget.sqlMetadataBytes = 32 << 20
+	} else if format == HelmFormat {
+		budget.sqlMetadataBytes = helmProxyCatalogLimit
 	} else if format == "cran" || format == "conda" {
 		if format == "cran" {
 			budget.sqlMetadataBytes = cran.MaxCatalogBytes
