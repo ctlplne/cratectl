@@ -281,6 +281,22 @@ console workflow still passed. No CLI or console journey covers a legacy file
 yet.
 [Legacy upload checkpoint](evidence/2026-12-03/legacy-upload-reclaim-324c4dd-local.json)
 
+`1bb009b` implements ADR 0079 and repairs DEFECT.0200. A process test restored
+the metadata database from a real PostgreSQL clone taken before a publish. The
+stock CLI preview then offered the bytes published after the backup for
+removal. The worker now records the tenant's newest journal event, with its
+chained hash and time, in tenant storage. Preview, admission and each worker
+step exclude objects a restore may have lost references to, and the worker
+records a divergence permanently. After the repair, only the older orphan was
+removed; both published objects were kept. A second test diverged the journal
+after admission, and the worker retained the admitted object. Both tests ran
+twice and under race, five mutations each failed a test, and the CAS and
+staging console workflows passed from clean binaries. The store package passed;
+the server package had only the three Linux-only failures. References lost
+within about a second of their commit, or while no worker ran, are not
+detected.
+[Restore fence checkpoint](evidence/2026-12-03/cas-restore-1bb009b-local.json)
+
 ## Latest whole accepted source
 
 `fc54a58` passed all 35 original jobs across ten workflows. The unchanged

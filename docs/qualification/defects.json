@@ -2040,7 +2040,7 @@
       "summary": "CAS reclamation offered bytes referenced only by metadata a database restore lost",
       "state": "After the metadata database was restored from an older real PostgreSQL clone, the stock CLI CAS preview listed bytes published after the backup as unreferenced and eligible for removal.",
       "first_failure": "evidence/2026-12-03/cas-restore-7625e96-first-failure.json",
-      "replay": "pending clean-commit qualification",
+      "replay": "evidence/2026-12-03/cas-restore-1bb009b-local.json",
       "repair": "Record hash-chained journal checkpoints in tenant storage and exclude objects that a restore may have lost references to at preview, admission and before each removal (ADR 0079)."
     }
   ]

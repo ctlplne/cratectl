@@ -1,0 +1,104 @@
+{
+  "candidate": "1bb009b094a8b1ca5d272588be02ae0ea65cae48",
+  "observed_on": "2026-12-03",
+  "host": "Darwin arm64",
+  "result": "CAS reclamation no longer offers or removes bytes that references lost in a metadata database restore may name (ADR 0079, DEFECT.0200)",
+  "runtime": {
+    "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; nonsuperuser, nonowner, NOBYPASSRLS runtime role; the restore uses CREATE DATABASE ... TEMPLATE of the live database taken while daemon and worker were stopped",
+    "daemon": "candidate cratectld serve --dev-loopback-http on 127.0.0.1:38443",
+    "worker": "candidate cratectld worker with a dedicated worker credential",
+    "client": "candidate cratectl CLI over loopback HTTP",
+    "tests": [
+      "TestCASReclamationAfterMetadataRestoreKeepsNewerObjects",
+      "TestCASReclamationRetainsObjectsWhenJournalDivergesAfterAdmission"
+    ]
+  },
+  "observed": [
+    "An orphan was planted, before.bin was published and the worker checkpointed the journal in storage; the database was cloned as the backup. after.bin was then published and checkpointed. Every process was switched to the backup database.",
+    "The CLI preview after the restore listed only the orphan and counted both published objects as metadata_restored. The worker recorded a permanent divergence in storage. The applied job removed only the orphan; before.bin and after.bin bytes remained and before.bin downloaded exactly.",
+    "When the journal stopped matching the checkpoints after admission, the worker retained the admitted object with outcome metadata_restored, journalled no tombstone, recorded the divergence, restarted checkpoints, and a later preview still excluded the object.",
+    "Before the repair the same restore process test failed: the CLI preview listed after.bin bytes as eligible (first_failure evidence)."
+  ],
+  "passes": [
+    {
+      "gate": "all CAS and staging reclamation integration and process tests, -count=2, real PostgreSQL, clean candidate binaries",
+      "result": "pass: 20 top-level passes, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-773ub45r/integration.log",
+      "raw_sha256": "3c0b0d17d3e25d0f7778a7dcb2bd79ccfca7d89168a4a35df437dba5ee423620"
+    },
+    {
+      "gate": "all CAS reclamation tests with the Go race detector (test process)",
+      "result": "pass: 5 top-level passes",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-t0rsl5bw/integration.log",
+      "raw_sha256": "9d8baaff31936e906f673b6e6d1cae44be29684fbadec867bd44825c562bed2e"
+    },
+    {
+      "gate": "cas-reclaim console workflow, real operator console, clean binaries",
+      "result": "pass: 8 assertions",
+      "evidence": "evidence/2026-12-03/console-0df94bcfb1.json"
+    },
+    {
+      "gate": "staging-reclaim console workflow, real operator console, clean binaries",
+      "result": "pass: 8 assertions",
+      "evidence": "evidence/2026-12-03/console-5dd960a97a.json"
+    },
+    {
+      "gate": "full internal/store integration package",
+      "result": "pass: 266 top-level passes, 0 failures, 0 skips",
+      "scope": "tree identical to the candidate except gofmt import order in one test file and documentation",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-anctq1ms/integration.log",
+      "raw_sha256": "5afc79e2935c143aafae7295bcaffcb58fc27308d02b8e73b60db067a103d3eb"
+    },
+    {
+      "gate": "make lint, make test, journal checkpoint unit tests",
+      "result": "pass",
+      "scope": "tree identical to the candidate before commit except gofmt import order"
+    }
+  ],
+  "full_server_package": {
+    "result": "fail: 269 top-level passes, 3 failures, 0 skips",
+    "failures": "the three Go tests that fail closed with 'Native ordinary-user Linux required' on macOS",
+    "raw_log": ".private/cratectl-conda-group-proxy-pg-3s2f897g/integration.log",
+    "raw_sha256": "b9e94152350311e8fb9d009ff53dac326b4b0ba547cc19edf883ed59e7f92386"
+  },
+  "mutations": [
+    {
+      "change": "worker skips the per-object continuity recheck",
+      "result": "killed by TestCASReclamationRetainsObjectsWhenJournalDivergesAfterAdmission",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-_9z39ji5/integration.log",
+      "raw_sha256": "bae39c5293fda00715076697fbef598a61f395092f844f801d7100d8faf5de16"
+    },
+    {
+      "change": "preview ignores continuity exclusions",
+      "result": "killed by both restore tests",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-cz6r9sod/integration.log",
+      "raw_sha256": "e07128798e050f19edc24effa16ecc77a7d4a338197d13414dee7bb050bf01b0"
+    },
+    {
+      "change": "recorded divergences ignored",
+      "result": "killed by both restore tests",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-l7uj_ihm/integration.log",
+      "raw_sha256": "0a96d7bb33db7a9d2969cebb9cef3b281ad603a77a3148cee7acdaf35a30fbe0"
+    },
+    {
+      "change": "unrecorded divergence ignored",
+      "result": "killed by TestCASReclamationRetainsObjectsWhenJournalDivergesAfterAdmission",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-f1r799ao/integration.log",
+      "raw_sha256": "80305f8e7333b74362df1671265aed71ac1b873de369b13af8f1068a093c2328"
+    },
+    {
+      "change": "transfer window removed from exclusion intervals",
+      "result": "killed by TestCASReclamationAfterMetadataRestoreKeepsNewerObjects",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-4r2l06id/integration.log",
+      "raw_sha256": "6511763cb88da3d2f9fe4c0c7b18ec8a6c1f0d55e31ea7bbd1dc3be051b8011f"
+    }
+  ],
+  "ci_selection": "Runs in make integration (ci.yml exports CRATECTL_QUALIFICATION_BIN_DIR). No CI run has been triggered for this candidate.",
+  "limits": [
+    "Local macOS ARM64 only; Linux replay remains open.",
+    "Storage timestamps were shifted uniformly (objects and checkpoint file) to satisfy the 24 hour 5 minute age rule.",
+    "Mutation runs used the pre-commit tree with mutant daemon binaries.",
+    "References committed after the newest checkpoint and lost before the next are not detected (about one second with the worker running, at most one minute; unbounded while no worker runs), as ADR 0079 states.",
+    "Local filesystem object store only."
+  ]
+}

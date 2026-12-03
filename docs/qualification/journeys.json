@@ -5822,7 +5822,7 @@
       "id": "J.REPO.GC",
       "capability": "REPO.GC",
       "state": "implementing",
-      "candidate": "324c4ddf842cecb5e4a7b621f26e98e71d15d57f",
+      "candidate": "1bb009b094a8b1ca5d272588be02ae0ea65cae48",
       "evidence": [
         "evidence/2026-12-03/staging-reclaim-5f831ce-local.json",
         "evidence/2026-12-03/staging-reclaim-a2d9d68-process-local.json",
@@ -5830,7 +5830,10 @@
         "evidence/2026-12-03/cas-reclaim-146f0bc-local.json",
         "evidence/2026-12-03/console-5fae5ead50.json",
         "evidence/2026-12-03/cas-reclaim-b74223d-process-local.json",
-        "evidence/2026-12-03/legacy-upload-reclaim-324c4dd-local.json"
+        "evidence/2026-12-03/legacy-upload-reclaim-324c4dd-local.json",
+        "evidence/2026-12-03/cas-restore-1bb009b-local.json",
+        "evidence/2026-12-03/console-0df94bcfb1.json",
+        "evidence/2026-12-03/console-5dd960a97a.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -5838,7 +5841,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Staging reclamation (API/worker at 5f831ce, CLI/process at a2d9d68, console at b648e47) and unreferenced CAS reclamation (API/worker and fence at 146f0bc, full console suite at 3f203db, CLI/process at b74223d, worker-loss resume at 5eeee0f); legacy uploads/ reclamation at 324c4dd (API/worker only); retention-driven deletion, scheduling and platform replay remain.",
+      "limits": "Staging reclamation (API/worker at 5f831ce, CLI/process at a2d9d68, console at b648e47) and unreferenced CAS reclamation (API/worker and fence at 146f0bc, full console suite at 3f203db, CLI/process at b74223d, worker-loss resume at 5eeee0f); legacy uploads/ reclamation at 324c4dd (API/worker only); metadata-restore fence at 1bb009b (CLI/process restore from a real PostgreSQL clone, console); retention-driven deletion, scheduling and platform replay remain.",
       "next_action": "Replay staging and CAS reclamation on Linux."
     },
     {
