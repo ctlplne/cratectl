@@ -91,10 +91,11 @@ console-check:
 	python3 scripts/build_console.py --check
 integration: build
 	# Package suites share the owned loopback ports; never run their listeners concurrently.
-	$(GO) test -p=1 -count=1 -tags=integration ./internal/store ./internal/server ./internal/conformance
+	# The server package exceeds go test's default 10-minute timeout on CI runners.
+	$(GO) test -p=1 -count=1 -timeout=45m -tags=integration ./internal/store ./internal/server ./internal/conformance
 	python3 scripts/test_sql_timing.py
 integration-race:
-	$(GO) test -p=1 -race -count=1 -tags=integration ./internal/store ./internal/server ./internal/conformance
+	$(GO) test -p=1 -race -count=1 -timeout=45m -tags=integration ./internal/store ./internal/server ./internal/conformance
 conformance: build
 	python3 scripts/conformance.py all
 security:

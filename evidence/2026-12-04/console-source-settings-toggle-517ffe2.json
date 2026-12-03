@@ -1,0 +1,32 @@
+{
+  "candidate": "517ffe2e166fec016eb17dd514cfc30494a60fb0",
+  "observed_on": "2026-12-04",
+  "host": "Darwin arm64 (macOS 27.2)",
+  "defect": "The source settings form copied advanced JSON edits into its structured fields from the details toggle event. Browsers queue that event and coalesce queued toggles, so opening, editing and closing the panel before it fired arrived as one closed event that the handler ignored, and the edit was dropped. Previewing still used the edited JSON, but the structured form showed the old settings.",
+  "found_by": "The full console suite at 34023b5 under a host load average of 35 to 50 failed zzz-source-configuration: after closing the advanced settings, the structured member field still showed the earlier value (evidence/2026-12-03/console-f45e16b23c.json).",
+  "fix": "The summary's click handler prevents the native toggle and opens or closes the panel synchronously, applying an edit on close from the textarea's current value. The toggle handler remains only for browser-initiated opening, such as find in page.",
+  "regression": "zzz-source-configuration opens the panel, edits the JSON and closes it within one task, before any toggle event can fire, and requires the structured field to show the edit.",
+  "passes": [
+    {
+      "gate": "full console suite at the fix",
+      "result": "pass: 170 checks, 20 browser workflows",
+      "evidence": "evidence/2026-12-03/console-39d1e0bacd.json"
+    },
+    {
+      "gate": "make lint, make test, console typecheck and build",
+      "result": "pass",
+      "scope": "fix tree"
+    }
+  ],
+  "mutations": [
+    {
+      "change": "restore the previous toggle-event handler (configuration.tsx from 5cc0526) and rebuild the console",
+      "result": "killed: the new single-task step read the earlier member value; the other 19 workflows passed",
+      "evidence": "evidence/2026-12-03/console-a55ede9e79.json"
+    }
+  ],
+  "limits": [
+    "Local macOS ARM64 Chromium from the pinned Playwright only.",
+    "The mutation run used an uncommitted tree, recorded as source_dirty in its console evidence."
+  ]
+}

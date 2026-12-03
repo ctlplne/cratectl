@@ -470,6 +470,23 @@ locking, which needs a migration and a Linux upgrade baseline, SSH transfer,
 proxies, groups and Linux replay remain.
 [Git LFS checkpoint](evidence/2026-12-04/git-lfs-34023b5-stock-git-lfs-local.json)
 
+`517ffe2` repairs the source settings defect that those console runs exposed.
+The form copied advanced JSON edits into its structured fields from the
+details toggle event, which browsers queue and coalesce. Opening, editing and
+closing the panel before the event fired therefore dropped the edit from the
+form, although a preview still used the JSON. The summary now opens and closes
+the panel synchronously. The browser journey edits and closes within one task;
+restoring the old handler failed exactly that step. The full console suite
+then passed all 20 workflows at `517ffe2`, which includes Git LFS.
+[Console source settings repair](evidence/2026-12-04/console-source-settings-toggle-517ffe2.json)
+
+Main CI at `81deca6` (run 47198807186) also showed that the server integration
+package now exceeds `go test`'s default 10-minute timeout on Linux runners:
+the run panicked in the Swift test, apart from the known missing Bundler.
+`make integration` and `make integration-race` now set a 45-minute package
+timeout, within the job's 120 minutes. The same run's sbt 1 bootstrap failure
+on amd64 is under review.
+
 Main CI run 47158836145 at `309b9cf` passed all ten jobs. This includes the
 real PostgreSQL and stock-client jobs on Linux amd64 (job 144474225495) and
 arm64 (job 144474225759), and source and unit on macOS ARM64. It is the first
