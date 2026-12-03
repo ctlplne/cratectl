@@ -35,6 +35,24 @@ type condaCutResponse struct {
 	done    chan<- struct{}
 }
 
+type condaDroppedResponse struct {
+	http.ResponseWriter
+	first   int
+	written *atomic.Int64
+}
+
+func (w condaDroppedResponse) Write(body []byte) (int, error) {
+	n, err := w.ResponseWriter.Write(body[:min(len(body), w.first)])
+	w.written.Store(int64(n))
+	if flush, ok := w.ResponseWriter.(http.Flusher); ok {
+		flush.Flush()
+	}
+	if err != nil {
+		return n, err
+	}
+	return n, io.ErrUnexpectedEOF
+}
+
 func (w condaCutResponse) Write(body []byte) (int, error) {
 	n, err := w.ResponseWriter.Write(body[:min(len(body), w.first)])
 	if flush, ok := w.ResponseWriter.(http.Flusher); ok {
@@ -97,6 +115,11 @@ func TestCondaProxyInterruptedArchiveDoesNotPublishPartialBytes(t *testing.T) {
 	interrupt.Store(true)
 	var archiveCalls atomic.Int64
 	var cutDownstream atomic.Bool
+	var cutStockDownstream atomic.Bool
+	var recordStockRequests atomic.Bool
+	var droppedStockBytes atomic.Int64
+	var stockRequests atomic.Int64
+	var stockRangeRequests atomic.Int64
 	downstreamDone := make(chan struct{}, 1)
 	requests := make(chan string, 16)
 	listener, err := testnet.ListenOwned()
@@ -105,11 +128,19 @@ func TestCondaProxyInterruptedArchiveDoesNotPublishPartialBytes(t *testing.T) {
 	}
 	origin := &httptest.Server{Listener: listener, Config: &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/conda/"+repo+"/") {
+			if strings.HasSuffix(r.URL.Path, "/"+coordinate.Path()) && r.Method == http.MethodGet && recordStockRequests.Load() {
+				stockRequests.Add(1)
+				if r.Header.Get("Range") != "" {
+					stockRangeRequests.Add(1)
+				}
+			}
 			select {
 			case requests <- r.URL.Path:
 			default:
 			}
-			if strings.HasSuffix(r.URL.Path, "/"+coordinate.Path()) && cutDownstream.CompareAndSwap(true, false) {
+			if strings.HasSuffix(r.URL.Path, "/"+coordinate.Path()) && cutStockDownstream.CompareAndSwap(true, false) {
+				s.ServeHTTP(condaDroppedResponse{ResponseWriter: w, first: len(archive) / 2, written: &droppedStockBytes}, r)
+			} else if strings.HasSuffix(r.URL.Path, "/"+coordinate.Path()) && cutDownstream.CompareAndSwap(true, false) {
 				s.ServeHTTP(condaCutResponse{ResponseWriter: w, request: r.Context(), first: len(archive) / 2, done: downstreamDone}, r)
 			} else {
 				s.ServeHTTP(w, r)
@@ -256,7 +287,15 @@ func TestCondaProxyInterruptedArchiveDoesNotPublishPartialBytes(t *testing.T) {
 		t.Fatal("Conda downstream cancellation could not resume exact cached bytes")
 	}
 	if client := os.Getenv("CRATECTL_CONDA_MICROMAMBA"); client != "" {
+		recordStockRequests.Store(true)
+		cutStockDownstream.Store(true)
 		stockCondaProxySearch(t, client, owner, snapshot.Channel, coordinate, crypt.Digest(archive), coordinate,
 			map[string]string{coordinate.FileName(): crypt.Digest(archive)}, requests)
+		recordStockRequests.Store(false)
+		if cutStockDownstream.Load() || droppedStockBytes.Load() != int64(split) || stockRequests.Load() < 2 || archiveCalls.Load() != 2 {
+			t.Fatal("stock micromamba did not retry the half-delivered cached archive without contacting the origin",
+				droppedStockBytes.Load(), stockRequests.Load(), archiveCalls.Load())
+		}
+		t.Logf("stock micromamba completed after a dropped cached response: archive GETs=%d, range GETs=%d", stockRequests.Load(), stockRangeRequests.Load())
 	}
 }

@@ -113,8 +113,12 @@ If a downstream HTTP connection closes after receiving a prefix, request
 `Range: bytes=OFFSET-` from the same pinned archive URL, where `OFFSET` is the
 number of bytes already retained. The `206` response must start at that byte;
 verify the joined archive against its advertised SHA-256 before using it.
-This HTTP recovery path does not establish that micromamba itself resumes an
-interrupted download.
+In a local macOS ARM64 test with micromamba 2.9.0, cratectl closed a cached
+archive response after half its bytes. The client retried the full archive
+with a second authenticated GET, cached the exact SHA-256 bytes, and caused no
+new upstream fetch. It sent no `Range` request. Plan for a full retry with
+that client version; the manual `206` recovery path above remains available
+to clients that retain a partial file and send a byte range.
 
 If the proxy requires review, its index hides each archive until cratectl has
 fetched and inspected its original bytes and an administrator has approved
