@@ -444,6 +444,32 @@ whole store package. The integration bootstrap now installs Ruby, Bundler and
 Git LFS from Ubuntu's signed archive. A Linux replay of the RubyGems journey
 remains.
 
+`34023b5` adds hosted Git LFS object repositories (ADR 0086). Projects commit
+`.lfsconfig` pointing at `/lfs/REPOSITORY`; Git itself stays on its own remote.
+- **Transfers.** The batch API offers only SHA-256 object IDs and the basic
+  adapter. Actions are five-minute grants sealed to the credential, object
+  and operation and re-authorized on redemption. Uploads need a writer, and
+  bytes that do not hash to the object ID never commit.
+- **Clients.** Stock git 2.54.0 with git-lfs 3.8.1 pushed, cloned, pulled and
+  passed `git lfs fsck`. Readers could not upload, tampered or rewritten
+  grants returned 404, and a revoked reader's grant returned 401.
+- **Policy.** Denial withdrew an issued grant and made checkout fail. Delete
+  returned 410 per object until restore. Review held objects until allowed,
+  and another tenant's equal object ID was not visible.
+- **Mutations.** Four mutations were killed; three ineffective variants are
+  retained.
+- **Failures.** The store suite passed. Besides the three Linux-only Go
+  tests, one server test hit a loopback port collision and then passed three
+  times alone. Three full console runs each failed one different workflow
+  while the host load average was 35 to 50 from processes outside this
+  workspace. One of them is a real console defect in the source settings
+  form, which load exposed; a fix is next. No console pass is claimed.
+
+FMT.GIT-LFS hosted, authorization and lifecycle are implementing. File
+locking, which needs a migration and a Linux upgrade baseline, SSH transfer,
+proxies, groups and Linux replay remain.
+[Git LFS checkpoint](evidence/2026-12-04/git-lfs-34023b5-stock-git-lfs-local.json)
+
 Main CI run 47158836145 at `309b9cf` passed all ten jobs. This includes the
 real PostgreSQL and stock-client jobs on Linux amd64 (job 144474225495) and
 arm64 (job 144474225759), and source and unit on macOS ARM64. It is the first

@@ -1,0 +1,150 @@
+{
+  "candidate": "34023b5b7c9cef915c633dd57ad3808cfbdc06dd",
+  "observed_on": "2026-12-04",
+  "host": "Darwin arm64 (macOS 27.2)",
+  "result": "stock git with stock git-lfs pushes, clones, pulls and fscks LFS objects through a hosted cratectl Git LFS repository over the batch API and basic transfers, across sealed transfer grants, review, denial, delete and restore, writer authorization and tenant isolation",
+  "runtime": {
+    "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; nonsuperuser, nonowner, NOBYPASSRLS runtime role",
+    "server": "in-process cratectl server on a project-owned loopback listener (HTTP loopback development profile)",
+    "clients": {
+      "git": "git version 2.54.0 (Apple Git-157)",
+      "git-lfs": "git-lfs/3.8.1 (GitHub; darwin arm64; go 1.27.3)"
+    },
+    "client_isolation": "each actor uses a private GIT_CONFIG_GLOBAL with the git-lfs filters and a credential helper answering that actor's token; GIT_CONFIG_NOSYSTEM; no global git lfs install",
+    "tests": [
+      "TestGitLFSWithStockGitLFSAcrossPolicyLifecycleAndTenants"
+    ]
+  },
+  "observed": [
+    "A writer committed two tracked files as LFS pointers and git push uploaded both objects through upload grants and verify; the stored artifacts carry the object IDs as digests and the exact sizes.",
+    "A reader clone smudged both files byte-for-byte, git pull fetched a later version of one object and git lfs fsck reported OK; an object the repository already holds is offered no upload action.",
+    "A reader's upload batch was refused (403, Git LFS JSON error) and a reader push failed with nothing stored.",
+    "Batches refused a sha512 hash algorithm (409) and more than 100 objects (413); an uppercase object ID (422) and a missing object (404) were per-object errors.",
+    "Transfer actions never contained the client's token. Grants are sealed: a tampered grant, a download grant used with PUT and a writer's download grant rewritten to /upload returned 404; a revoked reader's previously issued grant returned 401.",
+    "Uploads whose bytes do not hash to the object ID, or are short, returned 422 and committed nothing; verify before upload returned 404 and after upload 200.",
+    "Denying an object made an already issued download grant return 403, the batch returned a per-object 403 and a reader clone failed to check out the denied file.",
+    "Lifecycle delete returned per-object 410 for download and upload batches; restore let a fresh clone check out every file again.",
+    "In a review-required repository an object pushed with lfs push --all was held and offered only after it was allowed.",
+    "Another tenant's equal repository name and object ID returned 404."
+  ],
+  "passes": [
+    {
+      "gate": "TestGitLFS, -count=2, clean candidate binaries",
+      "result": "pass: 2 test runs, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-f1f34msp/integration.log",
+      "raw_sha256": "0773ae06887f530a6f3d6856c4e42bc570c45710e806aa5e8febfe6de2431b0c"
+    },
+    {
+      "gate": "TestGitLFS with the Go race detector",
+      "result": "pass: 1 test",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-2rrw9gsv/integration.log",
+      "raw_sha256": "379f10a1d5dce069073f0a9156cad3c0c55a12a6c163b59e1e857566c5c80edf"
+    },
+    {
+      "gate": "full internal/store integration package",
+      "result": "pass: 269 top-level passes, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-ahl077dq/integration.log",
+      "raw_sha256": "3fc06512834a94f5c4f54aa61f8748fec80b1572d1f2b18c78fd08719c5fe8fe"
+    },
+    {
+      "gate": "full internal/server integration package",
+      "result": "278 top-level passes; the three Go module tests that require native Linux failed, and one test failed on a loopback port collision (see failed_run_retained); 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-l2i03hqe/integration.log",
+      "raw_sha256": "d35ff4cdb176384e3593cf2ab3e6bcd848677c66c26a131b46e8948e2ff2fa08"
+    },
+    {
+      "gate": "TestGoModuleChecksumControllerFailuresNeverPublishPartialTrust rerun alone at the candidate, -count=3",
+      "result": "pass: 3 runs, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-4mri5873/integration.log",
+      "raw_sha256": "f6fd303e2b677929d27881c61e60a14696889d1f6e2c57a3ed0ab25d4b9aeada"
+    },
+    {
+      "gate": "internal/store Git LFS object path, ID and artifact validation unit tests",
+      "result": "pass",
+      "scope": "candidate tree"
+    },
+    {
+      "gate": "make lint (with gofmt and check_architecture), make test, make console, CI script tests",
+      "result": "pass",
+      "scope": "candidate tree"
+    }
+  ],
+  "failures": [
+    {
+      "gate": "full console suite at the candidate, three runs",
+      "result": "Each run failed one of 20 browser workflows, a different one each time, while the host load average was 35 to 50 from processes outside this workspace: (1) zzz-source-configuration: JSON edited in the advanced source settings and closed quickly was not applied to the structured form, a console defect in how the details toggle event is handled that load exposed (fix pending); (2) zzz-source-configuration: applying a configuration returned 503 because the owned macOS PostgreSQL returned 'Interrupted system call' (the known local environmental flake); (3) zzzzzz-retention: a 105-target retirement admission was still pending after the 5 s expectation. Git LFS changes no console code beyond its format label, artifact filter and client snippet. No console pass is claimed for this candidate.",
+      "evidence": [
+        "evidence/2026-12-03/console-f45e16b23c.json",
+        "evidence/2026-12-03/console-bca9a658a9.json",
+        "evidence/2026-12-03/console-1e8e84e8c4.json"
+      ]
+    },
+    {
+      "gate": "full internal/server integration package",
+      "result": "TestGoModuleRequirementNativeReplacementAndExclusionDifferentials, TestGoModuleRequirementCollectionNativeSignedCompetingVersionsAndOffline and TestGoModuleCommonSetOfflineNativeGraphAndUncertainAcknowledgement failed as on every macOS run; they are qualified only on native Linux"
+    }
+  ],
+  "failed_run_retained": [
+    {
+      "result": "TestGoModuleChecksumControllerFailuresNeverPublishPartialTrust/corrupt-proof failed in the full server package because its owned Go origin stand-in could not bind 127.0.0.1:38443 ('bind: address already in use'); the remaining subtests passed. The test passed 3 of 3 runs alone at the same candidate. The test and the change under qualification do not interact; the collision is environmental, and the rerun does not erase this failure.",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-l2i03hqe/integration.log",
+      "raw_sha256": "d35ff4cdb176384e3593cf2ab3e6bcd848677c66c26a131b46e8948e2ff2fa08"
+    }
+  ],
+  "mutations": [
+    {
+      "change": "download batch offers a denied object (policy check skipped)",
+      "result": "killed: denied object offered",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-4wtrkr2i/integration.log",
+      "raw_sha256": "f8ed1b54daae2d9bf7a1616609d9a4c96a5f5a34711dfbd918793a6032090cf9"
+    },
+    {
+      "change": "grant redemption ignores the sealed operation",
+      "result": "killed: download grant redeemed as an upload (200)",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-m4skltn3/integration.log",
+      "raw_sha256": "462ffc01f4092551408eb5c7e396c54db76eb7c29ed13099f279abf296d8092b"
+    },
+    {
+      "change": "upload batch admitted for readers",
+      "result": "killed: reader upload batch returned 200",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-onnn097p/integration.log",
+      "raw_sha256": "253c77f9f64e9aea18d037c0d7918298b1f6cf5c8a06b09f90be007ee522228e"
+    },
+    {
+      "change": "upload stages bytes without the object ID as the expected digest",
+      "result": "killed: bytes that do not hash to the object ID returned 409 instead of 422",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-edjfpg8j/integration.log",
+      "raw_sha256": "31e0c226de00190bba269b30f64ebc1143bf5e1df4fec3dd52ba5925c5870803"
+    }
+  ],
+  "ineffective_mutation_retained": [
+    {
+      "change": "grant redemption ignores the sealed operation (before the test redeemed a writer's download grant as an upload)",
+      "result": "survived; the test was strengthened and the mutation then killed (above)",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-ojem08qk/integration.log",
+      "raw_sha256": "2231f4c5db7fd692ef415ca70fcb9af5d3f5b75d2ee0749c538284b8604310d0"
+    },
+    {
+      "change": "first variant of the denied-object mutation",
+      "result": "killed for an unrelated reason (the initial clone broke), so it proved nothing; replaced",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-1okqnzbm/integration.log",
+      "raw_sha256": "2a2325a16cc13362b2ce77db322dad3d82610d6e76cd36361791ccffe12a423a"
+    },
+    {
+      "change": "second variant of the denied-object mutation",
+      "result": "killed by a batch-level 403 rather than the per-object refusal under test; replaced",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-6ib7gtuh/integration.log",
+      "raw_sha256": "48d603e08f79f2744cef43a8edfd8522aba65dd4dac5abace6d0ac2adbb67175"
+    }
+  ],
+  "mutation_scope": "Mutations ran against development builds of the source committed as the candidate.",
+  "ci_selection": "Runs in make integration; the Linux bootstrap installs git-lfs and the test fails rather than skips without it.",
+  "limits": [
+    "Local macOS ARM64 with git 2.54.0 and git-lfs 3.8.1 only; native Linux and CI replay remain.",
+    "The file-locking API is not implemented (404; git-lfs warns on push). It needs a schema migration and a Linux upgrade baseline.",
+    "Hosted mode only: proxies, groups and replication are not implemented.",
+    "Only the basic transfer adapter over HTTP; SSH transfer (git-lfs-transfer) and other adapters remain.",
+    "In-process server; no daemon restart or interrupted transfer case; no Git LFS console workflow.",
+    "No passing full console run at this candidate (see failures)."
+  ]
+}

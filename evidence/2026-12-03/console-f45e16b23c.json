@@ -1,0 +1,67 @@
+{
+  "run": "f45e16b23c",
+  "candidate": "34023b5b7c9cef915c633dd57ad3808cfbdc06dd",
+  "source_scope": [
+    "cmd",
+    "internal",
+    "scripts",
+    "web",
+    "api",
+    "go.mod",
+    "go.sum",
+    "Makefile"
+  ],
+  "source_dirty": false,
+  "artifact_digests": {
+    ".private/cratectl-console-workflow-pg-g9dx98jf/bin/cratectld": "65045d3813e060f1b177e836770560879c601fea6734365c1b25922f85a64b96",
+    ".private/cratectl-console-workflow-pg-g9dx98jf/bin/cratectl": "6e19137e7662a75151aea5080e359c889cbfb58eb9a87639dfc25c52f7757d24"
+  },
+  "build_identity": {
+    ".private/cratectl-console-workflow-pg-g9dx98jf/bin/cratectld": {
+      "-buildmode": "exe",
+      "-compiler": "gc",
+      "-trimpath": "true",
+      "CGO_ENABLED": "1",
+      "GOARCH": "arm64",
+      "GOOS": "darwin",
+      "GOARM64": "v8.0",
+      "vcs": "git",
+      "vcs.revision": "34023b5b7c9cef915c633dd57ad3808cfbdc06dd",
+      "vcs.time": "2026-12-03T21:12:20Z",
+      "vcs.modified": "false"
+    },
+    ".private/cratectl-console-workflow-pg-g9dx98jf/bin/cratectl": {
+      "-buildmode": "exe",
+      "-compiler": "gc",
+      "-trimpath": "true",
+      "CGO_ENABLED": "1",
+      "GOARCH": "arm64",
+      "GOOS": "darwin",
+      "GOARM64": "v8.0",
+      "vcs": "git",
+      "vcs.revision": "34023b5b7c9cef915c633dd57ad3808cfbdc06dd",
+      "vcs.time": "2026-12-03T21:12:20Z",
+      "vcs.modified": "false"
+    }
+  },
+  "checks": [
+    "packaged console shell is public and contains no tenant credential"
+  ],
+  "topology": "Real Chromium, native registry/worker and nonowner forced-RLS PostgreSQL. An empty owned database and two newly provisioned tenants; explicit loopback-only HTTP development profile on port 38443.",
+  "limits": [
+    "This browser run exercises the explicit loopback HTTP test profile. Normal native TLS trust remains separately qualified; browser CA deployment and network/production PKI are not established by this run.",
+    "Only tested views and named interactions are qualified. Full console, all WCAG behavior/assistive technologies/native browsers, production packaging and complete product scope remain open.",
+    "Management repository/artifact pages use current grants/policy, scoped encrypted scan cursors, bounded live traversal and server search. This is not a multi-page snapshot or full native-format index qualification.",
+    "The journal export and two checksum inspection/recovery browser workflows use explicitly owned management response stand-ins while public Go proxy creation remains gated. They verify rendering, explicit review, replay, privacy, pagination and precision behavior only. Actual database authorization, migration, durable fork/review state and exact evidence downloads have separate Go integration tests."
+  ],
+  "build_source_matches_candidate": true,
+  "workflow": "all",
+  "status": "failed",
+  "failure": "AssertionError: real browser suite failed; inspect its private report",
+  "browser_stats": {
+    "expected": 19,
+    "unexpected": 1,
+    "skipped": 0,
+    "flaky": 0
+  }
+}

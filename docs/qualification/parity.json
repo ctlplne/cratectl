@@ -16055,11 +16055,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted Git LFS object repositories (internal/server/gitlfs.go, internal/store/gitlfs.go, ADR 0086). The batch API at /lfs/{repo}/objects/batch accepts sha256 object IDs and the basic transfer adapter in bounded batches (1-100 objects, 1 MiB). Transfer actions are five-minute grants under /lfs/_grant/ sealed to the tenant, credential digest, repository, object ID, size and operation, and re-authorized on redemption (internal/crypto/grant.go). Uploads require a writer and repository write authorization, stage and sync bytes under the declared object ID and size, refuse bytes that do not hash to it (422), and commit through the mutation journal; objects are artifacts at objects/OID[0:2]/OID[2:4]/OID whose digest is the object ID. Downloads use the shared resolution path, so review, denial and lifecycle apply, with per-object 404, 410 and 403 errors.",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "POST /lfs/{repo}/objects/batch (application/vnd.git-lfs+json; download and upload operations); GET|PUT|POST /lfs/_grant/{grant}/{download|upload|verify}; POST /api/v1/repositories format git-lfs mode hosted; shared decision and artifact lifecycle APIs on objects/OID[0:2]/OID[2:4]/OID",
+        "cli": "git push/clone/pull, git lfs push --all, git lfs fsck with lfs.url in a committed .lfsconfig and Git's credential helper supplying a token",
+        "ui": "Repositories > Create repository (Git LFS objects, hosted), Packages view filtered to LFS objects, .lfsconfig client configuration snippet"
       },
       "core": true,
       "dependencies": [
@@ -16071,7 +16071,9 @@
       "clients": [
         "git-lfs"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "git-lfs": "git-lfs 3.8.1 with git 2.54.0"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -16087,11 +16089,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement git-lfs hosted and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "34023b5b7c9cef915c633dd57ad3808cfbdc06dd",
+      "evidence": [
+        "evidence/2026-12-04/git-lfs-34023b5-stock-git-lfs-local.json"
+      ],
+      "limits": "Stock git 2.54.0 with git-lfs 3.8.1 on macOS ARM64 with PostgreSQL 16 at 34023b5: push uploaded tracked objects through sealed upload grants and verify, a reader clone and pull smudged exact bytes and git lfs fsck passed, held objects are not offered for upload again, and bytes that do not hash to the object ID or are short never commit (422). The locking API (404; git-lfs warns), SSH transfer and other adapters, native Linux, daemon restart and interrupted transfer remain.",
+      "next_action": "Replay with stock git and git-lfs on native Linux, add the locking API with its migration and upgrade baseline, then daemon restart and interrupted transfer."
     },
     {
       "id": "FMT.GIT-LFS.PROXY",
@@ -16410,11 +16414,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted Git LFS object repositories (internal/server/gitlfs.go, internal/store/gitlfs.go, ADR 0086). The batch API at /lfs/{repo}/objects/batch accepts sha256 object IDs and the basic transfer adapter in bounded batches (1-100 objects, 1 MiB). Transfer actions are five-minute grants under /lfs/_grant/ sealed to the tenant, credential digest, repository, object ID, size and operation, and re-authorized on redemption (internal/crypto/grant.go). Uploads require a writer and repository write authorization, stage and sync bytes under the declared object ID and size, refuse bytes that do not hash to it (422), and commit through the mutation journal; objects are artifacts at objects/OID[0:2]/OID[2:4]/OID whose digest is the object ID. Downloads use the shared resolution path, so review, denial and lifecycle apply, with per-object 404, 410 and 403 errors.",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "POST /lfs/{repo}/objects/batch (application/vnd.git-lfs+json; download and upload operations); GET|PUT|POST /lfs/_grant/{grant}/{download|upload|verify}; POST /api/v1/repositories format git-lfs mode hosted; shared decision and artifact lifecycle APIs on objects/OID[0:2]/OID[2:4]/OID",
+        "cli": "git push/clone/pull, git lfs push --all, git lfs fsck with lfs.url in a committed .lfsconfig and Git's credential helper supplying a token",
+        "ui": "Repositories > Create repository (Git LFS objects, hosted), Packages view filtered to LFS objects, .lfsconfig client configuration snippet"
       },
       "core": true,
       "dependencies": [
@@ -16426,7 +16430,9 @@
       "clients": [
         "git-lfs"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "git-lfs": "git-lfs 3.8.1 with git 2.54.0"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -16442,11 +16448,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement git-lfs authorization and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "34023b5b7c9cef915c633dd57ad3808cfbdc06dd",
+      "evidence": [
+        "evidence/2026-12-04/git-lfs-34023b5-stock-git-lfs-local.json"
+      ],
+      "limits": "Stock git 2.54.0 with git-lfs 3.8.1 on macOS ARM64 with PostgreSQL 16 at 34023b5: Git credential-helper Basic credentials, reader upload batches refused (403) and reader pushes stored nothing, transfer actions never carry the token, grants are sealed to operation and object (tampered, wrong-method and download-to-upload rewrites 404), a revoked credential's issued grant 401, review-gated objects and cross-tenant 404 for an identical repository and object ID. Native Linux replay remains.",
+      "next_action": "Replay grant issuance, writer authorization and revocation with stock git-lfs on native Linux."
     },
     {
       "id": "FMT.GIT-LFS.LIFECYCLE",
@@ -16481,11 +16489,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted Git LFS object repositories (internal/server/gitlfs.go, internal/store/gitlfs.go, ADR 0086). The batch API at /lfs/{repo}/objects/batch accepts sha256 object IDs and the basic transfer adapter in bounded batches (1-100 objects, 1 MiB). Transfer actions are five-minute grants under /lfs/_grant/ sealed to the tenant, credential digest, repository, object ID, size and operation, and re-authorized on redemption (internal/crypto/grant.go). Uploads require a writer and repository write authorization, stage and sync bytes under the declared object ID and size, refuse bytes that do not hash to it (422), and commit through the mutation journal; objects are artifacts at objects/OID[0:2]/OID[2:4]/OID whose digest is the object ID. Downloads use the shared resolution path, so review, denial and lifecycle apply, with per-object 404, 410 and 403 errors.",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "POST /lfs/{repo}/objects/batch (application/vnd.git-lfs+json; download and upload operations); GET|PUT|POST /lfs/_grant/{grant}/{download|upload|verify}; POST /api/v1/repositories format git-lfs mode hosted; shared decision and artifact lifecycle APIs on objects/OID[0:2]/OID[2:4]/OID",
+        "cli": "git push/clone/pull, git lfs push --all, git lfs fsck with lfs.url in a committed .lfsconfig and Git's credential helper supplying a token",
+        "ui": "Repositories > Create repository (Git LFS objects, hosted), Packages view filtered to LFS objects, .lfsconfig client configuration snippet"
       },
       "core": true,
       "dependencies": [
@@ -16497,7 +16505,9 @@
       "clients": [
         "git-lfs"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "git-lfs": "git-lfs 3.8.1 with git 2.54.0"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -16513,11 +16523,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement git-lfs lifecycle and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "34023b5b7c9cef915c633dd57ad3808cfbdc06dd",
+      "evidence": [
+        "evidence/2026-12-04/git-lfs-34023b5-stock-git-lfs-local.json"
+      ],
+      "limits": "Stock git 2.54.0 with git-lfs 3.8.1 on macOS ARM64 with PostgreSQL 16 at 34023b5: denying an object made an already issued download grant 403, the batch returned a per-object 403 and a clone failed to check out the file; allow restored it. Lifecycle delete returned per-object 410 for download and upload batches and restore let a fresh clone check out every file. Retention and native Linux replay remain.",
+      "next_action": "Replay denial, delete and restore with stock git-lfs on native Linux and add retention."
     },
     {
       "id": "FMT.HUGGINGFACE.HOSTED",
