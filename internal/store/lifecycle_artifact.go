@@ -120,6 +120,9 @@ func materializedLifecycleReference(r Repository, a Artifact) bool {
 	case RubyGemsFormat:
 		_, err := ValidateRubyGemArtifact(a)
 		return err == nil
+	case GitLFSFormat:
+		_, err := ValidateGitLFSArtifact(a)
+		return err == nil
 	case TerraformFormat:
 		if _, err := ValidateTerraformModuleArtifact(a); err == nil {
 			return true
