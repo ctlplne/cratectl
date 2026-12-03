@@ -1,0 +1,60 @@
+{
+  "candidate": "eb1dce1956cecd33153f07cf6f07133b99574b48",
+  "observed_on": "2026-12-03",
+  "host": "Darwin arm64",
+  "result": "a real cratectld killed during an upstream Conda archive fill published nothing and a restarted daemon recovered the exact archive",
+  "runtime": {
+    "postgresql": "isolated project-owned PostgreSQL 16.16 on 127.0.0.1:35432; nonsuperuser, NOBYPASSRLS runtime role",
+    "daemon": "candidate cratectld built by make build, --proxy-lease 2s, listening on 127.0.0.1:38443",
+    "origin": "test-owned origin on [::1]:38443 (same project port, IPv6 loopback) with a bearer credential",
+    "stock_client": "digest-pinned micromamba 2.9.0",
+    "test": "TestCondaProxyDaemonCrashMidFillPublishesNothingAndRecovers"
+  },
+  "observed_transfer": {
+    "crash_point": "SIGKILL after the daemon staged exactly 148 of 296 upstream archive bytes",
+    "after_crash": "the retrieval row stayed fetching under the dead process's unexpired lease; no artifact reference existed for the pinned path; one 148-byte staging file remained",
+    "after_restart": "after the lease expired, one request started retrieval generation 2, fetched the complete archive once more and served the exact SHA-256-bound bytes; stock micromamba then downloaded them with no further origin fetch",
+    "origin_archive_fetches": 2
+  },
+  "passes": [
+    {
+      "gate": "make build",
+      "result": "pass",
+      "raw_log": ".private/cratectl-conda-crash-build.log"
+    },
+    {
+      "gate": "make lint",
+      "result": "pass",
+      "scope": "identical tree to the candidate before commit",
+      "raw_log": ".private/cratectl-conda-crash-lint.log",
+      "raw_sha256": "fb118d4e96b1e5d1eb7b58eeeeafae47be1cd8fdd9f4c1f45b6cf4c27d1d4906"
+    },
+    {
+      "gate": "all eight ^TestConda server integration tests with real PostgreSQL, the candidate daemon and stock micromamba",
+      "result": "pass",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-tr5uxg20/integration.log",
+      "raw_sha256": "1a802713b99a786af73dfe7988e673858163d3f149449e8c98d243a13925cf80",
+      "raw_bytes": 2080
+    },
+    {
+      "gate": "same eight tests with the Go race detector (test process only; the daemon binary is not race-instrumented)",
+      "result": "pass",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-2l_se34d/integration.log",
+      "raw_sha256": "a56bd19ebe349076a3bd04a69559ea75e6bcbaaa154e03de6ee0432795871850",
+      "raw_bytes": 2084
+    },
+    {
+      "gate": "python3 scripts/test_architecture.py and scripts/ci/test_conda_proxy_evidence.py",
+      "result": "pass"
+    }
+  ],
+  "ci_selection": "The native Conda workflow and its bounded exporter now select this test; no CI run has been triggered for this candidate.",
+  "limits": [
+    "Local macOS ARM64 only; original Linux x64/ARM64 replay remains open.",
+    "Readers of the affected archive receive a retryable busy response until the dead lease expires (default --proxy-lease 150 seconds).",
+    "The killed process's partial staging file is not reclaimed automatically; storage inventory reports it as a temporary file.",
+    "One small inert archive and one crash point were exercised; larger transfers, crashes during catalog fills or between blob link and PostgreSQL commit, and micromamba partial-byte resume remain open."
+  ],
+  "goal_complete": false,
+  "broad_readiness": false
+}

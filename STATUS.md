@@ -164,6 +164,16 @@ candidate and its parent under the focused runner; they are not counted as
 passes. Native Linux replay remains open.
 [Proxy group checkpoint](evidence/2026-12-03/conda-2faf0c1-proxy-group-local.json)
 
+`eb1dce1` passed a local macOS ARM64 normal/race full-process crash replay
+with PostgreSQL 16.16. A real `cratectld` was killed after staging 148 of 296
+upstream archive bytes. PostgreSQL kept only the dead process's fetching lease
+and published no reference. After the lease expired, a restarted daemon fetched
+the complete archive in a new retrieval generation and served the exact bytes
+to HTTP and stock micromamba 2.9.0. The partial staging file is not reclaimed
+automatically; storage inventory reports it. Native Linux replay and other
+crash points remain open.
+[Daemon crash checkpoint](evidence/2026-12-03/conda-eb1dce1-daemon-crash-mid-fill-local.json)
+
 ## Latest whole accepted source
 
 `fc54a58` passed all 35 original jobs across ten workflows. The unchanged
