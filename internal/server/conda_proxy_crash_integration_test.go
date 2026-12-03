@@ -32,11 +32,22 @@ import (
 // transferred. Nothing may be published from the partial bytes; a fresh
 // process must recover the fill after the dead lease expires and serve the
 // exact catalog-bound archive.
-//
+func TestCondaProxyDaemonCrashMidFillPublishesNothingAndRecovers(t *testing.T) {
+	runCondaProxyDaemonCrash(t, false)
+}
+
+// The same crash while the native platform catalog is half transferred. The
+// catalog is buffered in memory before staging, so nothing may be staged or
+// published, and the restarted process must pin a freshly fetched catalog.
+func TestCondaProxyDaemonCrashMidCatalogPublishesNothingAndRecovers(t *testing.T) {
+	runCondaProxyDaemonCrash(t, true)
+}
+
 // cratectld listens on the project's 127.0.0.1:38443. The origin uses the same
 // project port on the IPv6 loopback address, so both run at once without a
 // second port.
-func TestCondaProxyDaemonCrashMidFillPublishesNothingAndRecovers(t *testing.T) {
+func runCondaProxyDaemonCrash(t *testing.T, catalogCrash bool) {
+	t.Helper()
 	daemon := os.Getenv("CRATECTL_CONDA_DAEMON")
 	if daemon == "" {
 		t.Skip("set CRATECTL_CONDA_DAEMON to the built cratectld to run the process crash replay; a skip is not a pass")
@@ -77,9 +88,24 @@ func TestCondaProxyDaemonCrashMidFillPublishesNothingAndRecovers(t *testing.T) {
 		t.Fatal(err)
 	}
 	split := len(archive) / 2
-	var archiveCalls atomic.Int64
+	if catalogCrash {
+		split = len(nativeCatalog) / 2
+	}
+	var archiveCalls, catalogCalls atomic.Int64
 	halfSent := make(chan struct{})
 	release := make(chan struct{})
+	// stall sends half of a body, then holds the response open like a slow
+	// upstream so the daemon is killed with a live fill.
+	stall := func(w http.ResponseWriter, r *http.Request, body []byte) {
+		w.Header().Set("Content-Length", strconv.Itoa(len(body)))
+		_, _ = w.Write(body[:split])
+		w.(http.Flusher).Flush()
+		close(halfSent)
+		select {
+		case <-release:
+		case <-r.Context().Done():
+		}
+	}
 	listener, err := net.Listen("tcp6", "[::1]:38443")
 	if err != nil {
 		t.Fatal("owned IPv6 loopback origin listener:", err)
@@ -92,21 +118,16 @@ func TestCondaProxyDaemonCrashMidFillPublishesNothingAndRecovers(t *testing.T) {
 		w.Header().Set("Cache-Control", "max-age=600")
 		switch r.URL.Path {
 		case originBase + "linux-64/repodata.json":
+			if catalogCalls.Add(1) == 1 && catalogCrash {
+				stall(w, r, nativeCatalog)
+				return
+			}
 			_, _ = w.Write(nativeCatalog)
 		case originBase + "noarch/repodata.json":
 			_, _ = w.Write(noarchCatalog)
 		case originBase + coordinate.Path():
-			if archiveCalls.Add(1) == 1 {
-				// Send half of the body, then stall like a slow upstream so the
-				// daemon is killed with a live fill and partially staged bytes.
-				w.Header().Set("Content-Length", strconv.Itoa(len(archive)))
-				_, _ = w.Write(archive[:split])
-				w.(http.Flusher).Flush()
-				close(halfSent)
-				select {
-				case <-release:
-				case <-r.Context().Done():
-				}
+			if archiveCalls.Add(1) == 1 && !catalogCrash {
+				stall(w, r, archive)
 				return
 			}
 			_, _ = w.Write(archive)
@@ -194,43 +215,6 @@ func TestCondaProxyDaemonCrashMidFillPublishesNothingAndRecovers(t *testing.T) {
 		return client.Do(request)
 	}
 
-	first := start("first")
-	response, err := get("snapshot.json?subdir=linux-64")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var snapshot struct {
-		Channel string `json:"channel"`
-		Native  string `json:"native_sha256"`
-	}
-	body, readErr := io.ReadAll(io.LimitReader(response.Body, 4097))
-	response.Body.Close()
-	if response.StatusCode != 200 || readErr != nil || json.Unmarshal(body, &snapshot) != nil ||
-		!strings.HasPrefix(snapshot.Channel, publicURL+"/conda/"+repo+"/snapshots/channel/") {
-		t.Fatal("daemon did not pin the Conda proxy channel", response.StatusCode, string(body))
-	}
-	archivePath := strings.TrimPrefix(snapshot.Channel, publicURL+"/conda/"+repo+"/") + coordinate.Path()
-	pinned, ok := store.CondaProxyPinnedPath(snapshot.Native, coordinate.Path())
-	if !ok {
-		t.Fatal("snapshot did not name a pinned native catalog")
-	}
-	interrupted := make(chan error, 1)
-	go func() {
-		response, err := get(archivePath)
-		if err == nil {
-			_, err = io.Copy(io.Discard, response.Body)
-			response.Body.Close()
-			if err == nil {
-				err = errors.New("unexpected complete response " + response.Status)
-			}
-		}
-		interrupted <- err
-	}()
-	select {
-	case <-halfSent:
-	case <-time.After(20 * time.Second):
-		t.Fatal("origin never received the archive fill")
-	}
 	staged := func() []int64 {
 		t.Helper()
 		entries, err := os.ReadDir(filepath.Join(blobRoot, admin.Tenant, "staged"))
@@ -247,8 +231,69 @@ func TestCondaProxyDaemonCrashMidFillPublishesNothingAndRecovers(t *testing.T) {
 		}
 		return sizes
 	}
-	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(20 * time.Millisecond) {
-		if sizes := staged(); len(sizes) == 1 && sizes[0] == int64(split) {
+	var snapshot struct {
+		Channel string `json:"channel"`
+		Native  string `json:"native_sha256"`
+	}
+	discover := func() {
+		t.Helper()
+		response, err := get("snapshot.json?subdir=linux-64")
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, readErr := io.ReadAll(io.LimitReader(response.Body, 4097))
+		response.Body.Close()
+		if response.StatusCode != 200 || readErr != nil || json.Unmarshal(body, &snapshot) != nil ||
+			!strings.HasPrefix(snapshot.Channel, publicURL+"/conda/"+repo+"/snapshots/channel/") {
+			t.Fatal("daemon did not pin the Conda proxy channel", response.StatusCode, string(body))
+		}
+	}
+	interrupt := func(path string) <-chan error {
+		interrupted := make(chan error, 1)
+		go func() {
+			response, err := get(path)
+			if err == nil {
+				_, err = io.Copy(io.Discard, response.Body)
+				response.Body.Close()
+				if err == nil {
+					err = errors.New("unexpected complete response " + response.Status)
+				}
+			}
+			interrupted <- err
+		}()
+		return interrupted
+	}
+
+	first := start("first")
+	// target is the durable path whose fill the crash interrupts.
+	target := store.CondaProxyCatalogPath("linux-64")
+	var interrupted <-chan error
+	if catalogCrash {
+		interrupted = interrupt("snapshot.json?subdir=linux-64")
+	} else {
+		discover()
+		pinned, ok := store.CondaProxyPinnedPath(snapshot.Native, coordinate.Path())
+		if !ok {
+			t.Fatal("snapshot did not name a pinned native catalog")
+		}
+		target = pinned
+		interrupted = interrupt(strings.TrimPrefix(snapshot.Channel, publicURL+"/conda/"+repo+"/") + coordinate.Path())
+	}
+	select {
+	case <-halfSent:
+	case <-time.After(20 * time.Second):
+		t.Fatal("origin never received the interrupted fill")
+	}
+	// An archive streams into a staging file; a catalog is buffered in memory.
+	wantStaged := []int64{int64(split)}
+	if catalogCrash {
+		wantStaged = []int64{}
+	}
+	sameSizes := func(got []int64) bool {
+		return len(got) == len(wantStaged) && (len(got) == 0 || got[0] == wantStaged[0])
+	}
+	for deadline := time.Now().Add(10 * time.Second); !catalogCrash; time.Sleep(20 * time.Millisecond) {
+		if sameSizes(staged()) {
 			break
 		}
 		if time.Now().After(deadline) {
@@ -263,21 +308,21 @@ func TestCondaProxyDaemonCrashMidFillPublishesNothingAndRecovers(t *testing.T) {
 		t.Fatal("client received a response from a killed daemon")
 	}
 
-	crashed, err := s.DB.Retrieval(ctx, admin, repo, pinned)
+	crashed, err := s.DB.Retrieval(ctx, admin, repo, target)
 	if err != nil || crashed.State != "fetching" || !crashed.LeaseUntil.After(crashed.Now) {
 		t.Fatal("the killed fill should leave only its unexpired fetching lease", err, crashed.State)
 	}
-	if _, err := s.DB.Artifact(ctx, admin, repo, pinned); !errors.Is(err, store.ErrNotFound) {
+	if _, err := s.DB.Artifact(ctx, admin, repo, target); !errors.Is(err, store.ErrNotFound) {
 		t.Fatal("partial upstream bytes became a published reference", err)
 	}
-	if sizes := staged(); len(sizes) != 1 || sizes[0] != int64(split) {
-		t.Fatal("expected one abandoned partial staging file after the crash", sizes)
+	if sizes := staged(); !sameSizes(sizes) {
+		t.Fatal("unexpected staging files after the crash", sizes)
 	}
 	close(release)
 
 	start("second")
 	for deadline := time.Now().Add(15 * time.Second); ; time.Sleep(100 * time.Millisecond) {
-		current, err := s.DB.Retrieval(ctx, admin, repo, pinned)
+		current, err := s.DB.Retrieval(ctx, admin, repo, target)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -288,7 +333,11 @@ func TestCondaProxyDaemonCrashMidFillPublishesNothingAndRecovers(t *testing.T) {
 			t.Fatal("dead process lease did not expire")
 		}
 	}
-	response, err = get(archivePath)
+	if catalogCrash {
+		discover()
+	}
+	archivePath := strings.TrimPrefix(snapshot.Channel, publicURL+"/conda/"+repo+"/") + coordinate.Path()
+	response, err := get(archivePath)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -298,30 +347,40 @@ func TestCondaProxyDaemonCrashMidFillPublishesNothingAndRecovers(t *testing.T) {
 		response.Header.Get("X-Checksum-Sha256") != crypt.Digest(archive) {
 		t.Fatal("restarted daemon did not recover the exact catalog-bound archive", response.StatusCode, readErr)
 	}
-	ready, err := s.DB.Retrieval(ctx, admin, repo, pinned)
+	ready, err := s.DB.Retrieval(ctx, admin, repo, target)
 	if err != nil || ready.State != "ready" || ready.Generation != crashed.Generation+1 {
 		t.Fatal("recovery did not commit a new retrieval generation", err, ready.State, ready.Generation, crashed.Generation)
 	}
-	stored, err := s.DB.Artifact(ctx, admin, repo, pinned)
-	if err != nil || stored.Digest != crypt.Digest(archive) || stored.Size != int64(len(archive)) {
-		t.Fatal("recovered reference does not bind the exact archive", err)
+	stored, err := s.DB.Artifact(ctx, admin, repo, target)
+	if err != nil {
+		t.Fatal("recovered reference is missing", err)
 	}
-	if archiveCalls.Load() != 2 {
-		t.Fatal("recovery should fetch the archive exactly once more", archiveCalls.Load())
+	if !catalogCrash && (stored.Digest != crypt.Digest(archive) || stored.Size != int64(len(archive))) {
+		t.Fatal("recovered reference does not bind the exact archive")
+	}
+	if catalogCrash && stored.Digest != snapshot.Native {
+		t.Fatal("recovered catalog reference differs from the pinned channel")
+	}
+	wantArchiveFetches, wantCatalogFetches := int64(2), int64(1)
+	if catalogCrash {
+		wantArchiveFetches, wantCatalogFetches = 1, 2
+	}
+	if archiveCalls.Load() != wantArchiveFetches || catalogCalls.Load() != wantCatalogFetches {
+		t.Fatal("recovery should refetch only the interrupted object exactly once", archiveCalls.Load(), catalogCalls.Load())
 	}
 	if micromamba := os.Getenv("CRATECTL_CONDA_MICROMAMBA"); micromamba != "" {
 		stockCondaProxySearch(t, micromamba, reader, snapshot.Channel, coordinate, crypt.Digest(archive), coordinate,
 			map[string]string{coordinate.FileName(): crypt.Digest(archive)}, make(chan string))
-		if archiveCalls.Load() != 2 {
+		if archiveCalls.Load() != wantArchiveFetches {
 			t.Fatal("stock client caused another upstream archive fetch", archiveCalls.Load())
 		}
 		t.Log("stock micromamba downloaded the exact recovered archive from the restarted daemon")
 	}
-	// The crash bypassed the deferred staging cleanup. The leftover is not a
-	// reference; it stays visible to the storage inventory as a temporary file.
-	if sizes := staged(); len(sizes) != 1 || sizes[0] != int64(split) {
+	// A crash bypasses the deferred staging cleanup. An archive leftover is not
+	// a reference; it stays visible to the storage inventory as a temporary file.
+	if sizes := staged(); !sameSizes(sizes) {
 		t.Fatal("recovery changed the abandoned staging file set", sizes)
 	}
-	t.Logf("killed cratectld after %d of %d archive bytes; restart recovered generation %d with %d origin archive fetches",
-		split, len(archive), ready.Generation, archiveCalls.Load())
+	t.Logf("killed cratectld after %d bytes of the interrupted %s; restart recovered generation %d with %d archive and %d native catalog origin fetches",
+		split, map[bool]string{false: "archive", true: "native catalog"}[catalogCrash], ready.Generation, archiveCalls.Load(), catalogCalls.Load())
 }
