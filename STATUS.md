@@ -142,6 +142,14 @@ interrupted-download resume and broader workloads remain open.
 [Local atomic channel checkpoint](evidence/2026-12-02/conda-b267727-atomic-channel-local.json)
 [Native atomic channel checkpoint](evidence/2026-12-02/github-b267727-conda-atomic-channel-native.json)
 
+`407d37e` passed a local macOS ARM64 normal/race replay with PostgreSQL 16.16
+and stock micromamba 2.9.0 in which cratectl dropped a cached archive
+response after half its bytes. Micromamba retried with a full `GET` (it sent no
+`Range` header) and cached the exact SHA-256-bound archive; the origin saw no
+extra fetch. This proves stock retry, not micromamba partial-byte resume.
+Native Linux replay, daemon crash mid-fill and proxy group members remain open.
+[Stock retry checkpoint](evidence/2026-12-03/conda-407d37e-stock-retry-local.json)
+
 ## Latest whole accepted source
 
 `fc54a58` passed all 35 original jobs across ten workflows. The unchanged

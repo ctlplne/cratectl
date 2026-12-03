@@ -1,0 +1,51 @@
+{
+  "candidate": "407d37e433ee6be46dbbe0a001048182bf646821",
+  "observed_on": "2026-12-03",
+  "host": "Darwin arm64",
+  "result": "focused stock-client retry passed normally and under Go race detector",
+  "runtime": {
+    "postgresql": "isolated project-owned PostgreSQL 16.16 on 127.0.0.1:35432",
+    "stock_client": "digest-pinned micromamba 2.9.0",
+    "test": "TestCondaProxyInterruptedArchiveDoesNotPublishPartialBytes"
+  },
+  "observed_transfer": {
+    "first_response": "cratectl delivered exactly half of a previously verified cached archive, then terminated the HTTP response",
+    "stock_archive_gets": 2,
+    "stock_range_gets": 0,
+    "upstream_archive_gets_before_and_after_stock_retry": 2,
+    "result_bytes": "the stock client cached the exact SHA-256-bound original archive"
+  },
+  "passes": [
+    {
+      "gate": "make build",
+      "result": "pass"
+    },
+    {
+      "gate": "make lint",
+      "result": "pass",
+      "raw_log": ".private/cratectl-conda-stock-drop-final-lint.log",
+      "raw_sha256": "081bea104506229e7096175b12c7e34ef38892f9f49416a072ad8a4019a83c12"
+    },
+    {
+      "gate": "focused real PostgreSQL and stock micromamba integration",
+      "result": "pass",
+      "raw_log": ".private/cratectl-conda-proxy-pg-tehll0g6/integration.log",
+      "raw_sha256": "85ac4c909db92d12c3fd8a869f004afce91498eb2480068dc112cb51af7cbcd8",
+      "raw_bytes": 345
+    },
+    {
+      "gate": "focused real PostgreSQL and stock micromamba integration under Go race detector",
+      "result": "pass",
+      "raw_log": ".private/cratectl-conda-proxy-pg-pb89m1ay/integration.log",
+      "raw_sha256": "5121d719276563d0c8c4bab4194d5bb773bd7e0de1551292b3911e682f7e1d08",
+      "raw_bytes": 343
+    }
+  ],
+  "attempt_not_counted_as_pass": "An earlier uncommitted assertion required a stock Range request. The local client completed with exact bytes but sent no Range, so that assertion failed. Its private log remains under .private/cratectl-conda-proxy-pg-lf1zpy4g.",
+  "limits": [
+    "This proves one local macOS ARM64 micromamba retry of a short inert cached archive. It does not prove partial-byte resume by micromamba.",
+    "Native Linux results, larger archives, network fault varieties, daemon crash midfill, proxy group members, and broad release readiness remain open."
+  ],
+  "goal_complete": false,
+  "broad_readiness": false
+}
