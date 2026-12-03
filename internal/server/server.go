@@ -173,6 +173,8 @@ func respondErr(w http.ResponseWriter, e error) {
 		fail(w, 403, "retention_authorization_changed", "The requesting administrator credential changed or expired. Inspect already committed outcomes and create a newly authorized preview for remaining work.")
 	case errors.Is(e, store.ErrSourceChanged):
 		fail(w, 503, "source_configuration_changed", "The repository source or group configuration changed. Retry from current package metadata; prior cache bytes, validators and locators cannot be reused across this change.")
+	case errors.Is(e, store.ErrCondaGroupPlatform):
+		fail(w, 409, "conda_group_platform_channel", "This Conda group includes a proxy member. Read snapshot.json?subdir=<platform> and configure the returned pinned channel; package ownership is then decided over that platform and noarch together.")
 	case errors.Is(e, store.ErrCondaSnapshotChanged):
 		fail(w, 409, "conda_snapshot_changed", "Refresh the Conda channel repodata and resolve again from the current group snapshot.")
 	case errors.Is(e, store.ErrConfigurationRevision):

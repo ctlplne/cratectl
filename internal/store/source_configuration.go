@@ -215,6 +215,12 @@ func (s *Store) ChangeConfiguration(ctx context.Context, i Identity, repo, key, 
 }
 
 func hostedGroupInTx(ctx context.Context, tx pgx.Tx, i Identity, repo, format string, revision int64) (Repository, map[string]Repository, error) {
+	return groupInTx(ctx, tx, i, repo, format, revision, false)
+}
+
+// groupInTx reads a group and every member at its current revision. Each
+// member read checks the requester's own grant, so a group cannot widen access.
+func groupInTx(ctx context.Context, tx pgx.Tx, i Identity, repo, format string, revision int64, proxies bool) (Repository, map[string]Repository, error) {
 	group, err := repositoryInTx(ctx, tx, i, repo, "read")
 	if err != nil {
 		return Repository{}, nil, err
@@ -231,7 +237,7 @@ func hostedGroupInTx(ctx context.Context, tx pgx.Tx, i Identity, repo, format st
 		if err != nil {
 			return Repository{}, nil, err
 		}
-		if source.Mode != "hosted" || source.Format != format {
+		if (source.Mode != "hosted" && (!proxies || source.Mode != "proxy")) || source.Format != format {
 			return Repository{}, nil, ErrConflict
 		}
 		sources[name] = source

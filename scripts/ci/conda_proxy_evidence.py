@@ -16,6 +16,7 @@ PACKAGE = 'ctlplne.dev/cratectl/internal/server'
 TESTS = (
     'TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement',
     'TestCondaProxyInterruptedArchiveDoesNotPublishPartialBytes',
+    'TestCondaGroupComposesProxyMemberUnderPlatformOwnership',
 )
 FILES = (
     '.github/workflows/conda-proxy.yml',
@@ -23,10 +24,13 @@ FILES = (
     'scripts/ci/bootstrap_linux.sh',
     'scripts/ci/conda_proxy_evidence.py',
     'scripts/ci/test_conda_proxy_evidence.py',
+    'internal/server/conda.go',
+    'internal/server/conda_group_proxy_integration_test.go',
     'internal/server/conda_proxy.go',
     'internal/server/conda_proxy_integration_test.go',
     'internal/server/conda_proxy_interruption_integration_test.go',
     'internal/server/resolve.go',
+    'internal/store/conda_group.go',
     'internal/store/conda_proxy.go',
 )
 PINS = {
@@ -40,7 +44,7 @@ MAX_LOG = 4 << 20
 MAX_REPORT = 64 << 10
 LIMITS = [
     'Only exact test verdicts, reviewed source/binary digests and clean build identity are exported; raw Go output and private runner credentials stay on the disposable runner.',
-    'The selected tests cover a controlled Conda proxy graph and HTTP cancellation/range recovery. They do not prove micromamba itself resumes an interrupted transfer, proxy group members, production scale or full GOAL.md readiness.',
+    'The selected tests cover a controlled Conda proxy graph, HTTP cancellation/range recovery and a hosted/proxy group served through one pinned platform channel. They do not prove micromamba itself resumes an interrupted transfer, production scale or full GOAL.md readiness.',
 ]
 
 

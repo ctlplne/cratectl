@@ -317,20 +317,44 @@ func (s *Store) CondaProxyIndex(ctx context.Context, i Identity, repo Repository
 			paths = append(paths, path)
 		}
 		slices.Sort(paths)
-		pinned, digests, md5s := make([]string, 0, len(paths)), make([]string, 0, len(paths)), make([]string, 0, len(paths))
-		for _, path := range paths {
-			entry := entries[path]
-			locator, valid := CondaProxyPinnedPath(a.Digest, path)
-			if !valid {
-				return ErrConflict
-			}
-			pinned, digests, md5s = append(pinned, locator), append(digests, entry.SHA256), append(md5s, entry.MD5)
+		visible, err := condaProxyVisible(ctx, tx, i, current, a.Digest, paths, entries, current.RequireReview)
+		if err != nil {
+			return err
 		}
 		index, err := newCondaIndex(subdir, archiveBaseURL, byteLimit)
 		if err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT requested.position
+		for _, position := range visible {
+			a, err := condaProxyIndexArtifact(entries[paths[position]])
+			if err != nil {
+				return err
+			}
+			if err := index.add(a); err != nil {
+				return err
+			}
+		}
+		output = index.finish()
+		return nil
+	})
+	return output, err
+}
+
+// condaProxyVisible returns, in order, the positions of sorted catalog paths
+// that current content decisions, lifecycle, negative cache and review state
+// allow a client to see. A cached archive must still match the catalog record.
+func condaProxyVisible(ctx context.Context, tx pgx.Tx, i Identity, repo Repository, catalogDigest string, paths []string,
+	entries map[string]conda.ProxyCatalogRecord, review bool) ([]int, error) {
+	pinned, digests, md5s := make([]string, 0, len(paths)), make([]string, 0, len(paths)), make([]string, 0, len(paths))
+	for _, path := range paths {
+		entry := entries[path]
+		locator, valid := CondaProxyPinnedPath(catalogDigest, path)
+		if !valid {
+			return nil, ErrConflict
+		}
+		pinned, digests, md5s = append(pinned, locator), append(digests, entry.SHA256), append(md5s, entry.MD5)
+	}
+	rows, err := tx.Query(ctx, `SELECT requested.position
 FROM unnest($1::text[],$2::text[],$3::text[]) WITH ORDINALITY AS requested(path,digest,md5,position)
 LEFT JOIN cratectl.artifacts a ON (a.tenant,a.repository,a.path,a.source_revision)=($4,$5,requested.path,$6)
 LEFT JOIN cratectl.content_decisions d ON (d.tenant,d.repository,d.digest)=($4,$5,requested.digest)
@@ -340,38 +364,35 @@ WHERE NOT COALESCE(l.deleted,false) AND COALESCE(d.decision,a.decision,'unassess
  AND NOT COALESCE(cached.state IN ('negative','failed') AND cached.fresh_until>clock_timestamp(),false)
  AND (a.path IS NULL OR (a.digest=requested.digest AND a.metadata->>'archive_validated'='true' AND a.metadata->>'md5'=requested.md5))
  AND (NOT $7::boolean OR (a.path IS NOT NULL AND COALESCE(d.decision,a.decision)='allowed' AND cached.state='ready' AND cached.fresh_until>clock_timestamp()))
-ORDER BY requested.position`, pinned, digests, md5s, i.Tenant, current.Name, current.SourceRevision, current.RequireReview)
-		if err != nil {
-			return err
+ORDER BY requested.position`, pinned, digests, md5s, i.Tenant, repo.Name, repo.SourceRevision, review)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	visible := make([]int, 0, len(paths))
+	for rows.Next() {
+		var position int
+		if err := rows.Scan(&position); err != nil {
+			return nil, err
 		}
-		defer rows.Close()
-		for rows.Next() {
-			var position int
-			if err := rows.Scan(&position); err != nil {
-				return err
-			}
-			if position < 1 || position > len(paths) {
-				return ErrConflict
-			}
-			entry := entries[paths[position-1]]
-			coordinate, ok := conda.ParsePath(entry.Path)
-			if !ok {
-				return ErrConflict
-			}
-			metadata, err := json.Marshal(CondaPackage{Package: entry.Package, MD5: entry.MD5, Validated: true})
-			if err != nil {
-				return err
-			}
-			if err := index.add(Artifact{Path: entry.Path, Digest: entry.SHA256, Size: entry.Size,
-				MediaType: coordinate.MediaType(), Metadata: metadata}); err != nil {
-				return err
-			}
+		if position < 1 || position > len(paths) {
+			return nil, ErrConflict
 		}
-		if err := rows.Err(); err != nil {
-			return err
-		}
-		output = index.finish()
-		return nil
-	})
-	return output, err
+		visible = append(visible, position-1)
+	}
+	return visible, rows.Err()
+}
+
+// condaProxyIndexArtifact presents a validated catalog record in the same
+// shape as a hosted archive so both share one repodata writer.
+func condaProxyIndexArtifact(entry conda.ProxyCatalogRecord) (Artifact, error) {
+	coordinate, ok := conda.ParsePath(entry.Path)
+	if !ok {
+		return Artifact{}, ErrConflict
+	}
+	metadata, err := json.Marshal(CondaPackage{Package: entry.Package, MD5: entry.MD5, Validated: true})
+	if err != nil {
+		return Artifact{}, err
+	}
+	return Artifact{Path: entry.Path, Digest: entry.SHA256, Size: entry.Size, MediaType: coordinate.MediaType(), Metadata: metadata}, nil
 }

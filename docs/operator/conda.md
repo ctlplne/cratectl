@@ -135,15 +135,16 @@ their exact text payloads. A local macOS ARM64 normal/race replay also started
 two fresh `cratectld` processes against the same PostgreSQL and blob state
 while the origin was unavailable; each served the pinned graph to a fresh
 client. Both original Linux x64 and ARM64 normal/race jobs also passed that
-source. Proxy group members, broader origin layouts, daemon crash during an
-active transfer and additional native platform installs remain open.
+source. Broader origin layouts, daemon crash during an active transfer and
+additional native platform installs remain open. Proxy members of ordered
+groups are described below.
 
 ## Consume an ordered group
 
 Create a repository with `format: conda`, `mode: group` and an ordered
-`settings.members` list of hosted Conda channels. Readers need access to the
-group and every member. Publish to the hosted members. The first member that
-retains a package name owns its builds across platforms, including `noarch`.
+`settings.members` list of hosted or proxy Conda channels. Readers need access
+to the group and every member. Publish to the hosted members. The first member
+that retains a package name owns its builds across platforms, including `noarch`.
 An unapproved or retired build still reserves the package name. To choose a
 specific source, use an exact package name followed by `/` in
 `settings.namespace_owners`, with the member name as its value.
@@ -171,8 +172,48 @@ or repodata and resolve again when the registry returns `conda_snapshot_changed`
 The hosted and grouped channels serve both archive formats and plain JSON
 or Zstandard-compressed `.zst` indexes for `repodata.json` and
 `current_repodata.json`. The compressed indexes carry the same governed
-records and snapshot binding as their JSON counterparts. Proxy members
-remain open.
+records and snapshot binding as their JSON counterparts.
+
+### Groups with proxy members
+
+A proxy member contributes the records of its upstream catalogs. Ownership
+needs a fixed set of catalogs to compare. Imagine a solver that read
+`linux-64` and `noarch` as two separate views. It could take a package
+name from the proxy in one view and from a hosted member in the other. That
+is a dependency-confusion path. So a group with any proxy member serves only
+a pinned platform channel, which covers one platform and `noarch` together:
+
+```sh
+CHANNEL=$(cratectl --config /private/path/reader.json \
+  --path '/conda/GROUP/snapshot.json?subdir=linux-64' | jq -er '.channel')
+micromamba create --download-only --name cratectl --override-channels \
+  --channel "$CHANNEL" --platform linux-64 --ssl-verify /private/path/ca.crt PACKAGE
+```
+
+The returned channel has the form
+`/conda/GROUP/snapshots/platform-PLATFORM/DIGEST/`. Unpinned
+`PLATFORM/repodata.json` requests and a `snapshot.json` without `subdir` return
+`409 conda_group_platform_channel` for such a group, with this instruction.
+Hosted-only groups accept the platform channel too.
+
+Discovery refreshes each proxy member's platform and `noarch` catalogs. Each
+refresh runs under that member's own upstream credentials, allowlist, cache
+policy and retrieval lease. Ownership counts every record in those two
+catalogs, including records that current policy hides. A hidden record still
+reserves its package name, so a lower member cannot fill the gap. The snapshot
+digest binds each proxy record, including dependency metadata that an
+upstream channel can patch without changing the archive. A proxy-owned
+archive is fetched on first download and checked against the catalog's size,
+SHA-256 and MD5 before PostgreSQL publishes the reference. Later downloads
+reuse the verified cache. After the bytes are hashed, cratectl checks the
+snapshot, grants, review decisions and catalog binding again in one read
+transaction before it sends the response.
+
+A group that requires review shows a proxy archive only after the archive is
+cached and its digest is allowed on the proxy member. Denying that digest on
+the proxy member removes the record from new snapshots and refuses old pinned
+URLs. An explicit `settings.namespace_owners` entry that names the proxy keeps
+that package with the proxy; it never falls back to a hosted member.
 
 [Conda package specification](https://docs.conda.io/projects/conda/en/stable/user-guide/concepts/pkg-specs.html)
 [Conda repodata version 2](https://conda.org/learn/ceps/cep-0015/)

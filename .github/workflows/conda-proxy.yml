@@ -13,6 +13,8 @@ on:
       - 'internal/store/retrieval.go'
       - 'internal/store/native_source.go'
       - 'internal/store/repository.go'
+      - 'internal/store/source_configuration.go'
+      - 'internal/server/server.go'
       - 'scripts/ci/bootstrap_linux.sh'
       - 'scripts/ci/conda_proxy_evidence.py'
       - 'scripts/ci/test_conda_proxy_evidence.py'
@@ -96,11 +98,11 @@ jobs:
       - name: Stock Conda proxy graph with real PostgreSQL
         run: |
           umask 077
-          go test -json -count=1 -tags=integration -run '^TestCondaProxy(PinsOriginalBytesAndFencesCatalogReplacement|InterruptedArchiveDoesNotPublishPartialBytes)$' ./internal/server > .private/ci-conda-normal.jsonl 2> .private/ci-conda-normal.stderr
+          go test -json -count=1 -tags=integration -run '^TestConda(Proxy(PinsOriginalBytesAndFencesCatalogReplacement|InterruptedArchiveDoesNotPublishPartialBytes)|GroupComposesProxyMemberUnderPlatformOwnership)$' ./internal/server > .private/ci-conda-normal.jsonl 2> .private/ci-conda-normal.stderr
       - name: Race-check the stock Conda proxy graph
         run: |
           umask 077
-          go test -json -race -count=1 -tags=integration -run '^TestCondaProxy(PinsOriginalBytesAndFencesCatalogReplacement|InterruptedArchiveDoesNotPublishPartialBytes)$' ./internal/server > .private/ci-conda-race.jsonl 2> .private/ci-conda-race.stderr
+          go test -json -race -count=1 -tags=integration -run '^TestConda(Proxy(PinsOriginalBytesAndFencesCatalogReplacement|InterruptedArchiveDoesNotPublishPartialBytes)|GroupComposesProxyMemberUnderPlatformOwnership)$' ./internal/server > .private/ci-conda-race.jsonl 2> .private/ci-conda-race.stderr
       - name: Verify exact Conda tests and export bounded native evidence
         env:
           CRATECTL_CI_POSTGRES_CONTAINER_ID: ${{ job.services['cratectl-postgres'].id }}

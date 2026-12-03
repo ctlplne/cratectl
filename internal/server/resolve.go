@@ -681,19 +681,32 @@ func (s *Server) guardResolved(ctx context.Context, i store.Identity, a resolved
 	if a.cranProxy != nil {
 		return s.DB.CRANProxyArtifact(ctx, i, a.source, a.artifact.Path, a.cranProxy.CatalogDigest, a.admissions)
 	}
-	if a.condaProxy != nil {
-		return s.DB.CondaProxyArtifact(ctx, i, a.source, a.artifact.Path, *a.condaProxy, a.admissions, a.condaProxyChannel)
-	}
 	if a.condaGroupView.Digest != "" {
 		group := a.groups[0]
-		current, source, err := s.DB.CondaGroupArtifact(ctx, i, group, a.artifact.Path, a.condaGroupView, a.groupRevisions[group], s.NativeVersionLimit)
+		path := a.artifact.Path
+		if a.condaProxy != nil {
+			_, coordinate, ok := store.ParseCondaProxyPinnedPath(path)
+			if !ok {
+				return store.Artifact{}, store.ErrConflict
+			}
+			path = coordinate.Path()
+		}
+		selection, err := s.DB.CondaGroupSelect(ctx, i, group, path, a.condaGroupView, a.groupRevisions[group], s.NativeVersionLimit,
+			a.admissions, true)
 		if err != nil {
-			return current, err
+			return selection.Artifact, err
 		}
-		if source.Name != a.source.Name || source.SourceRevision != a.source.SourceRevision {
-			return current, store.ErrSourceChanged
+		if selection.Source.Name != a.source.Name || selection.Source.SourceRevision != a.source.SourceRevision ||
+			(selection.Proxy == nil) != (a.condaProxy == nil) {
+			return selection.Artifact, store.ErrSourceChanged
 		}
-		return current, nil
+		if selection.Artifact.Path != a.artifact.Path || selection.Artifact.Digest != a.artifact.Digest {
+			return selection.Artifact, store.ErrCondaSnapshotChanged
+		}
+		return selection.Artifact, nil
+	}
+	if a.condaProxy != nil {
+		return s.DB.CondaProxyArtifact(ctx, i, a.source, a.artifact.Path, *a.condaProxy, a.admissions, a.condaProxyChannel)
 	}
 	snapshot := store.SourceSnapshot{Repository: a.source.Name, Revision: a.source.SourceRevision, Groups: a.groupRevisions}
 	if a.source.Format == "go" {

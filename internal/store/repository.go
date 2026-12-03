@@ -292,7 +292,9 @@ func validGroupMember(group, member Repository) bool {
 	if group.Format != member.Format || member.Mode == "group" {
 		return false
 	}
-	return member.Mode == "hosted" || (group.Format != "composer" && group.Format != "cran" && group.Format != "conda")
+	// Conda proxy members are admitted only through a pinned platform channel,
+	// which decides package ownership over that platform and noarch together.
+	return member.Mode == "hosted" || (group.Format != "composer" && group.Format != "cran")
 }
 
 func CreateRepository(ctx context.Context, tx pgx.Tx, i Identity, r Repository) error {
