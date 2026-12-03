@@ -2970,10 +2970,12 @@
       "id": "J.CONDA.SEARCH",
       "capability": "FMT.CONDA.SEARCH",
       "state": "implementing",
-      "candidate": "7e8c2778882ec5aaf4c8a4961621b3b4fe67e730",
+      "candidate": "eb1dce1956cecd33153f07cf6f07133b99574b48",
       "evidence": [
         "evidence/2026-12-01/conda-db6609e-search-local.json",
-        "evidence/2026-12-01/github-7e8c277-conda-search-native.json"
+        "evidence/2026-12-01/github-7e8c277-conda-search-native.json",
+        "evidence/2026-12-03/conda-2faf0c1-proxy-group-local.json",
+        "evidence/2026-12-03/conda-eb1dce1-daemon-crash-mid-fill-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -2981,18 +2983,20 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Exact db6609e passed 63 scoped checks on macOS ARM64 with stock micromamba 2.9.0 and PostgreSQL 16.16. Six fresh stock search commands returned exact approved hosted native and noarch builds, only the selected approved group owner and dependency from an authenticated pinned channel, and current results after digest denial. The six private outputs were independently matched to fixture archive SHA-256 values; all 44 source files matched the clean candidate, and full lint passed. This is a verified local subset. Both original 7e8c277 Linux jobs passed 63 scoped checks with PostgreSQL 16.16 and stock micromamba 2.9.0; their structured reports matched all 44 source hashes per job to the exact candidate. Raw original job logs were not independently reviewed. Proxy channels, alternate clients, tenant and grant changes during search, larger graphs, interruption, lifecycle and production workloads remain open.",
-      "next_action": "Qualify proxy and group search, authorization and lifecycle changes, alternate clients, larger graphs and production workloads."
+      "limits": "Exact db6609e passed 63 scoped checks on macOS ARM64 with stock micromamba 2.9.0 and PostgreSQL 16.16. Six fresh stock search commands returned exact approved hosted native and noarch builds, only the selected approved group owner and dependency from an authenticated pinned channel, and current results after digest denial. The six private outputs were independently matched to fixture archive SHA-256 values; all 44 source files matched the clean candidate, and full lint passed. This is a verified local subset. Both original 7e8c277 Linux jobs passed 63 scoped checks with PostgreSQL 16.16 and stock micromamba 2.9.0; their structured reports matched all 44 source hashes per job to the exact candidate. Raw original job logs were not independently reviewed. Proxy channels, alternate clients, tenant and grant changes during search, larger graphs, interruption, lifecycle and production workloads remain open. Exact eb1dce1 local macOS ARM64 normal/race runs with PostgreSQL 16.16 also passed two authenticated stock micromamba 2.9.0 search commands with reader tokens. One searched a pinned platform group channel with a proxy member and returned exactly one record, bound to the upstream SHA-256 of the proxy-owned package. The other searched a proxy channel served by a cratectld process restarted after a mid-fill crash and returned the exact catalog-bound record. Native Linux replay, alternate clients, tenant and grant changes during search, larger graphs, lifecycle and production workloads remain open.",
+      "next_action": "Qualify alternate clients, grant and lifecycle changes during search, native Linux replay of proxy-member group search, larger graphs and production workloads."
     },
     {
       "id": "J.CONDA.AUTHORIZATION",
       "capability": "FMT.CONDA.AUTHORIZATION",
       "state": "implementing",
-      "candidate": "85fcca521aa09993de0d5d259accdf953ac84d52",
+      "candidate": "eb1dce1956cecd33153f07cf6f07133b99574b48",
       "evidence": [
         "evidence/2026-11-19/conda-5b86b01-hosted-postgres.json",
         "evidence/2026-11-19/conda-85fcca5-hosted-micromamba-native.json",
-        "evidence/2026-11-19/github-85fcca5-conda-hosted-micromamba-native.json"
+        "evidence/2026-11-19/github-85fcca5-conda-hosted-micromamba-native.json",
+        "evidence/2026-12-03/conda-2faf0c1-proxy-group-local.json",
+        "evidence/2026-12-03/conda-eb1dce1-daemon-crash-mid-fill-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3000,8 +3004,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "The exact hosted macOS ARM64 replay used a channel-scoped Basic login over trusted TLS. Stock micromamba refused the graph once both compatible digests were denied. The exact PostgreSQL test also checked restricted grants, a reader denied on publish, and isolated tenant bytes.",
-      "next_action": "Qualify revocation in stock native clients, group and proxy grants, and additional environments."
+      "limits": "The exact hosted macOS ARM64 replay used a channel-scoped Basic login over trusted TLS. Stock micromamba refused the graph once both compatible digests were denied. The exact PostgreSQL test also checked restricted grants, a reader denied on publish, and isolated tenant bytes. Exact eb1dce1 local macOS ARM64 normal/race tests with PostgreSQL 16.16 used a reader token granted on a group and both its hosted and proxy members. Stock micromamba 2.9.0 consumed the mixed graph with that token. After the reader's proxy-member grant was revoked, platform snapshot discovery and an existing pinned group index both returned 403. Revocation observed through a stock native client and native Linux replay remain open.",
+      "next_action": "Qualify revocation observed by stock native clients, native Linux replay of group and proxy grants, and additional environments."
     },
     {
       "id": "J.CONDA.LIFECYCLE",
