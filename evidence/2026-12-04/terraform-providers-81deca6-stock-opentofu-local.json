@@ -1,0 +1,152 @@
+{
+  "candidate": "81deca6763831a2762f2c1754d46b6d2366cb7e4",
+  "observed_on": "2026-12-04",
+  "host": "Darwin arm64 (macOS 27.2)",
+  "result": "stock OpenTofu installs publisher-signed providers from a hosted cratectl provider registry, verifying the publisher signature over SHA256SUMS, across review, denial, delete and restore, sealed download grants, authorization and tenant isolation",
+  "runtime": {
+    "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; nonsuperuser, nonowner, NOBYPASSRLS runtime role",
+    "server": "in-process cratectl server on a project-owned loopback listener (HTTP loopback development profile)",
+    "clients": {
+      "tofu": "OpenTofu v1.12.6 (darwin_arm64)"
+    },
+    "provider_under_test": "cratectl's own integrations/terraform provider, built from this candidate (CGO_ENABLED=0) and packaged as a provider release",
+    "tests": [
+      "TestTerraformProviderRegistryWithStockOpenTofuSignaturesPolicyAndTenants",
+      "TestTerraformModuleRegistryWithStockOpenTofuAcrossPolicyLifecycleAndTenants"
+    ]
+  },
+  "observed": [
+    "Version 1.0.0 was signed by an RSA primary key and 1.1.0 by an Ed25519 signing subkey bound to its primary; both published with PUT of an uncompressed release tar, and identical bytes were accepted again.",
+    "Service discovery returned modules.v1 and providers.v1; the version list named both versions with their protocols and platforms.",
+    "The download response named the zip, SHA256SUMS and signature as sealed grant URLs and returned the publisher key; the key could also be read directly.",
+    "tofu init verified the signature, installed the newest version, recorded zh: hashes in the dependency lock file, and tofu providers schema -json listed the provider's cratectl_hosted_repository resource.",
+    "Publication refused a signature by a key not in the bundle, a zip changed after signing and an unsigned bundle (422 invalid_terraform_provider_signature or invalid_terraform_provider), a zip with a symlink member (422), a reader (403), changed bytes for a published version (409), a leading-v version (400) and a namespace other than the repository name (400).",
+    "Denying the newest version's SHA256SUMS made an already issued grant return 403, removed that version from the list and made tofu init -upgrade select 1.0.0; a platform without a current zip was refused.",
+    "Lifecycle delete withdrew issued grants (404) and refused republication; restore let tofu init -upgrade return to 1.1.0.",
+    "Under required review a version was offered only after every one of its files was allowed.",
+    "Another tenant's credential saw no provider at the same address."
+  ],
+  "passes": [
+    {
+      "gate": "TestTerraform (provider and module stock OpenTofu tests), -count=2, clean candidate binaries",
+      "result": "pass: 4 test runs, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-t12xdbc0/integration.log",
+      "raw_sha256": "02adf16724c5b232147dd6c1d6247c032d2a767f29cfc2aac7edc5bb5dcf2efe"
+    },
+    {
+      "gate": "TestTerraform with the Go race detector",
+      "result": "pass: 2 tests",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-jkdlaxdm/integration.log",
+      "raw_sha256": "6e134360184addfb791b3f88cf5a642d43cc6719aa6335d1f726f8809645a4fd"
+    },
+    {
+      "gate": "full internal/store integration package",
+      "result": "267 top-level passes, 1 failure (see failed_run_retained), 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-4hneawqs/integration.log",
+      "raw_sha256": "69915504b28c01870fae7559c0b9f871b34085c8b0b112c90cc7e5de9a3b1396"
+    },
+    {
+      "gate": "full internal/server integration package",
+      "result": "278 top-level passes; only the three Go module tests that require native Linux failed; 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-rhj68poh/integration.log",
+      "raw_sha256": "dbbb497d46dab832ef192d4af5b319400969e621355565deff6960a83363df6e"
+    },
+    {
+      "gate": "full console suite at the candidate",
+      "result": "pass: 169 checks, all workflows",
+      "evidence": "evidence/2026-12-03/console-2756414482.json"
+    },
+    {
+      "gate": "internal/crypto OpenPGP verification over checked-in RSA, Ed25519 and subkey vectors with tampering, wrong-key, digest and armor refusals; internal/tfprovider address, release naming, bundle, SHA256SUMS, manifest and zip inspection unit tests",
+      "result": "pass",
+      "scope": "candidate tree"
+    },
+    {
+      "gate": "make lint (with gofmt and check_architecture), make test, make console, CI script tests",
+      "result": "pass",
+      "scope": "candidate tree"
+    }
+  ],
+  "failures": [
+    {
+      "gate": "full internal/server integration package",
+      "result": "TestGoModuleRequirementNativeReplacementAndExclusionDifferentials, TestGoModuleRequirementCollectionNativeSignedCompetingVersionsAndOffline and TestGoModuleCommonSetOfflineNativeGraphAndUncertainAcknowledgement failed as on every macOS run; they are qualified only on native Linux"
+    }
+  ],
+  "failed_run_retained": {
+    "result": "TestWorkerExpiryIsRecheckedAfterTenantLockWait failed in the full store package: the owned macOS PostgreSQL 16.15 returned 'could not open file \"base/5/16405\": Interrupted system call' (SQLSTATE XX000) on the worker's first relation read after an advisory-lock wait, and the store failed closed with a dependency error instead of the expected unauthenticated refusal. This is a pre-existing local environmental flake, not a regression: the same test failed with the identical PostgreSQL error at 832b056 (before DEFECT.0203 and this candidate) in 3 of 15 runs, and at this candidate in 2 of 6 and 2 of 15 runs. The store package, this test included, passed on native Linux CI. No defect is opened against cratectl; the local macOS PostgreSQL build is the cause.",
+    "raw_log": ".private/cratectl-conda-group-proxy-pg-4hneawqs/integration.log",
+    "raw_sha256": "69915504b28c01870fae7559c0b9f871b34085c8b0b112c90cc7e5de9a3b1396",
+    "comparison_runs": [
+      {
+        "source": "832b056",
+        "runs": 6,
+        "failures": 0,
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-1c7wwmox/integration.log",
+        "raw_sha256": "0bda2dd988e258f028e15bd9d1b63a7b5b7452f2c6682a4c1f84f75f94328899"
+      },
+      {
+        "source": "832b056",
+        "runs": 15,
+        "failures": 3,
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-ybhbwupo/integration.log",
+        "raw_sha256": "aeccaabaed5c48af1544b1df9b2f3144d270b17c454eba75a52710fe9310f55c"
+      },
+      {
+        "source": "candidate",
+        "runs": 6,
+        "failures": 2,
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-r53m5_na/integration.log",
+        "raw_sha256": "e27f986192646d5007ba0fa0b0719923acf8752def676cf4a17323ea67be0ebc"
+      },
+      {
+        "source": "candidate",
+        "runs": 15,
+        "failures": 2,
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-iv93m1ip/integration.log",
+        "raw_sha256": "5a0784a2246f2b5466d09f159cc461f4479e4c4fed2728440db98c138e0e5bb8"
+      }
+    ]
+  },
+  "mutations": [
+    {
+      "change": "publication skips signature verification",
+      "result": "killed: a bundle signed by a key that is not bundled published with 201",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-_znc5p_8/integration.log",
+      "raw_sha256": "3a1e7b8b763bb4f60ab91673b0013bd51d7e605e55b73cc3123e5c36e30794d0"
+    },
+    {
+      "change": "version completeness check skips files whose role is missing",
+      "result": "killed: version with denied SHA256SUMS listed",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-5mcteke4/integration.log",
+      "raw_sha256": "353b3f6621c0f663c96f0cfaa5e69f8782a3668d8f88a99f37bd54fda7c7f024"
+    },
+    {
+      "change": "linked zip members accepted",
+      "result": "killed: linked zip member published with 201",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-lq12zkro/integration.log",
+      "raw_sha256": "b1f50188e7780d9d323ffb6a3fe15ab357b8271e8caf7ccbd3db9c0479cf78bf"
+    },
+    {
+      "change": "provider file listing omits the current denial filter",
+      "result": "killed: version with denied SHA256SUMS listed",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-aivb2ooi/integration.log",
+      "raw_sha256": "b3c3f3f0bdc392185e90f0648e501a157b6366b3135c678ef5f6b9b9acd5234a"
+    }
+  ],
+  "ineffective_mutation_retained": {
+    "change": "completeness check forced true on its final return",
+    "result": "survived because the role loop already returned before that line, so the mutant did not change behavior; replaced by the mutation above",
+    "raw_log": ".private/cratectl-conda-group-proxy-pg-ks03ncx_/integration.log",
+    "raw_sha256": "1183a7f47b6bcabead0f0c7e1b137908c3cd21d445215e60b400759eb6a7658d"
+  },
+  "mutation_scope": "Mutations ran against development builds of the source committed as the candidate.",
+  "ci_selection": "Runs in make integration with the pinned OpenTofu client that the integration job installs; it fails rather than skips without tofu.",
+  "limits": [
+    "Local macOS ARM64 with OpenTofu 1.12.6 only; HashiCorp Terraform and native Linux remain.",
+    "Hosted mode only: provider proxies, the provider network mirror protocol, groups and replication are not implemented.",
+    "One provider namespace per repository: the repository name is the namespace.",
+    "cratectl checks the publisher signature for consistency at publication; clients remain the authority on key trust, expiry and revocation. cratectl signs nothing.",
+    "In-process server; no daemon restart or interrupted publication case; no provider-specific console workflow."
+  ]
+}

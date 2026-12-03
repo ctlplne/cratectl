@@ -412,6 +412,30 @@ answering HTTP 429. The main integration job now installs the pinned OpenTofu
 and Terraform clients. Linux replay of both remains.
 [Failure analysis](evidence/2026-12-04/github-eca758f-durable-jobs-abandoned-attempts.json)
 
+`81deca6` adds publisher-signed provider registries to the Terraform family
+(ADR 0085). A repository's name is its provider namespace.
+- **Publication.** A provider version is an uncompressed tar of its release
+  files. The signature over SHA256SUMS must verify with the bundled key
+  before anything commits. RSA, Ed25519 and bound signing subkeys verify in
+  `internal/crypto`; cratectl itself signs nothing. Zips must match
+  SHA256SUMS and are inspected without extraction.
+- **Install.** Stock OpenTofu 1.12.6 verified the signature, installed the
+  provider through sealed grants and loaded its schema.
+- **Refusals.** Wrong-key, unsigned and tampered bundles were refused, as
+  were linked zip members, readers, changed bytes and foreign namespaces.
+- **Policy.** Denying a version's SHA256SUMS withdrew the version, so
+  `init -upgrade` fell back to the older one. Delete, restore, review and
+  another tenant behaved as for modules.
+- **Results.** Four mutations each failed the test. `TestTerraform` passed
+  with `-count=2` and the race detector. Server integration passed 278, with
+  only the three Linux-only failures. The console passed 169 checks.
+- **Local flake.** Store integration passed 267 with one failure: the local
+  macOS PostgreSQL returned EINTR on a file open. That test fails the same way
+  before this work, 3 of 15 runs at 832b056, and passes on Linux CI.
+
+Terraform itself, Linux, provider mirrors and proxies remain.
+[Terraform provider checkpoint](evidence/2026-12-04/terraform-providers-81deca6-stock-opentofu-local.json)
+
 Main CI run 47158836145 at `309b9cf` passed all ten jobs. This includes the
 real PostgreSQL and stock-client jobs on Linux amd64 (job 144474225495) and
 arm64 (job 144474225759), and source and unit on macOS ARM64. It is the first

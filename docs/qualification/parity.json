@@ -11827,11 +11827,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": "Hosted Terraform/OpenTofu module registry (internal/server/terraform.go): public service discovery at /.well-known/terraform.json, modules.v1 at /terraform/_/modules/ addressed REPOSITORY__NAMESPACE and per repository at /terraform/REPOSITORY/v1/modules/; version lists, search, PUT publication and download locations as five-minute sealed grants bound to the credential, repository, path and digest and re-authorized on redemption (internal/crypto/grant.go); bounded inert archive inspection (internal/tfmodule); modules share the store resolution path for review, denial, lifecycle and grants (internal/store/terraform.go, ADR 0084). Provider registries are not implemented.",
+      "implementation": "Hosted Terraform/OpenTofu registries (internal/server/terraform.go, terraform_provider.go). Service discovery at /.well-known/terraform.json names modules.v1 (/terraform/_/modules/, addressed REPOSITORY__NAMESPACE) and providers.v1 (/terraform/_/providers/, the repository name is the provider namespace). Modules: version lists, search, PUT publication with bounded inert archive inspection (internal/tfmodule, ADR 0084). Providers: PUT of an uncompressed release tar whose SHA256SUMS signature must verify against the bundled publisher key (RSA, Ed25519 or bound signing subkey; internal/crypto/openpgp.go, verification only), platform zips matching SHA256SUMS and inspected inertly (internal/tfprovider), all files committed in one journal transaction (ADR 0085). Downloads are five-minute sealed grants bound to the credential, repository, path and digest and re-authorized on redemption (internal/crypto/grant.go); every file shares the store resolution path for review, denial and lifecycle, and a provider version is offered only while all of its files are current.",
       "surfaces": {
-        "api": "GET /.well-known/terraform.json; GET /terraform/_/modules/{repo}__{namespace}/{name}/{system}/versions|{version}/download; GET /terraform/{repo}/v1/modules/search?q=|{namespace}/{name}/{system}/versions|{version}/download; PUT /terraform/{repo}/v1/modules/{namespace}/{name}/{system}/{version}; GET /terraform/_grant/{grant}/{file}; GET /terraform/{repo}/modules/{namespace}/{name}/{system}/{version}.tar.gz; POST /api/v1/repositories format terraform mode hosted",
-        "cli": "tofu init/init -upgrade/apply/output with a CLI configuration credentials block; curl PUT publication",
-        "ui": "Repositories > Create repository (Terraform modules, hosted), Packages view, client configuration snippet"
+        "api": "GET /.well-known/terraform.json; GET /terraform/_/modules/{repo}__{namespace}/{name}/{system}/versions|{version}/download; GET /terraform/{repo}/v1/modules/search?q=|{namespace}/{name}/{system}/versions|{version}/download; PUT /terraform/{repo}/v1/modules/{namespace}/{name}/{system}/{version}; GET /terraform/_/providers/{repo}/{type}/versions|{version}/download/{os}/{arch}; PUT /terraform/{repo}/v1/providers/{repo}/{type}/{version}; GET /terraform/_grant/{grant}/{file}; GET /terraform/{repo}/modules/...tar.gz and /terraform/{repo}/providers/{repo}/{type}/{version}/{file}; POST /api/v1/repositories format terraform mode hosted",
+        "cli": "tofu init/init -upgrade/apply/output/providers schema with a CLI configuration credentials block; curl PUT publication",
+        "ui": "Repositories > Create repository (Terraform modules and providers, hosted), Packages view, module and provider client configuration snippets"
       },
       "core": true,
       "dependencies": [
@@ -11863,13 +11863,15 @@
         "delete/restore"
       ],
       "state": "implementing",
-      "candidate": "832b0567a7d90cb5de524be794c5203496d91f7b",
+      "candidate": "81deca6763831a2762f2c1754d46b6d2366cb7e4",
       "evidence": [
         "evidence/2026-12-04/terraform-modules-832b056-stock-opentofu-local.json",
-        "evidence/2026-12-03/console-8becb64108.json"
+        "evidence/2026-12-03/console-8becb64108.json",
+        "evidence/2026-12-04/terraform-providers-81deca6-stock-opentofu-local.json",
+        "evidence/2026-12-03/console-2756414482.json"
       ],
-      "limits": "Stock OpenTofu 1.12.6 on macOS ARM64 with PostgreSQL 16 at 832b056: PUT publication of two versions of a module and of its dependency module, identical-bytes idempotency, changed-bytes refusal, inert bounded inspection refusing links, escaping names and archives without root configuration, strict versions; tofu init resolved the nested module graph through service discovery, version lists and sealed download grants, and tofu apply produced the expected output. Module registries only: provider registries, HashiCorp Terraform, native Linux, daemon restart and interrupted publication remain.",
-      "next_action": "Add the provider registry protocol with publisher signatures through an external signing adapter, then replay modules with Terraform and OpenTofu on native Linux."
+      "limits": "Stock OpenTofu 1.12.6 on macOS ARM64 with PostgreSQL 16 (modules at 832b056, providers at 81deca6): modules publish with idempotency, changed-bytes refusal and inert inspection, and tofu init/apply resolved a nested module graph; providers publish as signed release bundles (RSA primary and Ed25519 subkey signatures), refusing wrong-key, unsigned and changed-after-signing bundles, linked zip members and foreign namespaces, and tofu init verified the publisher signature, recorded zh: hashes and loaded the provider schema. Provider proxies and network mirrors, HashiCorp Terraform, native Linux, daemon restart and interrupted publication remain; one provider namespace per repository.",
+      "next_action": "Replay modules and providers with HashiCorp Terraform and OpenTofu on native Linux, then add daemon restart and interrupted publication."
     },
     {
       "id": "FMT.TERRAFORM.PROXY",
@@ -12120,11 +12122,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": "Hosted Terraform/OpenTofu module registry (internal/server/terraform.go): public service discovery at /.well-known/terraform.json, modules.v1 at /terraform/_/modules/ addressed REPOSITORY__NAMESPACE and per repository at /terraform/REPOSITORY/v1/modules/; version lists, search, PUT publication and download locations as five-minute sealed grants bound to the credential, repository, path and digest and re-authorized on redemption (internal/crypto/grant.go); bounded inert archive inspection (internal/tfmodule); modules share the store resolution path for review, denial, lifecycle and grants (internal/store/terraform.go, ADR 0084). Provider registries are not implemented.",
+      "implementation": "Hosted Terraform/OpenTofu registries (internal/server/terraform.go, terraform_provider.go). Service discovery at /.well-known/terraform.json names modules.v1 (/terraform/_/modules/, addressed REPOSITORY__NAMESPACE) and providers.v1 (/terraform/_/providers/, the repository name is the provider namespace). Modules: version lists, search, PUT publication with bounded inert archive inspection (internal/tfmodule, ADR 0084). Providers: PUT of an uncompressed release tar whose SHA256SUMS signature must verify against the bundled publisher key (RSA, Ed25519 or bound signing subkey; internal/crypto/openpgp.go, verification only), platform zips matching SHA256SUMS and inspected inertly (internal/tfprovider), all files committed in one journal transaction (ADR 0085). Downloads are five-minute sealed grants bound to the credential, repository, path and digest and re-authorized on redemption (internal/crypto/grant.go); every file shares the store resolution path for review, denial and lifecycle, and a provider version is offered only while all of its files are current.",
       "surfaces": {
-        "api": "GET /.well-known/terraform.json; GET /terraform/_/modules/{repo}__{namespace}/{name}/{system}/versions|{version}/download; GET /terraform/{repo}/v1/modules/search?q=|{namespace}/{name}/{system}/versions|{version}/download; PUT /terraform/{repo}/v1/modules/{namespace}/{name}/{system}/{version}; GET /terraform/_grant/{grant}/{file}; GET /terraform/{repo}/modules/{namespace}/{name}/{system}/{version}.tar.gz; POST /api/v1/repositories format terraform mode hosted",
-        "cli": "tofu init/init -upgrade/apply/output with a CLI configuration credentials block; curl PUT publication",
-        "ui": "Repositories > Create repository (Terraform modules, hosted), Packages view, client configuration snippet"
+        "api": "GET /.well-known/terraform.json; GET /terraform/_/modules/{repo}__{namespace}/{name}/{system}/versions|{version}/download; GET /terraform/{repo}/v1/modules/search?q=|{namespace}/{name}/{system}/versions|{version}/download; PUT /terraform/{repo}/v1/modules/{namespace}/{name}/{system}/{version}; GET /terraform/_/providers/{repo}/{type}/versions|{version}/download/{os}/{arch}; PUT /terraform/{repo}/v1/providers/{repo}/{type}/{version}; GET /terraform/_grant/{grant}/{file}; GET /terraform/{repo}/modules/...tar.gz and /terraform/{repo}/providers/{repo}/{type}/{version}/{file}; POST /api/v1/repositories format terraform mode hosted",
+        "cli": "tofu init/init -upgrade/apply/output/providers schema with a CLI configuration credentials block; curl PUT publication",
+        "ui": "Repositories > Create repository (Terraform modules and providers, hosted), Packages view, module and provider client configuration snippets"
       },
       "core": true,
       "dependencies": [
@@ -12156,13 +12158,15 @@
         "delete/restore"
       ],
       "state": "implementing",
-      "candidate": "832b0567a7d90cb5de524be794c5203496d91f7b",
+      "candidate": "81deca6763831a2762f2c1754d46b6d2366cb7e4",
       "evidence": [
         "evidence/2026-12-04/terraform-modules-832b056-stock-opentofu-local.json",
-        "evidence/2026-12-03/console-8becb64108.json"
+        "evidence/2026-12-03/console-8becb64108.json",
+        "evidence/2026-12-04/terraform-providers-81deca6-stock-opentofu-local.json",
+        "evidence/2026-12-03/console-2756414482.json"
       ],
-      "limits": "Stock OpenTofu 1.12.6 on macOS ARM64 with PostgreSQL 16 at 832b056: v1/modules/search returns the newest current version of each matching module, and version lists compare addresses without case; both are filtered by review, current denial and lifecycle. Provider search, HashiCorp Terraform and native Linux replay remain.",
-      "next_action": "Replay module search and version listing with Terraform and OpenTofu on native Linux."
+      "limits": "Stock OpenTofu 1.12.6 on macOS ARM64 with PostgreSQL 16 (modules at 832b056, providers at 81deca6): v1/modules/search returns the newest current version of each matching module; module and provider version lists are filtered by review, current denial and lifecycle, and a provider version is listed only while all of its files are current. Provider search is not part of the protocol; HashiCorp Terraform and native Linux replay remain.",
+      "next_action": "Replay module search and module and provider version listing with Terraform and OpenTofu on native Linux."
     },
     {
       "id": "FMT.TERRAFORM.AUTHORIZATION",
@@ -12197,11 +12201,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": "Hosted Terraform/OpenTofu module registry (internal/server/terraform.go): public service discovery at /.well-known/terraform.json, modules.v1 at /terraform/_/modules/ addressed REPOSITORY__NAMESPACE and per repository at /terraform/REPOSITORY/v1/modules/; version lists, search, PUT publication and download locations as five-minute sealed grants bound to the credential, repository, path and digest and re-authorized on redemption (internal/crypto/grant.go); bounded inert archive inspection (internal/tfmodule); modules share the store resolution path for review, denial, lifecycle and grants (internal/store/terraform.go, ADR 0084). Provider registries are not implemented.",
+      "implementation": "Hosted Terraform/OpenTofu registries (internal/server/terraform.go, terraform_provider.go). Service discovery at /.well-known/terraform.json names modules.v1 (/terraform/_/modules/, addressed REPOSITORY__NAMESPACE) and providers.v1 (/terraform/_/providers/, the repository name is the provider namespace). Modules: version lists, search, PUT publication with bounded inert archive inspection (internal/tfmodule, ADR 0084). Providers: PUT of an uncompressed release tar whose SHA256SUMS signature must verify against the bundled publisher key (RSA, Ed25519 or bound signing subkey; internal/crypto/openpgp.go, verification only), platform zips matching SHA256SUMS and inspected inertly (internal/tfprovider), all files committed in one journal transaction (ADR 0085). Downloads are five-minute sealed grants bound to the credential, repository, path and digest and re-authorized on redemption (internal/crypto/grant.go); every file shares the store resolution path for review, denial and lifecycle, and a provider version is offered only while all of its files are current.",
       "surfaces": {
-        "api": "GET /.well-known/terraform.json; GET /terraform/_/modules/{repo}__{namespace}/{name}/{system}/versions|{version}/download; GET /terraform/{repo}/v1/modules/search?q=|{namespace}/{name}/{system}/versions|{version}/download; PUT /terraform/{repo}/v1/modules/{namespace}/{name}/{system}/{version}; GET /terraform/_grant/{grant}/{file}; GET /terraform/{repo}/modules/{namespace}/{name}/{system}/{version}.tar.gz; POST /api/v1/repositories format terraform mode hosted",
-        "cli": "tofu init/init -upgrade/apply/output with a CLI configuration credentials block; curl PUT publication",
-        "ui": "Repositories > Create repository (Terraform modules, hosted), Packages view, client configuration snippet"
+        "api": "GET /.well-known/terraform.json; GET /terraform/_/modules/{repo}__{namespace}/{name}/{system}/versions|{version}/download; GET /terraform/{repo}/v1/modules/search?q=|{namespace}/{name}/{system}/versions|{version}/download; PUT /terraform/{repo}/v1/modules/{namespace}/{name}/{system}/{version}; GET /terraform/_/providers/{repo}/{type}/versions|{version}/download/{os}/{arch}; PUT /terraform/{repo}/v1/providers/{repo}/{type}/{version}; GET /terraform/_grant/{grant}/{file}; GET /terraform/{repo}/modules/...tar.gz and /terraform/{repo}/providers/{repo}/{type}/{version}/{file}; POST /api/v1/repositories format terraform mode hosted",
+        "cli": "tofu init/init -upgrade/apply/output/providers schema with a CLI configuration credentials block; curl PUT publication",
+        "ui": "Repositories > Create repository (Terraform modules and providers, hosted), Packages view, module and provider client configuration snippets"
       },
       "core": true,
       "dependencies": [
@@ -12233,13 +12237,15 @@
         "delete/restore"
       ],
       "state": "implementing",
-      "candidate": "832b0567a7d90cb5de524be794c5203496d91f7b",
+      "candidate": "81deca6763831a2762f2c1754d46b6d2366cb7e4",
       "evidence": [
         "evidence/2026-12-04/terraform-modules-832b056-stock-opentofu-local.json",
-        "evidence/2026-12-03/console-8becb64108.json"
+        "evidence/2026-12-03/console-8becb64108.json",
+        "evidence/2026-12-04/terraform-providers-81deca6-stock-opentofu-local.json",
+        "evidence/2026-12-03/console-2756414482.json"
       ],
-      "limits": "Stock OpenTofu 1.12.6 on macOS ARM64 with PostgreSQL 16 at 832b056: Bearer credentials from the CLI configuration for discovery-addressed reads, writer-only publication (reader 403), uncredentialed archive fetches through short-lived grants bound to the issuing credential digest, tampered grants 404, a revoked credential's grant 401, a grant issued before a denial 403, review-gated reads and cross-tenant 404 for identical coordinates. Native Linux replay remains.",
-      "next_action": "Replay grant issuance and revocation with Terraform and OpenTofu on native Linux."
+      "limits": "Stock OpenTofu 1.12.6 on macOS ARM64 with PostgreSQL 16 (modules at 832b056, providers at 81deca6): Bearer credentials from the CLI configuration, writer-only publication (reader 403), uncredentialed archive, SHA256SUMS and signature fetches through short-lived grants bound to the issuing credential digest, tampered grants 404, a revoked credential's grant 401, a grant issued before a denial 403, review-gated reads and cross-tenant 404 for identical module and provider addresses. Native Linux replay remains.",
+      "next_action": "Replay grant issuance and revocation for modules and providers with Terraform and OpenTofu on native Linux."
     },
     {
       "id": "FMT.TERRAFORM.LIFECYCLE",
@@ -12274,11 +12280,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": "Hosted Terraform/OpenTofu module registry (internal/server/terraform.go): public service discovery at /.well-known/terraform.json, modules.v1 at /terraform/_/modules/ addressed REPOSITORY__NAMESPACE and per repository at /terraform/REPOSITORY/v1/modules/; version lists, search, PUT publication and download locations as five-minute sealed grants bound to the credential, repository, path and digest and re-authorized on redemption (internal/crypto/grant.go); bounded inert archive inspection (internal/tfmodule); modules share the store resolution path for review, denial, lifecycle and grants (internal/store/terraform.go, ADR 0084). Provider registries are not implemented.",
+      "implementation": "Hosted Terraform/OpenTofu registries (internal/server/terraform.go, terraform_provider.go). Service discovery at /.well-known/terraform.json names modules.v1 (/terraform/_/modules/, addressed REPOSITORY__NAMESPACE) and providers.v1 (/terraform/_/providers/, the repository name is the provider namespace). Modules: version lists, search, PUT publication with bounded inert archive inspection (internal/tfmodule, ADR 0084). Providers: PUT of an uncompressed release tar whose SHA256SUMS signature must verify against the bundled publisher key (RSA, Ed25519 or bound signing subkey; internal/crypto/openpgp.go, verification only), platform zips matching SHA256SUMS and inspected inertly (internal/tfprovider), all files committed in one journal transaction (ADR 0085). Downloads are five-minute sealed grants bound to the credential, repository, path and digest and re-authorized on redemption (internal/crypto/grant.go); every file shares the store resolution path for review, denial and lifecycle, and a provider version is offered only while all of its files are current.",
       "surfaces": {
-        "api": "GET /.well-known/terraform.json; GET /terraform/_/modules/{repo}__{namespace}/{name}/{system}/versions|{version}/download; GET /terraform/{repo}/v1/modules/search?q=|{namespace}/{name}/{system}/versions|{version}/download; PUT /terraform/{repo}/v1/modules/{namespace}/{name}/{system}/{version}; GET /terraform/_grant/{grant}/{file}; GET /terraform/{repo}/modules/{namespace}/{name}/{system}/{version}.tar.gz; POST /api/v1/repositories format terraform mode hosted",
-        "cli": "tofu init/init -upgrade/apply/output with a CLI configuration credentials block; curl PUT publication",
-        "ui": "Repositories > Create repository (Terraform modules, hosted), Packages view, client configuration snippet"
+        "api": "GET /.well-known/terraform.json; GET /terraform/_/modules/{repo}__{namespace}/{name}/{system}/versions|{version}/download; GET /terraform/{repo}/v1/modules/search?q=|{namespace}/{name}/{system}/versions|{version}/download; PUT /terraform/{repo}/v1/modules/{namespace}/{name}/{system}/{version}; GET /terraform/_/providers/{repo}/{type}/versions|{version}/download/{os}/{arch}; PUT /terraform/{repo}/v1/providers/{repo}/{type}/{version}; GET /terraform/_grant/{grant}/{file}; GET /terraform/{repo}/modules/...tar.gz and /terraform/{repo}/providers/{repo}/{type}/{version}/{file}; POST /api/v1/repositories format terraform mode hosted",
+        "cli": "tofu init/init -upgrade/apply/output/providers schema with a CLI configuration credentials block; curl PUT publication",
+        "ui": "Repositories > Create repository (Terraform modules and providers, hosted), Packages view, module and provider client configuration snippets"
       },
       "core": true,
       "dependencies": [
@@ -12310,13 +12316,15 @@
         "delete/restore"
       ],
       "state": "implementing",
-      "candidate": "832b0567a7d90cb5de524be794c5203496d91f7b",
+      "candidate": "81deca6763831a2762f2c1754d46b6d2366cb7e4",
       "evidence": [
         "evidence/2026-12-04/terraform-modules-832b056-stock-opentofu-local.json",
-        "evidence/2026-12-03/console-8becb64108.json"
+        "evidence/2026-12-03/console-8becb64108.json",
+        "evidence/2026-12-04/terraform-providers-81deca6-stock-opentofu-local.json",
+        "evidence/2026-12-03/console-2756414482.json"
       ],
-      "limits": "Stock OpenTofu 1.12.6 on macOS ARM64 with PostgreSQL 16 at 832b056: deny removed the newest version so tofu init -upgrade selected the previous one; allow restored it; lifecycle delete removed a version from version lists and download locations and refused republication until restore returned the exact bytes. Retention, HashiCorp Terraform and native Linux replay remain.",
-      "next_action": "Replay denial, delete and restore with Terraform and OpenTofu on native Linux and add retention."
+      "limits": "Stock OpenTofu 1.12.6 on macOS ARM64 with PostgreSQL 16 (modules at 832b056, providers at 81deca6): denying the newest module or the newest provider version's SHA256SUMS made tofu init -upgrade select the previous version; allow restored it; lifecycle delete removed versions from lists and grants and refused republication until restore. Retention, HashiCorp Terraform and native Linux replay remain.",
+      "next_action": "Replay denial, delete and restore for modules and providers with Terraform and OpenTofu on native Linux and add retention."
     },
     {
       "id": "FMT.ANSIBLE.HOSTED",
