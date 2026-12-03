@@ -207,6 +207,22 @@ func respondErr(w http.ResponseWriter, e error) {
 		fail(w, 409, "staging_reclamation_empty", "No staging file in this inventory is eligible. Nothing was queued.")
 	case errors.Is(e, store.ErrStagingReclaimAuthorization):
 		fail(w, 403, "staging_reclamation_authorization", "Use a current tenant administrator credential.")
+	case errors.Is(e, store.ErrCASReclaimInput):
+		fail(w, 400, "invalid_cas_reclamation", "Supply a storage inventory job, a nonempty reason of at most 1024 UTF-8 bytes and dry_run true; to apply, add its exact preview_digest.")
+	case errors.Is(e, store.ErrCASReclaimInventory):
+		fail(w, 409, "cas_reclamation_inventory", "Run a new storage inventory to completion against the current storage root, then preview again.")
+	case errors.Is(e, store.ErrCASReclaimChanged):
+		fail(w, 409, "cas_reclamation_preview_changed", "Eligible stored objects changed since that preview. Preview again and review the new entries before applying.")
+	case errors.Is(e, store.ErrCASReclaimEmpty):
+		fail(w, 409, "cas_reclamation_empty", "No stored object in this inventory is eligible. Nothing was queued.")
+	case errors.Is(e, store.ErrCASReclaimBusy):
+		w.Header().Set("Retry-After", "60")
+		fail(w, 409, "cas_reclamation_busy", "Wait for running inventories, integrity inspections and CAS reclamations to finish, then preview again.")
+	case errors.Is(e, store.ErrCASReclaimAuthorization):
+		fail(w, 403, "cas_reclamation_authorization", "Use a current tenant administrator credential.")
+	case store.CASReferenceFenced(e):
+		w.Header().Set("Retry-After", "1")
+		fail(w, 503, "stored_object_reclaimed", "These bytes were reclaimed while the request was recording a reference. Retry the complete request; an upload stores the bytes again.")
 	case errors.Is(e, store.ErrDeleted):
 		fail(w, 404, "artifact_deleted", "This retained reference was deleted. A writer must preview and explicitly restore its verified bytes; cache refresh cannot restore it.")
 	case errors.Is(e, store.ErrRepositorySuspended):
@@ -469,6 +485,10 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request, i store.Iden
 		return
 	}
 	if s.repairManagement(w, r, i, p) {
+		return
+	}
+	if p == "maintenance/cas-reclamations" {
+		s.casReclaimManagement(w, r, i)
 		return
 	}
 	if p == "maintenance/staging-reclamations" {

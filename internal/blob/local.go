@@ -175,20 +175,34 @@ func (s *Local) Put(ctx context.Context, tenant string, r io.Reader, expected st
 		if !errors.Is(e, os.ErrExist) {
 			return Object{}, e
 		}
-		existing, e := s.Open(tenant, digest)
-		if e != nil {
+		if e = s.verifyObject(ctx, tenant, digest, n); e != nil {
 			return Object{}, e
 		}
-		defer existing.Close()
-		check := crypt.SHA256()
-		size, e := io.CopyBuffer(check, io.LimitReader(contextReader{ctx, existing}, n+1), make([]byte, 64<<10))
-		if e != nil || size != n || hex.EncodeToString(check.Sum(nil)) != digest {
-			return Object{}, fmt.Errorf("%w: existing object", ErrIntegrity)
+		// Replace the verified object with this Put's fresh inode. CAS
+		// reclamation removes only the exact inode an inventory observed, so a
+		// Put whose reference may still commit always defeats it (ADR 0077).
+		if e = ns.Rename("staged/"+name, "sha256/"+digest[:2]+"/"+digest); e != nil {
+			return Object{}, e
+		}
+		replaced, e := prefix.Lstat(digest)
+		if e != nil || !replaced.Mode().IsRegular() {
+			return Object{}, ErrStorageChanged
+		}
+		if !os.SameFile(stagedInfo, replaced) {
+			// A concurrent duplicate Put may have replaced it again; accept
+			// only the exact verified bytes.
+			if e = s.verifyObject(ctx, tenant, digest, n); e != nil {
+				return Object{}, ErrStorageChanged
+			}
 		}
 	} else {
 		// A descriptor comparison also detects replacement of the staging name.
 		linked, e := prefix.Lstat(digest)
-		if e != nil || !linked.Mode().IsRegular() || !os.SameFile(stagedInfo, linked) {
+		if e != nil || !linked.Mode().IsRegular() {
+			return Object{}, ErrStorageChanged
+		}
+		if !os.SameFile(stagedInfo, linked) && s.verifyObject(ctx, tenant, digest, n) != nil {
+			// Only a concurrent duplicate Put may replace a fresh link.
 			return Object{}, ErrStorageChanged
 		}
 	}
@@ -274,4 +288,20 @@ func (s *Local) FinishUpload(ctx context.Context, tenant, id, digest string, siz
 	}
 	defer f.Close()
 	return s.Put(ctx, tenant, f, digest, size)
+}
+
+// verifyObject streams the object at digest and requires exactly n bytes with
+// that digest.
+func (s *Local) verifyObject(ctx context.Context, tenant, digest string, n int64) error {
+	existing, e := s.Open(tenant, digest)
+	if e != nil {
+		return e
+	}
+	defer existing.Close()
+	check := crypt.SHA256()
+	size, e := io.CopyBuffer(check, io.LimitReader(contextReader{ctx, existing}, n+1), make([]byte, 64<<10))
+	if e != nil || size != n || hex.EncodeToString(check.Sum(nil)) != digest {
+		return fmt.Errorf("%w: existing object", ErrIntegrity)
+	}
+	return nil
 }

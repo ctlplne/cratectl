@@ -245,11 +245,11 @@ def evaluate(args):
                 stop_server(server)
                 server = None
                 pending = migration_plan(daemon, 'legacy-cargo-pending-migration-plan')
-                if pending['binary_version'] != CURRENT_SCHEMA or pending['pending'] != [19] or pending['applied'] != before['applied']:
+                if pending['binary_version'] != CURRENT_SCHEMA or pending['pending'] != list(range(19, CURRENT_SCHEMA + 1)) or pending['applied'] != before['applied']:
                     raise ValueError('Cargo ownership migration changes the older receipt inventory')
                 call('apply-cargo-ownership-migration', daemon, 'migrate', environment=owner_env)
                 after = migration_plan(daemon, 'legacy-cargo-after-migration-plan')
-                if (after['applied'][:-1] != before['applied'] or len(after['applied']) != CURRENT_SCHEMA
+                if (after['applied'][:len(before['applied'])] != before['applied'] or len(after['applied']) != CURRENT_SCHEMA
                         or after['pending'] or not after['safety_valid']):
                     raise ValueError('Cargo ownership migration did not preserve the older receipts')
                 _, refusal = call('legacy-cargo-old-daemon-refused', bootstrap, 'serve', '--config', runtime_config,

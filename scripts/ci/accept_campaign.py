@@ -82,7 +82,7 @@ def compatible_contract(name, original, current, schema):
 def validate_baselines(baselines, schema):
     # Explicit reviewed schema generations only. Adding a migration does not
     # silently admit a missing historical daemon or a smaller older campaign.
-    require(schema in (17, 18, 19) and isinstance(baselines, list)
+    require(schema in (17, 18, 19, 20) and isinstance(baselines, list)
             and len(baselines) == schema - 1
             and all(isinstance(row, dict) for row in baselines)
             and [row.get('schema') for row in baselines] == [None, *range(2, schema)], 'unsupported_baseline_inventory')
@@ -90,10 +90,14 @@ def validate_baselines(baselines, schema):
         require(baselines[16] == {
             'schema': 17, 'source': 'bb6f7288f3ec9df94c3f3100b9a5b2df81df64d0',
             'binary': '.cache/go-requirement-schema17-bb6f728-production/cratectld'}, 'unqualified_schema17_baseline')
-    if schema == 19:
-        require(baselines[-1] == {
+    if schema >= 19:
+        require(baselines[17] == {
             'schema': 18, 'source': 'b88d397eea710c2046cade98d140f604e09adb73',
             'binary': '.cache/go-requirement-schema18-b88d397-production/cratectld'}, 'unqualified_schema18_baseline')
+    if schema == 20:
+        require(baselines[-1] == {
+            'schema': 19, 'source': '586eb5d983b9f599db753506ba0d73c674ef6e95',
+            'binary': '.cache/cargo-owners-schema19-586eb5d-production/cratectld'}, 'unqualified_schema19_baseline')
 
 
 def git_bytes(arguments):

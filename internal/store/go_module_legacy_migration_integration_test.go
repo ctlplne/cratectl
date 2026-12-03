@@ -175,7 +175,7 @@ func TestGoModuleLegacyChecksumBackfillPreservesEveryTenantAndOriginalJournalUnd
 	before := seedLegacyChecksumSchema13(t, d)
 	ctx := context.Background()
 	plan, err := MigrationPlan(ctx, d.OwnerDSN)
-	if err != nil || len(plan.Applied) != 13 || !reflect.DeepEqual(plan.Pending, []int{14, 15, 16, 17, 18, 19}) {
+	if err != nil || len(plan.Applied) != 13 || !reflect.DeepEqual(plan.Pending, legacyPendingAfter13()) {
 		t.Fatal("prior schema13 plan", err)
 	}
 	if err = Migrate(ctx, d.OwnerDSN); err != nil {
@@ -183,7 +183,7 @@ func TestGoModuleLegacyChecksumBackfillPreservesEveryTenantAndOriginalJournalUnd
 	}
 	assertLegacyMigrationPolicies(t, d, 18)
 	after, err := MigrationPlan(ctx, d.OwnerDSN)
-	if err != nil || len(after.Applied) != 19 || !reflect.DeepEqual(after.Applied[:13], plan.Applied) || !after.SafetyValid {
+	if err != nil || len(after.Applied) != len(currentMigrations()) || !reflect.DeepEqual(after.Applied[:13], plan.Applied) || !after.SafetyValid {
 		t.Fatal("backfill changed old receipts or isolation", err)
 	}
 	s, err := Open(ctx, d.RuntimeDSN)
@@ -273,7 +273,7 @@ func TestGoModuleLegacyChecksumInterruptedBackfillRollsBackPoliciesRowsAndReceip
 	}
 	assertLegacyMigrationPolicies(t, d, 13)
 	plan, err := MigrationPlan(ctx, d.OwnerDSN)
-	if err != nil || len(plan.Applied) != 13 || !reflect.DeepEqual(plan.Pending, []int{14, 15, 16, 17, 18, 19}) || !plan.SafetyValid {
+	if err != nil || len(plan.Applied) != 13 || !reflect.DeepEqual(plan.Pending, legacyPendingAfter13()) || !plan.SafetyValid {
 		t.Fatal("interruption left a partial receipt or unsafe schema", err)
 	}
 	c, err := pgx.Connect(ctx, d.OwnerDSN)
@@ -412,11 +412,20 @@ func TestGoModuleLegacyChecksumDamagedOriginalHistoryRefusesMigrationAtomically(
 	}
 	assertLegacyMigrationPolicies(t, d, 13)
 	plan, err := MigrationPlan(ctx, d.OwnerDSN)
-	if err != nil || len(plan.Applied) != 13 || !reflect.DeepEqual(plan.Pending, []int{14, 15, 16, 17, 18, 19}) || !plan.SafetyValid {
+	if err != nil || len(plan.Applied) != 13 || !reflect.DeepEqual(plan.Pending, legacyPendingAfter13()) || !plan.SafetyValid {
 		t.Fatal("failed integrity check left partial schema14 receipt", err)
 	}
 	var absent bool
 	if err = c.QueryRow(ctx, `SELECT to_regclass('cratectl.go_checksum_legacy_incidents')IS NULL AND to_regclass('cratectl.go_checksum_legacy_reviews')IS NULL`).Scan(&absent); err != nil || !absent {
 		t.Fatal("damaged-history rollback left partial incident tables", err)
 	}
+}
+
+// legacyPendingAfter13 lists every migration a schema-13 database still needs.
+func legacyPendingAfter13() []int {
+	out := []int{}
+	for _, step := range currentMigrations()[13:] {
+		out = append(out, step.Version)
+	}
+	return out
 }

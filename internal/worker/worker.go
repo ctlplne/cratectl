@@ -136,6 +136,9 @@ func execute(parent context.Context, db *store.Store, objects *blob.Local, o Opt
 	if j.Kind == "storage.repair" {
 		return executeRepair(parent, db, objects, o, i, j)
 	}
+	if j.Kind == "storage.cas_reclaim" {
+		return executeCASReclaim(parent, db, objects, o, i, j)
+	}
 	if j.Kind == "storage.staging_reclaim" {
 		return executeStagingReclaim(parent, db, objects, o, i, j)
 	}

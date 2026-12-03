@@ -1,0 +1,343 @@
+//go:build integration && (darwin || linux)
+
+// SPDX-License-Identifier: BUSL-1.1
+package server
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	crypt "ctlplne.dev/cratectl/internal/crypto"
+	"ctlplne.dev/cratectl/internal/store"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+)
+
+type casPreview struct {
+	Entries []struct {
+		Digest string `json:"digest"`
+	} `json:"entries"`
+	Excluded     map[string]int64 `json:"excluded"`
+	Digest       string           `json:"preview_digest"`
+	SafeToDelete bool             `json:"safe_to_delete"`
+	Job          string           `json:"job"`
+}
+
+// Unreferenced CAS objects are removed only when a completed inventory observed
+// them clean and old, no reference column names them, and the inode is still
+// the observed one. A transaction that began before a reclamation cannot then
+// record a reference to the removed bytes (ADR 0077).
+func TestCASReclamationRemovesOnlyUnreferencedObservedObjects(t *testing.T) {
+	s, d, token, i := schemaServer(t)
+	api := lifecycleHTTP(t, s, token)
+	ctx := context.Background()
+	owner, e := pgx.Connect(ctx, d.OwnerDSN)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer owner.Close(ctx)
+	if w := api("POST", "/api/v1/repositories", map[string]string{"name": "cas-repo", "format": "generic"}, "create-cas-repo"); w.Code != 201 {
+		t.Fatal(w.Body.String())
+	}
+	old := time.Now().Add(-48 * time.Hour)
+	path := func(digest string) string {
+		t.Helper()
+		f, e := s.Blobs.Open(i.Tenant, digest)
+		if e != nil {
+			t.Fatal(e)
+		}
+		defer f.Close()
+		return f.Name()
+	}
+	age := func(digest string) {
+		t.Helper()
+		if e := os.Chtimes(path(digest), old, old); e != nil {
+			t.Fatal(e)
+		}
+	}
+	// An orphan is what a fill leaves when it dies after Put and before its
+	// reference commits.
+	orphan := func(body string, aged bool) string {
+		t.Helper()
+		o, e := s.Blobs.Put(ctx, i.Tenant, strings.NewReader(body), "", -1)
+		if e != nil {
+			t.Fatal(e)
+		}
+		if aged {
+			age(o.Digest)
+		}
+		return o.Digest
+	}
+	published := []byte("cas reclamation published bytes")
+	if w := repairBytes(t, s, token, "PUT", "/r/cas-repo/kept", "", published); w.Code != 201 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	kept := crypt.Digest(published)
+	age(kept)
+	removed := orphan("abandoned fill one", true)
+	fenced := orphan("abandoned fill raced by an open transaction", true)
+	replaced := orphan("abandoned fill stored again after preview", true)
+	adopted := orphan("abandoned fill published after preview", true)
+	recent := orphan("possibly a live fill", false)
+	corrupt := orphan("abandoned fill with damaged bytes", false)
+	if e = os.WriteFile(path(corrupt), bytes.Repeat([]byte("#"), len("abandoned fill with damaged bytes")), 0600); e != nil {
+		t.Fatal(e)
+	}
+	age(corrupt)
+
+	w := api("POST", "/api/v1/maintenance/storage-inventories", map[string]int{"page_size": 100}, "cas-inventory")
+	var admitted struct {
+		Job string `json:"job"`
+	}
+	if w.Code != 202 || json.Unmarshal(w.Body.Bytes(), &admitted) != nil || admitted.Job == "" {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	inventory := admitted.Job
+	stop := repairWorker(t, s, d)
+	waitRepair(t, s, i, inventory, func(j store.Job) bool { return j.State == "succeeded" })
+	stop()
+
+	const reason = "reclaim bytes abandoned by crashed fills"
+	request := func(credential string, extra map[string]any) (int, casPreview, string) {
+		t.Helper()
+		body := map[string]any{"inventory": inventory, "reason": reason, "dry_run": true}
+		key := ""
+		for k, v := range extra {
+			if k == "key" {
+				key = v.(string)
+				continue
+			}
+			body[k] = v
+		}
+		w := lifecycleHTTP(t, s, credential)("POST", "/api/v1/maintenance/cas-reclamations", body, key)
+		var out casPreview
+		_ = json.Unmarshal(w.Body.Bytes(), &out)
+		return w.Code, out, w.Body.String()
+	}
+	code, plan, raw := request(token, nil)
+	digests := []string{}
+	for _, entry := range plan.Entries {
+		digests = append(digests, entry.Digest)
+	}
+	want := []string{removed, fenced, replaced, adopted}
+	slices.Sort(want)
+	slices.Sort(digests)
+	if code != 200 || !slices.Equal(digests, want) || plan.SafeToDelete || plan.Excluded["referenced"] != 1 || plan.Excluded["recent"] != 1 || plan.Excluded["integrity_finding"] != 1 {
+		t.Fatal("preview selected the wrong objects", code, raw)
+	}
+	for _, digest := range []string{kept, recent, corrupt} {
+		if strings.Contains(raw, digest) {
+			t.Fatal("preview exposed an excluded object", digest)
+		}
+	}
+
+	reader, _ := crypt.Token()
+	if e = store.Provision(ctx, d.OwnerDSN, i.Tenant, "cas-reader", "reader", reader, time.Now().Add(time.Hour)); e != nil {
+		t.Fatal(e)
+	}
+	other, _ := crypt.Token()
+	if e = store.Provision(ctx, d.OwnerDSN, "cas-other", "operator", "admin", other, time.Now().Add(time.Hour)); e != nil {
+		t.Fatal(e)
+	}
+	for name, credential := range map[string]string{"reader": reader, "other": other} {
+		if code, _, raw := request(credential, nil); code != map[string]int{"reader": 403, "other": 404}[name] {
+			t.Fatal("CAS reclamation crossed role or tenant", name, code, raw)
+		}
+	}
+	for _, bad := range []map[string]any{{"dry_run": false, "preview_digest": plan.Digest}, {"surprise": true}, {"reason": " "}, {"inventory": "1:repair-" + strings.Repeat("a", 64)}, {"preview_digest": plan.Digest}} {
+		if code, _, raw := request(token, bad); code != 400 {
+			t.Fatal("malformed CAS reclamation admitted", bad, code, raw)
+		}
+	}
+	if code, _, raw := request(token, map[string]any{"dry_run": false, "preview_digest": strings.Repeat("0", 64), "key": "cas-stale"}); code != 409 {
+		t.Fatal("stale preview admitted", code, raw)
+	}
+
+	// A transaction that will try to record a reference begins before the
+	// reclamation is admitted, as a mount or restore reading an older row would.
+	early, e := owner.Begin(ctx)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer early.Rollback(ctx)
+	if _, e = early.Exec(ctx, `SELECT set_config('cratectl.tenant',$1,true)`, i.Tenant); e != nil {
+		t.Fatal(e)
+	}
+
+	apply := map[string]any{"dry_run": false, "preview_digest": plan.Digest, "key": "cas-apply"}
+	code, job, raw := request(token, apply)
+	if code != 202 || job.Job == "" {
+		t.Fatal("exact CAS reclamation was not admitted", code, raw)
+	}
+	if code, _, replay := request(token, apply); code != 202 || replay != raw {
+		t.Fatal("CAS reclamation replay changed", code, replay)
+	}
+	if code, _, raw := request(token, nil); code != 409 || !strings.Contains(raw, "cas_reclamation_busy") {
+		t.Fatal("a second reclamation previewed while one is queued", code, raw)
+	}
+
+	// After admission one object is stored again and another is published.
+	if _, e = s.Blobs.Put(ctx, i.Tenant, strings.NewReader("abandoned fill stored again after preview"), replaced, -1); e != nil {
+		t.Fatal(e)
+	}
+	if w := repairBytes(t, s, token, "PUT", "/r/cas-repo/adopted", "", []byte("abandoned fill published after preview")); w.Code != 201 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	stop = repairWorker(t, s, d)
+	waitRepair(t, s, i, job.Job, func(j store.Job) bool { return j.State == "succeeded" })
+	stop()
+
+	for digest, present := range map[string]bool{removed: false, fenced: false, replaced: true, adopted: true, kept: true, recent: true, corrupt: true} {
+		f, e := s.Blobs.Open(i.Tenant, digest)
+		if e == nil {
+			f.Close()
+		}
+		if (e == nil) != present {
+			t.Fatal("reclamation changed the wrong object", digest, present, e)
+		}
+	}
+	for _, check := range []struct {
+		url  string
+		body []byte
+	}{{"/r/cas-repo/kept", published}, {"/r/cas-repo/adopted", []byte("abandoned fill published after preview")}} {
+		if w := repairBytes(t, s, token, "GET", check.url, "", nil); w.Code != 200 || !bytes.Equal(w.Body.Bytes(), check.body) {
+			t.Fatal("referenced bytes were not served after reclamation", check.url, w.Code)
+		}
+	}
+	staged, e := os.ReadDir(filepath.Join(filepath.Dir(filepath.Dir(filepath.Dir(path(kept)))), "staged"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	for _, entry := range staged {
+		if strings.HasPrefix(entry.Name(), "reclaim-") {
+			t.Fatal("quarantine name remains after reclamation", entry.Name())
+		}
+	}
+
+	view := api("GET", "/api/v1/jobs/"+job.Job, nil, "")
+	if view.Code != 200 || strings.Contains(view.Body.String(), i.CredentialHash) || strings.Contains(view.Body.String(), "requester") {
+		t.Fatal("job view exposed the private requester fence", view.Code, view.Body.String())
+	}
+	var detail struct {
+		Target struct {
+			Outcomes []struct {
+				Digest string `json:"digest"`
+				Result string `json:"result"`
+			} `json:"outcomes"`
+		} `json:"target"`
+	}
+	if e = json.Unmarshal(view.Body.Bytes(), &detail); e != nil {
+		t.Fatal(e)
+	}
+	results := map[string]string{}
+	for _, outcome := range detail.Target.Outcomes {
+		results[outcome.Digest] = outcome.Result
+	}
+	if results[removed] != "removed" || results[fenced] != "removed" || results[replaced] != "changed" || results[adopted] != "referenced" || len(results) != 4 {
+		t.Fatal("recorded outcomes differ", results)
+	}
+	var tombstones []string
+	if e = owner.QueryRow(ctx, `SELECT COALESCE(array_agg(payload::jsonb->'data'->>'digest' ORDER BY 1),'{}') FROM cratectl.events WHERE tenant=$1 AND payload::jsonb->>'kind'='storage.cas.reclaimed'`, i.Tenant).Scan(&tombstones); e != nil || len(tombstones) != 2 || !slices.Contains(tombstones, removed) || !slices.Contains(tombstones, fenced) {
+		t.Fatal("journal tombstones differ", tombstones, e)
+	}
+
+	// The early transaction can no longer name the removed bytes.
+	_, e = early.Exec(ctx, `INSERT INTO cratectl.tags(tenant,repository,image,tag,digest) VALUES($1,'cas-repo','image','late',$2)`, i.Tenant, "sha256:"+fenced)
+	var pg *pgconn.PgError
+	if !errors.As(e, &pg) || pg.Code != "40001" || !store.CASReferenceFenced(e) {
+		t.Fatal("a transaction older than the reclamation recorded a reference to removed bytes", e)
+	}
+	early.Rollback(ctx)
+	// A transaction that begins afterwards is not fenced: a new Put stores the
+	// bytes again before such a reference can be served.
+	late, e := owner.Begin(ctx)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if _, e = late.Exec(ctx, `SELECT set_config('cratectl.tenant',$1,true)`, i.Tenant); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = late.Exec(ctx, `INSERT INTO cratectl.tags(tenant,repository,image,tag,digest) VALUES($1,'cas-repo','image','late',$2)`, i.Tenant, fenced); e != nil {
+		t.Fatal("a later transaction was fenced", e)
+	}
+	if e = late.Rollback(ctx); e != nil {
+		t.Fatal(e)
+	}
+	strict, e := owner.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead})
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer strict.Rollback(ctx)
+	if _, e = strict.Exec(ctx, `SELECT set_config('cratectl.tenant',$1,true)`, i.Tenant); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = strict.Exec(ctx, `INSERT INTO cratectl.tags(tenant,repository,image,tag,digest) VALUES($1,'cas-repo','image','strict',$2)`, i.Tenant, kept); !errors.As(e, &pg) || pg.Code != "0A000" {
+		t.Fatal("a repeatable read writer bypassed the reference fence", e)
+	}
+}
+
+// Every live column that can name stored bytes is fenced. Columns that only
+// hold digests of other things are listed here with the reason.
+func TestCASReferenceFenceCoversEveryDigestColumn(t *testing.T) {
+	_, d, _, _ := schemaServer(t)
+	ctx := context.Background()
+	owner, e := pgx.Connect(ctx, d.OwnerDSN)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer owner.Close(ctx)
+	notBytes := map[string]string{
+		"cas_reclamations.digest":                     "the fence record itself",
+		"content_decisions.digest":                    "a policy decision outlives its bytes",
+		"event_projections.digest":                    "journal history",
+		"integrity_observations.digest":               "inspection history",
+		"inventory_entries.digest":                    "inventory history",
+		"sweep_items.digest":                          "captured inspection sets; reclamation refuses to run beside a sweep",
+		"integrity_schedules.cursor_digest":           "a scheduler cursor",
+		"go_checksum_checkpoint_revisions.key_digest": "a key fingerprint",
+		"go_checksum_checkpoints.key_digest":          "a key fingerprint",
+		"go_module_checksum_receipts.key_digest":      "a key fingerprint",
+		"go_checksum_failures.key_digest":             "a key fingerprint",
+		"go_checksum_forks.key_digest":                "a key fingerprint",
+		"go_checksum_legacy_reviews.key_digest":       "a key fingerprint",
+		"go_checksum_legacy_incidents.key_digest":     "a key fingerprint",
+	}
+	fenced := store.CASReferenceColumns()
+	rows, e := owner.Query(ctx, `SELECT table_name,column_name FROM information_schema.columns WHERE table_schema='cratectl' AND (column_name LIKE '%digest%' OR column_name LIKE '%sha256%') ORDER BY 1,2`)
+	if e != nil {
+		t.Fatal(e)
+	}
+	type column struct{ table, name string }
+	columns := []column{}
+	for rows.Next() {
+		var c column
+		if e = rows.Scan(&c.table, &c.name); e != nil {
+			t.Fatal(e)
+		}
+		columns = append(columns, c)
+	}
+	if rows.Err() != nil || len(columns) < 20 {
+		t.Fatal("schema enumeration failed", len(columns), rows.Err())
+	}
+	for _, c := range columns {
+		table, column := c.table, c.name
+		if _, ok := notBytes[table+"."+column]; ok {
+			continue
+		}
+		if !slices.Contains(fenced[table], column) {
+			t.Error("digest column is neither fenced nor explained", table+"."+column)
+		}
+		var trigger bool
+		if e := owner.QueryRow(context.Background(), `SELECT EXISTS(SELECT 1 FROM pg_trigger WHERE tgrelid=('cratectl.'||$1)::regclass AND tgname='cas_reference_fence' AND tgenabled='O')`, table).Scan(&trigger); e != nil || !trigger {
+			t.Error("fenced table has no enabled trigger", table, e)
+		}
+	}
+}

@@ -241,7 +241,7 @@ func ParseJobID(id string) (int64, string, error) {
 	}
 	if task != "event" {
 		prefix, digest, found := strings.Cut(task, "-")
-		if !found || (prefix != "integrity" && prefix != "reconcile" && prefix != "sweep" && prefix != "inventory" && prefix != "repair" && prefix != "retention" && prefix != "hold" && prefix != "reclaim") || len(digest) != 64 {
+		if !found || (prefix != "integrity" && prefix != "reconcile" && prefix != "sweep" && prefix != "inventory" && prefix != "repair" && prefix != "retention" && prefix != "hold" && prefix != "reclaim" && prefix != "casreclaim") || len(digest) != 64 {
 			return 0, "", ErrConflict
 		}
 		if _, e = hex.DecodeString(digest); e != nil {
@@ -278,6 +278,10 @@ func scanJob(row pgx.Row, j *Job) error {
 		if j.Queue == "integrity" && j.Kind == "storage.staging_reclaim" {
 			j.Handler = "storage.staging_reclaim"
 			j.Target, e = publicStagingReclaimPayload(j.Target)
+		}
+		if j.Queue == "integrity" && j.Kind == "storage.cas_reclaim" {
+			j.Handler = "storage.cas_reclaim"
+			j.Target, e = publicCASReclaimPayload(j.Target)
 		}
 		if j.Queue == "integrity" && j.Kind == "storage.repair" {
 			j.Handler = "storage.repair"

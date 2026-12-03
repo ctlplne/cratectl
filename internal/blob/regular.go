@@ -130,21 +130,27 @@ func (s *Local) openRegularFile(tenant string, parts ...string) (*os.File, error
 	if name == "" || name == "." || name == ".." || strings.ContainsAny(name, "/\\\x00") {
 		return nil, ErrUnsupported
 	}
-	before, e := root.Lstat(name)
-	if e != nil {
-		return nil, e
-	}
-	if !before.Mode().IsRegular() {
-		return nil, ErrUnsupported
-	}
-	f, e := root.OpenFile(name, os.O_RDONLY|regularReadFlags(), 0)
-	if e != nil {
-		return nil, e
-	}
-	after, e := f.Stat()
-	if e != nil || !after.Mode().IsRegular() || !os.SameFile(before, after) {
+	// A duplicate Put atomically replaces a CAS object with an identical
+	// verified inode (ADR 0077), so a regular-to-regular swap is retried.
+	for attempt := 0; ; attempt++ {
+		before, e := root.Lstat(name)
+		if e != nil {
+			return nil, e
+		}
+		if !before.Mode().IsRegular() {
+			return nil, ErrUnsupported
+		}
+		f, e := root.OpenFile(name, os.O_RDONLY|regularReadFlags(), 0)
+		if e != nil {
+			return nil, e
+		}
+		after, e := f.Stat()
+		if e == nil && after.Mode().IsRegular() && os.SameFile(before, after) {
+			return f, nil
+		}
 		f.Close()
-		return nil, ErrStorageChanged
+		if e != nil || !after.Mode().IsRegular() || attempt == 3 {
+			return nil, ErrStorageChanged
+		}
 	}
-	return f, nil
 }

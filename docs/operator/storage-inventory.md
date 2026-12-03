@@ -139,8 +139,57 @@ to a writer that is still running, that writer fails and publishes nothing,
 because no reference can point at a staging path. Reclamation does not cover
 S3, cross-host roots or native Windows identities yet.
 
+## Reclaim unreferenced stored objects
+
+An object under `sha256/` stays after the last reference to it disappears. This
+happens when a fill dies after storing bytes but before recording a reference,
+or when a mutable reference moves to new bytes. Remove such objects only
+through this endpoint, never by hand ([ADR 0077](../adr/0077-unreferenced-cas-reclamation.md)).
+
+1. Run an inventory to completion against the current storage root. No other
+   inventory, integrity inspection or CAS reclamation may be pending; otherwise
+   preview and admission return `409 cas_reclamation_busy`.
+2. Preview with a tenant administrator credential:
+
+   ```sh
+   printf '%s' '{"inventory":"JOB_ID","reason":"crashed fill leftovers","dry_run":true}' > /private/path/cas-reclaim.json
+   bin/cratectl --token-file /private/path/admin.token --method POST \
+     --path /api/v1/maintenance/cas-reclamations --body-file /private/path/cas-reclaim.json
+   ```
+
+   An object is eligible only when all of these hold:
+   - the inventory saw it as a regular file at its expected digest path, and
+     its latest hash check was `verified`
+   - it is older than 24 hours 5 minutes
+   - no artifact, lifecycle record, tag, upload part, export, hold or Go
+     checksum record names its digest
+
+   Objects with integrity findings are never eligible; inspect them with
+   [exact-byte repair](byte-repair.md) instead. The preview lists at most 200
+   objects and counts the rest by reason. `safe_to_delete` stays false.
+3. Apply with an `Idempotency-Key` and the exact `preview_digest`.
+
+For each object the integrity worker:
+
+1. takes the tenant reference fence exclusively, then rechecks the requester
+   and every reference column
+2. records the reclamation and the job's removal intent in one transaction
+3. renames the object to a `staged/reclaim-…` quarantine name and unlinks it
+   only if the inode still equals the inventory observation. Otherwise it
+   restores the name.
+
+Every store of existing bytes replaces the object with a fresh inode, so bytes
+stored again after the inventory are reported `changed` and kept. Results are
+`removed`, `changed`, `referenced` or `absent_after_intent`. Removed objects
+are journalled as `storage.cas.reclaimed` events.
+
+A request that records a reference in a transaction that began before the
+reclamation was recorded fails with `503 stored_object_reclaimed`. Retry the
+whole request; an upload stores the bytes again. Reclamation covers the local
+filesystem store only.
+
 Use [exact-byte repair](byte-repair.md) to recover retained missing/corrupt
 references from an independently retained matching copy. Original inventory and
 integrity observations remain immutable. Scheduling/sampling, metadata/provider/
-platform repair, full holds/retention/GC, S3, consistent backup/restore, complete
+platform repair, retention-driven deletion, S3, consistent backup/restore, complete
 operator console and platform/scale qualification remain required.

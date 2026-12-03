@@ -10,8 +10,8 @@ import json
 import re
 from pathlib import Path
 
-CURRENT_SCHEMA = 19
-CURRENT_TENANT_TABLES = 59
+CURRENT_SCHEMA = 20
+CURRENT_TENANT_TABLES = 60
 
 
 def dotnet_sdk_pin(root=None):
