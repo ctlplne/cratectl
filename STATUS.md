@@ -400,6 +400,18 @@ console suite passed 169 checks. Provider registries, Terraform itself, Linux,
 proxy, group and replication remain.
 [Terraform module checkpoint](evidence/2026-12-04/terraform-modules-832b056-stock-opentofu-local.json)
 
+`d4962d3` repairs DEFECT.0203, found in main CI at `eca758f`. On Linux ARM64,
+one event job was in flight at two consecutive graceful worker stops. Each
+stop left its lease to expire and each reclaim spent an attempt, so the job
+failed unrun. A stopping worker now releases the attempt at once without
+charging it; hard process death still counts. Store and in-process worker
+regression tests each failed without the release or the budget refund. The
+native durable jobs conformance then passed 71 assertions three times in a row
+locally. The same CI run's amd64 failure, and 63ee8dc's, was Maven Central
+answering HTTP 429. The main integration job now installs the pinned OpenTofu
+and Terraform clients. Linux replay of both remains.
+[Failure analysis](evidence/2026-12-04/github-eca758f-durable-jobs-abandoned-attempts.json)
+
 Main CI run 47158836145 at `309b9cf` passed all ten jobs. This includes the
 real PostgreSQL and stock-client jobs on Linux amd64 (job 144474225495) and
 arm64 (job 144474225759), and source and unit on macOS ARM64. It is the first

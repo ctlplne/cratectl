@@ -2064,8 +2064,8 @@
       "summary": "A gracefully stopped worker left its unfinished attempt leased and spent its attempt budget",
       "state": "Main CI at eca758f failed the arm64 native durable jobs step: one event job was in flight at two consecutive graceful worker stops. Each stop left the lease to expire, each reclaim counted as an attempt, and with two attempts per cycle the job was marked failed with attempts_exhausted without having run. A stopped attempt also kept the queue's running slot until its lease expired.",
       "first_failure": "evidence/2026-12-04/github-eca758f-durable-jobs-abandoned-attempts.json",
-      "replay": null,
-      "repair": "On graceful stop the worker releases the unfinished attempt: its fence is revoked, the job returns to retry with worker_stopped, is immediately claimable by a newer generation and the stop does not spend the cycle's budget; a pending cancellation is acknowledged instead. Hard process death still leaves the lease to expire and counts. Store and in-process worker regression tests each failed when the release or the budget refund was removed.",
+      "replay": "evidence/2026-10-28/jobs-eb96fdc797.json",
+      "repair": "On graceful stop the worker releases the unfinished attempt: its fence is revoked, the job returns to retry with worker_stopped, is immediately claimable by a newer generation and the stop does not spend the cycle's budget; a pending cancellation is acknowledged instead. Hard process death still leaves the lease to expire and counts. Store and in-process worker regression tests each failed when the release or the budget refund was removed. Repaired at d4962d3; the native durable jobs conformance passed all 71 assertions three times in a row on the clean build (jobs-eb96fdc797, jobs-f0bd4ab089, jobs-f06e4a798c) with owned PostgreSQL 16.15 on macOS ARM64.",
       "limits": "Local macOS ARM64 regression tests with real PostgreSQL; the native durable jobs step must pass again on Linux CI."
     }
   ]
