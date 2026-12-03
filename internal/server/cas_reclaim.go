@@ -58,7 +58,12 @@ func (s *Server) casReclaimManagement(w http.ResponseWriter, r *http.Request, i 
 		respondErr(w, e)
 		return
 	}
-	result, e := s.DB.StartCASReclaim(r.Context(), i, key, fp, root, input)
+	checkpoints, e := s.Blobs.JournalCheckpoints(i.Tenant, root)
+	if e != nil {
+		respondErr(w, e)
+		return
+	}
+	result, e := s.DB.StartCASReclaim(r.Context(), i, key, fp, root, checkpoints, input)
 	if e != nil {
 		respondErr(w, e)
 		return

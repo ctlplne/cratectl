@@ -10,7 +10,7 @@ type Plan={inventory:string;storage_identity:string;minimum_age_seconds:number;e
 export type StagingOutcome={area?:string;name?:string;digest?:string;size:number;inventory_ordinal:number;result:string};
 const path='/api/v1/maintenance/staging-reclamations';
 const reasons:Record<string,string>={recent:'Modified within the minimum age',repair_reference:'Named by a repair operation',not_regular_file:'Not a regular file',unexpected_name:'Not a generated staging or upload name',upload_session_active:'Needed by an unfinished legacy upload session',batch_limit:'Beyond this batch'};
-const results:Record<string,string>={removed:'Removed',changed:'Changed since inventory; retained',referenced:'Referenced again; retained',absent:'Already absent',absent_after_intent:'Absent after recorded removal intent',upload_session_active:'Needed by an upload session; retained',repair_reference:'Named by a repair operation; retained'};
+const results:Record<string,string>={removed:'Removed',changed:'Changed since inventory; retained',referenced:'Referenced again; retained',absent:'Already absent',absent_after_intent:'Absent after recorded removal intent',upload_session_active:'Needed by an upload session; retained',repair_reference:'Named by a repair operation; retained',metadata_restored:'Stored when a metadata restore may have lost its references; retained',after_journal_checkpoint:'Stored after the newest journal checkpoint; retained'};
 const shown=(e:{area?:string;name?:string})=>(e.area==='uploads'?'uploads/':'')+(e.name??'');
 
 function observed(ns:number){return Number.isSafeInteger(ns)?new Date(Math.floor(ns/1e6)).toLocaleString():'Outside console precision'}

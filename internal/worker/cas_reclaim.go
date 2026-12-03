@@ -21,7 +21,16 @@ func executeCASReclaim(parent context.Context, db *store.Store, objects *blob.Lo
 	var e error
 	for {
 		var step store.CASReclaimStep
-		step, e = db.NextCASReclaim(ctx, i, j)
+		// Read the storage journal checkpoints afresh for every entry.
+		var root string
+		var checkpoints blob.JournalCheckpoints
+		if root, e = objects.InventoryRoot(i.Tenant); e == nil {
+			checkpoints, e = objects.JournalCheckpoints(i.Tenant, root)
+		}
+		if e != nil {
+			break
+		}
+		step, e = db.NextCASReclaim(ctx, i, j, root, checkpoints)
 		if e != nil || step.Done {
 			break
 		}

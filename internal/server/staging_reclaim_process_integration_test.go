@@ -19,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	"ctlplne.dev/cratectl/internal/blob"
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
 	"ctlplne.dev/cratectl/internal/testdb"
@@ -37,6 +38,7 @@ type reclaimProcesses struct {
 	admin, adminFile string
 	identities       string
 	environment      []string
+	workers          int
 }
 
 const reclaimPublicURL = "http://127.0.0.1:38443"
@@ -129,7 +131,11 @@ func (f *reclaimProcesses) serve(label string) *exec.Cmd {
 }
 
 func (f *reclaimProcesses) worker() *exec.Cmd {
-	return f.process("cratectld-worker", "worker", "--identities", f.identities, "--objects", f.objects, "--name", "reclaim-process-worker",
+	label := "cratectld-worker"
+	if f.workers++; f.workers > 1 {
+		label += "-" + strconv.Itoa(f.workers)
+	}
+	return f.process(label, "worker", "--identities", f.identities, "--objects", f.objects, "--name", "reclaim-process-worker",
 		"--lease", "2s", "--poll", "50ms", "--job-timeout", "30s")
 }
 
@@ -467,5 +473,252 @@ func TestCASReclamationThroughCLIAndSeparateDaemonProcesses(t *testing.T) {
 	}
 	if code, raw = f.hosted(http.MethodGet, release, nil); code != 200 || !bytes.Equal(raw, replaced) {
 		t.Fatal("republished bytes do not download", code)
+	}
+}
+
+// eventsSettled waits until the worker has projected every journal event.
+func (f *reclaimProcesses) eventsSettled(tenant string) {
+	t := f.t
+	t.Helper()
+	ctx := context.Background()
+	owner, err := pgx.Connect(ctx, f.database.OwnerDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer owner.Close(ctx)
+	for deadline := time.Now().Add(30 * time.Second); time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
+		tx, err := owner.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var open int
+		if _, err = tx.Exec(ctx, `SELECT set_config('cratectl.tenant',$1,true)`, tenant); err == nil {
+			err = tx.QueryRow(ctx, `SELECT count(*) FROM cratectl.jobs WHERE queue='events' AND state NOT IN ('succeeded','failed','cancelled')`).Scan(&open)
+		}
+		_ = tx.Rollback(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if open == 0 {
+			return
+		}
+	}
+	t.Fatal("journal events were not projected by the worker process")
+}
+
+// stop kills a daemon or worker process and waits for it.
+func stopProcess(t *testing.T, cmd *exec.Cmd) {
+	t.Helper()
+	if err := cmd.Process.Kill(); err != nil {
+		t.Fatal(err)
+	}
+	_ = cmd.Wait()
+}
+
+// A metadata database restored from an older backup lacks references made
+// after the backup. Bytes stored after the backup must not become reclaimable
+// (ADR 0079); an orphan older than the backup still is.
+func TestCASReclamationAfterMetadataRestoreKeepsNewerObjects(t *testing.T) {
+	const tenant = "cas-restore-process"
+	f := newReclaimProcesses(t, tenant)
+	ctx := context.Background()
+	daemon, worker := f.serve("cratectld-before-backup"), f.worker()
+	if code, raw := f.request("POST", "/api/v1/repositories", "cli-restore-repository", store.Repository{Name: "files", Format: "generic", Mode: "hosted"}); code != 0 {
+		t.Fatal("CLI repository creation", string(raw))
+	}
+	digest := func(b []byte) string { return crypt.Digest(b) }
+	path := func(d string) string { return filepath.Join(f.objects, tenant, "sha256", d[:2], d) }
+	publish := func(name string, body []byte) {
+		t.Helper()
+		if code, raw := f.hosted(http.MethodPut, "/r/files/"+name, body); code/100 != 2 {
+			t.Fatal("publish", name, code, string(raw))
+		}
+	}
+	// An orphan a crashed fill left before the backup.
+	orphan := []byte("orphan stored before the backup")
+	if err := os.MkdirAll(filepath.Dir(path(digest(orphan))), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path(digest(orphan)), orphan, 0600); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(20 * time.Millisecond)
+	before := []byte("published before the backup")
+	publish("before.bin", before)
+	f.eventsSettled(tenant)
+	f.checkpointed(tenant)
+	stopProcess(t, daemon)
+	stopProcess(t, worker)
+
+	backup := f.database.Snapshot(t)
+
+	worker = f.worker()
+	daemon = f.serve("cratectld-after-backup")
+	time.Sleep(20 * time.Millisecond)
+	after := []byte("published after the backup and lost by the restore")
+	publish("after.bin", after)
+	f.eventsSettled(tenant)
+	f.checkpointed(tenant)
+	stopProcess(t, daemon)
+	stopProcess(t, worker)
+
+	// Restore: every process now uses the backup database.
+	f.database = backup
+	f.environment = []string{"PATH=/usr/bin:/bin", "HOME=" + f.private, "CRATECTL_DSN=" + backup.RuntimeDSN}
+	// The age rule needs 24 hours 5 minutes. Shift every storage timestamp by
+	// the same amount, so their order is unchanged.
+	shift := -48 * time.Hour
+	if err := filepath.WalkDir(filepath.Join(f.objects, tenant, "sha256"), func(p string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		at := info.ModTime().Add(shift)
+		return os.Chtimes(p, at, at)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// The orphan predates the backup by more than a transfer window.
+	old := time.Now().Add(2 * shift)
+	if err := os.Chtimes(path(digest(orphan)), old, old); err != nil {
+		t.Fatal(err)
+	}
+	shiftJournalCheckpoints(t, filepath.Join(f.objects, tenant, "journal-checkpoints"), shift)
+
+	f.serve("cratectld-restored")
+	f.worker()
+	inventory := f.inventory("cli-restore-inventory")
+	code, raw := f.request("POST", "/api/v1/maintenance/cas-reclamations", "", map[string]any{"inventory": inventory, "reason": "reclaim after restore", "dry_run": true})
+	var preview struct {
+		Entries []struct {
+			Digest string `json:"digest"`
+		} `json:"entries"`
+		Excluded map[string]int64 `json:"excluded"`
+		Digest   string           `json:"preview_digest"`
+	}
+	if code != 0 || json.Unmarshal(raw, &preview) != nil {
+		t.Fatal("CLI preview", string(raw))
+	}
+	got := []string{}
+	for _, e := range preview.Entries {
+		got = append(got, e.Digest)
+	}
+	if strings.Contains(strings.Join(got, ","), digest(after)) {
+		t.Fatal("bytes referenced only by metadata lost in the restore became reclaimable", string(raw))
+	}
+	// Both published objects were stored inside the restored interval.
+	if len(got) != 1 || got[0] != digest(orphan) || preview.Excluded["metadata_restored"] != 2 {
+		t.Fatal("restored preview", string(raw))
+	}
+	// The worker records the divergence permanently in storage.
+	var record blob.JournalCheckpoints
+	for deadline := time.Now().Add(30 * time.Second); len(record.Divergences) == 0; time.Sleep(100 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("divergence was not recorded", record)
+		}
+		if raw, err := os.ReadFile(filepath.Join(f.objects, tenant, "journal-checkpoints")); err == nil {
+			_ = json.Unmarshal(raw, &record)
+		}
+	}
+	code, admitted := f.request("POST", "/api/v1/maintenance/cas-reclamations", "cli-restore-apply", map[string]any{"inventory": inventory, "reason": "reclaim after restore", "dry_run": false, "preview_digest": preview.Digest})
+	if code != 0 {
+		t.Fatal("CLI apply", string(admitted))
+	}
+	final := f.wait(f.job(admitted))
+	if !strings.Contains(string(final), `"result":"removed"`) {
+		t.Fatal("unexpected reclamation job view", string(final))
+	}
+	if _, err := os.Lstat(path(digest(orphan))); !os.IsNotExist(err) {
+		t.Fatal("orphan older than the backup was not reclaimed", err)
+	}
+	for _, kept := range [][]byte{before, after} {
+		if _, err := os.Lstat(path(digest(kept))); err != nil {
+			t.Fatal("bytes stored within the restored interval are missing", err)
+		}
+	}
+	if code, body := f.hosted(http.MethodGet, "/r/files/before.bin", nil); code != 200 || !bytes.Equal(body, before) {
+		t.Fatal("restored reference does not download", code)
+	}
+	_ = ctx
+}
+
+// checkpointed waits until the worker has recorded a storage journal
+// checkpoint at the tenant's newest event (ADR 0079).
+func (f *reclaimProcesses) checkpointed(tenant string) {
+	t := f.t
+	t.Helper()
+	ctx := context.Background()
+	owner, err := pgx.Connect(ctx, f.database.OwnerDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer owner.Close(ctx)
+	var newest int64
+	tx, err := owner.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = tx.Exec(ctx, `SELECT set_config('cratectl.tenant',$1,true)`, tenant); err == nil {
+		err = tx.QueryRow(ctx, `SELECT COALESCE(max(sequence),0) FROM cratectl.events`).Scan(&newest)
+	}
+	_ = tx.Rollback(ctx)
+	if err != nil || newest == 0 {
+		t.Fatal("newest journal event", newest, err)
+	}
+	for deadline := time.Now().Add(30 * time.Second); time.Now().Before(deadline); time.Sleep(100 * time.Millisecond) {
+		var record blob.JournalCheckpoints
+		if raw, err := os.ReadFile(filepath.Join(f.objects, tenant, blob.JournalCheckpointFile)); err == nil && json.Unmarshal(raw, &record) == nil {
+			if n := len(record.Checkpoints); n > 0 && record.Checkpoints[n-1].Sequence >= newest {
+				return
+			}
+		}
+	}
+	t.Fatal("the worker did not checkpoint the journal in storage")
+}
+
+// shiftJournalCheckpoints moves every recorded time in the storage journal
+// checkpoint file, if there is one, by the same shift as the objects.
+func shiftJournalCheckpoints(t *testing.T, path string, shift time.Duration) {
+	t.Helper()
+	raw, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		return
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	var value any
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	if err = decoder.Decode(&value); err != nil {
+		t.Fatal(err)
+	}
+	var walk func(any)
+	walk = func(v any) {
+		switch v := v.(type) {
+		case map[string]any:
+			for k, x := range v {
+				if n, ok := x.(json.Number); ok && strings.HasSuffix(k, "_ns") {
+					ns, err := n.Int64()
+					if err != nil {
+						t.Fatal(err)
+					}
+					v[k] = ns + int64(shift)
+				} else {
+					walk(x)
+				}
+			}
+		case []any:
+			for _, x := range v {
+				walk(x)
+			}
+		}
+	}
+	walk(value)
+	if raw, err = json.Marshal(value); err != nil || os.WriteFile(path, raw, 0600) != nil {
+		t.Fatal("shift journal checkpoints", err)
 	}
 }

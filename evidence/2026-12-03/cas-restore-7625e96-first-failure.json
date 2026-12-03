@@ -1,0 +1,14 @@
+{
+  "candidate": "7625e96 plus the uncommitted restore test (internal/server/staging_reclaim_process_integration_test.go, internal/testdb/database.go)",
+  "observed_on": "2026-12-03",
+  "host": "Darwin arm64",
+  "failure": "After the metadata database was restored from a real PostgreSQL clone taken before a publish, the stock cratectl CLI CAS preview listed the published-after-backup bytes as eligible for removal.",
+  "test": "TestCASReclamationAfterMetadataRestoreKeepsNewerObjects",
+  "assertion": "bytes referenced only by metadata lost in the restore became reclaimable",
+  "raw_log": ".private/cratectl-conda-group-proxy-pg-84zx9u8x/integration.log",
+  "raw_sha256": "4e47388e688570be7b4dfe8d97b8acb35ab45641997107a8385db74db42aff97",
+  "limits": [
+    "Storage timestamps were shifted by 48 hours uniformly to satisfy the age rule.",
+    "Local macOS ARM64 only."
+  ]
+}

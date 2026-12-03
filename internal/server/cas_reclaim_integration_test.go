@@ -429,7 +429,15 @@ func TestCASReclamationRecordsRemovalIntentAcrossLostWorker(t *testing.T) {
 	if e != nil || claimed.ID() != job.Job {
 		t.Fatal("reclamation was not claimed", claimed.ID(), e)
 	}
-	step, e := s.DB.NextCASReclaim(ctx, wi, claimed)
+	root, e := s.Blobs.InventoryRoot(i.Tenant)
+	if e != nil {
+		t.Fatal(e)
+	}
+	checkpoints, e := s.Blobs.JournalCheckpoints(i.Tenant, root)
+	if e != nil {
+		t.Fatal(e)
+	}
+	step, e := s.DB.NextCASReclaim(ctx, wi, claimed, root, checkpoints)
 	if e != nil || step.Done || step.Entry.Digest != o.Digest {
 		t.Fatal(step, e)
 	}
@@ -468,5 +476,118 @@ func TestCASReclamationRecordsRemovalIntentAcrossLostWorker(t *testing.T) {
 	}
 	if _, e = early.Exec(ctx, `INSERT INTO cratectl.tags(tenant,repository,image,tag,digest) VALUES($1,'cas-intent','image','late',$2)`, i.Tenant, o.Digest); !errors.As(e, &pg) || pg.Code != "40001" {
 		t.Fatal("a transaction older than the lost worker's intent referenced removed bytes", e)
+	}
+}
+
+// A journal that stops matching the storage checkpoints after admission, as
+// after a metadata restore, makes the worker retain every admitted object the
+// lost metadata might name, and the divergence is recorded for every later
+// preview (ADR 0079).
+func TestCASReclamationRetainsObjectsWhenJournalDivergesAfterAdmission(t *testing.T) {
+	s, d, token, i := schemaServer(t)
+	api := lifecycleHTTP(t, s, token)
+	ctx := context.Background()
+	owner, e := pgx.Connect(ctx, d.OwnerDSN)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer owner.Close(ctx)
+	if w := api("POST", "/api/v1/repositories", map[string]string{"name": "cas-diverge", "format": "generic"}, "create-cas-diverge"); w.Code != 201 {
+		t.Fatal(w.Body.String())
+	}
+	if w := repairBytes(t, s, token, "PUT", "/r/cas-diverge/file", "", []byte("cas divergence published")); w.Code != 201 {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	o, e := s.Blobs.Put(ctx, i.Tenant, strings.NewReader("cas divergence orphan"), "", -1)
+	if e != nil {
+		t.Fatal(e)
+	}
+	f, e := s.Blobs.Open(i.Tenant, o.Digest)
+	if e != nil {
+		t.Fatal(e)
+	}
+	object := f.Name()
+	f.Close()
+	old := time.Now().Add(-48 * time.Hour)
+	if e = os.Chtimes(object, old, old); e != nil {
+		t.Fatal(e)
+	}
+	w := api("POST", "/api/v1/maintenance/storage-inventories", map[string]int{"page_size": 100}, "cas-diverge-inventory")
+	var admitted struct {
+		Job string `json:"job"`
+	}
+	if w.Code != 202 || json.Unmarshal(w.Body.Bytes(), &admitted) != nil {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	stop := repairWorker(t, s, d)
+	waitRepair(t, s, i, admitted.Job, func(j store.Job) bool { return j.State == "succeeded" })
+	stop()
+	request := map[string]any{"inventory": admitted.Job, "reason": "divergence after admission", "dry_run": true}
+	w = api("POST", "/api/v1/maintenance/cas-reclamations", request, "")
+	var plan casPreview
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &plan) != nil || len(plan.Entries) != 1 || plan.Entries[0].Digest != o.Digest {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	request["dry_run"] = false
+	request["preview_digest"] = plan.Digest
+	w = api("POST", "/api/v1/maintenance/cas-reclamations", request, "cas-diverge-apply")
+	var job struct {
+		Job string `json:"job"`
+	}
+	if w.Code != 202 || json.Unmarshal(w.Body.Bytes(), &job) != nil {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	// The journal no longer holds the checkpointed event: every checkpoint now
+	// names a hash this database never chained.
+	root, e := s.Blobs.InventoryRoot(i.Tenant)
+	if e != nil {
+		t.Fatal(e)
+	}
+	checkpoints, e := s.Blobs.JournalCheckpoints(i.Tenant, root)
+	if e != nil || len(checkpoints.Checkpoints) == 0 {
+		t.Fatal("the worker recorded no journal checkpoint", checkpoints, e)
+	}
+	for n := range checkpoints.Checkpoints {
+		checkpoints.Checkpoints[n].Hash = strings.Repeat("0", 64)
+	}
+	if e = s.Blobs.WriteJournalCheckpoints(i.Tenant, root, checkpoints); e != nil {
+		t.Fatal(e)
+	}
+	stop = repairWorker(t, s, d)
+	defer stop()
+	waitRepair(t, s, i, job.Job, func(j store.Job) bool { return j.State == "succeeded" })
+	var outcome string
+	var tombstones int
+	if e = owner.QueryRow(ctx, `SELECT payload->'outcomes'->0->>'result' FROM cratectl.jobs WHERE kind='storage.cas_reclaim'`).Scan(&outcome); e != nil {
+		t.Fatal(e)
+	}
+	if e = owner.QueryRow(ctx, `SELECT count(*) FROM cratectl.events WHERE tenant=$1 AND payload::jsonb->>'kind'='storage.cas.reclaimed'`, i.Tenant).Scan(&tombstones); e != nil {
+		t.Fatal(e)
+	}
+	if outcome != "metadata_restored" || tombstones != 0 {
+		t.Fatal("the worker did not retain the admitted object", outcome, tombstones)
+	}
+	if _, e = os.Lstat(object); e != nil {
+		t.Fatal("admitted object was removed after divergence", e)
+	}
+	// The worker records the divergence and restarts its checkpoints.
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		if checkpoints, e = s.Blobs.JournalCheckpoints(i.Tenant, root); e == nil && len(checkpoints.Divergences) == 1 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("divergence was not recorded", checkpoints, e)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if d := checkpoints.Divergences[0]; d.RestorePointNS != 0 || len(checkpoints.Checkpoints) != 1 || checkpoints.Checkpoints[0].Hash == strings.Repeat("0", 64) {
+		t.Fatal("divergence record", checkpoints)
+	}
+	request["dry_run"] = true
+	delete(request, "preview_digest")
+	w = api("POST", "/api/v1/maintenance/cas-reclamations", request, "")
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &plan) != nil || len(plan.Entries) != 0 || plan.Excluded["metadata_restored"] != 1 {
+		t.Fatal("a recorded divergence offered the object", w.Code, w.Body.String())
 	}
 }

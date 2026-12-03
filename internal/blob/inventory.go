@@ -185,7 +185,8 @@ func (s *Local) ListInventoryPage(ctx context.Context, tenant, rootID, area, buc
 		}
 		switch area {
 		case "root":
-			item.Expected = (name == "sha256" || name == "staged" || name == "uploads") && item.Type == "directory"
+			item.Expected = (name == "sha256" || name == "staged" || name == "uploads") && item.Type == "directory" ||
+				(name == JournalCheckpointFile || name == journalCheckpointNext) && item.Type == "file"
 		case "sha256":
 			item.Expected = bucketName.MatchString(name) && item.Type == "directory"
 		case "cas":

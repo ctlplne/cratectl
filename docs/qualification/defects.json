@@ -1810,11 +1810,11 @@
     },
     {
       "id": "DEFECT.0172",
-      "summary": "Cargo 1.100 places publish archives below the fixture’s expected target directory",
+      "summary": "Cargo 1.100 places publish archives below the fixture\u2019s expected target directory",
       "state": "Both stock publish commands succeeded in the original local run. Archive location stopped the fixture before policy and recovery checks. The corrected exact source passes all 11 Cargo checks.",
       "first_failure": "evidence/2026-11-18/cargo-e809cfb-native-fixture-failure.json",
       "replay": "evidence/2026-11-18/cargo-1b4d38e-native.json",
-      "repair": "Read the pinned client’s retained tmp-crate files and compare them independently with durable references and later consumer downloads."
+      "repair": "Read the pinned client\u2019s retained tmp-crate files and compare them independently with durable references and later consumer downloads."
     },
     {
       "id": "DEFECT.0173",
@@ -2034,6 +2034,14 @@
       "first_failure": "evidence/2026-11-21/conda-1ac183c-stock-plan-userinfo-first-failure.json",
       "replay": "evidence/2026-11-21/conda-826cb8c-ordered-group-native.json",
       "repair": "Remove user information before comparing the URI against the exact public snapshot locator."
+    },
+    {
+      "id": "DEFECT.0200",
+      "summary": "CAS reclamation offered bytes referenced only by metadata a database restore lost",
+      "state": "After the metadata database was restored from an older real PostgreSQL clone, the stock CLI CAS preview listed bytes published after the backup as unreferenced and eligible for removal.",
+      "first_failure": "evidence/2026-12-03/cas-restore-7625e96-first-failure.json",
+      "replay": "pending clean-commit qualification",
+      "repair": "Record hash-chained journal checkpoints in tenant storage and exclude objects that a restore may have lost references to at preview, admission and before each removal (ADR 0079)."
     }
   ]
 }

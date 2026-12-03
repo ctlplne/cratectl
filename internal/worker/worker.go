@@ -64,6 +64,9 @@ func Run(ctx context.Context, db *store.Store, objects *blob.Local, o Options) e
 		}
 	}
 	var all sync.WaitGroup
+	checkpoints := newJournalCheckpoints(o)
+	all.Add(1)
+	go func() { defer all.Done(); checkpoints.run(ctx, db, objects, o, emit) }()
 	all.Add(1)
 	go func() { defer all.Done(); runIntegritySchedules(ctx, db, o, emit) }()
 	all.Add(1)
@@ -108,6 +111,9 @@ func Run(ctx context.Context, db *store.Store, objects *blob.Local, o Options) e
 						claimed = true
 						emit(Notice{i.Tenant, queue, job.ID(), job.Generation, "running"})
 						state := execute(ctx, db, objects, o, i, job)
+						if queue == "events" {
+							checkpoints.nudge(i.Tenant)
+						}
 						emit(Notice{i.Tenant, queue, job.ID(), job.Generation, state})
 						break
 					}

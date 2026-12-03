@@ -172,6 +172,8 @@ through this endpoint, never by hand ([ADR 0077](../adr/0077-unreferenced-cas-re
    - it is older than 24 hours 5 minutes
    - no artifact, lifecycle record, tag, upload part, export, hold or Go
      checksum record names its digest
+   - the storage journal checkpoints prove that the database held every
+     reference that could name it ([ADR 0079](../adr/0079-cas-reclamation-metadata-restore-fence.md))
 
    Objects with integrity findings are never eligible; inspect them with
    [exact-byte repair](byte-repair.md) instead. The preview lists at most 200
@@ -189,8 +191,27 @@ For each object the integrity worker:
 
 Every store of existing bytes replaces the object with a fresh inode, so bytes
 stored again after the inventory are reported `changed` and kept. Results are
-`removed`, `changed`, `referenced` or `absent_after_intent`. Removed objects
+`removed`, `changed`, `referenced`, `metadata_restored`,
+`after_journal_checkpoint` or `absent_after_intent`. Removed objects
 are journalled as `storage.cas.reclaimed` events.
+
+### Metadata restores
+
+The worker records the tenant's newest journal event, with its chained hash and
+time, in `TENANT/journal-checkpoints` about a second after projecting an event
+and at least once a minute. Keep this file with the objects; do not edit it. If
+the metadata database is restored from an older backup, its journal no longer
+matches the later checkpoints. Reclamation then keeps every object stored from
+24 hours 5 minutes before the newest matching checkpoint until the divergence
+was detected, and reports them as `metadata_restored`. The worker records the
+divergence permanently, emits a `journal_diverged` notice and starts new
+checkpoints. Objects stored after the newest checkpoint are reported
+`after_journal_checkpoint` until a later checkpoint covers them. Each preview
+reports what the checkpoints prove as `journal_continuity`.
+
+References committed after the newest checkpoint and lost before the next are
+not detected: keep the worker running, and stop all daemons and workers before
+restoring the database.
 
 A request that records a reference in a transaction that began before the
 reclamation was recorded fails with `503 stored_object_reclaimed`. Retry the

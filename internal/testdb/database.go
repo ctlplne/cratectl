@@ -102,3 +102,55 @@ func New(t *testing.T) Database {
 	}
 	return Database{OwnerDSN: withDatabase(owner.ConnString()), RuntimeDSN: withDatabase(runtime.ConnString())}
 }
+
+// Snapshot copies an owned test database, as a physical backup taken at this
+// instant would. Every connection to the source must be closed first. The
+// copy is dropped when the test ends.
+func (d Database) Snapshot(t *testing.T) Database {
+	t.Helper()
+	cfg, e := pgx.ParseConfig(d.OwnerDSN)
+	if e != nil || !strings.HasPrefix(cfg.Database, "cratectl_init_") {
+		t.Fatal("snapshot requires an owned disposable database")
+	}
+	source := cfg.Database
+	token, e := crypt.Token()
+	if e != nil {
+		t.Fatal(e)
+	}
+	name := "cratectl_init_" + crypt.Digest([]byte(token))[:16]
+	admin := cfg.Copy()
+	admin.Database = "postgres"
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	c, e := pgx.ConnectConfig(ctx, admin)
+	if e != nil {
+		t.Fatal("connect owned fixture cluster for snapshot", e)
+	}
+	defer c.Close(ctx)
+	if _, e = c.Exec(ctx, "CREATE DATABASE "+pgx.Identifier{name}.Sanitize()+" TEMPLATE "+pgx.Identifier{source}.Sanitize()); e != nil {
+		t.Fatal("snapshot owned database", e)
+	}
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		c, e := pgx.ConnectConfig(ctx, admin)
+		if e != nil {
+			t.Error("connect for owned snapshot cleanup")
+			return
+		}
+		defer c.Close(ctx)
+		if _, e = c.Exec(ctx, "DROP DATABASE "+pgx.Identifier{name}.Sanitize()+" WITH (FORCE)"); e != nil {
+			t.Error(e)
+		}
+	})
+	swap := func(dsn string) string {
+		u, e := url.Parse(dsn)
+		if e == nil && (u.Scheme == "postgres" || u.Scheme == "postgresql") {
+			u.Path = "/" + name
+			u.RawPath = ""
+			return u.String()
+		}
+		return strings.Replace(dsn, "dbname="+source, "dbname="+name, 1)
+	}
+	return Database{OwnerDSN: swap(d.OwnerDSN), RuntimeDSN: swap(d.RuntimeDSN)}
+}

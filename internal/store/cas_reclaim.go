@@ -83,6 +83,7 @@ type CASReclaimPlan struct {
 	More              bool              `json:"more"`
 	Digest            string            `json:"preview_digest"`
 	SafeToDelete      bool              `json:"safe_to_delete"`
+	Journal           JournalContinuity `json:"journal_continuity"`
 }
 
 type CASReclaimOutcome struct {
@@ -173,7 +174,7 @@ func casReclaimBusy(ctx context.Context, tx pgx.Tx, except Job) error {
 	return nil
 }
 
-func casReclaimPreview(ctx context.Context, tx pgx.Tx, i Identity, input CASReclaimRequest, root string) (CASReclaimPlan, error) {
+func casReclaimPreview(ctx context.Context, tx pgx.Tx, i Identity, input CASReclaimRequest, root string, checkpoints blob.JournalCheckpoints) (CASReclaimPlan, error) {
 	plan := CASReclaimPlan{Inventory: input.Inventory, Root: root, MinimumAgeSeconds: int64(CASReclaimMinimumAge / time.Second), Entries: []CASReclaimEntry{}, Excluded: map[string]int64{}}
 	if i.Role != "admin" {
 		return plan, ErrDenied
@@ -200,6 +201,11 @@ func casReclaimPreview(ctx context.Context, tx pgx.Tx, i Identity, input CASRecl
 		return plan, e
 	}
 	cutoff := now.Add(-CASReclaimMinimumAge).UnixNano()
+	// Storage checkpoints prove which objects predate every reference the
+	// database may have lost to a restore (ADR 0079).
+	if plan.Journal, e = journalContinuity(ctx, tx, checkpoints); e != nil {
+		return plan, e
+	}
 	// The latest hash observation of each object must be a clean match.
 	rows, e := tx.Query(ctx, `SELECT e.ordinal,e.name_b64,e.entry_type,e.expected_layout,e.size,e.modified_ns,e.file_identity,e.digest,
  COALESCE((SELECT o.status FROM cratectl.inventory_observations o WHERE o.sequence=e.sequence AND o.task=e.task AND o.ordinal=e.ordinal ORDER BY o.pass DESC,o.generation DESC LIMIT 1),'')
@@ -232,6 +238,8 @@ func casReclaimPreview(ctx context.Context, tx pgx.Tx, i Identity, input CASRecl
 			reason = "integrity_finding"
 		case entry.ModifiedNS > cutoff:
 			reason = "recent"
+		default:
+			reason = plan.Journal.Excludes(entry.ModifiedNS)
 		}
 		if reason != "" {
 			plan.Excluded[reason]++
@@ -280,12 +288,12 @@ func casReclaimPreview(ctx context.Context, tx pgx.Tx, i Identity, input CASRecl
 
 // StartCASReclaim previews, or admits an exact previewed reclamation as an
 // integrity job. Admission recomputes the preview in the same transaction.
-func (s *Store) StartCASReclaim(ctx context.Context, i Identity, key, fp, root string, input CASReclaimRequest) (Result, error) {
+func (s *Store) StartCASReclaim(ctx context.Context, i Identity, key, fp, root string, checkpoints blob.JournalCheckpoints, input CASReclaimRequest) (Result, error) {
 	if input.DryRun {
 		var plan CASReclaimPlan
 		e := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
 			var e error
-			plan, e = casReclaimPreview(ctx, tx, i, input, root)
+			plan, e = casReclaimPreview(ctx, tx, i, input, root, checkpoints)
 			return e
 		})
 		return jsonResult(plan, 200, e)
@@ -299,7 +307,7 @@ func (s *Store) StartCASReclaim(ctx context.Context, i Identity, key, fp, root s
 		if i.CredentialHash == "" {
 			return nil, 0, ErrCASReclaimAuthorization
 		}
-		plan, e := casReclaimPreview(ctx, tx, i, input, root)
+		plan, e := casReclaimPreview(ctx, tx, i, input, root, checkpoints)
 		if e != nil {
 			return nil, 0, e
 		}
@@ -378,7 +386,7 @@ type CASReclaimStep struct {
 // requester and every reference column for the next entry, skips a
 // now-referenced entry, and commits the reclamation record and removal intent
 // before the worker touches the object.
-func (s *Store) NextCASReclaim(ctx context.Context, i WorkerIdentity, j Job) (CASReclaimStep, error) {
+func (s *Store) NextCASReclaim(ctx context.Context, i WorkerIdentity, j Job, root string, checkpoints blob.JournalCheckpoints) (CASReclaimStep, error) {
 	var step CASReclaimStep
 	e := s.workerTx(ctx, i, func(tx pgx.Tx) error {
 		state, e := leasedJob(ctx, tx, j)
@@ -414,9 +422,23 @@ func (s *Store) NextCASReclaim(ctx context.Context, i WorkerIdentity, j Job) (CA
 		if _, e = tx.Exec(ctx, casReclaimLock, i.Tenant); e != nil {
 			return e
 		}
+		// The checkpoints must come from the storage root the job previewed.
+		if root != p.Root {
+			return blob.ErrStorageChanged
+		}
+		continuity, e := journalContinuity(ctx, tx, checkpoints)
+		if e != nil {
+			return e
+		}
 		changed := false
 		for p.Cursor < len(p.Entries) {
 			entry := p.Entries[p.Cursor]
+			if reason := continuity.Excludes(entry.ModifiedNS); reason != "" {
+				p.Outcomes = append(p.Outcomes, CASReclaimOutcome{CASReclaimEntry: entry, Result: reason})
+				p.Cursor++
+				changed = true
+				continue
+			}
 			referenced, e := casReferenced(ctx, tx, []string{entry.Digest})
 			if e != nil {
 				return e
