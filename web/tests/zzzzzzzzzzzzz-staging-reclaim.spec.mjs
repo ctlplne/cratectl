@@ -30,7 +30,7 @@ test('operator previews and reclaims only observed abandoned staging files',asyn
   }
   page.on('pageerror',e=>errors.push(String(e)));
   const staged=()=>'upload-'+randomBytes(32).toString('base64url');
-  const kept=staged(),changed=staged(),recent=staged();let phase='fixture',stage='';
+  const kept=staged(),changed=staged(),recent=staged(),legacy=randomBytes(32).toString('base64url');let phase='fixture',stage='',uploads='';
   try{
     // A real hosted write creates this tenant's checked storage root and
     // staging directory; the test then plants abandoned staging files beside it.
@@ -40,7 +40,10 @@ test('operator previews and reclaims only observed abandoned staging files',asyn
     stage=path.join(fixture.private,'installation','objects',session.tenant,'staged');
     const old=new Date(Date.now()-48*3600*1000);
     for(const file of [kept,changed,recent]){await fs.writeFile(path.join(stage,file),'abandoned partial upload',{mode:0o600});if(file!==recent)await fs.utimes(path.join(stage,file),old,old)}
-    checks.push('planted two abandoned staging files older than the minimum age and one recent staging file');
+    // A legacy uploads/ file whose session no longer exists (ADR 0078).
+    uploads=path.join(fixture.private,'installation','objects',session.tenant,'uploads');await fs.mkdir(uploads,{recursive:true,mode:0o700});
+    await fs.writeFile(path.join(uploads,legacy),'legacy acknowledged prefix',{mode:0o600});await fs.utimes(path.join(uploads,legacy),old,old);
+    checks.push('planted two abandoned staging files and one sessionless legacy upload file older than the minimum age, and one recent staging file');
 
     phase='inventory';
     await page.goto(fixture.base_url+'/console/');await page.getByLabel('Credential file').setInputFiles(fixture.staging_admin_token);await page.waitForFunction(()=>document.querySelector('#credential')?.value.length>=32);await page.getByRole('button',{name:'Connect to installation',exact:true}).click();
@@ -53,12 +56,12 @@ test('operator previews and reclaims only observed abandoned staging files',asyn
     phase='preview';
     await page.getByRole('button',{name:'Reclaim staging files',exact:true}).click();await expect(page.getByLabel('Reclamation reason',{exact:true})).toBeFocused();await axe('staging reclamation reason form');
     await page.getByLabel('Reclamation reason',{exact:true}).fill('Remove abandoned browser fixture uploads');await page.getByRole('button',{name:'Preview staging reclamation',exact:true}).click();
-    await expect(modal().getByRole('status').filter({hasText:'Staging preview: 2 eligible files'})).toBeVisible();
-    const rows=modal().getByRole('region',{name:'Eligible staging files'});await expect(rows).toContainText(kept);await expect(rows).toContainText(changed);await expect(rows).not.toContainText(recent);
+    await expect(modal().getByRole('status').filter({hasText:'Staging preview: 3 eligible files'})).toBeVisible();
+    const rows=modal().getByRole('region',{name:'Eligible staging files'});await expect(rows).toContainText(kept);await expect(rows).toContainText(changed);await expect(rows).not.toContainText(recent);await expect(rows.getByRole('row').filter({hasText:'uploads/'+legacy})).toBeVisible();
     await expect(modal().getByRole('list',{name:'Excluded staging entries'})).toContainText('Modified within the minimum age: ');
     await axe('staging reclamation preview');
-    for(const file of [kept,changed,recent])await fs.access(path.join(stage,file));
-    checks.push('server preview lists exactly the two old observed staging files, excludes the recent one and removes nothing');
+    for(const file of [kept,changed,recent])await fs.access(path.join(stage,file));await fs.access(path.join(uploads,legacy));
+    checks.push('server preview lists exactly the two old observed staging files and the legacy upload file under uploads/, excludes the recent one and removes nothing');
 
     phase='apply';
     // Rewrite one previewed file after the preview. The worker must retain it.
@@ -71,13 +74,13 @@ test('operator previews and reclaims only observed abandoned staging files',asyn
       if(attempts.length===1)await route.abort('failed');else await route.fulfill({response});
     });
     try{
-      await page.getByRole('button',{name:'Reclaim 2 staging files',exact:true}).click();
+      await page.getByRole('button',{name:'Reclaim 3 staging files',exact:true}).click();
       await expect(modal()).toContainText('Removal cannot be undone.');await axe('staging reclamation confirmation');
       await page.getByRole('button',{name:'Reclaim previewed staging files',exact:true}).click();await expect(modal().getByRole('alert')).toContainText('Outcome not confirmed');
       await page.getByRole('button',{name:'Retry same request',exact:true}).click();await expect(page.getByRole('status').filter({hasText:'Original request confirmed.'})).toBeVisible();
     }finally{await page.unroute(reclaimURL)}
     expect(attempts).toHaveLength(2);expect(attempts[0].status).toBe(202);expect(attempts[0].replayed).not.toBe('true');expect(attempts[1].status).toBe(202);expect(attempts[1].replayed).toBe('true');expect(attempts[1].key).toBe(attempts[0].key);expect(attempts[1].body).toBe(attempts[0].body);expect(attempts[1].result).toEqual(attempts[0].result);
-    expect(attempts[0].result.entries).toBe(2);expect(attempts[0].result.security_approval).toBe(false);
+    expect(attempts[0].result.entries).toBe(3);expect(attempts[0].result.security_approval).toBe(false);
     const job=attempts[0].result.job;expect(typeof job).toBe('string');
     checks.push('a lost admission response is replayed with the identical key and body and returns the original durable job');
 
@@ -85,13 +88,13 @@ test('operator previews and reclaims only observed abandoned staging files',asyn
     await expect(async()=>{const r=await api('/api/v1/jobs/'+encodeURIComponent(job));expect(r.status()).toBe(200);expect((await r.json()).state).toBe('succeeded')}).toPass({timeout:20000});
     await expect(fs.access(path.join(stage,kept))).rejects.toThrow();
     expect(await fs.readFile(path.join(stage,changed),'utf8')).toBe('rewritten after preview!');
-    await fs.access(path.join(stage,recent));
-    checks.push('the worker removed only the unchanged observed file and retained the rewritten and recent files');
+    await fs.access(path.join(stage,recent));await expect(fs.access(path.join(uploads,legacy))).rejects.toThrow();
+    checks.push('the worker removed the unchanged observed staging file and the legacy upload file, and retained the rewritten and recent files');
     await page.getByRole('link',{name:'Jobs',exact:true}).click();await page.getByRole('combobox',{name:/^Lane/}).selectOption('integrity');await page.getByRole('combobox',{name:/^State/}).selectOption('succeeded');await expect(page.getByRole('region',{name:'Durable jobs'})).toBeVisible();
     await openJob(job);
     const outcomes=modal().getByRole('region',{name:'Recorded staging outcomes'});await expect(outcomes).toBeVisible();
-    await expect(modal().getByLabel('Staging reclamation outcomes')).toContainText('2 of 2 previewed files recorded. Removed: 1. Changed since inventory; retained: 1.');
-    await expect(outcomes.getByRole('row').filter({hasText:kept})).toContainText('removed');await expect(outcomes.getByRole('row').filter({hasText:changed})).toContainText('changed');
+    await expect(modal().getByLabel('Staging reclamation outcomes')).toContainText('3 of 3 previewed files recorded. Removed: 2. Changed since inventory; retained: 1.');
+    await expect(outcomes.getByRole('row').filter({hasText:kept})).toContainText('removed');await expect(outcomes.getByRole('row').filter({hasText:changed})).toContainText('changed');await expect(outcomes.getByRole('row').filter({hasText:'uploads/'+legacy})).toContainText('removed');
     await axe('staging reclamation outcomes');
     checks.push('job detail renders each recorded per-file outcome');
 
@@ -99,5 +102,5 @@ test('operator previews and reclaims only observed abandoned staging files',asyn
     expect(errors).toEqual([]);expect(await page.content()).not.toContain(admin);expect(await page.evaluate(()=>localStorage.length+sessionStorage.length)).toBe(0);
     checks.push('staging reclamation journey exposes no credential in DOM or persistent browser storage');
     phase='complete';
-  }finally{await fs.writeFile(path.join(fixture.private,'staging-reclaim-browser-proof.json'),JSON.stringify({phase,checks,accessibility,browser:browser.version(),attempts:attempts.map(a=>({status:a.status,replayed:a.replayed==='true'})),scope:'One real PostgreSQL/Chromium staging reclamation journey: inventory, server preview, post-preview rewrite, lost-admission replay and worker outcomes. Legacy repair acknowledgement and stale-preview rejection have separate Go integration tests.'},null,2)+'\n',{mode:0o600})}
+  }finally{await fs.writeFile(path.join(fixture.private,'staging-reclaim-browser-proof.json'),JSON.stringify({phase,checks,accessibility,browser:browser.version(),attempts:attempts.map(a=>({status:a.status,replayed:a.replayed==='true'})),scope:'One real PostgreSQL/Chromium staging reclamation journey: inventory, server preview, post-preview rewrite, lost-admission replay and worker outcomes. It includes one sessionless legacy uploads/ file. Legacy repair acknowledgement, upload-session exclusion and stale-preview rejection have separate Go integration tests.'},null,2)+'\n',{mode:0o600})}
 });

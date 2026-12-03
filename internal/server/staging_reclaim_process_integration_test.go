@@ -722,3 +722,130 @@ func shiftJournalCheckpoints(t *testing.T, path string, shift time.Duration) {
 		t.Fatal("shift journal checkpoints", err)
 	}
 }
+
+// Upload sessions begun through a real cratectld that still carry a legacy
+// uploads/ prefix: the stock cratectl CLI inventories, previews and applies
+// staging reclamation, and a separate cratectld worker process removes only
+// the file of the expired session. The kept session then finishes through
+// the OCI upload protocol, importing its legacy prefix (ADR 0078).
+func TestLegacyUploadReclamationThroughCLIAndSeparateDaemonProcesses(t *testing.T) {
+	const tenant = "legacy-upload-process"
+	f := newReclaimProcesses(t, tenant)
+	ctx := context.Background()
+	f.serve("cratectld-legacy")
+	f.worker()
+	if code, raw := f.request("POST", "/api/v1/repositories", "cli-legacy-repository", store.Repository{Name: "images", Format: "oci", Mode: "hosted"}); code != 0 {
+		t.Fatal("CLI repository creation", string(raw))
+	}
+	client := &http.Client{Timeout: 15 * time.Second, Transport: &http.Transport{Proxy: nil, DisableKeepAlives: true}}
+	oci := func(method, path string, body []byte) *http.Response {
+		t.Helper()
+		request, err := http.NewRequest(method, reclaimPublicURL+path, bytes.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		request.SetBasicAuth("operator", f.admin)
+		if body != nil {
+			request.Header.Set("Content-Type", "application/octet-stream")
+		}
+		response, err := client.Do(request)
+		if err != nil {
+			t.Fatal("OCI request", method, path, err)
+		}
+		return response
+	}
+	begin := func() string {
+		t.Helper()
+		response := oci(http.MethodPost, "/v2/images/app/blobs/uploads/", nil)
+		response.Body.Close()
+		id := response.Header.Get("Docker-Upload-UUID")
+		if response.StatusCode != http.StatusAccepted || id == "" {
+			t.Fatal("begin upload", response.StatusCode, response.Header)
+		}
+		return id
+	}
+	needed, expired := begin(), begin()
+	// Both sessions acknowledged a prefix under the pre-parts protocol.
+	prefix := []byte("legacy acknowledged prefix ")
+	owner, err := pgx.Connect(ctx, f.database.OwnerDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer owner.Close(ctx)
+	tx, err := owner.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = tx.Exec(ctx, `SELECT set_config('cratectl.tenant',$1,true)`, tenant); err == nil {
+		_, err = tx.Exec(ctx, `UPDATE cratectl.uploads SET parts_version=0,offset_bytes=$1,expires_at=CASE WHEN id=$3 THEN clock_timestamp()-interval '1 hour' ELSE expires_at END WHERE id IN ($2,$3)`, len(prefix), needed, expired)
+	}
+	if err == nil {
+		err = tx.Commit(ctx)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	uploads := filepath.Join(f.objects, tenant, "uploads")
+	old := time.Now().Add(-48 * time.Hour)
+	for _, id := range []string{needed, expired} {
+		if err = os.MkdirAll(uploads, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err = os.WriteFile(filepath.Join(uploads, id), prefix, 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err = os.Chtimes(filepath.Join(uploads, id), old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	inventory := f.inventory("cli-legacy-inventory")
+	const reason = "remove legacy upload files no session can import"
+	code, raw := f.request("POST", "/api/v1/maintenance/staging-reclamations", "", map[string]any{"inventory": inventory, "reason": reason, "dry_run": true})
+	var preview struct {
+		Entries []struct {
+			Area string `json:"area"`
+			Name string `json:"name"`
+			Size int64  `json:"size"`
+		} `json:"entries"`
+		Excluded map[string]int64 `json:"excluded"`
+		Digest   string           `json:"preview_digest"`
+	}
+	if code != 0 || json.Unmarshal(raw, &preview) != nil || len(preview.Entries) != 1 || preview.Entries[0].Area != "uploads" || preview.Entries[0].Name != expired || preview.Entries[0].Size != int64(len(prefix)) || preview.Excluded["upload_session_active"] != 1 {
+		t.Fatal("CLI preview did not select exactly the expired session's legacy file", string(raw))
+	}
+	code, raw = f.request("POST", "/api/v1/maintenance/staging-reclamations", "cli-legacy-apply", map[string]any{"inventory": inventory, "reason": reason, "dry_run": false, "preview_digest": preview.Digest})
+	if code != 0 {
+		t.Fatal("CLI apply", string(raw))
+	}
+	final := f.wait(f.job(raw))
+	if !strings.Contains(string(final), `"result":"removed"`) || !strings.Contains(string(final), `"area":"uploads"`) || strings.Contains(string(final), "requester") {
+		t.Fatal("unexpected reclamation job view", string(final))
+	}
+	if _, err = os.Lstat(filepath.Join(uploads, expired)); !os.IsNotExist(err) {
+		t.Fatal("expired session's legacy file is still present", err)
+	}
+	var tombstone, area, worker string
+	if err = owner.QueryRow(ctx, `SELECT payload::jsonb->'data'->>'name',COALESCE(payload::jsonb->'data'->>'area',''),payload::jsonb->>'actor' FROM cratectl.events WHERE tenant=$1 AND payload::jsonb->>'kind'='storage.staging.reclaimed'`, tenant).Scan(&tombstone, &area, &worker); err != nil {
+		t.Fatal(err)
+	}
+	if tombstone != expired || area != "uploads" || worker != "reclaim-worker" {
+		t.Fatal("tombstone was not journalled by the separate worker", tombstone, area, worker)
+	}
+
+	// The kept session finishes: the daemon imports its legacy prefix.
+	rest := []byte("and the bytes sent after the upgrade")
+	whole := append(append([]byte(nil), prefix...), rest...)
+	digest := "sha256:" + crypt.Digest(whole)
+	response := oci(http.MethodPut, "/v2/images/app/blobs/uploads/"+needed+"?digest="+digest, rest)
+	response.Body.Close()
+	if response.StatusCode != http.StatusCreated {
+		t.Fatal("finishing the kept legacy session", response.StatusCode)
+	}
+	response = oci(http.MethodGet, "/v2/images/app/blobs/"+digest, nil)
+	got, err := io.ReadAll(io.LimitReader(response.Body, 1<<20))
+	response.Body.Close()
+	if err != nil || response.StatusCode != http.StatusOK || !bytes.Equal(got, whole) {
+		t.Fatal("finished blob does not download exactly", response.StatusCode, err)
+	}
+}
