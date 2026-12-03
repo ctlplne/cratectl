@@ -108,6 +108,13 @@ same folder. Remove abandoned files only through this endpoint, never by hand.
    - no repair job, in any state, names it as a source or recorded backup, or
      records its file identity
 
+   A legacy upload file under `uploads/` (written by the upload protocol that
+   predates immutable parts) is also eligible when it has an upload identifier
+   name, is older than the same age, and no upload session can still import
+   it. A session can import it only while it is active, unexpired, has
+   acknowledged bytes and has not yet moved to parts. Such files are excluded
+   as `upload_session_active`. Legacy entries carry `"area": "uploads"`.
+
    The preview lists at most 200 eligible files and counts the rest by reason.
    `more` reports eligible files beyond that batch. `safe_to_delete` stays
    false.
@@ -122,19 +129,21 @@ same folder. Remove abandoned files only through this endpoint, never by hand.
 The integrity worker handles one file at a time. For each file it:
 
 1. rechecks the requesting administrator, repair references and unacknowledged
-   legacy repair jobs
+   legacy repair jobs; for a legacy upload file it locks the session row and
+   rechecks that no session can still import it
 2. commits the file name as the job's removal intent
 3. removes the file only if its identity, size and modification time still
    match the inventory
 
-Results are `removed`, `changed` (kept), `repair_reference` (kept) or
-`absent_after_intent`. The last means a removal was in progress when its worker
+Results are `removed`, `changed` (kept), `repair_reference` (kept),
+`upload_session_active` (kept) or `absent_after_intent`. The last means a removal was in progress when its worker
 stopped. Removed and absent files are journalled as `storage.staging.reclaimed`
 events. The job view shows the outcomes, but never the requester fence. Cancelling
 stops before the next file; a file whose intent was already committed is still
 completed and recorded.
 
-The endpoint never touches `sha256/` or `uploads/`. If a removed name belonged
+The endpoint never touches `sha256/`, and touches `uploads/` only as above
+(ADR 0078). If a removed name belonged
 to a writer that is still running, that writer fails and publishes nothing,
 because no reference can point at a staging path. Reclamation does not cover
 S3, cross-host roots or native Windows identities yet.

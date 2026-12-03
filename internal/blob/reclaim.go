@@ -9,7 +9,11 @@ import (
 )
 
 // StagedFile is the exact inventory observation a reclamation may remove.
+// Area is empty for a staging file under staged/, or "uploads" for a legacy
+// upload file under uploads/ (ADR 0078). It is omitted for staging files so
+// their previews and recorded jobs are unchanged.
 type StagedFile struct {
+	Area         string `json:"area,omitempty"`
 	Name         string `json:"name"`
 	FileIdentity string `json:"file_identity"`
 	Size         int64  `json:"size"`
@@ -20,12 +24,33 @@ type StagedFile struct {
 // that the local store creates under staged/.
 func ValidStagingName(name string) bool { return repairStageName.MatchString(name) }
 
-// ReclaimStaged removes one abandoned staging file only if the tenant storage
-// root and the file's identity, size and modification time still equal the
-// observation. It never follows links and never touches sha256/ or uploads/.
-// The result is "removed", "absent" (no such name) or "changed".
+// ValidReclaimFile reports whether the observation names a file the staging
+// reclaimer may consider: a generated staging name under staged/, or an
+// old-protocol upload identifier under uploads/.
+func ValidReclaimFile(f StagedFile) bool {
+	switch f.Area {
+	case "":
+		return ValidStagingName(f.Name)
+	case "uploads":
+		return uploadID.MatchString(f.Name)
+	}
+	return false
+}
+
+// Directory names the tenant directory that holds the file.
+func (f StagedFile) Directory() string {
+	if f.Area == "uploads" {
+		return "uploads"
+	}
+	return "staged"
+}
+
+// ReclaimStaged removes one abandoned staging or legacy upload file only if the
+// tenant storage root and the file's identity, size and modification time
+// still equal the observation. It never follows links and never touches
+// sha256/. The result is "removed", "absent" (no such name) or "changed".
 func (s *Local) ReclaimStaged(ctx context.Context, tenant, rootID string, want StagedFile) (string, error) {
-	if !ValidStagingName(want.Name) || want.Size < 0 || len(want.FileIdentity) != 64 {
+	if !ValidReclaimFile(want) || want.Size < 0 || len(want.FileIdentity) != 64 {
 		return "", ErrUnsupported
 	}
 	if e := ctx.Err(); e != nil {
@@ -44,7 +69,7 @@ func (s *Local) ReclaimStaged(ctx context.Context, tenant, rootID string, want S
 	if id != rootID {
 		return "", ErrStorageChanged
 	}
-	stage, _, e := checkedDirectory(root, "staged")
+	stage, _, e := checkedDirectory(root, want.Directory())
 	if errors.Is(e, os.ErrNotExist) {
 		return "absent", nil
 	}

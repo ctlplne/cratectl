@@ -101,3 +101,49 @@ func TestReclaimStagedRemovesOnlyTheObservedFile(t *testing.T) {
 		t.Fatal("cancelled reclamation proceeded", e)
 	}
 }
+
+// A legacy upload file is removed from uploads/ only, and only with an upload
+// identifier name; a staging file with the same observation is untouched.
+func TestReclaimStagedRemovesLegacyUploadFilesOnlyUnderUploads(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	s, e := New(root, 1<<20)
+	if e != nil {
+		t.Fatal(e)
+	}
+	for _, dir := range []string{"staged", "uploads"} {
+		if e = os.MkdirAll(filepath.Join(root, "tenant-a", dir), 0700); e != nil {
+			t.Fatal(e)
+		}
+	}
+	id, e := s.InventoryRoot("tenant-a")
+	if e != nil {
+		t.Fatal(e)
+	}
+	const upload = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+	legacy := filepath.Join(root, "tenant-a", "uploads", upload)
+	if e = os.WriteFile(legacy, []byte("legacy prefix"), 0600); e != nil {
+		t.Fatal(e)
+	}
+	observed := stagedObservation(t, legacy, upload)
+	observed.Area = "uploads"
+	for _, invalid := range []StagedFile{
+		{Area: "", Name: upload, FileIdentity: observed.FileIdentity, Size: observed.Size, ModifiedNS: observed.ModifiedNS},
+		{Area: "uploads", Name: "upload-" + upload, FileIdentity: observed.FileIdentity, Size: observed.Size, ModifiedNS: observed.ModifiedNS},
+		{Area: "sha256", Name: upload, FileIdentity: observed.FileIdentity, Size: observed.Size, ModifiedNS: observed.ModifiedNS},
+		{Area: "uploads", Name: "../staged/" + upload, FileIdentity: observed.FileIdentity, Size: observed.Size, ModifiedNS: observed.ModifiedNS},
+	} {
+		if result, e := s.ReclaimStaged(ctx, "tenant-a", id, invalid); !errors.Is(e, ErrUnsupported) {
+			t.Fatal("invalid legacy observation accepted", invalid, result, e)
+		}
+	}
+	if _, e = os.Lstat(legacy); e != nil {
+		t.Fatal("rejected request touched the file", e)
+	}
+	if result, e := s.ReclaimStaged(ctx, "tenant-a", id, observed); e != nil || result != "removed" {
+		t.Fatal(result, e)
+	}
+	if _, e = os.Lstat(legacy); !errors.Is(e, os.ErrNotExist) {
+		t.Fatal("legacy file was not removed", e)
+	}
+}

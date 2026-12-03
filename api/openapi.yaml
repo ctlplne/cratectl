@@ -2000,7 +2000,7 @@ paths:
                 preview_digest: {type: string, pattern: '^[a-f0-9]{64}$', description: Required to apply; the preview's digest.}
                 acknowledged_legacy_repairs: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/JobId'}, description: Sorted; exactly the preview's legacy_repairs.}
       responses:
-        '200': {description: "Preview: at most 200 entries with name/file_identity/size/modified_ns/inventory_ordinal, excluded counts by reason, legacy_repairs, more, preview_digest and safe_to_delete false."}
+        '200': {description: "Preview: at most 200 entries with name/file_identity/size/modified_ns/inventory_ordinal (and area uploads for a legacy upload file no session can still import), excluded counts by reason (including upload_session_active), legacy_repairs, more, preview_digest and safe_to_delete false."}
         '202': {description: Queued reclamation job; replays return the original response. Inspect outcomes through the jobs API.}
         '400': {description: Malformed request or missing idempotency key.}
         '403': {description: Tenant administrator required.}

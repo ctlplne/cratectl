@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
@@ -370,5 +371,169 @@ func TestStagingReclamationRecordsRemovalIntentAcrossLostWorker(t *testing.T) {
 	}
 	if outcome != "absent_after_intent" || tombstone != "absent_after_intent" {
 		t.Fatal("resumed worker did not record the lost removal", outcome, tombstone)
+	}
+}
+
+// Legacy upload files under uploads/ are reclaimed only when no old-protocol
+// session can still import their acknowledged prefix (ADR 0078). A session
+// that still needs its file keeps it and can finish afterwards.
+func TestStagingReclamationRemovesOnlyDeadLegacyUploadFiles(t *testing.T) {
+	s, d, token, i := schemaServer(t)
+	api := lifecycleHTTP(t, s, token)
+	ctx := context.Background()
+	owner, e := pgx.Connect(ctx, d.OwnerDSN)
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer owner.Close(ctx)
+	if w := api("POST", "/api/v1/repositories", map[string]string{"name": "legacy-oci", "format": "oci"}, "create-legacy-oci"); w.Code != 201 {
+		t.Fatal(w.Body.String())
+	}
+	repo := store.Repository{Name: "legacy-oci", Format: "oci", Mode: "hosted"}
+	session := func(update string) string {
+		t.Helper()
+		id := beginUpload(t, s, ctx, i, repo)
+		if _, e := s.Blobs.AppendUpload(ctx, i.Tenant, id, 0, strings.NewReader("first-UNACKNOWLEDGED")); e != nil {
+			t.Fatal(e)
+		}
+		if e := s.DB.Tx(ctx, i, true, func(tx pgx.Tx) error {
+			_, e := tx.Exec(ctx, `UPDATE cratectl.uploads SET `+update+` WHERE id=$1`, id)
+			return e
+		}); e != nil {
+			t.Fatal(e)
+		}
+		return id
+	}
+	needed := session(`parts_version=0,offset_bytes=5`)
+	expired := session(`parts_version=0,offset_bytes=5,expires_at=clock_timestamp()-interval '1 hour'`)
+	cancelled := session(`parts_version=0,offset_bytes=5,state='cancelled'`)
+	imported := session(`offset_bytes=5`)
+	empty := session(`parts_version=0,offset_bytes=0`)
+	revived := session(`parts_version=0,offset_bytes=5,state='cancelled'`)
+	orphanToken, _ := crypt.Token()
+	recentToken, _ := crypt.Token()
+	// The tenant root is three levels above any stored object.
+	anchor, e := s.Blobs.Put(ctx, i.Tenant, strings.NewReader("legacy fixture anchor"), "", -1)
+	if e != nil {
+		t.Fatal(e)
+	}
+	f, e := s.Blobs.Open(i.Tenant, anchor.Digest)
+	if e != nil {
+		t.Fatal(e)
+	}
+	uploads := filepath.Join(filepath.Dir(filepath.Dir(filepath.Dir(f.Name()))), "uploads")
+	f.Close()
+	for _, name := range []string{orphanToken, recentToken, "not-an-upload-id"} {
+		if e = os.WriteFile(filepath.Join(uploads, name), []byte("legacy bytes"), 0600); e != nil {
+			t.Fatal(e)
+		}
+	}
+	old := time.Now().Add(-48 * time.Hour)
+	for _, name := range []string{needed, expired, cancelled, imported, empty, revived, orphanToken, "not-an-upload-id"} {
+		if e = os.Chtimes(filepath.Join(uploads, name), old, old); e != nil {
+			t.Fatal(e)
+		}
+	}
+
+	w := api("POST", "/api/v1/maintenance/storage-inventories", map[string]int{"page_size": 100}, "legacy-inventory")
+	var admitted struct {
+		Job string `json:"job"`
+	}
+	if w.Code != 202 || json.Unmarshal(w.Body.Bytes(), &admitted) != nil {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	stop := repairWorker(t, s, d)
+	waitRepair(t, s, i, admitted.Job, func(j store.Job) bool { return j.State == "succeeded" })
+	stop()
+	request := map[string]any{"inventory": admitted.Job, "reason": "remove dead legacy upload files", "dry_run": true}
+	w = api("POST", "/api/v1/maintenance/staging-reclamations", request, "")
+	var plan struct {
+		Entries []struct {
+			Area string `json:"area"`
+			Name string `json:"name"`
+		} `json:"entries"`
+		Excluded map[string]int64 `json:"excluded"`
+		Digest   string           `json:"preview_digest"`
+	}
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &plan) != nil {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	got := []string{}
+	for _, entry := range plan.Entries {
+		if entry.Area != "uploads" {
+			t.Fatal("unexpected staging entry", entry)
+		}
+		got = append(got, entry.Name)
+	}
+	want := []string{expired, cancelled, imported, empty, revived, orphanToken}
+	slices.Sort(got)
+	slices.Sort(want)
+	if !slices.Equal(got, want) || plan.Excluded["upload_session_active"] != 1 || plan.Excluded["recent"] != 1 || plan.Excluded["unexpected_name"] != 1 {
+		t.Fatal("legacy upload preview", w.Body.String())
+	}
+	request["dry_run"] = false
+	request["preview_digest"] = plan.Digest
+	w = api("POST", "/api/v1/maintenance/staging-reclamations", request, "legacy-apply")
+	var job struct {
+		Job string `json:"job"`
+	}
+	if w.Code != 202 || json.Unmarshal(w.Body.Bytes(), &job) != nil {
+		t.Fatal(w.Code, w.Body.String())
+	}
+	// The invariant forbids reviving a session, so force one to check that the
+	// worker still rechecks each session under its row lock.
+	if e = s.DB.Tx(ctx, i, true, func(tx pgx.Tx) error {
+		_, e := tx.Exec(ctx, `UPDATE cratectl.uploads SET state='active',expires_at=clock_timestamp()+interval '1 hour' WHERE id=$1`, revived)
+		return e
+	}); e != nil {
+		t.Fatal(e)
+	}
+	stop = repairWorker(t, s, d)
+	waitRepair(t, s, i, job.Job, func(j store.Job) bool { return j.State == "succeeded" })
+	stop()
+
+	results := map[string]string{}
+	var raw []byte
+	if e = owner.QueryRow(ctx, `SELECT payload->'outcomes' FROM cratectl.jobs WHERE kind='storage.staging_reclaim'`).Scan(&raw); e != nil {
+		t.Fatal(e)
+	}
+	var outcomes []struct {
+		Area   string `json:"area"`
+		Name   string `json:"name"`
+		Result string `json:"result"`
+	}
+	if e = json.Unmarshal(raw, &outcomes); e != nil {
+		t.Fatal(e)
+	}
+	for _, o := range outcomes {
+		results[o.Area+"/"+o.Name] = o.Result
+	}
+	for _, name := range []string{expired, cancelled, imported, empty, orphanToken} {
+		if results["uploads/"+name] != "removed" {
+			t.Fatal("dead legacy file outcome", name, results)
+		}
+		if _, e = os.Lstat(filepath.Join(uploads, name)); !os.IsNotExist(e) {
+			t.Fatal("dead legacy file still present", name, e)
+		}
+	}
+	if results["uploads/"+revived] != "upload_session_active" {
+		t.Fatal("worker removed a file its session needs", results)
+	}
+	for _, name := range []string{needed, revived, recentToken, "not-an-upload-id"} {
+		if _, e = os.Lstat(filepath.Join(uploads, name)); e != nil {
+			t.Fatal("retained legacy file missing", name, e)
+		}
+	}
+	var tombstones int
+	if e = owner.QueryRow(ctx, `SELECT count(*) FROM cratectl.events WHERE tenant=$1 AND payload::jsonb->>'kind'='storage.staging.reclaimed' AND payload::jsonb->'data'->>'area'='uploads'`, i.Tenant).Scan(&tombstones); e != nil || tombstones != 5 {
+		t.Fatal("legacy upload tombstones", tombstones, e)
+	}
+
+	// The retained session still finishes from its acknowledged prefix.
+	digest := crypt.Digest([]byte("first-second"))
+	rec := httptest.NewRecorder()
+	s.oci(rec, httptest.NewRequest("PUT", "/?digest=sha256:"+digest, strings.NewReader("-second")).WithContext(ctx), i, repo, "app/blobs/uploads/"+needed)
+	if rec.Code != 201 {
+		t.Fatalf("retained legacy session did not finish: %d %s", rec.Code, rec.Body.String())
 	}
 }

@@ -27,7 +27,55 @@ const (
 	maxStagingReclaimRepairs = 10000
 	maxStagingReclaimLegacy  = 100
 	maxStagingReclaimPayload = 256 << 10
+	maxStagingReclaimUploads = 10000
 )
+
+// legacyUploadNeeded is true while an old-protocol upload session may still
+// import its acknowledged prefix from uploads/ (ADR 0078). Every path that
+// extends a session requires it to be unexpired, and parts_version only rises,
+// so once false it stays false.
+const legacyUploadNeeded = `state='active' AND parts_version=0 AND offset_bytes>0 AND expires_at>clock_timestamp()`
+
+// legacyUploadsNeeded returns the identifiers of sessions that still need their
+// legacy file. Too many fails closed.
+func legacyUploadsNeeded(ctx context.Context, tx pgx.Tx) (map[string]bool, error) {
+	needed := map[string]bool{}
+	rows, e := tx.Query(ctx, `SELECT id FROM cratectl.uploads WHERE `+legacyUploadNeeded+` ORDER BY id LIMIT $1`, maxStagingReclaimUploads+1)
+	if e != nil {
+		return nil, e
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		if e = rows.Scan(&id); e != nil {
+			return nil, e
+		}
+		if len(needed) >= maxStagingReclaimUploads {
+			return nil, ErrMetadataLimit
+		}
+		needed[id] = true
+	}
+	return needed, rows.Err()
+}
+
+// legacyUploadStillNeeded locks the session row, so a concurrent operation
+// claim that extended the session commits first and is seen.
+func legacyUploadStillNeeded(ctx context.Context, tx pgx.Tx, id string) (bool, error) {
+	rows, e := tx.Query(ctx, `SELECT `+legacyUploadNeeded+` FROM cratectl.uploads WHERE id=$1 FOR UPDATE`, id)
+	if e != nil {
+		return false, e
+	}
+	defer rows.Close()
+	needed := false
+	for rows.Next() {
+		var live bool
+		if e = rows.Scan(&live); e != nil {
+			return false, e
+		}
+		needed = needed || live
+	}
+	return needed, rows.Err()
+}
 
 var (
 	ErrStagingReclaimInput         = errors.New("invalid staging reclamation request")
@@ -116,7 +164,7 @@ func (p stagingReclaimPayload) valid(tenant string) bool {
 		return false
 	}
 	for _, entry := range p.Entries {
-		if !blob.ValidStagingName(entry.Name) || len(entry.FileIdentity) != 64 || entry.Size < 0 {
+		if !blob.ValidReclaimFile(entry.StagedFile) || len(entry.FileIdentity) != 64 || entry.Size < 0 {
 			return false
 		}
 	}
@@ -214,29 +262,38 @@ func stagingReclaimPreview(ctx context.Context, tx pgx.Tx, i Identity, input Sta
 	if plan.LegacyRepairs == nil {
 		plan.LegacyRepairs = []string{}
 	}
+	needed, e := legacyUploadsNeeded(ctx, tx)
+	if e != nil {
+		return plan, e
+	}
 	cutoff := now.Add(-StagingReclaimMinimumAge).UnixNano()
-	rows, e := tx.Query(ctx, `SELECT ordinal,name_b64,entry_type,expected_layout,size,modified_ns,file_identity FROM cratectl.inventory_entries WHERE sequence=$1 AND task=$2 AND area='staged' ORDER BY ordinal`, sequence, task)
+	rows, e := tx.Query(ctx, `SELECT ordinal,area,name_b64,entry_type,expected_layout,size,modified_ns,file_identity FROM cratectl.inventory_entries WHERE sequence=$1 AND task=$2 AND area IN ('staged','uploads') ORDER BY ordinal`, sequence, task)
 	if e != nil {
 		return plan, e
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var entry StagingReclaimEntry
-		var encoded, entryType string
+		var area, encoded, entryType string
 		var expected bool
-		if e = rows.Scan(&entry.Ordinal, &encoded, &entryType, &expected, &entry.Size, &entry.ModifiedNS, &entry.FileIdentity); e != nil {
+		if e = rows.Scan(&entry.Ordinal, &area, &encoded, &entryType, &expected, &entry.Size, &entry.ModifiedNS, &entry.FileIdentity); e != nil {
 			return plan, e
 		}
 		name, decodeError := base64.RawURLEncoding.DecodeString(encoded)
 		entry.Name = string(name)
+		if area == "uploads" {
+			entry.Area = "uploads"
+		}
 		reason := ""
 		switch {
 		case entryType != "file":
 			reason = "not_regular_file"
-		case !expected || decodeError != nil || !blob.ValidStagingName(entry.Name):
+		case !expected || decodeError != nil || !blob.ValidReclaimFile(entry.StagedFile):
 			reason = "unexpected_name"
 		case refs.names[entry.Name] || refs.files[entry.FileIdentity]:
 			reason = "repair_reference"
+		case entry.Area == "uploads" && needed[entry.Name]:
+			reason = "upload_session_active"
 		case entry.ModifiedNS > cutoff:
 			reason = "recent"
 		case len(plan.Entries) >= maxStagingReclaimEntries:
@@ -413,13 +470,25 @@ func (s *Store) NextStagingReclaim(ctx context.Context, i WorkerIdentity, j Job)
 		changed := false
 		for p.Cursor < len(p.Entries) {
 			entry := p.Entries[p.Cursor]
-			if !refs.names[entry.Name] && !refs.files[entry.FileIdentity] {
+			result := ""
+			if refs.names[entry.Name] || refs.files[entry.FileIdentity] {
+				result = "repair_reference"
+			} else if entry.Area == "uploads" {
+				needed, e := legacyUploadStillNeeded(ctx, tx, entry.Name)
+				if e != nil {
+					return e
+				}
+				if needed {
+					result = "upload_session_active"
+				}
+			}
+			if result == "" {
 				p.Removing = entry.Name
 				step.Entry = entry
 				changed = true
 				break
 			}
-			p.Outcomes = append(p.Outcomes, StagingReclaimOutcome{StagingReclaimEntry: entry, Result: "repair_reference"})
+			p.Outcomes = append(p.Outcomes, StagingReclaimOutcome{StagingReclaimEntry: entry, Result: result})
 			p.Cursor++
 			changed = true
 		}
@@ -462,7 +531,11 @@ func (s *Store) RecordStagingReclaim(ctx context.Context, i WorkerIdentity, j Jo
 		p.Cursor++
 		p.Removing = ""
 		if result != "changed" {
-			if e = appendEventIntent(ctx, tx, Identity{Tenant: i.Tenant, Actor: i.Actor, Role: "worker"}, "storage.staging.reclaimed", map[string]any{"job": j.ID(), "generation": j.Generation, "inventory": p.Inventory, "storage_identity": p.Root, "name": entry.Name, "file_identity": entry.FileIdentity, "size": entry.Size, "modified_ns": entry.ModifiedNS, "result": result, "reason": p.Reason}, false); e != nil {
+			data := map[string]any{"job": j.ID(), "generation": j.Generation, "inventory": p.Inventory, "storage_identity": p.Root, "name": entry.Name, "file_identity": entry.FileIdentity, "size": entry.Size, "modified_ns": entry.ModifiedNS, "result": result, "reason": p.Reason}
+			if entry.Area != "" {
+				data["area"] = entry.Area
+			}
+			if e = appendEventIntent(ctx, tx, Identity{Tenant: i.Tenant, Actor: i.Actor, Role: "worker"}, "storage.staging.reclaimed", data, false); e != nil {
 				return e
 			}
 		}
