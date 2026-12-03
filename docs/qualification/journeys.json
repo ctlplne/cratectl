@@ -5804,7 +5804,8 @@
         "evidence/2026-10-30/repair-checkpoint.json",
         "evidence/2026-10-30/repair-clean-postgres-race.txt",
         "evidence/2026-10-31/schedule-checkpoint.json",
-        "evidence/2026-10-31/schedule-clean-postgres-race.txt"
+        "evidence/2026-10-31/schedule-clean-postgres-race.txt",
+        "evidence/2026-12-03/repair-ac96f27-backup-reservation-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -5812,8 +5813,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Named clean recurring referenced-byte rotation, immutable run receipts, authorization/capacity/nonoverlap/rollback fences, real 60-second cadence, original findings after supported exact-byte repair, stock ORAS/CLI and Chromium workflows pass. Corrupted progress cannot replace admission identity or produce worker observations. Full-volume/unreferenced/randomized/calendar/provider/platform scheduling, alerts, global fairness, metadata repair, retention/GC, scale and production recovery remain required.",
-      "next_action": "Complete remaining scheduling/observation/metadata/provider/platform/clock/fault/scale and production recovery outcomes; retain all later-stage requirements."
+      "limits": "Named clean recurring referenced-byte rotation, immutable run receipts, authorization/capacity/nonoverlap/rollback fences, real 60-second cadence, original findings after supported exact-byte repair, stock ORAS/CLI and Chromium workflows pass. Corrupted progress cannot replace admission identity or produce worker observations. Full-volume/unreferenced/randomized/calendar/provider/platform scheduling, alerts, global fairness, metadata repair, retention/GC, scale and production recovery remain required. Development evidence at ac96f27 (local macOS, real PostgreSQL, race): a retained corrupt-byte backup name is committed before the link and survives a rolled-back installation commit. Staging reclamation and pre-ac96f27 unrecorded backups remain open.",
+      "next_action": "Implement ADR 0076 staging reclamation; complete remaining scheduling/observation/metadata/provider/platform/clock/fault/scale and production recovery outcomes; retain all later-stage requirements."
     },
     {
       "id": "J.REPO.GC",

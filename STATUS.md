@@ -182,6 +182,21 @@ tests passed normally and under race. Reference-checked reclamation of
 abandoned staging files is now a recorded open design item.
 [Catalog crash checkpoint](evidence/2026-12-03/conda-c1e998e-daemon-crash-mid-catalog-local.json)
 
+ADR 0076 (`d21fe3a`) proposes identity-based reclamation of abandoned staging
+files. `ac96f27` implements its first prerequisite: before a repair worker keeps
+corrupt bytes, it commits a fresh private backup name to the job, and only then
+links the file under that name. A rolled-back installation commit left a backup
+that the job still named, with the exact corrupt bytes. Job views did not show
+the name. The repair tests pass under real PostgreSQL and race. Removing the
+reservation makes the new test fail. Reclamation itself is not implemented.
+[Backup reservation checkpoint](evidence/2026-12-03/repair-ac96f27-backup-reservation-local.json)
+
+The full local `internal/server` integration package at `fa5c702` does not pass
+on macOS: 256 passed, 4 failed and none skipped. Three failures are tests that
+require native Linux. The fourth is a load-sensitive contender wait in expired
+Go proof refresh, which passed in isolation. That fix is recorded as open work.
+[Server integration run](evidence/2026-12-03/server-fa5c702-integration-local.json)
+
 ## Latest whole accepted source
 
 `fc54a58` passed all 35 original jobs across ten workflows. The unchanged

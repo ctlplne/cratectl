@@ -1,0 +1,59 @@
+{
+  "candidate": "ac96f273b64a7321c67594775a125a13aed632ed",
+  "observed_on": "2026-12-03",
+  "host": "Darwin arm64",
+  "result": "a repair worker now commits a retained corrupt-byte backup name before linking it; a rolled-back installation commit leaves a backup that PostgreSQL still names",
+  "runtime": {
+    "postgresql": "isolated project-owned PostgreSQL 16.16 on 127.0.0.1:35432; nonsuperuser, NOINHERIT, NOBYPASSRLS runtime role",
+    "tests": [
+      "TestRepairRetainedBackupIsRecordedBeforeLinkAcrossLostCommit",
+      "TestRepairRechecksPreparedEffectAgainstAuthoritySourceCancellationAndLease",
+      "all ^TestRepair server integration tests",
+      "internal/blob repair unit tests"
+    ]
+  },
+  "observed": [
+    "An owner-installed trigger fails the storage.repair.installed event insert, rolling back ApplyRepair after Install linked the corrupt inode and installed the exact bytes. The job payload's private retained_backups held exactly one name, that staging file held the original corrupt bytes, and the verified object was already in place.",
+    "Job detail and job list views contained neither the backup name nor the retained_backups key.",
+    "After the trigger was dropped the job succeeded with a verified observation, reserved no further name, and staged/ held only the recorded source and recorded backup.",
+    "The reservation is refused under revoked requester, source change, cancellation and lost lease with the same errors as installation.",
+    "Install refuses empty, malformed, path-bearing, source-equal and already-occupied backup names without changing the target or the occupied file."
+  ],
+  "passes": [
+    {
+      "gate": "make build, make test, make lint",
+      "result": "pass",
+      "scope": "identical tree to the candidate before commit",
+      "raw_log": ".private/cratectl-ac96f27-test-lint.log",
+      "raw_sha256": "bf47133913fc991831285a34f4210dec2a29e752049f7939e3bef3ef8664f824"
+    },
+    {
+      "gate": "all ^TestRepair server integration tests plus TestGoModuleChecksumProofPolicyRefreshesExpiredHitWithoutServingExpiredStale, -count=3, real PostgreSQL",
+      "result": "pass",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-ogpi7w1v/integration.log",
+      "raw_sha256": "89e5a1fb1e75185ef5138691129e937977051db1c9c420325bc3779f1d473dc5",
+      "raw_bytes": 13559
+    },
+    {
+      "gate": "all ^TestRepair server integration tests with the Go race detector",
+      "result": "pass",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-_s3ge99n/integration.log",
+      "raw_sha256": "186ac3ad472b98c06bfe38ae1f29ce2df61b4fd5170aa9cb09e07ba720a5c249",
+      "raw_bytes": 2589
+    }
+  ],
+  "mutation": {
+    "change": "worker used a fixed unreserved backup name instead of ReserveRepairBackup",
+    "result": "TestRepairRetainedBackupIsRecordedBeforeLinkAcrossLostCommit failed: retained backup was not recorded before the lost commit",
+    "raw_log": ".private/cratectl-conda-group-proxy-pg-khhb5zj8/integration.log",
+    "raw_sha256": "d865d1515b0dd4ff97e2e2b16e0da674068b8fab70491bd31cdf8f234e525222"
+  },
+  "ci_selection": "The repair tests run in make integration and integration-race (ci.yml). No CI run has been triggered for this candidate.",
+  "limits": [
+    "Local macOS ARM64 only; Linux replay remains open.",
+    "The lost commit is modelled by a rolled-back transaction after the physical links, not a killed worker process.",
+    "Backups left by repair jobs before this candidate may still be unrecorded. Staging reclamation (ADR 0076 items 2 and 3) is not implemented.",
+    "A repair source staged but not yet accepted remains transient and unrecorded by design."
+  ],
+  "goal_complete": false
+}

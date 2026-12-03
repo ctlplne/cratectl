@@ -1,0 +1,36 @@
+{
+  "candidate": "fa5c70268d3fe723aeb51b3aada144c9c2838c32",
+  "observed_on": "2026-12-03",
+  "host": "Darwin arm64",
+  "result": "full internal/server integration package: 256 top-level passes, 4 failures, 0 skips; the package does not pass on this host",
+  "runtime": {
+    "postgresql": "isolated project-owned PostgreSQL 16.16 on 127.0.0.1:35432; nonsuperuser, NOINHERIT, NOBYPASSRLS runtime role; test-a and test-b provisioned",
+    "command": "go test -v -p=1 -count=1 -tags=integration -run . ./internal/server",
+    "duration_seconds": 331
+  },
+  "failures": [
+    {
+      "test": "TestGoModuleRequirementNativeReplacementAndExclusionDifferentials",
+      "cause": "native helper requires ordinary-user Linux; fails closed on macOS by design"
+    },
+    {
+      "test": "TestGoModuleRequirementCollectionNativeSignedCompetingVersionsAndOffline",
+      "cause": "native helper requires ordinary-user Linux; fails closed on macOS by design"
+    },
+    {
+      "test": "TestGoModuleCommonSetOfflineNativeGraphAndUncertainAcknowledgement",
+      "cause": "native helper requires ordinary-user Linux; fails closed on macOS by design"
+    },
+    {
+      "test": "TestGoModuleChecksumProofPolicyRefreshesExpiredHitWithoutServingExpiredStale/max-age-concurrent",
+      "cause": "one of 12 concurrent resolves returned 'retrieval already running' after the bounded 40 x 50 ms contender wait. It passed three times in isolation at ac96f27; the wait budget is load-sensitive."
+    }
+  ],
+  "raw_log": ".private/cratectl-conda-group-proxy-pg-ry96q6yc/integration.log",
+  "raw_sha256": "68c31eff8360c1bfc706474c7f46a299ffac8a323211682c30de3345ac23bf65",
+  "raw_bytes": 133017,
+  "limits": [
+    "Local macOS ARM64 only. The three Linux-only tests count as failures here, not skips or passes."
+  ],
+  "goal_complete": false
+}
