@@ -174,6 +174,14 @@ automatically; storage inventory reports it. Native Linux replay and other
 crash points remain open.
 [Daemon crash checkpoint](evidence/2026-12-03/conda-eb1dce1-daemon-crash-mid-fill-local.json)
 
+`c1e998e` extended that replay to a crash after 217 bytes of the native
+catalog. Catalogs are buffered in memory, so nothing was staged or published.
+After the dead lease expired, a restart refetched only that catalog, pinned it
+and served the exact archive to stock micromamba. All nine Conda integration
+tests passed normally and under race. Reference-checked reclamation of
+abandoned staging files is now a recorded open design item.
+[Catalog crash checkpoint](evidence/2026-12-03/conda-c1e998e-daemon-crash-mid-catalog-local.json)
+
 ## Latest whole accepted source
 
 `fc54a58` passed all 35 original jobs across ten workflows. The unchanged

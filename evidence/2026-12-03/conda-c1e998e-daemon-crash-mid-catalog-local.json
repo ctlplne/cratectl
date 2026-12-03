@@ -1,0 +1,62 @@
+{
+  "candidate": "c1e998e9f34c8011f1a4eeb7c3d0b2ae73bf61c7",
+  "observed_on": "2026-12-03",
+  "host": "Darwin arm64",
+  "result": "real cratectld processes killed mid archive fill and mid native catalog fill published nothing and recovered after restart",
+  "runtime": {
+    "postgresql": "isolated project-owned PostgreSQL 16.16 on 127.0.0.1:35432; nonsuperuser, NOBYPASSRLS runtime role",
+    "daemon": "candidate cratectld, --proxy-lease 2s, 127.0.0.1:38443",
+    "origin": "test-owned origin on [::1]:38443",
+    "stock_client": "digest-pinned micromamba 2.9.0",
+    "tests": [
+      "TestCondaProxyDaemonCrashMidFillPublishesNothingAndRecovers",
+      "TestCondaProxyDaemonCrashMidCatalogPublishesNothingAndRecovers"
+    ]
+  },
+  "observed": [
+    "Catalog crash: killed after the origin sent 217 bytes of the native catalog. PostgreSQL kept only the dead fetching lease, no catalog reference existed and no staging file was written (catalogs are buffered in memory).",
+    "After lease expiry the restarted daemon refetched only the native catalog (2 catalog fetches, 1 archive fetch), committed retrieval generation 2, pinned that catalog digest and served the exact archive; stock micromamba downloaded it.",
+    "Archive crash (as in eb1dce1): killed after 148 of 296 archive bytes, one partial staging file and no reference; restart fetched the archive once more in generation 2."
+  ],
+  "passes": [
+    {
+      "gate": "make build",
+      "result": "pass",
+      "raw_log": ".private/cratectl-conda-catalog-crash-build.log"
+    },
+    {
+      "gate": "make lint",
+      "result": "pass",
+      "scope": "identical tree to the candidate before commit",
+      "raw_log": ".private/cratectl-conda-catalog-crash-lint.log",
+      "raw_sha256": "ed3d2d6cbd74e234d1e2b0aa2dbd601cd76adb83f0a5308ad1f76d9f636186f5"
+    },
+    {
+      "gate": "all nine ^TestConda server integration tests with real PostgreSQL, the candidate daemon and stock micromamba",
+      "result": "pass",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-hyym96sc/integration.log",
+      "raw_sha256": "98172e86a890c62319576f01f561f529e056be6c12a4dbef68b6e2b148f4530e",
+      "raw_bytes": 2588
+    },
+    {
+      "gate": "same nine tests with the Go race detector (test process only)",
+      "result": "pass",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-yk6w1o0f/integration.log",
+      "raw_sha256": "32fba87c4e5d88b8e1defbfc190ed72151c16fe7e51fcb17ff32a14ba2dd1cfd",
+      "raw_bytes": 2589
+    },
+    {
+      "gate": "python3 scripts/ci/test_conda_proxy_evidence.py",
+      "result": "pass"
+    }
+  ],
+  "ci_selection": "Both crash tests are in the native Conda workflow selection; no CI run has been triggered for this candidate.",
+  "limits": [
+    "Local macOS ARM64 only; original Linux x64/ARM64 replay remains open.",
+    "Readers wait for or retry past the dead lease (default --proxy-lease 150 seconds).",
+    "Archive crash leftovers in staged/ are not reclaimed automatically. A safe reclaimer must exclude repair sources and retained repair backups that also live there and are referenced from repair job progress.",
+    "Crashes between blob link and PostgreSQL commit, larger transfers and micromamba partial-byte resume remain open."
+  ],
+  "goal_complete": false,
+  "broad_readiness": false
+}
