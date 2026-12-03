@@ -1,0 +1,104 @@
+{
+  "candidate": "b05a7b362a2f9209e01732a228557560783971c6",
+  "observed_on": "2026-12-03",
+  "host": "Darwin arm64",
+  "result": "stock Helm consumes a hosted Helm HTTP chart repository served by a real cratectld process, with review, denial, lifecycle, restart, revocation, interrupted upload, concurrency and tenant isolation",
+  "runtime": {
+    "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; nonsuperuser, nonowner, NOBYPASSRLS runtime role",
+    "daemon": "candidate cratectld serve --dev-loopback-http on 127.0.0.1:38443, restarted once",
+    "clients": {
+      "helm": "v4.2.2+gb05881c (Homebrew, macOS arm64)",
+      "curl": "8.7.1 (macOS)",
+      "cratectl": "candidate CLI for repository, decision and lifecycle requests"
+    },
+    "test": "TestHelmHTTPRepositoryWithStockHelmAcrossPolicyLifecycleAndTenants"
+  },
+  "observed": [
+    "helm package built cache 0.1.0, then web 1.0.0 and 2.0.0 after helm dependency update fetched cache from cratectl with the reader credential; curl published each archive (201).",
+    "helm search repo listed three versions; helm pull returned byte-identical archives for each; an umbrella chart's helm dependency update selected web 2.0.0 and helm template rendered web and its nested cache.",
+    "Reader publication returned 403; a mismatched coordinate 400; identical republication 201; different bytes for an existing coordinate 409; Helm HTTP proxy creation 400.",
+    "Under required review the index listed nothing until the exact digest was allowed.",
+    "A denied digest left the index and direct download returned 403; helm pull without a version then selected 1.0.0.",
+    "Lifecycle delete removed 1.0.0 from the index, direct download returned 404 and republication was refused; restore returned it.",
+    "An upload interrupted after half its declared length left no visible reference (404).",
+    "Six concurrent uploads of different bytes to one coordinate produced exactly one 201 and five 409; helm pulled the winner's bytes.",
+    "After the daemon was killed and restarted, helm pulled identical bytes.",
+    "Another tenant's equal coordinate had its own digest; its reader received 404 for this tenant's repository.",
+    "After revocation, helm repo update failed and direct download returned 401."
+  ],
+  "passes": [
+    {
+      "gate": "stock Helm process test, -count=2, clean candidate binaries",
+      "result": "pass: 2 runs, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-gm3j2xzt/integration.log",
+      "raw_sha256": "1f4fad85adc9b65a3cd35a1efac7ad83be84fe29708fa6906bacc72f91b5f41c"
+    },
+    {
+      "gate": "stock Helm process test with the Go race detector (test process)",
+      "result": "pass",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-5xy08jgx/integration.log",
+      "raw_sha256": "a2c31ec690a6bde61bdfa37992df955ff9c00df5c18eec1615f806699c6f3bad"
+    },
+    {
+      "gate": "Helm console workflow (Chromium, real PostgreSQL), clean binaries",
+      "result": "pass: 9 assertions",
+      "evidence": "evidence/2026-12-03/console-de848ce0f7.json"
+    },
+    {
+      "gate": "full internal/store integration package",
+      "result": "pass: 266 top-level passes, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-9_niwq56/integration.log",
+      "raw_sha256": "175a0e52e085b673aa83c97cac9de28450e9ecb5a5aedaf2dab1ee287a35af9d"
+    },
+    {
+      "gate": "full internal/server integration package at 2da4e74 (adds only the session format expectation)",
+      "result": "272 top-level passes; only the three Go module tests that require native Linux failed; 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-g4jvm16i/integration.log",
+      "raw_sha256": "12e459153b0554e5f9e80d9b11f22e2af278c6ac14f8a3c7b1b82dfdd0f4274b"
+    },
+    {
+      "gate": "full 22-workflow console suite at 8e55be9 (adds only the retention wait)",
+      "result": "pass: 22 workflows, 169 assertions",
+      "evidence": "evidence/2026-12-03/console-aac4cd4b51.json"
+    },
+    {
+      "gate": "make lint, make test, unit tests for internal/helmchart",
+      "result": "pass",
+      "scope": "candidate tree"
+    }
+  ],
+  "failures": [
+    {
+      "gate": "first full internal/server run at the candidate",
+      "result": "80 passes then the Go default 10-minute test timeout (run without -timeout) and the session format assertion, fixed at 2da4e74",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-zes5ecwp/integration.log",
+      "raw_sha256": "ee352a443d73d9845e106d340fe233e33c0d8088b8ef3bcb02a9335adb08643c"
+    },
+    {
+      "gate": "full console suite at ec4bc15",
+      "result": "19 passed, 1 failed: the retention journey's 30-second job poll expired before the multi-generation run succeeded (DEFECT.0201)",
+      "evidence": "evidence/2026-12-03/console-0299c2253f.json"
+    }
+  ],
+  "mutations": [
+    {
+      "change": "index omits the denied-digest filter",
+      "result": "killed: denied chart still listed",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-xpsyik5l/integration.log",
+      "raw_sha256": "dcc8935e4237b712a41ce82f43179fe7db92c48857cbdadcd3a8eed448c8af41"
+    },
+    {
+      "change": "index omits the deleted-reference filter",
+      "result": "killed: deleted chart still listed",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-2hu6shjp/integration.log",
+      "raw_sha256": "b226737e38c1e63c970128820a7fc66cf4f71c5dd3f0cda27821185b8f3471e7"
+    }
+  ],
+  "ci_selection": "Runs in make integration. GitHub CI for the pushed candidate was queued at recording time.",
+  "limits": [
+    "Local macOS ARM64 only; Linux replay remains.",
+    "Hosted mode only; proxy, group and replication are not implemented.",
+    "No provenance files, ChartMuseum API or helm push plugin.",
+    "Restricted repository grants, holds and retention were not exercised with Helm."
+  ]
+}

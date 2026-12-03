@@ -2472,15 +2472,20 @@
     {
       "id": "J.HELM-HTTP.HOSTED",
       "capability": "FMT.HELM-HTTP.HOSTED",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "b05a7b362a2f9209e01732a228557560783971c6",
+      "evidence": [
+        "evidence/2026-12-03/helm-http-b05a7b3-stock-helm-local.json",
+        "evidence/2026-12-03/console-de848ce0f7.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock Helm v4.2.2 and curl 8.7.1 against a real cratectld on macOS ARM64 with PostgreSQL 16 at b05a7b3: publish, dependency packaging, search, exact pull, umbrella dependency update and render, idempotent and conflicting republication, interrupted upload, concurrent publication and restart. Linux replay, provenance files and helm push plugins remain.",
+      "next_action": "Replay the stock Helm hosted journey on both native Linux architectures."
     },
     {
       "id": "J.HELM-HTTP.PROXY",
@@ -2524,41 +2529,56 @@
     {
       "id": "J.HELM-HTTP.SEARCH",
       "capability": "FMT.HELM-HTTP.SEARCH",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "b05a7b362a2f9209e01732a228557560783971c6",
+      "evidence": [
+        "evidence/2026-12-03/helm-http-b05a7b3-stock-helm-local.json",
+        "evidence/2026-12-03/console-de848ce0f7.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock helm search repo over the reviewed index (versions, newest first) and the management listing API at b05a7b3 on macOS ARM64. No server-side chart search endpoint beyond the index; Linux replay remains.",
+      "next_action": "Replay stock helm search on both native Linux architectures."
     },
     {
       "id": "J.HELM-HTTP.AUTHORIZATION",
       "capability": "FMT.HELM-HTTP.AUTHORIZATION",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "b05a7b362a2f9209e01732a228557560783971c6",
+      "evidence": [
+        "evidence/2026-12-03/helm-http-b05a7b3-stock-helm-local.json",
+        "evidence/2026-12-03/console-de848ce0f7.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Reader publication denial, revoked credential refusal for index and archive, Basic and bearer credentials, required review and tenant isolation of equal coordinates verified with stock Helm and curl at b05a7b3 on macOS ARM64. Restricted grants and Linux replay remain.",
+      "next_action": "Exercise restricted repository grants with stock Helm and replay on both native Linux architectures."
     },
     {
       "id": "J.HELM-HTTP.LIFECYCLE",
       "capability": "FMT.HELM-HTTP.LIFECYCLE",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "b05a7b362a2f9209e01732a228557560783971c6",
+      "evidence": [
+        "evidence/2026-12-03/helm-http-b05a7b3-stock-helm-local.json",
+        "evidence/2026-12-03/console-de848ce0f7.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Digest denial and approval, delete and restore through the API and console, refusal to republish a deleted coordinate, and restart verified with stock Helm, curl and Chromium at b05a7b3 on macOS ARM64. Holds, retention and Linux replay remain.",
+      "next_action": "Exercise holds and retention on Helm charts and replay on both native Linux architectures."
     },
     {
       "id": "J.CONAN.HOSTED",

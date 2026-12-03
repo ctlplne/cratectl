@@ -2042,6 +2042,14 @@
       "first_failure": "evidence/2026-12-03/cas-restore-7625e96-first-failure.json",
       "replay": "evidence/2026-12-03/cas-restore-1bb009b-local.json",
       "repair": "Record hash-chained journal checkpoints in tenant storage and exclude objects that a restore may have lost references to at preview, admission and before each removal (ADR 0079)."
+    },
+    {
+      "id": "DEFECT.0201",
+      "summary": "Retention console journey polled a multi-generation retirement for less than the queue retry schedule",
+      "state": "The full console suite at ec4bc15 failed the retention journey: its 106-target run stayed pending when the 30-second poll expired, then succeeded in the worker after the default 5, 10 and 20 second retries.",
+      "first_failure": "evidence/2026-12-03/console-0299c2253f.json",
+      "replay": "evidence/2026-12-03/console-aac4cd4b51.json",
+      "repair": "Poll for 120 seconds, covering the whole default retry schedule, with a 300-second test bound (8e55be9). Product behavior unchanged."
     }
   ]
 }

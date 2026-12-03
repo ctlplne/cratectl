@@ -322,6 +322,18 @@ console suite passed. The store package passed; the server package had only
 the three Linux-only failures.
 [Generic search checkpoint](evidence/2026-12-03/generic-search-1a85e75-curl-local.json)
 
+`b05a7b3` adds hosted Helm HTTP chart repositories (FMT.HELM-HTTP hosted,
+search, authorization and lifecycle now implementing; ADR 0080). Stock Helm
+4.2.2 packaged a chart against a dependency served by cratectl, searched,
+pulled exact bytes and built an umbrella chart. Review, denial, delete and
+restore, restart, revocation, an interrupted upload, six concurrent uploads and
+an equal coordinate in another tenant behaved as required. Two index mutations
+each failed the test. Store integration passed; the server package passed apart
+from the three Linux-only tests (2da4e74). The full console suite passed 22
+workflows at 8e55be9 after DEFECT.0201 widened the retention wait. CI now admits
+schema 20 and upgrades from every baseline 2–19 (ec4bc15). `main` is pushed.
+[Helm HTTP checkpoint](evidence/2026-12-03/helm-http-b05a7b3-stock-helm-local.json)
+
 ## Latest whole accepted source
 
 `fc54a58` passed all 35 original jobs across ten workflows. The unchanged
