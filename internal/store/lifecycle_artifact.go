@@ -120,6 +120,9 @@ func materializedLifecycleReference(r Repository, a Artifact) bool {
 	case RubyGemsFormat:
 		_, err := ValidateRubyGemArtifact(a)
 		return err == nil
+	case TerraformFormat:
+		_, err := ValidateTerraformModuleArtifact(a)
+		return err == nil
 	case HelmFormat:
 		if r.Mode == "proxy" {
 			_, err := validateHelmProxyArchive(a)

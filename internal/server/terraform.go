@@ -1,0 +1,301 @@
+// SPDX-License-Identifier: BUSL-1.1
+package server
+
+import (
+	"cmp"
+	"context"
+	"encoding/json/v2"
+	"errors"
+	"net/http"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"ctlplne.dev/cratectl/internal/store"
+	"ctlplne.dev/cratectl/internal/tfmodule"
+	"github.com/Masterminds/semver/v3"
+)
+
+const terraformGrantScope = "terraform-module-download"
+const terraformGrantLifetime = 5 * time.Minute
+
+// terraformDiscovery is the host's service discovery document. Modules are
+// addressed as HOST/REPOSITORY__NAMESPACE/NAME/SYSTEM.
+const terraformDiscovery = `{"modules.v1":"/terraform/_/modules/"}`
+
+// terraformAddressed maps the discovery route modules/REPO__NS/... onto the
+// repository's own v1/modules/NS/... route.
+func terraformAddressed(rest string) (string, string, bool) {
+	parts := strings.SplitN(rest, "/", 3)
+	if len(parts) != 3 || parts[0] != "modules" {
+		return "", "", false
+	}
+	repo, namespace, ok := strings.Cut(parts[1], "__")
+	if !ok || !store.Name.MatchString(repo) || namespace == "" {
+		return "", "", false
+	}
+	return repo, "v1/modules/" + namespace + "/" + parts[2], true
+}
+
+// terraform serves the module registry protocol (modules.v1), a search
+// listing, direct archive reads and module publication.
+func (s *Server) terraform(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, request string) {
+	if repo.Mode != "hosted" {
+		respondErr(w, store.ErrNotFound)
+		return
+	}
+	if request == "v1/modules/search" {
+		if terraformRead(w, r) {
+			s.terraformSearch(w, r, i, repo)
+		}
+		return
+	}
+	if strings.HasPrefix(request, tfmodule.ArchiveDirectory) {
+		if terraformRead(w, r) {
+			s.terraformArchive(w, r, i, repo, request)
+		}
+		return
+	}
+	parts := strings.Split(request, "/")
+	if len(parts) < 6 || len(parts) > 7 || parts[0] != "v1" || parts[1] != "modules" {
+		respondErr(w, store.ErrNotFound)
+		return
+	}
+	address, ok := tfmodule.ParseAddress(parts[2], parts[3], parts[4])
+	if !ok {
+		fail(w, 400, "invalid_terraform_address", "Use NAMESPACE/NAME/SYSTEM, for example example/network/aws.")
+		return
+	}
+	switch {
+	case len(parts) == 6 && parts[5] == "versions":
+		if terraformRead(w, r) {
+			s.terraformVersions(w, r, i, repo, address)
+		}
+	case len(parts) == 7 && parts[6] == "download":
+		if terraformRead(w, r) {
+			s.terraformDownload(w, r, i, repo, address, parts[5])
+		}
+	case len(parts) == 6 && r.Method == http.MethodPut:
+		s.publishTerraformModule(w, r, i, repo, address, parts[5])
+	default:
+		respondErr(w, store.ErrNotFound)
+	}
+}
+
+func terraformRead(w http.ResponseWriter, r *http.Request) bool {
+	if r.Method == http.MethodGet || r.Method == http.MethodHead {
+		return true
+	}
+	w.Header().Set("Allow", "GET, HEAD")
+	fail(w, 405, "method_not_allowed", "Read the module registry with GET or HEAD; publish a version with PUT.")
+	return false
+}
+
+func (s *Server) writeTerraformJSON(w http.ResponseWriter, r *http.Request, value any) {
+	body, err := json.Marshal(value)
+	if err == nil && int64(len(body)) > s.NativeMetadataBytes {
+		err = store.ErrMetadataLimit
+	}
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "private, no-cache")
+	w.WriteHeader(http.StatusOK)
+	if r.Method != http.MethodHead {
+		_, _ = w.Write(body)
+	}
+}
+
+func terraformNewestFirst(entries []store.TerraformModuleEntry) {
+	slices.SortFunc(entries, func(a, b store.TerraformModuleEntry) int {
+		left, _ := semver.StrictNewVersion(a.Module.Version)
+		right, _ := semver.StrictNewVersion(b.Module.Version)
+		return cmp.Or(strings.Compare(a.Module.Address().Key(), b.Module.Address().Key()), right.Compare(left))
+	})
+}
+
+func (s *Server) terraformVersions(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, address tfmodule.Address) {
+	entries, err := s.DB.TerraformModules(r.Context(), i, repo.Name, &address, s.NativeVersionLimit)
+	if err == nil && len(entries) == 0 {
+		err = store.ErrNotFound
+	}
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	terraformNewestFirst(entries)
+	versions := make([]map[string]string, 0, len(entries))
+	for _, entry := range entries {
+		versions = append(versions, map[string]string{"version": entry.Module.Version})
+	}
+	s.writeTerraformJSON(w, r, map[string]any{"modules": []any{map[string]any{"versions": versions}}})
+}
+
+// terraformSearch lists the newest current version of each module whose
+// address contains the query, in the registry API's listing shape.
+func (s *Server) terraformSearch(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository) {
+	query := strings.ToLower(r.URL.Query().Get("q"))
+	limit, err := strconv.Atoi(cmp.Or(r.URL.Query().Get("limit"), "15"))
+	if err != nil || limit < 1 || limit > 100 || len(query) > 256 {
+		fail(w, 400, "invalid_terraform_search", "Use q of at most 256 characters and limit 1–100.")
+		return
+	}
+	entries, err := s.DB.TerraformModules(r.Context(), i, repo.Name, nil, s.NativeVersionLimit)
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	terraformNewestFirst(entries)
+	modules := []map[string]string{}
+	for index, entry := range entries {
+		key := entry.Module.Address().Key()
+		if index > 0 && entries[index-1].Module.Address().Key() == key || !strings.Contains(key, query) {
+			continue
+		}
+		if len(modules) == limit {
+			break
+		}
+		modules = append(modules, map[string]string{"id": key + "/" + entry.Module.Version, "namespace": entry.Module.Namespace,
+			"name": entry.Module.Name, "provider": entry.Module.System, "version": entry.Module.Version,
+			"published_at": entry.Created.UTC().Format(time.RFC3339)})
+	}
+	s.writeTerraformJSON(w, r, map[string]any{"meta": map[string]any{"limit": limit, "current_offset": 0}, "modules": modules})
+}
+
+// terraformModule reads one version through the shared resolution path, so
+// review, denial, lifecycle and repository grants apply as for downloads.
+func (s *Server) terraformModule(ctx context.Context, i store.Identity, repo store.Repository, path string) (resolvedArtifact, store.TerraformModule, error) {
+	resolved, err := s.resolve(ctx, i, repo, path, false)
+	if err != nil {
+		return resolved, store.TerraformModule{}, err
+	}
+	module, err := store.ValidateTerraformModuleArtifact(resolved.artifact)
+	return resolved, module, err
+}
+
+func (s *Server) terraformArchive(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, path string) {
+	resolved, module, err := s.terraformModule(r.Context(), i, repo, path)
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	w.Header().Set("Content-Disposition", `attachment; filename="`+module.Name+"-"+module.Version+`.tar.gz"`)
+	s.serveResolvedArtifact(w, r, i, resolved)
+}
+
+// terraformDownload answers the registry download request. Stock clients
+// fetch the archive without registry credentials, so the location is a
+// short-lived grant sealed to this credential, repository, path and digest.
+func (s *Server) terraformDownload(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, address tfmodule.Address, version string) {
+	if !tfmodule.ValidVersion(version) {
+		respondErr(w, store.ErrNotFound)
+		return
+	}
+	path := tfmodule.ArchivePath(address, version)
+	resolved, module, err := s.terraformModule(r.Context(), i, repo, path)
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	grant, err := s.PaginationKey.SealGrant(terraformGrantScope, []string{i.Tenant, i.Actor, i.Role, i.CredentialHash, repo.Name, path,
+		resolved.artifact.Digest}, time.Now().Add(terraformGrantLifetime))
+	if err != nil {
+		fail(w, 503, "terraform_grant_unavailable", "Configure the shared pagination key so module download grants can be issued.")
+		return
+	}
+	w.Header().Set("X-Terraform-Get", s.url("/terraform/_grant/"+grant+"/"+module.Name+"-"+module.Version+".tar.gz"))
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// serveTerraformGrant redeems a download grant. The sealed identity is
+// checked again by every store read, so revocation, current denial,
+// lifecycle and grants apply at redemption, and the digest must still match.
+func (s *Server) serveTerraformGrant(w http.ResponseWriter, r *http.Request, rest string) {
+	token, _, ok := strings.Cut(rest, "/")
+	if !terraformRead(w, r) {
+		return
+	}
+	fields, err := s.PaginationKey.OpenGrant(terraformGrantScope, token, time.Now())
+	if !ok || err != nil || len(fields) != 7 {
+		fail(w, 404, "not_found", "Request a new download location from the module registry.")
+		return
+	}
+	i := store.Identity{Tenant: fields[0], Actor: fields[1], Role: fields[2], CredentialHash: fields[3]}
+	repo, err := s.DB.Repository(r.Context(), i, fields[4])
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	resolved, _, err := s.terraformModule(r.Context(), i, repo, fields[5])
+	if err == nil && resolved.artifact.Digest != fields[6] {
+		err = store.ErrNotFound
+	}
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	s.serveResolvedArtifact(w, r, i, resolved)
+}
+
+// publishTerraformModule stores a gzip-compressed tar module archive. Bytes
+// are staged and synced before inspection; the reference commits through the
+// mutation journal, and a published version never changes.
+func (s *Server) publishTerraformModule(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, address tfmodule.Address, version string) {
+	if !tfmodule.ValidVersion(version) {
+		fail(w, 400, "invalid_terraform_version", "Publish a strict SemVer 2 version such as 1.2.0, without a leading v.")
+		return
+	}
+	if r.ContentLength > tfmodule.MaxArchiveBytes {
+		fail(w, 413, "terraform_archive_budget", "Reduce the module archive within the upload limit.")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 120*time.Second)
+	defer cancel()
+	object, err := s.Blobs.Put(ctx, i.Tenant, http.MaxBytesReader(w, r.Body, tfmodule.MaxArchiveBytes), "", r.ContentLength)
+	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			fail(w, 413, "terraform_archive_budget", "Reduce the module archive within the upload limit.")
+			return
+		}
+		respondErr(w, err)
+		return
+	}
+	file, err := s.Blobs.OpenVerified(ctx, i.Tenant, object.Digest, object.Size)
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	root, err := tfmodule.Inspect(ctx, file, object.Size)
+	file.Close()
+	if ctx.Err() != nil {
+		respondErr(w, ctx.Err())
+		return
+	}
+	if errors.Is(err, tfmodule.ErrModule) {
+		fail(w, 422, "invalid_terraform_module", "Publish a bounded .tar.gz with .tf or .tf.json files at its root, regular files only and contained, distinct names.")
+		return
+	}
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	encoded, err := json.Marshal(store.TerraformModule{Namespace: address.Namespace, Name: address.Name, System: address.System,
+		Version: version, RootFiles: root, Validated: true})
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	path := tfmodule.ArchivePath(address, version)
+	if err := s.DB.PublishTerraformModule(ctx, i, repo.Name, store.Artifact{Path: path, Digest: object.Digest, Size: object.Size,
+		MediaType: store.TerraformModuleMedia, Metadata: encoded}); err != nil {
+		respondErr(w, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{"path": path, "digest": object.Digest, "size": object.Size})
+}

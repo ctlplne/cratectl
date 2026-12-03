@@ -4,6 +4,8 @@ package crypto
 import (
 	"crypto/aes"
 	"crypto/cipher"
+	"crypto/hkdf"
+	"crypto/sha256"
 	"encoding/base64"
 	"errors"
 	"strings"
@@ -11,7 +13,7 @@ import (
 
 // CursorKey is separate from TLS and credentials. Operators share it across
 // replicas and rotate it before 2^32 seals, the GCM random-nonce key-use limit.
-type CursorKey struct{ aead cipher.AEAD }
+type CursorKey struct{ aead, grant cipher.AEAD }
 
 // Individual endpoints can enforce smaller limits. Global hold positions need
 // one 63-byte repository, one separator and a 2,048-byte canonical path.
@@ -23,15 +25,30 @@ func ParseCursorKey(secret string) (*CursorKey, error) {
 		return nil, errors.New("pagination key must encode 32 random bytes")
 	}
 	defer clear(b)
-	block, e := aes.NewCipher(b)
+	aead, e := randomNonceGCM(b)
 	if e != nil {
 		return nil, e
 	}
-	aead, e := cipher.NewGCMWithRandomNonce(block)
+	// Download grants use their own key, derived from the same shared secret
+	// so every replica can redeem them, and never interchangeable with cursors.
+	derived, e := hkdf.Key(sha256.New, b, nil, "cratectl download grant v1", 32)
 	if e != nil {
 		return nil, e
 	}
-	return &CursorKey{aead}, nil
+	defer clear(derived)
+	grant, e := randomNonceGCM(derived)
+	if e != nil {
+		return nil, e
+	}
+	return &CursorKey{aead: aead, grant: grant}, nil
+}
+
+func randomNonceGCM(key []byte) (cipher.AEAD, error) {
+	block, e := aes.NewCipher(key)
+	if e != nil {
+		return nil, e
+	}
+	return cipher.NewGCMWithRandomNonce(block)
 }
 func (k *CursorKey) Seal(scope, position string, before bool) (string, error) {
 	if k == nil || len(position) == 0 || len(position) > cursorPositionLimit || len(scope) > 8192 {

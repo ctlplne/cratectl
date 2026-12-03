@@ -103,7 +103,7 @@ func New(db *store.Store, b *blob.Local, public string) *Server {
 	s.InventoryLimits = store.InventoryLimits{MaxEntries: 1000000, DirectoryEntries: 1000000}
 	s.UploadLimit, s.UploadPartLimit, s.UploadMetadataBytes, s.UploadLease, s.UploadTTL = 32, 4096, 1<<20, 30*time.Second, 30*time.Minute
 	s.OCIDeliveryLimits = upstream.DefaultRegistryDeliveryLimits()
-	for _, a := range []adapter{{"generic", s.raw}, {"maven", s.raw}, {"npm", s.npm}, {"pypi", s.pypi}, {"oci", s.oci}, {"nuget", s.nuget}, {"go", s.goModule}, {"cargo", s.cargo}, {"apt", s.apt}, {"composer", s.composer}, {"conda", s.conda}, {"cran", s.cran}, {"helm-http", s.helm}, {"swift", s.swift}, {"rubygems", s.rubyGems}} {
+	for _, a := range []adapter{{"generic", s.raw}, {"maven", s.raw}, {"npm", s.npm}, {"pypi", s.pypi}, {"oci", s.oci}, {"nuget", s.nuget}, {"go", s.goModule}, {"cargo", s.cargo}, {"apt", s.apt}, {"composer", s.composer}, {"conda", s.conda}, {"cran", s.cran}, {"helm-http", s.helm}, {"swift", s.swift}, {"rubygems", s.rubyGems}, {"terraform", s.terraform}} {
 		s.adapters[a.Format()] = a
 	}
 	secret, keyError := crypt.Token()
@@ -339,6 +339,19 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		consoleui.Serve(w, r)
 		return
 	}
+	if r.URL.Path == "/.well-known/terraform.json" {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Allow", "GET, HEAD")
+			fail(w, 405, "method_not_allowed", "Read service discovery with GET.")
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(200)
+		if r.Method == http.MethodGet {
+			_, _ = io.WriteString(w, terraformDiscovery)
+		}
+		return
+	}
 	if r.URL.Path == "/health/live" {
 		writeJSON(w, 200, map[string]string{"status": "live"})
 		return
@@ -365,6 +378,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.transferSaturated.Add(1)
 		w.Header().Set("Retry-After", "1")
 		fail(w, 503, "transfer_saturated", "Retry after the admission queue has capacity.")
+		return
+	}
+	if rest, grant := strings.CutPrefix(r.URL.Path, "/terraform/_grant/"); grant {
+		s.serveTerraformGrant(w, r, rest)
 		return
 	}
 	token, e := requestCredential(r)
@@ -395,6 +412,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	parts := strings.SplitN(strings.TrimPrefix(r.URL.Path, "/"), "/", 3)
+	if len(parts) == 3 && parts[0] == "terraform" && parts[1] == "_" {
+		if repo, rest, ok := terraformAddressed(parts[2]); ok {
+			parts[1], parts[2] = repo, rest
+		}
+	}
 	if len(parts) < 2 || !store.Name.MatchString(parts[1]) {
 		fail(w, 404, "not_found", "Use the repository client configuration.")
 		return
@@ -408,7 +430,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if len(parts) == 3 {
 		p = parts[2]
 	}
-	prefix := map[string]string{"generic": "r", "maven": "r", "npm": "npm", "pypi": "pypi", "oci": "v2", "nuget": "nuget", "go": "go", "cargo": "cargo", "apt": "apt", "composer": "composer", "conda": "conda", "cran": "cran", "helm-http": "helm", "swift": "swift", "rubygems": "rubygems"}[repo.Format]
+	prefix := map[string]string{"generic": "r", "maven": "r", "npm": "npm", "pypi": "pypi", "oci": "v2", "nuget": "nuget", "go": "go", "cargo": "cargo", "apt": "apt", "composer": "composer", "conda": "conda", "cran": "cran", "helm-http": "helm", "swift": "swift", "rubygems": "rubygems", "terraform": "terraform"}[repo.Format]
 	a := s.adapters[repo.Format]
 	if a == nil || parts[0] != prefix {
 		fail(w, 404, "format_mismatch", "Use the native endpoint for this repository format.")
@@ -512,7 +534,7 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request, i store.Iden
 			return
 		}
 		formats := []string{}
-		for _, name := range []string{"generic", "maven", "npm", "pypi", "oci", "nuget", "go", "cargo", "apt", "composer", "conda", "cran", "helm-http", "swift", "rubygems"} {
+		for _, name := range []string{"generic", "maven", "npm", "pypi", "oci", "nuget", "go", "cargo", "apt", "composer", "conda", "cran", "helm-http", "swift", "rubygems", "terraform"} {
 			if s.adapters[name] != nil {
 				formats = append(formats, name)
 			}
