@@ -19,6 +19,15 @@ test('operator previews and reclaims only unreferenced observed stored objects',
     accessibility.push({state,violations:result.violations.length,findings:result.violations.map(v=>({id:v.id,impact:v.impact,nodes:v.nodes.length}))});
     expect(result.violations.map(v=>v.id)).toEqual([]);
   }
+  // Jobs list oldest first; after the full suite the new job is on a later page.
+  async function openJob(job){
+    for(let pages=0;pages<50;pages++){
+      const row=page.getByRole('row').filter({hasText:job});
+      try{await expect(row).toBeVisible({timeout:3000});await row.getByRole('button',{name:'Inspect job',exact:true}).click();return}catch{}
+      const next=page.getByRole('button',{name:'Next page',exact:true});await expect(next).toBeEnabled();await next.click();
+    }
+    throw new Error('job '+job+' is not on the first 50 job pages');
+  }
   page.on('pageerror',e=>errors.push(String(e)));
   const object=()=>{const bytes=Buffer.concat([Buffer.from('unreferenced browser object '),randomBytes(24)]);return{bytes,digest:createHash('sha256').update(bytes).digest('hex')}};
   const kept=object(),changed=object(),recent=object(),seed=Buffer.from('referenced cas fixture '+fixture.run);
@@ -84,7 +93,7 @@ test('operator previews and reclaims only unreferenced observed stored objects',
     const download=await api('/r/'+name+'/seed.txt');expect(download.status()).toBe(200);expect((await download.body()).equals(seed)).toBe(true);
     checks.push('the worker removed only the unchanged unreferenced object; the re-stored, recent and referenced objects remain and the published file still downloads');
     await page.getByRole('link',{name:'Jobs',exact:true}).click();await page.getByRole('combobox',{name:/^Lane/}).selectOption('integrity');await page.getByRole('combobox',{name:/^State/}).selectOption('succeeded');await expect(page.getByRole('region',{name:'Durable jobs'})).toBeVisible();
-    await page.getByRole('row').filter({hasText:job}).getByRole('button',{name:'Inspect job',exact:true}).click();
+    await openJob(job);
     const outcomes=modal().getByRole('region',{name:'Recorded object outcomes'});await expect(outcomes).toBeVisible();
     await expect(modal().getByLabel('Object reclamation outcomes')).toContainText('2 of 2 previewed objects recorded. Removed: 1. Changed since inventory; retained: 1.');
     await expect(outcomes.getByRole('row').filter({hasText:kept.digest})).toContainText('removed');await expect(outcomes.getByRole('row').filter({hasText:changed.digest})).toContainText('changed');

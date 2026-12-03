@@ -19,6 +19,15 @@ test('operator previews and reclaims only observed abandoned staging files',asyn
     accessibility.push({state,violations:result.violations.length,findings:result.violations.map(v=>({id:v.id,impact:v.impact,nodes:v.nodes.length}))});
     expect(result.violations.map(v=>v.id)).toEqual([]);
   }
+  // Jobs list oldest first; after the full suite the new job is on a later page.
+  async function openJob(job){
+    for(let pages=0;pages<50;pages++){
+      const row=page.getByRole('row').filter({hasText:job});
+      try{await expect(row).toBeVisible({timeout:3000});await row.getByRole('button',{name:'Inspect job',exact:true}).click();return}catch{}
+      const next=page.getByRole('button',{name:'Next page',exact:true});await expect(next).toBeEnabled();await next.click();
+    }
+    throw new Error('job '+job+' is not on the first 50 job pages');
+  }
   page.on('pageerror',e=>errors.push(String(e)));
   const staged=()=>'upload-'+randomBytes(32).toString('base64url');
   const kept=staged(),changed=staged(),recent=staged();let phase='fixture',stage='';
@@ -79,7 +88,7 @@ test('operator previews and reclaims only observed abandoned staging files',asyn
     await fs.access(path.join(stage,recent));
     checks.push('the worker removed only the unchanged observed file and retained the rewritten and recent files');
     await page.getByRole('link',{name:'Jobs',exact:true}).click();await page.getByRole('combobox',{name:/^Lane/}).selectOption('integrity');await page.getByRole('combobox',{name:/^State/}).selectOption('succeeded');await expect(page.getByRole('region',{name:'Durable jobs'})).toBeVisible();
-    await page.getByRole('row').filter({hasText:job}).getByRole('button',{name:'Inspect job',exact:true}).click();
+    await openJob(job);
     const outcomes=modal().getByRole('region',{name:'Recorded staging outcomes'});await expect(outcomes).toBeVisible();
     await expect(modal().getByLabel('Staging reclamation outcomes')).toContainText('2 of 2 previewed files recorded. Removed: 1. Changed since inventory; retained: 1.');
     await expect(outcomes.getByRole('row').filter({hasText:kept})).toContainText('removed');await expect(outcomes.getByRole('row').filter({hasText:changed})).toContainText('changed');
