@@ -384,6 +384,13 @@ only the three Linux-only failures. The full console suite passed 169 checks.
 Linux, proxy, group and replication remain.
 [RubyGems checkpoint](evidence/2026-12-04/rubygems-623190c-stock-gem-bundler-local.json)
 
+Main CI run 47158836145 at `309b9cf` passed all ten jobs. This includes the
+real PostgreSQL and stock-client jobs on Linux amd64 (job 144474225495) and
+arm64 (job 144474225759), and source and unit on macOS ARM64. It is the first
+full Linux replay of the Conda and Helm CI repairs (16a44ee) and covers the
+Helm HTTP hosted and group tests. Helm proxies, Swift and RubyGems were later
+and still await their Linux runs.
+
 ## Latest whole accepted source
 
 `fc54a58` passed all 35 original jobs across ten workflows. The unchanged
