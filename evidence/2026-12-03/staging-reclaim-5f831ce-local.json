@@ -1,0 +1,92 @@
+{
+  "candidate": "5f831ced79b274c92b7903694606e4685fe874cc",
+  "observed_on": "2026-12-03",
+  "host": "Darwin arm64",
+  "result": "abandoned local staging files observed by a completed inventory are previewed, acknowledged and removed one at a time by a fenced integrity job; recorded repair sources and backups, recent files, changed files and files referenced after admission are kept",
+  "design": "docs/adr/0076-staging-file-reclamation.md (accepted)",
+  "runtime": {
+    "postgresql": "isolated project-owned PostgreSQL 16.16 on 127.0.0.1:35432; nonsuperuser, NOINHERIT, NOBYPASSRLS runtime role",
+    "worker": "in-process worker.Run against the runtime role and local object store",
+    "tests": [
+      "TestStagingReclamationRemovesOnlyObservedAbandonedFiles",
+      "TestStagingReclamationRecordsRemovalIntentAcrossLostWorker",
+      "TestReclaimStagedRemovesOnlyTheObservedFile",
+      "TestReclaimStagedNeverRemovesALink"
+    ]
+  },
+  "observed": [
+    "A completed corrupt-byte repair left a recorded source and recorded backup. Both were aged 48 hours and both were excluded as repair_reference; their names did not appear in the preview.",
+    "Of three aged abandoned files, one younger file and one non-staging name, the preview selected exactly the three aged files and counted recent 1, unexpected_name 1 and repair_reference 2.",
+    "After the repair job's backup_reservations marker was removed, the preview listed it as a legacy repair and its digest changed. Apply was refused (409) without the acknowledgement, with an empty acknowledgement, and with the previous digest. Reader (403), other-tenant (404), missing-key, unknown-field, blank-reason and wrong-job-kind requests were refused.",
+    "After admission one file was rewritten and another was added to a repair job's retained_backups. The worker removed only the untouched file and recorded changed and repair_reference for the others. Every other staged file remained.",
+    "Exactly one storage.staging.reclaimed event was journalled, for the removed file. An idempotent replay returned the original 202 body. The job view did not expose the requester or credential hash.",
+    "A worker that committed removal intent and unlinked the file, then lost its lease without recording, was resumed by a new worker. The outcome and its tombstone were absent_after_intent."
+  ],
+  "passes": [
+    {
+      "gate": "make build, make test, make lint",
+      "result": "pass",
+      "scope": "identical tree to the candidate before commit",
+      "raw_log": ".private/cratectl-reclaim-test-lint.log",
+      "raw_sha256": "64404a3d9f23e4a3c5179b9a24a07f147b3b6c9d665c4bfe268427039c021f45"
+    },
+    {
+      "gate": "both reclamation integration tests, -count=3, real PostgreSQL",
+      "result": "pass",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-kz_tdp8i/integration.log",
+      "raw_sha256": "761d53989d3b84b3d17648dd6dfeb9dea238a80f3d2ff6f95adf4ad1da5ab5c3"
+    },
+    {
+      "gate": "reclamation, repair and inventory server integration tests with the Go race detector",
+      "result": "pass",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-6til1dtg/integration.log",
+      "raw_sha256": "9fedaf1103986299d6a9641bfd6cbb7246054751cec63175cdceff15f9369c24",
+      "raw_bytes": 3021
+    },
+    {
+      "gate": "full internal/store integration package",
+      "result": "pass: 265 top-level passes, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-l_yujjz1/integration.log",
+      "raw_sha256": "fdf4e4993a52b0c6a9498d275c5a7d79ab922b92c34947eab6b8b38d4b7acf86",
+      "raw_bytes": 191850
+    }
+  ],
+  "full_server_package": {
+    "result": "fail: 261 top-level passes, 3 failures, 0 skips",
+    "failures": "the three Go tests that fail closed with 'Native ordinary-user Linux required' on macOS",
+    "raw_log": ".private/cratectl-conda-group-proxy-pg-w6zkm210/integration.log",
+    "raw_sha256": "d51916f485432ccd5ed520c2cba55a5855f7850a77bb8616df4c9a20876bdbcb",
+    "raw_bytes": 133497
+  },
+  "mutations": [
+    {
+      "change": "preview ignores repair references",
+      "result": "main test failed: preview selected the wrong staging files",
+      "raw_sha256": "3e2c82c9412bd3e1c994d28d522e5b937266b124360737b2a895ef8c03dbad39"
+    },
+    {
+      "change": "worker skips its per-file repair reference recheck",
+      "result": "main test failed: the later-referenced file was removed",
+      "raw_sha256": "cf3cf22cc8f2aebc8051822e95cecad4b6c993f173f093ebf3bb443d540930c6"
+    },
+    {
+      "change": "blob removal ignores identity, size and time",
+      "result": "main test failed: the rewritten file was removed",
+      "raw_sha256": "934de2c48e1759125f40a1b00d19f046efe61afc26e5ddd8be401a366124ba7c"
+    },
+    {
+      "change": "worker does not commit removal intent",
+      "result": "both tests failed",
+      "raw_sha256": "b5ba9c4a960a5b70d0f229bc1d17c229df82a04dcd63a31d70da321f45d5d50b"
+    }
+  ],
+  "ci_selection": "Runs in make integration and integration-race (ci.yml). No CI run has been triggered for this candidate.",
+  "limits": [
+    "Local macOS ARM64 only; Linux replay remains open.",
+    "Abandoned files were written by the test and aged with chtimes; real crash leftovers were shown separately at eb1dce1. The 24 hour 5 minute age rule was not observed in real time.",
+    "Exercised through the HTTP handler and an in-process worker, not the cratectl CLI against separate cratectld serve and worker processes. No console workflow exists.",
+    "The worker-loss case is modelled by an expired lease after the unlink, not a killed process.",
+    "Covers only abandoned staging files on the local filesystem store. Unreferenced CAS objects, legacy uploads/, retention-driven deletion, holds, S3 and native Windows identities are not reclaimed."
+  ],
+  "goal_complete": false
+}

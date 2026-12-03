@@ -22529,18 +22529,20 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "internal/blob/reclaim.go; internal/store/staging_reclaim.go; internal/server/staging_reclaim.go; internal/worker/staging_reclaim.go",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "POST /api/v1/maintenance/staging-reclamations; jobs/control",
+        "cli": "cratectl --method POST --body-file; cratectld worker",
         "ui": null
       },
       "core": true,
       "dependencies": [],
       "acceptance_journey": "J.REPO.GC",
-      "clients": [],
+      "clients": [
+        "cratectl"
+      ],
       "client_versions": {},
-      "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
+      "test_data": "Aged abandoned upload- staging files beside a recorded repair source and backup, a recent file, a non-staging name, a file rewritten after admission and a file referenced after admission.",
       "permission_cases": [
         "least privilege",
         "tenant collision",
@@ -22552,11 +22554,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence."
+      "state": "implementing",
+      "candidate": "5f831ced79b274c92b7903694606e4685fe874cc",
+      "evidence": [
+        "evidence/2026-12-03/staging-reclaim-5f831ce-local.json"
+      ],
+      "limits": "Implemented subset only: previewed, acknowledged removal of abandoned local staging files observed by a completed inventory, with per-file reference and identity rechecks, intent before effect and tombstones (local macOS evidence at 5f831ce, real PostgreSQL and race). Not implemented: reclamation of unreferenced CAS objects and legacy uploads/, retention-driven deletion, holds integration, scheduling, console workflow, S3, native Windows. No Linux or CI replay.",
+      "next_action": "Design unreferenced CAS reclamation with holds/retention/upload-session fences; replay staging reclamation on Linux and through the CLI against separate daemon processes."
     },
     {
       "id": "REPO.BULK-PREVIEW",

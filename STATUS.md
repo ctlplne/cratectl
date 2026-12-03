@@ -205,6 +205,20 @@ the new one. The full local server package then had 259 passes, no skips and
 only the three Linux-only failures.
 [Live lease wait checkpoint](evidence/2026-12-03/proxy-101c15d-live-lease-wait-local.json)
 
+`5f831ce` implements ADR 0076 reclamation of abandoned local staging files.
+An administrator previews the files a completed inventory observed. A file
+qualifies only if it has a generated name, is older than 24 hours 5 minutes, and
+no repair job references it. Repair jobs created before `ac96f27` must be
+acknowledged by ID. Applying the exact preview queues an integrity job. Per
+file, it rechecks repair references, commits removal intent, removes the file
+only if its identity, size and time still match, and journals a tombstone. Real
+PostgreSQL tests (three runs and race) kept recorded repair files, a recent
+file, a rewritten file and a later-referenced file, and recovered a worker lost
+after an unlink. Four mutations of the safety checks each failed a test. The
+store package passed in full; the server package had only the three Linux-only
+failures. REPO.GC moves to implementing for this subset only.
+[Staging reclamation checkpoint](evidence/2026-12-03/staging-reclaim-5f831ce-local.json)
+
 ## Latest whole accepted source
 
 `fc54a58` passed all 35 original jobs across ten workflows. The unchanged
