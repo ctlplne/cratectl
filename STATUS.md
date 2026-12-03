@@ -358,6 +358,18 @@ replay without micromamba and Helm 3's exit status are fixed (16a44ee).
 DEFECT.0202 is repaired (309b9cf) and its journey passed at 63ee8dc.
 [Helm HTTP proxy checkpoint](evidence/2026-12-03/helm-http-proxy-63ee8dc-stock-helm-local.json)
 
+`f13d489` adds hosted Swift package registries (FMT.SWIFT hosted, search,
+authorization and lifecycle implementing; ADR 0082). Stock SwiftPM 6.4
+published three releases and resolved, built and ran a two-level registry
+graph. Reader publish, changed bytes, signed releases and a manifest without a
+tools version were refused. Review, denial, delete/restore and another tenant
+failed closed. Four mutations each failed the test. The test passed with
+`-count=2` and the race detector. Store integration passed 267. Server passed
+274, with only the three Linux-only failures. The full console suite passed
+169 checks. Proxy, group, replication, signature verification, Xcode and Linux
+replay remain.
+[Swift checkpoint](evidence/2026-12-03/swift-f13d489-stock-swiftpm-local.json)
+
 ## Latest whole accepted source
 
 `fc54a58` passed all 35 original jobs across ten workflows. The unchanged

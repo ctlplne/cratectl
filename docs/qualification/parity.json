@@ -10775,11 +10775,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted Swift registry API version 1 at /swift/REPOSITORY/ (internal/server/swift.go): release lists, metadata, manifests without evaluation, archives with Digest headers, identifier lookup and stock multipart publication; bounded inert archive inspection (internal/swiftpkg); releases share the store resolution path for review, denial, lifecycle and grants (internal/store/swift.go, ADR 0082).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET /swift/{repo}/{scope}/{name}[/{version}[.zip|/Package.swift]]; GET /swift/{repo}/identifiers?url=; PUT /swift/{repo}/{scope}/{name}/{version}; POST /swift/{repo}/login; POST /api/v1/repositories format swift mode hosted",
+        "cli": "swift package-registry set/login/publish, swift package resolve, swift build/run",
+        "ui": "Repositories > Create repository (Swift packages, hosted), Packages view, client configuration snippet"
       },
       "core": true,
       "dependencies": [
@@ -10792,7 +10792,9 @@
         "swift",
         "Xcode"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "swift": "Apple Swift 6.4 (swiftlang-6.4.0.34.1)"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -10808,11 +10810,14 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement swift hosted and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "f13d489f48f212b469d65cbafc1e67b228e7f6b3",
+      "evidence": [
+        "evidence/2026-12-03/swift-f13d489-stock-swiftpm-local.json",
+        "evidence/2026-12-03/console-e69408ff8d.json"
+      ],
+      "limits": "Stock SwiftPM (Apple Swift 6.4) on macOS ARM64 with PostgreSQL 16 at f13d489: stock publish of three releases with metadata, exact archives with Digest headers, manifests served without evaluation, a two-level registry dependency graph resolved, built and run, same-bytes idempotency and changed-bytes refusal. Signed releases are refused, not verified. Linux replay, Xcode, daemon restart and interrupted transfer remain.",
+      "next_action": "Replay the stock SwiftPM journey on native Linux, add daemon restart and interrupted-publish cases, and verify signed releases."
     },
     {
       "id": "FMT.SWIFT.PROXY",
@@ -11063,11 +11068,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted Swift registry API version 1 at /swift/REPOSITORY/ (internal/server/swift.go): release lists, metadata, manifests without evaluation, archives with Digest headers, identifier lookup and stock multipart publication; bounded inert archive inspection (internal/swiftpkg); releases share the store resolution path for review, denial, lifecycle and grants (internal/store/swift.go, ADR 0082).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET /swift/{repo}/{scope}/{name}[/{version}[.zip|/Package.swift]]; GET /swift/{repo}/identifiers?url=; PUT /swift/{repo}/{scope}/{name}/{version}; POST /swift/{repo}/login; POST /api/v1/repositories format swift mode hosted",
+        "cli": "swift package-registry set/login/publish, swift package resolve, swift build/run",
+        "ui": "Repositories > Create repository (Swift packages, hosted), Packages view, client configuration snippet"
       },
       "core": true,
       "dependencies": [
@@ -11080,7 +11085,9 @@
         "swift",
         "Xcode"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "swift": "Apple Swift 6.4 (swiftlang-6.4.0.34.1)"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -11096,11 +11103,14 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement swift search and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "f13d489f48f212b469d65cbafc1e67b228e7f6b3",
+      "evidence": [
+        "evidence/2026-12-03/swift-f13d489-stock-swiftpm-local.json",
+        "evidence/2026-12-03/console-e69408ff8d.json"
+      ],
+      "limits": "Stock SwiftPM (Apple Swift 6.4) on macOS ARM64 with PostgreSQL 16 at f13d489: release lists, release metadata, case-insensitive coordinates and identifier lookup by declared repository URL, each filtered by review, current denial and lifecycle. No full-text registry search (SE-0292 defines none); management listing covers the console. Linux replay remains.",
+      "next_action": "Replay registry listing and identifier lookup on native Linux."
     },
     {
       "id": "FMT.SWIFT.AUTHORIZATION",
@@ -11135,11 +11145,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted Swift registry API version 1 at /swift/REPOSITORY/ (internal/server/swift.go): release lists, metadata, manifests without evaluation, archives with Digest headers, identifier lookup and stock multipart publication; bounded inert archive inspection (internal/swiftpkg); releases share the store resolution path for review, denial, lifecycle and grants (internal/store/swift.go, ADR 0082).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET /swift/{repo}/{scope}/{name}[/{version}[.zip|/Package.swift]]; GET /swift/{repo}/identifiers?url=; PUT /swift/{repo}/{scope}/{name}/{version}; POST /swift/{repo}/login; POST /api/v1/repositories format swift mode hosted",
+        "cli": "swift package-registry set/login/publish, swift package resolve, swift build/run",
+        "ui": "Repositories > Create repository (Swift packages, hosted), Packages view, client configuration snippet"
       },
       "core": true,
       "dependencies": [
@@ -11152,7 +11162,9 @@
         "swift",
         "Xcode"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "swift": "Apple Swift 6.4 (swiftlang-6.4.0.34.1)"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -11168,11 +11180,14 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement swift authorization and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "f13d489f48f212b469d65cbafc1e67b228e7f6b3",
+      "evidence": [
+        "evidence/2026-12-03/swift-f13d489-stock-swiftpm-local.json",
+        "evidence/2026-12-03/console-e69408ff8d.json"
+      ],
+      "limits": "Stock SwiftPM (Apple Swift 6.4) on macOS ARM64 with PostgreSQL 16 at f13d489: bearer token login through stock netrc, reader publish refused, review-gated reads and cross-tenant 404 for identical coordinates. Token revocation for Swift and Linux replay remain.",
+      "next_action": "Add Swift token revocation and replay on native Linux."
     },
     {
       "id": "FMT.SWIFT.LIFECYCLE",
@@ -11207,11 +11222,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted Swift registry API version 1 at /swift/REPOSITORY/ (internal/server/swift.go): release lists, metadata, manifests without evaluation, archives with Digest headers, identifier lookup and stock multipart publication; bounded inert archive inspection (internal/swiftpkg); releases share the store resolution path for review, denial, lifecycle and grants (internal/store/swift.go, ADR 0082).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET /swift/{repo}/{scope}/{name}[/{version}[.zip|/Package.swift]]; GET /swift/{repo}/identifiers?url=; PUT /swift/{repo}/{scope}/{name}/{version}; POST /swift/{repo}/login; POST /api/v1/repositories format swift mode hosted",
+        "cli": "swift package-registry set/login/publish, swift package resolve, swift build/run",
+        "ui": "Repositories > Create repository (Swift packages, hosted), Packages view, client configuration snippet"
       },
       "core": true,
       "dependencies": [
@@ -11224,7 +11239,9 @@
         "swift",
         "Xcode"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "swift": "Apple Swift 6.4 (swiftlang-6.4.0.34.1)"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -11240,11 +11257,14 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement swift lifecycle and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "f13d489f48f212b469d65cbafc1e67b228e7f6b3",
+      "evidence": [
+        "evidence/2026-12-03/swift-f13d489-stock-swiftpm-local.json",
+        "evidence/2026-12-03/console-e69408ff8d.json"
+      ],
+      "limits": "Stock SwiftPM (Apple Swift 6.4) on macOS ARM64 with PostgreSQL 16 at f13d489: lifecycle delete removes a release from every registry endpoint and refuses republication; restore returns it; deny and allow act on the exact digest. Retention and Linux replay remain.",
+      "next_action": "Add Swift retention coverage and replay on native Linux."
     },
     {
       "id": "FMT.PUB.HOSTED",

@@ -3287,15 +3287,20 @@
     {
       "id": "J.SWIFT.HOSTED",
       "capability": "FMT.SWIFT.HOSTED",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "f13d489f48f212b469d65cbafc1e67b228e7f6b3",
+      "evidence": [
+        "evidence/2026-12-03/swift-f13d489-stock-swiftpm-local.json",
+        "evidence/2026-12-03/console-e69408ff8d.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock SwiftPM (Apple Swift 6.4) on macOS ARM64 with PostgreSQL 16 at f13d489: stock publish of three releases with metadata, exact archives with Digest headers, manifests served without evaluation, a two-level registry dependency graph resolved, built and run, same-bytes idempotency and changed-bytes refusal. Signed releases are refused, not verified. Linux replay, Xcode, daemon restart and interrupted transfer remain.",
+      "next_action": "Replay the stock SwiftPM journey on native Linux, add daemon restart and interrupted-publish cases, and verify signed releases."
     },
     {
       "id": "J.SWIFT.PROXY",
@@ -3339,41 +3344,56 @@
     {
       "id": "J.SWIFT.SEARCH",
       "capability": "FMT.SWIFT.SEARCH",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "f13d489f48f212b469d65cbafc1e67b228e7f6b3",
+      "evidence": [
+        "evidence/2026-12-03/swift-f13d489-stock-swiftpm-local.json",
+        "evidence/2026-12-03/console-e69408ff8d.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock SwiftPM (Apple Swift 6.4) on macOS ARM64 with PostgreSQL 16 at f13d489: release lists, release metadata, case-insensitive coordinates and identifier lookup by declared repository URL, each filtered by review, current denial and lifecycle. No full-text registry search (SE-0292 defines none); management listing covers the console. Linux replay remains.",
+      "next_action": "Replay registry listing and identifier lookup on native Linux."
     },
     {
       "id": "J.SWIFT.AUTHORIZATION",
       "capability": "FMT.SWIFT.AUTHORIZATION",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "f13d489f48f212b469d65cbafc1e67b228e7f6b3",
+      "evidence": [
+        "evidence/2026-12-03/swift-f13d489-stock-swiftpm-local.json",
+        "evidence/2026-12-03/console-e69408ff8d.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock SwiftPM (Apple Swift 6.4) on macOS ARM64 with PostgreSQL 16 at f13d489: bearer token login through stock netrc, reader publish refused, review-gated reads and cross-tenant 404 for identical coordinates. Token revocation for Swift and Linux replay remain.",
+      "next_action": "Add Swift token revocation and replay on native Linux."
     },
     {
       "id": "J.SWIFT.LIFECYCLE",
       "capability": "FMT.SWIFT.LIFECYCLE",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "f13d489f48f212b469d65cbafc1e67b228e7f6b3",
+      "evidence": [
+        "evidence/2026-12-03/swift-f13d489-stock-swiftpm-local.json",
+        "evidence/2026-12-03/console-e69408ff8d.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock SwiftPM (Apple Swift 6.4) on macOS ARM64 with PostgreSQL 16 at f13d489: lifecycle delete removes a release from every registry endpoint and refuses republication; restore returns it; deny and allow act on the exact digest. Retention and Linux replay remain.",
+      "next_action": "Add Swift retention coverage and replay on native Linux."
     },
     {
       "id": "J.PUB.HOSTED",

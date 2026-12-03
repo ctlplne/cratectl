@@ -1,0 +1,56 @@
+{
+  "candidate": "f13d489f48f212b469d65cbafc1e67b228e7f6b3",
+  "observed_on": "2026-12-03",
+  "host": "Darwin arm64 (macOS 27.2)",
+  "result": "stock SwiftPM publishes to and resolves from a hosted cratectl Swift registry across review, denial, lifecycle, authorization and tenant isolation",
+  "runtime": {
+    "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; nonsuperuser, nonowner, NOBYPASSRLS runtime role",
+    "server": "in-process cratectl server on a project-owned loopback listener (port 38443, HTTP loopback development profile)",
+    "clients": {"swift": "Apple Swift 6.4 (swiftlang-6.4.0.34.1), swift-driver 1.168.6, macOS arm64"},
+    "test": "TestSwiftRegistryWithStockSwiftPMAcrossPolicyLifecycleAndTenants"
+  },
+  "observed": [
+    "swift package-registry publish uploaded example.words 1.0.0 and example.greeter 1.0.0 and 1.1.0 with package metadata; each returned 201 with a Location header.",
+    "Release lists, release metadata with the archive sha256 checksum, Package.swift and archive downloads with a Digest header carried Content-Version: 1; scope and name matched without case.",
+    "Identifier lookup by declared repository URL returned example.greeter.",
+    "An application with .package(id:) resolved the two-level registry graph; Package.resolved recorded registry pins (greeter 1.1.0) and swift run printed the dependency output.",
+    "A reader token could not publish; different bytes for an existing version were refused; a signed multipart publication returned 422 swift_signature_unsupported; an archive whose manifest lacked swift-tools-version was refused.",
+    "Under required review nothing was listed or downloadable until the exact digest was allowed; a current denial removed the release from lists, metadata, manifests and downloads; allowing restored it.",
+    "Lifecycle delete removed the release and refused republication; restore returned it.",
+    "Another tenant's credential received 404 for the same coordinates."
+  ],
+  "passes": [
+    {"gate": "stock SwiftPM test, -count=2, clean candidate binaries", "result": "pass: 2 test runs, 0 failures, 0 skips",
+     "raw_log": ".private/cratectl-conda-group-proxy-pg-f928nso6/integration.log", "raw_sha256": "da7aef0b0fdb78b9cb730104196b38c24cdef5417d856fa351f445d24973b6a6"},
+    {"gate": "stock SwiftPM test with the Go race detector", "result": "pass: 1 test",
+     "raw_log": ".private/cratectl-conda-group-proxy-pg-8oqemhgx/integration.log", "raw_sha256": "074aa8901966514acb094ff63ce1b2ace7badfa522c4d55c39ccc2b64ff35dab"},
+    {"gate": "full internal/store integration package", "result": "pass: 267 top-level passes, 0 failures, 0 skips",
+     "raw_log": ".private/cratectl-conda-group-proxy-pg-2rn166vk/integration.log", "raw_sha256": "cf692a025b922ae85b91c2f547317f066461a65f0e077b5353b6c591bfc48d4e"},
+    {"gate": "full internal/server integration package", "result": "274 top-level passes; only the three Go module tests that require native Linux failed; 0 skips",
+     "raw_log": ".private/cratectl-conda-group-proxy-pg-9e5x6pc6/integration.log", "raw_sha256": "05af821549e92fd46c9efad3df26b4f68018b692893dffa794cf25d851fe5ac0"},
+    {"gate": "full console suite at the candidate", "result": "pass: 169 checks, all workflows",
+     "evidence": "evidence/2026-12-03/console-e69408ff8d.json"},
+    {"gate": "make lint, make test, make console with check_console_assets, CI script tests, qualification contract test", "result": "pass", "scope": "candidate tree"}
+  ],
+  "failures": [
+    {"gate": "full internal/server integration package", "result": "TestGoModuleRequirementNativeReplacementAndExclusionDifferentials, TestGoModuleRequirementCollectionNativeSignedCompetingVersionsAndOffline and TestGoModuleCommonSetOfflineNativeGraphAndUncertainAcknowledgement failed as on every macOS run; they are qualified only on native Linux"}
+  ],
+  "mutations": [
+    {"change": "release queries omit the current denial filter", "result": "killed: denied release listed",
+     "raw_log": ".private/cratectl-conda-group-proxy-pg-n_yakrkd/integration.log", "raw_sha256": "f320a8bd14c34b8079a4732b18b5f3853ccc83011668d63d264335927e5b56e2"},
+    {"change": "manifest without swift-tools-version accepted", "result": "killed: broken package published",
+     "raw_log": ".private/cratectl-conda-group-proxy-pg-kwj1upey/integration.log", "raw_sha256": "594f99198ba968e3f8786c4389204bd4fe514c001b55230ca82e85ce230a7303"},
+    {"change": "signature parts ignored", "result": "killed: signed publication returned 201",
+     "raw_log": ".private/cratectl-conda-group-proxy-pg-ulofe47h/integration.log", "raw_sha256": "69b326281416d65dc94774d84afec1befce5ae354f2603ffa21cf8effd9835c0"},
+    {"change": "identity keys keep case", "result": "killed: case-variant download returned 404",
+     "raw_log": ".private/cratectl-conda-group-proxy-pg-tvjk6s4m/integration.log", "raw_sha256": "985e6d39df16987f978b2afe44e75262a0c43cf9c35801723ebc36f21ecc32a1"}
+  ],
+  "mutation_scope": "Mutations ran against development builds of the source committed as the candidate.",
+  "ci_selection": "Runs in make integration when a swift toolchain is on PATH. Linux CI for the candidate was queued at recording time.",
+  "limits": [
+    "Local macOS ARM64 only; Linux replay and Xcode remain.",
+    "Hosted mode only: proxy, group and replication are not implemented.",
+    "Signed releases are refused rather than verified.",
+    "In-process server; no separate daemon restart or interrupted-transfer case for Swift; no Swift-specific console workflow."
+  ]
+}
