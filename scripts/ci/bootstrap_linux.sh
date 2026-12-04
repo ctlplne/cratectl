@@ -128,6 +128,8 @@ if test "$client_set" = all; then
   # Ubuntu's luarocks needs a Lua JSON library for upload; fail here, not in the test.
   "lua$(luarocks config lua_version)" -e 'require("cjson")'
   .cache/dart-3.14.2/dart-sdk/bin/dart --suppress-analytics --version
+  # The runner image provides Swift; record which one the Swift journeys use.
+  swift --version
 fi
 .cache/postgresql-16.15-install/bin/psql --version
 printf 'Real PostgreSQL and native binaries are ready for the %s client set on this %s runner.\n' "$client_set" "$architecture"
