@@ -3,6 +3,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"regexp"
 	"strings"
 
@@ -61,5 +62,49 @@ func (s *Store) PublishGitLFSObject(ctx context.Context, i Identity, repo string
 		}
 		return map[string]any{"repository": repo, "path": a.Path, "digest": a.Digest, "size": a.Size}, 201, nil
 	})
+	return err
+}
+
+// GitLFSProxyCached reads a proxy's cached object whatever its decision,
+// review or lifecycle state. A fill uses it so a cached object is never
+// fetched again; it is never served.
+func (s *Store) GitLFSProxyCached(ctx context.Context, i Identity, repo, path string) (Artifact, error) {
+	a := Artifact{Repository: repo, Path: path}
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		r, err := repositoryInTx(ctx, tx, i, repo, "read")
+		if err != nil {
+			return err
+		}
+		if r.Format != GitLFSFormat || r.Mode != "proxy" {
+			return ErrConflict
+		}
+		// Only empty metadata is valid, so a prefix suffices to refuse any other.
+		var metadata string
+		err = tx.QueryRow(ctx, `SELECT left(digest,65),size,left(media_type,100),left(metadata::text,64)
+FROM cratectl.artifacts WHERE repository=$1 AND path=$2`, repo, path).Scan(&a.Digest, &a.Size, &a.MediaType, &metadata)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		a.Metadata = []byte(metadata)
+		return err
+	})
+	if err != nil {
+		return a, err
+	}
+	_, err = ValidateGitLFSArtifact(a)
+	return a, err
+}
+
+// validateGitLFSRetrieval checks a proxy fill in the completing transaction:
+// the object's path is derived from its object ID, which is the SHA-256 of
+// the bytes filled.
+func validateGitLFSRetrieval(repo Repository, lease Retrieval, result RetrievalResult) error {
+	if repo.Mode != "proxy" || result.Failure != "" || result.Status != 200 {
+		return nil
+	}
+	if result.Object == nil {
+		return ErrConflict
+	}
+	_, err := ValidateGitLFSArtifact(Artifact{Path: lease.Path, MediaType: result.MediaType, Digest: result.Object.Digest, Size: result.Object.Size, Metadata: result.Metadata})
 	return err
 }

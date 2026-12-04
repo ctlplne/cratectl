@@ -263,20 +263,29 @@ func (e *Endpoint) getUsing(ctx context.Context, u *url.URL, validators http.Hea
 			return nil, ErrDestination
 		}
 		r.Header.Set("Authorization", "Bearer "+override[0])
-	} else if e.credential != "" {
-		switch e.authentication {
-		case "basic":
-			user, password, ok := strings.Cut(e.credential, ":")
-			if !ok {
-				return nil, ErrDestination
-			}
-			r.SetBasicAuth(user, password)
-		case "cargo-token":
-			r.Header.Set("Authorization", e.credential)
-		default:
-			r.Header.Set("Authorization", "Bearer "+e.credential)
-		}
+	} else if err := e.authorize(r); err != nil {
+		return nil, err
 	}
 	r.Header.Set("Accept-Encoding", "identity")
 	return client.Do(r)
+}
+
+// authorize adds this endpoint's own credential, in its configured scheme.
+func (e *Endpoint) authorize(r *http.Request) error {
+	if e.credential == "" {
+		return nil
+	}
+	switch e.authentication {
+	case "basic":
+		user, password, ok := strings.Cut(e.credential, ":")
+		if !ok {
+			return ErrDestination
+		}
+		r.SetBasicAuth(user, password)
+	case "cargo-token":
+		r.Header.Set("Authorization", e.credential)
+	default:
+		r.Header.Set("Authorization", "Bearer "+e.credential)
+	}
+	return nil
 }

@@ -332,6 +332,12 @@ func (s *Store) CompleteRetrieval(ctx context.Context, i Identity, lease Retriev
 				result = RetrievalResult{Status: result.Status, Failure: "upstream_luarocks_binding_changed"}
 			}
 		}
+		if repo.Format == GitLFSFormat {
+			if e = validateGitLFSRetrieval(repo, lease, result); e != nil {
+				rejectedPublication = e
+				result = RetrievalResult{Status: result.Status, Failure: "upstream_git_lfs_binding_changed"}
+			}
+		}
 		if repo.Format == "conda" {
 			if e = validateCondaRetrieval(ctx, tx, repo, lease, result); e != nil {
 				if !errors.Is(e, ErrSourceChanged) && !errors.Is(e, ErrConflict) && !errors.Is(e, ErrDenied) && !errors.Is(e, ErrNotFound) {

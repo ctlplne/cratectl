@@ -55,12 +55,13 @@ type gitLFSResult struct {
 	Error         *gitLFSObjectError      `json:"error,omitempty"`
 }
 
-// gitLFS serves the Git LFS batch API for a hosted repository. Git hosting
-// stays elsewhere: clients point lfs.url at /lfs/REPOSITORY. Transfers use
-// the basic adapter through short-lived grants sealed to the credential,
-// repository, object and operation, and re-authorized on redemption.
+// gitLFS serves the Git LFS batch API for a hosted repository or a proxy of
+// a remote LFS server (ADR 0107). Git hosting stays elsewhere: clients point
+// lfs.url at /lfs/REPOSITORY. Transfers use the basic adapter through
+// short-lived grants sealed to the credential, repository, object and
+// operation, and re-authorized on redemption.
 func (s *Server) gitLFS(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, p string) {
-	if repo.Mode != "hosted" {
+	if repo.Mode != "hosted" && repo.Mode != "proxy" {
 		respondErr(w, store.ErrNotFound)
 		return
 	}
@@ -126,6 +127,10 @@ func (s *Server) gitLFSBatch(w http.ResponseWriter, r *http.Request, i store.Ide
 		return
 	}
 	ctx := r.Context()
+	if request.Operation == "upload" && repo.Mode != "hosted" {
+		fail(w, 405, "read_only_repository", "A Git LFS proxy is read-only; push objects to a hosted repository.")
+		return
+	}
 	if request.Operation == "upload" {
 		// Uploads are writes: the batch POST is admitted as a read, so the
 		// write gate applies here and again when an upload grant is redeemed.
@@ -147,7 +152,9 @@ func (s *Server) gitLFSBatch(w http.ResponseWriter, r *http.Request, i store.Ide
 			continue
 		}
 		var actions map[string]gitLFSAction
-		if request.Operation == "download" {
+		if request.Operation == "download" && repo.Mode == "proxy" {
+			actions, result.Error, err = s.gitLFSProxyDownloadActions(ctx, i, repo, object)
+		} else if request.Operation == "download" {
 			actions, result.Error, err = s.gitLFSDownloadActions(ctx, i, repo, object)
 		} else {
 			actions, result.Error, err = s.gitLFSUploadActions(ctx, i, repo, object)
@@ -269,7 +276,7 @@ func (s *Server) serveGitLFSGrant(w http.ResponseWriter, r *http.Request, rest s
 	i := store.Identity{Tenant: fields[0], Actor: fields[1], Role: fields[2], CredentialHash: fields[3]}
 	object := gitLFSObject{OID: fields[5], Size: size}
 	repo, err := s.DB.Repository(r.Context(), i, fields[4])
-	if err == nil && (repo.Format != store.GitLFSFormat || repo.Mode != "hosted") {
+	if err == nil && (repo.Format != store.GitLFSFormat || repo.Mode != "hosted" && (repo.Mode != "proxy" || operation != "download")) {
 		err = store.ErrNotFound
 	}
 	if err != nil {
@@ -278,7 +285,10 @@ func (s *Server) serveGitLFSGrant(w http.ResponseWriter, r *http.Request, rest s
 	}
 	switch operation {
 	case "download":
-		resolved, err := s.resolve(r.Context(), i, repo, store.GitLFSObjectPath(object.OID), false)
+		// A proxy fills an uncached object from the remote here, asking for
+		// the size the grant was issued for.
+		ctx := context.WithValue(r.Context(), gitLFSFillSize{}, object.Size)
+		resolved, err := s.resolve(ctx, i, repo, store.GitLFSObjectPath(object.OID), false)
 		if err == nil && (resolved.artifact.Digest != object.OID || resolved.artifact.Size != object.Size) {
 			err = store.ErrNotFound
 		}

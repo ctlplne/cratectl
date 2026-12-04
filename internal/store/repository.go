@@ -167,6 +167,7 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 		!(r.Format == TerraformFormat && (r.Mode == "proxy" || r.Mode == "group")) &&
 		!(r.Format == SwiftFormat && (r.Mode == "proxy" || r.Mode == "group")) &&
 		!(r.Format == LuaRocksFormat && (r.Mode == "proxy" || r.Mode == "group")) &&
+		!(r.Format == GitLFSFormat && r.Mode == "proxy") &&
 		!(r.Format == "go" && (r.Mode == "group" || r.Mode == "proxy" && retainedGoProxy)) {
 		return errors.New("proxy/group native adapters not yet implemented for this format")
 	}
@@ -200,8 +201,8 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 		if ref := r.Settings.Upstream.CredentialRef; ref != "" && !Name.MatchString(ref) {
 			return errors.New("invalid credential reference")
 		}
-		if r.Settings.Upstream.AllowSignedQuery && r.Format != "oci" {
-			return errors.New("signed query delivery requires an OCI proxy")
+		if r.Settings.Upstream.AllowSignedQuery && r.Format != "oci" && r.Format != GitLFSFormat {
+			return errors.New("signed query delivery requires an OCI or Git LFS proxy")
 		}
 		if r.Settings.Upstream.Authentication == "cargo-token" && r.Format != "cargo" {
 			return errors.New("opaque Cargo credentials require a Cargo proxy")
@@ -211,16 +212,16 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 			return e
 		}
 		endpoint.Close()
-		if len(r.Settings.DownloadSources) > 16 || (len(r.Settings.DownloadSources) > 0 && r.Format != "npm" && r.Format != "pypi" && r.Format != "oci" && r.Format != "cargo" && r.Format != "composer" && !r.Settings.NuGetServiceIndex) {
-			return errors.New("download sources require npm, PyPI, OCI, Cargo, Composer or NuGet service index discovery and at most 16 explicit authorities")
+		if len(r.Settings.DownloadSources) > 16 || (len(r.Settings.DownloadSources) > 0 && r.Format != "npm" && r.Format != "pypi" && r.Format != "oci" && r.Format != "cargo" && r.Format != "composer" && r.Format != GitLFSFormat && !r.Settings.NuGetServiceIndex) {
+			return errors.New("download sources require npm, PyPI, OCI, Cargo, Composer, Git LFS or NuGet service index discovery and at most 16 explicit authorities")
 		}
 		authorities := map[string]bool{strings.TrimRight(r.Settings.Upstream.URL, "/") + "/": true}
 		for _, source := range r.Settings.DownloadSources {
 			if source.Authentication == "cargo-token" && r.Format != "cargo" {
 				return errors.New("opaque Cargo credentials require a Cargo proxy")
 			}
-			if source.AllowSignedQuery && r.Format != "oci" {
-				return errors.New("signed query delivery requires an OCI proxy")
+			if source.AllowSignedQuery && r.Format != "oci" && r.Format != GitLFSFormat {
+				return errors.New("signed query delivery requires an OCI or Git LFS proxy")
 			}
 			key := strings.TrimRight(source.URL, "/") + "/"
 			if authorities[key] {

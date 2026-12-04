@@ -624,6 +624,9 @@ func (s *Server) fillProxyOnce(parent context.Context, i store.Identity, repo st
 	if repo.Format == store.LuaRocksFormat {
 		return s.fillLuaRocksProxy(parent, i, repo, lease)
 	}
+	if repo.Format == store.GitLFSFormat {
+		return s.fillGitLFSProxy(parent, i, repo, lease)
+	}
 	if repo.Format == store.PubFormat {
 		return s.fillPubProxy(parent, i, repo, lease)
 	}

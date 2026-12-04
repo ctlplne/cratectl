@@ -2,8 +2,8 @@
 
 Status: accepted. Hosted objects through the batch API and basic transfers.
 Local macOS ARM64 evidence with stock Git and git-lfs; Linux and CI replay
-pending. The file-locking API, proxies, groups and replication are not
-implemented yet.
+pending. Proxies are ADR 0107. The file-locking API, groups and replication
+are not implemented yet.
 
 ## Problem
 
@@ -61,5 +61,5 @@ The Git repository itself can live anywhere.
   receive its bytes.
 - The locking API (`/locks`) answers 404. Stock git-lfs treats this as an
   unsupported server and warns on push. Locking, SSH transfer
-  (`git-lfs-transfer`), other transfer adapters, proxies, groups and
-  replication remain.
+  (`git-lfs-transfer`), other transfer adapters, groups and replication
+  remain; proxies are ADR 0107.
