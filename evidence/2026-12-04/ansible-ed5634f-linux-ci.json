@@ -1,0 +1,26 @@
+{
+  "candidate": "ed5634f",
+  "product_candidate": "8b234388cb36b8290de843a009149f0305c3d12b",
+  "observed_on": "2026-12-04",
+  "result": "Main CI run 47254198670 at ed5634f passed all ten jobs; the real PostgreSQL and stock-client jobs on Ubuntu amd64 and arm64 ran the server package, including the Ansible collection stock-client journey, plain and with the race detector",
+  "runtime": {
+    "ansible-galaxy": "ansible-core 2.22.1 from PyPI on the runner's Python 3.14"
+  },
+  "jobs": [
+    {
+      "job": "Real PostgreSQL and stock clients (amd64)",
+      "id": 144778184161,
+      "result": "ok internal/store and internal/server, plain and race",
+      "raw_log": ".private/ci-amd64-ed5634f.log",
+      "raw_sha256": "1f77e2797f93829f1531104621dad42bbc591f583387e5e5ef81eed8186911a3"
+    },
+    {
+      "job": "Real PostgreSQL and stock clients (arm64)",
+      "id": 144778184180,
+      "result": "ok internal/store and internal/server, plain and race",
+      "raw_log": ".private/ci-arm64-ed5634f.log",
+      "raw_sha256": "be6890d2f8cf730369f8628ab1651efda3123ee612125807047a60f93f7d70f5"
+    }
+  ],
+  "limits": "make integration runs go test without -v, so the logs show package results rather than per-test lines; the stock-client tests fail rather than skip when a client is missing. ed5634f changes only the journey's review assertion and records after the product candidate 8b23438. Roles, signatures, revoked tokens, retention, daemon restart and interrupted upload remain."
+}

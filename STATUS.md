@@ -609,9 +609,15 @@ Native Linux replay of Conan is done.
   tests, and the console suite passed.
 
 FMT.ANSIBLE hosted, authorization and lifecycle are implementing. Search
-stays planned: ansible-galaxy has no collection search. Linux replay,
-roles, signatures, restart and interrupted upload remain.
+stays planned: ansible-galaxy has no collection search. Roles,
+signatures, restart and interrupted upload remain.
 [Ansible checkpoint](evidence/2026-12-04/ansible-8b23438-stock-galaxy-local.json)
+
+Main CI run 47254198670 at `ed5634f` passed all ten jobs. On Ubuntu amd64
+and arm64 the server package, with the Ansible journey and stock
+ansible-core 2.22.1, passed plain and under the race detector. Native Linux
+replay of Ansible collections is done.
+[Linux replay](evidence/2026-12-04/ansible-ed5634f-linux-ci.json)
 
 Main CI run 47158836145 at `309b9cf` passed all ten jobs. This includes the
 real PostgreSQL and stock-client jobs on Linux amd64 (job 144474225495) and
