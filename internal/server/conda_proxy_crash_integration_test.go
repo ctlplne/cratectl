@@ -50,7 +50,18 @@ func runCondaProxyDaemonCrash(t *testing.T, catalogCrash bool) {
 	t.Helper()
 	daemon := os.Getenv("CRATECTL_CONDA_DAEMON")
 	if daemon == "" {
-		t.Skip("set CRATECTL_CONDA_DAEMON to the built cratectld to run the process crash replay; a skip is not a pass")
+		binaries := os.Getenv("CRATECTL_QUALIFICATION_BIN_DIR")
+		if binaries == "" {
+			t.Fatal("actual candidate cratectld required: set CRATECTL_QUALIFICATION_BIN_DIR or CRATECTL_CONDA_DAEMON")
+		}
+		daemon = filepath.Join(binaries, "cratectld")
+	}
+	if !filepath.IsAbs(daemon) {
+		root, err := filepath.Abs("../..")
+		if err != nil {
+			t.Fatal(err)
+		}
+		daemon = filepath.Join(root, daemon)
 	}
 	s, database, token, admin := schemaServer(t)
 	ctx := context.Background()
