@@ -303,6 +303,9 @@ def check_log(raw, spec, source):
         if modern_group:
             require(text.count(f'PASS: {len(CONDA_MODERN_GROUP_CHECKS)} stock micromamba modern Conda group checks') == 1,
                     'conda_modern_group_inventory')
+    if kind == 'conda-proxy':
+        require(text.count('PASS: bounded Conda proxy native report proves both exact tests in normal and race phases') == 1,
+                'conda_proxy_native_inventory')
     if kind == 'cran-hosted':
         require(text.count(f'PASS: {len(IAC_BASE) - 1} native declarative repository checks') == 1
                 and text.count(f'PASS: {len(CRAN_HOSTED_CHECKS)} stock R hosted CRAN source checks') == 1,
@@ -459,11 +462,12 @@ def accept(client, source, expected_ids):
                           'oci-catalog': 'ci-oci-catalog.json', 'maven-index': 'ci-maven-index.json',
                           'nuget-proxy': 'ci-nuget-proxy.json', 'nuget-public': 'ci-nuget-public.json',
                           'debian-apt': 'ci-debian-apt.json', 'composer-hosted': 'ci-composer-hosted.json',
-                          'conda-hosted': 'ci-conda-hosted.json', 'cran-hosted': 'ci-cran-hosted.json'}.get(spec['kind'], 'ci-evidence-summary.json')
+                          'conda-hosted': 'ci-conda-hosted.json', 'cran-hosted': 'ci-cran-hosted.json',
+                          'conda-proxy': 'ci-conda-proxy.json'}.get(spec['kind'], 'ci-evidence-summary.json')
                 report, reference = safe_artifact(client, by_artifact[artifact_name], source.candidate, run_id, member)
                 if spec['kind'] in ('library', 'strict', 'windows', 'compose', 'linux-install', 'offline-media', 'terraform-provider',
                                     'cargo', 'cargo-public', 'npm-search', 'python-search', 'oci-catalog', 'maven-index',
-                                    'nuget-proxy', 'nuget-public', 'debian-apt', 'composer-hosted', 'conda-hosted', 'cran-hosted'):
+                                    'nuget-proxy', 'nuget-public', 'debian-apt', 'composer-hosted', 'conda-hosted', 'cran-hosted', 'conda-proxy'):
                     counts = validate_custom(report, source.candidate, run_id, spec, source)
                 else:
                     counts, contract = validate_summary(report, source.candidate, run_id, spec, source.baselines, source)

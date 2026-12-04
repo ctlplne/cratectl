@@ -148,6 +148,35 @@ class CampaignReports(unittest.TestCase):
         with self.assertRaisesRegex(EvidenceError, 'cran_hosted_report_contract'):
             validate_custom(proxied, candidate, 12, spec, proxy_source)
 
+    def test_conda_proxy_reports_bind_exact_tests_sources_and_native_identity(self):
+        from conda_proxy_evidence import FILES, LIMITS, PINS, TESTS
+
+        def source(path):
+            return path.encode()
+
+        candidate = 'a' * 40
+        phase = {'tests': list(TESTS), 'jsonl_sha256': 'b' * 64, 'jsonl_bytes': 4096}
+        report = {'schema': 1, 'profile': 'cratectl-conda-proxy-native-v1', 'candidate': candidate, 'run_id': '12',
+                  'runner_os': 'Linux', 'runner_arch': 'ARM64', 'status': 'passed', 'source_dirty': False,
+                  'source_sha256': {path: hashlib.sha256(source(path)).hexdigest() for path in FILES},
+                  'daemon_sha256': 'c' * 64,
+                  'daemon_build': {'vcs.revision': candidate, 'vcs.modified': 'false', 'GOOS': 'linux', 'GOARCH': 'arm64'},
+                  'client_version': '2.9.0', 'client_sha256': PINS['ARM64'][1], 'postgres_version_num': 160016,
+                  'phases': {'normal': dict(phase), 'race': dict(phase)},
+                  'goal_complete': False, 'broad_readiness': False, 'limits': list(LIMITS)}
+        spec = SPECS['ci-summary-conda-proxy-arm64']
+        self.assertEqual(validate_custom(report, candidate, 12, spec, source), {'checks': 2 * len(TESTS), 'records': 1})
+        changed_tests = {'normal': {**phase, 'tests': list(TESTS[:-1])}, 'race': dict(phase)}
+        for patch in ({'client_sha256': PINS['X64'][1]}, {'phases': changed_tests}, {'status': 'failed'},
+                      {'daemon_build': {**report['daemon_build'], 'vcs.modified': 'true'}},
+                      {'source_sha256': {**report['source_sha256'], FILES[0]: 'd' * 64}}):
+            with self.assertRaisesRegex(EvidenceError, 'conda_proxy_report_contract'):
+                validate_custom({**report, **patch}, candidate, 12, spec, source)
+        with self.assertRaisesRegex(EvidenceError, 'report_native_identity'):
+            validate_custom({**report, 'runner_arch': 'X64'}, candidate, 12, spec, source)
+        with self.assertRaisesRegex(EvidenceError, 'report_source_identity'):
+            validate_custom(report, 'e' * 40, 12, spec, source)
+
     def test_conda_reports_bind_native_platform_and_exact_selected_builds(self):
         def source(path):
             return path.encode()

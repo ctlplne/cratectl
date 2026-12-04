@@ -38,6 +38,7 @@ from conda_hosted_evidence import (CHECKS as CONDA_HOSTED_CHECKS, GROUP_CHECKS a
                                   MODERN_CHECKS as CONDA_MODERN_CHECKS, MODERN_GROUP_CHECKS as CONDA_MODERN_GROUP_CHECKS,
                                   PROFILES as CONDA_PROFILES,
                                   selected_scopes as conda_selected_scopes, validate as validate_conda_hosted)
+from conda_proxy_evidence import TESTS as CONDA_PROXY_TESTS, validate as validate_conda_proxy
 from cran_hosted_evidence import (CHECKS as CRAN_HOSTED_CHECKS, PROFILES as CRAN_PROFILES,
                                  INSTALL_CHECKS as CRAN_INSTALL_CHECKS, HISTORY_CHECKS as CRAN_HISTORY_CHECKS,
                                  GROUP_CHECKS as CRAN_GROUP_CHECKS, PROXY_CHECKS as CRAN_PROXY_CHECKS,
@@ -137,6 +138,13 @@ def validate_custom(report, candidate, run_id, spec, source):
         require(all(digest == hashlib.sha256(source(path)).hexdigest()
                     for path, digest in report['source_sha256'].items()), 'windows_source_identity')
         return {'checks': 15, 'records': 1}
+    if spec['kind'] == 'conda-proxy':
+        # The report binds each reviewed file to the candidate's own bytes.
+        try:
+            require(validate_conda_proxy(report, source) == report, 'conda_proxy_report_contract')
+        except (ValueError, TypeError, KeyError):
+            require(False, 'conda_proxy_report_contract')
+        return {'checks': 2 * len(CONDA_PROXY_TESTS), 'records': 1}
     source_contracts = {
         'compose': (safe_compose_contract, len(COMPOSE_CHECKS)),
         'linux-install': (validate_linux_install, len(LINUX_INSTALL_CHECKS)),
