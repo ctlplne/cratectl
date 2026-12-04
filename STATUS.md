@@ -825,7 +825,8 @@ revision withdrew the recipe rather than falling through. Review, a
 restricted member, another tenant and uploads (405) failed closed. Seven
 mutations failed the tests; three survivors are layered or equivalent. One
 store test failed once on a macOS PostgreSQL interrupted system call and
-passed three times on rerun. Linux replay is pending.
+passed three times on rerun. Linux CI run 47343336893 passed the store
+and server packages on amd64 and arm64 with Conan 2.35.0.
 [Conan group checkpoint](evidence/2026-12-04/conan-group-b0eca41-stock-conan-local.json)
 
 `3ea1c69` adds Terraform groups (FMT.TERRAFORM.GROUP implementing; ADR 0100).

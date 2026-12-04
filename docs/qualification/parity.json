@@ -7819,9 +7819,10 @@
       "candidate": "b0eca4143a2fc8e66b36e37a6dbed7ecd899ac1a",
       "evidence": [
         "evidence/2026-12-04/conan-group-b0eca41-stock-conan-local.json",
+        "evidence/2026-12-04/conan-group-b0eca41-linux-ci.json",
         "evidence/2026-12-04/console-b4f9ea4e15.json"
       ],
-      "limits": "Stock Conan 2.35.0 on macOS ARM64 with PostgreSQL 16 at b0eca41: ordered groups of hosted members where the first member holding any file of a recipe name, or its explicit namespace owner, owns every version and revision; revision listings, package and reference search and downloads come only from the owner; conan install of a two-recipe graph through three member orders; a denied, deleted or incomplete owner revision withdraws the recipe instead of falling through to a lower member; group review; owner bytes when two members hold one revision with different archive bytes; a restricted member is not widened; another tenant and uploads (405) fail closed; nested groups and other formats are refused. Console group creation with ownership guidance passed (181 assertions). Seven mutations were killed; three survivors are layered or equivalent. Conan 1, proxies, proxy members, replication and a daemon restart remain.",
+      "limits": "Stock Conan 2.35.0 on macOS ARM64, and on Linux amd64 and arm64 in CI (package-level results), with PostgreSQL 16 at b0eca41: ordered groups of hosted members where the first member holding any file of a recipe name, or its explicit namespace owner, owns every version and revision; revision listings, package and reference search and downloads come only from the owner; conan install of a two-recipe graph through three member orders; a denied, deleted or incomplete owner revision withdraws the recipe instead of falling through to a lower member; group review; owner bytes when two members hold one revision with different archive bytes; a restricted member is not widened; another tenant and uploads (405) fail closed; nested groups and other formats are refused. Console group creation with ownership guidance passed (181 assertions). Seven mutations were killed; three survivors are layered or equivalent. Conan 1, proxies, proxy members, replication and a daemon restart remain.",
       "next_action": "Add Conan proxies and Conan 1, then proxy group members."
     },
     {

@@ -1,0 +1,26 @@
+{
+ "candidate": "b0eca4143a2fc8e66b36e37a6dbed7ecd899ac1a",
+ "observed_on": "2026-12-04",
+ "result": "Main CI run 47343336893 at b0eca41 (attempt 1) succeeded: the real PostgreSQL and stock-client jobs on Ubuntu amd64 and arm64 passed the store and server packages plain and with the race detector, including the Conan hosted and group stock-client journeys with Conan 2.35.0, and the stock-client conformance step passed. Main CI run 47348112096 at 7af1862 also succeeded on both architectures.",
+ "runtime": {
+  "conan": "Conan 2.35.0 installed from PyPI by the job (conan==2.35.0)"
+ },
+ "jobs": [
+  {
+   "job": "Real PostgreSQL and stock clients (amd64)",
+   "id": 145086366252,
+   "result": "ok internal/store and internal/server, plain and race; job passed",
+   "raw_log": ".private/ci-amd64-b0eca41.log",
+   "raw_sha256": "05386a0ec9ce3895e62f36ef182f7fed407e8c7e9267e5a422a5d06157af77d8"
+  },
+  {
+   "job": "Real PostgreSQL and stock clients (arm64)",
+   "id": 145086366124,
+   "result": "ok internal/store and internal/server, plain and race; job passed",
+   "raw_log": ".private/ci-arm64-b0eca41.log",
+   "raw_sha256": "06169ccfbdf059c48032a9ae3cf43357a139ecd6a9e32ebc5a8be794c0d7bb26"
+  }
+ ],
+ "other_workflows": "At b0eca41 the Native JVM clients workflow (run 47343336752) failed only in Real Gradle publication and resolution (amd64), whose artifact upload ended with Failed to CreateArtifact: Unable to make request: ETIMEDOUT, a GitHub infrastructure fault; the other JVM jobs and the remaining workflows succeeded.",
+ "limits": "make integration runs go test without -v, so the logs show package results rather than per-test lines; the stock-client tests fail rather than skip when a client is missing. This is not a whole-campaign acceptance. Conan 1, proxies, proxy members, replication and a daemon restart remain."
+}
