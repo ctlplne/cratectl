@@ -1,0 +1,93 @@
+{
+  "candidate": "3ea1c6963e86e7f353bf21505aeee096567d13a2",
+  "observed_on": "2026-12-04",
+  "host": "Darwin arm64",
+  "result": "stock OpenTofu installs modules and providers through ordered Terraform groups of hosted members, with each module and provider type served only from its owner, explicit namespace owners, no fall-through past a denied owner version, group review, read-only groups, a restricted member and another tenant",
+  "runtime": {
+    "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; nonsuperuser, nonowner, NOBYPASSRLS runtime role",
+    "server": "in-process cratectl server on a project-owned loopback listener",
+    "clients": {
+      "tofu": "OpenTofu v1.12.6"
+    },
+    "test": "TestTerraformGroupWithStockOpenTofuOwnsModulesAndProvidersAcrossPolicyAndTenants"
+  },
+  "observed": [
+    "Hosted members: team held example/words/null 1.0.0 and provider cratectl 1.0.0 signed with team's key; shared held words 1.0.0 and 1.1.0 with other bytes, greeter 1.0.0 (whose nested words source is the team-first group) and provider 1.1.0 signed with another key; a restricted member held hidden 1.0.0.",
+    "A group of groups and a group with a member of another format were refused.",
+    "Through the team-first group, words and the provider listed only team's 1.0.0; through the shared-first group and through a group whose explicit namespace owners of words and the cratectl provider are shared, they listed shared's versions. Module grants redeemed each owner's exact archive bytes.",
+    "Through the team-first group, shared's words 1.1.0 download and archive, shared's provider 1.1.0 download and a file under shared's provider namespace answered 404; the provider download description carried team's zip digest and team's signing key, and its grant redeemed team's zip.",
+    "Module search through the group listed greeter and words 1.0.0 once each, from their owners.",
+    "PUT of a module or provider version through the group answered 405.",
+    "Stock tofu init and apply through the team-first group installed greeter, team's words and provider 1.0.0 (lock file digest of team's zip); through the shared-first group they installed shared's words and provider 1.1.0.",
+    "Denying team's words archive withdrew words from the group instead of falling through to shared's versions, and a grant issued before the denial no longer redeemed; denying team's provider zip withdrew the provider likewise, and stock tofu init failed until both were allowed again.",
+    "A group requiring review listed, searched and described no unassessed module, listed no partly assessed provider version, and served each after approval. Denying every team provider file still withdrew the provider rather than handing the type to shared.",
+    "A reader without a grant to the restricted member got 403 through the group, while an administrator read it. Another tenant's credential read no module, search result or provider."
+  ],
+  "passes": [
+    {
+      "gate": "Terraform tests (module, provider and group), -count=2",
+      "result": "pass: 6 test runs, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-o0mvrs0l/integration.log",
+      "raw_sha256": "c02778c4bde4e6932176deacb3b27ae6193d1fa93ad24f14e32ba019df17200c"
+    },
+    {
+      "gate": "Terraform tests with the Go race detector",
+      "result": "pass: 3 tests",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-08mmu5or/integration.log",
+      "raw_sha256": "5e5f621734e71378fabf187e4eb4af2865c0f371da4bbc15c25c8a9d88c980a1"
+    },
+    {
+      "gate": "full internal/store integration package",
+      "result": "pass: 271 top-level passes, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-ypsfmjny/integration.log",
+      "raw_sha256": "2620c94f14553b3a2670f1ad3ada0e07f8ded56aa5e4dc36469b24e8a13f0701"
+    },
+    {
+      "gate": "full internal/server integration package",
+      "result": "298 top-level passes; the three Go module tests that require native Linux failed; 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-vm34jbsr/integration.log",
+      "raw_sha256": "471d92e21bb391a963a6278fb8fc501e396bd084ffe21445061e5d3108b52f27"
+    },
+    {
+      "gate": "make build, make test, make lint, make console-check, CI script tests, architecture check, internal/store group key unit test",
+      "result": "pass",
+      "scope": "candidate tree"
+    },
+    {
+      "gate": "full console suite",
+      "result": "pass: 182 assertions; the source-configuration journey proved Terraform offers hosted and group modes with ownership guidance, creates a group of a hosted member, and its client configuration is read-only",
+      "evidence": "evidence/2026-12-04/console-65a928d506.json"
+    }
+  ],
+  "failures": [],
+  "mutations": {
+    "raw_log": ".private/tfgroup-mutations.txt",
+    "raw_sha256": "f09334f83b8fefeda0b9522645f59f74489f2cc503cf8dbd731d156a09667c65",
+    "killed": [
+      "explicit namespace owner ignored",
+      "search ignores ownership",
+      "module ownership by consumable version",
+      "provider ownership by consumable files (killed by the wholly denied provider case)",
+      "named module listing ignores group review",
+      "search ignores group review (killed by the review search case)",
+      "provider listing ignores group review",
+      "archive read ignores group review (killed by the review download description case)",
+      "download uses generic first-member resolution"
+    ],
+    "survived": [
+      {
+        "change": "provider file namespace unchecked",
+        "reason": "equivalent: a member stores provider files only under its own namespace, so the owner never holds a path in another namespace"
+      },
+      {
+        "change": "group write not refused in the Terraform handler",
+        "reason": "layered: the shared router answers 405 read_only_repository to every write to a non-hosted repository"
+      }
+    ]
+  },
+  "limits": [
+    "macOS ARM64 per-test evidence; Linux replay pending.",
+    "OpenTofu only; HashiCorp Terraform is not exercised. Groups take hosted members only; Terraform proxies, replication and a daemon restart are not covered.",
+    "The three server failures are the Go module tests that require native Linux; they are unrelated to Terraform and pass in Linux CI."
+  ]
+}

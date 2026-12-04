@@ -1,0 +1,107 @@
+{
+ "candidate": "b0eca4143a2fc8e66b36e37a6dbed7ecd899ac1a",
+ "observed_on": "2026-12-04",
+ "host": "Darwin arm64",
+ "result": "stock Conan 2 installs through ordered Conan groups of hosted members, with every revision of a recipe name served only from its owner, explicit namespace owners, no fall-through past a denied, deleted or incomplete owner revision, group review, read-only groups, a restricted member and another tenant",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; nonsuperuser, nonowner, NOBYPASSRLS runtime role",
+  "server": "in-process cratectl server on a project-owned loopback listener",
+  "clients": {
+   "conan": "Conan 2.35.0 (Homebrew, Python 3.14)"
+  },
+  "test": "TestConanGroupWithStockClientOwnsRecipeNamesAcrossPolicyAndTenants"
+ },
+ "observed": [
+  "Stock conan create and upload placed different revisions of words/1.0 in the team and shared members, greeter/1.0 (requiring words/1.0) and partial/1.0 in shared, and hidden/1.0 in a restricted member; team also held only the conanfile.py of an incomplete partial/1.0 revision.",
+  "A group of groups, a group with a member of another format and a Conan proxy were refused.",
+  "conan install --requires=greeter/1.0 through the group ordered team, shared deployed greeter from shared and team's words; through the group ordered shared first, and through a group whose explicit namespace owner of words/ is shared, it deployed shared's words. conan list showed only the owner's words revisions and conan search listed words and greeter but not partial or hidden.",
+  "Through the team-first group, shared's words revision, its files, packages and package search answered 404, and partial answered 404 because team's incomplete upload holds the name; the shared-first group served partial. The owner's package archive bytes were served exactly.",
+  "PUT of a revision file and DELETE of a revision through the group answered 405, stock conan upload to the group failed, and nothing was stored in the group.",
+  "Denying team's words conanfile.py withdrew words from the group (latest and revisions 404) instead of falling through to shared's revision, and stock conan install failed; allowing it restored the install. Denying team's only partial file still held the name (404).",
+  "Deleting team's words package archive through the lifecycle API made the binary missing through the group and conan install failed; restoring it restored the install.",
+  "A group requiring review listed no unassessed greeter revision in latest or search and served none of its files; the package revision stayed unlisted until its last file was approved, after which the revision, package and file were served.",
+  "When team and shared held one words revision with the same files but different archive bytes, each group served its owner's archive bytes, including a group whose owner is not the first member holding that path.",
+  "A reader without a grant to the restricted member saw no hidden recipe through the group, while an administrator did. Another tenant's credential read no revision, file or search result."
+ ],
+ "passes": [
+  {
+   "gate": "stock Conan tests (hosted and group), -count=2",
+   "result": "pass: 4 test runs, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-wfwysmw7/integration.log",
+   "raw_sha256": "03319d0e6dd4a4872fd5d06542fe609ddd09185c833a6705360cf0c4bd14092c"
+  },
+  {
+   "gate": "stock Conan tests with the Go race detector",
+   "result": "pass: 2 tests",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-3e46q_o2/integration.log",
+   "raw_sha256": "7e9718f6c1cc9bd3f8dde4cb4fa63a476d42e9d147fea811442a954cc7f1347f"
+  },
+  {
+   "gate": "full internal/store integration package",
+   "result": "269 top-level passes, 0 skips; TestWorkerExpiryIsRecheckedAfterTenantLockWait failed once when the fixture PostgreSQL could not open a relation file on a macOS interrupted system call (see failures)",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-gjucuk15/integration.log",
+   "raw_sha256": "43a6153dbbcdb9b788cf868e69dcfa1bd33d2c4e71871c4493d41da7f65a4553"
+  },
+  {
+   "gate": "rerun of TestWorkerExpiryIsRecheckedAfterTenantLockWait, -count=3, same candidate",
+   "result": "pass: 3 runs, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-4g9a0ncs/integration.log",
+   "raw_sha256": "fefe912036d4106584cf5c2d74a259559df93c7f120d557a6a988f9c1a32a7fb"
+  },
+  {
+   "gate": "full internal/server integration package",
+   "result": "297 top-level passes; the three Go module tests that require native Linux failed; 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-a4uvi27e/integration.log",
+   "raw_sha256": "8a3350594681928eb583dbfc0b0d3f8985bc0211848d9432c4a5522a51407dd4"
+  },
+  {
+   "gate": "make build, make test, make lint, CI script tests (218), architecture check, internal/store conanPrefixName unit test",
+   "result": "pass",
+   "scope": "candidate tree"
+  },
+  {
+   "gate": "full console suite",
+   "result": "pass: 181 assertions; the source-configuration journey proved Conan offers hosted and group modes with ownership guidance, creates a group of a hosted member, and its client configuration omits upload",
+   "evidence": "evidence/2026-12-04/console-b4f9ea4e15.json"
+  }
+ ],
+ "failures": [
+  {
+   "candidate": "b0eca4143a2fc8e66b36e37a6dbed7ecd899ac1a",
+   "run": "local store-full, .private/cratectl-conda-group-proxy-pg-gjucuk15",
+   "observation": "TestWorkerExpiryIsRecheckedAfterTenantLockWait failed with PostgreSQL ERROR could not open file \"base/5/17721\": Interrupted system call (XX000), a macOS fixture fault; no Conan code is involved.",
+   "repair": "Environmental; the test passed three times on rerun at the same candidate."
+  }
+ ],
+ "mutations": {
+  "raw_log": ".private/conangroup-mutations.txt",
+  "raw_sha256": "a770b0a2c2f1c09f47caae91ef38c5aec4bc00269340fc715858509a25d002d2",
+  "killed": [
+   "explicit namespace owner ignored",
+   "listing ignores ownership",
+   "ownership by consumable revision (killed by the denied-only-file case)",
+   "ownership by manifests only (an incomplete revision no longer holds the name)",
+   "named listing ignores group review",
+   "reference search ignores group review",
+   "download uses generic first-member resolution (killed by the same-revision-different-archive case)"
+  ],
+  "survived": [
+   {
+    "change": "archive read ignores group review",
+    "reason": "layered: a file is served only from a complete revision of the group's index, which applies group review, and download admission rechecks the group snapshot"
+   },
+   {
+    "change": "group upload not refused in the Conan handler",
+    "reason": "layered: the shared router answers 405 read_only_repository to every write to a non-hosted repository"
+   },
+   {
+    "change": "nested groups admitted by the format check",
+    "reason": "equivalent: the hosted-only member rule for Conan refuses a group member on the next line"
+   }
+  ]
+ },
+ "limits": [
+  "macOS ARM64 per-test evidence; Linux replay pending.",
+  "Conan 2 only; Conan 1 is not exercised. Groups take hosted members only; Conan proxies, replication and a daemon restart are not covered."
+ ]
+}

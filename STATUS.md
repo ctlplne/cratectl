@@ -814,6 +814,34 @@ connect after the fixture PostgreSQL restarted on a macOS interrupted system
 call, and all passed on rerun at the same candidate.
 [RubyGems group checkpoint](evidence/2026-12-04/rubygems-group-4de36f9-stock-gem-bundler-local.json)
 
+`b0eca41` adds Conan groups (FMT.CONAN.GROUP implementing; ADR 0099). Each
+recipe name belongs to its explicit namespace owner, or else to the first
+hosted member holding any file of it, even an incomplete or denied one.
+Revision lists, package and reference search and downloads come only from
+that owner. Stock Conan 2.35.0 installed a two-recipe graph through three
+member orders, and served the owner's bytes when two members held one
+revision with different archives. A denied, deleted or incomplete owner
+revision withdrew the recipe rather than falling through. Review, a
+restricted member, another tenant and uploads (405) failed closed. Seven
+mutations failed the tests; three survivors are layered or equivalent. One
+store test failed once on a macOS PostgreSQL interrupted system call and
+passed three times on rerun. Linux replay is pending.
+[Conan group checkpoint](evidence/2026-12-04/conan-group-b0eca41-stock-conan-local.json)
+
+`3ea1c69` adds Terraform groups (FMT.TERRAFORM.GROUP implementing; ADR 0100).
+Each module, and each provider type, belongs to its explicit namespace owner
+or else to the first hosted member holding any file of it. Module versions,
+search, download descriptions, grants and provider version lists come only
+from that owner, and provider files keep the owner's namespace and signing
+key. Stock OpenTofu 1.12.6 ran init and apply of a nested module graph and a
+signed provider through two member orders. A denied owner version withdrew
+the module or provider, including grants issued before the denial. Review, a
+restricted member, another tenant and publication (405) failed closed. Nine
+mutations failed the tests; two survivors are equivalent or layered. The
+full local store package passed; the server package had only the three
+Linux-only Go failures. HashiCorp Terraform and Linux replay are pending.
+[Terraform group checkpoint](evidence/2026-12-04/terraform-group-3ea1c69-stock-opentofu-local.json)
+
 Main CI run 47158836145 at `309b9cf` passed all ten jobs. This includes the
 real PostgreSQL and stock-client jobs on Linux amd64 (job 144474225495) and
 arm64 (job 144474225759), and source and unit on macOS ARM64. It is the first
