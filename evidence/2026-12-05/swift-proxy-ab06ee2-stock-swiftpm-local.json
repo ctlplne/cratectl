@@ -1,0 +1,96 @@
+{
+ "candidate": "ab06ee228aa947eb04654131f7585da9d8f5d091",
+ "observed_on": "2026-12-05",
+ "host": "Darwin arm64",
+ "result": "stock SwiftPM resolves, builds and runs a registry graph through a Swift proxy of a remote registry with the remote's exact bytes; releases that do not verify are never listed, cached releases never change, policy and review withdraw releases, and cached releases are served with the remote down",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; nonsuperuser, nonowner, NOBYPASSRLS runtime role",
+  "server": "in-process cratectl server on a project-owned loopback listener; the remote is a hosted repository behind an origin path that strips cache headers, requires the configured upstream credential and can be edited or taken offline",
+  "clients": {
+   "swift": "swift-driver 1.168.6, Apple Swift 6.4 (swiftlang-6.4.0.34.1)"
+  },
+  "test": "TestSwiftProxyWithStockSwiftPMVerifiesReleasesAcrossPolicyAndOutage"
+ },
+ "observed": [
+  "The remote held example.words 1.0.0 and example.greeter 1.0.0 and 1.1.0 (greeter depends on words from 1.0.0), published with stock swift package-registry publish. A Swift proxy as a group member was refused.",
+  "The proxy listed greeter 1.0.0 and 1.1.0 with release URLs naming the proxy; release metadata carried the remote's checksum, the archive (also under a different identity case) had the remote's exact bytes and a Digest header, the manifest came from the cached archive, and identifier lookup answered from the cached release.",
+  "Reader POST /login answered 200 on the proxy and on a hosted repository.",
+  "Stock swift package resolve and swift run through the proxy resolved greeter 1.1.0 and words 1.0.0 as registry dependencies and printed the expected greeting.",
+  "With the remote editing its answers: words 1.1.0 metadata naming another archive's checksum, 1.2.0 metadata with signing information, 1.3.0 an archive without a manifest at its advertised checksum, and 1.5.0 metadata naming another package each failed to read; 1.4.0, marked with a problem in the remote's list, was never listed (404). After the retry window these releases stayed unlisted. Release 2.0.0, whose publisher metadata carried a credential-bearing URL, was served without that metadata.",
+  "Once the remote served verifying bytes, a direct read refilled 1.1.0 with its real checksum and it was listed again, while 1.2.0 stayed unlisted.",
+  "A remote serving another package's bytes and checksum for cached greeter 1.1.0 could not replace it, with or without Cache-Control: no-cache.",
+  "Denying cached greeter 1.1.0 withdrew it from the listing and its archive, metadata and manifest answered 403; deleting words 1.0.0 withdrew it (404) and restore brought back the exact bytes.",
+  "A proxy requiring review listed nothing unassessed, answered 403 for an unassessed release's metadata and archive after filling it, and listed it after approval.",
+  "With the remote offline, the stale catalogs listed only cached releases (greeter 1.1.0; words 1.0.0, 1.1.0 and 2.0.0), stock SwiftPM resolved and ran from a fresh home with the refilled words 1.1.0, and an uncached release was not served.",
+  "Stock publication to the proxy failed and a direct PUT answered 405. Another tenant's credential read no listing, archive or lookup. The origin never saw a request without the configured credential."
+ ],
+ "passes": [
+  {
+   "gate": "Swift tests (hosted, group and proxy), -count=2",
+   "result": "pass: 6 test runs, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-j18pracw/integration.log",
+   "raw_sha256": "7d675f527c51c9799d55c7f9ffd49c98f5fe50316ad566f896dac4f1dd0d4611"
+  },
+  {
+   "gate": "Swift tests with the Go race detector",
+   "result": "pass: 3 tests",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-8w3lvcm5/integration.log",
+   "raw_sha256": "09339802a09cf5b7352529bdc47f03b1978eea1bf89a46289f59d244223697ac"
+  },
+  {
+   "gate": "full internal/store integration package",
+   "result": "pass: 279 top-level passes, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-sjsbf6sa/integration.log",
+   "raw_sha256": "793317d54eb87b3462f97f7e3b5c6b41484a1993296e83ea0643c1db81828ffc"
+  },
+  {
+   "gate": "full internal/server integration package",
+   "result": "302 top-level passes including the Terraform proxy test over the shared withdrawal query; the three Go module tests that require native Linux failed; 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-fvpeoi6f/integration.log",
+   "raw_sha256": "ee67a748d2df72e79bcfe57db8ac85df89300bdf2b8b5361016d77e3aadb8bed"
+  },
+  {
+   "gate": "make build, make test, make lint, make console-check, architecture check, internal/store catalog unit tests",
+   "result": "pass",
+   "scope": "candidate tree"
+  },
+  {
+   "gate": "full console suite",
+   "result": "pass: 183 assertions; the source-configuration journey proved Swift offers hosted, proxy and group modes with verification guidance, creates a read-only proxy with its approved upstream, and its client configuration omits publication",
+   "evidence": "evidence/2026-12-04/console-0a97aba818.json"
+  }
+ ],
+ "failures": [],
+ "mutations": {
+  "raw_log": ".private/swiftproxy-mutations.txt",
+  "raw_sha256": "3d2510eb021608d6910daedc660df6741d85316e088e8978c05fdad62057bebe",
+  "killed": [
+   "unavailable releases kept",
+   "signed releases accepted",
+   "archive not bound to the advertised checksum",
+   "archive not inspected",
+   "metadata identity unchecked (after rewriting the mutant to compile)",
+   "cached release refetched",
+   "unverified failures not persistent",
+   "stale catalog lists uncached releases",
+   "review lists uncached releases",
+   "release reads withdraw failed releases",
+   "release reads ignore the catalog",
+   "login treated as a write",
+   "denied release read answers 404",
+   "publisher metadata unchecked (killed after adding a credential-bearing metadata case)"
+  ],
+  "survived": [
+   {
+    "change": "completing transaction does not refuse a different digest for a cached release",
+    "reason": "layered: a fill returns a cached release without asking the remote, so no different digest reaches completion"
+   }
+  ]
+ },
+ "limits": [
+  "macOS ARM64 per-test evidence; Linux replay pending.",
+  "Signed remote releases are refused rather than verified. Replication, proxy group members and a daemon restart are not covered. Xcode's package resolution is not exercised separately from SwiftPM.",
+  "The console evidence records parent a17e88f with a dirty source equal to the ab06ee2 tree.",
+  "The three server failures are the Go module tests that require native Linux; they are unrelated to Swift and pass in Linux CI."
+ ]
+}

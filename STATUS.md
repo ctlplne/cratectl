@@ -896,6 +896,26 @@ Linux-only Go failures. Linux replay is
 pending.
 [Swift group checkpoint](evidence/2026-12-05/swift-group-4e92d2f-stock-swiftpm-local.json)
 
+`ab06ee2` adds Swift proxies (FMT.SWIFT.PROXY implementing; ADR 0104). The
+remote's release lists are cached as catalogs. Each release is filled only
+when its archive has exactly the checksum the remote's release metadata
+names and passes the publication rules; signed releases are refused until
+signatures are verified, and cached releases are never fetched again. Stock
+SwiftPM (Apple Swift 6.4) resolved, built and ran a two-package graph
+through the proxy with the remote's exact bytes. A forged checksum, a
+signed release, an archive without a manifest and metadata naming another
+package each failed and stayed unlisted until the remote served verifying
+bytes; a release the remote marked unavailable was never listed. A remote
+that moved a cached release could not replace it. Denial, deletion and
+review withdrew releases, and with the remote down the stale catalog listed
+only cached releases and SwiftPM built from them. Publication (405) and
+another tenant failed closed. `POST /login` now answers as a read on every
+Swift repository, which ADR 0103 had claimed for groups before the shared
+router allowed it. Sixteen mutations failed the tests; one survivor is
+layered. The full local store package passed; the server package had
+only the three Linux-only Go failures. Linux replay is pending.
+[Swift proxy checkpoint](evidence/2026-12-05/swift-proxy-ab06ee2-stock-swiftpm-local.json)
+
 Main CI run 47158836145 at `309b9cf` passed all ten jobs. This includes the
 real PostgreSQL and stock-client jobs on Linux amd64 (job 144474225495) and
 arm64 (job 144474225759), and source and unit on macOS ARM64. It is the first
