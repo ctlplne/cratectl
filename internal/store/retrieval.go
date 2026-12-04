@@ -214,6 +214,7 @@ type RetrievalResult struct {
 	CargoBinding               *CargoArchiveBinding
 	CRANProxy                  *CRANProxyAdmission
 	HelmProxy                  *HelmProxyAdmission
+	PubProxy                   *PubProxyAdmission
 	CondaProxy                 *CondaProxyAdmission
 	OCI                        *OCIPublication
 	GoModule                   *GoModulePublication
@@ -264,6 +265,15 @@ func (s *Store) CompleteRetrieval(ctx context.Context, i Identity, lease Retriev
 				}
 				rejectedPublication = e
 				result = RetrievalResult{Status: result.Status, Failure: "upstream_helm_binding_changed"}
+			}
+		}
+		if repo.Format == PubFormat {
+			if e = validatePubRetrieval(ctx, tx, repo, lease, result); e != nil {
+				if !errors.Is(e, ErrSourceChanged) && !errors.Is(e, ErrConflict) && !errors.Is(e, ErrDenied) && !errors.Is(e, ErrNotFound) {
+					return e
+				}
+				rejectedPublication = e
+				result = RetrievalResult{Status: result.Status, Failure: "upstream_pub_binding_changed"}
 			}
 		}
 		if repo.Format == "conda" {

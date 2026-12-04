@@ -47,3 +47,29 @@ Deny, delete and restore versions through the usual decision and lifecycle
 APIs. Their paths are `packages/NAME/versions/VERSION.tar.gz`. A denied or
 deleted version disappears from listings, so clients resolve an older version
 instead.
+
+## Proxy another Pub repository
+
+A repository with `mode: proxy` reads another hosted Pub repository through
+the upstream source settings. It is read-only. Set `PUB_HOSTED_URL` and
+`dart pub token add` to the proxy URL exactly as for a hosted repository.
+
+```json
+{"name": "dart-upstream", "format": "pub", "mode": "proxy",
+ "settings": {"upstream": {"url": "https://pub.example.test/",
+   "networks": ["203.0.113.0/24"], "credential_ref": "pub-origin"},
+  "cache": {"fresh_seconds": 600, "stale_seconds": 86400, "negative_seconds": 60}}}
+```
+
+Listings advertise only versions whose archive is inside the upstream URL and
+carries an `archive_sha256`. Each archive URL in a listing points back to the
+proxy as `sha256/DIGEST/NAME-VERSION.tar.gz`. The proxy fetches the archive on
+first download and checks its bytes against the advertised digest. The
+archive's pubspec must also match the listing. Retracted versions stay
+retracted.
+
+Deny or review versions by the pinned path and its digest. Cached versions
+are still served when the upstream is down, also after a restart.
+
+An upstream that serves archives from another host, or redirects archive
+downloads there, is not supported yet. See ADR 0093.

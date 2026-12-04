@@ -34,11 +34,15 @@ func (w pubProtocolResponse) Unwrap() http.ResponseWriter { return w.ResponseWri
 // pub serves the hosted pub repository API (v2) at /pub/REPOSITORY: package
 // version listings, archives and publication by dart pub publish.
 func (s *Server) pub(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, p string) {
+	base := "/pub/" + repo.Name
+	if repo.Mode == "proxy" {
+		s.pubProxy(w, r, i, repo, base, p)
+		return
+	}
 	if repo.Mode != "hosted" {
 		respondErr(w, store.ErrNotFound)
 		return
 	}
-	base := "/pub/" + repo.Name
 	switch {
 	case p == "api/packages/versions/new":
 		if pubRead(w, r) {

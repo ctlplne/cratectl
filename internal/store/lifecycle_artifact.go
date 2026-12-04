@@ -121,6 +121,10 @@ func materializedLifecycleReference(r Repository, a Artifact) bool {
 		_, err := ValidateRubyGemArtifact(a)
 		return err == nil
 	case PubFormat:
+		if r.Mode == "proxy" {
+			_, err := validatePubProxyArchive(a)
+			return err == nil
+		}
 		_, err := ValidatePubArtifact(a)
 		return err == nil
 	case GitLFSFormat:
