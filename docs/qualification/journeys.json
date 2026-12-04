@@ -4509,15 +4509,19 @@
     {
       "id": "J.HUGGINGFACE.HOSTED",
       "capability": "FMT.HUGGINGFACE.HOSTED",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "5df2c70b0679b2d3fa43e44bc7e2729d10a1f410",
+      "evidence": [
+        "evidence/2026-12-04/huggingface-5df2c70-stock-hub-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock huggingface_hub 2.5.0 on macOS ARM64 with PostgreSQL 16 at 5df2c70: hf repos create made a model and a dataset repository (a second create failed, --exist-ok succeeded); hf upload committed a revision with inline text, a 300 KiB binary LFS weights file and a nested file, then a second revision adding a file and deleting README.md, and the stored objects and commit documents equal the uploaded files; a reader's hf download of main, of the first commit ID and of one file, and the library's model_info, list_repo_files, list_repo_tree, hf_hub_download and snapshot_download returned exact files and trees. A stale parent commit (412), a missing LFS object, a file-and-directory conflict, copyFile, an escaping path and a missing header (422/405), deleting an absent file (404 EntryNotFound) and a tampered LFS upload (422, not stored) never committed. Xet, branches, tags, pull requests, daemon restart and interrupted upload remain.",
+      "next_action": "Replay with stock huggingface_hub on native Linux in CI, then branches and tags, daemon restart and interrupted upload."
     },
     {
       "id": "J.HUGGINGFACE.PROXY",
@@ -4574,28 +4578,36 @@
     {
       "id": "J.HUGGINGFACE.AUTHORIZATION",
       "capability": "FMT.HUGGINGFACE.AUTHORIZATION",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "5df2c70b0679b2d3fa43e44bc7e2729d10a1f410",
+      "evidence": [
+        "evidence/2026-12-04/huggingface-5df2c70-stock-hub-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock huggingface_hub 2.5.0 on macOS ARM64 with PostgreSQL 16 at 5df2c70: Bearer tenant tokens from the client's environment, anonymous model info 401, a reader's upload, create and LFS batch refused (403), a grant sealed for a reader refused on redemption, review hiding revisions, trees and files until the commit and objects were allowed while the writer kept committing, and another tenant's equal repository returning 404 and failing download. Revoked-token and native Linux replay remain.",
+      "next_action": "Replay token, reader, grant and review authorization with stock huggingface_hub on native Linux and add revoked-token cases."
     },
     {
       "id": "J.HUGGINGFACE.LIFECYCLE",
       "capability": "FMT.HUGGINGFACE.LIFECYCLE",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "5df2c70b0679b2d3fa43e44bc7e2729d10a1f410",
+      "evidence": [
+        "evidence/2026-12-04/huggingface-5df2c70-stock-hub-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock huggingface_hub 2.5.0 on macOS ARM64 with PostgreSQL 16 at 5df2c70: denying the second revision's new weights moved main back to the first commit, downloads returned the first revision and the second commit ID got 404 RevisionNotFound; allowing it moved main forward; deleting the second commit document through the lifecycle API moved main back and restore returned the second revision. Retention and native Linux replay remain.",
+      "next_action": "Replay denial, delete and restore with stock huggingface_hub on native Linux and add retention."
     },
     {
       "id": "J.GENERIC.HOSTED",

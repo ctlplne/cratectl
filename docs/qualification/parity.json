@@ -16614,11 +16614,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted Hugging Face model and dataset repositories (internal/server/huggingface.go, internal/store/huggingface.go, internal/hfhub, ADR 0091). The repository serves the Hub API subset stock huggingface_hub uses under /huggingface/{repo}: whoami-v2, repos/create, validate-yaml, model and dataset info per revision, tree listings, preupload, the Git LFS batch API for uploads with sealed five-minute grants that are re-authorized on redemption, NDJSON commits (file, lfsFile, deletedFile, deletedFolder) and resolve downloads through the shared resolution path with X-Repo-Commit, X-Linked-Etag and X-Linked-Size. The client's Bearer credential is the tenant token; nothing is minted. Each revision is an immutable canonical commit document whose ID is the SHA-1 of its bytes, naming content-addressed objects; inline files and commits are staged and synced and commit with the tree under a per-repository advisory lock through the mutation journal. main is the newest commit whose document and objects are all consumable, so denial, deletion and review move it; writers in a repository requiring review build on unreviewed commits. Stale parents get 412, missing LFS objects, conflicting or escaping paths 422, absent deletions 404 EntryNotFound; errors carry the Hub's X-Error-Code. Files are never loaded or deserialized. Xet is not offered (HF_HUB_DISABLE_XET=1).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "POST /huggingface/{repo}/api/repos/create; POST /huggingface/{repo}/api/validate-yaml; GET /huggingface/{repo}/api/{models|datasets}/{ns}/{name}[/revision/{rev}]; GET /huggingface/{repo}/api/{models|datasets}/{ns}/{name}/tree/{rev}[/{path}]; POST .../preupload/main; POST .../commit/main; POST /huggingface/{repo}/[datasets/]{ns}/{name}.git/info/lfs/objects/batch; PUT/POST /huggingface/_grant/{token}/{upload|verify}; GET|HEAD /huggingface/{repo}/[datasets/]{ns}/{name}/resolve/{rev}/{path}; POST /api/v1/repositories format huggingface mode hosted; shared decision and artifact lifecycle APIs",
+        "cli": "hf repos create, hf upload (with --delete), hf download (repository, revision and single file), huggingface_hub model_info, list_repo_files, list_repo_tree, hf_hub_download, snapshot_download, create_commit",
+        "ui": "Repositories > Create repository (Hugging Face models and datasets, hosted), Packages view filtered to Hugging Face, HF_ENDPOINT configuration snippet"
       },
       "core": true,
       "dependencies": [
@@ -16630,7 +16630,9 @@
       "clients": [
         "huggingface_hub"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "huggingface_hub": "huggingface_hub 2.5.0 (hf CLI) with hf_xet 1.8.0 installed and HF_HUB_DISABLE_XET=1, on Python 3.14.6"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -16646,11 +16648,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement huggingface hosted and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "5df2c70b0679b2d3fa43e44bc7e2729d10a1f410",
+      "evidence": [
+        "evidence/2026-12-04/huggingface-5df2c70-stock-hub-local.json"
+      ],
+      "limits": "Stock huggingface_hub 2.5.0 on macOS ARM64 with PostgreSQL 16 at 5df2c70: hf repos create made a model and a dataset repository (a second create failed, --exist-ok succeeded); hf upload committed a revision with inline text, a 300 KiB binary LFS weights file and a nested file, then a second revision adding a file and deleting README.md, and the stored objects and commit documents equal the uploaded files; a reader's hf download of main, of the first commit ID and of one file, and the library's model_info, list_repo_files, list_repo_tree, hf_hub_download and snapshot_download returned exact files and trees. A stale parent commit (412), a missing LFS object, a file-and-directory conflict, copyFile, an escaping path and a missing header (422/405), deleting an absent file (404 EntryNotFound) and a tampered LFS upload (422, not stored) never committed. Xet, branches, tags, pull requests, daemon restart and interrupted upload remain.",
+      "next_action": "Replay with stock huggingface_hub on native Linux in CI, then branches and tags, daemon restart and interrupted upload."
     },
     {
       "id": "FMT.HUGGINGFACE.PROXY",
@@ -16969,11 +16973,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted Hugging Face model and dataset repositories (internal/server/huggingface.go, internal/store/huggingface.go, internal/hfhub, ADR 0091). The repository serves the Hub API subset stock huggingface_hub uses under /huggingface/{repo}: whoami-v2, repos/create, validate-yaml, model and dataset info per revision, tree listings, preupload, the Git LFS batch API for uploads with sealed five-minute grants that are re-authorized on redemption, NDJSON commits (file, lfsFile, deletedFile, deletedFolder) and resolve downloads through the shared resolution path with X-Repo-Commit, X-Linked-Etag and X-Linked-Size. The client's Bearer credential is the tenant token; nothing is minted. Each revision is an immutable canonical commit document whose ID is the SHA-1 of its bytes, naming content-addressed objects; inline files and commits are staged and synced and commit with the tree under a per-repository advisory lock through the mutation journal. main is the newest commit whose document and objects are all consumable, so denial, deletion and review move it; writers in a repository requiring review build on unreviewed commits. Stale parents get 412, missing LFS objects, conflicting or escaping paths 422, absent deletions 404 EntryNotFound; errors carry the Hub's X-Error-Code. Files are never loaded or deserialized. Xet is not offered (HF_HUB_DISABLE_XET=1).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "POST /huggingface/{repo}/api/repos/create; POST /huggingface/{repo}/api/validate-yaml; GET /huggingface/{repo}/api/{models|datasets}/{ns}/{name}[/revision/{rev}]; GET /huggingface/{repo}/api/{models|datasets}/{ns}/{name}/tree/{rev}[/{path}]; POST .../preupload/main; POST .../commit/main; POST /huggingface/{repo}/[datasets/]{ns}/{name}.git/info/lfs/objects/batch; PUT/POST /huggingface/_grant/{token}/{upload|verify}; GET|HEAD /huggingface/{repo}/[datasets/]{ns}/{name}/resolve/{rev}/{path}; POST /api/v1/repositories format huggingface mode hosted; shared decision and artifact lifecycle APIs",
+        "cli": "hf repos create, hf upload (with --delete), hf download (repository, revision and single file), huggingface_hub model_info, list_repo_files, list_repo_tree, hf_hub_download, snapshot_download, create_commit",
+        "ui": "Repositories > Create repository (Hugging Face models and datasets, hosted), Packages view filtered to Hugging Face, HF_ENDPOINT configuration snippet"
       },
       "core": true,
       "dependencies": [
@@ -16985,7 +16989,9 @@
       "clients": [
         "huggingface_hub"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "huggingface_hub": "huggingface_hub 2.5.0 (hf CLI) with hf_xet 1.8.0 installed and HF_HUB_DISABLE_XET=1, on Python 3.14.6"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -17001,11 +17007,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement huggingface authorization and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "5df2c70b0679b2d3fa43e44bc7e2729d10a1f410",
+      "evidence": [
+        "evidence/2026-12-04/huggingface-5df2c70-stock-hub-local.json"
+      ],
+      "limits": "Stock huggingface_hub 2.5.0 on macOS ARM64 with PostgreSQL 16 at 5df2c70: Bearer tenant tokens from the client's environment, anonymous model info 401, a reader's upload, create and LFS batch refused (403), a grant sealed for a reader refused on redemption, review hiding revisions, trees and files until the commit and objects were allowed while the writer kept committing, and another tenant's equal repository returning 404 and failing download. Revoked-token and native Linux replay remain.",
+      "next_action": "Replay token, reader, grant and review authorization with stock huggingface_hub on native Linux and add revoked-token cases."
     },
     {
       "id": "FMT.HUGGINGFACE.LIFECYCLE",
@@ -17040,11 +17048,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted Hugging Face model and dataset repositories (internal/server/huggingface.go, internal/store/huggingface.go, internal/hfhub, ADR 0091). The repository serves the Hub API subset stock huggingface_hub uses under /huggingface/{repo}: whoami-v2, repos/create, validate-yaml, model and dataset info per revision, tree listings, preupload, the Git LFS batch API for uploads with sealed five-minute grants that are re-authorized on redemption, NDJSON commits (file, lfsFile, deletedFile, deletedFolder) and resolve downloads through the shared resolution path with X-Repo-Commit, X-Linked-Etag and X-Linked-Size. The client's Bearer credential is the tenant token; nothing is minted. Each revision is an immutable canonical commit document whose ID is the SHA-1 of its bytes, naming content-addressed objects; inline files and commits are staged and synced and commit with the tree under a per-repository advisory lock through the mutation journal. main is the newest commit whose document and objects are all consumable, so denial, deletion and review move it; writers in a repository requiring review build on unreviewed commits. Stale parents get 412, missing LFS objects, conflicting or escaping paths 422, absent deletions 404 EntryNotFound; errors carry the Hub's X-Error-Code. Files are never loaded or deserialized. Xet is not offered (HF_HUB_DISABLE_XET=1).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "POST /huggingface/{repo}/api/repos/create; POST /huggingface/{repo}/api/validate-yaml; GET /huggingface/{repo}/api/{models|datasets}/{ns}/{name}[/revision/{rev}]; GET /huggingface/{repo}/api/{models|datasets}/{ns}/{name}/tree/{rev}[/{path}]; POST .../preupload/main; POST .../commit/main; POST /huggingface/{repo}/[datasets/]{ns}/{name}.git/info/lfs/objects/batch; PUT/POST /huggingface/_grant/{token}/{upload|verify}; GET|HEAD /huggingface/{repo}/[datasets/]{ns}/{name}/resolve/{rev}/{path}; POST /api/v1/repositories format huggingface mode hosted; shared decision and artifact lifecycle APIs",
+        "cli": "hf repos create, hf upload (with --delete), hf download (repository, revision and single file), huggingface_hub model_info, list_repo_files, list_repo_tree, hf_hub_download, snapshot_download, create_commit",
+        "ui": "Repositories > Create repository (Hugging Face models and datasets, hosted), Packages view filtered to Hugging Face, HF_ENDPOINT configuration snippet"
       },
       "core": true,
       "dependencies": [
@@ -17056,7 +17064,9 @@
       "clients": [
         "huggingface_hub"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "huggingface_hub": "huggingface_hub 2.5.0 (hf CLI) with hf_xet 1.8.0 installed and HF_HUB_DISABLE_XET=1, on Python 3.14.6"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -17072,11 +17082,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement huggingface lifecycle and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "5df2c70b0679b2d3fa43e44bc7e2729d10a1f410",
+      "evidence": [
+        "evidence/2026-12-04/huggingface-5df2c70-stock-hub-local.json"
+      ],
+      "limits": "Stock huggingface_hub 2.5.0 on macOS ARM64 with PostgreSQL 16 at 5df2c70: denying the second revision's new weights moved main back to the first commit, downloads returned the first revision and the second commit ID got 404 RevisionNotFound; allowing it moved main forward; deleting the second commit document through the lifecycle API moved main back and restore returned the second revision. Retention and native Linux replay remain.",
+      "next_action": "Replay denial, delete and restore with stock huggingface_hub on native Linux and add retention."
     },
     {
       "id": "FMT.GENERIC.HOSTED",

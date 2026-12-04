@@ -619,6 +619,32 @@ ansible-core 2.22.1, passed plain and under the race detector. Native Linux
 replay of Ansible collections is done.
 [Linux replay](evidence/2026-12-04/ansible-ed5634f-linux-ci.json)
 
+`5df2c70` adds hosted Hugging Face model and dataset repositories (ADR 0091).
+- **Client.** Stock huggingface_hub 2.5.0 (`hf` and the library) created
+  model and dataset repositories and uploaded two revisions with inline
+  files, LFS weights and a deletion. It downloaded main, a commit and a
+  single file, and listed and snapshotted trees, all with exact files.
+- **Verification.** cratectl never loads repository files. Each revision is
+  an immutable canonical commit document whose ID is its SHA-1. Stale
+  parents (412), missing LFS objects, conflicting or escaping paths (422),
+  absent deletions (404) and tampered LFS uploads never committed.
+- **Policy.** Readers could not create, upload or redeem upload grants.
+  Denying or deleting a revision's bytes moved main back and made its
+  commit ID unresolvable; allowing and restoring moved it forward. Review
+  hid revisions from readers while the writer kept committing, and another
+  tenant's equal repository was not visible.
+- **Mutations.** Nine mutations were killed. Two first survived and the test
+  was strengthened. Three survive because another layer or invariant
+  already refuses the case, and one was equivalent, so its redundant check
+  was removed.
+- **Qualification.** The journey passed twice and under the race detector;
+  the store package, the server package apart from the three Linux-only Go
+  tests, and the console suite passed.
+
+FMT.HUGGINGFACE hosted, authorization and lifecycle are implementing. Xet,
+branches, tags, search, restart and interrupted upload remain.
+[Hugging Face checkpoint](evidence/2026-12-04/huggingface-5df2c70-stock-hub-local.json)
+
 Main CI run 47158836145 at `309b9cf` passed all ten jobs. This includes the
 real PostgreSQL and stock-client jobs on Linux amd64 (job 144474225495) and
 arm64 (job 144474225759), and source and unit on macOS ARM64. It is the first

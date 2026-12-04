@@ -1,0 +1,220 @@
+{
+  "candidate": "5df2c70b0679b2d3fa43e44bc7e2729d10a1f410",
+  "observed_on": "2026-12-04",
+  "host": "Darwin arm64 (macOS 27.2)",
+  "result": "stock huggingface_hub 2.5.0 (hf CLI and library) creates, uploads to and downloads from hosted cratectl Hugging Face model and dataset repositories with exact files across revisions, stale parents, LFS binding, invalid trees, review, denial, delete and restore, layered authorization and tenant isolation",
+  "runtime": {
+    "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; nonsuperuser, nonowner, NOBYPASSRLS runtime role",
+    "server": "in-process cratectl server on a project-owned loopback listener (HTTP loopback development profile)",
+    "clients": {
+      "huggingface_hub": "huggingface_hub 2.5.0 with hf_xet 1.8.0 installed on Python 3.14.6 (project-owned virtual environment); HF_HUB_DISABLE_XET=1 selects the LFS transfer path"
+    },
+    "client_isolation": "each client run has a private HF_HOME and cache with HF_ENDPOINT naming only the repository under test, HF_TOKEN set to the role's tenant token, telemetry and update checks off; library scripts run with python -I",
+    "tests": [
+      "TestHuggingFaceWithStockClientAcrossRevisionsPolicyAndTenants"
+    ]
+  },
+  "observed": [
+    "hf repos create made demo/tiny (model) and demo/corpus (dataset); a second create failed and --exist-ok succeeded.",
+    "hf upload committed revision 1 (config.json, README.md, a 300 KiB binary weights/model.safetensors through LFS, tokenizer/vocab.txt) and revision 2 (changed weights, weights/extra.bin, README.md deleted); stored objects and commit documents equal the uploaded files and tree.",
+    "A reader's hf download of main, of the first commit ID and of a single file, and the library's model_info, list_repo_files, list_repo_tree, hf_hub_download and snapshot_download returned exact files and trees; the dataset downloaded exactly and did not resolve as a model.",
+    "Anonymous model info returned 401; a reader's hf upload, repos create and LFS batch upload were refused (403), and an upload grant sealed for the reader was refused on redemption without storing the object.",
+    "A create_commit naming a stale parent returned 412. Direct NDJSON commits with a never-uploaded LFS object, a file under an existing file, copyFile, an escaping path and no header returned 422 or 405; deleting an absent file returned 404 EntryNotFound; a tampered LFS upload returned 422 and was not stored; none moved main.",
+    "Denying revision 2's new weights moved main back to revision 1, downloads returned revision 1 and resolving revision 2's commit ID returned 404 RevisionNotFound; allowing them moved main forward. Deleting revision 2's commit document through the lifecycle API moved main back; restore returned revision 2.",
+    "In a repository requiring review the writer created and uploaded while nothing was listed or downloadable for a reader; after the six commits and objects were allowed the revision downloaded exactly.",
+    "Another tenant's equal repository returned 404 and its download failed."
+  ],
+  "passes": [
+    {
+      "gate": "TestHuggingFaceWith and TestAnsibleGalaxyWith, -count=2, clean candidate binaries at 5df2c70",
+      "result": "pass: 4 test runs, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-p9fo4a8p/integration.log",
+      "raw_sha256": "66a4d7669ffaba44aef3b63b5a7d2b3cb119930399d3c4c945a22b7dde002748"
+    },
+    {
+      "gate": "TestHuggingFaceWith with the Go race detector at 5df2c70",
+      "result": "pass: 1 test",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-a946qiop/integration.log",
+      "raw_sha256": "55e299f6fef1bf6bbe108a7432ce68151a6cf96521a93f0921ecf2f8f42733ff"
+    },
+    {
+      "gate": "full internal/store integration package at 5df2c70",
+      "result": "269 top-level passes, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-g5v9wfqq/integration.log",
+      "raw_sha256": "1dea7687c6f0f8e2c04726d1e7b8a9b4f19d9c2f603c8192ead009f1ac9977c3"
+    },
+    {
+      "gate": "full internal/server integration package at 5df2c70",
+      "result": "289 top-level passes; failures: the three Linux-only Go tests, see failures; 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-rkz471u_/integration.log",
+      "raw_sha256": "336a9e26e97e229acc2c48fd57514d8392fba39434421a5aecd8dba1086f111b"
+    },
+    {
+      "gate": "full console suite at 5df2c70",
+      "result": "pass: 170 assertions",
+      "evidence": "evidence/2026-12-04/console-c48be63b1c.json"
+    },
+    {
+      "gate": "make lint (go vet, gofmt, architecture, console assets, OpenAPI, qualification contract and CI script tests) and make test",
+      "result": "pass",
+      "scope": "pre-commit tree with the content committed as 5df2c70",
+      "raw_log": [
+        ".private/cratectl-hf-lint.log",
+        ".private/cratectl-hf-test.log"
+      ],
+      "raw_sha256": [
+        "cef0f9a259d3f5317e96d36f1324d69fe53a623c949b946be0b19b02e13a849f",
+        "bbd7d53f9cccf52f46971806bb16b3bc4fe63c506e68e71c139542f025a06334"
+      ]
+    },
+    {
+      "gate": "internal/hfhub unit tests: git blob IDs, LFS pointers, canonical commit encoding bound to its ID, strict decoding, invalid trees (order, duplicates, file and directory, escaping, .git, absolute, oversized inline, branch, parent, repository, type, checksum), names, paths and tree listings",
+      "result": "pass",
+      "scope": "candidate tree"
+    }
+  ],
+  "mutations": {
+    "scope": "working tree that became 5df2c70, one mutation at a time against TestHuggingFaceWithStockClientAcrossRevisionsPolicyAndTenants; after the first round the test gained the review listing and reader grant assertions and the redundant adjacent file-and-directory check was removed",
+    "baselines": [
+      {
+        "mutation": "none",
+        "result": "pass",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-fwrtjevh/integration.log",
+        "raw_sha256": "ca00dc63242e2f8158f5d5622e721c267abee2cdab767cf45a37d410fe1e4269"
+      },
+      {
+        "mutation": "none (after the review listing and reader grant assertions)",
+        "result": "pass",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-ya4f7qfk/integration.log",
+        "raw_sha256": "4a8b6450e12cbc99101b8c4af50d20fda85c8115be90346a0fb3731f04732939"
+      }
+    ],
+    "killed": [
+      {
+        "mutation": "denied commits and objects count as consumable",
+        "result": "killed: main stayed on the second commit after its new weights were denied (test line 378)",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-57rvcb1y/integration.log",
+        "raw_sha256": "cdead06cd81984f8ee1ac8c5db908d3e97afd853f59a5b1ae244f4f6dc7ee77b"
+      },
+      {
+        "mutation": "lifecycle-deleted commits and objects count as consumable",
+        "result": "killed: main stayed on the second commit after it was deleted (line 412)",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-f5dvwbft/integration.log",
+        "raw_sha256": "c50a96ee2093a391f60723313577cf7967b2238b9fab63d49a41978049b24ee4"
+      },
+      {
+        "mutation": "writers see only reviewed commits",
+        "result": "killed: hf upload to the review repository failed with RepoNotFound (line 424)",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-f47ttn3z/integration.log",
+        "raw_sha256": "186bec6d8c7165c934b8600db8e17d4c17c98d8bd8eeaa7400c3139fa82af2d3"
+      },
+      {
+        "mutation": "a commit counts as complete even when an object is not consumable",
+        "result": "killed: main stayed on the second commit after its weights were denied (line 378)",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-3xszjc4u/integration.log",
+        "raw_sha256": "5353e016a01d600af2b8185f3095905a5eb953cc9279ebb6d9f779b76784d93c"
+      },
+      {
+        "mutation": "the parent commit is not checked against the branch head",
+        "result": "killed: a stale parent_commit committed instead of 412 (line 319)",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-exdbg_z6/integration.log",
+        "raw_sha256": "3deef73d46d79e076e3cb34b3e41900a0c7389bff395c3517479f026c567c4bd"
+      },
+      {
+        "mutation": "LFS files need not be stored before a commit names them (server and store checks both removed)",
+        "result": "killed: a commit naming a never-uploaded LFS object returned 200 (line 334)",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-z7mth1dt/integration.log",
+        "raw_sha256": "a862e9f10cbaee87a45173f787bdcf5cc47e0e611ba8c3d3f3e6daffd640dc4f"
+      },
+      {
+        "mutation": "commit paths are not validated (server and commit document checks both removed)",
+        "result": "killed: a ../x path committed (line 334)",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-yo82ai_z/integration.log",
+        "raw_sha256": "55878ca6aa80c5f7fa97c0b2c6c2bf100e4abb9ef914d0d94d0760c4f3a0fb63"
+      },
+      {
+        "mutation": "deleting a path the head lacks is ignored",
+        "result": "killed: deleting an absent file returned 200 (line 338)",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-8npxr8oa/integration.log",
+        "raw_sha256": "c3ed5aa57eb6bcc9ac042fbb76eb810fd6e7957b2f21bc41e0d10881671f3333"
+      },
+      {
+        "mutation": "an LFS upload is not checked against the granted object ID",
+        "result": "killed: a tampered LFS upload returned 200 (line 352)",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-gci4mi9m/integration.log",
+        "raw_sha256": "55b7f0f8d696efcc1473a6ee350c2b96cb4aec95e31e428e11b1c685f6f26058"
+      }
+    ],
+    "survived_then_test_strengthened": [
+      {
+        "mutation": "required review ignored when resolving revisions",
+        "result": "survived: the shared read path still refused unreviewed bytes, so the download failed; killed after adding a reader revision listing assertion (line 448)",
+        "first": {
+          "raw_log": ".private/cratectl-conda-group-proxy-pg-hkkl1d39/integration.log",
+          "raw_sha256": "284534f5b869e20c76f4a278d8b543c279d17facaebdf00b057f3365cd4542e2"
+        },
+        "after": {
+          "raw_log": ".private/cratectl-conda-group-proxy-pg-r0wave79/integration.log",
+          "raw_sha256": "d9ac661d498a32d5769e2e1144a778221562b6d1cfc5fadb0d4af7fc1146acf1"
+        }
+      },
+      {
+        "mutation": "readers resolve revisions without review",
+        "result": "survived for the same reason; killed by the same assertion (line 448)",
+        "first": {
+          "raw_log": ".private/cratectl-conda-group-proxy-pg-pbsz8lbv/integration.log",
+          "raw_sha256": "4e5ff1780d6bc62e81822b339d4a4334d64cc975f18fb41e986a725c1b15cbe7"
+        },
+        "after": {
+          "raw_log": ".private/cratectl-conda-group-proxy-pg-8kebruc3/integration.log",
+          "raw_sha256": "d0dfa38bc63bc9b6b467e356d768b1e91b778906fb806c665f0f11168f33c8bd"
+        }
+      }
+    ],
+    "survived_layered": [
+      {
+        "mutation": "grant redemption skips the reader role check",
+        "result": "survives with the reader grant assertion: the store's write authorization refuses the reader with 403 and nothing is published",
+        "first": {
+          "raw_log": ".private/cratectl-conda-group-proxy-pg-t1asz6d5/integration.log",
+          "raw_sha256": "2f916b621a7da4165016ef0f82599f0b1321cf68c87aead6cf2cb76ebebf614d"
+        },
+        "after": {
+          "raw_log": ".private/cratectl-conda-group-proxy-pg-srvlwyy4/integration.log",
+          "raw_sha256": "249f27acfc944ea0b93b4dc806a994b9e5a2b66d75b3e9510f13471d6de87c26"
+        }
+      },
+      {
+        "mutation": "resolve skips the commit's digest and size check",
+        "result": "survives: objects are stored at paths bound to their digest, so a mismatch is unreachable through the API",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-nznp0bv4/integration.log",
+        "raw_sha256": "cb98d181ca960edd6193eebdfaf90b92f8fa7827bbad196b63ba5ae7929ff5c2"
+      },
+      {
+        "mutation": "the store skips checking that a built commit names the head as parent",
+        "result": "survives: the server always builds the commit on the head it is given",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-dlrign67/integration.log",
+        "raw_sha256": "313c69dd5713a1bb8cddecd58255823695964d401a34cf85aa462eed9179ff6e"
+      }
+    ],
+    "equivalent": [
+      {
+        "mutation": "adjacent file-and-directory check skipped",
+        "result": "survived: the ancestor search rejects every such tree; the redundant check was removed before commit and the hfhub unit test still covers the case",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-oatz2q62/integration.log",
+        "raw_sha256": "e753d6a6cff6d84f9581c22c8e2f1133a4e970d6a5710dd3c6dbb484ac42c5f7"
+      }
+    ]
+  },
+  "failures": [
+    {
+      "gate": "full internal/server integration package at 5df2c70",
+      "result": "TestGoModuleRequirementNativeReplacementAndExclusionDifferentials, TestGoModuleRequirementCollectionNativeSignedCompetingVersionsAndOffline and TestGoModuleCommonSetOfflineNativeGraphAndUncertainAcknowledgement failed as on every macOS run; they are qualified only on native Linux"
+    },
+    {
+      "gate": "development runs of the new test",
+      "result": "failed before commit: a NUL separator in the advisory-lock key (PostgreSQL 503), the client's README validation endpoint missing (404), and preupload in a review repository resolving only reviewed commits; each fixed before commit"
+    }
+  ],
+  "limits": "macOS ARM64 only. Native Linux replay in CI, Xet storage, branches other than main, tags, pull requests, spaces, Hub proxies, groups, search, replication, revoked tokens, daemon restart, interrupted upload and concurrent commits remain."
+}
