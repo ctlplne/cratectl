@@ -894,8 +894,8 @@ member's different bytes. Review, a restricted member, another tenant and
 publication (405) failed closed. Ten mutations failed the tests; one survivor is
 layered by the shared read-only router. The full
 local store package passed; the server package had only the three
-Linux-only Go failures. Linux replay is
-pending.
+Linux-only Go failures. Linux CI run 47403612189 passed the store and
+server packages on amd64 and arm64 with the runner image's unpinned Swift.
 [Swift group checkpoint](evidence/2026-12-05/swift-group-4e92d2f-stock-swiftpm-local.json)
 
 `ab06ee2` adds Swift proxies (FMT.SWIFT.PROXY implementing; ADR 0104). The

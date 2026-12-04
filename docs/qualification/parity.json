@@ -11018,7 +11018,7 @@
         "Xcode"
       ],
       "client_versions": {
-        "swift": "Apple Swift 6.4 (swift-driver 1.168.6)"
+        "swift": "Apple Swift 6.4 (swift-driver 1.168.6) on macOS; Linux CI uses the runner image Swift, version unrecorded"
       },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
@@ -11039,10 +11039,11 @@
       "candidate": "4e92d2f3f82906fc3bcd84952417fbf8a59e7dee",
       "evidence": [
         "evidence/2026-12-05/swift-group-4e92d2f-stock-swiftpm-local.json",
-        "evidence/2026-12-04/console-3dc22c928c.json"
+        "evidence/2026-12-04/console-3dc22c928c.json",
+        "evidence/2026-12-05/swift-group-4e92d2f-linux-ci.json"
       ],
-      "limits": "Stock SwiftPM (Apple Swift 6.4) on macOS ARM64 with PostgreSQL 16 at 4e92d2f: ordered groups of hosted members where each package identity is owned by its explicit scope or package owner or the first member holding any release of it; release lists, metadata, manifests, archives and identifier lookup come only from the owner; swift package resolve and run of a two-package graph through two member orders; a denied or deleted owner release withdraws the package instead of falling through; group review; a restricted member is not widened; another tenant and publication (405) fail closed; nested groups, other formats and noncanonical owner prefixes are refused. Console group creation with ownership guidance passed (183 assertions). Ten mutations were killed; one survivor is layered. Linux replay, proxies, signed releases, replication, Xcode and a daemon restart remain.",
-      "next_action": "Replay on Linux, then add Swift proxies."
+      "limits": "Stock SwiftPM (Apple Swift 6.4) on macOS ARM64, and the runner image's unpinned Swift on Linux amd64 and arm64 in CI (package-level results), with PostgreSQL 16 at 4e92d2f: ordered groups of hosted members where each package identity is owned by its explicit scope or package owner or the first member holding any release of it; release lists, metadata, manifests, archives and identifier lookup come only from the owner; swift package resolve and run of a two-package graph through two member orders; a denied or deleted owner release withdraws the package instead of falling through; group review; a restricted member is not widened; another tenant and publication (405) fail closed; nested groups, other formats and noncanonical owner prefixes are refused. Console group creation with ownership guidance passed (183 assertions). Ten mutations were killed; one survivor is layered. A pinned Linux Swift version, per-test Linux evidence, proxy members, signed releases, replication, Xcode and a daemon restart remain.",
+      "next_action": "Pin the Swift toolchain in CI, then add Swift proxy group members and replication."
     },
     {
       "id": "FMT.SWIFT.REPLICATION",
