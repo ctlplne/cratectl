@@ -16,8 +16,8 @@ would take it as the latest. A group also must not widen anyone's access.
 ## Decision
 
 1. **Members.** A Conan group's members are 1–32 hosted Conan repositories,
-   read in order. Groups and other formats are refused as members; Conan
-   proxies do not exist yet. Each member is read with the requester's own
+   read in order. Groups, Conan proxies (ADR 0101) and other formats are
+   refused as members. Each member is read with the requester's own
    grant, so a restricted member stays restricted through the group.
 2. **Ownership.** A recipe name belongs to its explicit namespace owner
    (`NAME/`), or else to the first member that holds any file of it, whatever
@@ -44,4 +44,4 @@ would take it as the latest. A group also must not widen anyone's access.
   explicit namespace owner.
 - Reference search reads every member's files under the narrowest name
   prefix its pattern allows, within the native version limit per member.
-- Proxies, proxy members and replication remain planned.
+- Proxy members and replication remain planned; proxies are ADR 0101.

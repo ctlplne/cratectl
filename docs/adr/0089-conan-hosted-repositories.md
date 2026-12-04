@@ -2,9 +2,9 @@
 
 Status: accepted. Hosted recipe and package revisions through the Conan 2
 REST API (revisions capability). Local macOS ARM64 evidence with stock
-Conan 2.35.0; Linux and CI replay pending. Groups follow in ADR 0099.
-Proxies, `conan remove`, metadata files, signatures and replication are not
-implemented yet.
+Conan 2.35.0; Linux and CI replay pending. Groups follow in ADR 0099 and
+proxies in ADR 0101. `conan remove`, metadata files, signatures and
+replication are not implemented yet.
 
 ## Problem
 

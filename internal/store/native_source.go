@@ -124,6 +124,8 @@ func nativeCatalogArtifact(ctx context.Context, tx pgx.Tx, i Identity, repo, nam
 		budget.sqlMetadataBytes = pubProxyCatalogLimit
 	} else if format == RubyGemsFormat {
 		budget.sqlMetadataBytes = rubyGemsProxyCatalogLimit
+	} else if format == ConanFormat {
+		budget.sqlMetadataBytes = conanProxyCatalogLimit
 	} else if format == AnsibleFormat {
 		budget.sqlMetadataBytes = ansibleProxyCatalogLimit
 	} else if format == "cran" || format == "conda" {

@@ -48,13 +48,14 @@ func conanFilePath(l conanpkg.Location) string {
 
 func conanArchive(file string) bool { return store.ConanMedia(file) == store.ConanArchiveMedia }
 
-// conan serves the Conan 2 REST API of a hosted repository or group at
+// conan serves the Conan 2 REST API of a hosted repository, proxy or group at
 // /conan/REPOSITORY: revision listings, file downloads, package search and,
 // for a hosted repository, uploads by conan upload. A revision becomes
 // visible only when its manifest verifies against every stored file of the
-// revision. A group serves each recipe name from the member that owns it.
+// revision. A proxy fills revisions from its remote (ADR 0101); a group serves
+// each recipe name from the member that owns it.
 func (s *Server) conan(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, p string) {
-	if repo.Mode != "hosted" && repo.Mode != "group" {
+	if repo.Mode != "hosted" && repo.Mode != "group" && repo.Mode != "proxy" {
 		respondErr(w, store.ErrNotFound)
 		return
 	}
@@ -100,6 +101,10 @@ func (s *Server) conan(w http.ResponseWriter, r *http.Request, i store.Identity,
 		return
 	}
 	route := parts[4:]
+	if repo.Mode == "proxy" {
+		s.conanProxy(w, r, i, repo, ref, route)
+		return
+	}
 	if l, ok := conanFileRoute(ref, route); ok {
 		switch r.Method {
 		case http.MethodPut:
@@ -564,20 +569,46 @@ func (s *Server) conanUpload(w http.ResponseWriter, r *http.Request, i store.Ide
 // conanVerifyRevision checks a manifest against the stored files of its
 // revision and returns the digests it bound.
 func (s *Server) conanVerifyRevision(ctx context.Context, i store.Identity, repo store.Repository, l conanpkg.Location, body []byte) (map[string]string, error) {
+	if _, err := conanpkg.ParseManifest(body); err != nil {
+		return nil, err
+	}
+	if l.PackageID != "" {
+		recipe := l
+		recipe.PackageID, recipe.PackageRevision, recipe.File = "", "", conanpkg.ManifestFile
+		if _, err := s.DB.ArtifactForPublication(ctx, i, repo.Name, conanFilePath(recipe)); err != nil {
+			return nil, err
+		}
+	}
+	return s.conanVerify(ctx, i.Tenant, l, body, func(name string) (store.Artifact, bool, error) {
+		at := l
+		at.File = name
+		a, err := s.DB.ArtifactForPublication(ctx, i, repo.Name, conanFilePath(at))
+		if errors.Is(err, store.ErrNotFound) {
+			return a, false, nil
+		}
+		return a, err == nil, err
+	})
+}
+
+// conanVerify checks a manifest against the other files of its revision, as
+// lookup finds them, and returns the digests it bound. A missing conanfile.py,
+// conaninfo.txt or package archive is ErrNotFound.
+func (s *Server) conanVerify(ctx context.Context, tenant string, l conanpkg.Location, body []byte, lookup func(name string) (store.Artifact, bool, error)) (map[string]string, error) {
 	m, err := conanpkg.ParseManifest(body)
 	if err != nil {
 		return nil, err
 	}
 	bound := map[string]string{}
 	sibling := func(name string, required bool) (store.Artifact, bool, error) {
-		at := l
-		at.File = name
-		a, err := s.DB.ArtifactForPublication(ctx, i, repo.Name, conanFilePath(at))
-		if errors.Is(err, store.ErrNotFound) && !required {
-			return a, false, nil
-		}
+		a, ok, err := lookup(name)
 		if err != nil {
 			return a, false, err
+		}
+		if !ok {
+			if required {
+				return a, false, store.ErrNotFound
+			}
+			return a, false, nil
 		}
 		bound[name] = a.Digest
 		return a, true, nil
@@ -587,14 +618,14 @@ func (s *Server) conanVerifyRevision(ctx context.Context, i store.Identity, repo
 		if err != nil {
 			return nil, err
 		}
-		return s.readSmallArtifact(ctx, i.Tenant, a, int(conanpkg.MaxTextBytes))
+		return s.readSmallArtifact(ctx, tenant, a, int(conanpkg.MaxTextBytes))
 	}
 	archive := func(name string, required bool) (*conanpkg.Archive, error) {
 		a, ok, err := sibling(name, required)
 		if err != nil || !ok {
 			return nil, err
 		}
-		file, err := s.Blobs.OpenVerified(ctx, i.Tenant, a.Digest, a.Size)
+		file, err := s.Blobs.OpenVerified(ctx, tenant, a.Digest, a.Size)
 		if err != nil {
 			return nil, err
 		}
@@ -619,11 +650,6 @@ func (s *Server) conanVerifyRevision(ctx context.Context, i store.Identity, repo
 			return nil, err
 		}
 		return bound, conanpkg.VerifyRecipe(l.Revision, m, conanfile, export, sources)
-	}
-	recipe := l
-	recipe.PackageID, recipe.PackageRevision, recipe.File = "", "", conanpkg.ManifestFile
-	if _, err := s.DB.ArtifactForPublication(ctx, i, repo.Name, conanFilePath(recipe)); err != nil {
-		return nil, err
 	}
 	info, err := text(conanpkg.InfoFile)
 	if err != nil {

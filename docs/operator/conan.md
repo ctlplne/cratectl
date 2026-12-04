@@ -82,7 +82,43 @@ conan install --requires=greeter/1.0 -r cpp-all
   to the group and the owning member.
 - `conan upload` to a group answers `405`; upload to a hosted member.
 
+## Proxy
+
+A proxy gives `conan` one remote over an upstream Conan 2 remote with the
+revisions capability (ADR 0101):
+
+```json
+{"name": "cpp-remote", "format": "conan", "mode": "proxy", "access": "tenant",
+ "settings": {"upstream": {"url": "https://conan.example.test/", "networks": ["203.0.113.0/24"],
+  "credential_ref": "cpp-remote-token", "authentication": "bearer"},
+  "cache": {"fresh_seconds": 300, "stale_seconds": 86400, "negative_seconds": 30}}}
+```
+
+```bash
+conan remote add cpp-remote https://cratectl.example.test/conan/cpp-remote
+conan install --requires=zlib/1.3.1 -r cpp-remote
+```
+
+- The configured credential reference is sent to the upstream as a bearer
+  token; the client's own credential never is.
+- A revision is filled as a client uploads one: its files first, each
+  inspected with the upload rules, then its manifest, which must hash to the
+  revision and verify against those files. A revision that does not verify
+  fails with `502` and is never listed.
+- Once a manifest is cached, it and every file it bound never change; a
+  remote that later sends other bytes cannot replace them.
+- `revisions` lists the upstream's revisions newest first. Denying or
+  deleting any cached file of a revision withdraws it, and `latest` falls
+  back to the next revision. Under required review only complete cached
+  revisions whose files are all allowed are listed: request a revision's
+  `files` to cache it, review its files, then install.
+- Reference and package search show only cached revisions.
+- Cached catalogs and revisions are served within the fresh and stale windows
+  while the upstream is down.
+- `conan upload` and `conan remove` answer `405`.
+
 ## Limits
 
-Groups take hosted members only. Proxies, metadata and signature files and
-replication are not implemented.
+Groups take hosted members only; a proxy cannot be a group member. Conan 1
+remotes, the upstream's search, metadata and signature files and replication
+are not implemented.

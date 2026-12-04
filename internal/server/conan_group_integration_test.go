@@ -55,9 +55,9 @@ func TestConanGroupWithStockClientOwnsRecipeNamesAcrossPolicyAndTenants(t *testi
 		store.Repository{Name: review, Format: store.ConanFormat, Mode: "group", Access: "tenant", RequireReview: true, Settings: store.RepositorySettings{Members: members}},
 		store.Repository{Name: guarded, Format: store.ConanFormat, Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{secret}}})
 	for label, refused := range map[string]store.Repository{
-		"a group of groups":          {Name: "cratectl-conan-invalid", Format: store.ConanFormat, Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{team, all}}},
-		"a member of another format": {Name: "cratectl-conan-invalid", Format: store.ConanFormat, Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{team, "cratectl-conan-gems"}}},
-		"a Conan proxy":              {Name: "cratectl-conan-invalid", Format: store.ConanFormat, Mode: "proxy", Access: "tenant"},
+		"a group of groups":              {Name: "cratectl-conan-invalid", Format: store.ConanFormat, Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{team, all}}},
+		"a member of another format":     {Name: "cratectl-conan-invalid", Format: store.ConanFormat, Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{team, "cratectl-conan-gems"}}},
+		"a Conan proxy with no upstream": {Name: "cratectl-conan-invalid", Format: store.ConanFormat, Mode: "proxy", Access: "tenant"},
 	} {
 		if label == "a member of another format" {
 			mavenRepositories(t, s, admin, store.Repository{Name: "cratectl-conan-gems", Format: store.RubyGemsFormat, Mode: "hosted", Access: "tenant"})

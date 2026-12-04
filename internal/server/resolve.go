@@ -484,6 +484,12 @@ func (s *Server) proxyArtifact(ctx context.Context, i store.Identity, repo store
 		}
 		return s.DB.RubyGemsProxyArtifact(ctx, i, repo, p, "", admissions)
 	}
+	if repo.Format == store.ConanFormat {
+		if name, ok := strings.CutPrefix(p, store.ConanFormat+"-catalog/"); ok {
+			return s.DB.NativeCatalogArtifact(ctx, i, repo.Name, name, store.ConanFormat, store.ConanProxyCatalogMedia)
+		}
+		return s.DB.Artifact(ctx, i, repo.Name, p)
+	}
 	if repo.Format == store.PubFormat {
 		if name, ok := strings.CutPrefix(p, store.PubFormat+"-catalog/"); ok {
 			return s.DB.NativeCatalogArtifact(ctx, i, repo.Name, name, store.PubFormat, store.PubProxyCatalogMedia)
@@ -587,6 +593,9 @@ func (s *Server) fillProxyOnce(parent context.Context, i store.Identity, repo st
 	}
 	if repo.Format == store.RubyGemsFormat {
 		return s.fillRubyGemsProxy(parent, i, repo, lease)
+	}
+	if repo.Format == store.ConanFormat {
+		return s.fillConanProxy(parent, i, repo, lease)
 	}
 	if repo.Format == store.PubFormat {
 		return s.fillPubProxy(parent, i, repo, lease)

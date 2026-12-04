@@ -102,7 +102,7 @@ func (s *Store) PublishConanFile(ctx context.Context, i Identity, repo string, a
 
 // ConanFiles lists the current files under a stored path prefix that the
 // caller may consume, in one snapshot: denied, deleted and unapproved bytes
-// are omitted.
+// are omitted. A proxy lists its cached revision files.
 func (s *Store) ConanFiles(ctx context.Context, i Identity, repo, prefix string, limit int) ([]ConanEntry, error) {
 	if limit < 1 || len(prefix) < len(conanpkg.Directory) || prefix[:len(conanpkg.Directory)] != conanpkg.Directory {
 		return nil, ErrMetadataLimit
@@ -114,7 +114,7 @@ func (s *Store) ConanFiles(ctx context.Context, i Identity, repo, prefix string,
 		if err != nil {
 			return err
 		}
-		if r.Format != ConanFormat || r.Mode != "hosted" {
+		if r.Format != ConanFormat || r.Mode != "hosted" && r.Mode != "proxy" {
 			return ErrConflict
 		}
 		entries, err = conanFilesInTx(ctx, tx, repo, r.RequireReview, prefix, limit)
