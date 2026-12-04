@@ -918,6 +918,21 @@ layered. The full local store package passed; the server package had
 only the three Linux-only Go failures. Linux replay is pending.
 [Swift proxy checkpoint](evidence/2026-12-05/swift-proxy-ab06ee2-stock-swiftpm-local.json)
 
+`6e95cf0` adds LuaRocks groups (FMT.LUAROCKS.GROUP implementing; ADR 0105).
+Each rock name belongs to its explicit owner, or else to the first hosted
+member holding any rockspec or source rock of it in any state. The manifest
+and file reads come only from that owner. Stock LuaRocks 3.13.0 with Lua 5.5
+installed, searched and ran a two-rock graph through two member orders and
+an explicit owner; a lower member's newer version of an owned rock was never
+offered. Denied or deleted owner files withdrew the version rather than
+falling through to a lower member's different bytes. Group and member
+review, a restricted member, another tenant and uploads (405) failed closed.
+Thirteen mutations failed the tests; three survivors are layered by
+serve-time readmission and by LuaRocks proxies not existing. The full local
+store package passed; the server package had only the three Linux-only Go
+failures. Linux replay is pending.
+[LuaRocks group checkpoint](evidence/2026-12-05/luarocks-group-6e95cf0-stock-luarocks-local.json)
+
 Main CI run 47158836145 at `309b9cf` passed all ten jobs. This includes the
 real PostgreSQL and stock-client jobs on Linux amd64 (job 144474225495) and
 arm64 (job 144474225759), and source and unit on macOS ARM64. It is the first

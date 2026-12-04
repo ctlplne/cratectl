@@ -5139,15 +5139,20 @@
     {
       "id": "J.LUAROCKS.GROUP",
       "capability": "FMT.LUAROCKS.GROUP",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "6e95cf0307a20ad127af2f6516abd40d41ebe0b6",
+      "evidence": [
+        "evidence/2026-12-05/luarocks-group-6e95cf0-stock-luarocks-local.json",
+        "evidence/2026-12-04/console-d6b6d6785c.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock LuaRocks 3.13.0 with Lua 5.5 on macOS ARM64 with PostgreSQL 16 at 6e95cf0: ordered groups of hosted members where each rock name is owned by its explicit owner or the first member holding any rockspec or source rock of it; the manifest and file reads come only from the owner; luarocks install and search through two member orders and an explicit owner; a lower member's newer version of an owned rock is never offered; a longer rock name does not claim a shorter one; denied or deleted owner files withdraw the version instead of falling through; group and member review, a restricted member, another tenant and uploads (405) fail closed. Console group creation with ownership guidance passed (184 assertions). Thirteen mutations were killed; three survivors are layered. Linux replay, proxies, binary rocks, replication and a daemon restart remain.",
+      "next_action": "Replay on Linux, then add LuaRocks proxies."
     },
     {
       "id": "J.LUAROCKS.REPLICATION",

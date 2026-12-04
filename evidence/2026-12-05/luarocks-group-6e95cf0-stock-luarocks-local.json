@@ -1,0 +1,102 @@
+{
+ "candidate": "6e95cf0307a20ad127af2f6516abd40d41ebe0b6",
+ "observed_on": "2026-12-05",
+ "host": "Darwin arm64",
+ "result": "stock luarocks installs, searches and runs a dependency graph through ordered LuaRocks groups; each rock name comes only from its owner, a lower member's newer version of an owned rock is never offered, denied or deleted owner files never fall through, and review, a restricted member, another tenant and uploads fail closed",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; nonsuperuser, nonowner, NOBYPASSRLS runtime role",
+  "server": "in-process cratectl server on a project-owned loopback listener",
+  "clients": {
+   "luarocks": "LuaRocks 3.13.0 with Lua 5.5 (Homebrew), curl as downloader"
+  },
+  "test": "TestLuaRocksGroupWithStockLuaRocksOwnsNamesAcrossPolicyAndTenants"
+ },
+ "observed": [
+  "Groups of groups, an uppercase owner, an owner without a slash, an owner with a path, a member of another format and a LuaRocks proxy were refused.",
+  "Members published with stock luarocks upload: team words 1.0-1 and greeter 1.0-1 (depends on words); shared words 1.0-1 with other bytes, words 2.0-1 and tools 1.0-1; a review-requiring member with held 1.0-1; a member with words-extra 1.0-1; a restricted member with hidden 1.0-1.",
+  "Through the group [team, shared, held] the manifest listed words only at 1.0-1, greeter and tools; stock install of greeter ran with team's words (Hello, registry!); search showed 1.0-1 and not 2.0-1; files served were the owner's exact bytes, and shared's words 2.0-1 answered 404.",
+  "Through [shared, team] and through an explicit words/ owner of shared, words listed 1.0-1 and 2.0-1 and stock install ran with shared's words 2.0-1 (Hello, registry??).",
+  "A member holding words-extra before team did not claim words.",
+  "The review-requiring member's rock was neither listed nor served (403) until both its files were allowed.",
+  "With both of team's words 1.0-1 files denied, the group listed no words, answered 403 for them and 404 for shared's 2.0-1, and install failed; with them deleted the group listed no words and install failed; after restore install ran again.",
+  "A review group listed and served nothing unassessed (403) and installed after approval.",
+  "The upload API on the group answered 405 with a LuaRocks error body for status, check_rockspec and upload; stock upload to the group failed and reached no member.",
+  "A reader could not read a restricted member through the group while the administrator could; another tenant could neither read nor install through the group."
+ ],
+ "passes": [
+  {
+   "gate": "LuaRocks tests (hosted and group), -count=2",
+   "result": "pass: 10 test runs, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-x_bkah8n/integration.log",
+   "raw_sha256": "ed84cd5945639fc47b785152d6324f9b5eafe2ac47f194920244be11118bc9d7"
+  },
+  {
+   "gate": "LuaRocks tests with the Go race detector",
+   "result": "pass: 5 tests",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-qazs20a5/integration.log",
+   "raw_sha256": "60a6981765fcc4d27c266d128967dd9e07556fe75b4dbe3aed0b353fa3e4af4d"
+  },
+  {
+   "gate": "full internal/store integration package",
+   "result": "pass: 280 top-level passes, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-j_8f2r11/integration.log",
+   "raw_sha256": "5ef92892ccd9f49c5942620ab10dde5bea324c0bc709734f33adc0605cdd111d"
+  },
+  {
+   "gate": "full internal/server integration package",
+   "result": "303 top-level passes; the three Go module tests that require native Linux failed; 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-96qm56ze/integration.log",
+   "raw_sha256": "6f9b417a17622eb271c4179a6998499093fe6e18119c8d2b07f93e04b465abe9"
+  },
+  {
+   "gate": "make build, make test, make lint, make console-check, architecture check, owner-prefix unit test",
+   "result": "pass",
+   "scope": "candidate tree"
+  },
+  {
+   "gate": "full console suite",
+   "result": "pass: 184 assertions; LuaRocks offers hosted and group modes but no proxy, resets a proxy selection to hosted, creates a group with ownership guidance, and its client configuration omits upload",
+   "evidence": "evidence/2026-12-04/console-d6b6d6785c.json"
+  }
+ ],
+ "failures": [],
+ "mutations": {
+  "raw_log": ".private/luarocksgroup-mutations.txt",
+  "raw_sha256": "75a6f3007146a0a5778fb8a18c21b9d43495e431701a4f97cc83b6a9cc08df29",
+  "killed": [
+   "owner chosen from the last member",
+   "explicit owner ignored when reading files",
+   "ownership by path prefix only",
+   "ownership skipping denied files",
+   "listing merges members",
+   "listing ownership from consumable files only",
+   "listing ignores explicit owner",
+   "listing ignores group review",
+   "listing ignores member review (after rewriting the mutant to compile)",
+   "group files resolved by the generic path",
+   "group manifest read as hosted",
+   "upload API not refused on groups",
+   "owner prefix unvalidated"
+  ],
+  "survived": [
+   {
+    "change": "group file read ignores group review",
+    "reason": "layered: serve-time readmission refuses unallowed files under a review group"
+   },
+   {
+    "change": "group file read ignores member review",
+    "reason": "layered: serve-time ArtifactSelection applies the source's review"
+   },
+   {
+    "change": "proxy members admitted",
+    "reason": "layered: LuaRocks proxies cannot be created and group reads refuse non-hosted members"
+   }
+  ]
+ },
+ "limits": [
+  "macOS ARM64 per-test evidence; Linux replay pending.",
+  "LuaRocks proxies, binary rocks, replication and a daemon restart are not covered.",
+  "The console evidence records parent c19b69d with a dirty source equal to the 6e95cf0 tree.",
+  "The three server failures are the Go module tests that require native Linux; they pass in Linux CI."
+ ]
+}
