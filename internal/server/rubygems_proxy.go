@@ -37,6 +37,13 @@ func (s *Server) rubyGemsProxy(w http.ResponseWriter, r *http.Request, i store.I
 	ctx := r.Context()
 	force := forceRefresh(r)
 	switch {
+	case request == "":
+		// RubyGems 3.4 probes the source root with HEAD and uses the compact
+		// index only when it answers; otherwise it falls back to the Marshal
+		// specs indexes, which a proxy does not serve.
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("Cache-Control", "private, no-cache")
+		_, _ = io.WriteString(w, "cratectl RubyGems proxy: compact index at versions and info/NAME\n")
 	case request == "versions":
 		resolved, err := s.resolveProxy(ctx, i, repo, store.RubyGemsProxyVersionsPath, force)
 		if err != nil {

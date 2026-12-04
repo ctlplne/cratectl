@@ -1,7 +1,9 @@
 # 0097: Proxy upstream RubyGems sources by pinned digest
 
 Status: accepted. Local macOS ARM64 evidence with stock RubyGems 4.1.0 and
-Bundler 4.1.0 on Ruby 4.0.10; no Linux or CI replay yet.
+Bundler 4.1.0 on Ruby 4.0.10, and RubyGems 3.0.3 and Bundler 1.17.2 on Ruby
+2.6.10. The first Linux run with RubyGems 3.4.20 failed, as described in
+decision 8.
 
 ## Problem
 
@@ -77,7 +79,10 @@ name missing from `versions` is never fetched. Stock `gem install` probes
    are served within the configured fresh and stale windows when the source
    fails. This holds after a restart too. An uncached release is unavailable.
 8. **Read-only.** A proxy refuses `gem push` and `gem yank` with `405`. It
-   serves no `names` or Marshal specs indexes (`404`).
+   serves no `names` or Marshal specs indexes (`404`). Its source root
+   answers `GET` and `HEAD`. RubyGems 3.4 probes the root to choose the
+   compact index and otherwise falls back to the Marshal specs indexes; that
+   fallback failed the first Linux run.
 
 ## Consequences
 

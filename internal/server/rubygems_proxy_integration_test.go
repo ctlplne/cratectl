@@ -271,6 +271,13 @@ end
 	// The versions index is the upstream's, unchanged, with a digest of the
 	// whole representation. Info files are rebuilt with a preamble, list only
 	// well-formed releases and carry the upstream SHA-256 of each archive.
+	// The source root answers, so RubyGems 3.4, which probes it with HEAD,
+	// resolves through the compact index rather than the absent Marshal
+	// specs indexes.
+	get(reader, repo, "", 200)
+	if w := nugetHTTP(t, s, reader, http.MethodHead, "/rubygems/"+repo+"/", nil, ""); w.Code != 200 {
+		t.Fatal("HEAD on the proxy source root", w.Code)
+	}
 	index := get(reader, repo, "versions", 200)
 	if index.Body.String() != versions || !strings.HasPrefix(index.Header().Get("Repr-Digest"), "sha-256=:") {
 		t.Fatalf("versions index %q %v", index.Body.String(), index.Header())
