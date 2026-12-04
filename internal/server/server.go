@@ -304,6 +304,10 @@ func respondErr(w http.ResponseWriter, e error) {
 		fail(w, 409, "nuget_metadata_unvalidated", "Stop consuming this reference and inspect its retained package and validated manifest binding. Approving a digest does not repair inconsistent metadata.")
 	case errors.Is(e, store.ErrNuGetCatalogRequired):
 		fail(w, 503, "nuget_catalog_rebuild_required", "Ask an administrator to preview and rebuild bounded batches at /api/v1/repositories/REPOSITORY/nuget/reindex, then retry discovery.")
+	case errors.Is(e, store.ErrCredentialInput):
+		fail(w, 400, "invalid_credential_request", "Name an actor (lowercase letter first), a reader, writer or admin role, an expiry within 400 days, a description of at most 256 printable bytes, grace_seconds of at most 86400 and a credential ID from the listing.")
+	case errors.Is(e, store.ErrCredentialProtected):
+		fail(w, 409, "credential_protected", "Keep another active admin credential before revoking this one, and revoke your own credential from another admin credential or rotate it with a grace period.")
 	case errors.Is(e, store.ErrMetadataLimit):
 		fail(w, 503, "metadata_budget_exceeded", "Ask the operator to inspect native index or graph size and its metadata budget; no partial result was returned.")
 	case errors.Is(e, store.ErrBusy):
@@ -537,6 +541,9 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request, i store.Iden
 		return
 	}
 	if s.goExportManagement(w, r, i, p) {
+		return
+	}
+	if s.credentialManagement(w, r, i, p) {
 		return
 	}
 	if s.journalManagement(w, r, i, p) {

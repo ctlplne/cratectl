@@ -10,7 +10,7 @@ import json
 import re
 from pathlib import Path
 
-CURRENT_SCHEMA = 20
+CURRENT_SCHEMA = 21
 CURRENT_TENANT_TABLES = 60
 
 

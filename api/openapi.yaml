@@ -2032,6 +2032,96 @@ paths:
         '403': {description: Tenant administrator required.}
         '404': {description: No such inventory in this tenant.}
         '409': {description: "Inventory incomplete or for another storage root, preview changed, nothing eligible, or storage inspection or reclamation in progress (cas_reclamation_busy with Retry-After)."}
+  /api/v1/credentials:
+    get:
+      operationId: listCredentials
+      description: "Tenant administrators only (ADR 0092). Lists the tenant's service credentials by public ID, including expired and revoked ones. Never returns a token or its hash. Only after and limit are accepted; duplicate or unknown query keys are rejected. Responses are not cached."
+      parameters:
+        - in: query
+          name: after
+          schema: {type: string, pattern: '^ctk_[a-f0-9]{32}$'}
+        - in: query
+          name: limit
+          schema: {type: integer, minimum: 1, maximum: 1000, default: 100}
+      responses:
+        '200': {description: "credentials (id, actor, role, description, created_at, created_by, expires_at, revoked, revoked_at, revoked_by) ordered by ID, and next: the ID to pass as after, or null."}
+        '400': {description: "Invalid cursor, limit or query key."}
+        '401': {description: Current credential required.}
+        '403': {description: Tenant administrator required.}
+    post:
+      operationId: issueCredential
+      description: "Tenant administrators only. Issues a reader, writer or admin credential for an actor, expiring within 400 days, and returns its token once in the token field. The journal (identity.issued) and the idempotent replay hold only metadata; a replay returns token null. The JSON limit is 16 KiB; duplicate or unknown fields are rejected."
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [actor, role, expires_at]
+              properties:
+                actor: {type: string, pattern: '^[a-z][a-z0-9-]{0,62}$'}
+                role: {type: string, enum: [reader, writer, admin]}
+                expires_at: {type: string, format: date-time}
+                description: {type: string, maxLength: 256}
+      responses:
+        '201': {description: "id, actor, role, description, created_at, expires_at and token (null on replay)."}
+        '400': {description: "invalid_credential_request: invalid actor, role, expiry, description or missing idempotency key."}
+        '401': {description: Current credential required.}
+        '403': {description: Tenant administrator required.}
+        '409': {description: Idempotency key reused with a different request.}
+  /api/v1/credentials/{credential}/revoke:
+    parameters:
+      - {in: path, name: credential, required: true, schema: {type: string, pattern: '^ctk_[a-f0-9]{32}$'}}
+    post:
+      operationId: revokeCredential
+      description: "Tenant administrators only. Revokes at once, or with grace_seconds (at most 86400) shortens the expiry to that instant. Idempotent: an already revoked credential reports state revoked. Journaled as identity.revoked. Applies to the credential's next request from every client and to grants, sessions and cursors sealed with it. An empty body revokes at once."
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                grace_seconds: {type: integer, minimum: 0, maximum: 86400, default: 0}
+      responses:
+        '200': {description: "id, actor, role, state (revoked or expiring) and expires_at."}
+        '400': {description: "Invalid ID, grace or missing idempotency key."}
+        '401': {description: Current credential required.}
+        '403': {description: Tenant administrator required.}
+        '404': {description: No such credential in this tenant.}
+        '409': {description: "credential_protected: revoking the caller's own credential at once, or revoking or shortening the last active admin credential; or idempotency key reuse."}
+  /api/v1/credentials/{credential}/rotate:
+    parameters:
+      - {in: path, name: credential, required: true, schema: {type: string, pattern: '^ctk_[a-f0-9]{32}$'}}
+    post:
+      operationId: rotateCredential
+      description: "Tenant administrators only. In one transaction issues a replacement with the same actor, role and description and a new expiry within 400 days, and revokes the old credential, or with grace_seconds (at most 86400) shortens its expiry to that instant. Returns the new token once; a replay returns token null. Journaled as identity.rotated."
+      parameters:
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [expires_at]
+              properties:
+                expires_at: {type: string, format: date-time}
+                grace_seconds: {type: integer, minimum: 0, maximum: 86400, default: 0}
+      responses:
+        '201': {description: "id, actor, role, created_at, expires_at, token (null on replay) and replaced (id, state, expires_at)."}
+        '400': {description: "Invalid ID, expiry, grace or missing idempotency key."}
+        '401': {description: Current credential required.}
+        '403': {description: Tenant administrator required.}
+        '404': {description: No active credential with this ID in this tenant.}
+        '409': {description: "credential_protected: rotating the caller's own credential without a grace period; or idempotency key reuse."}
   /api/v1/repositories/{repository}/artifacts/repairs:
     parameters:
       - {$ref: '#/components/parameters/Repository'}

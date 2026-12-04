@@ -86,6 +86,7 @@ func run() error {
 	responseLimit := f.Int64("response-limit", 4<<20, "maximum management response bytes, 1–1073741824; increase explicitly for complete large previews")
 	rawResponse := f.Bool("raw-response", false, "write exact response bytes without an added newline; use for hashed evidence downloads")
 	key := f.String("idempotency-key", "", "durable mutation key")
+	tokenOutput := f.String("token-output", "", "new private file for the token a credential issue or rotation returns")
 	if e := f.Parse(os.Args[1:]); e != nil {
 		return e
 	}
@@ -116,6 +117,9 @@ func run() error {
 		}
 	}
 	if e := validateClientPath(*p, *method, *upload, *moduleTime); e != nil {
+		return e
+	}
+	if e := checkTokenOutput(*method, *p, *tokenOutput); e != nil {
 		return e
 	}
 	u, e := url.Parse(*base)
@@ -190,7 +194,12 @@ func run() error {
 	if resp.ContentLength > *responseLimit {
 		return managementResponseLimit(*responseLimit)
 	}
-	if e = copyManagementResponse(os.Stdout, resp.Body, *responseLimit); e != nil {
+	if *tokenOutput != "" {
+		e = writeCredentialResponse(os.Stdout, resp.Body, *tokenOutput)
+	} else {
+		e = copyManagementResponse(os.Stdout, resp.Body, *responseLimit)
+	}
+	if e != nil {
 		return e
 	}
 	if !*rawResponse {

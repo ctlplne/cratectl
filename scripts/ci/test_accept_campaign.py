@@ -69,10 +69,11 @@ class HistoricalBaselineAdmission(unittest.TestCase):
         self.assertIn('every schema 2–16 upgrade', jobs('upgrades', 17)['Real PostgreSQL controlled upgrades (amd64)']['required'][2])
         self.assertIn('every schema 2–17 upgrade', jobs('upgrades', 18)['Real PostgreSQL controlled upgrades (amd64)']['required'][2])
         self.assertIn('every schema 2–19 upgrade', jobs('upgrades', 20)['Real PostgreSQL controlled upgrades (amd64)']['required'][2])
+        self.assertIn('every schema 2–20 upgrade', jobs('upgrades', 21)['Real PostgreSQL controlled upgrades (amd64)']['required'][2])
         for original, verifier, path, schema in [
                 (old, current, name, 18), (old, current, '.github/workflows/ci.yml', 17),
                 (old + b'\n', current, name, 17), (old, current + b'\n', name, 17),
-                (old, current.replace(b'14 15 16 17 18 19; do', b'14 15 17 18 19; do'), name, 17),
+                (old, current.replace(b'14 15 16 17 18 19 20; do', b'14 15 17 18 19 20; do'), name, 17),
                 (old, current.replace(b'ubuntu-24.04', b'ubuntu-latest'), name, 17)]:
             with self.subTest(path=path, schema=schema), self.assertRaises(EvidenceError):
                 acceptance.compatible_contract(path, original, verifier, schema)
@@ -88,7 +89,7 @@ class HistoricalBaselineAdmission(unittest.TestCase):
             self.assertNotIn(b'image: postgres:16.15-alpine', workflow)
 
     def test_schema18_requires_qualified17_and_every_previous_binary(self):
-        current = json.loads((ROOT / 'docs/qualification/upgrade-baselines.json').read_bytes())['baselines'][:-2]
+        current = json.loads((ROOT / 'docs/qualification/upgrade-baselines.json').read_bytes())['baselines'][:-3]
         acceptance.validate_baselines(current, 18)
         acceptance.validate_baselines(current[:-1], 17)
         for change in ('missing17', 'wrong17source', 'wrong17path', 'missingold', 'duplicate', 'reordered', 'unreviewedtarget'):
@@ -105,7 +106,7 @@ class HistoricalBaselineAdmission(unittest.TestCase):
                 acceptance.validate_baselines(rows, schema)
 
     def test_schema19_requires_exact_qualified_schema18_source_and_binary(self):
-        current = json.loads((ROOT / 'docs/qualification/upgrade-baselines.json').read_bytes())['baselines'][:-1]
+        current = json.loads((ROOT / 'docs/qualification/upgrade-baselines.json').read_bytes())['baselines'][:-2]
         acceptance.validate_baselines(current, 19)
         with self.assertRaises(EvidenceError):
             acceptance.validate_baselines(current[:-1], 19)
@@ -115,7 +116,7 @@ class HistoricalBaselineAdmission(unittest.TestCase):
             acceptance.validate_baselines(changed, 19)
 
     def test_schema20_requires_exact_qualified_schema19_source_and_binary(self):
-        current = json.loads((ROOT / 'docs/qualification/upgrade-baselines.json').read_bytes())['baselines']
+        current = json.loads((ROOT / 'docs/qualification/upgrade-baselines.json').read_bytes())['baselines'][:-1]
         acceptance.validate_baselines(current, 20)
         with self.assertRaises(EvidenceError):
             acceptance.validate_baselines(current[:-1], 20)
@@ -129,6 +130,22 @@ class HistoricalBaselineAdmission(unittest.TestCase):
         changed[17]['source'] = 'f' * 40
         with self.assertRaisesRegex(EvidenceError, 'unqualified_schema18_baseline'):
             acceptance.validate_baselines(changed, 20)
+
+    def test_schema21_requires_exact_qualified_schema20_source_and_binary(self):
+        current = json.loads((ROOT / 'docs/qualification/upgrade-baselines.json').read_bytes())['baselines']
+        acceptance.validate_baselines(current, 21)
+        with self.assertRaises(EvidenceError):
+            acceptance.validate_baselines(current[:-1], 21)
+        for field, value, code in (('source', current[-2]['source'], 'unqualified_schema20_baseline'),
+                                   ('binary', '.cache/unqualified/cratectld', 'unqualified_schema20_baseline')):
+            changed = copy.deepcopy(current)
+            changed[-1][field] = value
+            with self.subTest(field=field), self.assertRaisesRegex(EvidenceError, code):
+                acceptance.validate_baselines(changed, 21)
+        changed = copy.deepcopy(current)
+        changed[18]['source'] = 'f' * 40
+        with self.assertRaisesRegex(EvidenceError, 'unqualified_schema19_baseline'):
+            acceptance.validate_baselines(changed, 21)
 
 
 def run(identifier=11, path='ci.yml'):

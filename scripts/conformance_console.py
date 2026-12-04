@@ -5,7 +5,7 @@ import argparse,datetime,gzip,hashlib,io,json,os,subprocess,tarfile,time,urllib.
 from pathlib import Path
 from qualification_contract import candidate_binary_directory, candidate_artifact_names
 from bounded_client import run_owned_client
-parser=argparse.ArgumentParser();parser.add_argument('--require-clean-build',action='store_true');parser.add_argument('--serve',action='store_true');parser.add_argument('--binary-directory',type=Path,help='Owned candidate binary directory; defaults to bin without replacing active primary binaries');parser.add_argument('--workflow',choices=['all','repair','retention','nuget','helm','staging-reclaim','cas-reclaim'],default='all',help='Run the complete console or a selected real database/browser journey');args=parser.parse_args()
+parser=argparse.ArgumentParser();parser.add_argument('--require-clean-build',action='store_true');parser.add_argument('--serve',action='store_true');parser.add_argument('--binary-directory',type=Path,help='Owned candidate binary directory; defaults to bin without replacing active primary binaries');parser.add_argument('--workflow',choices=['all','repair','retention','nuget','helm','staging-reclaim','cas-reclaim','credentials'],default='all',help='Run the complete console or a selected real database/browser journey');args=parser.parse_args()
 ROOT=Path(__file__).resolve().parents[1];os.chdir(ROOT);RUN=uuid.uuid4().hex[:10];PRIVATE=ROOT/'.private/console-conformance'/RUN;PRIVATE.mkdir(parents=True,mode=0o700);PRIVATE.chmod(0o700)
 BIN=candidate_binary_directory(args.binary_directory)
 ARTIFACTS=[str((BIN/name).relative_to(ROOT))for name in ['cratectld','cratectl']]
@@ -72,7 +72,7 @@ try:
     initial=dict(env,CRATECTL_OWNER_DSN=database_dsn(env['CRATECTL_OWNER_DSN']),CRATECTL_DSN=database_dsn(env['CRATECTL_DSN']))
     owner_config=private('database.json',{'owner':initial['CRATECTL_OWNER_DSN'],'runtime':initial['CRATECTL_DSN']})
     receipt=json.loads(command([BIN/'cratectld','init','--directory',PRIVATE/'installation','--tenant','console-a'],initial))
-    for identity,tenant,role in [('reader','console-a','reader'),('writer','console-a','writer'),('repair-admin','console-a','admin'),('schedule-admin','console-a','admin'),('schedule-recovery','console-a','admin'),('retention-admin','console-a','admin'),('retention-recovery','console-a','admin'),('retention-auto-admin','console-a','admin'),('retention-auto-recovery','console-a','admin'),('hold-admin','console-a','admin'),('hold-recovery','console-a','admin'),('case-admin','console-a','admin'),('case-recovery','console-a','admin'),('matter-admin','console-a','admin'),('matter-approver','console-a','admin'),('matter-recovery','console-a','admin'),('native-admin','console-a','admin'),('native-reader','console-a','reader'),('native-writer','console-a','writer'),('nuget-admin','console-a','admin'),('nuget-reader','console-a','reader'),('helm-admin','console-a','admin'),('helm-reader','console-a','reader'),('staging-admin','console-a','admin'),('cas-admin','console-a','admin'),('other','console-b','admin')]:
+    for identity,tenant,role in [('reader','console-a','reader'),('writer','console-a','writer'),('repair-admin','console-a','admin'),('schedule-admin','console-a','admin'),('schedule-recovery','console-a','admin'),('retention-admin','console-a','admin'),('retention-recovery','console-a','admin'),('retention-auto-admin','console-a','admin'),('retention-auto-recovery','console-a','admin'),('hold-admin','console-a','admin'),('hold-recovery','console-a','admin'),('case-admin','console-a','admin'),('case-recovery','console-a','admin'),('matter-admin','console-a','admin'),('matter-approver','console-a','admin'),('matter-recovery','console-a','admin'),('native-admin','console-a','admin'),('native-reader','console-a','reader'),('native-writer','console-a','writer'),('nuget-admin','console-a','admin'),('nuget-reader','console-a','reader'),('helm-admin','console-a','admin'),('helm-reader','console-a','reader'),('staging-admin','console-a','admin'),('cas-admin','console-a','admin'),('credential-admin','console-a','admin'),('credential-target','console-a','reader'),('credential-grace','console-a','reader'),('other','console-b','admin')]:
         command([BIN/'cratectld','provision','--tenant',tenant,'--actor',identity,'--role',role,'--token-file',PRIVATE/(identity+'.token')],initial)
     install=PRIVATE/'installation'
     fixture={'run':RUN,'base_url':base,'root':str(ROOT),'binary_directory':str(BIN),'private':str(PRIVATE),'owner_config':str(owner_config),'admin_token':str(install/'admin.token'),'worker_token':str(install/'worker.token'),'reader_token':str(PRIVATE/'reader.token'),'writer_token':str(PRIVATE/'writer.token'),'other_token':str(PRIVATE/'other.token'),'repair_admin_token':str(PRIVATE/'repair-admin.token'),'schedule_admin_token':str(PRIVATE/'schedule-admin.token'),'schedule_recovery_token':str(PRIVATE/'schedule-recovery.token')}
@@ -102,6 +102,7 @@ try:
         for name,value in [('console-chart/Chart.yaml',b'apiVersion: v2\nname: console-chart\nversion: 1.0.0\nappVersion: "1.0.0"\ndescription: Owned inert console chart\ntype: application\n'),('console-chart/values.yaml',b'replicas: 1\n'),('console-chart/templates/configmap.yaml',b'apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: {{ .Release.Name }}\n')]:
             info=tarfile.TarInfo(name);info.size=len(value);info.mode=0o644;info.mtime=1767225600;archive.addfile(info,io.BytesIO(value))
     fixture.update(helm_admin_token=str(PRIVATE/'helm-admin.token'),helm_reader_token=str(PRIVATE/'helm-reader.token'),helm_chart=str(private('console-chart-1.0.0.tgz',chart.getvalue())))
+    fixture.update(credential_admin_token=str(PRIVATE/'credential-admin.token'),credential_target_token=str(PRIVATE/'credential-target.token'),credential_grace_token=str(PRIVATE/'credential-grace.token'))
     fixture_path=private('browser-fixture.json',fixture)
     token=(install/'admin.token').read_text().strip()
     private('npmrc',f'registry={base}/npm/web-packages/\n//127.0.0.1:38443/npm/web-packages/:_authToken={token}\n'.encode())
@@ -122,7 +123,7 @@ try:
         while all(p.poll()is None for p in processes.values()):worker_control();time.sleep(.05)
         raise AssertionError('owned process exited during UI review')
     browser_env=dict(runtime_env,CRATECTL_CONSOLE_FIXTURE_JSON=str(fixture_path),PLAYWRIGHT_BROWSERS_PATH=str(ROOT/'.cache/playwright-browsers'),PLAYWRIGHT_JSON_OUTPUT_NAME=str(PRIVATE/'browser-results.json'))
-    selected={'repair':['zzzz-repair.spec.mjs'],'retention':['zzzzzz-retention.spec.mjs'],'nuget':['zzzzzzzzzzzz-nuget.spec.mjs'],'helm':['zzzzzzzzzzzzzzz-helm.spec.mjs'],'staging-reclaim':['zzzzzzzzzzzzz-staging-reclaim.spec.mjs'],'cas-reclaim':['zzzzzzzzzzzzzz-cas-reclaim.spec.mjs']}.get(args.workflow,[])
+    selected={'repair':['zzzz-repair.spec.mjs'],'retention':['zzzzzz-retention.spec.mjs'],'nuget':['zzzzzzzzzzzz-nuget.spec.mjs'],'helm':['zzzzzzzzzzzzzzz-helm.spec.mjs'],'staging-reclaim':['zzzzzzzzzzzzz-staging-reclaim.spec.mjs'],'cas-reclaim':['zzzzzzzzzzzzzz-cas-reclaim.spec.mjs'],'credentials':['zzzzzzzzzzzzzzzz-credentials.spec.mjs']}.get(args.workflow,[])
     # The reclamation journeys inventory everything earlier workflows stored, so
     # the full suite runs them as a second batch within the owned client bound.
     reclaim=['zzzzzzzzzzzzz-staging-reclaim.spec.mjs','zzzzzzzzzzzzzz-cas-reclaim.spec.mjs']
@@ -133,8 +134,9 @@ try:
         command([ROOT/'web/node_modules/.bin/playwright','test','--config',ROOT/'web/playwright.config.mjs',*batch],dict(browser_env,PLAYWRIGHT_JSON_OUTPUT_NAME=str(output)))
         stats=json.loads(output.read_text())['stats']
         for key in report['stats']:report['stats'][key]+=stats[key]
-    (PRIVATE/'browser-results.json').write_text(json.dumps(report)+'\n');result['browser_stats']=report['stats'];check('selected real-browser workflows passed without skips or flaky results',report['stats']['unexpected']==0 and report['stats']['skipped']==0 and report['stats']['flaky']==0 and report['stats']['expected']==(22 if args.workflow=='all' else 1))
+    (PRIVATE/'browser-results.json').write_text(json.dumps(report)+'\n');result['browser_stats']=report['stats'];check('selected real-browser workflows passed without skips or flaky results',report['stats']['unexpected']==0 and report['stats']['skipped']==0 and report['stats']['flaky']==0 and report['stats']['expected']==(23 if args.workflow=='all' else 1))
     proofs=[(args.workflow.replace('-','_')+'_browser',args.workflow+'-browser-proof.json')] if args.workflow!='all' else [
+        ('credentials_browser','credentials-browser-proof.json'),
         ('go_export_browser','go-export-browser-proof.json'),
         ('journal_export_browser','journal-export-browser-proof.json'),
         ('go_checksum_browser','go-checksum-browser-proof.json'),

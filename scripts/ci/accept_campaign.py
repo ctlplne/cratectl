@@ -69,7 +69,8 @@ def compatible_contract(name, original, current, schema):
         patched = approved.replace(b'image: postgres:16.15-alpine', b'image: ' + PATCHED_POSTGRES)
         extended = patched.replace('schema 2–17 upgrade'.encode(), 'schema 2–18 upgrade'.encode()).replace(b'15 16 17; do', b'15 16 17 18; do')
         extended19 = extended.replace('schema 2–18 upgrade'.encode(), 'schema 2–19 upgrade'.encode()).replace(b'16 17 18; do', b'16 17 18 19; do')
-        if current in (patched, extended, extended19):
+        extended20 = extended19.replace('schema 2–19 upgrade'.encode(), 'schema 2–20 upgrade'.encode()).replace(b'17 18 19; do', b'17 18 19 20; do')
+        if current in (patched, extended, extended19, extended20):
             # Historical records retain their original job and database contract.
             approved = current
     elif name == 'scripts/ci/evidence_summary.py':
@@ -83,7 +84,7 @@ def compatible_contract(name, original, current, schema):
 def validate_baselines(baselines, schema):
     # Explicit reviewed schema generations only. Adding a migration does not
     # silently admit a missing historical daemon or a smaller older campaign.
-    require(schema in (17, 18, 19, 20) and isinstance(baselines, list)
+    require(schema in (17, 18, 19, 20, 21) and isinstance(baselines, list)
             and len(baselines) == schema - 1
             and all(isinstance(row, dict) for row in baselines)
             and [row.get('schema') for row in baselines] == [None, *range(2, schema)], 'unsupported_baseline_inventory')
@@ -95,10 +96,14 @@ def validate_baselines(baselines, schema):
         require(baselines[17] == {
             'schema': 18, 'source': 'b88d397eea710c2046cade98d140f604e09adb73',
             'binary': '.cache/go-requirement-schema18-b88d397-production/cratectld'}, 'unqualified_schema18_baseline')
-    if schema == 20:
-        require(baselines[-1] == {
+    if schema >= 20:
+        require(baselines[18] == {
             'schema': 19, 'source': '586eb5d983b9f599db753506ba0d73c674ef6e95',
             'binary': '.cache/cargo-owners-schema19-586eb5d-production/cratectld'}, 'unqualified_schema19_baseline')
+    if schema == 21:
+        require(baselines[-1] == {
+            'schema': 20, 'source': '5a760529a5360259ae42239005ae9a95c27e9c72',
+            'binary': '.cache/accepted-schema20-5a76052-production/cratectld'}, 'unqualified_schema20_baseline')
 
 
 def git_bytes(arguments):
@@ -127,7 +132,7 @@ class Source:
         self.cache = {}
         self.remaining = 64 << 20
         targets = re.findall(rb'^CURRENT_SCHEMA = (\d+)$', self('scripts/qualification_contract.py'), re.M)
-        require(len(targets) == 1 and int(targets[0]) in (17, 18, 19, 20), 'unsupported_schema_target')
+        require(len(targets) == 1 and int(targets[0]) in (17, 18, 19, 20, 21), 'unsupported_schema_target')
         self.schema = int(targets[0])
         self.compatibility = []
         optional = []
