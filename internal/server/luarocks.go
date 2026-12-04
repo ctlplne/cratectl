@@ -62,16 +62,17 @@ func serveLuaRocksToolVersion(w http.ResponseWriter, r *http.Request) {
 // Lua manifest, rockspecs and source rocks for luarocks install and search,
 // and the upload API used by luarocks upload.
 //
-// A group (ADR 0105) serves each rock name from the member that owns it and
-// refuses the upload API; upload to a hosted member.
+// A group (ADR 0105) serves each rock name from the member that owns it, and
+// a proxy (ADR 0106) serves a remote server's verified rocks; both refuse the
+// upload API.
 func (s *Server) luaRocks(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, p string) {
-	if repo.Mode != "hosted" && repo.Mode != "group" {
+	if repo.Mode != "hosted" && repo.Mode != "group" && repo.Mode != "proxy" {
 		respondErr(w, store.ErrNotFound)
 		return
 	}
 	if rest, ok := strings.CutPrefix(p, "api/"+luaRocksAPIVersion+"/"); ok {
 		if repo.Mode != "hosted" {
-			fail(w, 405, "read_only_repository", "A LuaRocks group is read-only; upload to a hosted member.")
+			fail(w, 405, "read_only_repository", "A LuaRocks group or proxy is read-only; upload to a hosted repository.")
 			return
 		}
 		_, method, _ := strings.Cut(rest, "/")
@@ -93,10 +94,13 @@ func (s *Server) luaRocks(w http.ResponseWriter, r *http.Request, i store.Identi
 		}
 		var resolved resolvedArtifact
 		var err error
-		if repo.Mode == "group" {
+		switch repo.Mode {
+		case "group":
 			resolved.artifact, resolved.source, err = s.DB.LuaRocksGroupArtifact(r.Context(), i, repo.Name, p, repo.SourceRevision)
 			resolved.groups, resolved.groupRevisions = []string{repo.Name}, map[string]int64{repo.Name: repo.SourceRevision}
-		} else {
+		case "proxy":
+			resolved, err = s.luaRocksProxyFile(r.Context(), i, repo, p, forceRefresh(r))
+		default:
 			resolved, err = s.resolve(r.Context(), i, repo, p, false)
 		}
 		if err == nil {
@@ -117,34 +121,41 @@ func (s *Server) luaRocks(w http.ResponseWriter, r *http.Request, i store.Identi
 // The manifest carries no validators; clients refetch it. A group's manifest
 // lists each rock name only from its owning member.
 func (s *Server) luaRocksManifest(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository) {
-	var entries []store.LuaRockEntry
-	var err error
-	if repo.Mode == "group" {
-		entries, err = s.DB.LuaRocksGroup(r.Context(), i, repo.Name, repo.SourceRevision, s.NativeVersionLimit)
-	} else {
-		entries, err = s.DB.LuaRocks(r.Context(), i, repo.Name, s.NativeVersionLimit)
-	}
-	if err != nil {
-		respondErr(w, err)
-		return
-	}
-	present := map[[2]string]map[string]bool{}
-	for _, entry := range entries {
-		key := [2]string{entry.Rock.Package, entry.Rock.Version}
-		if present[key] == nil {
-			present[key] = map[string]bool{}
-		}
-		present[key][entry.Rock.Arch] = true
-	}
 	rocks := map[string]map[string][]string{}
-	for key, arches := range present {
-		if !arches[luarock.ArchRockspec] || !arches[luarock.ArchSource] {
-			continue
+	add := func(name, version string) {
+		if rocks[name] == nil {
+			rocks[name] = map[string][]string{}
 		}
-		if rocks[key[0]] == nil {
-			rocks[key[0]] = map[string][]string{}
+		rocks[name][version] = []string{luarock.ArchRockspec, luarock.ArchSource}
+	}
+	if repo.Mode == "proxy" {
+		visible, err := s.luaRocksProxyRocks(r.Context(), i, repo, forceRefresh(r))
+		if err != nil {
+			respondErr(w, err)
+			return
 		}
-		rocks[key[0]][key[1]] = []string{luarock.ArchRockspec, luarock.ArchSource}
+		for name, versions := range visible {
+			for _, version := range versions {
+				add(name, version)
+			}
+		}
+	} else {
+		var entries []store.LuaRockEntry
+		var err error
+		if repo.Mode == "group" {
+			entries, err = s.DB.LuaRocksGroup(r.Context(), i, repo.Name, repo.SourceRevision, s.NativeVersionLimit)
+		} else {
+			entries, err = s.DB.LuaRocks(r.Context(), i, repo.Name, s.NativeVersionLimit)
+		}
+		if err != nil {
+			respondErr(w, err)
+			return
+		}
+		for key, arches := range luaRocksArches(entries) {
+			if arches[luarock.ArchRockspec] && arches[luarock.ArchSource] {
+				add(key[0], key[1])
+			}
+		}
 	}
 	text, err := luarock.Manifest(rocks)
 	if err == nil && int64(len(text)) > s.NativeMetadataBytes {
@@ -160,6 +171,19 @@ func (s *Server) luaRocksManifest(w http.ResponseWriter, r *http.Request, i stor
 	if r.Method != http.MethodHead {
 		_, _ = io.WriteString(w, text)
 	}
+}
+
+// luaRocksArches groups files by rock name and version.
+func luaRocksArches(entries []store.LuaRockEntry) map[[2]string]map[string]bool {
+	present := map[[2]string]map[string]bool{}
+	for _, entry := range entries {
+		key := [2]string{entry.Rock.Package, entry.Rock.Version}
+		if present[key] == nil {
+			present[key] = map[string]bool{}
+		}
+		present[key][entry.Rock.Arch] = true
+	}
+	return present
 }
 
 // luaRocksVersionID names a rock version in the two-step upload without

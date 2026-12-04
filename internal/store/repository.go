@@ -166,7 +166,7 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 		!(r.Format == ConanFormat && (r.Mode == "proxy" || r.Mode == "group")) &&
 		!(r.Format == TerraformFormat && (r.Mode == "proxy" || r.Mode == "group")) &&
 		!(r.Format == SwiftFormat && (r.Mode == "proxy" || r.Mode == "group")) &&
-		!(r.Format == LuaRocksFormat && r.Mode == "group") &&
+		!(r.Format == LuaRocksFormat && (r.Mode == "proxy" || r.Mode == "group")) &&
 		!(r.Format == "go" && (r.Mode == "group" || r.Mode == "proxy" && retainedGoProxy)) {
 		return errors.New("proxy/group native adapters not yet implemented for this format")
 	}

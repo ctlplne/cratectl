@@ -22,6 +22,9 @@ type LuaRock struct {
 	Version   string `json:"version"`
 	Arch      string `json:"arch"`
 	Validated bool   `json:"validated"`
+	// Rockspec is the digest of the rockspec a proxied source rock carries;
+	// hosted source rocks are bound at publication instead.
+	Rockspec string `json:"rockspec,omitempty"`
 }
 
 // LuaRockEntry is one current, consumable repository file.
@@ -47,7 +50,8 @@ func ValidateLuaRockArtifact(a Artifact) (LuaRock, error) {
 	}
 	if !ok || a.MediaType != luaRockMedia(arch) || a.Size < 1 || a.Size > limit || !uploadDigest.MatchString(a.Digest) ||
 		len(a.Metadata) > luaRocksMetadataLimit || json.Unmarshal(a.Metadata, &rock) != nil || !rock.Validated ||
-		rock.Package != name || rock.Version != version || rock.Arch != arch {
+		rock.Package != name || rock.Version != version || rock.Arch != arch ||
+		rock.Rockspec != "" && (arch != luarock.ArchSource || !uploadDigest.MatchString(rock.Rockspec)) {
 		return LuaRock{}, ErrConflict
 	}
 	return rock, nil
@@ -87,7 +91,8 @@ func (s *Store) PublishLuaRock(ctx context.Context, i Identity, repo string, a A
 }
 
 // LuaRocks lists the current files the caller may consume, in one snapshot:
-// denied, deleted and unapproved bytes are omitted.
+// denied, deleted and unapproved bytes are omitted. For a proxy these are
+// the cached files.
 func (s *Store) LuaRocks(ctx context.Context, i Identity, repo string, limit int) ([]LuaRockEntry, error) {
 	if limit < 1 {
 		return nil, ErrMetadataLimit
@@ -100,7 +105,7 @@ func (s *Store) LuaRocks(ctx context.Context, i Identity, repo string, limit int
 		if err != nil {
 			return err
 		}
-		if r.Format != LuaRocksFormat || r.Mode != "hosted" {
+		if r.Format != LuaRocksFormat || r.Mode != "hosted" && r.Mode != "proxy" {
 			return ErrConflict
 		}
 		rows, err := tx.Query(ctx, `SELECT left(a.path,400),left(a.digest,65),a.size,left(a.media_type,100),a.created_at,

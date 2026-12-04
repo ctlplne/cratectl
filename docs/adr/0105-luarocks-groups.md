@@ -15,8 +15,8 @@ resolver would pick it. A group also must not widen anyone's access.
 ## Decision
 
 1. **Members.** A LuaRocks group's members are 1–32 hosted LuaRocks
-   repositories, read in order. Groups, proxies and other formats are
-   refused. Each member is read with the requester's own grant, so a
+   repositories, read in order. Groups, proxies (ADR 0106) and other formats
+   are refused. Each member is read with the requester's own grant, so a
    restricted member stays restricted through the group.
 2. **Ownership.** A rock name belongs to its explicit namespace owner, or
    else to the first member that holds any rockspec or source rock of it,
@@ -44,4 +44,5 @@ resolver would pick it. A group also must not widen anyone's access.
 - Moving a rock to another member changes the group's answer only when the
   first member no longer holds any file of it, or when an operator sets an
   explicit owner.
-- LuaRocks proxies, binary rocks and replication remain planned.
+- LuaRocks proxies are ADR 0106 and cannot be members. Binary rocks and
+  replication remain planned.

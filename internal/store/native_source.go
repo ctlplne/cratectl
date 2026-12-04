@@ -130,6 +130,8 @@ func nativeCatalogArtifact(ctx context.Context, tx pgx.Tx, i Identity, repo, nam
 		budget.sqlMetadataBytes = terraformProxyCatalogLimit
 	} else if format == SwiftFormat {
 		budget.sqlMetadataBytes = swiftProxyCatalogLimit
+	} else if format == LuaRocksFormat {
+		budget.sqlMetadataBytes = luaRocksProxyCatalogLimit
 	} else if format == AnsibleFormat {
 		budget.sqlMetadataBytes = ansibleProxyCatalogLimit
 	} else if format == "cran" || format == "conda" {

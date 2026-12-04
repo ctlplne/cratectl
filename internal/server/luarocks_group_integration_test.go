@@ -59,12 +59,12 @@ func TestLuaRocksGroupWithStockLuaRocksOwnsNamesAcrossPolicyAndTenants(t *testin
 		group(review, true, nil, team, shared), group(guarded, false, nil, secret))
 	mavenRepositories(t, s, admin, store.Repository{Name: "cratectl-rocks-pub", Format: store.PubFormat, Mode: "hosted", Access: "tenant"})
 	for label, invalid := range map[string]store.Repository{
-		"group of groups":      group("cratectl-rocks-nested", false, nil, all),
-		"uppercase owner":      group("cratectl-rocks-upper", false, map[string]string{"Words/": shared}, team, shared),
-		"owner without slash":  group("cratectl-rocks-bare", false, map[string]string{"words": shared}, team, shared),
-		"owner of a file path": group("cratectl-rocks-path", false, map[string]string{"words/1.0-1/": shared}, team, shared),
-		"other format member":  group("cratectl-rocks-mixed", false, nil, "cratectl-rocks-pub"),
-		"proxy":                {Name: "cratectl-rocks-proxy", Format: store.LuaRocksFormat, Mode: "proxy", Access: "tenant"},
+		"group of groups":        group("cratectl-rocks-nested", false, nil, all),
+		"uppercase owner":        group("cratectl-rocks-upper", false, map[string]string{"Words/": shared}, team, shared),
+		"owner without slash":    group("cratectl-rocks-bare", false, map[string]string{"words": shared}, team, shared),
+		"owner of a file path":   group("cratectl-rocks-path", false, map[string]string{"words/1.0-1/": shared}, team, shared),
+		"other format member":    group("cratectl-rocks-mixed", false, nil, "cratectl-rocks-pub"),
+		"proxy without upstream": {Name: "cratectl-rocks-proxy", Format: store.LuaRocksFormat, Mode: "proxy", Access: "tenant"},
 	} {
 		if err := s.DB.Tx(ctx, admin, true, func(tx pgx.Tx) error { return store.CreateRepository(ctx, tx, admin, invalid) }); err == nil {
 			t.Fatal("accepted", label)

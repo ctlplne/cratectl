@@ -164,85 +164,109 @@ type token struct {
 // need them, and refusing keeps the decoded value unambiguous.
 func lex(src string) ([]token, error) {
 	var out []token
-	for i := 0; i < len(src); {
+	sc := scanner{src: src}
+	for {
 		if len(out) > 100000 {
 			return nil, ErrRock
 		}
+		t, ok, err := sc.next()
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			return out, nil
+		}
+		out = append(out, t)
+	}
+}
+
+// scanner reads one token at a time, so a large manifest is parsed without
+// holding every token.
+type scanner struct {
+	src string
+	i   int
+}
+
+// next returns the next token, or false at the end of the source.
+func (sc *scanner) next() (token, bool, error) {
+	src := sc.src
+	for sc.i < len(src) {
+		i := sc.i
 		c := src[i]
 		switch {
 		case c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == '\f' || c == '\v':
-			i++
+			sc.i++
 		case strings.HasPrefix(src[i:], "--"):
 			i += 2
 			if level, ok := longBracket(src[i:]); ok {
 				end := strings.Index(src[i+level+2:], "]"+strings.Repeat("=", level)+"]")
 				if end < 0 {
-					return nil, ErrRock
+					return token{}, false, ErrRock
 				}
-				i += level + 2 + end + level + 2
+				sc.i = i + level + 2 + end + level + 2
 				continue
 			}
 			for i < len(src) && src[i] != '\n' {
 				i++
 			}
+			sc.i = i
 		case c == '"' || c == '\'':
 			j := i + 1
 			for j < len(src) && src[j] != c {
 				if src[j] == '\\' || src[j] == '\n' {
-					return nil, ErrRock
+					return token{}, false, ErrRock
 				}
 				j++
 			}
 			if j >= len(src) {
-				return nil, ErrRock
+				return token{}, false, ErrRock
 			}
-			out = append(out, token{tokenString, src[i+1 : j]})
-			i = j + 1
+			sc.i = j + 1
+			return token{tokenString, src[i+1 : j]}, true, nil
 		case c == '[':
 			if level, ok := longBracket(src[i:]); ok {
 				body := src[i+level+2:]
 				end := strings.Index(body, "]"+strings.Repeat("=", level)+"]")
 				if end < 0 {
-					return nil, ErrRock
+					return token{}, false, ErrRock
 				}
-				out = append(out, token{tokenString, strings.TrimPrefix(body[:end], "\n")})
-				i += level + 2 + end + level + 2
-				continue
+				sc.i = i + level + 2 + end + level + 2
+				return token{tokenString, strings.TrimPrefix(body[:end], "\n")}, true, nil
 			}
-			out = append(out, token{tokenPunct, "["})
-			i++
+			sc.i++
+			return token{tokenPunct, "["}, true, nil
 		case c == '_' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z':
 			j := i
 			for j < len(src) && (src[j] == '_' || src[j] >= 'a' && src[j] <= 'z' || src[j] >= 'A' && src[j] <= 'Z' || src[j] >= '0' && src[j] <= '9') {
 				j++
 			}
-			out = append(out, token{tokenName, src[i:j]})
-			i = j
+			sc.i = j
+			return token{tokenName, src[i:j]}, true, nil
 		case c >= '0' && c <= '9':
 			j := i
 			for j < len(src) && (src[j] >= '0' && src[j] <= '9' || src[j] >= 'a' && src[j] <= 'z' || src[j] >= 'A' && src[j] <= 'Z' || src[j] == '.' || src[j] == '_') {
 				j++
 			}
-			out = append(out, token{tokenNumber, src[i:j]})
-			i = j
+			sc.i = j
+			return token{tokenNumber, src[i:j]}, true, nil
 		case strings.HasPrefix(src[i:], ".."):
 			text := ".."
 			if strings.HasPrefix(src[i:], "...") {
 				text = "..."
 			}
-			out = append(out, token{tokenPunct, text})
-			i += len(text)
+			sc.i += len(text)
+			return token{tokenPunct, text}, true, nil
 		case strings.ContainsRune("=~<>", rune(c)) && i+1 < len(src) && src[i+1] == '=', c == ':' && i+1 < len(src) && src[i+1] == ':':
-			out = append(out, token{tokenPunct, src[i : i+2]})
-			i += 2
+			sc.i += 2
+			return token{tokenPunct, src[i : i+2]}, true, nil
 		case strings.ContainsRune("{}()],;.:+-*/%^#&|<>=~", rune(c)):
-			out = append(out, token{tokenPunct, string(c)})
-			i++
+			sc.i++
+			return token{tokenPunct, string(c)}, true, nil
 		default:
-			return nil, ErrRock
+			return token{}, false, ErrRock
 		}
 	}
-	return out, nil
+	return token{}, false, nil
 }
 
 // longBracket reports the level of a long bracket opening [[ or [==[.

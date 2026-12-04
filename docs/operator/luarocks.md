@@ -1,8 +1,8 @@
 # LuaRocks repositories
 
 A hosted repository with `format: luarocks` serves Lua rocks to stock
-`luarocks` at `/luarocks/REPOSITORY`. A group of hosted repositories is
-served the same way.
+`luarocks` at `/luarocks/REPOSITORY`. Groups of hosted repositories and
+proxies of a remote LuaRocks server are served the same way.
 
 ```json
 {"name": "rocks", "format": "luarocks", "mode": "hosted", "require_review": false}
@@ -45,7 +45,7 @@ Keep that URL in private configuration on trusted machines only.
 - Approve, deny, delete and restore files with the usual decision and
   lifecycle APIs. Their paths are `NAME-VERSION.rockspec` and
   `NAME-VERSION.src.rock`.
-- Binary rocks and proxies are not implemented.
+- Binary rocks are not implemented.
 
 ## Group hosted repositories
 
@@ -71,3 +71,31 @@ disappears from the group instead of coming from another member.
 Readers need access to the group and to the owning member. Review on the
 group or on the owner applies. Uploading to a group answers `405`; upload to
 a hosted member. See ADR 0105.
+
+## Proxy a remote LuaRocks server
+
+A repository with `mode: proxy` serves a remote LuaRocks server's rocks from
+a durable cache. It is read-only.
+
+```json
+{"name": "rocks-remote", "format": "luarocks", "mode": "proxy",
+ "settings": {"upstream": {"url": "https://rocks.example.test/",
+                           "networks": ["203.0.113.0/24"]}}}
+```
+
+- The upstream URL is the remote root that serves `manifest`. cratectl
+  reads that Lua manifest without running it; a manifest that computes
+  anything is refused.
+- A rockspec is cached only when it declares the package and version its
+  file name gives. A source rock is cached only when it carries exactly the
+  cached rockspec of its version.
+- LuaRocks servers publish no checksums, so the first bytes that verify are
+  kept and never fetched again. Use review on the proxy to approve rocks
+  before anyone installs them.
+- A version is withdrawn from the manifest while either file is denied,
+  deleted, failed to fill recently, or never verified.
+- With the remote down, the manifest lists only versions whose files are
+  cached, and those install as usual.
+- Uploads to a proxy answer `405`. A proxy cannot be a group member.
+
+See ADR 0106.

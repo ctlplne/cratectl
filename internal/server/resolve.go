@@ -496,6 +496,12 @@ func (s *Server) proxyArtifact(ctx context.Context, i store.Identity, repo store
 		}
 		return s.DB.Artifact(ctx, i, repo.Name, p)
 	}
+	if repo.Format == store.LuaRocksFormat {
+		if name, ok := strings.CutPrefix(p, store.LuaRocksFormat+"-catalog/"); ok {
+			return s.DB.NativeCatalogArtifact(ctx, i, repo.Name, name, store.LuaRocksFormat, store.LuaRocksProxyCatalogMedia)
+		}
+		return s.DB.Artifact(ctx, i, repo.Name, p)
+	}
 	if repo.Format == store.ConanFormat {
 		if name, ok := strings.CutPrefix(p, store.ConanFormat+"-catalog/"); ok {
 			return s.DB.NativeCatalogArtifact(ctx, i, repo.Name, name, store.ConanFormat, store.ConanProxyCatalogMedia)
@@ -614,6 +620,9 @@ func (s *Server) fillProxyOnce(parent context.Context, i store.Identity, repo st
 	}
 	if repo.Format == store.SwiftFormat {
 		return s.fillSwiftProxy(parent, i, repo, lease)
+	}
+	if repo.Format == store.LuaRocksFormat {
+		return s.fillLuaRocksProxy(parent, i, repo, lease)
 	}
 	if repo.Format == store.PubFormat {
 		return s.fillPubProxy(parent, i, repo, lease)

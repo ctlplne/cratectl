@@ -4,7 +4,7 @@ Status: accepted. Hosted rockspecs and source rocks through the LuaRocks
 upload API and generated manifests. Local macOS ARM64 evidence with stock
 luarocks and Lua; Linux and CI replay pending. Binary rocks, proxies, groups,
 signatures (`--sign`) and replication are not implemented yet. Groups are
-ADR 0105.
+ADR 0105 and proxies ADR 0106.
 
 ## Problem
 
@@ -79,4 +79,4 @@ must not.
   log, but a reverse proxy in front of it must not record request paths
   under `/luarocks/`.
 - Binary rocks (`ARCH.rock` other than `src`), `.all.rock`, signature upload,
-  proxies and replication remain. Groups are ADR 0105.
+  and replication remain. Groups are ADR 0105; proxies are ADR 0106.
