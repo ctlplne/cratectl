@@ -3659,15 +3659,19 @@
     {
       "id": "J.ANSIBLE.HOSTED",
       "capability": "FMT.ANSIBLE.HOSTED",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "8b234388cb36b8290de843a009149f0305c3d12b",
+      "evidence": [
+        "evidence/2026-12-04/ansible-8b23438-stock-galaxy-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock ansible-core 2.22.1 on macOS ARM64 with PostgreSQL 16 at 8b23438: ansible-galaxy collection publish published demo.words 1.0.0, 1.1.0 and 1.2.0 (a file and a relative symlink) and demo.greeter depending on demo.words, and the stored bytes equal the built artifacts; a reader's collection install resolved the dependency to the newest version, a pin and a range, with exact files and the symlink, and collection download returned identical bytes. Identical bytes were idempotent; changed bytes for a published version were refused (409); a wrong sha256 field (400), an unlisted member and a non-archive (422) never committed, and the refused import task reported failed. Roles, signatures, native Linux, daemon restart and interrupted upload remain.",
+      "next_action": "Replay with stock ansible-galaxy on native Linux in CI, then roles, daemon restart and interrupted upload."
     },
     {
       "id": "J.ANSIBLE.PROXY",
@@ -3724,28 +3728,36 @@
     {
       "id": "J.ANSIBLE.AUTHORIZATION",
       "capability": "FMT.ANSIBLE.AUTHORIZATION",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "8b234388cb36b8290de843a009149f0305c3d12b",
+      "evidence": [
+        "evidence/2026-12-04/ansible-8b23438-stock-galaxy-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock ansible-core 2.22.1 on macOS ARM64 with PostgreSQL 16 at 8b23438: Token credentials from a private ansible.cfg, anonymous discovery 401, a reader's publish refused, review hiding a version from install until it was allowed and another tenant's equal repository returning 404 and failing install. Revoked-token and native Linux replay remain.",
+      "next_action": "Replay token, reader and review authorization with stock ansible-galaxy on native Linux and add revoked-token cases."
     },
     {
       "id": "J.ANSIBLE.LIFECYCLE",
       "capability": "FMT.ANSIBLE.LIFECYCLE",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "8b234388cb36b8290de843a009149f0305c3d12b",
+      "evidence": [
+        "evidence/2026-12-04/ansible-8b23438-stock-galaxy-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock ansible-core 2.22.1 on macOS ARM64 with PostgreSQL 16 at 8b23438: denying a version made its download 403 and install fall back to the previous version; denying an older version refreshed the client's cached version list so a range fell back past it; deleting the remaining version left versions 404 and install failing, and restore with allow made the newest installable again. Retention and native Linux replay remain.",
+      "next_action": "Replay denial, delete and restore with stock ansible-galaxy on native Linux and add retention."
     },
     {
       "id": "J.CHEF.HOSTED",

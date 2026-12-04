@@ -1,0 +1,214 @@
+{
+  "candidate": "8b234388cb36b8290de843a009149f0305c3d12b",
+  "observed_on": "2026-12-04",
+  "host": "Darwin arm64 (macOS 27.2)",
+  "result": "stock ansible-galaxy (ansible-core 2.22.1) publishes, installs and downloads collections through a hosted cratectl Ansible repository with exact bytes, across artifact inspection, checksum binding, immutable versions, review, denial, delete and restore, client cache refresh and tenant isolation",
+  "runtime": {
+    "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; nonsuperuser, nonowner, NOBYPASSRLS runtime role",
+    "server": "in-process cratectl server on a project-owned loopback listener (HTTP loopback development profile)",
+    "clients": {
+      "ansible-galaxy": "ansible-core 2.22.1 on Python 3.14.6 (project-owned virtual environment)"
+    },
+    "client_isolation": "each client run has a private HOME, ANSIBLE_HOME, ANSIBLE_LOCAL_TEMP and ansible.cfg naming only the repository under test with its token; the client's response cache persists across installs, as for an ordinary user",
+    "tests": [
+      "TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants"
+    ]
+  },
+  "observed": [
+    "ansible-galaxy collection build produced demo.words 1.0.0 and 1.1.0 (a file and a relative symlink), demo.words 1.2.0 and demo.greeter 1.0.0 depending on demo.words >=1.0.0; collection publish committed each, and the stored digests and sizes equal the built artifacts.",
+    "A reader's collection install demo.greeter resolved demo.words to 1.1.0 and installed exact files and the symlink; demo.words:==1.0.0 installed 1.0.0; collection download returned bytes identical to the published artifact; the collection list named both collections with words' highest version 1.1.0.",
+    "Anonymous discovery returned 401 and a reader's collection publish failed. Publishing identical bytes again succeeded; a rebuilt words 1.0.0 with different bytes failed with 409 and the stored artifact was unchanged.",
+    "Direct multipart uploads: a sha256 field that does not match the file returned 400; an artifact with a member FILES.json does not list and a non-archive returned 422; the refused collection was not listed and its import task reported failed.",
+    "Denying words 1.1.0 made its download 403 and install of greeter fall back to words 1.0.0. Deleting 1.0.0 through the lifecycle API left the versions endpoint 404 and install failed; restore and allow made 1.1.0 install again.",
+    "With 1.2.0 published, demo.words:<1.2.0 installed 1.1.0; denying 1.1.0, which is neither the newest version nor the newest commit, refreshed the client's cached version list and the same range installed 1.0.0.",
+    "Under required review the version list returned 404 and install failed until the version was allowed, then it installed 1.0.0.",
+    "Another tenant's equal repository returned 404 for the collection and its install failed."
+  ],
+  "passes": [
+    {
+      "gate": "TestAnsibleGalaxyWith and TestConanWith, -count=2, clean candidate binaries at 8b23438",
+      "result": "pass: 4 test runs, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-eru86i0g/integration.log",
+      "raw_sha256": "4a1185364a99e95457035347d488c8d31887fd00a5e0c680d7325ae8b785a8a2"
+    },
+    {
+      "gate": "TestAnsibleGalaxyWith with the Go race detector at 8b23438",
+      "result": "pass: 1 test",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-tdiy5biy/integration.log",
+      "raw_sha256": "d4ee49a02a38e42254cd1a4a10c7d394f118ac461df0df4f121e0e09ed335322"
+    },
+    {
+      "gate": "full internal/store integration package at 8b23438",
+      "result": "269 top-level passes, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-2751159e/integration.log",
+      "raw_sha256": "0823ff48b8d0d6910d0073549cf15ac81106b884652ae7a8cf73f87674cb6fd7"
+    },
+    {
+      "gate": "full internal/server integration package at 8b23438",
+      "result": "288 top-level passes; failures: the three Linux-only Go tests, see failures; 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-yb5xngrb/integration.log",
+      "raw_sha256": "d8730fb606ede70272e5845fd3f984f11de902107abd59e1c02ef5d12b73a115"
+    },
+    {
+      "gate": "full console suite at 8b23438",
+      "result": "pass: 170 assertions",
+      "evidence": "evidence/2026-12-04/console-1f4143bdcc.json"
+    },
+    {
+      "gate": "make lint (go vet, gofmt, architecture, console assets, OpenAPI, qualification contract and CI script tests) and make test",
+      "result": "pass",
+      "scope": "pre-commit tree with the content committed as 8b23438",
+      "raw_log": [
+        ".private/cratectl-ansible-lint.log",
+        ".private/cratectl-ansible-test.log"
+      ],
+      "raw_sha256": [
+        "bbb8431f63595c903aad7eca464be501d7654156043b038b752731b7f5e62e74",
+        "dfa7af40add141363399bf5fe26f5a2d67a7b74510e15dad02a361385a16cc6c"
+      ]
+    },
+    {
+      "gate": "internal/galaxy inspection of a stock ansible-galaxy 2.22 build, binding negatives (changed, unlisted and missing members, changed FILES.json, escaping and absolute links, hard links, invalid identity, dependency and format, truncation, non-gzip) and file name tests",
+      "result": "pass",
+      "scope": "candidate tree"
+    }
+  ],
+  "mutations": {
+    "scope": "working tree around 8b23438, one mutation at a time against TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants; the final test adds two assertions after 8b23438 and passed unmutated",
+    "baselines": [
+      {
+        "mutation": "none",
+        "result": "pass",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-6rxuo941/integration.log",
+        "raw_sha256": "d9eda20924f69ff461961e09cbd96ba46041c54a3ab52dda56349cc7f06ac522"
+      },
+      {
+        "mutation": "none (after the import task and cache assertions)",
+        "result": "pass",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-32ebo2z3/integration.log",
+        "raw_sha256": "37e2ceab07b4733db59c85bebd07370a42f63ed95a7e0382ac7590979401c48a"
+      },
+      {
+        "mutation": "none (after the review listing assertion)",
+        "result": "pass",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-97qp5sga/integration.log",
+        "raw_sha256": "4848cfde9dfa390803671c590be8909292e08f6d3c10bd40bb305c29e47da10b"
+      }
+    ],
+    "killed": [
+      {
+        "mutation": "FILES.json need not list every member",
+        "result": "killed: an unlisted member was accepted (202)",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-zf247epe/integration.log",
+        "raw_sha256": "e360f3c74fca1a840115d60780e2e63781c628859b3d68283be1d5c6629e5c34"
+      },
+      {
+        "mutation": "listing includes denied versions",
+        "result": "killed: install after denial failed",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-0snuf6pl/integration.log",
+        "raw_sha256": "c189e47b7f9b18f1c9236ef489b73452f63d8fc146dc125e4c99bd0c7b0ee912"
+      },
+      {
+        "mutation": "listing includes lifecycle-deleted versions",
+        "result": "killed: versions listed with every version withdrawn",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-yaq6uqja/integration.log",
+        "raw_sha256": "462d8724dbf4b41988afd044a0887a42768fdbfc62e23e4ff7d8b1ec95edb541"
+      },
+      {
+        "mutation": "version detail answers the newest version for any version",
+        "result": "killed: pinned install got the wrong version",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-fxhxmcb3/integration.log",
+        "raw_sha256": "e23fd77de6bedd1c9a0a617c5dbb013ccdbc97a4d8814c9c45c9ffdbd8bed293"
+      },
+      {
+        "mutation": "versions sorted oldest first",
+        "result": "killed: collection list highest version wrong",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-g3zkefah/integration.log",
+        "raw_sha256": "a5a77e67bbd4862efd1b04bfba560679a8f8e728e261702094447712cd812a0e"
+      },
+      {
+        "mutation": "changed bytes answered 400 instead of 409",
+        "result": "killed: client output lacked 409",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-cv3e_gqc/integration.log",
+        "raw_sha256": "09d05c3159ab465b0732a80dbf7dcf00cd244a863df0383e4c741c6f418cbea9"
+      },
+      {
+        "mutation": "failed inspection answered 400 instead of 422",
+        "result": "killed: unlisted member returned 400",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-b4ccx2ud/integration.log",
+        "raw_sha256": "b7c66dea7798a33a27dac0506f9c4f71573ac37eb625dacee2cdbefec011f1fa"
+      },
+      {
+        "mutation": "the client's sha256 field ignored",
+        "result": "killed: checksum mismatch accepted (202)",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-6hayfl59/integration.log",
+        "raw_sha256": "a8edc55337e63cfaac515f6c933731585a81e70d02ca313f4468b0abd7170d2f"
+      },
+      {
+        "mutation": "updated_at omits the version list",
+        "result": "killed: ranged install after an older version was denied failed on the stale cache",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-u8fujln1/integration.log",
+        "raw_sha256": "2b13094e781da42ee54a99c80fc9170ada0bb432a38251960db33f9fed563c62"
+      },
+      {
+        "mutation": "import task completed whether or not the version was stored",
+        "result": "killed: refused collection's task reported completed",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-wd1y721w/integration.log",
+        "raw_sha256": "ea42f7cc2cef6826dcec8063cf7307fe5fa63f745a1467201e62aec52a7eafcf"
+      },
+      {
+        "mutation": "listing ignores required review",
+        "result": "killed: unreviewed version listed",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-rsa8kavq/integration.log",
+        "raw_sha256": "b45be68c919aadabf144208a0b9411bcb1bddadca98efe5eadc30cd3ef571224"
+      }
+    ],
+    "survived_then_test_strengthened": [
+      {
+        "mutation": "updated_at omits the version list (first test)",
+        "result": "survived: no withdrawn version was older than the newest commit while cached; the test now denies 1.1.0 with 1.2.0 present",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-blriq4mh/integration.log",
+        "raw_sha256": "9db9d55d718d53f37345242e279dbcbfb917ab2294f8a31c12439f802e5b7e40"
+      },
+      {
+        "mutation": "import task completed whether or not the version was stored (first test)",
+        "result": "survived: no task of a refused upload was read; the test now reads it",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-gfbso97p/integration.log",
+        "raw_sha256": "5c45e870ab4955f343419ebf386764a0e2b680f0fe5ebc6a244477a79c3d1114"
+      },
+      {
+        "mutation": "listing ignores required review (valid form, before the listing assertion)",
+        "result": "survived: downloads of unreviewed bytes are refused, so install failed either way; the test now checks the version list",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-s9uvm33k/integration.log",
+        "raw_sha256": "038630f78d89dd230ea71492c023f2b52a2a70cd176fc44fd3ff97fd9f3efa68"
+      }
+    ],
+    "invalid": [
+      {
+        "mutation": "the client's sha256 field ignored (first form)",
+        "result": "did not compile (declared and not used); replaced by the valid form above",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-on0e7rsd/integration.log",
+        "raw_sha256": "c089f101542ac8d16de1554723b10b30f8cbd9db9d8870677a378d163fc89988"
+      },
+      {
+        "mutation": "listing ignores required review (first form)",
+        "result": "not a behavioural kill: removing $3 from the query left its parameter untyped and every listing failed; replaced by the valid form above",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-ufgsx9ss/integration.log",
+        "raw_sha256": "acbdf5bda3cabc074d957261aabee804d532df3b80962a98a48b413e07c35d95"
+      }
+    ]
+  },
+  "failures": [
+    {
+      "gate": "full internal/server integration package at 8b23438",
+      "result": "TestGoModuleRequirementNativeReplacementAndExclusionDifferentials, TestGoModuleRequirementCollectionNativeSignedCompetingVersionsAndOffline and TestGoModuleCommonSetOfflineNativeGraphAndUncertainAcknowledgement failed as on every macOS run; they are qualified only on native Linux"
+    },
+    {
+      "gate": "first run of the new test",
+      "result": "failed in the test itself: the greeter artifact path was not updated when the build directory was renamed; fixed before commit",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-_h828eog/integration.log",
+      "raw_sha256": "c9b9534a5bb323743ae50faaa1c5d855d379244d243808005f401274c8dab2ee"
+    }
+  ],
+  "limits": "macOS ARM64 only. Native Linux replay in CI, Galaxy roles, collection signatures, deprecation, proxies of Galaxy or Automation Hub, groups, replication, revoked tokens, daemon restart, interrupted upload and concurrent publication of one version remain. ansible-galaxy has no collection search command, so FMT.ANSIBLE.SEARCH stays planned."
+}

@@ -12390,11 +12390,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted Ansible collection repositories (internal/server/ansible.go, internal/store/ansible.go, internal/galaxy, ADR 0090). The repository serves the Galaxy v3 subset stock ansible-galaxy uses under /ansible/{repo}/: discovery, multipart publish to v3/artifacts/collections/ with an import task, collection, version list and version detail (download_url, artifact sha256, dependencies) and downloads through the shared resolution path. The client's Token credential is the tenant token; nothing is minted. Uploads are staged and synced, bounded, checked against the client's sha256 field and inspected as inert gzip tar files: FILES.json must hash to MANIFEST.json's checksum, list every member and give each file its SHA-256, members must be contained files, directories or relative symlinks, and identity and dependencies must be valid. The artifact commits through the mutation journal; changed bytes for a published version conflict (409). Reads list only consumable versions, newest first by semantic version, and the collection's updated_at names them so client response caches refresh when one is withdrawn.",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET /ansible/{repo}/ (discovery); POST /ansible/{repo}/v3/artifacts/collections/; GET /ansible/{repo}/v3/imports/collections/{task}/; GET /ansible/{repo}/v3/collections/[{ns}/{name}/[versions/[{version}/]]]; GET /ansible/{repo}/download/{file}; POST /api/v1/repositories format ansible mode hosted; shared decision and artifact lifecycle APIs",
+        "cli": "ansible-galaxy collection build, ansible-galaxy collection publish, ansible-galaxy collection install (with dependencies, pins and ranges), ansible-galaxy collection download",
+        "ui": "Repositories > Create repository (Ansible collections, hosted), Packages view filtered to Ansible, ansible.cfg configuration snippet"
       },
       "core": true,
       "dependencies": [
@@ -12406,7 +12406,9 @@
       "clients": [
         "ansible-galaxy"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "ansible-galaxy": "ansible-core 2.22.1 on Python 3.14.6"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -12422,11 +12424,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement ansible hosted and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "8b234388cb36b8290de843a009149f0305c3d12b",
+      "evidence": [
+        "evidence/2026-12-04/ansible-8b23438-stock-galaxy-local.json"
+      ],
+      "limits": "Stock ansible-core 2.22.1 on macOS ARM64 with PostgreSQL 16 at 8b23438: ansible-galaxy collection publish published demo.words 1.0.0, 1.1.0 and 1.2.0 (a file and a relative symlink) and demo.greeter depending on demo.words, and the stored bytes equal the built artifacts; a reader's collection install resolved the dependency to the newest version, a pin and a range, with exact files and the symlink, and collection download returned identical bytes. Identical bytes were idempotent; changed bytes for a published version were refused (409); a wrong sha256 field (400), an unlisted member and a non-archive (422) never committed, and the refused import task reported failed. Roles, signatures, native Linux, daemon restart and interrupted upload remain.",
+      "next_action": "Replay with stock ansible-galaxy on native Linux in CI, then roles, daemon restart and interrupted upload."
     },
     {
       "id": "FMT.ANSIBLE.PROXY",
@@ -12745,11 +12749,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted Ansible collection repositories (internal/server/ansible.go, internal/store/ansible.go, internal/galaxy, ADR 0090). The repository serves the Galaxy v3 subset stock ansible-galaxy uses under /ansible/{repo}/: discovery, multipart publish to v3/artifacts/collections/ with an import task, collection, version list and version detail (download_url, artifact sha256, dependencies) and downloads through the shared resolution path. The client's Token credential is the tenant token; nothing is minted. Uploads are staged and synced, bounded, checked against the client's sha256 field and inspected as inert gzip tar files: FILES.json must hash to MANIFEST.json's checksum, list every member and give each file its SHA-256, members must be contained files, directories or relative symlinks, and identity and dependencies must be valid. The artifact commits through the mutation journal; changed bytes for a published version conflict (409). Reads list only consumable versions, newest first by semantic version, and the collection's updated_at names them so client response caches refresh when one is withdrawn.",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET /ansible/{repo}/ (discovery); POST /ansible/{repo}/v3/artifacts/collections/; GET /ansible/{repo}/v3/imports/collections/{task}/; GET /ansible/{repo}/v3/collections/[{ns}/{name}/[versions/[{version}/]]]; GET /ansible/{repo}/download/{file}; POST /api/v1/repositories format ansible mode hosted; shared decision and artifact lifecycle APIs",
+        "cli": "ansible-galaxy collection build, ansible-galaxy collection publish, ansible-galaxy collection install (with dependencies, pins and ranges), ansible-galaxy collection download",
+        "ui": "Repositories > Create repository (Ansible collections, hosted), Packages view filtered to Ansible, ansible.cfg configuration snippet"
       },
       "core": true,
       "dependencies": [
@@ -12761,7 +12765,9 @@
       "clients": [
         "ansible-galaxy"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "ansible-galaxy": "ansible-core 2.22.1 on Python 3.14.6"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -12777,11 +12783,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement ansible authorization and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "8b234388cb36b8290de843a009149f0305c3d12b",
+      "evidence": [
+        "evidence/2026-12-04/ansible-8b23438-stock-galaxy-local.json"
+      ],
+      "limits": "Stock ansible-core 2.22.1 on macOS ARM64 with PostgreSQL 16 at 8b23438: Token credentials from a private ansible.cfg, anonymous discovery 401, a reader's publish refused, review hiding a version from install until it was allowed and another tenant's equal repository returning 404 and failing install. Revoked-token and native Linux replay remain.",
+      "next_action": "Replay token, reader and review authorization with stock ansible-galaxy on native Linux and add revoked-token cases."
     },
     {
       "id": "FMT.ANSIBLE.LIFECYCLE",
@@ -12816,11 +12824,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted Ansible collection repositories (internal/server/ansible.go, internal/store/ansible.go, internal/galaxy, ADR 0090). The repository serves the Galaxy v3 subset stock ansible-galaxy uses under /ansible/{repo}/: discovery, multipart publish to v3/artifacts/collections/ with an import task, collection, version list and version detail (download_url, artifact sha256, dependencies) and downloads through the shared resolution path. The client's Token credential is the tenant token; nothing is minted. Uploads are staged and synced, bounded, checked against the client's sha256 field and inspected as inert gzip tar files: FILES.json must hash to MANIFEST.json's checksum, list every member and give each file its SHA-256, members must be contained files, directories or relative symlinks, and identity and dependencies must be valid. The artifact commits through the mutation journal; changed bytes for a published version conflict (409). Reads list only consumable versions, newest first by semantic version, and the collection's updated_at names them so client response caches refresh when one is withdrawn.",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET /ansible/{repo}/ (discovery); POST /ansible/{repo}/v3/artifacts/collections/; GET /ansible/{repo}/v3/imports/collections/{task}/; GET /ansible/{repo}/v3/collections/[{ns}/{name}/[versions/[{version}/]]]; GET /ansible/{repo}/download/{file}; POST /api/v1/repositories format ansible mode hosted; shared decision and artifact lifecycle APIs",
+        "cli": "ansible-galaxy collection build, ansible-galaxy collection publish, ansible-galaxy collection install (with dependencies, pins and ranges), ansible-galaxy collection download",
+        "ui": "Repositories > Create repository (Ansible collections, hosted), Packages view filtered to Ansible, ansible.cfg configuration snippet"
       },
       "core": true,
       "dependencies": [
@@ -12832,7 +12840,9 @@
       "clients": [
         "ansible-galaxy"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "ansible-galaxy": "ansible-core 2.22.1 on Python 3.14.6"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -12848,11 +12858,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement ansible lifecycle and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "8b234388cb36b8290de843a009149f0305c3d12b",
+      "evidence": [
+        "evidence/2026-12-04/ansible-8b23438-stock-galaxy-local.json"
+      ],
+      "limits": "Stock ansible-core 2.22.1 on macOS ARM64 with PostgreSQL 16 at 8b23438: denying a version made its download 403 and install fall back to the previous version; denying an older version refreshed the client's cached version list so a range fell back past it; deleting the remaining version left versions 404 and install failing, and restore with allow made the newest installable again. Retention and native Linux replay remain.",
+      "next_action": "Replay denial, delete and restore with stock ansible-galaxy on native Linux and add retention."
     },
     {
       "id": "FMT.CHEF.HOSTED",

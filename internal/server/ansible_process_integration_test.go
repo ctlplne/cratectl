@@ -332,6 +332,9 @@ func TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants(t *testing.
 	if out, err := publish(reviewRepo, owner, words10); err != nil {
 		t.Fatal("publish to the review repository", err, out)
 	}
+	if w := call("GET", "/ansible/"+reviewRepo+"/v3/collections/demo/words/versions/", reader, nil, ""); w.Code != 404 {
+		t.Fatal("unreviewed version listed", w.Code, w.Body.String())
+	}
 	if out, _, err := install(reviewRepo, reader, "demo.words"); err == nil {
 		t.Fatal("unreviewed collection installed", out)
 	}

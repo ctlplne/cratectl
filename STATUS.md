@@ -580,6 +580,31 @@ FMT.CONAN hosted, search, authorization and lifecycle are implementing.
 Conan 1, Linux replay, restart and interrupted upload remain.
 [Conan checkpoint](evidence/2026-12-04/conan-933812b-stock-conan-local.json)
 
+`8b23438` adds hosted Ansible collection repositories (ADR 0090).
+- **Client.** Stock ansible-galaxy (ansible-core 2.22.1) published four
+  collection versions. It installed a collection with its dependency, a pin
+  and a range, and downloaded exact bytes. Installed files and a symlink
+  were exact.
+- **Verification.** cratectl never runs collection content. `FILES.json`
+  must match `MANIFEST.json`, list every member and give each file's
+  SHA-256, and the upload must match the client's `sha256` field. Changed
+  bytes for a published version are refused (409).
+- **Policy.** Readers could not publish. Denial made install fall back,
+  delete left nothing to install and restore returned it. Withdrawing an
+  older version refreshed the client's cached version list. Review hid
+  versions until allowed, and another tenant's equal repository was not
+  visible.
+- **Mutations.** Eleven mutations were killed. Three first survived and the
+  test was strengthened; two invalid variants are retained and discarded.
+- **Qualification.** The journey passed twice and under the race detector;
+  the store package, the server package apart from the three Linux-only Go
+  tests, and the console suite passed.
+
+FMT.ANSIBLE hosted, authorization and lifecycle are implementing. Search
+stays planned: ansible-galaxy has no collection search. Linux replay,
+roles, signatures, restart and interrupted upload remain.
+[Ansible checkpoint](evidence/2026-12-04/ansible-8b23438-stock-galaxy-local.json)
+
 Main CI run 47158836145 at `309b9cf` passed all ten jobs. This includes the
 real PostgreSQL and stock-client jobs on Linux amd64 (job 144474225495) and
 arm64 (job 144474225759), and source and unit on macOS ARM64. It is the first
