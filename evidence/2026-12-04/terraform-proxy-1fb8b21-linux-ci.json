@@ -1,0 +1,25 @@
+{
+ "candidate": "1fb8b21355a280b980c5498a382ac596f887b4ad",
+ "observed_on": "2026-12-05",
+ "result": "Main CI run 47397100642 at 1fb8b21 (attempt 1) succeeded, and so did every other workflow at that commit: the real PostgreSQL and stock-client jobs on Ubuntu amd64 and arm64 passed the store and server packages plain and with the race detector, including the Terraform proxy stock-client journey, and the stock-client conformance step passed.",
+ "runtime": {
+  "tofu": "OpenTofu 1.13.9 (pinned archive installed by scripts/ci/bootstrap_iac_clients.py)"
+ },
+ "jobs": [
+  {
+   "job": "Real PostgreSQL and stock clients (amd64)",
+   "id": 145271598107,
+   "result": "ok internal/store and internal/server, plain and race; job passed",
+   "raw_log": ".private/ci-amd64-1fb8b21.log",
+   "raw_sha256": "374c9831d2635b3aabe25cfd834fc4738498d4eeaae62d2db0b0343a84ee0646"
+  },
+  {
+   "job": "Real PostgreSQL and stock clients (arm64)",
+   "id": 145271598147,
+   "result": "ok internal/store and internal/server, plain and race; job passed",
+   "raw_log": ".private/ci-arm64-1fb8b21.log",
+   "raw_sha256": "e728ef381063c1591cf2d1312fb9b19105f3b1d47c07af1132785269d5f62d15"
+  }
+ ],
+ "limits": "make integration runs go test without -v, so the logs show package results rather than per-test lines; the stock-client tests fail rather than skip when a client is missing. This is not a whole-campaign acceptance. HashiCorp Terraform, VCS module locations, provider downloads on other hosts, network mirrors, replication, proxy group members and a daemon restart remain."
+}

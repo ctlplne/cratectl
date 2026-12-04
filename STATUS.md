@@ -878,7 +878,9 @@ a denied key and review withdrew versions, and install worked from cache
 with the remote down. Writes (405) and another tenant failed closed.
 Fourteen mutations failed the tests; four survivors are layered. The full
 local store package passed; the server package had only the three
-Linux-only Go failures. Linux replay and HashiCorp Terraform are pending.
+Linux-only Go failures. HashiCorp Terraform is pending. Linux CI run
+47397100642 passed the store and server packages on amd64 and arm64
+with OpenTofu 1.13.9.
 [Terraform proxy checkpoint](evidence/2026-12-04/terraform-proxy-1fb8b21-stock-opentofu-local.json)
 
 `4e92d2f` adds Swift groups (FMT.SWIFT.GROUP implementing; ADR 0103). Each

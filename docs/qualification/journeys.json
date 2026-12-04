@@ -3613,7 +3613,8 @@
       "candidate": "1fb8b21355a280b980c5498a382ac596f887b4ad",
       "evidence": [
         "evidence/2026-12-04/terraform-proxy-1fb8b21-stock-opentofu-local.json",
-        "evidence/2026-12-04/console-b21507a4b4.json"
+        "evidence/2026-12-04/console-b21507a4b4.json",
+        "evidence/2026-12-04/terraform-proxy-1fb8b21-linux-ci.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3621,8 +3622,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock OpenTofu 1.12.6 on macOS ARM64 with PostgreSQL 16 at 1fb8b21: read-only Terraform proxies of one remote registry upstream; service discovery and version lists cached under the shared lease and cache policy; module archives filled only from plain .tar.gz locations inside the upstream and inspected as on publication; provider versions filled only when SHA256SUMS verifies with a key the remote serves and each zip has the listed digest; cached version files never refetched or replaced; versions that do not verify stay unlisted until a later fill succeeds; denial, lifecycle and review withdraw versions; install from cache with the remote down; writes (405) and another tenant fail closed; a proxy is refused as a group member. Console proxy creation with verification guidance passed (182 assertions). Fourteen mutations were killed; four survivors are layered. Linux replay, HashiCorp Terraform, VCS module locations, provider downloads on other hosts, network mirrors, replication, proxy group members and a daemon restart remain.",
-      "next_action": "Replay on Linux and with HashiCorp Terraform, then add provider network mirrors and proxy group members."
+      "limits": "Stock OpenTofu 1.12.6 on macOS ARM64, and OpenTofu 1.13.9 on Linux amd64 and arm64 in CI (package-level results), with PostgreSQL 16 at 1fb8b21: read-only Terraform proxies of one remote registry upstream; service discovery and version lists cached under the shared lease and cache policy; module archives filled only from plain .tar.gz locations inside the upstream and inspected as on publication; provider versions filled only when SHA256SUMS verifies with a key the remote serves and each zip has the listed digest; cached version files never refetched or replaced; versions that do not verify stay unlisted until a later fill succeeds; denial, lifecycle and review withdraw versions; install from cache with the remote down; writes (405) and another tenant fail closed; a proxy is refused as a group member. Console proxy creation with verification guidance passed (182 assertions). Fourteen mutations were killed; four survivors are layered. Per-test Linux evidence, HashiCorp Terraform, VCS module locations, provider downloads on other hosts, network mirrors, replication, proxy group members and a daemon restart remain.",
+      "next_action": "Replay with HashiCorp Terraform, then add provider network mirrors and proxy group members."
     },
     {
       "id": "J.TERRAFORM.GROUP",
