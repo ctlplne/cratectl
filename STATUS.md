@@ -658,6 +658,18 @@ checkpoint count and passed five reruns; its assertion now checks the
 invariant. FMT.HUGGINGFACE.SEARCH is implementing.
 [Search checkpoint](evidence/2026-12-04/huggingface-8d677c8-stock-hub-search-local.json)
 
+Main CI run 47269234500 at `5df2c70` passed all ten jobs on its first
+attempt. The real PostgreSQL and stock-client jobs on Ubuntu amd64 and arm64
+installed huggingface_hub 2.5.0 and ran the Hugging Face journey, plain and
+under the race detector. Hosted, authorization and lifecycle now have a
+Linux replay; search does not yet.
+[Hugging Face Linux replay](evidence/2026-12-04/huggingface-5df2c70-linux-ci.json)
+
+`a3f226f` makes the Conda daemon crash replay run in CI instead of skipping
+without `CRATECTL_CONDA_DAEMON`. The campaign verifier refuses any source
+whose integration tests can skip, so this skip had blocked whole-campaign
+acceptance of every schema-20 commit.
+
 Main CI run 47158836145 at `309b9cf` passed all ten jobs. This includes the
 real PostgreSQL and stock-client jobs on Linux amd64 (job 144474225495) and
 arm64 (job 144474225759), and source and unit on macOS ARM64. It is the first

@@ -1,0 +1,26 @@
+{
+  "candidate": "5df2c70",
+  "product_candidate": "5df2c70b0679b2d3fa43e44bc7e2729d10a1f410",
+  "observed_on": "2026-12-04",
+  "result": "Main CI run 47269234500 at 5df2c70 passed all ten jobs on its first attempt; the real PostgreSQL and stock-client jobs on Ubuntu amd64 and arm64 installed huggingface_hub 2.5.0 and hf-xet 1.8.0 and ran the server package, including the Hugging Face stock-client journey, plain and with the race detector",
+  "runtime": {
+    "hf": "huggingface_hub 2.5.0 with hf-xet 1.8.0 from PyPI on the runner's Python 3.14; Xet disabled, Git LFS uploads"
+  },
+  "jobs": [
+    {
+      "job": "Real PostgreSQL and stock clients (amd64)",
+      "id": 144837784113,
+      "result": "ok internal/store and internal/server, plain and race",
+      "raw_log": ".private/ci-amd64-5df2c70.log",
+      "raw_sha256": "2121f26d299a74edb2c80973cd5731518ea4dfa9a82b3967f423ba6d0c734821"
+    },
+    {
+      "job": "Real PostgreSQL and stock clients (arm64)",
+      "id": 144837784270,
+      "result": "ok internal/store and internal/server, plain and race",
+      "raw_log": ".private/ci-arm64-5df2c70.log",
+      "raw_sha256": "761eda38c2a63867c3c77a45cc1f0fd61c8570f95958b4b121158f874191d648"
+    }
+  ],
+  "limits": "make integration runs go test without -v, so the logs show package results rather than per-test lines; the Hugging Face test fails rather than skips when hf or its python3 is missing. Covers hosted model and dataset repositories at 5df2c70; search (8d677c8) has no Linux replay yet. Xet storage, Spaces, proxy and group repositories remain."
+}
