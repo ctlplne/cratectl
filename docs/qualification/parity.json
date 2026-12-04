@@ -10941,7 +10941,7 @@
         "Xcode"
       ],
       "client_versions": {
-        "swift": "Apple Swift 6.4 (swift-driver 1.168.6)"
+        "swift": "Apple Swift 6.4 (swift-driver 1.168.6) on macOS; Linux CI uses the runner image Swift, version unrecorded at ab06ee2"
       },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
@@ -10962,10 +10962,11 @@
       "candidate": "ab06ee228aa947eb04654131f7585da9d8f5d091",
       "evidence": [
         "evidence/2026-12-05/swift-proxy-ab06ee2-stock-swiftpm-local.json",
-        "evidence/2026-12-04/console-0a97aba818.json"
+        "evidence/2026-12-04/console-0a97aba818.json",
+        "evidence/2026-12-05/swift-proxy-ab06ee2-linux-ci.json"
       ],
-      "limits": "Stock SwiftPM (Apple Swift 6.4) on macOS ARM64 with PostgreSQL 16 at ab06ee2: read-only proxies of a remote Swift registry; each release is filled only when its archive has the checksum the remote's release metadata names and passes the publication rules; signed releases, wrong identities and invalid archives fail and stay unlisted until the remote serves verifying bytes; unavailable releases are never listed; cached releases are never refetched, so a remote serving other bytes cannot replace them; denial (403), deletion and review withdraw releases; with the remote down a stale catalog lists only cached releases and swift package resolve and run work from them; publication (405) and another tenant fail closed; a proxy is refused as a group member. Console proxy creation with verification guidance passed (183 assertions). Sixteen mutations were killed; one survivor is layered. Linux replay, signed releases, replication, proxy group members, Xcode and a daemon restart remain.",
-      "next_action": "Replay on Linux, then add Swift release signature verification."
+      "limits": "Stock SwiftPM (Apple Swift 6.4) on macOS ARM64, and the runner image's unpinned Swift on Linux amd64 and arm64 in CI (package-level results), with PostgreSQL 16 at ab06ee2: read-only proxies of a remote Swift registry; each release is filled only when its archive has the checksum the remote's release metadata names and passes the publication rules; signed releases, wrong identities and invalid archives fail and stay unlisted until the remote serves verifying bytes; unavailable releases are never listed; cached releases are never refetched, so a remote serving other bytes cannot replace them; denial (403), deletion and review withdraw releases; with the remote down a stale catalog lists only cached releases and swift package resolve and run work from them; publication (405) and another tenant fail closed; a proxy is refused as a group member. Console proxy creation with verification guidance passed (183 assertions). Sixteen mutations were killed; one survivor is layered. Per-test Linux evidence, signed releases, replication, proxy group members, Xcode and a daemon restart remain.",
+      "next_action": "Add Swift release signature verification, then proxy group members and replication."
     },
     {
       "id": "FMT.SWIFT.GROUP",

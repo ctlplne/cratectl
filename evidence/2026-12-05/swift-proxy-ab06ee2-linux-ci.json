@@ -1,0 +1,25 @@
+{
+ "candidate": "ab06ee228aa947eb04654131f7585da9d8f5d091",
+ "observed_on": "2026-12-05",
+ "result": "Main CI run 47412210963 at ab06ee2 (attempt 1) succeeded, and so did every other workflow at that commit: the real PostgreSQL and stock-client jobs on Ubuntu amd64 and arm64 passed the store and server packages plain and with the race detector, including the Swift proxy stock-client journey, and the stock-client conformance step passed.",
+ "runtime": {
+  "swift": "the Swift toolchain preinstalled on the GitHub ubuntu-24.04 runner image; its version is not pinned or logged at this commit (88f3a1f logs it)"
+ },
+ "jobs": [
+  {
+   "job": "Real PostgreSQL and stock clients (amd64)",
+   "id": 145326971222,
+   "result": "ok internal/store and internal/server, plain and race; job passed",
+   "raw_log": ".private/ci-amd64-ab06ee2.log",
+   "raw_sha256": "c405d9917f7612104471e09f7a1e444bab5e0bd910bf461ec24a116bd95768ac"
+  },
+  {
+   "job": "Real PostgreSQL and stock clients (arm64)",
+   "id": 145326971307,
+   "result": "ok internal/store and internal/server, plain and race; job passed",
+   "raw_log": ".private/ci-arm64-ab06ee2.log",
+   "raw_sha256": "5cba8cbf0a517ea7574590de005751aba883cbaf3bf06a3e513c2b2cf9ec92a1"
+  }
+ ],
+ "limits": "make integration runs go test without -v, so the logs show package results rather than per-test lines; the Swift tests fail rather than skip when swift is missing, so the passing package shows they ran. The Swift version on the runner is not recorded at this commit. This is not a whole-campaign acceptance. Signed releases, replication, proxy group members, Xcode and a daemon restart remain."
+}

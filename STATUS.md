@@ -915,7 +915,9 @@ another tenant failed closed. `POST /login` now answers as a read on every
 Swift repository, which ADR 0103 had claimed for groups before the shared
 router allowed it. Sixteen mutations failed the tests; one survivor is
 layered. The full local store package passed; the server package had
-only the three Linux-only Go failures. Linux replay is pending.
+only the three Linux-only Go failures. Linux CI run 47412210963 passed
+the store and server packages on amd64 and arm64 with the runner image's
+unpinned Swift.
 [Swift proxy checkpoint](evidence/2026-12-05/swift-proxy-ab06ee2-stock-swiftpm-local.json)
 
 `6e95cf0` adds LuaRocks groups (FMT.LUAROCKS.GROUP implementing; ADR 0105).
