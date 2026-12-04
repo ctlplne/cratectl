@@ -151,6 +151,17 @@ func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.
 			return nil
 		}
 	}
+	// A sibling can take a refresh lease after this request observed a cache
+	// entry and before its readback runs. The reader then joins that fill as a
+	// lease contender instead of failing busy; tenant saturation still refuses.
+	joinSiblingRefresh := func(e error) (bool, error) {
+		if !errors.Is(e, store.ErrBusy) || errors.Is(e, store.ErrFetchLimit) {
+			return false, e
+		}
+		result.admissions, result.artifact, result.cache = nil, store.Artifact{}, ""
+		force = false
+		return true, waitLease()
+	}
 	sourceRetries := 0
 	proofRetries := 0
 	var proofRefresh *store.Retrieval
@@ -167,6 +178,12 @@ func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.
 				}
 				result.cache = "hit"
 				e = s.readProxyArtifact(ctx, i, repo, p, &result)
+				if retry, err := joinSiblingRefresh(e); retry {
+					if err != nil {
+						return result, err
+					}
+					continue
+				}
 				if errors.Is(e, store.ErrSourceChanged) && sourceRetries < 1 {
 					sourceRetries++
 					force = true
@@ -196,6 +213,12 @@ func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.
 					}
 					result.cache = "stale"
 					e = s.readProxyArtifact(ctx, i, repo, p, &result)
+					if retry, err := joinSiblingRefresh(e); retry {
+						if err != nil {
+							return result, err
+						}
+						continue
+					}
 					return result, e
 				}
 				return result, errUpstream
@@ -293,6 +316,12 @@ func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.
 				result.cache = "revalidated"
 			}
 			e = s.readProxyArtifact(ctx, i, repo, p, &result)
+			if retry, err := joinSiblingRefresh(e); retry {
+				if err != nil {
+					return result, err
+				}
+				continue
+			}
 			if errors.Is(e, store.ErrSourceChanged) && sourceRetries < 1 {
 				sourceRetries++
 				force = true
@@ -314,6 +343,12 @@ func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.
 				}
 				result.cache = "stale"
 				e = s.readProxyArtifact(ctx, i, repo, p, &result)
+				if retry, err := joinSiblingRefresh(e); retry {
+					if err != nil {
+						return result, err
+					}
+					continue
+				}
 				return result, e
 			}
 			if refreshed.LastError == "upstream_integrity_failure" {
