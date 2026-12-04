@@ -1,0 +1,33 @@
+{
+  "candidate": "9601b37e9ec49668fda127c38bc610a112f87016",
+  "observed_on": "2026-12-04",
+  "result": "Main CI run 47324773839 at 9601b37 passed all ten jobs; the real PostgreSQL and stock-client jobs on Ubuntu amd64 and arm64 ran the store and server packages plain and with the race detector, including the RubyGems hosted and proxy stock-client journeys with Ubuntu's RubyGems",
+  "runtime": {
+    "ruby": "ruby 3.2.3 from Ubuntu 24.04 (x86_64-linux-gnu and aarch64-linux-gnu)",
+    "gem": "RubyGems 3.4.20 (printed by the bootstrap in these logs)",
+    "bundler": "Bundler 2.4.19 (printed by the failing a3bff97 test on the same runner image)"
+  },
+  "jobs": [
+    {
+      "job": "Real PostgreSQL and stock clients (amd64)",
+      "id": 145014788066,
+      "result": "ok internal/store and internal/server, plain and race",
+      "raw_log": ".private/ci-amd64-9601b37.log",
+      "raw_sha256": "32df3081f85fba1327abb0d269091cab25c1dec7f2e583fd41ff47866572c5ba"
+    },
+    {
+      "job": "Real PostgreSQL and stock clients (arm64)",
+      "id": 145014787987,
+      "result": "ok internal/store and internal/server, plain and race",
+      "raw_log": ".private/ci-arm64-9601b37.log",
+      "raw_sha256": "9dd6e173c8599e5d80564f54cee72481edfd716de05d4424d42ddd3d6bb99f81"
+    }
+  ],
+  "first_failure": {
+    "candidate": "a3bff97273ab99bbd0bc6f9fe9c023d48f3e278f",
+    "run": 47318707416,
+    "observation": "both architectures failed TestRubyGemsProxyWithStockGemAndBundlerPinsUpstreamDigests: RubyGems 3.4.20 probes the source root, which answered 404, and fell back to the Marshal specs indexes; repaired in 9601b37"
+  },
+  "acceptance": "evidence/2026-12-04/github-9601b37-exact-local-accepted.json (both job log hashes match the exact-source verifier)",
+  "limits": "make integration runs go test without -v, so the logs show package results rather than per-test lines; the stock-client tests fail rather than skip when a client is missing. Proxying rubygems.org, proxy group members, signature verification and replication remain."
+}

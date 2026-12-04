@@ -768,6 +768,35 @@ directly. The CI verifier's console count moves to 180, so schema 21 needs
 the next commit's campaign. Native Linux replay remains.
 [Credential administration checkpoint](evidence/2026-12-04/credentials-1171ab5-stock-hf-local.json)
 
+`9601b37` adds RubyGems proxies (FMT.RUBYGEMS.PROXY implementing; ADR 0097).
+The upstream `versions` index is passed through after a line check. Info files
+are rebuilt from admitted catalogs under current policy, with a preamble so
+clients always revalidate them. Each archive is stored under the SHA-256 its
+info line advertised. Stock gem and Bundler 4.1.0 and 3.0.3 installed a
+two-gem graph through a proxy of an owned origin. Changed origin bytes were
+refused with 502 and a changed specification with 409, and neither was cached.
+A cached archive was refused once the refreshed info line no longer matched
+it. Denial, review, another tenant and publication failed closed. Cached
+releases served fresh clients after the origin went offline and the server
+restarted. Nine mutations failed the tests; one survivor is blocked by the
+cached artifact's decision check. The first Linux run, at `a3bff97`, failed:
+RubyGems 3.4.20 probes the source root, got 404 and fell back to the Marshal
+specs indexes, which a proxy does not serve. `9601b37` answers the root, and
+Linux CI then passed on amd64 and arm64. The store package, the console
+(180 assertions) and the server package passed, apart from the three
+Linux-only Go tests.
+
+`a3bff97` also repairs the legacy-adoption check for migration 21. Existing
+tokens gain a random public ID and empty administration fields; every
+original field is unchanged. `9601b37` retries the SBT bootstrap when the
+public tool repository answers a shared runner with HTTP 429. That bootstrap
+failed this way at `1171ab5` and `a3bff97`; no cratectl response is retried.
+Schema 21 is whole-campaign accepted at `9601b37`. All six selected
+workflows passed, and their 26 original job logs matched the unchanged
+exact-source verifier.
+[RubyGems proxy checkpoint](evidence/2026-12-04/rubygems-proxy-9601b37-stock-gem-bundler-local.json)
+[Schema 21 campaign](evidence/2026-12-04/github-9601b37-exact-local-accepted.json)
+
 Main CI run 47158836145 at `309b9cf` passed all ten jobs. This includes the
 real PostgreSQL and stock-client jobs on Linux amd64 (job 144474225495) and
 arm64 (job 144474225759), and source and unit on macOS ARM64. It is the first

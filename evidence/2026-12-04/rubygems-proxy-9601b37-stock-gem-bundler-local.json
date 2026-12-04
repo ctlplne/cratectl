@@ -1,0 +1,105 @@
+{
+  "candidate": "9601b37e9ec49668fda127c38bc610a112f87016",
+  "observed_on": "2026-12-04",
+  "host": "Darwin arm64",
+  "result": "stock gem and Bundler install through a RubyGems proxy of an owned origin with archives pinned to the upstream SHA-256, exact cached bytes, refused changed origin bytes and a changed specification, a rebound catalog refused for a cached archive, denial, review, tenant isolation, offline origin and restart",
+  "runtime": {
+    "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; nonsuperuser, nonowner, NOBYPASSRLS runtime role",
+    "server": "in-process cratectl server on a project-owned loopback listener that also serves the owned origin",
+    "clients": {
+      "gem": "RubyGems 4.1.0 and 3.0.3.1",
+      "bundler": "Bundler 4.1.0 and 1.17.2",
+      "ruby": "ruby 4.0.10 (Homebrew, arm64) and ruby 2.6.10 (macOS system, arm64)"
+    },
+    "test": "TestRubyGemsProxyWithStockGemAndBundlerPinsUpstreamDigests"
+  },
+  "observed": [
+    "The owned origin served a compact index behind a bearer credential: versions, info/words (0.9.0, 1.0.0, 1.1.0, 2.0.0.pre1 whose archive declares a Ruby requirement the line omits, and a line with a malformed checksum) and info/greeter 1.0.0 depending on words ~> 1.0.",
+    "The proxy source root answered GET and HEAD; versions was the upstream index byte for byte with a Repr-Digest over the whole index; info files were rebuilt under a cratectl-catalog preamble, omitted the malformed line and kept the upstream SHA-256 of each archive. Reading metadata fetched no archive and presented no credential elsewhere.",
+    "POST and DELETE on api/v1/gems (push and yank) answered 405 to an owner; an absent gem, the malformed 1.5.0 release, an unlisted version, the internal pinned locator and specs.4.8.gz answered 404.",
+    "gem install greeter and bundle install resolved greeter 1.0.0 and words 1.1.0 through the proxy and ran the greeting; exactly two origin archive requests were made and repeated installs were cache hits. The dependency API answered from the admitted catalog.",
+    "Origin bytes for words 0.9.0 that differ from the advertised digest answered 502, were not cached, withdrew the release from info/words, and stock Bundler pinned to it failed; an archive whose specification differs from its info line answered 409 and was not cached.",
+    "A current denial of words 1.1.0 removed it from info/words, its gemspec and download (403), and Bundler resolved words 1.0.0 instead; allowing it restored it.",
+    "Under required review info/greeter answered 404 and the archive was not served until its digest was allowed, after which exactly that release was listed.",
+    "When the upstream info line for cached words 1.1.0 changed to advertise a dependency its archive does not declare, the refreshed catalog listed it but the cached archive answered 409; restoring the line restored the download.",
+    "Another tenant's credential could not read the proxy's archive, info file or index.",
+    "With the origin returning 503 and the server restarted, the admitted index, info files and cached archives served fresh gem and Bundler homes; uncached words 2.0.0.pre1 stayed unavailable (502)."
+  ],
+  "passes": [
+    {
+      "gate": "stock gem and Bundler RubyGems tests (hosted and proxy), -count=2, RubyGems 4.1.0",
+      "result": "pass: 4 test runs, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-mjmbb9lb/integration.log",
+      "raw_sha256": "7ba039324e36e12b632a738f6f0aff8f67a18d242550c7c70ae7fabeb99af31b"
+    },
+    {
+      "gate": "stock RubyGems tests with macOS system RubyGems 3.0.3.1 and Bundler 1.17.2",
+      "result": "pass: 2 tests, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-eog3g0n5/integration.log",
+      "raw_sha256": "904468fb6c30ab62c075d62a876a057e266fa5fa044d6c8977058231d43d2393"
+    },
+    {
+      "gate": "stock RubyGems tests with the Go race detector",
+      "result": "pass: 2 tests",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-wl9x48rr/integration.log",
+      "raw_sha256": "fd331eea5a53397f18c93a1789bb55cfe8a9fa16ab230ce5ff2c4dc6c271737a"
+    },
+    {
+      "gate": "full internal/store integration package",
+      "result": "pass: 269 top-level passes, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-4u9rxdkj/integration.log",
+      "raw_sha256": "2c126bc7eeb86f15ab1dacdd8349e9cb116abd42933177e5c85e034727992e22"
+    },
+    {
+      "gate": "full internal/server integration package",
+      "result": "295 top-level passes; the three Go module tests that require native Linux failed; 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-_5anx_t3/integration.log",
+      "raw_sha256": "f5f9c67d8faa3636a2141fa59d98f09d603afaf5e55ba49f2bbcd6f9d3a09c86"
+    },
+    {
+      "gate": "make lint, make test, CI script tests (218), qualification contract, internal/rubygem unit tests",
+      "result": "pass",
+      "scope": "candidate tree"
+    },
+    {
+      "gate": "full console suite",
+      "result": "pass: 180 assertions; the source-configuration journey proved Ruby gems offer hosted and proxy modes, create a read-only proxy with its approved upstream, and its client configuration omits publication",
+      "evidence": "evidence/2026-12-04/console-2f61085b11.json"
+    }
+  ],
+  "failures": [
+    {
+      "candidate": "a3bff97273ab99bbd0bc6f9fe9c023d48f3e278f",
+      "run": "CI 47318707416",
+      "observation": "Ubuntu stock RubyGems 3.4.20 and Bundler 2.4.19 on Ruby 3.2.3 (amd64 and arm64): gem install found no greeter. RubyGems 3.4 probes the source root with HEAD to choose the compact index; the proxy answered 404 there, so gem fell back to the Marshal specs indexes, which a proxy does not serve.",
+      "repair": "9601b37 answers GET and HEAD at the proxy source root and the test asserts it."
+    }
+  ],
+  "mutations": {
+    "raw_log": ".private/rubygemsproxy-mutations-a3bff97.txt",
+    "raw_sha256": "e0a10f4079569dddc198e4a9413708d070d41a9ff5d0980bb54567a50390eb07",
+    "killed": [
+      "fill ignores the advertised digest (store binding refused it, 409 instead of 502)",
+      "retrieval validation ignores the specification binding",
+      "read path ignores the specification binding (killed by the rebound-catalog case)",
+      "release filter ignores denial",
+      "release filter ignores review",
+      "release filter lists failed fills",
+      "info preamble dropped",
+      "unknown info attribute accepted (unit test)",
+      "catalog checksum not required"
+    ],
+    "survived": [
+      {
+        "change": "binding ignores a current denial",
+        "reason": "layered behind the cached artifact's decision check and the release filter; decisions need a stored artifact, so an uncached denied digest cannot be reached through the public API (same as Pub)"
+      }
+    ]
+  },
+  "ci_selection": "Runs in make integration (stock ruby and ruby-bundler from scripts/ci/bootstrap_linux.sh). Main CI run 47324773839 at the candidate passed the server package on Linux amd64 and arm64 with RubyGems 3.4.20 (evidence/2026-12-04/rubygems-proxy-9601b37-linux-ci.json).",
+  "limits": [
+    "macOS ARM64 per-test evidence; the Linux replay is package-level (make integration runs without -v).",
+    "Proxying rubygems.org is bounded by the 64 MiB versions limit and is not qualified; gem search reads the unfiltered upstream index; proxies are not group members; signed gems are stored but signatures are not verified.",
+    "In-process server with stock clients; no separate daemon process restart for the proxy; no replication."
+  ]
+}

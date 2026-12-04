@@ -2841,15 +2841,22 @@
     {
       "id": "J.RUBYGEMS.PROXY",
       "capability": "FMT.RUBYGEMS.PROXY",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "9601b37e9ec49668fda127c38bc610a112f87016",
+      "evidence": [
+        "evidence/2026-12-04/rubygems-proxy-9601b37-stock-gem-bundler-local.json",
+        "evidence/2026-12-04/rubygems-proxy-9601b37-linux-ci.json",
+        "evidence/2026-12-04/console-2f61085b11.json",
+        "evidence/2026-12-04/github-9601b37-exact-local-accepted.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock RubyGems 4.1.0/Bundler 4.1.0 and RubyGems 3.0.3/Bundler 1.17.2 on macOS ARM64, and Ubuntu RubyGems 3.4.20/Bundler 2.4.19 on Linux amd64 and arm64 in CI (package-level results), with PostgreSQL 16 at 9601b37: owned compact-index origin, versions passed through with a whole-index Repr-Digest, info files rebuilt under current policy with a cratectl preamble, archives stored at the advertised SHA-256, gem install and bundle install of a two-gem graph, exact cached bytes, refused changed origin bytes (502) and a changed specification (409), a cached archive refused when the refreshed info line no longer binds it, denial, review, tenant isolation, offline origin and restart. The first Linux run at a3bff97 failed because RubyGems 3.4 probes the source root; 9601b37 answers it. Console proxy creation and read-only client configuration passed (180 assertions). Proxying rubygems.org (64 MiB versions bound), filtered search, proxy group members, signature verification and replication remain.",
+      "next_action": "Qualify proxying a large public compact index source and add RubyGems proxy group members."
     },
     {
       "id": "J.RUBYGEMS.GROUP",
@@ -6277,7 +6284,8 @@
       "evidence": [
         "evidence/2026-12-04/credentials-1171ab5-stock-hf-local.json",
         "evidence/2026-12-04/lifecycle-fc01979ec0.json",
-        "evidence/2026-12-04/console-25bdf31ef5.json"
+        "evidence/2026-12-04/console-25bdf31ef5.json",
+        "evidence/2026-12-04/github-9601b37-exact-local-accepted.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -6288,7 +6296,7 @@
       "scope_boundary": "Rotate cratectl-issued service tokens and update credentials/configuration for cratectl own operation; no rotation of credentials in external systems.",
       "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04",
       "limits": "Candidate cratectl CLI, the API and stock huggingface_hub 2.5.0 on macOS ARM64 with PostgreSQL 16 at 1171ab5 (migration 21): tokens are issued only to new private files and never printed, listed or journaled; idempotent issue replays write no token; only admin credentials list, issue, rotate or revoke, and a reader claiming admin is refused by the transaction recheck and the SECURITY DEFINER functions; another tenant sees and changes nothing; a second server over the same database observes the same state. Rotation with a grace period kept the old token working until its shortened expiry; rotation without one stopped it at once; both replacements worked with the stock client; a revoked credential cannot be rotated. The console only guides rotation to the CLI; tokens never reach it. Native Linux replay and the schema-20 to 21 upgrade campaign remain.",
-      "next_action": "Replay credential administration on both native Linux architectures and accept the schema-21 campaign."
+      "next_action": "Record per-test Linux evidence for credential administration (CI at 9601b37 passed the server package on both architectures at package level) and qualify the remaining permission and recovery cases."
     },
     {
       "id": "J.AUTH.REVOCATION",
@@ -6298,7 +6306,8 @@
       "evidence": [
         "evidence/2026-12-04/credentials-1171ab5-stock-hf-local.json",
         "evidence/2026-12-04/lifecycle-fc01979ec0.json",
-        "evidence/2026-12-04/console-25bdf31ef5.json"
+        "evidence/2026-12-04/console-25bdf31ef5.json",
+        "evidence/2026-12-04/github-9601b37-exact-local-accepted.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -6309,7 +6318,7 @@
       "scope_boundary": "Revoke cratectl tokens/sessions/grants and enforce current external identity trust for repository access; no CA/SSH/fleet credential revocation service.",
       "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04",
       "limits": "Candidate cratectl CLI, the API and stock huggingface_hub 2.5.0 on macOS ARM64 with PostgreSQL 16 at 1171ab5 (migration 21): tokens are issued only to new private files and never printed, listed or journaled; idempotent issue replays write no token; only admin credentials list, issue, rotate or revoke, and a reader claiming admin is refused by the transaction recheck and the SECURITY DEFINER functions; another tenant sees and changes nothing; a second server over the same database observes the same state. Revocation took effect on the next request: the stock client's upload and download failed, a transfer grant issued before revocation was refused and stored nothing, repeat and absent revocations were refused, other credentials kept working; a grace revocation only shortened the expiry; the last active admin cannot revoke itself, and a retired admin stopped authenticating once a second admin existed. The console revoked at once and with grace and refused self-revocation in a real browser. Native Linux replay and the schema-20 to 21 upgrade campaign remain.",
-      "next_action": "Replay credential administration on both native Linux architectures and accept the schema-21 campaign."
+      "next_action": "Record per-test Linux evidence for credential administration (CI at 9601b37 passed the server package on both architectures at package level) and qualify the remaining permission and recovery cases."
     },
     {
       "id": "J.AUTH.CONTENT-PERMISSIONS",
