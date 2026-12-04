@@ -11420,11 +11420,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Pub proxy at /pub/REPOSITORY: upstream /api/packages/NAME listing admitted through the fenced retrieval lease and parsed as strict bounded JSON (internal/pubpkg/upstream.go); versions with an archive_sha256 and an archive URL inside the configured source are served as sha256/DIGEST/NAME-VERSION.tar.gz; fills bind the digest and the pubspec resolution fields (internal/store/pub_proxy.go, internal/server/pub_proxy.go, ADR 0093).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET /pub/{proxy}/api/packages/{name}; GET /pub/{proxy}/sha256/{digest}/{name}-{version}.tar.gz; POST /api/v1/repositories format pub mode proxy",
+        "cli": "dart pub token add, dart pub get, dart run",
+        "ui": "Repositories > Create repository (Dart and Flutter (pub), proxy), read-only client configuration (implemented but unverified)"
       },
       "core": true,
       "dependencies": [
@@ -11437,7 +11437,9 @@
         "dart",
         "flutter"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "dart": "3.14.2 (stable)"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -11453,11 +11455,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement pub proxy and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "6a12551fb3f19e2a37de8f5cd7a5796288a72c93",
+      "evidence": [
+        "evidence/2026-12-04/pub-proxy-6a12551-stock-dart-local.json"
+      ],
+      "limits": "Stock dart 3.14.2 on macOS ARM64 with PostgreSQL 16 at 6a12551: owned origin listing with one foreign-hosted version, sha256-pinned archive URLs, pub get and run of a two-package graph, retraction honoured, exact cached bytes, refused changed origin bytes and a mismatched pubspec, denial, review, tenant isolation, offline origin and restart. Origins serving or redirecting archives to another host (public pub.dev), proxy group members, console proof of the proxy mode, Linux replay and replication remain.",
+      "next_action": "Replay the stock dart proxy journey on both native Linux architectures and prove the console proxy mode."
     },
     {
       "id": "FMT.PUB.GROUP",

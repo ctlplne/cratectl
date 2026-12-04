@@ -670,6 +670,21 @@ without `CRATECTL_CONDA_DAEMON`. The campaign verifier refuses any source
 whose integration tests can skip, so this skip had blocked whole-campaign
 acceptance of every schema-20 commit.
 
+`6a12551` adds Pub proxies (FMT.PUB.PROXY implementing; ADR 0093). Stock
+dart 3.14.2 resolved and ran a two-package graph through a proxy of an owned
+origin. Only versions whose archive lies inside the configured source were
+listed, each pinned to its upstream SHA-256, and the retracted version was
+skipped. Changed origin bytes and an archive whose pubspec differs from the
+listing were refused and not cached. Denial, review, another tenant and
+publication failed closed. Cached archives served a fresh dart cache after the
+origin went offline and the server restarted. Fourteen mutations failed the
+test; three survivors are each blocked by another check. The store package
+passed, and the server package passed apart from the three Linux-only Go
+tests; the Hugging Face test, first run without stock hf on PATH, passed on
+rerun. Public pub.dev, whose archives are served from another host, the
+console proxy mode and a Linux replay remain.
+[Pub proxy checkpoint](evidence/2026-12-04/pub-proxy-6a12551-stock-dart-local.json)
+
 Main CI run 47158836145 at `309b9cf` passed all ten jobs. This includes the
 real PostgreSQL and stock-client jobs on Linux amd64 (job 144474225495) and
 arm64 (job 144474225759), and source and unit on macOS ARM64. It is the first

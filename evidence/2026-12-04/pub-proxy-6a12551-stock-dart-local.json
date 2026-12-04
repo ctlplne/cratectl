@@ -1,0 +1,105 @@
+{
+  "candidate": "6a12551fb3f19e2a37de8f5cd7a5796288a72c93",
+  "observed_on": "2026-12-04",
+  "host": "Darwin arm64",
+  "result": "stock dart resolves and runs a two-package graph through a Pub proxy with sha256-pinned archive URLs, exact cached bytes, refused changed origin bytes and a mismatched pubspec, denial, review, tenant isolation, offline origin and restart",
+  "runtime": {
+    "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; nonsuperuser, nonowner, NOBYPASSRLS runtime role",
+    "server": "in-process cratectl server on a project-owned loopback listener that also serves the owned origin",
+    "clients": {
+      "dart": "3.14.2 (stable) macos_arm64"
+    },
+    "test": "TestPubProxyWithStockDartPinsUpstreamDigestsAcrossPolicyAndRestart"
+  },
+  "observed": [
+    "The owned origin served hosted-API listings for words (1.0.0, retracted 1.1.0, 1.2.0 hosted on another host, 2.0.0-dev.1 whose archive declares a dependency the listing omits) and greeter 1.0.0, behind a bearer credential.",
+    "The proxy listing offered words 1.0.0, 1.1.0 (retracted) and 2.0.0-dev.1 with archive URLs sha256/DIGEST/NAME-VERSION.tar.gz in the proxy and the upstream archive_sha256; the foreign-hosted version was not listed; reading the listing fetched no archive and presented no credential elsewhere; latest was the newest stable version.",
+    "POST and PUT returned 405; locators naming another digest, the foreign version, the unpinned hosted path and an absent package returned 404.",
+    "dart pub get resolved greeter 1.0.0 and words 1.0.0 (skipping the retracted version) from the proxy only, and dart run printed the greeting; exactly two origin archive requests were made, and a repeated download was a cache hit.",
+    "Origin bytes for words 1.1.0 with the same pubspec but a different digest returned 502, were not cached, and stock dart pinned to 1.1.0 failed.",
+    "An archive whose pubspec differs from the advertised one returned 409 and was not cached; both failed fills withdrew their versions from the listing.",
+    "A current denial removed words 1.0.0 from the listing and download (403); allowing it restored it.",
+    "Under required review the listing answered 404; a fetched archive was not served until its digest was allowed, then the listing offered exactly that version.",
+    "Another tenant's credential could not read the cached archive.",
+    "With the origin returning 503 and the server restarted, the admitted listings and cached archives served a fresh stock dart cache through pub get and run; uncached words 1.1.0 stayed unavailable (502)."
+  ],
+  "passes": [
+    {
+      "gate": "stock dart Pub tests (hosted and proxy), -count=2, candidate binaries",
+      "result": "pass: 4 test runs, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-ifgfmsoz/integration.log",
+      "raw_sha256": "d4b4f9126e81c71d6ff6a058c19e31a6ea1696b6fff16655f6bca2bc94812519"
+    },
+    {
+      "gate": "stock dart Pub tests with the Go race detector",
+      "result": "pass: 2 tests",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-x41qw_7l/integration.log",
+      "raw_sha256": "796635e27fab7239e8f1f689981d892b54ffb5ceb973003c91144e4436c21bfa"
+    },
+    {
+      "gate": "full internal/store integration package",
+      "result": "pass: 269 top-level passes, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-k8q0pdup/integration.log",
+      "raw_sha256": "807b52151d72ddb5249fd06c931538d37e5f3b4b9c2146b315f8d1a695b7f6e5"
+    },
+    {
+      "gate": "full internal/server integration package",
+      "result": "289 top-level passes; the three Go module tests that require native Linux failed, and the Hugging Face test failed because stock hf was not on PATH; 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-ozhtv7rf/integration.log",
+      "raw_sha256": "3611078dcdc68aa4a51dc7d3b426b5e11ded263a5cebedd2f7da00a966a02355"
+    },
+    {
+      "gate": "Hugging Face stock-client test rerun with stock hf on PATH",
+      "result": "pass: 1 test",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-_zbrdc48/integration.log",
+      "raw_sha256": "f499fffa99b0e7168f347de770177562037e321512c1ffed8741134bea085dd7"
+    },
+    {
+      "gate": "make console, make lint, make test, internal/pubpkg unit tests",
+      "result": "pass",
+      "scope": "candidate tree"
+    }
+  ],
+  "failures": [],
+  "mutations": {
+    "raw_log": ".private/pubproxy-mutations-6a12551.txt",
+    "raw_sha256": "84bd4ba643d854cd2812a02fcde1c45c618e7d27ebf66976e6b50016ab47b00a",
+    "killed": [
+      "catalog admits archive URLs outside the source",
+      "fill ignores the advertised digest (store check refused it, 409)",
+      "pubspec binding always true",
+      "pubspec binding ignores dependencies",
+      "listing ignores denial",
+      "listing ignores review",
+      "listing ignores failed fills",
+      "listing drops retraction",
+      "listing advertises origin URLs",
+      "latest is the oldest version",
+      "binding ignores the locator digest",
+      "retrieval validation removed",
+      "server skips the binding before a fill",
+      "fill ignores the advertised digest together with the pinned-digest check (tampered bytes served)"
+    ],
+    "survived": [
+      {
+        "change": "proxy handler method check removed",
+        "reason": "layered: the shared router answers 405 to every write to a non-hosted repository"
+      },
+      {
+        "change": "archive validation ignores the pinned digest",
+        "reason": "layered behind the expected-digest content write; killed when both are removed"
+      },
+      {
+        "change": "binding ignores a current denial",
+        "reason": "layered behind the cached artifact's decision check; decisions need a stored artifact, so an uncached denied digest cannot be reached through the public API"
+      }
+    ]
+  },
+  "ci_selection": "Runs in make integration (stock dart installed by scripts/ci/bootstrap_linux.sh). Linux CI for the candidate was queued at recording time.",
+  "limits": [
+    "Local macOS ARM64 only; Linux replay remains.",
+    "Origins that serve or redirect archives to another host (public pub.dev) are not proxied; proxies are not group members yet.",
+    "The console proxy mode for Pub is implemented but unverified.",
+    "In-process server with stock dart; no separate daemon process restart for the proxy; no replication."
+  ]
+}
