@@ -1,0 +1,484 @@
+//go:build integration
+
+// SPDX-License-Identifier: BUSL-1.1
+package server
+
+import (
+	"bytes"
+	"context"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	crypt "ctlplne.dev/cratectl/internal/crypto"
+	"ctlplne.dev/cratectl/internal/rubygem"
+	"ctlplne.dev/cratectl/internal/store"
+	"ctlplne.dev/cratectl/internal/testnet"
+	"ctlplne.dev/cratectl/internal/upstream"
+	"github.com/jackc/pgx/v5"
+)
+
+// Stock gem and Bundler install and run a dependency graph through a
+// RubyGems proxy of an owned compact index origin. The proxy passes the
+// upstream versions index through, rebuilds each info file from the
+// admitted upstream file under current policy, and stores every archive
+// under the SHA-256 its info line advertised. Changed origin bytes, an
+// archive whose specification differs from its info line, current denial,
+// review, another tenant and publication fail closed; cached exact bytes
+// survive an offline origin and a restart.
+func TestRubyGemsProxyWithStockGemAndBundlerPinsUpstreamDigests(t *testing.T) {
+	gemTool, err := exec.LookPath("gem")
+	if err != nil {
+		t.Fatal("stock gem is required; integration never silently skips", err)
+	}
+	bundle, err := exec.LookPath("bundle")
+	if err != nil {
+		t.Fatal("stock bundler is required; integration never silently skips", err)
+	}
+	ruby, err := exec.LookPath("ruby")
+	if err != nil {
+		t.Fatal("stock ruby is required; integration never silently skips", err)
+	}
+	s, database, owner, admin := schemaServer(t)
+	ctx := context.Background()
+	s.PrivateUpstreamNetworks = []string{"127.0.0.1/32"}
+	const repo, reviewRepo = "cratectl-gems-proxy", "cratectl-gems-proxy-review"
+	const originBase = "/cratectl-gems-origin/"
+	reader, err := crypt.Token()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Provision(ctx, database.OwnerDSN, admin.Tenant, "gems-proxy-reader", "reader", reader, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+
+	private := t.TempDir()
+	env := func(home string, extra ...string) []string {
+		return append([]string{"PATH=" + filepath.Dir(ruby) + ":" + filepath.Dir(gemTool) + ":" + filepath.Dir(bundle) + ":/usr/bin:/bin",
+			"HOME=" + home, "TMPDIR=" + filepath.Join(private, "tmp"), "LANG=C.UTF-8", "NO_PROXY=*", "no_proxy=*",
+			"GEM_HOME=" + filepath.Join(home, "gems"), "GEM_PATH=" + filepath.Join(home, "gems")}, extra...)
+	}
+	run := func(home, dir, tool string, extra []string, args ...string) (string, error) {
+		t.Helper()
+		for _, path := range []string{home, dir, filepath.Join(private, "tmp")} {
+			if err := os.MkdirAll(path, 0700); err != nil {
+				t.Fatal(err)
+			}
+		}
+		var out bytes.Buffer
+		cmd := exec.Command(tool, args...)
+		cmd.Env, cmd.Dir, cmd.Stdout, cmd.Stderr = env(home, extra...), dir, &out, &out
+		err := cmd.Run()
+		return out.String(), err
+	}
+	must := func(home, dir, tool string, extra []string, args ...string) string {
+		t.Helper()
+		out, err := run(home, dir, tool, extra, args...)
+		if err != nil {
+			t.Fatal(filepath.Base(tool), args, err, out)
+		}
+		return out
+	}
+	builder := filepath.Join(private, "home", "builder")
+	t.Logf("stock gem %s, bundler %s, %s", strings.TrimSpace(must(builder, private, gemTool, nil, "--version")),
+		strings.TrimSpace(must(builder, private, bundle, nil, "--version")), strings.TrimSpace(must(builder, private, ruby, nil, "--version")))
+
+	// Owned gems built with stock gem build. words 0.9.0 is the tamper
+	// target; words 2.0.0.pre1 is advertised without the Ruby requirement its
+	// archive declares, so it is not the release its info line describes.
+	build := func(name, version, suffix string) []byte {
+		t.Helper()
+		dir := filepath.Join(private, "source", name+"-"+version)
+		files := map[string]string{}
+		switch name {
+		case "words":
+			files["lib/words.rb"] = "module Words\n  def self.hello\n    \"Hello" + suffix + "\"\n  end\nend\n"
+			files["words.gemspec"] = `Gem::Specification.new do |s|
+  s.name = "words"; s.version = "` + version + `"; s.summary = "Owned words"; s.authors = ["Owned platform"]
+  s.files = ["lib/words.rb"]; s.license = "MIT"; s.required_ruby_version = ">= 2.3"
+end
+`
+		case "greeter":
+			files["lib/greeter.rb"] = "require \"words\"\nmodule Greeter\n  def self.greet(name)\n    \"#{Words.hello}, #{name}!\"\n  end\nend\n"
+			files["greeter.gemspec"] = `Gem::Specification.new do |s|
+  s.name = "greeter"; s.version = "` + version + `"; s.summary = "Owned greeter"; s.authors = ["Owned platform"]
+  s.files = ["lib/greeter.rb"]; s.license = "MIT"
+  s.add_runtime_dependency "words", "~> 1.0"
+  s.add_development_dependency "rake", ">= 12"
+end
+`
+		}
+		for file, body := range files {
+			path := filepath.Join(dir, file)
+			if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil || os.WriteFile(path, []byte(body), 0600) != nil {
+				t.Fatal("gem source", path, err)
+			}
+		}
+		must(builder, dir, gemTool, nil, "build", name+".gemspec")
+		raw, err := os.ReadFile(filepath.Join(dir, name+"-"+version+".gem"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	archives := map[string][]byte{
+		"words-0.9.0": build("words", "0.9.0", " old"), "words-1.0.0": build("words", "1.0.0", " one"),
+		"words-1.1.0": build("words", "1.1.0", ""), "words-2.0.0.pre1": build("words", "2.0.0.pre1", " pre"),
+		"greeter-1.0.0": build("greeter", "1.0.0", ""),
+	}
+	changed := build("words", "0.9.0", " changed")
+	digest := func(key string) string { return crypt.Digest(archives[key]) }
+	line := func(key string) string {
+		t.Helper()
+		spec, err := rubygem.Inspect(ctx, bytes.NewReader(archives[key]), int64(len(archives[key])))
+		if err != nil {
+			t.Fatal(key, err)
+		}
+		if key == "words-2.0.0.pre1" {
+			spec.RequiredRubyVersion = nil
+		}
+		return spec.CompactInfoLine(digest(key))
+	}
+	infos := map[string]string{
+		"words": "---\n" + line("words-0.9.0") + line("words-1.0.0") + line("words-1.1.0") + line("words-2.0.0.pre1") +
+			"1.5.0 |checksum:not-a-sha256\n",
+		"greeter": "---\n" + line("greeter-1.0.0"),
+	}
+	md5 := func(body string) string {
+		sum := crypt.CompatibilityHash("md5")
+		sum.Write([]byte(body))
+		return hex.EncodeToString(sum.Sum(nil))
+	}
+	versions := "created_at: 2026-12-04T00:00:00Z\n---\ngreeter 1.0.0 " + md5(infos["greeter"]) +
+		"\nwords 0.9.0,1.0.0,1.1.0,1.5.0,2.0.0.pre1 " + md5(infos["words"]) + "\n"
+
+	listener, err := testnet.ListenOwned()
+	if err != nil {
+		t.Fatal(err)
+	}
+	credential, err := crypt.Token()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// rebound advertises words 1.1.0, unchanged bytes, with a dependency its
+	// archive does not declare.
+	rebound := strings.Replace(infos["words"], line("words-1.1.0"), strings.Replace(line("words-1.1.0"), "1.1.0 |", "1.1.0 rake:>= 0|", 1), 1)
+	if rebound == infos["words"] {
+		t.Fatal("rebound info line was not built")
+	}
+	var offline, tamper, rebind atomic.Bool
+	var versionCalls, infoCalls, archiveCalls, foreignAuth atomic.Int64
+	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/rubygems/") {
+			s.ServeHTTP(w, r)
+			return
+		}
+		if offline.Load() {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		if r.Header.Get("Authorization") != "Bearer "+credential {
+			foreignAuth.Add(1)
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		w.Header().Set("Cache-Control", "max-age=180")
+		file, _ := strings.CutPrefix(r.URL.Path, originBase)
+		if file == "versions" {
+			versionCalls.Add(1)
+			_, _ = w.Write([]byte(versions))
+			return
+		}
+		if name, ok := strings.CutPrefix(file, "info/"); ok && infos[name] != "" {
+			infoCalls.Add(1)
+			if rebind.Load() && name == "words" {
+				_, _ = w.Write([]byte(rebound))
+				return
+			}
+			_, _ = w.Write([]byte(infos[name]))
+			return
+		}
+		key, ok := strings.CutPrefix(strings.TrimSuffix(file, ".gem"), "gems/")
+		if !ok || archives[key] == nil {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		archiveCalls.Add(1)
+		body := archives[key]
+		if tamper.Load() && key == "words-0.9.0" {
+			body = changed
+		}
+		_, _ = w.Write(body)
+	})}}
+	server.Start()
+	defer server.Close()
+	s.PublicURL = server.URL
+	config := upstream.Config{URL: server.URL + originBase, Networks: s.PrivateUpstreamNetworks, CredentialRef: "cratectl-gems-origin"}
+	s.UpstreamCredentials[admin.Tenant+"/"+config.CredentialRef] = UpstreamCredential{Value: credential, AllowedURL: config.URL}
+	cache := store.CacheSettings{FreshSeconds: 180, StaleSeconds: 120, NegativeSeconds: 20}
+	mavenRepositories(t, s, admin,
+		store.Repository{Name: repo, Format: store.RubyGemsFormat, Mode: "proxy", Access: "tenant", Settings: store.RepositorySettings{Upstream: &config, Cache: cache}},
+		store.Repository{Name: reviewRepo, Format: store.RubyGemsFormat, Mode: "proxy", Access: "tenant", RequireReview: true,
+			Settings: store.RepositorySettings{Upstream: &config, Cache: cache}})
+	host := func(name string) string { return server.URL + "/rubygems/" + name }
+	source := func(name, token string) string {
+		u, err := url.Parse(host(name) + "/")
+		if err != nil {
+			t.Fatal(err)
+		}
+		u.User = url.UserPassword("reader", token)
+		return u.String()
+	}
+	get := func(token, name, path string, want int) *httptest.ResponseRecorder {
+		t.Helper()
+		w := nugetHTTP(t, s, token, http.MethodGet, "/rubygems/"+name+"/"+path, nil, "")
+		if w.Code != want {
+			t.Fatalf("RubyGems proxy %s %s: got %d, want %d: %.300s", name, path, w.Code, want, w.Body.String())
+		}
+		return w
+	}
+	// listed returns the releases an info file offers; none for a 404.
+	listed := func(token, name, gem string) string {
+		t.Helper()
+		w := nugetHTTP(t, s, token, http.MethodGet, "/rubygems/"+name+"/info/"+gem, nil, "")
+		if w.Code == 404 {
+			return ""
+		}
+		if w.Code != 200 {
+			t.Fatalf("info %s %d %s", gem, w.Code, w.Body.String())
+		}
+		entries, err := rubygem.ParseInfo(w.Body.Bytes(), 100)
+		if err != nil {
+			t.Fatal("proxy info file", err, w.Body.String())
+		}
+		out := []string{}
+		for _, entry := range entries {
+			out = append(out, entry.Version)
+		}
+		return strings.Join(out, ",")
+	}
+
+	// The versions index is the upstream's, unchanged, with a digest of the
+	// whole representation. Info files are rebuilt with a preamble, list only
+	// well-formed releases and carry the upstream SHA-256 of each archive.
+	index := get(reader, repo, "versions", 200)
+	if index.Body.String() != versions || !strings.HasPrefix(index.Header().Get("Repr-Digest"), "sha-256=:") {
+		t.Fatalf("versions index %q %v", index.Body.String(), index.Header())
+	}
+	words := get(reader, repo, "info/words", 200).Body.String()
+	if !strings.HasPrefix(words, "cratectl-catalog: sha256:") || listed(reader, repo, "words") != "0.9.0,1.0.0,1.1.0,2.0.0.pre1" {
+		t.Fatalf("proxy info %q", words)
+	}
+	for _, key := range []string{"words-0.9.0", "words-1.0.0", "words-1.1.0", "words-2.0.0.pre1"} {
+		if !strings.Contains(words, "|checksum:"+digest(key)) {
+			t.Fatal("info file did not carry the upstream digest", key, words)
+		}
+	}
+	if archiveCalls.Load() != 0 || versionCalls.Load() != 1 || infoCalls.Load() != 1 || foreignAuth.Load() != 0 {
+		t.Fatal("metadata reads fetched archives or presented another credential", archiveCalls.Load(), versionCalls.Load(), infoCalls.Load(), foreignAuth.Load())
+	}
+	for _, method := range []string{http.MethodPost, http.MethodDelete} {
+		if w := nugetHTTP(t, s, owner, method, "/rubygems/"+repo+"/api/v1/gems", nil, ""); w.Code != 405 {
+			t.Fatal("proxy accepted publication", method, w.Code)
+		}
+	}
+	get(reader, repo, "info/absent", 404)
+	get(reader, repo, "gems/absent-1.0.0.gem", 404)
+	get(reader, repo, "gems/words-1.5.0.gem", 404)
+	get(reader, repo, "gems/words-9.9.9.gem", 404)
+	get(reader, repo, rubygem.PinnedPath(rubygem.NameTuple{Name: "words", Version: "1.1.0"}, digest("words-1.1.0")), 404)
+	get(reader, repo, "specs.4.8.gz", 404)
+
+	// Stock gem resolves through the info files, reads generated gemspecs,
+	// downloads the pinned archives and runs the installed gem.
+	gemHome := filepath.Join(private, "home", "gem")
+	consumer := filepath.Join(private, "consumer")
+	installed := must(gemHome, consumer, gemTool, nil, "install", "greeter", "--remote", "--clear-sources", "--source", source(repo, reader), "--no-document")
+	if !strings.Contains(installed, "greeter-1.0.0") || !strings.Contains(installed, "words-1.1.0") || strings.Contains(installed, "rake") {
+		t.Fatal("gem install through the proxy", installed)
+	}
+	if out := must(gemHome, private, ruby, nil, "-e", `require "greeter"; puts Greeter.greet("proxy")`); strings.TrimSpace(out) != "Hello, proxy!" {
+		t.Fatal("installed gem output", out)
+	}
+	if archiveCalls.Load() != 2 || foreignAuth.Load() != 0 {
+		t.Fatal("origin archive requests after gem install", archiveCalls.Load(), foreignAuth.Load())
+	}
+
+	// Stock Bundler resolves through the passed-through versions index and
+	// the rebuilt info files, with a fresh compact index cache each time.
+	bundled := func(label, gemfile string) (string, string, error) {
+		t.Helper()
+		home := filepath.Join(private, "home", "bundle-"+label)
+		app := filepath.Join(private, "app-"+label)
+		if err := os.MkdirAll(app, 0700); err != nil || os.WriteFile(filepath.Join(app, "Gemfile"), []byte("source \""+host(repo)+"/\"\n"+gemfile), 0600) != nil {
+			t.Fatal("Gemfile", err)
+		}
+		extra := []string{"BUNDLE_PATH=" + filepath.Join(app, "vendor"), "BUNDLE_GEMFILE=" + filepath.Join(app, "Gemfile"), "BUNDLE_USER_HOME=" + filepath.Join(home, "bundle")}
+		must(home, app, bundle, extra, "config", host(repo)+"/", "reader:"+reader)
+		out, err := run(home, app, bundle, extra, "install")
+		if err != nil {
+			return out, "", err
+		}
+		lock, err := os.ReadFile(filepath.Join(app, "Gemfile.lock"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(lock), "remote: "+host(repo)+"/") || strings.Contains(string(lock), reader) {
+			t.Fatal("Gemfile.lock source", string(lock))
+		}
+		ran := must(home, app, bundle, extra, "exec", "ruby", "-e", `require "greeter"; puts Greeter.greet("bundle")`)
+		return string(lock), strings.TrimSpace(ran), nil
+	}
+	lock, ran, err := bundled("first", "gem \"greeter\", \"~> 1.0\"\n")
+	if err != nil || !strings.Contains(lock, "words (1.1.0)") || !strings.Contains(lock, "greeter (1.0.0)") || ran != "Hello, bundle!" {
+		t.Fatal("bundle install through the proxy", err, lock, ran)
+	}
+	if archiveCalls.Load() != 2 {
+		t.Fatal("Bundler fetched cached archives from the origin again", archiveCalls.Load())
+	}
+	if w := get(reader, repo, "gems/words-1.1.0.gem", 200); !bytes.Equal(w.Body.Bytes(), archives["words-1.1.0"]) || w.Header().Get("X-Checksum-Sha256") != digest("words-1.1.0") {
+		t.Fatal("cached archive changed")
+	}
+	var dependencies []struct {
+		Name         string      `json:"name"`
+		Number       string      `json:"number"`
+		Platform     string      `json:"platform"`
+		Dependencies [][2]string `json:"dependencies"`
+	}
+	if err := json.Unmarshal(get(reader, repo, "api/v1/dependencies.json?gems=greeter", 200).Body.Bytes(), &dependencies); err != nil ||
+		len(dependencies) != 1 || dependencies[0].Number != "1.0.0" || len(dependencies[0].Dependencies) != 1 || dependencies[0].Dependencies[0] != [2]string{"words", "~> 1.0"} {
+		t.Fatal("dependency API through the proxy", dependencies, err)
+	}
+
+	// Origin bytes that do not match the advertised digest are never cached,
+	// and the failed fill withdraws the release until its retry window ends.
+	tamper.Store(true)
+	get(reader, repo, "gems/words-0.9.0.gem", 502)
+	if got := listed(reader, repo, "words"); got != "1.0.0,1.1.0,2.0.0.pre1" {
+		t.Fatal("failed fill remained listed", got)
+	}
+	if out, _, err := bundled("tampered", "gem \"words\", \"0.9.0\"\n"); err == nil {
+		t.Fatal("stock Bundler installed through changed origin bytes", out)
+	}
+	tamper.Store(false)
+	// An archive whose specification differs from its info line is refused.
+	get(reader, repo, "gems/words-2.0.0.pre1.gem", 409)
+
+	// Current denial withdraws the exact digest from info and download, and
+	// Bundler resolves the previous release.
+	decide := func(name, path, sum, decision string) {
+		t.Helper()
+		if err := s.DB.Tx(ctx, admin, true, func(tx pgx.Tx) error {
+			_, err := store.Decide(ctx, tx, admin, name, path, sum, decision)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pinned := func(key string) string {
+		name, version, _ := strings.Cut(key, "-")
+		return rubygem.PinnedPath(rubygem.NameTuple{Name: name, Version: version}, digest(key))
+	}
+	decide(repo, pinned("words-1.1.0"), digest("words-1.1.0"), "denied")
+	get(reader, repo, "gems/words-1.1.0.gem", 403)
+	get(reader, repo, "quick/Marshal.4.8/words-1.1.0.gemspec.rz", 403)
+	if got := listed(reader, repo, "words"); strings.Contains(got, "1.1.0") {
+		t.Fatal("denied digest remained listed", got)
+	}
+	lock, ran, err = bundled("denied", "gem \"greeter\", \"~> 1.0\"\n")
+	if err != nil || !strings.Contains(lock, "words (1.0.0)") || ran != "Hello one, bundle!" {
+		t.Fatal("bundle install after denial", err, lock, ran)
+	}
+	decide(repo, pinned("words-1.1.0"), digest("words-1.1.0"), "allowed")
+
+	// Under review nothing is listed until exact cached bytes are allowed.
+	if got := listed(reader, reviewRepo, "greeter"); got != "" {
+		t.Fatal("review proxy listed unreviewed releases", got)
+	}
+	if w := nugetHTTP(t, s, reader, http.MethodGet, "/rubygems/"+reviewRepo+"/gems/greeter-1.0.0.gem", nil, ""); w.Code == 200 {
+		t.Fatal("review proxy served unreviewed bytes")
+	}
+	decide(reviewRepo, pinned("greeter-1.0.0"), digest("greeter-1.0.0"), "allowed")
+	if !bytes.Equal(get(reader, reviewRepo, "gems/greeter-1.0.0.gem", 200).Body.Bytes(), archives["greeter-1.0.0"]) {
+		t.Fatal("approved review proxy changed bytes")
+	}
+	if got := listed(reader, reviewRepo, "greeter"); got != "1.0.0" {
+		t.Fatal("review proxy info after approval", got)
+	}
+
+	// When the upstream info line for a cached digest changes what it
+	// advertises, the cached archive no longer binds the admitted catalog
+	// and is refused rather than served under the new metadata.
+	expire := func() {
+		t.Helper()
+		if err := s.DB.Tx(ctx, admin, true, func(tx pgx.Tx) error {
+			tag, err := tx.Exec(ctx, `UPDATE cratectl.retrievals SET fresh_until=clock_timestamp()-interval '1 second'
+WHERE repository=$1 AND path=$2 AND state='ready'`, repo, store.RubyGemsProxyCatalogPath("words"))
+			if err == nil && tag.RowsAffected() != 1 {
+				return errors.New("expected one ready words catalog")
+			}
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rebind.Store(true)
+	expire()
+	if got := listed(reader, repo, "words"); !strings.Contains(got, "1.1.0") {
+		t.Fatal("rebound catalog was not admitted", got)
+	}
+	get(reader, repo, "gems/words-1.1.0.gem", 409)
+	rebind.Store(false)
+	expire()
+	if !bytes.Equal(get(reader, repo, "gems/words-1.1.0.gem", 200).Body.Bytes(), archives["words-1.1.0"]) {
+		t.Fatal("restored catalog did not bind the cached archive")
+	}
+
+	// Another tenant cannot see this tenant's proxy or its cached bytes.
+	otherToken, err := crypt.Token()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Provision(ctx, database.OwnerDSN, "cratectl-gems-proxy-other", "operator", "admin", otherToken, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"gems/words-1.1.0.gem", "info/words", "versions"} {
+		if w := nugetHTTP(t, s, otherToken, http.MethodGet, "/rubygems/"+repo+"/"+path, nil, ""); w.Code == 200 {
+			t.Fatal("another tenant read the proxy", path, w.Code)
+		}
+	}
+
+	// An offline origin and a restarted server keep serving the admitted
+	// index, info files and exact cached archives to fresh stock clients; an
+	// uncached archive stays unavailable.
+	offline.Store(true)
+	db, blobs := s.DB, s.Blobs
+	s = New(db, blobs, server.URL)
+	s.PrivateUpstreamNetworks = []string{"127.0.0.1/32"}
+	s.UpstreamCredentials[admin.Tenant+"/"+config.CredentialRef] = UpstreamCredential{Value: credential, AllowedURL: config.URL}
+	if get(reader, repo, "versions", 200).Body.String() != versions || !strings.Contains(listed(reader, repo, "words"), "1.1.0") {
+		t.Fatal("restarted proxy lost its admitted metadata")
+	}
+	lock, ran, err = bundled("offline", "gem \"greeter\", \"~> 1.0\"\n")
+	if err != nil || !strings.Contains(lock, "words (1.1.0)") || ran != "Hello, bundle!" {
+		t.Fatal("bundle install from a restarted offline proxy", err, lock, ran)
+	}
+	offlineHome := filepath.Join(private, "home", "gem-offline")
+	if out := must(offlineHome, consumer, gemTool, nil, "install", "greeter", "--remote", "--clear-sources", "--source", source(repo, reader), "--no-document"); !strings.Contains(out, "greeter-1.0.0") {
+		t.Fatal("gem install from a restarted offline proxy", out)
+	}
+	get(reader, repo, "gems/words-2.0.0.pre1.gem", 502)
+	if foreignAuth.Load() != 0 {
+		t.Fatal("the origin saw another credential")
+	}
+}

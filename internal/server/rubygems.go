@@ -30,6 +30,10 @@ const rubyGemsDependencyNames = 200
 // used by older RubyGems, archives, gem push and gem yank. Marshal documents
 // are generated from validated metadata; the registry never loads Marshal.
 func (s *Server) rubyGems(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, request string) {
+	if repo.Mode == "proxy" {
+		s.rubyGemsProxy(w, r, i, repo, request)
+		return
+	}
 	if repo.Mode != "hosted" {
 		respondErr(w, store.ErrNotFound)
 		return

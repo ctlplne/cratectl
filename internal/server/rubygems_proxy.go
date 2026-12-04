@@ -1,0 +1,404 @@
+// SPDX-License-Identifier: BUSL-1.1
+package server
+
+import (
+	"bytes"
+	"compress/zlib"
+	"context"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json/v2"
+	"errors"
+	"io"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+
+	"ctlplne.dev/cratectl/internal/blob"
+	"ctlplne.dev/cratectl/internal/rubygem"
+	"ctlplne.dev/cratectl/internal/store"
+	"ctlplne.dev/cratectl/internal/upstream"
+)
+
+type rubyGemsProxyContextKey struct{}
+
+// rubyGemsProxy serves a read-only RubyGems proxy (ADR 0097). The upstream
+// versions index is passed through as checked; each info file is rebuilt
+// from the admitted upstream info file under current policy; gemspecs and
+// archives come from archives stored under the SHA-256 their info line
+// advertised.
+func (s *Server) rubyGemsProxy(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, request string) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		w.Header().Set("Allow", "GET, HEAD")
+		fail(w, 405, "method_not_allowed", "A RubyGems proxy is read-only; push to a hosted repository.")
+		return
+	}
+	ctx := r.Context()
+	force := forceRefresh(r)
+	switch {
+	case request == "versions":
+		resolved, err := s.resolveProxy(ctx, i, repo, store.RubyGemsProxyVersionsPath, force)
+		if err != nil {
+			respondErr(w, err)
+			return
+		}
+		digest, err := hex.DecodeString(resolved.artifact.Digest)
+		if err != nil {
+			respondErr(w, store.ErrConflict)
+			return
+		}
+		// The digest covers the whole index, so a client appending a range
+		// detects an index the upstream rewrote instead of appending to it.
+		w.Header().Set("Repr-Digest", "sha-256=:"+base64.StdEncoding.EncodeToString(digest)+":")
+		w.Header().Set("Cache-Control", "private, no-cache")
+		s.serveResolvedArtifact(w, r, i, resolved)
+	case strings.HasPrefix(request, "info/"):
+		name := strings.TrimPrefix(request, "info/")
+		listed, catalog, err := s.rubyGemsProxyReleases(ctx, i, repo, name, force)
+		if err == nil && len(listed) == 0 {
+			err = store.ErrNotFound
+		}
+		if err != nil {
+			respondErr(w, err)
+			return
+		}
+		entries := make([]rubygem.InfoEntry, len(listed))
+		for index, release := range listed {
+			entries[index] = release.Entry
+		}
+		s.serveRubyGemsText(w, r, name, rubygem.InfoFile(name, "cratectl-catalog: sha256:"+catalog.artifact.Digest, entries))
+	case request == "api/v1/dependencies" || request == "api/v1/dependencies.json":
+		s.rubyGemsProxyDependencies(w, r, i, repo, strings.HasSuffix(request, ".json"), force)
+	case strings.HasPrefix(request, "quick/Marshal.4.8/") && strings.HasSuffix(request, ".gemspec.rz"):
+		file := strings.TrimSuffix(strings.TrimPrefix(request, "quick/Marshal.4.8/"), ".gemspec.rz") + ".gem"
+		resolved, err := s.rubyGemsProxyArchive(ctx, i, repo, file, force)
+		if err != nil {
+			respondErr(w, err)
+			return
+		}
+		// The gemspec is generated from the stored archive's checked
+		// specification, so policy is checked again as for a download.
+		current, err := s.guardResolved(ctx, i, resolved)
+		if err == nil && current.Digest != resolved.artifact.Digest {
+			err = store.ErrConflict
+		}
+		var gem store.RubyGem
+		if err == nil {
+			gem, err = store.ValidateRubyGemsProxyArchive(current)
+		}
+		if err != nil {
+			respondErr(w, err)
+			return
+		}
+		var compressed bytes.Buffer
+		writer := zlib.NewWriter(&compressed)
+		_, err = writer.Write(rubygem.Gemspec(gem.Spec))
+		if closeErr := writer.Close(); err != nil || closeErr != nil {
+			respondErr(w, errors.Join(err, closeErr))
+			return
+		}
+		s.serveRubyGemsBinary(w, r, gem.Spec.FullName()+".gemspec.rz", "application/octet-stream", compressed.Bytes())
+	case strings.HasPrefix(request, rubygem.GemDirectory) && strings.HasSuffix(request, ".gem"):
+		resolved, err := s.rubyGemsProxyArchive(ctx, i, repo, strings.TrimPrefix(request, rubygem.GemDirectory), force)
+		if err != nil {
+			respondErr(w, err)
+			return
+		}
+		tuple, _, _ := rubygem.ParsePinnedPath(resolved.artifact.Path)
+		w.Header().Set("Content-Disposition", `attachment; filename="`+tuple.FullName()+`.gem"`)
+		s.serveResolvedArtifact(w, r, i, resolved)
+	default:
+		respondErr(w, store.ErrNotFound)
+	}
+}
+
+// rubyGemsProxyReleases admits the upstream info file for name and lists the
+// releases current policy lets the caller see.
+func (s *Server) rubyGemsProxyReleases(ctx context.Context, i store.Identity, repo store.Repository, name string, force bool) ([]store.RubyGemsProxyListed, resolvedArtifact, error) {
+	if !rubygem.ValidName(name) {
+		return nil, resolvedArtifact{}, store.ErrNotFound
+	}
+	catalog, err := s.resolveProxy(ctx, i, repo, store.RubyGemsProxyCatalogPath(name), force)
+	if err != nil {
+		return nil, catalog, err
+	}
+	listed, err := s.DB.RubyGemsProxyReleases(ctx, i, repo, name, catalog.artifact.Digest, s.NativeVersionLimit, catalog.admissions)
+	return listed, catalog, err
+}
+
+// rubyGemsProxyArchive maps a client's NAME-VERSION[-PLATFORM].gem file name
+// to the pinned locator of the release an admitted info file advertises, and
+// resolves it. A name containing '-' can make the file name ambiguous; the
+// first candidate whose info file lists the release wins.
+func (s *Server) rubyGemsProxyArchive(ctx context.Context, i store.Identity, repo store.Repository, file string, force bool) (resolvedArtifact, error) {
+	for _, tuple := range rubygem.ArchiveCandidates(file) {
+		catalog, err := s.resolveProxy(ctx, i, repo, store.RubyGemsProxyCatalogPath(tuple.Name), force)
+		if errors.Is(err, store.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return resolvedArtifact{}, err
+		}
+		entries, err := store.DecodeRubyGemsProxyCatalog(catalog.artifact, s.NativeVersionLimit)
+		if err != nil {
+			return resolvedArtifact{}, err
+		}
+		entry, ok := entries[store.RubyGemsReleaseKey(tuple)]
+		if !ok {
+			continue
+		}
+		p := rubygem.PinnedPath(tuple, entry.Checksum)
+		plan := &store.RubyGemsProxyAdmission{CatalogDigest: catalog.artifact.Digest, Generations: catalog.admissions}
+		if _, err := s.DB.RubyGemsProxyBinding(ctx, i, repo, p, plan.CatalogDigest, plan.Generations); err != nil {
+			return resolvedArtifact{}, err
+		}
+		resolved, err := s.resolveProxy(context.WithValue(ctx, rubyGemsProxyContextKey{}, plan), i, repo, p, force)
+		if err != nil {
+			return resolved, err
+		}
+		resolved.rubyGemsProxy = plan
+		resolved.admissions = append(resolved.admissions, plan.Generations...)
+		return resolved, nil
+	}
+	return resolvedArtifact{}, store.ErrNotFound
+}
+
+// rubyGemsProxyDependencies answers the legacy dependency API from admitted
+// info files, so RubyGems releases that predate the compact index resolve
+// through the proxy too.
+func (s *Server) rubyGemsProxyDependencies(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, asJSON, force bool) {
+	var names []string
+	for _, value := range r.URL.Query()["gems"] {
+		for name := range strings.SplitSeq(value, ",") {
+			if name != "" && !slices.Contains(names, name) {
+				names = append(names, name)
+			}
+		}
+	}
+	if len(names) > rubyGemsDependencyNames {
+		fail(w, 422, "rubygems_dependency_budget", "Request at most 200 gems at once.")
+		return
+	}
+	var specs []rubygem.Spec
+	for _, name := range names {
+		if !rubygem.ValidName(name) {
+			continue
+		}
+		listed, _, err := s.rubyGemsProxyReleases(r.Context(), i, repo, name, force)
+		if errors.Is(err, store.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			respondErr(w, err)
+			return
+		}
+		for _, release := range listed {
+			specs = append(specs, release.Entry.Spec(name))
+		}
+	}
+	if asJSON {
+		out := make([]map[string]any, 0, len(specs))
+		for _, spec := range specs {
+			dependencies := [][2]string{}
+			for _, dependency := range spec.RuntimeDependencies() {
+				dependencies = append(dependencies, [2]string{dependency.Name, dependency.Requirement.String()})
+			}
+			out = append(out, map[string]any{"name": spec.Name, "number": spec.Version, "platform": spec.PlatformName(), "dependencies": dependencies})
+		}
+		body, err := json.Marshal(out)
+		if err != nil {
+			respondErr(w, err)
+			return
+		}
+		s.serveRubyGemsBinary(w, r, "dependencies.json", "application/json", body)
+		return
+	}
+	s.serveRubyGemsBinary(w, r, "dependencies", "application/octet-stream", rubygem.DependencyList(specs))
+}
+
+func (s *Server) fillRubyGemsProxy(parent context.Context, i store.Identity, repo store.Repository, lease store.Retrieval) error {
+	ctx, cancel := context.WithTimeout(parent, 120*time.Second)
+	defer cancel()
+	result := s.fetchRubyGemsProxy(ctx, i, repo, lease)
+	if ctx.Err() == nil {
+		return s.DB.CompleteRetrieval(ctx, i, lease, result)
+	}
+	complete, stop := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+	defer stop()
+	return s.DB.CompleteRetrieval(complete, i, lease, store.RetrievalResult{Failure: "retrieval_cancelled"})
+}
+
+func (s *Server) fetchRubyGemsProxy(ctx context.Context, i store.Identity, repo store.Repository, lease store.Retrieval) store.RetrievalResult {
+	if repo.Settings.Upstream == nil {
+		return store.RetrievalResult{Failure: "upstream_authority_failure"}
+	}
+	versions := lease.Path == store.RubyGemsProxyVersionsPath
+	name, catalog := strings.CutPrefix(lease.Path, store.RubyGemsFormat+"-catalog/info/")
+	var remote string
+	var entry rubygem.InfoEntry
+	var tuple rubygem.NameTuple
+	var plan *store.RubyGemsProxyAdmission
+	switch {
+	case versions:
+		remote = "versions"
+	case catalog:
+		if !rubygem.ValidName(name) {
+			return store.RetrievalResult{Failure: "upstream_metadata_invalid"}
+		}
+		remote = "info/" + name
+	default:
+		plan, _ = ctx.Value(rubyGemsProxyContextKey{}).(*store.RubyGemsProxyAdmission)
+		var err error
+		if plan != nil {
+			entry, err = s.DB.RubyGemsProxyBinding(ctx, i, repo, lease.Path, plan.CatalogDigest, plan.Generations)
+		}
+		if plan == nil || err != nil {
+			return store.RetrievalResult{Failure: "upstream_rubygems_binding_changed"}
+		}
+		tuple, _, _ = rubygem.ParsePinnedPath(lease.Path)
+		remote = rubygem.GemDirectory + tuple.FullName() + ".gem"
+	}
+	credential, err := s.credential(i.Tenant, *repo.Settings.Upstream)
+	if err != nil {
+		return store.RetrievalResult{Failure: "upstream_credential_authority"}
+	}
+	endpoint, err := upstream.New(*repo.Settings.Upstream, credential, s.PrivateUpstreamNetworks...)
+	if err != nil {
+		return store.RetrievalResult{Failure: "upstream_authority_failure"}
+	}
+	defer endpoint.Close()
+	validators := http.Header{"If-None-Match": {lease.ETag}, "If-Modified-Since": {lease.Modified}}
+	response, err := endpoint.Get(ctx, remote, validators)
+	if err != nil {
+		return store.RetrievalResult{Failure: cargoTransportFailure(err)}
+	}
+	defer response.Body.Close()
+	result := store.RetrievalResult{Status: response.StatusCode, RubyGemsProxy: plan}
+	switch response.StatusCode {
+	case http.StatusOK, http.StatusNotModified:
+		result.FreshSeconds, _, err = cachePolicy(response.Header, repo, lease, response.StatusCode)
+		if err != nil {
+			result.Failure = "upstream_cache_policy_failure"
+			return result
+		}
+		if !cargoIdentityEncoding(response) {
+			result.Failure = "unexpected_upstream_encoding"
+			return result
+		}
+		result.ETag, result.Modified = response.Header.Get("ETag"), response.Header.Get("Last-Modified")
+		if len(result.ETag) > 1024 || len(result.Modified) > 128 {
+			result.Failure = "upstream_header_limit"
+			return result
+		}
+		if response.StatusCode == http.StatusNotModified {
+			return result
+		}
+		switch {
+		case versions:
+			result.Failure = s.stageRubyGemsProxyVersions(ctx, i, response, &result)
+		case catalog:
+			result.Failure = s.stageRubyGemsProxyCatalog(ctx, i, name, response.Body, &result)
+		default:
+			result.Failure = s.stageRubyGemsProxyArchive(ctx, i, entry, tuple, response, &result)
+		}
+	case http.StatusNotFound:
+		repo.Settings.Cache.FreshSeconds = repo.Settings.Cache.NegativeSeconds
+		result.FreshSeconds, _, _ = cachePolicy(response.Header, repo, lease, response.StatusCode)
+	default:
+		result.Failure = "upstream_rejected_request"
+		if response.StatusCode >= 500 {
+			result.Failure = "transient_upstream_failure"
+		}
+	}
+	return result
+}
+
+// stageRubyGemsProxyVersions stores the upstream versions index and checks
+// it line by line from the stored bytes.
+func (s *Server) stageRubyGemsProxyVersions(ctx context.Context, i store.Identity, response *http.Response, result *store.RetrievalResult) string {
+	if response.ContentLength > rubygem.MaxVersionsBytes {
+		return "upstream_metadata_budget"
+	}
+	object, err := s.Blobs.Put(ctx, i.Tenant, io.LimitReader(response.Body, rubygem.MaxVersionsBytes+1), "", response.ContentLength)
+	if err != nil {
+		return "upstream_transfer_failure"
+	}
+	if object.Size > rubygem.MaxVersionsBytes {
+		return "upstream_metadata_budget"
+	}
+	file, err := s.Blobs.OpenVerified(ctx, i.Tenant, object.Digest, object.Size)
+	if err != nil {
+		return "upstream_integrity_failure"
+	}
+	defer file.Close()
+	gems, err := rubygem.CheckVersionsIndex(file)
+	if err != nil {
+		return "upstream_metadata_invalid"
+	}
+	metadata, err := json.Marshal(store.RubyGemsProxyVersions{Gems: gems})
+	if err != nil {
+		return "upstream_metadata_invalid"
+	}
+	result.Object, result.MediaType, result.Metadata = &object, store.RubyGemsProxyVersionsMedia, metadata
+	return ""
+}
+
+// stageRubyGemsProxyCatalog keeps each well-formed release of the upstream
+// info file, bound to the archive SHA-256 it advertised.
+func (s *Server) stageRubyGemsProxyCatalog(ctx context.Context, i store.Identity, name string, input io.Reader, result *store.RetrievalResult) string {
+	limit := min(int64(rubygem.MaxInfoBytes), s.NativeMetadataBytes)
+	raw, err := io.ReadAll(io.LimitReader(input, limit+1))
+	if err != nil || int64(len(raw)) > limit {
+		return "upstream_metadata_budget"
+	}
+	entries, err := rubygem.ParseInfo(raw, s.NativeVersionLimit)
+	if err != nil {
+		return "upstream_metadata_invalid"
+	}
+	catalog := make(map[string]rubygem.InfoEntry, len(entries))
+	for _, entry := range entries {
+		catalog[store.RubyGemsReleaseKey(entry.Tuple(name))] = entry
+	}
+	metadata, err := json.Marshal(catalog)
+	if err != nil || int64(len(metadata)) > 16<<20 {
+		return "upstream_metadata_budget"
+	}
+	object, err := s.Blobs.Put(ctx, i.Tenant, bytes.NewReader(metadata), "", int64(len(metadata)))
+	if err != nil {
+		return "upstream_transfer_failure"
+	}
+	result.Object, result.MediaType, result.Metadata = &object, store.RubyGemsProxyCatalogMedia, metadata
+	return ""
+}
+
+// stageRubyGemsProxyArchive stores the archive under the advertised digest
+// and inspects it with the hosted rules. Different bytes fail the fill; the
+// store then checks the inspected specification against the info line.
+func (s *Server) stageRubyGemsProxyArchive(ctx context.Context, i store.Identity, entry rubygem.InfoEntry, tuple rubygem.NameTuple, response *http.Response, result *store.RetrievalResult) string {
+	if response.ContentLength > rubygem.MaxGemBytes {
+		return "upstream_archive_budget"
+	}
+	object, err := s.Blobs.Put(ctx, i.Tenant, io.LimitReader(response.Body, rubygem.MaxGemBytes+1), entry.Checksum, response.ContentLength)
+	if errors.Is(err, blob.ErrDigest) || errors.Is(err, blob.ErrIntegrity) {
+		return "upstream_integrity_failure"
+	}
+	if err != nil || object.Size > rubygem.MaxGemBytes {
+		return "upstream_transfer_failure"
+	}
+	file, err := s.Blobs.OpenVerified(ctx, i.Tenant, object.Digest, object.Size)
+	if err != nil {
+		return "upstream_integrity_failure"
+	}
+	defer file.Close()
+	spec, err := rubygem.Inspect(ctx, file, object.Size)
+	if err != nil || spec.Tuple() != tuple {
+		return "upstream_archive_invalid"
+	}
+	encoded, err := json.Marshal(store.RubyGem{Spec: spec, Validated: true})
+	if err != nil {
+		return "upstream_metadata_invalid"
+	}
+	result.Object, result.MediaType, result.Metadata = &object, store.RubyGemsMedia, encoded
+	return ""
+}

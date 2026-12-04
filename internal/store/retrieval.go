@@ -216,6 +216,7 @@ type RetrievalResult struct {
 	HelmProxy                  *HelmProxyAdmission
 	PubProxy                   *PubProxyAdmission
 	AnsibleProxy               *AnsibleProxyAdmission
+	RubyGemsProxy              *RubyGemsProxyAdmission
 	CondaProxy                 *CondaProxyAdmission
 	OCI                        *OCIPublication
 	GoModule                   *GoModulePublication
@@ -284,6 +285,15 @@ func (s *Store) CompleteRetrieval(ctx context.Context, i Identity, lease Retriev
 				}
 				rejectedPublication = e
 				result = RetrievalResult{Status: result.Status, Failure: "upstream_ansible_binding_changed"}
+			}
+		}
+		if repo.Format == RubyGemsFormat {
+			if e = validateRubyGemsRetrieval(ctx, tx, repo, lease, result); e != nil {
+				if !errors.Is(e, ErrSourceChanged) && !errors.Is(e, ErrConflict) && !errors.Is(e, ErrDenied) && !errors.Is(e, ErrNotFound) {
+					return e
+				}
+				rejectedPublication = e
+				result = RetrievalResult{Status: result.Status, Failure: "upstream_rubygems_binding_changed"}
 			}
 		}
 		if repo.Format == "conda" {

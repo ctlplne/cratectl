@@ -39,6 +39,7 @@ type resolvedArtifact struct {
 	helmProxy            *store.HelmProxyAdmission
 	pubProxy             *store.PubProxyAdmission
 	ansibleProxy         *store.AnsibleProxyAdmission
+	rubyGemsProxy        *store.RubyGemsProxyAdmission
 	condaProxy           *store.CondaProxyAdmission
 	condaProxyChannel    *store.CondaProxyChannel
 	condaGroupView       store.CondaSnapshot
@@ -474,6 +475,15 @@ func (s *Server) proxyArtifact(ctx context.Context, i store.Identity, repo store
 		}
 		return s.DB.AnsibleProxyArtifact(ctx, i, repo, p, nil, admissions)
 	}
+	if repo.Format == store.RubyGemsFormat {
+		if p == store.RubyGemsProxyVersionsPath {
+			return s.DB.RubyGemsProxyVersionsArtifact(ctx, i, repo)
+		}
+		if name, ok := strings.CutPrefix(p, store.RubyGemsFormat+"-catalog/"); ok {
+			return s.DB.NativeCatalogArtifact(ctx, i, repo.Name, name, store.RubyGemsFormat, store.RubyGemsProxyCatalogMedia)
+		}
+		return s.DB.RubyGemsProxyArtifact(ctx, i, repo, p, "", admissions)
+	}
 	if repo.Format == store.PubFormat {
 		if name, ok := strings.CutPrefix(p, store.PubFormat+"-catalog/"); ok {
 			return s.DB.NativeCatalogArtifact(ctx, i, repo.Name, name, store.PubFormat, store.PubProxyCatalogMedia)
@@ -574,6 +584,9 @@ func (s *Server) fillProxyOnce(parent context.Context, i store.Identity, repo st
 	}
 	if repo.Format == store.HelmFormat {
 		return s.fillHelmProxy(parent, i, repo, lease)
+	}
+	if repo.Format == store.RubyGemsFormat {
+		return s.fillRubyGemsProxy(parent, i, repo, lease)
 	}
 	if repo.Format == store.PubFormat {
 		return s.fillPubProxy(parent, i, repo, lease)
@@ -814,6 +827,9 @@ func (s *Server) guardResolved(ctx context.Context, i store.Identity, a resolved
 	}
 	if a.pubProxy != nil {
 		return s.DB.PubProxyArtifact(ctx, i, a.source, a.artifact.Path, a.pubProxy.CatalogDigest, a.admissions)
+	}
+	if a.rubyGemsProxy != nil {
+		return s.DB.RubyGemsProxyArtifact(ctx, i, a.source, a.artifact.Path, a.rubyGemsProxy.CatalogDigest, a.admissions)
 	}
 	if a.ansibleProxy != nil {
 		return s.DB.AnsibleProxyArtifact(ctx, i, a.source, a.artifact.Path, a.ansibleProxy, a.admissions)

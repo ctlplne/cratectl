@@ -64,7 +64,43 @@ required review, a gem appears in indexes and downloads only after its exact
 digest is allowed. A denied or yanked digest disappears from `versions`,
 `info/NAME`, the dependency API, the specs indexes, gemspecs and downloads.
 
+## Proxy
+
+A proxy repository reads an upstream compact index source (ADR 0097):
+
+```sh
+cratectl --method POST --path /api/v1/repositories --body-file proxy.json
+```
+
+where `proxy.json` is, for example:
+
+```json
+{"name": "gems-proxy", "format": "rubygems", "mode": "proxy", "access": "tenant", "require_review": true,
+ "settings": {"upstream": {"url": "https://gems.example.test/", "networks": ["203.0.113.0/24"],
+                           "credential_ref": "gems-origin", "authentication": "bearer"},
+              "cache": {"fresh_seconds": 300, "negative_seconds": 30, "stale_seconds": 0, "require_checksum": true}}}
+```
+
+The credential reference names an operator-configured credential, never its
+value.
+Clients use the proxy URL exactly as a hosted source for `gem install` and
+Bundler.
+
+- `versions` is the upstream index, passed through unchanged after it is
+  checked line by line. It is discovery only.
+- `info/NAME` is rebuilt from the upstream info file under current policy and
+  carries the upstream SHA-256 of each archive. Lines that are malformed or
+  carry unknown attributes are never advertised.
+- Archives are stored under the advertised SHA-256 at
+  `sha256/DIGEST/NAME/FULL_NAME.gem`, and their specification must match the
+  info line. Different bytes answer `502`; a different specification answers
+  `409`. Neither is cached.
+- Denial, deletion and review act on the exact digest. Cached releases stay
+  available when the source is down, within the cache windows.
+- Push and yank answer `405`.
+
 ## Limits
 
-Hosted mode only: proxy, group and replication are not implemented. The
-registry stores gem signatures but does not verify them.
+Groups and replication are not implemented. The registry stores gem
+signatures but does not verify them. A proxy's `gem search` reads the
+unfiltered upstream index.

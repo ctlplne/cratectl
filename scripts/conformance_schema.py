@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BUSL-1.1
 """Real legacy-binary adoption, process interruption and preserved npm consumption."""
-import argparse,datetime,hashlib,json,os,platform,subprocess,time,urllib.parse,urllib.request,uuid
+import argparse,datetime,hashlib,json,os,platform,re,subprocess,time,urllib.parse,urllib.request,uuid
 from pathlib import Path
 from qualification_contract import candidate_binary_directory, candidate_artifact_names
 BIN = candidate_binary_directory()
@@ -110,7 +110,13 @@ try:
     expected=json.loads(state)
     for table in ['repositories','artifacts']:
         for row in expected[table]:row['source_revision']=0
-    check('every original tenant, repository, artifact, audit and token field is preserved; new source revisions start at zero',json.loads(after)==expected)
+    adopted=json.loads(after);ids=[];added=[]
+    # Migration 21 gives every existing token a random public ID and empty
+    # administration fields; every original token field is unchanged.
+    for row in adopted['tokens'] or []:
+        ids.append(row.pop('id',''));added.append({key:row.pop(key,'absent')for key in ['created_at','created_by','description','revoked_at','revoked_by']})
+    fresh=len(ids)==len(expected['tokens'] or [])and len(set(ids))==len(ids)and all(re.fullmatch('ctk_[a-f0-9]{32}',value)for value in ids)and all(value=={'created_at':None,'created_by':None,'description':'','revoked_at':None,'revoked_by':None}for value in added)
+    check('every original tenant, repository, artifact, audit and token field is preserved; new source revisions start at zero',adopted==expected and fresh)
     server(NEW)
     expected_artifacts=[dict(artifact,source_revision=0)for artifact in artifacts_before]
     check('new runtime authenticates original credential and returns original stored reference with source revision zero',api('/api/v1/repositories/packages/artifacts')['items']==expected_artifacts)
