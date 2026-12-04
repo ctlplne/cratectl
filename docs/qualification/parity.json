@@ -12556,11 +12556,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Ansible group at /ansible/REPOSITORY/ over 1-32 hosted members: each collection owned by its explicit NAMESPACE/NAME/ or NAMESPACE/ owner or the first member retaining any version; lists, details and pinned sha256/DIGEST/NS-NAME-VERSION.tar.gz downloads come from the owner under group and member review, grants and decisions (internal/store/ansible_group.go, internal/server/ansible_group.go, ADR 0096).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET /ansible/{group}/v3/collections/{ns}/{name}/[versions/[{version}/]]; GET /ansible/{group}/sha256/{digest}/{ns}-{name}-{version}.tar.gz; POST /api/v1/repositories format ansible mode group with members and namespace_owners",
+        "cli": "ansible-galaxy collection install",
+        "ui": "Repositories > Create repository (Ansible collections, group) with ownership guidance (implemented but unverified)"
       },
       "core": true,
       "dependencies": [
@@ -12572,7 +12572,9 @@
       "clients": [
         "ansible-galaxy"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "ansible-galaxy": "ansible-core 2.22.1"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -12588,11 +12590,14 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement ansible group and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "dc9db1104ec56df4b23de1a252ad660ae67a6852",
+      "evidence": [
+        "evidence/2026-12-04/ansible-group-dc9db11-stock-galaxy-local.json",
+        "evidence/2026-12-04/console-2ddc820acd.json"
+      ],
+      "limits": "Stock ansible-core 2.22.1 on macOS ARM64 with PostgreSQL 16 at dc9db11: collections published to two hosted members and installed through ordered groups; the first member holding a collection owned all its versions, NAMESPACE/NAME/ and NAMESPACE/ owners overrode order, details pinned downloads to the owner's digest (another member's digest 409), a denied owner version withdrew the collection instead of falling through, review, a restricted member, another tenant and publication failed closed. Proxy members, console proof of the group mode, Linux replay and replication remain.",
+      "next_action": "Replay the stock ansible-galaxy group journey on both native Linux architectures and prove the console group mode."
     },
     {
       "id": "FMT.ANSIBLE.REPLICATION",

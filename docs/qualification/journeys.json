@@ -3709,15 +3709,20 @@
     {
       "id": "J.ANSIBLE.GROUP",
       "capability": "FMT.ANSIBLE.GROUP",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "dc9db1104ec56df4b23de1a252ad660ae67a6852",
+      "evidence": [
+        "evidence/2026-12-04/ansible-group-dc9db11-stock-galaxy-local.json",
+        "evidence/2026-12-04/console-2ddc820acd.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock ansible-core 2.22.1 on macOS ARM64 with PostgreSQL 16 at dc9db11: collections published to two hosted members and installed through ordered groups; the first member holding a collection owned all its versions, NAMESPACE/NAME/ and NAMESPACE/ owners overrode order, details pinned downloads to the owner's digest (another member's digest 409), a denied owner version withdrew the collection instead of falling through, review, a restricted member, another tenant and publication failed closed. Proxy members, console proof of the group mode, Linux replay and replication remain.",
+      "next_action": "Replay the stock ansible-galaxy group journey on both native Linux architectures and prove the console group mode."
     },
     {
       "id": "J.ANSIBLE.REPLICATION",

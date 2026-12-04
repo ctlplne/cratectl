@@ -727,6 +727,20 @@ server package passed apart from the three Linux-only Go tests. Public Galaxy,
 Token-only upstream authentication and a Linux replay remain.
 [Ansible proxy checkpoint](evidence/2026-12-04/ansible-proxy-c78f969-stock-galaxy-local.json)
 
+`dc9db11` adds Ansible groups (FMT.ANSIBLE.GROUP implementing; ADR 0096). Stock
+ansible-galaxy published to two hosted members and installed a dependency graph
+through a group. Each collection came from one member: an explicit
+`NAMESPACE/NAME/` or `NAMESPACE/` owner, or the first member holding any
+version. A denied owner version withdrew the collection instead of falling
+through to a lower member's bytes. Downloads were pinned to the owner's digest.
+Review, a restricted member, another tenant and publication failed closed. Six
+mutations failed the test; the survivor is blocked by the shared admission
+check. The store package, the console suite (172 assertions) and the server
+package passed apart from the three Linux-only Go tests. The race and store
+steps were rerun after another workspace's PostgreSQL briefly exhausted shared
+memory. Proxy members and a Linux replay remain.
+[Ansible group checkpoint](evidence/2026-12-04/ansible-group-dc9db11-stock-galaxy-local.json)
+
 Main CI run 47158836145 at `309b9cf` passed all ten jobs. This includes the
 real PostgreSQL and stock-client jobs on Linux amd64 (job 144474225495) and
 arm64 (job 144474225759), and source and unit on macOS ARM64. It is the first

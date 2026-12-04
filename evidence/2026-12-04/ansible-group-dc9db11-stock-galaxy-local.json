@@ -1,0 +1,80 @@
+{
+  "candidate": "dc9db1104ec56df4b23de1a252ad660ae67a6852",
+  "observed_on": "2026-12-04",
+  "host": "Darwin arm64",
+  "result": "stock ansible-galaxy publishes to two hosted members and installs a dependency graph through ordered Ansible groups with collection ownership, explicit collection and namespace owners, owner-pinned downloads, no fall-through on denial, review, a restricted member, tenant isolation and read-only publication",
+  "runtime": {
+    "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; nonsuperuser, nonowner, NOBYPASSRLS runtime role",
+    "server": "in-process cratectl server on a project-owned loopback listener",
+    "clients": {
+      "ansible-galaxy": "ansible-core 2.22.1 (project-owned virtual environment)"
+    },
+    "test": "TestAnsibleGroupWithStockGalaxyOwnsCollectionsAcrossPolicyAndTenants"
+  },
+  "observed": [
+    "A group of groups and a namespace owner key outside NAMESPACE/ or NAMESPACE/NAME/ were refused at creation.",
+    "ansible-galaxy collection build and publish stored demo.words 1.0.0 in the team member, demo.words 1.0.0, 1.1.0 and 2.0.0 with other bytes and demo.greeter (depending on demo.words >=1.0.0) in the shared member, and demo.hidden in a restricted member.",
+    "Through the ordered group words listed only the team member's 1.0.0 and greeter came from the shared member; a shared-first group, an explicit demo/words/ owner and a demo/ namespace owner each listed the shared member's three versions; every detail's download_url was the group's sha256-pinned locator; an absent collection returned 404.",
+    "A reader's stock install of demo.greeter through the group installed greeter from the shared member and words 1.0.0 from the team member; through the explicit-owner group it installed the shared words 2.0.0.",
+    "The owner's pinned locator served its exact bytes; the other member's digest returned 409; an unowned version, the hosted download path, a restricted member's artifact and v3/collections/ returned 404; POST and PUT returned 405.",
+    "Denying the team words 1.0.0 withdrew words from the group (no fall-through to shared bytes), its locator returned 403 and the stock install failed; allowing it restored it.",
+    "A group under review listed nothing for greeter and did not serve its bytes until the owner's digest was allowed, then listed exactly that version.",
+    "A reader could not use a group over a restricted member; an administrator could; another tenant could read neither the group's versions nor its artifacts."
+  ],
+  "passes": [
+    {
+      "gate": "stock ansible-galaxy tests (hosted, proxy and group), -count=2, candidate binaries",
+      "result": "pass: 6 test runs, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-geiq25l5/integration.log",
+      "raw_sha256": "583b3f4c22862f6ee8b2d174786d7677ac3315f0522ac92a882b813537e9b83a"
+    },
+    {
+      "gate": "stock ansible-galaxy tests with the Go race detector",
+      "result": "pass: 3 tests (rerun after the first fixture could not allocate SysV shared memory while another workspace's PostgreSQL was running; no test ran in that attempt)",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-5q3swhkw/integration.log",
+      "raw_sha256": "583e876db49341134864194777e90c48a41286b7d64b249a7cda68a83d251ab7"
+    },
+    {
+      "gate": "full internal/store integration package",
+      "result": "pass: 269 top-level passes, 0 failures, 0 skips (rerun after the same fixture start failure)",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-627apj9k/integration.log",
+      "raw_sha256": "ac06002d882c315fc88ff1b6286f31e29f6609f4aec542c29c703995bf5689c1"
+    },
+    {
+      "gate": "full internal/server integration package",
+      "result": "293 top-level passes; the three Go module tests that require native Linux failed; 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-gljnw089/integration.log",
+      "raw_sha256": "eed06bfe07e920dd62df3ebff5f74b67824bf600edc3cd1c0c035ccc2678d393"
+    },
+    {
+      "gate": "real-browser console workflow from the clean candidate tree",
+      "result": "pass: 172 assertions, including Ansible hosted, proxy and group modes with ownership guidance",
+      "report": "evidence/2026-12-04/console-2ddc820acd.json"
+    },
+    {
+      "gate": "make console, make lint, make test, CI script tests",
+      "result": "pass",
+      "scope": "candidate tree"
+    }
+  ],
+  "mutations": {
+    "record": ".private/ansiblegroup-mutations.txt",
+    "raw_sha256": "d8c9757d59f6c64226ab86307098e6ab4f184d74fe691e1fe0e5f52159a32547",
+    "killed": [
+      "owner ignored (first member)",
+      "group review dropped from lists",
+      "owner digest binding",
+      "owner key form",
+      "namespace owner validation",
+      "detail download not pinned"
+    ],
+    "survived": [
+      "group review dropped from the artifact read: the shared resolution admission checks group review again"
+    ]
+  },
+  "limits": [
+    "macOS ARM64 only; no Linux or CI replay yet.",
+    "Hosted members only; Ansible proxies cannot be group members.",
+    "Console proof covers mode choice and guidance, not native operation through the console."
+  ]
+}
