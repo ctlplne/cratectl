@@ -2596,7 +2596,8 @@
       "state": "implementing",
       "candidate": "933812b075fe7974e380f21c7fa48474e2ca0f1b",
       "evidence": [
-        "evidence/2026-12-04/conan-933812b-stock-conan-local.json"
+        "evidence/2026-12-04/conan-933812b-stock-conan-local.json",
+        "evidence/2026-12-04/conan-bbd9d8d-linux-ci.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -2604,8 +2605,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock Conan 2.35.0 on macOS ARM64 with PostgreSQL 16 at 933812b (session test expectation repaired at bbd9d8d): conan upload published recipe and package revisions of words/1.0 (exports, sources, a file and a symlink) and greeter/1.0 requiring it; a reader's conan install deployed the exact files; identical bytes were idempotent and changed bytes conflicted (409); manifests that do not verify, unsafe archives and conaninfo.txt under a foreign package ID never completed a revision (422/409). Conan 1, metadata and signature files, native Linux, daemon restart, interrupted upload and concurrent uploads of one revision remain.",
-      "next_action": "Replay with stock conan on native Linux in CI, then Conan 1, daemon restart and interrupted upload."
+      "limits": "Stock Conan 2.35.0 on macOS ARM64 with PostgreSQL 16 at 933812b (session test expectation repaired at bbd9d8d): conan upload published recipe and package revisions of words/1.0 (exports, sources, a file and a symlink) and greeter/1.0 requiring it; a reader's conan install deployed the exact files; identical bytes were idempotent and changed bytes conflicted (409); manifests that do not verify, unsafe archives and conaninfo.txt under a foreign package ID never completed a revision (422/409). Conan 1, metadata and signature files, daemon restart, interrupted upload and concurrent uploads of one revision remain. Linux replay: CI run 47247898076 at bbd9d8d passed the journey on Ubuntu amd64 and arm64, plain and under the race detector.",
+      "next_action": "Add Conan 1, daemon restart and interrupted upload."
     },
     {
       "id": "J.CONAN.PROXY",
@@ -2652,7 +2653,8 @@
       "state": "implementing",
       "candidate": "933812b075fe7974e380f21c7fa48474e2ca0f1b",
       "evidence": [
-        "evidence/2026-12-04/conan-933812b-stock-conan-local.json"
+        "evidence/2026-12-04/conan-933812b-stock-conan-local.json",
+        "evidence/2026-12-04/conan-bbd9d8d-linux-ci.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -2660,8 +2662,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock Conan 2.35.0 on macOS ARM64 with PostgreSQL 16 at 933812b (session test expectation repaired at bbd9d8d): conan list '*', conan list words/1.0:* (package search returning conaninfo.txt with its words/1.Y.Z requirement) and conan search gree* answered from complete, consumable revisions only; unverified and withdrawn revisions were not listed. Native Linux replay and search across more than the native version limit of files remain.",
-      "next_action": "Replay conan list and search on native Linux in CI."
+      "limits": "Stock Conan 2.35.0 on macOS ARM64 with PostgreSQL 16 at 933812b (session test expectation repaired at bbd9d8d): conan list '*', conan list words/1.0:* (package search returning conaninfo.txt with its words/1.Y.Z requirement) and conan search gree* answered from complete, consumable revisions only; unverified and withdrawn revisions were not listed. Search across more than the native version limit of files remains. Linux replay: CI run 47247898076 at bbd9d8d passed the journey on Ubuntu amd64 and arm64, plain and under the race detector.",
+      "next_action": "Search beyond the native version limit."
     },
     {
       "id": "J.CONAN.AUTHORIZATION",
@@ -2669,7 +2671,8 @@
       "state": "implementing",
       "candidate": "933812b075fe7974e380f21c7fa48474e2ca0f1b",
       "evidence": [
-        "evidence/2026-12-04/conan-933812b-stock-conan-local.json"
+        "evidence/2026-12-04/conan-933812b-stock-conan-local.json",
+        "evidence/2026-12-04/conan-bbd9d8d-linux-ci.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -2677,8 +2680,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock Conan 2.35.0 on macOS ARM64 with PostgreSQL 16 at 933812b (session test expectation repaired at bbd9d8d): tokens through CONAN_LOGIN_USERNAME/CONAN_PASSWORD after a 401, anonymous ping and reads 401, a reader's conan upload refused, conan remove refused (405), review-gated revisions hidden until every file was allowed and cross-tenant 404 and install failure for an identical repository. Revoked-token and native Linux replay remain.",
-      "next_action": "Replay token, reader and review authorization with stock conan on native Linux and add revoked-token cases."
+      "limits": "Stock Conan 2.35.0 on macOS ARM64 with PostgreSQL 16 at 933812b (session test expectation repaired at bbd9d8d): tokens through CONAN_LOGIN_USERNAME/CONAN_PASSWORD after a 401, anonymous ping and reads 401, a reader's conan upload refused, conan remove refused (405), review-gated revisions hidden until every file was allowed and cross-tenant 404 and install failure for an identical repository. Revoked-token cases remain. Linux replay: CI run 47247898076 at bbd9d8d passed the journey on Ubuntu amd64 and arm64, plain and under the race detector.",
+      "next_action": "Add revoked-token cases."
     },
     {
       "id": "J.CONAN.LIFECYCLE",
@@ -2686,7 +2689,8 @@
       "state": "implementing",
       "candidate": "933812b075fe7974e380f21c7fa48474e2ca0f1b",
       "evidence": [
-        "evidence/2026-12-04/conan-933812b-stock-conan-local.json"
+        "evidence/2026-12-04/conan-933812b-stock-conan-local.json",
+        "evidence/2026-12-04/conan-bbd9d8d-linux-ci.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -2694,8 +2698,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock Conan 2.35.0 on macOS ARM64 with PostgreSQL 16 at 933812b (session test expectation repaired at bbd9d8d): denying a recipe file withdrew the revision and its packages so conan install failed, allowing restored it; deleting the package archive made conan install report the missing binary and restore made it install the exact files again; a newer recipe revision became latest while the earlier one stayed listed. Retention and native Linux replay remain.",
-      "next_action": "Replay denial, delete and restore with stock conan on native Linux and add retention."
+      "limits": "Stock Conan 2.35.0 on macOS ARM64 with PostgreSQL 16 at 933812b (session test expectation repaired at bbd9d8d): denying a recipe file withdrew the revision and its packages so conan install failed, allowing restored it; deleting the package archive made conan install report the missing binary and restore made it install the exact files again; a newer recipe revision became latest while the earlier one stayed listed. Retention remains. Linux replay: CI run 47247898076 at bbd9d8d passed the journey on Ubuntu amd64 and arm64, plain and under the race detector.",
+      "next_action": "Add retention."
     },
     {
       "id": "J.COMPOSER.HOSTED",

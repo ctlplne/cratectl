@@ -577,8 +577,16 @@ Lua 5.1. Native Linux replay of both formats is done.
   Go tests, the rest of the server package and the store package passed.
 
 FMT.CONAN hosted, search, authorization and lifecycle are implementing.
-Conan 1, Linux replay, restart and interrupted upload remain.
+Conan 1, restart and interrupted upload remain.
 [Conan checkpoint](evidence/2026-12-04/conan-933812b-stock-conan-local.json)
+
+Main CI run 47247898076 at `bbd9d8d` passed all ten jobs after one rerun.
+The first amd64 attempt passed the server package plain and under the race
+detector, then its Maven conformance step failed when Maven Central answered
+HTTP 429. The rerun passed. On Ubuntu amd64 and arm64 the server package,
+with the Conan 2.35.0 journey, passed plain and under the race detector.
+Native Linux replay of Conan is done.
+[Linux replay](evidence/2026-12-04/conan-bbd9d8d-linux-ci.json)
 
 `8b23438` adds hosted Ansible collection repositories (ADR 0090).
 - **Client.** Stock ansible-galaxy (ansible-core 2.22.1) published four

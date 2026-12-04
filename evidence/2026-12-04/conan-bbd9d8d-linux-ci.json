@@ -1,0 +1,32 @@
+{
+  "candidate": "bbd9d8d3cb470d6abed8a11ec7c7e67c83118571",
+  "observed_on": "2026-12-04",
+  "result": "Main CI run 47247898076 at bbd9d8d passed all ten jobs after one rerun; the real PostgreSQL and stock-client jobs on Ubuntu amd64 and arm64 ran the server package, including the Conan 2 stock-client journey, plain and with the race detector",
+  "runtime": {
+    "conan": "Conan 2.35.0 from PyPI on the runner's Python 3.14"
+  },
+  "jobs": [
+    {
+      "job": "Real PostgreSQL and stock clients (amd64), attempt 2",
+      "id": 144775313107,
+      "result": "ok internal/store and internal/server, plain and race; stock-client conformance passed",
+      "raw_log": ".private/ci-amd64-bbd9d8d.log",
+      "raw_sha256": "4ba6d26a2f34d420bf562194e6c0b91de910fd7a196024fabb2aaedd2bef3c1e"
+    },
+    {
+      "job": "Real PostgreSQL and stock clients (amd64), attempt 1",
+      "id": 144756368830,
+      "result": "ok internal/server plain and race; the later stock-client conformance step failed when Maven Central answered HTTP 429 for maven-deploy-plugin 3.1.4, an external rate limit, so the job was rerun",
+      "raw_log": ".private/ci-amd64-bbd9d8d-attempt1.log",
+      "raw_sha256": "618d3182001de4b1a7f70f7a2b75d75199603f116eee984404fa5da298a09f66"
+    },
+    {
+      "job": "Real PostgreSQL and stock clients (arm64)",
+      "id": 144756368937,
+      "result": "ok internal/store and internal/server, plain and race",
+      "raw_log": ".private/ci-arm64-bbd9d8d.log",
+      "raw_sha256": "c9596214ed3eeea8351a7de1e4fa3111a7a2061014fe108e6da9a27f2f0b76ca"
+    }
+  ],
+  "limits": "make integration runs go test without -v, so the logs show package results rather than per-test lines; the stock-client tests fail rather than skip when a client is missing. Conan 1, daemon restart and interrupted upload remain."
+}
