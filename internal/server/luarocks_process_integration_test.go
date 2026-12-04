@@ -270,11 +270,59 @@ func TestLuaRocksWithStockLuaRocksAcrossPolicyLifecycleAndTenants(t *testing.T) 
 		strings.TrimSpace(w.Body.String()) != "{}" {
 		t.Fatal("new version", w.Code, w.Body.String())
 	}
+	form := func(field, name string, data []byte) ([]byte, string) {
+		t.Helper()
+		var body bytes.Buffer
+		w := multipart.NewWriter(&body)
+		part, err := w.CreateFormFile(field, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = part.Write(data)
+		if err := w.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return body.Bytes(), w.FormDataContentType()
+	}
+	apiPath := func(method string) string { return "/luarocks/" + repo + "/api/1/" + owner + "/" + method }
 	// The same bytes are accepted again; different bytes for a published
 	// version conflict.
 	// Repacking writes new zip timestamps, so resend the published rock.
-	if out, err := upload(work, repo, owner, words10, "words-1.0-1.src.rock", "--force"); err != nil {
+	publishedRock := filepath.Join(work, "words-1.0-1.src.rock")
+	published := bytesOf(publishedRock)
+	out, err := upload(work, repo, owner, words10, "words-1.0-1.src.rock", "--force")
+	if strings.Contains(out, "Packing words") {
+		// LuaRocks without the optional source rock argument (Ubuntu's 3.8.0)
+		// packs again instead; those new bytes for a published version must
+		// conflict, and the identical rock goes through the stock calls.
+		if err == nil || !strings.Contains(out, "Use a new coordinate or idempotency key for different content") {
+			t.Fatal("a repacked re-upload replaced the published rock", err, out)
+		}
+		if err := os.WriteFile(publishedRock, published, 0600); err != nil {
+			t.Fatal(err)
+		}
+	} else if err != nil {
 		t.Fatal("identical re-upload", err, out)
+	}
+	// The identical rockspec and source rock are also accepted through the
+	// stock upload calls, whatever the client does.
+	{
+		var again struct {
+			Version struct {
+				ID int64 `json:"id"`
+			} `json:"version"`
+		}
+		body, contentType := form("rockspec_file", "words-1.0-1.rockspec", bytesOf(words10))
+		if w := call("POST", apiPath("upload"), "", body, contentType); w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &again) != nil || again.Version.ID == 0 {
+			t.Fatal("identical rockspec re-upload", w.Code, w.Body.String())
+		}
+		body, contentType = form("rock_file", "words-1.0-1.src.rock", published)
+		if w := call("POST", apiPath("upload_rock/"+strconv.FormatInt(again.Version.ID, 10)), "", body, contentType); w.Code != 200 {
+			t.Fatal("identical source rock re-upload", w.Code, w.Body.String())
+		}
+	}
+	if !held(repo, "words-1.0-1.src.rock", published) {
+		t.Fatal("re-upload changed the published rock")
 	}
 	repack := filepath.Join(private, "repack")
 	if err := os.MkdirAll(repack, 0700); err != nil || os.WriteFile(filepath.Join(repack, filepath.Base(words10)), bytesOf(words10), 0600) != nil {
@@ -294,21 +342,6 @@ func TestLuaRocksWithStockLuaRocksAcrossPolicyLifecycleAndTenants(t *testing.T) 
 	if out, err := upload(changed, repo, owner, altered, "--force", "--skip-pack"); err == nil {
 		t.Fatal("changed rockspec bytes replaced a published version", out)
 	}
-	form := func(field, name string, data []byte) ([]byte, string) {
-		t.Helper()
-		var body bytes.Buffer
-		w := multipart.NewWriter(&body)
-		part, err := w.CreateFormFile(field, name)
-		if err != nil {
-			t.Fatal(err)
-		}
-		_, _ = part.Write(data)
-		if err := w.Close(); err != nil {
-			t.Fatal(err)
-		}
-		return body.Bytes(), w.FormDataContentType()
-	}
-	apiPath := func(method string) string { return "/luarocks/" + repo + "/api/1/" + owner + "/" + method }
 	for label, spec := range map[string]string{
 		"computed version":   "package = \"evil\"\nversion = \"1.0\" .. \"-1\"\n",
 		"escaped name":       "package = \"ev\\105l\"\nversion = \"1.0-1\"\n",

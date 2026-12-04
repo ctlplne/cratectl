@@ -525,12 +525,31 @@ proof refresh test fail about one run in five, while the original resolver
 passed 40 of 40. A logically identical control also failed, and the busy
 error comes from below the resolver loop. So the repair exposes a separate
 timing-sensitive defect in concurrent proof refresh rather than causing it.
-Both commits are reverted. That defect is next, then the time limit.
+Both commits are reverted.
 [Reverted saturation repair](evidence/2026-12-04/proxy-saturation-bound-reverted-local.json)
 
-Linux CI at `fd5934a` passed Pub with stock Dart on arm64. LuaRocks failed
-there: Ubuntu's LuaRocks 3.8.0 with Lua 5.1 needs a JSON library to upload.
-The bootstrap now installs Ubuntu's `lua-cjson` and checks it loads.
+`839160b` repairs that defect. Go module and OCI proxy reads refuse busy
+while a path is being fetched. A reader that saw a cache entry ready could
+therefore lose a race with a sibling's refresh and return 503 to its client.
+It now waits on the sibling's lease and retries. A new test holds the reader
+between the two steps with a table lock; it failed every time before the
+repair and passes after it. The proof refresh test passed 20 of 20.
+[Readback repair](evidence/2026-12-04/proxy-readback-sibling-refresh-839160b-local.json)
+
+`6cb2ecb` then bounds the saturation refusal by two seconds as well as the 40
+polls. The race-detector group, including the saturation test, and the
+server package passed apart from the three Linux-only Go tests.
+[Saturation bound](evidence/2026-12-04/proxy-saturation-bound-6cb2ecb-local.json)
+
+Linux CI at `fd5934a` passed Pub with stock Dart on amd64 and arm64, along
+with Git LFS, RubyGems with Bundler, OpenTofu, Swift and the store package.
+LuaRocks failed there. Ubuntu's LuaRocks 3.8.0 with Lua 5.1 needs a JSON
+library, so the bootstrap now installs `lua-cjson` (`1f2b951`). With it,
+LuaRocks uploaded, installed and searched on Linux but failed the identical
+re-upload step. LuaRocks 3.8.0 ignores the source rock argument and packs a
+new rock, which the server correctly refused. The test now accepts that
+refusal from such clients and checks identical re-upload through the stock
+upload calls on every client.
 
 Main CI run 47158836145 at `309b9cf` passed all ten jobs. This includes the
 real PostgreSQL and stock-client jobs on Linux amd64 (job 144474225495) and

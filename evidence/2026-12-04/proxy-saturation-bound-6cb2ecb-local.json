@@ -1,0 +1,57 @@
+{
+  "candidate": "6cb2ecb857c5969e6ca777916f6d3e451506baab",
+  "observed_on": "2026-12-04",
+  "host": "Darwin arm64 (macOS 27.2), host load average 23 to 40 from processes outside the workspace",
+  "result": "tenant fetch saturation on another path is refused within two seconds even when acquisition transactions are slow",
+  "defect": "The refusal was bounded only by 40 polls of a 50 ms sleep plus an acquisition transaction each; under host load it took 8.94 s (fd5934a full server run) and 6.27 s (839160b race run) instead of the tested 6 s.",
+  "repair": "A wall-clock budget ends tenant-saturation polling two seconds after saturation first appears, alongside the original 40 polls it still shares with fill-slot waits. Contenders on a live lease keep their one-lease-period wait.",
+  "history": "The first attempt (d622324, f5ef332) was reverted because it exposed the readback race repaired in 839160b (evidence/2026-12-04/proxy-saturation-bound-reverted-local.json, evidence/2026-12-04/proxy-readback-sibling-refresh-839160b-local.json).",
+  "passes": [
+    {
+      "gate": "saturation, same-path and readback tests -count=5",
+      "result": "pass: 15 of 15",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-knlu4fpl/integration.log",
+      "raw_sha256": "e49530d3a4b55ff76d3e22c829affede6fa4163a3afb0932381305c121be1ef5"
+    },
+    {
+      "gate": "concurrent expired Go proof refresh test -count=20",
+      "result": "pass: 20 of 20",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-q5m12v2e/integration.log",
+      "raw_sha256": "b646e6615e0a6767e0d43d1ebc4657d464536c1c07da9d848fc5990c2b10874b",
+      "note": "this stage's test binary may have compiled an uncommitted edit to the LuaRocks process test that it does not run; the candidate binaries and every executed test were the candidate's"
+    },
+    {
+      "gate": "44 wait-related tests with the race detector",
+      "result": "pass: 44 of 44, including the saturation test",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-i28_o3kj/integration.log",
+      "raw_sha256": "1dbe6bd2d0d1450405c39b7d0b8d270a4c8fcfd26cdde1284435755bddb09643"
+    },
+    {
+      "gate": "full internal/server integration package",
+      "result": "286 passes; only the three Linux-only Go tests failed; 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-01vvjs1w/integration.log",
+      "raw_sha256": "5fb13bc853e0caae731af299c929ce58886891d07275f8862a770b319b3d28c7"
+    },
+    {
+      "gate": "make lint and make test",
+      "result": "pass",
+      "raw_log": ".private/cratectl-saturation-cap2-lint-test.log",
+      "raw_sha256": "8f9a9ad0e7f97aeaa7053f8d865268de4f7e56be0c97b5be132f9e6e2e9a8b26"
+    }
+  ],
+  "failures": [],
+  "mutations": [
+    {
+      "change": "the wall-clock check removed from the poll budget",
+      "result": "killed: TestPollBudgetEndsOnAttemptsOrElapsedTime failed",
+      "raw_log": ".private/cratectl-saturation-cap2-mutation.log",
+      "raw_sha256": "a6f88c92af2d82839e58ebb8acdf9f0c7859c3304817ffe228375a0aa0d65346"
+    }
+  ],
+  "mutation_scope": "The mutation ran the unit test against a development build of the candidate source; host load cannot be reproduced deterministically in the integration test.",
+  "ci_selection": "The unit test runs in make test; the integration tests in make integration and integration-race.",
+  "limits": [
+    "macOS only; Linux replay remains.",
+    "The integration test bounds refusal at 6 s and cannot force slow transactions; the two-second budget itself is proven by the unit test."
+  ]
+}

@@ -1,0 +1,89 @@
+{
+  "candidate": "839160b50c011525b817507db3ed30831df93a8e",
+  "observed_on": "2026-12-04",
+  "host": "Darwin arm64 (macOS 27.2), host load average 25 to 40 from processes outside the workspace",
+  "result": "a proxy reader that observed a ready Go or OCI cache entry joins a sibling refresh that starts before its readback, instead of returning 'retrieval already running'",
+  "defect": "The shared cache readback (internal/store/oci_proxy.go ociCacheInTx, used by Go module and OCI proxy reads) refuses busy while a path is fetching. resolveProxy returned that error to the client when a sibling took a refresh lease between the reader's ready observation and its readback transaction. Concurrent expired Go proof refreshes hit it intermittently (evidence/2026-12-04/proxy-saturation-bound-reverted-local.json); with every store busy return tagged, the failing run named oci_proxy.go.",
+  "repair": "Each readback in resolveProxy's ready and stale branches treats a busy error, other than tenant fetch saturation, as a live sibling lease: it clears the partial result, waits on the lease within the existing one-lease-period budget and retries the loop.",
+  "runtime": {
+    "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; nonsuperuser, nonowner, NOBYPASSRLS runtime role",
+    "tests": [
+      "TestProxyReadbackJoinsRefreshStartedAfterReadyObservation",
+      "TestGoModuleChecksumProofPolicyRefreshesExpiredHitWithoutServingExpiredStale"
+    ]
+  },
+  "observed": [
+    "The new test holds the reader between observation and readback with an owner ACCESS EXCLUSIVE lock on cratectl.artifacts, takes a live sibling lease, releases the lock, checks the reader is still waiting after 700 ms, then abandons the sibling lease; the reader fills the same bytes itself.",
+    "Before the repair the reader failed with 'retrieval already running' on every run."
+  ],
+  "passes": [
+    {
+      "gate": "new readback test -count=5 at the candidate",
+      "result": "pass: 5 of 5",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-xho952ot/integration.log",
+      "raw_sha256": "ff6be144eef8299a3fbc4a872f35483b4efeb0adf45ea941eeb97ca7c29895d2"
+    },
+    {
+      "gate": "concurrent expired Go proof refresh test -count=20 at the candidate",
+      "result": "pass: 20 of 20",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-hbf2s5sa/integration.log",
+      "raw_sha256": "f6a01fb3fc9d1fee618ba29f246d102582a9b104903b361d9821818a9057a915"
+    },
+    {
+      "gate": "full internal/server integration package at the candidate",
+      "result": "285 passes; only the three Linux-only Go tests failed; 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-phn_t4g7/integration.log",
+      "raw_sha256": "d680ad968797d2c256d028841910d957507b98655f4b9cb05479388c2c236e2e"
+    },
+    {
+      "gate": "make lint and make test",
+      "result": "pass",
+      "raw_log": ".private/cratectl-readback-join-lint-test.log",
+      "raw_sha256": "5b2229b892a68f52591ead154cd02963398b15fda70a8dce5e91936f465bcb17"
+    }
+  ],
+  "failures": [
+    {
+      "gate": "44 wait-related tests with the race detector at the candidate",
+      "result": "43 passes; TestProxyContenderJoinsSlowLiveLeaseButSaturationRefusesQuickly refused saturation after 6.27 s, the separately recorded saturation latency defect, which this candidate does not change",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-uoyxxluw/integration.log",
+      "raw_sha256": "fb61b99bfe5a773ea7003cfb61801ac11f17ccb63de23c9fe86186a96bd5fe0b"
+    },
+    {
+      "gate": "first version of the new test, -count=5",
+      "result": "failed 5 of 5 after the reader had joined: the simulated sibling completion advanced the generation without a validated bundle, a test defect; the sibling now abandons its lease so the reader refills for real",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-kc5yn5oh/integration.log",
+      "raw_sha256": "d1e68da802ce0c0c1eceef559468dbe278016afa71d78f9119ffb0fa6b87bd00",
+      "failed_run_retained": true
+    }
+  ],
+  "reproduction": [
+    {
+      "gate": "new test against the unrepaired resolver, -count=3",
+      "result": "failed 3 of 3: reader failed instead of joining the sibling refresh",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-tqvqtvnt/integration.log",
+      "raw_sha256": "c23e2597406f84670b34b9b1a7ed8c9381ea13d33844edcc5c6620ebd7fd6d37"
+    },
+    {
+      "gate": "proof refresh test -count=20 with every store busy return tagged",
+      "result": "1 of 20 failed, naming oci_proxy.go",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-dvre50ng/integration.log",
+      "raw_sha256": "597cb1a4f1538b7a6bfa9f731677687025d624166c2dd9754ec550693b25bdf4"
+    }
+  ],
+  "mutations": [
+    {
+      "gate": "sibling join disabled",
+      "result": "killed: both runs failed with retrieval already running",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-0u5tuvr1/integration.log",
+      "raw_sha256": "9a04bfc6ff3d1f7b0250957e9e44a8067bae6aa1d8ecc3794d739f4d0a8bf21c"
+    }
+  ],
+  "mutation_scope": "Mutation ran against a development build of the candidate source.",
+  "ci_selection": "Runs in make integration and integration-race (ci.yml).",
+  "limits": [
+    "macOS only; Linux replay remains.",
+    "The deterministic test covers the Go module readback; OCI readback shares the repaired path but has no dedicated test.",
+    "The tenant saturation latency defect is repaired separately."
+  ]
+}
