@@ -952,6 +952,23 @@ layered. The full local store package passed; the server package had only
 the three Linux-only Go failures. Linux and luarocks.org replays are pending.
 [LuaRocks proxy checkpoint](evidence/2026-12-05/luarocks-proxy-f3b86a2-stock-luarocks-local.json)
 
+`3371003` adds Git LFS proxies (FMT.GIT-LFS.PROXY implementing; ADR 0107).
+The batch API answers cached objects through the shared read path and grants
+downloads for the rest; redeeming a grant asks the remote's batch API for the
+object and follows its transfer action only inside the upstream URL or an
+approved download source, with that authority's credential or the action's
+own Authorization. Bytes are cached only when they hash to the object ID at
+the requested size, and cached objects are never fetched again. Stock git
+2.54.0 and git-lfs 3.8.1 cloned through the proxy with the remote's exact
+objects. Forged and short bytes were never cached, actions outside approved
+authorities, with a reserved header or an unpermitted signed query were never
+followed, cached objects cloned with the remote down, and missing objects,
+denial, deletion, review, uploads and another tenant failed closed. Ten
+mutations failed the tests; two survivors are layered. The full local store
+package passed; the server package had only the three Linux-only Go
+failures; the console suite passed 185 assertions. Linux replay is pending.
+[Git LFS proxy checkpoint](evidence/2026-12-05/git-lfs-proxy-3371003-stock-git-lfs-local.json)
+
 Main CI run 47158836145 at `309b9cf` passed all ten jobs. This includes the
 real PostgreSQL and stock-client jobs on Linux amd64 (job 144474225495) and
 arm64 (job 144474225759), and source and unit on macOS ARM64. It is the first

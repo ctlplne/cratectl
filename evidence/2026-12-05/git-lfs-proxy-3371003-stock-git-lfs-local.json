@@ -1,0 +1,98 @@
+{
+ "candidate": "33710031ec6b5684a48a761cf6f03c9feccfe41a",
+ "observed_on": "2026-12-05",
+ "host": "Darwin arm64",
+ "result": "stock git and git-lfs clone through a Git LFS proxy of a remote LFS server with the remote's exact objects; bytes that do not hash to the object ID are never cached; transfer actions outside approved authorities, with reserved headers or with an unpermitted signed query are never followed; cached objects never change and are served with the remote down; missing objects, denial, deletion, review, uploads, misused grants and another tenant fail closed",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; nonsuperuser, nonowner, NOBYPASSRLS runtime role",
+  "server": "in-process cratectl server on a project-owned loopback listener; the remote is a hosted cratectl Git LFS repository's batch API behind an origin path that requires the configured upstream credential and can go offline; its download actions are cratectl grants on an approved download source, and overrides send chosen objects to a storage path that requires a signed query and its own Authorization header",
+  "clients": {
+   "git": "git version 2.54.0 (Apple Git-157)",
+   "git-lfs": "git-lfs/3.8.1 (GitHub; darwin arm64; go 1.27.3)"
+  },
+  "test": "TestGitLFSProxyWithStockGitLFSVerifiesObjectsAcrossPolicyAndOutage"
+ },
+ "observed": [
+  "A Git LFS group and a signed-query download source on a format other than OCI or Git LFS were refused.",
+  "A writer pushed model.bin (300 KiB) and texture.bin (70 KiB) on main and later.bin on a later branch to the remote with stock git. A reader cloned through the proxy with lfs.url overridden; both files had the remote's exact bytes, git lfs fsck passed, and the proxy cached exactly those two objects.",
+  "A cached object requested with another size answered a per-object 422.",
+  "An object the remote does not hold answered 404 on download and then a per-object 404 from the negative cache without asking the remote again.",
+  "Through an action on the storage path (signed query and RemoteAuth header): forged bytes of the right length and then one byte short both answered 502 and nothing was cached; once the storage served the real bytes after the two-second retry window, they were cached and served. When the storage later served forged bytes again, the cached object was served without another storage read.",
+  "An action outside the upstream URL and download sources, an action setting a Cookie header and a signed query on a download source that does not allow one each answered 502 without reaching the target, and nothing was cached.",
+  "With the remote offline, a fresh clone of cached objects succeeded; checking out the later branch failed because later.bin was not cached. With the remote back, later.bin checked out with its exact bytes and was cached.",
+  "A proxy download grant redeemed with PUT, or as an upload, answered 404. An upload batch answered 405 and git lfs push through the proxy failed.",
+  "Denying a cached object withdrew an issued action (403), answered a per-object 403 and failed a clone; deleting another answered 410 without asking the remote, and restore brought it back to a clone.",
+  "A review proxy filled objects but refused them (clone failed, per-object 403) until they were allowed, then served them.",
+  "Another tenant's repository of the same name answered 404 for this tenant's cached object. The remote's credential never went to any other path, and the remote never saw a request without it."
+ ],
+ "passes": [
+  {
+   "gate": "Git LFS tests (hosted and proxy), -count=2",
+   "result": "pass: 4 test runs, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-xkbi3fkf/integration.log",
+   "raw_sha256": "18dc8bf06abab04594a3df771ce0ef6f2728fff78917454172358502f042cf75"
+  },
+  {
+   "gate": "Git LFS tests with the Go race detector",
+   "result": "pass: 2 tests",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-fdhh9nu7/integration.log",
+   "raw_sha256": "1e43745ee86744217dd1d31460934ab71b6835d9658d275030bb6a13fc3b76af"
+  },
+  {
+   "gate": "full internal/store integration package",
+   "result": "pass: 282 top-level passes, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-lsbx0x46/integration.log",
+   "raw_sha256": "7fb9fcea6fcc16757da62492de88bc351b5dda17a209ffc2b6ee00ed29c593a7"
+  },
+  {
+   "gate": "full internal/server integration package",
+   "result": "305 top-level passes; the three Go module tests that require native Linux failed; 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-qbekr7w_/integration.log",
+   "raw_sha256": "ceb5cf7e8f7e73f96278c2321756321d13dee110aeafa7e3e02d2521b4da8098"
+  },
+  {
+   "gate": "make build, make test, make lint, make console-check, architecture check; upstream batch POST and transfer-action unit tests",
+   "result": "pass",
+   "scope": "candidate tree"
+  },
+  {
+   "gate": "full console suite",
+   "result": "pass: 185 assertions; Git LFS offers hosted and proxy modes with object-ID verification guidance, creates a read-only proxy with its approved upstream, and its client configuration offers no push",
+   "evidence": "evidence/2026-12-04/console-52ad00fc03.json"
+  }
+ ],
+ "failures": [],
+ "mutations": {
+  "raw_log": ".private/gitlfsproxy-mutations.txt",
+  "raw_sha256": "9044f3c4bc3b5325fe950afa19330e4f2621772bab63bce31e39082d479ca887",
+  "killed": [
+   "cached object fetched again",
+   "fill stages bytes without the object ID (alone, and with the completing transaction's path check removed)",
+   "negative cache ignored by the batch",
+   "actions followed outside the approved authorities (destination and action checks both removed)",
+   "reserved action headers sent",
+   "upload batch accepted on a proxy",
+   "proxy batch answered as hosted",
+   "cached objects granted without policy",
+   "remote outage recorded as a missing object",
+   "action headers dropped"
+  ],
+  "survived": [
+   {
+    "change": "transfer-action GET ignores the signed-query permission",
+    "reason": "layered: the proxy's destination selection refuses the action first; the upstream unit test fails with this change"
+   },
+   {
+    "change": "grant redemption skips the size check",
+    "reason": "layered: the batch checks a cached object's size, and a fill stages exactly the requested size"
+   }
+  ]
+ },
+ "limits": [
+  "macOS ARM64 per-test evidence against a cratectl hosted remote; Linux replay and a replay against a public Git host's LFS server and storage are pending.",
+  "Integrity does not depend on the remote: only bytes that hash to the requested object ID are cached or served.",
+  "File locking, SSH transfer, other transfer adapters, Git LFS groups, replication and a daemon restart are not covered.",
+  "The console evidence build records vcs.modified because an unrelated untracked evidence file was present; the tracked tree equals 3371003.",
+  "The three server failures are the Go module tests that require native Linux; they pass in Linux CI."
+ ]
+}

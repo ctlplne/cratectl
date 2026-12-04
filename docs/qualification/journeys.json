@@ -4492,15 +4492,20 @@
     {
       "id": "J.GIT-LFS.PROXY",
       "capability": "FMT.GIT-LFS.PROXY",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "33710031ec6b5684a48a761cf6f03c9feccfe41a",
+      "evidence": [
+        "evidence/2026-12-05/git-lfs-proxy-3371003-stock-git-lfs-local.json",
+        "evidence/2026-12-04/console-52ad00fc03.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock git 2.54.0 and git-lfs 3.8.1 on macOS ARM64 with PostgreSQL 16 at 3371003, against a cratectl hosted remote: read-only proxies; uncached objects filled on download through the remote's batch API and a transfer action only inside the upstream URL or an approved download source, with signed queries only where allowed and reserved headers refused; bytes cached only when they hash to the object ID at the requested size; cached objects never refetched and served with the remote down; missing objects cached as negatives; denial, deletion and review apply; uploads (405), misused grants and another tenant fail closed; the remote's credential never left its URL. Console proxy creation with verification guidance passed (185 assertions). Ten mutations were killed; two survivors are layered. Linux replay, a public Git host replay, locking, groups, replication and a daemon restart remain.",
+      "next_action": "Replay on Linux and against a public Git host's LFS server, then add Git LFS groups."
     },
     {
       "id": "J.GIT-LFS.GROUP",
