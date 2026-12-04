@@ -3610,6 +3610,7 @@
       "candidate": "3ea1c6963e86e7f353bf21505aeee096567d13a2",
       "evidence": [
         "evidence/2026-12-04/terraform-group-3ea1c69-stock-opentofu-local.json",
+        "evidence/2026-12-04/terraform-group-3ea1c69-linux-ci.json",
         "evidence/2026-12-04/console-65a928d506.json"
       ],
       "required": [
@@ -3618,8 +3619,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock OpenTofu 1.12.6 on macOS ARM64 with PostgreSQL 16 at 3ea1c69: ordered groups of hosted members where each module, and each provider type, is owned by its explicit namespace owner or the first member holding any file of it; module versions, search, download descriptions, grants and provider version lists and signed download descriptions come only from the owner, in the owner's provider namespace; tofu init and apply of a nested module graph and a signed provider through two member orders; a denied owner version withdraws the module or provider instead of falling through, including grants issued before the denial; group review; a restricted member is not widened; another tenant and publication (405) fail closed; nested groups and other formats are refused. Console group creation with ownership guidance passed (182 assertions). Nine mutations were killed; two survivors are equivalent or layered. HashiCorp Terraform, Linux replay, proxies, proxy members, replication and a daemon restart remain.",
-      "next_action": "Replay on Linux CI, add HashiCorp Terraform client evidence, then Terraform proxies and proxy group members."
+      "limits": "Stock OpenTofu 1.12.6 on macOS ARM64, and OpenTofu 1.13.9 on Linux amd64 and arm64 in CI (package-level results), with PostgreSQL 16 at 3ea1c69: ordered groups of hosted members where each module, and each provider type, is owned by its explicit namespace owner or the first member holding any file of it; module versions, search, download descriptions, grants and provider version lists and signed download descriptions come only from the owner, in the owner's provider namespace; tofu init and apply of a nested module graph and a signed provider through two member orders; a denied owner version withdraws the module or provider instead of falling through, including grants issued before the denial; group review; a restricted member is not widened; another tenant and publication (405) fail closed; nested groups and other formats are refused. Console group creation with ownership guidance passed (182 assertions). Nine mutations were killed; two survivors are equivalent or layered. HashiCorp Terraform, proxies, proxy members, replication and a daemon restart remain.",
+      "next_action": "Add HashiCorp Terraform client evidence, then Terraform proxies and proxy group members."
     },
     {
       "id": "J.TERRAFORM.REPLICATION",

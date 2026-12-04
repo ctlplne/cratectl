@@ -840,7 +840,9 @@ the module or provider, including grants issued before the denial. Review, a
 restricted member, another tenant and publication (405) failed closed. Nine
 mutations failed the tests; two survivors are equivalent or layered. The
 full local store package passed; the server package had only the three
-Linux-only Go failures. HashiCorp Terraform and Linux replay are pending.
+Linux-only Go failures. Linux CI run 47352179327 passed the store and
+server packages on amd64 and arm64 with OpenTofu 1.13.9. HashiCorp
+Terraform is pending.
 [Terraform group checkpoint](evidence/2026-12-04/terraform-group-3ea1c69-stock-opentofu-local.json)
 
 Main CI run 47158836145 at `309b9cf` passed all ten jobs. This includes the

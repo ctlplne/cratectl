@@ -1,0 +1,25 @@
+{
+ "candidate": "3ea1c6963e86e7f353bf21505aeee096567d13a2",
+ "observed_on": "2026-12-04",
+ "result": "Main CI run 47352179327 at 3ea1c69 (attempt 1) succeeded, and so did every other workflow at that commit: the real PostgreSQL and stock-client jobs on Ubuntu amd64 and arm64 passed the store and server packages plain and with the race detector, including the Terraform module, provider and group stock-client journeys, and the stock-client conformance step passed.",
+ "runtime": {
+  "tofu": "OpenTofu 1.13.9, checksum-pinned by scripts/ci/bootstrap_iac_clients.py; the test prefers tofu over terraform on PATH"
+ },
+ "jobs": [
+  {
+   "job": "Real PostgreSQL and stock clients (amd64)",
+   "id": 145130756527,
+   "result": "ok internal/store and internal/server, plain and race; job passed",
+   "raw_log": ".private/ci-amd64-3ea1c69.log",
+   "raw_sha256": "ca8e5f1ef378c5e09406b14a988b261ca4c97534b5a603fffa43e7feba5450fb"
+  },
+  {
+   "job": "Real PostgreSQL and stock clients (arm64)",
+   "id": 145130756500,
+   "result": "ok internal/store and internal/server, plain and race; job passed",
+   "raw_log": ".private/ci-arm64-3ea1c69.log",
+   "raw_sha256": "365ef38b9aaac2c2e656f4262a2ccd8d89338f7ae2926aab5a4b2752b236722f"
+  }
+ ],
+ "limits": "make integration runs go test without -v, so the logs show package results rather than per-test lines; the stock-client tests fail rather than skip when a client is missing. HashiCorp Terraform 1.17.2 is installed but the group test runs OpenTofu. This is not a whole-campaign acceptance. Proxies, proxy members, replication and a daemon restart remain."
+}
