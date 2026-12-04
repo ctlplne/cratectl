@@ -1,0 +1,104 @@
+{
+ "candidate": "f3b86a26049ffa54698147f9c7ef65befceb6c2c",
+ "observed_on": "2026-12-05",
+ "host": "Darwin arm64",
+ "result": "stock luarocks installs, searches and runs a dependency graph through a LuaRocks proxy with the remote's exact bytes; the remote Lua manifest is read without running it; rockspecs naming another rock, invalid source rocks and source rocks carrying another rockspec are never listed until the remote serves verifying bytes; cached files never change; denial, deletion and review withdraw versions; cached versions install with the remote down",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; nonsuperuser, nonowner, NOBYPASSRLS runtime role",
+  "server": "in-process cratectl server on a project-owned loopback listener; the remote is a hosted cratectl LuaRocks repository behind an origin path that strips cache headers, requires the configured upstream credential and can answer other bytes or go offline",
+  "clients": {
+   "luarocks": "LuaRocks 3.13.0 with Lua 5.5 (Homebrew), curl as downloader"
+  },
+  "test": "TestLuaRocksProxyWithStockLuaRocksVerifiesRocksAcrossPolicyAndOutage"
+ },
+ "observed": [
+  "A LuaRocks proxy was refused as a group member.",
+  "The remote held words 1.0-1 and 1.1-1 and greeter 1.0-1 (depends on words), uploaded with stock luarocks. The proxy manifest listed them; stock install of greeter ran with words 1.1-1 (Hello, registry!!); search listed both words versions; cached and directly read files had the remote's exact bytes.",
+  "With the remote's manifest offering words 1.2-1 to 1.4-1: 1.2-1's rockspec naming another rock, 1.3-1's source rock that is not a zip and 1.4-1's source rock carrying a different rockspec each failed to read, were withdrawn from the manifest and stayed unlisted after the retry window; none of those source rocks was cached. A rockspec the remote served but its manifest did not offer answered 404.",
+  "Once the remote served the real words 1.3-1, a direct read refilled its source rock against the rockspec the proxy already held, the manifest listed it and install ran with it (Hello, registry!!!).",
+  "A remote serving other bytes for cached words 1.0-1 files could not replace them, with or without Cache-Control: no-cache.",
+  "Denying cached words 1.3-1's source rock withdrew the version (403 on read; install fell back to 1.1-1); deleting its rockspec withdrew it until restore.",
+  "A review proxy listed nothing unassessed, answered 403 for unassessed rockspecs and source rocks (a source rock still filled behind its unreviewed rockspec), and installed after approval.",
+  "With the remote offering a never-read words 0.9-1 and then going offline, the stale catalog listed only cached versions (words 1.0-1, 1.1-1 and 1.3-1, greeter 1.0-1), install ran from them, and 0.9-1 and the unverified 1.4-1 source rock were not served.",
+  "The upload API answered 405 and stock upload to the proxy failed; another tenant read nothing; the remote never saw a request without the configured credential."
+ ],
+ "passes": [
+  {
+   "gate": "LuaRocks tests (hosted, group and proxy), -count=2",
+   "result": "pass: 12 test runs, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-ndh4fsst/integration.log",
+   "raw_sha256": "3178a4d51b2dae7b24b9ef39f3f7a7a515e23517c2a0abbc2d9cbaeb83e23ec6"
+  },
+  {
+   "gate": "LuaRocks tests with the Go race detector",
+   "result": "pass: 6 tests",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-sbtvcotx/integration.log",
+   "raw_sha256": "9f0d288259ddfd45f01066f90d00f8bed5d37d34cbb16550ddbc0adbd6b4784d"
+  },
+  {
+   "gate": "full internal/store integration package",
+   "result": "pass: 282 top-level passes, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-3tcv5ogj/integration.log",
+   "raw_sha256": "40c9634ad6e552bb68518d3704bb16c88b27f9af516995e0032f2e77fe410b0a"
+  },
+  {
+   "gate": "full internal/server integration package",
+   "result": "304 top-level passes; the three Go module tests that require native Linux failed; 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-epqn8hrw/integration.log",
+   "raw_sha256": "d06e979153999229015e3d7a1c3dcf77643db8090d139851952e04f450ef2fdc"
+  },
+  {
+   "gate": "make build, make test, make lint, make console-check, architecture check; manifest parser, catalog and binding unit tests",
+   "result": "pass",
+   "scope": "candidate tree"
+  },
+  {
+   "gate": "full console suite",
+   "result": "pass: 184 assertions; LuaRocks offers hosted, proxy and group modes with ownership and verification guidance, creates a read-only proxy with its approved upstream, and its client configuration omits upload",
+   "evidence": "evidence/2026-12-04/console-fd07fc98c1.json"
+  }
+ ],
+ "failures": [],
+ "mutations": {
+  "raw_log": ".private/luarocksproxy-mutations.txt",
+  "raw_sha256": "b6f51f717031c41884a2cb6d95b41f3bc98654549f3bf7a614380fc55e5c0cca",
+  "killed": [
+   "rockspec identity unchecked",
+   "source rock uninspected",
+   "cached file refetched",
+   "stale catalog lists uncached versions (killed after adding an unread offered version)",
+   "review lists uncached versions",
+   "listing ignores failed fills",
+   "listing ignores the source rock's state",
+   "listing ignores the rockspec's state",
+   "reads ignore the catalog (killed after adding an unoffered file)",
+   "denied read answers 404",
+   "source rock read without rockspec prefill",
+   "rockspec prefill denial fatal",
+   "unverified failures not persistent",
+   "proxy manifest read as hosted",
+   "proxy files resolved by the generic path"
+  ],
+  "survived": [
+   {
+    "change": "completing transaction does not bind the source rock to the cached rockspec digest",
+    "reason": "layered: the fill inspects the source rock against the cached rockspec bytes"
+   },
+   {
+    "change": "completing transaction does not refuse a different digest for a cached file",
+    "reason": "layered: a fill returns a cached file without asking the remote"
+   },
+   {
+    "change": "reads skip the policy withdrawal check",
+    "reason": "layered: shared resolution enforces denial and deletion"
+   }
+  ]
+ },
+ "limits": [
+  "macOS ARM64 per-test evidence against a cratectl hosted remote; Linux replay and a luarocks.org replay (its manifests/USER layout and redirects) are pending.",
+  "LuaRocks servers publish no checksums, so integrity is trust on the first verified fill; review is the control for unapproved rocks.",
+  "Binary rocks, signature files, proxy group members, replication and a daemon restart are not covered.",
+  "The console evidence records parent 88f3a1f with a dirty source equal to the f3b86a2 tree.",
+  "The three server failures are the Go module tests that require native Linux; they pass in Linux CI."
+ ]
+}

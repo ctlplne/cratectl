@@ -5127,15 +5127,20 @@
     {
       "id": "J.LUAROCKS.PROXY",
       "capability": "FMT.LUAROCKS.PROXY",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "f3b86a26049ffa54698147f9c7ef65befceb6c2c",
+      "evidence": [
+        "evidence/2026-12-05/luarocks-proxy-f3b86a2-stock-luarocks-local.json",
+        "evidence/2026-12-04/console-fd07fc98c1.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock LuaRocks 3.13.0 with Lua 5.5 on macOS ARM64 with PostgreSQL 16 at f3b86a2, against a cratectl hosted remote: read-only proxies; the remote Lua manifest read with a literal-only parser that never runs it; rockspecs filled only when they declare the rock their file names; source rocks filled only when they carry exactly the cached rockspec; cached files never refetched or replaced; failed and unverified fills withdraw versions until a later fill verifies; denial, deletion and review withdraw versions; install from cache with the remote down while unread versions stay unlisted; uploads (405) and another tenant fail closed; a proxy is refused as a group member. Integrity is trust on the first verified fill, since LuaRocks servers publish no checksums. Console proxy creation with verification guidance passed (184 assertions). Fifteen mutations were killed; three survivors are layered. Linux replay, a luarocks.org replay, binary rocks, signature files, proxy group members, replication and a daemon restart remain.",
+      "next_action": "Replay on Linux and against luarocks.org's manifest layout, then add binary rocks."
     },
     {
       "id": "J.LUAROCKS.GROUP",

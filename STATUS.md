@@ -933,6 +933,23 @@ store package passed; the server package had only the three Linux-only Go
 failures. Linux replay is pending.
 [LuaRocks group checkpoint](evidence/2026-12-05/luarocks-group-6e95cf0-stock-luarocks-local.json)
 
+`f3b86a2` adds LuaRocks proxies (FMT.LUAROCKS.PROXY implementing; ADR 0106).
+The remote's Lua manifest is read with a literal-only parser that never runs
+it. A rockspec is filled only when it declares the rock its file names, and a
+source rock only when it carries exactly the cached rockspec of its version;
+cached files are never fetched again. LuaRocks servers publish no checksums,
+so integrity is trust on the first verified fill and review is the control.
+Stock LuaRocks 3.13.0 installed, searched and ran a two-rock graph through
+the proxy with the remote's exact bytes. A rockspec naming another rock, a
+source rock that is not a zip and one carrying another rockspec stayed
+unlisted until the remote served verifying bytes; moved remote bytes could
+not replace cached files. Denial, deletion and review withdrew versions, and
+cached versions installed with the remote down while an unread version
+stayed unlisted. Fifteen mutations failed the tests; three survivors are
+layered. The full local store package passed; the server package had only
+the three Linux-only Go failures. Linux and luarocks.org replays are pending.
+[LuaRocks proxy checkpoint](evidence/2026-12-05/luarocks-proxy-f3b86a2-stock-luarocks-local.json)
+
 Main CI run 47158836145 at `309b9cf` passed all ten jobs. This includes the
 real PostgreSQL and stock-client jobs on Linux amd64 (job 144474225495) and
 arm64 (job 144474225759), and source and unit on macOS ARM64. It is the first
