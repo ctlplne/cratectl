@@ -1,0 +1,166 @@
+{
+  "candidate": "8d677c8ebe05ed76140da545a4bf359a977e78af",
+  "observed_on": "2026-12-04",
+  "host": "Darwin arm64 (macOS 27.2)",
+  "result": "stock huggingface_hub 2.5.0 searches hosted cratectl Hugging Face repositories with hf models ls, hf datasets ls and list_models: case-insensitive ID search, author, limit, newest-first sort and Link paging, listing only repositories whose main the reader can consume, with unsupported Hub filters refused and tenants isolated",
+  "runtime": {
+    "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; nonsuperuser, nonowner, NOBYPASSRLS runtime role",
+    "server": "in-process cratectl server on a project-owned loopback listener (HTTP loopback development profile)",
+    "clients": {
+      "huggingface_hub": "huggingface_hub 2.5.0 with hf_xet 1.8.0 installed on Python 3.14.6 (project-owned virtual environment); HF_HUB_DISABLE_XET=1"
+    },
+    "client_isolation": "each client run has a private HF_HOME with HF_ENDPOINT naming only the repository under test and HF_TOKEN set to the role's tenant token; library scripts run with python -I",
+    "tests": [
+      "TestHuggingFaceWithStockClientAcrossRevisionsPolicyAndTenants"
+    ]
+  },
+  "observed": [
+    "With models demo/tiny, labs/tiny-chat and labs/encoder and dataset demo/corpus, a reader's hf models ls --search TINY listed demo/tiny and labs/tiny-chat; --author labs listed labs/encoder and labs/tiny-chat; --search tiny --limit 1 listed demo/tiny; hf datasets ls --search o listed only demo/corpus.",
+    "hf models ls --filter text-classification failed: the unsupported filter returned 400 rather than being ignored.",
+    "list_models(search='tiny') returned each repository with its current main commit; the library's paginate with limit=1 followed Link headers across three pages in ID order; list_models(sort='last_modified', limit=2) returned the newest repositories first.",
+    "After denying demo/tiny's second revision, its listing named the first commit.",
+    "A repository requiring review listed nothing to a reader until its commit and objects were allowed, then listed demo/tiny.",
+    "Another tenant's equal repository listed nothing."
+  ],
+  "passes": [
+    {
+      "gate": "TestHuggingFaceWith and TestAnsibleGalaxyWith, -count=2, clean candidate binaries at 8d677c8",
+      "result": "pass: 4 test runs, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-s2f8zz89/integration.log",
+      "raw_sha256": "7391171b9f5a44f6fc5640dc4687070638893b7be9a7b975a82aa892e2ab9a3b"
+    },
+    {
+      "gate": "TestHuggingFaceWith with the Go race detector at 8d677c8",
+      "result": "pass: 1 test",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-t3n3_8n4/integration.log",
+      "raw_sha256": "d17f7ecefa0fb2106ea66a2acdd96f0cd97e1b7ac66e4f2644235e17e648fb1c"
+    },
+    {
+      "gate": "full internal/store integration package at 8d677c8",
+      "result": "269 top-level passes, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-1c2pg_y0/integration.log",
+      "raw_sha256": "e8937955570a0447d4df63426d4f84796e0c70a691d7b9ee0b96b6a5971ec9b7"
+    },
+    {
+      "gate": "full internal/server integration package at 8d677c8",
+      "result": "288 top-level passes; failures: the three Linux-only Go tests and one intermittent CAS reclamation assertion, see failures; 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-s2iljqqf/integration.log",
+      "raw_sha256": "bbd84b3a25e25f3b374a6a422d304b3fb432550229041598b300762ee504b26c"
+    },
+    {
+      "gate": "TestCASReclamationRetainsObjectsWhenJournalDivergesAfterAdmission rerun, -count=5, candidate binaries at 8d677c8",
+      "result": "pass: 5 runs",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-jcy_y95n/integration.log",
+      "raw_sha256": "7dc45660ff70911404554258e2dd01565b6cfad3fbc41da91174246e73a39fb8"
+    },
+    {
+      "gate": "the same test with its post-divergence checkpoint assertion relaxed to the invariant, -count=3",
+      "result": "pass: 3 runs",
+      "scope": "working tree after 8d677c8 with the test change committed alongside this record",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-deba6tmv/integration.log",
+      "raw_sha256": "f9ddad461f1288f05b956b17a8a51558fd889c42df6fe8d2b226fb8454518c2f"
+    },
+    {
+      "gate": "full console suite at 8d677c8",
+      "result": "pass: 170 assertions",
+      "evidence": "evidence/2026-12-04/console-e25304b3b3.json"
+    },
+    {
+      "gate": "make lint and make test",
+      "result": "pass",
+      "scope": "pre-commit tree with the content committed as 8d677c8",
+      "raw_log": [
+        ".private/cratectl-hf-search-lint.log",
+        ".private/cratectl-hf-search-test.log"
+      ],
+      "raw_sha256": [
+        "9db7c74a3e80b27188391c7a4a90420a040698aace8caec43afd49477261e3f9",
+        "fe1ba6b8cbe9d181bdfbc1a5830b28312c1f13bb414999fa4dfd9ec321882205"
+      ]
+    }
+  ],
+  "mutations": {
+    "scope": "working tree that became 8d677c8, one mutation at a time against TestHuggingFaceWithStockClientAcrossRevisionsPolicyAndTenants",
+    "baselines": [
+      {
+        "mutation": "none",
+        "result": "pass",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-4h748kn0/integration.log",
+        "raw_sha256": "f3f366fc3979ce9d1c5877ec5ec34e38a35f348b2a52ccf5b564ed5bafd46f7b"
+      }
+    ],
+    "killed": [
+      {
+        "mutation": "the search filter ignored",
+        "result": "killed: --search TINY listed every model (line 319)",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-8rz7wou5/integration.log",
+        "raw_sha256": "3bb9384b01a759c161312e215419b4629fc7f9faaa1b7ab052b767105dbfb3c1"
+      },
+      {
+        "mutation": "the author filter ignored",
+        "result": "killed: --author labs listed demo/tiny (line 319)",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-x8n6qamc/integration.log",
+        "raw_sha256": "b887fd751082cb5143141100ce44ff895ffe152209739f4dc38417ddd64f3228"
+      },
+      {
+        "mutation": "repositories without a consumable main listed",
+        "result": "killed: the unreviewed repository was listed (line 524)",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-nyqhn2z5/integration.log",
+        "raw_sha256": "3b76ca8bdccc83b72b9150c4da513774afcd974d2d9259b77ce7610a47ea12c5"
+      },
+      {
+        "mutation": "listings resolve main without review",
+        "result": "killed: the unreviewed repository was listed with its commit (line 524)",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-_9mpomtj/integration.log",
+        "raw_sha256": "e078152c2ba702ec9fe223ea0e9278afe242d5af23377cddef7cf9dd756b289d"
+      },
+      {
+        "mutation": "unsupported Hub filters ignored instead of refused",
+        "result": "killed: hf models ls --filter succeeded (line 323)",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-_minvogr/integration.log",
+        "raw_sha256": "eb7abe5a2d0467682ad269f75676246df2e47217236e2d42ffb2ce4ebb75de51"
+      },
+      {
+        "mutation": "no Link header for the next page",
+        "result": "killed: the library's paginate saw only the first page (line 343)",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-8pvyo148/integration.log",
+        "raw_sha256": "f0b15c40cd1e887d959a75d6ac069bcd99d43f246ca08ec88ae30a0f08d85e3a"
+      },
+      {
+        "mutation": "sort=lastModified ignored",
+        "result": "killed: list_models(sort=last_modified) returned ID order (line 343)",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-qemcyxuo/integration.log",
+        "raw_sha256": "eb2a343f3fce280095c8bce8535e0394aff860a473bca9624da80c4ee6af34b4"
+      },
+      {
+        "mutation": "limit ignored",
+        "result": "killed: a limit=1 page carried no next link (line 346)",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-nu2gmlli/integration.log",
+        "raw_sha256": "7778aa74645ead87fd1167c0aa177c6c9690cce99bfb35ab7be64216217a49b9"
+      }
+    ],
+    "survived_layered": [
+      {
+        "mutation": "the repository type removed from the candidate query",
+        "result": "survives: each candidate is resolved under its own type's prefix, so a model never resolves in a dataset listing; the 1,000-candidate bound then counts both types",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-78n7rgai/integration.log",
+        "raw_sha256": "033d8ab565d44929a37a5b4376fb3d852f9d3acaaab613c0dfabcb092062395c"
+      }
+    ]
+  },
+  "failures": [
+    {
+      "gate": "full internal/server integration package at 8d677c8",
+      "result": "TestGoModuleRequirementNativeReplacementAndExclusionDifferentials, TestGoModuleRequirementCollectionNativeSignedCompetingVersionsAndOffline and TestGoModuleCommonSetOfflineNativeGraphAndUncertainAcknowledgement failed as on every macOS run; they are qualified only on native Linux"
+    },
+    {
+      "gate": "full internal/server integration package at 8d677c8",
+      "result": "TestCASReclamationRetainsObjectsWhenJournalDivergesAfterAdmission failed once: it expected exactly one checkpoint after the divergence, but the restarted worker had already recorded two, both chained. It passed five reruns; the assertion now checks that a checkpoint exists and none keeps the diverged hash. Unrelated to Hugging Face."
+    },
+    {
+      "gate": "first run of the search test",
+      "result": "failed before commit: ORDER BY an output alias with COLLATE is not allowed, so every listing returned 503; fixed with a subquery"
+    }
+  ],
+  "limits": "macOS ARM64 only. Native Linux replay in CI, tags, pipeline tags, gating, downloads and likes, model card metadata in listings and full-text search remain; those Hub filters are refused."
+}

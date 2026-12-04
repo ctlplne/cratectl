@@ -4565,15 +4565,19 @@
     {
       "id": "J.HUGGINGFACE.SEARCH",
       "capability": "FMT.HUGGINGFACE.SEARCH",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "8d677c8ebe05ed76140da545a4bf359a977e78af",
+      "evidence": [
+        "evidence/2026-12-04/huggingface-8d677c8-stock-hub-search-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock huggingface_hub 2.5.0 on macOS ARM64 with PostgreSQL 16 at 8d677c8: with three models and a dataset, a reader's hf models ls --search (case-insensitive), --author and --limit, hf datasets ls --search and list_models returned exactly the matching repositories of that type with their current main commit; the library's paginate followed Link headers across pages and sort=last_modified listed newest first. An unsupported --filter returned 400. Denial moved a listing to the previous commit, review hid unreviewed repositories until allowed, and another tenant listed nothing. Tags, pipeline tags, gating, downloads and native Linux replay remain.",
+      "next_action": "Replay hf models ls and datasets ls with stock huggingface_hub on native Linux in CI; add tag and card-metadata filters."
     },
     {
       "id": "J.HUGGINGFACE.AUTHORIZATION",

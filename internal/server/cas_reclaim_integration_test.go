@@ -581,8 +581,15 @@ func TestCASReclamationRetainsObjectsWhenJournalDivergesAfterAdmission(t *testin
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	if d := checkpoints.Divergences[0]; d.RestorePointNS != 0 || len(checkpoints.Checkpoints) != 1 || checkpoints.Checkpoints[0].Hash == strings.Repeat("0", 64) {
+	// The worker may checkpoint again before this read; every checkpoint
+	// after the divergence names a hash this database chained.
+	if d := checkpoints.Divergences[0]; d.RestorePointNS != 0 || len(checkpoints.Checkpoints) == 0 {
 		t.Fatal("divergence record", checkpoints)
+	}
+	for _, c := range checkpoints.Checkpoints {
+		if c.Hash == strings.Repeat("0", 64) {
+			t.Fatal("a diverged checkpoint was kept", checkpoints)
+		}
 	}
 	request["dry_run"] = true
 	delete(request, "preview_digest")

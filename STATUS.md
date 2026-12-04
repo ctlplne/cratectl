@@ -645,6 +645,19 @@ FMT.HUGGINGFACE hosted, authorization and lifecycle are implementing. Xet,
 branches, tags, search, restart and interrupted upload remain.
 [Hugging Face checkpoint](evidence/2026-12-04/huggingface-5df2c70-stock-hub-local.json)
 
+`8d677c8` adds Hugging Face search. Stock `hf models ls` and `hf datasets
+ls` with `--search`, `--author`, `--limit` and `--sort last_modified`, and the
+library's `list_models` with Link paging, listed exactly the matching
+repositories whose `main` the reader can consume. Denial, review and tenant
+boundaries applied to listings, and unsupported Hub filters were refused.
+Eight of nine mutations were killed; the survivor is caught by per-type
+resolution. The journey passed twice and under the race detector, and the
+store package, server package and console suite passed apart from the three
+Linux-only Go tests. A CAS reclamation test failed once on a too-strict
+checkpoint count and passed five reruns; its assertion now checks the
+invariant. FMT.HUGGINGFACE.SEARCH is implementing.
+[Search checkpoint](evidence/2026-12-04/huggingface-8d677c8-stock-hub-search-local.json)
+
 Main CI run 47158836145 at `309b9cf` passed all ten jobs. This includes the
 real PostgreSQL and stock-client jobs on Linux amd64 (job 144474225495) and
 arm64 (job 144474225759), and source and unit on macOS ARM64. It is the first
