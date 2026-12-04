@@ -698,6 +698,20 @@ blocked by the shared admission check. The store package, the console suite
 Go tests. Proxy members and a Linux replay remain.
 [Pub group checkpoint](evidence/2026-12-04/pub-group-d017f08-stock-dart-local.json)
 
+All eight CI runs at `a3f226f` passed on their first attempt, but its own
+campaign verifier refused them as `unsupported_workflow`. It had never
+registered the Conda proxy workflow. It also still expected the 19 browser
+tests and 151 console assertions of its first campaign, while CI now runs 22
+tests and 171 assertions. No schema-20 commit could therefore be whole-campaign
+accepted. `83ba36d` adds a reviewed Conda proxy family (two Linux jobs, exact
+steps, a report bound to the candidate's own source and its PASS line).
+`54bcf26` counts browser tests from the candidate's Playwright specs and pins
+the current console count (172 with `--require-clean-build`); retained
+historical reports keep their original counts. A scratch copy of this verifier
+with the console count set to a3f226f's 171 accepted a3f226f's eight runs and
+30 jobs, so no other check is stale. The schema-20 candidate is now this push;
+migration 21 (credential administration, ADR 0092) waits for its acceptance.
+
 Main CI run 47158836145 at `309b9cf` passed all ten jobs. This includes the
 real PostgreSQL and stock-client jobs on Linux amd64 (job 144474225495) and
 arm64 (job 144474225759), and source and unit on macOS ARM64. It is the first
