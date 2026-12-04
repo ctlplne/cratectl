@@ -858,7 +858,9 @@ only complete allowed revisions, and install worked from cache with the
 remote down. Uploads, deletes (405) and another tenant failed closed. Nine
 mutations failed the tests; five survivors are layered, concurrency-only or
 equivalent. The full local store package passed; the server package had
-only the three Linux-only Go failures. Linux replay and Conan 1 are pending.
+only the three Linux-only Go failures. Linux CI run 47381712473 passed the
+store and server packages on amd64 and arm64 with Conan 2.35.0. Conan 1 is
+pending.
 [Conan proxy checkpoint](evidence/2026-12-04/conan-proxy-c601fac-stock-conan-local.json)
 
 `1fb8b21` adds Terraform proxies (FMT.TERRAFORM.PROXY implementing; ADR

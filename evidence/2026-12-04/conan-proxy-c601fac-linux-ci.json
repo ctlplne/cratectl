@@ -1,0 +1,25 @@
+{
+ "candidate": "c601facffd01c05ce787e30348345dcbff4cba4b",
+ "observed_on": "2026-12-04",
+ "result": "Main CI run 47381712473 at c601fac (attempt 1) succeeded, and so did every other workflow at that commit: the real PostgreSQL and stock-client jobs on Ubuntu amd64 and arm64 passed the store and server packages plain and with the race detector, including the Conan proxy stock-client journey, and the stock-client conformance step passed.",
+ "runtime": {
+  "conan": "Conan 2.35.0 (pip conan==2.35.0 in the checked stock-client preparation step)"
+ },
+ "jobs": [
+  {
+   "job": "Real PostgreSQL and stock clients (amd64)",
+   "id": 145223519542,
+   "result": "ok internal/store and internal/server, plain and race; job passed",
+   "raw_log": ".private/ci-amd64-c601fac.log",
+   "raw_sha256": "e12901b2cb8bdcdf922015d2b0e865cfb0eb6646caddbd4447043e943fc922cd"
+  },
+  {
+   "job": "Real PostgreSQL and stock clients (arm64)",
+   "id": 145223519547,
+   "result": "ok internal/store and internal/server, plain and race; job passed",
+   "raw_log": ".private/ci-arm64-c601fac.log",
+   "raw_sha256": "5952608931bdb44540fccef56f41c09fd935a5d32173156e47b9023c76bfd50d"
+  }
+ ],
+ "limits": "make integration runs go test without -v, so the logs show package results rather than per-test lines; the stock-client tests fail rather than skip when a client is missing. This is not a whole-campaign acceptance. Conan 1, the remote's search, metadata and signature files, replication, proxy group members and a daemon restart remain."
+}
