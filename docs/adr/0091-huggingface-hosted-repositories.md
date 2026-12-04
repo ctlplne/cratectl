@@ -1,0 +1,102 @@
+# 0091: Serve hosted Hugging Face model and dataset repositories
+
+Status: accepted. Hosted model and dataset repositories through the Hub API
+subset that stock `huggingface_hub` 2.5.0 (`hf` and the Python library)
+uses with the LFS transfer path. Local macOS ARM64 evidence; Linux and CI
+replay pending. Xet storage, branches other than `main`, tags, pull
+requests, spaces, proxies of the Hub, groups, search and replication are not
+implemented yet.
+
+## Problem
+
+FMT.HUGGINGFACE requires repositories that `hf upload`, `hf download`,
+`hf repos create` and the library's `model_info`, `list_repo_tree`,
+`hf_hub_download` and `snapshot_download` use unchanged.
+
+A Hub repository is a git repository. Clients never speak git to it:
+- they read revisions, trees and files through `/api/...` and
+  `/[datasets/]NS/NAME/resolve/REVISION/PATH`;
+- they write through a preupload call, the Git LFS batch API for large or
+  binary files, and an NDJSON commit that names inline files, LFS files and
+  deletions.
+
+Model files are inert bytes to cratectl. It must never load, unpickle or
+otherwise deserialize them.
+
+## Decision
+
+1. **Endpoint.** A hosted repository with `format: huggingface` serves the
+   Hub API at `/huggingface/REPOSITORY`. Clients set `HF_ENDPOINT` to that
+   URL. One cratectl repository holds many Hub repositories, each named
+   `NAMESPACE/NAME`, models and datasets apart. Spaces are refused.
+2. **Authentication.** The client sends `Authorization: Bearer TOKEN`.
+   cratectl accepts the tenant token and mints nothing. `whoami-v2` reports
+   the token's role. Anonymous requests get 401.
+3. **Storage model.** Each Hub repository lives under
+   `hf/{models|datasets}/NS/NAME/`:
+   - `objects/SHA256` holds file contents, inline and LFS alike;
+   - `commits/OID.json` holds an immutable commit document listing every
+     file with its path, SHA-256, size, LFS flag and git blob ID. The
+     document is canonical JSON, and its OID is the SHA-1 of those bytes.
+
+   Commit documents are decoded strictly and re-encoded before use, so an
+   OID always names exactly one tree. Trees hold at most 20,000 files with
+   clean relative paths, no `.git` component, and no path that is both a
+   file and a directory.
+4. **Revisions.** `main` is the newest commit, by commit time, that is
+   consumable together with all of its objects. A commit ID is that commit
+   if it is consumable. Other branches and tags get `RevisionNotFound`.
+   Denying or deleting a commit or any object it names moves `main` back to
+   the previous complete commit; allowing or restoring moves it forward.
+   In a repository that requires review, readers see only allowed commits
+   and objects. Writers build on the newest commit that is neither denied
+   nor deleted, reviewed or not, so uploads chain correctly before review.
+5. **Writes.**
+   - `POST api/repos/create` stores an empty initial commit. A second create
+     gets 409 with the repository URL, which the client's `exist_ok` honours.
+   - `POST api/validate-yaml` bounds the README it is sent and reports no
+     findings. Model cards are files; cratectl does not interpret them.
+   - Preupload sends files under 10 MiB without NUL bytes inline and the
+     rest through LFS, and names each path's current blob or LFS ID so
+     unchanged files are skipped.
+   - The LFS batch API answers uploads only. Each action is a sealed grant
+     valid for five minutes that names the tenant, actor, repository, object
+     ID and size. Redeeming it re-authorizes the write. The upload is staged
+     and synced against that ID and size: different bytes get 422 and are
+     not stored.
+   - The NDJSON commit takes `file`, `lfsFile`, `deletedFile` and
+     `deletedFolder`. Inline files are staged and synced first. Every LFS
+     file must already be stored with its declared size. The new tree,
+     objects and commit document commit through the mutation journal in one
+     transaction, under a per-repository advisory lock.
+   - A `parentCommit` that is not the current head gets 412. Deleting a
+     path the head lacks gets 404 `EntryNotFound`. `copyFile`, pull
+     requests and branches other than `main` are refused.
+6. **Reads.** `resolve` gives `X-Repo-Commit`, `X-Linked-Etag` (the
+   SHA-256 for LFS files, the blob ID otherwise) and `X-Linked-Size`, then
+   serves the stored object through the shared read path. That path checks
+   the object's decision and lifecycle and verifies its digest and size
+   against the commit. Errors carry the Hub's `X-Error-Code` values
+   `RepoNotFound`, `RevisionNotFound` and `EntryNotFound`, which the client
+   turns into typed exceptions.
+7. **Decisions.** Objects are content-addressed per Hub repository, so a
+   decision on `hf/models/NS/NAME/objects/SHA256` applies to every revision
+   that names those bytes.
+8. **Xet.** `huggingface_hub` uses Xet storage whenever `hf_xet` is
+   installed and the server offers it. cratectl does not offer it, so
+   clients set `HF_HUB_DISABLE_XET=1` and use LFS.
+
+## Consequences
+
+- Revision resolution scans at most 1,024 commits of a branch, newest first.
+  A branch whose newest 1,024 commits are all incomplete resolves to
+  nothing rather than to an older commit.
+- Limits: 96 MiB NDJSON commits with lines under 16 MiB and at most 10,000
+  operations; inline files under 10 MiB; 8 MiB commit documents; 1,000
+  objects per LFS batch; 256 files per preupload; the configured upload
+  budget per LFS object.
+- Repository deletion, history rewrites and squashes are not offered; the
+  decision and lifecycle APIs withdraw commits and objects instead, keeping
+  audit, holds and retention.
+- Xet, branches, tags, pull requests, spaces, Hub proxies, groups, search
+  and replication remain.

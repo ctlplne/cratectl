@@ -1,0 +1,75 @@
+# Hugging Face model and dataset repositories
+
+A hosted repository with `format: huggingface` serves model and dataset
+repositories to the stock `huggingface_hub` client (`hf` and the Python
+library) at `/huggingface/REPOSITORY`.
+
+```json
+{"name": "models", "format": "huggingface", "mode": "hosted", "require_review": false}
+```
+
+## Configure the client
+
+```bash
+export HF_ENDPOINT=https://cratectl.example.test/huggingface/models
+export HF_TOKEN=TOKEN
+export HF_HUB_DISABLE_XET=1
+```
+
+cratectl does not offer Xet storage. `HF_HUB_DISABLE_XET=1` makes the client
+use Git LFS uploads instead. Keep `HF_TOKEN` out of shell history and shared
+files.
+
+## Create and upload
+
+Use a writer token. One cratectl repository holds many `NAMESPACE/NAME`
+repositories:
+
+```bash
+hf repos create demo/tiny --repo-type model
+hf upload demo/tiny ./tiny .
+hf upload demo/tiny ./tiny . --delete README.md
+hf repos create demo/corpus --repo-type dataset
+hf upload demo/corpus ./corpus . --repo-type dataset
+```
+
+Each upload is one commit on `main`. Files of 10 MiB or more, or with NUL
+bytes, go through LFS; smaller text files are sent inline.
+
+## Download
+
+Use a reader token:
+
+```bash
+hf download demo/tiny --local-dir ./tiny
+hf download demo/tiny --revision COMMIT_ID --local-dir ./tiny-old
+hf download demo/tiny config.json
+```
+
+`hf_hub_download`, `snapshot_download`, `model_info`, `list_repo_files` and
+`list_repo_tree` work against the same endpoint.
+
+## Behaviour
+
+- cratectl never loads repository files. Weights, pickles and notebooks are
+  stored and served as bytes.
+- Revisions are `main` or a commit ID. Every commit is immutable and is
+  stored at `hf/models/NS/NAME/commits/OID.json`. File contents are stored
+  at `hf/models/NS/NAME/objects/SHA256`, or under `hf/datasets/` for a
+  dataset.
+- Approve, deny, delete and restore commits and objects with the decision and
+  lifecycle APIs at those paths. `main` is the newest commit whose document
+  and objects are all consumable, so withdrawing a commit or a file it names
+  moves `main` back; restoring it moves `main` forward. A withdrawn commit
+  ID gets `RevisionNotFound`.
+- A decision on an object applies to every revision that contains those
+  bytes.
+- In a repository that requires review, nothing is downloadable until the
+  commit and its objects are allowed. Writers can keep committing meanwhile.
+- A commit whose parent is no longer `main` gets 412. Tampered LFS uploads
+  are refused (422) and never stored.
+- Limits: 96 MiB commit requests, 10,000 operations per commit, 20,000 files
+  per revision, inline files under 10 MiB, 1,000 objects per LFS batch, and
+  the configured upload budget per LFS object.
+- Xet, branches other than `main`, tags, pull requests, spaces, Hub proxies,
+  groups and search are not implemented.

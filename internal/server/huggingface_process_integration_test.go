@@ -1,0 +1,481 @@
+//go:build integration
+
+// SPDX-License-Identifier: BUSL-1.1
+package server
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	crypt "ctlplne.dev/cratectl/internal/crypto"
+	"ctlplne.dev/cratectl/internal/hfhub"
+	"ctlplne.dev/cratectl/internal/store"
+	"ctlplne.dev/cratectl/internal/testnet"
+	"github.com/jackc/pgx/v5"
+)
+
+// hfBytes is deterministic binary content with NUL bytes, so the client
+// uploads it through LFS.
+func hfBytes(seed byte, n int) []byte {
+	out := make([]byte, n)
+	x := uint32(seed) + 1
+	for i := range out {
+		x = x*1664525 + 1013904223
+		out[i] = byte(x >> 24)
+	}
+	out[0] = 0
+	return out
+}
+
+// Stock huggingface_hub (the hf CLI and the library as transformers uses
+// it) creates model and dataset repositories, uploads revisions with inline
+// and LFS files and a deletion, and downloads exact files at the branch and
+// at a commit. Readers and anonymous callers cannot write; stale parents,
+// missing or tampered LFS objects and invalid trees never commit. Denying or
+// deleting a revision's bytes moves the branch back; review and another
+// tenant's equal repository apply to the client.
+func TestHuggingFaceWithStockClientAcrossRevisionsPolicyAndTenants(t *testing.T) {
+	hfCLI, err := exec.LookPath("hf")
+	if err != nil {
+		t.Fatal("stock hf (huggingface_hub) is required; integration never silently skips", err)
+	}
+	python := filepath.Join(filepath.Dir(hfCLI), "python3")
+	if _, err := os.Stat(python); err != nil {
+		t.Fatal("the python3 beside hf is required to run huggingface_hub", err)
+	}
+	s, database, owner, admin := schemaServer(t)
+	ctx := context.Background()
+	const repo, reviewRepo = "models", "models-review"
+	provision := func(actor, role string) string {
+		t.Helper()
+		token, err := crypt.Token()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := store.Provision(ctx, database.OwnerDSN, admin.Tenant, actor, role, token, time.Now().Add(time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+		return token
+	}
+	reader := provision("hf-reader", "reader")
+	mavenRepositories(t, s, admin, store.Repository{Name: repo, Format: store.HuggingFaceFormat, Mode: "hosted", Access: "tenant"},
+		store.Repository{Name: reviewRepo, Format: store.HuggingFaceFormat, Mode: "hosted", Access: "tenant", RequireReview: true})
+	listener, err := testnet.ListenOwned()
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: s}}
+	server.Start()
+	defer server.Close()
+	s.PublicURL = server.URL
+
+	private := t.TempDir()
+	write := func(path string, body []byte) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil || os.WriteFile(path, body, 0600) != nil {
+			t.Fatal("write", path, err)
+		}
+	}
+	read := func(path string) []byte {
+		t.Helper()
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	// Each command has its own HF_HOME, the endpoint of the repository under
+	// test and the caller's token; Xet is disabled so uploads use HTTP LFS.
+	runs := 0
+	command := func(name, token string, program string, args ...string) (string, error) {
+		t.Helper()
+		runs++
+		home := filepath.Join(private, "home", strconv.Itoa(runs))
+		var out bytes.Buffer
+		cmd := exec.Command(program, args...)
+		cmd.Dir, cmd.Stdout, cmd.Stderr = private, &out, &out
+		cmd.Env = []string{"PATH=" + filepath.Dir(hfCLI) + ":/usr/bin:/bin", "HOME=" + home, "HF_HOME=" + filepath.Join(home, "hf"),
+			"HF_ENDPOINT=" + server.URL + "/huggingface/" + name, "HF_HUB_DISABLE_XET=1", "HF_HUB_DISABLE_TELEMETRY=1", "DO_NOT_TRACK=1",
+			"HF_HUB_DISABLE_UPDATE_CHECK=1", "HF_HUB_DISABLE_PROGRESS_BARS=1", "HF_DEBUG=1", "NO_PROXY=*", "no_proxy=*", "LC_ALL=C.UTF-8"}
+		if token != "" {
+			cmd.Env = append(cmd.Env, "HF_TOKEN="+token)
+		}
+		err := cmd.Run()
+		return out.String(), err
+	}
+	hf := func(name, token string, args ...string) (string, error) { return command(name, token, hfCLI, args...) }
+	py := func(name, token, script string, args ...string) (string, error) {
+		return command(name, token, python, append([]string{"-I", "-c", script}, args...)...)
+	}
+	if out, err := hf(repo, reader, "version"); err != nil {
+		t.Fatal("hf version", err, out)
+	} else {
+		t.Log("stock", strings.Join(strings.Fields(out), " "))
+	}
+	call := func(method, path, token string, body []byte, contentType string) *httptest.ResponseRecorder {
+		t.Helper()
+		r := httptest.NewRequest(method, path, bytes.NewReader(body))
+		if contentType != "" {
+			r.Header.Set("Content-Type", contentType)
+		}
+		if token != "" {
+			r.Header.Set("Authorization", "Bearer "+token)
+		}
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, r)
+		return w
+	}
+	base := "/huggingface/" + repo + "/"
+	head := func(name, kind, id, token string) string {
+		t.Helper()
+		var info struct{ SHA string }
+		w := call("GET", "/huggingface/"+name+"/api/"+kind+"s/"+id, token, nil, "")
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &info) != nil {
+			return "HTTP " + strconv.Itoa(w.Code)
+		}
+		return info.SHA
+	}
+
+	// Revision 1: inline text files, an LFS weights file and a nested file.
+	v1 := map[string][]byte{"config.json": []byte(`{"layers": 2, "hidden": 8}` + "\n"), "README.md": []byte("# demo/tiny\n"),
+		"weights/model.safetensors": hfBytes(1, 300<<10), "tokenizer/vocab.txt": []byte("hello\nregistry\n")}
+	for p, b := range v1 {
+		write(filepath.Join(private, "v1", p), b)
+	}
+	if out, err := hf(repo, owner, "repos", "create", "demo/tiny", "--repo-type", "model"); err != nil {
+		t.Fatal("repos create", err, out)
+	}
+	if out, err := hf(repo, owner, "repos", "create", "demo/tiny", "--repo-type", "model"); err == nil || !strings.Contains(out, "409") && !strings.Contains(strings.ToLower(out), "already") {
+		t.Fatal("a second create succeeded", err, out)
+	}
+	if out, err := hf(repo, owner, "repos", "create", "demo/tiny", "--repo-type", "model", "--exist-ok"); err != nil {
+		t.Fatal("create with exist-ok", err, out)
+	}
+	if out, err := hf(repo, owner, "upload", "demo/tiny", filepath.Join(private, "v1"), ".", "--commit-message", "first weights"); err != nil {
+		t.Fatal("upload v1", err, out)
+	}
+	commit1 := head(repo, "model", "demo/tiny", reader)
+	if !hfhub.CommitID.MatchString(commit1) {
+		t.Fatal("revision after the first upload", commit1)
+	}
+	prefix, _ := store.HFPrefix("model", "demo/tiny")
+	for p, b := range v1 {
+		a, err := s.DB.ArtifactForPublication(ctx, admin, repo, store.HFObjectPath(prefix, crypt.Digest(b)))
+		if err != nil || a.Size != int64(len(b)) {
+			t.Fatal("stored object differs from the client's file", p, err)
+		}
+	}
+	stored, err := s.DB.ArtifactForPublication(ctx, admin, repo, store.HFCommitPath(prefix, commit1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c, _, err := store.ValidateHFCommitArtifact(prefix, stored); err != nil || len(c.Files) != 4 || c.Summary != "first weights" || c.Author != "operator" {
+		t.Fatal("stored commit", c, err)
+	}
+
+	// Revision 2 changes the config and weights, adds a file and deletes the
+	// README through the CLI's --delete.
+	v2 := map[string][]byte{"config.json": []byte(`{"layers": 4, "hidden": 8}` + "\n"), "weights/model.safetensors": hfBytes(2, 320<<10),
+		"tokenizer/vocab.txt": v1["tokenizer/vocab.txt"], "weights/extra.bin": hfBytes(3, 70<<10)}
+	for p, b := range v2 {
+		write(filepath.Join(private, "v2", p), b)
+	}
+	if out, err := hf(repo, owner, "upload", "demo/tiny", filepath.Join(private, "v2"), ".", "--delete", "README.md", "--commit-message", "second weights"); err != nil {
+		t.Fatal("upload v2", err, out)
+	}
+	commit2 := head(repo, "model", "demo/tiny", reader)
+	if !hfhub.CommitID.MatchString(commit2) || commit2 == commit1 {
+		t.Fatal("revision after the second upload", commit2)
+	}
+	downloads := 0
+	download := func(name, token string, args ...string) (string, string, error) {
+		t.Helper()
+		downloads++
+		dir := filepath.Join(private, "downloads", strconv.Itoa(downloads))
+		out, err := hf(name, token, append([]string{"download"}, append(args, "--local-dir", dir)...)...)
+		return out, dir, err
+	}
+	exact := func(dir string, want map[string][]byte) bool {
+		t.Helper()
+		var got []string
+		_ = filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+			if err == nil && !d.IsDir() && !strings.Contains(p, string(filepath.Separator)+".cache"+string(filepath.Separator)) {
+				rel, _ := filepath.Rel(dir, p)
+				got = append(got, filepath.ToSlash(rel))
+			}
+			return nil
+		})
+		if len(got) != len(want) {
+			t.Log("downloaded", got)
+			return false
+		}
+		for p, b := range want {
+			if data, err := os.ReadFile(filepath.Join(dir, p)); err != nil || !bytes.Equal(data, b) {
+				t.Log("differs", p, err)
+				return false
+			}
+		}
+		return true
+	}
+	if out, dir, err := download(repo, reader, "demo/tiny"); err != nil || !exact(dir, v2) {
+		t.Fatal("download main", err, out)
+	}
+	if out, dir, err := download(repo, reader, "demo/tiny", "--revision", commit1); err != nil || !exact(dir, v1) {
+		t.Fatal("download the first commit", err, out)
+	}
+	if out, dir, err := download(repo, reader, "demo/tiny", "config.json"); err != nil || !bytes.Equal(read(filepath.Join(dir, "config.json")), v2["config.json"]) {
+		t.Fatal("download one file", err, out)
+	}
+
+	// The library, as transformers uses it: metadata, listings and cached
+	// downloads by branch and by commit.
+	library := `
+import sys, json
+from huggingface_hub import HfApi, hf_hub_download, snapshot_download
+repo, commit1 = sys.argv[1], sys.argv[2]
+api = HfApi()
+info = api.model_info(repo)
+files = sorted(api.list_repo_files(repo))
+tree = sorted((f.path, f.size, f.lfs is not None) for f in api.list_repo_tree(repo, recursive=True) if hasattr(f, "size"))
+cfg = open(hf_hub_download(repo, "config.json"), "rb").read().decode()
+old = open(hf_hub_download(repo, "README.md", revision=commit1), "rb").read().decode()
+snap = snapshot_download(repo, revision=commit1)
+print(json.dumps({"sha": info.sha, "files": files, "tree": tree, "config": cfg, "old": old, "snapshot_readme": open(snap + "/README.md").read()}))
+`
+	out, err := py(repo, reader, library, "demo/tiny", commit1)
+	var lib struct {
+		SHA, Config, Old string
+		SnapshotReadme   string `json:"snapshot_readme"`
+		Files            []string
+		Tree             [][]any
+	}
+	if err != nil || json.Unmarshal([]byte(out[strings.LastIndex(strings.TrimSpace(out), "\n")+1:]), &lib) != nil {
+		t.Fatal("huggingface_hub library", err, out)
+	}
+	if lib.SHA != commit2 || strings.Join(lib.Files, ",") != "config.json,tokenizer/vocab.txt,weights/extra.bin,weights/model.safetensors" ||
+		lib.Config != string(v2["config.json"]) || lib.Old != string(v1["README.md"]) || len(lib.Tree) != 4 || lib.Tree[3][2] != true || lib.Tree[0][2] != false {
+		t.Fatal("library reads", out)
+	}
+	if lib.SnapshotReadme != string(v1["README.md"]) {
+		t.Fatal("snapshot of the first commit", out)
+	}
+
+	// Datasets use the datasets/ prefix throughout.
+	data := map[string][]byte{"train/part-0.jsonl": []byte(`{"text":"hello"}` + "\n"), "train/part-1.parquet": hfBytes(4, 40<<10)}
+	for p, b := range data {
+		write(filepath.Join(private, "dataset", p), b)
+	}
+	if out, err := hf(repo, owner, "repos", "create", "demo/corpus", "--repo-type", "dataset"); err != nil {
+		t.Fatal("create dataset", err, out)
+	}
+	if out, err := hf(repo, owner, "upload", "demo/corpus", filepath.Join(private, "dataset"), ".", "--repo-type", "dataset"); err != nil {
+		t.Fatal("upload dataset", err, out)
+	}
+	if out, dir, err := download(repo, reader, "demo/corpus", "--repo-type", "dataset"); err != nil || !exact(dir, data) {
+		t.Fatal("download dataset", err, out)
+	}
+	if head(repo, "model", "demo/corpus", reader) != "HTTP 404" {
+		t.Fatal("a dataset resolved as a model")
+	}
+
+	// Authorization: anonymous callers are refused and readers cannot write.
+	if w := call("GET", base+"api/models/demo/tiny", "", nil, ""); w.Code != 401 {
+		t.Fatal("anonymous read", w.Code)
+	}
+	if out, err := hf(repo, reader, "upload", "demo/tiny", filepath.Join(private, "v1"), "."); err == nil {
+		t.Fatal("a reader uploaded", out)
+	}
+	if out, err := hf(repo, reader, "repos", "create", "demo/other", "--repo-type", "model"); err == nil {
+		t.Fatal("a reader created a repository", out)
+	}
+	if head(repo, "model", "demo/tiny", reader) != commit2 || head(repo, "model", "demo/other", owner) != "HTTP 404" {
+		t.Fatal("a refused write changed the repository")
+	}
+
+	// A commit naming a parent that is no longer the branch head is refused,
+	// as are LFS files never uploaded, tampered uploads and invalid trees.
+	stale := `
+import sys
+from huggingface_hub import HfApi, CommitOperationAdd
+try:
+    HfApi().create_commit(sys.argv[1], [CommitOperationAdd("late.txt", b"late\n")], commit_message="late", parent_commit=sys.argv[2])
+except Exception as e:
+    print("refused", getattr(getattr(e, "response", None), "status_code", None))
+else:
+    print("committed")
+`
+	if out, err := py(repo, owner, stale, "demo/tiny", commit1); err != nil || !strings.Contains(out, "refused 412") {
+		t.Fatal("a stale parent commit", err, out)
+	}
+	commit := func(lines ...string) *httptest.ResponseRecorder {
+		return call("POST", base+"api/models/demo/tiny/commit/main", owner, []byte(strings.Join(lines, "\n")+"\n"), "application/x-ndjson")
+	}
+	header := `{"key":"header","value":{"summary":"direct"}}`
+	missing := crypt.Digest([]byte("never uploaded"))
+	for label, w := range map[string]*httptest.ResponseRecorder{
+		"missing LFS object": commit(header, `{"key":"lfsFile","value":{"path":"ghost.bin","algo":"sha256","oid":"`+missing+`","size":14}}`),
+		"file and directory": commit(header, `{"key":"file","value":{"path":"config.json/x","content":"eA==","encoding":"base64"}}`),
+		"unsupported copy":   commit(header, `{"key":"copyFile","value":{"path":"copy.json","srcPath":"config.json"}}`),
+		"escaping path":      commit(header, `{"key":"file","value":{"path":"../x","content":"eA==","encoding":"base64"}}`),
+		"missing header":     commit(`{"key":"file","value":{"path":"x","content":"eA==","encoding":"base64"}}`),
+	} {
+		if w.Code != 422 && w.Code != 405 {
+			t.Error(label, w.Code, w.Body.String())
+		}
+	}
+	if w := commit(header, `{"key":"deletedFile","value":{"path":"README.md"}}`); w.Code != 404 || w.Header().Get("X-Error-Code") != "EntryNotFound" {
+		t.Fatal("deleting an absent file", w.Code, w.Body.String())
+	}
+	claimed := hfBytes(9, 4096)
+	batch := call("POST", base+"demo/tiny.git/info/lfs/objects/batch", owner,
+		[]byte(`{"operation":"upload","transfers":["basic"],"hash_algo":"sha256","objects":[{"oid":"`+crypt.Digest(claimed)+`","size":4096}]}`), "application/json")
+	var actions struct {
+		Objects []struct {
+			Actions map[string]struct{ Href string }
+		}
+	}
+	if batch.Code != 200 || json.Unmarshal(batch.Body.Bytes(), &actions) != nil || len(actions.Objects) != 1 || actions.Objects[0].Actions["upload"].Href == "" {
+		t.Fatal("batch", batch.Code, batch.Body.String())
+	}
+	if w := call("PUT", strings.TrimPrefix(actions.Objects[0].Actions["upload"].Href, server.URL), "", hfBytes(8, 4096), ""); w.Code != 422 {
+		t.Fatal("tampered LFS upload", w.Code, w.Body.String())
+	}
+	if _, err := s.DB.HFObject(ctx, admin, repo, "model", "demo/tiny", crypt.Digest(claimed)); err == nil {
+		t.Fatal("a tampered upload was stored")
+	}
+	if w := call("POST", base+"demo/tiny.git/info/lfs/objects/batch", reader, []byte(`{"operation":"upload","objects":[{"oid":"`+missing+`","size":1}]}`), "application/json"); w.Code != 403 {
+		t.Fatal("reader batch upload", w.Code)
+	}
+	// A grant sealed for a reader carries no write authority when redeemed.
+	readerIdentity, err := s.DB.Authenticate(ctx, reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	honest := hfBytes(10, 512)
+	readerGrant, err := s.hfGrant(readerIdentity, store.Repository{Name: repo}, hfTarget{kind: "model", plural: "models", id: "demo/tiny"},
+		hfLFSObject{OID: crypt.Digest(honest), Size: int64(len(honest))}, "upload")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := call("PUT", strings.TrimPrefix(readerGrant, server.URL), "", honest, ""); w.Code != 403 {
+		t.Fatal("a reader's upload grant", w.Code, w.Body.String())
+	}
+	if _, err := s.DB.HFObject(ctx, admin, repo, "model", "demo/tiny", crypt.Digest(honest)); err == nil {
+		t.Fatal("a reader's grant stored an object")
+	}
+	if head(repo, "model", "demo/tiny", reader) != commit2 {
+		t.Fatal("a refused commit moved the branch")
+	}
+
+	// Policy: denying a revision's bytes withdraws it and the branch falls
+	// back to the previous complete revision; allowing restores it.
+	decide := func(name, path, digest, decision string) {
+		t.Helper()
+		if err := s.DB.Tx(ctx, admin, true, func(tx pgx.Tx) error {
+			_, err := store.Decide(ctx, tx, admin, name, path, digest, decision)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	weights2 := crypt.Digest(v2["weights/model.safetensors"])
+	decide(repo, store.HFObjectPath(prefix, weights2), weights2, "denied")
+	if got := head(repo, "model", "demo/tiny", reader); got != commit1 {
+		t.Fatal("branch after denying the new weights", got)
+	}
+	if out, dir, err := download(repo, reader, "demo/tiny"); err != nil || !exact(dir, v1) {
+		t.Fatal("download after denial", err, out)
+	}
+	if out, _, err := download(repo, reader, "demo/tiny", "--revision", commit2); err == nil {
+		t.Fatal("a withdrawn revision downloaded", out)
+	}
+	if w := call("GET", base+"demo/tiny/resolve/"+commit2+"/config.json", reader, nil, ""); w.Code != 404 || w.Header().Get("X-Error-Code") != "RevisionNotFound" {
+		t.Fatal("a withdrawn revision resolved", w.Code, w.Header())
+	}
+	decide(repo, store.HFObjectPath(prefix, weights2), weights2, "allowed")
+	if got := head(repo, "model", "demo/tiny", reader); got != commit2 {
+		t.Fatal("branch after allowing the weights", got)
+	}
+	api := lifecycleHTTP(t, s, owner)
+	lifecycle := func(path, digest, action string) {
+		t.Helper()
+		state, err := s.DB.ArtifactState(ctx, admin, repo, path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if w := api("PUT", "/api/v1/repositories/"+repo+"/artifacts/lifecycle", store.ArtifactStateRequest{Path: path, Digest: digest,
+			Action: action, ExpectedRevision: state.Revision, Reason: "Owned Hugging Face lifecycle proof"}, "hf-"+action+"-"+path); w.Code != 200 {
+			t.Fatalf("%s: %d %.250s", action, w.Code, w.Body.String())
+		}
+	}
+	commitPath := store.HFCommitPath(prefix, commit2)
+	stored2, err := s.DB.ArtifactForPublication(ctx, admin, repo, commitPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lifecycle(commitPath, stored2.Digest, "delete")
+	if got := head(repo, "model", "demo/tiny", reader); got != commit1 {
+		t.Fatal("branch after deleting the second commit", got)
+	}
+	lifecycle(commitPath, stored2.Digest, "restore")
+	if out, dir, err := download(repo, reader, "demo/tiny"); err != nil || !exact(dir, v2) {
+		t.Fatal("download after restore", err, out)
+	}
+
+	// Review: nothing is served until the commits and objects are allowed.
+	if out, err := hf(reviewRepo, owner, "repos", "create", "demo/tiny", "--repo-type", "model"); err != nil {
+		t.Fatal("create in the review repository", err, out)
+	}
+	if out, err := hf(reviewRepo, owner, "upload", "demo/tiny", filepath.Join(private, "v1"), "."); err != nil {
+		t.Fatal("upload to the review repository", err, out)
+	}
+	if out, _, err := download(reviewRepo, reader, "demo/tiny"); err == nil {
+		t.Fatal("an unreviewed revision downloaded", out)
+	}
+	// Unreviewed revisions are not listed either: their trees are not served.
+	if got := head(reviewRepo, "model", "demo/tiny", reader); got != "HTTP 404" {
+		t.Fatal("an unreviewed revision was listed", got)
+	}
+	artifacts, err := s.DB.Artifacts(ctx, admin, reviewRepo, "hf/", true)
+	if err != nil || len(artifacts) != 6 {
+		t.Fatal("review artifacts", len(artifacts), err)
+	}
+	slices.SortFunc(artifacts, func(a, b store.Artifact) int { return strings.Compare(a.Path, b.Path) })
+	for _, a := range artifacts {
+		decide(reviewRepo, a.Path, a.Digest, "allowed")
+	}
+	if out, dir, err := download(reviewRepo, reader, "demo/tiny"); err != nil || !exact(dir, v1) {
+		t.Fatal("download after review", err, out)
+	}
+
+	// Another tenant's equal repository is its own.
+	other, err := crypt.Token()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Provision(ctx, database.OwnerDSN, "hf-other", "operator", "admin", other, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	otherIdentity, err := s.DB.Authenticate(ctx, other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mavenRepositories(t, s, otherIdentity, store.Repository{Name: repo, Format: store.HuggingFaceFormat, Mode: "hosted", Access: "tenant"})
+	if got := head(repo, "model", "demo/tiny", other); got != "HTTP 404" {
+		t.Fatal("another tenant read this tenant's repository", got)
+	}
+	if out, _, err := download(repo, other, "demo/tiny"); err == nil {
+		t.Fatal("another tenant downloaded this tenant's repository", out)
+	}
+}
