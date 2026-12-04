@@ -1,0 +1,149 @@
+// SPDX-License-Identifier: BUSL-1.1
+package store
+
+import (
+	"context"
+	"encoding/json/v2"
+	"maps"
+	"slices"
+	"time"
+
+	"ctlplne.dev/cratectl/internal/conanpkg"
+	"github.com/jackc/pgx/v5"
+)
+
+const ConanFormat = "conan"
+const ConanTextMedia = "text/plain; charset=utf-8"
+const ConanArchiveMedia = "application/gzip"
+const conanMetadataLimit = 4096
+
+// ConanFile is the registry view of one stored revision file. A manifest
+// records the digest of every other file of its revision, which it bound.
+type ConanFile struct {
+	Validated bool              `json:"validated"`
+	Revision  map[string]string `json:"revision_files,omitempty"`
+}
+
+// ConanEntry is one current, consumable repository file.
+type ConanEntry struct {
+	Location conanpkg.Location
+	File     ConanFile
+	Digest   string
+	Size     int64
+	Created  time.Time
+}
+
+// ConanMedia is the stored media type of a revision file.
+func ConanMedia(file string) string {
+	if file == conanpkg.ExportArchive || file == conanpkg.SourcesArchive || file == conanpkg.PackageArchive {
+		return ConanArchiveMedia
+	}
+	return ConanTextMedia
+}
+
+func ValidateConanArtifact(a Artifact) (conanpkg.Location, ConanFile, error) {
+	var f ConanFile
+	l, ok := conanpkg.ParsePath(a.Path)
+	limit := conanpkg.MaxTextBytes
+	if ConanMedia(l.File) == ConanArchiveMedia {
+		limit = conanpkg.MaxArchiveBytes
+	}
+	if !ok || a.MediaType != ConanMedia(l.File) || a.Size < 0 || a.Size > limit || !uploadDigest.MatchString(a.Digest) ||
+		len(a.Metadata) > conanMetadataLimit || json.Unmarshal(a.Metadata, &f) != nil || !f.Validated ||
+		(l.File == conanpkg.ManifestFile) != (f.Revision != nil) {
+		return conanpkg.Location{}, ConanFile{}, ErrConflict
+	}
+	allowed := conanpkg.RecipeFiles
+	if l.PackageID != "" {
+		allowed = conanpkg.PackageFiles
+	}
+	for name, digest := range f.Revision {
+		if name == conanpkg.ManifestFile || !slices.Contains(allowed, name) || !uploadDigest.MatchString(digest) {
+			return conanpkg.Location{}, ConanFile{}, ErrConflict
+		}
+	}
+	return l, f, nil
+}
+
+// PublishConanFile commits one inspected revision file through the mutation
+// journal. A manifest completes its revision: every file it bound must
+// already be stored with the digest it was verified against. A file never
+// changes: identical bytes are accepted again and different bytes conflict.
+func (s *Store) PublishConanFile(ctx context.Context, i Identity, repo string, a Artifact) error {
+	l, f, err := ValidateConanArtifact(a)
+	if err != nil {
+		return err
+	}
+	_, err = s.MutateRepository(ctx, i, repo, "", "", "conan.file.published", func(tx pgx.Tx) (any, int, error) {
+		r, err := repositoryInTx(ctx, tx, i, repo, "write")
+		if err != nil {
+			return nil, 0, err
+		}
+		if r.Format != ConanFormat || r.Mode != "hosted" {
+			return nil, 0, ErrConflict
+		}
+		for _, name := range slices.Sorted(maps.Keys(f.Revision)) {
+			sibling := conanpkg.RecipePath(l.Reference, l.Revision, name)
+			if l.PackageID != "" {
+				sibling = conanpkg.PackagePath(l.Reference, l.Revision, l.PackageID, l.PackageRevision, name)
+			}
+			var digest string
+			if err := tx.QueryRow(ctx, `SELECT digest FROM cratectl.artifacts WHERE repository=$1 AND path=$2`, repo, sibling).Scan(&digest); err != nil || digest != f.Revision[name] {
+				return nil, 0, ErrConflict
+			}
+		}
+		if err := InsertArtifacts(ctx, tx, i, repo, []Artifact{a}); err != nil {
+			return nil, 0, err
+		}
+		return map[string]any{"repository": repo, "path": a.Path, "digest": a.Digest, "size": a.Size}, 201, nil
+	})
+	return err
+}
+
+// ConanFiles lists the current files under a stored path prefix that the
+// caller may consume, in one snapshot: denied, deleted and unapproved bytes
+// are omitted.
+func (s *Store) ConanFiles(ctx context.Context, i Identity, repo, prefix string, limit int) ([]ConanEntry, error) {
+	if limit < 1 || len(prefix) < len(conanpkg.Directory) || prefix[:len(conanpkg.Directory)] != conanpkg.Directory {
+		return nil, ErrMetadataLimit
+	}
+	limit = min(limit, 50000)
+	var entries []ConanEntry
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		entries = entries[:0]
+		r, err := repositoryInTx(ctx, tx, i, repo, "read")
+		if err != nil {
+			return err
+		}
+		if r.Format != ConanFormat || r.Mode != "hosted" {
+			return ErrConflict
+		}
+		rows, err := tx.Query(ctx, `SELECT left(a.path,600),left(a.digest,65),a.size,left(a.media_type,100),a.created_at,
+CASE WHEN octet_length(a.metadata::text)<=$6 THEN a.metadata ELSE NULL END
+FROM cratectl.artifacts a `+decisionJoin+nativeLifecycleJoin+`
+WHERE a.repository=$1 AND a.media_type=ANY($2) AND NOT COALESCE(nl.deleted,false)
+ AND COALESCE(d.decision,a.decision)<>'denied' AND (NOT $3::boolean OR COALESCE(d.decision,a.decision)='allowed')
+ AND starts_with(a.path,$4) ORDER BY a.path COLLATE "C" LIMIT $5`, repo, []string{ConanTextMedia, ConanArchiveMedia}, r.RequireReview, prefix, limit+1, conanMetadataLimit)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for count := 0; rows.Next(); count++ {
+			if count == limit {
+				return ErrMetadataLimit
+			}
+			var a Artifact
+			var created time.Time
+			if err := rows.Scan(&a.Path, &a.Digest, &a.Size, &a.MediaType, &created, &a.Metadata); err != nil {
+				return err
+			}
+			l, f, err := ValidateConanArtifact(a)
+			if err != nil {
+				return err
+			}
+			entries = append(entries, ConanEntry{Location: l, File: f, Digest: a.Digest, Size: a.Size, Created: created})
+		}
+		return rows.Err()
+	})
+	return entries, err
+}

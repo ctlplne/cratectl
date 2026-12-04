@@ -1,0 +1,610 @@
+// SPDX-License-Identifier: BUSL-1.1
+package server
+
+import (
+	"context"
+	"encoding/hex"
+	"encoding/json/v2"
+	"errors"
+	"io"
+	"maps"
+	"net/http"
+	"slices"
+	"strings"
+	"time"
+
+	"ctlplne.dev/cratectl/internal/blob"
+	"ctlplne.dev/cratectl/internal/conanpkg"
+	crypt "ctlplne.dev/cratectl/internal/crypto"
+	"ctlplne.dev/cratectl/internal/store"
+)
+
+const (
+	conanUploadTimeout = 10 * time.Minute
+	conanCapabilities  = "revisions"
+	conanTimeLayout    = "2006-01-02T15:04:05.000000+00:00"
+)
+
+// conanRevision is one complete revision: its manifest and every file the
+// manifest was verified against are stored and consumable.
+type conanRevision struct {
+	id    string
+	time  time.Time
+	files map[string]store.ConanEntry
+}
+
+// conanReference indexes the complete revisions of one reference.
+type conanReference struct {
+	recipes  map[string]*conanRevision
+	packages map[string]map[string]map[string]*conanRevision
+}
+
+func conanFilePath(l conanpkg.Location) string {
+	if l.PackageID != "" {
+		return conanpkg.PackagePath(l.Reference, l.Revision, l.PackageID, l.PackageRevision, l.File)
+	}
+	return conanpkg.RecipePath(l.Reference, l.Revision, l.File)
+}
+
+func conanArchive(file string) bool { return store.ConanMedia(file) == store.ConanArchiveMedia }
+
+// conan serves the Conan 2 REST API of a hosted repository at
+// /conan/REPOSITORY: revision listings, file downloads, package search and
+// uploads by conan upload. A revision becomes visible only when its manifest
+// verifies against every stored file of the revision.
+func (s *Server) conan(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, p string) {
+	if repo.Mode != "hosted" {
+		respondErr(w, store.ErrNotFound)
+		return
+	}
+	if r.Method == http.MethodDelete {
+		w.Header().Set("Allow", "GET, HEAD, PUT")
+		fail(w, 405, "conan_remove_unsupported", "conan remove is not accepted. Withdraw a revision through the cratectl lifecycle API, which keeps audit, holds and retention.")
+		return
+	}
+	switch p {
+	case "v1/ping":
+		if conanRead(w, r) {
+			w.Header().Set("X-Conan-Server-Capabilities", conanCapabilities)
+			w.WriteHeader(http.StatusOK)
+		}
+		return
+	case "v2/users/authenticate":
+		// The client exchanges its Basic credential for a bearer token; the
+		// tenant service token already is one.
+		if token, err := requestCredential(r); conanRead(w, r) && err == nil {
+			conanText(w, r, token)
+		}
+		return
+	case "v2/users/check_credentials":
+		if conanRead(w, r) {
+			conanText(w, r, i.Actor)
+		}
+		return
+	case "v2/conans/search":
+		if conanRead(w, r) {
+			s.conanSearch(w, r, i, repo)
+		}
+		return
+	}
+	rest, ok := strings.CutPrefix(p, "v2/conans/")
+	parts := strings.Split(rest, "/")
+	if !ok || len(parts) < 5 {
+		respondErr(w, store.ErrNotFound)
+		return
+	}
+	ref, ok := conanpkg.ParseReference(parts[0], parts[1], parts[2], parts[3])
+	if !ok {
+		respondErr(w, store.ErrNotFound)
+		return
+	}
+	route := parts[4:]
+	if l, ok := conanFileRoute(ref, route); ok {
+		switch r.Method {
+		case http.MethodPut:
+			s.conanUpload(w, r, i, repo, l)
+		case http.MethodGet, http.MethodHead:
+			s.conanFile(w, r, i, repo, l)
+		default:
+			w.Header().Set("Allow", "GET, HEAD, PUT")
+			fail(w, 405, "method_not_allowed", "Read revision files with GET; upload them with conan upload.")
+		}
+		return
+	}
+	if !conanRead(w, r) {
+		return
+	}
+	index, err := s.conanReference(r.Context(), i, repo, ref)
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	switch {
+	case len(route) == 1 && route[0] == "latest":
+		conanLatest(w, index.recipes)
+	case len(route) == 1 && route[0] == "revisions":
+		conanRevisions(w, index.recipes)
+	case len(route) == 1 && route[0] == "search":
+		latest := conanNewest(index.recipes)
+		if latest == nil {
+			respondErr(w, store.ErrNotFound)
+			return
+		}
+		s.conanPackageSearch(w, r, i, index, latest.id)
+	case len(route) == 3 && route[0] == "revisions" && route[2] == "files":
+		conanFiles(w, index.recipes[route[1]])
+	case len(route) == 3 && route[0] == "revisions" && route[2] == "search":
+		if index.recipes[route[1]] == nil {
+			respondErr(w, store.ErrNotFound)
+			return
+		}
+		s.conanPackageSearch(w, r, i, index, route[1])
+	case len(route) == 5 && route[0] == "revisions" && route[2] == "packages" && route[4] == "latest":
+		conanLatest(w, index.packages[route[1]][route[3]])
+	case len(route) == 5 && route[0] == "revisions" && route[2] == "packages" && route[4] == "revisions":
+		conanRevisions(w, index.packages[route[1]][route[3]])
+	case len(route) == 7 && route[0] == "revisions" && route[2] == "packages" && route[4] == "revisions" && route[6] == "files":
+		conanFiles(w, index.packages[route[1]][route[3]][route[5]])
+	default:
+		respondErr(w, store.ErrNotFound)
+	}
+}
+
+// conanFileRoute recognizes .../revisions/RREV/files/NAME and
+// .../revisions/RREV/packages/PKGID/revisions/PREV/files/NAME.
+func conanFileRoute(ref conanpkg.Reference, route []string) (conanpkg.Location, bool) {
+	var l conanpkg.Location
+	switch {
+	case len(route) == 4 && route[0] == "revisions" && route[2] == "files":
+		l = conanpkg.Location{Reference: ref, Revision: route[1], File: route[3]}
+	case len(route) == 8 && route[0] == "revisions" && route[2] == "packages" && route[4] == "revisions" && route[6] == "files":
+		l = conanpkg.Location{Reference: ref, Revision: route[1], PackageID: route[3], PackageRevision: route[5], File: route[7]}
+	default:
+		return l, false
+	}
+	parsed, ok := conanpkg.ParsePath(conanFilePath(l))
+	return parsed, ok && parsed == l
+}
+
+func conanRead(w http.ResponseWriter, r *http.Request) bool {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		w.Header().Set("Allow", "GET, HEAD")
+		fail(w, 405, "method_not_allowed", "Use GET for this Conan endpoint.")
+		return false
+	}
+	return true
+}
+
+func conanText(w http.ResponseWriter, r *http.Request, text string) {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	if r.Method != http.MethodHead {
+		_, _ = io.WriteString(w, text)
+	}
+}
+
+// conanReference reads one reference's consumable files in a single snapshot
+// and keeps only complete revisions. Package revisions are listed only under a
+// complete recipe revision.
+func (s *Server) conanReference(ctx context.Context, i store.Identity, repo store.Repository, ref conanpkg.Reference) (conanReference, error) {
+	entries, err := s.DB.ConanFiles(ctx, i, repo.Name, ref.Prefix(), s.NativeVersionLimit)
+	if err != nil {
+		return conanReference{}, err
+	}
+	index := conanIndex(entries)[ref]
+	if index == nil || len(index.recipes) == 0 {
+		return conanReference{}, store.ErrNotFound
+	}
+	return *index, nil
+}
+
+func conanIndex(entries []store.ConanEntry) map[conanpkg.Reference]*conanReference {
+	type key struct {
+		ref                       conanpkg.Reference
+		revision, pkg, pkgRevison string
+	}
+	groups := map[key]map[string]store.ConanEntry{}
+	for _, e := range entries {
+		k := key{e.Location.Reference, e.Location.Revision, e.Location.PackageID, e.Location.PackageRevision}
+		if groups[k] == nil {
+			groups[k] = map[string]store.ConanEntry{}
+		}
+		groups[k][e.Location.File] = e
+	}
+	complete := func(files map[string]store.ConanEntry, id string) *conanRevision {
+		manifest, ok := files[conanpkg.ManifestFile]
+		if !ok {
+			return nil
+		}
+		bound := map[string]store.ConanEntry{conanpkg.ManifestFile: manifest}
+		for name, digest := range manifest.File.Revision {
+			if f, ok := files[name]; !ok || f.Digest != digest {
+				return nil
+			}
+			bound[name] = files[name]
+		}
+		return &conanRevision{id: id, time: manifest.Created, files: bound}
+	}
+	out := map[conanpkg.Reference]*conanReference{}
+	for k, files := range groups {
+		if k.pkg != "" {
+			continue
+		}
+		if rev := complete(files, k.revision); rev != nil {
+			if out[k.ref] == nil {
+				out[k.ref] = &conanReference{recipes: map[string]*conanRevision{}, packages: map[string]map[string]map[string]*conanRevision{}}
+			}
+			out[k.ref].recipes[k.revision] = rev
+		}
+	}
+	for k, files := range groups {
+		index := out[k.ref]
+		if k.pkg == "" || index == nil || index.recipes[k.revision] == nil {
+			continue
+		}
+		if rev := complete(files, k.pkgRevison); rev != nil {
+			if index.packages[k.revision] == nil {
+				index.packages[k.revision] = map[string]map[string]*conanRevision{}
+			}
+			if index.packages[k.revision][k.pkg] == nil {
+				index.packages[k.revision][k.pkg] = map[string]*conanRevision{}
+			}
+			index.packages[k.revision][k.pkg][k.pkgRevison] = rev
+		}
+	}
+	return out
+}
+
+// conanOrdered lists revisions newest first, as the client expects.
+func conanOrdered(revisions map[string]*conanRevision) []*conanRevision {
+	out := make([]*conanRevision, 0, len(revisions))
+	for _, rev := range revisions {
+		out = append(out, rev)
+	}
+	slices.SortFunc(out, func(a, b *conanRevision) int {
+		if c := b.time.Compare(a.time); c != 0 {
+			return c
+		}
+		return strings.Compare(a.id, b.id)
+	})
+	return out
+}
+
+func conanNewest(revisions map[string]*conanRevision) *conanRevision {
+	if ordered := conanOrdered(revisions); len(ordered) > 0 {
+		return ordered[0]
+	}
+	return nil
+}
+
+func conanRevisionJSON(rev *conanRevision) map[string]string {
+	return map[string]string{"revision": rev.id, "time": rev.time.UTC().Format(conanTimeLayout)}
+}
+
+func conanLatest(w http.ResponseWriter, revisions map[string]*conanRevision) {
+	latest := conanNewest(revisions)
+	if latest == nil {
+		respondErr(w, store.ErrNotFound)
+		return
+	}
+	writeJSON(w, http.StatusOK, conanRevisionJSON(latest))
+}
+
+func conanRevisions(w http.ResponseWriter, revisions map[string]*conanRevision) {
+	ordered := conanOrdered(revisions)
+	if len(ordered) == 0 {
+		respondErr(w, store.ErrNotFound)
+		return
+	}
+	out := make([]map[string]string, 0, len(ordered))
+	for _, rev := range ordered {
+		out = append(out, conanRevisionJSON(rev))
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"revisions": out})
+}
+
+func conanFiles(w http.ResponseWriter, rev *conanRevision) {
+	if rev == nil {
+		respondErr(w, store.ErrNotFound)
+		return
+	}
+	files := map[string]map[string]any{}
+	for name := range rev.files {
+		files[name] = map[string]any{}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"files": files})
+}
+
+// conanFile serves one file of a complete revision through the common read
+// path.
+func (s *Server) conanFile(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, l conanpkg.Location) {
+	index, err := s.conanReference(r.Context(), i, repo, l.Reference)
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	rev := index.recipes[l.Revision]
+	if l.PackageID != "" {
+		rev = index.packages[l.Revision][l.PackageID][l.PackageRevision]
+	}
+	if rev == nil {
+		respondErr(w, store.ErrNotFound)
+		return
+	}
+	entry, ok := rev.files[l.File]
+	if !ok {
+		respondErr(w, store.ErrNotFound)
+		return
+	}
+	resolved, err := s.resolve(r.Context(), i, repo, conanFilePath(l), false)
+	if err == nil {
+		_, _, err = store.ValidateConanArtifact(resolved.artifact)
+	}
+	if err == nil && resolved.artifact.Digest != entry.Digest {
+		err = store.ErrConflict
+	}
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	s.serveResolvedArtifact(w, r, i, resolved)
+}
+
+// conanPackageSearch answers the package listing of one recipe revision with
+// the conaninfo.txt of each package's newest complete revision.
+func (s *Server) conanPackageSearch(w http.ResponseWriter, r *http.Request, i store.Identity, index conanReference, recipe string) {
+	out := map[string]map[string]string{}
+	budget := s.NativeMetadataBytes
+	for _, id := range slices.Sorted(maps.Keys(index.packages[recipe])) {
+		latest := conanNewest(index.packages[recipe][id])
+		info := latest.files[conanpkg.InfoFile]
+		if budget -= info.Size; budget < 0 {
+			respondErr(w, store.ErrMetadataLimit)
+			return
+		}
+		body, err := s.readSmallArtifact(r.Context(), i.Tenant, store.Artifact{Digest: info.Digest, Size: info.Size}, int(conanpkg.MaxTextBytes))
+		if err != nil {
+			respondErr(w, err)
+			return
+		}
+		out[id] = map[string]string{"content": string(body)}
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+// conanSearch lists references with a complete revision whose
+// name/version[@user/channel] matches the client's glob.
+func (s *Server) conanSearch(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository) {
+	query := r.URL.Query()
+	pattern := query.Get("q")
+	if pattern == "" {
+		pattern = "*"
+	}
+	ignoreCase := query.Get("ignorecase") != "False"
+	if len(pattern) > 256 {
+		fail(w, 400, "invalid_conan_search", "Search with a pattern of at most 256 characters.")
+		return
+	}
+	prefix := conanpkg.Directory
+	if literal := pattern[:strings.IndexAny(pattern+"*", "*?[")]; strings.Contains(literal, "/") {
+		name, _, _ := strings.Cut(literal, "/")
+		if ref, ok := conanpkg.ParseReference(strings.ToLower(name), "0", "_", "_"); ok {
+			prefix = conanpkg.Directory + ref.Name + "/"
+		}
+	}
+	entries, err := s.DB.ConanFiles(r.Context(), i, repo.Name, prefix, s.NativeVersionLimit)
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	results := []string{}
+	for ref := range conanIndex(entries) {
+		short := ref.Name + "/" + ref.Version
+		full := short
+		if ref.User != "_" || ref.Channel != "_" {
+			full += "@" + ref.User + "/" + ref.Channel
+		}
+		for _, candidate := range []string{ref.Name, short, full} {
+			if conanGlob(pattern, candidate, ignoreCase) {
+				results = append(results, ref.String())
+				break
+			}
+		}
+	}
+	slices.Sort(results)
+	writeJSON(w, http.StatusOK, map[string]any{"results": results})
+}
+
+// conanGlob matches fnmatch-style patterns: * matches any run, ? any one
+// character, and everything else literally.
+func conanGlob(pattern, text string, ignoreCase bool) bool {
+	if ignoreCase {
+		pattern, text = strings.ToLower(pattern), strings.ToLower(text)
+	}
+	p, t, star, mark := 0, 0, -1, 0
+	for t < len(text) {
+		switch {
+		case p < len(pattern) && (pattern[p] == '?' || pattern[p] == text[t]):
+			p++
+			t++
+		case p < len(pattern) && pattern[p] == '*':
+			star, mark = p, t
+			p++
+		case star >= 0:
+			p, mark = star+1, mark+1
+			t = mark
+		default:
+			return false
+		}
+	}
+	for p < len(pattern) && pattern[p] == '*' {
+		p++
+	}
+	return p == len(pattern)
+}
+
+// conanUpload stages one revision file, checks it, and commits it. Archives
+// must be safe inert tar.gz files; a manifest is accepted only when its
+// revision verifies against the stored conanfile.py or conaninfo.txt and
+// archives, and then completes the revision.
+func (s *Server) conanUpload(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, l conanpkg.Location) {
+	ctx, cancel := context.WithTimeout(r.Context(), conanUploadTimeout)
+	defer cancel()
+	limit := conanpkg.MaxTextBytes
+	if conanArchive(l.File) {
+		limit = conanpkg.MaxArchiveBytes
+	}
+	if r.ContentLength > limit {
+		fail(w, 413, "conan_upload_budget", "Reduce the file within the Conan upload limit.")
+		return
+	}
+	object, err := s.Blobs.Put(ctx, i.Tenant, io.LimitReader(r.Body, limit+1), "", -1)
+	if err == nil && object.Size > limit {
+		err = blob.ErrLimit
+	}
+	if errors.Is(err, blob.ErrLimit) {
+		fail(w, 413, "conan_upload_budget", "Reduce the file within the Conan upload limit.")
+		return
+	}
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	file, err := s.Blobs.OpenVerified(ctx, i.Tenant, object.Digest, object.Size)
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	defer file.Close()
+	sha1 := crypt.CompatibilityHash("sha1")
+	if _, err = io.Copy(sha1, file); err != nil {
+		respondErr(w, err)
+		return
+	}
+	if want := r.Header.Get("X-Checksum-Sha1"); want != "" && !strings.EqualFold(want, hex.EncodeToString(sha1.Sum(nil))) {
+		fail(w, 400, "conan_checksum_mismatch", "The uploaded bytes do not match X-Checksum-Sha1; upload the file again.")
+		return
+	}
+	if _, err = file.Seek(0, io.SeekStart); err != nil {
+		respondErr(w, err)
+		return
+	}
+	metadata := store.ConanFile{Validated: true}
+	switch {
+	case conanArchive(l.File):
+		if _, err := conanpkg.InspectArchive(ctx, file, object.Size); err != nil {
+			fail(w, 422, "invalid_conan_archive", "Upload a gzip tar of regular files, directories and contained relative symlinks, as conan upload writes.")
+			return
+		}
+	default:
+		body, err := io.ReadAll(io.LimitReader(file, limit))
+		if err != nil {
+			respondErr(w, err)
+			return
+		}
+		if !conanpkg.ValidText(body) || l.File == conanpkg.InfoFile && crypt.SHA1(body) != l.PackageID {
+			fail(w, 422, "invalid_conan_file", "Upload the UTF-8 text the client wrote; conaninfo.txt must hash to its package ID.")
+			return
+		}
+		if l.File == conanpkg.ManifestFile {
+			if metadata.Revision, err = s.conanVerifyRevision(ctx, i, repo, l, body); err != nil {
+				if errors.Is(err, store.ErrNotFound) {
+					fail(w, 409, "conan_revision_incomplete", "Upload the revision's conanfile.py or conaninfo.txt and archives, and its recipe revision, before the manifest.")
+				} else if errors.Is(err, conanpkg.ErrPackage) {
+					fail(w, 422, "invalid_conan_revision", "The manifest must be canonical, hash to the revision in the URL and list exactly the uploaded files.")
+				} else {
+					respondErr(w, err)
+				}
+				return
+			}
+		}
+	}
+	data, err := json.Marshal(metadata)
+	if err == nil {
+		err = s.DB.PublishConanFile(ctx, i, repo.Name, store.Artifact{Path: conanFilePath(l), Digest: object.Digest, Size: object.Size, MediaType: store.ConanMedia(l.File), Metadata: data})
+	}
+	if errors.Is(err, store.ErrConflict) {
+		fail(w, 409, "conan_revision_conflict", "This revision already holds different bytes for this file, or its files changed before the manifest committed. Use a new revision.")
+		return
+	}
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusCreated)
+}
+
+// conanVerifyRevision checks a manifest against the stored files of its
+// revision and returns the digests it bound.
+func (s *Server) conanVerifyRevision(ctx context.Context, i store.Identity, repo store.Repository, l conanpkg.Location, body []byte) (map[string]string, error) {
+	m, err := conanpkg.ParseManifest(body)
+	if err != nil {
+		return nil, err
+	}
+	bound := map[string]string{}
+	sibling := func(name string, required bool) (store.Artifact, bool, error) {
+		at := l
+		at.File = name
+		a, err := s.DB.ArtifactForPublication(ctx, i, repo.Name, conanFilePath(at))
+		if errors.Is(err, store.ErrNotFound) && !required {
+			return a, false, nil
+		}
+		if err != nil {
+			return a, false, err
+		}
+		bound[name] = a.Digest
+		return a, true, nil
+	}
+	text := func(name string) ([]byte, error) {
+		a, _, err := sibling(name, true)
+		if err != nil {
+			return nil, err
+		}
+		return s.readSmallArtifact(ctx, i.Tenant, a, int(conanpkg.MaxTextBytes))
+	}
+	archive := func(name string, required bool) (*conanpkg.Archive, error) {
+		a, ok, err := sibling(name, required)
+		if err != nil || !ok {
+			return nil, err
+		}
+		file, err := s.Blobs.OpenVerified(ctx, i.Tenant, a.Digest, a.Size)
+		if err != nil {
+			return nil, err
+		}
+		defer file.Close()
+		inspected, err := conanpkg.InspectArchive(ctx, file, a.Size)
+		if err != nil {
+			return nil, conanpkg.ErrPackage
+		}
+		return &inspected, nil
+	}
+	if l.PackageID == "" {
+		conanfile, err := text(conanpkg.RecipeFile)
+		if err != nil {
+			return nil, err
+		}
+		export, err := archive(conanpkg.ExportArchive, false)
+		if err != nil {
+			return nil, err
+		}
+		sources, err := archive(conanpkg.SourcesArchive, false)
+		if err != nil {
+			return nil, err
+		}
+		return bound, conanpkg.VerifyRecipe(l.Revision, m, conanfile, export, sources)
+	}
+	recipe := l
+	recipe.PackageID, recipe.PackageRevision, recipe.File = "", "", conanpkg.ManifestFile
+	if _, err := s.DB.ArtifactForPublication(ctx, i, repo.Name, conanFilePath(recipe)); err != nil {
+		return nil, err
+	}
+	info, err := text(conanpkg.InfoFile)
+	if err != nil {
+		return nil, err
+	}
+	pkg, err := archive(conanpkg.PackageArchive, true)
+	if err != nil {
+		return nil, err
+	}
+	return bound, conanpkg.VerifyPackage(l.PackageRevision, m, info, pkg)
+}
