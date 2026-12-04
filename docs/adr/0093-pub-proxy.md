@@ -63,5 +63,5 @@ source is down.
 - An origin whose archive URLs or archive redirects leave the configured
   source is not usable until a separately authorized archive source is
   designed for Pub. Proxying the public pub.dev repository is not qualified.
-- Pub proxies cannot be group members yet.
+- Pub proxies cannot be group members yet (ADR 0094 groups take hosted members only).
 - Linux replay and replication remain planned.

@@ -39,6 +39,10 @@ func (s *Server) pub(w http.ResponseWriter, r *http.Request, i store.Identity, r
 		s.pubProxy(w, r, i, repo, base, p)
 		return
 	}
+	if repo.Mode == "group" {
+		s.pubGroup(w, r, i, repo, base, p)
+		return
+	}
 	if repo.Mode != "hosted" {
 		respondErr(w, store.ErrNotFound)
 		return
@@ -120,6 +124,13 @@ func (s *Server) pubPackage(w http.ResponseWriter, r *http.Request, i store.Iden
 		return
 	}
 	entries, err := s.DB.PubVersions(r.Context(), i, repo.Name, name, s.NativeVersionLimit)
+	s.writePubEntries(w, r, name, entries, err, func(e store.PubEntry) string { return base + "/" + pubpkg.ArchivePath(name, e.Version.Version) })
+}
+
+// writePubEntries answers a package listing: versions oldest first, each with
+// its archive URL from locate, and the newest stable version (or the newest
+// prerelease if none is stable) as latest. No versions answer 404.
+func (s *Server) writePubEntries(w http.ResponseWriter, r *http.Request, name string, entries []store.PubEntry, err error, locate func(store.PubEntry) string) {
 	if err == nil && len(entries) == 0 {
 		err = store.ErrNotFound
 	}
@@ -135,7 +146,7 @@ func (s *Server) pubPackage(w http.ResponseWriter, r *http.Request, i store.Iden
 	versions := make([]map[string]any, 0, len(entries))
 	latest := -1
 	for n, entry := range entries {
-		versions = append(versions, map[string]any{"version": entry.Version.Version, "archive_url": s.url(base + "/" + pubpkg.ArchivePath(name, entry.Version.Version)),
+		versions = append(versions, map[string]any{"version": entry.Version.Version, "archive_url": s.url(locate(entry)),
 			"archive_sha256": entry.Digest, "pubspec": entry.Version.Pubspec, "published": entry.Created.UTC().Format(time.RFC3339)})
 		if v, _ := semver.StrictNewVersion(entry.Version.Version); v.Prerelease() == "" || latest < 0 {
 			latest = n
@@ -144,6 +155,31 @@ func (s *Server) pubPackage(w http.ResponseWriter, r *http.Request, i store.Iden
 		}
 	}
 	s.writePubJSON(w, r, http.StatusOK, map[string]any{"name": name, "latest": versions[latest], "versions": versions})
+}
+
+// pubGroup serves a read-only Pub group (ADR 0094): each package listing comes
+// from the member that owns the name, and every archive URL is a
+// digest-pinned locator in the group.
+func (s *Server) pubGroup(w http.ResponseWriter, r *http.Request, i store.Identity, group store.Repository, base, p string) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		w.Header().Set("Allow", "GET, HEAD")
+		fail(w, 405, "method_not_allowed", "A Pub group is read-only; publish to a hosted member.")
+		return
+	}
+	if name, ok := strings.CutPrefix(p, "api/packages/"); ok && !strings.Contains(name, "/") {
+		entries, err := s.DB.PubGroupVersions(r.Context(), i, group.Name, name, group.SourceRevision, s.NativeVersionLimit)
+		s.writePubEntries(w, r, name, entries, err, func(e store.PubEntry) string {
+			return base + "/" + pubpkg.PinnedPath(name, e.Version.Version, e.Digest)
+		})
+		return
+	}
+	artifact, source, err := s.DB.PubGroupArtifact(r.Context(), i, group.Name, p, group.SourceRevision)
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	s.serveResolvedArtifact(w, r, i, resolvedArtifact{artifact: artifact, source: source,
+		groups: []string{group.Name}, groupRevisions: map[string]int64{group.Name: group.SourceRevision}})
 }
 
 // pubNewUpload starts publication. Only a writer is offered an upload URL;

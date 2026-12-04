@@ -82,7 +82,6 @@ func (s *Store) PubVersions(ctx context.Context, i Identity, repo, name string, 
 	}
 	var entries []PubEntry
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
-		entries = entries[:0]
 		r, err := repositoryInTx(ctx, tx, i, repo, "read")
 		if err != nil {
 			return err
@@ -90,32 +89,40 @@ func (s *Store) PubVersions(ctx context.Context, i Identity, repo, name string, 
 		if r.Format != PubFormat || r.Mode != "hosted" {
 			return ErrConflict
 		}
-		rows, err := tx.Query(ctx, `SELECT left(a.path,400),left(a.digest,65),a.size,a.created_at,
+		entries, err = pubVersionsInTx(ctx, tx, repo, r.RequireReview, prefix, limit)
+		return err
+	})
+	return entries, err
+}
+
+// pubVersionsInTx lists one hosted repository's consumable versions under
+// prefix: denied, deleted and, under review, unapproved bytes are omitted.
+func pubVersionsInTx(ctx context.Context, tx pgx.Tx, repo string, review bool, prefix string, limit int) ([]PubEntry, error) {
+	rows, err := tx.Query(ctx, `SELECT left(a.path,400),left(a.digest,65),a.size,a.created_at,
 CASE WHEN octet_length(a.metadata::text)<=$6 THEN a.metadata ELSE NULL END
 FROM cratectl.artifacts a `+decisionJoin+nativeLifecycleJoin+`
 WHERE a.repository=$1 AND a.media_type=$2 AND NOT COALESCE(nl.deleted,false)
  AND COALESCE(d.decision,a.decision)<>'denied' AND (NOT $3::boolean OR COALESCE(d.decision,a.decision)='allowed')
- AND starts_with(a.path,$4) ORDER BY a.path COLLATE "C" LIMIT $5`, repo, PubArchiveMedia, r.RequireReview, prefix, limit+1, pubMetadataLimit)
+ AND starts_with(a.path,$4) ORDER BY a.path COLLATE "C" LIMIT $5`, repo, PubArchiveMedia, review, prefix, limit+1, pubMetadataLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var entries []PubEntry
+	for count := 0; rows.Next(); count++ {
+		if count == limit {
+			return nil, ErrMetadataLimit
+		}
+		a := Artifact{MediaType: PubArchiveMedia}
+		var created time.Time
+		if err := rows.Scan(&a.Path, &a.Digest, &a.Size, &created, &a.Metadata); err != nil {
+			return nil, err
+		}
+		v, err := ValidatePubArtifact(a)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		defer rows.Close()
-		for count := 0; rows.Next(); count++ {
-			if count == limit {
-				return ErrMetadataLimit
-			}
-			a := Artifact{MediaType: PubArchiveMedia}
-			var created time.Time
-			if err := rows.Scan(&a.Path, &a.Digest, &a.Size, &created, &a.Metadata); err != nil {
-				return err
-			}
-			v, err := ValidatePubArtifact(a)
-			if err != nil {
-				return err
-			}
-			entries = append(entries, PubEntry{Version: v, Digest: a.Digest, Created: created})
-		}
-		return rows.Err()
-	})
-	return entries, err
+		entries = append(entries, PubEntry{Version: v, Digest: a.Digest, Created: created})
+	}
+	return entries, rows.Err()
 }

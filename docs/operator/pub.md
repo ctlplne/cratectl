@@ -73,3 +73,25 @@ are still served when the upstream is down, also after a restart.
 
 An upstream that serves archives from another host, or redirects archive
 downloads there, is not supported yet. See ADR 0093.
+
+## Group hosted Pub repositories
+
+A repository with `mode: group` gives clients one URL over ordered hosted Pub
+repositories. It is read-only.
+
+```json
+{"name": "dart-all", "format": "pub", "mode": "group",
+ "settings": {"members": ["dart-team", "dart-shared"],
+  "namespace_owners": {"words/": "dart-shared"}}}
+```
+
+Each package name belongs to one member: its entry in `namespace_owners`, or
+else the first member that holds any version of it. Only that member's
+versions are listed, so a lower member cannot add or replace versions of the
+package. A denied or deleted version in the owner keeps the name owned, and
+the package disappears from the group instead of coming from another member.
+Archive URLs in group listings are pinned to the owner's digest as
+`sha256/DIGEST/NAME-VERSION.tar.gz`.
+
+Readers need access to the group and to the owning member. Review on the group
+or on the owner applies. See ADR 0094.
