@@ -38,6 +38,7 @@ type resolvedArtifact struct {
 	cranProxy            *store.CRANProxyAdmission
 	helmProxy            *store.HelmProxyAdmission
 	pubProxy             *store.PubProxyAdmission
+	ansibleProxy         *store.AnsibleProxyAdmission
 	condaProxy           *store.CondaProxyAdmission
 	condaProxyChannel    *store.CondaProxyChannel
 	condaGroupView       store.CondaSnapshot
@@ -464,6 +465,15 @@ func (s *Server) proxyArtifact(ctx context.Context, i store.Identity, repo store
 		}
 		return s.DB.CRANProxyArtifact(ctx, i, repo, p, "", admissions)
 	}
+	if repo.Format == store.AnsibleFormat {
+		if namespace, name, ok := store.ParseAnsibleProxyCatalogPath(p); ok {
+			return s.DB.NativeCatalogArtifact(ctx, i, repo.Name, namespace+"/"+name, store.AnsibleFormat, store.AnsibleProxyCatalogMedia)
+		}
+		if _, _, _, ok := store.ParseAnsibleProxyVersionPath(p); ok {
+			return s.DB.AnsibleProxyVersionArtifact(ctx, i, repo, p)
+		}
+		return s.DB.AnsibleProxyArtifact(ctx, i, repo, p, nil, admissions)
+	}
 	if repo.Format == store.PubFormat {
 		if name, ok := strings.CutPrefix(p, store.PubFormat+"-catalog/"); ok {
 			return s.DB.NativeCatalogArtifact(ctx, i, repo.Name, name, store.PubFormat, store.PubProxyCatalogMedia)
@@ -567,6 +577,9 @@ func (s *Server) fillProxyOnce(parent context.Context, i store.Identity, repo st
 	}
 	if repo.Format == store.PubFormat {
 		return s.fillPubProxy(parent, i, repo, lease)
+	}
+	if repo.Format == store.AnsibleFormat {
+		return s.fillAnsibleProxy(parent, i, repo, lease)
 	}
 	if repo.Format == "go" {
 		return s.fillGoModuleProxy(parent, i, repo, lease)
@@ -801,6 +814,9 @@ func (s *Server) guardResolved(ctx context.Context, i store.Identity, a resolved
 	}
 	if a.pubProxy != nil {
 		return s.DB.PubProxyArtifact(ctx, i, a.source, a.artifact.Path, a.pubProxy.CatalogDigest, a.admissions)
+	}
+	if a.ansibleProxy != nil {
+		return s.DB.AnsibleProxyArtifact(ctx, i, a.source, a.artifact.Path, a.ansibleProxy, a.admissions)
 	}
 	if a.condaGroupView.Digest != "" {
 		group := a.groups[0]

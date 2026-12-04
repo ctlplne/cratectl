@@ -35,12 +35,16 @@ func (w ansibleProtocolResponse) Unwrap() http.ResponseWriter { return w.Respons
 // repository at /ansible/REPOSITORY/: collection publication, version
 // listings, version metadata and artifact downloads.
 func (s *Server) ansible(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, p string) {
+	base := "/ansible/" + repo.Name + "/"
+	p = strings.TrimSuffix(p, "/")
+	if repo.Mode == "proxy" {
+		s.ansibleProxy(w, r, i, repo, base, p)
+		return
+	}
 	if repo.Mode != "hosted" {
 		respondErr(w, store.ErrNotFound)
 		return
 	}
-	base := "/ansible/" + repo.Name + "/"
-	p = strings.TrimSuffix(p, "/")
 	if p == "v3/artifacts/collections" {
 		if r.Method != http.MethodPost {
 			w.Header().Set("Allow", "POST")

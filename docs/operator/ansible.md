@@ -59,4 +59,35 @@ Dependencies resolve against the same repository.
 - Limits: 128 MiB per artifact, 512 MiB expanded, 20,000 members, 4 MiB
   manifests, 100 dependencies, and the native version limit of versions per
   collection.
-- Roles, proxies, groups, signatures and deprecation are not implemented.
+- Roles, groups, signatures and deprecation are not implemented.
+
+## Proxy a Galaxy v3 source
+
+A repository with `mode: proxy` reads collections from a Galaxy v3 API. Set
+the upstream URL to the API root that holds `v3/collections/`. The proxy is
+read-only. Configure `ansible-galaxy` with the proxy URL exactly as for a
+hosted repository.
+
+```json
+{"name": "galaxy-upstream", "format": "ansible", "mode": "proxy",
+ "settings": {"upstream": {"url": "https://galaxy.example.test/api/",
+   "networks": ["203.0.113.0/24"], "credential_ref": "galaxy-origin"},
+  "cache": {"fresh_seconds": 600, "stale_seconds": 86400, "negative_seconds": 60}}}
+```
+
+- The proxy reads a collection's version list page by page, with its own
+  `limit` and `offset`. It does not follow the source's pagination links.
+- It fetches a version's detail only when a client asks for that version.
+  The detail gives the artifact's SHA-256, size, download URL and
+  dependencies.
+- A detail is used only if its download URL is inside the upstream URL or a
+  configured download source. Otherwise the version is not usable. It is
+  also hidden from the version list for the failure retry window.
+- The proxy returns each download as `sha256/DIGEST/NS-NAME-VERSION.tar.gz`
+  in the proxy. On first download it fetches the artifact. The bytes must
+  match the advertised digest and size. The artifact's manifest must name
+  the same collection, version and dependencies as the detail.
+- Deny or review versions by the pinned path and its digest. Cached versions
+  are still served when the upstream is down, also after a restart.
+- The upstream credential is sent as `Authorization: Bearer`. Sources that
+  accept only `Token` authentication are not supported yet. See ADR 0095.

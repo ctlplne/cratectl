@@ -10,6 +10,7 @@ import (
 	"net/netip"
 	"net/url"
 	"path"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -210,6 +211,19 @@ func (e *Endpoint) GetURL(ctx context.Context, raw string, validators http.Heade
 	}
 	u, _ := url.Parse(raw)
 	return e.get(ctx, u, validators)
+}
+
+// GetPage reads one page of a paginated collection at p/ with only the
+// integer limit and offset this endpoint chooses as the query. A source's own
+// pagination links are never followed, so no other query reaches it.
+func (e *Endpoint) GetPage(ctx context.Context, p string, limit, offset int, validators http.Header) (*http.Response, error) {
+	if !SafePath(p) || limit < 1 || limit > 1000 || offset < 0 || offset > 1<<20 {
+		return nil, ErrPath
+	}
+	u := *e.base
+	u.Path += p + "/"
+	u.RawQuery = "limit=" + strconv.Itoa(limit) + "&offset=" + strconv.Itoa(offset)
+	return e.get(ctx, &u, validators)
 }
 
 func (e *Endpoint) GetPackage(ctx context.Context, name string, validators http.Header) (*http.Response, error) {

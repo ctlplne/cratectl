@@ -173,3 +173,41 @@ func TestConfiguredBasicAuthentication(t *testing.T) {
 	}
 	r.Body.Close()
 }
+
+func TestPageQueryIsChosenByTheEndpoint(t *testing.T) {
+	var seen []string
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen = append(seen, r.URL.RequestURI())
+		if r.URL.Query().Get("offset") == "1" {
+			http.Redirect(w, r, "/base/list/?limit=1&offset=2", 302)
+			return
+		}
+		io.WriteString(w, "page")
+	}))
+	defer origin.Close()
+	e, err := New(Config{URL: origin.URL + "/base/", Networks: []string{"127.0.0.1/32"}}, "", "127.0.0.1/32")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer e.Close()
+	response, err := e.GetPage(context.Background(), "list", 100, 0, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if len(seen) != 1 || seen[0] != "/base/list/?limit=100&offset=0" {
+		t.Fatal("page request", seen)
+	}
+	// A redirect carrying a query is refused, so a source cannot choose one.
+	if _, err := e.GetPage(context.Background(), "list", 1, 1, nil); err == nil {
+		t.Fatal("redirect with a query followed")
+	}
+	for _, bad := range []struct {
+		p             string
+		limit, offset int
+	}{{"list?x=1", 1, 0}, {"../list", 1, 0}, {"list", 0, 0}, {"list", 1001, 0}, {"list", 1, -1}} {
+		if _, err := e.GetPage(context.Background(), bad.p, bad.limit, bad.offset, nil); err == nil {
+			t.Fatal("accepted page request", bad)
+		}
+	}
+}
