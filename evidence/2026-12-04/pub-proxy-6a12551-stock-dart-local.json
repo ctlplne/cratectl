@@ -58,6 +58,11 @@
       "gate": "make console, make lint, make test, internal/pubpkg unit tests",
       "result": "pass",
       "scope": "candidate tree"
+    },
+    {
+      "gate": "full console suite at fd1abee (adds only the Pub proxy console assertion)",
+      "result": "pass: 171 assertions, 20 browser workflows; the source-configuration journey proved Pub offers hosted and proxy but no group mode, creates a read-only proxy with its approved upstream, and its client configuration omits publication",
+      "evidence": "evidence/2026-12-04/console-7040b5158b.json"
     }
   ],
   "failures": [],
@@ -98,8 +103,7 @@
   "ci_selection": "Runs in make integration (stock dart installed by scripts/ci/bootstrap_linux.sh). Linux CI for the candidate was queued at recording time.",
   "limits": [
     "Local macOS ARM64 only; Linux replay remains.",
-    "Origins that serve or redirect archives to another host (public pub.dev) are not proxied; proxies are not group members yet.",
-    "The console proxy mode for Pub is implemented but unverified.",
+    "Origins that serve or redirect archives to another host are not proxied; proxying public pub.dev is not qualified; proxies are not group members yet.",
     "In-process server with stock dart; no separate daemon process restart for the proxy; no replication."
   ]
 }

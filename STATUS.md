@@ -681,8 +681,9 @@ origin went offline and the server restarted. Fourteen mutations failed the
 test; three survivors are each blocked by another check. The store package
 passed, and the server package passed apart from the three Linux-only Go
 tests; the Hugging Face test, first run without stock hf on PATH, passed on
-rerun. Public pub.dev, whose archives are served from another host, the
-console proxy mode and a Linux replay remain.
+rerun. The full console suite passed at `fd1abee` (171 assertions), including
+creating a Pub proxy and its read-only client configuration. Origins that serve
+archives from another host, public pub.dev and a Linux replay remain.
 [Pub proxy checkpoint](evidence/2026-12-04/pub-proxy-6a12551-stock-dart-local.json)
 
 Main CI run 47158836145 at `309b9cf` passed all ten jobs. This includes the

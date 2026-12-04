@@ -3459,7 +3459,8 @@
       "state": "implementing",
       "candidate": "6a12551fb3f19e2a37de8f5cd7a5796288a72c93",
       "evidence": [
-        "evidence/2026-12-04/pub-proxy-6a12551-stock-dart-local.json"
+        "evidence/2026-12-04/pub-proxy-6a12551-stock-dart-local.json",
+        "evidence/2026-12-04/console-7040b5158b.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3467,8 +3468,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock dart 3.14.2 on macOS ARM64 with PostgreSQL 16 at 6a12551: owned origin listing with one foreign-hosted version, sha256-pinned archive URLs, pub get and run of a two-package graph, retraction honoured, exact cached bytes, refused changed origin bytes and a mismatched pubspec, denial, review, tenant isolation, offline origin and restart. Origins serving or redirecting archives to another host (public pub.dev), proxy group members, console proof of the proxy mode, Linux replay and replication remain.",
-      "next_action": "Replay the stock dart proxy journey on both native Linux architectures and prove the console proxy mode."
+      "limits": "Stock dart 3.14.2 on macOS ARM64 with PostgreSQL 16 at 6a12551: owned origin listing with one foreign-hosted version, sha256-pinned archive URLs, pub get and run of a two-package graph, retraction honoured, exact cached bytes, refused changed origin bytes and a mismatched pubspec, denial, review, tenant isolation, offline origin and restart. Console proxy creation and read-only client configuration passed at fd1abee. Origins serving or redirecting archives to another host, public pub.dev, proxy group members, Linux replay and replication remain.",
+      "next_action": "Replay the stock dart proxy journey on both native Linux architectures."
     },
     {
       "id": "J.PUB.GROUP",
