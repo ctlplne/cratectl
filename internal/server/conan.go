@@ -48,12 +48,13 @@ func conanFilePath(l conanpkg.Location) string {
 
 func conanArchive(file string) bool { return store.ConanMedia(file) == store.ConanArchiveMedia }
 
-// conan serves the Conan 2 REST API of a hosted repository at
-// /conan/REPOSITORY: revision listings, file downloads, package search and
-// uploads by conan upload. A revision becomes visible only when its manifest
-// verifies against every stored file of the revision.
+// conan serves the Conan 2 REST API of a hosted repository or group at
+// /conan/REPOSITORY: revision listings, file downloads, package search and,
+// for a hosted repository, uploads by conan upload. A revision becomes
+// visible only when its manifest verifies against every stored file of the
+// revision. A group serves each recipe name from the member that owns it.
 func (s *Server) conan(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, p string) {
-	if repo.Mode != "hosted" {
+	if repo.Mode != "hosted" && repo.Mode != "group" {
 		respondErr(w, store.ErrNotFound)
 		return
 	}
@@ -102,6 +103,11 @@ func (s *Server) conan(w http.ResponseWriter, r *http.Request, i store.Identity,
 	if l, ok := conanFileRoute(ref, route); ok {
 		switch r.Method {
 		case http.MethodPut:
+			if repo.Mode == "group" {
+				w.Header().Set("Allow", "GET, HEAD")
+				fail(w, 405, "conan_group_read_only", "A Conan group is read-only; upload to a hosted member.")
+				return
+			}
 			s.conanUpload(w, r, i, repo, l)
 		case http.MethodGet, http.MethodHead:
 			s.conanFile(w, r, i, repo, l)
@@ -187,7 +193,7 @@ func conanText(w http.ResponseWriter, r *http.Request, text string) {
 // and keeps only complete revisions. Package revisions are listed only under a
 // complete recipe revision.
 func (s *Server) conanReference(ctx context.Context, i store.Identity, repo store.Repository, ref conanpkg.Reference) (conanReference, error) {
-	entries, err := s.DB.ConanFiles(ctx, i, repo.Name, ref.Prefix(), s.NativeVersionLimit)
+	entries, err := s.conanEntries(ctx, i, repo, ref.Prefix())
 	if err != nil {
 		return conanReference{}, err
 	}
@@ -196,6 +202,15 @@ func (s *Server) conanReference(ctx context.Context, i store.Identity, repo stor
 		return conanReference{}, store.ErrNotFound
 	}
 	return *index, nil
+}
+
+// conanEntries lists the consumable files under a stored path prefix: a
+// hosted repository's own, or in a group each recipe name's owner's.
+func (s *Server) conanEntries(ctx context.Context, i store.Identity, repo store.Repository, prefix string) ([]store.ConanEntry, error) {
+	if repo.Mode == "group" {
+		return s.DB.ConanGroupFiles(ctx, i, repo.Name, prefix, repo.SourceRevision, s.NativeVersionLimit)
+	}
+	return s.DB.ConanFiles(ctx, i, repo.Name, prefix, s.NativeVersionLimit)
 }
 
 func conanIndex(entries []store.ConanEntry) map[conanpkg.Reference]*conanReference {
@@ -336,7 +351,7 @@ func (s *Server) conanFile(w http.ResponseWriter, r *http.Request, i store.Ident
 		respondErr(w, store.ErrNotFound)
 		return
 	}
-	resolved, err := s.resolve(r.Context(), i, repo, conanFilePath(l), false)
+	resolved, err := s.conanResolve(r.Context(), i, repo, conanFilePath(l))
 	if err == nil {
 		_, _, err = store.ValidateConanArtifact(resolved.artifact)
 	}
@@ -348,6 +363,18 @@ func (s *Server) conanFile(w http.ResponseWriter, r *http.Request, i store.Ident
 		return
 	}
 	s.serveResolvedArtifact(w, r, i, resolved)
+}
+
+// conanResolve resolves one stored revision file for download. In a group
+// the owner's file is admitted again with the group's revision, so group and
+// member policy and grants are rechecked on download.
+func (s *Server) conanResolve(ctx context.Context, i store.Identity, repo store.Repository, path string) (resolvedArtifact, error) {
+	if repo.Mode == "group" {
+		artifact, source, err := s.DB.ConanGroupArtifact(ctx, i, repo.Name, path, repo.SourceRevision)
+		return resolvedArtifact{artifact: artifact, source: source, groups: []string{repo.Name},
+			groupRevisions: map[string]int64{repo.Name: repo.SourceRevision}}, err
+	}
+	return s.resolve(ctx, i, repo, path, false)
 }
 
 // conanPackageSearch answers the package listing of one recipe revision with
@@ -392,7 +419,7 @@ func (s *Server) conanSearch(w http.ResponseWriter, r *http.Request, i store.Ide
 			prefix = conanpkg.Directory + ref.Name + "/"
 		}
 	}
-	entries, err := s.DB.ConanFiles(r.Context(), i, repo.Name, prefix, s.NativeVersionLimit)
+	entries, err := s.conanEntries(r.Context(), i, repo, prefix)
 	if err != nil {
 		respondErr(w, err)
 		return

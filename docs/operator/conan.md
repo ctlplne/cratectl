@@ -53,4 +53,36 @@ conan search 'wor*' -r cpp
   Withdrawing any file withdraws its revision.
 - Limits: 1 MiB per text file, 512 MiB per archive, 50,000 archive members,
   and the native version limit of files per reference listing or search.
-- Proxies, groups, metadata and signature files are not implemented.
+
+## Group
+
+A group gives `conan` one remote over hosted Conan repositories in order
+(ADR 0099):
+
+```json
+{"name": "cpp-all", "format": "conan", "mode": "group", "access": "tenant",
+ "settings": {"members": ["cpp-team", "cpp-shared"], "namespace_owners": {"zlib/": "cpp-shared"}}}
+```
+
+```bash
+conan remote add cpp-all https://cratectl.example.test/conan/cpp-all
+conan install --requires=greeter/1.0 -r cpp-all
+```
+
+- A recipe name belongs to its explicit namespace owner, or else to the
+  first member holding any file of it. All of its versions and revisions
+  come from that member; a lower member's revisions of the same name are
+  never served.
+- A denied, unreviewed, deleted or incomplete owner revision keeps the name,
+  so the recipe disappears rather than falling through to another member.
+  Any upload of a name to a higher member takes the name; pin contested names
+  with `namespace_owners`.
+- Listings, package search, reference search and downloads follow the owner.
+  The group's and the owner's review policy apply, and readers need access
+  to the group and the owning member.
+- `conan upload` to a group answers `405`; upload to a hosted member.
+
+## Limits
+
+Groups take hosted members only. Proxies, metadata and signature files and
+replication are not implemented.

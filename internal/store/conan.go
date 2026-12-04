@@ -110,7 +110,6 @@ func (s *Store) ConanFiles(ctx context.Context, i Identity, repo, prefix string,
 	limit = min(limit, 50000)
 	var entries []ConanEntry
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
-		entries = entries[:0]
 		r, err := repositoryInTx(ctx, tx, i, repo, "read")
 		if err != nil {
 			return err
@@ -118,32 +117,43 @@ func (s *Store) ConanFiles(ctx context.Context, i Identity, repo, prefix string,
 		if r.Format != ConanFormat || r.Mode != "hosted" {
 			return ErrConflict
 		}
-		rows, err := tx.Query(ctx, `SELECT left(a.path,600),left(a.digest,65),a.size,left(a.media_type,100),a.created_at,
+		entries, err = conanFilesInTx(ctx, tx, repo, r.RequireReview, prefix, limit)
+		return err
+	})
+	return entries, err
+}
+
+// conanFilesInTx lists one hosted repository's current consumable files under
+// a path prefix, failing rather than truncating past limit.
+func conanFilesInTx(ctx context.Context, tx pgx.Tx, repo string, review bool, prefix string, limit int) ([]ConanEntry, error) {
+	if limit < 1 {
+		return nil, ErrMetadataLimit
+	}
+	rows, err := tx.Query(ctx, `SELECT left(a.path,600),left(a.digest,65),a.size,left(a.media_type,100),a.created_at,
 CASE WHEN octet_length(a.metadata::text)<=$6 THEN a.metadata ELSE NULL END
 FROM cratectl.artifacts a `+decisionJoin+nativeLifecycleJoin+`
 WHERE a.repository=$1 AND a.media_type=ANY($2) AND NOT COALESCE(nl.deleted,false)
  AND COALESCE(d.decision,a.decision)<>'denied' AND (NOT $3::boolean OR COALESCE(d.decision,a.decision)='allowed')
- AND starts_with(a.path,$4) ORDER BY a.path COLLATE "C" LIMIT $5`, repo, []string{ConanTextMedia, ConanArchiveMedia}, r.RequireReview, prefix, limit+1, conanMetadataLimit)
+ AND starts_with(a.path,$4) ORDER BY a.path COLLATE "C" LIMIT $5`, repo, []string{ConanTextMedia, ConanArchiveMedia}, review, prefix, limit+1, conanMetadataLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var entries []ConanEntry
+	for count := 0; rows.Next(); count++ {
+		if count == limit {
+			return nil, ErrMetadataLimit
+		}
+		var a Artifact
+		var created time.Time
+		if err := rows.Scan(&a.Path, &a.Digest, &a.Size, &a.MediaType, &created, &a.Metadata); err != nil {
+			return nil, err
+		}
+		l, f, err := ValidateConanArtifact(a)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		defer rows.Close()
-		for count := 0; rows.Next(); count++ {
-			if count == limit {
-				return ErrMetadataLimit
-			}
-			var a Artifact
-			var created time.Time
-			if err := rows.Scan(&a.Path, &a.Digest, &a.Size, &a.MediaType, &created, &a.Metadata); err != nil {
-				return err
-			}
-			l, f, err := ValidateConanArtifact(a)
-			if err != nil {
-				return err
-			}
-			entries = append(entries, ConanEntry{Location: l, File: f, Digest: a.Digest, Size: a.Size, Created: created})
-		}
-		return rows.Err()
-	})
-	return entries, err
+		entries = append(entries, ConanEntry{Location: l, File: f, Digest: a.Digest, Size: a.Size, Created: created})
+	}
+	return entries, rows.Err()
 }

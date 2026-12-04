@@ -69,7 +69,7 @@ CONTRACTS = {'maven_cache_contract': safe_maven_cache_contract, 'gradle_contract
 # The console's assertion count when CI runs it with --require-clean-build.
 # A console change updates this reviewed count; retained historical reports,
 # checked without a candidate source, keep their original 151.
-CONSOLE_CHECKS = 181
+CONSOLE_CHECKS = 182
 BROWSER_TEST = re.compile(rb'^test\(', re.M)
 
 

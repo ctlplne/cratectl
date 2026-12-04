@@ -23,6 +23,7 @@ SERVER_EXEC_TESTS={pathlib.Path('internal/server/go_module_export_collect_integr
                    pathlib.Path('internal/server/pub_group_integration_test.go'),
                    pathlib.Path('internal/server/luarocks_process_integration_test.go'),
                    pathlib.Path('internal/server/conan_process_integration_test.go'),
+                   pathlib.Path('internal/server/conan_group_integration_test.go'),
                    pathlib.Path('internal/server/ansible_process_integration_test.go'),
                    pathlib.Path('internal/server/huggingface_process_integration_test.go'),
                    pathlib.Path('internal/server/credential_process_integration_test.go')}

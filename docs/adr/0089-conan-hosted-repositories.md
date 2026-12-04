@@ -2,8 +2,9 @@
 
 Status: accepted. Hosted recipe and package revisions through the Conan 2
 REST API (revisions capability). Local macOS ARM64 evidence with stock
-Conan 2.35.0; Linux and CI replay pending. Proxies, groups, `conan remove`,
-metadata files, signatures and replication are not implemented yet.
+Conan 2.35.0; Linux and CI replay pending. Groups follow in ADR 0099.
+Proxies, `conan remove`, metadata files, signatures and replication are not
+implemented yet.
 
 ## Problem
 
@@ -74,5 +75,5 @@ Recipes are Python programs. The client runs them; cratectl must not.
 - One reference's listing reads at most the native version limit of files,
   and search reads at most that many files under the narrowest name prefix
   its pattern allows. Larger listings fail rather than truncate.
-- Proxies, groups, `conan remove`, metadata and signature files,
-  `checksum_deploy` deduplication and replication remain.
+- Proxies, `conan remove`, metadata and signature files, `checksum_deploy`
+  deduplication and replication remain. Groups are ADR 0099.
