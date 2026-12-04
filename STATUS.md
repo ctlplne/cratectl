@@ -750,6 +750,24 @@ steps were rerun after another workspace's PostgreSQL briefly exhausted shared
 memory. Proxy members and a Linux replay remain.
 [Ansible group checkpoint](evidence/2026-12-04/ansible-group-dc9db11-stock-galaxy-local.json)
 
+`1171ab5` appends migration 21: tenant service credential administration
+(AUTH.ROTATION and AUTH.REVOCATION implementing; ADR 0092). Tokens get public
+`ctk_` IDs. List, issue, revoke and rotate run through database functions
+that act only for an active admin credential of the transaction's tenant.
+The CLI writes new tokens only to new private files. The console lists and
+revokes but never sees a token. With the candidate CLI and stock
+huggingface_hub 2.5.0, revocation stopped uploads, downloads and an earlier
+transfer grant on the next request. Grace rotation and grace revocation kept
+the old token only until the shortened expiry. A reader's hash was refused
+even when it called the database functions directly. The last admin could not
+revoke itself. Another tenant saw nothing, and a second server saw the same
+state. The schema 20 to 21 upgrade from the retained `5a76052` daemon passed
+121 lifecycle assertions. The console passed 179 assertions and 23 browser
+tests. All three mutants were killed once the test called the functions
+directly. The CI verifier's console count moves to 180, so schema 21 needs
+the next commit's campaign. Native Linux replay remains.
+[Credential administration checkpoint](evidence/2026-12-04/credentials-1171ab5-stock-hf-local.json)
+
 Main CI run 47158836145 at `309b9cf` passed all ten jobs. This includes the
 real PostgreSQL and stock-client jobs on Linux amd64 (job 144474225495) and
 arm64 (job 144474225759), and source and unit on macOS ARM64. It is the first

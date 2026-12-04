@@ -6272,9 +6272,13 @@
     {
       "id": "J.AUTH.ROTATION",
       "capability": "AUTH.ROTATION",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "1171ab559d74811b5c51fb1a17c3fa7c02906c63",
+      "evidence": [
+        "evidence/2026-12-04/credentials-1171ab5-stock-hf-local.json",
+        "evidence/2026-12-04/lifecycle-fc01979ec0.json",
+        "evidence/2026-12-04/console-25bdf31ef5.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
@@ -6282,14 +6286,20 @@
         "failure/recovery"
       ],
       "scope_boundary": "Rotate cratectl-issued service tokens and update credentials/configuration for cratectl own operation; no rotation of credentials in external systems.",
-      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04"
+      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04",
+      "limits": "Candidate cratectl CLI, the API and stock huggingface_hub 2.5.0 on macOS ARM64 with PostgreSQL 16 at 1171ab5 (migration 21): tokens are issued only to new private files and never printed, listed or journaled; idempotent issue replays write no token; only admin credentials list, issue, rotate or revoke, and a reader claiming admin is refused by the transaction recheck and the SECURITY DEFINER functions; another tenant sees and changes nothing; a second server over the same database observes the same state. Rotation with a grace period kept the old token working until its shortened expiry; rotation without one stopped it at once; both replacements worked with the stock client; a revoked credential cannot be rotated. The console only guides rotation to the CLI; tokens never reach it. Native Linux replay and the schema-20 to 21 upgrade campaign remain.",
+      "next_action": "Replay credential administration on both native Linux architectures and accept the schema-21 campaign."
     },
     {
       "id": "J.AUTH.REVOCATION",
       "capability": "AUTH.REVOCATION",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "1171ab559d74811b5c51fb1a17c3fa7c02906c63",
+      "evidence": [
+        "evidence/2026-12-04/credentials-1171ab5-stock-hf-local.json",
+        "evidence/2026-12-04/lifecycle-fc01979ec0.json",
+        "evidence/2026-12-04/console-25bdf31ef5.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
@@ -6297,7 +6307,9 @@
         "failure/recovery"
       ],
       "scope_boundary": "Revoke cratectl tokens/sessions/grants and enforce current external identity trust for repository access; no CA/SSH/fleet credential revocation service.",
-      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04"
+      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04",
+      "limits": "Candidate cratectl CLI, the API and stock huggingface_hub 2.5.0 on macOS ARM64 with PostgreSQL 16 at 1171ab5 (migration 21): tokens are issued only to new private files and never printed, listed or journaled; idempotent issue replays write no token; only admin credentials list, issue, rotate or revoke, and a reader claiming admin is refused by the transaction recheck and the SECURITY DEFINER functions; another tenant sees and changes nothing; a second server over the same database observes the same state. Revocation took effect on the next request: the stock client's upload and download failed, a transfer grant issued before revocation was refused and stored nothing, repeat and absent revocations were refused, other credentials kept working; a grace revocation only shortened the expiry; the last active admin cannot revoke itself, and a retired admin stopped authenticating once a second admin existed. The console revoked at once and with grace and refused self-revocation in a real browser. Native Linux replay and the schema-20 to 21 upgrade campaign remain.",
+      "next_action": "Replay credential administration on both native Linux architectures and accept the schema-21 campaign."
     },
     {
       "id": "J.AUTH.CONTENT-PERMISSIONS",

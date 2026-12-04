@@ -23414,17 +23414,22 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Tenant service credential administration (ADR 0092): migration 21 public ctk_ IDs and list/issue/revoke/rotate SECURITY DEFINER functions keyed by the caller's admin credential hash (internal/store/credentials.go, credentials_schema.go), /api/v1/credentials (internal/server/credential_management.go), cratectl --token-output (cmd/cratectl/credential_token.go) and the console Credentials page (web/src/credentials.tsx).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET/POST /api/v1/credentials; POST /api/v1/credentials/{id}/revoke; POST /api/v1/credentials/{id}/rotate",
+        "cli": "cratectl --method POST --path /api/v1/credentials[/{id}/rotate|/{id}/revoke] --token-output FILE (token only to a new private file)",
+        "ui": "Credentials page: list and revoke at once or with grace; issue and rotation guidance only (tokens never reach the console)"
       },
       "core": true,
       "dependencies": [],
       "acceptance_journey": "J.AUTH.ROTATION",
-      "clients": [],
-      "client_versions": {},
+      "clients": [
+        "cratectl",
+        "huggingface_hub"
+      ],
+      "client_versions": {
+        "huggingface_hub": "2.5.0"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -23437,11 +23442,15 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence.",
+      "state": "implementing",
+      "candidate": "1171ab559d74811b5c51fb1a17c3fa7c02906c63",
+      "evidence": [
+        "evidence/2026-12-04/credentials-1171ab5-stock-hf-local.json",
+        "evidence/2026-12-04/lifecycle-fc01979ec0.json",
+        "evidence/2026-12-04/console-25bdf31ef5.json"
+      ],
+      "limits": "Candidate cratectl CLI, the API and stock huggingface_hub 2.5.0 on macOS ARM64 with PostgreSQL 16 at 1171ab5 (migration 21): tokens are issued only to new private files and never printed, listed or journaled; idempotent issue replays write no token; only admin credentials list, issue, rotate or revoke, and a reader claiming admin is refused by the transaction recheck and the SECURITY DEFINER functions; another tenant sees and changes nothing; a second server over the same database observes the same state. Rotation with a grace period kept the old token working until its shortened expiry; rotation without one stopped it at once; both replacements worked with the stock client; a revoked credential cannot be rotated. The console only guides rotation to the CLI; tokens never reach it. Native Linux replay and the schema-20 to 21 upgrade campaign remain.",
+      "next_action": "Replay credential administration on both native Linux architectures and accept the schema-21 campaign.",
       "scope_boundary": "Rotate cratectl-issued service tokens and update credentials/configuration for cratectl own operation; no rotation of credentials in external systems.",
       "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04"
     },
@@ -23463,17 +23472,22 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Tenant service credential administration (ADR 0092): migration 21 public ctk_ IDs and list/issue/revoke/rotate SECURITY DEFINER functions keyed by the caller's admin credential hash (internal/store/credentials.go, credentials_schema.go), /api/v1/credentials (internal/server/credential_management.go), cratectl --token-output (cmd/cratectl/credential_token.go) and the console Credentials page (web/src/credentials.tsx).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET/POST /api/v1/credentials; POST /api/v1/credentials/{id}/revoke; POST /api/v1/credentials/{id}/rotate",
+        "cli": "cratectl --method POST --path /api/v1/credentials[/{id}/rotate|/{id}/revoke] --token-output FILE (token only to a new private file)",
+        "ui": "Credentials page: list and revoke at once or with grace; issue and rotation guidance only (tokens never reach the console)"
       },
       "core": true,
       "dependencies": [],
       "acceptance_journey": "J.AUTH.REVOCATION",
-      "clients": [],
-      "client_versions": {},
+      "clients": [
+        "cratectl",
+        "huggingface_hub"
+      ],
+      "client_versions": {
+        "huggingface_hub": "2.5.0"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -23486,11 +23500,15 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence.",
+      "state": "implementing",
+      "candidate": "1171ab559d74811b5c51fb1a17c3fa7c02906c63",
+      "evidence": [
+        "evidence/2026-12-04/credentials-1171ab5-stock-hf-local.json",
+        "evidence/2026-12-04/lifecycle-fc01979ec0.json",
+        "evidence/2026-12-04/console-25bdf31ef5.json"
+      ],
+      "limits": "Candidate cratectl CLI, the API and stock huggingface_hub 2.5.0 on macOS ARM64 with PostgreSQL 16 at 1171ab5 (migration 21): tokens are issued only to new private files and never printed, listed or journaled; idempotent issue replays write no token; only admin credentials list, issue, rotate or revoke, and a reader claiming admin is refused by the transaction recheck and the SECURITY DEFINER functions; another tenant sees and changes nothing; a second server over the same database observes the same state. Revocation took effect on the next request: the stock client's upload and download failed, a transfer grant issued before revocation was refused and stored nothing, repeat and absent revocations were refused, other credentials kept working; a grace revocation only shortened the expiry; the last active admin cannot revoke itself, and a retired admin stopped authenticating once a second admin existed. The console revoked at once and with grace and refused self-revocation in a real browser. Native Linux replay and the schema-20 to 21 upgrade campaign remain.",
+      "next_action": "Replay credential administration on both native Linux architectures and accept the schema-21 campaign.",
       "scope_boundary": "Revoke cratectl tokens/sessions/grants and enforce current external identity trust for repository access; no CA/SSH/fleet credential revocation service.",
       "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04"
     },
