@@ -2,16 +2,17 @@
 
 Status: accepted. Hosted model and dataset repositories through the Hub API
 subset that stock `huggingface_hub` 2.5.0 (`hf` and the Python library)
-uses with the LFS transfer path. Local macOS ARM64 evidence; Linux and CI
-replay pending. Xet storage, branches other than `main`, tags, pull
-requests, spaces, proxies of the Hub, groups, search and replication are not
-implemented yet.
+uses with the LFS transfer path, and model and dataset search. Local macOS
+ARM64 evidence; Linux and CI replay pending. Xet storage, branches other
+than `main`, tags, pull requests, spaces, proxies of the Hub, groups and
+replication are not implemented yet.
 
 ## Problem
 
 FMT.HUGGINGFACE requires repositories that `hf upload`, `hf download`,
-`hf repos create` and the library's `model_info`, `list_repo_tree`,
-`hf_hub_download` and `snapshot_download` use unchanged.
+`hf repos create`, `hf models ls`, `hf datasets ls` and the library's
+`model_info`, `list_models`, `list_repo_tree`, `hf_hub_download` and
+`snapshot_download` use unchanged.
 
 A Hub repository is a git repository. Clients never speak git to it:
 - they read revisions, trees and files through `/api/...` and
@@ -82,7 +83,17 @@ otherwise deserialize them.
 7. **Decisions.** Objects are content-addressed per Hub repository, so a
    decision on `hf/models/NS/NAME/objects/SHA256` applies to every revision
    that names those bytes.
-8. **Xet.** `huggingface_hub` uses Xet storage whenever `hf_xet` is
+8. **Search.** `GET api/models` and `api/datasets` list the repositories of
+   that type whose `main` a reader can consume, under the same policy as
+   revision reads. `search` matches a case-insensitive substring of
+   `NAMESPACE/NAME` and `author` the namespace. Results are ordered by ID,
+   or newest `main` first with `sort=lastModified`, and paged with the Hub's
+   `Link: <...>; rel="next"` header and up to 1,000 entries a page. Each
+   entry gives the ID, author, `main` commit and its time. Other Hub
+   filters, such as tags, pipeline tags, gating and downloads, are refused
+   with 400 rather than ignored. A listing that matches more than 1,000
+   repositories fails with 422 rather than truncating.
+9. **Xet.** `huggingface_hub` uses Xet storage whenever `hf_xet` is
    installed and the server offers it. cratectl does not offer it, so
    clients set `HF_HUB_DISABLE_XET=1` and use LFS.
 
@@ -98,5 +109,5 @@ otherwise deserialize them.
 - Repository deletion, history rewrites and squashes are not offered; the
   decision and lifecycle APIs withdraw commits and objects instead, keeping
   audit, holds and retention.
-- Xet, branches, tags, pull requests, spaces, Hub proxies, groups, search
-  and replication remain.
+- Xet, branches, tags, pull requests, spaces, Hub proxies, groups, model
+  card metadata in listings and replication remain.

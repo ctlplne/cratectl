@@ -49,6 +49,20 @@ hf download demo/tiny config.json
 `hf_hub_download`, `snapshot_download`, `model_info`, `list_repo_files` and
 `list_repo_tree` work against the same endpoint.
 
+## Search
+
+```bash
+hf models ls --search tiny
+hf models ls --author demo --sort last_modified
+hf datasets ls --search corpus
+```
+
+Listings show only repositories whose `main` you can download, matching a
+case-insensitive substring of `NAMESPACE/NAME` and the author's namespace.
+Other Hub filters, such as `--filter`, `--pipeline-tag` and `--sort
+downloads`, are refused. Narrow listings that match more than 1,000
+repositories with `--search` or `--author`.
+
 ## Behaviour
 
 - cratectl never loads repository files. Weights, pickles and notebooks are
@@ -71,5 +85,5 @@ hf download demo/tiny config.json
 - Limits: 96 MiB commit requests, 10,000 operations per commit, 20,000 files
   per revision, inline files under 10 MiB, 1,000 objects per LFS batch, and
   the configured upload budget per LFS object.
-- Xet, branches other than `main`, tags, pull requests, spaces, Hub proxies,
-  groups and search are not implemented.
+- Xet, branches other than `main`, tags, pull requests, spaces, Hub proxies
+  and groups are not implemented.

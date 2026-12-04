@@ -289,6 +289,63 @@ print(json.dumps({"sha": info.sha, "files": files, "tree": tree, "config": cfg, 
 		t.Fatal("a dataset resolved as a model")
 	}
 
+	// Search: hf models ls and datasets ls filter by a case-insensitive ID
+	// substring and by author, list only consumable repositories of the type,
+	// and page with Link headers the library follows.
+	for _, id := range []string{"labs/tiny-chat", "labs/encoder"} {
+		if out, err := hf(repo, owner, "repos", "create", id, "--repo-type", "model"); err != nil {
+			t.Fatal("create", id, err, out)
+		}
+	}
+	ids := func(out string) string {
+		var found []string
+		for line := range strings.Lines(out) {
+			if line = strings.TrimSpace(line); hfhub.ValidRepoID(line) {
+				found = append(found, line)
+			}
+		}
+		return strings.Join(found, ",")
+	}
+	for label, c := range map[string]struct {
+		args []string
+		want string
+	}{
+		"search":           {[]string{"models", "ls", "--search", "TINY", "-q"}, "demo/tiny,labs/tiny-chat"},
+		"author":           {[]string{"models", "ls", "--author", "labs", "-q"}, "labs/encoder,labs/tiny-chat"},
+		"search and limit": {[]string{"models", "ls", "--search", "tiny", "--limit", "1", "-q"}, "demo/tiny"},
+		"datasets":         {[]string{"datasets", "ls", "--search", "o", "-q"}, "demo/corpus"},
+	} {
+		if out, err := hf(repo, reader, c.args...); err != nil || ids(out) != c.want {
+			t.Fatal(label, ids(out), err, out)
+		}
+	}
+	if out, err := hf(repo, reader, "models", "ls", "--filter", "text-classification", "-q"); err == nil {
+		t.Fatal("an unsupported filter was ignored", out)
+	}
+	paged := `
+import json, os, sys
+from huggingface_hub import HfApi
+from huggingface_hub.utils import build_hf_headers
+from huggingface_hub.utils._pagination import paginate
+api = HfApi()
+models = [m.id + "@" + (m.sha or "") for m in api.list_models(search="tiny")]
+pages = [m["id"] for m in paginate(os.environ["HF_ENDPOINT"] + "/api/models", params={"limit": 1}, headers=build_hf_headers())]
+newest = [m.id for m in api.list_models(sort="last_modified", limit=2)]
+print(json.dumps({"models": models, "pages": pages, "newest": newest}))
+`
+	out, err = py(repo, reader, paged)
+	var listed struct{ Models, Pages, Newest []string }
+	if err != nil || json.Unmarshal([]byte(out[strings.LastIndex(strings.TrimSpace(out), "\n")+1:]), &listed) != nil {
+		t.Fatal("library listing", err, out)
+	}
+	if strings.Join(listed.Models, ",") != "demo/tiny@"+commit2+","+"labs/tiny-chat@"+head(repo, "model", "labs/tiny-chat", reader) ||
+		strings.Join(listed.Pages, ",") != "demo/tiny,labs/encoder,labs/tiny-chat" || strings.Join(listed.Newest, ",") != "labs/encoder,labs/tiny-chat" {
+		t.Fatal("library listing", out)
+	}
+	if w := call("GET", base+"api/models?limit=1", reader, nil, ""); w.Code != 200 || !strings.Contains(w.Header().Get("Link"), `cursor=1`) {
+		t.Fatal("listing page", w.Code, w.Header())
+	}
+
 	// Authorization: anonymous callers are refused and readers cannot write.
 	if w := call("GET", base+"api/models/demo/tiny", "", nil, ""); w.Code != 401 {
 		t.Fatal("anonymous read", w.Code)
@@ -403,6 +460,22 @@ else:
 	if w := call("GET", base+"demo/tiny/resolve/"+commit2+"/config.json", reader, nil, ""); w.Code != 404 || w.Header().Get("X-Error-Code") != "RevisionNotFound" {
 		t.Fatal("a withdrawn revision resolved", w.Code, w.Header())
 	}
+	listing := func(name, token, query string) string {
+		t.Helper()
+		var entries []struct{ ID, SHA string }
+		w := call("GET", "/huggingface/"+name+"/api/models?"+query, token, nil, "")
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &entries) != nil {
+			return "HTTP " + strconv.Itoa(w.Code)
+		}
+		var out []string
+		for _, e := range entries {
+			out = append(out, e.ID+"@"+e.SHA)
+		}
+		return strings.Join(out, ",")
+	}
+	if got := listing(repo, reader, "search=demo/tiny"); got != "demo/tiny@"+commit1 {
+		t.Fatal("listing after denial", got)
+	}
 	decide(repo, store.HFObjectPath(prefix, weights2), weights2, "allowed")
 	if got := head(repo, "model", "demo/tiny", reader); got != commit2 {
 		t.Fatal("branch after allowing the weights", got)
@@ -447,6 +520,9 @@ else:
 	if got := head(reviewRepo, "model", "demo/tiny", reader); got != "HTTP 404" {
 		t.Fatal("an unreviewed revision was listed", got)
 	}
+	if got := listing(reviewRepo, reader, ""); got != "" {
+		t.Fatal("an unreviewed repository was searchable", got)
+	}
 	artifacts, err := s.DB.Artifacts(ctx, admin, reviewRepo, "hf/", true)
 	if err != nil || len(artifacts) != 6 {
 		t.Fatal("review artifacts", len(artifacts), err)
@@ -457,6 +533,9 @@ else:
 	}
 	if out, dir, err := download(reviewRepo, reader, "demo/tiny"); err != nil || !exact(dir, v1) {
 		t.Fatal("download after review", err, out)
+	}
+	if got := listing(reviewRepo, reader, ""); !strings.HasPrefix(got, "demo/tiny@") {
+		t.Fatal("a reviewed repository was not searchable", got)
 	}
 
 	// Another tenant's equal repository is its own.
@@ -477,5 +556,8 @@ else:
 	}
 	if out, _, err := download(repo, other, "demo/tiny"); err == nil {
 		t.Fatal("another tenant downloaded this tenant's repository", out)
+	}
+	if got := listing(repo, other, ""); got != "" {
+		t.Fatal("another tenant listed this tenant's repositories", got)
 	}
 }

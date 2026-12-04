@@ -12,6 +12,7 @@ import (
 	"io"
 	"maps"
 	"net/http"
+	"net/url"
 	"path"
 	"slices"
 	"strconv"
@@ -34,6 +35,7 @@ const (
 	hfCommitBody     = 96 << 20
 	hfCommitLine     = 16 << 20
 	hfCommitOps      = 10000
+	hfListPage       = 1000
 	hfTimeLayout     = "2006-01-02T15:04:05.000Z"
 )
 
@@ -96,6 +98,8 @@ func (s *Server) huggingFace(w http.ResponseWriter, r *http.Request, i store.Ide
 			"auth": map[string]any{"type": "access_token", "accessToken": map[string]string{"displayName": "cratectl tenant token", "role": role}}})
 	case p == "api/repos/create" && r.Method == http.MethodPost:
 		s.hfCreate(w, r, i, repo, endpoint)
+	case (p == "api/models" || p == "api/datasets") && get:
+		s.hfList(w, r, i, repo, strings.TrimSuffix(parts[1], "s"), endpoint)
 	case p == "api/validate-yaml" && r.Method == http.MethodPost:
 		hfValidateYAML(w, r)
 	case len(parts) >= 4 && parts[0] == "api" && (parts[1] == "models" || parts[1] == "datasets"):
@@ -257,6 +261,71 @@ func (s *Server) hfResolve(w http.ResponseWriter, r *http.Request, i store.Ident
 
 // hfCreate creates a Hub repository in the namespace the client names, with
 // an initial empty commit on main, as the Hub does.
+// hfList answers model and dataset listings: the repositories a reader can
+// consume, filtered by search (a case-insensitive ID substring) and author
+// (the namespace), ordered by ID or newest main revision first, and paged
+// with a Link header as the Hub does. Other Hub filters are refused rather
+// than ignored.
+func (s *Server) hfList(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, kind, endpoint string) {
+	q := r.URL.Query()
+	for key, values := range q {
+		if !slices.Contains([]string{"search", "author", "limit", "cursor", "sort", "direction"}, key) || len(values) != 1 {
+			fail(w, 400, "unsupported_filter", "cratectl lists repositories by search, author, sort=lastModified, direction and limit, each given once; other Hub filters are not supported.")
+			return
+		}
+	}
+	sortKey, direction := q.Get("sort"), q.Get("direction")
+	limit, offset := hfListPage, 0
+	var err error
+	if v := q.Get("limit"); v != "" {
+		limit, err = strconv.Atoi(v)
+	}
+	if v := q.Get("cursor"); err == nil && v != "" {
+		offset, err = strconv.Atoi(v)
+	}
+	if err != nil || limit < 1 || limit > hfListPage || offset < 0 || sortKey != "" && sortKey != "lastModified" || direction != "" && direction != "-1" && direction != "1" {
+		fail(w, 400, "invalid_listing", "Give limit 1 to "+strconv.Itoa(hfListPage)+", the cursor from a Link header, sort=lastModified or none, and direction -1 or 1.")
+		return
+	}
+	listings, err := s.DB.HFSearch(r.Context(), i, repo.Name, kind, q.Get("search"), q.Get("author"))
+	switch {
+	case errors.Is(err, store.ErrMetadataLimit):
+		fail(w, 422, "listing_too_large", "More than "+strconv.Itoa(store.HFListLimit)+" repositories match; narrow the listing with search or author.")
+		return
+	case errors.Is(err, store.ErrNotFound):
+		fail(w, 400, "invalid_listing", "Search with at most 256 bytes and name the author as a namespace.")
+		return
+	case err != nil:
+		respondErr(w, err)
+		return
+	}
+	if sortKey == "lastModified" {
+		slices.SortStableFunc(listings, func(a, b store.HFListing) int {
+			if direction == "1" {
+				return a.Revision.Created.Compare(b.Revision.Created)
+			}
+			return b.Revision.Created.Compare(a.Revision.Created)
+		})
+	}
+	if offset > len(listings) {
+		offset = len(listings)
+	}
+	end := min(offset+limit, len(listings))
+	if end < len(listings) {
+		next := url.Values{}
+		maps.Copy(next, q)
+		next.Set("cursor", strconv.Itoa(end))
+		w.Header().Set("Link", "<"+endpoint+"/api/"+kind+"s?"+next.Encode()+">; rel=\"next\"")
+	}
+	out := make([]map[string]any, 0, end-offset)
+	for _, l := range listings[offset:end] {
+		namespace, _, _ := strings.Cut(l.ID, "/")
+		out = append(out, map[string]any{"id": l.ID, "author": namespace, "sha": l.Revision.ID, "private": false,
+			"lastModified": l.Revision.Created.UTC().Format(hfTimeLayout)})
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
 // hfValidateYAML answers the README metadata check huggingface_hub makes
 // before an upload. cratectl stores model cards as inert files and never
 // interprets their metadata, so it only bounds and shapes the request and

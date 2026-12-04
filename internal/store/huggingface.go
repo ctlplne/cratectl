@@ -382,3 +382,63 @@ func (s *Store) PublishHFObject(ctx context.Context, i Identity, repo, kind, id 
 	})
 	return err
 }
+
+// HFListLimit bounds the Hub repositories one listing considers. A listing
+// that matches more fails rather than truncates; search and author narrow it.
+const HFListLimit = 1000
+
+// HFListing is one Hub repository with its current main revision.
+type HFListing struct {
+	ID       string
+	Revision HFRevision
+}
+
+// HFSearch lists the Hub repositories of one type whose ID contains search,
+// case-insensitively, under namespace author when it is given, that a reader
+// can consume: those whose main branch resolves under the repository's
+// policy. Results are ordered by ID.
+func (s *Store) HFSearch(ctx context.Context, i Identity, repo, kind, search, author string) ([]HFListing, error) {
+	plural, ok := hfhub.Plural(kind)
+	if !ok || len(search) > 256 || author != "" && !hfhub.ValidRepoID(author+"/x") {
+		return nil, ErrNotFound
+	}
+	root := "hf/" + plural + "/"
+	var out []HFListing
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		r, err := hfRepository(ctx, tx, i, repo, "read")
+		if err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, `SELECT id FROM (SELECT DISTINCT left(split_part(a.path,'/',3)||'/'||split_part(a.path,'/',4),200) AS id
+FROM cratectl.artifacts a WHERE a.repository=$1 AND a.media_type=$2 AND starts_with(a.path,$3)
+ AND ($4='' OR strpos(lower(split_part(a.path,'/',3)||'/'||split_part(a.path,'/',4)),lower($4))>0)
+ AND ($5='' OR split_part(a.path,'/',3)=$5)) hub
+ORDER BY id COLLATE "C" LIMIT $6`, repo, HFCommitMedia, root, search, author, HFListLimit+1)
+		if err != nil {
+			return err
+		}
+		ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			return err
+		}
+		if len(ids) > HFListLimit {
+			return ErrMetadataLimit
+		}
+		for _, id := range ids {
+			prefix, ok := HFPrefix(kind, id)
+			if !ok {
+				continue
+			}
+			rev, err := hfRevision(ctx, tx, r, prefix, hfhub.Branch, r.RequireReview)
+			if errors.Is(err, ErrNotFound) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			out = append(out, HFListing{ID: id, Revision: rev})
+		}
+		return nil
+	})
+	return out, err
+}
