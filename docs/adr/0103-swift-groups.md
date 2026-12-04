@@ -34,8 +34,9 @@ another team owns. A group also must not widen anyone's access.
    that does not own an identity cannot add it. At most 256 candidate
    identifiers are considered per lookup; more answer the metadata limit.
 5. **Read-only.** A group refuses publication with `405`; publish to a hosted
-   member. `POST /login` is accepted so stock `swift package-registry login`
-   works against the group URL.
+   member. `POST /login` answers as a read, so stock
+   `swift package-registry login` works against the group URL (added with
+   ADR 0104; before it, the shared router refused it).
 
 ## Consequences
 
@@ -43,4 +44,5 @@ another team owns. A group also must not widen anyone's access.
   releases of one package.
 - `Package.resolved` made through a group records the owner's checksums; a
   change of owner changes them and SwiftPM refuses the mismatch.
-- Swift proxies, proxy members and replication remain planned.
+- Swift proxies are ADR 0104 and cannot be members. Replication remains
+  planned.

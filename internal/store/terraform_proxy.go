@@ -152,32 +152,44 @@ func DecodeTerraformProxyCatalog(a Artifact, limit int) (TerraformProxyCatalog, 
 var terraformProxyUnverified = []string{"upstream_integrity_failure", "upstream_archive_invalid", "upstream_metadata_invalid",
 	"upstream_terraform_location_unsupported"}
 
-// TerraformProxyWithdrawal says why policy or the remote withdraws cached
-// paths under one prefix. Policy holds denied or deleted files. Failed holds
-// files whose fill failed or found nothing within the retry window, and files
-// that never verified: a remote whose bytes do not verify keeps the version
-// withdrawn until a later fill succeeds.
-type TerraformProxyWithdrawal struct {
+// ProxyWithdrawal says why policy or the remote withdraws cached paths under
+// one prefix of a verifying proxy. Policy holds denied or deleted files.
+// Failed holds files whose fill failed or found nothing within the retry
+// window, and files that never verified: a remote whose bytes do not verify
+// keeps the version withdrawn until a later fill succeeds.
+type ProxyWithdrawal struct {
 	Policy map[string]bool
 	Failed map[string]bool
 }
 
+// TerraformProxyWithdrawal is the Terraform proxy's withdrawal set.
+type TerraformProxyWithdrawal = ProxyWithdrawal
+
 // Withdrawn reports whether either cause withdraws p.
-func (w TerraformProxyWithdrawal) Withdrawn(p string) bool { return w.Policy[p] || w.Failed[p] }
+func (w ProxyWithdrawal) Withdrawn(p string) bool { return w.Policy[p] || w.Failed[p] }
 
 func (s *Store) TerraformProxyWithdrawn(ctx context.Context, i Identity, repo, prefix string, limit int) (TerraformProxyWithdrawal, error) {
-	var w TerraformProxyWithdrawal
-	if limit < 1 || !strings.HasPrefix(prefix, tfmodule.ArchiveDirectory) && !strings.HasPrefix(prefix, tfprovider.Directory) {
+	if !strings.HasPrefix(prefix, tfmodule.ArchiveDirectory) && !strings.HasPrefix(prefix, tfprovider.Directory) {
+		return ProxyWithdrawal{}, ErrMetadataLimit
+	}
+	return s.proxyWithdrawn(ctx, i, repo, TerraformFormat, prefix, terraformProxyUnverified, limit)
+}
+
+// proxyWithdrawn reads one proxy's withdrawal set under prefix; unverified
+// names the fill failures that mean the remote's bytes did not verify.
+func (s *Store) proxyWithdrawn(ctx context.Context, i Identity, repo, format, prefix string, unverified []string, limit int) (ProxyWithdrawal, error) {
+	var w ProxyWithdrawal
+	if limit < 1 {
 		return w, ErrMetadataLimit
 	}
 	limit = min(limit, 50000)
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
-		w = TerraformProxyWithdrawal{Policy: map[string]bool{}, Failed: map[string]bool{}}
+		w = ProxyWithdrawal{Policy: map[string]bool{}, Failed: map[string]bool{}}
 		r, err := repositoryInTx(ctx, tx, i, repo, "read")
 		if err != nil {
 			return err
 		}
-		if r.Format != TerraformFormat || r.Mode != "proxy" {
+		if r.Format != format || r.Mode != "proxy" {
 			return ErrConflict
 		}
 		rows, err := tx.Query(ctx, `SELECT left(a.path,600),true FROM cratectl.artifacts a `+decisionJoin+nativeLifecycleJoin+`
@@ -185,7 +197,7 @@ WHERE a.repository=$1 AND starts_with(a.path,$2) AND (COALESCE(nl.deleted,false)
 UNION ALL SELECT left(t.path,600),false FROM cratectl.retrievals t WHERE t.repository=$1 AND starts_with(t.path,$2)
  AND (t.state IN ('negative','failed') AND t.fresh_until>clock_timestamp()
   OR t.state='failed' AND t.last_error=ANY($4) AND NOT EXISTS(SELECT 1 FROM cratectl.artifacts c WHERE c.repository=t.repository AND c.path=t.path))
-LIMIT $3`, repo, prefix, limit+1, terraformProxyUnverified)
+LIMIT $3`, repo, prefix, limit+1, unverified)
 		if err != nil {
 			return err
 		}

@@ -72,12 +72,14 @@ const swiftCurrent = `FROM cratectl.artifacts a ` + decisionJoin + nativeLifecyc
 WHERE a.repository=$1 AND a.media_type=$2 AND NOT COALESCE(nl.deleted,false)
  AND COALESCE(d.decision,a.decision)<>'denied' AND (NOT $3::boolean OR COALESCE(d.decision,a.decision)='allowed')`
 
-func hostedSwift(ctx context.Context, tx pgx.Tx, i Identity, repo string) (Repository, error) {
+// swiftSource reads a hosted or proxy Swift repository whose stored
+// releases a listing or lookup reads: a proxy's are its cached releases.
+func swiftSource(ctx context.Context, tx pgx.Tx, i Identity, repo string) (Repository, error) {
 	r, err := repositoryInTx(ctx, tx, i, repo, "read")
 	if err != nil {
 		return r, err
 	}
-	if r.Format != SwiftFormat || r.Mode != "hosted" {
+	if r.Format != SwiftFormat || r.Mode != "hosted" && r.Mode != "proxy" {
 		return r, ErrConflict
 	}
 	return r, nil
@@ -92,7 +94,7 @@ func (s *Store) SwiftReleases(ctx context.Context, i Identity, repo string, id s
 	limit = min(limit, 10000)
 	var entries []SwiftReleaseEntry
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
-		r, err := hostedSwift(ctx, tx, i, repo)
+		r, err := swiftSource(ctx, tx, i, repo)
 		if err != nil {
 			return err
 		}
@@ -138,7 +140,7 @@ func (s *Store) SwiftIdentifiers(ctx context.Context, i Identity, repo, sourceUR
 	var identifiers []string
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
 		identifiers = identifiers[:0]
-		r, err := hostedSwift(ctx, tx, i, repo)
+		r, err := swiftSource(ctx, tx, i, repo)
 		if err != nil {
 			return err
 		}

@@ -498,6 +498,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	readOnly := r.Method == "GET" || r.Method == "HEAD" ||
 		(r.Method == "POST" && repo.Format == "pypi" && p == "search") ||
+		// Swift login only confirms the credential; it changes nothing.
+		(r.Method == "POST" && repo.Format == store.SwiftFormat && p == "login") ||
 		(r.Method == "POST" && repo.Format == store.GitLFSFormat && p == "objects/batch")
 	if !readOnly && !i.CanWrite() {
 		fail(w, 403, "forbidden", "A repository writer or administrator token is required.")

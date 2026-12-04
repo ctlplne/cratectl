@@ -317,7 +317,10 @@ func TestSwiftGroupWithStockSwiftPMOwnsIdentitiesAcrossPolicyAndTenants(t *testi
 		t.Fatal("reordered group did not resolve the shared owner's newest compatible words", err, string(resolved))
 	}
 
-	// The group is read-only.
+	// The group is read-only, but login only confirms a reader's credential.
+	if w := nugetHTTP(t, s, reader, http.MethodPost, "/swift/"+all+"/login", nil, ""); w.Code != 200 {
+		t.Fatal("reader login to a group", w.Code, w.Body.String())
+	}
 	if out, err := publish(all, "example.words", "3.0.0", words("Group", "")); err == nil {
 		t.Fatal("stock publication to a group accepted", out)
 	}

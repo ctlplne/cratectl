@@ -27,7 +27,7 @@ const swiftJSON = "application/vnd.swift.registry.v1+json"
 // Manifests are returned as stored text; nothing in a release is evaluated.
 func (s *Server) swift(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, request string) {
 	w.Header().Set("Content-Version", "1")
-	if repo.Mode != "hosted" && repo.Mode != "group" {
+	if repo.Mode != "hosted" && repo.Mode != "group" && repo.Mode != "proxy" {
 		respondErr(w, store.ErrNotFound)
 		return
 	}
@@ -85,9 +85,9 @@ func (s *Server) swift(w http.ResponseWriter, r *http.Request, i store.Identity,
 		if swiftRead(w, r) {
 			s.swiftArchive(w, r, i, repo, id, strings.TrimSuffix(parts[2], ".zip"))
 		}
-	case len(parts) == 3 && r.Method == http.MethodPut && repo.Mode == "group":
+	case len(parts) == 3 && r.Method == http.MethodPut && repo.Mode != "hosted":
 		w.Header().Set("Allow", "GET, HEAD")
-		fail(w, 405, "method_not_allowed", "A Swift group is read-only; publish to a hosted member.")
+		fail(w, 405, "method_not_allowed", "A Swift group or proxy is read-only; publish to a hosted repository.")
 	case len(parts) == 3 && r.Method == http.MethodPut:
 		s.publishSwift(w, r, i, repo, id, parts[2])
 	case len(parts) == 3:
@@ -134,31 +134,39 @@ func (s *Server) swiftBase(repo store.Repository) string {
 }
 
 func (s *Server) swiftReleases(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, id swiftpkg.Identity) {
-	var entries []store.SwiftReleaseEntry
+	var versions []string
 	var err error
-	if repo.Mode == "group" {
-		entries, err = s.DB.SwiftGroupReleases(r.Context(), i, repo.Name, id, repo.SourceRevision, s.NativeVersionLimit)
+	if repo.Mode == "proxy" {
+		versions, err = s.swiftProxyVersions(r.Context(), i, repo, id, forceRefresh(r), true)
 	} else {
-		entries, err = s.DB.SwiftReleases(r.Context(), i, repo.Name, id, s.NativeVersionLimit)
+		var entries []store.SwiftReleaseEntry
+		if repo.Mode == "group" {
+			entries, err = s.DB.SwiftGroupReleases(r.Context(), i, repo.Name, id, repo.SourceRevision, s.NativeVersionLimit)
+		} else {
+			entries, err = s.DB.SwiftReleases(r.Context(), i, repo.Name, id, s.NativeVersionLimit)
+		}
+		for _, entry := range entries {
+			versions = append(versions, entry.Version)
+		}
 	}
-	if err == nil && len(entries) == 0 {
+	if err == nil && len(versions) == 0 {
 		err = store.ErrNotFound
 	}
 	if err != nil {
 		respondErr(w, err)
 		return
 	}
-	slices.SortFunc(entries, func(a, b store.SwiftReleaseEntry) int {
-		left, _ := semver.StrictNewVersion(a.Version)
-		right, _ := semver.StrictNewVersion(b.Version)
-		return cmp.Or(right.Compare(left), cmp.Compare(a.Version, b.Version))
+	slices.SortFunc(versions, func(a, b string) int {
+		left, _ := semver.StrictNewVersion(a)
+		right, _ := semver.StrictNewVersion(b)
+		return cmp.Or(right.Compare(left), cmp.Compare(a, b))
 	})
 	base := s.swiftBase(repo) + id.Scope + "/" + id.Name + "/"
 	releases := map[string]map[string]string{}
-	for _, entry := range entries {
-		releases[entry.Version] = map[string]string{"url": base + entry.Version}
+	for _, version := range versions {
+		releases[version] = map[string]string{"url": base + version}
 	}
-	w.Header().Set("Link", `<`+base+entries[0].Version+`>; rel="latest-version"`)
+	w.Header().Set("Link", `<`+base+versions[0]+`>; rel="latest-version"`)
 	s.writeSwiftJSON(w, r, map[string]any{"releases": releases})
 }
 
@@ -166,17 +174,20 @@ func (s *Server) swiftReleases(w http.ResponseWriter, r *http.Request, i store.I
 // denial, lifecycle and repository grants apply exactly as for downloads. In
 // a group the release comes only from the member that owns the identity, and
 // is admitted again with the group's revision on every read (ADR 0103).
-func (s *Server) swiftRelease(ctx context.Context, i store.Identity, repo store.Repository, id swiftpkg.Identity, version string) (resolvedArtifact, store.SwiftRelease, error) {
+func (s *Server) swiftRelease(ctx context.Context, i store.Identity, repo store.Repository, id swiftpkg.Identity, version string, force bool) (resolvedArtifact, store.SwiftRelease, error) {
 	if !swiftpkg.ValidVersion(version) {
 		return resolvedArtifact{}, store.SwiftRelease{}, store.ErrNotFound
 	}
 	var resolved resolvedArtifact
 	var err error
-	if repo.Mode == "group" {
+	switch repo.Mode {
+	case "proxy":
+		resolved, err = s.swiftProxyRelease(ctx, i, repo, id, version, force)
+	case "group":
 		var source store.Repository
 		resolved.artifact, source, err = s.DB.SwiftGroupArtifact(ctx, i, repo.Name, swiftpkg.ArchivePath(id, version), repo.SourceRevision)
 		resolved.source, resolved.groups, resolved.groupRevisions = source, []string{repo.Name}, map[string]int64{repo.Name: repo.SourceRevision}
-	} else {
+	default:
 		resolved, err = s.resolve(ctx, i, repo, swiftpkg.ArchivePath(id, version), false)
 	}
 	if err != nil {
@@ -187,7 +198,7 @@ func (s *Server) swiftRelease(ctx context.Context, i store.Identity, repo store.
 }
 
 func (s *Server) swiftReleaseMetadata(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, id swiftpkg.Identity, version string) {
-	resolved, release, err := s.swiftRelease(r.Context(), i, repo, id, version)
+	resolved, release, err := s.swiftRelease(r.Context(), i, repo, id, version, forceRefresh(r))
 	if err != nil {
 		respondErr(w, err)
 		return
@@ -204,7 +215,7 @@ func (s *Server) swiftReleaseMetadata(w http.ResponseWriter, r *http.Request, i 
 }
 
 func (s *Server) swiftManifest(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, id swiftpkg.Identity, version string) {
-	_, release, err := s.swiftRelease(r.Context(), i, repo, id, version)
+	_, release, err := s.swiftRelease(r.Context(), i, repo, id, version, forceRefresh(r))
 	if err != nil {
 		respondErr(w, err)
 		return
@@ -242,7 +253,7 @@ func (s *Server) swiftManifest(w http.ResponseWriter, r *http.Request, i store.I
 }
 
 func (s *Server) swiftArchive(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, id swiftpkg.Identity, version string) {
-	resolved, _, err := s.swiftRelease(r.Context(), i, repo, id, version)
+	resolved, _, err := s.swiftRelease(r.Context(), i, repo, id, version, forceRefresh(r))
 	if err != nil {
 		respondErr(w, err)
 		return

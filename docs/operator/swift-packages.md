@@ -85,8 +85,39 @@ Readers need access to the group and to the owning member. Review on the
 group or on the owner applies. Publishing to a group answers `405`. See
 ADR 0103.
 
+## Proxy a remote Swift registry
+
+A repository with `mode: proxy` serves a remote registry's releases. It is
+read-only.
+
+```json
+{"name": "swift-remote", "format": "swift", "mode": "proxy",
+ "settings": {"upstream": {"url": "https://registry.example.test/",
+   "networks": ["203.0.113.0/24"]},
+  "cache": {"fresh_seconds": 300, "negative_seconds": 30, "stale_seconds": 86400}}}
+```
+
+Each release is cached on first read, and only when the archive has exactly
+the checksum the remote's release metadata names and passes the publication
+rules. Signed remote releases are refused, because signatures are not yet
+verified. A release that does not verify is not listed until the remote
+serves verifying bytes; read it directly to retry. A cached release never
+changes, even if the remote later serves other bytes.
+
+Denial, deletion and review apply as in a hosted repository. Under review,
+only cached, allowed releases are listed; read a release directly to cache
+it for assessment. When the remote is down, catalogs are served within the
+stale window and list only cached releases. Identifier lookup answers from
+cached releases. See ADR 0104.
+
+## Login
+
+`POST /swift/REPOSITORY/login` only confirms a credential, so stock
+`swift package-registry login` works with a reader token against hosted
+repositories, groups and proxies.
+
 ## Limits
 
-Hosted and group modes only: proxy and replication are not implemented. Signed
-releases are refused. Search uses the registry endpoints or the management
-listing API.
+Replication is not implemented. Signed releases are refused, both for
+publication and from a proxy's remote. Search uses the registry endpoints or
+the management listing API.
