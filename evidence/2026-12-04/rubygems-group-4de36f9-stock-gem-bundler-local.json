@@ -1,0 +1,114 @@
+{
+ "candidate": "4de36f91229109d5537e3292cf789319e65a0706",
+ "observed_on": "2026-12-04",
+ "host": "Darwin arm64",
+ "result": "stock gem and Bundler install through ordered RubyGems groups of hosted members, with every release of a gem name served only from its owner, explicit namespace owners, no fall-through past a denied owner release, group review, read-only groups, an ambiguous archive file name, a restricted member and another tenant",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; nonsuperuser, nonowner, NOBYPASSRLS runtime role",
+  "server": "in-process cratectl server on a project-owned loopback listener",
+  "clients": {
+   "gem": "RubyGems 4.1.0 and 3.0.3.1",
+   "bundler": "Bundler 4.1.0 and 1.17.2",
+   "ruby": "ruby 4.0.10 (Homebrew, arm64) and ruby 2.6.10 (macOS system, arm64)"
+  },
+  "test": "TestRubyGemsGroupWithStockGemAndBundlerOwnsNamesAcrossPolicyAndTenants"
+ },
+ "observed": [
+  "Stock gem push placed words 1.0.0 in the team member and words 1.0.0 and 1.1.0 (different bytes) and greeter 1.0.0 (depending on words ~> 1.0) in the shared member; a restricted member held hidden 1.0.0.",
+  "A group of groups and a group naming a RubyGems proxy as a member were refused.",
+  "Through the group ordered team, shared, info/words listed only team's 1.0.0; info/greeter came from shared; versions named each gem once with the MD5 of the group's own info file; names listed greeter and words.",
+  "gem install greeter and bundle install through that group installed words 1.0.0 from team and printed team's greeting; the lockfile named the group source and no credential. Through the group ordered shared first, Bundler locked words 1.1.0 and printed shared's greeting. An explicit namespace owner (words/ to shared) overrode member order.",
+  "Downloads and gemspecs came only from the owner: team's words-1.0.0.gem bytes were served, shared's words-1.1.0.gem and its gemspec answered 404, a restricted member's gem and an absent gem answered 404, and the dependency API answered 200. POST, DELETE and PUT on api/v1/gems answered 405.",
+  "Denying team's words 1.0.0 removed words from the group's info file and download (403) instead of falling through to shared's different bytes, and stock gem install failed; allowing it restored the release.",
+  "A group requiring review listed no unassessed greeter in info, versions or names (allowed words stayed listed) and did not serve its archive; after approval exactly that release was listed and served.",
+  "An archive file name readable as two gems (a 1 on platform b-2, and a-1-b 2) was served from the member that owns the gem it names, not from a member that owns the other reading.",
+  "A group never widened access: a reader without a grant to the restricted member saw no hidden gem through the group, while an administrator did. Another tenant's credential read no archive, info file or index."
+ ],
+ "passes": [
+  {
+   "gate": "stock gem and Bundler RubyGems tests (hosted, proxy and group), -count=2, RubyGems 4.1.0",
+   "result": "pass: 6 test runs, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-0pewsv27/integration.log",
+   "raw_sha256": "c8d5eceadc979810d0999d322dadf642bdf5c3282091bbf85032b3f323cd1501"
+  },
+  {
+   "gate": "stock RubyGems tests with macOS system RubyGems 3.0.3.1 and Bundler 1.17.2",
+   "result": "pass: 3 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-xguxp5hc/integration.log",
+   "raw_sha256": "909aa1f461bf14405f38e506c94caa0a8469953bb292d18f1dd88ff0f7c1b5ee"
+  },
+  {
+   "gate": "stock RubyGems tests with the Go race detector",
+   "result": "pass: 3 tests",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-3n4x6tnv/integration.log",
+   "raw_sha256": "4ce796e3ccb0b9d5ce7e02d6b3e46bf48d212e401ff36898b4f019dc59479bbe"
+  },
+  {
+   "gate": "full internal/store integration package",
+   "result": "pass: 269 top-level passes, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-a7a1n2z5/integration.log",
+   "raw_sha256": "989adea44621715bab843524dd6f8686a7f35aa389125354ea8f1479b3581cf8"
+  },
+  {
+   "gate": "full internal/server integration package",
+   "result": "281 top-level passes, 0 skips; the three Go module tests that require native Linux failed; 15 further tests failed to connect after the fixture PostgreSQL restarted (see failures)",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-zg1p1mvt/integration.log",
+   "raw_sha256": "70c9416ccc23b61358d73005cdfcb0a9ac93aa6048e8cc94e59d3ec29962ea51"
+  },
+  {
+   "gate": "rerun of the 15 tests interrupted by the fixture restart, internal/server, same candidate",
+   "result": "pass: 15 top-level passes, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-0pqe7q4w/integration.log",
+   "raw_sha256": "47e00cc31525fdefb40360ebc7618f8e867cfe8e955f500c1b7eb30b4aa6ffec"
+  },
+  {
+   "gate": "make lint, make test, CI script tests, qualification contract",
+   "result": "pass",
+   "scope": "candidate tree"
+  },
+  {
+   "gate": "full console suite",
+   "result": "pass: 180 assertions; the source-configuration journey proved Ruby gems offer hosted, proxy and group modes with ownership guidance",
+   "evidence": "evidence/2026-12-04/console-53afc01458.json"
+  }
+ ],
+ "failures": [
+  {
+   "candidate": "4de36f91229109d5537e3292cf789319e65a0706",
+   "run": "local server-full, .private/cratectl-conda-group-proxy-pg-zg1p1mvt",
+   "observation": "The fixture PostgreSQL's autovacuum launcher exited on macOS with 'could not open file \"global/pg_filenode.map\": Interrupted system call'; the postmaster restarted all backends and ran crash recovery, and 15 Maven, native lifecycle, npm search, NuGet and OCI tests running then failed with 'connect owned fixture cluster'. No RubyGems test was affected.",
+   "repair": "Environmental; the same 15 tests were rerun at the same candidate and passed (see passes)."
+  }
+ ],
+ "mutations": {
+  "raw_log": ".private/rubygemsgroup-mutations-4de36f9.txt",
+  "raw_sha256": "1e68a7e1d445339bbf83494c7ba7410a10b7b336da2ed0f137817a62363fd372",
+  "killed": [
+   "explicit namespace owner ignored",
+   "listing ignores ownership",
+   "ownership by consumable release (falls through past a denied owner release)",
+   "name listing ignores group review",
+   "versions/names index ignores group review (killed by the review-index case)",
+   "archive name unchecked (killed by the ambiguous file name case)",
+   "archive falls through when the owner lacks the file",
+   "group archive uses generic first-member resolution",
+   "proxy members admitted"
+  ],
+  "survived": [
+   {
+    "change": "archive read ignores group review",
+    "reason": "layered: download admission rechecks the group snapshot (SourceSnapshot.Groups) and refuses unreviewed bytes"
+   },
+   {
+    "change": "group write not refused in the RubyGems handler",
+    "reason": "layered: the shared router answers 405 read_only_repository to every write to a non-hosted repository (internal/server/server.go)"
+   }
+  ]
+ },
+ "limits": [
+  "macOS ARM64 per-test evidence; the Linux replay is package-level (make integration runs without -v).",
+  "Groups take hosted members only; proxies cannot be members. Ownership is by whole gem name. Replication is not implemented.",
+  "In-process server with stock clients; no separate daemon process restart."
+ ],
+ "ci_selection": "Runs in make integration (stock ruby and ruby-bundler from scripts/ci/bootstrap_linux.sh). Main CI run 47335942013 at the candidate passed the store and server packages on Linux amd64 and arm64, plain and race, with RubyGems 3.4.20 and Bundler 2.4.20; the amd64 job later failed its stock-client conformance step on a Maven Central HTTP 429 (evidence/2026-12-04/rubygems-group-4de36f9-linux-ci.json)."
+}

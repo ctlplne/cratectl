@@ -8834,11 +8834,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "RubyGems groups at /rubygems/REPOSITORY (ADR 0098): ordered hosted members; each gem name owned by its explicit namespace owner or the first member retaining any archive of it; indexes, gemspecs and downloads read only from the owner under group and member review (internal/store/rubygems_group.go, internal/server/rubygems.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET/HEAD /rubygems/{group}/versions, names, info/{name}, api/v1/dependencies, specs indexes, quick/Marshal.4.8/{full}.gemspec.rz, gems/{full}.gem; writes answer 405; POST /api/v1/repositories format rubygems mode group",
+        "cli": "gem install --source, bundle install",
+        "ui": "Repositories > Create repository (Ruby gems, group) with ownership guidance and read-only client configuration"
       },
       "core": true,
       "dependencies": [
@@ -8851,7 +8851,10 @@
         "gem",
         "bundler"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "gem": "4.1.0, 3.4.20, 3.0.3.1",
+        "bundler": "4.1.0, 2.4.20, 1.17.2"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -8867,11 +8870,15 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement rubygems group and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "4de36f91229109d5537e3292cf789319e65a0706",
+      "evidence": [
+        "evidence/2026-12-04/rubygems-group-4de36f9-stock-gem-bundler-local.json",
+        "evidence/2026-12-04/rubygems-group-4de36f9-linux-ci.json",
+        "evidence/2026-12-04/console-53afc01458.json"
+      ],
+      "limits": "Stock RubyGems 4.1.0/Bundler 4.1.0 and RubyGems 3.0.3/Bundler 1.17.2 on macOS ARM64, and Ubuntu RubyGems 3.4.20/Bundler 2.4.20 on Linux amd64 and arm64 in CI (package-level results), with PostgreSQL 16 at 4de36f9: ordered groups of hosted members where the first member holding a gem name, or its explicit namespace owner, owns every release; compact index, names, versions (MD5 of the group's own info file), dependency API, Marshal specs, gemspecs and downloads come only from the owner; gem install and bundle install of a two-gem graph through two member orders; a denied owner release withdraws the name instead of falling through to a lower member's bytes; group review; an archive file name readable as two gems served from the owner of the gem it names; a restricted member is not widened; another tenant and publication (405) fail closed; proxy members and nested groups are refused. Console group creation with ownership guidance passed (180 assertions). Nine mutations were killed; two survivors are layered behind download admission and the shared read-only router. Proxy members, search, replication and a daemon restart remain.",
+      "next_action": "Admit RubyGems proxies as group members and add a daemon-restart case."
     },
     {
       "id": "FMT.RUBYGEMS.REPLICATION",

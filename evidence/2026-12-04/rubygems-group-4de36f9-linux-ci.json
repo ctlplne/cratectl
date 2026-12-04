@@ -1,0 +1,28 @@
+{
+  "candidate": "4de36f91229109d5537e3292cf789319e65a0706",
+  "observed_on": "2026-12-04",
+  "result": "Main CI run 47335942013 at 4de36f9: the real PostgreSQL and stock-client jobs on Ubuntu amd64 and arm64 passed the store and server packages plain and with the race detector, including the RubyGems hosted, proxy and group stock-client journeys with Ubuntu's RubyGems. The arm64 job passed; the amd64 job's later stock-client conformance step failed when Maven Central answered HTTP 429, so the run concluded failure.",
+  "runtime": {
+    "ruby": "ruby 3.2.3 from Ubuntu 24.04 (x86_64-linux-gnu and aarch64-linux-gnu)",
+    "gem": "RubyGems 3.4.20 (printed by the bootstrap in these logs)",
+    "bundler": "Bundler 2.4.20 (printed by the bootstrap in these logs)"
+  },
+  "jobs": [
+    {
+      "job": "Real PostgreSQL and stock clients (amd64)",
+      "id": 145054373143,
+      "result": "ok internal/store and internal/server, plain and race; the stock-client conformance step then failed: Maven Central answered HTTP 429 while Maven resolved maven-deploy-plugin 3.1.4, an external rate limit",
+      "raw_log": ".private/ci-amd64-4de36f9.log",
+      "raw_sha256": "96833c46de3f34d98ea8181904c98d1a791bb245df0399bbb5aa412f445a3573"
+    },
+    {
+      "job": "Real PostgreSQL and stock clients (arm64)",
+      "id": 145054373082,
+      "result": "ok internal/store and internal/server, plain and race; job passed",
+      "raw_log": ".private/ci-arm64-4de36f9.log",
+      "raw_sha256": "9bb211cc394788d691bc96b5fa8415e852945781edf396e73e2ee0500527b500"
+    }
+  ],
+  "repair": "08edaee retries a Maven run that Maven Central refused with HTTP 429 before it exchanged anything with cratectl; no cratectl response is retried. 7af1862 loads the retry in the conformance profile unit test (08edaee failed lint without it) and tests that only such a refusal is retried.",
+  "limits": "make integration runs go test without -v, so the logs show package results rather than per-test lines; the stock-client tests fail rather than skip when a client is missing. The run is not a whole-campaign acceptance because the amd64 job failed. Proxy members, search, replication and a daemon restart remain."
+}

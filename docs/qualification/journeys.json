@@ -2861,15 +2861,21 @@
     {
       "id": "J.RUBYGEMS.GROUP",
       "capability": "FMT.RUBYGEMS.GROUP",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "4de36f91229109d5537e3292cf789319e65a0706",
+      "evidence": [
+        "evidence/2026-12-04/rubygems-group-4de36f9-stock-gem-bundler-local.json",
+        "evidence/2026-12-04/rubygems-group-4de36f9-linux-ci.json",
+        "evidence/2026-12-04/console-53afc01458.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock RubyGems 4.1.0/Bundler 4.1.0 and RubyGems 3.0.3/Bundler 1.17.2 on macOS ARM64, and Ubuntu RubyGems 3.4.20/Bundler 2.4.20 on Linux amd64 and arm64 in CI (package-level results), with PostgreSQL 16 at 4de36f9: ordered groups of hosted members where the first member holding a gem name, or its explicit namespace owner, owns every release; compact index, names, versions (MD5 of the group's own info file), dependency API, Marshal specs, gemspecs and downloads come only from the owner; gem install and bundle install of a two-gem graph through two member orders; a denied owner release withdraws the name instead of falling through to a lower member's bytes; group review; an archive file name readable as two gems served from the owner of the gem it names; a restricted member is not widened; another tenant and publication (405) fail closed; proxy members and nested groups are refused. Console group creation with ownership guidance passed (180 assertions). Nine mutations were killed; two survivors are layered behind download admission and the shared read-only router. Proxy members, search, replication and a daemon restart remain.",
+      "next_action": "Admit RubyGems proxies as group members and add a daemon-restart case."
     },
     {
       "id": "J.RUBYGEMS.REPLICATION",

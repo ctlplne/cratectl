@@ -797,6 +797,23 @@ exact-source verifier.
 [RubyGems proxy checkpoint](evidence/2026-12-04/rubygems-proxy-9601b37-stock-gem-bundler-local.json)
 [Schema 21 campaign](evidence/2026-12-04/github-9601b37-exact-local-accepted.json)
 
+`4de36f9` adds RubyGems groups (FMT.RUBYGEMS.GROUP implementing; ADR 0098).
+A group reads hosted members in order. Each gem name belongs to its explicit
+namespace owner, or else to the first member holding any archive of it in
+any state. Indexes, the dependency API, gemspecs and downloads come only from
+that owner. Stock gem and Bundler 4.1.0 and 3.0.3 installed a two-gem graph
+through two member orders. A denied owner release withdrew the gem rather
+than falling through to a lower member's different bytes. Review, a
+restricted member, another tenant and publication (405) failed closed. Nine
+mutations failed the tests; two survivors are blocked by download admission
+and the shared read-only router. Linux CI run 47335942013 passed the store
+and server packages on amd64 and arm64 with RubyGems 3.4.20. Its amd64 job
+then failed in stock-client conformance when Maven Central answered HTTP 429;
+`08edaee` retries that refusal only, and `7af1862` tests the retry. Locally, 15 server tests failed once to
+connect after the fixture PostgreSQL restarted on a macOS interrupted system
+call, and all passed on rerun at the same candidate.
+[RubyGems group checkpoint](evidence/2026-12-04/rubygems-group-4de36f9-stock-gem-bundler-local.json)
+
 Main CI run 47158836145 at `309b9cf` passed all ten jobs. This includes the
 real PostgreSQL and stock-client jobs on Linux amd64 (job 144474225495) and
 arm64 (job 144474225759), and source and unit on macOS ARM64. It is the first
