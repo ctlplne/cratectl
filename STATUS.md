@@ -845,6 +845,22 @@ server packages on amd64 and arm64 with OpenTofu 1.13.9. HashiCorp
 Terraform is pending.
 [Terraform group checkpoint](evidence/2026-12-04/terraform-group-3ea1c69-stock-opentofu-local.json)
 
+`c601fac` adds Conan proxies (FMT.CONAN.PROXY implementing; ADR 0101). The
+remote's revision and file lists are cached as catalogs. Each revision is
+filled as a client uploads one: files inspected with the hosted rules, then
+the manifest, which must verify against them, before the revision is
+listed. Files a cached manifest binds never change. Stock Conan 2.35.0
+installed a two-recipe graph through the proxy with the remote's exact
+bytes. `latest` fell back past a revision whose files did not verify, and a
+remote serving other archive bytes for a cached revision could not replace
+them. Denied, deleted and failed revisions were withdrawn, review listed
+only complete allowed revisions, and install worked from cache with the
+remote down. Uploads, deletes (405) and another tenant failed closed. Nine
+mutations failed the tests; five survivors are layered, concurrency-only or
+equivalent. The full local store package passed; the server package had
+only the three Linux-only Go failures. Linux replay and Conan 1 are pending.
+[Conan proxy checkpoint](evidence/2026-12-04/conan-proxy-c601fac-stock-conan-local.json)
+
 Main CI run 47158836145 at `309b9cf` passed all ten jobs. This includes the
 real PostgreSQL and stock-client jobs on Linux amd64 (job 144474225495) and
 arm64 (job 144474225759), and source and unit on macOS ARM64. It is the first

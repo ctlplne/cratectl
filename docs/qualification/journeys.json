@@ -2611,15 +2611,20 @@
     {
       "id": "J.CONAN.PROXY",
       "capability": "FMT.CONAN.PROXY",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "c601facffd01c05ce787e30348345dcbff4cba4b",
+      "evidence": [
+        "evidence/2026-12-04/conan-proxy-c601fac-stock-conan-local.json",
+        "evidence/2026-12-04/console-9719fd8a89.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock Conan 2.35.0 on macOS ARM64 with PostgreSQL 16 at c601fac: read-only Conan 2 proxies of a remote with the revisions capability; each revision is filled as an upload (files inspected with the hosted rules, the manifest last, verified against the fetched files) before it is listed; latest falls back past a revision whose files do not verify; files a cached manifest binds are pinned, so a remote serving other bytes cannot replace them; listed files a revision may not hold are ignored; a denied, deleted or failed revision is withdrawn; review lists only complete, allowed cached revisions; conan install from cache with the remote down; uploads and deletes (405) and another tenant fail closed; a proxy is refused as a group member. Console proxy creation with verification guidance passed (182 assertions). Nine mutations were killed; five survivors are layered, concurrency-only or equivalent. Linux replay, Conan 1, the remote's search, metadata and signature files, replication, proxy group members and a daemon restart remain.",
+      "next_action": "Replay on Linux, then add Conan 1 and Conan proxy group members."
     },
     {
       "id": "J.CONAN.GROUP",

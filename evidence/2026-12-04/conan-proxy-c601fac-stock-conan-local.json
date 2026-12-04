@@ -1,0 +1,105 @@
+{
+  "candidate": "c601facffd01c05ce787e30348345dcbff4cba4b",
+  "observed_on": "2026-12-04",
+  "host": "Darwin arm64",
+  "result": "stock Conan 2 installs through a Conan proxy of a remote, with every revision filled and verified as an upload before it is listed, latest falling back past a revision that does not verify, bound bytes the remote cannot replace, listings under denial, lifecycle and review policy, service from cache while the remote is down, a read-only proxy and another tenant refused",
+  "runtime": {
+    "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; nonsuperuser, nonowner, NOBYPASSRLS runtime role",
+    "server": "in-process cratectl server on a project-owned loopback listener; the remote is a hosted cratectl Conan repository behind an origin path that answers without cache headers and can go offline or substitute one file",
+    "clients": {
+      "conan": "Conan 2.35.0 (Homebrew, Python 3.14)"
+    },
+    "test": "TestConanProxyWithStockClientFillsVerifiedRevisionsAcrossPolicyAndOutage"
+  },
+  "observed": [
+    "Stock conan create and upload placed words/1.0, greeter/1.0 (requiring words/1.0) and two revisions of tampered/1.0 in the remote. A Conan proxy was refused as a group member.",
+    "conan install --requires=greeter/1.0 through the proxy deployed greeter and words; the cached recipe files and package archive had the remote's exact digests. conan search listed only cached references and conan list showed the cached package. The remote saw only the proxy's configured credential.",
+    "After the remote received a newer words revision, conan install through the proxy deployed it; the revision list held both, newest first.",
+    "Denying the newest words revision's conanfile.py withdrew it from the list and its files, and conan install fell back to the older revision; deleting the older revision's package archive through the lifecycle API left the binary unlisted and conan install failed; restoring and allowing brought the newest back.",
+    "When the remote served a conanfile.py that did not match the newest tampered revision's manifest, the manifest was not cached, the revision was neither listed nor served, latest answered the older revision, and conan install deployed the older revision's bytes. Once the remote sent the verifying bytes, a forced refresh completed the revision.",
+    "When the remote listed an extra file a revision may not hold, the proxy ignored it and filled the revision.",
+    "For a revision whose sources archive has two byte forms with the same members (both verify), the proxy cached the first; when the remote later served the other bytes, a forced refresh still served the first and the cached digest did not change.",
+    "A proxy requiring review filled a revision on request but listed and answered nothing until every file was allowed, and never listed an uncached revision.",
+    "With the remote down, a fresh client cache installed greeter and words through the proxy from its cache, after the proxy had asked the remote; an uncached reference failed.",
+    "PUT and DELETE through the proxy answered 405, stock conan upload of a new recipe failed and stored nothing, and another tenant's credential read no revision, file or search result."
+  ],
+  "passes": [
+    {
+      "gate": "stock Conan tests (hosted, group and proxy), -count=2",
+      "result": "pass: 6 test runs, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-2qdz0ab0/integration.log",
+      "raw_sha256": "861bd43bc9c5a423bb8644c6c6bee42509ff1d1fed9108a5debc101694629040"
+    },
+    {
+      "gate": "stock Conan tests with the Go race detector",
+      "result": "pass: 3 tests",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-9ypwt8mn/integration.log",
+      "raw_sha256": "3ce3bc4a94851f1ff609e6d18acfca0b0622f850084fa871cb094bba761958a8"
+    },
+    {
+      "gate": "full internal/store integration package",
+      "result": "pass: 273 top-level passes, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-mgyfhygz/integration.log",
+      "raw_sha256": "cb5bcbff364b139e3f48745ccac14f081a650d2f5b07b8d15bc17d2151043cf4"
+    },
+    {
+      "gate": "full internal/server integration package",
+      "result": "299 top-level passes; the three Go module tests that require native Linux failed; 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-ln3lvq1p/integration.log",
+      "raw_sha256": "1feea6c4088ef2b175f05692b6237ed0bf3eb1732ec455615ced212a4bfff83f"
+    },
+    {
+      "gate": "make build, make test, make lint, make console-check, CI script tests, architecture check, internal/store catalog path and decoding unit tests",
+      "result": "pass",
+      "scope": "candidate tree"
+    },
+    {
+      "gate": "full console suite",
+      "result": "pass: 182 assertions; the source-configuration journey proved Conan offers hosted, proxy and group modes with verification guidance, creates a read-only proxy with its approved upstream, and neither client configuration offers upload",
+      "evidence": "evidence/2026-12-04/console-9719fd8a89.json"
+    }
+  ],
+  "failures": [],
+  "mutations": {
+    "raw_log": ".private/conanproxy-mutations.txt",
+    "raw_sha256": "16d149e9b1cd8c26878e5d12ccde3314ea47a755c392a1c8486bd0357b79053f",
+    "killed": [
+      "manifest not verified",
+      "denied or deleted revision not withdrawn",
+      "failed fill stays listed",
+      "review listing ignored",
+      "latest does not fall back",
+      "fill stops at a file policy withholds",
+      "stale window dropped",
+      "both byte pins removed",
+      "remote file list unfiltered (killed by the extra listed file case)"
+    ],
+    "survived": [
+      {
+        "change": "byte pin unchecked on fetch",
+        "reason": "layered: the commit pin keeps bound bytes; removing both is killed"
+      },
+      {
+        "change": "byte pin unchecked on commit",
+        "reason": "layered: the fetch pin keeps bound bytes; removing both is killed"
+      },
+      {
+        "change": "manifest commit does not compare bound digests",
+        "reason": "concurrency-only: the commit still requires each bound file, which can differ only if refilled between its fill and the manifest commit"
+      },
+      {
+        "change": "package fill skips its recipe",
+        "reason": "layered: the store refuses a package manifest whose recipe manifest is not cached, and clients fetch the recipe first"
+      },
+      {
+        "change": "latest ignores completeness",
+        "reason": "equivalent: a revision the visible list admits and whose fill succeeds is complete"
+      }
+    ]
+  },
+  "limits": [
+    "macOS ARM64 per-test evidence; Linux replay pending.",
+    "Conan 2 only; Conan 1 remotes, the remote's search, metadata and signature files, replication, proxy group members and a daemon restart are not covered. The remote is cratectl's own hosted Conan API, not a third-party Conan server.",
+    "The three server failures are the Go module tests that require native Linux; they are unrelated to Conan and pass in Linux CI."
+  ]
+}

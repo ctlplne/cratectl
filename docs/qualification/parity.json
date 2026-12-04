@@ -7708,11 +7708,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Conan 2 proxies at /conan/REPOSITORY (ADR 0101): upstream revision, package revision and file lists cached as catalogs under the shared retrieval lease and cache policy; each revision filled and verified against its manifest before listing; bound files pinned; listings under current policy and review; offline service within the stale window (internal/store/conan_proxy.go, internal/server/conan_proxy.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "Conan 2 REST API at /conan/{proxy}/v1/ping, v2/users/*, v2/conans/search, v2/conans/{ref}/latest|revisions|search|files; uploads and deletes answer 405; POST /api/v1/repositories format conan mode proxy with upstream",
+        "cli": "conan remote add, conan install, conan list, conan search",
+        "ui": "Repositories > Create repository (Conan 2, proxy) with verification guidance and read-only client configuration"
       },
       "core": true,
       "dependencies": [
@@ -7725,7 +7725,9 @@
         "conan 1",
         "conan 2"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "conan 2": "Conan 2.35.0"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -7741,11 +7743,14 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement conan proxy and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "c601facffd01c05ce787e30348345dcbff4cba4b",
+      "evidence": [
+        "evidence/2026-12-04/conan-proxy-c601fac-stock-conan-local.json",
+        "evidence/2026-12-04/console-9719fd8a89.json"
+      ],
+      "limits": "Stock Conan 2.35.0 on macOS ARM64 with PostgreSQL 16 at c601fac: read-only Conan 2 proxies of a remote with the revisions capability; each revision is filled as an upload (files inspected with the hosted rules, the manifest last, verified against the fetched files) before it is listed; latest falls back past a revision whose files do not verify; files a cached manifest binds are pinned, so a remote serving other bytes cannot replace them; listed files a revision may not hold are ignored; a denied, deleted or failed revision is withdrawn; review lists only complete, allowed cached revisions; conan install from cache with the remote down; uploads and deletes (405) and another tenant fail closed; a proxy is refused as a group member. Console proxy creation with verification guidance passed (182 assertions). Nine mutations were killed; five survivors are layered, concurrency-only or equivalent. Linux replay, Conan 1, the remote's search, metadata and signature files, replication, proxy group members and a daemon restart remain.",
+      "next_action": "Replay on Linux, then add Conan 1 and Conan proxy group members."
     },
     {
       "id": "FMT.CONAN.GROUP",
