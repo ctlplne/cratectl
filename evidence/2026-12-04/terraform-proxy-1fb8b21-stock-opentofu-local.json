@@ -1,0 +1,109 @@
+{
+  "candidate": "1fb8b21355a280b980c5498a382ac596f887b4ad",
+  "observed_on": "2026-12-04",
+  "host": "Darwin arm64",
+  "source_note": "Gates ran on the working tree that was then committed unchanged as the candidate; the console evidence records the parent b7c6b38 with a dirty source.",
+  "result": "stock OpenTofu installs modules and a signed provider through a Terraform proxy of a remote registry; module archives and provider releases are filled only when they pass the publication rules and the publisher signature, cached version files never change, versions that do not verify stay unlisted until a later fill succeeds, listings follow denial, lifecycle and review, the cache serves while the remote is down, and writes and another tenant are refused",
+  "runtime": {
+    "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; nonsuperuser, nonowner, NOBYPASSRLS runtime role",
+    "server": "in-process cratectl server on a project-owned loopback listener; the remote is a hosted cratectl Terraform repository behind an origin path that serves its own service discovery, answers without cache headers, can go offline and can change module locations, provider download descriptions and files",
+    "clients": {
+      "tofu": "OpenTofu v1.12.6 (Homebrew)"
+    },
+    "test": "TestTerraformProxyWithStockOpenTofuVerifiesModulesAndProvidersAcrossPolicyAndOutage"
+  },
+  "observed": [
+    "tofu init and apply through the proxy installed words 1.1.0, a nested greeter module whose source is the proxy, and the provider 1.0.0 signed by the remote publisher; the lock file recorded the zip's zh: hash, and the proxy cached the remote's exact archive, zip and SHA256SUMS bytes and nothing a client did not ask for. The remote saw only the proxy's configured credential. A Terraform proxy was refused as a group member.",
+    "Search through the proxy listed only cached modules.",
+    "Denying the cached words 1.1.0 withdrew it from the list and its download description, and a fresh install took 1.0.0. Deleting the provider's only cached zip through the lifecycle API withdrew the version and tofu init failed; restoring it brought the version back. Denying the cached signing key withdrew the version.",
+    "When the remote served words 1.2.0 as an archive without root configuration, provider 1.1.0 with a SHA256SUMS signature by a key it did not serve, and provider 1.2.0 with a zip other than the one SHA256SUMS lists, exactly three installs failed, one per version, each fill recorded its failure and cached nothing, the versions stayed unlisted, and the fourth install took words 1.1.0 and provider 1.0.0.",
+    "A go-getter git:: location and a .zip location inside the remote were refused with upstream_terraform_location_unsupported, and a service discovery document pointing outside the configured upstream was refused.",
+    "After the remote served the published bytes, forced download requests filled them and an install took words 1.2.0 and provider 1.2.0.",
+    "When the remote moved words 1.0.0 to other valid bytes, a forced download still served the cached archive, its digest did not change and the version stayed listed.",
+    "A proxy requiring review listed nothing uncached or unassessed; a download request filled the module archive and the four provider files without serving them, and the versions were listed once allowed.",
+    "With the remote down, a fresh configuration installed words 1.2.0 and provider 1.2.0 from cache after the proxy had asked the remote; a module never cached failed.",
+    "PUT of a module or provider to the proxy answered 405, and another tenant's credential read no version, search result, download description or archive."
+  ],
+  "passes": [
+    {
+      "gate": "stock OpenTofu Terraform tests (hosted modules, providers, groups and proxy), -count=2",
+      "result": "pass: 8 test runs, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-r7bsuvtc/integration.log",
+      "raw_sha256": "c2d997c0dbe7b5a9e8577c639e48b92cf96be54c38769f86317ff5db5eb42f48"
+    },
+    {
+      "gate": "stock OpenTofu Terraform tests with the Go race detector",
+      "result": "pass: 4 tests",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-givov8z6/integration.log",
+      "raw_sha256": "a4ed8f73c1d3f85931e2dc732f99a3d701d9fa27c3330da40043ed3400418cad"
+    },
+    {
+      "gate": "full internal/store integration package",
+      "result": "pass: 276 top-level passes, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-1zyuftnk/integration.log",
+      "raw_sha256": "30aecf1ae6d96d2243fb20f7aea0289d7805512036cb64da1eeefa9b4131f741"
+    },
+    {
+      "gate": "full internal/server integration package",
+      "result": "300 top-level passes; the three Go module tests that require native Linux failed; 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-e3xvqr1z/integration.log",
+      "raw_sha256": "19802ae25fd758a1e84731eb868cb958e1c48619ab8370afc29bb3d8f02a9e97"
+    },
+    {
+      "gate": "make build, make test, make lint, make console-check, architecture check, internal/store catalog path, decoding and SHA256SUMS metadata unit tests",
+      "result": "pass",
+      "scope": "candidate tree"
+    },
+    {
+      "gate": "full console suite",
+      "result": "pass: 182 assertions; the source-configuration journey proved Terraform offers hosted, proxy and group modes with verification guidance, creates a read-only proxy with its approved upstream, and neither client configuration offers publication",
+      "evidence": "evidence/2026-12-04/console-b21507a4b4.json"
+    }
+  ],
+  "failures": [],
+  "mutations": {
+    "raw_log": ".private/tfproxy-mutations.txt",
+    "raw_sha256": "e5fef5751a22b084f0efbc575370117bc086ef54c42d41daafb3257018dfcd67",
+    "killed": [
+      "SHA256SUMS signature not verified",
+      "zip digest unbound on fetch",
+      "zip binding removed on fetch and commit",
+      "module archive not inspected",
+      "location suffix unchecked (after adding the .zip location case)",
+      "unverified fills not withdrawn",
+      "module denial and deletion ignored",
+      "module review listing ignored",
+      "provider review listing ignored",
+      "provider platform withdrawal ignored",
+      "provider version withdrawal ignored (after adding the denied key case)",
+      "cached files refetched",
+      "cached files refetched without the store pin",
+      "discovery outside the upstream accepted (after adding the discovery case)"
+    ],
+    "survived": [
+      {
+        "change": "SHA256SUMS not checked against the described digest",
+        "reason": "layered: the zip fill requires the described digest to equal the SHA256SUMS entry"
+      },
+      {
+        "change": "zip digest unchecked on commit",
+        "reason": "layered: the fetch stages the zip at the SHA256SUMS digest; the commit check matters only under concurrency"
+      },
+      {
+        "change": "signature and key not verified again",
+        "reason": "layered: the SHA256SUMS fill already verified the remote's signature, and clients verify the signature with the served key; the remote would have to change the signature between two requests"
+      },
+      {
+        "change": "proxy read-only check removed",
+        "reason": "layered: the router refuses writes to a proxy with 405 first"
+      }
+    ],
+    "note": "The first batch ran before the test gained the denied key, .zip location and discovery cases; the second batch ran the strengthened test."
+  },
+  "limits": [
+    "macOS ARM64 per-test evidence; Linux replay pending.",
+    "OpenTofu only; HashiCorp Terraform not run. The remote is cratectl's own hosted registry behind an origin path, not a public registry; public registries whose module locations are VCS addresses or whose provider downloads are on other hosts are not supported.",
+    "One upstream authority and one remote provider namespace per proxy; provider network mirrors, replication, proxy group members and a daemon restart are not covered.",
+    "The three server failures are the Go module tests that require native Linux; they are unrelated to Terraform and pass in Linux CI."
+  ]
+}

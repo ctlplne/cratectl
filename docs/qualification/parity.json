@@ -11977,11 +11977,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Terraform proxies at /terraform/REPOSITORY (ADR 0102): remote service discovery and module and provider version lists cached as catalogs under the shared retrieval lease and cache policy; module archives and provider releases filled only after the publication rules and the publisher signature verify; cached version files immutable; listings under current policy and review; offline service within the stale window (internal/store/terraform_proxy.go, internal/server/terraform_proxy.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "modules.v1 and providers.v1 at /terraform/{proxy}/v1/modules/{ns}/{name}/{system}/versions|download and /terraform/{proxy}/v1/providers/{proxy}/{type}/versions|download, search, grants; publication answers 405; POST /api/v1/repositories format terraform mode proxy with upstream",
+        "cli": "tofu init, tofu apply",
+        "ui": "Repositories > Create repository (Terraform, proxy) with verification guidance and read-only client configuration"
       },
       "core": true,
       "dependencies": [
@@ -11994,7 +11994,9 @@
         "terraform",
         "tofu"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "tofu": "OpenTofu v1.12.6"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -12010,11 +12012,14 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement terraform proxy and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "1fb8b21355a280b980c5498a382ac596f887b4ad",
+      "evidence": [
+        "evidence/2026-12-04/terraform-proxy-1fb8b21-stock-opentofu-local.json",
+        "evidence/2026-12-04/console-b21507a4b4.json"
+      ],
+      "limits": "Stock OpenTofu 1.12.6 on macOS ARM64 with PostgreSQL 16 at 1fb8b21: read-only Terraform proxies of one remote registry upstream; service discovery and version lists cached under the shared lease and cache policy; module archives filled only from plain .tar.gz locations inside the upstream and inspected as on publication; provider versions filled only when SHA256SUMS verifies with a key the remote serves and each zip has the listed digest; cached version files never refetched or replaced; versions that do not verify stay unlisted until a later fill succeeds; denial, lifecycle and review withdraw versions; install from cache with the remote down; writes (405) and another tenant fail closed; a proxy is refused as a group member. Console proxy creation with verification guidance passed (182 assertions). Fourteen mutations were killed; four survivors are layered. Linux replay, HashiCorp Terraform, VCS module locations, provider downloads on other hosts, network mirrors, replication, proxy group members and a daemon restart remain.",
+      "next_action": "Replay on Linux and with HashiCorp Terraform, then add provider network mirrors and proxy group members."
     },
     {
       "id": "FMT.TERRAFORM.GROUP",

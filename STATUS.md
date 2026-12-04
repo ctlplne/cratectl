@@ -861,6 +861,24 @@ equivalent. The full local store package passed; the server package had
 only the three Linux-only Go failures. Linux replay and Conan 1 are pending.
 [Conan proxy checkpoint](evidence/2026-12-04/conan-proxy-c601fac-stock-conan-local.json)
 
+`1fb8b21` adds Terraform proxies (FMT.TERRAFORM.PROXY implementing; ADR
+0102). The remote's service discovery and version lists are cached as
+catalogs. A module version is filled only from a plain `.tar.gz` location
+inside the upstream that passes the publication rules. A provider version is
+filled only when its SHA256SUMS verifies with a key the remote serves, and
+each zip only at the digest SHA256SUMS lists. Cached version files are never
+fetched again. Stock OpenTofu 1.12.6 installed a nested module graph and a
+signed provider through the proxy with the remote's exact bytes. An archive
+without configuration, a forged signature and a substituted zip each failed
+one install and stayed unlisted until the remote served verifying bytes. A
+remote that moved a cached version could not replace it. Denial, deletion,
+a denied key and review withdrew versions, and install worked from cache
+with the remote down. Writes (405) and another tenant failed closed.
+Fourteen mutations failed the tests; four survivors are layered. The full
+local store package passed; the server package had only the three
+Linux-only Go failures. Linux replay and HashiCorp Terraform are pending.
+[Terraform proxy checkpoint](evidence/2026-12-04/terraform-proxy-1fb8b21-stock-opentofu-local.json)
+
 Main CI run 47158836145 at `309b9cf` passed all ten jobs. This includes the
 real PostgreSQL and stock-client jobs on Linux amd64 (job 144474225495) and
 arm64 (job 144474225759), and source and unit on macOS ARM64. It is the first
