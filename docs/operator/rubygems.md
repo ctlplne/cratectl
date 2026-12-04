@@ -101,8 +101,28 @@ Bundler.
   `404`; the source root answers, so RubyGems 3.4 and later use the compact
   index.
 
+## Group
+
+A group gives clients one source over hosted RubyGems repositories in order
+(ADR 0098):
+
+```json
+{"name": "gems-all", "format": "rubygems", "mode": "group", "access": "tenant",
+ "settings": {"members": ["gems-team", "gems-shared"], "namespace_owners": {"words/": "gems-shared"}}}
+```
+
+- A gem name belongs to its explicit namespace owner, or else to the first
+  member holding any archive of it. All of its releases come from that
+  member; a lower member's releases of the same name are never served.
+- A denied, unreviewed or deleted owner release keeps the name, so the gem
+  disappears rather than falling through to another member's bytes.
+- Indexes, the dependency API, gemspecs and downloads follow the owner. The
+  group's and the owner's review policy apply, and readers need access to
+  the group and the owning member.
+- Push and yank answer `405`; publish to a hosted member.
+
 ## Limits
 
-Groups and replication are not implemented. The registry stores gem
+Groups take hosted members only; replication is not implemented. The registry stores gem
 signatures but does not verify them. A proxy's `gem search` reads the
 unfiltered upstream index.

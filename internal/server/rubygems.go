@@ -34,7 +34,15 @@ func (s *Server) rubyGems(w http.ResponseWriter, r *http.Request, i store.Identi
 		s.rubyGemsProxy(w, r, i, repo, request)
 		return
 	}
-	if repo.Mode != "hosted" {
+	if repo.Mode == "group" {
+		// A group (ADR 0098) serves the hosted read surface from the
+		// member that owns each gem name and refuses every write.
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			w.Header().Set("Allow", "GET, HEAD")
+			fail(w, 405, "method_not_allowed", "A RubyGems group is read-only; push to a hosted member.")
+			return
+		}
+	} else if repo.Mode != "hosted" {
 		respondErr(w, store.ErrNotFound)
 		return
 	}
@@ -82,7 +90,13 @@ func (s *Server) rubyGems(w http.ResponseWriter, r *http.Request, i store.Identi
 }
 
 func (s *Server) rubyGemsEntries(ctx context.Context, i store.Identity, repo store.Repository, name string) ([]store.RubyGemEntry, error) {
-	entries, err := s.DB.RubyGems(ctx, i, repo.Name, name, s.NativeVersionLimit)
+	var entries []store.RubyGemEntry
+	var err error
+	if repo.Mode == "group" {
+		entries, err = s.DB.RubyGemsGroup(ctx, i, repo.Name, name, repo.SourceRevision, s.NativeVersionLimit)
+	} else {
+		entries, err = s.DB.RubyGems(ctx, i, repo.Name, name, s.NativeVersionLimit)
+	}
 	slices.SortFunc(entries, func(a, b store.RubyGemEntry) int {
 		return cmp.Or(strings.Compare(a.Spec.Name, b.Spec.Name), rubygem.CompareVersions(a.Spec.Version, b.Spec.Version),
 			strings.Compare(a.Spec.Platform, b.Spec.Platform))
@@ -275,6 +289,13 @@ func (s *Server) rubyGemsSpecs(w http.ResponseWriter, r *http.Request, i store.I
 // rubyGem reads one archive through the shared resolution path, so review,
 // denial, lifecycle and repository grants apply exactly as for downloads.
 func (s *Server) rubyGem(ctx context.Context, i store.Identity, repo store.Repository, path string) (resolvedArtifact, store.RubyGem, error) {
+	if repo.Mode == "group" {
+		// The owner's archive is admitted again with the group's revision,
+		// so group and member policy and grants are rechecked on download.
+		artifact, source, gem, err := s.DB.RubyGemsGroupArtifact(ctx, i, repo.Name, path, repo.SourceRevision)
+		return resolvedArtifact{artifact: artifact, source: source, groups: []string{repo.Name},
+			groupRevisions: map[string]int64{repo.Name: repo.SourceRevision}}, gem, err
+	}
 	resolved, err := s.resolve(ctx, i, repo, path, false)
 	if err != nil {
 		return resolved, store.RubyGem{}, err

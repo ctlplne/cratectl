@@ -66,16 +66,11 @@ func (s *Store) RubyGems(ctx context.Context, i Identity, repo, name string, lim
 		return nil, ErrMetadataLimit
 	}
 	limit = min(limit, 50000)
-	prefix := rubygem.GemDirectory
-	if name != "" {
-		if !rubygem.ValidName(name) {
-			return nil, ErrNotFound
-		}
-		prefix += name + "-"
+	if name != "" && !rubygem.ValidName(name) {
+		return nil, ErrNotFound
 	}
 	var entries []RubyGemEntry
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
-		entries = entries[:0]
 		r, err := repositoryInTx(ctx, tx, i, repo, "read")
 		if err != nil {
 			return err
@@ -83,34 +78,47 @@ func (s *Store) RubyGems(ctx context.Context, i Identity, repo, name string, lim
 		if r.Format != RubyGemsFormat || r.Mode != "hosted" {
 			return ErrConflict
 		}
-		rows, err := tx.Query(ctx, `SELECT left(a.path,300),left(a.digest,65),a.size,a.created_at,
+		entries, err = rubyGemsInTx(ctx, tx, repo, r.RequireReview, name, limit)
+		return err
+	})
+	return entries, err
+}
+
+// rubyGemsInTx lists one hosted repository's consumable gems, or one gem's
+// releases when name is set, in path order. review requires an allowed
+// decision on each digest.
+func rubyGemsInTx(ctx context.Context, tx pgx.Tx, repo string, review bool, name string, limit int) ([]RubyGemEntry, error) {
+	prefix := rubygem.GemDirectory
+	if name != "" {
+		prefix += name + "-"
+	}
+	rows, err := tx.Query(ctx, `SELECT left(a.path,300),left(a.digest,65),a.size,a.created_at,
 CASE WHEN octet_length(a.metadata::text)<=$6 THEN a.metadata ELSE NULL END
 FROM cratectl.artifacts a `+decisionJoin+nativeLifecycleJoin+`
 WHERE a.repository=$1 AND a.media_type=$2 AND NOT COALESCE(nl.deleted,false)
  AND COALESCE(d.decision,a.decision)<>'denied' AND (NOT $3::boolean OR COALESCE(d.decision,a.decision)='allowed')
- AND starts_with(a.path,$4) ORDER BY a.path COLLATE "C" LIMIT $5`, repo, RubyGemsMedia, r.RequireReview, prefix, limit+1, rubyGemsMetadataLimit)
+ AND starts_with(a.path,$4) ORDER BY a.path COLLATE "C" LIMIT $5`, repo, RubyGemsMedia, review, prefix, limit+1, rubyGemsMetadataLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var entries []RubyGemEntry
+	for count := 0; rows.Next(); count++ {
+		if count == limit {
+			return nil, ErrMetadataLimit
+		}
+		a := Artifact{MediaType: RubyGemsMedia}
+		var created time.Time
+		if err := rows.Scan(&a.Path, &a.Digest, &a.Size, &created, &a.Metadata); err != nil {
+			return nil, err
+		}
+		gem, err := ValidateRubyGemArtifact(a)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		defer rows.Close()
-		for count := 0; rows.Next(); count++ {
-			if count == limit {
-				return ErrMetadataLimit
-			}
-			a := Artifact{MediaType: RubyGemsMedia}
-			var created time.Time
-			if err := rows.Scan(&a.Path, &a.Digest, &a.Size, &created, &a.Metadata); err != nil {
-				return err
-			}
-			gem, err := ValidateRubyGemArtifact(a)
-			if err != nil {
-				return err
-			}
-			if name == "" || gem.Spec.Name == name {
-				entries = append(entries, RubyGemEntry{Spec: gem.Spec, Digest: a.Digest, Created: created})
-			}
+		if name == "" || gem.Spec.Name == name {
+			entries = append(entries, RubyGemEntry{Spec: gem.Spec, Digest: a.Digest, Created: created})
 		}
-		return rows.Err()
-	})
-	return entries, err
+	}
+	return entries, rows.Err()
 }

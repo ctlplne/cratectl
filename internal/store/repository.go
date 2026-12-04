@@ -162,7 +162,7 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 		r.Format != "composer" && r.Format != "cran" && r.Format != "conda" && r.Format != HelmFormat &&
 		!(r.Format == PubFormat && (r.Mode == "proxy" || r.Mode == "group")) &&
 		!(r.Format == AnsibleFormat && (r.Mode == "proxy" || r.Mode == "group")) &&
-		!(r.Format == RubyGemsFormat && r.Mode == "proxy") &&
+		!(r.Format == RubyGemsFormat && (r.Mode == "proxy" || r.Mode == "group")) &&
 		!(r.Format == "go" && (r.Mode == "group" || r.Mode == "proxy" && retainedGoProxy)) {
 		return errors.New("proxy/group native adapters not yet implemented for this format")
 	}
@@ -308,7 +308,7 @@ func validGroupMember(group, member Repository) bool {
 	}
 	// Conda proxy members are admitted only through a pinned platform channel,
 	// which decides package ownership over that platform and noarch together.
-	return member.Mode == "hosted" || (group.Format != "composer" && group.Format != "cran" && group.Format != HelmFormat && group.Format != PubFormat && group.Format != AnsibleFormat)
+	return member.Mode == "hosted" || (group.Format != "composer" && group.Format != "cran" && group.Format != HelmFormat && group.Format != PubFormat && group.Format != AnsibleFormat && group.Format != RubyGemsFormat)
 }
 
 func CreateRepository(ctx context.Context, tx pgx.Tx, i Identity, r Repository) error {
