@@ -712,6 +712,21 @@ with the console count set to a3f226f's 171 accepted a3f226f's eight runs and
 30 jobs, so no other check is stale. The schema-20 candidate is now this push;
 migration 21 (credential administration, ADR 0092) waits for its acceptance.
 
+`c78f969` adds Ansible proxies (FMT.ANSIBLE.PROXY implementing; ADR 0095).
+Stock ansible-galaxy installed a dependency graph through a proxy of an owned
+Galaxy v3 origin. The proxy reads the version list with its own limit and
+offset and never follows the origin's links. It reads a version's detail only
+for a listed version a client asks for, and only when the download lies inside
+the source. Downloads are pinned to the advertised SHA-256. Changed bytes, a
+manifest whose dependencies differ from its detail, denial, review, another
+tenant, an offline origin and a restart failed closed or kept serving as
+designed. Eleven mutations failed the test; the surviving size check is
+covered by the digest pin. The store package, the console suite (172
+assertions locally, so 173 in CI; `CONSOLE_CHECKS` moves with it) and the
+server package passed apart from the three Linux-only Go tests. Public Galaxy,
+Token-only upstream authentication and a Linux replay remain.
+[Ansible proxy checkpoint](evidence/2026-12-04/ansible-proxy-c78f969-stock-galaxy-local.json)
+
 Main CI run 47158836145 at `309b9cf` passed all ten jobs. This includes the
 real PostgreSQL and stock-client jobs on Linux amd64 (job 144474225495) and
 arm64 (job 144474225759), and source and unit on macOS ARM64. It is the first

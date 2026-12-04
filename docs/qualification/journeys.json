@@ -3691,15 +3691,20 @@
     {
       "id": "J.ANSIBLE.PROXY",
       "capability": "FMT.ANSIBLE.PROXY",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "c78f969c922a6b47e78eda28636ea6b6d686bec1",
+      "evidence": [
+        "evidence/2026-12-04/ansible-proxy-c78f969-stock-galaxy-local.json",
+        "evidence/2026-12-04/console-b832ae2992.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock ansible-core 2.22.1 on macOS ARM64 with PostgreSQL 16 at c78f969: owned Galaxy v3 origin paged two versions at a time and read with the proxy's own limit and offset (its next links not followed), version details admitted only for listed versions, sha256-pinned download URLs, a collection install resolving a dependency range, exact cached bytes, a download outside the source refused and withdrawn, refused changed origin bytes and a manifest whose dependencies differ from its detail, denial, review, tenant isolation, offline origin and restart. Public galaxy.ansible.com, Token-only upstream authentication, signatures, console proof of the proxy mode, Linux replay and replication remain.",
+      "next_action": "Replay the stock ansible-galaxy proxy journey on both native Linux architectures and prove the console proxy mode."
     },
     {
       "id": "J.ANSIBLE.GROUP",

@@ -1,0 +1,88 @@
+{
+  "candidate": "c78f969c922a6b47e78eda28636ea6b6d686bec1",
+  "observed_on": "2026-12-04",
+  "host": "Darwin arm64",
+  "result": "stock ansible-galaxy installs a collection dependency graph through an Ansible proxy of an owned Galaxy v3 origin with proxy-chosen pagination, on-demand admitted version details, sha256-pinned downloads, exact cached bytes, a refused out-of-source download, refused changed origin bytes and a mismatched manifest, denial, review, tenant isolation, offline origin and restart",
+  "runtime": {
+    "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; nonsuperuser, nonowner, NOBYPASSRLS runtime role",
+    "server": "in-process cratectl server on a project-owned loopback listener that also serves the owned origin",
+    "clients": {
+      "ansible-galaxy": "ansible-core 2.22.1 (project-owned virtual environment)"
+    },
+    "test": "TestAnsibleProxyWithStockGalaxyPinsUpstreamDigestsAcrossPolicyAndRestart"
+  },
+  "observed": [
+    "The owned origin, behind a bearer credential, served demo.words 2.0.0-dev.1, 1.1.0, 1.0.0 and 0.9.0 and demo.greeter 1.0.0 in pages of two whatever the requested limit, with next links carrying a query the proxy must not follow; words 1.5.0 had a detail and artifact but was not listed.",
+    "The proxy listed words newest first from two page requests with its own query (limit=100&offset=0, limit=100&offset=2); reading the list fetched no detail or artifact.",
+    "The greeter 1.0.0 detail carried download_url /ansible/PROXY/sha256/DIGEST/demo-greeter-1.0.0.tar.gz with the upstream SHA-256, size and dependency range.",
+    "POST and PUT returned 405; v3/collections/, an absent collection, an unlisted version (3.0.0, and 1.5.0 which the origin would serve), the hosted download path and a locator naming another digest returned 404; only details of listed versions reached the origin.",
+    "words 0.9.0, whose detail named a download on another host, returned 502 and was withdrawn from the list; no credential reached another host.",
+    "ansible-galaxy collection install demo.greeter resolved greeter 1.0.0 and words 1.0.0 through the proxy with exact files; exactly two origin artifact requests were made and a repeated download was a cache hit.",
+    "Changed origin bytes for words 1.1.0 returned 502, were not cached and a pinned stock install failed; words 2.0.0-dev.1, whose manifest declares a dependency its detail omits, returned 409; the failed versions were withdrawn for their retry window.",
+    "A current denial of words 1.0.0 made its detail and download 403, removed it from the list and made the stock install of greeter fail; allowing it restored it.",
+    "Under required review the list and detail answered 404 and fetched bytes were not served until their digest was allowed; the list then offered exactly that version.",
+    "Another tenant's credential could neither list the proxy nor read the cached artifact.",
+    "With the origin returning 503 and the server restarted, the admitted list, details and cached artifacts served a fresh stock install of greeter; uncached words 1.1.0 stayed unavailable (502)."
+  ],
+  "passes": [
+    {
+      "gate": "stock ansible-galaxy tests (hosted and proxy), -count=2, candidate binaries",
+      "result": "pass: 4 test runs, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-83n9hlfi/integration.log",
+      "raw_sha256": "4fb1ca1cad076d077b43a3247b49d76ac6a9e133e434efaf2e976d060a48c2bd"
+    },
+    {
+      "gate": "stock ansible-galaxy tests with the Go race detector",
+      "result": "pass: 2 tests",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-9n_vxw_7/integration.log",
+      "raw_sha256": "360faf014f26ce096a9f7916886bf35c0024f6da6430ebd3de29b9bb7e4ff594"
+    },
+    {
+      "gate": "full internal/store integration package",
+      "result": "pass: 269 top-level passes, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-7hyvlaba/integration.log",
+      "raw_sha256": "d78df10e5951e63445e29c5ed9a4a2a6435aa4b738ab500a70d09131f65cc83e"
+    },
+    {
+      "gate": "full internal/server integration package",
+      "result": "292 top-level passes; the three Go module tests that require native Linux failed; 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-k6ddr6uy/integration.log",
+      "raw_sha256": "c3914f267e15390c2701399418f6638b9a8bbd9f701b245555eed8294a045fee"
+    },
+    {
+      "gate": "real-browser console workflow from the clean candidate tree",
+      "result": "pass: 172 assertions, including Ansible proxy creation and its read-only client configuration",
+      "report": "evidence/2026-12-04/console-b832ae2992.json"
+    },
+    {
+      "gate": "make console, make lint, make test, CI script tests, internal/galaxy and internal/upstream unit tests",
+      "result": "pass",
+      "scope": "candidate tree"
+    }
+  ],
+  "mutations": {
+    "record": ".private/ansibleproxy-mutations.txt",
+    "raw_sha256": "096e84c615069666079493e4b209c56a32ed7e80e33324964d1b857c77b1dd38",
+    "killed": [
+      "download outside the source admitted",
+      "archive digest unpinned (fill, locator and binding)",
+      "manifest dependency binding removed (completion and read)",
+      "detail denial",
+      "list denial",
+      "list review",
+      "list failed artifact fill",
+      "list failed detail fill",
+      "catalog membership (server and fill)",
+      "pagination offset",
+      "detail review visibility"
+    ],
+    "survived": [
+      "artifact size check: layered behind the pinned SHA-256, which already fixes the size"
+    ]
+  },
+  "limits": [
+    "macOS ARM64 only; no Linux or CI replay of the proxy journey yet.",
+    "Owned Galaxy v3 origin only; public galaxy.ansible.com, Token-only upstream authentication, signatures and deprecation are not qualified.",
+    "Console proof covers creation and client configuration, not native operation through the console."
+  ]
+}

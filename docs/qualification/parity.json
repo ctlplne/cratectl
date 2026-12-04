@@ -12480,11 +12480,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Ansible proxy at /ansible/REPOSITORY/: the upstream v3/collections/NS/NAME/versions/ list read page by page with a proxy-chosen limit and offset (internal/upstream GetPage) and parsed as strict bounded JSON (internal/galaxy/upstream.go); version details admitted on demand only for listed versions with a download URL inside the configured source; downloads served as sha256/DIGEST/NS-NAME-VERSION.tar.gz; fills bind the digest, size and manifest identity and dependencies (internal/store/ansible_proxy.go, internal/server/ansible_proxy.go, ADR 0095).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET /ansible/{proxy}/v3/collections/{ns}/{name}/[versions/[{version}/]]; GET /ansible/{proxy}/sha256/{digest}/{ns}-{name}-{version}.tar.gz; POST /api/v1/repositories format ansible mode proxy",
+        "cli": "ansible-galaxy collection install",
+        "ui": "Repositories > Create repository (Ansible collections, proxy), read-only client configuration (implemented but unverified)"
       },
       "core": true,
       "dependencies": [
@@ -12496,7 +12496,9 @@
       "clients": [
         "ansible-galaxy"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "ansible-galaxy": "ansible-core 2.22.1"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -12512,11 +12514,14 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement ansible proxy and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "c78f969c922a6b47e78eda28636ea6b6d686bec1",
+      "evidence": [
+        "evidence/2026-12-04/ansible-proxy-c78f969-stock-galaxy-local.json",
+        "evidence/2026-12-04/console-b832ae2992.json"
+      ],
+      "limits": "Stock ansible-core 2.22.1 on macOS ARM64 with PostgreSQL 16 at c78f969: owned Galaxy v3 origin paged two versions at a time and read with the proxy's own limit and offset (its next links not followed), version details admitted only for listed versions, sha256-pinned download URLs, a collection install resolving a dependency range, exact cached bytes, a download outside the source refused and withdrawn, refused changed origin bytes and a manifest whose dependencies differ from its detail, denial, review, tenant isolation, offline origin and restart. Public galaxy.ansible.com, Token-only upstream authentication, signatures, console proof of the proxy mode, Linux replay and replication remain.",
+      "next_action": "Replay the stock ansible-galaxy proxy journey on both native Linux architectures and prove the console proxy mode."
     },
     {
       "id": "FMT.ANSIBLE.GROUP",
