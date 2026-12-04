@@ -66,6 +66,22 @@ CONTRACTS = {'maven_cache_contract': safe_maven_cache_contract, 'gradle_contract
              'go_export_portability_contract': safe_go_export_portability_contract,
              'go_common_export_portability_contract': safe_go_common_export_portability_contract,
              'go_requirement_export_portability_contract': safe_go_requirement_export_portability_contract}
+# The console's assertion count when CI runs it with --require-clean-build.
+# A console change updates this reviewed count; retained historical reports,
+# checked without a candidate source, keep their original 151.
+CONSOLE_CHECKS = 172
+BROWSER_TEST = re.compile(rb'^test\(', re.M)
+
+
+def browser_tests(source):
+    """Count the candidate's own top-level Playwright tests without running them."""
+    paths = sorted(p for p in getattr(source, 'paths', ()) if p.startswith('web/tests/') and p.endswith('.spec.mjs'))
+    require(0 < len(paths) <= 64, 'browser_test_inventory')
+    count = sum(len(BROWSER_TEST.findall(source(path))) for path in paths)
+    require(0 < count <= 128, 'browser_test_inventory')
+    return count
+
+
 NATIVE_COUNTS = {'conformance': 683, 'hold-matters': 31, 'installation': 30,
                  'inventory': 67, 'jobs': 71, 'leases': 63, 'native-lifecycle': 335, 'sweeps': 80}
 HASH = re.compile('[a-f0-9]{64}')
@@ -322,7 +338,7 @@ def validate_summary(summary, candidate, run_id, spec, baselines, source=None):
             require(record['source_dirty'] is False and record['build_source_matches_candidate'] is True, 'binary_source_identity')
         if 'browser' in record:
             browser = record['browser']
-            expected = 19 if spec['kind'] == 'native' else 1
+            expected = (19 if source is None else browser_tests(source)) if spec['kind'] == 'native' else 1
             require(browser == {'expected': expected, 'unexpected': 0, 'skipped': 0, 'flaky': 0}, 'browser_incomplete')
         if 'baselines' in record:
             rows = record['baselines']
@@ -402,7 +418,7 @@ def validate_summary(summary, candidate, run_id, spec, baselines, source=None):
     elif kind == 'native':
         expected = dict(NATIVE_COUNTS)
         if arch == 'amd64':
-            expected['console'] = 151
+            expected['console'] = 151 if source is None else CONSOLE_CHECKS
         counts = {}
         for record in observed:
             prefix = next((key for key in expected if record['report'].startswith(key + '-')), None)

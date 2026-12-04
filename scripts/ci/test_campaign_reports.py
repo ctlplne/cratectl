@@ -817,6 +817,37 @@ class CampaignReports(unittest.TestCase):
         with self.assertRaisesRegex(EvidenceError, 'candidate_binary_identity_changed'):
             self.validate('ci-summary-amd64', report)
 
+    def test_current_browser_and_console_counts_follow_the_candidate_source(self):
+        from campaign_reports import CONSOLE_CHECKS, browser_tests
+
+        class Specs:
+            def __init__(self, tests):
+                self.paths = {'web/tests/a.spec.mjs', 'web/tests/b.spec.mjs', 'web/tests/helper.mjs', 'scripts/conformance_go.py'}
+                self.tests = tests
+
+            def __call__(self, path):
+                if path == 'web/tests/a.spec.mjs':
+                    return b"test('one',async()=>{});\n  test('nested is not counted');\ntest('two',async()=>{});\n"
+                if path == 'web/tests/b.spec.mjs':
+                    return b"test('x',async()=>{});\n" * (self.tests - 2)
+                return (ROOT / path).read_bytes()
+
+        self.assertEqual(browser_tests(Specs(19)), 19)
+        with self.assertRaisesRegex(EvidenceError, 'browser_test_inventory'):
+            browser_tests(type('Empty', (), {'paths': set(), '__call__': lambda self, _: b''})())
+        name = 'ci-summary-amd64'
+        report = self.report(name)
+        console = next(x for x in report['records'] if 'browser' in x)
+        self.assertEqual(console['browser']['expected'], 19)
+        with self.assertRaisesRegex(EvidenceError, 'browser_incomplete'):
+            validate_summary(report, report['candidate'], int(report['run_id']), SPECS[name], self.baselines, Specs(22))
+        with self.assertRaisesRegex(EvidenceError, 'native_report_counts'):
+            validate_summary(report, report['candidate'], int(report['run_id']), SPECS[name], self.baselines, Specs(19))
+        console['checks'] = CONSOLE_CHECKS
+        validate_summary(report, report['candidate'], int(report['run_id']), SPECS[name], self.baselines, Specs(19))
+        console['browser']['expected'] = 22
+        validate_summary(report, report['candidate'], int(report['run_id']), SPECS[name], self.baselines, Specs(22))
+
     def test_historical_browser_and_native_report_inventories_are_complete(self):
         pinned = {row['binary'] for row in self.baselines}
         for name, mutation in [
