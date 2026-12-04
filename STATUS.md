@@ -712,6 +712,15 @@ with the console count set to a3f226f's 171 accepted a3f226f's eight runs and
 30 jobs, so no other check is stale. The schema-20 candidate is now this push;
 migration 21 (credential administration, ADR 0092) waits for its acceptance.
 
+`5a76052` passed all 26 original jobs across six workflows on their first
+attempt. Its unchanged exact-source verifier, run locally in a clean detached
+clone, accepted the campaign for schema 20. Independent download of all 26 job
+logs matched the verifier's sizes and SHA-256 values. Browser, Conda proxy and
+the other path-selected workflows were not triggered by this push; they are
+unselected, not passes. Schema 20 is therefore whole-campaign qualified, and
+migration 21 may now be appended.
+[Schema-20 campaign acceptance](evidence/2026-12-04/github-5a76052-exact-local-accepted.json)
+
 `c78f969` adds Ansible proxies (FMT.ANSIBLE.PROXY implementing; ADR 0095).
 Stock ansible-galaxy installed a dependency graph through a proxy of an owned
 Galaxy v3 origin. The proxy reads the version list with its own limit and
