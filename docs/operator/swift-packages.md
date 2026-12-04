@@ -58,8 +58,35 @@ the same way.
 `GET /swift/REPOSITORY/identifiers?url=URL` returns identifiers whose current
 releases declared that repository URL in their metadata.
 
+## Group hosted Swift registries
+
+A repository with `mode: group` gives SwiftPM one registry URL over ordered
+hosted Swift repositories. It is read-only.
+
+```json
+{"name": "swift-all", "format": "swift", "mode": "group",
+ "settings": {"members": ["swift-team", "swift-shared"],
+  "namespace_owners": {"example/": "swift-shared"}}}
+```
+
+Each package identity belongs to one member: its entry in `namespace_owners`
+(a lowercase `SCOPE/` or `SCOPE/NAME/`), or else the first member that holds
+any release of it. Only that member's releases are listed and served, so a
+lower member cannot add or replace releases of the package. A denied or
+deleted release in the owner keeps the identity owned, and the release
+disappears from the group instead of coming from another member. Identifier
+lookup through a group answers only for the owner's releases.
+
+```sh
+swift package-registry set https://cratectl.example.test/swift/swift-all/
+```
+
+Readers need access to the group and to the owning member. Review on the
+group or on the owner applies. Publishing to a group answers `405`. See
+ADR 0103.
+
 ## Limits
 
-Hosted mode only: proxy, group and replication are not implemented. Signed
+Hosted and group modes only: proxy and replication are not implemented. Signed
 releases are refused. Search uses the registry endpoints or the management
 listing API.

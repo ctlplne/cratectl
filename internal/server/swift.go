@@ -27,7 +27,7 @@ const swiftJSON = "application/vnd.swift.registry.v1+json"
 // Manifests are returned as stored text; nothing in a release is evaluated.
 func (s *Server) swift(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, request string) {
 	w.Header().Set("Content-Version", "1")
-	if repo.Mode != "hosted" {
+	if repo.Mode != "hosted" && repo.Mode != "group" {
 		respondErr(w, store.ErrNotFound)
 		return
 	}
@@ -49,7 +49,13 @@ func (s *Server) swift(w http.ResponseWriter, r *http.Request, i store.Identity,
 			fail(w, 400, "invalid_swift_lookup", "Supply one source repository URL.")
 			return
 		}
-		identifiers, err := s.DB.SwiftIdentifiers(r.Context(), i, repo.Name, source, 100)
+		var identifiers []string
+		var err error
+		if repo.Mode == "group" {
+			identifiers, err = s.DB.SwiftGroupIdentifiers(r.Context(), i, repo.Name, source, repo.SourceRevision, 100)
+		} else {
+			identifiers, err = s.DB.SwiftIdentifiers(r.Context(), i, repo.Name, source, 100)
+		}
 		if err == nil && len(identifiers) == 0 {
 			err = store.ErrNotFound
 		}
@@ -79,6 +85,9 @@ func (s *Server) swift(w http.ResponseWriter, r *http.Request, i store.Identity,
 		if swiftRead(w, r) {
 			s.swiftArchive(w, r, i, repo, id, strings.TrimSuffix(parts[2], ".zip"))
 		}
+	case len(parts) == 3 && r.Method == http.MethodPut && repo.Mode == "group":
+		w.Header().Set("Allow", "GET, HEAD")
+		fail(w, 405, "method_not_allowed", "A Swift group is read-only; publish to a hosted member.")
 	case len(parts) == 3 && r.Method == http.MethodPut:
 		s.publishSwift(w, r, i, repo, id, parts[2])
 	case len(parts) == 3:
@@ -125,7 +134,13 @@ func (s *Server) swiftBase(repo store.Repository) string {
 }
 
 func (s *Server) swiftReleases(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, id swiftpkg.Identity) {
-	entries, err := s.DB.SwiftReleases(r.Context(), i, repo.Name, id, s.NativeVersionLimit)
+	var entries []store.SwiftReleaseEntry
+	var err error
+	if repo.Mode == "group" {
+		entries, err = s.DB.SwiftGroupReleases(r.Context(), i, repo.Name, id, repo.SourceRevision, s.NativeVersionLimit)
+	} else {
+		entries, err = s.DB.SwiftReleases(r.Context(), i, repo.Name, id, s.NativeVersionLimit)
+	}
 	if err == nil && len(entries) == 0 {
 		err = store.ErrNotFound
 	}
@@ -148,12 +163,22 @@ func (s *Server) swiftReleases(w http.ResponseWriter, r *http.Request, i store.I
 }
 
 // swiftRelease reads a release through the shared resolution path, so review,
-// denial, lifecycle and repository grants apply exactly as for downloads.
+// denial, lifecycle and repository grants apply exactly as for downloads. In
+// a group the release comes only from the member that owns the identity, and
+// is admitted again with the group's revision on every read (ADR 0103).
 func (s *Server) swiftRelease(ctx context.Context, i store.Identity, repo store.Repository, id swiftpkg.Identity, version string) (resolvedArtifact, store.SwiftRelease, error) {
 	if !swiftpkg.ValidVersion(version) {
 		return resolvedArtifact{}, store.SwiftRelease{}, store.ErrNotFound
 	}
-	resolved, err := s.resolve(ctx, i, repo, swiftpkg.ArchivePath(id, version), false)
+	var resolved resolvedArtifact
+	var err error
+	if repo.Mode == "group" {
+		var source store.Repository
+		resolved.artifact, source, err = s.DB.SwiftGroupArtifact(ctx, i, repo.Name, swiftpkg.ArchivePath(id, version), repo.SourceRevision)
+		resolved.source, resolved.groups, resolved.groupRevisions = source, []string{repo.Name}, map[string]int64{repo.Name: repo.SourceRevision}
+	} else {
+		resolved, err = s.resolve(ctx, i, repo, swiftpkg.ArchivePath(id, version), false)
+	}
 	if err != nil {
 		return resolved, store.SwiftRelease{}, err
 	}

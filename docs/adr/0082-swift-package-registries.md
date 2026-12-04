@@ -15,7 +15,7 @@ registry must serve manifests without evaluating them.
 
 1. **Format and endpoint.** Repositories use `format: swift` and are served at
    `/swift/REPOSITORY/`. Only hosted mode exists; proxy and group creation are
-   refused until each has its own qualified design.
+   refused until each has its own qualified design (groups: ADR 0103).
 2. **Identity.** Scopes (1–39 characters, hyphen-separated alphanumerics) and
    names (1–100 characters, hyphen or underscore separated) follow the
    registry rules and compare without case. Archives are stored at
@@ -47,6 +47,7 @@ registry must serve manifests without evaluating them.
 
 ## Consequences
 
-- Signed releases, proxies, groups and replication remain planned.
+- Groups are ADR 0103. Signed releases, proxies and replication remain
+  planned.
 - Clients must trust the server certificate through the platform trust store;
   `--allow-insecure-http` is for loopback development only.

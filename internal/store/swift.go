@@ -92,37 +92,44 @@ func (s *Store) SwiftReleases(ctx context.Context, i Identity, repo string, id s
 	limit = min(limit, 10000)
 	var entries []SwiftReleaseEntry
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
-		entries = entries[:0]
 		r, err := hostedSwift(ctx, tx, i, repo)
 		if err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT left(a.path,300),left(a.digest,65),a.created_at `+swiftCurrent+`
- AND starts_with(a.path,$4) ORDER BY a.path COLLATE "C" LIMIT $5`, repo, SwiftMedia, r.RequireReview,
-			swiftpkg.ArchiveDirectory+id.Key()+"/", limit+1)
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-		for count := 0; rows.Next(); count++ {
-			if count == limit {
-				return ErrMetadataLimit
-			}
-			var path string
-			var entry SwiftReleaseEntry
-			if err := rows.Scan(&path, &entry.Digest, &entry.Created); err != nil {
-				return err
-			}
-			key, version, ok := swiftpkg.ParseArchivePath(path)
-			if !ok || key.Key() != id.Key() || !uploadDigest.MatchString(entry.Digest) {
-				return ErrConflict
-			}
-			entry.Version = version
-			entries = append(entries, entry)
-		}
-		return rows.Err()
+		entries, err = swiftReleasesInTx(ctx, tx, repo, r.RequireReview, id, limit)
+		return err
 	})
 	return entries, err
+}
+
+// swiftReleasesInTx lists one hosted repository's consumable releases of a
+// package: denied, deleted and, under review, unapproved bytes are omitted.
+func swiftReleasesInTx(ctx context.Context, tx pgx.Tx, repo string, review bool, id swiftpkg.Identity, limit int) ([]SwiftReleaseEntry, error) {
+	rows, err := tx.Query(ctx, `SELECT left(a.path,300),left(a.digest,65),a.created_at `+swiftCurrent+`
+ AND starts_with(a.path,$4) ORDER BY a.path COLLATE "C" LIMIT $5`, repo, SwiftMedia, review,
+		swiftpkg.ArchiveDirectory+id.Key()+"/", limit+1)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var entries []SwiftReleaseEntry
+	for count := 0; rows.Next(); count++ {
+		if count == limit {
+			return nil, ErrMetadataLimit
+		}
+		var path string
+		var entry SwiftReleaseEntry
+		if err := rows.Scan(&path, &entry.Digest, &entry.Created); err != nil {
+			return nil, err
+		}
+		key, version, ok := swiftpkg.ParseArchivePath(path)
+		if !ok || key.Key() != id.Key() || !uploadDigest.MatchString(entry.Digest) {
+			return nil, ErrConflict
+		}
+		entry.Version = version
+		entries = append(entries, entry)
+	}
+	return entries, rows.Err()
 }
 
 // SwiftIdentifiers maps a source repository URL to the identifiers of current

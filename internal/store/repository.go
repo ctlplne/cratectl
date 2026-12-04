@@ -165,6 +165,7 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 		!(r.Format == RubyGemsFormat && (r.Mode == "proxy" || r.Mode == "group")) &&
 		!(r.Format == ConanFormat && (r.Mode == "proxy" || r.Mode == "group")) &&
 		!(r.Format == TerraformFormat && (r.Mode == "proxy" || r.Mode == "group")) &&
+		!(r.Format == SwiftFormat && r.Mode == "group") &&
 		!(r.Format == "go" && (r.Mode == "group" || r.Mode == "proxy" && retainedGoProxy)) {
 		return errors.New("proxy/group native adapters not yet implemented for this format")
 	}
@@ -297,6 +298,9 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 					return errors.New("Ansible namespace owners require NAMESPACE/ or NAMESPACE/NAME/")
 				}
 			}
+			if r.Format == SwiftFormat && !ValidSwiftOwnerPrefix(prefix) {
+				return errors.New("Swift namespace owners require a lowercase SCOPE/ or SCOPE/NAME/")
+			}
 		}
 	default:
 		return errors.New("invalid repository mode")
@@ -310,7 +314,7 @@ func validGroupMember(group, member Repository) bool {
 	}
 	// Conda proxy members are admitted only through a pinned platform channel,
 	// which decides package ownership over that platform and noarch together.
-	return member.Mode == "hosted" || (group.Format != "composer" && group.Format != "cran" && group.Format != HelmFormat && group.Format != PubFormat && group.Format != AnsibleFormat && group.Format != RubyGemsFormat && group.Format != ConanFormat && group.Format != TerraformFormat)
+	return member.Mode == "hosted" || (group.Format != "composer" && group.Format != "cran" && group.Format != HelmFormat && group.Format != PubFormat && group.Format != AnsibleFormat && group.Format != RubyGemsFormat && group.Format != ConanFormat && group.Format != TerraformFormat && group.Format != SwiftFormat)
 }
 
 func CreateRepository(ctx context.Context, tx pgx.Tx, i Identity, r Repository) error {
