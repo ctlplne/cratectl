@@ -28,9 +28,11 @@ type terraformProviderVersion struct {
 	zips      []store.TerraformProviderEntry
 }
 
-func (v terraformProviderVersion) complete() bool {
+// complete reports whether every file a version needs is current. A proxy
+// stores no protocol manifest: protocols come from the remote's version list.
+func (v terraformProviderVersion) complete(proxy bool) bool {
 	for _, role := range []string{tfprovider.RoleSums, tfprovider.RoleSignature, tfprovider.RoleKey, tfprovider.RoleManifest} {
-		if _, ok := v.files[role]; !ok {
+		if _, ok := v.files[role]; !ok && !(proxy && role == tfprovider.RoleManifest) {
 			return false
 		}
 	}
@@ -69,7 +71,7 @@ func (s *Server) terraformProviderVersions(ctx context.Context, i store.Identity
 	}
 	var versions []terraformProviderVersion
 	for _, v := range byVersion {
-		if v.complete() {
+		if v.complete(repo.Mode == "proxy") {
 			versions = append(versions, *v)
 		}
 	}

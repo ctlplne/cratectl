@@ -47,10 +47,14 @@ func terraformAddressed(rest string) (string, string, bool) {
 
 // terraform serves the module registry protocol (modules.v1), a search
 // listing, direct archive reads and, for a hosted repository, publication. A
-// group serves each module and provider type from the member that owns it.
+// group serves each module and provider type from the member that owns it; a
+// proxy fills from its remote registry (ADR 0102).
 func (s *Server) terraform(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, request string) {
-	if repo.Mode != "hosted" && repo.Mode != "group" {
+	if repo.Mode != "hosted" && repo.Mode != "group" && repo.Mode != "proxy" {
 		respondErr(w, store.ErrNotFound)
+		return
+	}
+	if repo.Mode == "proxy" && terraformReadOnlyProxy(w, r) {
 		return
 	}
 	if repo.Mode == "group" && r.Method != http.MethodGet && r.Method != http.MethodHead {
@@ -65,9 +69,16 @@ func (s *Server) terraform(w http.ResponseWriter, r *http.Request, i store.Ident
 		return
 	}
 	if strings.HasPrefix(request, tfmodule.ArchiveDirectory) || strings.HasPrefix(request, tfprovider.Directory) {
-		if terraformRead(w, r) {
-			s.terraformArchive(w, r, i, repo, request)
+		if !terraformRead(w, r) {
+			return
 		}
+		if repo.Mode == "proxy" {
+			if _, err := s.terraformProxyDiscover(r.Context(), i, repo, forceRefresh(r)); err != nil {
+				respondErr(w, err)
+				return
+			}
+		}
+		s.terraformArchive(w, r, i, repo, request)
 		return
 	}
 	parts := strings.Split(request, "/")
@@ -85,6 +96,14 @@ func (s *Server) terraform(w http.ResponseWriter, r *http.Request, i store.Ident
 		return
 	}
 	switch {
+	case len(parts) == 6 && parts[5] == "versions" && repo.Mode == "proxy":
+		s.terraformProxyVersions(w, r, i, repo, address)
+	case len(parts) == 7 && parts[6] == "download" && repo.Mode == "proxy":
+		if tfmodule.ValidVersion(parts[5]) {
+			s.terraformProxyDownload(w, r, i, repo, address, parts[5])
+		} else {
+			respondErr(w, store.ErrNotFound)
+		}
 	case len(parts) == 6 && parts[5] == "versions":
 		if terraformRead(w, r) {
 			s.terraformVersions(w, r, i, repo, address)
@@ -235,6 +254,10 @@ func (s *Server) terraformProviderRoute(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	switch {
+	case len(parts) == 3 && parts[2] == "versions" && repo.Mode == "proxy":
+		s.terraformProxyProviderVersionList(w, r, i, repo, address)
+	case len(parts) == 6 && parts[3] == "download" && repo.Mode == "proxy":
+		s.terraformProxyProviderDownload(w, r, i, repo, address, parts[2], parts[4], parts[5])
 	case len(parts) == 3 && parts[2] == "versions":
 		if terraformRead(w, r) {
 			s.terraformProviderVersionList(w, r, i, repo, address)

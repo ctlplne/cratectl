@@ -74,7 +74,8 @@ func (s *Store) PublishTerraformModule(ctx context.Context, i Identity, repo str
 
 // TerraformModules lists current module versions the caller may consume in
 // one snapshot: denied, deleted and unapproved bytes are omitted. A non-nil
-// address restricts the listing to that module.
+// address restricts the listing to that module. A proxy lists its cached
+// archives.
 func (s *Store) TerraformModules(ctx context.Context, i Identity, repo string, address *tfmodule.Address, limit int) ([]TerraformModuleEntry, error) {
 	if limit < 1 {
 		return nil, ErrMetadataLimit
@@ -86,7 +87,7 @@ func (s *Store) TerraformModules(ctx context.Context, i Identity, repo string, a
 		if err != nil {
 			return err
 		}
-		if r.Format != TerraformFormat || r.Mode != "hosted" {
+		if r.Format != TerraformFormat || r.Mode != "hosted" && r.Mode != "proxy" {
 			return ErrConflict
 		}
 		entries, err = terraformModulesInTx(ctx, tx, repo, r.RequireReview, address, limit)

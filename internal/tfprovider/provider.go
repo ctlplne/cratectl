@@ -62,6 +62,13 @@ func ParseAddress(namespace, kind string) (Address, bool) {
 func (a Address) Key() string { return a.Namespace + "/" + a.Type }
 
 func ValidVersion(version string) bool { return tfmodule.ValidVersion(version) }
+
+// ValidProtocol accepts a plugin protocol version such as 5.0 or 6.0.
+func ValidProtocol(p string) bool { return protocolPattern.MatchString(p) }
+
+// MaxProtocols bounds the protocol versions one release declares.
+const MaxProtocols = maxProtocols
+
 func ValidPlatform(os, arch string) bool {
 	return platformPattern.MatchString(os) && platformPattern.MatchString(arch)
 }

@@ -48,4 +48,5 @@ anyone's access.
   contribute different versions of one.
 - A lock file made through a group records the owner's provider hashes; a
   change of owner changes them and clients refuse the mismatch.
-- Proxies, provider network mirrors and replication remain planned.
+- Proxies are ADR 0102 and cannot be members. Provider network mirrors and
+  replication remain planned.

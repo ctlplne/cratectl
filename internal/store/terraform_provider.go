@@ -37,6 +37,9 @@ type TerraformProviderFile struct {
 	Protocols  []string `json:"protocols"`
 	KeyID      string   `json:"key_id"`
 	Verified   bool     `json:"signature_verified"`
+	// Sums holds a proxy's verified SHA256SUMS entries for the platform
+	// zips, on the SHA256SUMS file only (ADR 0102).
+	Sums map[string]string `json:"zip_sums,omitempty"`
 }
 
 func (f TerraformProviderFile) Address() tfprovider.Address {
@@ -62,8 +65,14 @@ func ValidateTerraformProviderArtifact(a Artifact) (TerraformProviderFile, error
 	parsed, valid := tfprovider.ParseAddress(f.Namespace, f.Type)
 	role, os, arch, known := tfprovider.Role(address, version, file)
 	if !valid || parsed.Key() != address.Key() || !known || role != f.Role || os != f.OS || arch != f.Arch ||
-		a.MediaType != terraformProviderMedia[role] || (role == tfprovider.RoleZip) != (f.Executable != "") {
+		a.MediaType != terraformProviderMedia[role] || (role == tfprovider.RoleZip) != (f.Executable != "") ||
+		f.Sums != nil && (role != tfprovider.RoleSums || len(f.Sums) == 0 || len(f.Sums) > 64) {
 		return TerraformProviderFile{}, ErrConflict
+	}
+	for name, digest := range f.Sums {
+		if zip, _, _, ok := tfprovider.Role(address, version, name); !ok || zip != tfprovider.RoleZip || !uploadDigest.MatchString(digest) {
+			return TerraformProviderFile{}, ErrConflict
+		}
 	}
 	return f, nil
 }
@@ -108,7 +117,8 @@ func (s *Store) PublishTerraformProvider(ctx context.Context, i Identity, repo s
 
 // TerraformProviderFiles lists the current files of one provider that the
 // caller may consume, in one snapshot: denied, deleted and unapproved bytes
-// are omitted, so a version is offered only while all of its files are.
+// are omitted, so a version is offered only while all of its files are. A
+// proxy lists its cached files.
 func (s *Store) TerraformProviderFiles(ctx context.Context, i Identity, repo string, address tfprovider.Address, limit int) ([]TerraformProviderEntry, error) {
 	if limit < 1 {
 		return nil, ErrMetadataLimit
@@ -120,7 +130,7 @@ func (s *Store) TerraformProviderFiles(ctx context.Context, i Identity, repo str
 		if err != nil {
 			return err
 		}
-		if r.Format != TerraformFormat || r.Mode != "hosted" {
+		if r.Format != TerraformFormat || r.Mode != "hosted" && r.Mode != "proxy" {
 			return ErrConflict
 		}
 		entries, err = terraformProviderFilesInTx(ctx, tx, repo, r.RequireReview, address, limit)

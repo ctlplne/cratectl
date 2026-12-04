@@ -146,8 +146,41 @@ repositories in order (ADR 0100):
 - The group's and the owner's review policy apply, and readers need access
   to the group and the owning member. Publication answers `405`.
 
+## Proxies
+
+A proxy serves a remote registry's modules and one remote provider namespace
+(ADR 0102):
+
+```json
+{"name": "hashicorp", "format": "terraform", "mode": "proxy", "access": "tenant",
+ "settings": {"upstream": {"url": "https://registry.example/", "networks": ["198.51.100.0/24"]},
+              "cache": {"fresh_seconds": 300, "stale_seconds": 86400, "negative_seconds": 30}}}
+```
+
+- Module sources are `HOST/hashicorp__NAMESPACE/NAME/SYSTEM` for the remote's
+  `NAMESPACE/NAME/SYSTEM`. Provider sources are `HOST/hashicorp/TYPE` for the
+  remote's `hashicorp/TYPE`: the proxy's name is the remote namespace.
+- The remote's service discovery must place its module and provider APIs
+  inside the upstream URL. Module archives must be plain `.tar.gz` or `.tgz`
+  URLs there; VCS, object-store and other go-getter locations fail with
+  `upstream_terraform_location_unsupported`. Provider downloads must lie
+  inside the upstream URL too.
+- A module version is cached only after its archive passes the publication
+  rules. A provider version is cached only after its `SHA256SUMS` verifies
+  with a key the remote serves, and each zip only at the digest
+  `SHA256SUMS` lists. Clients verify the signature again.
+- Cached versions never change and are not fetched again. A version that
+  failed verification is not listed until a later download request fills it.
+- Denial, deletion and review apply as in a hosted repository; under review
+  a download request fills a version so it can be assessed, and it is listed
+  once its files are allowed. Search lists cached modules.
+- Version lists are served from cache within the stale window while the
+  remote is down. Publication answers `405`, and a proxy cannot be a group
+  member.
+
 ## Limits
 
-Hosted modules and providers, and groups of hosted members. Proxies, provider
-network mirrors and replication are not implemented. HashiCorp Terraform uses the same
-protocols but has not been tested against this registry.
+Hosted modules and providers, groups of hosted members, and proxies of one
+remote registry upstream. Provider network mirrors, VCS module sources,
+replication and proxy group members are not implemented. HashiCorp Terraform
+uses the same protocols but has not been tested against this registry.
