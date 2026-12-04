@@ -37,6 +37,25 @@ def run(args,cwd=ROOT,extra=None,input_text=None,expect_failure=False):
   if code==0:raise AssertionError(f'{args[0]} unexpectedly succeeded')
  return output
 
+MAVEN_CENTRAL_LIMITED=re.compile(r'from/to central \(https://repo\.maven\.apache\.org/maven2\): (?:HTTP Status|status code): 429\b')
+MAVEN_CRATECTL_TRAFFIC=re.compile(r'Upload(?:ing|ed) to cratectl|Download(?:ing|ed) from cratectl|from/to cratectl')
+
+def maven_central_limited(output):
+ """A Maven run that Maven Central refused with HTTP 429 before it exchanged
+ anything with cratectl."""
+ return bool(MAVEN_CENTRAL_LIMITED.search(output)) and not MAVEN_CRATECTL_TRAFFIC.search(output)
+
+def run_maven(args,cwd,extra):
+ # Maven resolves its own plugins from Maven Central, which answers shared CI
+ # runners with HTTP 429. Only such a refusal is retried, after a pause; the
+ # failed attempt stays in the record and no cratectl response is retried.
+ for attempt in range(3):
+  try:return run(args,cwd,extra)
+  except AssertionError:
+   if attempt==2 or not commands or not maven_central_limited(commands[-1].get('output','')):raise
+   commands[-1]['retried_after_maven_central_rate_limit']=True
+   time.sleep(60*(attempt+1))
+
 def req(p,token='admin',method='GET',data=None,key=None,headers=None):
  if isinstance(data,dict):data=json.dumps(data).encode()
  h={'Authorization':'Bearer '+tokens.get(token,token)}
@@ -667,7 +686,7 @@ def maven():
  repository('java','maven');work=PRIVATE/'maven';work.mkdir();(work/'cache').mkdir()
  settings=work/'settings.xml';settings.write_text('<settings><servers><server><id>cratectl</id><username>token</username><password>'+tokens['admin']+'</password></server></servers></settings>');settings.chmod(0o600)
  def mvn(args):
-  return run([ROOT/'.cache/apache-maven-3.10.0/bin/mvn','-B','-s',settings,'-Dmaven.repo.local='+str(work/'cache')]+args,work,{'JAVA_HOME':str(ROOT/'.cache/jdk-21.0.13+9/Contents/Home')})
+  return run_maven([ROOT/'.cache/apache-maven-3.10.0/bin/mvn','-B','-s',settings,'-Dmaven.repo.local='+str(work/'cache')]+args,work,{'JAVA_HOME':str(ROOT/'.cache/jdk-21.0.13+9/Contents/Home')})
  observed_version=mvn(['--version']);commands.append({'version':observed_version})
  observed=re.search(r'^Apache Maven (\d{1,2}\.\d{1,3}\.\d{1,3})(?:\s|$)',re.sub(r'\x1b\[[0-9;]*m','',observed_version),re.M)
  warm['version']=observed[1]if observed else None
@@ -955,7 +974,7 @@ def sourceconfig():
  maven_settings=work/'maven-settings.xml';maven_settings.write_text('<settings><servers><server><id>cratectl</id><username>token</username><password>'+tokens['reader']+'</password></server></servers></settings>');maven_settings.chmod(0o600)
  def maven_install(label,side):
   cache=work/('maven-consumer-'+label)
-  run([ROOT/'.cache/apache-maven-3.10.0/bin/mvn','-B','-s',maven_settings,'-Dmaven.repo.local='+str(cache),'org.apache.maven.plugins:maven-dependency-plugin:3.8.1:get','-Dartifact=dev.cratectl.source:config-app:1.0.0','-DremoteRepositories=cratectl::default::'+BASE+'/r/config-java/','-Dtransitive=true'],work,{'JAVA_HOME':str(ROOT/'.cache/jdk-21.0.13+9/Contents/Home')})
+  run_maven([ROOT/'.cache/apache-maven-3.10.0/bin/mvn','-B','-s',maven_settings,'-Dmaven.repo.local='+str(cache),'org.apache.maven.plugins:maven-dependency-plugin:3.8.1:get','-Dartifact=dev.cratectl.source:config-app:1.0.0','-DremoteRepositories=cratectl::default::'+BASE+'/r/config-java/','-Dtransitive=true'],work,{'JAVA_HOME':str(ROOT/'.cache/jdk-21.0.13+9/Contents/Home')})
   check('stock Maven resolves exact source and dependency after '+label,all((cache/group/name/'1.0.0'/(name+'-1.0.0.jar')).read_bytes()==expected[side,name]for name in ['config-app','config-dep']))
  maven_install('initial','a');change('java','b',0);maven_install('replacement','b');change('java','a',1);maven_install('rollback','a')
  # Static private-provider values rotate during controlled suspension/restart.
