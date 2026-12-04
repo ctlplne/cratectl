@@ -166,6 +166,7 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 		!(r.Format == ConanFormat && (r.Mode == "proxy" || r.Mode == "group")) &&
 		!(r.Format == TerraformFormat && (r.Mode == "proxy" || r.Mode == "group")) &&
 		!(r.Format == SwiftFormat && (r.Mode == "proxy" || r.Mode == "group")) &&
+		!(r.Format == LuaRocksFormat && r.Mode == "group") &&
 		!(r.Format == "go" && (r.Mode == "group" || r.Mode == "proxy" && retainedGoProxy)) {
 		return errors.New("proxy/group native adapters not yet implemented for this format")
 	}
@@ -301,6 +302,9 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 			if r.Format == SwiftFormat && !ValidSwiftOwnerPrefix(prefix) {
 				return errors.New("Swift namespace owners require a lowercase SCOPE/ or SCOPE/NAME/")
 			}
+			if r.Format == LuaRocksFormat && !ValidLuaRocksOwnerPrefix(prefix) {
+				return errors.New("LuaRocks namespace owners require an exact lowercase rock name followed by a slash")
+			}
 		}
 	default:
 		return errors.New("invalid repository mode")
@@ -314,7 +318,7 @@ func validGroupMember(group, member Repository) bool {
 	}
 	// Conda proxy members are admitted only through a pinned platform channel,
 	// which decides package ownership over that platform and noarch together.
-	return member.Mode == "hosted" || (group.Format != "composer" && group.Format != "cran" && group.Format != HelmFormat && group.Format != PubFormat && group.Format != AnsibleFormat && group.Format != RubyGemsFormat && group.Format != ConanFormat && group.Format != TerraformFormat && group.Format != SwiftFormat)
+	return member.Mode == "hosted" || (group.Format != "composer" && group.Format != "cran" && group.Format != HelmFormat && group.Format != PubFormat && group.Format != AnsibleFormat && group.Format != RubyGemsFormat && group.Format != ConanFormat && group.Format != TerraformFormat && group.Format != SwiftFormat && group.Format != LuaRocksFormat)
 }
 
 func CreateRepository(ctx context.Context, tx pgx.Tx, i Identity, r Repository) error {

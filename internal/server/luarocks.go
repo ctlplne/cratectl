@@ -61,12 +61,19 @@ func serveLuaRocksToolVersion(w http.ResponseWriter, r *http.Request) {
 // luaRocks serves a hosted LuaRocks repository at /luarocks/REPOSITORY: the
 // Lua manifest, rockspecs and source rocks for luarocks install and search,
 // and the upload API used by luarocks upload.
+//
+// A group (ADR 0105) serves each rock name from the member that owns it and
+// refuses the upload API; upload to a hosted member.
 func (s *Server) luaRocks(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, p string) {
-	if repo.Mode != "hosted" {
+	if repo.Mode != "hosted" && repo.Mode != "group" {
 		respondErr(w, store.ErrNotFound)
 		return
 	}
 	if rest, ok := strings.CutPrefix(p, "api/"+luaRocksAPIVersion+"/"); ok {
+		if repo.Mode != "hosted" {
+			fail(w, 405, "read_only_repository", "A LuaRocks group is read-only; upload to a hosted member.")
+			return
+		}
 		_, method, _ := strings.Cut(rest, "/")
 		s.luaRocksAPI(w, r, i, repo, method)
 		return
@@ -84,7 +91,14 @@ func (s *Server) luaRocks(w http.ResponseWriter, r *http.Request, i store.Identi
 			respondErr(w, store.ErrNotFound)
 			return
 		}
-		resolved, err := s.resolve(r.Context(), i, repo, p, false)
+		var resolved resolvedArtifact
+		var err error
+		if repo.Mode == "group" {
+			resolved.artifact, resolved.source, err = s.DB.LuaRocksGroupArtifact(r.Context(), i, repo.Name, p, repo.SourceRevision)
+			resolved.groups, resolved.groupRevisions = []string{repo.Name}, map[string]int64{repo.Name: repo.SourceRevision}
+		} else {
+			resolved, err = s.resolve(r.Context(), i, repo, p, false)
+		}
 		if err == nil {
 			_, err = store.ValidateLuaRockArtifact(resolved.artifact)
 		}
@@ -100,9 +114,16 @@ func (s *Server) luaRocks(w http.ResponseWriter, r *http.Request, i store.Identi
 // review, denial and lifecycle apply to install and search alike. A version is
 // listed only while both its rockspec and its source rock are consumable: a
 // rockspec alone would send clients to fetch sources from outside cratectl.
-// The manifest carries no validators; clients refetch it.
+// The manifest carries no validators; clients refetch it. A group's manifest
+// lists each rock name only from its owning member.
 func (s *Server) luaRocksManifest(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository) {
-	entries, err := s.DB.LuaRocks(r.Context(), i, repo.Name, s.NativeVersionLimit)
+	var entries []store.LuaRockEntry
+	var err error
+	if repo.Mode == "group" {
+		entries, err = s.DB.LuaRocksGroup(r.Context(), i, repo.Name, repo.SourceRevision, s.NativeVersionLimit)
+	} else {
+		entries, err = s.DB.LuaRocks(r.Context(), i, repo.Name, s.NativeVersionLimit)
+	}
 	if err != nil {
 		respondErr(w, err)
 		return

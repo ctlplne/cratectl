@@ -1,7 +1,8 @@
 # LuaRocks repositories
 
 A hosted repository with `format: luarocks` serves Lua rocks to stock
-`luarocks` at `/luarocks/REPOSITORY`.
+`luarocks` at `/luarocks/REPOSITORY`. A group of hosted repositories is
+served the same way.
 
 ```json
 {"name": "rocks", "format": "luarocks", "mode": "hosted", "require_review": false}
@@ -44,4 +45,29 @@ Keep that URL in private configuration on trusted machines only.
 - Approve, deny, delete and restore files with the usual decision and
   lifecycle APIs. Their paths are `NAME-VERSION.rockspec` and
   `NAME-VERSION.src.rock`.
-- Binary rocks, proxies and groups are not implemented.
+- Binary rocks and proxies are not implemented.
+
+## Group hosted repositories
+
+A repository with `mode: group` gives `luarocks` one server URL over ordered
+hosted LuaRocks repositories:
+
+```json
+{"name": "rocks-all", "format": "luarocks", "mode": "group",
+ "settings": {"members": ["rocks-team", "rocks-shared"],
+              "namespace_owners": {"words/": "rocks-shared"}}}
+```
+
+Each rock name belongs to one member:
+- its explicit owner, keyed by the exact lowercase name and a slash; or
+- the first member that holds any rockspec or source rock of that name, in
+  any state.
+
+The group's manifest lists, and the group serves, that rock's versions only
+from its owner. A lower member's newer version of an owned rock is never
+offered. If the owner's file is denied, deleted or unreviewed, the version
+disappears from the group instead of coming from another member.
+
+Readers need access to the group and to the owning member. Review on the
+group or on the owner applies. Uploading to a group answers `405`; upload to
+a hosted member. See ADR 0105.
