@@ -41,6 +41,10 @@ func (s *Server) ansible(w http.ResponseWriter, r *http.Request, i store.Identit
 		s.ansibleProxy(w, r, i, repo, base, p)
 		return
 	}
+	if repo.Mode == "group" {
+		s.ansibleGroup(w, r, i, repo, base, p)
+		return
+	}
 	if repo.Mode != "hosted" {
 		respondErr(w, store.ErrNotFound)
 		return

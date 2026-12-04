@@ -59,7 +59,7 @@ Dependencies resolve against the same repository.
 - Limits: 128 MiB per artifact, 512 MiB expanded, 20,000 members, 4 MiB
   manifests, 100 dependencies, and the native version limit of versions per
   collection.
-- Roles, groups, signatures and deprecation are not implemented.
+- Roles, signatures and deprecation are not implemented.
 
 ## Proxy a Galaxy v3 source
 
@@ -91,3 +91,26 @@ hosted repository.
   are still served when the upstream is down, also after a restart.
 - The upstream credential is sent as `Authorization: Bearer`. Sources that
   accept only `Token` authentication are not supported yet. See ADR 0095.
+
+## Group hosted Ansible repositories
+
+A repository with `mode: group` gives clients one URL over ordered hosted
+Ansible repositories. It is read-only.
+
+```json
+{"name": "galaxy-all", "format": "ansible", "mode": "group",
+ "settings": {"members": ["galaxy-team", "galaxy-shared"],
+  "namespace_owners": {"demo/words/": "galaxy-shared", "vendor/": "galaxy-team"}}}
+```
+
+- Each collection belongs to one member: its entry in `namespace_owners`
+  (`NAMESPACE/NAME/` or a whole `NAMESPACE/`), or else the first member that
+  holds any version of it. Only that member's versions are listed, so a lower
+  member cannot add or replace versions of the collection.
+- A denied or deleted owner version is not replaced by another member's
+  version.
+- Each version's download URL in the group is
+  `sha256/DIGEST/NS-NAME-VERSION.tar.gz`, pinned to the owner's digest.
+- Readers need access to the group and to the owning member. Review on the
+  group or the owner applies. Proxy members are not supported yet. See ADR
+  0096.

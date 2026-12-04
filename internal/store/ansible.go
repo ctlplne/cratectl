@@ -72,10 +72,8 @@ func (s *Store) AnsibleCollections(ctx context.Context, i Identity, repo, prefix
 	if limit < 1 || !strings.HasPrefix(prefix, galaxy.Directory) {
 		return nil, ErrMetadataLimit
 	}
-	limit = min(limit, 50000)
 	var entries []AnsibleEntry
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
-		entries = entries[:0]
 		r, err := repositoryInTx(ctx, tx, i, repo, "read")
 		if err != nil {
 			return err
@@ -83,32 +81,44 @@ func (s *Store) AnsibleCollections(ctx context.Context, i Identity, repo, prefix
 		if r.Format != AnsibleFormat || r.Mode != "hosted" {
 			return ErrConflict
 		}
-		rows, err := tx.Query(ctx, `SELECT left(a.path,400),left(a.digest,65),a.size,left(a.media_type,100),a.created_at,
+		entries, err = ansibleCollectionsInTx(ctx, tx, repo, r.RequireReview, prefix, limit)
+		return err
+	})
+	return entries, err
+}
+
+// ansibleCollectionsInTx lists one hosted repository's consumable versions
+// under a stored path prefix. With review only allowed bytes are listed.
+func ansibleCollectionsInTx(ctx context.Context, tx pgx.Tx, repo string, review bool, prefix string, limit int) ([]AnsibleEntry, error) {
+	if limit < 1 || !strings.HasPrefix(prefix, galaxy.Directory) {
+		return nil, ErrMetadataLimit
+	}
+	limit = min(limit, 50000)
+	rows, err := tx.Query(ctx, `SELECT left(a.path,400),left(a.digest,65),a.size,left(a.media_type,100),a.created_at,
 CASE WHEN octet_length(a.metadata::text)<=$6 THEN a.metadata ELSE NULL END
 FROM cratectl.artifacts a `+decisionJoin+nativeLifecycleJoin+`
 WHERE a.repository=$1 AND a.media_type=$2 AND NOT COALESCE(nl.deleted,false)
  AND COALESCE(d.decision,a.decision)<>'denied' AND (NOT $3::boolean OR COALESCE(d.decision,a.decision)='allowed')
- AND starts_with(a.path,$4) ORDER BY a.path COLLATE "C" LIMIT $5`, repo, AnsibleCollectionMedia, r.RequireReview, prefix, limit+1, ansibleMetadataLimit)
+ AND starts_with(a.path,$4) ORDER BY a.path COLLATE "C" LIMIT $5`, repo, AnsibleCollectionMedia, review, prefix, limit+1, ansibleMetadataLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var entries []AnsibleEntry
+	for count := 0; rows.Next(); count++ {
+		if count == limit {
+			return nil, ErrMetadataLimit
+		}
+		var a Artifact
+		var created time.Time
+		if err := rows.Scan(&a.Path, &a.Digest, &a.Size, &a.MediaType, &created, &a.Metadata); err != nil {
+			return nil, err
+		}
+		c, err := ValidateAnsibleArtifact(a)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		defer rows.Close()
-		for count := 0; rows.Next(); count++ {
-			if count == limit {
-				return ErrMetadataLimit
-			}
-			var a Artifact
-			var created time.Time
-			if err := rows.Scan(&a.Path, &a.Digest, &a.Size, &a.MediaType, &created, &a.Metadata); err != nil {
-				return err
-			}
-			c, err := ValidateAnsibleArtifact(a)
-			if err != nil {
-				return err
-			}
-			entries = append(entries, AnsibleEntry{Collection: c, Digest: a.Digest, Size: a.Size, Created: created})
-		}
-		return rows.Err()
-	})
-	return entries, err
+		entries = append(entries, AnsibleEntry{Collection: c, Digest: a.Digest, Size: a.Size, Created: created})
+	}
+	return entries, rows.Err()
 }

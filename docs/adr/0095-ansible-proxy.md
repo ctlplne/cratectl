@@ -96,5 +96,5 @@ source is down.
 - The upstream credential uses the existing `bearer` and `basic` schemes.
   Galaxy servers that accept only `Authorization: Token` cannot be proxied
   with a credential yet.
-- Signatures, deprecation, roles, groups, Linux replay and replication
-  remain planned.
+- Signatures, deprecation, roles, proxy members of groups (ADR 0096), Linux
+  replay and replication remain planned.

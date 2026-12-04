@@ -12,6 +12,7 @@ import (
 	"ctlplne.dev/cratectl/internal/conda"
 	"ctlplne.dev/cratectl/internal/cran"
 	"ctlplne.dev/cratectl/internal/debian"
+	"ctlplne.dev/cratectl/internal/galaxy"
 	"ctlplne.dev/cratectl/internal/gomodule"
 	"ctlplne.dev/cratectl/internal/helmchart"
 	"ctlplne.dev/cratectl/internal/nuget"
@@ -160,7 +161,7 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 	if r.Mode != "hosted" && r.Format != "generic" && r.Format != "maven" && r.Format != "npm" && r.Format != "pypi" && r.Format != "oci" && r.Format != "cargo" && r.Format != "nuget" &&
 		r.Format != "composer" && r.Format != "cran" && r.Format != "conda" && r.Format != HelmFormat &&
 		!(r.Format == PubFormat && (r.Mode == "proxy" || r.Mode == "group")) &&
-		!(r.Format == AnsibleFormat && r.Mode == "proxy") &&
+		!(r.Format == AnsibleFormat && (r.Mode == "proxy" || r.Mode == "group")) &&
 		!(r.Format == "go" && (r.Mode == "group" || r.Mode == "proxy" && retainedGoProxy)) {
 		return errors.New("proxy/group native adapters not yet implemented for this format")
 	}
@@ -287,6 +288,12 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 			if r.Format == "conda" && !conda.ValidName(strings.TrimSuffix(prefix, "/")) {
 				return errors.New("Conda namespace owners require an exact lowercase package name followed by a slash")
 			}
+			if r.Format == AnsibleFormat {
+				namespace, name, collection := strings.Cut(strings.TrimSuffix(prefix, "/"), "/")
+				if !galaxy.ValidName(namespace) || collection && !galaxy.ValidName(name) {
+					return errors.New("Ansible namespace owners require NAMESPACE/ or NAMESPACE/NAME/")
+				}
+			}
 		}
 	default:
 		return errors.New("invalid repository mode")
@@ -300,7 +307,7 @@ func validGroupMember(group, member Repository) bool {
 	}
 	// Conda proxy members are admitted only through a pinned platform channel,
 	// which decides package ownership over that platform and noarch together.
-	return member.Mode == "hosted" || (group.Format != "composer" && group.Format != "cran" && group.Format != HelmFormat && group.Format != PubFormat)
+	return member.Mode == "hosted" || (group.Format != "composer" && group.Format != "cran" && group.Format != HelmFormat && group.Format != PubFormat && group.Format != AnsibleFormat)
 }
 
 func CreateRepository(ctx context.Context, tx pgx.Tx, i Identity, r Repository) error {
