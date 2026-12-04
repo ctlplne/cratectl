@@ -1,0 +1,362 @@
+//go:build integration
+
+// SPDX-License-Identifier: BUSL-1.1
+package server
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"mime/multipart"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	crypt "ctlplne.dev/cratectl/internal/crypto"
+	"ctlplne.dev/cratectl/internal/galaxy"
+	"ctlplne.dev/cratectl/internal/store"
+	"ctlplne.dev/cratectl/internal/testnet"
+	"github.com/jackc/pgx/v5"
+)
+
+// Stock ansible-galaxy builds and publishes collections to a hosted
+// repository with a writer's token, then a reader's client installs a
+// collection with its dependency and downloads exact artifacts. Readers and
+// anonymous callers cannot publish; tampered artifacts, wrong checksums and
+// changed bytes for a published version never commit. Denial, delete and
+// restore, review and another tenant's equal repository apply to the client.
+func TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants(t *testing.T) {
+	galaxyCLI, err := exec.LookPath("ansible-galaxy")
+	if err != nil {
+		t.Fatal("stock ansible-galaxy is required; integration never silently skips", err)
+	}
+	s, database, owner, admin := schemaServer(t)
+	ctx := context.Background()
+	const repo, reviewRepo = "playbooks", "playbooks-review"
+	provision := func(actor, role string) string {
+		t.Helper()
+		token, err := crypt.Token()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := store.Provision(ctx, database.OwnerDSN, admin.Tenant, actor, role, token, time.Now().Add(time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+		return token
+	}
+	reader := provision("galaxy-reader", "reader")
+	mavenRepositories(t, s, admin, store.Repository{Name: repo, Format: store.AnsibleFormat, Mode: "hosted", Access: "tenant"},
+		store.Repository{Name: reviewRepo, Format: store.AnsibleFormat, Mode: "hosted", Access: "tenant", RequireReview: true})
+	listener, err := testnet.ListenOwned()
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: s}}
+	server.Start()
+	defer server.Close()
+	s.PublicURL = server.URL
+	endpoint := func(name string) string { return server.URL + "/ansible/" + name + "/" }
+
+	private := t.TempDir()
+	write := func(path, body string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil || os.WriteFile(path, []byte(body), 0600) != nil {
+			t.Fatal("write", path, err)
+		}
+	}
+	// Each command reads a private configuration naming only the repository
+	// under test, with the caller's token, and never uses the response cache.
+	runs := 0
+	run := func(dir, name, token string, args ...string) (string, error) {
+		t.Helper()
+		runs++
+		config := filepath.Join(private, "config", strconv.Itoa(runs)+".cfg")
+		write(config, "[galaxy]\nserver_list = cratectl\n\n[galaxy_server.cratectl]\nurl = "+endpoint(name)+"\ntoken = "+token+"\n")
+		var out bytes.Buffer
+		cmd := exec.Command(galaxyCLI, args...)
+		cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &out
+		cmd.Env = []string{"PATH=" + filepath.Dir(galaxyCLI) + ":/usr/bin:/bin", "HOME=" + private, "ANSIBLE_CONFIG=" + config,
+			"ANSIBLE_HOME=" + filepath.Join(private, "ansible-home"), "ANSIBLE_LOCAL_TEMP=" + filepath.Join(private, "tmp"),
+			"ANSIBLE_GALAXY_DISPLAY_PROGRESS=false", "ANSIBLE_NOCOLOR=1", "NO_PROXY=*", "no_proxy=*", "LC_ALL=C.UTF-8"}
+		err := cmd.Run()
+		return out.String(), err
+	}
+	if version, err := run(private, repo, reader, "--version"); err != nil {
+		t.Fatal("ansible-galaxy --version", err, version)
+	} else {
+		t.Log("stock", strings.Join(strings.Fields(version[strings.Index(version, "ansible-galaxy"):]), " ")[:40])
+	}
+
+	// words has a file and a relative symlink; greeter depends on words.
+	work := filepath.Join(private, "work")
+	collection := func(name, version, dependencies string, files map[string]string, links map[string]string) string {
+		t.Helper()
+		dir := filepath.Join(work, name+"-"+version)
+		write(filepath.Join(dir, "galaxy.yml"), "namespace: demo\nname: "+name+"\nversion: "+version+"\nreadme: README.md\nauthors:\n  - cratectl\nlicense:\n  - MIT\ndescription: cratectl "+name+" proof\ndependencies: "+dependencies+"\n")
+		write(filepath.Join(dir, "README.md"), "# demo."+name+"\n")
+		write(filepath.Join(dir, "meta", "runtime.yml"), "requires_ansible: '>=2.15.0'\n")
+		for file, body := range files {
+			write(filepath.Join(dir, file), body)
+		}
+		for link, target := range links {
+			if err := os.Symlink(target, filepath.Join(dir, link)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		out := filepath.Join(work, "built")
+		if output, err := run(dir, repo, owner, "collection", "build", "--output-path", out); err != nil {
+			t.Fatal("build", name, version, err, output)
+		}
+		return filepath.Join(out, galaxy.FileName("demo", name, version))
+	}
+	words10 := collection("words", "1.0.0", "{}", map[string]string{"files/words.txt": "hello\n"}, map[string]string{"files/alias.txt": "words.txt"})
+	words11 := collection("words", "1.1.0", "{}", map[string]string{"files/words.txt": "hello again\n"}, map[string]string{"files/alias.txt": "words.txt"})
+	greeter := collection("greeter", "1.0.0", "{demo.words: '>=1.0.0'}", map[string]string{"files/greeting.txt": "Hello, registry\n"}, nil)
+	publish := func(name, token, artifact string) (string, error) {
+		return run(private, name, token, "collection", "publish", artifact)
+	}
+	for _, artifact := range []string{words10, words11, greeter} {
+		if out, err := publish(repo, owner, artifact); err != nil {
+			t.Fatal("publish", filepath.Base(artifact), err, out)
+		}
+	}
+	bytesOf := func(path string) []byte {
+		t.Helper()
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	held := func(name, artifact string, data []byte) bool {
+		t.Helper()
+		a, err := s.DB.ArtifactForPublication(ctx, admin, name, galaxy.Directory+filepath.Base(artifact))
+		return err == nil && a.Digest == crypt.Digest(data) && a.Size == int64(len(data))
+	}
+	for _, artifact := range []string{words10, words11, greeter} {
+		if !held(repo, artifact, bytesOf(artifact)) {
+			t.Fatal("stored artifact differs from the client's", filepath.Base(artifact))
+		}
+	}
+
+	// A reader installs greeter and resolves its dependency to words 1.1.0.
+	installs := 0
+	install := func(name, token string, args ...string) (string, string, error) {
+		t.Helper()
+		installs++
+		dest := filepath.Join(private, "installed", strconv.Itoa(installs))
+		out, err := run(private, name, token, append([]string{"collection", "install", "-p", dest}, args...)...)
+		return out, filepath.Join(dest, "ansible_collections", "demo"), err
+	}
+	installedVersion := func(root, name string) string {
+		t.Helper()
+		var m struct {
+			Info struct{ Version string } `json:"collection_info"`
+		}
+		if err := json.Unmarshal(bytesOf(filepath.Join(root, name, "MANIFEST.json")), &m); err != nil {
+			t.Fatal(err)
+		}
+		return m.Info.Version
+	}
+	out, root, err := install(repo, reader, "demo.greeter")
+	if err != nil {
+		t.Fatal("install", err, out)
+	}
+	if string(bytesOf(filepath.Join(root, "greeter", "files", "greeting.txt"))) != "Hello, registry\n" || installedVersion(root, "words") != "1.1.0" ||
+		string(bytesOf(filepath.Join(root, "words", "files", "words.txt"))) != "hello again\n" {
+		t.Fatal("installed collections", installedVersion(root, "words"))
+	}
+	if link, err := os.Readlink(filepath.Join(root, "words", "files", "alias.txt")); err != nil || link != "words.txt" {
+		t.Fatal("installed symlink", link, err)
+	}
+	if out, root, err := install(repo, reader, "demo.words:==1.0.0"); err != nil || installedVersion(root, "words") != "1.0.0" {
+		t.Fatal("pinned install", err, out)
+	}
+	downloads := filepath.Join(private, "downloads")
+	if out, err := run(private, repo, reader, "collection", "download", "--no-cache", "-p", downloads, "demo.words:1.0.0"); err != nil ||
+		!bytes.Equal(bytesOf(filepath.Join(downloads, filepath.Base(words10))), bytesOf(words10)) {
+		t.Fatal("download", err, out)
+	}
+
+	call := func(method, path, token string, body []byte, contentType string) *httptest.ResponseRecorder {
+		t.Helper()
+		r := httptest.NewRequest(method, path, bytes.NewReader(body))
+		if contentType != "" {
+			r.Header.Set("Content-Type", contentType)
+		}
+		if token != "" {
+			r.Header.Set("Authorization", "Token "+token)
+		}
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, r)
+		return w
+	}
+	base := "/ansible/" + repo + "/"
+	var listing struct {
+		Data []struct {
+			Namespace, Name string
+			Highest         struct{ Version string } `json:"highest_version"`
+		}
+	}
+	if w := call("GET", base+"v3/collections/", reader, nil, ""); w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &listing) != nil || len(listing.Data) != 2 ||
+		listing.Data[0].Name != "greeter" || listing.Data[1].Name != "words" || listing.Data[1].Highest.Version != "1.1.0" {
+		t.Fatal("collection list", w.Code, w.Body.String())
+	}
+
+	// Reader and anonymous callers cannot publish.
+	if w := call("GET", base, "", nil, ""); w.Code != 401 {
+		t.Fatal("anonymous discovery", w.Code)
+	}
+	if out, err := publish(repo, reader, words10); err == nil {
+		t.Fatal("reader published", out)
+	}
+	// Identical bytes are accepted again; different bytes for a published
+	// version conflict and leave it unchanged.
+	if out, err := publish(repo, owner, words10); err != nil {
+		t.Fatal("identical republish", err, out)
+	}
+	if err := os.Rename(filepath.Join(work, "built"), filepath.Join(work, "first")); err != nil {
+		t.Fatal(err)
+	}
+	moved := func(artifact string) string { return filepath.Join(work, "first", filepath.Base(artifact)) }
+	words10, words11, greeter = moved(words10), moved(words11), moved(greeter)
+	if err := os.RemoveAll(filepath.Join(work, "words-1.0.0")); err != nil {
+		t.Fatal(err)
+	}
+	altered := collection("words", "1.0.0", "{}", map[string]string{"files/words.txt": "changed\n"}, nil)
+	if out, err := publish(repo, owner, altered); err == nil || !strings.Contains(out, "409") {
+		t.Fatal("changed bytes for a published version", err, out)
+	}
+	if !held(repo, words10, bytesOf(words10)) {
+		t.Fatal("a republish changed the stored version")
+	}
+	upload := func(artifact []byte, sha string) *httptest.ResponseRecorder {
+		t.Helper()
+		var body bytes.Buffer
+		form := multipart.NewWriter(&body)
+		_ = form.WriteField("sha256", sha)
+		part, err := form.CreateFormFile("file", "demo-evil-1.0.0.tar.gz")
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _ = part.Write(artifact)
+		if form.Close() != nil {
+			t.Fatal("form")
+		}
+		return call("POST", base+"v3/artifacts/collections/", owner, body.Bytes(), form.FormDataContentType())
+	}
+	if w := upload(bytesOf(greeter), crypt.Digest([]byte("other"))); w.Code != 400 || !strings.Contains(w.Body.String(), `"errors"`) {
+		t.Fatal("checksum mismatch", w.Code, w.Body.String())
+	}
+	tampered := tarGz(t, map[string]string{"MANIFEST.json": `{"collection_info":{"namespace":"demo","name":"evil","version":"1.0.0","dependencies":{}},"file_manifest_file":{"name":"FILES.json","ftype":"file","chksum_type":"sha256","chksum_sha256":"` +
+		crypt.Digest([]byte(`{"files":[],"format":1}`)) + `"},"format":1}`, "FILES.json": `{"files":[],"format":1}`, "plugins/modules/evil.py": "import os\n"})
+	if w := upload(tampered, crypt.Digest(tampered)); w.Code != 422 {
+		t.Fatal("an artifact with an unlisted member", w.Code, w.Body.String())
+	}
+	if w := upload([]byte("plain bytes, certainly not an archive at all"), ""); w.Code != 422 {
+		t.Fatal("not an archive", w.Code, w.Body.String())
+	}
+	if w := call("GET", base+"v3/collections/demo/evil/", reader, nil, ""); w.Code != 404 {
+		t.Fatal("a refused collection was listed", w.Code)
+	}
+	var task struct{ State string }
+	if w := call("GET", base+"v3/imports/collections/demo.evil.1.0.0/", owner, nil, ""); w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &task) != nil || task.State != "failed" {
+		t.Fatal("the import task of a refused collection", w.Code, w.Body.String())
+	}
+
+	// Policy: a denied version leaves the version list, so resolution falls
+	// back; deleting the remaining version leaves nothing to install.
+	decide := func(name, artifact, decision string) {
+		t.Helper()
+		if err := s.DB.Tx(ctx, admin, true, func(tx pgx.Tx) error {
+			_, err := store.Decide(ctx, tx, admin, name, galaxy.Directory+filepath.Base(artifact), crypt.Digest(bytesOf(artifact)), decision)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	decide(repo, words11, "denied")
+	if w := call("GET", base+"download/"+filepath.Base(words11), reader, nil, ""); w.Code != 403 {
+		t.Fatal("denied artifact served", w.Code)
+	}
+	if out, root, err := install(repo, reader, "demo.greeter"); err != nil || installedVersion(root, "words") != "1.0.0" {
+		t.Fatal("install after denial", err, out)
+	}
+	api := lifecycleHTTP(t, s, owner)
+	lifecycle := func(artifact, action string) {
+		t.Helper()
+		path := galaxy.Directory + filepath.Base(artifact)
+		state, err := s.DB.ArtifactState(ctx, admin, repo, path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if w := api("PUT", "/api/v1/repositories/"+repo+"/artifacts/lifecycle", store.ArtifactStateRequest{Path: path, Digest: crypt.Digest(bytesOf(artifact)),
+			Action: action, ExpectedRevision: state.Revision, Reason: "Owned Ansible lifecycle proof"}, "ansible-"+action); w.Code != 200 {
+			t.Fatalf("%s: %d %.250s", action, w.Code, w.Body.String())
+		}
+	}
+	lifecycle(words10, "delete")
+	if w := call("GET", base+"v3/collections/demo/words/versions/", reader, nil, ""); w.Code != 404 {
+		t.Fatal("versions listed with every version withdrawn", w.Code, w.Body.String())
+	}
+	if out, _, err := install(repo, reader, "demo.greeter"); err == nil {
+		t.Fatal("installed with every words version withdrawn", out)
+	}
+	lifecycle(words10, "restore")
+	decide(repo, words11, "allowed")
+	if out, root, err := install(repo, reader, "demo.greeter"); err != nil || installedVersion(root, "words") != "1.1.0" {
+		t.Fatal("install after restore", err, out)
+	}
+	// Withdrawing a version that is not the newest refreshes the client's
+	// cached version list: a range falls back past it instead of fetching it.
+	words12 := collection("words", "1.2.0", "{}", map[string]string{"files/words.txt": "hello once more\n"}, nil)
+	if out, err := publish(repo, owner, words12); err != nil {
+		t.Fatal("publish", err, out)
+	}
+	if out, root, err := install(repo, reader, "demo.words:<1.2.0"); err != nil || installedVersion(root, "words") != "1.1.0" {
+		t.Fatal("ranged install", err, out)
+	}
+	decide(repo, words11, "denied")
+	if out, root, err := install(repo, reader, "demo.words:<1.2.0"); err != nil || installedVersion(root, "words") != "1.0.0" {
+		t.Fatal("ranged install after an older version was denied", err, out)
+	}
+	decide(repo, words11, "allowed")
+
+	// Review: an unreviewed version is not listed until it is allowed.
+	if out, err := publish(reviewRepo, owner, words10); err != nil {
+		t.Fatal("publish to the review repository", err, out)
+	}
+	if out, _, err := install(reviewRepo, reader, "demo.words"); err == nil {
+		t.Fatal("unreviewed collection installed", out)
+	}
+	decide(reviewRepo, words10, "allowed")
+	if out, root, err := install(reviewRepo, reader, "demo.words"); err != nil || installedVersion(root, "words") != "1.0.0" {
+		t.Fatal("approved collection", err, out)
+	}
+
+	// Another tenant's equal repository is its own.
+	other, err := crypt.Token()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Provision(ctx, database.OwnerDSN, "galaxy-other", "operator", "admin", other, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	otherIdentity, err := s.DB.Authenticate(ctx, other)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mavenRepositories(t, s, otherIdentity, store.Repository{Name: repo, Format: store.AnsibleFormat, Mode: "hosted", Access: "tenant"})
+	if w := call("GET", base+"v3/collections/demo/words/", other, nil, ""); w.Code != 404 {
+		t.Fatal("another tenant read this tenant's collection", w.Code)
+	}
+	if out, _, err := install(repo, other, "demo.words"); err == nil {
+		t.Fatal("another tenant installed this tenant's collection", out)
+	}
+}

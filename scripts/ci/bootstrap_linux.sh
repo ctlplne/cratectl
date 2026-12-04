@@ -57,7 +57,7 @@ fi
 if test "$client_set" = all; then
   bash scripts/ci/install_maven.sh
 
-  python -m pip install --disable-pip-version-check twine==7.0.0 build==1.3.0 conan==2.35.0
+  python -m pip install --disable-pip-version-check twine==7.0.0 build==1.3.0 conan==2.35.0 ansible-core==2.22.1
 fi
 sudo apt-get update -qq
 if test "$client_set" = all; then

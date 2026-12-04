@@ -56,6 +56,12 @@ func requestCredential(r *http.Request) (string, error) {
 		return values[0], nil
 	}
 	token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if len(parts) >= 2 && parts[0] == "ansible" {
+		// ansible-galaxy sends a configured token as "Token VALUE".
+		if value, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Token "); ok {
+			token = value
+		}
+	}
 	if _, password, ok := r.BasicAuth(); ok {
 		token = password
 	}
