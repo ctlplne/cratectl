@@ -881,6 +881,21 @@ local store package passed; the server package had only the three
 Linux-only Go failures. Linux replay and HashiCorp Terraform are pending.
 [Terraform proxy checkpoint](evidence/2026-12-04/terraform-proxy-1fb8b21-stock-opentofu-local.json)
 
+`4e92d2f` adds Swift groups (FMT.SWIFT.GROUP implementing; ADR 0103). Each
+package identity belongs to its explicit scope or package owner, or else to
+the first hosted member holding any release of it in any state. Release
+lists, metadata, manifests, archives and identifier lookup come only from
+that owner. Stock SwiftPM (Apple Swift 6.4) resolved, built and ran a
+two-package graph through two member orders. A denied or deleted owner
+release withdrew the package rather than falling through to a lower
+member's different bytes. Review, a restricted member, another tenant and
+publication (405) failed closed. Ten mutations failed the tests; one survivor is
+layered by the shared read-only router. The full
+local store package passed; the server package had only the three
+Linux-only Go failures. Linux replay is
+pending.
+[Swift group checkpoint](evidence/2026-12-05/swift-group-4e92d2f-stock-swiftpm-local.json)
+
 Main CI run 47158836145 at `309b9cf` passed all ten jobs. This includes the
 real PostgreSQL and stock-client jobs on Linux amd64 (job 144474225495) and
 arm64 (job 144474225759), and source and unit on macOS ARM64. It is the first

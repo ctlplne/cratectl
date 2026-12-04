@@ -1,0 +1,91 @@
+{
+ "candidate": "4e92d2f3f82906fc3bcd84952417fbf8a59e7dee",
+ "observed_on": "2026-12-05",
+ "host": "Darwin arm64",
+ "result": "stock SwiftPM resolves, builds and runs a registry graph through ordered Swift groups of hosted members, with each package identity served only from its owner, explicit scope owners, owner-only identifier lookup, no fall-through past a denied or deleted owner release, group review, read-only groups, a restricted member and another tenant",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; nonsuperuser, nonowner, NOBYPASSRLS runtime role",
+  "server": "in-process cratectl server on a project-owned loopback listener",
+  "clients": {
+   "swift": "swift-driver 1.168.6, Apple Swift 6.4 (swiftlang-6.4.0.34.1)"
+  },
+  "test": "TestSwiftGroupWithStockSwiftPMOwnsIdentitiesAcrossPolicyAndTenants"
+ },
+ "observed": [
+  "Hosted members published with stock swift package-registry publish: team held example.words 1.0.0 without a source URL; shared held example.words 1.0.0, 1.1.0 and 2.0.0 with other bytes declaring a source URL, and example.greeter 1.0.0, which depends on example.words from 1.0.0; a restricted member held example.hidden 1.0.0.",
+  "A group of groups, a member of another format and owner prefixes that are uppercase, dotted or deeper than SCOPE/NAME/ were refused.",
+  "Through the team-first group, example.words (also as Example.Words) listed only team's 1.0.0; through the shared-first group and through a group whose explicit scope owner example/ is shared, it listed shared's three releases. Every listed release's metadata checksum equalled the digest of the archive the group served.",
+  "Through the team-first group, shared's words 1.1.0 archive, metadata and manifest answered 404, as did the restricted member's package.",
+  "Identifier lookup through the team-first group answered example.greeter for its owner's URL, and nothing for the URL only shared's non-owning example.words declared; through the shared-first group it answered example.words.",
+  "Stock swift package resolve and swift run through the team-first group resolved example.greeter from shared and example.words 1.0.0 from team and printed team's greeting; through the shared-first group it resolved shared's example.words 1.1.0.",
+  "Stock publication to the group failed and a direct PUT answered 405; the member was unchanged.",
+  "Denying team's words archive withdrew example.words from the group instead of falling through to shared's releases; archive, metadata and manifest answered 403 and a fresh stock resolve failed. Lifecycle delete withdrew it likewise (404) and restore brought back team's exact release.",
+  "A group requiring review listed no unassessed release, answered 403 for its archive, metadata and manifest and looked up no identifier, and served it after approval.",
+  "A reader without a grant to the restricted member could not list or download through the group, while an administrator read it. Another tenant's credential read no listing, archive or lookup."
+ ],
+ "passes": [
+  {
+   "gate": "Swift tests (hosted and group), -count=2",
+   "result": "pass: 4 test runs, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-_hsuvu1o/integration.log",
+   "raw_sha256": "18e421ea4eb20029175bc976005246be4e4657fd9b82bca67d912452e7648756"
+  },
+  {
+   "gate": "Swift tests with the Go race detector",
+   "result": "pass: 2 tests",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-47ydwmwj/integration.log",
+   "raw_sha256": "f25a6189e68e258e2aff37912b60edc4488037e1131c461421e3e6e627079c1f"
+  },
+  {
+   "gate": "full internal/store integration package",
+   "result": "pass: 277 top-level passes, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-n5g2hf4r/integration.log",
+   "raw_sha256": "4ba6763fa7e20e623a8850ef035139c18809746e632c3f3894dac193158d429e"
+  },
+  {
+   "gate": "full internal/server integration package",
+   "result": "301 top-level passes; the three Go module tests that require native Linux failed; 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-3x4cj8n_/integration.log",
+   "raw_sha256": "adf1613bbc0ee687a48bcec1a76375977e78744624f1bbfffd766b573934ab62"
+  },
+  {
+   "gate": "make build, make test, make lint, make console-check, architecture check, internal/store owner prefix unit test",
+   "result": "pass",
+   "scope": "candidate tree"
+  },
+  {
+   "gate": "full console suite",
+   "result": "pass: 183 assertions; the source-configuration journey proved Swift offers hosted and group modes but no proxy, creates a group of a hosted member with ownership guidance, and its client configuration omits publication",
+   "evidence": "evidence/2026-12-04/console-3dc22c928c.json"
+  }
+ ],
+ "failures": [],
+ "mutations": {
+  "raw_log": ".private/swiftgroup-mutations.txt",
+  "raw_sha256": "43304c618e1d8f47c7d974d26ceba59ac858aa1094c3ff118781f83af8197553",
+  "killed": [
+   "owner chosen as the last retaining member",
+   "explicit namespace owner ignored",
+   "owner skips a denied release",
+   "release listing ignores group review",
+   "identifier lookup ignores ownership",
+   "identifier lookup ignores group review",
+   "release reads use generic first-member resolution",
+   "owner prefix unvalidated",
+   "group listing falls back to a lower member",
+   "release read ignores group review (killed after the test was strengthened to read metadata and manifest through the review group)"
+  ],
+  "survived": [
+   {
+    "change": "group publication not refused in the Swift handler",
+    "reason": "layered: the shared router answers 405 read_only_repository to every write to a non-hosted repository"
+   }
+  ]
+ },
+ "limits": [
+  "macOS ARM64 per-test evidence; Linux replay pending.",
+  "Groups take hosted members only; Swift proxies, signed releases, replication and a daemon restart are not covered. Xcode's package resolution is not exercised separately from SwiftPM.",
+  "The console evidence records parent bf948a8 with a dirty source equal to the 4e92d2f tree.",
+  "The three server failures are the Go module tests that require native Linux; they are unrelated to Swift and pass in Linux CI."
+ ]
+}
