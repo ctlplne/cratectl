@@ -37,10 +37,22 @@ func (v terraformProviderVersion) complete() bool {
 	return len(v.zips) > 0
 }
 
-func (s *Server) terraformProviderVersions(ctx context.Context, i store.Identity, repo store.Repository, address tfprovider.Address) ([]terraformProviderVersion, error) {
-	entries, err := s.DB.TerraformProviderFiles(ctx, i, repo.Name, address, s.NativeVersionLimit)
+// terraformProviderVersions returns the complete versions of one provider
+// and the address its files are stored under: the repository's own, or in a
+// group the owning member's namespace with the same type.
+func (s *Server) terraformProviderVersions(ctx context.Context, i store.Identity, repo store.Repository, address tfprovider.Address) ([]terraformProviderVersion, tfprovider.Address, error) {
+	stored := address
+	var entries []store.TerraformProviderEntry
+	var err error
+	if repo.Mode == "group" {
+		var owner string
+		entries, owner, err = s.DB.TerraformGroupProviderFiles(ctx, i, repo.Name, address.Type, repo.SourceRevision, s.NativeVersionLimit)
+		stored.Namespace = owner
+	} else {
+		entries, err = s.DB.TerraformProviderFiles(ctx, i, repo.Name, address, s.NativeVersionLimit)
+	}
 	if err != nil {
-		return nil, err
+		return nil, stored, err
 	}
 	byVersion := map[string]*terraformProviderVersion{}
 	for _, entry := range entries {
@@ -66,11 +78,11 @@ func (s *Server) terraformProviderVersions(ctx context.Context, i store.Identity
 		right, _ := semver.StrictNewVersion(b.version)
 		return right.Compare(left)
 	})
-	return versions, nil
+	return versions, stored, nil
 }
 
 func (s *Server) terraformProviderVersionList(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, address tfprovider.Address) {
-	versions, err := s.terraformProviderVersions(r.Context(), i, repo, address)
+	versions, _, err := s.terraformProviderVersions(r.Context(), i, repo, address)
 	if err == nil && len(versions) == 0 {
 		err = store.ErrNotFound
 	}
@@ -99,7 +111,7 @@ func (s *Server) terraformProviderDownload(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	ctx := r.Context()
-	versions, err := s.terraformProviderVersions(ctx, i, repo, address)
+	versions, stored, err := s.terraformProviderVersions(ctx, i, repo, address)
 	if err != nil {
 		respondErr(w, err)
 		return
@@ -117,7 +129,7 @@ func (s *Server) terraformProviderDownload(w http.ResponseWriter, r *http.Reques
 	}
 	zip := v.zips[zipIndex]
 	keyEntry := v.files[tfprovider.RoleKey]
-	keyPath := tfprovider.FilePath(address, version, tfprovider.KeyFile)
+	keyPath := tfprovider.FilePath(stored, version, tfprovider.KeyFile)
 	resolved, _, err := s.terraformFile(ctx, i, repo, keyPath)
 	if err == nil && resolved.artifact.Digest != keyEntry.Digest {
 		err = store.ErrNotFound
@@ -131,7 +143,7 @@ func (s *Server) terraformProviderDownload(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	grant := func(entry store.TerraformProviderEntry) (string, error) {
-		path := tfprovider.FilePath(address, version, entry.File.File)
+		path := tfprovider.FilePath(stored, version, entry.File.File)
 		token, err := s.PaginationKey.SealGrant(terraformGrantScope, []string{i.Tenant, i.Actor, i.Role, i.CredentialHash, repo.Name, path,
 			entry.Digest}, time.Now().Add(terraformGrantLifetime))
 		return s.url("/terraform/_grant/" + token + "/" + entry.File.File), err
@@ -245,7 +257,7 @@ func (s *Server) publishTerraformProvider(w http.ResponseWriter, r *http.Request
 // shared path and checks its registry metadata.
 func (s *Server) terraformFile(ctx context.Context, i store.Identity, repo store.Repository, path string) (resolvedArtifact, string, error) {
 	if strings.HasPrefix(path, tfprovider.Directory) {
-		resolved, err := s.resolve(ctx, i, repo, path, false)
+		resolved, err := s.terraformResolve(ctx, i, repo, path)
 		if err != nil {
 			return resolved, "", err
 		}

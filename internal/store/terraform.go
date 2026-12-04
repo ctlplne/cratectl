@@ -80,13 +80,8 @@ func (s *Store) TerraformModules(ctx context.Context, i Identity, repo string, a
 		return nil, ErrMetadataLimit
 	}
 	limit = min(limit, 50000)
-	prefix := tfmodule.ArchiveDirectory
-	if address != nil {
-		prefix += address.Key() + "/"
-	}
 	var entries []TerraformModuleEntry
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
-		entries = entries[:0]
 		r, err := repositoryInTx(ctx, tx, i, repo, "read")
 		if err != nil {
 			return err
@@ -94,34 +89,50 @@ func (s *Store) TerraformModules(ctx context.Context, i Identity, repo string, a
 		if r.Format != TerraformFormat || r.Mode != "hosted" {
 			return ErrConflict
 		}
-		rows, err := tx.Query(ctx, `SELECT left(a.path,400),left(a.digest,65),a.size,a.created_at,
+		entries, err = terraformModulesInTx(ctx, tx, repo, r.RequireReview, address, limit)
+		return err
+	})
+	return entries, err
+}
+
+// terraformModulesInTx lists one hosted repository's current consumable
+// module versions, failing rather than truncating past limit. A non-nil
+// address restricts the listing to that module.
+func terraformModulesInTx(ctx context.Context, tx pgx.Tx, repo string, review bool, address *tfmodule.Address, limit int) ([]TerraformModuleEntry, error) {
+	if limit < 1 {
+		return nil, ErrMetadataLimit
+	}
+	prefix := tfmodule.ArchiveDirectory
+	if address != nil {
+		prefix += address.Key() + "/"
+	}
+	rows, err := tx.Query(ctx, `SELECT left(a.path,400),left(a.digest,65),a.size,a.created_at,
 CASE WHEN octet_length(a.metadata::text)<=$6 THEN a.metadata ELSE NULL END
 FROM cratectl.artifacts a `+decisionJoin+nativeLifecycleJoin+`
 WHERE a.repository=$1 AND a.media_type=$2 AND NOT COALESCE(nl.deleted,false)
  AND COALESCE(d.decision,a.decision)<>'denied' AND (NOT $3::boolean OR COALESCE(d.decision,a.decision)='allowed')
- AND starts_with(a.path,$4) ORDER BY a.path COLLATE "C" LIMIT $5`, repo, TerraformModuleMedia, r.RequireReview, prefix, limit+1, terraformMetadataLimit)
+ AND starts_with(a.path,$4) ORDER BY a.path COLLATE "C" LIMIT $5`, repo, TerraformModuleMedia, review, prefix, limit+1, terraformMetadataLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var entries []TerraformModuleEntry
+	for count := 0; rows.Next(); count++ {
+		if count == limit {
+			return nil, ErrMetadataLimit
+		}
+		a := Artifact{MediaType: TerraformModuleMedia}
+		var created time.Time
+		if err := rows.Scan(&a.Path, &a.Digest, &a.Size, &created, &a.Metadata); err != nil {
+			return nil, err
+		}
+		module, err := ValidateTerraformModuleArtifact(a)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		defer rows.Close()
-		for count := 0; rows.Next(); count++ {
-			if count == limit {
-				return ErrMetadataLimit
-			}
-			a := Artifact{MediaType: TerraformModuleMedia}
-			var created time.Time
-			if err := rows.Scan(&a.Path, &a.Digest, &a.Size, &created, &a.Metadata); err != nil {
-				return err
-			}
-			module, err := ValidateTerraformModuleArtifact(a)
-			if err != nil {
-				return err
-			}
-			if address == nil || strings.EqualFold(module.Address().Key(), address.Key()) {
-				entries = append(entries, TerraformModuleEntry{Module: module, Digest: a.Digest, Created: created})
-			}
+		if address == nil || strings.EqualFold(module.Address().Key(), address.Key()) {
+			entries = append(entries, TerraformModuleEntry{Module: module, Digest: a.Digest, Created: created})
 		}
-		return rows.Err()
-	})
-	return entries, err
+	}
+	return entries, rows.Err()
 }

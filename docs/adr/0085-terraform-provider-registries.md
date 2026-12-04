@@ -68,5 +68,5 @@ external signing stay in scope.
   version is offered.
 - One namespace per repository. Several publishers' providers need several
   repositories.
-- Provider proxies, mirrors (`providers.v1` network mirror protocol), groups,
-  replication and HashiCorp Terraform evidence remain.
+- Groups are ADR 0100. Provider proxies, mirrors (`providers.v1` network
+  mirror protocol), replication and HashiCorp Terraform evidence remain.

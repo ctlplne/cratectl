@@ -54,6 +54,7 @@ credentials when it fetched the archive.
 - A grant URL is a short-lived bearer capability; clients may print it in
   errors. It names no credential and works only while the issuing credential
   and the version remain valid.
-- Provider registries, proxies, groups and replication remain planned.
+- Provider registries are ADR 0085 and groups ADR 0100; proxies and
+  replication remain planned.
 - Replicas must share one `pagination_key_file`; a replica with a different
   key refuses grants issued elsewhere.

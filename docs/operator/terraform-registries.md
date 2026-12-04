@@ -122,8 +122,32 @@ deleting `SHA256SUMS`, the signature, the key or the manifest withdraws the
 whole version, including grants already issued. Under required review, every
 file of a version must be allowed before it is offered.
 
+## Groups
+
+A group gives clients one registry address over hosted Terraform
+repositories in order (ADR 0100):
+
+```json
+{"name": "infra-all", "format": "terraform", "mode": "group", "access": "tenant",
+ "settings": {"members": ["infra-team", "infra-shared"],
+              "namespace_owners": {"modules/example/network/aws/": "infra-shared", "providers/widget/": "infra-shared"}}}
+```
+
+- Module sources are `HOST/infra-all__NAMESPACE/NAME/SYSTEM`. A module
+  belongs to its explicit owner, or else to the first member holding any
+  version of it.
+- A group is its own provider namespace: providers are
+  `HOST/infra-all/TYPE`. A type belongs to its explicit owner, or else to the
+  first member holding any file of it in that member's namespace; the group
+  serves that member's versions and signing key.
+- A denied, unreviewed or deleted owner version keeps the module or type, so
+  it disappears rather than falling through to another member. Download
+  grants are checked again against the owner when redeemed.
+- The group's and the owner's review policy apply, and readers need access
+  to the group and the owning member. Publication answers `405`.
+
 ## Limits
 
-Hosted modules and providers only. Proxies, provider network mirrors, groups
-and replication are not implemented. HashiCorp Terraform uses the same
+Hosted modules and providers, and groups of hosted members. Proxies, provider
+network mirrors and replication are not implemented. HashiCorp Terraform uses the same
 protocols but has not been tested against this registry.

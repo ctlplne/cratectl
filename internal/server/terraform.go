@@ -46,10 +46,16 @@ func terraformAddressed(rest string) (string, string, bool) {
 }
 
 // terraform serves the module registry protocol (modules.v1), a search
-// listing, direct archive reads and module publication.
+// listing, direct archive reads and, for a hosted repository, publication. A
+// group serves each module and provider type from the member that owns it.
 func (s *Server) terraform(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, request string) {
-	if repo.Mode != "hosted" {
+	if repo.Mode != "hosted" && repo.Mode != "group" {
 		respondErr(w, store.ErrNotFound)
+		return
+	}
+	if repo.Mode == "group" && r.Method != http.MethodGet && r.Method != http.MethodHead {
+		w.Header().Set("Allow", "GET, HEAD")
+		fail(w, 405, "terraform_group_read_only", "A Terraform group is read-only; publish to a hosted member.")
 		return
 	}
 	if request == "v1/modules/search" {
@@ -128,8 +134,18 @@ func terraformNewestFirst(entries []store.TerraformModuleEntry) {
 	})
 }
 
+// terraformModules lists consumable module versions: a hosted repository's
+// own, or in a group each module's owner's. A non-nil address restricts the
+// listing to that module.
+func (s *Server) terraformModules(ctx context.Context, i store.Identity, repo store.Repository, address *tfmodule.Address) ([]store.TerraformModuleEntry, error) {
+	if repo.Mode == "group" {
+		return s.DB.TerraformGroupModules(ctx, i, repo.Name, address, repo.SourceRevision, s.NativeVersionLimit)
+	}
+	return s.DB.TerraformModules(ctx, i, repo.Name, address, s.NativeVersionLimit)
+}
+
 func (s *Server) terraformVersions(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, address tfmodule.Address) {
-	entries, err := s.DB.TerraformModules(r.Context(), i, repo.Name, &address, s.NativeVersionLimit)
+	entries, err := s.terraformModules(r.Context(), i, repo, &address)
 	if err == nil && len(entries) == 0 {
 		err = store.ErrNotFound
 	}
@@ -154,7 +170,7 @@ func (s *Server) terraformSearch(w http.ResponseWriter, r *http.Request, i store
 		fail(w, 400, "invalid_terraform_search", "Use q of at most 256 characters and limit 1–100.")
 		return
 	}
-	entries, err := s.DB.TerraformModules(r.Context(), i, repo.Name, nil, s.NativeVersionLimit)
+	entries, err := s.terraformModules(r.Context(), i, repo, nil)
 	if err != nil {
 		respondErr(w, err)
 		return
@@ -179,12 +195,25 @@ func (s *Server) terraformSearch(w http.ResponseWriter, r *http.Request, i store
 // terraformModule reads one version through the shared resolution path, so
 // review, denial, lifecycle and repository grants apply as for downloads.
 func (s *Server) terraformModule(ctx context.Context, i store.Identity, repo store.Repository, path string) (resolvedArtifact, store.TerraformModule, error) {
-	resolved, err := s.resolve(ctx, i, repo, path, false)
+	resolved, err := s.terraformResolve(ctx, i, repo, path)
 	if err != nil {
 		return resolved, store.TerraformModule{}, err
 	}
 	module, err := store.ValidateTerraformModuleArtifact(resolved.artifact)
 	return resolved, module, err
+}
+
+// terraformResolve resolves one stored module archive or provider file. In a
+// group the owner's file is admitted again with the group's revision, so
+// group and member policy and grants are rechecked on every read, including
+// grant redemption.
+func (s *Server) terraformResolve(ctx context.Context, i store.Identity, repo store.Repository, path string) (resolvedArtifact, error) {
+	if repo.Mode == "group" {
+		artifact, source, err := s.DB.TerraformGroupArtifact(ctx, i, repo.Name, path, repo.SourceRevision)
+		return resolvedArtifact{artifact: artifact, source: source, groups: []string{repo.Name},
+			groupRevisions: map[string]int64{repo.Name: repo.SourceRevision}}, err
+	}
+	return s.resolve(ctx, i, repo, path, false)
 }
 
 func (s *Server) terraformArchive(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, path string) {

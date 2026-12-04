@@ -114,14 +114,8 @@ func (s *Store) TerraformProviderFiles(ctx context.Context, i Identity, repo str
 		return nil, ErrMetadataLimit
 	}
 	limit = min(limit, 50000)
-	media := make([]string, 0, len(terraformProviderMedia))
-	for _, m := range terraformProviderMedia {
-		media = append(media, m)
-	}
-	slices.Sort(media)
 	var entries []TerraformProviderEntry
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
-		entries = entries[:0]
 		r, err := repositoryInTx(ctx, tx, i, repo, "read")
 		if err != nil {
 			return err
@@ -129,32 +123,53 @@ func (s *Store) TerraformProviderFiles(ctx context.Context, i Identity, repo str
 		if r.Format != TerraformFormat || r.Mode != "hosted" {
 			return ErrConflict
 		}
-		rows, err := tx.Query(ctx, `SELECT left(a.path,400),left(a.digest,65),a.size,left(a.media_type,100),a.created_at,
+		entries, err = terraformProviderFilesInTx(ctx, tx, repo, r.RequireReview, address, limit)
+		return err
+	})
+	return entries, err
+}
+
+// terraformProviderMediaTypes lists every provider file media type.
+func terraformProviderMediaTypes() []string {
+	media := make([]string, 0, len(terraformProviderMedia))
+	for _, m := range terraformProviderMedia {
+		media = append(media, m)
+	}
+	slices.Sort(media)
+	return media
+}
+
+// terraformProviderFilesInTx lists one hosted repository's current consumable
+// files of one provider, failing rather than truncating past limit.
+func terraformProviderFilesInTx(ctx context.Context, tx pgx.Tx, repo string, review bool, address tfprovider.Address, limit int) ([]TerraformProviderEntry, error) {
+	if limit < 1 {
+		return nil, ErrMetadataLimit
+	}
+	rows, err := tx.Query(ctx, `SELECT left(a.path,400),left(a.digest,65),a.size,left(a.media_type,100),a.created_at,
 CASE WHEN octet_length(a.metadata::text)<=$6 THEN a.metadata ELSE NULL END
 FROM cratectl.artifacts a `+decisionJoin+nativeLifecycleJoin+`
 WHERE a.repository=$1 AND a.media_type=ANY($2) AND NOT COALESCE(nl.deleted,false)
  AND COALESCE(d.decision,a.decision)<>'denied' AND (NOT $3::boolean OR COALESCE(d.decision,a.decision)='allowed')
- AND starts_with(a.path,$4) ORDER BY a.path COLLATE "C" LIMIT $5`, repo, media, r.RequireReview, tfprovider.Directory+address.Key()+"/", limit+1, terraformMetadataLimit)
+ AND starts_with(a.path,$4) ORDER BY a.path COLLATE "C" LIMIT $5`, repo, terraformProviderMediaTypes(), review, tfprovider.Directory+address.Key()+"/", limit+1, terraformMetadataLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var entries []TerraformProviderEntry
+	for count := 0; rows.Next(); count++ {
+		if count == limit {
+			return nil, ErrMetadataLimit
+		}
+		var a Artifact
+		var created time.Time
+		if err := rows.Scan(&a.Path, &a.Digest, &a.Size, &a.MediaType, &created, &a.Metadata); err != nil {
+			return nil, err
+		}
+		f, err := ValidateTerraformProviderArtifact(a)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		defer rows.Close()
-		for count := 0; rows.Next(); count++ {
-			if count == limit {
-				return ErrMetadataLimit
-			}
-			var a Artifact
-			var created time.Time
-			if err := rows.Scan(&a.Path, &a.Digest, &a.Size, &a.MediaType, &created, &a.Metadata); err != nil {
-				return err
-			}
-			f, err := ValidateTerraformProviderArtifact(a)
-			if err != nil {
-				return err
-			}
-			entries = append(entries, TerraformProviderEntry{File: f, Digest: a.Digest, Size: a.Size, Created: created})
-		}
-		return rows.Err()
-	})
-	return entries, err
+		entries = append(entries, TerraformProviderEntry{File: f, Digest: a.Digest, Size: a.Size, Created: created})
+	}
+	return entries, rows.Err()
 }
