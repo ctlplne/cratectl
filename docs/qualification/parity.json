@@ -7631,11 +7631,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted Conan 2 repositories (internal/server/conan.go, internal/store/conan.go, internal/conanpkg, ADR 0089). The repository serves the Conan 2 REST API with the revisions capability: ping, authenticate (the tenant token is returned as the bearer token; no credentials are minted), check_credentials, reference search, recipe and package latest, revisions, file lists, package search with conaninfo.txt, file downloads through the shared resolution path, and file uploads. Each uploaded file is staged and synced, bounded, checked against X-Checksum-Sha1, archives are inspected as inert tar.gz files, conaninfo.txt must hash to its package ID, and a manifest completes its revision only when it hashes to the revision and lists exactly the stored conanfile.py or conaninfo.txt and archive members; it commits through the mutation journal with the digests it bound. Reads see only complete revisions whose files are all current and consumable; packages only under complete recipe revisions. conan remove is refused (405) in favour of the lifecycle API.",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET /conan/{repo}/v1/ping; GET /conan/{repo}/v2/users/{authenticate|check_credentials}; GET /conan/{repo}/v2/conans/search; GET /conan/{repo}/v2/conans/{name}/{version}/{user}/{channel}/{latest|revisions|search}; .../revisions/{rrev}/{files|search}; .../revisions/{rrev}/packages/{pkgid}/{latest|revisions}; GET|PUT .../revisions/{rrev}/files/{file} and .../packages/{pkgid}/revisions/{prev}/files/{file}; POST /api/v1/repositories format conan mode hosted; shared decision and artifact lifecycle APIs",
+        "cli": "conan remote add, conan upload, conan install (full_deploy), conan list, conan search, conan create",
+        "ui": "Repositories > Create repository (Conan 2, hosted), Packages view filtered to Conan, client configuration snippet"
       },
       "core": true,
       "dependencies": [
@@ -7648,7 +7648,9 @@
         "conan 1",
         "conan 2"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "conan 2": "Conan 2.35.0 on Python 3.14.6"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -7664,11 +7666,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement conan hosted and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "933812b075fe7974e380f21c7fa48474e2ca0f1b",
+      "evidence": [
+        "evidence/2026-12-04/conan-933812b-stock-conan-local.json"
+      ],
+      "limits": "Stock Conan 2.35.0 on macOS ARM64 with PostgreSQL 16 at 933812b (session test expectation repaired at bbd9d8d): conan upload published recipe and package revisions of words/1.0 (exports, sources, a file and a symlink) and greeter/1.0 requiring it; a reader's conan install deployed the exact files; identical bytes were idempotent and changed bytes conflicted (409); manifests that do not verify, unsafe archives and conaninfo.txt under a foreign package ID never completed a revision (422/409). Conan 1, metadata and signature files, native Linux, daemon restart, interrupted upload and concurrent uploads of one revision remain.",
+      "next_action": "Replay with stock conan on native Linux in CI, then Conan 1, daemon restart and interrupted upload."
     },
     {
       "id": "FMT.CONAN.PROXY",
@@ -7919,11 +7923,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted Conan 2 repositories (internal/server/conan.go, internal/store/conan.go, internal/conanpkg, ADR 0089). The repository serves the Conan 2 REST API with the revisions capability: ping, authenticate (the tenant token is returned as the bearer token; no credentials are minted), check_credentials, reference search, recipe and package latest, revisions, file lists, package search with conaninfo.txt, file downloads through the shared resolution path, and file uploads. Each uploaded file is staged and synced, bounded, checked against X-Checksum-Sha1, archives are inspected as inert tar.gz files, conaninfo.txt must hash to its package ID, and a manifest completes its revision only when it hashes to the revision and lists exactly the stored conanfile.py or conaninfo.txt and archive members; it commits through the mutation journal with the digests it bound. Reads see only complete revisions whose files are all current and consumable; packages only under complete recipe revisions. conan remove is refused (405) in favour of the lifecycle API.",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET /conan/{repo}/v1/ping; GET /conan/{repo}/v2/users/{authenticate|check_credentials}; GET /conan/{repo}/v2/conans/search; GET /conan/{repo}/v2/conans/{name}/{version}/{user}/{channel}/{latest|revisions|search}; .../revisions/{rrev}/{files|search}; .../revisions/{rrev}/packages/{pkgid}/{latest|revisions}; GET|PUT .../revisions/{rrev}/files/{file} and .../packages/{pkgid}/revisions/{prev}/files/{file}; POST /api/v1/repositories format conan mode hosted; shared decision and artifact lifecycle APIs",
+        "cli": "conan remote add, conan upload, conan install (full_deploy), conan list, conan search, conan create",
+        "ui": "Repositories > Create repository (Conan 2, hosted), Packages view filtered to Conan, client configuration snippet"
       },
       "core": true,
       "dependencies": [
@@ -7936,7 +7940,9 @@
         "conan 1",
         "conan 2"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "conan 2": "Conan 2.35.0 on Python 3.14.6"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -7952,11 +7958,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement conan search and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "933812b075fe7974e380f21c7fa48474e2ca0f1b",
+      "evidence": [
+        "evidence/2026-12-04/conan-933812b-stock-conan-local.json"
+      ],
+      "limits": "Stock Conan 2.35.0 on macOS ARM64 with PostgreSQL 16 at 933812b (session test expectation repaired at bbd9d8d): conan list '*', conan list words/1.0:* (package search returning conaninfo.txt with its words/1.Y.Z requirement) and conan search gree* answered from complete, consumable revisions only; unverified and withdrawn revisions were not listed. Native Linux replay and search across more than the native version limit of files remain.",
+      "next_action": "Replay conan list and search on native Linux in CI."
     },
     {
       "id": "FMT.CONAN.AUTHORIZATION",
@@ -7991,11 +7999,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted Conan 2 repositories (internal/server/conan.go, internal/store/conan.go, internal/conanpkg, ADR 0089). The repository serves the Conan 2 REST API with the revisions capability: ping, authenticate (the tenant token is returned as the bearer token; no credentials are minted), check_credentials, reference search, recipe and package latest, revisions, file lists, package search with conaninfo.txt, file downloads through the shared resolution path, and file uploads. Each uploaded file is staged and synced, bounded, checked against X-Checksum-Sha1, archives are inspected as inert tar.gz files, conaninfo.txt must hash to its package ID, and a manifest completes its revision only when it hashes to the revision and lists exactly the stored conanfile.py or conaninfo.txt and archive members; it commits through the mutation journal with the digests it bound. Reads see only complete revisions whose files are all current and consumable; packages only under complete recipe revisions. conan remove is refused (405) in favour of the lifecycle API.",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET /conan/{repo}/v1/ping; GET /conan/{repo}/v2/users/{authenticate|check_credentials}; GET /conan/{repo}/v2/conans/search; GET /conan/{repo}/v2/conans/{name}/{version}/{user}/{channel}/{latest|revisions|search}; .../revisions/{rrev}/{files|search}; .../revisions/{rrev}/packages/{pkgid}/{latest|revisions}; GET|PUT .../revisions/{rrev}/files/{file} and .../packages/{pkgid}/revisions/{prev}/files/{file}; POST /api/v1/repositories format conan mode hosted; shared decision and artifact lifecycle APIs",
+        "cli": "conan remote add, conan upload, conan install (full_deploy), conan list, conan search, conan create",
+        "ui": "Repositories > Create repository (Conan 2, hosted), Packages view filtered to Conan, client configuration snippet"
       },
       "core": true,
       "dependencies": [
@@ -8008,7 +8016,9 @@
         "conan 1",
         "conan 2"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "conan 2": "Conan 2.35.0 on Python 3.14.6"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -8024,11 +8034,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement conan authorization and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "933812b075fe7974e380f21c7fa48474e2ca0f1b",
+      "evidence": [
+        "evidence/2026-12-04/conan-933812b-stock-conan-local.json"
+      ],
+      "limits": "Stock Conan 2.35.0 on macOS ARM64 with PostgreSQL 16 at 933812b (session test expectation repaired at bbd9d8d): tokens through CONAN_LOGIN_USERNAME/CONAN_PASSWORD after a 401, anonymous ping and reads 401, a reader's conan upload refused, conan remove refused (405), review-gated revisions hidden until every file was allowed and cross-tenant 404 and install failure for an identical repository. Revoked-token and native Linux replay remain.",
+      "next_action": "Replay token, reader and review authorization with stock conan on native Linux and add revoked-token cases."
     },
     {
       "id": "FMT.CONAN.LIFECYCLE",
@@ -8063,11 +8075,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted Conan 2 repositories (internal/server/conan.go, internal/store/conan.go, internal/conanpkg, ADR 0089). The repository serves the Conan 2 REST API with the revisions capability: ping, authenticate (the tenant token is returned as the bearer token; no credentials are minted), check_credentials, reference search, recipe and package latest, revisions, file lists, package search with conaninfo.txt, file downloads through the shared resolution path, and file uploads. Each uploaded file is staged and synced, bounded, checked against X-Checksum-Sha1, archives are inspected as inert tar.gz files, conaninfo.txt must hash to its package ID, and a manifest completes its revision only when it hashes to the revision and lists exactly the stored conanfile.py or conaninfo.txt and archive members; it commits through the mutation journal with the digests it bound. Reads see only complete revisions whose files are all current and consumable; packages only under complete recipe revisions. conan remove is refused (405) in favour of the lifecycle API.",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET /conan/{repo}/v1/ping; GET /conan/{repo}/v2/users/{authenticate|check_credentials}; GET /conan/{repo}/v2/conans/search; GET /conan/{repo}/v2/conans/{name}/{version}/{user}/{channel}/{latest|revisions|search}; .../revisions/{rrev}/{files|search}; .../revisions/{rrev}/packages/{pkgid}/{latest|revisions}; GET|PUT .../revisions/{rrev}/files/{file} and .../packages/{pkgid}/revisions/{prev}/files/{file}; POST /api/v1/repositories format conan mode hosted; shared decision and artifact lifecycle APIs",
+        "cli": "conan remote add, conan upload, conan install (full_deploy), conan list, conan search, conan create",
+        "ui": "Repositories > Create repository (Conan 2, hosted), Packages view filtered to Conan, client configuration snippet"
       },
       "core": true,
       "dependencies": [
@@ -8080,7 +8092,9 @@
         "conan 1",
         "conan 2"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "conan 2": "Conan 2.35.0 on Python 3.14.6"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -8096,11 +8110,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement conan lifecycle and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "933812b075fe7974e380f21c7fa48474e2ca0f1b",
+      "evidence": [
+        "evidence/2026-12-04/conan-933812b-stock-conan-local.json"
+      ],
+      "limits": "Stock Conan 2.35.0 on macOS ARM64 with PostgreSQL 16 at 933812b (session test expectation repaired at bbd9d8d): denying a recipe file withdrew the revision and its packages so conan install failed, allowing restored it; deleting the package archive made conan install report the missing binary and restore made it install the exact files again; a newer recipe revision became latest while the earlier one stayed listed. Retention and native Linux replay remain.",
+      "next_action": "Replay denial, delete and restore with stock conan on native Linux and add retention."
     },
     {
       "id": "FMT.COMPOSER.HOSTED",
@@ -11361,10 +11377,11 @@
       "state": "implementing",
       "candidate": "fd5934ac3ca2a339fa325fe780ef9f38c4d30562",
       "evidence": [
-        "evidence/2026-12-04/pub-fd5934a-stock-dart-local.json"
+        "evidence/2026-12-04/pub-fd5934a-stock-dart-local.json",
+        "evidence/2026-12-04/luarocks-pub-025d11c-linux-ci.json"
       ],
-      "limits": "Stock Dart 3.14.2 on macOS ARM64 with PostgreSQL 16 at fd5934a: dart pub publish published two packages with two versions each, dart pub get resolved the dependency graph from this repository only, dart run printed the expected output, identical bytes were idempotent and changed bytes conflicted (409), and archives with links, escapes, invalid names, YAML aliases or a foreign publish_to never committed (422). Flutter, native Linux, daemon restart and interrupted publication remain.",
-      "next_action": "Replay with stock dart on native Linux in CI, add Flutter, then daemon restart and interrupted publication."
+      "limits": "Stock Dart 3.14.2 on macOS ARM64 with PostgreSQL 16 at fd5934a: dart pub publish published two packages with two versions each, dart pub get resolved the dependency graph from this repository only, dart run printed the expected output, identical bytes were idempotent and changed bytes conflicted (409), and archives with links, escapes, invalid names, YAML aliases or a foreign publish_to never committed (422). Flutter, daemon restart and interrupted publication remain. Main CI at 025d11c replayed the journey on native Linux amd64 and arm64, plain and with the race detector, with the pinned Dart SDK 3.14.2.",
+      "next_action": "Add Flutter, then daemon restart and interrupted publication."
     },
     {
       "id": "FMT.PUB.PROXY",
@@ -11725,10 +11742,11 @@
       "state": "implementing",
       "candidate": "fd5934ac3ca2a339fa325fe780ef9f38c4d30562",
       "evidence": [
-        "evidence/2026-12-04/pub-fd5934a-stock-dart-local.json"
+        "evidence/2026-12-04/pub-fd5934a-stock-dart-local.json",
+        "evidence/2026-12-04/luarocks-pub-025d11c-linux-ci.json"
       ],
-      "limits": "Stock Dart 3.14.2 on macOS ARM64 with PostgreSQL 16 at fd5934a: Bearer tokens through dart pub token add, anonymous listing 401, reader upload URL and upload refused (403), review-gated versions hidden until allowed and cross-tenant 404 for an identical repository and package. Revoked-token and native Linux replay remain.",
-      "next_action": "Replay token, reader and review authorization with stock dart on native Linux and add revoked-token cases."
+      "limits": "Stock Dart 3.14.2 on macOS ARM64 with PostgreSQL 16 at fd5934a: Bearer tokens through dart pub token add, anonymous listing 401, reader upload URL and upload refused (403), review-gated versions hidden until allowed and cross-tenant 404 for an identical repository and package. Revoked tokens remain. Main CI at 025d11c replayed the journey on native Linux amd64 and arm64, plain and with the race detector, with the pinned Dart SDK 3.14.2.",
+      "next_action": "Add revoked-token cases."
     },
     {
       "id": "FMT.PUB.LIFECYCLE",
@@ -11801,10 +11819,11 @@
       "state": "implementing",
       "candidate": "fd5934ac3ca2a339fa325fe780ef9f38c4d30562",
       "evidence": [
-        "evidence/2026-12-04/pub-fd5934a-stock-dart-local.json"
+        "evidence/2026-12-04/pub-fd5934a-stock-dart-local.json",
+        "evidence/2026-12-04/luarocks-pub-025d11c-linux-ci.json"
       ],
-      "limits": "Stock Dart 3.14.2 on macOS ARM64 with PostgreSQL 16 at fd5934a: denying a version removed it from the listing, made its archive 403 and made dart pub upgrade resolve the previous version; delete removed it and refused republication, and restore let dart pub upgrade return to it. Retention and native Linux replay remain.",
-      "next_action": "Replay denial, delete and restore with stock dart on native Linux and add retention."
+      "limits": "Stock Dart 3.14.2 on macOS ARM64 with PostgreSQL 16 at fd5934a: denying a version removed it from the listing, made its archive 403 and made dart pub upgrade resolve the previous version; delete removed it and refused republication, and restore let dart pub upgrade return to it. Retention remains. Main CI at 025d11c replayed the journey on native Linux amd64 and arm64, plain and with the race detector, with the pinned Dart SDK 3.14.2.",
+      "next_action": "Add retention."
     },
     {
       "id": "FMT.TERRAFORM.HOSTED",
@@ -18974,7 +18993,8 @@
         "luarocks"
       ],
       "client_versions": {
-        "luarocks": "LuaRocks 3.13.0 with Lua 5.5.1"
+        "luarocks": "LuaRocks 3.13.0 with Lua 5.5.1",
+        "luarocks (Linux CI)": "LuaRocks 3.8.0 with Lua 5.1 (Ubuntu noble)"
       },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
@@ -18994,10 +19014,11 @@
       "state": "implementing",
       "candidate": "fd5934ac3ca2a339fa325fe780ef9f38c4d30562",
       "evidence": [
-        "evidence/2026-12-04/luarocks-fd5934a-stock-luarocks-local.json"
+        "evidence/2026-12-04/luarocks-fd5934a-stock-luarocks-local.json",
+        "evidence/2026-12-04/luarocks-pub-025d11c-linux-ci.json"
       ],
-      "limits": "Stock LuaRocks 3.13.0 with Lua 5.5.1 on macOS ARM64 with PostgreSQL 16 at fd5934a: luarocks upload published rockspecs and the source rocks the client packed, luarocks install resolved a dependency from the generated manifest and Lua ran it, identical bytes were idempotent, changed or repacked bytes were refused and rockspecs with computed identity or source rocks with tampered or mismatched rockspecs never committed (422). Binary rocks, signatures, native Linux, daemon restart and interrupted upload remain.",
-      "next_action": "Replay with Ubuntu's luarocks on native Linux in CI, then binary rocks, daemon restart and interrupted upload."
+      "limits": "Stock LuaRocks 3.13.0 with Lua 5.5.1 on macOS ARM64 with PostgreSQL 16 at fd5934a: luarocks upload published rockspecs and the source rocks the client packed, luarocks install resolved a dependency from the generated manifest and Lua ran it, identical bytes were idempotent, changed or repacked bytes were refused and rockspecs with computed identity or source rocks with tampered or mismatched rockspecs never committed (422). Binary rocks, signatures, daemon restart and interrupted upload remain. Main CI at 025d11c replayed the journey on native Linux amd64 and arm64, plain and with the race detector, with Ubuntu's LuaRocks 3.8.0 and Lua 5.1 (which repacks on re-upload; the refusal is asserted and identical re-upload goes through the stock upload calls).",
+      "next_action": "Add binary rocks, daemon restart and interrupted upload."
     },
     {
       "id": "FMT.LUAROCKS.PROXY",
@@ -19230,7 +19251,8 @@
         "luarocks"
       ],
       "client_versions": {
-        "luarocks": "LuaRocks 3.13.0 with Lua 5.5.1"
+        "luarocks": "LuaRocks 3.13.0 with Lua 5.5.1",
+        "luarocks (Linux CI)": "LuaRocks 3.8.0 with Lua 5.1 (Ubuntu noble)"
       },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
@@ -19250,10 +19272,11 @@
       "state": "implementing",
       "candidate": "fd5934ac3ca2a339fa325fe780ef9f38c4d30562",
       "evidence": [
-        "evidence/2026-12-04/luarocks-fd5934a-stock-luarocks-local.json"
+        "evidence/2026-12-04/luarocks-fd5934a-stock-luarocks-local.json",
+        "evidence/2026-12-04/luarocks-pub-025d11c-linux-ci.json"
       ],
-      "limits": "Stock LuaRocks 3.13.0 with Lua 5.5.1 on macOS ARM64 with PostgreSQL 16 at fd5934a: luarocks search with a reader credential listed both published versions of a package from the manifest. Search is manifest-based only (the manifest's policy filtering is covered by the lifecycle journey, not a search after denial); native Linux replay remains.",
-      "next_action": "Replay luarocks search on native Linux."
+      "limits": "Stock LuaRocks 3.13.0 with Lua 5.5.1 on macOS ARM64 with PostgreSQL 16 at fd5934a: luarocks search with a reader credential listed both published versions of a package from the manifest. Search is manifest-based only (the manifest's policy filtering is covered by the lifecycle journey, not a search after denial). Main CI at 025d11c replayed the journey on native Linux amd64 and arm64, plain and with the race detector, with Ubuntu's LuaRocks 3.8.0 and Lua 5.1 (which repacks on re-upload; the refusal is asserted and identical re-upload goes through the stock upload calls).",
+      "next_action": "Add binary rocks to search results."
     },
     {
       "id": "FMT.LUAROCKS.AUTHORIZATION",
@@ -19297,7 +19320,8 @@
         "luarocks"
       ],
       "client_versions": {
-        "luarocks": "LuaRocks 3.13.0 with Lua 5.5.1"
+        "luarocks": "LuaRocks 3.13.0 with Lua 5.5.1",
+        "luarocks (Linux CI)": "LuaRocks 3.8.0 with Lua 5.1 (Ubuntu noble)"
       },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
@@ -19317,10 +19341,11 @@
       "state": "implementing",
       "candidate": "fd5934ac3ca2a339fa325fe780ef9f38c4d30562",
       "evidence": [
-        "evidence/2026-12-04/luarocks-fd5934a-stock-luarocks-local.json"
+        "evidence/2026-12-04/luarocks-fd5934a-stock-luarocks-local.json",
+        "evidence/2026-12-04/luarocks-pub-025d11c-linux-ci.json"
       ],
-      "limits": "Stock LuaRocks 3.13.0 with Lua 5.5.1 on macOS ARM64 with PostgreSQL 16 at fd5934a: upload API keys in the request path, anonymous manifest 401, reader keys refused for status and check_rockspec (403) and reader uploads failed, malformed key 401, review hiding versions until both files were allowed and cross-tenant 404. Revoked-key and native Linux replay remain.",
-      "next_action": "Replay key, reader and review authorization with stock luarocks on native Linux and add revoked-key cases."
+      "limits": "Stock LuaRocks 3.13.0 with Lua 5.5.1 on macOS ARM64 with PostgreSQL 16 at fd5934a: upload API keys in the request path, anonymous manifest 401, reader keys refused for status and check_rockspec (403) and reader uploads failed, malformed key 401, review hiding versions until both files were allowed and cross-tenant 404. Revoked keys remain. Main CI at 025d11c replayed the journey on native Linux amd64 and arm64, plain and with the race detector, with Ubuntu's LuaRocks 3.8.0 and Lua 5.1 (which repacks on re-upload; the refusal is asserted and identical re-upload goes through the stock upload calls).",
+      "next_action": "Add revoked-key cases."
     },
     {
       "id": "FMT.LUAROCKS.LIFECYCLE",
@@ -19364,7 +19389,8 @@
         "luarocks"
       ],
       "client_versions": {
-        "luarocks": "LuaRocks 3.13.0 with Lua 5.5.1"
+        "luarocks": "LuaRocks 3.13.0 with Lua 5.5.1",
+        "luarocks (Linux CI)": "LuaRocks 3.8.0 with Lua 5.1 (Ubuntu noble)"
       },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
@@ -19384,10 +19410,11 @@
       "state": "implementing",
       "candidate": "fd5934ac3ca2a339fa325fe780ef9f38c4d30562",
       "evidence": [
-        "evidence/2026-12-04/luarocks-fd5934a-stock-luarocks-local.json"
+        "evidence/2026-12-04/luarocks-fd5934a-stock-luarocks-local.json",
+        "evidence/2026-12-04/luarocks-pub-025d11c-linux-ci.json"
       ],
-      "limits": "Stock LuaRocks 3.13.0 with Lua 5.5.1 on macOS ARM64 with PostgreSQL 16 at fd5934a: denying a source rock removed its version from the manifest, made the file 403 and made install resolve the previous version; delete left no installable version and restore with allow made it installable again. Retention and native Linux replay remain.",
-      "next_action": "Replay denial, delete and restore with stock luarocks on native Linux and add retention."
+      "limits": "Stock LuaRocks 3.13.0 with Lua 5.5.1 on macOS ARM64 with PostgreSQL 16 at fd5934a: denying a source rock removed its version from the manifest, made the file 403 and made install resolve the previous version; delete left no installable version and restore with allow made it installable again. Retention remains. Main CI at 025d11c replayed the journey on native Linux amd64 and arm64, plain and with the race detector, with Ubuntu's LuaRocks 3.8.0 and Lua 5.1 (which repacks on re-upload; the refusal is asserted and identical re-upload goes through the stock upload calls).",
+      "next_action": "Add retention."
     },
     {
       "id": "FMT.NIX.HOSTED",

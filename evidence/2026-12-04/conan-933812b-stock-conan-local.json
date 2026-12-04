@@ -1,0 +1,202 @@
+{
+  "candidate": "933812b075fe7974e380f21c7fa48474e2ca0f1b",
+  "repaired_candidate": "bbd9d8d3cb470d6abed8a11ec7c7e67c83118571",
+  "observed_on": "2026-12-04",
+  "host": "Darwin arm64 (macOS 27.2)",
+  "result": "stock Conan 2.35.0 uploads, lists, searches and installs recipe and package revisions through a hosted cratectl Conan repository, deploying the exact packaged files, across manifest verification, archive inspection, package ID binding, review, denial, delete and restore and tenant isolation",
+  "runtime": {
+    "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; nonsuperuser, nonowner, NOBYPASSRLS runtime role",
+    "server": "in-process cratectl server on a project-owned loopback listener (HTTP loopback development profile)",
+    "clients": {
+      "conan": "Conan 2.35.0 on Python 3.14.6 (project-owned virtual environment)"
+    },
+    "client_isolation": "each client has a private CONAN_HOME with only the repositories under test as remotes, a fixed os=Linux arch=x86_64 profile (the recipes declare no settings), non-interactive configuration and credentials from CONAN_LOGIN_USERNAME and CONAN_PASSWORD",
+    "tests": [
+      "TestConanWithStockClientAcrossPolicyLifecycleAndTenants"
+    ]
+  },
+  "observed": [
+    "conan create built words/1.0 (an exported LICENSE.txt, exported sources, a packaged file and a relative symlink) and greeter/1.0 requiring it; conan upload sent every file of both recipe and package revisions, and the stored manifests equal the client cache's byte for byte.",
+    "words packaged under package ID da39a3ee5e6b4b0d3255bfef95601890afd80709 (SHA-1 of its empty conaninfo.txt); greeter's package ID derives from a conaninfo.txt that requires words/1.Y.Z, and conan list showed that requirement from the server's package search.",
+    "A reader's conan install --requires=greeter/1.0 with the full_deploy deployer installed both packages from the repository; the deployed greeting, words file and symlink were exact. conan list '*', conan list words/1.0:* and conan search gree* returned the expected references and package IDs.",
+    "An anonymous ping and read returned 401 without capabilities; an authenticated ping advertised revisions. A reader's conan upload failed, conan remove and DELETE were refused (405) and the repository was unchanged.",
+    "conan upload --force of identical bytes succeeded; different conanfile.py bytes for a stored revision returned 409.",
+    "Direct uploads: a manifest before its files returned 409; a wrong X-Checksum-Sha1 returned 400; manifests of other content or uppercase hashes, a manifest listing sources that were never uploaded and one over a sources archive with changed bytes returned 422; archives with an escaping member, an absolute symlink or no gzip structure returned 422; conaninfo.txt under a package ID it does not hash to returned 422. No unverified revision was listed or served, and a package manifest under an incomplete recipe revision returned 409, while the verifying manifests completed their revisions and appeared in revision lists and package search.",
+    "Denying greeter's conanfile.py withdrew the revision (latest 404, its package 404) and conan install failed; allowing it restored the listing. Deleting words' conan_package.tgz through the lifecycle API withdrew the package revision and conan install reported the missing words binary; restore made it install again with exact files.",
+    "A second words recipe revision became latest with both revisions listed; denying the earlier revision's conanfile.py withdrew its package while the newer revision's package stayed listed.",
+    "Under required review nothing was listed until every file of a revision was allowed; with manifests allowed first, a package revision stayed unlisted until its last file was allowed.",
+    "Another tenant's equal repository returned 404 for the revision and its conan install failed."
+  ],
+  "passes": [
+    {
+      "gate": "TestConanWith, TestPubWith and TestLuaRocksWith, -count=2, clean candidate binaries at 933812b",
+      "result": "pass: 6 test runs, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-0775jhs_/integration.log",
+      "raw_sha256": "4a7bd1e13c829d6d248a05fd1385d4a5ba8b4ce4f71be02745776ba180e3cbd6"
+    },
+    {
+      "gate": "TestConanWith with the Go race detector at 933812b",
+      "result": "pass: 1 test",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-xlr5dng7/integration.log",
+      "raw_sha256": "9792187c218bc149609ff8a03b107522e045c551657efd9727b843d38ecf0e21"
+    },
+    {
+      "gate": "full internal/store integration package at 933812b",
+      "result": "269 top-level passes, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-otgw04ut/integration.log",
+      "raw_sha256": "7fe5188dfc9e537b323c74d757ec07ed62d0b3e777bcbe0dd22059a1a5f65ebd"
+    },
+    {
+      "gate": "full internal/server integration package at 933812b",
+      "result": "286 top-level passes; failures: TestConsoleSessionUsesCurrentCredentialAndDoesNotExposeSecrets and the three Linux-only Go tests; see failures; 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-qyh0f6sa/integration.log",
+      "raw_sha256": "f6715e20688549b232c74b7af2c131723f9ec2010eddff83757a29cbeb1d9fbc"
+    },
+    {
+      "gate": "TestConsole* and TestConanWith at bbd9d8d, clean candidate binaries",
+      "result": "pass: 2 tests, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-l11nl3n7/integration.log",
+      "raw_sha256": "e6dddee7920d9ac61dc3eed5dca3916a8705b4174df8f16e8d024505073f17c4"
+    },
+    {
+      "gate": "full console suite at bbd9d8d",
+      "result": "pass: 170 assertions",
+      "evidence": "evidence/2026-12-04/console-4b0243434c.json"
+    },
+    {
+      "gate": "make lint (go vet, gofmt, architecture, console assets, OpenAPI, qualification contract and CI script tests) and make test",
+      "result": "pass",
+      "scope": "pre-commit tree with the content committed as 933812b",
+      "raw_log": [
+        ".private/cratectl-933812b-lint.log",
+        ".private/cratectl-933812b-test.log"
+      ],
+      "raw_sha256": [
+        "b50b76e4884aa06c2cc75cf3a67b744c55b9743a8d5d35a03523cd7d09fc8f75",
+        "24072d75a4660a07a11a783b663f6693074a0f1f3c5823fac9fab14bb5e56a7d"
+      ]
+    },
+    {
+      "gate": "internal/conanpkg manifest revision vectors from the stock client, verification negatives, unsafe archive members and reference/path tests",
+      "result": "pass",
+      "scope": "candidate tree"
+    }
+  ],
+  "mutations": {
+    "scope": "working tree before 933812b, one mutation at a time against TestConanWithStockClientAcrossPolicyLifecycleAndTenants",
+    "baselines": [
+      {
+        "mutation": "none",
+        "result": "pass",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-qkusxzf9/integration.log",
+        "raw_sha256": "2a36841b84ac88541bcbe1a77fd85f1ff220c836c649e2cae16379002c840653"
+      },
+      {
+        "mutation": "none (after strengthening the test)",
+        "result": "pass",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-t40yf23b/integration.log",
+        "raw_sha256": "1913d673b205fb64acb101dc21345b30809152037b6be2beb5b4801f5811bc81"
+      }
+    ],
+    "killed": [
+      {
+        "mutation": "listing ignores whether a manifest's bound files are present and current",
+        "result": "killed: denied revision listed",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-o7jnp1lo/integration.log",
+        "raw_sha256": "6139dd5a10dc8a140f6a9f38b5a46f521385f5cfcac36cdf38be3a5dff5275e4"
+      },
+      {
+        "mutation": "manifest skips recipe verification",
+        "result": "killed: a manifest of other content completed the revision",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-_0e3ltvc/integration.log",
+        "raw_sha256": "f670ac137eb30ff72d0a47bbde33a8a488de63963a5cc641fede8c2832e35db1"
+      },
+      {
+        "mutation": "conaninfo.txt not bound to its package ID",
+        "result": "killed: foreign package ID accepted",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-moynhxe3/integration.log",
+        "raw_sha256": "238d1e6b7d2d8b10f3a6221090009e1307315b194043abc68c39849a5e72fae5"
+      },
+      {
+        "mutation": "uploaded archives not inspected",
+        "result": "killed: escaping member accepted",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-0wt0adbs/integration.log",
+        "raw_sha256": "24be667271a359a9fe92246c32772ccfcb7058329715a0e8600a4fbc0b88d6af"
+      },
+      {
+        "mutation": "X-Checksum-Sha1 ignored",
+        "result": "killed: checksum mismatch accepted",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-7uafn_18/integration.log",
+        "raw_sha256": "2831dfb538936f978eb110ead4ea75aec625e6c2bfa079c5401c6be755592fc9"
+      },
+      {
+        "mutation": "packages listed under an incomplete recipe revision",
+        "result": "killed: package of a withdrawn recipe revision listed",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-ypfdf9ko/integration.log",
+        "raw_sha256": "a852c773b195a725de02f6424505a9910a6a57233e51d917829be5a490104244"
+      },
+      {
+        "mutation": "package manifest accepted without its recipe revision",
+        "result": "killed: package manifest under an incomplete recipe revision accepted",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-8mfxmyfh/integration.log",
+        "raw_sha256": "bdf0fb8db6f57d8ee97ad099cbef2c6fa789d1823eda6e80590b57f3963efaba"
+      },
+      {
+        "mutation": "listing includes lifecycle-deleted files",
+        "result": "killed: deleted package listed",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-k3m11kku/integration.log",
+        "raw_sha256": "b96c41b844983f49c6e02ddec285be0c715b8f47d49fe50ab0781f8e9a809efd"
+      },
+      {
+        "mutation": "listing includes denied files",
+        "result": "killed: denied revision listed",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-dcbh1y37/integration.log",
+        "raw_sha256": "ad508b244bdbebfd6487680aade07d0ae5e7837f7d9882f0c4dad233694cd1f6"
+      },
+      {
+        "mutation": "listing ignores required review",
+        "result": "killed: unreviewed revision listed",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-ls6mr91b/integration.log",
+        "raw_sha256": "1cad63819cc2eaf7e5a22aebf14a7593238a4fb24e331c142fa58f817e7da7b8"
+      }
+    ],
+    "survived_then_test_strengthened": [
+      {
+        "mutation": "packages listed under an incomplete recipe revision (first test)",
+        "result": "survived: the only recipe revision was withdrawn, so the reference was absent anyway; the test now withdraws one of two revisions",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-dsnhkxdw/integration.log",
+        "raw_sha256": "13f644c1277368294a975021c5cc7218fb7369de131400a8952cc9fb35e40276"
+      },
+      {
+        "mutation": "package manifest accepted without its recipe revision (first test)",
+        "result": "survived: no package was uploaded under an incomplete recipe revision; the test now does",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-vn3wlk_z/integration.log",
+        "raw_sha256": "6764f93e2978cbf939a813860d8101907b64de2ece1680df2f56632c8363a936"
+      }
+    ],
+    "invalid": [
+      {
+        "mutation": "manifest skips recipe verification (first form)",
+        "result": "did not compile (declared and not used); replaced by the valid form above",
+        "raw_log": ".private/cratectl-conda-group-proxy-pg-dd_uv8wc/integration.log",
+        "raw_sha256": "34d13bfe2f8824f525d4cb09a141ef06d2f67b387e5b3869872c15e16631ba49"
+      }
+    ],
+    "note": "An earlier harness split mutations on '|' and so corrupted lines containing '||', and its backup step overwrote internal/server/conan.go; those runs are discarded and the file was restored from the session's recorded content and vetted before the runs above."
+  },
+  "failures": [
+    {
+      "gate": "full internal/server integration package at 933812b",
+      "result": "TestConsoleSessionUsesCurrentCredentialAndDoesNotExposeSecrets failed: it pins the session's supported formats, which now include conan. bbd9d8d updates the expectation; it passed at bbd9d8d with the Conan journey. bbd9d8d changes only that test, so the other 286 server results stand for the product code."
+    },
+    {
+      "gate": "full internal/server integration package at 933812b",
+      "result": "TestGoModuleRequirementNativeReplacementAndExclusionDifferentials, TestGoModuleRequirementCollectionNativeSignedCompetingVersionsAndOffline and TestGoModuleCommonSetOfflineNativeGraphAndUncertainAcknowledgement failed as on every macOS run; they are qualified only on native Linux"
+    },
+    {
+      "gate": "console suite at 933812b",
+      "result": "stopped before completion when the session test failure made bbd9d8d the candidate; not counted"
+    }
+  ],
+  "limits": "macOS ARM64 only. Conan 1, conan remove, metadata and signature files, checksum_deploy, proxies, groups, native Linux, daemon restart, interrupted upload and concurrent uploads of one revision remain unproven. Listings read at most the native version limit of files per reference."
+}

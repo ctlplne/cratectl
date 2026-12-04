@@ -550,6 +550,35 @@ re-upload step. LuaRocks 3.8.0 ignores the source rock argument and packs a
 new rock, which the server correctly refused. The test now accepts that
 refusal from such clients and checks identical re-upload through the stock
 upload calls on every client.
+Main CI run 47239205633 at `025d11c` then passed all ten jobs. On Linux
+amd64 and arm64 the server package, with the Pub and LuaRocks journeys,
+passed plain and under the race detector, with Ubuntu's LuaRocks 3.8.0 and
+Lua 5.1. Native Linux replay of both formats is done.
+[Linux replay](evidence/2026-12-04/luarocks-pub-025d11c-linux-ci.json)
+
+`933812b` adds hosted Conan 2 repositories (ADR 0089).
+- **Client.** Stock Conan 2.35.0 uploaded recipe and package revisions,
+  then listed, searched and installed them. The deployed files, including a
+  symlink, were exact, and the stored manifests equal the client's.
+- **Verification.** cratectl never runs recipes. A revision becomes visible
+  only when its manifest hashes to the revision and lists exactly the stored
+  files and archive members. `conaninfo.txt` must hash to its package ID, and
+  archives are inspected as inert files.
+- **Policy.** Readers could not publish and `conan remove` is refused.
+  Denying or deleting any file of a revision withdrew it, and restore
+  returned it. Review held revisions until every file was allowed, and
+  another tenant's equal repository was not visible.
+- **Mutations.** Ten mutations were killed. Two first survived and the test
+  was strengthened. One invalid variant and a corrupted first harness are
+  retained and discarded.
+- **Failures.** The full server run failed the console session test, which
+  pins the supported formats; `bbd9d8d` updates it. That test, the Conan
+  journey and the console suite passed there. Apart from the three Linux-only
+  Go tests, the rest of the server package and the store package passed.
+
+FMT.CONAN hosted, search, authorization and lifecycle are implementing.
+Conan 1, Linux replay, restart and interrupted upload remain.
+[Conan checkpoint](evidence/2026-12-04/conan-933812b-stock-conan-local.json)
 
 Main CI run 47158836145 at `309b9cf` passed all ten jobs. This includes the
 real PostgreSQL and stock-client jobs on Linux amd64 (job 144474225495) and

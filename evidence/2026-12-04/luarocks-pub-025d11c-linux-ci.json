@@ -1,0 +1,26 @@
+{
+  "candidate": "025d11c",
+  "observed_on": "2026-12-04",
+  "result": "Main CI run 47239205633 at 025d11c passed all ten jobs; the real PostgreSQL and stock-client jobs on Ubuntu amd64 and arm64 ran the server package, including the Pub and LuaRocks stock-client journeys, plain and with the race detector",
+  "runtime": {
+    "luarocks": "Ubuntu noble luarocks 3.8.0+dfsg1-1 with Lua 5.1 and lua-cjson",
+    "dart": "Dart SDK 3.14.2 (stable), pinned archive"
+  },
+  "jobs": [
+    {
+      "job": "Real PostgreSQL and stock clients (amd64)",
+      "id": 144727932076,
+      "result": "ok internal/store and internal/server, plain and race",
+      "raw_log": ".private/ci-amd64-025d11c.log",
+      "raw_sha256": "c45b4875fd15f87f9aeb933030390bcc2de0f5c4aed11ed9052edcab58b780da"
+    },
+    {
+      "job": "Real PostgreSQL and stock clients (arm64)",
+      "id": 144727932007,
+      "result": "ok internal/store and internal/server, plain and race",
+      "raw_log": ".private/ci-arm64-025d11c.log",
+      "raw_sha256": "e53584797442e9930c277ec9c57d463fb670818ab778feb36c3f38c911a80ab1"
+    }
+  ],
+  "limits": "make integration runs go test without -v, so the logs show package results rather than per-test lines; the stock-client tests fail rather than skip when a client is missing. LuaRocks 3.8.0 repacks on re-upload, which the server refuses; identical re-upload is proven through the stock upload calls on that client."
+}
