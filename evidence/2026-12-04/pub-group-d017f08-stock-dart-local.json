@@ -1,0 +1,86 @@
+{
+  "candidate": "d017f08773eaf873a1db4c9db7b84d6d815bb461",
+  "observed_on": "2026-12-04",
+  "host": "Darwin arm64",
+  "result": "stock dart publishes to two hosted members and resolves and runs a graph through ordered Pub groups with package-name ownership, explicit namespace owners, owner-digest pinned archive URLs, denial without fall-through, review, restricted members and tenant isolation",
+  "runtime": {
+    "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; nonsuperuser, nonowner, NOBYPASSRLS runtime role",
+    "server": "in-process cratectl server on a project-owned loopback listener",
+    "clients": {
+      "dart": "3.14.2 (stable) macos_arm64"
+    },
+    "test": "TestPubGroupWithStockDartOwnsNamesAcrossPolicyAndTenants"
+  },
+  "observed": [
+    "dart pub publish put words 1.0.0 in the team member and words 1.0.0, 1.1.0, 2.0.0 (different bytes) plus greeter 1.0.0 in the shared member; a group of groups was refused.",
+    "The team-first group listed only team's words 1.0.0; greeter came from the shared member; a shared-first group and a team-first group with words/ owned by shared listed shared's three versions; every archive URL was sha256/DIGEST/NAME-VERSION.tar.gz in the group.",
+    "Stock dart pub get through the group resolved greeter 1.0.0 and the owner's words 1.0.0, and dart run printed the owner's greeting.",
+    "A pinned locator with the owner's digest served the owner's bytes; another member's digest answered 409, an unowned version and the unpinned path 404, a restricted member's package 404; POST and PUT 405.",
+    "Denying the owner's words 1.0.0 removed words from the group (no fall-through to the lower member), the pinned download answered 403 and stock dart resolution failed; allowing it restored the listing.",
+    "A group under review listed nothing until the owner's exact digest was allowed.",
+    "A reader without a grant on a restricted member could not read it through a group; an administrator could; another tenant could read neither listing nor archive."
+  ],
+  "passes": [
+    {
+      "gate": "stock dart Pub tests (hosted, proxy, group), -count=2, candidate binaries",
+      "result": "pass: 6 test runs, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-dxyi91po/integration.log",
+      "raw_sha256": "124384e161699bb7d50cffb00557d0450255447243cb7cec96c4f37945bcbf31"
+    },
+    {
+      "gate": "stock dart Pub tests with the Go race detector",
+      "result": "pass: 3 tests",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-bznaj4g2/integration.log",
+      "raw_sha256": "0bfddee99ab971e0f6793cd52ebd2d243f7011c86dde1e3c2fcc2821362a7630"
+    },
+    {
+      "gate": "full internal/store integration package",
+      "result": "pass: 269 top-level passes, 0 failures, 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-vijffj0x/integration.log",
+      "raw_sha256": "0f90983eb23a6d99bf08cf4299e476a025de3685651b9230968855c4086956f8"
+    },
+    {
+      "gate": "full internal/server integration package (stock hf on PATH)",
+      "result": "291 top-level passes; only the three Go module tests that require native Linux failed; 0 skips",
+      "raw_log": ".private/cratectl-conda-group-proxy-pg-18s19u0e/integration.log",
+      "raw_sha256": "80b3f852d008adce94fa56e31869ad75f1760e085a761378db21fe56d759baab"
+    },
+    {
+      "gate": "full console suite at the candidate",
+      "result": "pass: 171 assertions; the source-configuration journey proved Pub offers hosted, proxy and group modes with ownership guidance",
+      "evidence": "evidence/2026-12-04/console-948f4820be.json"
+    },
+    {
+      "gate": "make console, make lint, make test",
+      "result": "pass",
+      "scope": "candidate tree"
+    }
+  ],
+  "failures": [],
+  "mutations": {
+    "raw_log": ".private/pubgroup-mutations-d017f08.txt",
+    "raw_sha256": "763c1c2931aadbae7de2be6981c318d1b0a3128b1ca77cd79b2cc5ca5f1f710c",
+    "killed": [
+      "ownership ignores namespace owners",
+      "owner falls through a denied version",
+      "listing ignores group review",
+      "download ignores the owner's digest",
+      "listing advertises unpinned archive URLs",
+      "hosted version query ignores denial",
+      "first member always owns"
+    ],
+    "survived": [
+      {
+        "change": "download ignores group review in the store",
+        "reason": "layered: shared admission in internal/server/resolve.go refuses unallowed bytes under group review"
+      }
+    ]
+  },
+  "ci_selection": "Runs in make integration (stock dart installed by scripts/ci/bootstrap_linux.sh). Linux CI for the candidate was queued at recording time.",
+  "limits": [
+    "Local macOS ARM64 only; Linux replay remains.",
+    "Hosted members only; Pub proxies cannot be group members yet.",
+    "Ownership is by whole package name.",
+    "No replication."
+  ]
+}

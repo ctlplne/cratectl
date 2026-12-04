@@ -686,6 +686,18 @@ creating a Pub proxy and its read-only client configuration. Origins that serve
 archives from another host, public pub.dev and a Linux replay remain.
 [Pub proxy checkpoint](evidence/2026-12-04/pub-proxy-6a12551-stock-dart-local.json)
 
+`d017f08` adds Pub groups (FMT.PUB.GROUP implementing; ADR 0094). Stock dart
+published to two hosted members and resolved and ran a graph through a group.
+Each package name came from one member: its explicit namespace owner or the
+first member holding any version. A denied owner version removed the package
+instead of falling through to a lower member's different bytes. Archive URLs
+were pinned to the owner's digest. Review, a restricted member, another tenant
+and publication failed closed. Seven mutations failed the test; one survivor is
+blocked by the shared admission check. The store package, the console suite
+(171 assertions) and the server package passed apart from the three Linux-only
+Go tests. Proxy members and a Linux replay remain.
+[Pub group checkpoint](evidence/2026-12-04/pub-group-d017f08-stock-dart-local.json)
+
 Main CI run 47158836145 at `309b9cf` passed all ten jobs. This includes the
 real PostgreSQL and stock-client jobs on Linux amd64 (job 144474225495) and
 arm64 (job 144474225759), and source and unit on macOS ARM64. It is the first

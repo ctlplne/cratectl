@@ -11497,11 +11497,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Pub group at /pub/REPOSITORY: ordered hosted members, package-name ownership by explicit namespace owner or first holder, owner listings with sha256/DIGEST/NAME-VERSION.tar.gz group locators bound to the owner's exact digest (internal/store/pub_group.go, internal/server/pub.go, ADR 0094).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET /pub/{group}/api/packages/{name}; GET /pub/{group}/sha256/{digest}/{name}-{version}.tar.gz; POST /api/v1/repositories format pub mode group",
+        "cli": "dart pub token add, dart pub get, dart run",
+        "ui": "Repositories > Create repository (Dart and Flutter (pub), group) with ownership guidance"
       },
       "core": true,
       "dependencies": [
@@ -11514,7 +11514,9 @@
         "dart",
         "flutter"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "dart": "3.14.2 (stable)"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -11530,11 +11532,14 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement pub group and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "d017f08773eaf873a1db4c9db7b84d6d815bb461",
+      "evidence": [
+        "evidence/2026-12-04/pub-group-d017f08-stock-dart-local.json",
+        "evidence/2026-12-04/console-948f4820be.json"
+      ],
+      "limits": "Stock dart 3.14.2 on macOS ARM64 with PostgreSQL 16 at d017f08: two hosted members, first-holder and explicit namespace ownership, owner-digest pinned archive URLs, pub get and run through the group, denial without fall-through, review, restricted member, tenant isolation and read-only group; console group mode passed. Proxy members, Linux replay and replication remain.",
+      "next_action": "Replay the stock dart group journey on both native Linux architectures."
     },
     {
       "id": "FMT.PUB.REPLICATION",
