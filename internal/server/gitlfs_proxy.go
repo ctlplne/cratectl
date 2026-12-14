@@ -36,6 +36,9 @@ func (s *Server) gitLFSProxyDownloadActions(ctx context.Context, i store.Identit
 	lease, err := s.DB.Retrieval(ctx, i, repo.Name, p, repo.SourceRevision)
 	switch {
 	case err == nil && lease.State == "negative" && lease.Fresh():
+		if lease.LastStatus == http.StatusGone {
+			return nil, &gitLFSObjectError{Code: 410, Message: "The remote deleted this object."}, nil
+		}
 		return nil, &gitLFSObjectError{Code: 404, Message: "Object does not exist on the remote."}, nil
 	case err != nil && !errors.Is(err, store.ErrNotFound):
 		return nil, nil, err
@@ -183,7 +186,7 @@ func (t gitLFSRemote) object(ctx context.Context, oid string, size int64) store.
 		if described.Error.Code == http.StatusNotFound || described.Error.Code == http.StatusGone {
 			// The remote does not offer the object: remembered for the
 			// negative cache lifetime.
-			return store.RetrievalResult{Status: http.StatusNotFound, FreshSeconds: t.repo.Settings.Cache.NegativeSeconds}
+			return store.RetrievalResult{Status: described.Error.Code, FreshSeconds: t.repo.Settings.Cache.NegativeSeconds}
 		}
 		return store.RetrievalResult{Failure: "upstream_rejected_request"}
 	}

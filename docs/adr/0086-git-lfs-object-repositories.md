@@ -61,5 +61,5 @@ The Git repository itself can live anywhere.
   receive its bytes.
 - The locking API (`/locks`) answers 404. Stock git-lfs treats this as an
   unsupported server and warns on push. Locking, SSH transfer
-  (`git-lfs-transfer`), other transfer adapters, groups and replication
-  remain; proxies are ADR 0107.
+  (`git-lfs-transfer`), other transfer adapters and replication remain.
+  See ADR 0107 for proxies and ADR 0108 for groups.

@@ -73,6 +73,48 @@ git lfs pull
 - Cached objects never change, are never fetched again, and are served while
   the remote is down.
 - An object the remote reports missing answers `404` for `negative_seconds`.
+  A remote deletion gives a per-object `410` on subsequent batches during
+  that window. The transfer that discovered the deletion returns `404`
+  with code `artifact_deleted`.
 - Uploads answer `405`; push to the remote or a hosted repository.
 - Deny, delete, restore and review cached objects as hosted ones. A review
   proxy holds each fetched object until it is allowed.
+
+## Read through an ordered group
+
+Create a group after creating the hosted repository and proxy above. In
+the console, choose **Git LFS objects**, then **Group**, and enter the
+member names in priority order. The equivalent repository request is
+
+```json
+{"name": "assets-all", "format": "git-lfs", "mode": "group",
+ "settings": {"members": ["assets", "assets-remote"]}}
+```
+
+Give readers access to the group and every member. Keep the Git remote
+unchanged. For a checkout that also publishes to the hosted repository, set
+a separate LFS push URL.
+
+```bash
+git config lfs.url https://cratectl.example.test/lfs/assets-all
+git config lfs.pushurl https://cratectl.example.test/lfs/assets
+git lfs pull
+```
+
+The group accepts downloads only. The first member holding the SHA-256
+object ID controls the download. A missing hosted object or a verified
+remote absence lets the next member answer. A denial, outstanding review,
+deletion, unavailable remote or integrity failure stops lookup. Inspect the
+physical repository in the transfer's `X-Cratectl-Repository` header for
+successful downloads. Apply review and lifecycle actions there.
+
+To bind one object to a single member, add `namespace_owners` to the group
+settings. Use its full lowercase SHA-256 ID followed by a slash as the key
+and an existing member name as the value. This rule has no fallback, even
+when the selected member lacks the object. Branch and file names cannot
+select members because the LFS transfer identifies an object by digest.
+
+An uncached proxy lookup runs when the client redeems its download action.
+If the group order changes during checkout, repeat `git lfs pull` to obtain
+new actions. If the remote recovered after a failed request, wait for the
+two-second failure cache to expire first.

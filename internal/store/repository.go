@@ -167,7 +167,7 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 		!(r.Format == TerraformFormat && (r.Mode == "proxy" || r.Mode == "group")) &&
 		!(r.Format == SwiftFormat && (r.Mode == "proxy" || r.Mode == "group")) &&
 		!(r.Format == LuaRocksFormat && (r.Mode == "proxy" || r.Mode == "group")) &&
-		!(r.Format == GitLFSFormat && r.Mode == "proxy") &&
+		!(r.Format == GitLFSFormat && (r.Mode == "proxy" || r.Mode == "group")) &&
 		!(r.Format == "go" && (r.Mode == "group" || r.Mode == "proxy" && retainedGoProxy)) {
 		return errors.New("proxy/group native adapters not yet implemented for this format")
 	}
@@ -305,6 +305,9 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 			}
 			if r.Format == LuaRocksFormat && !ValidLuaRocksOwnerPrefix(prefix) {
 				return errors.New("LuaRocks namespace owners require an exact lowercase rock name followed by a slash")
+			}
+			if r.Format == GitLFSFormat && !ValidGitLFSOID(strings.TrimSuffix(prefix, "/")) {
+				return errors.New("Git LFS owners require an exact lowercase SHA-256 object ID followed by a slash")
 			}
 		}
 	default:

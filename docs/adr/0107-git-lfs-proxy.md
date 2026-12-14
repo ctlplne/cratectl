@@ -59,5 +59,7 @@ remote's credential.
   requested object ID are cached or served.
 - A large uncached object is filled before its first byte is served; a
   client with a short activity timeout may need to retry it.
-- File locking, SSH transfer, other transfer adapters, Git LFS groups,
-  replication and a daemon restart remain planned.
+- ADR 0108 adds groups and preserves the distinction between a missing
+  object and a remote deletion in the negative cache.
+- File locking, SSH transfer, other transfer adapters, replication and a
+  daemon restart remain planned.

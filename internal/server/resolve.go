@@ -59,6 +59,9 @@ func (s *Server) resolve(ctx context.Context, i store.Identity, repo store.Repos
 	case "proxy":
 		return s.resolveProxy(ctx, i, repo, p, force)
 	case "group":
+		if repo.Format == store.GitLFSFormat {
+			return s.resolveGitLFSGroup(ctx, i, repo, p)
+		}
 		members := repo.Settings.Members
 		longest := ""
 		owner := ""
@@ -139,7 +142,7 @@ func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.
 	result := resolvedArtifact{source: repo}
 	nugetCatalog := repo.Format == "nuget" && strings.HasPrefix(p, "nuget-catalog/")
 	needsFreshCatalog := repo.Format == "composer" || repo.Format == "cran" || repo.Format == "conda"
-	admitGeneration := repo.Format == "oci" || repo.Format == "go" || repo.Format == "cargo" || repo.Format == "nuget" || needsFreshCatalog
+	admitGeneration := repo.Format == "oci" || repo.Format == "go" || repo.Format == "cargo" || repo.Format == "nuget" || repo.Format == store.GitLFSFormat || needsFreshCatalog
 	allowStale := func(entry store.Retrieval) bool {
 		return !nugetCatalog && !needsFreshCatalog && entry.StalePermitted() && (repo.Format != "cargo" || entry.SourceStale > 0)
 	}
@@ -199,10 +202,10 @@ func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.
 		if e != nil && !errors.Is(e, store.ErrNotFound) {
 			return result, e
 		}
-		if e == nil && lease.State != "fetching" && lease.Fresh() && !force {
+		if e == nil && lease.State != "fetching" && (lease.Fresh() || lease.GitLFSVerifiedObject(repo)) && !force {
 			switch lease.State {
 			case "ready":
-				if repo.Format == "nuget" || needsFreshCatalog {
+				if repo.Format == "nuget" || repo.Format == store.GitLFSFormat || needsFreshCatalog {
 					result.admissions = []store.NativeAdmission{{Repository: repo.Name, Path: p, Generation: lease.Generation}}
 				}
 				result.cache = "hit"
@@ -228,6 +231,9 @@ func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.
 				}
 				return result, e
 			case "negative":
+				if repo.Format == store.GitLFSFormat && lease.LastStatus == http.StatusGone {
+					return result, store.ErrDeleted
+				}
 				if nugetCatalog {
 					result.admissions = []store.NativeAdmission{{Repository: repo.Name, Path: p, Generation: lease.Generation}}
 				}
@@ -358,7 +364,10 @@ func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.
 			}
 			return result, e
 		case "negative":
-			if repo.Format == "go" || repo.Format == "cargo" || nugetCatalog {
+			if repo.Format == store.GitLFSFormat && refreshed.LastStatus == http.StatusGone {
+				return result, store.ErrDeleted
+			}
+			if repo.Format == "go" || repo.Format == "cargo" || repo.Format == store.GitLFSFormat || nugetCatalog {
 				result.admissions = []store.NativeAdmission{{Repository: repo.Name, Path: p, Generation: refreshed.Generation}}
 			}
 			return result, s.proxyAbsence(ctx, i, repo, p, result.admissions...)
@@ -840,6 +849,18 @@ func (s *Server) fillProxyOnce(parent context.Context, i store.Identity, repo st
 func (s *Server) guardResolved(ctx context.Context, i store.Identity, a resolvedArtifact) (store.Artifact, error) {
 	var current store.Artifact
 	var e error
+	if a.source.Format == store.GitLFSFormat && len(a.groups) == 1 {
+		group := a.groups[0]
+		selected, err := s.DB.GitLFSGroupSelect(ctx, i, group, a.artifact.Digest, a.groupRevisions[group], a.admissions)
+		if err != nil {
+			return current, err
+		}
+		if selected.Fetch || selected.Source.Name != a.source.Name || selected.Source.SourceRevision != a.source.SourceRevision ||
+			selected.Artifact.Digest != a.artifact.Digest || selected.Artifact.Size != a.artifact.Size {
+			return current, store.ErrSourceChanged
+		}
+		return selected.Artifact, nil
+	}
 	if a.cargo != nil {
 		if a.cargo.proxy != nil {
 			return s.DB.CargoProxyDownload(ctx, i, a.source.Name, a.cargo.name, a.cargo.version,

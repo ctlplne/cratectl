@@ -21,6 +21,17 @@ var gitLFSOID = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 func ValidGitLFSOID(oid string) bool { return gitLFSOID.MatchString(oid) }
 
+// GitLFSVerifiedObject allows simultaneous readers of a zero-TTL immutable
+// object to use the same verified generation. Renewing that generation from
+// the same bytes for each reader would invalidate concurrent transfers. A
+// source edit or explicit invalidation still requires a new binding.
+func (r Retrieval) GitLFSVerifiedObject(repo Repository) bool {
+	return repo.Format == GitLFSFormat && repo.Mode == "proxy" && repo.Settings.Cache.FreshSeconds == 0 &&
+		r.Repository == repo.Name && r.SourceRevision == repo.SourceRevision && !r.SourceChanged &&
+		r.State == "ready" && r.LastStatus == 200 && r.ValidationRoot == r.Path &&
+		r.Generation > 0 && r.ValidationGeneration == r.Generation
+}
+
 func GitLFSObjectPath(oid string) string {
 	return GitLFSObjectDirectory + oid[:2] + "/" + oid[2:4] + "/" + oid
 }

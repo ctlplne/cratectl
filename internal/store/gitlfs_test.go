@@ -6,6 +6,52 @@ import (
 	"testing"
 )
 
+func TestGitLFSGroupOwnersAreExactObjectIDs(t *testing.T) {
+	oid := strings.Repeat("ab", 32)
+	group := Repository{Name: "assets", Format: GitLFSFormat, Mode: "group", Settings: RepositorySettings{
+		Members: []string{"local", "mirror"}, NamespaceOwners: map[string]string{oid + "/": "mirror"},
+	}}
+	if err := ValidateRepository(&group); err != nil {
+		t.Fatal(err)
+	}
+	if sources := MembersForPath(group, oid+"/"); len(sources) != 1 || sources[0] != "mirror" {
+		t.Fatal(sources)
+	}
+	for _, invalid := range []string{oid[:4] + "/", strings.ToUpper(oid) + "/", "objects/", "main/", oid} {
+		group.Settings.NamespaceOwners = map[string]string{invalid: "mirror"}
+		if err := ValidateRepository(&group); err == nil {
+			t.Errorf("accepted owner key %q", invalid)
+		}
+	}
+}
+
+func TestGitLFSZeroLifetimeNeedsVerifiedGeneration(t *testing.T) {
+	repo := Repository{Name: "origin", Format: GitLFSFormat, Mode: "proxy", SourceRevision: 5}
+	path := GitLFSObjectPath(strings.Repeat("ab", 32))
+	r := Retrieval{Repository: repo.Name, Path: path, SourceRevision: 5, Generation: 2, ValidationGeneration: 2, ValidationRoot: path, State: "ready", LastStatus: 200}
+	if !r.GitLFSVerifiedObject(repo) {
+		t.Fatal("current immutable binding rejected")
+	}
+	for _, change := range []func(*Retrieval){
+		func(r *Retrieval) { r.Generation++ },
+		func(r *Retrieval) { r.ValidationRoot = "other" },
+		func(r *Retrieval) { r.SourceRevision++ },
+		func(r *Retrieval) { r.State = "negative" },
+		func(r *Retrieval) { r.State = "failed" },
+		func(r *Retrieval) { r.LastStatus = 410 },
+	} {
+		changed := r
+		change(&changed)
+		if changed.GitLFSVerifiedObject(repo) {
+			t.Fatal("accepted invalid binding", changed)
+		}
+	}
+	repo.Settings.Cache.FreshSeconds = 10
+	if r.GitLFSVerifiedObject(repo) {
+		t.Fatal("bypassed configured refresh interval")
+	}
+}
+
 func TestGitLFSObjectsAreAddressedByTheirExactDigest(t *testing.T) {
 	oid := strings.Repeat("ab", 32)
 	if got := GitLFSObjectPath(oid); got != "objects/ab/ab/"+oid {

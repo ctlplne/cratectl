@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -159,8 +160,13 @@ func TestGitLFSProxyWithStockGitLFSVerifiesObjectsAcrossPolicyAndOutage(t *testi
 		store.Repository{Name: origin, Format: store.GitLFSFormat, Mode: "hosted", Access: "tenant"},
 		store.Repository{Name: proxy, Format: store.GitLFSFormat, Mode: "proxy", Access: "tenant", Settings: settings},
 		store.Repository{Name: review, Format: store.GitLFSFormat, Mode: "proxy", Access: "tenant", RequireReview: true, Settings: settings})
+	const group, local, mirror = "cratectl-lfs-group", "cratectl-lfs-local", "cratectl-lfs-mirror"
+	mavenRepositories(t, s, admin,
+		store.Repository{Name: local, Format: store.GitLFSFormat, Mode: "hosted", Access: "tenant"},
+		store.Repository{Name: mirror, Format: store.GitLFSFormat, Mode: "proxy", Access: "tenant", Settings: settings},
+		store.Repository{Name: group, Format: store.GitLFSFormat, Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{local, mirror}}})
 	for _, refused := range []store.Repository{
-		{Name: "cratectl-lfs-group", Format: store.GitLFSFormat, Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{proxy}}},
+		{Name: "cratectl-lfs-nested", Format: store.GitLFSFormat, Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{group}}},
 		{Name: "cratectl-lfs-unsigned", Format: "generic", Mode: "proxy", Access: "tenant", Settings: store.RepositorySettings{Upstream: &config,
 			DownloadSources: []upstream.Config{{URL: server.URL + "/storage/", Networks: s.PrivateUpstreamNetworks, AllowSignedQuery: true}}}},
 	} {
@@ -456,19 +462,19 @@ func TestGitLFSProxyWithStockGitLFSVerifiesObjectsAcrossPolicyAndOutage(t *testi
 	}
 	decide(proxy, model, "allowed")
 	api := lifecycleHTTP(t, s, owner)
-	lifecycle := func(data []byte, action string) {
+	lifecycle := func(repo string, data []byte, action string) {
 		t.Helper()
 		path := store.GitLFSObjectPath(crypt.Digest(data))
-		state, err := s.DB.ArtifactState(ctx, admin, proxy, path)
+		state, err := s.DB.ArtifactState(ctx, admin, repo, path)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if w := api("PUT", "/api/v1/repositories/"+proxy+"/artifacts/lifecycle", store.ArtifactStateRequest{Path: path, Digest: crypt.Digest(data),
-			Action: action, ExpectedRevision: state.Revision, Reason: "Owned Git LFS proxy lifecycle proof"}, "git-lfs-proxy-"+action); w.Code != 200 {
+		if w := api("PUT", "/api/v1/repositories/"+repo+"/artifacts/lifecycle", store.ArtifactStateRequest{Path: path, Digest: crypt.Digest(data),
+			Action: action, ExpectedRevision: state.Revision, Reason: "Owned Git LFS proxy lifecycle proof"}, "git-lfs-"+repo+"-"+action); w.Code != 200 {
 			t.Fatalf("%s: %d %.250s", action, w.Code, w.Body.String())
 		}
 	}
-	lifecycle(texture, "delete")
+	lifecycle(proxy, texture, "delete")
 	asked = batches.Load()
 	if got := single(reader, proxy, texture); got.Error == nil || got.Error.Code != 410 || got.Actions != nil {
 		t.Fatal("deleted object offered", got)
@@ -480,7 +486,7 @@ func TestGitLFSProxyWithStockGitLFSVerifiesObjectsAcrossPolicyAndOutage(t *testi
 	if got := single(reader, proxy, texture); got.Error == nil || got.Error.Code != 410 || batches.Load() != asked {
 		t.Fatal("deleted object fetched again from the remote", got, batches.Load()-asked)
 	}
-	lifecycle(texture, "restore")
+	lifecycle(proxy, texture, "restore")
 	restored, out, err := clone("reader", proxy)
 	if err != nil {
 		t.Fatal("clone after restore", err, out)
@@ -503,6 +509,223 @@ func TestGitLFSProxyWithStockGitLFSVerifiesObjectsAcrossPolicyAndOutage(t *testi
 		t.Fatal("approved object", w.Code)
 	}
 
+	// A group can clone from a mix of local and cold proxy objects. The
+	// batch itself must not contact the remote or expose a member grant.
+	publish := func(name string, data []byte) {
+		t.Helper()
+		oid := crypt.Digest(data)
+		obj, err := s.Blobs.Put(ctx, admin.Tenant, bytes.NewReader(data), oid, int64(len(data)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.DB.PublishGitLFSObject(ctx, admin, name, store.Artifact{Path: store.GitLFSObjectPath(oid),
+			Digest: obj.Digest, Size: obj.Size, MediaType: store.GitLFSMedia}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	publish(local, model)
+	asked = batches.Load()
+	if got := single(reader, group, texture); got.Actions["download"].Href == "" || batches.Load() != asked {
+		t.Fatal("cold group batch contacted the remote or offered no action")
+	}
+	mixed, out, err := clone("reader", group)
+	if err != nil {
+		t.Fatal("mixed group clone", err, out)
+	}
+	same(mixed, "model.bin", model)
+	same(mixed, "texture.bin", texture)
+	if cached(mirror, model) || !cached(mirror, texture) || batches.Load() != asked+1 {
+		t.Fatal("group did not fetch only the missing object", batches.Load()-asked)
+	}
+	checkSource := func(name string, data []byte, source string) {
+		t.Helper()
+		w := fetch(name, data)
+		if w.Code != 200 || !bytes.Equal(w.Body.Bytes(), data) || w.Header().Get("X-Cratectl-Repository") != source {
+			t.Fatal("group selection", name, w.Code, w.Header().Get("X-Cratectl-Repository"), "want", source)
+		}
+	}
+	checkSource(group, model, local)
+	checkSource(group, texture, mirror)
+	if w, _ := batch(owner, group, "upload", model, len(model)); w.Code != 405 {
+		t.Fatal("upload to group", w.Code)
+	}
+	if _, err := run("writer", work, "-c", "lfs.url="+endpoint(group), "lfs", "push", "--all", "origin"); err == nil {
+		t.Fatal("stock push to group succeeded")
+	}
+	if _, got := batch(reader, group, "download", texture, len(texture)+1); got.Error == nil || got.Error.Code != 422 {
+		t.Fatal("group accepted wrong size")
+	}
+
+	// Resolve a transfer, then introduce an identical higher-priority copy.
+	// Even with the same digest the old source cannot pass the final check.
+	g, err := s.DB.Repository(ctx, admin, group)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := s.resolve(ctx, admin, g, store.GitLFSObjectPath(crypt.Digest(texture)), false)
+	if err != nil || before.source.Name != mirror {
+		t.Fatal("resolve group", err)
+	}
+	beforeDenial := single(reader, group, texture).Actions["download"].Href
+	publish(local, texture)
+	if _, err := s.guardResolved(ctx, admin, before); !errors.Is(err, store.ErrSourceChanged) {
+		t.Fatal("changed preferred source was not detected", err)
+	}
+	decide(local, texture, "denied")
+	if w := redeem(http.MethodGet, beforeDenial); w.Code != 403 {
+		t.Fatal("group grant survived policy change", w.Code)
+	}
+	refused := func(name string, data []byte, status int) {
+		t.Helper()
+		got := single(reader, name, data)
+		if got.Error == nil || got.Error.Code != status || got.Actions != nil {
+			t.Fatal("unexpected group object status", name, got.Error, "want", status)
+		}
+	}
+	refused(group, texture, 403)
+	if _, _, err := clone("reader", group); err == nil {
+		t.Fatal("clone fell through a denied copy")
+	}
+	decide(local, texture, "allowed")
+	lifecycle(local, texture, "delete")
+	refused(group, texture, 410)
+	lifecycle(local, texture, "restore")
+	checkSource(group, texture, local)
+
+	const pinned, reviewed, fallback, uncached, noTTL = "cratectl-lfs-pin", "cratectl-lfs-reviewed", "cratectl-lfs-fallback", "cratectl-lfs-uncached", "cratectl-lfs-zero"
+	zero := settings
+	zero.Cache.NegativeSeconds = 0
+	zero.Cache.FreshSeconds = 0
+	mavenRepositories(t, s, admin,
+		store.Repository{Name: pinned, Format: store.GitLFSFormat, Mode: "group", Access: "tenant",
+			Settings: store.RepositorySettings{Members: []string{local, mirror}, NamespaceOwners: map[string]string{
+				crypt.Digest(texture) + "/": mirror, crypt.Digest(ghost) + "/": mirror}}},
+		store.Repository{Name: reviewed, Format: store.GitLFSFormat, Mode: "group", Access: "tenant", RequireReview: true,
+			Settings: store.RepositorySettings{Members: []string{local, review}}},
+		store.Repository{Name: fallback, Format: store.GitLFSFormat, Mode: "group", Access: "tenant",
+			Settings: store.RepositorySettings{Members: []string{mirror, local}}},
+		store.Repository{Name: uncached, Format: store.GitLFSFormat, Mode: "proxy", Access: "tenant", Settings: zero},
+		store.Repository{Name: noTTL, Format: store.GitLFSFormat, Mode: "group", Access: "tenant",
+			Settings: store.RepositorySettings{Members: []string{uncached, local}}})
+	checkSource(pinned, texture, mirror)
+	refused(reviewed, model, 403)
+	decide(local, model, "allowed")
+	checkSource(reviewed, model, local)
+	publish(local, ghost)
+	asked = batches.Load()
+	checkSource(fallback, ghost, local)
+	checkSource(fallback, ghost, local)
+	refused(pinned, ghost, 404)
+	if batches.Load() != asked+1 {
+		t.Fatal("a fresh negative was not reused")
+	}
+	checkSource(noTTL, ghost, local)
+	checkSource(noTTL, ghost, local)
+	if batches.Load() != asked+3 {
+		t.Fatal("zero TTL needs one new absence proof per request", batches.Load()-asked)
+	}
+	// Concurrent redemptions share an origin fetch even when the resulting
+	// cache binding expires immediately. A subsequent range can resume it.
+	href := single(reader, noTTL, model).Actions["download"].Href
+	u, err := url.Parse(href)
+	if err != nil || href == "" {
+		t.Fatal("missing group transfer URL")
+	}
+	asked = batches.Load()
+	responses := make(chan *httptest.ResponseRecorder, 4)
+	for range cap(responses) {
+		go func() {
+			w := httptest.NewRecorder()
+			s.ServeHTTP(w, httptest.NewRequest(http.MethodGet, u.Path, nil))
+			responses <- w
+		}()
+	}
+	for range cap(responses) {
+		w := <-responses
+		if w.Code != 200 || !bytes.Equal(w.Body.Bytes(), model) || w.Header().Get("X-Cratectl-Repository") != uncached {
+			t.Errorf("concurrent group transfer %d from %q", w.Code, w.Header().Get("X-Cratectl-Repository"))
+		}
+	}
+	partial := httptest.NewRecorder()
+	resume := httptest.NewRequest(http.MethodGet, u.Path, nil)
+	resume.Header.Set("Range", "bytes=65536-")
+	s.ServeHTTP(partial, resume)
+	if partial.Code != 206 || !bytes.Equal(partial.Body.Bytes(), model[65536:]) || batches.Load() != asked+1 {
+		t.Fatal("group resume", partial.Code, "origin requests", batches.Load()-asked)
+	}
+	shortLived := provision("lfs-group-revoked")
+	early := single(shortLived, group, model)
+	if err := store.Revoke(ctx, database.OwnerDSN, shortLived); err != nil {
+		t.Fatal(err)
+	}
+	if w := redeem(http.MethodGet, early.Actions["download"].Href); w.Code != 401 {
+		t.Fatal("revoked reader retained a group grant", w.Code)
+	}
+	outage := content("outage", 800)
+	publish(local, outage)
+	offline.Store(true)
+	if w := fetch(fallback, outage); w.Code != 502 {
+		t.Fatal("outage fell through to lower copy", w.Code)
+	}
+	checkSource(fallback, texture, mirror)
+	offline.Store(false)
+	publish(local, later)
+	lifecycle(origin, later, "delete")
+	// The transfer endpoint uses the shared artifact_deleted response. The
+	// next batch reports a per-object 410 for this exact negative generation.
+	if w := fetch(fallback, later); w.Code != 404 || !strings.Contains(w.Body.String(), "artifact_deleted") {
+		t.Fatal("remote deletion did not stop the transfer", w.Code)
+	}
+	refused(fallback, later, 410)
+	refused(mirror, later, 410)
+	// Older releases stored a remote 410 as an unvalidated 404. Require a
+	// fresh remote answer before allowing a lower copy after an upgrade.
+	if err := s.DB.Tx(ctx, admin, true, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE cratectl.retrievals SET last_status=404,validation_generation=0,validation_root=''
+WHERE repository=$1 AND path=$2`, mirror, store.GitLFSObjectPath(crypt.Digest(later)))
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	asked = batches.Load()
+	if w := fetch(fallback, later); w.Code != 404 || batches.Load() != asked+1 {
+		t.Fatal("ambiguous old negative authorized a lower copy", w.Code)
+	}
+	refused(fallback, later, 410)
+	lifecycle(origin, later, "restore")
+
+	// Configuration edits and member grant revocation withdraw old actions.
+	old := single(reader, group, texture).Actions["download"].Href
+	next := store.RepositorySettings{Members: []string{mirror, local}}
+	if _, err := s.DB.ChangeConfiguration(ctx, admin, group, "lfs-group-reorder", "lfs-group-reorder-fp",
+		store.ConfigurationRequest{ExpectedRevision: g.SourceRevision, Settings: &next, Reason: "Prefer verified mirror objects"}, 100); err != nil {
+		t.Fatal(err)
+	}
+	if w := redeem(http.MethodGet, old); w.Code != 503 {
+		t.Fatal("old grant survived group reconfiguration", w.Code)
+	}
+	checkSource(group, texture, mirror)
+	const restricted, guarded = "cratectl-lfs-private", "cratectl-lfs-guarded"
+	mavenRepositories(t, s, admin,
+		store.Repository{Name: restricted, Format: store.GitLFSFormat, Mode: "hosted", Access: "restricted"},
+		store.Repository{Name: guarded, Format: store.GitLFSFormat, Mode: "group", Access: "tenant",
+			Settings: store.RepositorySettings{Members: []string{local, restricted}}})
+	grant := func(read bool, key string) {
+		t.Helper()
+		if w := api("PUT", "/api/v1/repositories/"+restricted+"/grants", map[string]any{"actor": "lfs-proxy-reader", "read": read}, key); w.Code != 200 {
+			t.Fatal("member grant", w.Code)
+		}
+	}
+	refused(guarded, texture, 403)
+	grant(true, "lfs-member-grant")
+	old = single(reader, guarded, texture).Actions["download"].Href
+	checkSource(guarded, texture, local)
+	grant(false, "lfs-member-revoke")
+	if w := redeem(http.MethodGet, old); w.Code != 403 {
+		t.Fatal("group grant survived revocation on another member", w.Code)
+	}
+	refused(guarded, texture, 403)
+
 	// Another tenant's equal repository name and object ID are its own.
 	other, err := crypt.Token()
 	if err != nil {
@@ -515,7 +738,11 @@ func TestGitLFSProxyWithStockGitLFSVerifiesObjectsAcrossPolicyAndOutage(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	mavenRepositories(t, s, otherIdentity, store.Repository{Name: proxy, Format: store.GitLFSFormat, Mode: "hosted", Access: "tenant"})
+	mavenRepositories(t, s, otherIdentity, store.Repository{Name: proxy, Format: store.GitLFSFormat, Mode: "hosted", Access: "tenant"},
+		store.Repository{Name: group, Format: store.GitLFSFormat, Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{proxy}}})
+	if got := single(other, group, texture); got.Error == nil || got.Error.Code != 404 {
+		t.Fatal("another tenant saw the group object")
+	}
 	if got := single(other, proxy, model); got.Error == nil || got.Error.Code != 404 {
 		t.Fatal("another tenant saw this tenant's cached object", got)
 	}

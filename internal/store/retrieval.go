@@ -522,7 +522,7 @@ func (s *Store) CompleteRetrieval(ctx context.Context, i Identity, lease Retriev
 			if !exists {
 				return ErrConflict
 			}
-		} else if result.Status == 404 && result.Failure == "" {
+		} else if (result.Status == 404 || repo.Format == GitLFSFormat && result.Status == 410) && result.Failure == "" {
 			state = "negative"
 			fresh = result.FreshSeconds
 			stale = 0
@@ -551,7 +551,10 @@ func (s *Store) CompleteRetrieval(ctx context.Context, i Identity, lease Retriev
 				return errors.New("failure classification required")
 			}
 		}
-		tag, e := tx.Exec(ctx, `UPDATE cratectl.retrievals SET state=$1,lease_until='epoch',fresh_until=now()+make_interval(secs=>$2),stale_until=CASE WHEN $3::int<0 THEN stale_until ELSE now()+make_interval(secs=>($2+$3)) END,etag=CASE WHEN $1='negative' THEN '' WHEN $1='ready' AND $6=200 THEN $4 WHEN $1='ready' AND $4<>'' THEN $4 ELSE etag END,modified=CASE WHEN $1='negative' THEN '' WHEN $1='ready' AND $6=200 THEN $5 WHEN $1='ready' AND $5<>'' THEN $5 ELSE modified END,last_status=$6,last_error=$7,source_fresh_seconds=CASE WHEN $1='ready' THEN $2 ELSE source_fresh_seconds END,source_stale_seconds=CASE WHEN $1='ready' THEN $3 ELSE source_stale_seconds END,changed_at=clock_timestamp(),change_sequence=$10,validation_root=CASE WHEN $1='ready' THEN path ELSE validation_root END,validation_generation=CASE WHEN $1='ready' THEN generation ELSE validation_generation END WHERE repository=$8 AND path=$9 AND state='fetching' AND generation=$11 AND lease_token=$12 AND lease_until>clock_timestamp()`, state, fresh, stale, result.ETag, result.Modified, result.Status, result.Failure, lease.Repository, lease.Path, sequence, lease.Generation, lease.Token)
+		// Older LFS negatives collapsed a remote deletion into a 404. Bind new
+		// negatives to the generation that verified the exact remote status.
+		validated := state == "ready" || repo.Format == GitLFSFormat && state == "negative"
+		tag, e := tx.Exec(ctx, `UPDATE cratectl.retrievals SET state=$1,lease_until='epoch',fresh_until=now()+make_interval(secs=>$2),stale_until=CASE WHEN $3::int<0 THEN stale_until ELSE now()+make_interval(secs=>($2+$3)) END,etag=CASE WHEN $1='negative' THEN '' WHEN $1='ready' AND $6=200 THEN $4 WHEN $1='ready' AND $4<>'' THEN $4 ELSE etag END,modified=CASE WHEN $1='negative' THEN '' WHEN $1='ready' AND $6=200 THEN $5 WHEN $1='ready' AND $5<>'' THEN $5 ELSE modified END,last_status=$6,last_error=$7,source_fresh_seconds=CASE WHEN $1='ready' THEN $2 ELSE source_fresh_seconds END,source_stale_seconds=CASE WHEN $1='ready' THEN $3 ELSE source_stale_seconds END,changed_at=clock_timestamp(),change_sequence=$10,validation_root=CASE WHEN $13 THEN path ELSE validation_root END,validation_generation=CASE WHEN $13 THEN generation ELSE validation_generation END WHERE repository=$8 AND path=$9 AND state='fetching' AND generation=$11 AND lease_token=$12 AND lease_until>clock_timestamp()`, state, fresh, stale, result.ETag, result.Modified, result.Status, result.Failure, lease.Repository, lease.Path, sequence, lease.Generation, lease.Token, validated)
 		if e != nil {
 			return e
 		}

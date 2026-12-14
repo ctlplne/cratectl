@@ -55,13 +55,13 @@ type gitLFSResult struct {
 	Error         *gitLFSObjectError      `json:"error,omitempty"`
 }
 
-// gitLFS serves the Git LFS batch API for a hosted repository or a proxy of
-// a remote LFS server (ADR 0107). Git hosting stays elsewhere: clients point
+// gitLFS serves the Git LFS batch API for hosted repositories, proxies and
+// ordered groups. Git hosting stays elsewhere: clients point
 // lfs.url at /lfs/REPOSITORY. Transfers use the basic adapter through
 // short-lived grants sealed to the credential, repository, object and
 // operation, and re-authorized on redemption.
 func (s *Server) gitLFS(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, p string) {
-	if repo.Mode != "hosted" && repo.Mode != "proxy" {
+	if repo.Mode != "hosted" && repo.Mode != "proxy" && repo.Mode != "group" {
 		respondErr(w, store.ErrNotFound)
 		return
 	}
@@ -128,7 +128,7 @@ func (s *Server) gitLFSBatch(w http.ResponseWriter, r *http.Request, i store.Ide
 	}
 	ctx := r.Context()
 	if request.Operation == "upload" && repo.Mode != "hosted" {
-		fail(w, 405, "read_only_repository", "A Git LFS proxy is read-only; push objects to a hosted repository.")
+		fail(w, 405, "read_only_repository", "Git LFS proxies and groups are read-only. Push objects to a hosted repository.")
 		return
 	}
 	if request.Operation == "upload" {
@@ -182,9 +182,22 @@ func (s *Server) gitLFSBatch(w http.ResponseWriter, r *http.Request, i store.Ide
 // applies review, denial and lifecycle, and re-checks policy as a download
 // would. A policy refusal is a per-object error, not a batch failure.
 func (s *Server) gitLFSObjectState(ctx context.Context, i store.Identity, repo store.Repository, object gitLFSObject) (store.Artifact, *gitLFSObjectError, error) {
-	resolved, err := s.resolve(ctx, i, repo, store.GitLFSObjectPath(object.OID), false)
-	if err == nil {
-		resolved.artifact, err = s.guardResolved(ctx, i, resolved)
+	var artifact store.Artifact
+	var err error
+	if repo.Mode == "group" {
+		var selected store.GitLFSSelection
+		selected, err = s.DB.GitLFSGroupSelect(ctx, i, repo.Name, object.OID, repo.SourceRevision, nil)
+		if err == nil && selected.Fetch && selected.Artifact.Digest == "" {
+			// Leave a cold proxy for transfer. A batch never contacts the remote.
+			return store.Artifact{}, nil, nil
+		}
+		artifact = selected.Artifact
+	} else {
+		var resolved resolvedArtifact
+		resolved, err = s.resolve(ctx, i, repo, store.GitLFSObjectPath(object.OID), false)
+		if err == nil {
+			artifact, err = s.guardResolved(ctx, i, resolved)
+		}
 	}
 	switch {
 	case errors.Is(err, store.ErrNotFound):
@@ -196,10 +209,10 @@ func (s *Server) gitLFSObjectState(ctx context.Context, i store.Identity, repo s
 	case err != nil:
 		return store.Artifact{}, nil, err
 	}
-	if resolved.artifact.Digest != object.OID {
+	if artifact.Digest != object.OID {
 		return store.Artifact{}, &gitLFSObjectError{Code: 404, Message: "Object does not exist."}, nil
 	}
-	return resolved.artifact, nil, nil
+	return artifact, nil, nil
 }
 
 func (s *Server) gitLFSDownloadActions(ctx context.Context, i store.Identity, repo store.Repository, object gitLFSObject) (map[string]gitLFSAction, *gitLFSObjectError, error) {
@@ -207,7 +220,7 @@ func (s *Server) gitLFSDownloadActions(ctx context.Context, i store.Identity, re
 	if objectError != nil || err != nil {
 		return nil, objectError, err
 	}
-	if artifact.Size != object.Size {
+	if artifact.Digest != "" && artifact.Size != object.Size {
 		return nil, &gitLFSObjectError{Code: 422, Message: "The stored object has a different size."}, nil
 	}
 	href, err := s.gitLFSGrant(i, repo, object, "download")
@@ -246,7 +259,7 @@ var errGitLFSGrant = errors.New("git lfs grants are unavailable")
 
 func (s *Server) gitLFSGrant(i store.Identity, repo store.Repository, object gitLFSObject, operation string) (string, error) {
 	token, err := s.PaginationKey.SealGrant(gitLFSGrantScope, []string{i.Tenant, i.Actor, i.Role, i.CredentialHash, repo.Name, object.OID,
-		strconv.FormatInt(object.Size, 10), operation}, time.Now().Add(gitLFSGrantLifetime))
+		strconv.FormatInt(object.Size, 10), operation, strconv.FormatInt(repo.SourceRevision, 10)}, time.Now().Add(gitLFSGrantLifetime))
 	if err != nil {
 		return "", errors.Join(errGitLFSGrant, err)
 	}
@@ -264,7 +277,7 @@ func (s *Server) serveGitLFSGrant(w http.ResponseWriter, r *http.Request, rest s
 		return
 	}
 	fields, err := s.PaginationKey.OpenGrant(gitLFSGrantScope, token, time.Now())
-	if err != nil || len(fields) != 8 || fields[7] != operation {
+	if err != nil || len(fields) != 9 || fields[7] != operation {
 		fail(w, 404, "not_found", "Request a new transfer action from the batch API.")
 		return
 	}
@@ -276,8 +289,11 @@ func (s *Server) serveGitLFSGrant(w http.ResponseWriter, r *http.Request, rest s
 	i := store.Identity{Tenant: fields[0], Actor: fields[1], Role: fields[2], CredentialHash: fields[3]}
 	object := gitLFSObject{OID: fields[5], Size: size}
 	repo, err := s.DB.Repository(r.Context(), i, fields[4])
-	if err == nil && (repo.Format != store.GitLFSFormat || repo.Mode != "hosted" && (repo.Mode != "proxy" || operation != "download")) {
+	if err == nil && (repo.Format != store.GitLFSFormat || repo.Mode != "hosted" && (repo.Mode != "proxy" && repo.Mode != "group" || operation != "download")) {
 		err = store.ErrNotFound
+	}
+	if err == nil && fields[8] != strconv.FormatInt(repo.SourceRevision, 10) {
+		err = store.ErrSourceChanged
 	}
 	if err != nil {
 		respondErr(w, err)
