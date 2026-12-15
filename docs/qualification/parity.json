@@ -13138,10 +13138,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Read-only ordered group over hosted members with whole-cookbook ownership (ADR 0119). (ADR 0118)",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "/chef/{group}/universe and api/v1/cookbooks",
+        "cli": "berks install with the group as source",
         "ui": null
       },
       "core": true,
@@ -13170,11 +13170,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement chef group and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "4d9bbcfa4d181872d35ea99533534c3a39266985",
+      "evidence": [
+        "evidence/2026-12-16/chef-group-4d9bbcf-local.json"
+      ],
+      "limits": "Two hosted members both published app and base with different files; stock Berkshelf installed through the group with the first member's files. After the first member's app version was denied, the group's universe omitted app and its download was refused rather than falling through to the lower member, and the group refused publication (405). At 4d9bbcf on macOS ARM64 with PostgreSQL 16. Proxy members and Linux replay remain.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "FMT.CHEF.REPLICATION",
@@ -13201,10 +13203,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Pull and push replication of ADR 0109 with replica-side cookbook inspection. (ADR 0118)",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "replication feed, run, push, schedule and status",
+        "cli": "berks install against the replica",
         "ui": null
       },
       "core": true,
@@ -13233,11 +13235,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement chef replication and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "4d9bbcfa4d181872d35ea99533534c3a39266985",
+      "evidence": [
+        "evidence/2026-12-16/chef-replication-4d9bbcf-local.json"
+      ],
+      "limits": "Two cookbooks published to a source tenant were replicated, the replica re-inspecting each, and stock Berkshelf installed app and its dependency from the read-only replica in another tenant. The replica refused publication (405), and a source denial of the dependency withdrew it so a fresh install failed. At 4d9bbcf on macOS ARM64 with PostgreSQL 16. Two-installation and Linux replay remain.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "FMT.CHEF.SEARCH",
@@ -13264,11 +13268,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Management search over cookbook archives with current policy. (ADR 0118)",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET /api/v1/repositories/{repo}/artifacts?q=",
+        "cli": "curl",
+        "ui": "Packages search"
       },
       "core": true,
       "dependencies": [
@@ -13296,11 +13300,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement chef search and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "4d9bbcfa4d181872d35ea99533534c3a39266985",
+      "evidence": [
+        "evidence/2026-12-16/chef-search-4d9bbcf-local.json"
+      ],
+      "limits": "Stock curl searched a hosted Chef repository through the management API: a cookbook path matched its version case-insensitively, a prefix matched both cookbooks, and a denied cookbook was hidden from a reader. At 4d9bbcf on macOS ARM64 with PostgreSQL 16. Supermarket search endpoints and Linux replay remain.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "FMT.CHEF.AUTHORIZATION",
@@ -13327,11 +13333,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Tenant identity and current repository grants on universe, versions, downloads and publication. (ADR 0118)",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/chef/{repo} with Basic or Bearer credentials; PUT .../grants",
+        "cli": "berks install with the token in the source URL",
+        "ui": "Repository access"
       },
       "core": true,
       "dependencies": [
@@ -13359,11 +13365,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement chef authorization and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "4d9bbcfa4d181872d35ea99533534c3a39266985",
+      "evidence": [
+        "evidence/2026-12-16/chef-authorization-4d9bbcf-local.json"
+      ],
+      "limits": "Stock Berkshelf installed app and its dependency from a restricted repository with a reader granted on it; anonymous, ungranted and unknown credentials could not read universe, the reader could not publish (403), the next install failed after the grant was revoked and succeeded after it was restored, and another tenant's repository with the same name had an empty universe. At 4d9bbcf on macOS ARM64 with PostgreSQL 16. Credential revocation and Linux replay remain.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "FMT.CHEF.LIFECYCLE",
@@ -13390,11 +13398,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Shared retained-delete and verified-restore operations on cookbook archives. (ADR 0118)",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "PUT /api/v1/repositories/{repo}/artifacts/lifecycle",
+        "cli": "berks install",
+        "ui": "Packages Inspect lifecycle"
       },
       "core": true,
       "dependencies": [
@@ -13422,11 +13430,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement chef lifecycle and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "4d9bbcfa4d181872d35ea99533534c3a39266985",
+      "evidence": [
+        "evidence/2026-12-16/chef-lifecycle-4d9bbcf-local.json"
+      ],
+      "limits": "Stock Berkshelf installed a cookbook, then its version was retired through the lifecycle API: universe no longer listed it, republication was refused and a fresh install failed. Restoration failed (503) while the retained bytes were unavailable, then succeeded, and a fresh install produced the same file. At 4d9bbcf on macOS ARM64 with PostgreSQL 16. Retention policies and Linux replay remain.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "FMT.PUPPET.HOSTED",

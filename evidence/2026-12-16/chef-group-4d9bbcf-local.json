@@ -1,0 +1,36 @@
+{
+ "candidate": "4d9bbcfa4d181872d35ea99533534c3a39266985",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "Two hosted members both published app and base with different files; stock Berkshelf installed through the group with the first member's files. After the first member's app version was denied, the group's universe omitted app and its download was refused rather than falling through to the lower member, and the group refused publication (405).",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22",
+  "server": "in-process cratectl server on a project-owned loopback listener",
+  "clients": {
+   "berkshelf": "8.1.31 on Ruby 4.0.10",
+   "curl": "curl 8.7.1"
+  },
+  "test": "TestChefGroupServesEachCookbookFromItsOwnerWithStockBerkshelf"
+ },
+ "observed": [
+  "Two hosted members both published app and base with different files; stock Berkshelf installed through the group with the first member's files. After the first member's app version was denied, the group's universe omitted app and its download was refused rather than falling through to the lower member, and the group refused publication (405)."
+ ],
+ "passes": [
+  {
+   "gate": "Chef integration tests",
+   "result": "pass: 6 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-6h3tek31/integration.log",
+   "raw_sha256": "84eeda8ed2d6b004b8c9008e014cc2b2ac39a23b73c249c3e42aa19f3afb1be2"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence.",
+  "Proxy members and Linux replay remain."
+ ]
+}

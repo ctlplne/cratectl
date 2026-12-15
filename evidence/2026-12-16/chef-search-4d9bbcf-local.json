@@ -1,0 +1,36 @@
+{
+ "candidate": "4d9bbcfa4d181872d35ea99533534c3a39266985",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "Stock curl searched a hosted Chef repository through the management API: a cookbook path matched its version case-insensitively, a prefix matched both cookbooks, and a denied cookbook was hidden from a reader.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22",
+  "server": "in-process cratectl server on a project-owned loopback listener",
+  "clients": {
+   "berkshelf": "8.1.31 on Ruby 4.0.10",
+   "curl": "curl 8.7.1"
+  },
+  "test": "TestChefRepositorySearchWithCurl"
+ },
+ "observed": [
+  "Stock curl searched a hosted Chef repository through the management API: a cookbook path matched its version case-insensitively, a prefix matched both cookbooks, and a denied cookbook was hidden from a reader."
+ ],
+ "passes": [
+  {
+   "gate": "Chef integration tests",
+   "result": "pass: 6 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-6h3tek31/integration.log",
+   "raw_sha256": "84eeda8ed2d6b004b8c9008e014cc2b2ac39a23b73c249c3e42aa19f3afb1be2"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence.",
+  "Supermarket search endpoints and Linux replay remain."
+ ]
+}

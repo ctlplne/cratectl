@@ -1,0 +1,36 @@
+{
+ "candidate": "4d9bbcfa4d181872d35ea99533534c3a39266985",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "Stock Berkshelf installed a cookbook, then its version was retired through the lifecycle API: universe no longer listed it, republication was refused and a fresh install failed. Restoration failed (503) while the retained bytes were unavailable, then succeeded, and a fresh install produced the same file.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22",
+  "server": "in-process cratectl server on a project-owned loopback listener",
+  "clients": {
+   "berkshelf": "8.1.31 on Ruby 4.0.10",
+   "curl": "curl 8.7.1"
+  },
+  "test": "TestChefRepositoryLifecycleWithStockBerkshelf"
+ },
+ "observed": [
+  "Stock Berkshelf installed a cookbook, then its version was retired through the lifecycle API: universe no longer listed it, republication was refused and a fresh install failed. Restoration failed (503) while the retained bytes were unavailable, then succeeded, and a fresh install produced the same file."
+ ],
+ "passes": [
+  {
+   "gate": "Chef integration tests",
+   "result": "pass: 6 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-6h3tek31/integration.log",
+   "raw_sha256": "84eeda8ed2d6b004b8c9008e014cc2b2ac39a23b73c249c3e42aa19f3afb1be2"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence.",
+  "Retention policies and Linux replay remain."
+ ]
+}

@@ -1,0 +1,36 @@
+{
+ "candidate": "4d9bbcfa4d181872d35ea99533534c3a39266985",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "Stock Berkshelf installed app and its dependency from a restricted repository with a reader granted on it; anonymous, ungranted and unknown credentials could not read universe, the reader could not publish (403), the next install failed after the grant was revoked and succeeded after it was restored, and another tenant's repository with the same name had an empty universe.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22",
+  "server": "in-process cratectl server on a project-owned loopback listener",
+  "clients": {
+   "berkshelf": "8.1.31 on Ruby 4.0.10",
+   "curl": "curl 8.7.1"
+  },
+  "test": "TestChefRepositoryAuthorizationWithStockBerkshelf"
+ },
+ "observed": [
+  "Stock Berkshelf installed app and its dependency from a restricted repository with a reader granted on it; anonymous, ungranted and unknown credentials could not read universe, the reader could not publish (403), the next install failed after the grant was revoked and succeeded after it was restored, and another tenant's repository with the same name had an empty universe."
+ ],
+ "passes": [
+  {
+   "gate": "Chef integration tests",
+   "result": "pass: 6 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-6h3tek31/integration.log",
+   "raw_sha256": "84eeda8ed2d6b004b8c9008e014cc2b2ac39a23b73c249c3e42aa19f3afb1be2"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence.",
+  "Credential revocation and Linux replay remain."
+ ]
+}
