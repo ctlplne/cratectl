@@ -7667,15 +7667,19 @@
     {
       "id": "J.OPS.FEDERATION-CONFLICTS",
       "capability": "OPS.FEDERATION-CONFLICTS",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "76a1104c16ce146e250f2f42feb7588b52c52215",
+      "evidence": [
+        "evidence/2026-12-15/replication-conflicts-76a1104-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Two sites published the same path with different bytes. A replica re-homed from site A to site B recorded a conflict and kept serving site A's bytes (read with stock curl); its status counted one open conflict with both digests. Decisions naming other digests (409), from a reader (403) or with an unknown resolution (409) were refused. keep stopped the conflict being counted, listed its author and time, and the next pass reported kept while the copy stayed; reopening counted it again; adopt changed nothing until the next pass, which fetched, verified and served site B's bytes and cleared the conflict. Two sources pushing the same path to a push replica produced a conflict the second push did not overwrite, and after adopt the next push replaced the copy (outcome adopted). At 76a1104 on macOS ARM64 with PostgreSQL 16. Two-installation federation, Linux replay and schema 22 acceptance remain.",
+      "next_action": "Replay across two installations and on Linux, and accept schema 22."
     },
     {
       "id": "J.OPS.LOOP-PROTECTION",

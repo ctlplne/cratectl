@@ -160,6 +160,14 @@ with identical bytes after restoration; republishing a retired version, which
 had replayed its original upload, is now refused.
 [Go lifecycle evidence](evidence/2026-12-15/go-lifecycle-de51d3f-stock-go-local.json)
 
+At `76a1104`, replication conflicts need an administrator's decision: keep
+or adopt against the recorded digests, journaled, with no last-writer-wins.
+A re-homed replica and a push replica fed by two sources kept their copies
+until adoption replaced them with verified source bytes. Replica chains
+record every hop and refuse cycles before applying a page.
+[Conflict evidence](evidence/2026-12-15/replication-conflicts-76a1104-local.json) and
+[loop evidence](evidence/2026-12-15/replication-loops-5885006-local.json)
+
 A cache cleanup on 2026-12-15 removed about 71 GB of finished-run databases
 and temporary directories. It also removed the pinned local micromamba
 2.9.0 binary; it was downloaded again, matched its pinned SHA-256, and the

@@ -1,0 +1,48 @@
+{
+ "candidate": "76a1104c16ce146e250f2f42feb7588b52c52215",
+ "observed_on": "2026-12-15",
+ "host": "Darwin arm64",
+ "result": "Two sites published the same path with different bytes. A replica re-homed from site A to site B recorded a conflict and kept serving site A's bytes (read with stock curl); its status counted one open conflict with both digests. Decisions naming other digests (409), from a reader (403) or with an unknown resolution (409) were refused. keep stopped the conflict being counted, listed its author and time, and the next pass reported kept while the copy stayed; reopening counted it again; adopt changed nothing until the next pass, which fetched, verified and served site B's bytes and cleared the conflict. Two sources pushing the same path to a push replica produced a conflict the second push did not overwrite, and after adopt the next push replaced the copy (outcome adopted).",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22 (unaccepted, with conflict resolution columns)",
+  "server": "in-process cratectl server on a project-owned loopback listener serving both tenants",
+  "clients": {
+   "curl": "curl 8.7.1"
+  },
+  "test": "TestReplicationConflictsNeedAnAdministratorsDecision"
+ },
+ "observed": [
+  "Two sites published the same path with different bytes. A replica re-homed from site A to site B recorded a conflict and kept serving site A's bytes (read with stock curl); its status counted one open conflict with both digests. Decisions naming other digests (409), from a reader (403) or with an unknown resolution (409) were refused. keep stopped the conflict being counted, listed its author and time, and the next pass reported kept while the copy stayed; reopening counted it again; adopt changed nothing until the next pass, which fetched, verified and served site B's bytes and cleared the conflict. Two sources pushing the same path to a push replica produced a conflict the second push did not overwrite, and after adopt the next push replaced the copy (outcome adopted).",
+  "All 28 replication integration tests and 285 store integration tests passed after the schema change."
+ ],
+ "passes": [
+  {
+   "gate": "All replication integration tests",
+   "result": "pass: 28 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-1yxfwm3c/integration.log",
+   "raw_sha256": "be2d44d0621ee848ce7913dbcb19574f55d060bdc0d1661fb1dc47e6269a2a2d"
+  },
+  {
+   "gate": "All store integration tests",
+   "result": "pass: 285 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-xpunrs8g/integration.log",
+   "raw_sha256": "ed0e1ba3d06997852b803e043582c856a995443cfd4a13ffef7dd2d80a34d13a"
+  },
+  {
+   "gate": "CAS reclamation tests including the digest column fence",
+   "result": "pass",
+   "scope": "candidate tree"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Re-homing was simulated by changing stored settings; the API has no settings update.",
+  "One installation; two-installation federation and Linux replay are pending.",
+  "Schema 22 is not yet whole-campaign accepted."
+ ]
+}
