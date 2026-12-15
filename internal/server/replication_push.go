@@ -43,6 +43,11 @@ type replicationIngestRequest struct {
 	Source  string                   `json:"source"`
 	Entries []store.ReplicationEntry `json:"entries"`
 	More    bool                     `json:"more"`
+	// A tag page carries the source's npm dist-tags or OCI tags ordered
+	// after TagAfter, once every entry has been pushed.
+	TagPage  bool                   `json:"tag_page"`
+	TagAfter store.ReplicationTag   `json:"tag_after"`
+	Tags     []store.ReplicationTag `json:"tags"`
 }
 
 type replicationIngestResponse struct {
@@ -108,6 +113,8 @@ func (s *Server) replicationIngest(w http.ResponseWriter, r *http.Request, i sto
 		writeJSON(w, 200, replicationIngestResponse{Cursor: pass.Cursor})
 	case in.Advance:
 		s.replicationIngestAdvance(w, r, i, pass)
+	case in.TagPage:
+		s.replicationIngestTags(w, r, i, pass, in)
 	default:
 		s.replicationIngestPage(w, r, i, pass, in)
 	}
@@ -290,6 +297,85 @@ func (s *Server) replicationIngestAdvance(w http.ResponseWriter, r *http.Request
 	writeJSON(w, 200, replicationIngestResponse{Cursor: pass.Cursor, Complete: complete, Outcomes: result.Outcomes})
 }
 
+// replicationIngestTags applies one ordered page of the source's tags and
+// removes the replica's tags in the page's range that the page omits; the
+// last page's range runs to the end. Tags go only to replicas whose entries
+// are complete, so each names a version or manifest the replica holds.
+func (s *Server) replicationIngestTags(w http.ResponseWriter, r *http.Request, i store.Identity, pass store.ReplicationPass, in replicationIngestRequest) {
+	ctx := r.Context()
+	format := pass.Repository.Format
+	if format != "npm" && format != "oci" {
+		fail(w, 409, "replication_tags_unsupported", "Only npm and OCI replicas carry tags.")
+		return
+	}
+	status, _, err := s.DB.ReplicationState(ctx, i, pass.Repository.Name, 1)
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	if pass.Cursor != "" || status.PassStartedAt == nil || status.LastCompleteAt == nil || status.LastCompleteAt.Before(*status.PassStartedAt) {
+		fail(w, 409, "replication_entries_incomplete", "Push every entry before tags.")
+		return
+	}
+	if len(in.Tags) > store.ReplicationPageLimit || (in.TagAfter != (store.ReplicationTag{}) && (in.TagAfter.Package == "" || in.TagAfter.Tag == "")) {
+		fail(w, 400, "invalid_replication_tags", "Send at most one page of ordered tags.")
+		return
+	}
+	keep := map[string]bool{}
+	previous := in.TagAfter
+	for _, t := range in.Tags {
+		ordered := t.Package > previous.Package || t.Package == previous.Package && t.Tag > previous.Tag
+		if !store.ValidReplicationTag(t) || !ordered {
+			fail(w, 400, "invalid_replication_tags", "Send valid tags in strictly increasing package and tag order.")
+			return
+		}
+		keep[store.ReplicationTagKey(t)] = true
+		previous = t
+	}
+	applied, err := s.DB.ApplyReplicationTags(ctx, i, pass, in.Tags)
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	var through *store.ReplicationTag
+	if in.More {
+		if len(in.Tags) == 0 {
+			fail(w, 400, "invalid_replication_tags", "A page with more tags after it holds at least one tag.")
+			return
+		}
+		through = &in.Tags[len(in.Tags)-1]
+	}
+	removed, err := s.DB.PruneReplicationTagRange(ctx, i, pass, in.TagAfter, through, keep)
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	writeJSON(w, 200, replicationIngestResponse{Outcomes: map[string]int{"tags": applied, "tags_removed": removed}})
+}
+
+// pushTags sends the source's tags in ordered pages after a complete push.
+func (s *Server) pushTags(ctx context.Context, i store.Identity, repo store.Repository, token string, call func(replicationIngestRequest) (replicationIngestResponse, string), result *replicationRunResult) string {
+	after := store.ReplicationTag{}
+	for pages := 0; pages <= store.ReplicationTagLimit/store.ReplicationPageLimit; pages++ {
+		tags, more, err := s.DB.ReplicationTags(ctx, i, repo.Name, after.Package, after.Tag, store.ReplicationPageLimit)
+		if err != nil {
+			return "replication_store_failure"
+		}
+		page, failure := call(replicationIngestRequest{Token: token, TagPage: true, TagAfter: after, Tags: tags, More: more})
+		if failure != "" {
+			return failure
+		}
+		for outcome, n := range page.Outcomes {
+			result.Outcomes[outcome] += n
+		}
+		if !more {
+			return ""
+		}
+		after = store.ReplicationTag{Package: tags[len(tags)-1].Package, Tag: tags[len(tags)-1].Tag}
+	}
+	return "replication_tag_budget"
+}
+
 // replicationPushRun runs one bounded push of a source repository.
 func (s *Server) replicationPushRun(w http.ResponseWriter, r *http.Request, i store.Identity, repo string) {
 	if i.Role != "admin" {
@@ -437,6 +523,13 @@ func (s *Server) pushPass(ctx context.Context, i store.Identity, repo store.Repo
 		}
 		result.Cursor = advanced.Cursor
 		if advanced.Complete {
+			if repo.Format == "npm" || repo.Format == "oci" {
+				if failure := s.pushTags(ctx, i, repo, begun.Token, call, &result); failure != "" {
+					result.Failure = failure
+					end(failure)
+					return result
+				}
+			}
 			result.Complete = true
 			end("")
 			return result

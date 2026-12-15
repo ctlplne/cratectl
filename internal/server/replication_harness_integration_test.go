@@ -77,6 +77,8 @@ func newReplicationPairWith(t *testing.T, replicaTenant string, secure bool) (*r
 	p.base = scheme + listener.Addr().String()
 	s.PublicURL = p.base
 	s.UpstreamCredentials[replicaTenant+"/source-feed"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/api/v1/repositories/"}
+	// A source pushes to the replica tenant with its administrator.
+	s.UpstreamCredentials[admin.Tenant+"/push-target"] = UpstreamCredential{Value: p.replicaAdmin, AllowedURL: p.base + "/api/v1/repositories/"}
 	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: s}}
 	if !secure {
 		server.Start()
@@ -102,6 +104,32 @@ func (p *replicationPair) repositories(name, format string) {
 	mavenRepositories(p.t, p.s, p.replica, store.Repository{Name: name, Format: format, Mode: "hosted", Access: "tenant",
 		Settings: store.RepositorySettings{Replication: &store.ReplicationSettings{IntervalSeconds: 300, Deletion: "mirror",
 			Source: upstream.Config{URL: p.base + "/api/v1/repositories/" + name + "/replication/", Networks: p.s.PrivateUpstreamNetworks, CredentialRef: "source-feed"}}}})
+}
+
+// pushRepositories creates a hosted source repository that pushes to a push
+// replica with the same name in the replica tenant.
+func (p *replicationPair) pushRepositories(name, format string) {
+	p.t.Helper()
+	mavenRepositories(p.t, p.s, p.replica, store.Repository{Name: name, Format: format, Mode: "hosted", Access: "tenant",
+		Settings: store.RepositorySettings{Replication: &store.ReplicationSettings{Mode: "push", IntervalSeconds: 300, Deletion: "mirror"}}})
+	mavenRepositories(p.t, p.s, p.source, store.Repository{Name: name, Format: format, Mode: "hosted", Access: "tenant",
+		Settings: store.RepositorySettings{ReplicationPush: &store.ReplicationPush{IntervalSeconds: 300,
+			Target: upstream.Config{URL: p.base + "/api/v1/repositories/" + name + "/replication/", Networks: p.s.PrivateUpstreamNetworks, CredentialRef: "push-target"}}}})
+}
+
+// push runs one complete push from the source and returns its outcomes.
+func (p *replicationPair) push(name string) map[string]float64 {
+	p.t.Helper()
+	w := mavenHTTP(p.t, p.s, p.sourceOwner, "POST", "/api/v1/repositories/"+name+"/replication/push", "")
+	var out struct {
+		Complete bool               `json:"complete"`
+		Failure  string             `json:"failure"`
+		Outcomes map[string]float64 `json:"outcomes"`
+	}
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &out) != nil || !out.Complete || out.Failure != "" {
+		p.t.Fatal("replication push", name, w.Code, w.Body.String())
+	}
+	return out.Outcomes
 }
 
 // replicate runs one complete pass and returns its outcome counts.

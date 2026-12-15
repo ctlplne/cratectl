@@ -77,9 +77,12 @@ carried too.
    target's side through an ingest API that accepts the feed's entries and
    bytes. Push and pull share verification, conflict and tombstone rules.
 7. **Formats.** Generic and Maven replicate artifact rows alone. Formats with
-   side state (OCI tags, npm dist-tags, Go checksum records and others) are
-   refused as replicas until their side state is carried and proven with a
-   stock client.
+   side state are refused as replicas until their side state is carried and
+   proven with a stock client. npm dist-tags and OCI tags travel by pull
+   through `replication/state` and by push as ordered tag pages after a
+   complete entry pass; each pushed page prunes only its own key range, so
+   the replica needs no state between calls. PyPI yanks and NuGet listing
+   state travel with their entries.
 8. **Schedules.** An administrator enables or disables a replica's schedule
    (`PUT .../replication/schedule`). Enabling records that administrator and
    the hash of their credential, as integrity schedules do. The worker finds

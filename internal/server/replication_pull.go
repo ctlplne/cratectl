@@ -658,8 +658,7 @@ func (s *Server) replicateTags(ctx context.Context, i store.Identity, pass *stor
 			return "upstream_metadata_invalid"
 		}
 		for _, t := range page.Tags {
-			if t.Package == "" || len(t.Package) > 512 || t.Tag == "" || len(t.Tag) > 128 || t.Version == "" || len(t.Version) > 256 ||
-				strings.ContainsAny(t.Package+t.Tag+t.Version, " \t\r\n\x00") {
+			if !store.ValidReplicationTag(t) {
 				return "upstream_metadata_invalid"
 			}
 			keep[store.ReplicationTagKey(t)] = true

@@ -1082,12 +1082,12 @@ paths:
       - {$ref: '#/components/parameters/Repository'}
     post:
       operationId: ingestReplication
-      description: "A push source's calls to a push replica: begin a leased pass, submit the page after the cursor, advance once every needed path is held, or end. Administrators of the replica only."
+      description: "A push source's calls to a push replica: begin a leased pass, submit the page after the cursor, advance once every needed path is held, send an ordered page of npm dist-tags or OCI tags after a complete entry pass (tag_page, tag_after, tags, more), or end. Administrators of the replica only."
       responses:
         '200': {description: "Lease token, generation and cursor; for a page, the paths whose bytes the replica needs."}
         '400': {description: Invalid ingest call.}
         '403': {description: An administrator credential is required.}
-        '409': {description: "Another pass holds the replica, the lease ended, the page does not follow the cursor, needed bytes are missing or the replica is not a push replica."}
+        '409': {description: "Another pass holds the replica, the lease ended, the page does not follow the cursor, needed bytes are missing, tags arrived before a complete entry pass or for a format without tags, or the replica is not a push replica."}
         '422': {description: An entry does not meet the repository format's publication rules.}
   /api/v1/repositories/{repository}/replication/ingest/content:
     parameters:

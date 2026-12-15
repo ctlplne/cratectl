@@ -73,9 +73,6 @@ func (r ReplicationSettings) validate(format string) error {
 	if r.Deletion != "mirror" && r.Deletion != "retain" {
 		return errors.New("replication deletion must be mirror or retain")
 	}
-	if r.Mode == "push" && (format == "npm" || format == "oci") {
-		return errors.New("push replication does not carry npm dist-tags yet; pull instead")
-	}
 	if r.Mode == "push" {
 		if r.Source.URL != "" || len(r.Source.Networks) != 0 || r.Source.CredentialRef != "" || r.Source.Authentication != "" || r.Source.AllowSignedQuery {
 			return errors.New("a push replica takes no source; its source pushes to it")
@@ -113,9 +110,6 @@ type ReplicationPush struct {
 }
 
 func (r ReplicationPush) validate(format string) error {
-	if format == "npm" || format == "oci" {
-		return errors.New("push replication does not carry tags yet; pull instead")
-	}
 	if !ReplicableFormat(format) {
 		return errors.New("push replication supports the replicable formats only")
 	}

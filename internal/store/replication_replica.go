@@ -648,6 +648,12 @@ type ReplicationTag struct {
 	Version string `json:"version"`
 }
 
+// ValidReplicationTag bounds a tag a source presents.
+func ValidReplicationTag(t ReplicationTag) bool {
+	return t.Package != "" && len(t.Package) <= 512 && t.Tag != "" && len(t.Tag) <= 128 && t.Version != "" && len(t.Version) <= 256 &&
+		!strings.ContainsAny(t.Package+t.Tag+t.Version, " \t\r\n\x00")
+}
+
 // ReplicationTagKey identifies a dist-tag by package and tag.
 func ReplicationTagKey(t ReplicationTag) string { return t.Package + "\x00" + t.Tag }
 
@@ -752,16 +758,29 @@ func (s *Store) ApplyReplicationTags(ctx context.Context, i Identity, pass Repli
 // PruneReplicationTags removes a replica's dist-tags the source no longer
 // holds, after a complete pass listed every source tag in keep.
 func (s *Store) PruneReplicationTags(ctx context.Context, i Identity, pass ReplicationPass, keep map[string]bool) (int, error) {
+	return s.PruneReplicationTagRange(ctx, i, pass, ReplicationTag{}, nil, keep)
+}
+
+// PruneReplicationTagRange removes the replica's tags ordered after the tag
+// after, and up to and including through when it is given, that keep omits.
+// A push sends tags in ordered pages, so each page settles its own range.
+func (s *Store) PruneReplicationTagRange(ctx context.Context, i Identity, pass ReplicationPass, after ReplicationTag, through *ReplicationTag, keep map[string]bool) (int, error) {
 	removed := 0
+	bounded, last := through != nil, ReplicationTag{}
+	if bounded {
+		last = *through
+	}
 	_, err := s.MutateRepository(ctx, i, pass.Repository.Name, "", "", "replication.tags.pruned", func(tx pgx.Tx) (any, int, error) {
 		if err := leasedReplicationInTx(ctx, tx, i, pass); err != nil {
 			return nil, 0, err
 		}
-		query := `SELECT package,tag FROM cratectl.npm_tags WHERE repository=$1 AND NOT deleted LIMIT $2`
+		query := `SELECT package,tag FROM cratectl.npm_tags WHERE repository=$1 AND NOT deleted
+ AND (package COLLATE "C",tag COLLATE "C") > ($3 COLLATE "C",$4 COLLATE "C") AND (NOT $5 OR (package COLLATE "C",tag COLLATE "C") <= ($6 COLLATE "C",$7 COLLATE "C")) LIMIT $2`
 		if pass.Repository.Format == "oci" {
-			query = `SELECT image,tag FROM cratectl.tags WHERE repository=$1 AND NOT deleted LIMIT $2`
+			query = `SELECT image,tag FROM cratectl.tags WHERE repository=$1 AND NOT deleted
+ AND (image COLLATE "C",tag COLLATE "C") > ($3 COLLATE "C",$4 COLLATE "C") AND (NOT $5 OR (image COLLATE "C",tag COLLATE "C") <= ($6 COLLATE "C",$7 COLLATE "C")) LIMIT $2`
 		}
-		rows, err := tx.Query(ctx, query, pass.Repository.Name, ReplicationTagLimit+1)
+		rows, err := tx.Query(ctx, query, pass.Repository.Name, ReplicationTagLimit+1, after.Package, after.Tag, bounded, last.Package, last.Tag)
 		if err != nil {
 			return nil, 0, err
 		}

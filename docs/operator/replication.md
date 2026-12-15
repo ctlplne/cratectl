@@ -36,7 +36,7 @@ already reveals. `replication/content?path=` serves a present entry's bytes.
 npm dist-tags and OCI tags are not artifact rows: `replication/state` lists them, and
 after its last page a replica sets its dist-tags to the source's, skipping
 tags whose version it does not hold and removing tags the source no longer
-has. npm and OCI repositories replicate by pull only. A replica parses each
+has. A push carries them too (see Push replication). A replica parses each
 OCI manifest it copies and publishes it with the descriptors it derived,
 never the source's. A Python distribution's yank state travels
 with its feed entry, by pull or push, and a replica keeps it.
@@ -170,8 +170,15 @@ deletion, conflict and loop rules as a pull pass. A pull replica refuses
 pushes (`target_conflict`), and a push replica refuses pull runs
 (`replica_receives_pushes`).
 
+After a complete entry pass, an npm or OCI source pushes its dist-tags or
+tags in ordered pages. The replica applies each page and removes its own tags
+in that page's key range that the page omits; the last page's range runs to
+the end. Tags sent before the pass completes are refused
+(`replication_entries_incomplete`).
+
 ## Limits
 
 Conflict resolution and formats beyond those listed are not implemented
-yet. A replica trusts its configured source's metadata for bytes it verified
-by digest.
+yet. Except for the Composer, CRAN, Go module, NuGet and OCI metadata it
+derives again, a replica trusts its configured source's metadata for bytes it
+verified by digest.
