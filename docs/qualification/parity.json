@@ -8427,10 +8427,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Pull and push replication of ADR 0109; replicas rebuild Composer metadata from verified archives and refuse writes (internal/server/replication_pull.go, internal/store/replication.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "replication feed on the source; run, push, schedule and status",
+        "cli": "composer update against the replica repository",
         "ui": null
       },
       "core": true,
@@ -8459,11 +8459,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement composer replication and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "d13f3eb2e1e085f819a6e696e62d95cc984d8956",
+      "evidence": [
+        "evidence/2026-12-15/replication-composer-d13f3eb-stock-composer-local.json"
+      ],
+      "limits": "A library and a dependent package uploaded with stock curl to a source tenant were replicated over HTTPS with a private CA and installed as an exact dependency graph by stock Composer 2.11.4 on PHP 8.6.0 from a read-only replica in another tenant. The replica's Composer metadata, rebuilt from the verified archives, equalled the source's; the replica refused an upload (405) and an archive whose composer.json names another package; and a source denial of the library made a fresh install fail. At d13f3eb on macOS ARM64 with PostgreSQL 16. Two-installation and Linux replay remain.",
+      "next_action": "Replay across two installations and on Linux."
     },
     {
       "id": "FMT.COMPOSER.SEARCH",

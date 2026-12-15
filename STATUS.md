@@ -122,6 +122,12 @@ tags with exact bytes, the replica refused pushes, and a source denial
 failed a later pull. All 20 replication tests passed.
 [OCI replication evidence](evidence/2026-12-15/replication-oci-2a18729-stock-oras-local.json)
 
+At `d13f3eb`, Composer joined: replicas rebuild package metadata from the
+verified archives. Stock Composer 2.11.4 installed a replicated graph over
+HTTPS, the replica refused uploads and a mismatched archive, and a source
+denial failed a fresh install. All 21 replication tests passed.
+[Composer replication evidence](evidence/2026-12-15/replication-composer-d13f3eb-stock-composer-local.json)
+
 A cache cleanup on 2026-12-15 removed about 71 GB of finished-run databases
 and temporary directories. It also removed the pinned local micromamba
 2.9.0 binary; it was downloaded again, matched its pinned SHA-256, and the

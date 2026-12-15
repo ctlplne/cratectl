@@ -1,0 +1,38 @@
+{
+ "candidate": "d13f3eb2e1e085f819a6e696e62d95cc984d8956",
+ "observed_on": "2026-12-15",
+ "host": "Darwin arm64",
+ "result": "A library and a dependent package uploaded with stock curl to a source tenant were replicated over HTTPS with a private CA and installed as an exact dependency graph by stock Composer 2.11.4 on PHP 8.6.0 from a read-only replica in another tenant. The replica's Composer metadata, rebuilt from the verified archives, equalled the source's; the replica refused an upload (405) and an archive whose composer.json names another package; and a source denial of the library made a fresh install fail.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22",
+  "server": "in-process cratectl server on a project-owned loopback HTTPS listener serving both tenants",
+  "clients": {
+   "composer": "Composer 2.11.4",
+   "php": "PHP 8.6.0",
+   "curl": "curl 8.7.1"
+  },
+  "test": "TestReplicationPullsComposerPackagesWithStockComposer"
+ },
+ "observed": [
+  "A library and a dependent package uploaded with stock curl to a source tenant were replicated over HTTPS with a private CA and installed as an exact dependency graph by stock Composer 2.11.4 on PHP 8.6.0 from a read-only replica in another tenant. The replica's Composer metadata, rebuilt from the verified archives, equalled the source's; the replica refused an upload (405) and an archive whose composer.json names another package; and a source denial of the library made a fresh install fail.",
+  "All 21 replication integration tests passed together."
+ ],
+ "passes": [
+  {
+   "gate": "All replication integration tests",
+   "result": "pass: 21 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-8liivt7e/integration.log",
+   "raw_sha256": "a64c6cd7feb136c8de7036dcd43c744aa100cc997b125baaac9ab2a8c9b82cdb"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 with both tenants on one installation; two-installation and Linux replay are pending.",
+  "Composer has no stock publish command; uploads use stock curl against the hosted Composer upload route."
+ ]
+}

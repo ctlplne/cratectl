@@ -2801,15 +2801,19 @@
     {
       "id": "J.COMPOSER.REPLICATION",
       "capability": "FMT.COMPOSER.REPLICATION",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "d13f3eb2e1e085f819a6e696e62d95cc984d8956",
+      "evidence": [
+        "evidence/2026-12-15/replication-composer-d13f3eb-stock-composer-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "A library and a dependent package uploaded with stock curl to a source tenant were replicated over HTTPS with a private CA and installed as an exact dependency graph by stock Composer 2.11.4 on PHP 8.6.0 from a read-only replica in another tenant. The replica's Composer metadata, rebuilt from the verified archives, equalled the source's; the replica refused an upload (405) and an archive whose composer.json names another package; and a source denial of the library made a fresh install fail. At d13f3eb on macOS ARM64 with PostgreSQL 16. Two-installation and Linux replay remain.",
+      "next_action": "Replay across two installations and on Linux."
     },
     {
       "id": "J.COMPOSER.SEARCH",
