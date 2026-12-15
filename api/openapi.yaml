@@ -1441,7 +1441,7 @@ paths:
       - {$ref: '#/components/parameters/Repository'}
     put:
       operationId: setVulnerabilityPolicy
-      description: "Sets or removes ({policy: null}) the repository's assessment policy: feed, max_cvss, deny_unscored, denied_licenses and scanner_actors; re-evaluates stored scans. Administrators only."
+      description: "Sets or removes ({policy: null}) the repository's assessment policy: feed, max_cvss, deny_unscored, denied_licenses, scanner_actors and min_age_seconds; re-evaluates stored scans. Administrators only."
       responses:
         '200': {description: "repository and enforced."}
   /api/v1/repositories/{repository}/scans:

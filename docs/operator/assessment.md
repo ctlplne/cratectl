@@ -52,6 +52,8 @@ snapshot version:
 - `denied` when an unsuppressed finding scores at or above `max_cvss`, when
   `deny_unscored` is set and a finding has no score, or when a component's
   license is denied;
+- `unassessed` when the bytes were stored more recently than the policy's
+  `min_age_seconds` maturity period, even if the scan is clean;
 - `allowed` otherwise;
 - `unassessed` when there is no SBOM, the scan failed, no snapshot exists,
   the snapshot is stale or newer than the scan, or the bytes changed. A

@@ -71,10 +71,14 @@ type VulnerabilityPolicy struct {
 	DenyUnscored   bool     `json:"deny_unscored"`
 	DeniedLicenses []string `json:"denied_licenses,omitempty"`
 	ScannerActors  []string `json:"scanner_actors"`
+	// MinAgeSeconds holds content unassessed until its bytes have been
+	// stored this long, so newly published packages wait out a
+	// maturity period before they are served.
+	MinAgeSeconds int `json:"min_age_seconds,omitempty"`
 }
 
 func (p VulnerabilityPolicy) valid() bool {
-	if !Name.MatchString(p.Feed) || math.IsNaN(p.MaxCVSS) || p.MaxCVSS <= 0 || p.MaxCVSS > 10 || len(p.DeniedLicenses) > 64 || len(p.ScannerActors) == 0 || len(p.ScannerActors) > 8 {
+	if !Name.MatchString(p.Feed) || math.IsNaN(p.MaxCVSS) || p.MaxCVSS <= 0 || p.MaxCVSS > 10 || len(p.DeniedLicenses) > 64 || len(p.ScannerActors) == 0 || len(p.ScannerActors) > 8 || p.MinAgeSeconds < 0 || p.MinAgeSeconds > 31536000 {
 		return false
 	}
 	for _, actor := range p.ScannerActors {
@@ -618,6 +622,16 @@ func evaluateInTx(ctx context.Context, tx pgx.Tx, i Identity, repo, path, feed s
 					}
 				}
 			}
+		}
+	}
+	if decision == "allowed" && policy.MinAgeSeconds > 0 {
+		var stored time.Time
+		if err := tx.QueryRow(ctx, `SELECT created_at FROM cratectl.artifacts WHERE repository=$1 AND path=$2`, repo, path).Scan(&stored); err != nil {
+			return scan, err
+		}
+		if age := now.Sub(stored); age < time.Duration(policy.MinAgeSeconds)*time.Second {
+			decision = "unassessed"
+			reasons = append(reasons, fmt.Sprintf("stored %d seconds ago, within the %d-second maturity period; evaluate again later", int64(age.Seconds()), policy.MinAgeSeconds))
 		}
 	}
 	encodedReasons, _ := json.Marshal(reasons)

@@ -398,4 +398,29 @@ func TestIntakeSecurityWorkflowWithStockScannerAndSigner(t *testing.T) {
 	if out := expect(200, p.replicaAdmin, "GET", "/api/v1/impact?vulnerability=CVE-2099-0003", nil); strings.Contains(out, "acme-app") {
 		t.Fatal("another tenant saw the impact", out)
 	}
+
+	// Maturity: clean bytes wait out the policy's maturity period.
+	upload(p.sourceOwner, "apps", "fresh/1.0/fresh.tgz", []byte("fresh bytes\n"))
+	freshDir := filepath.Join(private, "fresh")
+	npmProject(t, freshDir, map[string]string{"left-pad": "1.3.0"})
+	freshSBOM := filepath.Join(private, "fresh.cdx.json")
+	run(true, syft, "scan", "dir:"+freshDir, "-o", "cyclonedx-json="+freshSBOM)
+	rawFresh, _ := os.ReadFile(freshSBOM)
+	expect(201, p.sourceOwner, "PUT", "/api/v1/repositories/apps/sbom?path="+url.QueryEscape("fresh/1.0/fresh.tgz"), rawFresh)
+	matured := func(seconds int) []byte {
+		raw, _ := json.Marshal(map[string]any{"policy": map[string]any{"feed": "osv", "max_cvss": 7.0, "denied_licenses": []string{"GPL-3.0-only"}, "scanner_actors": []string{"scan-bot"}, "min_age_seconds": seconds}})
+		return raw
+	}
+	expect(200, p.sourceOwner, "PUT", "/api/v1/repositories/apps/vulnerability-policy", matured(3600))
+	if s := scan("fresh/1.0/fresh.tgz"); s.Decision != "unassessed" || len(s.Findings) != 0 || !strings.Contains(strings.Join(s.Reasons, ";"), "maturity period") {
+		t.Fatal("maturity period", s.Decision, s.Reasons)
+	}
+	if code := pull("fresh/1.0/fresh.tgz"); code == 200 {
+		t.Fatal("immature content was served")
+	}
+	time.Sleep(1100 * time.Millisecond)
+	expect(200, p.sourceOwner, "PUT", "/api/v1/repositories/apps/vulnerability-policy", matured(1))
+	if code := pull("fresh/1.0/fresh.tgz"); code != 200 {
+		t.Fatal("matured clean content was refused", code)
+	}
 }
