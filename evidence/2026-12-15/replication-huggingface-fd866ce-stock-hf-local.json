@@ -1,0 +1,35 @@
+{
+ "candidate": "fd866cee48ad76e465370e254c8b2bfd9407415d",
+ "observed_on": "2026-12-15",
+ "host": "Darwin arm64",
+ "result": "Stock hf 2.5.0 created a model repository and uploaded inline and LFS files to a source tenant, and downloaded every file from a read-only replica in another tenant with exact bytes; the replica refused uploads, and a source denial of the weights moved the replica branch back so a fresh download omitted them. Replicas keep source publication times, which Hugging Face branch resolution depends on.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22",
+  "server": "in-process cratectl server on a project-owned loopback listener serving both tenants",
+  "clients": {
+   "hf": "huggingface_hub hf 2.5.0"
+  },
+  "test": "TestReplicationPullsHuggingFaceModelsWithStockHF"
+ },
+ "observed": [
+  "Stock hf 2.5.0 created a model repository and uploaded inline and LFS files to a source tenant, and downloaded every file from a read-only replica in another tenant with exact bytes; the replica refused uploads, and a source denial of the weights moved the replica branch back so a fresh download omitted them. Replicas keep source publication times, which Hugging Face branch resolution depends on.",
+  "All 15 replication tests passed together at this candidate."
+ ],
+ "passes": [
+  {
+   "gate": "all replication tests",
+   "result": "pass: 15 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-nku2ip5f/integration.log",
+   "raw_sha256": "744a0703f40e800ffd78bc8069f5c5802c82c95201db6a138e5df27d55d4e0c5"
+  },
+  {
+   "gate": "make lint and replication entry unit tests",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 with both tenants on one installation; two-installation and Linux replay are pending."
+ ]
+}

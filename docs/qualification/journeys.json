@@ -4672,15 +4672,19 @@
     {
       "id": "J.HUGGINGFACE.REPLICATION",
       "capability": "FMT.HUGGINGFACE.REPLICATION",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "fd866cee48ad76e465370e254c8b2bfd9407415d",
+      "evidence": [
+        "evidence/2026-12-15/replication-huggingface-fd866ce-stock-hf-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock hf 2.5.0 created a model repository and uploaded inline and LFS files to a source tenant, and downloaded every file from a read-only replica in another tenant with exact bytes; the replica refused uploads, and a source denial of the weights moved the replica branch back so a fresh download omitted them. Replicas keep source publication times, which Hugging Face branch resolution depends on. At fd866ce on macOS ARM64 with PostgreSQL 16. Two-installation and Linux replay remain.",
+      "next_action": "Replay across two installations and on Linux."
     },
     {
       "id": "J.HUGGINGFACE.SEARCH",

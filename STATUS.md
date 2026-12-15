@@ -89,6 +89,12 @@ At `74c5b2b`, Swift joined: stock SwiftPM resolved, built and ran an
 application against a replica, which refused publication; a source denial
 failed a later resolution. [Swift replication evidence](evidence/2026-12-15/replication-swift-74c5b2b-stock-swiftpm-local.json)
 
+At `fd866ce`, Hugging Face joined, and replicas keep each entry's source
+publication time, which Hugging Face branch resolution depends on. Stock
+hf 2.5.0 downloaded a replicated model with exact bytes, the replica
+refused uploads, and a source denial moved its branch back.
+[Hugging Face replication evidence](evidence/2026-12-15/replication-huggingface-fd866ce-stock-hf-local.json)
+
 A cache cleanup on 2026-12-15 removed about 71 GB of finished-run databases
 and temporary directories. It also removed the pinned local micromamba
 2.9.0 binary; it was downloaded again, matched its pinned SHA-256, and the
