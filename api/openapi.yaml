@@ -1543,6 +1543,12 @@ paths:
       description: "Replaces the tenant's LDAP directory: an ldaps://, StartTLS ldap:// or local ldapi:// URL, user DN template with {user}, group base and filter with {dn}, group-to-role mappings and an optional CA. Directory users then sign in with Basic USER@TENANT credentials. Administrators only."
       responses:
         '200': {description: The stored directory.}
+  /api/v1/emergency-access:
+    get:
+      operationId: listEmergencyAccess
+      description: "The tenant's emergency access grants issued by the installation owner (cratectld emergency-access), with operator, reason and expiry. Administrators only."
+      responses:
+        '200': {description: items.}
   /api/v1/search:
     get:
       operationId: searchArtifacts

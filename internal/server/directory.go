@@ -156,3 +156,23 @@ func (s *Server) directoryManagement(w http.ResponseWriter, r *http.Request, i s
 	}
 	return true
 }
+
+// emergencyManagement serves GET /api/v1/emergency-access: the tenant's
+// emergency access record, for its administrators.
+func (s *Server) emergencyManagement(w http.ResponseWriter, r *http.Request, i store.Identity, p string) bool {
+	if p != "emergency-access" {
+		return false
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	if r.Method != http.MethodGet {
+		fail(w, 405, "method_not_allowed", "Emergency access is issued by the installation owner; review it with GET.")
+		return true
+	}
+	grants, err := s.DB.EmergencyGrants(r.Context(), i)
+	if err != nil {
+		respondErr(w, err)
+		return true
+	}
+	writeJSON(w, 200, map[string]any{"items": grants})
+	return true
+}

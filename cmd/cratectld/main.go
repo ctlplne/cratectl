@@ -93,6 +93,37 @@ func run() error {
 		}
 		fmt.Println("Created expiring tenant-scoped credential. Credential is in the private file.")
 		return nil
+	case "emergency-access":
+		// Exceptional access with explicit authority (the database owner),
+		// a deadline and its own audit record.
+		f := flag.NewFlagSet("emergency-access", flag.ContinueOnError)
+		tenant := f.String("tenant", "", "existing tenant")
+		operator := f.String("operator", "", "the operator taking emergency access")
+		reason := f.String("reason", "", "why normal sign-in cannot be used (10–1024 characters)")
+		out := f.String("token-file", "", "new private credential file")
+		expiresIn := f.Duration("expires-in", 30*time.Minute, "credential lifetime, at most 4h")
+		if e := f.Parse(os.Args[2:]); e != nil {
+			return e
+		}
+		if *out == "" || *expiresIn <= 0 || *expiresIn > store.MaxEmergencyAccess {
+			return errors.New("token-file and an expires-in of at most 4h are required")
+		}
+		token, e := crypt.Token()
+		if e != nil {
+			return e
+		}
+		credential := append([]byte(token), '\n')
+		defer clear(credential)
+		var grant store.EmergencyGrant
+		if e = configfile.WriteNewPrivateThen(*out, credential, func() error {
+			var err error
+			grant, err = store.ProvisionEmergency(ctx, os.Getenv("CRATECTL_OWNER_DSN"), *tenant, *operator, *reason, token, time.Now().Add(*expiresIn))
+			return err
+		}); e != nil {
+			return e
+		}
+		fmt.Printf("Created emergency administrator credential %s for %s until %s; the tenant's administrators can review it.\n", grant.CredentialID, grant.Actor, grant.ExpiresAt.Format(time.RFC3339))
+		return nil
 	case "revoke":
 		f := flag.NewFlagSet("revoke", flag.ContinueOnError)
 		file := f.String("token-file", "", "credential to revoke")

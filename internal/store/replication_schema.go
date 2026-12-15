@@ -282,6 +282,16 @@ CREATE TABLE cratectl.ldap_directories (
  enabled boolean NOT NULL,
  revision bigint NOT NULL CHECK (revision > 0)
 );
+CREATE TABLE cratectl.emergency_access (
+ tenant text NOT NULL,
+ credential_id text NOT NULL,
+ operator text NOT NULL CHECK (operator ~ '^[a-z][a-z0-9-]{0,62}$'),
+ actor text NOT NULL,
+ reason text NOT NULL CHECK (octet_length(reason) BETWEEN 10 AND 1024),
+ expires_at timestamptz NOT NULL,
+ created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY (tenant, credential_id)
+);
 `
 
 var replicationTables = schemaTablesV22[len(schemaTablesV20):]
