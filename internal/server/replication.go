@@ -5,11 +5,19 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 
+	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
 )
 
 const replicationDefaultPage = 200
+
+// replicationIdentity names a repository of this installation without
+// revealing its tenant: replicas compare identities to refuse loops.
+func (s *Server) replicationIdentity(tenant, repo string) string {
+	return crypt.Digest([]byte("cratectl-replication\x00" + strings.TrimRight(s.PublicURL, "/") + "\x00" + tenant + "\x00" + repo))
+}
 
 // replicationEntries serves one page of a source repository's replication
 // feed (ADR 0109): every path in path order, with the content identity of
@@ -35,7 +43,7 @@ func (s *Server) replicationEntries(w http.ResponseWriter, r *http.Request, i st
 		managementPageError(w, err)
 		return
 	}
-	page := map[string]any{"entries": entries, "more": more}
+	page := map[string]any{"entries": entries, "more": more, "source": s.replicationIdentity(i.Tenant, repo)}
 	if more && len(entries) > 0 {
 		page["next"] = entries[len(entries)-1].Path
 	}

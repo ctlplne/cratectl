@@ -1,0 +1,89 @@
+# Repository replication
+
+A replica is a read-only hosted repository that copies another repository's
+content through its replication feed (ADR 0109). Generic and Maven
+repositories can be replicated. The source may be in another cratectl
+installation or another tenant of the same one.
+
+## Source feed
+
+Every hosted generic or Maven repository serves a feed to credentials that
+can read it:
+
+```sh
+curl --header @/private/auth.header \
+  'https://source.example.test/api/v1/repositories/releases/replication/entries?limit=200'
+```
+
+Each page lists paths in order. A present entry has its digest, size, media
+type, metadata and origin. A withdrawn entry has a reason: `policy` (denied
+or awaiting review) or `deleted`. It has no digest. Continue with
+`after=` set to the `next` value of the previous page. Withdrawn paths are
+visible to every reader of the repository, as a native read of a denied path
+already reveals. `replication/content?path=` serves a present entry's bytes.
+
+Give the replica a reader credential of the source repository, not a writer.
+
+## Create a replica
+
+```json
+{"name": "releases", "format": "generic", "mode": "hosted",
+ "settings": {"replication": {
+   "source": {"url": "https://source.example.test/api/v1/repositories/releases/replication/",
+              "networks": ["198.51.100.0/24"], "credential_ref": "source-feed"},
+   "interval_seconds": 300,
+   "bytes_per_second": 10485760,
+   "deletion": "mirror"}}}
+```
+
+- `source.url` must end in `/replication/`. Bind `credential_ref` to the
+  source reader token and to that URL prefix in the runtime configuration.
+- `interval_seconds` is 60 to 86,400. `bytes_per_second` is optional: 64 KiB/s
+  to 16 GiB/s, or unlimited.
+- `deletion` is `mirror` or `retain`. A mirror replica withdraws copies of
+  paths the source deletes. A retain replica keeps them. Under either, a path
+  the source withdraws by policy is withdrawn, so a denial reaches every
+  replica.
+
+A replica refuses local publication with `405 read_only_replica`.
+
+## Run and inspect
+
+An administrator of the replica runs a bounded pass:
+
+```sh
+curl --request POST --header @/private/auth.header \
+  https://replica.example.test/api/v1/repositories/releases/replication/run
+```
+
+The response gives the pass generation, whether it completed, the committed
+cursor, counts of each outcome and the bytes copied. A run stops after 20
+pages or 1 GiB; run again to continue from the cursor. A pass that a crash or
+an error interrupted resumes from the last committed page. Only one run holds
+a replica at a time; another answers `409 replication_running`.
+
+Outcomes:
+
+| Outcome | Meaning |
+| --- | --- |
+| `copied` | New bytes verified against the source digest and size, then committed |
+| `unchanged` | The replica already holds those bytes |
+| `withdrawn` | The source withdrew the path; the replica deleted its copy through lifecycle |
+| `restored` | The source presents a path again that replication had withdrawn |
+| `retained` | A retain replica kept a deleted path, or an administrator deleted the replica's copy |
+| `conflict` | The replica holds other bytes at the path; it keeps them and records the conflict |
+| `held` | A legal hold kept a copy the source withdrew |
+
+`GET .../replication/status` shows the generation, cursor, last complete
+pass, last error, totals and up to 100 conflicts. While the source is
+unreachable or its credential is revoked, runs fail with the last error
+recorded, and the replica keeps serving what it holds.
+
+A replica refuses to read its own feed, and refuses entries whose origin
+already passed through it (`replication_loop`).
+
+## Limits
+
+Runs are started through the API. Scheduled runs at `interval_seconds`, push
+replication, conflict resolution and formats other than generic and Maven
+are not implemented yet.

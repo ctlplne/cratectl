@@ -1,0 +1,360 @@
+// SPDX-License-Identifier: BUSL-1.1
+package store
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+	"time"
+
+	"ctlplne.dev/cratectl/internal/blob"
+	"github.com/jackc/pgx/v5"
+)
+
+// ReplicationWithdrawReason marks a lifecycle deletion made by replication,
+// so a replica restores only what it withdrew itself.
+const ReplicationWithdrawReason = "Replication withdrew this path because its source"
+
+// replicationLifecycleBudget bounds the metadata a replica's lifecycle change
+// reads for one path.
+const replicationLifecycleBudget = 1000000
+
+// ReplicationPass is one leased run of a replica's reconciliation.
+type ReplicationPass struct {
+	Repository Repository
+	Generation int64
+	Cursor     string
+	Token      string
+}
+
+// ReplicationStatus is a replica's recorded progress.
+type ReplicationStatus struct {
+	Generation       int64      `json:"generation"`
+	Cursor           string     `json:"cursor"`
+	PassStartedAt    *time.Time `json:"pass_started_at,omitempty"`
+	LastCompleteAt   *time.Time `json:"last_complete_at,omitempty"`
+	LastAttemptAt    *time.Time `json:"last_attempt_at,omitempty"`
+	LastError        string     `json:"last_error,omitempty"`
+	EntriesCopied    int64      `json:"entries_copied"`
+	BytesCopied      int64      `json:"bytes_copied"`
+	EntriesWithdrawn int64      `json:"entries_withdrawn"`
+	Running          bool       `json:"running"`
+	Conflicts        int64      `json:"conflicts"`
+}
+
+// ReplicationConflict is a path a pass refused to overwrite.
+type ReplicationConflict struct {
+	Path         string    `json:"path"`
+	LocalDigest  string    `json:"local_digest"`
+	SourceDigest string    `json:"source_digest"`
+	Generation   int64     `json:"generation"`
+	ObservedAt   time.Time `json:"observed_at"`
+}
+
+func replicaInTx(ctx context.Context, tx pgx.Tx, i Identity, repo string) (Repository, error) {
+	if i.Role != "admin" {
+		return Repository{}, ErrDenied
+	}
+	r, err := repositoryInTx(ctx, tx, i, repo, "write")
+	if err != nil {
+		return r, err
+	}
+	if r.Mode != "hosted" || r.Settings.Replication == nil || !ReplicableFormat(r.Format) {
+		return r, ErrConflict
+	}
+	return r, nil
+}
+
+// AcquireReplicationPass leases a replica's reconciliation to one runner. A
+// pass whose last page committed starts a new generation; otherwise the run
+// resumes the interrupted pass from its committed cursor.
+func (s *Store) AcquireReplicationPass(ctx context.Context, i Identity, repo, token string, lease time.Duration) (ReplicationPass, error) {
+	out := ReplicationPass{Token: token}
+	if len(token) < 32 || len(token) > 128 || lease < time.Second || lease > time.Hour {
+		return out, ErrConflict
+	}
+	err := s.Tx(ctx, i, true, func(tx pgx.Tx) error {
+		r, err := replicaInTx(ctx, tx, i, repo)
+		if err != nil {
+			return err
+		}
+		out.Repository = r
+		if _, err = tx.Exec(ctx, `INSERT INTO cratectl.replication_state(tenant,repository) VALUES($1,$2) ON CONFLICT DO NOTHING`, i.Tenant, repo); err != nil {
+			return err
+		}
+		return tx.QueryRow(ctx, `UPDATE cratectl.replication_state SET
+ generation=CASE WHEN cursor='' AND (pass_started_at IS NULL OR last_complete_at>=pass_started_at) THEN generation+1 ELSE generation END,
+ pass_started_at=CASE WHEN cursor='' AND (pass_started_at IS NULL OR last_complete_at>=pass_started_at) THEN clock_timestamp() ELSE pass_started_at END,
+ lease_token=$2,lease_until=clock_timestamp()+make_interval(secs=>$3),last_attempt_at=clock_timestamp()
+WHERE repository=$1 AND (lease_token='' OR lease_until<=clock_timestamp()) RETURNING generation,cursor`, repo, token, lease.Seconds()).Scan(&out.Generation, &out.Cursor)
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return out, ErrBusy
+	}
+	return out, err
+}
+
+func leasedReplicationInTx(ctx context.Context, tx pgx.Tx, i Identity, pass ReplicationPass) error {
+	if _, err := replicaInTx(ctx, tx, i, pass.Repository.Name); err != nil {
+		return err
+	}
+	var generation int64
+	err := tx.QueryRow(ctx, `SELECT generation FROM cratectl.replication_state WHERE repository=$1 AND lease_token=$2 AND lease_until>clock_timestamp() FOR UPDATE`, pass.Repository.Name, pass.Token).Scan(&generation)
+	if errors.Is(err, pgx.ErrNoRows) || err == nil && generation != pass.Generation {
+		return ErrLeaseLost
+	}
+	return err
+}
+
+// ReplicationLocal is what a replica holds at one path.
+type ReplicationLocal struct {
+	Exists, Deleted, Withdrawn, Held bool
+	Digest                           string
+}
+
+func replicationLocalInTx(ctx context.Context, tx pgx.Tx, repo, path string) (ReplicationLocal, error) {
+	var l ReplicationLocal
+	var reason string
+	err := tx.QueryRow(ctx, `SELECT a.digest,COALESCE(l.deleted,false),COALESCE(l.reason,''),COALESCE(l.hold_reason,'')<>'' AND (l.hold_until IS NULL OR l.hold_until>clock_timestamp())
+FROM cratectl.artifacts a LEFT JOIN cratectl.artifact_lifecycle l ON (l.tenant,l.repository,l.path)=(a.tenant,a.repository,a.path)
+WHERE a.repository=$1 AND a.path=$2`, repo, path).Scan(&l.Digest, &l.Deleted, &reason, &l.Held)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return l, nil
+	}
+	l.Exists, l.Withdrawn = err == nil, strings.HasPrefix(reason, ReplicationWithdrawReason)
+	return l, err
+}
+
+// ReplicationHolds reports what the replica holds at a path.
+func (s *Store) ReplicationHolds(ctx context.Context, i Identity, pass ReplicationPass, path string) (ReplicationLocal, error) {
+	var l ReplicationLocal
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		var err error
+		l, err = replicationLocalInTx(ctx, tx, pass.Repository.Name, path)
+		return err
+	})
+	return l, err
+}
+
+// ApplyReplicationEntry reconciles one feed entry under the pass lease and
+// returns what happened: copied, restored, unchanged, conflict, withdrawn,
+// held or absent. A present entry the replica lacks commits only with a
+// staged object that verified against the entry's digest and size.
+func (s *Store) ApplyReplicationEntry(ctx context.Context, i Identity, pass ReplicationPass, e ReplicationEntry, origin []ReplicationHop, staged *blob.Object) (string, error) {
+	if len(origin) == 0 || len(origin) > ReplicationOriginHops {
+		return "", ErrConflict
+	}
+	hops, err := json.Marshal(origin)
+	if err != nil {
+		return "", err
+	}
+	outcome := ""
+	_, err = s.MutateRepository(ctx, i, pass.Repository.Name, "", "", "replication.entry.applied", func(tx pgx.Tx) (any, int, error) {
+		if err := leasedReplicationInTx(ctx, tx, i, pass); err != nil {
+			return nil, 0, err
+		}
+		local, err := replicationLocalInTx(ctx, tx, pass.Repository.Name, e.Path)
+		if err != nil {
+			return nil, 0, err
+		}
+		repo := pass.Repository.Name
+		withdraw := func(why string) (any, int, error) {
+			if !local.Exists || local.Deleted {
+				outcome = "absent"
+				return nil, 0, errReplicationUnchanged
+			}
+			if local.Held {
+				outcome = "held"
+				return nil, 0, errReplicationUnchanged
+			}
+			state, err := artifactStateInTx(ctx, tx, repo, e.Path)
+			if err != nil {
+				return nil, 0, err
+			}
+			if _, _, err := changeArtifactState(ctx, tx, i, repo, ArtifactStateRequest{Path: e.Path, Digest: local.Digest, Action: "delete", ExpectedRevision: state.Revision,
+				Reason: ReplicationWithdrawReason + " " + why + "."}, replicationLifecycleBudget, nil); err != nil {
+				return nil, 0, err
+			}
+			outcome = "withdrawn"
+			_, err = tx.Exec(ctx, `UPDATE cratectl.replication_state SET entries_withdrawn=entries_withdrawn+1 WHERE repository=$1`, repo)
+			return map[string]any{"repository": repo, "path": e.Path, "outcome": outcome}, 200, err
+		}
+		switch {
+		case e.State == "withdrawn" && e.Reason == "policy":
+			return withdraw("withdrew it under its policy")
+		case e.State == "withdrawn" && pass.Repository.Settings.Replication.Deletion == "mirror":
+			return withdraw("deleted it")
+		case e.State == "withdrawn":
+			outcome = "retained"
+			return nil, 0, errReplicationUnchanged
+		case local.Exists && local.Digest != e.Digest:
+			outcome = "conflict"
+			_, err := tx.Exec(ctx, `INSERT INTO cratectl.replication_conflicts(tenant,repository,path,local_digest,source_digest,generation) VALUES($1,$2,$3,$4,$5,$6)
+ON CONFLICT(tenant,repository,path) DO UPDATE SET local_digest=excluded.local_digest,source_digest=excluded.source_digest,generation=excluded.generation,observed_at=clock_timestamp()`,
+				i.Tenant, repo, e.Path, local.Digest, e.Digest, pass.Generation)
+			return map[string]any{"repository": repo, "path": e.Path, "outcome": outcome}, 200, err
+		case local.Exists && local.Deleted && !local.Withdrawn:
+			// An administrator deleted the replica's copy: keep that decision.
+			outcome = "retained"
+		case local.Exists && local.Deleted:
+			graph, err := restorationGraph(ctx, tx, repo, e.Path)
+			if err != nil {
+				return nil, 0, err
+			}
+			state, err := artifactStateInTx(ctx, tx, repo, e.Path)
+			if err != nil {
+				return nil, 0, err
+			}
+			if _, _, err := changeArtifactState(ctx, tx, i, repo, ArtifactStateRequest{Path: e.Path, Digest: local.Digest, Action: "restore", ExpectedRevision: state.Revision,
+				Reason: "Replication restored this path because its source presents it again."}, replicationLifecycleBudget, graph); err != nil {
+				return nil, 0, err
+			}
+			outcome = "restored"
+		case local.Exists:
+			outcome = "unchanged"
+		default:
+			if staged == nil || staged.Digest != e.Digest || staged.Size != e.Size {
+				return nil, 0, ErrConflict
+			}
+			if err := InsertArtifacts(ctx, tx, i, repo, []Artifact{{Path: e.Path, Digest: e.Digest, Size: e.Size, MediaType: e.MediaType, Metadata: e.Metadata}}); err != nil {
+				return nil, 0, err
+			}
+			if _, err := tx.Exec(ctx, `UPDATE cratectl.replication_state SET entries_copied=entries_copied+1,bytes_copied=bytes_copied+$2 WHERE repository=$1`, repo, e.Size); err != nil {
+				return nil, 0, err
+			}
+			outcome = "copied"
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO cratectl.replication_entries(tenant,repository,path,origin,generation) VALUES($1,$2,$3,$4,$5)
+ON CONFLICT(tenant,repository,path) DO UPDATE SET origin=excluded.origin,generation=excluded.generation`, i.Tenant, repo, e.Path, hops, pass.Generation); err != nil {
+			return nil, 0, err
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM cratectl.replication_conflicts WHERE repository=$1 AND path=$2`, repo, e.Path); err != nil {
+			return nil, 0, err
+		}
+		if outcome == "unchanged" || outcome == "retained" {
+			// Bookkeeping only: commit it, but record no journal event.
+			return nil, 0, errReplicationBookkeeping
+		}
+		return map[string]any{"repository": repo, "path": e.Path, "outcome": outcome}, 200, nil
+	})
+	if errors.Is(err, errReplicationUnchanged) {
+		return outcome, nil
+	}
+	if errors.Is(err, errReplicationBookkeeping) {
+		return outcome, s.Tx(ctx, i, true, func(tx pgx.Tx) error {
+			if err := leasedReplicationInTx(ctx, tx, i, pass); err != nil {
+				return err
+			}
+			_, err := tx.Exec(ctx, `INSERT INTO cratectl.replication_entries(tenant,repository,path,origin,generation) VALUES($1,$2,$3,$4,$5)
+ON CONFLICT(tenant,repository,path) DO UPDATE SET origin=excluded.origin,generation=excluded.generation`, i.Tenant, pass.Repository.Name, e.Path, hops, pass.Generation)
+			return err
+		})
+	}
+	return outcome, err
+}
+
+var errReplicationUnchanged = errors.New("replication entry needs no change")
+var errReplicationBookkeeping = errors.New("replication entry needs bookkeeping only")
+
+// AdvanceReplicationPass commits the cursor after a page, or ends the pass.
+func (s *Store) AdvanceReplicationPass(ctx context.Context, i Identity, pass *ReplicationPass, cursor string, complete bool) error {
+	if len(cursor) > 2048 {
+		return ErrConflict
+	}
+	return s.Tx(ctx, i, true, func(tx pgx.Tx) error {
+		if err := leasedReplicationInTx(ctx, tx, i, *pass); err != nil {
+			return err
+		}
+		if complete {
+			cursor = ""
+		}
+		_, err := tx.Exec(ctx, `UPDATE cratectl.replication_state SET cursor=$2,last_complete_at=CASE WHEN $3 THEN clock_timestamp() ELSE last_complete_at END,last_error='' WHERE repository=$1`,
+			pass.Repository.Name, cursor, complete)
+		if err == nil {
+			pass.Cursor = cursor
+		}
+		return err
+	})
+}
+
+// StaleReplicationPaths lists held paths the completed listing of this pass
+// did not include, so a mirror replica can withdraw them.
+func (s *Store) StaleReplicationPaths(ctx context.Context, i Identity, pass ReplicationPass, after string, limit int) ([]string, error) {
+	out := []string{}
+	err := s.Tx(ctx, i, true, func(tx pgx.Tx) error {
+		if err := leasedReplicationInTx(ctx, tx, i, pass); err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, `SELECT e.path FROM cratectl.replication_entries e WHERE e.repository=$1 AND e.generation<$2 AND e.path COLLATE "C" > $3 COLLATE "C"
+ AND NOT EXISTS(SELECT 1 FROM cratectl.artifact_lifecycle l WHERE l.repository=e.repository AND l.path=e.path AND l.deleted) ORDER BY e.path COLLATE "C" LIMIT $4`,
+			pass.Repository.Name, pass.Generation, after, limit)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var p string
+			if err := rows.Scan(&p); err != nil {
+				return err
+			}
+			out = append(out, p)
+		}
+		return rows.Err()
+	})
+	return out, err
+}
+
+// ReleaseReplicationPass ends the lease and records the run's failure, if any.
+func (s *Store) ReleaseReplicationPass(ctx context.Context, i Identity, pass ReplicationPass, failure string) error {
+	if len(failure) > 200 {
+		failure = failure[:200]
+	}
+	return s.Tx(ctx, i, true, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE cratectl.replication_state SET lease_token='',lease_until='epoch',last_error=CASE WHEN $3<>'' THEN $3 ELSE last_error END WHERE repository=$1 AND lease_token=$2`,
+			pass.Repository.Name, pass.Token, failure)
+		return err
+	})
+}
+
+// ReplicationState reads a replica's status and up to limit conflicts.
+func (s *Store) ReplicationState(ctx context.Context, i Identity, repo string, limit int) (ReplicationStatus, []ReplicationConflict, error) {
+	var st ReplicationStatus
+	conflicts := []ReplicationConflict{}
+	if limit < 0 || limit > 1000 {
+		return st, nil, ErrConflict
+	}
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		r, err := repositoryInTx(ctx, tx, i, repo, "read")
+		if err != nil {
+			return err
+		}
+		if r.Settings.Replication == nil {
+			return ErrNotFound
+		}
+		err = tx.QueryRow(ctx, `SELECT generation,cursor,pass_started_at,last_complete_at,last_attempt_at,last_error,entries_copied,bytes_copied,entries_withdrawn,
+ lease_token<>'' AND lease_until>clock_timestamp(),(SELECT count(*) FROM cratectl.replication_conflicts c WHERE c.repository=s.repository)
+FROM cratectl.replication_state s WHERE repository=$1`, repo).Scan(&st.Generation, &st.Cursor, &st.PassStartedAt, &st.LastCompleteAt, &st.LastAttemptAt, &st.LastError,
+			&st.EntriesCopied, &st.BytesCopied, &st.EntriesWithdrawn, &st.Running, &st.Conflicts)
+		if errors.Is(err, pgx.ErrNoRows) {
+			err = nil
+		}
+		if err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, `SELECT path,local_digest,source_digest,generation,observed_at FROM cratectl.replication_conflicts WHERE repository=$1 ORDER BY path COLLATE "C" LIMIT $2`, repo, limit)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var c ReplicationConflict
+			if err := rows.Scan(&c.Path, &c.LocalDigest, &c.SourceDigest, &c.Generation, &c.ObservedAt); err != nil {
+				return err
+			}
+			conflicts = append(conflicts, c)
+		}
+		return rows.Err()
+	})
+	return st, conflicts, err
+}

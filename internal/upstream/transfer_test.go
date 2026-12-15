@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 )
@@ -124,5 +125,43 @@ func TestPostJSONAndTransferActions(t *testing.T) {
 	response.Body.Close()
 	if seen[3] != "GET /lfs/object?X-Signature=1 auth= x= ct=" {
 		t.Fatal("signed action", seen)
+	}
+}
+
+// A replication query carries only bounded after, limit and path values and
+// follows no redirect.
+func TestGetQueryBoundsReplicationRequests(t *testing.T) {
+	var seen []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen = append(seen, r.URL.RequestURI()+" "+r.Header.Get("Authorization"))
+		if r.URL.Path == "/feed/moved" {
+			http.Redirect(w, r, "/feed/entries", http.StatusFound)
+		}
+	}))
+	defer server.Close()
+	e, err := New(Config{URL: server.URL + "/feed/", Networks: []string{"127.0.0.1/32"}}, "feed-secret", "127.0.0.1/32")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer e.Close()
+	ctx := context.Background()
+	response, err := e.GetQuery(ctx, "entries", url.Values{"after": {"a/b c"}, "limit": {"2"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if seen[0] != "/feed/entries?after=a%2Fb+c&limit=2 Bearer feed-secret" {
+		t.Fatal("query request", seen)
+	}
+	if _, err := e.GetQuery(ctx, "moved", nil); err == nil {
+		t.Fatal("followed a redirect")
+	}
+	for _, q := range []url.Values{{"cursor": {"x"}}, {"after": {"a", "b"}}, {"path": {"a\nb"}}, {"path": {strings.Repeat("a", 2049)}}} {
+		if _, err := e.GetQuery(ctx, "entries", q); err != ErrPath {
+			t.Fatal("accepted query", q, err)
+		}
+	}
+	if _, err := e.GetQuery(ctx, "../entries", nil); err != ErrPath || len(seen) != 2 {
+		t.Fatal("accepted path", err, seen)
 	}
 }

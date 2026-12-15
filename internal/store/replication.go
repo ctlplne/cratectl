@@ -73,6 +73,8 @@ func (r ReplicationSettings) validate(format string) error {
 // ReplicationHop names one feed an entry was replicated through.
 type ReplicationHop struct {
 	Feed string `json:"feed"`
+	// Source is the opaque identity of the repository behind the feed.
+	Source string `json:"source"`
 }
 
 // ReplicationEntry is one path of a source repository as a replica sees it.

@@ -7,6 +7,7 @@ import (
 	"mime"
 	"net/http"
 	"net/textproto"
+	"net/url"
 	"strings"
 	"unicode"
 )
@@ -100,4 +101,29 @@ func validHeaderName(name string) bool {
 		}
 	}
 	return true
+}
+
+// replicationQueryKeys are the only query parameters a replication request
+// carries.
+var replicationQueryKeys = map[string]bool{"after": true, "limit": true, "path": true}
+
+// GetQuery reads p under the base with a small query this package bounds:
+// each key one of after, limit or path, with one value of at most 2 KiB and
+// no control characters. Redirects are refused.
+func (e *Endpoint) GetQuery(ctx context.Context, p string, query url.Values) (*http.Response, error) {
+	if !SafePath(p) || len(query) > len(replicationQueryKeys) {
+		return nil, ErrPath
+	}
+	for key, values := range query {
+		if !replicationQueryKeys[key] || len(values) != 1 || len(values[0]) > 2048 || strings.IndexFunc(values[0], unicode.IsControl) >= 0 {
+			return nil, ErrPath
+		}
+	}
+	u := *e.base
+	u.Path += p
+	u.RawQuery = query.Encode()
+	client := *e.client
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return ErrRedirect }
+	response, err := e.getUsing(ctx, &u, nil, &client)
+	return response, sanitizeRegistryError(ctx, err)
 }

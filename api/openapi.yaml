@@ -1038,6 +1038,26 @@ paths:
         '403': {description: Current repository grant or content policy denied.}
         '404': {description: Entry absent or deleted.}
         '409': {description: The repository is not a hosted generic or Maven repository.}
+  /api/v1/repositories/{repository}/replication/run:
+    parameters:
+      - {$ref: '#/components/parameters/Repository'}
+    post:
+      operationId: runReplication
+      description: "Runs one bounded pull pass of a replica (ADR 0109): at most 20 feed pages or 1 GiB, resuming from the committed cursor. Administrators only."
+      responses:
+        '200': {description: "Generation, completion, cursor, outcome counts, bytes copied and any failure code."}
+        '403': {description: An administrator credential is required.}
+        '404': {description: Repository absent from caller tenant.}
+        '409': {description: "The repository is not a replica, or another run holds it (replication_running)."}
+  /api/v1/repositories/{repository}/replication/status:
+    parameters:
+      - {$ref: '#/components/parameters/Repository'}
+    get:
+      operationId: readReplicationStatus
+      responses:
+        '200': {description: "Generation, cursor, last complete pass, last error, totals and up to 100 conflicts."}
+        '403': {description: Current repository grant denied.}
+        '404': {description: "Repository absent, or not a replica."}
   /api/v1/repositories/{repository}/policy:
     parameters:
       - {$ref: '#/components/parameters/Repository'}

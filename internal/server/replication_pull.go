@@ -1,0 +1,358 @@
+// SPDX-License-Identifier: BUSL-1.1
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"ctlplne.dev/cratectl/internal/blob"
+	crypt "ctlplne.dev/cratectl/internal/crypto"
+	"ctlplne.dev/cratectl/internal/store"
+	"ctlplne.dev/cratectl/internal/upstream"
+)
+
+// Bounds of one replication run (ADR 0109). A run that reaches them returns
+// its progress; the next run resumes from the committed cursor.
+const (
+	replicationRunPages     = 20
+	replicationRunBytes     = 1 << 30
+	replicationPageBytes    = 8 << 20
+	replicationEntryBytes   = 4 << 30
+	replicationLease        = 2 * time.Minute
+	replicationStaleBatch   = 200
+	replicationConflictList = 100
+)
+
+var replicationDigest = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
+// replicationManagement serves a replica's run and status endpoints.
+func (s *Server) replicationManagement(w http.ResponseWriter, r *http.Request, i store.Identity, p string) bool {
+	rest, ok := strings.CutPrefix(p, "repositories/")
+	if !ok {
+		return false
+	}
+	repo, action, ok := strings.Cut(rest, "/replication/")
+	if !ok || action != "run" && action != "status" {
+		return false
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	switch {
+	case action == "status" && r.Method == http.MethodGet:
+		status, conflicts, err := s.DB.ReplicationState(r.Context(), i, repo, replicationConflictList)
+		if err != nil {
+			respondErr(w, err)
+			return true
+		}
+		writeJSON(w, 200, map[string]any{"status": status, "conflicts": conflicts})
+	case action == "run" && r.Method == http.MethodPost:
+		s.replicationRun(w, r, i, repo)
+	default:
+		fail(w, 405, "method_not_allowed", "Read replication status with GET and run a pass with POST.")
+	}
+	return true
+}
+
+// replicationRunResult reports one bounded run.
+type replicationRunResult struct {
+	Generation int64          `json:"generation"`
+	Complete   bool           `json:"complete"`
+	Cursor     string         `json:"cursor"`
+	Outcomes   map[string]int `json:"outcomes"`
+	Bytes      int64          `json:"bytes"`
+	Failure    string         `json:"failure,omitempty"`
+}
+
+func (s *Server) replicationRun(w http.ResponseWriter, r *http.Request, i store.Identity, repo string) {
+	if i.Role != "admin" {
+		respondErr(w, store.ErrDenied)
+		return
+	}
+	token, err := crypt.Token()
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	ctx := r.Context()
+	pass, err := s.DB.AcquireReplicationPass(ctx, i, repo, token, replicationLease)
+	if errors.Is(err, store.ErrBusy) {
+		w.Header().Set("Retry-After", "5")
+		fail(w, 409, "replication_running", "Another replication run holds this replica; retry after it ends.")
+		return
+	}
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	result := s.replicatePass(ctx, i, &pass)
+	release, stop := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+	defer stop()
+	if err := s.DB.ReleaseReplicationPass(release, i, pass, result.Failure); err != nil {
+		respondErr(w, err)
+		return
+	}
+	writeJSON(w, 200, result)
+}
+
+// replicatePass reconciles pages of the source feed until the pass completes
+// or the run's bounds are reached. Each page commits its entries, then its
+// cursor, so an interrupted run resumes without losing or repeating work.
+func (s *Server) replicatePass(ctx context.Context, i store.Identity, pass *store.ReplicationPass) replicationRunResult {
+	result := replicationRunResult{Generation: pass.Generation, Outcomes: map[string]int{}}
+	settings := *pass.Repository.Settings.Replication
+	own := s.replicationIdentity(i.Tenant, pass.Repository.Name)
+	credential, err := s.credential(i.Tenant, settings.Source)
+	if err != nil {
+		result.Failure = "upstream_credential_authority"
+		return result
+	}
+	endpoint, err := upstream.New(settings.Source, credential, s.PrivateUpstreamNetworks...)
+	if err != nil {
+		result.Failure = "upstream_authority_failure"
+		return result
+	}
+	defer endpoint.Close()
+	limiter := replicationLimiter{rate: settings.BytesPerSecond, start: time.Now()}
+	runPages, pageSize := replicationRunPages, replicationDefaultPage
+	if s.ReplicationRunPages > 0 {
+		runPages = s.ReplicationRunPages
+	}
+	if s.ReplicationPageSize > 0 {
+		pageSize = s.ReplicationPageSize
+	}
+	for pages := 0; pages < runPages && result.Bytes < replicationRunBytes; pages++ {
+		page, failure := replicationPage(ctx, endpoint, pass.Cursor, pageSize)
+		if failure == "" && page.Source == own {
+			failure = "replication_loop"
+		}
+		if failure != "" {
+			result.Failure = failure
+			return result
+		}
+		for _, e := range page.Entries {
+			hop := store.ReplicationHop{Feed: settings.Source.URL, Source: page.Source}
+			if failure := s.replicateEntry(ctx, i, pass, endpoint, &limiter, hop, own, e, &result); failure != "" {
+				result.Failure = failure
+				return result
+			}
+		}
+		next := pass.Cursor
+		if len(page.Entries) > 0 {
+			next = page.Entries[len(page.Entries)-1].Path
+		}
+		if !page.More {
+			if settings.Deletion == "mirror" {
+				if failure := s.withdrawStale(ctx, i, pass, &result); failure != "" {
+					result.Failure = failure
+					return result
+				}
+			}
+			if err := s.DB.AdvanceReplicationPass(ctx, i, pass, next, true); err != nil {
+				result.Failure = replicationStoreFailure(err)
+				return result
+			}
+			result.Complete, result.Cursor = true, ""
+			return result
+		}
+		if err := s.DB.AdvanceReplicationPass(ctx, i, pass, next, false); err != nil {
+			result.Failure = replicationStoreFailure(err)
+			return result
+		}
+		result.Cursor = next
+	}
+	return result
+}
+
+type replicationFeedPage struct {
+	Entries []store.ReplicationEntry `json:"entries"`
+	More    bool                     `json:"more"`
+	Source  string                   `json:"source"`
+}
+
+// replicationPage reads and checks one page of the source feed: entries in
+// strictly increasing path order after the cursor, each well formed.
+func replicationPage(ctx context.Context, endpoint *upstream.Endpoint, after string, size int) (replicationFeedPage, string) {
+	query := url.Values{"limit": {strconv.Itoa(size)}}
+	if after != "" {
+		query.Set("after", after)
+	}
+	response, err := endpoint.GetQuery(ctx, "entries", query)
+	if err != nil {
+		return replicationFeedPage{}, cargoTransportFailure(err)
+	}
+	defer response.Body.Close()
+	switch {
+	case response.StatusCode >= 500:
+		return replicationFeedPage{}, "transient_upstream_failure"
+	case response.StatusCode != http.StatusOK:
+		return replicationFeedPage{}, "upstream_rejected_request"
+	}
+	body, err := io.ReadAll(io.LimitReader(response.Body, replicationPageBytes+1))
+	if err != nil || len(body) > replicationPageBytes {
+		return replicationFeedPage{}, "upstream_metadata_budget"
+	}
+	var page replicationFeedPage
+	if json.Unmarshal(body, &page) != nil || !replicationDigest.MatchString(page.Source) || len(page.Entries) > size || page.More && len(page.Entries) == 0 {
+		return replicationFeedPage{}, "upstream_metadata_invalid"
+	}
+	previous := after
+	for _, e := range page.Entries {
+		valid := ValidPath(e.Path) && e.Path > previous && len(e.Origin) < store.ReplicationOriginHops
+		switch e.State {
+		case "present":
+			valid = valid && replicationDigest.MatchString(e.Digest) && e.Size >= 0 && e.Size <= replicationEntryBytes && e.MediaType != "" &&
+				len(e.MediaType) <= 256 && json.Valid(e.Metadata)
+		case "withdrawn":
+			valid = valid && (e.Reason == "policy" || e.Reason == "deleted")
+		default:
+			valid = false
+		}
+		if !valid {
+			return replicationFeedPage{}, "upstream_metadata_invalid"
+		}
+		previous = e.Path
+	}
+	return page, ""
+}
+
+func (s *Server) replicateEntry(ctx context.Context, i store.Identity, pass *store.ReplicationPass, endpoint *upstream.Endpoint, limiter *replicationLimiter,
+	via store.ReplicationHop, own string, e store.ReplicationEntry, result *replicationRunResult) string {
+	for _, hop := range e.Origin {
+		if hop.Source == own {
+			return "replication_loop"
+		}
+	}
+	origin := append(append([]store.ReplicationHop(nil), e.Origin...), via)
+	var staged *blob.Object
+	if e.State == "present" {
+		local, err := s.DB.ReplicationHolds(ctx, i, *pass, e.Path)
+		if err != nil {
+			return replicationStoreFailure(err)
+		}
+		if !local.Exists {
+			object, failure := s.replicationFetch(ctx, i, endpoint, limiter, e)
+			if failure != "" {
+				return failure
+			}
+			staged = &object
+			result.Bytes += object.Size
+		}
+	}
+	outcome, err := s.DB.ApplyReplicationEntry(ctx, i, *pass, e, origin, staged)
+	if err != nil {
+		return replicationStoreFailure(err)
+	}
+	result.Outcomes[outcome]++
+	return ""
+}
+
+// replicationFetch stages one entry's bytes under its digest and size, so
+// bytes that do not verify never commit.
+func (s *Server) replicationFetch(ctx context.Context, i store.Identity, endpoint *upstream.Endpoint, limiter *replicationLimiter, e store.ReplicationEntry) (blob.Object, string) {
+	response, err := endpoint.GetQuery(ctx, "content", url.Values{"path": {e.Path}})
+	if err != nil {
+		return blob.Object{}, cargoTransportFailure(err)
+	}
+	defer response.Body.Close()
+	switch {
+	case response.StatusCode >= 500:
+		return blob.Object{}, "transient_upstream_failure"
+	case response.StatusCode != http.StatusOK:
+		return blob.Object{}, "upstream_rejected_request"
+	case !cargoIdentityEncoding(response):
+		return blob.Object{}, "unexpected_upstream_encoding"
+	case response.ContentLength >= 0 && response.ContentLength != e.Size:
+		return blob.Object{}, "upstream_integrity_failure"
+	}
+	object, err := s.Blobs.Put(ctx, i.Tenant, limiter.reader(ctx, io.LimitReader(response.Body, e.Size+1)), e.Digest, e.Size)
+	switch {
+	case errors.Is(err, blob.ErrDigest), errors.Is(err, blob.ErrIntegrity), errors.Is(err, blob.ErrLength):
+		return blob.Object{}, "upstream_integrity_failure"
+	case errors.Is(err, blob.ErrLimit):
+		return blob.Object{}, "upstream_object_budget"
+	case err != nil:
+		return blob.Object{}, "upstream_transfer_failure"
+	}
+	return object, ""
+}
+
+// withdrawStale withdraws, after a complete listing, every replicated path
+// the source no longer lists.
+func (s *Server) withdrawStale(ctx context.Context, i store.Identity, pass *store.ReplicationPass, result *replicationRunResult) string {
+	after := ""
+	for {
+		paths, err := s.DB.StaleReplicationPaths(ctx, i, *pass, after, replicationStaleBatch)
+		if err != nil {
+			return replicationStoreFailure(err)
+		}
+		for _, p := range paths {
+			outcome, err := s.DB.ApplyReplicationEntry(ctx, i, *pass, store.ReplicationEntry{Path: p, State: "withdrawn", Reason: "deleted"},
+				[]store.ReplicationHop{{Feed: pass.Repository.Settings.Replication.Source.URL, Source: strings.Repeat("0", 64)}}, nil)
+			if err != nil {
+				return replicationStoreFailure(err)
+			}
+			result.Outcomes[outcome]++
+		}
+		if len(paths) < replicationStaleBatch {
+			return ""
+		}
+		after = paths[len(paths)-1]
+	}
+}
+
+func replicationStoreFailure(err error) string {
+	switch {
+	case errors.Is(err, store.ErrLeaseLost):
+		return "replication_lease_lost"
+	case errors.Is(err, store.ErrHeld):
+		return "replication_hold"
+	default:
+		return "replication_store_failure"
+	}
+}
+
+// replicationLimiter paces reads to a configured byte rate.
+type replicationLimiter struct {
+	rate  int64
+	start time.Time
+	read  int64
+}
+
+func (l *replicationLimiter) reader(ctx context.Context, r io.Reader) io.Reader {
+	if l.rate <= 0 {
+		return r
+	}
+	return limitedReader{ctx: ctx, r: r, l: l}
+}
+
+type limitedReader struct {
+	ctx context.Context
+	r   io.Reader
+	l   *replicationLimiter
+}
+
+func (lr limitedReader) Read(p []byte) (int, error) {
+	if int64(len(p)) > lr.l.rate {
+		p = p[:lr.l.rate]
+	}
+	n, err := lr.r.Read(p)
+	lr.l.read += int64(n)
+	due := lr.l.start.Add(time.Duration(float64(lr.l.read) / float64(lr.l.rate) * float64(time.Second)))
+	if wait := time.Until(due); wait > 0 {
+		timer := time.NewTimer(wait)
+		select {
+		case <-lr.ctx.Done():
+			timer.Stop()
+			return n, lr.ctx.Err()
+		case <-timer.C:
+		}
+	}
+	return n, err
+}
