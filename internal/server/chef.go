@@ -15,10 +15,11 @@ import (
 
 // chef serves a hosted Supermarket subset for Berkshelf (ADR 0118).
 func (s *Server) chef(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, p string) {
-	if repo.Mode != "hosted" {
+	if repo.Mode != "hosted" && repo.Mode != "group" {
 		respondErr(w, store.ErrNotFound)
 		return
 	}
+	group := repo.Mode == "group"
 	if c, ok := chefcb.ParseArchivePath(p); ok {
 		if r.Method != http.MethodPut {
 			w.Header().Set("Allow", "PUT")
@@ -34,7 +35,13 @@ func (s *Server) chef(w http.ResponseWriter, r *http.Request, i store.Identity, 
 		return
 	}
 	if p == "universe" {
-		cookbooks, err := s.DB.ChefUniverse(r.Context(), i, repo.Name, s.NativeVersionLimit)
+		var cookbooks []store.Artifact
+		var err error
+		if group {
+			cookbooks, err = s.DB.ChefGroupUniverse(r.Context(), i, repo.Name, repo.SourceRevision, s.NativeVersionLimit)
+		} else {
+			cookbooks, err = s.DB.ChefUniverse(r.Context(), i, repo.Name, s.NativeVersionLimit)
+		}
 		if err != nil {
 			respondErr(w, err)
 			return
@@ -70,12 +77,24 @@ func (s *Server) chef(w http.ResponseWriter, r *http.Request, i store.Identity, 
 		respondErr(w, store.ErrNotFound)
 		return
 	}
-	archive, err := s.DB.ChefCookbookVersion(r.Context(), i, repo.Name, c)
+	var archive store.Artifact
+	var owner store.Repository
+	var err error
+	if group {
+		archive, owner, err = s.DB.ChefGroupCookbookVersion(r.Context(), i, repo.Name, c, repo.SourceRevision)
+	} else {
+		archive, err = s.DB.ChefCookbookVersion(r.Context(), i, repo.Name, c)
+	}
 	if err != nil {
 		respondErr(w, err)
 		return
 	}
 	if len(parts) == 7 {
+		if group {
+			s.serveResolvedArtifact(w, r, i, resolvedArtifact{artifact: archive, source: owner,
+				groups: []string{repo.Name}, groupRevisions: map[string]int64{repo.Name: repo.SourceRevision}})
+			return
+		}
 		s.serveArtifact(w, r, i, repo.Name, archive.Path)
 		return
 	}

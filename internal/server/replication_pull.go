@@ -17,6 +17,7 @@ import (
 
 	"ctlplne.dev/cratectl/internal/bazelreg"
 	"ctlplne.dev/cratectl/internal/blob"
+	"ctlplne.dev/cratectl/internal/chefcb"
 	"ctlplne.dev/cratectl/internal/composer"
 	"ctlplne.dev/cratectl/internal/cran"
 	crypt "ctlplne.dev/cratectl/internal/crypto"
@@ -448,6 +449,9 @@ func (s *Server) replicationDerive(ctx context.Context, i store.Identity, repo s
 	if repo.Format == store.PuppetFormat {
 		return s.replicationDerivePuppet(ctx, i, e, object)
 	}
+	if repo.Format == store.ChefFormat {
+		return s.replicationDeriveChef(ctx, i, e, object)
+	}
 	image, manifest := store.OCIManifestImage(e.Path)
 	if repo.Format != "oci" || !manifest {
 		return ""
@@ -502,6 +506,32 @@ func (s *Server) replicationDeriveComposer(ctx context.Context, i store.Identity
 		return "upstream_metadata_invalid"
 	}
 	e.MediaType = store.ComposerMedia
+	return ""
+}
+
+// replicationDeriveChef inspects a verified cookbook archive as a hosted
+// upload would and records its own metadata.json.
+func (s *Server) replicationDeriveChef(ctx context.Context, i store.Identity, e *store.ReplicationEntry, object blob.Object) string {
+	c, ok := chefcb.ParseArchivePath(e.Path)
+	if !ok {
+		return "upstream_metadata_invalid"
+	}
+	if object.Size > chefcb.MaxArchiveBytes {
+		return "upstream_archive_budget"
+	}
+	file, err := s.Blobs.OpenVerified(ctx, i.Tenant, object.Digest, object.Size)
+	if err != nil {
+		return "upstream_integrity_failure"
+	}
+	document, err := chefcb.Inspect(ctx, file, c)
+	file.Close()
+	if err != nil {
+		return "upstream_archive_invalid"
+	}
+	if e.Metadata, err = json.Marshal(store.ChefCookbook{Metadata: document, Validated: true}); err != nil {
+		return "upstream_metadata_invalid"
+	}
+	e.MediaType = store.ChefArchiveMedia
 	return ""
 }
 

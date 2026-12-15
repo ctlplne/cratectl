@@ -26,3 +26,10 @@ cookbook "app", "1.2.0"
 
 Berkshelf prints source URLs, including that token, in its output; treat its
 logs as secret. Denied, unreviewed or deleted versions are not offered.
+
+## Groups and replicas
+
+A `group` serves several hosted repositories under one Berksfile source
+(ADR 0119); each cookbook comes whole from the member that owns it. Hosted
+Chef repositories can be replicated (ADR 0109); replicas re-inspect every
+cookbook. Search through `GET /api/v1/repositories/{repo}/artifacts?q=`.

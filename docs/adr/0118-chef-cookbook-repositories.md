@@ -37,5 +37,5 @@ URL, whose credentials Chef's HTTP client sends as Basic authentication.
 - Berkshelf authenticates only through credentials in the source URL, which
   it prints in its output; keep tokens in the environment and treat
   Berkshelf logs as secret.
-- Knife's signed `supermarket share` API, proxies, groups and replication
-  are not implemented yet.
+- Replicas (ADR 0109) re-inspect each cookbook; groups follow ADR 0119.
+- Knife's signed `supermarket share` API and proxies are not implemented yet.

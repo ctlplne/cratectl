@@ -127,3 +127,114 @@ func (s *Store) ChefCookbookVersion(ctx context.Context, i Identity, repo string
 	}
 	return a, err
 }
+
+// chefGroupOwner returns the member that owns a cookbook in a group: its
+// explicit namespace owner, or else the first member holding any version of
+// it, whatever that version's state (ADR 0119).
+func chefGroupOwner(ctx context.Context, tx pgx.Tx, i Identity, group Repository, name string) (string, error) {
+	prefix := "cookbooks/" + name + "/"
+	for _, member := range MembersForPath(group, prefix) {
+		var holds bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM cratectl.artifacts WHERE tenant=$1 AND repository=$2 AND starts_with(path,$3) AND media_type=$4)`,
+			i.Tenant, member, prefix, ChefArchiveMedia).Scan(&holds); err != nil {
+			return "", err
+		}
+		if holds {
+			return member, nil
+		}
+	}
+	return "", ErrNotFound
+}
+
+// ChefGroupUniverse lists, for every cookbook any member holds, its owner's
+// consumable versions under the group's and the owner's review.
+func (s *Store) ChefGroupUniverse(ctx context.Context, i Identity, group string, groupRevision int64, limit int) ([]Artifact, error) {
+	var out []Artifact
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		g, sources, err := hostedGroupInTx(ctx, tx, i, group, ChefFormat, groupRevision)
+		if err != nil {
+			return err
+		}
+		owners := map[string]string{}
+		for _, member := range g.Settings.Members {
+			rows, err := tx.Query(ctx, `SELECT DISTINCT split_part(a.path,'/',2) FROM cratectl.artifacts a WHERE a.repository=$1 AND starts_with(a.path,'cookbooks/') AND a.media_type=$2 LIMIT $3`,
+				member, ChefArchiveMedia, limit+1)
+			if err != nil {
+				return err
+			}
+			for rows.Next() {
+				var name string
+				if err := rows.Scan(&name); err != nil {
+					rows.Close()
+					return err
+				}
+				if _, seen := owners[name]; !seen {
+					owners[name] = ""
+				}
+			}
+			rows.Close()
+			if err := rows.Err(); err != nil {
+				return err
+			}
+		}
+		for name := range owners {
+			owner, err := chefGroupOwner(ctx, tx, i, g, name)
+			if err != nil {
+				return err
+			}
+			rows, err := tx.Query(ctx, `SELECT a.path,a.digest,a.size,a.media_type,CASE WHEN octet_length(a.metadata::text)<=$5 THEN a.metadata ELSE NULL END FROM cratectl.artifacts a `+decisionJoin+nativeLifecycleJoin+`
+ WHERE a.repository=$1 AND starts_with(a.path,$2) AND a.media_type=$3 AND NOT COALESCE(nl.deleted,false) AND COALESCE(d.decision,a.decision)<>'denied'
+ AND (NOT $4::boolean OR COALESCE(d.decision,a.decision)='allowed') ORDER BY a.path LIMIT $6`, owner, "cookbooks/"+name+"/", ChefArchiveMedia,
+				g.RequireReview || sources[owner].RequireReview, 2*chefcb.MaxMetadataBytes, limit+1)
+			if err != nil {
+				return err
+			}
+			for rows.Next() {
+				var a Artifact
+				if err := rows.Scan(&a.Path, &a.Digest, &a.Size, &a.MediaType, &a.Metadata); err != nil {
+					rows.Close()
+					return err
+				}
+				if len(out) >= limit {
+					rows.Close()
+					return ErrMetadataLimit
+				}
+				out = append(out, a)
+			}
+			rows.Close()
+			if err := rows.Err(); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	return out, err
+}
+
+// ChefGroupCookbookVersion reads one version from the cookbook's owner.
+func (s *Store) ChefGroupCookbookVersion(ctx context.Context, i Identity, group string, c chefcb.Coordinate, groupRevision int64) (Artifact, Repository, error) {
+	var a Artifact
+	var owner Repository
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		g, sources, err := hostedGroupInTx(ctx, tx, i, group, ChefFormat, groupRevision)
+		if err != nil {
+			return err
+		}
+		name, err := chefGroupOwner(ctx, tx, i, g, c.Name)
+		if err != nil {
+			return err
+		}
+		owner = sources[name]
+		budget := repositoryReadBudget(owner)
+		budget.sqlMetadataBytes = 2 * chefcb.MaxMetadataBytes
+		if a, err = readArtifact(ctx, tx, name, c.ArchivePath(), g.RequireReview || owner.RequireReview, budget); err != nil {
+			return err
+		}
+		_, _, err = ValidateChefArtifact(a)
+		return err
+	})
+	if errors.Is(err, ErrConflict) {
+		err = ErrNotFound
+	}
+	return a, owner, err
+}
