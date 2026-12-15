@@ -23,6 +23,7 @@ import (
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/gomodule"
 	"ctlplne.dev/cratectl/internal/nuget"
+	"ctlplne.dev/cratectl/internal/podspec"
 	"ctlplne.dev/cratectl/internal/puppetmod"
 	"ctlplne.dev/cratectl/internal/store"
 	"ctlplne.dev/cratectl/internal/upstream"
@@ -452,6 +453,9 @@ func (s *Server) replicationDerive(ctx context.Context, i store.Identity, repo s
 	if repo.Format == store.ChefFormat {
 		return s.replicationDeriveChef(ctx, i, e, object)
 	}
+	if repo.Format == store.CocoaPodsFormat {
+		return s.replicationDeriveCocoaPods(ctx, i, e, object)
+	}
 	image, manifest := store.OCIManifestImage(e.Path)
 	if repo.Format != "oci" || !manifest {
 		return ""
@@ -532,6 +536,47 @@ func (s *Server) replicationDeriveChef(ctx context.Context, i store.Identity, e 
 		return "upstream_metadata_invalid"
 	}
 	e.MediaType = store.ChefArchiveMedia
+	return ""
+}
+
+// replicationDeriveCocoaPods checks a verified pod archive or JSON podspec
+// as a hosted upload would and records its own metadata.
+func (s *Server) replicationDeriveCocoaPods(ctx context.Context, i store.Identity, e *store.ReplicationEntry, object blob.Object) string {
+	c, kind, ok := podspec.ParsePath(e.Path)
+	if !ok {
+		return "upstream_metadata_invalid"
+	}
+	limit, media := int64(podspec.MaxArchiveBytes), store.PodArchiveMedia
+	if kind == "spec" {
+		limit, media = podspec.MaxSpecBytes, store.PodSpecMedia
+	}
+	if object.Size > limit {
+		return "upstream_archive_budget"
+	}
+	file, err := s.Blobs.OpenVerified(ctx, i.Tenant, object.Digest, object.Size)
+	if err != nil {
+		return "upstream_integrity_failure"
+	}
+	defer file.Close()
+	metadata := store.PodArtifact{Validated: true}
+	if kind == "archive" {
+		if podspec.InspectArchive(ctx, file) != nil {
+			return "upstream_archive_invalid"
+		}
+	} else {
+		raw, err := io.ReadAll(io.LimitReader(file, podspec.MaxSpecBytes+1))
+		if err != nil {
+			return "upstream_integrity_failure"
+		}
+		if _, err := podspec.CheckSpec(raw, c); err != nil {
+			return "upstream_metadata_invalid"
+		}
+		metadata.Spec = raw
+	}
+	if e.Metadata, err = json.Marshal(metadata); err != nil {
+		return "upstream_metadata_invalid"
+	}
+	e.MediaType = media
 	return ""
 }
 
