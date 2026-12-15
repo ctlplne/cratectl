@@ -27,15 +27,19 @@ func (s *Server) tenantSearch(w http.ResponseWriter, r *http.Request, i store.Id
 	if err == nil && query.Get("limit") != "" {
 		limit, err = strconv.Atoi(query.Get("limit"))
 	}
-	if err != nil || query.Get("q") == "" || len(query["q"]) != 1 || limit < 1 || limit > store.MaxSearchLimit {
-		fail(w, 400, "invalid_search", "Send one non-empty q of at most 256 UTF-8 bytes and a limit of 1–500.")
+	propertyKey, propertyValue := "", ""
+	if err == nil && query.Get("property") != "" {
+		propertyKey, propertyValue, err = store.ParseSelector(query.Get("property"))
+	}
+	if err != nil || query.Get("q") == "" && propertyKey == "" || len(query["q"]) > 1 || len(query["property"]) > 1 || limit < 1 || limit > store.MaxSearchLimit {
+		fail(w, 400, "invalid_search", "Send a q of at most 256 UTF-8 bytes, a property=KEY=VALUE selector, or both, and a limit of 1–500.")
 		return true
 	}
 	if s.PaginationKey == nil {
 		fail(w, 503, "pagination_key_unavailable", "Configure a private pagination key and retry.")
 		return true
 	}
-	scopeBytes, _ := json.Marshal([]string{"search-v1", i.Tenant, i.Actor, i.Role, i.CredentialHash, query.Get("q")})
+	scopeBytes, _ := json.Marshal([]string{"search-v1", i.Tenant, i.Actor, i.Role, i.CredentialHash, query.Get("q"), query.Get("property")})
 	scope := string(scopeBytes)
 	after := ""
 	if cursor := query.Get("cursor"); cursor != "" {
@@ -46,7 +50,7 @@ func (s *Server) tenantSearch(w http.ResponseWriter, r *http.Request, i store.Id
 		}
 		after = key
 	}
-	items, next, err := s.DB.SearchArtifacts(r.Context(), i, query.Get("q"), after, limit)
+	items, next, err := s.DB.SearchArtifacts(r.Context(), i, query.Get("q"), propertyKey, propertyValue, after, limit)
 	if err != nil {
 		respondErr(w, err)
 		return true

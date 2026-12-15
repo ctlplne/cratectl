@@ -54,6 +54,22 @@ CREATE TABLE cratectl.replication_conflicts (
  PRIMARY KEY (tenant, repository, path),
  FOREIGN KEY (tenant, repository) REFERENCES cratectl.repositories(tenant, name)
 );
+CREATE TABLE cratectl.repository_labels (
+ tenant text NOT NULL, repository text NOT NULL,
+ key text NOT NULL CHECK (key ~ '^[a-z][a-z0-9._-]{0,63}$'),
+ value text NOT NULL CHECK (octet_length(value)<=256),
+ PRIMARY KEY (tenant, repository, key),
+ FOREIGN KEY (tenant, repository) REFERENCES cratectl.repositories(tenant, name)
+);
+CREATE INDEX repository_labels_value ON cratectl.repository_labels(tenant, key, value);
+CREATE TABLE cratectl.artifact_properties (
+ tenant text NOT NULL, repository text NOT NULL, path text NOT NULL,
+ key text NOT NULL CHECK (key ~ '^[a-z][a-z0-9._-]{0,63}$'),
+ value text NOT NULL CHECK (octet_length(value)<=1024),
+ PRIMARY KEY (tenant, repository, path, key),
+ FOREIGN KEY (tenant, repository, path) REFERENCES cratectl.artifacts(tenant, repository, path)
+);
+CREATE INDEX artifact_properties_value ON cratectl.artifact_properties(tenant, key, value);
 `
 
 var replicationTables = schemaTablesV22[len(schemaTablesV20):]
@@ -64,8 +80,9 @@ func replicationGrants() string {
 		q := pgx.Identifier{"cratectl", table}.Sanitize()
 		b.WriteString(`ALTER TABLE ` + q + ` ENABLE ROW LEVEL SECURITY; ALTER TABLE ` + q + ` FORCE ROW LEVEL SECURITY; CREATE POLICY tenant_scope ON ` + q + ` USING (tenant=current_setting('cratectl.tenant',true)) WITH CHECK (tenant=current_setting('cratectl.tenant',true)); GRANT SELECT,INSERT,UPDATE ON ` + q + ` TO cratectl_app;`)
 	}
-	// A resolved conflict is removed; no other replication row is deleted.
-	b.WriteString(`GRANT DELETE ON cratectl.replication_conflicts TO cratectl_app;`)
+	// A resolved conflict is removed, and label and property sets are
+	// replaced whole; no other replication row is deleted.
+	b.WriteString(`GRANT DELETE ON cratectl.replication_conflicts,cratectl.repository_labels,cratectl.artifact_properties TO cratectl_app;`)
 	return b.String()
 }
 

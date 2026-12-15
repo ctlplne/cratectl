@@ -1,0 +1,28 @@
+# Repository labels and artifact properties
+
+Labels organize repositories and properties annotate artifacts. Neither
+grants access; every read still applies the repository's grants, decisions,
+review and lifecycle.
+
+Administrators replace a repository's labels:
+
+```sh
+curl --header @/private/admin.header --request PUT \
+  --data '{"labels": {"team": "web", "tier": "prod"}}' \
+  https://cratectl.example.test/api/v1/repositories/web/labels
+```
+
+List repositories by label with `GET /api/v1/repositories?label=team=web`.
+
+Writers replace an artifact's properties, for example its build:
+
+```sh
+curl --header @/private/writer.header --request PUT \
+  --data '{"path": "app/1.0/app.tar", "properties": {"build.number": "42"}}' \
+  https://cratectl.example.test/api/v1/repositories/web/properties
+```
+
+Find artifacts by property across every repository you can read with
+`GET /api/v1/search?property=build.number=42`, optionally with `q`. At most 64
+labels per repository and 64 properties per artifact are kept; keys are
+lowercase letters, digits, `.`, `-` and `_`.

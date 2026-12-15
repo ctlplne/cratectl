@@ -21,11 +21,14 @@ func SearchKey(a Artifact) string { return a.Repository + "\x00" + a.Path }
 // own listing: current grants, decisions, review, current proxy source and
 // lifecycle deletion. Metadata is omitted. next is the key to resume after,
 // or "" when the search is complete.
-func (s *Store) SearchArtifacts(ctx context.Context, i Identity, query, after string, limit int) ([]Artifact, string, error) {
+//
+// A property selector (key and value) narrows results to artifacts carrying
+// that property; with a selector the query may be empty.
+func (s *Store) SearchArtifacts(ctx context.Context, i Identity, query, propertyKey, propertyValue, after string, limit int) ([]Artifact, string, error) {
 	out := []Artifact{}
 	next := ""
 	query = strings.TrimSpace(query)
-	if query == "" || len(query) > 256 || limit < 1 || limit > MaxSearchLimit || len(after) > 4200 || strings.ContainsRune(query, 0) {
+	if query == "" && propertyKey == "" || propertyKey != "" && !ValidLabelKey(propertyKey) || len(query) > 256 || limit < 1 || limit > MaxSearchLimit || len(after) > 4200 || strings.ContainsRune(query, 0) {
 		return out, "", ErrConflict
 	}
 	afterRepo, afterPath, _ := strings.Cut(after, "\x00")
@@ -37,7 +40,8 @@ func (s *Store) SearchArtifacts(ctx context.Context, i Identity, query, after st
  AND (NOT r.require_review OR COALESCE(d.decision,a.decision)='allowed') AND (r.mode<>'proxy' OR a.source_revision=r.source_revision)
  AND (a.repository COLLATE "C",a.path COLLATE "C") > ($3 COLLATE "C",$4 COLLATE "C")
  AND (a.repository||' '||a.path||' '||a.digest) COLLATE "C" ~ $5
- ORDER BY a.repository COLLATE "C",a.path COLLATE "C" LIMIT $6`, i.Role == "admin", i.Actor, afterRepo, afterPath, literalSearch(query), limit+1)
+ AND ($7='' OR EXISTS(SELECT 1 FROM cratectl.artifact_properties ap WHERE (ap.tenant,ap.repository,ap.path)=(a.tenant,a.repository,a.path) AND ap.key=$7 AND ap.value=$8))
+ ORDER BY a.repository COLLATE "C",a.path COLLATE "C" LIMIT $6`, i.Role == "admin", i.Actor, afterRepo, afterPath, literalSearch(query), limit+1, propertyKey, propertyValue)
 		if err != nil {
 			return err
 		}

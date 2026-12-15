@@ -1101,12 +1101,54 @@ paths:
         '200': {description: The bytes verified against the pending entry and committed.}
         '409': {description: "The path is not needed by the pending page, or the lease ended."}
         '422': {description: The bytes do not match the entry's digest and size.}
+  /api/v1/repositories/{repository}/labels:
+    parameters:
+      - {$ref: '#/components/parameters/Repository'}
+    get:
+      operationId: readRepositoryLabels
+      description: "A repository's labels for a reader of it. Labels organize and select repositories; they grant nothing."
+      responses:
+        '200': {description: repository and labels.}
+    put:
+      operationId: setRepositoryLabels
+      description: "Replaces a repository's labels (at most 64; keys are lowercase letters, digits, dot, dash and underscore up to 64 bytes; values up to 256 bytes). Administrators only; journaled."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [labels], properties: {labels: {type: object, additionalProperties: {type: string}}}}
+      responses:
+        '200': {description: The new labels.}
+        '403': {description: An administrator credential is required.}
+  /api/v1/repositories/{repository}/properties:
+    parameters:
+      - {$ref: '#/components/parameters/Repository'}
+    get:
+      operationId: readArtifactProperties
+      description: "An artifact's properties for a reader who can see it under current policy."
+      parameters:
+        - {name: path, in: query, required: true, schema: {type: string}}
+      responses:
+        '200': {description: repository, path and properties.}
+    put:
+      operationId: setArtifactProperties
+      description: "Replaces a stored artifact's properties (at most 64; values up to 1024 bytes). Repository writers only; journaled. Search filters with property=KEY=VALUE."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [path, properties], properties: {path: {type: string}, properties: {type: object, additionalProperties: {type: string}}}}
+      responses:
+        '200': {description: The new properties.}
+        '403': {description: A writer credential is required.}
+        '404': {description: The artifact is absent or retired.}
   /api/v1/search:
     get:
       operationId: searchArtifacts
       description: "Finds artifacts whose repository, path or digest contains q, case-insensitively, across every hosted and proxy repository the caller can read, under each repository's current grants, decisions, review, proxy source and lifecycle. Metadata is omitted. next is a cursor scoped to the credential and query."
       parameters:
-        - {name: q, in: query, required: true, schema: {type: string, maxLength: 256}}
+        - {name: q, in: query, schema: {type: string, maxLength: 256}}
+        - {name: property, in: query, description: "KEY=VALUE property selector; required when q is absent.", schema: {type: string}}
         - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 500}}
         - {name: cursor, in: query, schema: {type: string}}
       responses:
