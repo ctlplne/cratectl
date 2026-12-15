@@ -66,6 +66,12 @@ if test "$client_set" = all; then
   printf '%s  %s\n' "$mamba_sha" .cache/cratectl-conda-tools/micromamba | sha256sum --check --status
   chmod 700 .cache/cratectl-conda-tools/micromamba
 fi
+if test "$client_set" = all; then
+  # Stock OpenVox (the community continuation of Puppet) for the Puppet
+  # journeys (ADR 0115), in the gem directory the tests look for.
+  GEM_HOME=.cache/cratectl-openvox-gems GEM_PATH=.cache/cratectl-openvox-gems \
+    gem install --no-document --quiet openvox:9.5.0 ostruct
+fi
 if test "$client_set" = all && ! command -v bazelisk >/dev/null; then
   # The Bazel registry journey (ADR 0112) uses stock Bazel through bazelisk,
   # which verifies the Bazel release it downloads.
