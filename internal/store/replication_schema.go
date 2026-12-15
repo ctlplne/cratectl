@@ -162,6 +162,44 @@ CREATE TABLE cratectl.build_artifacts (
  FOREIGN KEY (tenant, name, number) REFERENCES cratectl.builds(tenant, name, number)
 );
 CREATE INDEX build_artifacts_digest ON cratectl.build_artifacts(tenant, digest, role);
+CREATE TABLE cratectl.workload_trust_policies (
+ tenant text NOT NULL,
+ name text NOT NULL CHECK (name ~ '^[a-z][a-z0-9-]{0,62}$'),
+ issuer text NOT NULL CHECK (octet_length(issuer) BETWEEN 1 AND 512),
+ audience text NOT NULL CHECK (octet_length(audience) BETWEEN 1 AND 512),
+ public_keys jsonb NOT NULL CHECK (octet_length(public_keys::text) <= 65536),
+ claims jsonb NOT NULL CHECK (octet_length(claims::text) <= 16384),
+ actor text NOT NULL CHECK (actor ~ '^[a-z][a-z0-9-]{0,62}$'),
+ role text NOT NULL CHECK (role IN ('reader','writer')),
+ max_ttl_seconds integer NOT NULL CHECK (max_ttl_seconds BETWEEN 60 AND 3600),
+ enabled boolean NOT NULL,
+ revision bigint NOT NULL CHECK (revision > 0),
+ PRIMARY KEY (tenant, name)
+);
+CREATE FUNCTION cratectl.credential_exchange(exchange_tenant text, policy_name text, token_hash text, new_expires timestamptz, new_description text)
+ RETURNS TABLE(id text, actor text, role text, expires_at timestamptz)
+ LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+#variable_conflict use_column
+DECLARE p record;
+BEGIN
+ -- The runtime verified the workload token; this function only mints a
+ -- credential inside an enabled policy's actor, role and lifetime.
+ IF exchange_tenant IS DISTINCT FROM current_setting('cratectl.tenant',true) THEN
+  RAISE EXCEPTION 'exchange tenant mismatch' USING ERRCODE='42501';
+ END IF;
+ SELECT w.actor,w.role,w.max_ttl_seconds INTO p FROM cratectl.workload_trust_policies w
+  WHERE w.tenant=exchange_tenant AND w.name=policy_name AND w.enabled;
+ IF NOT FOUND THEN
+  RAISE EXCEPTION 'no enabled workload trust policy' USING ERRCODE='42501';
+ END IF;
+ IF token_hash !~ '^[a-f0-9]{64}$' OR new_expires<=clock_timestamp()
+  OR new_expires>clock_timestamp()+make_interval(secs=>p.max_ttl_seconds) OR octet_length(new_description)>256 THEN
+  RAISE EXCEPTION 'invalid exchange request' USING ERRCODE='22023';
+ END IF;
+ RETURN QUERY INSERT INTO cratectl_private.tokens AS k(hash,tenant,actor,role,expires_at,created_by,description)
+  VALUES(token_hash,exchange_tenant,p.actor,p.role,new_expires,'workload:'||policy_name,new_description)
+  RETURNING k.id,k.actor,k.role,k.expires_at;
+END $$;
 `
 
 var replicationTables = schemaTablesV22[len(schemaTablesV20):]
@@ -175,8 +213,11 @@ func replicationGrants() string {
 	// A resolved conflict is removed, and label and property sets are
 	// replaced whole; no other replication row is deleted.
 	b.WriteString(`GRANT DELETE ON cratectl.replication_conflicts,cratectl.repository_labels,cratectl.artifact_properties,cratectl.repository_owners,cratectl.repository_path_grants,cratectl.repository_templates TO cratectl_app;`)
+	b.WriteString(`REVOKE ALL ON FUNCTION ` + exchangeFunction + ` FROM PUBLIC; GRANT EXECUTE ON FUNCTION ` + exchangeFunction + ` TO cratectl_app;`)
 	return b.String()
 }
+
+const exchangeFunction = "cratectl.credential_exchange(text,text,text,timestamp with time zone,text)"
 
 var replicationSchemaStateBody = strings.Replace(frozenSchemaStateBody, migrationSafetySQL(), replicationSafetySQL(), 1)
 
@@ -193,5 +234,6 @@ func replicationSafetySQL() string {
 	return `SELECT (` + credentialSafetySQL() + `) AND (` + migrationSafetySQLFor(schemaTablesV22) + `) AND
  NOT has_table_privilege('cratectl_app','cratectl.replication_state','DELETE') AND
  NOT has_table_privilege('cratectl_app','cratectl.replication_entries','DELETE') AND
+ has_function_privilege('cratectl_app','` + exchangeFunction + `','EXECUTE') AND EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid='` + exchangeFunction + `'::regprocedure AND p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog']) AND
  ` + strings.Join(checks, " AND\n ")
 }

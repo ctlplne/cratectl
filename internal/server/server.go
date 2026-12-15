@@ -437,6 +437,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(w, 503, "transfer_saturated", "Retry after the admission queue has capacity.")
 		return
 	}
+	if rest, exchange := strings.CutPrefix(r.URL.Path, "/oidc/exchange/"); exchange {
+		s.serveWorkloadExchange(w, r, rest)
+		return
+	}
 	if rest, grant := strings.CutPrefix(r.URL.Path, "/terraform/_grant/"); grant {
 		s.serveTerraformGrant(w, r, rest)
 		return
@@ -583,6 +587,9 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request, i store.Iden
 		return
 	}
 	if s.builds(w, r, i, p) {
+		return
+	}
+	if s.workloadPolicies(w, r, i, p) {
 		return
 	}
 	if s.replicationManagement(w, r, i, p) {

@@ -1339,6 +1339,36 @@ paths:
         - {name: depth, in: query, schema: {type: integer}}
       responses:
         '200': {description: "digest, stored_at, produced_by, impacted and truncated."}
+  /api/v1/workload-identities:
+    get:
+      operationId: listWorkloadPolicies
+      description: "The tenant's workload identity trust policies. Administrators only."
+      responses:
+        '200': {description: items.}
+  /api/v1/workload-identities/{name}:
+    put:
+      operationId: setWorkloadPolicy
+      description: "Creates or replaces a trust policy: HTTPS issuer, audience, PEM public keys (RSA 2048+, ECDSA P-256 or Ed25519), required exact claims (at least one), actor, role (reader or writer) and max_ttl_seconds (60–3600). Administrators only."
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: The stored policy.}
+  /oidc/exchange/{tenant}/{policy}:
+    post:
+      operationId: exchangeWorkloadToken
+      description: "Unauthenticated. Exchanges a workload identity JWT (RS256, ES256 or EdDSA) that satisfies the named enabled policy for a credential valid at most max_ttl_seconds. Every refusal is 401 workload_identity_refused."
+      security: []
+      parameters:
+        - {name: tenant, in: path, required: true, schema: {type: string}}
+        - {name: policy, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [token], properties: {token: {type: string}}}
+      responses:
+        '201': {description: "id, token (returned once), actor, role, expires_at and subject."}
+        '401': {description: The token does not satisfy an enabled policy.}
   /api/v1/search:
     get:
       operationId: searchArtifacts
