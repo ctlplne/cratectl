@@ -116,6 +116,12 @@ installed from a replica honouring a source yank, unyanking reached the
 replica, and a source denial failed a later install.
 [PyPI replication evidence](evidence/2026-12-15/replication-pypi-6939b28-stock-pip-local.json)
 
+At `2a18729`, OCI joined by pull: replicas re-parse each manifest and carry
+tags as side state. Stock ORAS 1.3.6 pulled a replicated artifact by both
+tags with exact bytes, the replica refused pushes, and a source denial
+failed a later pull. All 20 replication tests passed.
+[OCI replication evidence](evidence/2026-12-15/replication-oci-2a18729-stock-oras-local.json)
+
 A cache cleanup on 2026-12-15 removed about 71 GB of finished-run databases
 and temporary directories. It also removed the pinned local micromamba
 2.9.0 binary; it was downloaded again, matched its pinned SHA-256, and the

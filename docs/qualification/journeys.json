@@ -180,15 +180,19 @@
     {
       "id": "J.OCI.REPLICATION",
       "capability": "FMT.OCI.REPLICATION",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "2a18729e46feca10dd1153ca0f9ddf087f39b52b",
+      "evidence": [
+        "evidence/2026-12-15/replication-oci-2a18729-stock-oras-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock ORAS 1.3.6 pushed and tagged an artifact at a source tenant; a read-only replica in another tenant copied its blobs, published its manifest from descriptors derived by parsing the staged bytes, and carried both tags, and stock ORAS pulled the artifact by either tag with exact bytes. The replica refused pushes, and a source denial of the manifest failed a fresh pull. At 2a18729 on macOS ARM64 with PostgreSQL 16. Push of tags, indexes and referrers, two-installation and Linux replay remain.",
+      "next_action": "Carry tags in push replication and exercise indexes and referrers, then replay across two installations and on Linux."
     },
     {
       "id": "J.OCI.SEARCH",

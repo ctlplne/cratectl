@@ -1,0 +1,36 @@
+{
+ "candidate": "2a18729e46feca10dd1153ca0f9ddf087f39b52b",
+ "observed_on": "2026-12-15",
+ "host": "Darwin arm64",
+ "result": "Stock ORAS 1.3.6 pushed and tagged an artifact at a source tenant; a read-only replica in another tenant copied its blobs, published its manifest from descriptors derived by parsing the staged bytes, and carried both tags, and stock ORAS pulled the artifact by either tag with exact bytes. The replica refused pushes, and a source denial of the manifest failed a fresh pull.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22",
+  "server": "in-process cratectl server on a project-owned loopback listener serving both tenants",
+  "clients": {
+   "oras": "ORAS 1.3.6 (release checksum verified)"
+  },
+  "test": "TestReplicationPullsOCIArtifactsAndTagsWithStockORAS"
+ },
+ "observed": [
+  "Stock ORAS 1.3.6 pushed and tagged an artifact at a source tenant; a read-only replica in another tenant copied its blobs, published its manifest from descriptors derived by parsing the staged bytes, and carried both tags, and stock ORAS pulled the artifact by either tag with exact bytes. The replica refused pushes, and a source denial of the manifest failed a fresh pull.",
+  "All 20 replication tests passed together at this candidate."
+ ],
+ "passes": [
+  {
+   "gate": "all replication tests",
+   "result": "pass: 20 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-l7x1_he7/integration.log",
+   "raw_sha256": "29d243843bb6c34f2746d812e1839c62523d87f004cbc4fb178825b34890e48d"
+  },
+  {
+   "gate": "make build, make test, make lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 with both tenants on one installation; two-installation and Linux replay are pending.",
+  "OCI replicates by pull only; push does not carry tags yet. Referrers and multi-platform indexes are not exercised by this journey."
+ ]
+}

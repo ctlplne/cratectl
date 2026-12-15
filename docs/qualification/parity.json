@@ -405,10 +405,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Pull replication of ADR 0109 with OCI blobs as objects, manifests re-parsed and published through the OCI rules, and tags as side state (internal/server/replication_pull.go, internal/store/replication_replica.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "replication feed and state on the source; run, schedule and status on the replica",
+        "cli": "oras push and tag to the source; oras pull from the replica",
         "ui": null
       },
       "core": true,
@@ -427,7 +427,9 @@
         "buildx",
         "WASM OCI"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "oras": "ORAS 1.3.6"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -443,11 +445,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement oci replication and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "2a18729e46feca10dd1153ca0f9ddf087f39b52b",
+      "evidence": [
+        "evidence/2026-12-15/replication-oci-2a18729-stock-oras-local.json"
+      ],
+      "limits": "Stock ORAS 1.3.6 pushed and tagged an artifact at a source tenant; a read-only replica in another tenant copied its blobs, published its manifest from descriptors derived by parsing the staged bytes, and carried both tags, and stock ORAS pulled the artifact by either tag with exact bytes. The replica refused pushes, and a source denial of the manifest failed a fresh pull. At 2a18729 on macOS ARM64 with PostgreSQL 16. Push of tags, indexes and referrers, two-installation and Linux replay remain.",
+      "next_action": "Carry tags in push replication and exercise indexes and referrers, then replay across two installations and on Linux."
     },
     {
       "id": "FMT.OCI.SEARCH",
