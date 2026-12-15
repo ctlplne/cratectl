@@ -16,7 +16,10 @@ import (
 	"testing"
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
+	"ctlplne.dev/cratectl/internal/puppetmod"
 	"ctlplne.dev/cratectl/internal/store"
+	"ctlplne.dev/cratectl/internal/upstream"
+	"github.com/jackc/pgx/v5"
 )
 
 const puppetMotd = "Hello from a governed Puppet repository\n"
@@ -311,5 +314,46 @@ func TestPuppetGroupServesEachModuleFromItsOwnerWithStockPuppet(t *testing.T) {
 	}
 	if code, _ := first.request(p.sourceOwner, "GET", group+"/v3/files/acme-motd-1.2.0.tar.gz", nil); code == "200" {
 		t.Fatal("the group served the lower member's release", code)
+	}
+}
+
+// A proxy in another tenant serves a hosted repository: it admits the
+// upstream's releases, pins each archive by SHA-256, and stock puppet installs
+// the module and its dependency through it. A locator for another digest is
+// refused, the proxy refuses publication, and a denial of a proxied archive
+// makes a fresh install fail.
+func TestPuppetProxyServesVerifiedUpstreamReleasesWithStockPuppet(t *testing.T) {
+	p, done := newReplicationPair(t, "puppet-proxy-site")
+	defer done()
+	source := newPuppetFixture(t, p, "forgesrc", "tenant")
+	mavenRepositories(t, p.s, p.replica, store.Repository{Name: "forge-proxy", Format: store.PuppetFormat, Mode: "proxy", Access: "tenant",
+		Settings: store.RepositorySettings{Upstream: &upstream.Config{URL: source.forge + "/", Networks: p.s.PrivateUpstreamNetworks, CredentialRef: "source-forge"},
+			Cache: store.CacheSettings{FreshSeconds: 300, StaleSeconds: 3600, NegativeSeconds: 1, AllowNoStore: true}}})
+	proxy := p.base + "/puppet/forge-proxy"
+	if got, err := source.install(p.replicaReader, proxy); err != nil || got != puppetMotd {
+		t.Fatal("install through the proxy", err, got)
+	}
+	code, body := source.request(p.replicaReader, "GET", proxy+"/v3/releases?module=acme-motd", nil)
+	digest := crypt.Digest(source.motd)
+	locator := store.PuppetProxyFilePath(puppetmod.Coordinate{Owner: "acme", Name: "motd", Version: "1.2.0"}, digest)
+	if code != "200" || !strings.Contains(body, `"/`+locator+`"`) {
+		t.Fatal("the release listing is not pinned to the proxy", code, body)
+	}
+	other := store.PuppetProxyFilePath(puppetmod.Coordinate{Owner: "acme", Name: "motd", Version: "1.2.0"}, strings.Repeat("0", 64))
+	if code, _ := source.request(p.replicaReader, "GET", proxy+"/"+other, nil); code == "200" {
+		t.Fatal("served a locator the catalog does not name", code)
+	}
+	if code, _ := source.request(p.replicaAdmin, "PUT", proxy+"/v3/files/acme-motd-1.2.0.tar.gz", source.motd); code != "405" {
+		t.Fatal("the proxy accepted a publication", code)
+	}
+	ctx := context.Background()
+	if err := p.s.DB.Tx(ctx, p.replica, true, func(tx pgx.Tx) error {
+		_, err := store.Decide(ctx, tx, p.replica, "forge-proxy", locator, digest, "denied")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := source.install(p.replicaReader, proxy); err == nil {
+		t.Fatal("installed a denied proxied release", out)
 	}
 }

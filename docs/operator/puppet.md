@@ -33,3 +33,11 @@ A `group` serves several hosted repositories under one `--module_repository`
 (ADR 0116); each module comes whole from the member that owns it. Hosted
 Puppet repositories can be replicated (ADR 0109); replicas re-inspect every
 release. Search releases through `GET /api/v1/repositories/{repo}/artifacts?q=`.
+
+## Proxies
+
+A `proxy` serves another Forge read-only (ADR 0117). Point its upstream at
+the Forge's repository URL with a reader credential; releases are listed with
+SHA-256 pinned locators in the proxy, and each archive's bytes and
+`metadata.json` must match the admitted release. Set `allow_no_store` when the
+upstream marks responses `no-store`, as cratectl's hosted repositories do.

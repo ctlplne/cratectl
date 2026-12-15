@@ -143,6 +143,9 @@ func materializedLifecycleReference(r Repository, a Artifact) bool {
 		_, err := ValidateLuaRockArtifact(a)
 		return err == nil
 	case PuppetFormat:
+		if r.Mode == "proxy" {
+			return ValidatePuppetProxyArtifact(a) == nil
+		}
 		_, err := ValidatePuppetArtifact(a)
 		return err == nil
 	case BazelFormat:

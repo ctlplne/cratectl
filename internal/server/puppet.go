@@ -19,6 +19,10 @@ import (
 
 // puppet serves a hosted Puppet Forge v3 subset (ADR 0115).
 func (s *Server) puppet(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, p string) {
+	if repo.Mode == "proxy" {
+		s.puppetProxy(w, r, i, repo, p)
+		return
+	}
 	if repo.Mode != "hosted" && repo.Mode != "group" {
 		respondErr(w, store.ErrNotFound)
 		return
