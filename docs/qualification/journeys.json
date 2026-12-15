@@ -3072,15 +3072,19 @@
     {
       "id": "J.CONDA.REPLICATION",
       "capability": "FMT.CONDA.REPLICATION",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "690fd7ba0ea0abce17dd845f6dde3f70a8c13b2b",
+      "evidence": [
+        "evidence/2026-12-15/replication-conda-690fd7b-stock-micromamba-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "A noarch application and its linux-64 dependency published to a source tenant channel were searched and downloaded as an exact graph by the pinned stock micromamba 2.9.0 from a read-only replica in another tenant; the replica refused publication, and a source denial removed the dependency from the replica index. At 690fd7b on macOS ARM64 with PostgreSQL 16. Two-installation and Linux replay remain.",
+      "next_action": "Replay across two installations and on Linux."
     },
     {
       "id": "J.CONDA.SEARCH",

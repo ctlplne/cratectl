@@ -9517,10 +9517,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Pull and push replication of ADR 0109 with Conda archive validation and replica write refusal (internal/store/replication.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "replication feed on the source; run, push, schedule and status",
+        "cli": "micromamba search and create --download-only against the replica channel",
         "ui": null
       },
       "core": true,
@@ -9533,7 +9533,9 @@
       "clients": [
         "conda"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "micromamba": "2.9.0"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -9549,11 +9551,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement conda replication and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "690fd7ba0ea0abce17dd845f6dde3f70a8c13b2b",
+      "evidence": [
+        "evidence/2026-12-15/replication-conda-690fd7b-stock-micromamba-local.json"
+      ],
+      "limits": "A noarch application and its linux-64 dependency published to a source tenant channel were searched and downloaded as an exact graph by the pinned stock micromamba 2.9.0 from a read-only replica in another tenant; the replica refused publication, and a source denial removed the dependency from the replica index. At 690fd7b on macOS ARM64 with PostgreSQL 16. Two-installation and Linux replay remain.",
+      "next_action": "Replay across two installations and on Linux."
     },
     {
       "id": "FMT.CONDA.SEARCH",

@@ -101,6 +101,11 @@ replicated graph over HTTPS with exact bytes, the replica refused
 publication, and a source denial failed a later fetch. All 16
 replication tests passed together. [Cargo replication evidence](evidence/2026-12-15/replication-cargo-9b1af08-stock-cargo-local.json)
 
+At `690fd7b`, Conda joined: stock micromamba 2.9.0 searched and downloaded
+a replicated graph with exact bytes, the replica refused publication, and a
+source denial removed the dependency from its index.
+[Conda replication evidence](evidence/2026-12-15/replication-conda-690fd7b-stock-micromamba-local.json)
+
 A cache cleanup on 2026-12-15 removed about 71 GB of finished-run databases
 and temporary directories. It also removed the pinned local micromamba
 2.9.0 binary; it was downloaded again, matched its pinned SHA-256, and the

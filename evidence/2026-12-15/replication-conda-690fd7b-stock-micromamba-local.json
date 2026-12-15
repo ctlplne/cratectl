@@ -1,0 +1,34 @@
+{
+ "candidate": "690fd7ba0ea0abce17dd845f6dde3f70a8c13b2b",
+ "observed_on": "2026-12-15",
+ "host": "Darwin arm64",
+ "result": "A noarch application and its linux-64 dependency published to a source tenant channel were searched and downloaded as an exact graph by the pinned stock micromamba 2.9.0 from a read-only replica in another tenant; the replica refused publication, and a source denial removed the dependency from the replica index.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22",
+  "server": "in-process cratectl server on a project-owned loopback listener serving both tenants",
+  "clients": {
+   "micromamba": "micromamba 2.9.0 (pinned SHA-256)"
+  },
+  "test": "TestReplicationPullsCondaPackagesWithStockMicromamba"
+ },
+ "observed": [
+  "A noarch application and its linux-64 dependency published to a source tenant channel were searched and downloaded as an exact graph by the pinned stock micromamba 2.9.0 from a read-only replica in another tenant; the replica refused publication, and a source denial removed the dependency from the replica index."
+ ],
+ "passes": [
+  {
+   "gate": "Conda replication journey",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-r3itdb2b/integration.log",
+   "raw_sha256": "e8046483d598431d2d3d7c2d99dccf098ccdd035779685e7e2f89a709e3b69a8"
+  },
+  {
+   "gate": "make lint and replication entry unit tests",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 with both tenants on one installation; two-installation and Linux replay are pending."
+ ]
+}
