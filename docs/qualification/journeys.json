@@ -6627,28 +6627,36 @@
     {
       "id": "J.SEC.SBOM-SPDX",
       "capability": "SEC.SBOM-SPDX",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "0861a8decd17c3162295e40fb291b70e653d38ff",
+      "evidence": [
+        "evidence/2026-12-16/sec-sbom-spdx-0861a8d-syft-curl-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock syft 1.57.2 and curl journey TestSBOMsFromStockSyftAttachToArtifacts at 0861a8d: syft generated an SPDX 2.3 JSON SBOM for an npm project with lodash 4.17.20 and minimist 1.2.5 offline; curl attached it to the published artifact's digest, a reader read normalized components with package URLs and MIT licenses and downloaded the byte-identical original, while a reader's attach, a malformed document, a missing artifact and another tenant were refused. Isolated SBOM generation, SPDX 3.0, schema 22 acceptance and Linux replay remain.",
+      "next_action": "Generate SBOMs in an isolated worker, accept schema 22 and replay on Linux."
     },
     {
       "id": "J.SEC.SBOM-CYCLONEDX",
       "capability": "SEC.SBOM-CYCLONEDX",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "0861a8decd17c3162295e40fb291b70e653d38ff",
+      "evidence": [
+        "evidence/2026-12-16/sec-sbom-cyclonedx-0861a8d-syft-curl-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock syft 1.57.2 and curl journey TestSBOMsFromStockSyftAttachToArtifacts at 0861a8d: syft generated a CycloneDX JSON SBOM for the same project; curl attached it alongside the SPDX document, and a reader read the same normalized components and licenses and the byte-identical original, bound to the artifact digest. Isolated SBOM generation, SPDX 3.0, schema 22 acceptance and Linux replay remain.",
+      "next_action": "Generate SBOMs in an isolated worker, accept schema 22 and replay on Linux."
     },
     {
       "id": "J.SEC.VEX",

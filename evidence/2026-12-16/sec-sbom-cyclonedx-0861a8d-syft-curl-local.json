@@ -1,0 +1,38 @@
+{
+ "candidate": "0861a8decd17c3162295e40fb291b70e653d38ff",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "Stock syft 1.57.2 and curl journey TestSBOMsFromStockSyftAttachToArtifacts at 0861a8d: syft generated a CycloneDX JSON SBOM for the same project; curl attached it alongside the SPDX document, and a reader read the same normalized components and licenses and the byte-identical original, bound to the artifact digest.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22 (unaccepted)",
+  "clients": {
+   "syft": "1.57.2 (darwin_arm64 tarball sha256 38afbcc03a9d9afac2d7572432fd2c435e051e03930582ea90f4710ffb515224)",
+   "curl": "curl 8.7.1"
+  },
+  "test": "TestSBOMsFromStockSyftAttachToArtifacts"
+ },
+ "observed": [
+  "Stock syft 1.57.2 and curl journey TestSBOMsFromStockSyftAttachToArtifacts at 0861a8d: syft generated a CycloneDX JSON SBOM for the same project; curl attached it alongside the SPDX document, and a reader read the same normalized components and licenses and the byte-identical original, bound to the artifact digest.",
+  "SBOM parser unit tests, the full store suite and 47 SBOM-, CAS-, schema- and lifecycle-sensitive server tests passed."
+ ],
+ "passes": [
+  {
+   "gate": "SBOM-sensitive server tests including the SBOM journey",
+   "result": "pass: 47 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-la0kuy29/integration.log",
+   "raw_sha256": "7f772fbc85f8517166f5d93c33406cdb594fcd960d90a74c71f99af1767adf08"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "SBOMs are ingested; cratectl does not yet generate them itself in an isolated worker.",
+  "SPDX 3.0 JSON-LD is not accepted.",
+  "Schema 22 is not yet whole-campaign accepted.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
