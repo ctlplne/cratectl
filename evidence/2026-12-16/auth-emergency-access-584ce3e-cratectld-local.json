@@ -1,0 +1,36 @@
+{
+ "candidate": "584ce3ef636de0d42165e7b51329ddc91c26e424",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "Journey TestEmergencyAccessWithCratectld at 584ce3e with the candidate cratectld binary: cratectld emergency-access refused a reason under ten characters, a five-hour expiry, an unknown tenant and an unusable owner connection; with the owner connection it issued a 30-minute administrator credential for operator oncall that created a repository, appeared in the tenant's emergency record (not another tenant's) and journal with its reason and without the token, stopped working when a tenant administrator revoked it, and a 2-second credential stopped working on expiry.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22 (unaccepted)",
+  "clients": {
+   "cratectld": "candidate binary"
+  },
+  "test": "TestEmergencyAccessWithCratectld"
+ },
+ "observed": [
+  "Journey TestEmergencyAccessWithCratectld at 584ce3e with the candidate cratectld binary: cratectld emergency-access refused a reason under ten characters, a five-hour expiry, an unknown tenant and an unusable owner connection; with the owner connection it issued a 30-minute administrator credential for operator oncall that created a repository, appeared in the tenant's emergency record (not another tenant's) and journal with its reason and without the token, stopped working when a tenant administrator revoked it, and a 2-second credential stopped working on expiry.",
+  "The full store suite and 65 emergency-, directory-, credential-, schema- and restore-sensitive server tests passed."
+ ],
+ "passes": [
+  {
+   "gate": "Identity-sensitive server tests including the emergency journey",
+   "result": "pass: 65 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-0boeecyj/integration.log",
+   "raw_sha256": "e50d17bdf24111698c911491f326c306c430e89c939502323163e8a1612180a5"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "No out-of-band notification is sent; review is through the tenant record and journal.",
+  "Schema 22 is not yet whole-campaign accepted.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

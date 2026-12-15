@@ -6514,9 +6514,11 @@
     {
       "id": "J.AUTH.EMERGENCY-ACCESS",
       "capability": "AUTH.EMERGENCY-ACCESS",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "584ce3ef636de0d42165e7b51329ddc91c26e424",
+      "evidence": [
+        "evidence/2026-12-16/auth-emergency-access-584ce3e-cratectld-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
@@ -6524,7 +6526,9 @@
         "failure/recovery"
       ],
       "scope_boundary": "Audited emergency access to cratectl administration only; no general privileged-access or fleet break-glass platform.",
-      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04"
+      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04",
+      "limits": "Journey TestEmergencyAccessWithCratectld at 584ce3e with the candidate cratectld binary: cratectld emergency-access refused a reason under ten characters, a five-hour expiry, an unknown tenant and an unusable owner connection; with the owner connection it issued a 30-minute administrator credential for operator oncall that created a repository, appeared in the tenant's emergency record (not another tenant's) and journal with its reason and without the token, stopped working when a tenant administrator revoked it, and a 2-second credential stopped working on expiry. Notifications, schema 22 acceptance and Linux replay remain.",
+      "next_action": "Notify tenant administrators, accept schema 22 and replay on Linux."
     },
     {
       "id": "J.AUTH.MFA",
@@ -6644,9 +6648,11 @@
     {
       "id": "J.AUTH.PROVIDER-EXCEPTION",
       "capability": "AUTH.PROVIDER-EXCEPTION",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "584ce3ef636de0d42165e7b51329ddc91c26e424",
+      "evidence": [
+        "evidence/2026-12-16/auth-provider-exception-584ce3e-cratectld-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
@@ -6654,7 +6660,9 @@
         "failure/recovery"
       ],
       "scope_boundary": "Explicit audited exceptional access to cratectl tenant administration/content only; no general PAM/JIT sessions.",
-      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04"
+      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04",
+      "limits": "Journey TestEmergencyAccessWithCratectld at 584ce3e with the candidate cratectld binary: exceptional access by the installation (provider) side requires the database owner authority, a named operator, a reason and a deadline of at most four hours, and leaves a separate record and journal event inside the tenant that the tenant's administrators can review and revoke; another tenant saw nothing. Notifications, schema 22 acceptance and Linux replay remain.",
+      "next_action": "Notify tenant administrators, accept schema 22 and replay on Linux."
     },
     {
       "id": "J.SEC.SBOM-SPDX",
