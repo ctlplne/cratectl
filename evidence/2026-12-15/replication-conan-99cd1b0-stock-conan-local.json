@@ -1,0 +1,35 @@
+{
+ "candidate": "99cd1b037b0f435611675aba8d29aef0ce37dd26",
+ "observed_on": "2026-12-15",
+ "host": "Darwin arm64",
+ "result": "Stock Conan 2.35.0 created and uploaded a recipe and a dependent one with their packages to a source tenant, and installed and deployed the graph from a read-only replica in another tenant; the replica refused uploads, and a source denial of the dependency files failed a fresh install.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22",
+  "server": "in-process cratectl server on a project-owned loopback listener serving both tenants",
+  "clients": {
+   "conan": "Conan 2.35.0"
+  },
+  "test": "TestReplicationPullsConanPackagesWithStockConan"
+ },
+ "observed": [
+  "Stock Conan 2.35.0 created and uploaded a recipe and a dependent one with their packages to a source tenant, and installed and deployed the graph from a read-only replica in another tenant; the replica refused uploads, and a source denial of the dependency files failed a fresh install."
+ ],
+ "passes": [
+  {
+   "gate": "Conan replication journey",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-ni0cg_5o/integration.log",
+   "raw_sha256": "520266ae30cabff9663982e9ebef66446459dd8581f19a18547b313fc01ceee4"
+  },
+  {
+   "gate": "make lint and replication entry unit tests",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 with both tenants on one installation; two-installation and Linux replay are pending.",
+  "Push replication is not implemented."
+ ]
+}

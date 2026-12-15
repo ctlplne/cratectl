@@ -75,6 +75,10 @@ Dart 3.14.2 and OpenTofu 1.12.6 consumed replicated content, replicas
 refused publication, and source denials failed later installs.
 [Format replication evidence](evidence/2026-12-15/replication-formats-5137c87-local.json)
 
+At `99cd1b0`, Conan joined: stock Conan 2.35.0 installed a replicated graph,
+the replica refused uploads, and a source denial failed a later install.
+[Conan replication evidence](evidence/2026-12-15/replication-conan-99cd1b0-stock-conan-local.json)
+
 A cache cleanup on 2026-12-15 removed about 71 GB of finished-run databases
 and temporary directories. It also removed the pinned local micromamba
 2.9.0 binary; it was downloaded again, matched its pinned SHA-256, and the

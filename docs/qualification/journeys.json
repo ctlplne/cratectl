@@ -2657,15 +2657,19 @@
     {
       "id": "J.CONAN.REPLICATION",
       "capability": "FMT.CONAN.REPLICATION",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "99cd1b037b0f435611675aba8d29aef0ce37dd26",
+      "evidence": [
+        "evidence/2026-12-15/replication-conan-99cd1b0-stock-conan-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock Conan 2.35.0 created and uploaded a recipe and a dependent one with their packages to a source tenant, and installed and deployed the graph from a read-only replica in another tenant; the replica refused uploads, and a source denial of the dependency files failed a fresh install. At 99cd1b0 on macOS ARM64 with PostgreSQL 16, both tenants on one installation. Push, two-installation and Linux replay remain.",
+      "next_action": "Add push replication, then replay across two installations and on Linux."
     },
     {
       "id": "J.CONAN.SEARCH",
