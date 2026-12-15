@@ -35,6 +35,23 @@ They identify protocol groups and broad HTTP outcomes. The counters reset
 with the registry process. Body totals reflect application I/O, and audit
 or delivery receipts establish what a receiver actually obtained.
 
+## OpenTelemetry export
+
+cratectld can export the same fixed series through OTLP/HTTP (JSON) to any
+OpenTelemetry Collector or compatible backend, with or without the scrape
+endpoint:
+
+```sh
+cratectld serve --config "$RUNTIME" \
+  --otlp-metrics-endpoint https://collector.internal:4318/v1/metrics --otlp-interval 30s
+```
+
+`--otlp-metrics-file /var/lib/cratectl/otlp-metrics.jsonl` appends one
+export request per line instead or as well; the Collector's `otlpjsonfile`
+receiver reads that file. Counters are cumulative from process start, and
+`service.instance.id` names the host and listener. Export failures are
+logged and retried at the next interval. No vendor backend is required.
+
 These are deployment-level metrics. Queue fairness, cache diagnostics,
-feed health, replication and projection lag, and OpenTelemetry
-qualification remain separate observability work.
+feed health, replication and projection lag, traces and logs over OTLP
+remain separate observability work.

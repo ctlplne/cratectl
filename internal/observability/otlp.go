@@ -1,0 +1,246 @@
+// SPDX-License-Identifier: BUSL-1.1
+package observability
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"strconv"
+	"time"
+)
+
+// OTLP exports the same fixed series as /metrics in the OpenTelemetry
+// protocol's JSON encoding (OTLP/HTTP), with no vendor backend: to a
+// collector endpoint, to an append-only JSON lines file, or both.
+
+type otlpValue struct {
+	StringValue string `json:"stringValue"`
+}
+
+type otlpAttribute struct {
+	Key   string    `json:"key"`
+	Value otlpValue `json:"value"`
+}
+
+func attributes(pairs ...string) []otlpAttribute {
+	out := make([]otlpAttribute, 0, len(pairs)/2)
+	for n := 0; n+1 < len(pairs); n += 2 {
+		out = append(out, otlpAttribute{Key: pairs[n], Value: otlpValue{StringValue: pairs[n+1]}})
+	}
+	return out
+}
+
+type otlpNumber struct {
+	Attributes        []otlpAttribute `json:"attributes,omitempty"`
+	StartTimeUnixNano string          `json:"startTimeUnixNano,omitempty"`
+	TimeUnixNano      string          `json:"timeUnixNano"`
+	AsInt             string          `json:"asInt"`
+}
+
+type otlpHistogramPoint struct {
+	Attributes        []otlpAttribute `json:"attributes,omitempty"`
+	StartTimeUnixNano string          `json:"startTimeUnixNano"`
+	TimeUnixNano      string          `json:"timeUnixNano"`
+	Count             string          `json:"count"`
+	Sum               float64         `json:"sum"`
+	BucketCounts      []string        `json:"bucketCounts"`
+	ExplicitBounds    []float64       `json:"explicitBounds"`
+}
+
+type otlpMetric struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Unit        string `json:"unit"`
+	Sum         *struct {
+		DataPoints             []otlpNumber `json:"dataPoints"`
+		AggregationTemporality int          `json:"aggregationTemporality"`
+		IsMonotonic            bool         `json:"isMonotonic"`
+	} `json:"sum,omitempty"`
+	Gauge *struct {
+		DataPoints []otlpNumber `json:"dataPoints"`
+	} `json:"gauge,omitempty"`
+	Histogram *struct {
+		DataPoints             []otlpHistogramPoint `json:"dataPoints"`
+		AggregationTemporality int                  `json:"aggregationTemporality"`
+	} `json:"histogram,omitempty"`
+}
+
+// cumulative is OTLP's AGGREGATION_TEMPORALITY_CUMULATIVE.
+const cumulative = 2
+
+func nanos(t time.Time) string { return strconv.FormatInt(t.UnixNano(), 10) }
+
+// OTLPRequest encodes one ExportMetricsServiceRequest for the current
+// counters. Instance identifies this process in service.instance.id.
+func (m *Metrics) OTLPRequest(now time.Time, instance string) ([]byte, error) {
+	m.mu.Lock()
+	snapshot := m.protocols
+	m.mu.Unlock()
+	start, at := nanos(m.started), nanos(now)
+	sum := func(name, description, unit string, points []otlpNumber) otlpMetric {
+		metric := otlpMetric{Name: name, Description: description, Unit: unit}
+		metric.Sum = &struct {
+			DataPoints             []otlpNumber `json:"dataPoints"`
+			AggregationTemporality int          `json:"aggregationTemporality"`
+			IsMonotonic            bool         `json:"isMonotonic"`
+		}{points, cumulative, true}
+		return metric
+	}
+	gauge := func(name, description, unit string, points []otlpNumber) otlpMetric {
+		metric := otlpMetric{Name: name, Description: description, Unit: unit}
+		metric.Gauge = &struct {
+			DataPoints []otlpNumber `json:"dataPoints"`
+		}{points}
+		return metric
+	}
+	var requests, received, sent, active []otlpNumber
+	var durations []otlpHistogramPoint
+	bounds := make([]float64, len(upperBounds))
+	for n, ceiling := range upperBounds {
+		bounds[n] = ceiling.Seconds()
+	}
+	for i, name := range protocols {
+		for j, status := range outcomes {
+			requests = append(requests, otlpNumber{Attributes: attributes("protocol", name, "outcome", status), StartTimeUnixNano: start, TimeUnixNano: at,
+				AsInt: strconv.FormatUint(snapshot[i].requests[j], 10)})
+		}
+		received = append(received, otlpNumber{Attributes: attributes("protocol", name), StartTimeUnixNano: start, TimeUnixNano: at, AsInt: strconv.FormatUint(snapshot[i].received, 10)})
+		sent = append(sent, otlpNumber{Attributes: attributes("protocol", name), StartTimeUnixNano: start, TimeUnixNano: at, AsInt: strconv.FormatUint(snapshot[i].sent, 10)})
+		active = append(active, otlpNumber{Attributes: attributes("protocol", name), TimeUnixNano: at, AsInt: strconv.FormatUint(snapshot[i].active, 10)})
+		// OTLP buckets are per-bucket counts with one more bucket than bounds.
+		counts := make([]string, 0, len(upperBounds)+1)
+		var below uint64
+		for _, c := range snapshot[i].buckets {
+			counts = append(counts, strconv.FormatUint(c, 10))
+			below += c
+		}
+		counts = append(counts, strconv.FormatUint(snapshot[i].count-below, 10))
+		durations = append(durations, otlpHistogramPoint{Attributes: attributes("protocol", name), StartTimeUnixNano: start, TimeUnixNano: at,
+			Count: strconv.FormatUint(snapshot[i].count, 10), Sum: snapshot[i].seconds, BucketCounts: counts, ExplicitBounds: bounds})
+	}
+	inUse, capacity, rejected := m.admission()
+	histogram := otlpMetric{Name: "cratectl.http.request.duration", Description: "Time spent handling a request.", Unit: "s"}
+	histogram.Histogram = &struct {
+		DataPoints             []otlpHistogramPoint `json:"dataPoints"`
+		AggregationTemporality int                  `json:"aggregationTemporality"`
+	}{durations, cumulative}
+	metrics := []otlpMetric{
+		sum("cratectl.http.requests", "Completed or aborted HTTP requests by fixed protocol and outcome.", "{request}", requests),
+		histogram,
+		sum("cratectl.http.request.body.size", "Bytes read by application request handlers.", "By", received),
+		sum("cratectl.http.response.body.size", "Body bytes written by HTTP handlers.", "By", sent),
+		gauge("cratectl.http.requests.in_flight", "Current application request handlers.", "{request}", active),
+		gauge("cratectl.transfer.admitted", "Current admitted registry requests.", "{request}", []otlpNumber{{TimeUnixNano: at, AsInt: strconv.Itoa(inUse)}}),
+		gauge("cratectl.transfer.capacity", "Configured registry admission slots.", "{request}", []otlpNumber{{TimeUnixNano: at, AsInt: strconv.Itoa(capacity)}}),
+		sum("cratectl.transfer.rejected", "Registry requests refused because all admission slots were in use.", "{request}", []otlpNumber{{StartTimeUnixNano: start, TimeUnixNano: at, AsInt: strconv.FormatUint(rejected, 10)}}),
+	}
+	request := map[string]any{"resourceMetrics": []any{map[string]any{
+		"resource":     map[string]any{"attributes": attributes("service.name", "cratectld", "service.instance.id", instance)},
+		"scopeMetrics": []any{map[string]any{"scope": map[string]string{"name": "ctlplne.dev/cratectl/observability"}, "metrics": metrics}},
+	}}}
+	return json.Marshal(request)
+}
+
+// OTLPExporter periodically exports a Metrics registry.
+type OTLPExporter struct {
+	Metrics *Metrics
+	// Endpoint is an OTLP/HTTP metrics URL, normally ending in /v1/metrics.
+	Endpoint string
+	// Headers are sent with each export, for example a collector token.
+	Headers http.Header
+	// File receives one JSON request per line, appended with 0600 mode.
+	File     string
+	Interval time.Duration
+	Instance string
+	Client   *http.Client
+}
+
+// Validate checks an exporter's configuration.
+func (e *OTLPExporter) Validate() error {
+	if e.Metrics == nil || e.Endpoint == "" && e.File == "" || e.Interval < time.Second || e.Interval > time.Hour || e.Instance == "" || len(e.Instance) > 128 {
+		return errors.New("OTLP export needs metrics, an endpoint or file, an interval of 1s to 1h and an instance name")
+	}
+	if e.Endpoint != "" {
+		u, err := url.Parse(e.Endpoint)
+		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.User != nil {
+			return errors.New("OTLP endpoint must be an http or https URL without credentials")
+		}
+	}
+	return nil
+}
+
+// Export sends one request now.
+func (e *OTLPExporter) Export(ctx context.Context) error {
+	body, err := e.Metrics.OTLPRequest(time.Now(), e.Instance)
+	if err != nil {
+		return err
+	}
+	if e.File != "" {
+		file, err := os.OpenFile(e.File, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+		if err != nil {
+			return err
+		}
+		_, err = file.Write(append(body, '\n'))
+		if closeErr := file.Close(); err == nil {
+			err = closeErr
+		}
+		if err != nil {
+			return err
+		}
+	}
+	if e.Endpoint == "" {
+		return nil
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, e.Endpoint, bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	for key, values := range e.Headers {
+		for _, value := range values {
+			request.Header.Add(key, value)
+		}
+	}
+	request.Header.Set("Content-Type", "application/json")
+	client := e.Client
+	if client == nil {
+		client = &http.Client{Timeout: 30 * time.Second}
+	}
+	response, err := client.Do(request)
+	if err != nil {
+		return err
+	}
+	defer response.Body.Close()
+	_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 64<<10))
+	if response.StatusCode < 200 || response.StatusCode > 299 {
+		return fmt.Errorf("OTLP collector answered %d", response.StatusCode)
+	}
+	return nil
+}
+
+// Run exports every interval until ctx ends, reporting failures to report.
+func (e *OTLPExporter) Run(ctx context.Context, report func(error)) {
+	ticker := time.NewTicker(e.Interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			// One final export keeps the last counters.
+			final, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+			if err := e.Export(final); err != nil && report != nil {
+				report(err)
+			}
+			cancel()
+			return
+		case <-ticker.C:
+			if err := e.Export(ctx); err != nil && report != nil {
+				report(err)
+			}
+		}
+	}
+}

@@ -36,8 +36,12 @@ type traffic struct {
 }
 
 type Metrics struct {
-	next      http.Handler
-	token     crypto.TokenDigest
+	next  http.Handler
+	token crypto.TokenDigest
+	// scrape is false when only OTLP export is configured: /metrics then
+	// reaches the registry handler like any other path.
+	scrape    bool
+	started   time.Time
 	admission func() (inUse, capacity int, rejected uint64)
 	mu        sync.Mutex
 	protocols [len(protocols)]traffic
@@ -51,7 +55,16 @@ func NewHTTP(next http.Handler, token []byte, admission func() (int, int, uint64
 	if !tokenPattern.Match(value) {
 		return nil, errors.New("metrics token must be a private 32–256 character base64url value")
 	}
-	return &Metrics{next: next, token: crypto.DigestToken(value), admission: admission}, nil
+	return &Metrics{next: next, token: crypto.DigestToken(value), scrape: true, admission: admission, started: time.Now()}, nil
+}
+
+// NewCollector counts the same fixed series without a scrape endpoint, for
+// deployments that only export OTLP.
+func NewCollector(next http.Handler, admission func() (int, int, uint64)) (*Metrics, error) {
+	if next == nil || admission == nil {
+		return nil, errors.New("metrics requires a registry handler and admission counters")
+	}
+	return &Metrics{next: next, admission: admission, started: time.Now()}, nil
 }
 
 func protocol(path string) int {
@@ -136,8 +149,8 @@ func (w *responseBody) Write(value []byte) (int, error) {
 }
 
 func (m *Metrics) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path == "/metrics" {
-		m.scrape(w, r)
+	if r.URL.Path == "/metrics" && m.scrape {
+		m.serveScrape(w, r)
 		return
 	}
 	lane := protocol(r.URL.Path)
@@ -177,7 +190,7 @@ func (m *Metrics) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	completed = true
 }
 
-func (m *Metrics) scrape(w http.ResponseWriter, r *http.Request) {
+func (m *Metrics) serveScrape(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	headers := r.Header.Values("Authorization")

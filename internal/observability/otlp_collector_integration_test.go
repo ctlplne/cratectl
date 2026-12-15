@@ -1,0 +1,190 @@
+//go:build integration
+
+// SPDX-License-Identifier: BUSL-1.1
+package observability
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+)
+
+// collectorImage is the stock OpenTelemetry Collector (contrib), pinned.
+const collectorImage = "otel/opentelemetry-collector-contrib:0.167.0@sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0"
+
+// cratectl's OTLP JSON export is ingested by the stock OpenTelemetry
+// Collector through its otlpjsonfile receiver, which reads the same encoding
+// as OTLP/HTTP, and re-exported by its file exporter with the series, labels
+// and values cratectl counted. No network port is opened.
+func TestOTLPExportIsReadByTheStockCollector(t *testing.T) {
+	docker, err := exec.LookPath("docker")
+	if err != nil {
+		t.Fatal("stock docker is required to run the stock OpenTelemetry Collector; integration never silently skips", err)
+	}
+	registry := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/npm/") {
+			_, _ = w.Write([]byte("package bytes"))
+			return
+		}
+		http.NotFound(w, r)
+	})
+	metrics, err := NewCollector(registry, func() (int, int, uint64) { return 1, 16, 3 })
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/npm/a", "/npm/b", "/missing"} {
+		metrics.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, path, nil))
+	}
+	// /metrics has no scrape endpoint without a token; it reaches the registry
+	// and counts as another client error.
+	if w := httptest.NewRecorder(); func() int { metrics.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/metrics", nil)); return w.Code }() != 404 {
+		t.Fatal("a collector without a token served /metrics")
+	}
+	root := t.TempDir()
+	in, out := filepath.Join(root, "in"), filepath.Join(root, "out")
+	for _, dir := range []string{in, out} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// The collector runs as an unprivileged user inside its container.
+	if err := os.Chmod(out, 0o777); err != nil {
+		t.Fatal(err)
+	}
+	exporter := &OTLPExporter{Metrics: metrics, File: filepath.Join(in, "cratectl.jsonl"), Interval: time.Second, Instance: "otlp-test"}
+	if err := exporter.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if err := exporter.Export(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(exporter.File, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	config := filepath.Join(root, "config.yaml")
+	if err := os.WriteFile(config, []byte(`receivers:
+  otlpjsonfile:
+    include: ["/in/*.jsonl"]
+    start_at: beginning
+exporters:
+  file:
+    path: /out/received.jsonl
+service:
+  telemetry:
+    metrics:
+      level: none
+  pipelines:
+    metrics:
+      receivers: [otlpjsonfile]
+      exporters: [file]
+`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	name := "cratectl-otel-" + strconv.FormatInt(time.Now().UnixNano(), 36)
+	run := exec.Command(docker, "run", "--detach", "--name", name, "--network", "none",
+		"--volume", in+":/in:ro", "--volume", out+":/out", "--volume", config+":/etc/cratectl-otel.yaml:ro", collectorImage, "--config", "/etc/cratectl-otel.yaml")
+	if output, err := run.CombinedOutput(); err != nil {
+		t.Fatal("start the collector", err, string(output))
+	}
+	defer func() { _ = exec.Command(docker, "rm", "--force", name).Run() }()
+	received := filepath.Join(out, "received.jsonl")
+	var data []byte
+	for deadline := time.Now().Add(90 * time.Second); time.Now().Before(deadline); time.Sleep(time.Second) {
+		if data, err = os.ReadFile(received); err == nil && bytes.Contains(data, []byte("cratectl.transfer.rejected")) {
+			break
+		}
+	}
+	if !bytes.Contains(data, []byte("cratectl.transfer.rejected")) {
+		logs, _ := exec.Command(docker, "logs", name).CombinedOutput()
+		t.Fatal("the collector did not re-export cratectl metrics", string(logs))
+	}
+	values := map[string]string{}
+	scanner := bufio.NewScanner(bytes.NewReader(data))
+	scanner.Buffer(make([]byte, 1<<20), 16<<20)
+	for scanner.Scan() {
+		var request struct {
+			ResourceMetrics []struct {
+				Resource struct {
+					Attributes []otlpAttribute `json:"attributes"`
+				} `json:"resource"`
+				ScopeMetrics []struct {
+					Metrics []struct {
+						Name string `json:"name"`
+						Sum  *struct {
+							DataPoints []struct {
+								Attributes []otlpAttribute `json:"attributes"`
+								AsInt      string          `json:"asInt"`
+							} `json:"dataPoints"`
+							IsMonotonic bool `json:"isMonotonic"`
+						} `json:"sum"`
+						Histogram *struct {
+							DataPoints []struct {
+								Attributes []otlpAttribute `json:"attributes"`
+								Count      string          `json:"count"`
+							} `json:"dataPoints"`
+						} `json:"histogram"`
+						Gauge *struct {
+							DataPoints []struct {
+								AsInt string `json:"asInt"`
+							} `json:"dataPoints"`
+						} `json:"gauge"`
+					} `json:"metrics"`
+				} `json:"scopeMetrics"`
+			} `json:"resourceMetrics"`
+		}
+		if err := json.Unmarshal(scanner.Bytes(), &request); err != nil {
+			t.Fatal("collector output", err)
+		}
+		for _, resource := range request.ResourceMetrics {
+			for _, a := range resource.Resource.Attributes {
+				values["resource "+a.Key] = a.Value.StringValue
+			}
+			for _, scope := range resource.ScopeMetrics {
+				for _, m := range scope.Metrics {
+					switch {
+					case m.Sum != nil:
+						for _, p := range m.Sum.DataPoints {
+							key := m.Name
+							for _, a := range p.Attributes {
+								key += " " + a.Key + "=" + a.Value.StringValue
+							}
+							values[key] = p.AsInt
+						}
+					case m.Histogram != nil:
+						for _, p := range m.Histogram.DataPoints {
+							if len(p.Attributes) == 1 {
+								values[m.Name+" "+p.Attributes[0].Value.StringValue] = p.Count
+							}
+						}
+					case m.Gauge != nil && len(m.Gauge.DataPoints) == 1:
+						values[m.Name] = m.Gauge.DataPoints[0].AsInt
+					}
+				}
+			}
+		}
+	}
+	for key, want := range map[string]string{
+		"resource service.name":                                      "cratectld",
+		"resource service.instance.id":                               "otlp-test",
+		"cratectl.http.requests protocol=npm outcome=success":        "2",
+		"cratectl.http.requests protocol=other outcome=client_error": "2",
+		"cratectl.http.request.duration npm":                         "2",
+		"cratectl.http.response.body.size protocol=npm":              "26",
+		"cratectl.transfer.rejected":                                 "3",
+		"cratectl.transfer.capacity":                                 "16",
+	} {
+		if values[key] != want {
+			t.Fatal("collector value", key, values[key], "want", want)
+		}
+	}
+}

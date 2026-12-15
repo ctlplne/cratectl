@@ -119,6 +119,9 @@ func run() error {
 		key := f.String("tls-key", "", "TLS key file")
 		paginationKey := f.String("pagination-key-file", "", "private shared cursor key; created atomically if missing")
 		metricsToken := f.String("metrics-token-file", "", "private credential for opt-in TLS process metrics")
+		otlpEndpoint := f.String("otlp-metrics-endpoint", "", "OTLP/HTTP metrics URL (for example https://collector.example/v1/metrics) to export process metrics to")
+		otlpFile := f.String("otlp-metrics-file", "", "absolute path of a private file that receives one OTLP JSON metrics request per line")
+		otlpInterval := f.Duration("otlp-interval", time.Minute, "OTLP metrics export interval, 1s to 1h")
 		dev := f.Bool("dev-loopback-http", false, "explicit development HTTP exception")
 		max := f.Int64("max-object-bytes", 1<<30, "per-object byte limit")
 		privateNetworks := f.String("allow-private-upstreams", "", "operator-authorized private upstream CIDRs, comma separated")
@@ -349,13 +352,35 @@ func run() error {
 			}
 		}
 		var handler http.Handler = h
+		var metrics *observability.Metrics
 		if *metricsToken != "" {
-			metrics, err := observability.NewHTTP(h, metricsCredential, h.TransferAdmission)
+			var err error
+			metrics, err = observability.NewHTTP(h, metricsCredential, h.TransferAdmission)
 			clear(metricsCredential)
 			if err != nil {
 				return err
 			}
 			handler = metrics
+		}
+		if *otlpEndpoint != "" || *otlpFile != "" {
+			if metrics == nil {
+				var err error
+				if metrics, err = observability.NewCollector(h, h.TransferAdmission); err != nil {
+					return err
+				}
+				handler = metrics
+			}
+			host, _ := os.Hostname()
+			exporter := &observability.OTLPExporter{Metrics: metrics, Endpoint: *otlpEndpoint, File: *otlpFile, Interval: *otlpInterval, Instance: host + ":" + *listen}
+			if *otlpFile != "" && !filepath.IsAbs(*otlpFile) {
+				return errors.New("the OTLP metrics file must be an absolute path")
+			}
+			if err := exporter.Validate(); err != nil {
+				return err
+			}
+			exportContext, stopExport := context.WithCancel(ctx)
+			defer stopExport()
+			go exporter.Run(exportContext, func(err error) { fmt.Fprintln(os.Stderr, "OTLP metrics export failed:", err) })
 		}
 		srv := &http.Server{Addr: *listen, Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: *transferTimeout, WriteTimeout: *transferTimeout, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32 << 10}
 		stop, cancel := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM)
