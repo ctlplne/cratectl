@@ -190,6 +190,9 @@ At `3bc89d7`, Puppet module repositories are hosted (ADR 0115): stock OpenVox
 puppet module install resolved a dependency and installed both modules with
 exact files; a denial of the dependency failed a fresh install.
 [Puppet evidence](evidence/2026-12-15/puppet-hosted-3bc89d7-stock-openvox-local.json)
+Puppet repositories also have authorization, search, lifecycle, replication,
+groups (ADR 0116) and proxies (ADR 0117) with stock OpenVox evidence.
+[Puppet proxy evidence](evidence/2026-12-15/puppet-proxy-c64588e-stock-openvox-local.json)
 
 A cache cleanup on 2026-12-15 removed about 71 GB of finished-run databases
 and temporary directories. It also removed the pinned local micromamba

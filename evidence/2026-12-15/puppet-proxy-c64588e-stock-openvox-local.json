@@ -1,0 +1,37 @@
+{
+ "candidate": "c64588ed6c3e956ce7ae67e1cecf5187e76ff20a",
+ "observed_on": "2026-12-15",
+ "host": "Darwin arm64",
+ "result": "A Puppet proxy in another tenant admitted a hosted repository's releases and served a listing pinned to its own SHA-256 locators; stock OpenVox 9.5.0 installed acme-motd and its dependency through the proxy with exact files, both catalogs and both archives being filled through it. A locator naming another digest was refused, publication to the proxy was refused (405), and after the proxied motd archive was denied a fresh install failed.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22",
+  "server": "in-process cratectl server serving both tenants",
+  "clients": {
+   "openvox": "9.5.0 on Ruby 4.0.10",
+   "curl": "curl 8.7.1"
+  },
+  "test": "TestPuppetProxyServesVerifiedUpstreamReleasesWithStockPuppet"
+ },
+ "observed": [
+  "A Puppet proxy in another tenant admitted a hosted repository's releases and served a listing pinned to its own SHA-256 locators; stock OpenVox 9.5.0 installed acme-motd and its dependency through the proxy with exact files, both catalogs and both archives being filled through it. A locator naming another digest was refused, publication to the proxy was refused (405), and after the proxied motd archive was denied a fresh install failed.",
+  "All seven Puppet integration tests passed together."
+ ],
+ "passes": [
+  {
+   "gate": "Puppet integration tests",
+   "result": "pass: 7 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-0pckgycg/integration.log",
+   "raw_sha256": "755c787e08c18df868bb2289f440dec7c95cda678d1220851cecd1595d9bcf28"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "The upstream is a cratectl hosted repository, not the public Forge; pagination beyond one page is not exercised.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
