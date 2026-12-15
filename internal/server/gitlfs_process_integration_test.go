@@ -24,6 +24,56 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
+// Git invokes shell helpers with the helper text in argv. Supply the
+// isolated test credential only over the helper's standard output.
+func gitLFSFixtureHelper(t *testing.T, config, token string) string {
+	t.Helper()
+	if err := os.WriteFile(config+".credential", []byte("username=lfs\npassword="+token+"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	return "[credential]\n\thelper = \"!f() { test \\\"$1\\\" = get && cat \\\"$GIT_CONFIG_GLOBAL.credential\\\"; }; f\"\n"
+}
+
+// stockGitLFSSmudge starts from an empty local object cache and feeds a real
+// pointer to the stock filter. Keep the reader credential out of argv.
+func stockGitLFSSmudge(t *testing.T, endpoint, token string, want []byte) {
+	t.Helper()
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	lfs, err := exec.LookPath("git-lfs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	config := filepath.Join(dir, "gitconfig")
+	body := gitLFSFixtureHelper(t, config, token)
+	if err := os.WriteFile(config, []byte(body), 0600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	run := func(input string, args ...string) []byte {
+		t.Helper()
+		cmd := exec.CommandContext(ctx, git, args...)
+		cmd.Dir = dir
+		cmd.Env = []string{"PATH=" + filepath.Dir(git) + ":" + filepath.Dir(lfs) + ":/usr/bin:/bin", "HOME=" + dir,
+			"TMPDIR=" + dir, "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + config, "GIT_TERMINAL_PROMPT=0", "NO_PROXY=*"}
+		cmd.Stdin = strings.NewReader(input)
+		out, err := cmd.Output()
+		if err != nil {
+			t.Fatal("stock Git LFS filter", err)
+		}
+		return out
+	}
+	run("", "init", "--quiet")
+	pointer := "version https://git-lfs.github.com/spec/v1\noid sha256:" + crypt.Digest(want) + "\nsize " + strconv.Itoa(len(want)) + "\n"
+	if got := run(pointer, "-c", "lfs.url="+endpoint, "lfs", "smudge", "--", "assets.bin"); !bytes.Equal(got, want) {
+		t.Fatal("stock filter did not materialize the exact object", len(got))
+	}
+}
+
 // Stock git with the stock git-lfs client pushes tracked files to an
 // ordinary bare remote while their bytes go to cratectl through the batch
 // API and basic transfers; a reader clones and pulls them back. Reader
@@ -75,7 +125,7 @@ func TestGitLFSWithStockGitLFSAcrossPolicyLifecycleAndTenants(t *testing.T) {
 		config := filepath.Join(private, actor+".gitconfig")
 		body := "[user]\n\tname = cratectl " + actor + "\n\temail = " + actor + "@example.test\n[init]\n\tdefaultBranch = main\n" +
 			"[filter \"lfs\"]\n\tclean = git-lfs clean -- %f\n\tsmudge = git-lfs smudge -- %f\n\tprocess = git-lfs filter-process\n\trequired = true\n" +
-			"[credential]\n\thelper = \"!f() { test \\\"$1\\\" = get && echo username=lfs && echo password=" + token + "; }; f\"\n"
+			gitLFSFixtureHelper(t, config, token)
 		if err := os.WriteFile(config, []byte(body), 0600); err != nil {
 			t.Fatal(err)
 		}

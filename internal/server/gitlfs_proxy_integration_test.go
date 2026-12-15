@@ -187,7 +187,7 @@ func TestGitLFSProxyWithStockGitLFSVerifiesObjectsAcrossPolicyAndOutage(t *testi
 		body := "[user]\n\tname = cratectl " + actor + "\n\temail = " + actor + "@example.test\n[init]\n\tdefaultBranch = main\n" +
 			"[filter \"lfs\"]\n\tclean = git-lfs clean -- %f\n\tsmudge = git-lfs smudge -- %f\n\tprocess = git-lfs filter-process\n\trequired = true\n" +
 			"[lfs \"transfer\"]\n\tmaxretries = 1\n" +
-			"[credential]\n\thelper = \"!f() { test \\\"$1\\\" = get && echo username=lfs && echo password=" + token + "; }; f\"\n"
+			gitLFSFixtureHelper(t, config, token)
 		if err := os.WriteFile(config, []byte(body), 0600); err != nil {
 			t.Fatal(err)
 		}
