@@ -1,0 +1,38 @@
+{
+ "candidate": "1d8ef4a84d38f7feca2df0610f73f68c5a4cdaca",
+ "observed_on": "2026-12-15",
+ "host": "Darwin arm64",
+ "result": "A source package and its dependency uploaded with stock curl to a source tenant were replicated over HTTPS with a private CA, with the replica inspecting each archive and recomputing its metadata, and the pinned stock R 4.6.2 listed the replica and downloaded the recursive graph with exact bytes, installing nothing. The replica refused an upload (405) and an archive whose DESCRIPTION names another package, and a source denial of the dependency made a fresh download fail.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22",
+  "server": "in-process cratectl server on a project-owned loopback HTTPS listener serving both tenants",
+  "clients": {
+   "R": "R 4.6.2 from the CRAN macOS arm64 package (SHA-256 a678b4db1fcd71b1b1cc58edcfa4a8d36ee012a02659dde9eab9366e93571157), expanded without installation",
+   "curl": "curl 8.7.1"
+  },
+  "test": "TestReplicationPullsCRANPackagesWithStockR"
+ },
+ "observed": [
+  "A source package and its dependency uploaded with stock curl to a source tenant were replicated over HTTPS with a private CA, with the replica inspecting each archive and recomputing its metadata, and the pinned stock R 4.6.2 listed the replica and downloaded the recursive graph with exact bytes, installing nothing. The replica refused an upload (405) and an archive whose DESCRIPTION names another package, and a source denial of the dependency made a fresh download fail.",
+  "All 24 replication integration tests and the existing CRAN server integration tests passed together (28 tests)."
+ ],
+ "passes": [
+  {
+   "gate": "Replication and CRAN server integration tests",
+   "result": "pass: 28 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-y6m_u7s0/integration.log",
+   "raw_sha256": "4d704309f014e5d10930e8e99c442965892f976c385502c976ad7a20dfcb0f0c"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 with both tenants on one installation; two-installation and Linux replay are pending.",
+  "Source archives only; binary channel replication shares the derivation but has no stock-client proof.",
+  "R has no stock upload command; uploads use stock curl against the hosted CRAN upload route."
+ ]
+}

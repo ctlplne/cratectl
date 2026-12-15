@@ -10081,10 +10081,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Pull and push replication of ADR 0109; replicas re-inspect source and binary archives and recompute metadata (internal/server/replication_pull.go, internal/store/replication.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "replication feed on the source; run, push, schedule and status",
+        "cli": "R available.packages and download.packages against the replica",
         "ui": null
       },
       "core": true,
@@ -10113,11 +10113,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement cran replication and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "1d8ef4a84d38f7feca2df0610f73f68c5a4cdaca",
+      "evidence": [
+        "evidence/2026-12-15/replication-cran-1d8ef4a-stock-r-local.json"
+      ],
+      "limits": "A source package and its dependency uploaded with stock curl to a source tenant were replicated over HTTPS with a private CA, with the replica inspecting each archive and recomputing its metadata, and the pinned stock R 4.6.2 listed the replica and downloaded the recursive graph with exact bytes, installing nothing. The replica refused an upload (405) and an archive whose DESCRIPTION names another package, and a source denial of the dependency made a fresh download fail. At 1d8ef4a on macOS ARM64 with PostgreSQL 16. Binary channels, two-installation and Linux replay remain.",
+      "next_action": "Prove binary channels and replay across two installations and on Linux."
     },
     {
       "id": "FMT.CRAN.SEARCH",

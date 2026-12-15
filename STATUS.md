@@ -142,6 +142,12 @@ unlisting and a mismatched package, and a source denial failed a fresh
 restore. All 23 replication tests passed.
 [NuGet replication evidence](evidence/2026-12-15/replication-nuget-481ed2d-stock-dotnet-local.json)
 
+At `1d8ef4a`, CRAN joined: replicas re-inspect each archive. The pinned
+stock R 4.6.2 listed a replica and downloaded the graph with exact bytes, the
+replica refused uploads and a mismatched archive, and a source denial failed a
+fresh download. All 24 replication tests passed.
+[CRAN replication evidence](evidence/2026-12-15/replication-cran-1d8ef4a-stock-r-local.json)
+
 A cache cleanup on 2026-12-15 removed about 71 GB of finished-run databases
 and temporary directories. It also removed the pinned local micromamba
 2.9.0 binary; it was downloaded again, matched its pinned SHA-256, and the

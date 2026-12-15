@@ -3230,15 +3230,19 @@
     {
       "id": "J.CRAN.REPLICATION",
       "capability": "FMT.CRAN.REPLICATION",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "1d8ef4a84d38f7feca2df0610f73f68c5a4cdaca",
+      "evidence": [
+        "evidence/2026-12-15/replication-cran-1d8ef4a-stock-r-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "A source package and its dependency uploaded with stock curl to a source tenant were replicated over HTTPS with a private CA, with the replica inspecting each archive and recomputing its metadata, and the pinned stock R 4.6.2 listed the replica and downloaded the recursive graph with exact bytes, installing nothing. The replica refused an upload (405) and an archive whose DESCRIPTION names another package, and a source denial of the dependency made a fresh download fail. At 1d8ef4a on macOS ARM64 with PostgreSQL 16. Binary channels, two-installation and Linux replay remain.",
+      "next_action": "Prove binary channels and replay across two installations and on Linux."
     },
     {
       "id": "J.CRAN.SEARCH",
