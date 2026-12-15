@@ -1251,6 +1251,15 @@ paths:
         - {name: version, in: path, required: true, schema: {type: string}}
       responses:
         '200': {description: The release.}
+  /api/v1/releases/{name}/{version}/evidence:
+    get:
+      operationId: exportReleaseEvidence
+      description: "A release evidence bundle: the release, builds that produced its artifacts and the original hash-chained journal events that recorded it. Verify it offline with cratectl release-verify against a journal export and an externally signed checkpoint."
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+        - {name: version, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: The evidence bundle.}
   /api/v1/releases/{name}/{version}/approvals:
     post:
       operationId: decideRelease

@@ -67,6 +67,13 @@ func (s *Server) releases(w http.ResponseWriter, r *http.Request, i store.Identi
 			return true
 		}
 		writeJSON(w, 200, release)
+	case len(parts) == 4 && parts[0] == "releases" && parts[3] == "evidence" && r.Method == http.MethodGet:
+		evidence, err := s.DB.ExportReleaseEvidence(r.Context(), i, parts[1], parts[2])
+		if err != nil {
+			respondErr(w, err)
+			return true
+		}
+		writeJSON(w, 200, evidence)
 	case len(parts) == 4 && parts[0] == "releases" && parts[3] == "approvals" && r.Method == http.MethodPost:
 		var body struct {
 			Stage    string `json:"stage"`

@@ -203,6 +203,9 @@ func readReleaseArtifactInTx(ctx context.Context, tx pgx.Tx, i Identity, repo, p
 	return readArtifact(ctx, tx, repo, p, r.RequireReview, repositoryReadBudget(r))
 }
 
+// ReleaseManifestDigest is the SHA-256 of a manifest's canonical JSON.
+func ReleaseManifestDigest(manifest []ReleaseArtifact) string { return manifestDigest(manifest) }
+
 func manifestDigest(manifest []ReleaseArtifact) string {
 	raw, _ := json.Marshal(manifest)
 	return crypt.Digest(raw)
@@ -370,7 +373,7 @@ func (s *Store) DecideRelease(ctx context.Context, i Identity, name, version, st
  ON CONFLICT(tenant,name,version,stage,approver) DO UPDATE SET decision=excluded.decision,reason=excluded.reason,decided_at=clock_timestamp()`, i.Tenant, name, version, stage, i.Actor, decision, reason); err != nil {
 			return nil, 0, err
 		}
-		return map[string]any{"name": name, "version": version, "stage": stage, "decision": decision}, 200, nil
+		return map[string]any{"name": name, "version": version, "stage": stage, "decision": decision, "reason": reason}, 200, nil
 	})
 	return err
 }
@@ -613,4 +616,82 @@ func releaseStatusInTx(ctx context.Context, tx pgx.Tx, i Identity, stage string,
 		out.State = "at_risk"
 	}
 	return out, nil
+}
+
+// MaxReleaseEvidenceEvents bounds the journal events one evidence bundle
+// carries.
+const MaxReleaseEvidenceEvents = 1000
+
+// ReleaseEvidenceFormat names the bundle format cratectl release-verify reads.
+const ReleaseEvidenceFormat = "cratectl-release-evidence-v1"
+
+// ReleaseEvidence is a release with the builds that produced its artifacts
+// and the original hash-chained journal events that recorded it. Offline,
+// cratectl release-verify checks the events against a separately verified
+// journal export and checkpoint, and the manifest against artifact bytes.
+type ReleaseEvidence struct {
+	Format  string               `json:"format"`
+	Tenant  string               `json:"tenant"`
+	Release Release              `json:"release"`
+	Builds  []Build              `json:"builds"`
+	Events  []crypt.JournalEvent `json:"events"`
+}
+
+// ExportReleaseEvidence assembles the evidence for one visible release.
+func (s *Store) ExportReleaseEvidence(ctx context.Context, i Identity, name, version string) (ReleaseEvidence, error) {
+	out := ReleaseEvidence{Format: ReleaseEvidenceFormat, Tenant: i.Tenant, Builds: []Build{}, Events: []crypt.JournalEvent{}}
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		var err error
+		if out.Release, err = releaseInTx(ctx, tx, name, version); err != nil {
+			return err
+		}
+		if err := releaseVisibleInTx(ctx, tx, i, out.Release); err != nil {
+			return err
+		}
+		digests := make([]string, 0, len(out.Release.Manifest))
+		for _, a := range out.Release.Manifest {
+			digests = append(digests, a.Digest)
+		}
+		rows, err := tx.Query(ctx, `SELECT DISTINCT name,number FROM cratectl.build_artifacts WHERE role='output' AND digest=ANY($1::text[]) ORDER BY 1,2 LIMIT 256`, digests)
+		if err != nil {
+			return err
+		}
+		pairs := [][2]string{}
+		for rows.Next() {
+			var n, number string
+			if err := rows.Scan(&n, &number); err != nil {
+				rows.Close()
+				return err
+			}
+			pairs = append(pairs, [2]string{n, number})
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		for _, pair := range pairs {
+			if b, err := buildInTx(ctx, tx, i, pair[0], pair[1]); err == nil {
+				out.Builds = append(out.Builds, b)
+			}
+		}
+		rows, err = tx.Query(ctx, `SELECT sequence,payload,previous_hash,hash FROM cratectl.events
+ WHERE payload::jsonb->>'kind' IN ('release.created','release.decided','release.promoted','release.promotion.denied','release.promotion.failed','release.rolled_back')
+ AND payload::jsonb->'data'->>'name'=$1 AND payload::jsonb->'data'->>'version'=$2 ORDER BY sequence LIMIT $3`, name, version, MaxReleaseEvidenceEvents+1)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var e crypt.JournalEvent
+			if err := rows.Scan(&e.Sequence, &e.Payload, &e.PreviousHash, &e.Hash); err != nil {
+				return err
+			}
+			if len(out.Events) >= MaxReleaseEvidenceEvents {
+				return ErrMetadataLimit
+			}
+			out.Events = append(out.Events, e)
+		}
+		return rows.Err()
+	})
+	return out, err
 }

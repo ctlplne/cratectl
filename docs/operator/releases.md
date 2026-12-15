@@ -27,3 +27,28 @@ artifact files.
 
 Promotion records bytes; it does not delete what an earlier promotion wrote,
 and rollback changes which version the stage reports as current.
+
+## Exporting and verifying release evidence
+
+`GET /api/v1/releases/app/1.0/evidence` returns the release, the builds that
+produced its artifacts and the original journal events that recorded its
+creation, approvals, promotions and rollbacks. To verify it offline:
+
+1. Export the journal with `cratectl journal-export` through a checkpoint.
+2. Sign the checkpoint statement outside cratectl (for example with OpenSSL
+   Ed25519) and keep the public key independently.
+3. Download the release artifacts into `DIR/REPOSITORY/PATH`.
+4. Run:
+
+```sh
+cratectl release-verify --evidence evidence.json --journal-file journal.jsonl \
+  --journal-tenant acme --journal-through 1234 --journal-through-hash <sha256> \
+  --checkpoint-file checkpoint.json --checkpoint-signature-file checkpoint.sig \
+  --checkpoint-key-file signer-public.pem --artifacts DIR
+```
+
+The command checks the manifest digest, that every evidence event is the
+original event in a hash chain ending at the signed checkpoint, that the
+events record this manifest, each approval and each promotion, and that the
+artifact files have the manifest digests. It proves what cratectl recorded; it
+does not prove that deployed copies are still running.
