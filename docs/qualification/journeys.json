@@ -6941,9 +6941,11 @@
     {
       "id": "J.RELEASE.NOTATION",
       "capability": "RELEASE.NOTATION",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "51896a0382b43bd3f4ea39c6d32418aba580aac9",
+      "evidence": [
+        "evidence/2026-12-16/release-notation-51896a0-notation-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
@@ -6951,7 +6953,9 @@
         "failure/recovery"
       ],
       "scope_boundary": "Stock Notation artifact signature interoperability, storage and verification; signing uses customer-selected external tools/providers. No managed signing/key lifecycle.",
-      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04"
+      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04",
+      "limits": "Stock notation 1.3.2 generated a customer test code-signing certificate and a second, untrusted one. With the first trusted as a Notation root and the Notation signature required, a reader's pull of the unsigned image was refused, notation signed one image under the trusted certificate and another under the untrusted one, the trusted image was then served and the other stayed refused, notation verify succeeded and failed accordingly with its own strict trust policy, and the verification report showed one verified Notation signature and one rejected. At 51896a0. COSE envelopes, revocation checks, timestamping and Linux replay remain.",
+      "next_action": "Add COSE envelopes and revocation checks, then replay on Linux."
     },
     {
       "id": "J.RELEASE.INTOTO",

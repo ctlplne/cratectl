@@ -220,6 +220,11 @@ journal checkpoint, and CI workload tokens exchange for short-lived
 attributed credentials.
 [Workload identity evidence](evidence/2026-12-16/release-ci-identities-2c175a9-openssl-curl-local.json)
 
+At `51896a0`, hosted OCI repositories can require cosign signatures,
+SLSA and in-toto attestations and Notation signatures verified offline under
+customer keys and roots before readers pull images.
+[Notation evidence](evidence/2026-12-16/release-notation-51896a0-notation-local.json)
+
 A cache cleanup on 2026-12-15 removed about 71 GB of finished-run databases
 and temporary directories. It also removed the pinned local micromamba
 2.9.0 binary; it was downloaded again, matched its pinned SHA-256, and the
