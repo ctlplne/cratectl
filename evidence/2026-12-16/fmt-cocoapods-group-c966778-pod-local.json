@@ -1,0 +1,40 @@
+{
+ "candidate": "c9667786f8a9268d85cb9c60a18bcd3620adc504",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "Stock CocoaPods 1.17.0 at c966778: TestCocoaPodsHostedGroupAndReplicaWithStockPod: pod install through a group resolved AcmeKit and AcmeCore from one member and AcmeExtras from another, the owning member's AcmeKit hid another member's 9.9.9 (install of 9.9.9 failed), and bad credentials failed.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": {
+   "cocoapods": "1.17.0 (Homebrew, xcodeproj 1.28.1)",
+   "curl": "curl 8.7.1"
+  },
+  "tests": [
+   "TestCocoaPodsHostedGroupAndReplicaWithStockPod",
+   "TestCocoaPodsGovernanceWithStockPod"
+  ]
+ },
+ "observed": [
+  "Stock CocoaPods 1.17.0 at c966778: TestCocoaPodsHostedGroupAndReplicaWithStockPod: pod install through a group resolved AcmeKit and AcmeCore from one member and AcmeExtras from another, the owning member's AcmeKit hid another member's 9.9.9 (install of 9.9.9 failed), and bad credentials failed.",
+  "84 CocoaPods-, console-, Chef-, replication-, lifecycle- and group-sensitive server tests passed."
+ ],
+ "passes": [
+  {
+   "gate": "Format-sensitive server tests including both CocoaPods journeys",
+   "result": "pass: 84 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-gxsufgbs/integration.log",
+   "raw_sha256": "6d0dea4d59a917d391a5df2c6e537adc68eac2b0db5729fa8fa5a2b865c08e65"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Publication is through curl; CocoaPods trunk and pod repo push are not emulated.",
+  "CocoaPods is a macOS tool; no Linux replay of pod install.",
+  "pod install ran with integrate_targets disabled against a generated Xcode project."
+ ]
+}

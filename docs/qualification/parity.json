@@ -10370,11 +10370,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "CocoaPods CDN source over hosted and group repositories (ADR 0120; internal/podspec, internal/store/cocoapods.go, internal/server/cocoapods.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "PUT /cocoapods/{repo}/pods/NAME/VERSION/*",
+        "cli": "pod install",
+        "ui": "client setup"
       },
       "core": true,
       "dependencies": [
@@ -10384,9 +10384,11 @@
       ],
       "acceptance_journey": "J.COCOAPODS.HOSTED",
       "clients": [
-        "pod"
+        "cocoapods"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "cocoapods": "1.17.0"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -10402,11 +10404,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement cocoapods hosted and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "c9667786f8a9268d85cb9c60a18bcd3620adc504",
+      "evidence": [
+        "evidence/2026-12-16/fmt-cocoapods-hosted-c966778-pod-local.json"
+      ],
+      "limits": "Stock CocoaPods 1.17.0 at c966778: TestCocoaPodsHostedGroupAndReplicaWithStockPod: curl-published archives and JSON podspecs (a podspec before its archive was refused 409, a mismatched podspec 400, an unsafe archive 400) were installed by pod install with .netrc credentials, resolving AcmeKit 1.0.0 and its dependency AcmeCore 1.0.0 from served podspecs whose sources pointed at the stored archives. Trunk-style publication, the CDN proxy and native macOS CI replay remain.",
+      "next_action": "Add the CocoaPods CDN proxy and run the journeys on a macOS CI runner."
     },
     {
       "id": "FMT.COCOAPODS.PROXY",
@@ -10512,11 +10516,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "CocoaPods CDN source over hosted and group repositories (ADR 0120; internal/podspec, internal/store/cocoapods.go, internal/server/cocoapods.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET /cocoapods/{group}/...",
+        "cli": "pod install",
+        "ui": "client setup"
       },
       "core": true,
       "dependencies": [
@@ -10526,9 +10530,11 @@
       ],
       "acceptance_journey": "J.COCOAPODS.GROUP",
       "clients": [
-        "pod"
+        "cocoapods"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "cocoapods": "1.17.0"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -10544,11 +10550,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement cocoapods group and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "c9667786f8a9268d85cb9c60a18bcd3620adc504",
+      "evidence": [
+        "evidence/2026-12-16/fmt-cocoapods-group-c966778-pod-local.json"
+      ],
+      "limits": "Stock CocoaPods 1.17.0 at c966778: TestCocoaPodsHostedGroupAndReplicaWithStockPod: pod install through a group resolved AcmeKit and AcmeCore from one member and AcmeExtras from another, the owning member's AcmeKit hid another member's 9.9.9 (install of 9.9.9 failed), and bad credentials failed. Trunk-style publication, the CDN proxy and native macOS CI replay remain.",
+      "next_action": "Add the CocoaPods CDN proxy and run the journeys on a macOS CI runner."
     },
     {
       "id": "FMT.COCOAPODS.REPLICATION",
@@ -10583,10 +10591,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "CocoaPods CDN source over hosted and group repositories (ADR 0120; internal/podspec, internal/store/cocoapods.go, internal/server/cocoapods.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "replication feed and run",
+        "cli": "pod install",
         "ui": null
       },
       "core": true,
@@ -10597,9 +10605,11 @@
       ],
       "acceptance_journey": "J.COCOAPODS.REPLICATION",
       "clients": [
-        "pod"
+        "cocoapods"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "cocoapods": "1.17.0"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -10615,11 +10625,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement cocoapods replication and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "c9667786f8a9268d85cb9c60a18bcd3620adc504",
+      "evidence": [
+        "evidence/2026-12-16/fmt-cocoapods-replication-c966778-pod-local.json"
+      ],
+      "limits": "Stock CocoaPods 1.17.0 at c966778: TestCocoaPodsHostedGroupAndReplicaWithStockPod: a replica in another tenant copied the four pod files, re-checking each, and pod install resolved AcmeKit and AcmeCore from it with the replica tenant's reader; the replica refused publication. Trunk-style publication, the CDN proxy and native macOS CI replay remain.",
+      "next_action": "Add the CocoaPods CDN proxy and run the journeys on a macOS CI runner."
     },
     {
       "id": "FMT.COCOAPODS.SEARCH",
@@ -10654,10 +10666,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "CocoaPods CDN source over hosted and group repositories (ADR 0120; internal/podspec, internal/store/cocoapods.go, internal/server/cocoapods.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "GET /api/v1/search; GET /cocoapods/{repo}/all_pods.txt",
+        "cli": "curl",
         "ui": null
       },
       "core": true,
@@ -10668,9 +10680,11 @@
       ],
       "acceptance_journey": "J.COCOAPODS.SEARCH",
       "clients": [
-        "pod"
+        "cocoapods"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "cocoapods": "1.17.0"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -10686,11 +10700,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement cocoapods search and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "c9667786f8a9268d85cb9c60a18bcd3620adc504",
+      "evidence": [
+        "evidence/2026-12-16/fmt-cocoapods-search-c966778-pod-local.json"
+      ],
+      "limits": "Stock CocoaPods 1.17.0 at c966778: TestCocoaPodsGovernanceWithStockPod: tenant search found a pod's podspec for a reader while a denied pod was hidden from both search and all_pods.txt. Trunk-style publication, the CDN proxy and native macOS CI replay remain.",
+      "next_action": "Add the CocoaPods CDN proxy and run the journeys on a macOS CI runner."
     },
     {
       "id": "FMT.COCOAPODS.AUTHORIZATION",
@@ -10725,10 +10741,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "CocoaPods CDN source over hosted and group repositories (ADR 0120; internal/podspec, internal/store/cocoapods.go, internal/server/cocoapods.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "PUT /api/v1/repositories/{repo}/grants",
+        "cli": "pod install",
         "ui": null
       },
       "core": true,
@@ -10739,9 +10755,11 @@
       ],
       "acceptance_journey": "J.COCOAPODS.AUTHORIZATION",
       "clients": [
-        "pod"
+        "cocoapods"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "cocoapods": "1.17.0"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -10757,11 +10775,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement cocoapods authorization and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "c9667786f8a9268d85cb9c60a18bcd3620adc504",
+      "evidence": [
+        "evidence/2026-12-16/fmt-cocoapods-authorization-c966778-pod-local.json"
+      ],
+      "limits": "Stock CocoaPods 1.17.0 at c966778: TestCocoaPodsGovernanceWithStockPod: on a restricted repository pod install failed for an ungranted reader, succeeded after a read grant, the reader could not publish (403), install failed after revocation, and another tenant could not read the repository. Trunk-style publication, the CDN proxy and native macOS CI replay remain.",
+      "next_action": "Add the CocoaPods CDN proxy and run the journeys on a macOS CI runner."
     },
     {
       "id": "FMT.COCOAPODS.LIFECYCLE",
@@ -10796,10 +10816,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "CocoaPods CDN source over hosted and group repositories (ADR 0120; internal/podspec, internal/store/cocoapods.go, internal/server/cocoapods.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "PUT /api/v1/repositories/{repo}/artifacts/lifecycle",
+        "cli": "pod install",
         "ui": null
       },
       "core": true,
@@ -10810,9 +10830,11 @@
       ],
       "acceptance_journey": "J.COCOAPODS.LIFECYCLE",
       "clients": [
-        "pod"
+        "cocoapods"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "cocoapods": "1.17.0"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -10828,11 +10850,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement cocoapods lifecycle and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "c9667786f8a9268d85cb9c60a18bcd3620adc504",
+      "evidence": [
+        "evidence/2026-12-16/fmt-cocoapods-lifecycle-c966778-pod-local.json"
+      ],
+      "limits": "Stock CocoaPods 1.17.0 at c966778: TestCocoaPodsGovernanceWithStockPod: retiring a podspec through the lifecycle API removed the version from the shard index, pod install failed and republication was refused; restoring it made pod install succeed again. Trunk-style publication, the CDN proxy and native macOS CI replay remain.",
+      "next_action": "Add the CocoaPods CDN proxy and run the journeys on a macOS CI runner."
     },
     {
       "id": "FMT.SWIFT.HOSTED",
