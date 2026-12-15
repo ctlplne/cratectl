@@ -22674,10 +22674,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Archived repository lifecycle state: reads served, content changes refused, holds allowed, reversible by unarchive (internal/store/lifecycle.go, internal/store/repository.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "PUT /api/v1/repositories/{repo}/state with action archive or unarchive",
+        "cli": "curl",
         "ui": null
       },
       "core": true,
@@ -22697,11 +22697,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence."
+      "state": "implementing",
+      "candidate": "93398c72032a288642852b36f682a1b7c848b81a",
+      "evidence": [
+        "evidence/2026-12-16/repo-archive-93398c7-pip-twine-curl-local.json"
+      ],
+      "limits": "A reader could not archive; an administrator archived a PyPI and a generic hosted repository, a group could not be archived and resume did not unarchive. Stock pip installed and imported from the archived PyPI repository and curl read the generic one, while stock twine and curl uploads, artifact deletion and property changes were refused with 409 and a hold succeeded. After unarchiving, curl and twine uploads succeeded. At 93398c7. Tiered byte movement, console controls, schema 22 acceptance and Linux replay remain.",
+      "next_action": "Add console controls, accept schema 22 and replay on Linux."
     },
     {
       "id": "REPO.RESTORE",

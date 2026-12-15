@@ -1,0 +1,39 @@
+{
+ "candidate": "93398c72032a288642852b36f682a1b7c848b81a",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "A reader could not archive; an administrator archived a PyPI and a generic hosted repository, a group could not be archived and resume did not unarchive. Stock pip installed and imported from the archived PyPI repository and curl read the generic one, while stock twine and curl uploads, artifact deletion and property changes were refused with 409 and a hold succeeded. After unarchiving, curl and twine uploads succeeded.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22 (unaccepted)",
+  "clients": {
+   "pip": "project client venv pip",
+   "twine": "project client venv twine",
+   "curl": "curl 8.7.1"
+  },
+  "test": "TestArchivedRepositoryServesButRefusesChangesWithStockClients"
+ },
+ "observed": [
+  "A reader could not archive; an administrator archived a PyPI and a generic hosted repository, a group could not be archived and resume did not unarchive. Stock pip installed and imported from the archived PyPI repository and curl read the generic one, while stock twine and curl uploads, artifact deletion and property changes were refused with 409 and a hold succeeded. After unarchiving, curl and twine uploads succeeded.",
+  "The full store suite and 74 lifecycle-, hold-, schema- and restore-sensitive server tests passed."
+ ],
+ "passes": [
+  {
+   "gate": "Lifecycle-sensitive server tests including the archive journey",
+   "result": "pass: 74 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-hh20hy5g/integration.log",
+   "raw_sha256": "aa8f0d4837a5a200537f2a7ab334d4367ade2a604fc6f939326c8e3361a9af28"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Archive freezes repositories in place; bytes are not moved to a colder storage tier.",
+  "Proxies and groups cannot be archived.",
+  "Schema 22 is not yet whole-campaign accepted.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

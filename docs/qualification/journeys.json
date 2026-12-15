@@ -6192,15 +6192,19 @@
     {
       "id": "J.REPO.ARCHIVE",
       "capability": "REPO.ARCHIVE",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "93398c72032a288642852b36f682a1b7c848b81a",
+      "evidence": [
+        "evidence/2026-12-16/repo-archive-93398c7-pip-twine-curl-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "A reader could not archive; an administrator archived a PyPI and a generic hosted repository, a group could not be archived and resume did not unarchive. Stock pip installed and imported from the archived PyPI repository and curl read the generic one, while stock twine and curl uploads, artifact deletion and property changes were refused with 409 and a hold succeeded. After unarchiving, curl and twine uploads succeeded. At 93398c7. Tiered byte movement, console controls, schema 22 acceptance and Linux replay remain.",
+      "next_action": "Add console controls, accept schema 22 and replay on Linux."
     },
     {
       "id": "J.REPO.RESTORE",
