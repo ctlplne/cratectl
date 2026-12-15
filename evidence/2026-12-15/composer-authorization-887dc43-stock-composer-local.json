@@ -1,0 +1,37 @@
+{
+ "candidate": "887dc43f61813e646f34ae13b530c18392af87fd",
+ "observed_on": "2026-12-15",
+ "host": "Darwin arm64",
+ "result": "Stock Composer 2.11.4 on PHP 8.6.0 installed a dependency graph from a restricted hosted repository over HTTPS with a reader granted on it, and was refused with no credential, an ungranted reader and an unknown token. The granted reader could not upload (403). After its grant was revoked the next install failed, and after the grant was restored it succeeded; after the library's digest was denied the next install failed. Another tenant's repository with the same name and package names served only that tenant's bytes.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22",
+  "server": "in-process cratectl server on a project-owned loopback HTTPS listener serving two tenants",
+  "clients": {
+   "composer": "Composer 2.11.4",
+   "php": "PHP 8.6.0",
+   "curl": "curl 8.7.1"
+  },
+  "test": "TestComposerAuthorizationWithStockComposer"
+ },
+ "observed": [
+  "Stock Composer 2.11.4 on PHP 8.6.0 installed a dependency graph from a restricted hosted repository over HTTPS with a reader granted on it, and was refused with no credential, an ungranted reader and an unknown token. The granted reader could not upload (403). After its grant was revoked the next install failed, and after the grant was restored it succeeded; after the library's digest was denied the next install failed. Another tenant's repository with the same name and package names served only that tenant's bytes."
+ ],
+ "passes": [
+  {
+   "gate": "Composer authorization",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-14glovfe/integration.log",
+   "raw_sha256": "a615e1d42545ae61d6f4dba5835491939cd20d9d08b8d45f34bcf29127692d53"
+  },
+  {
+   "gate": "make lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux replay pending.",
+  "Credential revocation (as opposed to grant revocation) and group member grants are not part of this journey."
+ ]
+}

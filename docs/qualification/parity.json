@@ -8552,11 +8552,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Tenant identity, current repository grants and exact-digest policy on hosted Composer metadata and archive reads and uploads (internal/server/composer.go, internal/store/composer.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/composer/{repo}/ with Basic or Bearer credentials; PUT /api/v1/repositories/{repo}/grants",
+        "cli": "composer update with COMPOSER_AUTH http-basic",
+        "ui": "Repository access"
       },
       "core": true,
       "dependencies": [
@@ -8584,11 +8584,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement composer authorization and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "887dc43f61813e646f34ae13b530c18392af87fd",
+      "evidence": [
+        "evidence/2026-12-15/composer-authorization-887dc43-stock-composer-local.json"
+      ],
+      "limits": "Stock Composer 2.11.4 on PHP 8.6.0 installed a dependency graph from a restricted hosted repository over HTTPS with a reader granted on it, and was refused with no credential, an ungranted reader and an unknown token. The granted reader could not upload (403). After its grant was revoked the next install failed, and after the grant was restored it succeeded; after the library's digest was denied the next install failed. Another tenant's repository with the same name and package names served only that tenant's bytes. At 887dc43 on macOS ARM64 with PostgreSQL 16. Credential revocation, group member grants and Linux replay remain.",
+      "next_action": "Cover credential revocation and group member grants, then replay on Linux."
     },
     {
       "id": "FMT.COMPOSER.LIFECYCLE",
