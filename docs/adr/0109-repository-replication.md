@@ -69,7 +69,9 @@ carried too.
      withdrawn, so a denial reaches every replica.
 4. **Loops.** Each entry's origin lists the installations and repositories
    it passed through. A replica refuses an entry whose origin already names
-   the replica itself, and refuses a feed whose source is the replica.
+   the replica itself, and refuses a feed whose source is the replica. It
+   checks the whole page before applying any of it, so a looping page
+   changes nothing; origins hold fewer than 16 hops.
 5. **Status.** Each replica records its last complete pass, the source
    position, lag, bytes transferred, conflicts and the last failure. A
    failing source leaves the replica serving what it holds, marked stale.

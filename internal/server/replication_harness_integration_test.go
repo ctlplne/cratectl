@@ -77,6 +77,8 @@ func newReplicationPairWith(t *testing.T, replicaTenant string, secure bool) (*r
 	p.base = scheme + listener.Addr().String()
 	s.PublicURL = p.base
 	s.UpstreamCredentials[replicaTenant+"/source-feed"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/api/v1/repositories/"}
+	// A replica may read another replica of its own tenant.
+	s.UpstreamCredentials[replicaTenant+"/replica-feed"] = UpstreamCredential{Value: p.replicaReader, AllowedURL: p.base + "/api/v1/repositories/"}
 	// A source pushes to the replica tenant with its administrator.
 	s.UpstreamCredentials[admin.Tenant+"/push-target"] = UpstreamCredential{Value: p.replicaAdmin, AllowedURL: p.base + "/api/v1/repositories/"}
 	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: s}}

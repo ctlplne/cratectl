@@ -113,7 +113,11 @@ unreachable or its credential is revoked, runs fail with the last error
 recorded, and the replica keeps serving what it holds.
 
 A replica refuses to read its own feed, and refuses entries whose origin
-already passed through it (`replication_loop`).
+already passed through it (`replication_loop`). Each feed entry lists the
+repositories it passed through, so a chain of replicas shows every hop. A
+looping page is refused before any of it is applied, and the replica keeps
+serving its last good copy with `replication_loop` as its last error; fix the
+topology rather than retrying. Entries with 16 or more hops are refused.
 
 ## Schedule passes
 

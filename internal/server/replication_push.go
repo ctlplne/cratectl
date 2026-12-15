@@ -149,18 +149,21 @@ func (s *Server) replicationIngestPage(w http.ResponseWriter, r *http.Request, i
 		fail(w, 409, failure, "Resend the page that follows the replica's cursor from a valid, loop-free source.")
 		return
 	}
-	result := replicationRunResult{Outcomes: map[string]int{}}
-	via := store.ReplicationHop{Feed: "push", Source: page.Source}
-	pending := store.ReplicationPending{More: page.More, Source: page.Source, Last: pass.Cursor}
-	var need []string
+	// Refuse a looping page before applying any of it.
 	for _, e := range page.Entries {
-		pending.Last = e.Path
 		for _, hop := range e.Origin {
 			if hop.Source == own {
 				fail(w, 409, "replication_loop", "An entry already passed through this replica.")
 				return
 			}
 		}
+	}
+	result := replicationRunResult{Outcomes: map[string]int{}}
+	via := store.ReplicationHop{Feed: "push", Source: page.Source}
+	pending := store.ReplicationPending{More: page.More, Source: page.Source, Last: pass.Cursor}
+	var need []string
+	for _, e := range page.Entries {
+		pending.Last = e.Path
 		if e.State == "present" {
 			if !store.ValidReplicationEntry(pass.Repository, e) {
 				fail(w, 422, "upstream_metadata_invalid", "An entry does not meet this repository format's publication rules.")

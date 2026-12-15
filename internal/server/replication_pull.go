@@ -215,6 +215,14 @@ func (s *Server) replicatePass(ctx context.Context, i store.Identity, pass *stor
 		if failure == "" && page.Source == own {
 			failure = "replication_loop"
 		}
+		// Refuse a looping page before applying any of it.
+		for _, e := range page.Entries {
+			for _, hop := range e.Origin {
+				if failure == "" && hop.Source == own {
+					failure = "replication_loop"
+				}
+			}
+		}
 		if failure != "" {
 			result.Failure = failure
 			return result
