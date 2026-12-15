@@ -15768,10 +15768,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted Bzlmod registry: inspected source archives with their own MODULE.bazel, generated metadata.json and source.json under current policy (ADR 0112; internal/bazelreg, internal/store/bazel.go, internal/server/bazel.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "/bazel/{repo}/ registry files; PUT archives/NAME/VERSION/NAME-VERSION.tar.gz",
+        "cli": "bazel --registry with a credential helper; curl to publish",
         "ui": null
       },
       "core": true,
@@ -15800,11 +15800,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement bazel hosted and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "b8dd2207a72cd2169c8643d1f62694f3346b0469",
+      "evidence": [
+        "evidence/2026-12-15/bazel-hosted-b8dd220-stock-bazel-local.json"
+      ],
+      "limits": "Stock curl published a module source archive to a hosted Bazel registry. Stock Bazel 9.3.3 (through bazelisk 1.31.0, with a credential helper scoped to the loopback registry) resolved greet@1.0.0 from the registry ahead of the Bazel Central Registry, downloaded and integrity-checked the archive, and built a genrule copying the module's file with exact contents. Republication (409), an archive whose MODULE.bazel declares another module (400), a reader upload (403) and an anonymous registry read (401) were refused; after the archive's digest was denied, source.json was not served and a fresh build failed resolving greet. At b8dd220 on macOS ARM64 with PostgreSQL 16. Yanking, patches, console client setup and Linux replay remain.",
+      "next_action": "Add yanking and console client setup, then replay on Linux."
     },
     {
       "id": "FMT.BAZEL.PROXY",

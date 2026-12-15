@@ -1,0 +1,38 @@
+{
+ "candidate": "b8dd2207a72cd2169c8643d1f62694f3346b0469",
+ "observed_on": "2026-12-15",
+ "host": "Darwin arm64",
+ "result": "Stock curl published a module source archive to a hosted Bazel registry. Stock Bazel 9.3.3 (through bazelisk 1.31.0, with a credential helper scoped to the loopback registry) resolved greet@1.0.0 from the registry ahead of the Bazel Central Registry, downloaded and integrity-checked the archive, and built a genrule copying the module's file with exact contents. Republication (409), an archive whose MODULE.bazel declares another module (400), a reader upload (403) and an anonymous registry read (401) were refused; after the archive's digest was denied, source.json was not served and a fresh build failed resolving greet.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22",
+  "server": "in-process cratectl server on a project-owned loopback listener",
+  "clients": {
+   "bazel": "9.3.3 via bazelisk 1.31.0 (signed release, cached in .cache/cratectl-bazelisk)",
+   "curl": "curl 8.7.1"
+  },
+  "test": "TestBazelRegistryWithStockBazel"
+ },
+ "observed": [
+  "Stock curl published a module source archive to a hosted Bazel registry. Stock Bazel 9.3.3 (through bazelisk 1.31.0, with a credential helper scoped to the loopback registry) resolved greet@1.0.0 from the registry ahead of the Bazel Central Registry, downloaded and integrity-checked the archive, and built a genrule copying the module's file with exact contents. Republication (409), an archive whose MODULE.bazel declares another module (400), a reader upload (403) and an anonymous registry read (401) were refused; after the archive's digest was denied, source.json was not served and a fresh build failed resolving greet.",
+  "Archive inspection and module() literal parsing have unit tests covering mismatches, nested or missing MODULE.bazel files, multiple roots, traversal and computed names."
+ ],
+ "passes": [
+  {
+   "gate": "Bazel registry journey",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-lzwffkoz/integration.log",
+   "raw_sha256": "3ccffd40387246c9eea862ad046691ab6f189ef8362e37a4263b9449a0d3b4e7"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Bazel's own module dependencies were resolved from the public Bazel Central Registry over the network.",
+  "Proxies, groups, yanking, patches, overlays and console client setup are not implemented.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
