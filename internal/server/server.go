@@ -582,6 +582,9 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request, i store.Iden
 	if s.releases(w, r, i, p) {
 		return
 	}
+	if s.builds(w, r, i, p) {
+		return
+	}
 	if s.replicationManagement(w, r, i, p) {
 		return
 	}

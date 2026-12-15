@@ -139,6 +139,29 @@ CREATE TABLE cratectl.release_stage_current (
  PRIMARY KEY (tenant, stage, name),
  FOREIGN KEY (tenant, name, version, stage) REFERENCES cratectl.release_promotions(tenant, name, version, stage)
 );
+CREATE TABLE cratectl.builds (
+ tenant text NOT NULL,
+ name text NOT NULL CHECK (name ~ '^[A-Za-z0-9][A-Za-z0-9._ /:-]{0,127}$'),
+ number text NOT NULL CHECK (number ~ '^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$'),
+ started timestamptz,
+ info jsonb NOT NULL CHECK (octet_length(info::text) <= 262144),
+ dropped_properties integer NOT NULL CHECK (dropped_properties >= 0),
+ recorded_by text NOT NULL,
+ recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY (tenant, name, number)
+);
+CREATE TABLE cratectl.build_artifacts (
+ tenant text NOT NULL, name text NOT NULL, number text NOT NULL,
+ role text NOT NULL CHECK (role IN ('output','dependency')),
+ ordinal integer NOT NULL CHECK (ordinal >= 0),
+ module text NOT NULL CHECK (octet_length(module) <= 512),
+ identifier text NOT NULL CHECK (octet_length(identifier) <= 1024),
+ repository text NOT NULL, path text NOT NULL CHECK (octet_length(path) <= 2048),
+ digest text NOT NULL CHECK (digest ~ '^[a-f0-9]{64}$'),
+ PRIMARY KEY (tenant, name, number, role, ordinal),
+ FOREIGN KEY (tenant, name, number) REFERENCES cratectl.builds(tenant, name, number)
+);
+CREATE INDEX build_artifacts_digest ON cratectl.build_artifacts(tenant, digest, role);
 `
 
 var replicationTables = schemaTablesV22[len(schemaTablesV20):]

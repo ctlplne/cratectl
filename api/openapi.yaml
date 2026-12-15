@@ -1302,6 +1302,34 @@ paths:
             schema: {type: object, required: [version], properties: {version: {type: string}}}
       responses:
         '200': {description: The new current release status.}
+  /api/v1/builds:
+    put:
+      operationId: recordBuild
+      description: "Records a build-info document (name, number, started, vcs, agent, properties, modules with artifacts and dependencies by sha256); unknown fields are ignored. Outputs must already be stored and readable; secret-like properties and URL credentials are dropped; a build number is never redefined. Writers only."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [name, number, modules]}
+      responses:
+        '201': {description: "The recorded build with resolved entries and dropped_properties."}
+    get:
+      operationId: readBuild
+      description: "One build for a caller who can read all of its outputs."
+      parameters:
+        - {name: name, in: query, required: true, schema: {type: string}}
+        - {name: number, in: query, required: true, schema: {type: string}}
+      responses:
+        '200': {description: The build.}
+  /api/v1/graph:
+    get:
+      operationId: dependencyGraph
+      description: "For one sha256 digest: where it is stored, which builds produced it and which builds are impacted transitively through recorded dependencies, up to depth (1–8, default 3) and 500 builds, limited to builds the caller can see."
+      parameters:
+        - {name: digest, in: query, required: true, schema: {type: string}}
+        - {name: depth, in: query, schema: {type: integer}}
+      responses:
+        '200': {description: "digest, stored_at, produced_by, impacted and truncated."}
   /api/v1/search:
     get:
       operationId: searchArtifacts
