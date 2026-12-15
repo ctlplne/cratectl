@@ -35,6 +35,7 @@ const (
 	agentScanTimeout  = 2 * time.Minute
 	agentOutputLimit  = 32 << 20
 	agentArchiveLimit = 4 << 30
+	agentContentLimit = 1 << 30
 	agentIsolation    = "scan agent outside the registry; separate scanner process; offline flags; empty environment; private temporary directory holding only the SBOM and verified archives; 2-minute and 32 MiB output limits"
 )
 
@@ -76,6 +77,8 @@ func runScanAgent(args []string, out io.Writer) error {
 	repository := f.String("repository", "", "repository whose pending scans to process")
 	scanner := f.String("osv-scanner", "", "absolute path of the pinned osv-scanner binary")
 	scannerSHA := f.String("osv-scanner-sha256", "", "SHA-256 the osv-scanner binary must match")
+	gitleaks := f.String("gitleaks", "", "absolute path of the pinned gitleaks binary, required when the policy denies secrets")
+	gitleaksSHA := f.String("gitleaks-sha256", "", "SHA-256 the gitleaks binary must match")
 	timeout := f.Duration("timeout", 30*time.Minute, "total time for one pass, at most 24h")
 	if err := f.Parse(args); err != nil {
 		return err
@@ -133,6 +136,12 @@ func runScanAgent(args []string, out io.Writer) error {
 	if err := json.Unmarshal(raw, &queue); err != nil {
 		return errors.New("unreadable scan queue")
 	}
+	if queue.ScanSecrets {
+		raw, err := os.ReadFile(*gitleaks)
+		if !filepath.IsAbs(*gitleaks) || err != nil || crypt.Digest(raw) != *gitleaksSHA {
+			return errors.New("the policy denies secrets: supply an absolute gitleaks path matching gitleaks-sha256")
+		}
+	}
 	dir, err := os.MkdirTemp("", "cratectl-scan-agent-")
 	if err != nil {
 		return err
@@ -171,6 +180,18 @@ func runScanAgent(args []string, out io.Writer) error {
 				result.Error = "the SBOM could not be read"
 			} else {
 				result.Findings, result.Status, result.Error = scanSBOM(ctx, *scanner, dir, item.SBOMFormat, sbom)
+			}
+		}
+		if queue.ScanSecrets && result.Status == "complete" {
+			content, status, err := agent.do(ctx, "GET", "/api/v1/repositories/"+*repository+"/scans/content?"+url.Values{"path": {item.Path}}.Encode(), nil, agentContentLimit)
+			if err != nil || status != 200 || crypt.Digest(content) != item.ArtifactDigest {
+				result.Status, result.Error = "failed", "the package bytes could not be read or do not match the artifact digest"
+			} else {
+				secrets, status, message := scanSecrets(ctx, *gitleaks, dir, item.Path, content)
+				result.Findings = append(result.Findings, secrets...)
+				if status != "complete" {
+					result.Status, result.Error = status, message
+				}
 			}
 		}
 		body, _ := json.Marshal(result)
@@ -299,4 +320,64 @@ func parseOSVOutput(raw []byte) ([]store.Finding, error) {
 		}
 	}
 	return findings, nil
+}
+
+// scanSecrets runs gitleaks over one package's bytes, traversing nested
+// archives, with redaction. Findings name the rule, the file within the
+// package and the line, never the secret.
+func scanSecrets(ctx context.Context, gitleaks, dir, artifactPath string, content []byte) ([]store.Finding, string, string) {
+	work, err := os.MkdirTemp(dir, "secrets-")
+	if err != nil {
+		return nil, "failed", "cannot create the secret scan directory"
+	}
+	defer os.RemoveAll(work)
+	name := filepath.Base(artifactPath)
+	switch {
+	case bytes.HasPrefix(content, []byte{0x1f, 0x8b}):
+		name = strings.TrimSuffix(strings.TrimSuffix(name, ".tgz"), ".tar.gz") + ".tar.gz"
+	case bytes.HasPrefix(content, []byte("PK\x03\x04")):
+		name = strings.TrimSuffix(name, filepath.Ext(name)) + ".zip"
+	}
+	input := filepath.Join(work, "input")
+	report := filepath.Join(work, "report.json")
+	if os.MkdirAll(input, 0700) != nil || os.WriteFile(filepath.Join(input, name), content, 0600) != nil || os.MkdirAll(filepath.Join(work, "tmp"), 0700) != nil {
+		return nil, "failed", "cannot stage the package bytes"
+	}
+	run, cancel := context.WithTimeout(ctx, agentScanTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(run, gitleaks, "dir", "--no-banner", "--max-archive-depth", "4", "--redact", "--report-format", "json", "--report-path", report, "--exit-code", "0", "--log-level", "error", input)
+	cmd.Dir = work
+	cmd.Env = []string{"HOME=" + work, "TMPDIR=" + filepath.Join(work, "tmp"), "PATH=/usr/bin:/bin", "NO_COLOR=1"}
+	stderr := &boundedOutput{limit: 64 << 10}
+	cmd.Stdout, cmd.Stderr = io.Discard, stderr
+	if err := cmd.Run(); err != nil {
+		if run.Err() != nil {
+			return nil, "failed", "the secret scanner exceeded its time limit"
+		}
+		return nil, "failed", "the secret scanner failed"
+	}
+	raw, err := os.ReadFile(report)
+	if err != nil || len(raw) > agentOutputLimit {
+		return nil, "failed", "the secret scanner report could not be read"
+	}
+	var leaks []struct {
+		RuleID    string `json:"RuleID"`
+		File      string `json:"File"`
+		StartLine int    `json:"StartLine"`
+	}
+	if err := json.Unmarshal(raw, &leaks); err != nil {
+		return nil, "failed", "the secret scanner report could not be read"
+	}
+	findings := []store.Finding{}
+	for _, leak := range leaks {
+		file := strings.TrimPrefix(strings.TrimPrefix(leak.File, input), string(filepath.Separator))
+		if _, inner, ok := strings.Cut(file, "!"); ok {
+			file = inner
+		}
+		findings = append(findings, store.Finding{Kind: "secret", ID: "SECRET:" + leak.RuleID, Package: file, Version: strconv.Itoa(leak.StartLine), CVSS: -1})
+		if len(findings) > store.MaxScanFindings {
+			return nil, "failed", "too many secret findings"
+		}
+	}
+	return findings, "complete", ""
 }

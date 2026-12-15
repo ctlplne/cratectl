@@ -75,6 +75,12 @@ type VulnerabilityPolicy struct {
 	// stored this long, so newly published packages wait out a
 	// maturity period before they are served.
 	MinAgeSeconds int `json:"min_age_seconds,omitempty"`
+	// DenySecrets denies content in which the scan agent's secret scanner
+	// found credentials; the agent then also scans package bytes.
+	DenySecrets bool `json:"deny_secrets,omitempty"`
+	// DenyMalicious denies any package named by a malicious-package
+	// advisory (an OSV ID or alias starting with MAL-) whatever its score.
+	DenyMalicious bool `json:"deny_malicious,omitempty"`
 }
 
 func (p VulnerabilityPolicy) valid() bool {
@@ -96,6 +102,10 @@ func (p VulnerabilityPolicy) valid() bool {
 
 // Finding is one vulnerability reported for one package.
 type Finding struct {
+	// Kind is "vulnerability" (the default) or "secret". A secret finding
+	// names the detecting rule, the file within the artifact and the line,
+	// never the secret.
+	Kind      string   `json:"kind,omitempty"`
 	ID        string   `json:"id"`
 	Aliases   []string `json:"aliases,omitempty"`
 	Package   string   `json:"package"`
@@ -107,6 +117,10 @@ type Finding struct {
 }
 
 func (f Finding) names() []string { return append([]string{f.ID}, f.Aliases...) }
+
+func (f Finding) malicious() bool {
+	return slices.ContainsFunc(f.names(), func(n string) bool { return strings.HasPrefix(n, "MAL-") })
+}
 
 // Scan is an artifact's latest scan and its evaluation.
 type Scan struct {
@@ -303,7 +317,9 @@ type ScanItem struct {
 type ScanQueue struct {
 	Repository string               `json:"repository"`
 	Snapshot   IntelligenceSnapshot `json:"snapshot"`
-	Items      []ScanItem           `json:"items"`
+	// ScanSecrets asks the agent to scan the package bytes for secrets.
+	ScanSecrets bool       `json:"scan_secrets"`
+	Items       []ScanItem `json:"items"`
 }
 
 func scannerPolicyInTx(ctx context.Context, tx pgx.Tx, i Identity, repo, action string) (*VulnerabilityPolicy, error) {
@@ -364,6 +380,7 @@ func (s *Store) PendingScans(ctx context.Context, i Identity, repo string, limit
 		if out.Snapshot, err = currentSnapshotInTx(ctx, tx, policy.Feed, now); err != nil {
 			return err
 		}
+		out.ScanSecrets = policy.DenySecrets
 		rows, err := tx.Query(ctx, `SELECT s.path,s.artifact_digest,COALESCE((SELECT b.format FROM cratectl.artifact_sboms b WHERE (b.tenant,b.repository,b.path)=(s.tenant,s.repository,s.path) AND b.artifact_digest=s.artifact_digest ORDER BY b.format='cyclonedx' DESC LIMIT 1),'')
  FROM cratectl.artifact_scans s WHERE s.repository=$1 AND s.feed=$2 AND s.status='pending' ORDER BY s.path LIMIT $3`, repo, policy.Feed, limit)
 		if err != nil {
@@ -571,6 +588,20 @@ func evaluateInTx(ctx context.Context, tx pgx.Tx, i Identity, repo, path, feed s
 				return slices.Contains(names, w.vulnerability) && strings.HasPrefix(f.PURL, w.prefix)
 			}); n >= 0 {
 				reasons = append(reasons, fmt.Sprintf("%s in %s@%s waived by %s", f.ID, f.Package, f.Version, waivers[n].id))
+				continue
+			}
+			if f.Kind == "secret" {
+				if policy.DenySecrets {
+					decision = "denied"
+					reasons = append(reasons, fmt.Sprintf("%s found a secret in %s at line %s", strings.TrimPrefix(f.ID, "SECRET:"), f.Package, f.Version))
+				} else {
+					reasons = append(reasons, fmt.Sprintf("%s found a secret in %s; secrets are not denied by this policy", strings.TrimPrefix(f.ID, "SECRET:"), f.Package))
+				}
+				continue
+			}
+			if f.malicious() && policy.DenyMalicious {
+				decision = "denied"
+				reasons = append(reasons, fmt.Sprintf("%s marks %s@%s as a malicious package", f.ID, f.Package, f.Version))
 				continue
 			}
 			switch {
@@ -954,4 +985,30 @@ func (s *Store) ImpactOf(ctx context.Context, i Identity, vulnerability string, 
 		out.Truncated = out.Truncated || graph.Truncated
 	}
 	return out, nil
+}
+
+// ScannerContent returns an artifact's current stored bytes reference to
+// one of the repository's scanner actors, whatever review or decisions
+// withhold from readers; deleted content stays hidden.
+func (s *Store) ScannerContent(ctx context.Context, i Identity, repo, path string) (Artifact, error) {
+	var a Artifact
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		policy, err := scannerPolicyInTx(ctx, tx, i, repo, "read")
+		if err != nil {
+			return err
+		}
+		if !slices.Contains(policy.ScannerActors, i.Actor) || !policy.DenySecrets {
+			return ErrDenied
+		}
+		if err := notDeletedInTx(ctx, tx, repo, path); err != nil {
+			return err
+		}
+		err = tx.QueryRow(ctx, `SELECT digest,size FROM cratectl.artifacts WHERE repository=$1 AND path=$2`, repo, path).Scan(&a.Digest, &a.Size)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		return err
+	})
+	a.Repository, a.Path = repo, path
+	return a, err
 }

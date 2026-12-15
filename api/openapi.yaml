@@ -1441,7 +1441,7 @@ paths:
       - {$ref: '#/components/parameters/Repository'}
     put:
       operationId: setVulnerabilityPolicy
-      description: "Sets or removes ({policy: null}) the repository's assessment policy: feed, max_cvss, deny_unscored, denied_licenses, scanner_actors and min_age_seconds; re-evaluates stored scans. Administrators only."
+      description: "Sets or removes ({policy: null}) the repository's assessment policy: feed, max_cvss, deny_unscored, denied_licenses, scanner_actors, min_age_seconds, deny_secrets and deny_malicious; re-evaluates stored scans. Administrators only."
       responses:
         '200': {description: "repository and enforced."}
   /api/v1/repositories/{repository}/scans:
@@ -1475,6 +1475,15 @@ paths:
       description: "The feed's current snapshot and the pending scans, for the policy's scanner actors (cratectl scan-agent)."
       responses:
         '200': {description: "repository, snapshot and items."}
+  /api/v1/repositories/{repository}/scans/content:
+    parameters:
+      - {$ref: '#/components/parameters/Repository'}
+      - {name: path, in: query, required: true, schema: {type: string}}
+    get:
+      operationId: scannerContent
+      description: "The artifact's verified stored bytes for the policy's scanner actors when the policy denies secrets; everyone else gets 403."
+      responses:
+        '200': {description: The bytes, with a Digest header.}
   /api/v1/repositories/{repository}/scans/results:
     parameters:
       - {$ref: '#/components/parameters/Repository'}

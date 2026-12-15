@@ -79,3 +79,16 @@ Manual decisions by administrators are never replaced by scans.
 you can read whose latest complete scan reports that vulnerability (by ID or
 alias), with their decisions, and the builds that consumed those bytes,
 directly or through other builds' outputs.
+
+## Secrets and malicious packages
+
+- `"deny_secrets": true` makes the scan agent also scan each package's bytes
+  with a pinned gitleaks (`--gitleaks` and `--gitleaks-sha256`), traversing
+  nested archives with redaction. Findings name the rule, the file inside the
+  package and the line, never the secret. Only scanner actors can read
+  package bytes through `GET .../scans/content`, and only when the policy
+  denies secrets.
+- `"deny_malicious": true` denies any package named by a malicious-package
+  advisory (an ID or alias starting with `MAL-`, as in the OpenSSF
+  malicious-packages feed published through OSV) whatever its score.
+  Detection depends on the advisories in your imported intelligence.

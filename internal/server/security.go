@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -82,7 +83,7 @@ func (s *Server) assessmentManagement(w http.ResponseWriter, r *http.Request, i 
 		return false
 	}
 	repo, action, ok := strings.Cut(rest, "/")
-	if !ok || !store.Name.MatchString(repo) || action != "vulnerability-policy" && action != "scans" && action != "scans/rescan" && action != "scans/evaluate" && action != "scans/queue" && action != "scans/results" && action != "vex" && !strings.HasPrefix(action, "waivers/") {
+	if !ok || !store.Name.MatchString(repo) || action != "vulnerability-policy" && action != "scans" && action != "scans/rescan" && action != "scans/evaluate" && action != "scans/queue" && action != "scans/results" && action != "scans/content" && action != "vex" && !strings.HasPrefix(action, "waivers/") {
 		return false
 	}
 	w.Header().Set("Cache-Control", "no-store")
@@ -152,6 +153,28 @@ func (s *Server) assessmentManagement(w http.ResponseWriter, r *http.Request, i 
 			return true
 		}
 		writeJSON(w, 200, queue)
+	case action == "scans/content" && r.Method == http.MethodGet:
+		path := r.URL.Query().Get("path")
+		if !ValidPath(path) {
+			fail(w, 400, "invalid_path", "Name one artifact path.")
+			return true
+		}
+		a, err := s.DB.ScannerContent(ctx, i, repo, path)
+		if err != nil {
+			respondErr(w, err)
+			return true
+		}
+		f, err := s.Blobs.OpenVerified(ctx, i.Tenant, a.Digest, a.Size)
+		if err != nil {
+			respondErr(w, err)
+			return true
+		}
+		defer f.Close()
+		w.Header().Set("Content-Type", "application/octet-stream")
+		w.Header().Set("Content-Length", strconv.FormatInt(a.Size, 10))
+		w.Header().Set("Digest", "sha-256="+a.Digest)
+		w.WriteHeader(200)
+		io.Copy(w, io.LimitReader(f, a.Size))
 	case action == "scans/results" && r.Method == http.MethodPost:
 		var result store.ScanResult
 		if !decodeManagement(data, &result) || !ValidPath(result.Path) {

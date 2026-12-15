@@ -133,6 +133,21 @@ if test "$client_set" = all && ! command -v osv-scanner >/dev/null; then
   printf '%s  %s\n' "$osv_sha" .cache/bin/osv-scanner | sha256sum --check --status
   chmod 755 .cache/bin/osv-scanner
 fi
+if test "$client_set" = all && ! test -x .cache/bin/gitleaks; then
+  # The scan agent's secret scanning uses stock gitleaks.
+  case "$architecture" in
+    amd64) gitleaks_arch=x64; gitleaks_sha=551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb ;;
+    arm64) gitleaks_arch=arm64; gitleaks_sha=e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080 ;;
+  esac
+  mkdir -p .cache/cratectl-gitleaks-download
+  curl --disable --fail --silent --show-error --location --max-time 180 --max-filesize 100000000 \
+    --proto '=https' --proto-redir '=https' --output .cache/cratectl-gitleaks-download/gitleaks.tar.gz \
+    "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_$gitleaks_arch.tar.gz"
+  printf '%s  %s\n' "$gitleaks_sha" .cache/cratectl-gitleaks-download/gitleaks.tar.gz | sha256sum --check --status
+  tar -xzf .cache/cratectl-gitleaks-download/gitleaks.tar.gz -C .cache/bin gitleaks
+  chmod 755 .cache/bin/gitleaks
+  rm -r .cache/cratectl-gitleaks-download
+fi
 
 # Controlled upgrades need stock npm (setup-node) and ORAS, not JVM/PyPI tools.
 if test "$client_set" = all; then
