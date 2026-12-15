@@ -308,6 +308,8 @@ func respondErr(w http.ResponseWriter, e error) {
 		fail(w, 400, "invalid_credential_request", "Name an actor (lowercase letter first), a reader, writer or admin role, an expiry within 400 days, a description of at most 256 printable bytes, grace_seconds of at most 86400 and a credential ID from the listing.")
 	case errors.Is(e, store.ErrCredentialProtected):
 		fail(w, 409, "credential_protected", "Keep another active admin credential before revoking this one, and revoke your own credential from another admin credential or rotate it with a grace period.")
+	case errors.Is(e, store.ErrQuotaExceeded):
+		fail(w, 507, "repository_quota_exceeded", "The repository is at its operator-configured quota; ask an administrator to raise it or retire content. Nothing was stored.")
 	case errors.Is(e, store.ErrMetadataLimit):
 		fail(w, 503, "metadata_budget_exceeded", "Ask the operator to inspect native index or graph size and its metadata budget; no partial result was returned.")
 	case errors.Is(e, store.ErrBusy):
@@ -550,6 +552,9 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request, i store.Iden
 		return
 	}
 	if s.credentialManagement(w, r, i, p) {
+		return
+	}
+	if s.quotaManagement(w, r, i, p) {
 		return
 	}
 	if s.replicationManagement(w, r, i, p) {

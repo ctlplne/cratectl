@@ -1101,6 +1101,35 @@ paths:
         '200': {description: The bytes verified against the pending entry and committed.}
         '409': {description: "The path is not needed by the pending page, or the lease ended."}
         '422': {description: The bytes do not match the entry's digest and size.}
+  /api/v1/repositories/{repository}/usage:
+    parameters:
+      - {$ref: '#/components/parameters/Repository'}
+    get:
+      operationId: readRepositoryUsage
+      description: "A repository's stored references and bytes, including retained lifecycle-deleted references, and its quota. Readers of the repository only."
+      responses:
+        '200': {description: "repository, artifacts, bytes and quota."}
+        '403': {description: Current repository grant denied.}
+  /api/v1/repositories/{repository}/quota:
+    parameters:
+      - {$ref: '#/components/parameters/Repository'}
+    put:
+      operationId: setRepositoryQuota
+      description: "Sets an operator safety quota on stored references and bytes; zero removes a limit. Journaled. Writes that would exceed it answer 507 repository_quota_exceeded and store nothing; lowering a quota below usage refuses growth and removes nothing. Quotas are infrastructure safety controls, never edition limits."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                max_bytes: {type: integer, minimum: 0}
+                max_artifacts: {type: integer, minimum: 0}
+      responses:
+        '200': {description: Usage with the new quota.}
+        '400': {description: Send one bounded quota object.}
+        '403': {description: An administrator credential is required.}
   /api/v1/repositories/{repository}/replication/conflicts:
     parameters:
       - {$ref: '#/components/parameters/Repository'}

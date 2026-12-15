@@ -410,6 +410,9 @@ func InsertArtifacts(ctx context.Context, tx pgx.Tx, i Identity, repo string, as
 	if r.Mode != "hosted" {
 		return ErrDenied
 	}
+	if e = quotaInTx(ctx, tx, repo, as); e != nil {
+		return e
+	}
 	for _, a := range as {
 		if e = notDeletedInTx(ctx, tx, repo, a.Path); e != nil {
 			return e
@@ -516,6 +519,9 @@ func (s *Store) replaceNativeReference(ctx context.Context, i Identity, repo str
 		}
 		sequence, e := nextEventSequence(ctx, tx, i)
 		if e != nil {
+			return nil, 0, e
+		}
+		if e = quotaInTx(ctx, tx, repo, []Artifact{a}); e != nil {
 			return nil, 0, e
 		}
 		replacement, e := prepareReferenceReplacement(ctx, tx, i, repo, a.Path, a.Digest, sequence)

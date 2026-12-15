@@ -32,6 +32,9 @@ func insertOCIObject(ctx context.Context, tx pgx.Tx, i Identity, repo string, a 
 	if e := notDeletedInTx(ctx, tx, repo, a.Path); e != nil {
 		return e
 	}
+	if e := quotaInTx(ctx, tx, repo, []Artifact{a}); e != nil {
+		return e
+	}
 	if a.Metadata == nil {
 		a.Metadata = json.RawMessage(`{}`)
 	}

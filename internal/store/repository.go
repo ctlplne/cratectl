@@ -43,6 +43,7 @@ type RepositorySettings struct {
 	GoChecksumAuthority *GoChecksumAuthority `json:"go_checksum_authority,omitempty"`
 	Replication         *ReplicationSettings `json:"replication,omitempty"`
 	ReplicationPush     *ReplicationPush     `json:"replication_push,omitempty"`
+	Quota               *RepositoryQuota     `json:"quota,omitempty"`
 }
 type Repository struct {
 	SourceRevision int64              `json:"source_revision"`
@@ -122,6 +123,9 @@ func ValidateRepository(r *Repository) error {
 // new proxy creation and public protocol routing remain unqualified and gated.
 // Only configurationPreview may select this path after reading the actual row.
 func validateRepository(r *Repository, retainedGoProxy bool) error {
+	if r.Settings.Quota != nil && !r.Settings.Quota.valid() {
+		return errors.New("quota values must be zero (unlimited) or positive and at most 2^60")
+	}
 	if r.SourceRevision != 0 {
 		return errors.New("source_revision is read-only")
 	}
