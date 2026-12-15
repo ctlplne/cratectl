@@ -167,6 +167,7 @@ func run() error {
 		exportSessions := f.Int("export-session-limit", 1024, "maximum retained open or acknowledged export sessions per tenant, including unreconciled expiry")
 
 		credentials := f.String("upstream-credentials", "", "private JSON map of named upstream tokens; values never enter repository configuration")
+		upstreamCA := f.String("upstream-ca-file", "", "PEM bundle of private CAs that upstream TLS connections trust besides the system roots")
 		if e := f.Parse(os.Args[2:]); e != nil {
 			return e
 		}
@@ -235,6 +236,9 @@ func run() error {
 				return errors.New("process metrics require a private regular token file within 257 bytes")
 			}
 			defer clear(metricsCredential)
+		}
+		if err := trustUpstreamCA(*upstreamCA); err != nil {
+			return err
 		}
 		var upstreamCredentials map[string]server.UpstreamCredential
 		if *credentials != "" {

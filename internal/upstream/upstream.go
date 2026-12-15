@@ -12,12 +12,35 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	crypt "ctlplne.dev/cratectl/internal/crypto"
 )
 
 var ErrDestination = errors.New("upstream destination is outside the configured network authority")
+
+// trustRoots, when set, adds an operator's private CA bundle to the system
+// roots for every endpoint created afterwards.
+var trustRoots atomic.Pointer[crypt.ClientTLS]
+
+// SetTrustRoots configures the private CA bundle upstream connections trust
+// in addition to the system roots; an empty bundle clears it.
+func SetTrustRoots(bundle []byte) error {
+	if len(bundle) == 0 {
+		trustRoots.Store(nil)
+		return nil
+	}
+	config, err := crypt.UpstreamTrust(bundle)
+	if err != nil {
+		return err
+	}
+	trustRoots.Store(config)
+	return nil
+}
+
 var ErrRedirect = errors.New("upstream redirect escaped the configured authority or path")
 var ErrPath = errors.New("ambiguous upstream package path")
 
@@ -99,6 +122,9 @@ func New(c Config, credential string, privateNetworks ...string) (*Endpoint, err
 	}
 
 	transport := http.DefaultTransport.(*http.Transport).Clone()
+	if config := trustRoots.Load(); config != nil {
+		transport.TLSClientConfig = config.Clone()
+	}
 	transport.Proxy = nil
 	transport.DisableCompression = true
 	transport.MaxConnsPerHost = 2

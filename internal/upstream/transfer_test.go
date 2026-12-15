@@ -3,6 +3,7 @@ package upstream
 
 import (
 	"context"
+	"encoding/pem"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -163,5 +164,41 @@ func TestGetQueryBoundsReplicationRequests(t *testing.T) {
 	}
 	if _, err := e.GetQuery(ctx, "../entries", nil); err != ErrPath || len(seen) != 2 {
 		t.Fatal("accepted path", err, seen)
+	}
+}
+
+// An operator's private CA bundle lets upstream connections verify a server
+// the system roots do not trust; without it, the connection fails.
+func TestTrustRootsAddAPrivateCA(t *testing.T) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = io.WriteString(w, "trusted") }))
+	defer server.Close()
+	bundle := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw})
+	defer SetTrustRoots(nil)
+	get := func() error {
+		e, err := New(Config{URL: server.URL + "/", Networks: []string{"127.0.0.1/32"}}, "", "127.0.0.1/32")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer e.Close()
+		response, err := e.Get(context.Background(), "file", nil)
+		if err == nil {
+			response.Body.Close()
+		}
+		return err
+	}
+	if err := get(); err == nil {
+		t.Fatal("an untrusted private CA was accepted")
+	}
+	if err := SetTrustRoots([]byte("not a certificate")); err == nil {
+		t.Fatal("an invalid bundle was accepted")
+	}
+	if err := SetTrustRoots(bundle); err != nil {
+		t.Fatal(err)
+	}
+	if err := get(); err != nil {
+		t.Fatal("the configured private CA was not trusted", err)
+	}
+	if err := SetTrustRoots(nil); err != nil || get() == nil {
+		t.Fatal("clearing the bundle kept trusting the private CA", err)
 	}
 }

@@ -87,3 +87,16 @@ func TLSWithCA(data []byte) (*tls.Config, error) {
 	}
 	return &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12}, nil
 }
+
+// ClientTLS is the TLS client configuration other packages hold without
+// importing crypto packages themselves.
+type ClientTLS = tls.Config
+
+// UpstreamTrust builds a TLS client configuration that trusts the system
+// roots and the operator's private CA bundle, for upstream connections.
+func UpstreamTrust(bundle []byte) (*ClientTLS, error) {
+	if len(bundle) == 0 || len(bundle) > 1<<20 {
+		return nil, errors.New("upstream CA bundle must be 1 byte to 1 MiB of PEM certificates")
+	}
+	return TLSWithCA(bundle)
+}

@@ -18,6 +18,7 @@ import (
 	"ctlplne.dev/cratectl/internal/configfile"
 	"ctlplne.dev/cratectl/internal/server"
 	"ctlplne.dev/cratectl/internal/store"
+	"ctlplne.dev/cratectl/internal/upstream"
 	"ctlplne.dev/cratectl/internal/worker"
 )
 
@@ -63,6 +64,7 @@ func runWorker() error {
 	credentials := f.String("upstream-credentials", "", "private JSON map of named upstream tokens for replication sources")
 	privateNetworks := f.String("allow-private-upstreams", "", "operator-authorized private upstream CIDRs, comma separated")
 	public := f.String("public-url", "", "public URL of this installation; replication loop identities use it")
+	upstreamCA := f.String("upstream-ca-file", "", "PEM bundle of private CAs that replication sources and targets present")
 	if e := f.Parse(os.Args[2:]); e != nil {
 		return e
 	}
@@ -119,6 +121,9 @@ func runWorker() error {
 		return e
 	}
 	if *replication {
+		if err := trustUpstreamCA(*upstreamCA); err != nil {
+			return err
+		}
 		h := server.New(db, objects, *public)
 		if *credentials != "" {
 			data, err := configfile.ReadBytes(*credentials, 64<<10, true)
@@ -144,4 +149,20 @@ func runWorker() error {
 	encoder := json.NewEncoder(os.Stdout)
 	opts.Notice = func(n worker.Notice) { encoder.Encode(n) }
 	return worker.Run(ctx, db, objects, opts)
+}
+
+// trustUpstreamCA adds an operator's private CA bundle to the roots upstream
+// TLS connections trust.
+func trustUpstreamCA(path string) error {
+	if path == "" {
+		return nil
+	}
+	bundle, err := configfile.ReadBytes(path, 1<<20, false)
+	if err != nil {
+		return errors.New("upstream CA file must be a regular file within 1 MiB")
+	}
+	if err := upstream.SetTrustRoots(bundle); err != nil {
+		return errors.New("upstream CA file contains no PEM certificates")
+	}
+	return nil
 }

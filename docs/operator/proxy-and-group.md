@@ -200,3 +200,9 @@ complete large-object campaigns still require production qualification. Pending
 outbox rows now have the [dedicated worker](jobs.md) for event projection and
 storage-integrity checks. Scanner, external-delivery and cleanup handlers remain
 unimplemented; their effects must not be inferred from those builtin jobs.
+
+## Private certificate authorities
+
+Start `cratectld serve` with `--upstream-ca-file PATH` to trust a PEM bundle
+of private CAs, in addition to the system roots, for every upstream TLS
+connection. Network allowlists and credential bindings still apply.
