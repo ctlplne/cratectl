@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"ctlplne.dev/cratectl/internal/bazelreg"
 	"ctlplne.dev/cratectl/internal/blob"
 	"ctlplne.dev/cratectl/internal/composer"
 	"ctlplne.dev/cratectl/internal/cran"
@@ -440,6 +441,9 @@ func (s *Server) replicationDerive(ctx context.Context, i store.Identity, repo s
 	if repo.Format == "cran" {
 		return s.replicationDeriveCRAN(ctx, i, e, object)
 	}
+	if repo.Format == store.BazelFormat {
+		return s.replicationDeriveBazel(ctx, i, e, object)
+	}
 	image, manifest := store.OCIManifestImage(e.Path)
 	if repo.Format != "oci" || !manifest {
 		return ""
@@ -494,6 +498,32 @@ func (s *Server) replicationDeriveComposer(ctx context.Context, i store.Identity
 		return "upstream_metadata_invalid"
 	}
 	e.MediaType = store.ComposerMedia
+	return ""
+}
+
+// replicationDeriveBazel inspects a verified module archive as a hosted
+// upload would and records its own MODULE.bazel and strip prefix.
+func (s *Server) replicationDeriveBazel(ctx context.Context, i store.Identity, e *store.ReplicationEntry, object blob.Object) string {
+	c, ok := bazelreg.ParseArchivePath(e.Path)
+	if !ok {
+		return "upstream_metadata_invalid"
+	}
+	if object.Size > bazelreg.MaxArchiveBytes {
+		return "upstream_archive_budget"
+	}
+	file, err := s.Blobs.OpenVerified(ctx, i.Tenant, object.Digest, object.Size)
+	if err != nil {
+		return "upstream_integrity_failure"
+	}
+	module, err := bazelreg.Inspect(ctx, file, c)
+	file.Close()
+	if err != nil {
+		return "upstream_archive_invalid"
+	}
+	if e.Metadata, err = json.Marshal(store.BazelModule{Name: c.Name, Version: c.Version, ModuleFile: string(module.ModuleFile), StripPrefix: module.StripPrefix, Validated: true}); err != nil {
+		return "upstream_metadata_invalid"
+	}
+	e.MediaType = store.BazelArchiveMedia
 	return ""
 }
 

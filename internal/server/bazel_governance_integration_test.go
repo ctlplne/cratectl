@@ -47,7 +47,10 @@ func newBazelFixture(t *testing.T, p *replicationPair, repo string, access strin
 			t.Fatal("stock bazel or bazelisk is required; integration never silently skips", err)
 		}
 	}
-	mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: store.BazelFormat, Mode: "hosted", Access: access})
+	// An empty access means the caller created the repository.
+	if access != "" {
+		mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: store.BazelFormat, Mode: "hosted", Access: access})
+	}
 	f := &bazelFixture{t: t, p: p, repo: repo, registry: p.base + "/bazel/" + repo + "/", private: t.TempDir(), curl: curl, bazel: bazel, root: root,
 		archive: "archives/greet/1.0.0/greet-1.0.0.tar.gz"}
 	f.greet = bazelModuleArchive(t, "greet-1.0.0", map[string]string{
@@ -270,5 +273,33 @@ func TestBazelRegistryLifecycleWithStockBazel(t *testing.T) {
 	}
 	if got, err := f.build(p.sourceOwner); err != nil || got != bazelGreeting {
 		t.Fatal("build after restoration", err, got)
+	}
+}
+
+// A replica in another tenant pulls a module's archive, inspecting it
+// itself, and stock Bazel builds against the replica; a source denial
+// withdraws the version so a fresh build fails.
+func TestReplicationPullsBazelModulesWithStockBazel(t *testing.T) {
+	p, done := newReplicationPair(t, "bazel-replica")
+	defer done()
+	const repo = "bzlrepl"
+	p.repositories(repo, store.BazelFormat)
+	source := newBazelFixture(t, p, repo, "")
+	if got := p.replicate(repo); got["copied"] != 1 {
+		t.Fatal("first pass", got)
+	}
+	replica := *source
+	if got, err := replica.build(p.replicaReader); err != nil || got != bazelGreeting {
+		t.Fatal("build against the replica", err, got)
+	}
+	if code, _ := source.request(p.replicaAdmin, "PUT", source.registry+"archives/greet/1.1.0/greet-1.1.0.tar.gz", source.greet); code != "405" {
+		t.Fatal("the replica accepted a publication", code)
+	}
+	p.deny(repo, source.archive, crypt.Digest(source.greet))
+	if got := p.replicate(repo); got["withdrawn"] != 1 {
+		t.Fatal("denial pass", got)
+	}
+	if out, err := replica.build(p.replicaReader); err == nil {
+		t.Fatal("built a module withdrawn at the source", out)
 	}
 }
