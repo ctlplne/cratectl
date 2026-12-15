@@ -1514,6 +1514,15 @@ paths:
       description: "Attaches an OpenVEX document to the artifact's bytes; not_affected and fixed statements suppress matching findings. Administrators only."
       responses:
         '200': {description: "repository, path and statement count."}
+  /api/v1/impact:
+    get:
+      operationId: vulnerabilityImpact
+      description: "Reverse impact for one vulnerability ID or alias: the readable artifacts whose latest complete scans report it, with their decisions, and the recorded builds that consumed those bytes up to depth (1–8, default 3)."
+      parameters:
+        - {name: vulnerability, in: query, required: true, schema: {type: string}}
+        - {name: depth, in: query, schema: {type: integer}}
+      responses:
+        '200': {description: "vulnerability, artifacts, builds and truncated."}
   /api/v1/search:
     get:
       operationId: searchArtifacts

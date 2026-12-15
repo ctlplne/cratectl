@@ -370,4 +370,32 @@ func TestIntakeSecurityWorkflowWithStockScannerAndSigner(t *testing.T) {
 		t.Fatal("newly vulnerable content was served")
 	}
 	expect(404, p.replicaAdmin, "GET", "/api/v1/repositories/apps/scans?path="+url.QueryEscape("acme-app/2.0/app.tgz"), nil)
+
+	// Reverse impact: which artifacts carry a vulnerability (queried by
+	// alias) and which builds consumed them.
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "deploys", Format: "generic", Mode: "hosted", Access: "tenant"})
+	upload(p.sourceOwner, "deploys", "deploy/1/deploy.tar", []byte("deploy bundle\n"))
+	upload(p.sourceOwner, "deploys", "fleet/1/fleet.tar", []byte("fleet rollout\n"))
+	app2 := crypt.Digest([]byte("acme-app/2.0/app.tgz bytes\n"))
+	deploy := crypt.Digest([]byte("deploy bundle\n"))
+	expect(201, p.sourceOwner, "PUT", "/api/v1/builds", []byte(`{"name": "deploy", "number": "1", "modules": [{"id": "deploy", "artifacts": [{"name": "deploy.tar", "sha256": "`+deploy+`"}], "dependencies": [{"id": "acme-app:2.0", "sha256": "`+app2+`"}]}]}`))
+	expect(201, p.sourceOwner, "PUT", "/api/v1/builds", []byte(`{"name": "fleet", "number": "1", "modules": [{"id": "fleet", "artifacts": [{"name": "fleet.tar", "sha256": "`+crypt.Digest([]byte("fleet rollout\n"))+`"}], "dependencies": [{"id": "deploy:1", "sha256": "`+deploy+`"}]}]}`))
+	var impact store.VulnerabilityImpact
+	if out := expect(200, reader, "GET", "/api/v1/impact?vulnerability=CVE-2099-0003&depth=4", nil); json.Unmarshal([]byte(out), &impact) != nil {
+		t.Fatal("impact", out)
+	}
+	affected := []string{}
+	for _, a := range impact.Artifacts {
+		affected = append(affected, a.Repository+"/"+a.Path+"@"+a.Decision)
+	}
+	builds := []string{}
+	for _, b := range impact.Builds {
+		builds = append(builds, b.Name+"#"+b.Number+"@"+strconv.Itoa(b.Depth))
+	}
+	if strings.Join(affected, ",") != "apps/acme-app/1.0/app.tgz@denied,apps/acme-app/2.0/app.tgz@denied" || strings.Join(builds, ",") != "deploy#1@1,fleet#1@2" {
+		t.Fatal("reverse impact", affected, builds)
+	}
+	if out := expect(200, p.replicaAdmin, "GET", "/api/v1/impact?vulnerability=CVE-2099-0003", nil); strings.Contains(out, "acme-app") {
+		t.Fatal("another tenant saw the impact", out)
+	}
 }

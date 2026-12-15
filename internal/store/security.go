@@ -852,3 +852,92 @@ func (s *Store) AttachVEX(ctx context.Context, i Identity, repo, path string, ra
 	})
 	return len(statements), err
 }
+
+// ImpactedArtifact is one assessed artifact carrying a vulnerability.
+type ImpactedArtifact struct {
+	Repository string `json:"repository"`
+	Path       string `json:"path"`
+	Digest     string `json:"digest"`
+	Package    string `json:"package"`
+	Version    string `json:"version"`
+	Decision   string `json:"decision"`
+}
+
+// VulnerabilityImpact answers which artifacts the caller can read were found
+// to carry a vulnerability (by ID or alias) in their latest scans, and which
+// recorded builds consumed those bytes, directly or transitively.
+type VulnerabilityImpact struct {
+	Vulnerability string             `json:"vulnerability"`
+	Artifacts     []ImpactedArtifact `json:"artifacts"`
+	Builds        []GraphNode        `json:"builds"`
+	Truncated     bool               `json:"truncated"`
+}
+
+// ImpactOf runs the reverse-impact query for one vulnerability.
+func (s *Store) ImpactOf(ctx context.Context, i Identity, vulnerability string, depth int) (VulnerabilityImpact, error) {
+	out := VulnerabilityImpact{Vulnerability: vulnerability, Artifacts: []ImpactedArtifact{}, Builds: []GraphNode{}}
+	if vulnerability == "" || !printable(vulnerability, 256) || depth < 1 || depth > MaxGraphDepth {
+		return out, ErrConflict
+	}
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `SELECT s.repository,s.path,s.artifact_digest,s.decision,f->>'package',f->>'version'
+ FROM cratectl.artifact_scans s CROSS JOIN LATERAL jsonb_array_elements(s.findings) f
+ WHERE s.status='complete' AND (f->>'id'=$1 OR COALESCE(f->'aliases','[]'::jsonb) ? $1)
+ ORDER BY s.repository COLLATE "C",s.path COLLATE "C" LIMIT $2`, vulnerability, MaxGraphNodes+1)
+		if err != nil {
+			return err
+		}
+		found := []ImpactedArtifact{}
+		for rows.Next() {
+			var a ImpactedArtifact
+			if err := rows.Scan(&a.Repository, &a.Path, &a.Digest, &a.Decision, &a.Package, &a.Version); err != nil {
+				rows.Close()
+				return err
+			}
+			found = append(found, a)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		if len(found) > MaxGraphNodes {
+			found, out.Truncated = found[:MaxGraphNodes], true
+		}
+		readable := map[string]bool{}
+		for _, a := range found {
+			ok, seen := readable[a.Repository]
+			if !seen {
+				_, err := repositoryRecordInTx(ctx, tx, i, a.Repository, "read")
+				ok = err == nil
+				readable[a.Repository] = ok
+			}
+			if ok {
+				out.Artifacts = append(out.Artifacts, a)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return out, err
+	}
+	seen := map[string]bool{}
+	for _, a := range out.Artifacts {
+		if seen[a.Digest] {
+			continue
+		}
+		seen[a.Digest] = true
+		graph, err := s.DependencyGraph(ctx, i, a.Digest, depth)
+		if err != nil {
+			return out, err
+		}
+		for _, node := range graph.Impacted {
+			key := node.Name + "\x00" + node.Number
+			if !seen["build\x00"+key] {
+				seen["build\x00"+key] = true
+				out.Builds = append(out.Builds, node)
+			}
+		}
+		out.Truncated = out.Truncated || graph.Truncated
+	}
+	return out, nil
+}

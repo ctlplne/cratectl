@@ -70,3 +70,10 @@ Manual decisions by administrators are never replaced by scans.
 - `POST .../scans/evaluate` re-applies policy, waivers, VEX and intelligence
   age; `POST .../scans/rescan` queues every artifact with an SBOM for the scan
   agent. Import a new snapshot, request a rescan and run the agent.
+
+## Reverse impact
+
+`GET /api/v1/impact?vulnerability=CVE-2099-0003&depth=4` lists the artifacts
+you can read whose latest complete scan reports that vulnerability (by ID or
+alias), with their decisions, and the builds that consumed those bytes,
+directly or through other builds' outputs.

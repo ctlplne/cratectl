@@ -13,7 +13,7 @@ import (
 // builds serves PUT /api/v1/builds (build-info ingestion), GET
 // /api/v1/builds?name=&number= and GET /api/v1/graph?digest=&depth=.
 func (s *Server) builds(w http.ResponseWriter, r *http.Request, i store.Identity, p string) bool {
-	if p != "builds" && p != "graph" {
+	if p != "builds" && p != "graph" && p != "impact" {
 		return false
 	}
 	w.Header().Set("Cache-Control", "no-store")
@@ -57,6 +57,22 @@ func (s *Server) builds(w http.ResponseWriter, r *http.Request, i store.Identity
 			return true
 		}
 		writeJSON(w, 200, graph)
+	case p == "impact" && r.Method == http.MethodGet:
+		depth := 3
+		if v := query.Get("depth"); v != "" {
+			n, err := strconv.Atoi(v)
+			if err != nil {
+				fail(w, 400, "invalid_impact", "Use a depth of 1–8.")
+				return true
+			}
+			depth = n
+		}
+		impact, err := s.DB.ImpactOf(r.Context(), i, query.Get("vulnerability"), depth)
+		if err != nil {
+			respondErr(w, err)
+			return true
+		}
+		writeJSON(w, 200, impact)
 	default:
 		fail(w, 405, "method_not_allowed", "Record builds with PUT; read builds and graphs with GET.")
 	}
