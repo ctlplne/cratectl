@@ -137,6 +137,9 @@ ORDER BY path LIMIT $6`, i.Tenant, endpoint.Settings.Members, i.Actor, i.Role ==
 // serve. The group can select different paths from different members. An
 // unknown, stale or rebound preferred proxy authority fences the path.
 func groupCatalogArtifact(ctx context.Context, tx pgx.Tx, i Identity, endpoint Repository, path string, sources map[string]Repository) (Artifact, error) {
+	if endpoint.Format == "maven" && mavenDerivedPath(path) {
+		return Artifact{}, ErrNotFound
+	}
 	for _, member := range MembersForPath(endpoint, path) {
 		source, present := sources[member]
 		if !present {

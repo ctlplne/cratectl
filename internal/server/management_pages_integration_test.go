@@ -351,6 +351,42 @@ func TestManagementPagesTraverseGrantsAndHiddenGraphs(t *testing.T) {
 	if p = first(repos, reader); len(p.Items) != 2 {
 		t.Fatal("revoked grant persisted into new page")
 	}
+	// Create the group after the reader inventory and grant assertions above.
+	s.ManagementMetadataBytes = 1024
+	if e = db.Tx(ctx, admin, true, func(tx pgx.Tx) error {
+		return store.CreateRepository(ctx, tx, admin, store.Repository{Name: "all-files", Format: "generic", Mode: "group", Settings: store.RepositorySettings{Members: []string{"many-files"}}})
+	}); e != nil {
+		t.Fatal(e)
+	}
+	const group = "/api/v1/repositories/all-files/artifacts"
+	if _, status := get(group+"?q=budget-1", reader); status != 503 {
+		t.Fatal("first group result exceeded the metadata budget", status)
+	}
+	if p = first(group+"?q=budget-1&metadata=omit&limit=1", reader); len(p.Items) != 1 || !p.Items[0].MetadataOmitted {
+		t.Fatal("group summary lost the oversized record")
+	}
+	if _, status := get(group+"/reference?path=budget-1", reader); status != 503 {
+		t.Fatal("group inspection ignored the metadata budget", status)
+	}
+	s.ManagementMetadataBytes = 2048
+	if _, status := get(group+"/reference?path=budget-1", reader); status != 200 {
+		t.Fatal("group inspection did not apply the increased budget", status)
+	}
+	if e = db.Tx(ctx, admin, true, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE cratectl.artifacts SET metadata=jsonb_build_object('payload',repeat('x',33000)) WHERE repository='many-files' AND path='budget-1'`)
+		return err
+	}); e != nil {
+		t.Fatal(e)
+	}
+	s.ManagementMetadataBytes = 8 << 20
+	for _, url := range []string{group + "?q=budget-1", group + "/reference?path=budget-1"} {
+		if _, status := get(url, reader); status != 503 {
+			t.Fatal("SQL metadata cap returned an incomplete group record", status)
+		}
+	}
+	if p = first(group+"?q=budget-1&metadata=omit&limit=1", reader); len(p.Items) != 1 || !p.Items[0].MetadataOmitted {
+		t.Fatal("SQL metadata cap prevented group summary traversal")
+	}
 	if e = store.Revoke(ctx, os.Getenv("CRATECTL_OWNER_DSN"), token); e != nil {
 		t.Fatal(e)
 	}

@@ -883,7 +883,7 @@ func (s *Server) raw(w http.ResponseWriter, r *http.Request, i store.Identity, r
 		return
 	}
 	if repo.Format == "maven" {
-		metadataPath, metadataAlgorithm := splitMavenChecksumPath(p)
+		metadataPath, metadataAlgorithm := store.SplitMavenChecksumPath(p)
 		if strings.HasPrefix(metadataPath, mavenIndexBase+".") {
 			s.serveMavenIndex(w, r, i, repo, metadataPath, metadataAlgorithm)
 			return

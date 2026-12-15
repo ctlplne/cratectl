@@ -4,6 +4,8 @@ package server
 import (
 	"strings"
 	"testing"
+
+	"ctlplne.dev/cratectl/internal/store"
 )
 
 func TestMavenChecksumAliasesBindTheExactParent(t *testing.T) {
@@ -13,7 +15,7 @@ func TestMavenChecksumAliasesBindTheExactParent(t *testing.T) {
 			"SHA-256": "sha256", "SHA-512": "sha512", "SHA-384": "sha384",
 		} {
 			t.Run(parent+"."+suffix, func(t *testing.T) {
-				gotParent, gotAlgorithm := splitMavenChecksumPath(parent + "." + suffix)
+				gotParent, gotAlgorithm := store.SplitMavenChecksumPath(parent + "." + suffix)
 				if gotParent != parent || gotAlgorithm != want {
 					t.Fatalf("checksum URL escaped parent binding: parent=%q algorithm=%q want=%q/%q", gotParent, gotAlgorithm, parent, want)
 				}
@@ -21,7 +23,7 @@ func TestMavenChecksumAliasesBindTheExactParent(t *testing.T) {
 		}
 	}
 	for _, p := range []string{"org/example/checksums.sha256/tool.jar", "tool.SHA256", "tool.sha-256", "tool.SHA-256/child", "maven-metadata.xml"} {
-		if parent, algorithm := splitMavenChecksumPath(p); parent != p || algorithm != "" {
+		if parent, algorithm := store.SplitMavenChecksumPath(p); parent != p || algorithm != "" {
 			t.Fatalf("undocumented checksum spelling changed an artifact path: %q", p)
 		}
 	}
@@ -32,7 +34,7 @@ func FuzzMavenChecksumParentBinding(f *testing.F) {
 		f.Add(p)
 	}
 	f.Fuzz(func(t *testing.T, p string) {
-		parent, algorithm := splitMavenChecksumPath(p)
+		parent, algorithm := store.SplitMavenChecksumPath(p)
 		if algorithm == "" {
 			if parent != p {
 				t.Fatal("ordinary artifact path changed")

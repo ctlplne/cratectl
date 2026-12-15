@@ -155,6 +155,20 @@ rather than listed from a lower member. Paths from members you cannot read,
 and denied or deleted references, are omitted too. A page examines at most
 1,000 member paths and continues with its cursor.
 
+Use **Inspect** on a result or request
+`GET /api/v1/repositories/NAME/artifacts/reference?path=PATH` with the
+URL-encoded path. The response names the member selected at inspection
+time. It can change after a policy update, a new publication or a cache
+refresh. Group inspection always enforces the current read policy, including
+for administrators. A missing or stale preferred proxy entry returns 404.
+Generated Maven checksums, merged metadata and repository indexes have no
+single group reference. Read those through the Maven endpoint.
+
+If a full result exceeds the metadata budget, add `metadata=omit` to the
+list query for summaries. A group lookup limits each generic or Maven
+member's metadata to 32 KiB. For a larger hosted record, inspect the
+selected member directly with appropriate access.
+
 ```sh
 curl --get --header @/private/auth.header \
   --data-urlencode q=acme/app --data-urlencode limit=50 \

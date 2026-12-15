@@ -91,6 +91,9 @@ func TestMavenMetadataUnionCurrentPolicyAndNativeHTTP(t *testing.T) {
 	if strings.Join(md.Versioning.Versions, ",") != "1.0,2.0" {
 		t.Fatal("not complete/current", w.Body.String())
 	}
+	if ref := mavenHTTP(t, s, token, "GET", "/api/v1/repositories/combined/artifacts/reference?path="+p, ""); ref.Code != 404 {
+		t.Fatal("group attributed merged metadata to a single source", ref.Code)
+	}
 	etag, body := w.Header().Get("ETag"), w.Body.String()
 	if w = mavenHTTP(t, s, token, "GET", "/r/combined/"+p, "", "If-None-Match", etag); w.Code != 304 {
 		t.Fatal("conditional metadata", w.Code)

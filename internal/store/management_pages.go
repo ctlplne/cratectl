@@ -230,13 +230,27 @@ func (s *Store) ArtifactReference(ctx context.Context, i Identity, repo, path st
 		if e != nil {
 			return e
 		}
-		if r.Mode == "group" && r.Format == GitLFSFormat {
-			group, members, err := groupInTx(ctx, tx, i, r.Name, GitLFSFormat, r.SourceRevision, true)
-			if err != nil {
-				return err
+		if r.Mode == "group" {
+			// Groups expose only the current read selection, even for admins.
+			switch r.Format {
+			case GitLFSFormat:
+				group, members, err := groupInTx(ctx, tx, i, r.Name, GitLFSFormat, r.SourceRevision, true)
+				if err != nil {
+					return err
+				}
+				a, e = gitLFSGroupReference(ctx, tx, group, members, path)
+			case "generic", "maven":
+				a, e = groupCatalogArtifact(ctx, tx, i, r, path, map[string]Repository{})
+				if errors.Is(e, errNativeSearchCatalog) {
+					return ErrNotFound
+				}
+			default:
+				return ErrNotFound
 			}
-			a, err = gitLFSGroupReference(ctx, tx, group, members, path)
-			return err
+			if e == nil && a.Metadata == nil {
+				return ErrMetadataLimit
+			}
+			return e
 		}
 		if i.Role != "admin" {
 			a, e = readArtifact(ctx, tx, repo, path, r.RequireReview, repositoryReadBudget(r))

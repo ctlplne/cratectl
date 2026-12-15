@@ -7,9 +7,41 @@ import (
 	"encoding/json"
 	"errors"
 	"path"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 )
+
+// MavenIndexBase names the generated repository index and its properties.
+const MavenIndexBase = ".index/nexus-maven-repository-index"
+
+// SplitMavenChecksumPath binds a derived checksum URL to its parent publication.
+func SplitMavenChecksumPath(p string) (string, string) {
+	extension := path.Ext(p)
+	algorithm := ""
+	switch extension {
+	case ".sha1":
+		algorithm = "sha1"
+	case ".md5":
+		algorithm = "md5"
+	case ".sha256", ".SHA-256":
+		algorithm = "sha256"
+	case ".sha512", ".SHA-512":
+		algorithm = "sha512"
+	case ".sha384", ".SHA-384":
+		algorithm = "sha384"
+	default:
+		return p, ""
+	}
+	return strings.TrimSuffix(p, extension), algorithm
+}
+
+// A merged catalog, generated index or derived checksum has no single
+// backing reference. Legacy stored copies must not appear as group hits.
+func mavenDerivedPath(p string) bool {
+	_, algorithm := SplitMavenChecksumPath(p)
+	return algorithm != "" || path.Base(p) == "maven-metadata.xml" || strings.HasPrefix(p, MavenIndexBase+".")
+}
 
 type MavenMember struct {
 	Repository      Repository

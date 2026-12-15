@@ -18,7 +18,7 @@ import (
 	"ctlplne.dev/cratectl/internal/store"
 )
 
-const mavenIndexBase = ".index/nexus-maven-repository-index"
+const mavenIndexBase = store.MavenIndexBase
 const mavenIndexChunk = mavenIndexBase + ".gz"
 const mavenIndexProperties = mavenIndexBase + ".properties"
 

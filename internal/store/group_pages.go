@@ -87,11 +87,17 @@ func groupArtifactPage(ctx context.Context, tx pgx.Tx, i Identity, group Reposit
 			a.Metadata = []byte(`{}`)
 			a.MetadataOmitted = true
 		}
-		if bytes += len(a.Metadata); bytes > budget && len(out) > 0 {
+		// A SQL metadata cap may have withheld the full record. Never
+		// report a truncated first item as a complete page.
+		if a.Metadata == nil || len(a.Metadata) > budget-bytes {
+			if len(out) == 0 {
+				return nil, ListWindow{}, ErrMetadataLimit
+			}
 			window.Last = out[len(out)-1].Path
 			window.More = true
 			break
 		}
+		bytes += len(a.Metadata)
 		out = append(out, a)
 	}
 	if req.Before {

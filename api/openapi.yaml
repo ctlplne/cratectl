@@ -983,6 +983,7 @@ paths:
         '400': {description: "Invalid, repeated or unknown query parameter, or tampered/differently scoped cursor."}
         '403': {description: Current repository grant denied.}
         '404': {description: "Repository absent from caller tenant."}
+        '503': {description: The first complete record exceeds the metadata budget or a required service is unavailable. Try metadata=omit for summaries.}
   /api/v1/repositories/{repository}:
     parameters:
       - {$ref: '#/components/parameters/Repository'}
@@ -1003,10 +1004,11 @@ paths:
           required: true
           schema: {type: string, maxLength: 2048}
       responses:
-        '200': {description: Current full recorded reference and metadata. Administrators can inspect quarantine; other roles pass the current complete graph policy.}
+        '200': {description: "Current full recorded reference and metadata. Physical repository administrators can inspect quarantine. Generic, Maven and Git LFS groups apply the current pull order and policy to every role and identify the selected member without fetching upstream content."}
         '400': {description: Use exactly one canonical path query parameter.}
         '403': {description: Current repository grant or content policy denied.}
-        '404': {description: Reference absent from caller tenant/repository.}
+        '404': {description: "Reference absent or no current local group selection. Generated Maven metadata, indexes and checksums have no single group reference."}
+        '503': {description: Complete metadata exceeds the read budget or a required service is unavailable.}
   /api/v1/repositories/{repository}/policy:
     parameters:
       - {$ref: '#/components/parameters/Repository'}

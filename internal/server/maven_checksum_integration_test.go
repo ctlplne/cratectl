@@ -6,10 +6,13 @@ package server
 import (
 	"context"
 	"encoding/hex"
+	"encoding/json"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"ctlplne.dev/cratectl/internal/configfile"
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
 	"github.com/jackc/pgx/v5"
@@ -49,6 +52,16 @@ func TestMavenChecksumAliasesShareParentPolicyGrantAndTenant(t *testing.T) {
 	grant(true)
 	p, body := "org/example/tool/1.0/tool-1.0.pom", "owned tenant-a publication"
 	mavenPut(t, s, token, "first", p, body)
+	const group = "/api/v1/repositories/combined/artifacts"
+	inspect := func(actor, path string, status int) {
+		t.Helper()
+		w := mavenHTTP(t, s, actor, "GET", group+"/reference?path="+path, "")
+		var hit searchHit
+		if w.Code != status || (status == 200 && (json.Unmarshal(w.Body.Bytes(), &hit) != nil || hit.Repository != "first" || hit.Path != p || hit.Digest != crypt.Digest([]byte(body)))) {
+			t.Fatal("Maven group reference", path, w.Code, hit)
+		}
+	}
+	inspect(token, p, 403)
 	aliases := map[string]string{"sha1": "sha1", "md5": "md5", "sha256": "sha256", "SHA-256": "sha256", "sha512": "sha512", "SHA-512": "sha512", "sha384": "sha384", "SHA-384": "sha384"}
 	for suffix, algorithm := range aliases {
 		h := crypt.CompatibilityHash(algorithm)
@@ -72,6 +85,7 @@ func TestMavenChecksumAliasesShareParentPolicyGrantAndTenant(t *testing.T) {
 		t.Fatal("checksum publication created independent references", len(artifacts), err)
 	}
 	decide(p, crypt.Digest([]byte(body)), "allowed")
+	inspect(reader, p, 200)
 	etags := map[string]string{}
 	for suffix, algorithm := range aliases {
 		h := crypt.CompatibilityHash(algorithm)
@@ -99,10 +113,22 @@ func TestMavenChecksumAliasesShareParentPolicyGrantAndTenant(t *testing.T) {
 		t.Fatal(err)
 	}
 	decide(legacyPath, object.Digest, "allowed")
+	inspect(reader, legacyPath, 404)
+	s.PaginationKey, err = configfile.PaginationKey(filepath.Join(t.TempDir(), "pagination.key"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := mavenHTTP(t, s, reader, "GET", group+"?q=tool", "")
+	var hits struct{ Items []searchHit }
+	if page.Code != 200 || json.Unmarshal(page.Body.Bytes(), &hits) != nil || len(hits.Items) != 1 || hits.Items[0].Path != p {
+		t.Fatal("Maven group search exposed a derived checksum as an independent publication", page.Code, hits)
+	}
 	if w := mavenHTTP(t, s, reader, "GET", "/r/combined/"+legacyPath, ""); w.Code != 200 || w.Body.String() != crypt.Digest([]byte(body)) {
 		t.Fatal("legacy sidecar replaced derived parent checksum", w.Code)
 	}
 	decide(p, crypt.Digest([]byte(body)), "denied")
+	inspect(reader, p, 403)
+	inspect(token, p, 403)
 	for suffix := range aliases {
 		if w := mavenHTTP(t, s, reader, "GET", "/r/combined/"+p+"."+suffix, "", "If-None-Match", etags[suffix]); w.Code != 403 {
 			t.Fatal("conditional checksum bypassed current parent denial", suffix, w.Code)
@@ -110,6 +136,7 @@ func TestMavenChecksumAliasesShareParentPolicyGrantAndTenant(t *testing.T) {
 	}
 	decide(p, crypt.Digest([]byte(body)), "allowed")
 	grant(false)
+	inspect(reader, p, 403)
 	for suffix := range aliases {
 		if w := mavenHTTP(t, s, reader, "GET", "/r/combined/"+p+"."+suffix, "", "If-None-Match", etags[suffix]); w.Code != 403 {
 			t.Fatal("conditional checksum bypassed revoked grant", suffix, w.Code)

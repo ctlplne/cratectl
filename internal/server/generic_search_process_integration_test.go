@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -57,7 +58,9 @@ func TestGenericSearchWithStockCurlAcrossHostedProxyGroupAndTenants(t *testing.T
 	if err != nil {
 		t.Fatal("owned IPv6 loopback origin listener:", err)
 	}
+	var originCalls atomic.Int32
 	origin := &httptest.Server{Listener: listener, Config: &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		originCalls.Add(1)
 		w.Header().Set("Cache-Control", "max-age=600")
 		_, _ = w.Write([]byte("origin bytes for " + r.URL.Path))
 	})}}
@@ -162,6 +165,15 @@ func TestGenericSearchWithStockCurlAcrossHostedProxyGroupAndTenants(t *testing.T
 	}
 	tool := crypt.Digest([]byte("origin bytes for /origin/acme/tool/3.0/tool-3.0.tar"))
 	cachedLib := crypt.Digest([]byte("origin bytes for /origin/acme/lib/1.0/lib-1.0.tar"))
+	fills := originCalls.Load()
+	inspect := func(t2, group, path string, status int, member, digest string) {
+		t.Helper()
+		code, raw := run(headers[t2], "--get", "--data-urlencode", "path="+path, reclaimPublicURL+"/api/v1/repositories/"+group+"/artifacts/reference")
+		var hit searchHit
+		if code != status || (code == 200 && (json.Unmarshal(raw, &hit) != nil || hit.Path != path || hit.Repository != member || hit.Digest != digest)) {
+			t.Fatal("group reference differs from current search", group, path, code, hit)
+		}
+	}
 
 	if got, want := paths(search(tenant, "files", "app")), []string{"acme/app/1.0/app-1.0.tar@files@" + app1[:12], "acme/app/2.0/app-2.0.tar@files@" + app2[:12]}; !slices.Equal(got, want) {
 		t.Fatal("hosted search", got, want)
@@ -176,6 +188,11 @@ func TestGenericSearchWithStockCurlAcrossHostedProxyGroupAndTenants(t *testing.T
 	if got, want := paths(search(tenant, "mirror-first", "lib")), []string{"acme/lib/1.0/lib-1.0.tar@mirror@" + cachedLib[:12]}; !slices.Equal(got, want) {
 		t.Fatal("proxy-first group search", got, want)
 	}
+	const dependency = "acme/lib/1.0/lib-1.0.tar"
+	inspect(tenant, "all", dependency, 200, "files", lib)
+	inspect(tenant, "mirror-first", dependency, 200, "mirror", cachedLib)
+	inspect(tenant, "mirror-first", "acme/app/1.0/app-1.0.tar", 404, "", "")
+	inspect(other, "all", dependency, 404, "", "")
 	// Each listed digest is what the group serves to curl.
 	if code, raw := run(headers[tenant], reclaimPublicURL+"/r/all/acme/lib/1.0/lib-1.0.tar"); code != 200 || crypt.Digest(raw) != lib {
 		t.Fatal("group read differs from its search result", code)
@@ -202,6 +219,11 @@ func TestGenericSearchWithStockCurlAcrossHostedProxyGroupAndTenants(t *testing.T
 	}
 	if got := search(tenant, "mirror-first", "lib"); len(got) != 0 {
 		t.Fatal("a stale preferred proxy let search attribute the path to a lower member", got)
+	}
+	inspect(tenant, "mirror-first", dependency, 404, "", "")
+	inspect(tenant, "all", dependency, 200, "files", lib)
+	if originCalls.Load() != fills {
+		t.Fatal("group discovery contacted the origin")
 	}
 	if got, want := paths(search(tenant, "all", "lib")), []string{"acme/lib/1.0/lib-1.0.tar@files@" + lib[:12]}; !slices.Equal(got, want) {
 		t.Fatal("hosted-first group search after proxy expiry", got, want)
