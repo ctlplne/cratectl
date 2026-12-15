@@ -50,15 +50,18 @@ func TestBazelRegistryWithStockBazel(t *testing.T) {
 	if err != nil {
 		t.Fatal("stock curl is required; integration never silently skips", err)
 	}
-	bazel, err := exec.LookPath("bazelisk")
-	if err != nil {
-		if bazel, err = exec.LookPath("bazel"); err != nil {
-			t.Fatal("stock bazel or bazelisk is required; integration never silently skips", err)
-		}
-	}
 	root, err := filepath.Abs("../..")
 	if err != nil {
 		t.Fatal(err)
+	}
+	// Stock bazelisk on PATH, the CI bootstrap's pinned copy, or stock bazel.
+	bazel, err := exec.LookPath("bazelisk")
+	if err != nil {
+		if _, statErr := os.Stat(filepath.Join(root, ".cache/bin/bazelisk")); statErr == nil {
+			bazel, err = filepath.Join(root, ".cache/bin/bazelisk"), nil
+		} else if bazel, err = exec.LookPath("bazel"); err != nil {
+			t.Fatal("stock bazel or bazelisk is required; integration never silently skips", err)
+		}
 	}
 	p, done := newReplicationPair(t, "bazel-other")
 	defer done()

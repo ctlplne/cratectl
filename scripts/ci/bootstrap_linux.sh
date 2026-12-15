@@ -66,6 +66,19 @@ if test "$client_set" = all; then
   printf '%s  %s\n' "$mamba_sha" .cache/cratectl-conda-tools/micromamba | sha256sum --check --status
   chmod 700 .cache/cratectl-conda-tools/micromamba
 fi
+if test "$client_set" = all && ! command -v bazelisk >/dev/null; then
+  # The Bazel registry journey (ADR 0112) uses stock Bazel through bazelisk,
+  # which verifies the Bazel release it downloads.
+  case "$architecture" in
+    amd64) bazelisk_sha=37c6c243a5a0d2cb6a16a74012c108c47ae9eb5c0455251881e66e7f393a4ce1 ;;
+    arm64) bazelisk_sha=202bd85dfd6b427187ffa0cf4892dbae7796ddd37a66f69c75519260492c4aaf ;;
+  esac
+  curl --disable --fail --silent --show-error --location --max-time 120 --max-filesize 16000000 \
+    --proto '=https' --proto-redir '=https' --output .cache/bin/bazelisk \
+    "https://github.com/bazelbuild/bazelisk/releases/download/v1.31.0/bazelisk-linux-$architecture"
+  printf '%s  %s\n' "$bazelisk_sha" .cache/bin/bazelisk | sha256sum --check --status
+  chmod 755 .cache/bin/bazelisk
+fi
 
 # Controlled upgrades need stock npm (setup-node) and ORAS, not JVM/PyPI tools.
 if test "$client_set" = all; then
