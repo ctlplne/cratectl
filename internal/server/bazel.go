@@ -19,11 +19,22 @@ import (
 
 // bazel serves a hosted Bazel module registry (ADR 0112).
 func (s *Server) bazel(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, p string) {
-	if repo.Mode != "hosted" {
+	if repo.Mode != "hosted" && repo.Mode != "group" {
 		respondErr(w, store.ErrNotFound)
 		return
 	}
+	group := repo.Mode == "group"
 	if c, ok := bazelreg.ParseArchivePath(p); ok {
+		if group && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
+			archive, _, owner, err := s.DB.BazelGroupArchive(r.Context(), i, repo.Name, c, repo.SourceRevision)
+			if err != nil {
+				respondErr(w, err)
+				return
+			}
+			s.serveResolvedArtifact(w, r, i, resolvedArtifact{artifact: archive, source: owner,
+				groups: []string{repo.Name}, groupRevisions: map[string]int64{repo.Name: repo.SourceRevision}})
+			return
+		}
 		switch r.Method {
 		case http.MethodPut:
 			s.publishBazelModule(w, r, i, repo, c, p)
@@ -45,7 +56,13 @@ func (s *Server) bazel(w http.ResponseWriter, r *http.Request, i store.Identity,
 	case p == "bazel_registry.json":
 		s.writeBazelFile(w, r, "application/json", []byte("{}\n"))
 	case len(parts) == 3 && parts[0] == "modules" && parts[2] == "metadata.json":
-		versions, err := s.DB.BazelVersions(r.Context(), i, repo.Name, parts[1], s.NativeVersionLimit)
+		var versions []string
+		var err error
+		if group {
+			versions, err = s.DB.BazelGroupVersions(r.Context(), i, repo.Name, parts[1], repo.SourceRevision, s.NativeVersionLimit)
+		} else {
+			versions, err = s.DB.BazelVersions(r.Context(), i, repo.Name, parts[1], s.NativeVersionLimit)
+		}
 		if err == nil && len(versions) == 0 {
 			err = store.ErrNotFound
 		}
@@ -65,7 +82,14 @@ func (s *Server) bazel(w http.ResponseWriter, r *http.Request, i store.Identity,
 			respondErr(w, store.ErrNotFound)
 			return
 		}
-		archive, module, err := s.DB.BazelModuleArchive(r.Context(), i, repo.Name, c)
+		var archive store.Artifact
+		var module store.BazelModule
+		var err error
+		if group {
+			archive, module, _, err = s.DB.BazelGroupArchive(r.Context(), i, repo.Name, c, repo.SourceRevision)
+		} else {
+			archive, module, err = s.DB.BazelModuleArchive(r.Context(), i, repo.Name, c)
+		}
 		if err != nil {
 			respondErr(w, err)
 			return

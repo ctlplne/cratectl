@@ -43,5 +43,19 @@ bazel build //... \
 ```
 
 List this registry first. Bazel's own module dependencies still come from
-another registry such as the Bazel Central Registry. Proxies, groups,
-yanking, patches and overlays are not implemented yet.
+another registry such as the Bazel Central Registry. Proxies, yanking,
+patches and overlays are not implemented yet.
+
+## Groups
+
+A `group` serves several hosted registries under one `--registry` URL
+(ADR 0113):
+
+```json
+{"name": "bzl-group", "format": "bazel", "mode": "group",
+ "settings": {"members": ["bzl-a", "bzl-b"]}}
+```
+
+Each module comes whole from the member that owns its name: its namespace
+owner, or else the first member holding any archive of it. A denied or
+deleted version never falls through to another member. Publish to a member.

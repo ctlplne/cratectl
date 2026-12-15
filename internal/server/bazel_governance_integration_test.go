@@ -27,6 +27,9 @@ type bazelFixture struct {
 	curl, bazel, root, archive string
 	greet                      []byte
 	builds                     int
+	// module, version and file name the dependency a build uses; greet's
+	// greeting.txt at 1.0.0 by default.
+	module, version, file string
 }
 
 func newBazelFixture(t *testing.T, p *replicationPair, repo string, access string) *bazelFixture {
@@ -104,9 +107,13 @@ func (f *bazelFixture) build(token string) (string, error) {
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		f.t.Fatal(err)
 	}
+	module, version, file := "greet", "1.0.0", "greeting.txt"
+	if f.module != "" {
+		module, version, file = f.module, f.version, f.file
+	}
 	for name, body := range map[string]string{
-		"MODULE.bazel": "module(name = \"consumer\")\nbazel_dep(name = \"greet\", version = \"1.0.0\")\n",
-		"BUILD.bazel":  "genrule(name = \"out\", srcs = [\"@greet//:greeting.txt\"], outs = [\"out.txt\"], cmd = \"cp $< $@\")\n",
+		"MODULE.bazel": "module(name = \"consumer\")\nbazel_dep(name = \"" + module + "\", version = \"" + version + "\")\n",
+		"BUILD.bazel":  "genrule(name = \"out\", srcs = [\"@" + module + "//:" + file + "\"], outs = [\"out.txt\"], cmd = \"cp $< $@\")\n",
 	} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0600); err != nil {
 			f.t.Fatal(err)
@@ -301,5 +308,53 @@ func TestReplicationPullsBazelModulesWithStockBazel(t *testing.T) {
 	}
 	if out, err := replica.build(p.replicaReader); err == nil {
 		t.Fatal("built a module withdrawn at the source", out)
+	}
+}
+
+// Two members both publish greet@1.0.0 with different bytes, and the second
+// also publishes rules_owned. Stock Bazel builds through the group with
+// greet from the first member and rules_owned from the second; a denial in
+// the owning member never falls through to the lower member's greet, and the
+// group refuses publication.
+func TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel(t *testing.T) {
+	p, done := newReplicationPair(t, "bazel-group-other")
+	defer done()
+	first := newBazelFixture(t, p, "bzl-a", "tenant")
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "bzl-b", Format: store.BazelFormat, Mode: "hosted", Access: "tenant"})
+	lower := bazelModuleArchive(t, "greet-1.0.0", map[string]string{
+		"MODULE.bazel": "module(name = \"greet\", version = \"1.0.0\")\n",
+		"BUILD.bazel":  "exports_files([\"greeting.txt\"])\n",
+		"greeting.txt": "Hello from the lower member\n",
+	})
+	owned := bazelModuleArchive(t, "rules_owned-2.0.0", map[string]string{
+		"MODULE.bazel": "module(name = \"rules_owned\", version = \"2.0.0\")\n",
+		"BUILD.bazel":  "exports_files([\"owned.txt\"])\n",
+		"owned.txt":    "Owned by the second member\n",
+	})
+	memberB := p.base + "/bazel/bzl-b/"
+	if code, _ := first.request(p.sourceOwner, "PUT", memberB+first.archive, lower); code != "201" {
+		t.Fatal("publish lower greet", code)
+	}
+	if code, _ := first.request(p.sourceOwner, "PUT", memberB+"archives/rules_owned/2.0.0/rules_owned-2.0.0.tar.gz", owned); code != "201" {
+		t.Fatal("publish rules_owned", code)
+	}
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "bzl-group", Format: store.BazelFormat, Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{"bzl-a", "bzl-b"}}})
+	group := *first
+	group.registry = p.base + "/bazel/bzl-group/"
+	if got, err := group.build(p.sourceOwner); err != nil || got != bazelGreeting {
+		t.Fatal("greet through the group", err, got)
+	}
+	group.module, group.version, group.file = "rules_owned", "2.0.0", "owned.txt"
+	if got, err := group.build(p.sourceOwner); err != nil || got != "Owned by the second member\n" {
+		t.Fatal("rules_owned through the group", err, got)
+	}
+	if code, _ := group.request(p.sourceOwner, "PUT", group.registry+"archives/greet/9.0.0/greet-9.0.0.tar.gz", lower); code != "405" {
+		t.Fatal("the group accepted a publication", code)
+	}
+	p.deny("bzl-a", first.archive, crypt.Digest(first.greet))
+	for _, file := range []string{"modules/greet/metadata.json", "modules/greet/1.0.0/source.json", "modules/greet/1.0.0/MODULE.bazel", first.archive} {
+		if code, body := group.request(p.sourceOwner, "GET", group.registry+file, nil); code == "200" {
+			t.Fatal("the group fell through to the lower member", file, body)
+		}
 	}
 }

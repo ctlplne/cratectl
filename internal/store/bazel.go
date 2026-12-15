@@ -145,3 +145,92 @@ func (s *Store) BazelModuleArchive(ctx context.Context, i Identity, repo string,
 	}
 	return a, m, err
 }
+
+// bazelGroupOwner returns the member that owns a module name in a group: its
+// explicit namespace owner, or else the first member holding any archive of
+// it, whatever that archive's state (ADR 0113).
+func bazelGroupOwner(ctx context.Context, tx pgx.Tx, i Identity, group Repository, name string) (string, error) {
+	prefix := "archives/" + name + "/"
+	for _, member := range MembersForPath(group, prefix) {
+		var holds bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM cratectl.artifacts WHERE tenant=$1 AND repository=$2 AND starts_with(path,$3) AND media_type=$4)`,
+			i.Tenant, member, prefix, BazelArchiveMedia).Scan(&holds); err != nil {
+			return "", err
+		}
+		if holds {
+			return member, nil
+		}
+	}
+	return "", ErrNotFound
+}
+
+// BazelGroupVersions lists the owning member's consumable versions under the
+// group's and the owner's review policy.
+func (s *Store) BazelGroupVersions(ctx context.Context, i Identity, group, name string, groupRevision int64, limit int) ([]string, error) {
+	if !bazelreg.ValidName(name) || limit < 1 {
+		return nil, ErrNotFound
+	}
+	versions := []string{}
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		g, sources, err := hostedGroupInTx(ctx, tx, i, group, BazelFormat, groupRevision)
+		if err != nil {
+			return err
+		}
+		owner, err := bazelGroupOwner(ctx, tx, i, g, name)
+		if err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, `SELECT left(a.path,2049) FROM cratectl.artifacts a `+decisionJoin+nativeLifecycleJoin+` WHERE a.repository=$1 AND starts_with(a.path,$2) AND a.media_type=$3
+ AND NOT COALESCE(nl.deleted,false) AND COALESCE(d.decision,a.decision)<>'denied' AND (NOT $4::boolean OR COALESCE(d.decision,a.decision)='allowed') ORDER BY a.path LIMIT $5`,
+			owner, "archives/"+name+"/", BazelArchiveMedia, g.RequireReview || sources[owner].RequireReview, limit+1)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var p string
+			if err := rows.Scan(&p); err != nil {
+				return err
+			}
+			if c, ok := bazelreg.ParseArchivePath(p); ok && c.Name == name {
+				if len(versions) >= limit {
+					return ErrMetadataLimit
+				}
+				versions = append(versions, c.Version)
+			}
+		}
+		return rows.Err()
+	})
+	return versions, err
+}
+
+// BazelGroupArchive reads a version's archive from the module's owner under
+// the group's and the owner's review policy.
+func (s *Store) BazelGroupArchive(ctx context.Context, i Identity, group string, c bazelreg.Coordinate, groupRevision int64) (Artifact, BazelModule, Repository, error) {
+	var a Artifact
+	var m BazelModule
+	var owner Repository
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		g, sources, err := hostedGroupInTx(ctx, tx, i, group, BazelFormat, groupRevision)
+		if err != nil {
+			return err
+		}
+		name, err := bazelGroupOwner(ctx, tx, i, g, c.Name)
+		if err != nil {
+			return err
+		}
+		owner = sources[name]
+		budget := repositoryReadBudget(owner)
+		budget.sqlMetadataBytes = 2 * bazelreg.MaxModuleFileBytes
+		a, err = readArtifact(ctx, tx, name, bazelreg.ArchivePath(c), g.RequireReview || owner.RequireReview, budget)
+		if err != nil {
+			return err
+		}
+		m, err = ValidateBazelArtifact(a)
+		return err
+	})
+	if errors.Is(err, ErrConflict) {
+		err = ErrNotFound
+	}
+	return a, m, owner, err
+}
