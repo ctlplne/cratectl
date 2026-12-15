@@ -13579,10 +13579,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Read-only ordered group over hosted members with whole-module ownership (ADR 0116). (ADR 0115)",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "/puppet/{group}/v3/releases and v3/files",
+        "cli": "puppet module install --module_repository at the group",
         "ui": null
       },
       "core": true,
@@ -13611,11 +13611,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement puppet group and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "0721d17e26e0dc1f9c59d379eb423d7b17948d87",
+      "evidence": [
+        "evidence/2026-12-15/puppet-group-0721d17-local.json"
+      ],
+      "limits": "Two hosted members both published acme-motd and acme-base with different files; stock OpenVox installed through the group with the first member's files. After the first member's motd release was denied, the group listed no acme-motd release and served neither member's archive, and it refused publication (405). At 0721d17 on macOS ARM64 with PostgreSQL 16. Proxy members and Linux replay remain.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "FMT.PUPPET.REPLICATION",
@@ -13642,10 +13644,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Pull and push replication of ADR 0109 with replica-side release inspection. (ADR 0115)",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "replication feed, run, push, schedule and status",
+        "cli": "puppet module install against the replica",
         "ui": null
       },
       "core": true,
@@ -13674,11 +13676,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement puppet replication and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "0721d17e26e0dc1f9c59d379eb423d7b17948d87",
+      "evidence": [
+        "evidence/2026-12-15/puppet-replication-0721d17-local.json"
+      ],
+      "limits": "Two releases published to a source tenant were replicated, the replica re-inspecting each and recomputing its metadata and MD5, and stock OpenVox installed acme-motd and its dependency from the read-only replica in another tenant. The replica refused publication (405), and a source denial of the dependency withdrew it so a fresh install failed. At 0721d17 on macOS ARM64 with PostgreSQL 16. Two-installation and Linux replay remain.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "FMT.PUPPET.SEARCH",
@@ -13705,11 +13709,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Management search over release archives with current policy. (ADR 0115)",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET /api/v1/repositories/{repo}/artifacts?q=",
+        "cli": "curl",
+        "ui": "Packages search"
       },
       "core": true,
       "dependencies": [
@@ -13737,11 +13741,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement puppet search and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "0721d17e26e0dc1f9c59d379eb423d7b17948d87",
+      "evidence": [
+        "evidence/2026-12-15/puppet-search-0721d17-local.json"
+      ],
+      "limits": "Stock curl searched a hosted Puppet repository through the management API: a module name matched its release case-insensitively, an owner prefix matched both releases, and a denied release was hidden from a reader. At 0721d17 on macOS ARM64 with PostgreSQL 16. Forge v3 module search and Linux replay remain.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "FMT.PUPPET.AUTHORIZATION",
@@ -13768,11 +13774,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Tenant identity and current repository grants on release listings, archives and publication. (ADR 0115)",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/puppet/{repo}/v3 with Bearer credentials; PUT .../grants",
+        "cli": "puppet module install with forge_authorization",
+        "ui": "Repository access"
       },
       "core": true,
       "dependencies": [
@@ -13800,11 +13806,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement puppet authorization and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "0721d17e26e0dc1f9c59d379eb423d7b17948d87",
+      "evidence": [
+        "evidence/2026-12-15/puppet-authorization-0721d17-local.json"
+      ],
+      "limits": "Stock OpenVox 9.5.0 installed acme-motd and its dependency from a restricted repository with a reader granted on it; anonymous, ungranted and unknown credentials could not list releases, the reader could not publish (403), the next install failed after the grant was revoked and succeeded after it was restored, and another tenant's repository with the same name answered 404. At 0721d17 on macOS ARM64 with PostgreSQL 16. Credential revocation and Linux replay remain.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "FMT.PUPPET.LIFECYCLE",
@@ -13831,11 +13839,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Shared retained-delete and verified-restore operations on release archives. (ADR 0115)",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "PUT /api/v1/repositories/{repo}/artifacts/lifecycle",
+        "cli": "puppet module install",
+        "ui": "Packages Inspect lifecycle"
       },
       "core": true,
       "dependencies": [
@@ -13863,11 +13871,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement puppet lifecycle and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "0721d17e26e0dc1f9c59d379eb423d7b17948d87",
+      "evidence": [
+        "evidence/2026-12-15/puppet-lifecycle-0721d17-local.json"
+      ],
+      "limits": "Stock OpenVox installed a module, then its release was retired through the lifecycle API: the release listing answered 404, republication was refused and a fresh install failed. Restoration failed (503) while the retained bytes were unavailable, then succeeded, and a fresh install produced the same file. At 0721d17 on macOS ARM64 with PostgreSQL 16. Retention policies and Linux replay remain.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "FMT.VAGRANT.HOSTED",

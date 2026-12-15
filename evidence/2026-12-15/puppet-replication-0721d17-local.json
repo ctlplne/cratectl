@@ -1,0 +1,36 @@
+{
+ "candidate": "0721d17e26e0dc1f9c59d379eb423d7b17948d87",
+ "observed_on": "2026-12-15",
+ "host": "Darwin arm64",
+ "result": "Two releases published to a source tenant were replicated, the replica re-inspecting each and recomputing its metadata and MD5, and stock OpenVox installed acme-motd and its dependency from the read-only replica in another tenant. The replica refused publication (405), and a source denial of the dependency withdrew it so a fresh install failed.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22",
+  "server": "in-process cratectl server on a project-owned loopback listener",
+  "clients": {
+   "openvox": "9.5.0 on Ruby 4.0.10",
+   "curl": "curl 8.7.1"
+  },
+  "test": "TestReplicationPullsPuppetModulesWithStockPuppet"
+ },
+ "observed": [
+  "Two releases published to a source tenant were replicated, the replica re-inspecting each and recomputing its metadata and MD5, and stock OpenVox installed acme-motd and its dependency from the read-only replica in another tenant. The replica refused publication (405), and a source denial of the dependency withdrew it so a fresh install failed."
+ ],
+ "passes": [
+  {
+   "gate": "Puppet integration tests",
+   "result": "pass: 6 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-rkbt_jnh/integration.log",
+   "raw_sha256": "b3a1e1c1bd001406126fce1be9a04b7ab25a73720d4e04b23d1d04fde8f36c72"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence.",
+  "Two-installation and Linux replay remain."
+ ]
+}

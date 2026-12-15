@@ -4017,67 +4017,87 @@
     {
       "id": "J.PUPPET.GROUP",
       "capability": "FMT.PUPPET.GROUP",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "0721d17e26e0dc1f9c59d379eb423d7b17948d87",
+      "evidence": [
+        "evidence/2026-12-15/puppet-group-0721d17-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Two hosted members both published acme-motd and acme-base with different files; stock OpenVox installed through the group with the first member's files. After the first member's motd release was denied, the group listed no acme-motd release and served neither member's archive, and it refused publication (405). At 0721d17 on macOS ARM64 with PostgreSQL 16. Proxy members and Linux replay remain.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.PUPPET.REPLICATION",
       "capability": "FMT.PUPPET.REPLICATION",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "0721d17e26e0dc1f9c59d379eb423d7b17948d87",
+      "evidence": [
+        "evidence/2026-12-15/puppet-replication-0721d17-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Two releases published to a source tenant were replicated, the replica re-inspecting each and recomputing its metadata and MD5, and stock OpenVox installed acme-motd and its dependency from the read-only replica in another tenant. The replica refused publication (405), and a source denial of the dependency withdrew it so a fresh install failed. At 0721d17 on macOS ARM64 with PostgreSQL 16. Two-installation and Linux replay remain.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.PUPPET.SEARCH",
       "capability": "FMT.PUPPET.SEARCH",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "0721d17e26e0dc1f9c59d379eb423d7b17948d87",
+      "evidence": [
+        "evidence/2026-12-15/puppet-search-0721d17-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock curl searched a hosted Puppet repository through the management API: a module name matched its release case-insensitively, an owner prefix matched both releases, and a denied release was hidden from a reader. At 0721d17 on macOS ARM64 with PostgreSQL 16. Forge v3 module search and Linux replay remain.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.PUPPET.AUTHORIZATION",
       "capability": "FMT.PUPPET.AUTHORIZATION",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "0721d17e26e0dc1f9c59d379eb423d7b17948d87",
+      "evidence": [
+        "evidence/2026-12-15/puppet-authorization-0721d17-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock OpenVox 9.5.0 installed acme-motd and its dependency from a restricted repository with a reader granted on it; anonymous, ungranted and unknown credentials could not list releases, the reader could not publish (403), the next install failed after the grant was revoked and succeeded after it was restored, and another tenant's repository with the same name answered 404. At 0721d17 on macOS ARM64 with PostgreSQL 16. Credential revocation and Linux replay remain.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.PUPPET.LIFECYCLE",
       "capability": "FMT.PUPPET.LIFECYCLE",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "0721d17e26e0dc1f9c59d379eb423d7b17948d87",
+      "evidence": [
+        "evidence/2026-12-15/puppet-lifecycle-0721d17-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock OpenVox installed a module, then its release was retired through the lifecycle API: the release listing answered 404, republication was refused and a fresh install failed. Restoration failed (503) while the retained bytes were unavailable, then succeeded, and a fresh install produced the same file. At 0721d17 on macOS ARM64 with PostgreSQL 16. Retention policies and Linux replay remain.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.VAGRANT.HOSTED",
