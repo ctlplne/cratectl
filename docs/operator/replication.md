@@ -1,13 +1,14 @@
 # Repository replication
 
 A replica is a read-only hosted repository that copies another repository's
-content through its replication feed (ADR 0109). Generic and Maven
-repositories can be replicated. The source may be in another cratectl
+content through its replication feed (ADR 0109). Generic, Maven and Git LFS
+repositories can be replicated. A replica checks each entry against its
+format's publication rules before fetching its bytes. The source may be in another cratectl
 installation or another tenant of the same one.
 
 ## Source feed
 
-Every hosted generic or Maven repository serves a feed to credentials that
+Every hosted generic, Maven or Git LFS repository serves a feed to credentials that
 can read it:
 
 ```sh
@@ -110,5 +111,6 @@ administrator enables it again. Disable a schedule with `{"enabled": false}`.
 
 ## Limits
 
-Push replication, conflict resolution and formats other than generic and
-Maven are not implemented yet.
+Push replication, conflict resolution and other formats are not implemented
+yet. A replica trusts its configured source's metadata for bytes it verified
+by digest.

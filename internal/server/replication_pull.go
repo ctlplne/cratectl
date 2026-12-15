@@ -293,6 +293,9 @@ func (s *Server) replicateEntry(ctx context.Context, i store.Identity, pass *sto
 	}
 	origin := append(append([]store.ReplicationHop(nil), e.Origin...), via)
 	var staged *blob.Object
+	if e.State == "present" && !store.ValidReplicationEntry(pass.Repository, e) {
+		return "upstream_metadata_invalid"
+	}
 	if e.State == "present" {
 		local, err := s.DB.ReplicationHolds(ctx, i, *pass, e.Path)
 		if err != nil {

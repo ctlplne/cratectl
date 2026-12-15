@@ -37,12 +37,25 @@ type ReplicationSettings struct {
 }
 
 // ReplicableFormat reports whether a format's repositories can be replicated:
-// those whose native views derive from artifact rows alone.
-func ReplicableFormat(format string) bool { return format == "generic" || format == "maven" }
+// those whose native views derive from artifact rows alone, each enabled once
+// a stock client proves it (ADR 0109).
+func ReplicableFormat(format string) bool {
+	return format == "generic" || format == "maven" || format == GitLFSFormat
+}
+
+// ValidReplicationEntry checks a present feed entry against the replica's
+// format rules before any bytes are fetched, so a source cannot place a
+// reference its format would never publish.
+func ValidReplicationEntry(r Repository, e ReplicationEntry) bool {
+	if r.Format == "generic" || r.Format == "maven" {
+		return true
+	}
+	return materializedLifecycleReference(r, Artifact{Path: e.Path, Digest: e.Digest, Size: e.Size, MediaType: e.MediaType, Metadata: e.Metadata})
+}
 
 func (r ReplicationSettings) validate(format string) error {
 	if !ReplicableFormat(format) {
-		return errors.New("replication supports generic and Maven repositories")
+		return errors.New("replication supports generic, Maven and Git LFS repositories")
 	}
 	if r.IntervalSeconds < replicationMinInterval || r.IntervalSeconds > replicationMaxInterval {
 		return errors.New("replication interval must be 60 to 86400 seconds")

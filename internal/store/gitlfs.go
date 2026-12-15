@@ -65,7 +65,7 @@ func (s *Store) PublishGitLFSObject(ctx context.Context, i Identity, repo string
 		if err != nil {
 			return nil, 0, err
 		}
-		if r.Format != GitLFSFormat || r.Mode != "hosted" {
+		if r.Format != GitLFSFormat || r.Mode != "hosted" || r.Settings.Replication != nil {
 			return nil, 0, ErrConflict
 		}
 		if err := InsertArtifacts(ctx, tx, i, repo, []Artifact{a}); err != nil {

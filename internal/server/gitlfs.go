@@ -131,6 +131,10 @@ func (s *Server) gitLFSBatch(w http.ResponseWriter, r *http.Request, i store.Ide
 		fail(w, 405, "read_only_repository", "Git LFS proxies and groups are read-only. Push objects to a hosted repository.")
 		return
 	}
+	if request.Operation == "upload" && repo.Settings.Replication != nil {
+		fail(w, 405, "read_only_replica", "A replica takes content only from its replication source; push objects to the source repository.")
+		return
+	}
 	if request.Operation == "upload" {
 		// Uploads are writes: the batch POST is admitted as a read, so the
 		// write gate applies here and again when an upload grant is redeemed.
