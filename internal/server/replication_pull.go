@@ -75,6 +75,24 @@ func (s *Server) replicationRun(w http.ResponseWriter, r *http.Request, i store.
 		respondErr(w, store.ErrDenied)
 		return
 	}
+	// Optional bounds: pages per run and entries per feed page.
+	pages, size := replicationRunPages, replicationDefaultPage
+	values, err := url.ParseQuery(r.URL.RawQuery)
+	for key, list := range values {
+		if err != nil || len(list) != 1 || key != "pages" && key != "page_size" {
+			err = store.ErrConflict
+		}
+	}
+	if raw := values.Get("pages"); err == nil && raw != "" {
+		pages, err = strconv.Atoi(raw)
+	}
+	if raw := values.Get("page_size"); err == nil && raw != "" {
+		size, err = strconv.Atoi(raw)
+	}
+	if err != nil || pages < 1 || pages > replicationRunPages || size < 1 || size > store.ReplicationPageLimit {
+		fail(w, 400, "invalid_replication_run", "Use pages of 1 to 20 and page_size of 1 to 500, or omit them.")
+		return
+	}
 	token, err := crypt.Token()
 	if err != nil {
 		respondErr(w, err)
@@ -91,7 +109,7 @@ func (s *Server) replicationRun(w http.ResponseWriter, r *http.Request, i store.
 		respondErr(w, err)
 		return
 	}
-	result := s.replicatePass(ctx, i, &pass)
+	result := s.replicatePass(ctx, i, &pass, pages, size)
 	release, stop := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
 	defer stop()
 	if err := s.DB.ReleaseReplicationPass(release, i, pass, result.Failure); err != nil {
@@ -104,7 +122,7 @@ func (s *Server) replicationRun(w http.ResponseWriter, r *http.Request, i store.
 // replicatePass reconciles pages of the source feed until the pass completes
 // or the run's bounds are reached. Each page commits its entries, then its
 // cursor, so an interrupted run resumes without losing or repeating work.
-func (s *Server) replicatePass(ctx context.Context, i store.Identity, pass *store.ReplicationPass) replicationRunResult {
+func (s *Server) replicatePass(ctx context.Context, i store.Identity, pass *store.ReplicationPass, runPages, pageSize int) replicationRunResult {
 	result := replicationRunResult{Generation: pass.Generation, Outcomes: map[string]int{}}
 	settings := *pass.Repository.Settings.Replication
 	own := s.replicationIdentity(i.Tenant, pass.Repository.Name)
@@ -120,13 +138,6 @@ func (s *Server) replicatePass(ctx context.Context, i store.Identity, pass *stor
 	}
 	defer endpoint.Close()
 	limiter := replicationLimiter{rate: settings.BytesPerSecond, start: time.Now()}
-	runPages, pageSize := replicationRunPages, replicationDefaultPage
-	if s.ReplicationRunPages > 0 {
-		runPages = s.ReplicationRunPages
-	}
-	if s.ReplicationPageSize > 0 {
-		pageSize = s.ReplicationPageSize
-	}
 	for pages := 0; pages < runPages && result.Bytes < replicationRunBytes; pages++ {
 		page, failure := replicationPage(ctx, endpoint, pass.Cursor, pageSize)
 		if failure == "" && page.Source == own {

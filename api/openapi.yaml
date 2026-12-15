@@ -1044,7 +1044,11 @@ paths:
     post:
       operationId: runReplication
       description: "Runs one bounded pull pass of a replica (ADR 0109): at most 20 feed pages or 1 GiB, resuming from the committed cursor. Administrators only."
+      parameters:
+        - {in: query, name: pages, schema: {type: integer, minimum: 1, maximum: 20, default: 20}}
+        - {in: query, name: page_size, schema: {type: integer, minimum: 1, maximum: 500, default: 200}}
       responses:
+        '400': {description: "Invalid, repeated or unknown query parameter."}
         '200': {description: "Generation, completion, cursor, outcome counts, bytes copied and any failure code."}
         '403': {description: An administrator credential is required.}
         '404': {description: Repository absent from caller tenant.}

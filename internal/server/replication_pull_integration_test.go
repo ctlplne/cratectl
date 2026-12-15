@@ -75,10 +75,6 @@ func TestReplicationPullsGenericRepositoriesWithStockCurl(t *testing.T) {
 		}
 		s.ServeHTTP(w, r)
 	})}}
-	server.Start()
-	defer server.Close()
-	s.PublicURL = server.URL
-
 	// The replica tenant pulls with a reader credential of the source tenant.
 	provision := func(tenant, actor, role string) string {
 		t.Helper()
@@ -93,6 +89,14 @@ func TestReplicationPullsGenericRepositoriesWithStockCurl(t *testing.T) {
 	}
 	feedReader := provision(admin.Tenant, "replication-reader", "reader")
 	replicaAdmin := provision("replica-site", "operator", "admin")
+	// Every server setting is written before the server starts.
+	base := "http://" + listener.Addr().String()
+	s.PublicURL = base
+	s.UpstreamCredentials["replica-site/source-feed"] = UpstreamCredential{Value: feedReader, AllowedURL: base + "/api/v1/repositories/"}
+	s.UpstreamCredentials["replica-site/own-feed"] = UpstreamCredential{Value: replicaAdmin, AllowedURL: base + "/api/v1/repositories/"}
+	server.Start()
+	defer server.Close()
+
 	replicaIdentity, err := s.DB.Authenticate(ctx, replicaAdmin)
 	if err != nil {
 		t.Fatal(err)
@@ -101,7 +105,6 @@ func TestReplicationPullsGenericRepositoriesWithStockCurl(t *testing.T) {
 	feed := func(name string) upstream.Config {
 		return upstream.Config{URL: server.URL + "/api/v1/repositories/" + name + "/replication/", Networks: s.PrivateUpstreamNetworks, CredentialRef: "source-feed"}
 	}
-	s.UpstreamCredentials["replica-site/source-feed"] = UpstreamCredential{Value: feedReader, AllowedURL: server.URL + "/api/v1/repositories/"}
 	mavenRepositories(t, s, admin, store.Repository{Name: repo, Format: "generic", Mode: "hosted", Access: "tenant"})
 	mavenRepositories(t, s, replicaIdentity,
 		store.Repository{Name: repo, Format: "generic", Mode: "hosted", Access: "tenant",
@@ -158,15 +161,16 @@ func TestReplicationPullsGenericRepositoriesWithStockCurl(t *testing.T) {
 		Bytes      int64          `json:"bytes"`
 		Failure    string         `json:"failure"`
 	}
-	replicate := func(name string) result {
+	replicateWith := func(name, query string) result {
 		t.Helper()
-		code, raw := run("replica", "--request", "POST", server.URL+"/api/v1/repositories/"+name+"/replication/run")
+		code, raw := run("replica", "--request", "POST", server.URL+"/api/v1/repositories/"+name+"/replication/run"+query)
 		var out result
 		if code != 200 || json.Unmarshal(raw, &out) != nil {
 			t.Fatal("replication run", name, code, string(raw))
 		}
 		return out
 	}
+	replicate := func(name string) result { return replicateWith(name, "") }
 	read := func(name, path string) (int, []byte) {
 		t.Helper()
 		return run("replica", server.URL+"/r/"+name+"/"+path)
@@ -216,16 +220,19 @@ func TestReplicationPullsGenericRepositoriesWithStockCurl(t *testing.T) {
 
 	// Two pages of two entries per run: the first run stops after its pages
 	// and the next resumes from the committed cursor.
-	s.ReplicationPageSize, s.ReplicationRunPages = 2, 2
-	first := replicate(repo)
+	for _, query := range []string{"?pages=0", "?pages=21", "?page_size=501", "?cursor=x"} {
+		if code, _ := run("replica", "--request", "POST", server.URL+"/api/v1/repositories/"+repo+"/replication/run"+query); code != 400 {
+			t.Fatal("invalid run bounds accepted", query, code)
+		}
+	}
+	first := replicateWith(repo, "?pages=2&page_size=2")
 	if first.Complete || first.Cursor != "tool/1.0/tool.tar" || first.Outcomes["copied"] != 4 || first.Failure != "" {
 		t.Fatal("first bounded run", first)
 	}
-	second := replicate(repo)
+	second := replicateWith(repo, "?pages=2&page_size=2")
 	if !second.Complete || second.Generation != first.Generation || second.Outcomes["copied"] != 1 || second.Failure != "" {
 		t.Fatal("resumed run", second)
 	}
-	s.ReplicationPageSize, s.ReplicationRunPages = 0, 0
 	same(repo, "app/1.0/app.tar", "app/2.0/app.tar", "lib/1.0/lib.tar", "tool/1.0/tool.tar", "web/1.0/web.zip")
 	if again := replicate(repo); !again.Complete || again.Generation != first.Generation+1 || again.Outcomes["unchanged"] != 5 || again.Bytes != 0 {
 		t.Fatal("second pass changed something", again)
@@ -334,7 +341,6 @@ func TestReplicationPullsGenericRepositoriesWithStockCurl(t *testing.T) {
 	}
 
 	// A replica that reads its own feed is a loop.
-	s.UpstreamCredentials["replica-site/own-feed"] = UpstreamCredential{Value: replicaAdmin, AllowedURL: server.URL + "/api/v1/repositories/"}
 	self := feed("self")
 	self.CredentialRef = "own-feed"
 	mavenRepositories(t, s, replicaIdentity, store.Repository{Name: "self", Format: "generic", Mode: "hosted", Access: "tenant",

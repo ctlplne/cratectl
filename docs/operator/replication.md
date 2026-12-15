@@ -58,7 +58,8 @@ curl --request POST --header @/private/auth.header \
 
 The response gives the pass generation, whether it completed, the committed
 cursor, counts of each outcome and the bytes copied. A run stops after 20
-pages or 1 GiB; run again to continue from the cursor. A pass that a crash or
+pages of 200 entries or 1 GiB; run again to continue from the cursor. Add
+`?pages=N&page_size=M` (1–20 and 1–500) for shorter runs. A pass that a crash or
 an error interrupted resumes from the last committed page. Only one run holds
 a replica at a time; another answers `409 replication_running`.
 

@@ -38,53 +38,50 @@ func (a adapter) Serve(w http.ResponseWriter, r *http.Request, i store.Identity,
 }
 
 type Server struct {
-	DB                      *store.Store
-	PaginationKey           *crypt.CursorKey
-	ManagementMetadataBytes int
-	Blobs                   *blob.Local
-	PublicURL               string
-	UpstreamCredentials     map[string]UpstreamCredential
-	PrivateUpstreamNetworks []string
-	// ReplicationPageSize and ReplicationRunPages bound one replication run;
-	// zero selects the defaults (ADR 0109).
-	ReplicationPageSize, ReplicationRunPages int
-	TenantProxyLimit                         int
-	ProxyLease                               time.Duration
-	NativeVersionLimit                       int
-	NativeTagLimit                           int
-	NativeMetadataBytes                      int64
-	NPMPublishBytes                          int64
-	NPMExpandedBytes                         int64
-	NPMFileLimit                             int
-	NPMPackageJSONBytes                      int64
-	PythonUploadBytes                        int64
-	PythonExpandedBytes                      int64
-	PythonFileLimit                          int
-	PythonMetadataBytes                      int64
-	GoModuleUploadBytes                      int64
-	GoModuleExpandedBytes                    int64
-	GoModuleDirectoryBytes                   int64
-	GoModuleFileLimit                        int
-	NuGetUploadBytes                         int64
-	NuGetExpandedBytes                       int64
-	NuGetFileLimit                           int
-	OCIGraphBytes                            int64
-	OCIDeliveryRedirects                     int
-	OCIDeliveryLimits                        upstream.RegistryDeliveryLimits
-	OCICatalogPages                          int
-	OCIPageSize                              int
-	OCIDescriptorURLs                        int
-	OCIDescriptorParents                     int
-	UploadLimit, UploadPartLimit             int
-	ExportSessionLimit                       int
-	UploadMetadataBytes                      int64
-	SweepTargetBudget                        int
-	InventoryLimits                          store.InventoryLimits
-	UploadLease, UploadTTL                   time.Duration
-	fillSlots                                chan struct{}
-	slots                                    chan struct{}
-	transferSaturated                        atomic.Uint64
-	adapters                                 map[string]Adapter
+	DB                           *store.Store
+	PaginationKey                *crypt.CursorKey
+	ManagementMetadataBytes      int
+	Blobs                        *blob.Local
+	PublicURL                    string
+	UpstreamCredentials          map[string]UpstreamCredential
+	PrivateUpstreamNetworks      []string
+	TenantProxyLimit             int
+	ProxyLease                   time.Duration
+	NativeVersionLimit           int
+	NativeTagLimit               int
+	NativeMetadataBytes          int64
+	NPMPublishBytes              int64
+	NPMExpandedBytes             int64
+	NPMFileLimit                 int
+	NPMPackageJSONBytes          int64
+	PythonUploadBytes            int64
+	PythonExpandedBytes          int64
+	PythonFileLimit              int
+	PythonMetadataBytes          int64
+	GoModuleUploadBytes          int64
+	GoModuleExpandedBytes        int64
+	GoModuleDirectoryBytes       int64
+	GoModuleFileLimit            int
+	NuGetUploadBytes             int64
+	NuGetExpandedBytes           int64
+	NuGetFileLimit               int
+	OCIGraphBytes                int64
+	OCIDeliveryRedirects         int
+	OCIDeliveryLimits            upstream.RegistryDeliveryLimits
+	OCICatalogPages              int
+	OCIPageSize                  int
+	OCIDescriptorURLs            int
+	OCIDescriptorParents         int
+	UploadLimit, UploadPartLimit int
+	ExportSessionLimit           int
+	UploadMetadataBytes          int64
+	SweepTargetBudget            int
+	InventoryLimits              store.InventoryLimits
+	UploadLease, UploadTTL       time.Duration
+	fillSlots                    chan struct{}
+	slots                        chan struct{}
+	transferSaturated            atomic.Uint64
+	adapters                     map[string]Adapter
 }
 
 func New(db *store.Store, b *blob.Local, public string) *Server {
