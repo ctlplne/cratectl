@@ -1,0 +1,53 @@
+{
+ "candidate": "9cfe1b4a12034f3959d7e08ff6ab319b8cbef995",
+ "observed_on": "2026-12-15",
+ "host": "Darwin arm64",
+ "result": "a source repository pushes its feed to a push replica that verifies uploaded bytes and advances only when it holds every entry; stock curl reads the replica's exact bytes",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22",
+  "server": "in-process cratectl server on a project-owned loopback listener serving both tenants",
+  "clients": {
+   "curl": "curl 8.7.1"
+  },
+  "test": "TestReplicationPushesGenericRepositoriesToAPushReplica"
+ },
+ "observed": [
+  "A source pushed three files to a push replica in another tenant; stock curl 8.7.1 read each from the replica with the source's exact bytes. A second push sent no bytes and found all three unchanged.",
+  "A denial at the source was pushed as a withdrawal and the replica stopped serving the path.",
+  "Invalid push and replica settings were refused; a pull replica refused a push (target_conflict) and a push replica refused a pull run (replica_receives_pushes).",
+  "Through the ingest API: a writer could not begin a push, a second push could not begin while one held the replica, a page after another cursor answered replication_cursor_mismatch, advancing before the needed bytes arrived answered replication_content_missing, forged bytes answered 422 and were not served, verified bytes committed and the cursor advanced, and calls after the pass ended answered replication_lease_lost."
+ ],
+ "passes": [
+  {
+   "gate": "all replication tests including push",
+   "result": "pass: 13 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-0uozzj1l/integration.log",
+   "raw_sha256": "d9cd9d15298a34ad810c431bf804f2e53cf3dfee066144a9a990b7c5398a1374"
+  },
+  {
+   "gate": "make build, make test, make lint, architecture check",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "mutations": {
+  "raw_log": ".private/replication-mutations.txt",
+  "raw_sha256": "e5e23b86aa5f8559d2eff3dffcbbff770c4d8ba18f44b7cdea5a1d570d025942",
+  "killed": [
+   "pushed content stored without the page digest",
+   "advance without the needed bytes",
+   "page cursor unchecked"
+  ],
+  "survived": [
+   {
+    "change": "begin admits a pull replica",
+    "reason": "layered: every later ingest call requires a push replica"
+   }
+  ]
+ },
+ "limits": [
+  "macOS ARM64 with both tenants on one installation; two-installation and Linux replay are pending.",
+  "Push is proven for generic repositories; other formats share the same ingest path and entry rules."
+ ]
+}

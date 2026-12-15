@@ -27214,17 +27214,19 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Push replication of ADR 0109: a source's replication_push target and a push replica's ingest API with verified uploads and pending-page cursor advance (internal/server/replication_push.go, internal/store/replication_replica.go, migration 22).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "POST /replication/push on the source; POST /replication/ingest and PUT /replication/ingest/content on the push replica",
+        "cli": "curl reads from the push replica",
         "ui": null
       },
       "core": true,
       "dependencies": [],
       "acceptance_journey": "J.OPS.REPLICATION-PUSH",
       "clients": [],
-      "client_versions": {},
+      "client_versions": {
+        "curl": "curl 8.7.1"
+      },
       "test_data": "Defined by the corresponding GOAL.md acceptance requirement.",
       "permission_cases": [
         "least privilege",
@@ -27237,11 +27239,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence."
+      "state": "implementing",
+      "candidate": "9cfe1b4a12034f3959d7e08ff6ab319b8cbef995",
+      "evidence": [
+        "evidence/2026-12-15/replication-push-9cfe1b4-local.json"
+      ],
+      "limits": "Push replication at 9cfe1b4 on macOS ARM64 with PostgreSQL 16 and stock curl 8.7.1, both tenants on one installation: verified page-by-page ingest with needed-bytes uploads, atomic cursor advance, pushed withdrawals, lease exclusion, admin-only ingest, and refusal between pull and push modes. Two-installation and Linux replay remain.",
+      "next_action": "Replay across two installations and on Linux."
     },
     {
       "id": "OPS.REPLICATION-PULL",

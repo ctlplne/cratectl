@@ -7594,15 +7594,19 @@
     {
       "id": "J.OPS.REPLICATION-PUSH",
       "capability": "OPS.REPLICATION-PUSH",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "9cfe1b4a12034f3959d7e08ff6ab319b8cbef995",
+      "evidence": [
+        "evidence/2026-12-15/replication-push-9cfe1b4-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Push replication at 9cfe1b4 on macOS ARM64 with PostgreSQL 16 and stock curl 8.7.1, both tenants on one installation: verified page-by-page ingest with needed-bytes uploads, atomic cursor advance, pushed withdrawals, lease exclusion, admin-only ingest, and refusal between pull and push modes. Two-installation and Linux replay remain.",
+      "next_action": "Replay across two installations and on Linux."
     },
     {
       "id": "J.OPS.REPLICATION-PULL",

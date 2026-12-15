@@ -79,6 +79,12 @@ At `99cd1b0`, Conan joined: stock Conan 2.35.0 installed a replicated graph,
 the replica refused uploads, and a source denial failed a later install.
 [Conan replication evidence](evidence/2026-12-15/replication-conan-99cd1b0-stock-conan-local.json)
 
+At `9cfe1b4`, push replication works: a source pushes its feed page by page
+to a push replica, which verifies uploaded bytes and advances only when it
+holds every entry. Stock curl read the exact bytes, a second push sent
+nothing, and a pushed denial withdrew a path.
+[Push replication evidence](evidence/2026-12-15/replication-push-9cfe1b4-local.json)
+
 A cache cleanup on 2026-12-15 removed about 71 GB of finished-run databases
 and temporary directories. It also removed the pinned local micromamba
 2.9.0 binary; it was downloaded again, matched its pinned SHA-256, and the
