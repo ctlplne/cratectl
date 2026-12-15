@@ -97,6 +97,9 @@ if test "$client_set" = all; then
   # journeys (ADR 0115), in the gem directory the tests look for.
   GEM_HOME=.cache/cratectl-openvox-gems GEM_PATH=.cache/cratectl-openvox-gems \
     gem install --no-document --quiet openvox:9.5.0 ostruct
+  # Stock Berkshelf for the Chef journeys (ADR 0118).
+  GEM_HOME=.cache/cratectl-berkshelf-gems GEM_PATH=.cache/cratectl-berkshelf-gems \
+    gem install --no-document --quiet berkshelf:8.1.31 ostruct
   # The stock Dart SDK, pinned to the reviewed release archive's SHA-256.
   case "$architecture" in
     amd64) dart_arch=x64; dart_sha=0cd47a07ebb8dc45d97ad8451448c08db545441005b4592773441e58640acd61 ;;
