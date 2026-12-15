@@ -1,0 +1,40 @@
+{
+ "candidate": "f1a2630b62a0c268037439f1834a53d5d6a5f0c5",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "Journey TestSecretAndMaliciousPackagePolicyWithStockScanners at f1a2630 (stock gitleaks 8.30.1, osv-scanner 2.7.1, syft, OpenSSL, curl and the scan agent): a labeled OSV malicious-package advisory MAL-2099-0001 for evil-pkg (no score) denied the package whose SBOM depends on it under deny_malicious, with the advisory named in the reasons, while the clean package was allowed.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22 (unaccepted)",
+  "clients": {
+   "gitleaks": "8.30.1 (darwin_arm64 tarball sha256 b40ab0ae55c505963e365f271a8d3846efbc170aa17f2607f13df610a9aeb6a5)",
+   "osv-scanner": "2.7.1",
+   "syft": "1.57.2",
+   "curl": "curl 8.7.1"
+  },
+  "test": "TestSecretAndMaliciousPackagePolicyWithStockScanners"
+ },
+ "observed": [
+  "Journey TestSecretAndMaliciousPackagePolicyWithStockScanners at f1a2630 (stock gitleaks 8.30.1, osv-scanner 2.7.1, syft, OpenSSL, curl and the scan agent): a labeled OSV malicious-package advisory MAL-2099-0001 for evil-pkg (no score) denied the package whose SBOM depends on it under deny_malicious, with the advisory named in the reasons, while the clean package was allowed.",
+  "The intake journey passed in the same run."
+ ],
+ "passes": [
+  {
+   "gate": "Secret and intake journeys",
+   "result": "pass: 2 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-21xhdizo/integration.log",
+   "raw_sha256": "359ac1b00afa56f54b086be0103adf6e267b89cbe09a2d26023c68a0648b94ce"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Malicious-package detection depends on advisories in the imported feed; no trained detector or behavioural analysis.",
+  "Secret detection uses gitleaks rules; no verification that a found secret is live.",
+  "Fixtures were labeled test strings and advisories, never live malware or real credentials.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

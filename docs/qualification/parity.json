@@ -24234,10 +24234,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Malicious-package denial from MAL- advisories in imported intelligence (internal/store/security.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "PUT .../vulnerability-policy; GET .../scans",
+        "cli": "cratectl scan-agent",
         "ui": null
       },
       "core": true,
@@ -24257,11 +24257,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence."
+      "state": "implementing",
+      "candidate": "f1a2630b62a0c268037439f1834a53d5d6a5f0c5",
+      "evidence": [
+        "evidence/2026-12-16/sec-malicious-content-f1a2630-agent-local.json"
+      ],
+      "limits": "Journey TestSecretAndMaliciousPackagePolicyWithStockScanners at f1a2630 (stock gitleaks 8.30.1, osv-scanner 2.7.1, syft, OpenSSL, curl and the scan agent): a labeled OSV malicious-package advisory MAL-2099-0001 for evil-pkg (no score) denied the package whose SBOM depends on it under deny_malicious, with the advisory named in the reasons, while the clean package was allowed. Full feeds, broader detectors and Linux replay remain.",
+      "next_action": "Import the OpenSSF malicious-packages feed and measure detection, then replay on Linux."
     },
     {
       "id": "SEC.SECRETS",
@@ -24281,10 +24283,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Secret scanning of package bytes by the scan agent with pinned gitleaks and redaction (cmd/cratectl/scan_agent.go, internal/store/security.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "PUT .../vulnerability-policy; GET .../scans",
+        "cli": "cratectl scan-agent",
         "ui": null
       },
       "core": true,
@@ -24304,11 +24306,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence.",
+      "state": "implementing",
+      "candidate": "f1a2630b62a0c268037439f1834a53d5d6a5f0c5",
+      "evidence": [
+        "evidence/2026-12-16/sec-secrets-f1a2630-agent-local.json"
+      ],
+      "limits": "Journey TestSecretAndMaliciousPackagePolicyWithStockScanners at f1a2630 (stock gitleaks 8.30.1, osv-scanner 2.7.1, syft, OpenSSL, curl and the scan agent): a package archive containing a GitHub-token-shaped test string generated at run time was denied with a reason naming the github-pat rule and package/lib/config.js; neither the agent output nor the stored scan contained the token; package bytes were refused to a non-scanner (403); the agent refused to run without the pinned gitleaks the policy requires; a clean package was allowed and served. Full feeds, broader detectors and Linux replay remain.",
+      "next_action": "Import the OpenSSF malicious-packages feed and measure detection, then replay on Linux.",
       "scope_boundary": "Detect leaked secrets inside artifacts, govern/quarantine affected bytes and notify. No general vault, secret sync, dynamic credentials or external credential rotation/remediation service.",
       "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04"
     },
