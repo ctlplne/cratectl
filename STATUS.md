@@ -54,10 +54,15 @@ no survivors; the race run was clean. Scheduled passes, push replication,
 two-installation and Linux replay and stock Maven replication remain.
 [Replication evidence](evidence/2026-12-15/replication-pull-7aa047d-stock-curl-local.json)
 
+At `8473053`, stock Maven 3.10.0 deployed a library and a dependent
+application to the source and resolved both transitively from the replica
+with strict checksums and exact bytes; a source denial failed a fresh
+resolution. [Maven replication evidence](evidence/2026-12-15/replication-maven-8473053-stock-maven-local.json)
+
 A cache cleanup on 2026-12-15 removed about 71 GB of finished-run databases
 and temporary directories. It also removed the pinned local micromamba
-2.9.0 binary, so five local Conda proxy tests fail until it is restored;
-Linux CI downloads its own pinned copy.
+2.9.0 binary; it was downloaded again, matched its pinned SHA-256, and the
+five local Conda proxy tests it serves passed again.
 
 ## Current Conda proxy checkpoint
 

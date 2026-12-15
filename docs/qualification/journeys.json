@@ -511,15 +511,19 @@
     {
       "id": "J.MAVEN.REPLICATION",
       "capability": "FMT.MAVEN.REPLICATION",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "84730539ee37aeb15b0b4d522884e9f89e7893de",
+      "evidence": [
+        "evidence/2026-12-15/replication-maven-8473053-stock-maven-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Maven pull replication at 8473053 on macOS ARM64 with PostgreSQL 16 and stock Maven 3.10.0, both tenants on one installation: deploy-file to the source, transitive strict-checksum resolution from the read-only replica with exact bytes, and a source denial that fails a fresh resolution. Scheduled passes, push, two-installation and Linux replay remain.",
+      "next_action": "Add scheduled passes and push, then replay across two installations and on Linux."
     },
     {
       "id": "J.MAVEN.SEARCH",

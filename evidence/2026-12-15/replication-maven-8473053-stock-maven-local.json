@@ -1,0 +1,37 @@
+{
+ "candidate": "84730539ee37aeb15b0b4d522884e9f89e7893de",
+ "observed_on": "2026-12-15",
+ "host": "Darwin arm64",
+ "result": "stock Maven deploys to a source tenant and resolves the same artifacts transitively from a read-only replica in another tenant with strict checksums; a source denial withdraws the dependency from the replica so a fresh resolution fails",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22",
+  "server": "in-process cratectl server on a project-owned loopback listener serving both tenants",
+  "clients": {
+   "maven": "Apache Maven 3.10.0 with JDK 21.0.13; maven-deploy-plugin 3.1.4 and maven-dependency-plugin 3.8.1 from Maven Central"
+  },
+  "test": "TestReplicationPullsMavenRepositoriesWithStockMaven"
+ },
+ "observed": [
+  "mvn deploy-file published proof-dep and proof-app (depending on proof-dep) to the source repository.",
+  "One replication run copied the jars, POMs and metadata; mvn dependency:get with -C resolved proof-app and proof-dep from the replica with the source's exact jar and POM bytes.",
+  "Denying proof-dep's jar at the source withdrew it from the replica on the next run, and a fresh resolution failed on proof-dep."
+ ],
+ "passes": [
+  {
+   "gate": "Maven replication journey, -count=2",
+   "result": "pass: 2 test runs, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-8yy0r5dy/integration.log",
+   "raw_sha256": "c8aaf71e6c041d8d4ec8b932b17eca981adf3a38bbc38d88fd12290ec947108b"
+  },
+  {
+   "gate": "make lint and architecture check",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 with both tenants on one installation; two-installation and Linux replay are pending.",
+  "Replication behaviour itself is qualified by the generic journey at 7aa047d; this record adds the Maven client proof."
+ ]
+}
