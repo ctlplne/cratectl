@@ -92,6 +92,20 @@ if test "$client_set" = all && ! command -v cosign >/dev/null; then
   printf '%s  %s\n' "$cosign_sha" .cache/bin/cosign | sha256sum --check --status
   chmod 755 .cache/bin/cosign
 fi
+if test "$client_set" = all && ! command -v notation >/dev/null; then
+  case "$architecture" in
+    amd64) notation_sha=e1a0f060308086bf8020b2d31defb7c5348f133ca0dba6a1a7820ef3cbb6dfe5 ;;
+    arm64) notation_sha=34143c7b816a50104824278080a5cf12bbf855488e003f62e6acf27ed25c423c ;;
+  esac
+  mkdir -p .cache/cratectl-notation-download
+  curl --disable --fail --silent --show-error --location --max-time 180 --max-filesize 100000000 \
+    --proto '=https' --proto-redir '=https' --output .cache/cratectl-notation-download/notation.tar.gz \
+    "https://github.com/notaryproject/notation/releases/download/v1.3.2/notation_1.3.2_linux_$architecture.tar.gz"
+  printf '%s  %s\n' "$notation_sha" .cache/cratectl-notation-download/notation.tar.gz | sha256sum --check --status
+  tar -xzf .cache/cratectl-notation-download/notation.tar.gz -C .cache/bin notation
+  chmod 755 .cache/bin/notation
+  rm -r .cache/cratectl-notation-download
+fi
 
 # Controlled upgrades need stock npm (setup-node) and ORAS, not JVM/PyPI tools.
 if test "$client_set" = all; then

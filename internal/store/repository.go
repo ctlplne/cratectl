@@ -132,7 +132,7 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 		return errors.New("quota values must be zero (unlimited) or positive and at most 2^60")
 	}
 	if r.Settings.SignaturePolicy != nil && (r.Format != "oci" || r.Mode != "hosted" || !r.Settings.SignaturePolicy.valid()) {
-		return errors.New("a signature policy applies to hosted OCI repositories with 1–16 trusted public keys and 1–8 required predicate types")
+		return errors.New("a signature policy applies to hosted OCI repositories with trusted public keys or Notation root certificates (each at most 16) and 1–8 required predicate types")
 	}
 	if r.SourceRevision != 0 {
 		return errors.New("source_revision is read-only")

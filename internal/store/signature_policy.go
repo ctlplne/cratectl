@@ -18,14 +18,27 @@ const CosignSignaturePredicate = "https://sigstore.dev/cosign/sign/v1"
 // when Sigstore bundles attached to it as referrers verify, offline, under
 // the repository's own trusted keys for every required predicate type: a
 // cosign signature, an in-toto or SLSA provenance attestation, or others.
+//
+// Notary Project signatures are trusted through NotationCertificates, root
+// certificates their x5c chains must reach, and are named by the predicate
+// NotationSignaturePredicate.
 type SignaturePolicy struct {
-	PublicKeys         []string `json:"public_keys"`
-	RequiredPredicates []string `json:"required_predicates"`
+	PublicKeys           []string `json:"public_keys"`
+	NotationCertificates []string `json:"notation_certificates,omitempty"`
+	RequiredPredicates   []string `json:"required_predicates"`
 }
 
+// NotationSignaturePredicate names a Notary Project signature requirement.
+const NotationSignaturePredicate = "application/vnd.cncf.notary.signature"
+
 func (p SignaturePolicy) valid() bool {
-	if len(p.PublicKeys) == 0 || len(p.PublicKeys) > 16 || len(p.RequiredPredicates) == 0 || len(p.RequiredPredicates) > 8 {
+	if len(p.PublicKeys)+len(p.NotationCertificates) == 0 || len(p.PublicKeys) > 16 || len(p.NotationCertificates) > 16 || len(p.RequiredPredicates) == 0 || len(p.RequiredPredicates) > 8 {
 		return false
+	}
+	if len(p.NotationCertificates) > 0 {
+		if _, err := crypt.ParseTrustedCertificates(p.NotationCertificates); err != nil {
+			return false
+		}
 	}
 	for _, key := range p.PublicKeys {
 		if _, err := crypt.ParseTrustedKey(key); err != nil {

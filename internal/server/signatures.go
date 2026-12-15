@@ -102,6 +102,41 @@ func (s *Server) verifySignatures(ctx context.Context, i store.Identity, repo st
 			report.Rejected++
 		}
 	}
+	if len(policy.NotationCertificates) > 0 {
+		notations, err := s.DB.OCIReferrers(ctx, i, repo.Name, image, digest, store.NotationSignaturePredicate, 64, 1<<20)
+		if err != nil {
+			return report, err
+		}
+		for _, referrer := range notations {
+			raw, err := s.artifactBytes(ctx, i, repo.Name, image+"/manifests/"+referrer.Digest, 4<<20)
+			var manifest struct {
+				Layers []struct {
+					MediaType string `json:"mediaType"`
+					Digest    string `json:"digest"`
+					Size      int64  `json:"size"`
+				} `json:"layers"`
+			}
+			verified := false
+			if err == nil && json.Unmarshal(raw, &manifest) == nil {
+				for _, layer := range manifest.Layers {
+					if layer.MediaType != "application/jose+json" || layer.Size > crypt.MaxDSSEBytes {
+						continue
+					}
+					envelope, err := s.artifactBytes(ctx, i, repo.Name, image+"/blobs/"+layer.Digest, crypt.MaxDSSEBytes)
+					if err != nil {
+						continue
+					}
+					if target, err := crypt.VerifyNotationJWS(envelope, policy.NotationCertificates); err == nil && target == digest {
+						verified = true
+						report.Verified = append(report.Verified, VerifiedBundle{Referrer: referrer.Digest, PredicateType: store.NotationSignaturePredicate, KeyIndex: -1})
+					}
+				}
+			}
+			if !verified {
+				report.Rejected++
+			}
+		}
+	}
 	for _, predicate := range policy.RequiredPredicates {
 		if !slices.ContainsFunc(report.Verified, func(v VerifiedBundle) bool { return v.PredicateType == predicate }) {
 			report.Missing = append(report.Missing, predicate)

@@ -30,3 +30,18 @@ gated. `GET /api/v1/repositories/images/signatures?image=app&digest=sha256:...`
 reports what verified. Consumers can also check offline with
 `cosign verify --key cosign.pub --insecure-ignore-tlog`. Send `{"policy": null}`
 to remove the policy. Legacy cosign `.sig` tag signatures are not evaluated.
+
+## Notary Project signatures
+
+To require Notation signatures, trust your code-signing root certificates and
+require the Notation signature type:
+
+```json
+{"policy": {"public_keys": [], "notation_certificates": ["-----BEGIN CERTIFICATE-----\n..."],
+ "required_predicates": ["application/vnd.cncf.notary.signature"]}}
+```
+
+A Notation JWS signature counts when its certificate chain reaches one of
+those roots with code-signing usage at its signing time, its signature
+verifies, and it names the pulled manifest digest. Cosign keys and Notation
+roots can be combined in one policy.

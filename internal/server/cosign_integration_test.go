@@ -268,3 +268,117 @@ func TestCosignSignaturePolicyWithStockCosign(t *testing.T) {
 		t.Fatal("another tenant read verification", code)
 	}
 }
+
+func notationTool(t *testing.T) string {
+	t.Helper()
+	if found, err := exec.LookPath("notation"); err == nil {
+		return found
+	}
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	local := filepath.Join(root, ".cache/cratectl-notation-1.3.2/notation")
+	if _, err := os.Stat(local); err != nil {
+		t.Fatal("stock notation is required; integration never silently skips", err)
+	}
+	return local
+}
+
+// Stock notation signs images with a customer code-signing certificate. With
+// that root trusted, a reader's pull is served only for images whose
+// Notary Project signature chains to it and verifies offline; an image signed
+// under another certificate stays refused, and notation verifies against the
+// same repository with its own trust policy.
+func TestNotationSignaturePolicyWithStockNotation(t *testing.T) {
+	curl, err := exec.LookPath("curl")
+	if err != nil {
+		t.Fatal("stock curl is required; integration never silently skips", err)
+	}
+	notation := notationTool(t)
+	p, done := newReplicationPair(t, "notation-other")
+	defer done()
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "images", Format: "oci", Mode: "hosted", Access: "tenant"})
+	reader := provisionReader(t, p, "notation-consumer")
+	signed := ociPushWithCurl(t, curl, p.base, p.sourceOwner, "images", "app", "1.0", "notation signed\n")
+	other := ociPushWithCurl(t, curl, p.base, p.sourceOwner, "images", "app", "2.0", "rogue signed\n")
+	private := t.TempDir()
+	host := strings.TrimPrefix(p.base, "http://")
+	env := []string{"PATH=/usr/bin:/bin", "HOME=" + private, "XDG_CONFIG_HOME=" + filepath.Join(private, ".config"), "NO_PROXY=*", "no_proxy=*"}
+	run := func(want bool, args ...string) string {
+		t.Helper()
+		var out bytes.Buffer
+		cmd := exec.Command(notation, args...)
+		cmd.Env, cmd.Dir, cmd.Stdout, cmd.Stderr = env, private, &out, &out
+		err := cmd.Run()
+		if (err == nil) != want {
+			t.Fatal("notation", args, err, out.String())
+		}
+		return out.String()
+	}
+	t.Log(strings.TrimSpace(run(true, "version")))
+	run(true, "cert", "generate-test", "--default", "acme-release")
+	run(true, "cert", "generate-test", "rogue-signer")
+	certificate := func(name string) string {
+		t.Helper()
+		var found string
+		filepath.Walk(private, func(path string, info os.FileInfo, err error) error {
+			if err == nil && filepath.Base(path) == name+".crt" && strings.Contains(path, "localkeys") {
+				found = path
+			}
+			return nil
+		})
+		raw, err := os.ReadFile(found)
+		if found == "" || err != nil {
+			t.Fatal("notation test certificate", name, err)
+		}
+		return string(raw)
+	}
+	header := filepath.Join(private, "auth")
+	pull := func(ref string) int {
+		t.Helper()
+		if err := os.WriteFile(header, []byte("Authorization: Bearer "+reader+"\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		var out bytes.Buffer
+		cmd := exec.Command(curl, "--silent", "--noproxy", "*", "--output", "/dev/null", "--write-out", "%{http_code}", "--header", "@"+header, "--header", "Accept: application/vnd.oci.image.manifest.v1+json", p.base+"/v2/images/app/manifests/"+ref)
+		cmd.Env, cmd.Stdout = []string{"PATH=/usr/bin:/bin"}, &out
+		if err := cmd.Run(); err != nil {
+			t.Fatal(err)
+		}
+		code, _ := strconv.Atoi(out.String())
+		return code
+	}
+	policy, _ := json.Marshal(map[string]any{"policy": map[string]any{"public_keys": []string{}, "notation_certificates": []string{certificate("acme-release")}, "required_predicates": []string{store.NotationSignaturePredicate}}})
+	w := mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/api/v1/repositories/images/signature-policy", string(policy), "Idempotency-Key", "notation-policy")
+	if w.Code != 200 {
+		t.Fatal("set notation policy", w.Code, w.Body.String())
+	}
+	if code := pull("1.0"); code != 403 {
+		t.Fatal("an unsigned image was served", code)
+	}
+	login := []string{"--insecure-registry", "--username", "token", "--password", p.sourceOwner}
+	run(true, append(append([]string{"sign"}, login...), host+"/images/app@"+signed)...)
+	run(true, append(append([]string{"sign", "--key", "rogue-signer"}, login...), host+"/images/app@"+other)...)
+	if code := pull("1.0"); code != 200 {
+		t.Fatal("a notation-signed image was refused", code)
+	}
+	if code := pull("2.0"); code != 403 {
+		t.Fatal("a signature under an untrusted certificate satisfied the policy", code)
+	}
+	trust := filepath.Join(private, "trustpolicy.json")
+	os.WriteFile(trust, []byte(`{"version":"1.0","trustPolicies":[{"name":"acme","registryScopes":["*"],"signatureVerification":{"level":"strict"},"trustStores":["ca:acme-release"],"trustedIdentities":["*"]}]}`), 0600)
+	run(true, "policy", "import", "--force", trust)
+	consumer := []string{"--insecure-registry", "--username", "token", "--password", reader}
+	run(true, append(append([]string{"verify"}, consumer...), host+"/images/app@"+signed)...)
+	run(false, append(append([]string{"verify"}, consumer...), host+"/images/app@"+other)...)
+	w = mavenHTTP(t, p.s, reader, "GET", "/api/v1/repositories/images/signatures?image=app&digest="+other, "")
+	var report SignatureReport
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &report) != nil || report.Satisfied || report.Rejected != 1 {
+		t.Fatal("rogue notation report", w.Code, w.Body.String())
+	}
+	w = mavenHTTP(t, p.s, reader, "GET", "/api/v1/repositories/images/signatures?image=app&digest="+signed, "")
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &report) != nil || !report.Satisfied || report.Verified[0].PredicateType != store.NotationSignaturePredicate {
+		t.Fatal("notation report", w.Code, w.Body.String())
+	}
+}
