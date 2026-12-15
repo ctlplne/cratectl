@@ -653,6 +653,8 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request, i store.Iden
 
 		case strings.HasPrefix(p, "repositories/") && strings.HasSuffix(p, "/replication/entries"):
 			s.replicationEntries(w, r, i, strings.TrimSuffix(strings.TrimPrefix(p, "repositories/"), "/replication/entries"))
+		case strings.HasPrefix(p, "repositories/") && strings.HasSuffix(p, "/replication/state"):
+			s.replicationState(w, r, i, strings.TrimSuffix(strings.TrimPrefix(p, "repositories/"), "/replication/state"))
 		case strings.HasPrefix(p, "repositories/") && strings.HasSuffix(p, "/replication/content"):
 			s.replicationContent(w, r, i, strings.TrimSuffix(strings.TrimPrefix(p, "repositories/"), "/replication/content"))
 		case strings.HasPrefix(p, "repositories/") && strings.HasSuffix(p, "/artifacts/reference"):

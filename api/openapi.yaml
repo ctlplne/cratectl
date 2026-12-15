@@ -1025,6 +1025,20 @@ paths:
         '404': {description: Repository absent from caller tenant.}
         '409': {description: The repository is not a hosted generic or Maven repository.}
         '503': {description: An entry's metadata exceeds the replication budget or a required service is unavailable.}
+  /api/v1/repositories/{repository}/replication/state:
+    parameters:
+      - {$ref: '#/components/parameters/Repository'}
+    get:
+      operationId: listReplicationState
+      description: "Side state that artifact rows do not carry (ADR 0109): an npm repository's dist-tags ordered by package and tag; empty for other formats."
+      parameters:
+        - {in: query, name: after, schema: {type: string, maxLength: 1025}, description: "PACKAGE TAG of the last tag of the previous page."}
+        - {in: query, name: limit, schema: {type: integer, minimum: 1, maximum: 500, default: 500}}
+      responses:
+        '200': {description: "A page with tags, more and the next after value."}
+        '400': {description: "Invalid, repeated or unknown query parameter."}
+        '403': {description: Current repository grant denied.}
+        '404': {description: Repository absent from caller tenant.}
   /api/v1/repositories/{repository}/replication/content:
     parameters:
       - {$ref: '#/components/parameters/Repository'}

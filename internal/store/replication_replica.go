@@ -539,3 +539,134 @@ func (s *Store) ReplicationPendingPage(ctx context.Context, i Identity, pass Rep
 	})
 	return out, err
 }
+
+// ReplicationTag is one npm dist-tag a source holds (ADR 0109 side state).
+type ReplicationTag struct {
+	Package string `json:"package"`
+	Tag     string `json:"tag"`
+	Version string `json:"version"`
+}
+
+// ReplicationTagKey identifies a dist-tag by package and tag.
+func ReplicationTagKey(t ReplicationTag) string { return t.Package + "\x00" + t.Tag }
+
+// ReplicationTagLimit bounds the dist-tags one pass carries.
+const ReplicationTagLimit = 200000
+
+// ReplicationTags reads a page of a source npm repository's dist-tags,
+// ordered by package and tag after the given package and tag.
+func (s *Store) ReplicationTags(ctx context.Context, i Identity, repo, afterPackage, afterTag string, limit int) ([]ReplicationTag, bool, error) {
+	out := []ReplicationTag{}
+	more := false
+	if limit < 1 || limit > ReplicationPageLimit || len(afterPackage) > 512 || len(afterTag) > 512 {
+		return nil, false, ErrConflict
+	}
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		r, err := repositoryInTx(ctx, tx, i, repo, "read")
+		if err != nil {
+			return err
+		}
+		if r.Mode != "hosted" || r.Format != "npm" {
+			return nil
+		}
+		rows, err := tx.Query(ctx, `SELECT package,tag,version FROM cratectl.npm_tags WHERE repository=$1 AND NOT deleted
+ AND (package COLLATE "C",tag COLLATE "C") > ($2 COLLATE "C",$3 COLLATE "C") ORDER BY package COLLATE "C",tag COLLATE "C" LIMIT $4`, repo, afterPackage, afterTag, limit+1)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var t ReplicationTag
+			if err := rows.Scan(&t.Package, &t.Tag, &t.Version); err != nil {
+				return err
+			}
+			if len(out) == limit {
+				more = true
+				break
+			}
+			out = append(out, t)
+		}
+		return rows.Err()
+	})
+	return out, more, err
+}
+
+// ApplyReplicationTags sets a replica's dist-tags to the source's for the
+// given tags, skipping tags whose version the replica never received, and
+// returns how many it set.
+func (s *Store) ApplyReplicationTags(ctx context.Context, i Identity, pass ReplicationPass, tags []ReplicationTag) (int, error) {
+	applied := 0
+	if len(tags) == 0 {
+		return 0, nil
+	}
+	_, err := s.MutateRepository(ctx, i, pass.Repository.Name, "", "", "replication.tags.applied", func(tx pgx.Tx) (any, int, error) {
+		if err := leasedReplicationInTx(ctx, tx, i, pass); err != nil {
+			return nil, 0, err
+		}
+		for _, t := range tags {
+			var current string
+			err := tx.QueryRow(ctx, `SELECT version FROM cratectl.npm_tags WHERE repository=$1 AND package=$2 AND tag=$3 AND NOT deleted`, pass.Repository.Name, t.Package, t.Tag).Scan(&current)
+			if err == nil && current == t.Version {
+				continue
+			}
+			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+				return nil, 0, err
+			}
+			if err := npmTag(ctx, tx, i, pass.Repository.Name, t.Package, t.Tag, t.Version, false, 128); errors.Is(err, ErrNotFound) || errors.Is(err, ErrMetadataLimit) {
+				continue
+			} else if err != nil {
+				return nil, 0, err
+			}
+			applied++
+		}
+		if applied == 0 {
+			return nil, 0, errReplicationUnchanged
+		}
+		return map[string]any{"repository": pass.Repository.Name, "tags": applied}, 200, nil
+	})
+	if errors.Is(err, errReplicationUnchanged) {
+		err = nil
+	}
+	return applied, err
+}
+
+// PruneReplicationTags removes a replica's dist-tags the source no longer
+// holds, after a complete pass listed every source tag in keep.
+func (s *Store) PruneReplicationTags(ctx context.Context, i Identity, pass ReplicationPass, keep map[string]bool) (int, error) {
+	removed := 0
+	_, err := s.MutateRepository(ctx, i, pass.Repository.Name, "", "", "replication.tags.pruned", func(tx pgx.Tx) (any, int, error) {
+		if err := leasedReplicationInTx(ctx, tx, i, pass); err != nil {
+			return nil, 0, err
+		}
+		rows, err := tx.Query(ctx, `SELECT package,tag FROM cratectl.npm_tags WHERE repository=$1 AND NOT deleted LIMIT $2`, pass.Repository.Name, ReplicationTagLimit+1)
+		if err != nil {
+			return nil, 0, err
+		}
+		var stale []ReplicationTag
+		for rows.Next() {
+			var t ReplicationTag
+			if err := rows.Scan(&t.Package, &t.Tag); err != nil {
+				rows.Close()
+				return nil, 0, err
+			}
+			if !keep[ReplicationTagKey(t)] {
+				stale = append(stale, t)
+			}
+		}
+		rows.Close()
+		for _, t := range stale {
+			if err := npmTag(ctx, tx, i, pass.Repository.Name, t.Package, t.Tag, "", true, 128); err != nil && !errors.Is(err, ErrNotFound) {
+				return nil, 0, err
+			}
+			removed++
+		}
+		if removed == 0 {
+			return nil, 0, errReplicationUnchanged
+		}
+		return map[string]any{"repository": pass.Repository.Name, "removed": removed}, 200, nil
+	})
+	if errors.Is(err, errReplicationUnchanged) {
+		err = nil
+	}
+	return removed, err
+}

@@ -224,6 +224,12 @@ func (s *Server) replicatePass(ctx context.Context, i store.Identity, pass *stor
 			next = page.Entries[len(page.Entries)-1].Path
 		}
 		if !page.More {
+			if pass.Repository.Format == "npm" {
+				if failure := s.replicateTags(ctx, i, pass, endpoint, &result); failure != "" {
+					result.Failure = failure
+					return result
+				}
+			}
 			if settings.Deletion == "mirror" {
 				if failure := s.withdrawStale(ctx, i, pass, &result); failure != "" {
 					result.Failure = failure
@@ -397,6 +403,67 @@ func (s *Server) withdrawStale(ctx context.Context, i store.Identity, pass *stor
 		}
 		after = paths[len(paths)-1]
 	}
+}
+
+// replicateTags sets a replica's npm dist-tags to the source's after a
+// complete listing, skipping tags whose version the replica does not hold,
+// and removes tags the source no longer has.
+func (s *Server) replicateTags(ctx context.Context, i store.Identity, pass *store.ReplicationPass, endpoint *upstream.Endpoint, result *replicationRunResult) string {
+	keep := map[string]bool{}
+	after := ""
+	for {
+		query := url.Values{"limit": {strconv.Itoa(store.ReplicationPageLimit)}}
+		if after != "" {
+			query.Set("after", after)
+		}
+		response, err := endpoint.GetQuery(ctx, "state", query)
+		if err != nil {
+			return cargoTransportFailure(err)
+		}
+		body, err := io.ReadAll(io.LimitReader(response.Body, replicationPageBytes+1))
+		response.Body.Close()
+		switch {
+		case response.StatusCode >= 500:
+			return "transient_upstream_failure"
+		case response.StatusCode != http.StatusOK:
+			return "upstream_rejected_request"
+		case err != nil || len(body) > replicationPageBytes:
+			return "upstream_metadata_budget"
+		}
+		var page struct {
+			Tags []store.ReplicationTag `json:"tags"`
+			More bool                   `json:"more"`
+			Next string                 `json:"next"`
+		}
+		if json.Unmarshal(body, &page) != nil || len(page.Tags) > store.ReplicationPageLimit || page.More && (page.Next == "" || page.Next <= after) {
+			return "upstream_metadata_invalid"
+		}
+		for _, t := range page.Tags {
+			if t.Package == "" || len(t.Package) > 214 || t.Tag == "" || len(t.Tag) > 128 || t.Version == "" || len(t.Version) > 256 ||
+				strings.ContainsAny(t.Package+t.Tag+t.Version, " \t\r\n\x00") {
+				return "upstream_metadata_invalid"
+			}
+			keep[store.ReplicationTagKey(t)] = true
+		}
+		if len(keep) > store.ReplicationTagLimit {
+			return "upstream_metadata_budget"
+		}
+		applied, err := s.DB.ApplyReplicationTags(ctx, i, *pass, page.Tags)
+		if err != nil {
+			return replicationStoreFailure(err)
+		}
+		result.Outcomes["tags"] += applied
+		if !page.More {
+			break
+		}
+		after = page.Next
+	}
+	removed, err := s.DB.PruneReplicationTags(ctx, i, *pass, keep)
+	if err != nil {
+		return replicationStoreFailure(err)
+	}
+	result.Outcomes["tags_removed"] += removed
+	return ""
 }
 
 func replicationStoreFailure(err error) string {

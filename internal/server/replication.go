@@ -76,3 +76,35 @@ func (s *Server) replicationContent(w http.ResponseWriter, r *http.Request, i st
 	w.Header().Set("X-Cratectl-Digest", resolved.artifact.Digest)
 	s.serveResolvedArtifact(w, r, i, resolved)
 }
+
+// replicationState serves a source repository's side state that artifact
+// rows do not carry: npm dist-tags, ordered by package and tag after
+// "PACKAGE TAG" (ADR 0109).
+func (s *Server) replicationState(w http.ResponseWriter, r *http.Request, i store.Identity, repo string) {
+	values, err := url.ParseQuery(r.URL.RawQuery)
+	limit := store.ReplicationPageLimit
+	for key, list := range values {
+		if err != nil || len(list) != 1 || key != "after" && key != "limit" {
+			err = store.ErrConflict
+		}
+	}
+	if raw := values.Get("limit"); err == nil && raw != "" {
+		limit, err = strconv.Atoi(raw)
+	}
+	afterPackage, afterTag, _ := strings.Cut(values.Get("after"), " ")
+	if err != nil || limit < 1 || limit > store.ReplicationPageLimit {
+		fail(w, 400, "invalid_replication_page", "Use after=PACKAGE TAG from the previous page and a limit of 1 to 500.")
+		return
+	}
+	tags, more, err := s.DB.ReplicationTags(r.Context(), i, repo, afterPackage, afterTag, limit)
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	page := map[string]any{"tags": tags, "more": more}
+	if more && len(tags) > 0 {
+		page["next"] = tags[len(tags)-1].Package + " " + tags[len(tags)-1].Tag
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, 200, page)
+}
