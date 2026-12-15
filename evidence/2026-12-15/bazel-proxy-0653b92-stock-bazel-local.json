@@ -1,0 +1,37 @@
+{
+ "candidate": "0653b92b5be25d76e00c9470a99300c28a9c395c",
+ "observed_on": "2026-12-15",
+ "host": "Darwin arm64",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22",
+  "server": "in-process cratectl server on a project-owned loopback listener",
+  "clients": {
+   "bazel": "9.3.3 via bazelisk 1.31.0",
+   "curl": "curl 8.7.1"
+  },
+  "test": "TestBazelProxyServesVerifiedUpstreamModulesWithStockBazel"
+ },
+ "passes": [
+  {
+   "gate": "All Bazel integration tests, each with an empty repository cache",
+   "result": "pass: 7 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-a3w1vppt/integration.log",
+   "raw_sha256": "76f095308bebb18b5336616d017ce29263d1c67a26d5658f8a4aa655a8cd381d"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "result": "A Bazel proxy in another tenant served a hosted registry: stock Bazel 9.3.3 with an empty repository cache resolved greet@1.0.0 through the proxy, which validated the upstream registry files and served a source.json pinned to its own archive locator with the upstream file name, and built the module's exact file. A locator naming another digest was refused, publication to the proxy was refused (405), and after the proxied archive's digest was denied the proxy refused the archive and a build with a fresh repository cache failed.",
+ "observed": [
+  "A Bazel proxy in another tenant served a hosted registry: stock Bazel 9.3.3 with an empty repository cache resolved greet@1.0.0 through the proxy, which validated the upstream registry files and served a source.json pinned to its own archive locator with the upstream file name, and built the module's exact file. A locator naming another digest was refused, publication to the proxy was refused (405), and after the proxied archive's digest was denied the proxy refused the archive and a build with a fresh repository cache failed."
+ ],
+ "limits": [
+  "The upstream is a cratectl hosted registry without patches or overlays; patch and overlay handling has unit coverage only.",
+  "Bazel's own module dependencies came from the public Bazel Central Registry.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

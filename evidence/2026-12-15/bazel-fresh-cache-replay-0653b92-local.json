@@ -1,0 +1,34 @@
+{
+ "candidate": "0653b92b5be25d76e00c9470a99300c28a9c395c",
+ "observed_on": "2026-12-15",
+ "host": "Darwin arm64",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22",
+  "server": "in-process cratectl server on a project-owned loopback listener",
+  "clients": {
+   "bazel": "9.3.3 via bazelisk 1.31.0",
+   "curl": "curl 8.7.1"
+  }
+ },
+ "passes": [
+  {
+   "gate": "All Bazel integration tests, each with an empty repository cache",
+   "result": "pass: 7 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-a3w1vppt/integration.log",
+   "raw_sha256": "76f095308bebb18b5336616d017ce29263d1c67a26d5658f8a4aa655a8cd381d"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "result": "All seven Bazel journeys (hosted, authorization, search, lifecycle, replication, group and proxy) passed with each test's own empty Bazel repository cache, so every successful build downloaded its module archive from cratectl. Earlier Bazel evidence at b8dd220, 9c6a74f, 0c46c03 and 1750fd5 used a repository cache shared across runs, so builds after the first may have reused a previously verified archive.",
+ "observed": [
+  "All seven Bazel journeys (hosted, authorization, search, lifecycle, replication, group and proxy) passed with each test's own empty Bazel repository cache, so every successful build downloaded its module archive from cratectl. Earlier Bazel evidence at b8dd220, 9c6a74f, 0c46c03 and 1750fd5 used a repository cache shared across runs, so builds after the first may have reused a previously verified archive."
+ ],
+ "limits": [
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
