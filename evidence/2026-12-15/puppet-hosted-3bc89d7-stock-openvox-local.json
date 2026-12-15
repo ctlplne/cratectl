@@ -1,0 +1,38 @@
+{
+ "candidate": "3bc89d7643adffc741a6ba81a70f86866301fe70",
+ "observed_on": "2026-12-15",
+ "host": "Darwin arm64",
+ "result": "Stock curl published acme-base 1.0.0 and acme-motd 1.2.0 (depending on acme/base >= 1.0.0 < 2.0.0) to a hosted Puppet repository. Stock OpenVox 9.5.0 puppet module install, authenticated with forge_authorization, resolved the dependency through the Forge v3 API and installed both modules with exact files. Republication (409), a release whose metadata names another version (400), a reader upload (403) and an anonymous release listing (401) were refused; after the dependency's archive was denied, a fresh install failed naming acme-base.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22",
+  "server": "in-process cratectl server on a project-owned loopback listener",
+  "clients": {
+   "openvox": "9.5.0 (gem, the community continuation of Puppet) on Ruby 4.0.10",
+   "curl": "curl 8.7.1"
+  },
+  "test": "TestPuppetModuleRepositoryWithStockPuppet"
+ },
+ "observed": [
+  "Stock curl published acme-base 1.0.0 and acme-motd 1.2.0 (depending on acme/base >= 1.0.0 < 2.0.0) to a hosted Puppet repository. Stock OpenVox 9.5.0 puppet module install, authenticated with forge_authorization, resolved the dependency through the Forge v3 API and installed both modules with exact files. Republication (409), a release whose metadata names another version (400), a reader upload (403) and an anonymous release listing (401) were refused; after the dependency's archive was denied, a fresh install failed naming acme-base.",
+  "Release archive inspection has unit tests for mismatched names and versions, bad dependencies, nested or missing metadata, multiple roots and traversal."
+ ],
+ "passes": [
+  {
+   "gate": "Puppet journey",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-op5d0pkx/integration.log",
+   "raw_sha256": "32b6f03de87a8070c5dc1d02775f464d1240ecb212927ebd8fb0915c2ba9d616"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Puppet 7.34 from RubyGems does not run on Ruby 4; OpenVox 9.5.0 is the stock client used.",
+  "The Forge publish and search endpoints are not implemented; publication uses curl.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

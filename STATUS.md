@@ -186,6 +186,11 @@ Bazel registries also have authorization, search, lifecycle, replication and
 groups (ADR 0113) with stock Bazel evidence.
 [Bazel group evidence](evidence/2026-12-15/bazel-group-1750fd5-stock-bazel-local.json)
 
+At `3bc89d7`, Puppet module repositories are hosted (ADR 0115): stock OpenVox
+puppet module install resolved a dependency and installed both modules with
+exact files; a denial of the dependency failed a fresh install.
+[Puppet evidence](evidence/2026-12-15/puppet-hosted-3bc89d7-stock-openvox-local.json)
+
 A cache cleanup on 2026-12-15 removed about 71 GB of finished-run databases
 and temporary directories. It also removed the pinned local micromamba
 2.9.0 binary; it was downloaded again, matched its pinned SHA-256, and the

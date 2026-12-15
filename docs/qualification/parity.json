@@ -13451,10 +13451,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted Forge v3 subset with inspected release archives and consumable release listings (ADR 0115; internal/puppetmod, internal/store/puppet.go, internal/server/puppet.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "/puppet/{repo}/v3/releases and v3/files",
+        "cli": "puppet module install --module_repository with forge_authorization; curl to publish",
         "ui": null
       },
       "core": true,
@@ -13483,11 +13483,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement puppet hosted and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "3bc89d7643adffc741a6ba81a70f86866301fe70",
+      "evidence": [
+        "evidence/2026-12-15/puppet-hosted-3bc89d7-stock-openvox-local.json"
+      ],
+      "limits": "Stock curl published acme-base 1.0.0 and acme-motd 1.2.0 (depending on acme/base >= 1.0.0 < 2.0.0) to a hosted Puppet repository. Stock OpenVox 9.5.0 puppet module install, authenticated with forge_authorization, resolved the dependency through the Forge v3 API and installed both modules with exact files. Republication (409), a release whose metadata names another version (400), a reader upload (403) and an anonymous release listing (401) were refused; after the dependency's archive was denied, a fresh install failed naming acme-base. At 3bc89d7 on macOS ARM64 with PostgreSQL 16. Forge publish and search endpoints and Linux replay remain.",
+      "next_action": "Add the Forge publish endpoint and replay on Linux."
     },
     {
       "id": "FMT.PUPPET.PROXY",

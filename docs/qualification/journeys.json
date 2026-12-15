@@ -3987,15 +3987,19 @@
     {
       "id": "J.PUPPET.HOSTED",
       "capability": "FMT.PUPPET.HOSTED",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "3bc89d7643adffc741a6ba81a70f86866301fe70",
+      "evidence": [
+        "evidence/2026-12-15/puppet-hosted-3bc89d7-stock-openvox-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock curl published acme-base 1.0.0 and acme-motd 1.2.0 (depending on acme/base >= 1.0.0 < 2.0.0) to a hosted Puppet repository. Stock OpenVox 9.5.0 puppet module install, authenticated with forge_authorization, resolved the dependency through the Forge v3 API and installed both modules with exact files. Republication (409), a release whose metadata names another version (400), a reader upload (403) and an anonymous release listing (401) were refused; after the dependency's archive was denied, a fresh install failed naming acme-base. At 3bc89d7 on macOS ARM64 with PostgreSQL 16. Forge publish and search endpoints and Linux replay remain.",
+      "next_action": "Add the Forge publish endpoint and replay on Linux."
     },
     {
       "id": "J.PUPPET.PROXY",
