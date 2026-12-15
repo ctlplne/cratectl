@@ -110,3 +110,7 @@ identities. It uses an empty owned PostgreSQL database, a registry and worker,
 stock npm and pinned Chromium. Its loopback HTTP development profile does not
 qualify browser CA deployment or production PKI. Credential files and raw browser
 reports stay in ignored `.private/`; public evidence contains only scoped results.
+
+Search every repository you can read with `GET /api/v1/search?q=TEXT`. Each
+result applies its repository's current grants, decisions, review and
+lifecycle; restricted repositories appear only with a grant.

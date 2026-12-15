@@ -1101,6 +1101,17 @@ paths:
         '200': {description: The bytes verified against the pending entry and committed.}
         '409': {description: "The path is not needed by the pending page, or the lease ended."}
         '422': {description: The bytes do not match the entry's digest and size.}
+  /api/v1/search:
+    get:
+      operationId: searchArtifacts
+      description: "Finds artifacts whose repository, path or digest contains q, case-insensitively, across every hosted and proxy repository the caller can read, under each repository's current grants, decisions, review, proxy source and lifecycle. Metadata is omitted. next is a cursor scoped to the credential and query."
+      parameters:
+        - {name: q, in: query, required: true, schema: {type: string, maxLength: 256}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 500}}
+        - {name: cursor, in: query, schema: {type: string}}
+      responses:
+        '200': {description: "items (repository, path, digest, size, media type, decision) and next."}
+        '400': {description: "Send one non-empty q, a bounded limit and a returned cursor."}
   /api/v1/repositories/{repository}/usage:
     parameters:
       - {$ref: '#/components/parameters/Repository'}

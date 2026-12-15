@@ -557,6 +557,9 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request, i store.Iden
 	if s.quotaManagement(w, r, i, p) {
 		return
 	}
+	if s.tenantSearch(w, r, i, p) {
+		return
+	}
 	if s.replicationManagement(w, r, i, p) {
 		return
 	}
