@@ -20,6 +20,10 @@ import (
 // all_pods_versions files, JSON podspecs under Specs/ pointing at stored
 // archives, and the archives under pods/.
 func (s *Server) cocoapods(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, p string) {
+	if repo.Mode == "proxy" {
+		s.cocoapodsProxy(w, r, i, repo, p)
+		return
+	}
 	if repo.Mode != "hosted" && repo.Mode != "group" {
 		respondErr(w, store.ErrNotFound)
 		return

@@ -20,6 +20,7 @@ import (
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/podspec"
 	"ctlplne.dev/cratectl/internal/store"
+	"ctlplne.dev/cratectl/internal/upstream"
 )
 
 // podTool finds stock CocoaPods and the Ruby and gem home it runs with, so
@@ -278,5 +279,58 @@ func TestCocoaPodsGovernanceWithStockPod(t *testing.T) {
 	}
 	if w := mavenHTTP(t, p.s, p.replicaAdmin, "GET", "/cocoapods/private-pods/all_pods.txt", ""); w.Code != 404 {
 		t.Fatal("another tenant read the repository", w.Code)
+	}
+}
+
+// A CocoaPods proxy in another tenant serves an upstream CDN source: stock
+// CocoaPods installs a pod and its dependency through it, the proxy caching
+// the shard index, the podspecs and the archives they name, which it serves
+// from its own URLs pinned to their SHA-256. A missing pod is a 404 and the
+// proxy is read-only.
+func TestCocoaPodsProxyWithStockPod(t *testing.T) {
+	pod, ruby, gemHome := podTool(t)
+	p, done := newReplicationPair(t, "cocoapods-proxy")
+	defer done()
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "upstream-pods", Format: store.CocoaPodsFormat, Mode: "hosted", Access: "tenant"})
+	publish := func(name, version string, deps map[string]string) {
+		t.Helper()
+		base := "/cocoapods/upstream-pods/pods/" + name + "/" + version + "/"
+		if w := mavenHTTP(t, p.s, p.sourceOwner, "PUT", base+name+"-"+version+".tar.gz", string(podArchive(t, name, "public let v = \""+version+"\"\n"))); w.Code != 201 {
+			t.Fatal("archive", w.Code)
+		}
+		if w := mavenHTTP(t, p.s, p.sourceOwner, "PUT", base+name+".podspec.json", string(podSpecJSON(name, version, deps))); w.Code != 201 {
+			t.Fatal("podspec", w.Code)
+		}
+	}
+	publish("AcmeCore", "1.0.0", nil)
+	publish("AcmeKit", "1.0.0", map[string]string{"AcmeCore": "~> 1.0"})
+	mavenRepositories(t, p.s, p.replica, store.Repository{Name: "pods-proxy", Format: store.CocoaPodsFormat, Mode: "proxy", Access: "tenant",
+		Settings: store.RepositorySettings{Upstream: &upstream.Config{URL: p.base + "/cocoapods/upstream-pods/", Networks: p.s.PrivateUpstreamNetworks, CredentialRef: "source-pods"},
+			Cache: store.CacheSettings{FreshSeconds: 300, StaleSeconds: 3600, NegativeSeconds: 1, AllowNoStore: true}}})
+	e := &podEnvironment{t: t, pod: pod, ruby: ruby, gemHome: gemHome, private: t.TempDir(), base: p.base}
+	lock, err := e.install(p.base+"/cocoapods/pods-proxy/", p.replicaReader, map[string]string{"AcmeKit": "~> 1.0"})
+	if err != nil || !strings.Contains(lock, "AcmeKit (1.0.0)") || !strings.Contains(lock, "AcmeCore (1.0.0)") {
+		t.Fatal("pod install through the proxy", err, lock)
+	}
+	w := mavenHTTP(t, p.s, p.replicaReader, "GET", "/cocoapods/pods-proxy/Specs/"+strings.Join(podspec.Shard("AcmeKit"), "/")+"/AcmeKit/1.0.0/AcmeKit.podspec.json", "")
+	if w.Code != 200 || !strings.Contains(w.Body.String(), p.base+"/cocoapods/pods-proxy/pods/AcmeKit/1.0.0/AcmeKit-1.0.0.tar.gz") || strings.Contains(w.Body.String(), "upstream-pods") {
+		t.Fatal("proxied podspec source", w.Code, w.Body.String())
+	}
+	for _, path := range []string{"pods/AcmeKit/1.0.0/AcmeKit-1.0.0.tar.gz", "pods/AcmeCore/1.0.0/AcmeCore-1.0.0.tar.gz", "cocoapods-proxy/specs/AcmeKit/1.0.0.json"} {
+		a, err := p.s.DB.Artifact(context.Background(), p.replica, "pods-proxy", path)
+		if err != nil || a.Digest == "" {
+			t.Fatal("not cached", path, err)
+		}
+	}
+	if w := mavenHTTP(t, p.s, p.replicaReader, "GET", "/cocoapods/pods-proxy/Specs/"+strings.Join(podspec.Shard("Missing"), "/")+"/Missing/1.0.0/Missing.podspec.json", ""); w.Code != 404 {
+		t.Fatal("a missing pod", w.Code)
+	}
+	if w := mavenHTTP(t, p.s, p.replicaAdmin, "PUT", "/cocoapods/pods-proxy/pods/AcmeNew/1.0.0/AcmeNew-1.0.0.tar.gz", string(podArchive(t, "AcmeNew", "x"))); w.Code != 405 {
+		t.Fatal("the proxy accepted a publication", w.Code)
+	}
+	// A second install is served from the proxy's cache.
+	lock, err = e.install(p.base+"/cocoapods/pods-proxy/", p.replicaReader, map[string]string{"AcmeKit": "~> 1.0"})
+	if err != nil || !strings.Contains(lock, "AcmeKit (1.0.0)") {
+		t.Fatal("second install", err, lock)
 	}
 }
