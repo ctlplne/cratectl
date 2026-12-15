@@ -6750,15 +6750,19 @@
     {
       "id": "J.SEC.MATURITY",
       "capability": "SEC.MATURITY",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "3ab4116c25c4f506c539800c5b64b3ff077cb07e",
+      "evidence": [
+        "evidence/2026-12-16/sec-maturity-3ab4116-osv-agent-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "A clean artifact (stock syft SBOM, no findings from stock osv-scanner via the scan agent) stayed unassessed with a maturity-period reason under min_age_seconds 3600 and was not served to a reader; after it had been stored over a second, shortening the period to 1 second re-evaluated it to allowed and it was served. At 3ab4116. Upstream publication times, scheduled re-evaluation and Linux replay remain.",
+      "next_action": "Use upstream publication times, schedule re-evaluation and replay on Linux."
     },
     {
       "id": "J.SEC.MALICIOUS-CONTENT",

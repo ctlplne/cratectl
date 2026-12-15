@@ -1,0 +1,37 @@
+{
+ "candidate": "3ab4116c25c4f506c539800c5b64b3ff077cb07e",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "A clean artifact (stock syft SBOM, no findings from stock osv-scanner via the scan agent) stayed unassessed with a maturity-period reason under min_age_seconds 3600 and was not served to a reader; after it had been stored over a second, shortening the period to 1 second re-evaluated it to allowed and it was served.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22 (unaccepted)",
+  "clients": {
+   "osv-scanner": "2.7.1",
+   "syft": "1.57.2",
+   "curl": "curl 8.7.1"
+  },
+  "test": "TestIntakeSecurityWorkflowWithStockScannerAndSigner"
+ },
+ "observed": [
+  "A clean artifact (stock syft SBOM, no findings from stock osv-scanner via the scan agent) stayed unassessed with a maturity-period reason under min_age_seconds 3600 and was not served to a reader; after it had been stored over a second, shortening the period to 1 second re-evaluated it to allowed and it was served."
+ ],
+ "passes": [
+  {
+   "gate": "Intake journey including maturity",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-31vsql5y/integration.log",
+   "raw_sha256": "1bca97f65a7c1444c2c5c2dc74f346c6f89df81139c0e0ebabb6f85187d3be48"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Maturity counts from when cratectl stored the bytes, not the upstream publication time.",
+  "Content leaves the maturity period at the next evaluation; there is no scheduled re-evaluation yet.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
