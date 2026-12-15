@@ -6886,9 +6886,11 @@
     {
       "id": "J.RELEASE.CI-IDENTITIES",
       "capability": "RELEASE.CI-IDENTITIES",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "2c175a9a44ecc0c9c1f23f50234de2865ac17f25",
+      "evidence": [
+        "evidence/2026-12-16/release-ci-identities-2c175a9-openssl-curl-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
@@ -6896,7 +6898,9 @@
         "failure/recovery"
       ],
       "scope_boundary": "Consume and authorize external CI/workload credentials for artifact publication and provenance; no workload issuer, token-exchange broker or agent identity platform.",
-      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04"
+      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04",
+      "limits": "Stock OpenSSL generated RSA and Ed25519 issuer keys and signed CI identity tokens; a reader could not set a trust policy and a policy pinning no claims was refused. Stock curl exchanged RS256 and EdDSA tokens without other credentials for writer credentials of the policy's actor expiring within the 600-second cap; the workload credential published an artifact and recorded a build attributed to ci-app, and the journal recorded the subject and matched claims without the presented or issued token. Tokens with a wrong ref claim, wrong audience, wrong issuer, past or missing expiry, future nbf, a rogue key, alg none or garbage, presented to another tenant, or presented after the policy was disabled were refused with 401. At 2c175a9. JWKS discovery, a live CI platform exchange, schema 22 acceptance and Linux replay remain.",
+      "next_action": "Exchange a live CI platform token, add JWKS discovery, accept schema 22 and replay on Linux."
     },
     {
       "id": "J.RELEASE.DEPENDENCY-GRAPHS",

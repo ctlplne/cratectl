@@ -214,6 +214,12 @@ restricted access, templates create repositories, and releases move exact,
 approved bytes through ordered stages with monitoring and rollback.
 [Release promotion evidence](evidence/2026-12-16/release-promotion-0e41824-curl-local.json)
 
+At `2c175a9`, builds record exact outputs and dependencies with a
+reverse-impact graph, release evidence verifies offline against a signed
+journal checkpoint, and CI workload tokens exchange for short-lived
+attributed credentials.
+[Workload identity evidence](evidence/2026-12-16/release-ci-identities-2c175a9-openssl-curl-local.json)
+
 A cache cleanup on 2026-12-15 removed about 71 GB of finished-run databases
 and temporary directories. It also removed the pinned local micromamba
 2.9.0 binary; it was downloaded again, matched its pinned SHA-256, and the

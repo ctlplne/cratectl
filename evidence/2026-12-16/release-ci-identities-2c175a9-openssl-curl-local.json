@@ -1,0 +1,39 @@
+{
+ "candidate": "2c175a9a44ecc0c9c1f23f50234de2865ac17f25",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "Stock OpenSSL generated RSA and Ed25519 issuer keys and signed CI identity tokens; a reader could not set a trust policy and a policy pinning no claims was refused. Stock curl exchanged RS256 and EdDSA tokens without other credentials for writer credentials of the policy's actor expiring within the 600-second cap; the workload credential published an artifact and recorded a build attributed to ci-app, and the journal recorded the subject and matched claims without the presented or issued token. Tokens with a wrong ref claim, wrong audience, wrong issuer, past or missing expiry, future nbf, a rogue key, alg none or garbage, presented to another tenant, or presented after the policy was disabled were refused with 401.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22 (unaccepted)",
+  "clients": {
+   "curl": "curl 8.7.1",
+   "openssl": "OpenSSL 4.1.1 1 Dec 2026 (Library: OpenSSL 4.1.1 1 Dec 2026)"
+  },
+  "test": "TestWorkloadIdentityExchangeWithOpenSSLAndCurl"
+ },
+ "observed": [
+  "Stock OpenSSL generated RSA and Ed25519 issuer keys and signed CI identity tokens; a reader could not set a trust policy and a policy pinning no claims was refused. Stock curl exchanged RS256 and EdDSA tokens without other credentials for writer credentials of the policy's actor expiring within the 600-second cap; the workload credential published an artifact and recorded a build attributed to ci-app, and the journal recorded the subject and matched claims without the presented or issued token. Tokens with a wrong ref claim, wrong audience, wrong issuer, past or missing expiry, future nbf, a rogue key, alg none or garbage, presented to another tenant, or presented after the policy was disabled were refused with 401.",
+  "The full store suite, internal/crypto JWT unit tests and 76 credential-, identity-, build-, release-, schema- and upgrade-sensitive server tests passed."
+ ],
+ "passes": [
+  {
+   "gate": "Credential-sensitive server tests including the exchange journey",
+   "result": "pass: 76 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-4dcds_wj/integration.log",
+   "raw_sha256": "90426fe22fd079f92328737e468230e184ceb7f02c3008fab568af830022dc65"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Issuer keys are configured as PEM; JWKS discovery from the issuer is not fetched.",
+  "A real CI platform's tokens were not exchanged; tokens were signed locally with OpenSSL in the platform's claim shape.",
+  "Issued credentials stay valid until expiry after a policy is disabled.",
+  "Schema 22 is not yet whole-campaign accepted.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
