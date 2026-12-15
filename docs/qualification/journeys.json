@@ -3424,15 +3424,19 @@
     {
       "id": "J.SWIFT.REPLICATION",
       "capability": "FMT.SWIFT.REPLICATION",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "74c5b2bc5b930a981d2cccba8f05d7fd2945ff2d",
+      "evidence": [
+        "evidence/2026-12-15/replication-swift-74c5b2b-stock-swiftpm-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock SwiftPM (Swift 6.4) published a package and a dependent one to a source tenant registry, resolved, built and ran an application against a read-only replica in another tenant, and could not publish to the replica; a source denial of the dependency failed a fresh resolution. At 74c5b2b on macOS ARM64 with PostgreSQL 16. Two-installation and Linux replay remain.",
+      "next_action": "Replay across two installations and on Linux."
     },
     {
       "id": "J.SWIFT.SEARCH",

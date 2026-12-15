@@ -1,0 +1,34 @@
+{
+ "candidate": "74c5b2bc5b930a981d2cccba8f05d7fd2945ff2d",
+ "observed_on": "2026-12-15",
+ "host": "Darwin arm64",
+ "result": "Stock SwiftPM (Swift 6.4) published a package and a dependent one to a source tenant registry, resolved, built and ran an application against a read-only replica in another tenant, and could not publish to the replica; a source denial of the dependency failed a fresh resolution.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22",
+  "server": "in-process cratectl server on a project-owned loopback listener serving both tenants",
+  "clients": {
+   "swift": "Apple Swift 6.4 (swift-driver 1.168.6)"
+  },
+  "test": "TestReplicationPullsSwiftPackagesWithStockSwiftPM"
+ },
+ "observed": [
+  "Stock SwiftPM (Swift 6.4) published a package and a dependent one to a source tenant registry, resolved, built and ran an application against a read-only replica in another tenant, and could not publish to the replica; a source denial of the dependency failed a fresh resolution."
+ ],
+ "passes": [
+  {
+   "gate": "Swift replication journey",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-ztl98qjf/integration.log",
+   "raw_sha256": "bcdff982480bbe5df5d76ab7171dad50dce39a9279854f57b0a940e3a3b83af4"
+  },
+  {
+   "gate": "make lint and replication entry unit tests",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 with both tenants on one installation; two-installation and Linux replay are pending."
+ ]
+}

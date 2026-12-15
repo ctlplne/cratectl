@@ -85,6 +85,10 @@ holds every entry. Stock curl read the exact bytes, a second push sent
 nothing, and a pushed denial withdrew a path.
 [Push replication evidence](evidence/2026-12-15/replication-push-9cfe1b4-local.json)
 
+At `74c5b2b`, Swift joined: stock SwiftPM resolved, built and ran an
+application against a replica, which refused publication; a source denial
+failed a later resolution. [Swift replication evidence](evidence/2026-12-15/replication-swift-74c5b2b-stock-swiftpm-local.json)
+
 A cache cleanup on 2026-12-15 removed about 71 GB of finished-run databases
 and temporary directories. It also removed the pinned local micromamba
 2.9.0 binary; it was downloaded again, matched its pinned SHA-256, and the
