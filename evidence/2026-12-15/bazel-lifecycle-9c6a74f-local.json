@@ -1,0 +1,37 @@
+{
+ "candidate": "9c6a74f3d25bab1b1e43a2ddb23f5f86fa9252ca",
+ "observed_on": "2026-12-15",
+ "host": "Darwin arm64",
+ "result": "Stock Bazel built against a module, then its archive was retired through the lifecycle API: metadata.json answered 404, republication was refused and a fresh build failed. Restoration failed (503) while the retained archive bytes were unavailable, then succeeded, and a fresh build produced the same file.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22",
+  "server": "in-process cratectl server on a project-owned loopback listener",
+  "clients": {
+   "bazel": "9.3.3 via bazelisk 1.31.0",
+   "curl": "curl 8.7.1"
+  },
+  "test": "TestBazelRegistryLifecycleWithStockBazel"
+ },
+ "observed": [
+  "Stock Bazel built against a module, then its archive was retired through the lifecycle API: metadata.json answered 404, republication was refused and a fresh build failed. Restoration failed (503) while the retained archive bytes were unavailable, then succeeded, and a fresh build produced the same file."
+ ],
+ "passes": [
+  {
+   "gate": "Bazel integration tests",
+   "result": "pass: 4 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-0y8vxwdm/integration.log",
+   "raw_sha256": "f350ad99fa4211ba5fa089fed8f2d4d9f5134e4c51efa59a4d6de803cf2bab6d"
+  },
+  {
+   "gate": "make lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Bazel's own module dependencies came from the public Bazel Central Registry.",
+  "macOS ARM64 local evidence.",
+  "Retention policies and Linux replay remain."
+ ]
+}

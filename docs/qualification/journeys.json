@@ -4498,41 +4498,53 @@
     {
       "id": "J.BAZEL.SEARCH",
       "capability": "FMT.BAZEL.SEARCH",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "9c6a74f3d25bab1b1e43a2ddb23f5f86fa9252ca",
+      "evidence": [
+        "evidence/2026-12-15/bazel-search-9c6a74f-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock curl searched a hosted Bazel registry through the management API: a module name matched its archive case-insensitively, a prefix matched both archives, and a denied archive was hidden from a reader. Bazel has no registry search command. At 9c6a74f on macOS ARM64 with PostgreSQL 16. Linux replay remains.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.BAZEL.AUTHORIZATION",
       "capability": "FMT.BAZEL.AUTHORIZATION",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "9c6a74f3d25bab1b1e43a2ddb23f5f86fa9252ca",
+      "evidence": [
+        "evidence/2026-12-15/bazel-authorization-9c6a74f-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock Bazel 9.3.3 built against a restricted hosted registry with a reader granted on it; anonymous, ungranted and unknown credentials could not read metadata.json, the granted reader could not publish (403), the next build failed after the grant was revoked and succeeded after it was restored, and another tenant's registry with the same name answered 404 for this tenant's module. At 9c6a74f on macOS ARM64 with PostgreSQL 16. Credential revocation (as opposed to grant revocation) and Linux replay remain.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.BAZEL.LIFECYCLE",
       "capability": "FMT.BAZEL.LIFECYCLE",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "9c6a74f3d25bab1b1e43a2ddb23f5f86fa9252ca",
+      "evidence": [
+        "evidence/2026-12-15/bazel-lifecycle-9c6a74f-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock Bazel built against a module, then its archive was retired through the lifecycle API: metadata.json answered 404, republication was refused and a fresh build failed. Restoration failed (503) while the retained archive bytes were unavailable, then succeeded, and a fresh build produced the same file. At 9c6a74f on macOS ARM64 with PostgreSQL 16. Retention policies and Linux replay remain.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.GIT-LFS.HOSTED",

@@ -16022,11 +16022,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Management search over registry archives with current policy and scoped cursors. (ADR 0112)",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET /api/v1/repositories/{repo}/artifacts?q=",
+        "cli": "curl",
+        "ui": "Packages search"
       },
       "core": true,
       "dependencies": [
@@ -16054,11 +16054,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement bazel search and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "9c6a74f3d25bab1b1e43a2ddb23f5f86fa9252ca",
+      "evidence": [
+        "evidence/2026-12-15/bazel-search-9c6a74f-local.json"
+      ],
+      "limits": "Stock curl searched a hosted Bazel registry through the management API: a module name matched its archive case-insensitively, a prefix matched both archives, and a denied archive was hidden from a reader. Bazel has no registry search command. At 9c6a74f on macOS ARM64 with PostgreSQL 16. Linux replay remains.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "FMT.BAZEL.AUTHORIZATION",
@@ -16085,11 +16087,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Tenant identity and current repository grants on registry files, archives and publication. (ADR 0112)",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/bazel/{repo}/ with Bearer credentials; PUT .../grants",
+        "cli": "bazel with a credential helper",
+        "ui": "Repository access"
       },
       "core": true,
       "dependencies": [
@@ -16117,11 +16119,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement bazel authorization and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "9c6a74f3d25bab1b1e43a2ddb23f5f86fa9252ca",
+      "evidence": [
+        "evidence/2026-12-15/bazel-authorization-9c6a74f-local.json"
+      ],
+      "limits": "Stock Bazel 9.3.3 built against a restricted hosted registry with a reader granted on it; anonymous, ungranted and unknown credentials could not read metadata.json, the granted reader could not publish (403), the next build failed after the grant was revoked and succeeded after it was restored, and another tenant's registry with the same name answered 404 for this tenant's module. At 9c6a74f on macOS ARM64 with PostgreSQL 16. Credential revocation (as opposed to grant revocation) and Linux replay remain.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "FMT.BAZEL.LIFECYCLE",
@@ -16148,11 +16152,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Shared retained-delete and verified-restore operations on registry archives. (ADR 0112)",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "PUT /api/v1/repositories/{repo}/artifacts/lifecycle",
+        "cli": "bazel build against the registry",
+        "ui": "Packages Inspect lifecycle"
       },
       "core": true,
       "dependencies": [
@@ -16180,11 +16184,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement bazel lifecycle and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "9c6a74f3d25bab1b1e43a2ddb23f5f86fa9252ca",
+      "evidence": [
+        "evidence/2026-12-15/bazel-lifecycle-9c6a74f-local.json"
+      ],
+      "limits": "Stock Bazel built against a module, then its archive was retired through the lifecycle API: metadata.json answered 404, republication was refused and a fresh build failed. Restoration failed (503) while the retained archive bytes were unavailable, then succeeded, and a fresh build produced the same file. At 9c6a74f on macOS ARM64 with PostgreSQL 16. Retention policies and Linux replay remain.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "FMT.GIT-LFS.HOSTED",
