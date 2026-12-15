@@ -6922,9 +6922,11 @@
     {
       "id": "J.RELEASE.COSIGN",
       "capability": "RELEASE.COSIGN",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "4891460a5a3655c639c829d8fc8053ca768e0dd7",
+      "evidence": [
+        "evidence/2026-12-16/release-cosign-4891460-cosign-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
@@ -6932,7 +6934,9 @@
         "failure/recovery"
       ],
       "scope_boundary": "Stock Cosign artifact signature/attestation interoperability, storage and verification; signing uses customer-selected external tools/providers. No managed signing/key lifecycle.",
-      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04"
+      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04",
+      "limits": "Stock cosign 3.1.6 and curl journey TestCosignSignaturePolicyWithStockCosign at 4891460: cosign signed an image with a customer key pair and stored the Sigstore bundle as an OCI referrer; with a signature policy a reader's pull of the unsigned image was refused (HEAD still answered), the signed image was served by tag and digest, an image signed with a rogue key stayed refused, and cosign verify succeeded for the signed image and failed for the rogue one. Certificate-based trust, legacy tag signatures, group enforcement and Linux replay remain.",
+      "next_action": "Add certificate-chain trust and group enforcement, then replay on Linux."
     },
     {
       "id": "J.RELEASE.NOTATION",
@@ -6952,9 +6956,11 @@
     {
       "id": "J.RELEASE.INTOTO",
       "capability": "RELEASE.INTOTO",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "4891460a5a3655c639c829d8fc8053ca768e0dd7",
+      "evidence": [
+        "evidence/2026-12-16/release-intoto-4891460-cosign-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
@@ -6962,14 +6968,18 @@
         "failure/recovery"
       ],
       "scope_boundary": "Store/verify in-toto evidence for artifact/release policy; consume external signers and identities, without operating their lifecycle.",
-      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04"
+      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04",
+      "limits": "Stock cosign 3.1.6 and curl journey TestCosignSignaturePolicyWithStockCosign at 4891460: cosign attested a custom in-toto predicate (https://example.test/release-review/v1); with that predicate required, the image was refused until the attestation existed and served once it verified, and the report listed it among three verified statements. Certificate-based trust, legacy tag signatures, group enforcement and Linux replay remain.",
+      "next_action": "Add certificate-chain trust and group enforcement, then replay on Linux."
     },
     {
       "id": "J.RELEASE.SLSA",
       "capability": "RELEASE.SLSA",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "4891460a5a3655c639c829d8fc8053ca768e0dd7",
+      "evidence": [
+        "evidence/2026-12-16/release-slsa-4891460-cosign-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
@@ -6977,14 +6987,18 @@
         "failure/recovery"
       ],
       "scope_boundary": "Bind/verify SLSA provenance for artifact/release policy; no general CI runner, identity issuer or signing service.",
-      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04"
+      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04",
+      "limits": "Stock cosign 3.1.6 and curl journey TestCosignSignaturePolicyWithStockCosign at 4891460: cosign attested SLSA provenance v1 (slsaprovenance1); with https://slsa.dev/provenance/v1 required the image was refused while the provenance was missing, served once it verified, and cosign verify-attestation succeeded offline. Certificate-based trust, legacy tag signatures, group enforcement and Linux replay remain.",
+      "next_action": "Add certificate-chain trust and group enforcement, then replay on Linux."
     },
     {
       "id": "J.RELEASE.PRIVATE-TRUST",
       "capability": "RELEASE.PRIVATE-TRUST",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "4891460a5a3655c639c829d8fc8053ca768e0dd7",
+      "evidence": [
+        "evidence/2026-12-16/release-private-trust-4891460-cosign-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
@@ -6992,14 +7006,18 @@
         "failure/recovery"
       ],
       "scope_boundary": "Configure customer-supplied verification roots, allowed publishers and artifact trust policy; no CA hierarchy, certificate enrollment or fleet trust deployment.",
-      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04"
+      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04",
+      "limits": "Stock cosign 3.1.6 and curl journey TestCosignSignaturePolicyWithStockCosign at 4891460: the policy trusted only the customer's own PEM public key; signatures by another key were rejected and counted in the report, and no public Sigstore root, Fulcio certificate or transparency log was involved in signing or verifying. Certificate-based trust, legacy tag signatures, group enforcement and Linux replay remain.",
+      "next_action": "Add certificate-chain trust and group enforcement, then replay on Linux."
     },
     {
       "id": "J.RELEASE.OFFLINE-VERIFY",
       "capability": "RELEASE.OFFLINE-VERIFY",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "4891460a5a3655c639c829d8fc8053ca768e0dd7",
+      "evidence": [
+        "evidence/2026-12-16/release-offline-verify-4891460-cosign-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
@@ -7007,7 +7025,9 @@
         "failure/recovery"
       ],
       "scope_boundary": "Independently verify artifact/release evidence offline with supplied public trust material; no offline CA or signing service.",
-      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04"
+      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04",
+      "limits": "Stock cosign 3.1.6 and curl journey TestCosignSignaturePolicyWithStockCosign at 4891460: cosign signed with a signing config naming no services and verified with --insecure-ignore-tlog; cratectl verified bundles from stored bytes and configured keys alone, and the verification report endpoint gave verified, rejected and missing predicates without network access. Certificate-based trust, legacy tag signatures, group enforcement and Linux replay remain.",
+      "next_action": "Add certificate-chain trust and group enforcement, then replay on Linux."
     },
     {
       "id": "J.RELEASE.IMMUTABLE-MANIFEST",

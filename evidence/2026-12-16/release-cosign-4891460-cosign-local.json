@@ -1,0 +1,38 @@
+{
+ "candidate": "4891460a5a3655c639c829d8fc8053ca768e0dd7",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "Stock cosign 3.1.6 and curl journey TestCosignSignaturePolicyWithStockCosign at 4891460: cosign signed an image with a customer key pair and stored the Sigstore bundle as an OCI referrer; with a signature policy a reader's pull of the unsigned image was refused (HEAD still answered), the signed image was served by tag and digest, an image signed with a rogue key stayed refused, and cosign verify succeeded for the signed image and failed for the rogue one.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": {
+   "cosign": "v3.1.6 (sha256 0ce6045c42e9f21427b3a8b70d54b130ca35cdd88a38358cc303fc6fec7366ba, darwin-arm64)",
+   "curl": "curl 8.7.1"
+  },
+  "test": "TestCosignSignaturePolicyWithStockCosign"
+ },
+ "observed": [
+  "Stock cosign 3.1.6 and curl journey TestCosignSignaturePolicyWithStockCosign at 4891460: cosign signed an image with a customer key pair and stored the Sigstore bundle as an OCI referrer; with a signature policy a reader's pull of the unsigned image was refused (HEAD still answered), the signed image was served by tag and digest, an image signed with a rogue key stayed refused, and cosign verify succeeded for the signed image and failed for the rogue one.",
+  "internal/crypto DSSE and bundle unit tests, the full store suite and 63 OCI-, referrer-, signature-, repository- and schema-sensitive server tests passed."
+ ],
+ "passes": [
+  {
+   "gate": "OCI and signature server tests including the cosign journey",
+   "result": "pass: 63 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-_b3ahcxf/integration.log",
+   "raw_sha256": "b0512c81c85d4890b3ba9f524dee761ad1ba621a7e6fdaaf1943f1eb7da81a09"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Sigstore bundle referrers are evaluated; legacy cosign .sig tag signatures are not.",
+  "Keyless (Fulcio certificate) signatures are not verified; trust is by configured public keys.",
+  "Enforcement applies to readers' GETs of hosted OCI repositories; writers, HEAD and proxies/groups are not gated.",
+  "macOS ARM64 local evidence; Linux replay pending (CI installs pinned cosign)."
+ ]
+}
