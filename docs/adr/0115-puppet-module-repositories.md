@@ -35,5 +35,7 @@ downloading. A release archive is a gzip tar holding `metadata.json`.
 
 ## Consequences
 
-- Proxies, groups, replication and the Forge's publish and search endpoints
-  are not implemented yet.
+- Replicas (ADR 0109) re-inspect each release and recompute its metadata and
+  MD5; groups follow ADR 0116.
+- Proxies and the Forge's publish and search endpoints are not implemented
+  yet; search is offered through the management API.

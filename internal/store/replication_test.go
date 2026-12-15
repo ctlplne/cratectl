@@ -30,7 +30,7 @@ func TestValidReplicationEntryAppliesFormatRules(t *testing.T) {
 	if !ValidReplicationEntry(Repository{Format: "generic"}, ReplicationEntry{Path: "any/path", Digest: oid}) {
 		t.Fatal("generic entry refused")
 	}
-	for _, format := range []string{"generic", "maven", GitLFSFormat, LuaRocksFormat, HelmFormat, RubyGemsFormat, AnsibleFormat, PubFormat, TerraformFormat, ConanFormat, SwiftFormat, HuggingFaceFormat, "cargo", "conda", "composer", "cran", "go", "nuget", "npm", "pypi", "oci", BazelFormat} {
+	for _, format := range []string{"generic", "maven", GitLFSFormat, LuaRocksFormat, HelmFormat, RubyGemsFormat, AnsibleFormat, PubFormat, TerraformFormat, ConanFormat, SwiftFormat, HuggingFaceFormat, "cargo", "conda", "composer", "cran", "go", "nuget", "npm", "pypi", "oci", BazelFormat, PuppetFormat} {
 		if !ReplicableFormat(format) {
 			t.Fatal("format not replicable", format)
 		}

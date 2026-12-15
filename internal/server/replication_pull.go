@@ -22,6 +22,7 @@ import (
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/gomodule"
 	"ctlplne.dev/cratectl/internal/nuget"
+	"ctlplne.dev/cratectl/internal/puppetmod"
 	"ctlplne.dev/cratectl/internal/store"
 	"ctlplne.dev/cratectl/internal/upstream"
 	"ctlplne.dev/cratectl/internal/ziparchive"
@@ -444,6 +445,9 @@ func (s *Server) replicationDerive(ctx context.Context, i store.Identity, repo s
 	if repo.Format == store.BazelFormat {
 		return s.replicationDeriveBazel(ctx, i, e, object)
 	}
+	if repo.Format == store.PuppetFormat {
+		return s.replicationDerivePuppet(ctx, i, e, object)
+	}
 	image, manifest := store.OCIManifestImage(e.Path)
 	if repo.Format != "oci" || !manifest {
 		return ""
@@ -498,6 +502,36 @@ func (s *Server) replicationDeriveComposer(ctx context.Context, i store.Identity
 		return "upstream_metadata_invalid"
 	}
 	e.MediaType = store.ComposerMedia
+	return ""
+}
+
+// replicationDerivePuppet inspects a verified release archive as a hosted
+// upload would and recomputes its metadata document and MD5.
+func (s *Server) replicationDerivePuppet(ctx context.Context, i store.Identity, e *store.ReplicationEntry, object blob.Object) string {
+	c, ok := puppetmod.ParseFilePath(e.Path)
+	if !ok {
+		return "upstream_metadata_invalid"
+	}
+	if object.Size > puppetmod.MaxArchiveBytes {
+		return "upstream_archive_budget"
+	}
+	file, err := s.Blobs.OpenVerified(ctx, i.Tenant, object.Digest, object.Size)
+	if err != nil {
+		return "upstream_integrity_failure"
+	}
+	defer file.Close()
+	checksum := crypt.CompatibilityHash("md5")
+	if _, err := io.Copy(checksum, io.NewSectionReader(file, 0, object.Size)); err != nil {
+		return "upstream_integrity_failure"
+	}
+	document, err := puppetmod.Inspect(ctx, io.NewSectionReader(file, 0, object.Size), c)
+	if err != nil {
+		return "upstream_archive_invalid"
+	}
+	if e.Metadata, err = json.Marshal(store.PuppetRelease{Metadata: document, MD5: hex.EncodeToString(checksum.Sum(nil)), Validated: true}); err != nil {
+		return "upstream_metadata_invalid"
+	}
+	e.MediaType = store.PuppetArchiveMedia
 	return ""
 }
 

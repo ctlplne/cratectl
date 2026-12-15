@@ -1,0 +1,315 @@
+//go:build integration
+
+// SPDX-License-Identifier: BUSL-1.1
+package server
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+
+	crypt "ctlplne.dev/cratectl/internal/crypto"
+	"ctlplne.dev/cratectl/internal/store"
+)
+
+const puppetMotd = "Hello from a governed Puppet repository\n"
+
+// puppetFixture is a Puppet repository with acme-motd depending on acme-base.
+type puppetFixture struct {
+	t             *testing.T
+	p             *replicationPair
+	repo, forge   string
+	private, curl string
+	puppet        string
+	env           []string
+	base, motd    []byte
+	installs      int
+}
+
+func puppetReleases(t *testing.T, motdText string) ([]byte, []byte) {
+	base := puppetRelease(t, "acme-base-1.0.0", map[string]string{
+		"metadata.json":     `{"name": "acme-base", "version": "1.0.0", "author": "acme", "license": "Apache-2.0", "summary": "Owned base fixture", "source": "https://example.test/base", "dependencies": []}`,
+		"manifests/init.pp": "class base {}\n",
+	})
+	motd := puppetRelease(t, "acme-motd-1.2.0", map[string]string{
+		"metadata.json":     `{"name": "acme-motd", "version": "1.2.0", "author": "acme", "license": "Apache-2.0", "summary": "Owned motd fixture", "source": "https://example.test/motd", "dependencies": [{"name": "acme/base", "version_requirement": ">= 1.0.0 < 2.0.0"}]}`,
+		"manifests/init.pp": "class motd {}\n",
+		"files/motd.txt":    motdText,
+	})
+	return base, motd
+}
+
+// newPuppetFixture creates repo (unless access is empty) and publishes both
+// releases to it as the source owner.
+func newPuppetFixture(t *testing.T, p *replicationPair, repo, access string) *puppetFixture {
+	t.Helper()
+	curl, err := exec.LookPath("curl")
+	if err != nil {
+		t.Fatal("stock curl is required; integration never silently skips", err)
+	}
+	puppet, env := puppetClient(t)
+	if access != "" {
+		mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: store.PuppetFormat, Mode: "hosted", Access: access})
+	}
+	f := &puppetFixture{t: t, p: p, repo: repo, forge: p.base + "/puppet/" + repo, private: t.TempDir(), curl: curl, puppet: puppet, env: env}
+	f.base, f.motd = puppetReleases(t, puppetMotd)
+	f.publish(p.sourceOwner, f.forge, f.base, f.motd)
+	return f
+}
+
+func (f *puppetFixture) publish(token, forge string, base, motd []byte) {
+	f.t.Helper()
+	for path, body := range map[string][]byte{"v3/files/acme-base-1.0.0.tar.gz": base, "v3/files/acme-motd-1.2.0.tar.gz": motd} {
+		if code, _ := f.request(token, "PUT", forge+"/"+path, body); code != "201" {
+			f.t.Fatal("publish", forge, path, code)
+		}
+	}
+}
+
+func (f *puppetFixture) request(token, method, target string, body []byte) (string, string) {
+	f.t.Helper()
+	args := []string{"--silent", "--noproxy", "*", "--output", "-", "--write-out", "\n%{http_code}", "--request", method}
+	if token != "" {
+		header := filepath.Join(f.private, token[:8]+".header")
+		if err := os.WriteFile(header, []byte("Authorization: Bearer "+token+"\n"), 0600); err != nil {
+			f.t.Fatal(err)
+		}
+		args = append(args, "--header", "@"+header)
+	}
+	if body != nil {
+		file := filepath.Join(f.private, "upload.tar.gz")
+		if err := os.WriteFile(file, body, 0600); err != nil {
+			f.t.Fatal(err)
+		}
+		args = append(args, "--upload-file", file)
+	}
+	var out bytes.Buffer
+	cmd := exec.Command(f.curl, append(args, target)...)
+	cmd.Env, cmd.Stdout = []string{"PATH=/usr/bin:/bin"}, &out
+	if err := cmd.Run(); err != nil {
+		f.t.Fatal("curl", err)
+	}
+	text := out.String()
+	n := strings.LastIndexByte(text, '\n')
+	return text[n+1:], text[:n]
+}
+
+// install runs stock puppet module install for acme-motd and returns the
+// installed motd file, or the tool's output when it fails.
+func (f *puppetFixture) install(token, forge string) (string, error) {
+	f.t.Helper()
+	f.installs++
+	dir := filepath.Join(f.private, "install-"+strconv.Itoa(f.installs))
+	target := filepath.Join(dir, "modules")
+	var out bytes.Buffer
+	cmd := exec.Command(f.puppet, "module", "install", "acme-motd", "--module_repository", forge, "--target-dir", target,
+		"--confdir", filepath.Join(dir, "conf"), "--vardir", filepath.Join(dir, "var"), "--codedir", filepath.Join(dir, "code"),
+		"--logdir", filepath.Join(dir, "log"), "--rundir", filepath.Join(dir, "run"), "--forge_authorization", "Bearer "+token)
+	cmd.Dir, cmd.Stdout, cmd.Stderr = f.private, &out, &out
+	cmd.Env = append([]string{"HOME=" + dir, "TMPDIR=" + f.private, "NO_PROXY=*", "no_proxy=*", "LC_ALL=C"}, f.env...)
+	if err := cmd.Run(); err != nil {
+		return out.String(), err
+	}
+	if _, err := os.Stat(filepath.Join(target, "base", "manifests", "init.pp")); err != nil {
+		return out.String(), err
+	}
+	got, err := os.ReadFile(filepath.Join(target, "motd", "files", "motd.txt"))
+	return string(got), err
+}
+
+// A restricted Puppet repository serves stock puppet only with a current
+// grant; anonymous, ungranted and unknown credentials are refused, a reader
+// cannot publish, revoking the grant refuses the next install until it is
+// restored, and another tenant's repository of the same name holds only its
+// own modules.
+func TestPuppetRepositoryAuthorizationWithStockPuppet(t *testing.T) {
+	p, done := newReplicationPair(t, "puppet-authz-other")
+	defer done()
+	f := newPuppetFixture(t, p, "forgeprivate", "restricted")
+	granted, ungranted := provisionReader(t, p, "puppet-granted"), provisionReader(t, p, "puppet-ungranted")
+	grant := func(read bool, key string) {
+		t.Helper()
+		if w := lifecycleHTTP(t, p.s, p.sourceOwner)("PUT", "/api/v1/repositories/"+f.repo+"/grants", map[string]any{"actor": "puppet-granted", "read": read}, key); w.Code != 200 {
+			t.Fatal("grant", w.Code, w.Body.String())
+		}
+	}
+	grant(true, "puppet-grant-read")
+	if got, err := f.install(granted, f.forge); err != nil || got != puppetMotd {
+		t.Fatal("granted install", err, got)
+	}
+	for name, token := range map[string]string{"anonymous": "", "ungranted": ungranted, "unknown": strings.Repeat("A", 43)} {
+		if code, _ := f.request(token, "GET", f.forge+"/v3/releases?module=acme-motd", nil); code == "200" {
+			t.Fatal(name+" listed releases", code)
+		}
+	}
+	if code, _ := f.request(granted, "PUT", f.forge+"/v3/files/acme-base-1.1.0.tar.gz", f.base); code != "403" {
+		t.Fatal("a reader published", code)
+	}
+	grant(false, "puppet-grant-revoke")
+	if out, err := f.install(granted, f.forge); err == nil {
+		t.Fatal("installed after the grant was revoked", out)
+	}
+	grant(true, "puppet-grant-restore")
+	if got, err := f.install(granted, f.forge); err != nil || got != puppetMotd {
+		t.Fatal("install after the grant was restored", err, got)
+	}
+	mavenRepositories(t, p.s, p.replica, store.Repository{Name: f.repo, Format: store.PuppetFormat, Mode: "hosted", Access: "tenant"})
+	if code, body := f.request(p.replicaReader, "GET", f.forge+"/v3/releases?module=acme-motd", nil); code != "404" {
+		t.Fatal("another tenant saw this tenant's module", code, body)
+	}
+}
+
+// Puppet's module tool cannot search a private repository, so releases are
+// searched through the management API with stock curl; a denied release is
+// hidden from readers.
+func TestPuppetRepositorySearchWithCurl(t *testing.T) {
+	p, done := newReplicationPair(t, "puppet-search-other")
+	defer done()
+	f := newPuppetFixture(t, p, "forgesearch", "tenant")
+	reader := provisionReader(t, p, "puppet-search-reader")
+	search := func(query string) []string {
+		t.Helper()
+		code, body := f.request(reader, "GET", p.base+"/api/v1/repositories/"+f.repo+"/artifacts?metadata=omit&q="+url.QueryEscape(query), nil)
+		var page struct {
+			Items []store.Artifact `json:"items"`
+		}
+		if code != "200" || json.Unmarshal([]byte(body), &page) != nil {
+			t.Fatal("search", query, code, body)
+		}
+		paths := []string{}
+		for _, a := range page.Items {
+			paths = append(paths, a.Path)
+		}
+		return paths
+	}
+	if got := search("ACME-MOTD"); len(got) != 1 || got[0] != "v3/files/acme-motd-1.2.0.tar.gz" {
+		t.Fatal("search by module name", got)
+	}
+	if got := search("acme-"); len(got) != 2 {
+		t.Fatal("search by owner", got)
+	}
+	p.deny(f.repo, "v3/files/acme-motd-1.2.0.tar.gz", crypt.Digest(f.motd))
+	if got := search("acme-motd"); len(got) != 0 {
+		t.Fatal("a denied release was found by a reader", got)
+	}
+}
+
+// Retiring a release removes it from stock puppet's view; restoring needs the
+// retained bytes and returns it.
+func TestPuppetRepositoryLifecycleWithStockPuppet(t *testing.T) {
+	p, done := newReplicationPair(t, "puppet-life-other")
+	defer done()
+	f := newPuppetFixture(t, p, "forgelife", "tenant")
+	ctx := context.Background()
+	path := "v3/files/acme-motd-1.2.0.tar.gz"
+	if got, err := f.install(p.sourceOwner, f.forge); err != nil || got != puppetMotd {
+		t.Fatal("install before retirement", err, got)
+	}
+	state, err := p.s.DB.ArtifactState(ctx, p.source, f.repo, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	endpoint := "/api/v1/repositories/" + f.repo + "/artifacts/lifecycle"
+	api := lifecycleHTTP(t, p.s, p.sourceOwner)
+	input := store.ArtifactStateRequest{Path: path, Digest: crypt.Digest(f.motd), Action: "delete", ExpectedRevision: state.Revision, Reason: "Retire the owned fixture release"}
+	if w := api("PUT", endpoint, input, "puppet-delete"); w.Code != 200 {
+		t.Fatal("retire", w.Code, w.Body.String())
+	}
+	if code, _ := f.request(p.sourceOwner, "GET", f.forge+"/v3/releases?module=acme-motd", nil); code != "404" {
+		t.Fatal("a retired release is still listed", code)
+	}
+	if code, _ := f.request(p.sourceOwner, "PUT", f.forge+"/"+path, f.motd); code == "201" {
+		t.Fatal("republished a retired release", code)
+	}
+	if out, err := f.install(p.sourceOwner, f.forge); err == nil {
+		t.Fatal("installed a retired release", out)
+	}
+	state, err = p.s.DB.ArtifactState(ctx, p.source, f.repo, path)
+	if err != nil || !state.Deleted {
+		t.Fatal("retirement state", state, err)
+	}
+	input.Action, input.ExpectedRevision, input.Reason = "restore", state.Revision, "Return the verified fixture release"
+	file, err := p.s.Blobs.Open(p.source.Tenant, input.Digest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := file.Name()
+	_ = file.Close()
+	if err := os.Rename(name, name+".cratectl-owned-unavailable"); err != nil {
+		t.Fatal(err)
+	}
+	w := api("PUT", endpoint, input, "puppet-restore")
+	if err := os.Rename(name+".cratectl-owned-unavailable", name); err != nil {
+		t.Fatal(err)
+	}
+	if w.Code != 503 {
+		t.Fatal("restore without retained bytes", w.Code, w.Body.String())
+	}
+	if w := api("PUT", endpoint, input, "puppet-restore"); w.Code != 200 {
+		t.Fatal("restore", w.Code, w.Body.String())
+	}
+	if got, err := f.install(p.sourceOwner, f.forge); err != nil || got != puppetMotd {
+		t.Fatal("install after restoration", err, got)
+	}
+}
+
+// A replica in another tenant pulls the releases, inspecting each itself, and
+// stock puppet installs from it; a source denial withdraws a release so a
+// fresh install fails.
+func TestReplicationPullsPuppetModulesWithStockPuppet(t *testing.T) {
+	p, done := newReplicationPair(t, "puppet-replica")
+	defer done()
+	const repo = "forgerepl"
+	p.repositories(repo, store.PuppetFormat)
+	f := newPuppetFixture(t, p, repo, "")
+	if got := p.replicate(repo); got["copied"] != 2 {
+		t.Fatal("first pass", got)
+	}
+	if got, err := f.install(p.replicaReader, f.forge); err != nil || got != puppetMotd {
+		t.Fatal("install from the replica", err, got)
+	}
+	if code, _ := f.request(p.replicaAdmin, "PUT", f.forge+"/v3/files/acme-base-1.1.0.tar.gz", f.base); code != "405" {
+		t.Fatal("the replica accepted a publication", code)
+	}
+	p.deny(repo, "v3/files/acme-base-1.0.0.tar.gz", crypt.Digest(f.base))
+	if got := p.replicate(repo); got["withdrawn"] != 1 {
+		t.Fatal("denial pass", got)
+	}
+	if out, err := f.install(p.replicaReader, f.forge); err == nil {
+		t.Fatal("installed a dependency withdrawn at the source", out)
+	}
+}
+
+// Two members both publish acme-motd with different files; a group serves
+// the module whole from the first. A denial there never falls through to the
+// lower member, and the group refuses publication.
+func TestPuppetGroupServesEachModuleFromItsOwnerWithStockPuppet(t *testing.T) {
+	p, done := newReplicationPair(t, "puppet-group-other")
+	defer done()
+	first := newPuppetFixture(t, p, "forge-a", "tenant")
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "forge-b", Format: store.PuppetFormat, Mode: "hosted", Access: "tenant"})
+	lowerBase, lowerMotd := puppetReleases(t, "Hello from the lower member\n")
+	first.publish(p.sourceOwner, p.base+"/puppet/forge-b", lowerBase, lowerMotd)
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "forge-group", Format: store.PuppetFormat, Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{"forge-a", "forge-b"}}})
+	group := p.base + "/puppet/forge-group"
+	if got, err := first.install(p.sourceOwner, group); err != nil || got != puppetMotd {
+		t.Fatal("install through the group", err, got)
+	}
+	if code, _ := first.request(p.sourceOwner, "PUT", group+"/v3/files/acme-motd-9.0.0.tar.gz", lowerMotd); code != "405" {
+		t.Fatal("the group accepted a publication", code)
+	}
+	p.deny("forge-a", "v3/files/acme-motd-1.2.0.tar.gz", crypt.Digest(first.motd))
+	if code, body := first.request(p.sourceOwner, "GET", group+"/v3/releases?module=acme-motd", nil); code == "200" {
+		t.Fatal("the group fell through to the lower member", body)
+	}
+	if code, _ := first.request(p.sourceOwner, "GET", group+"/v3/files/acme-motd-1.2.0.tar.gz", nil); code == "200" {
+		t.Fatal("the group served the lower member's release", code)
+	}
+}

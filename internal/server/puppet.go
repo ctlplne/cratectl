@@ -19,11 +19,22 @@ import (
 
 // puppet serves a hosted Puppet Forge v3 subset (ADR 0115).
 func (s *Server) puppet(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, p string) {
-	if repo.Mode != "hosted" {
+	if repo.Mode != "hosted" && repo.Mode != "group" {
 		respondErr(w, store.ErrNotFound)
 		return
 	}
+	group := repo.Mode == "group"
 	if c, ok := puppetmod.ParseFilePath(p); ok {
+		if group && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
+			archive, source, err := s.DB.PuppetGroupArchive(r.Context(), i, repo.Name, p, repo.SourceRevision)
+			if err != nil {
+				respondErr(w, err)
+				return
+			}
+			s.serveResolvedArtifact(w, r, i, resolvedArtifact{artifact: archive, source: source,
+				groups: []string{repo.Name}, groupRevisions: map[string]int64{repo.Name: repo.SourceRevision}})
+			return
+		}
 		switch r.Method {
 		case http.MethodPut:
 			s.publishPuppetRelease(w, r, i, repo, c, p)
@@ -44,7 +55,13 @@ func (s *Server) puppet(w http.ResponseWriter, r *http.Request, i store.Identity
 		fail(w, 400, "invalid_module", "Name a module as OWNER-NAME.")
 		return
 	}
-	releases, err := s.DB.PuppetReleases(r.Context(), i, repo.Name, owner, name, s.NativeVersionLimit)
+	var releases []store.Artifact
+	var err error
+	if group {
+		releases, _, err = s.DB.PuppetGroupReleases(r.Context(), i, repo.Name, owner, name, repo.SourceRevision, s.NativeVersionLimit)
+	} else {
+		releases, err = s.DB.PuppetReleases(r.Context(), i, repo.Name, owner, name, s.NativeVersionLimit)
+	}
 	if err == nil && len(releases) == 0 {
 		err = store.ErrNotFound
 	}

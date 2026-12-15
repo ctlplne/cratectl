@@ -71,25 +71,99 @@ func (s *Store) PublishPuppetRelease(ctx context.Context, i Identity, repo strin
 	return err
 }
 
+// puppetGroupOwner returns the member that owns a module in a group: its
+// explicit namespace owner, or else the first member holding any release of
+// it, whatever that release's state (ADR 0116).
+func puppetGroupOwner(ctx context.Context, tx pgx.Tx, i Identity, group Repository, owner, name string) (string, error) {
+	prefix := "v3/files/" + owner + "-" + name + "-"
+	for _, member := range MembersForPath(group, prefix) {
+		var holds bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM cratectl.artifacts WHERE tenant=$1 AND repository=$2 AND starts_with(path,$3) AND media_type=$4)`,
+			i.Tenant, member, prefix, PuppetArchiveMedia).Scan(&holds); err != nil {
+			return "", err
+		}
+		if holds {
+			return member, nil
+		}
+	}
+	return "", ErrNotFound
+}
+
 // PuppetReleases lists a module's consumable releases under current
-// decisions, review and lifecycle.
+// decisions, review and lifecycle. For a group it lists the owning member's
+// releases under the group's and the owner's review and returns that member.
 func (s *Store) PuppetReleases(ctx context.Context, i Identity, repo, owner, name string, limit int) ([]Artifact, error) {
+	out, _, err := s.puppetReleases(ctx, i, repo, owner, name, 0, limit)
+	return out, err
+}
+
+// PuppetGroupReleases lists the owning member's consumable releases.
+func (s *Store) PuppetGroupReleases(ctx context.Context, i Identity, group, owner, name string, groupRevision int64, limit int) ([]Artifact, Repository, error) {
+	return s.puppetReleases(ctx, i, group, owner, name, groupRevision, limit)
+}
+
+// PuppetGroupArchive reads one release from the module's owning member.
+func (s *Store) PuppetGroupArchive(ctx context.Context, i Identity, group, p string, groupRevision int64) (Artifact, Repository, error) {
+	c, ok := puppetmod.ParseFilePath(p)
+	if !ok {
+		return Artifact{}, Repository{}, ErrNotFound
+	}
+	var a Artifact
+	var source Repository
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		g, sources, err := hostedGroupInTx(ctx, tx, i, group, PuppetFormat, groupRevision)
+		if err != nil {
+			return err
+		}
+		name, err := puppetGroupOwner(ctx, tx, i, g, c.Owner, c.Name)
+		if err != nil {
+			return err
+		}
+		source = sources[name]
+		budget := repositoryReadBudget(source)
+		budget.sqlMetadataBytes = 2 * puppetmod.MaxMetadataBytes
+		if a, err = readArtifact(ctx, tx, name, p, g.RequireReview || source.RequireReview, budget); err != nil {
+			return err
+		}
+		_, err = ValidatePuppetArtifact(a)
+		return err
+	})
+	return a, source, err
+}
+
+func (s *Store) puppetReleases(ctx context.Context, i Identity, repo, owner, name string, groupRevision int64, limit int) ([]Artifact, Repository, error) {
 	var out []Artifact
+	var source Repository
 	if limit < 1 {
-		return nil, ErrMetadataLimit
+		return nil, source, ErrMetadataLimit
 	}
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
 		r, err := repositoryInTx(ctx, tx, i, repo, "read")
 		if err != nil {
 			return err
 		}
-		if r.Format != PuppetFormat || r.Mode != "hosted" {
+		review := r.RequireReview
+		target := repo
+		switch {
+		case r.Format == PuppetFormat && r.Mode == "group":
+			g, sources, err := hostedGroupInTx(ctx, tx, i, repo, PuppetFormat, groupRevision)
+			if err != nil {
+				return err
+			}
+			if target, err = puppetGroupOwner(ctx, tx, i, g, owner, name); err != nil {
+				return err
+			}
+			source = sources[target]
+			review = g.RequireReview || source.RequireReview
+		case r.Format != PuppetFormat || r.Mode != "hosted":
 			return ErrConflict
+		default:
+			source = r
 		}
 		rows, err := tx.Query(ctx, `SELECT a.path,a.digest,a.size,a.media_type,CASE WHEN octet_length(a.metadata::text)<=$6 THEN a.metadata ELSE NULL END FROM cratectl.artifacts a `+decisionJoin+nativeLifecycleJoin+`
  WHERE a.repository=$1 AND starts_with(a.path,$2) AND a.media_type=$3 AND NOT COALESCE(nl.deleted,false) AND COALESCE(d.decision,a.decision)<>'denied'
  AND (NOT $4::boolean OR COALESCE(d.decision,a.decision)='allowed') ORDER BY a.path LIMIT $5`,
-			repo, "v3/files/"+owner+"-"+name+"-", PuppetArchiveMedia, r.RequireReview, limit+1, 2*puppetmod.MaxMetadataBytes)
+			target, "v3/files/"+owner+"-"+name+"-", PuppetArchiveMedia, review, limit+1, 2*puppetmod.MaxMetadataBytes)
 		if err != nil {
 			return err
 		}
@@ -109,5 +183,5 @@ func (s *Store) PuppetReleases(ctx context.Context, i Identity, repo, owner, nam
 		}
 		return rows.Err()
 	})
-	return out, err
+	return out, source, err
 }
