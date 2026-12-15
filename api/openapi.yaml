@@ -2556,7 +2556,7 @@ paths:
               additionalProperties: false
               required: [action, expected_revision]
               properties:
-                action: {type: string, enum: [suspend, resume, remove, restore]}
+                action: {type: string, enum: [suspend, resume, remove, restore, archive, unarchive]}
                 expected_revision: {type: integer, minimum: 0}
                 reason: {type: string, maxLength: 1024, description: At most 1024 UTF-8 bytes without controls}
                 dry_run: {type: boolean, default: false}

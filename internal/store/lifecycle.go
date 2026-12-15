@@ -17,6 +17,10 @@ var ErrHeld = errors.New("retained content has an active hold")
 var ErrReferenced = errors.New("retained content has active incoming references")
 var ErrRepositorySuspended = errors.New("repository is suspended")
 var ErrRepositoryRemoved = errors.New("repository is retained in removed state")
+
+// ErrRepositoryArchived refuses changes to an archived repository, whose
+// content stays readable.
+var ErrRepositoryArchived = errors.New("repository is archived and read-only")
 var ErrLifecycleRevision = errors.New("lifecycle revision or content identity changed")
 
 type ArtifactState struct {
@@ -133,7 +137,7 @@ func repositoryStatePreview(ctx context.Context, tx pgx.Tx, i Identity, repo str
 		}
 		out.Desired = "suspended"
 	case "resume":
-		if current.State == "removed" {
+		if current.State == "removed" || current.State == "archived" {
 			return out, nil, nil, ErrConflict
 		}
 		out.Desired = "active"
@@ -141,6 +145,22 @@ func repositoryStatePreview(ctx context.Context, tx pgx.Tx, i Identity, repo str
 		out.Desired = "removed"
 	case "restore":
 		if current.State != "removed" {
+			return out, nil, nil, ErrConflict
+		}
+		out.Desired = "active"
+	case "archive":
+		// Archiving freezes a hosted repository; proxies and groups have no
+		// content of their own to freeze.
+		r, e := repositoryRecordInTx(ctx, tx, i, repo, "read")
+		if e != nil {
+			return out, nil, nil, e
+		}
+		if current.State != "active" && current.State != "archived" || r.Mode != "hosted" {
+			return out, nil, nil, ErrConflict
+		}
+		out.Desired = "archived"
+	case "unarchive":
+		if current.State != "archived" && current.State != "active" {
 			return out, nil, nil, ErrConflict
 		}
 		out.Desired = "active"
@@ -229,10 +249,15 @@ func (s *Store) ChangeRepositoryState(ctx context.Context, i Identity, repo, key
 		if _, e = tx.Exec(ctx, `INSERT INTO cratectl.repository_lifecycle(tenant,repository,state,revision,reason,actor,change_sequence)VALUES($1,$2,$3,$4,$5,$6,$7)ON CONFLICT(tenant,repository)DO UPDATE SET state=excluded.state,revision=excluded.revision,reason=excluded.reason,actor=excluded.actor,change_sequence=excluded.change_sequence,changed_at=clock_timestamp()`, i.Tenant, repo, out.Desired, out.Current.Revision+1, input.Reason, i.Actor, sequence); e != nil {
 			return nil, 0, e
 		}
-		if out.Desired != "active" {
+		if out.Desired != "active" && out.Desired != "archived" {
 			if _, e = tx.Exec(ctx, `UPDATE cratectl.retrievals SET generation=generation+1,state='failed',lease_until='epoch',fresh_until='epoch',stale_until='epoch',last_error='repository_inactive',changed_at=clock_timestamp(),change_sequence=$3 WHERE repository=$1 AND path=ANY($2::text[])`, repo, retrievals, sequence); e != nil {
 				return nil, 0, e
 			}
+			if _, e = tx.Exec(ctx, `UPDATE cratectl.uploads SET state='cancelled',generation=generation+1,operation_token='',operation_until='epoch' WHERE repository=$1 AND id=ANY($2::text[])`, repo, uploads); e != nil {
+				return nil, 0, e
+			}
+		}
+		if out.Desired == "archived" {
 			if _, e = tx.Exec(ctx, `UPDATE cratectl.uploads SET state='cancelled',generation=generation+1,operation_token='',operation_until='epoch' WHERE repository=$1 AND id=ANY($2::text[])`, repo, uploads); e != nil {
 				return nil, 0, e
 			}

@@ -76,6 +76,8 @@ CREATE TABLE cratectl.repository_owners (
  PRIMARY KEY (tenant, repository, actor),
  FOREIGN KEY (tenant, repository) REFERENCES cratectl.repositories(tenant, name)
 );
+ALTER TABLE cratectl.repository_lifecycle DROP CONSTRAINT repository_lifecycle_state_check;
+ALTER TABLE cratectl.repository_lifecycle ADD CONSTRAINT repository_lifecycle_state_check CHECK(state IN ('active','suspended','removed','archived'));
 `
 
 var replicationTables = schemaTablesV22[len(schemaTablesV20):]

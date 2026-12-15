@@ -40,3 +40,19 @@ Owners may change that repository's grants (`PUT .../grants`), review policy
 (`PUT .../policy`) and labels. Ownership adds no content access: an owner's
 role and grants still govern reads and writes. Quotas, owners and every other
 setting stay with administrators. Clearing the owners revokes the delegation.
+
+## Archiving
+
+An administrator archives a hosted repository to freeze it:
+
+```sh
+curl --header @/private/admin.header --request PUT \
+  --data '{"action": "archive", "expected_revision": 0, "reason": "release line closed"}' \
+  https://cratectl.example.test/api/v1/repositories/web/state
+```
+
+Clients keep reading an archived repository. Uploads, deletion, property
+changes and every other content change answer `409 repository_archived`, and
+open uploads are cancelled. Holds can still be placed. `resume` does not
+unarchive; send `unarchive` with the current revision. Proxies and groups
+cannot be archived.

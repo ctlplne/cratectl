@@ -69,6 +69,10 @@ func repositoryInTx(ctx context.Context, tx pgx.Tx, i Identity, name, action str
 		return r, ErrRepositorySuspended
 	case "removed":
 		return r, ErrRepositoryRemoved
+	case "archived":
+		if action != "read" {
+			return r, ErrRepositoryArchived
+		}
 	}
 	return r, nil
 }

@@ -255,6 +255,8 @@ func respondErr(w http.ResponseWriter, e error) {
 		fail(w, 404, "artifact_deleted", "This retained reference was deleted. A writer must preview and explicitly restore its verified bytes; cache refresh cannot restore it.")
 	case errors.Is(e, store.ErrRepositorySuspended):
 		fail(w, 503, "repository_suspended", "Ask a tenant administrator to inspect repository state and explicitly resume it.")
+	case errors.Is(e, store.ErrRepositoryArchived):
+		fail(w, 409, "repository_archived", "This repository is archived: its content stays readable and nothing in it can change. A tenant administrator can unarchive it.")
 	case errors.Is(e, store.ErrRepositoryRemoved):
 		fail(w, 404, "repository_removed", "The repository and its bytes are retained. A tenant administrator can inspect its state and explicitly restore it.")
 	case errors.Is(e, store.ErrHeld):
