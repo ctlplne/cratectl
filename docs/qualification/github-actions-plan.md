@@ -54,9 +54,9 @@ fifteen functions/five owned-job commands, bounded output/deadlines and actual
 owned descendant cleanup. The workflow and closed custom validator establish a
 new22-file boundary after retaining both old20-contract campaigns' original
 results. Local Windows compile/vet leaves runtime success pending. The updated
-Go 1.27.4 build pin also selects the NuGet library and strict Go workflows.
-Expect 33 jobs across nine workflows, with 26 safe members and 87 reports if all
-selected jobs pass. The actual API inventory controls. The strict assertions and
+Go 1.27.5 build pin also selects the NuGet library and strict Go workflows.
+Use the actual workflow, job and report inventory for each source revision.
+Do not carry forward counts from the earlier SDK campaign. The strict assertions and
 the original Go 1.27.3 failures remain intact. The Windows npm configuration
 writer awaits native replay. Bootstrap, collection locks, install, server and
 provider scope remains open.

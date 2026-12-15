@@ -48,7 +48,7 @@ def safe_compose_contract(report):
         raise ValueError('invalid Compose summary identity, coverage or scope')
     if (not match(r'v?[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}(?:[-+][a-zA-Z0-9.\-]{1,50})?', report['compose_version'])
             or not match(r'[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}', report['npm_version'])
-            or report['go_version'] != '1.27.4' or not match('sha256:[a-f0-9]{64}', report['runtime_image_id'])):
+            or report['go_version'] != '1.27.5' or not match('sha256:[a-f0-9]{64}', report['runtime_image_id'])):
         raise ValueError('invalid Compose tool or image identity')
     for label, names in (('binary_sha256', ('cratectl', 'cratectld')), ('source_sha256', SOURCE_PATHS)):
         binding = report[label]

@@ -1,7 +1,7 @@
 # Start a blank Compose evaluation
 
 Use an unprivileged Linux or macOS account, a local Docker Compose installation,
-Python 3.10 or newer and the repository-pinned Go 1.27.4 SDK. Docker must run a
+Python 3.10 or newer and the repository-pinned Go 1.27.5 SDK. Docker must run a
 Linux amd64 or arm64 engine. To try the npm workflow, install a stock npm client
 on the host. First stop any other local cratectl instance using port 38443.
 

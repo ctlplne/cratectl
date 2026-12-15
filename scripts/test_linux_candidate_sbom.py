@@ -12,11 +12,11 @@ from linux_candidate_sbom import Component, archive_checksums, cyclonedx, linked
 class LinuxCandidateSBOMTests(unittest.TestCase):
     def test_binds_modules_and_refuses_replacements_or_unrecorded_hashes(self):
         name, version, checksum = 'golang.org/x/example', 'v1.2.3', 'h1:' + 'a' * 43 + '='
-        manifest = {'platform': 'linux/arm64', 'candidate': '1' * 40, 'go_version': '1.27.4'}
+        manifest = {'platform': 'linux/arm64', 'candidate': '1' * 40, 'go_version': '1.27.5'}
         settings = {'vcs.revision': manifest['candidate'], 'vcs.modified': 'false',
                     'GOOS': 'linux', 'GOARCH': 'arm64', 'CGO_ENABLED': '0'}
         entry = {'Path': name, 'Version': version, 'Sum': checksum}
-        info = {'Path': 'ctlplne.dev/cratectl/cmd/cratectl', 'GoVersion': 'go1.27.4',
+        info = {'Path': 'ctlplne.dev/cratectl/cmd/cratectl', 'GoVersion': 'go1.27.5',
                 'Main': {'Path': 'ctlplne.dev/cratectl'}, 'Deps': [entry],
                 'Settings': [{'Key': key, 'Value': value} for key, value in settings.items()]}
         component, = linked_modules(info, manifest, 'cratectl', {(name, version): checksum}).values()

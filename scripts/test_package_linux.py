@@ -67,7 +67,7 @@ class LinuxCandidateTests(unittest.TestCase):
             for name in BINARIES:
                 (root / name).write_bytes(header)
             manifest = {'schema': 1, 'profile': 'cratectl-linux-binary-candidate-v1', 'candidate': 'a' * 40,
-                        'go_version': '1.27.4', 'platform': 'linux/arm64', 'distribution_approved': False,
+                        'go_version': '1.27.5', 'platform': 'linux/arm64', 'distribution_approved': False,
                         'source_sha256': dict.fromkeys(SOURCE_INPUTS, 'b' * 64),
                         'binaries': {name: {'bytes': len(header), 'sha256': digest(root / name)} for name in BINARIES}}
             archive_candidate(output, root, manifest)

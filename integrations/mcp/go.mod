@@ -1,6 +1,6 @@
 module ctlplne.dev/cratectl/integrations/mcp
 
-go 1.27.4
+go 1.27.5
 
 require (
 	ctlplne.dev/cratectl v0.0.0
@@ -14,8 +14,8 @@ require (
 	github.com/yosida95/uritemplate/v3 v3.0.2 // indirect
 	golang.org/x/mod v0.42.0 // indirect
 	golang.org/x/oauth2 v0.35.0 // indirect
-	golang.org/x/sync v0.24.0 // indirect
-	golang.org/x/sys v0.49.0 // indirect
+	golang.org/x/sync v0.25.0 // indirect
+	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/time v0.15.0 // indirect
 )
 

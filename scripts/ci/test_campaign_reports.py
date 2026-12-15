@@ -610,7 +610,7 @@ class CampaignReports(unittest.TestCase):
         report = {'schema': 1, 'profile': 'cratectl-compose-evaluation-v1', 'candidate': candidate,
                   'run_id': '12', 'runner_os': 'Linux', 'runner_arch': 'ARM64', 'status': 'passed',
                   'source_dirty': False, 'checks': list(COMPOSE_CHECKS), 'compose_version': 'v5.7.0',
-                  'npm_version': '11.16.0', 'go_version': '1.27.4', 'database_schema': CURRENT_SCHEMA,
+                  'npm_version': '11.16.0', 'go_version': '1.27.5', 'database_schema': CURRENT_SCHEMA,
                   'forced_rls_tenant_tables': CURRENT_TENANT_TABLES, 'runtime_image_id': 'sha256:' + '0' * 64,
                   'binary_sha256': {'cratectl': '1' * 64, 'cratectld': '2' * 64},
                   'source_sha256': {path: hashlib.sha256(source(path)).hexdigest() for path in COMPOSE_FILES},
@@ -730,7 +730,7 @@ class CampaignReports(unittest.TestCase):
             if 'go_export_portability_contract' in record:
                 # Exercise today's validator using the archived report shape.
                 # These in-memory fixtures are not campaign evidence.
-                record['go_export_portability_contract']['go_version'] = '1.27.4'
+                record['go_export_portability_contract']['go_version'] = '1.27.5'
         return report
 
     def validate(self, name, report):
@@ -892,14 +892,14 @@ class CampaignReports(unittest.TestCase):
         source = lambda _: b'owned-public-fixture'
         strict = {'schema': 1, 'candidate': 'a' * 40, 'run_id': '1', 'runner_os': 'Linux', 'runner_arch': 'x86_64',
                   'status': 'passed', 'source_dirty': False, 'required_controls': controls,
-                  'controls': dict.fromkeys(controls, 'passed'), 'go_version': '1.27.4', 'go_binary_sha256': 'b' * 64,
+                  'controls': dict.fromkeys(controls, 'passed'), 'go_version': '1.27.5', 'go_binary_sha256': 'b' * 64,
                   'script_sha256': hashlib.sha256(source('')).hexdigest(), 'fixture_sha256': hashlib.sha256(source('')).hexdigest(),
                   'zip_rejected_first': True, 'untrusted_zip_sum_retained': False,
                   'retry_succeeded': False, 'altered_inert_file_extracted': False}
         spec = SPECS['ci-summary-checksum-client-linux-amd64']
         self.assertEqual(validate_custom(strict, 'a' * 40, 1, spec, source), {'checks': 7, 'records': 1})
         for mutation in [lambda r: r['controls'].pop('zip-mismatch'), lambda r: r.update(status='failed'),
-                         lambda r: r.update(go_version='1.27.3'),
+                         lambda r: r.update(go_version='1.27.4'),
                          lambda r: r.update(retry_succeeded=True), lambda r: r.update(altered_inert_file_extracted=True)]:
             report = copy.deepcopy(strict)
             mutation(report)
