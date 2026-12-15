@@ -1,7 +1,8 @@
 # 0109: Replicate hosted repositories by verified reconciliation
 
-Status: proposed. Staged: the source feed and pull replication of generic and
-Maven repositories come first; push replication and further formats follow
+Status: accepted in stages. Migration 22, the source feed and read-only
+replica repositories are implemented; the pull worker comes next. Pull
+replication of generic and Maven repositories comes first; push replication and further formats follow
 on the same contract.
 
 ## Problem
@@ -23,7 +24,7 @@ carried too.
 
 1. **Feed.** A source repository exposes a replication feed to a credential
    with read access on it:
-   - `GET /api/v1/repositories/NAME/replication/entries?cursor=&limit=`
+   - `GET /api/v1/repositories/NAME/replication/entries?after=&limit=`
      returns a page of entries ordered by path: path, digest, size, media
      type, metadata, `state` (`present` or `withdrawn`) and `origin`, the
      chain of repositories the entry was replicated through. An entry the
@@ -32,8 +33,11 @@ carried too.
    - `GET /api/v1/repositories/NAME/replication/content?path=` returns the
      exact bytes of a present entry under the same checks.
 
-   Pages are bounded by count and metadata bytes and resume from a sealed
-   cursor, like management pages.
+   Pages hold at most 500 entries, each with at most 1 MiB of metadata, and
+   resume after the last path of the previous page. The feed shows withdrawn
+   paths to anyone who can read the repository. That reveals no more than a
+   native read already does, since a denied path answers 403 rather than
+   404.
 2. **Replica.** A replica is a hosted repository with a `replication`
    setting: the approved source feed URL (an upstream configuration with its
    own credential reference and networks), a pull interval, a byte rate

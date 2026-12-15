@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: BUSL-1.1
+package store
+
+import (
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// replicationSchema records each replica's resumable pass, the origin of each
+// replicated path and the conflicts a pass refused to overwrite (ADR 0109).
+// Replicated bytes are referenced only through cratectl.artifacts; the
+// digests in a conflict record are history and keep no bytes alive.
+const replicationSchema = `
+CREATE TABLE cratectl.replication_state (
+ tenant text NOT NULL, repository text NOT NULL,
+ generation bigint NOT NULL DEFAULT 0 CHECK (generation>=0),
+ cursor text NOT NULL DEFAULT '' CHECK (octet_length(cursor)<=2048),
+ pass_started_at timestamptz, last_complete_at timestamptz, last_attempt_at timestamptz,
+ lease_token text NOT NULL DEFAULT '' CHECK (octet_length(lease_token)<=128),
+ lease_until timestamptz NOT NULL DEFAULT 'epoch',
+ last_error text NOT NULL DEFAULT '' CHECK (octet_length(last_error)<=200),
+ entries_copied bigint NOT NULL DEFAULT 0 CHECK (entries_copied>=0),
+ bytes_copied bigint NOT NULL DEFAULT 0 CHECK (bytes_copied>=0),
+ entries_withdrawn bigint NOT NULL DEFAULT 0 CHECK (entries_withdrawn>=0),
+ PRIMARY KEY (tenant, repository),
+ FOREIGN KEY (tenant, repository) REFERENCES cratectl.repositories(tenant, name)
+);
+CREATE TABLE cratectl.replication_entries (
+ tenant text NOT NULL, repository text NOT NULL, path text NOT NULL,
+ origin jsonb NOT NULL CHECK (jsonb_typeof(origin)='array' AND jsonb_array_length(origin) BETWEEN 1 AND 16),
+ generation bigint NOT NULL CHECK (generation>0),
+ PRIMARY KEY (tenant, repository, path),
+ FOREIGN KEY (tenant, repository, path) REFERENCES cratectl.artifacts(tenant, repository, path)
+);
+CREATE INDEX replication_entries_generation ON cratectl.replication_entries(tenant, repository, generation, path COLLATE "C");
+CREATE TABLE cratectl.replication_conflicts (
+ tenant text NOT NULL, repository text NOT NULL, path text NOT NULL,
+ local_digest text NOT NULL CHECK (local_digest ~ '^[a-f0-9]{64}$'),
+ source_digest text NOT NULL CHECK (source_digest ~ '^[a-f0-9]{64}$'),
+ generation bigint NOT NULL CHECK (generation>0),
+ observed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY (tenant, repository, path),
+ FOREIGN KEY (tenant, repository) REFERENCES cratectl.repositories(tenant, name)
+);
+`
+
+var replicationTables = schemaTablesV22[len(schemaTablesV20):]
+
+func replicationGrants() string {
+	var b strings.Builder
+	for _, table := range replicationTables {
+		q := pgx.Identifier{"cratectl", table}.Sanitize()
+		b.WriteString(`ALTER TABLE ` + q + ` ENABLE ROW LEVEL SECURITY; ALTER TABLE ` + q + ` FORCE ROW LEVEL SECURITY; CREATE POLICY tenant_scope ON ` + q + ` USING (tenant=current_setting('cratectl.tenant',true)) WITH CHECK (tenant=current_setting('cratectl.tenant',true)); GRANT SELECT,INSERT,UPDATE ON ` + q + ` TO cratectl_app;`)
+	}
+	// A resolved conflict is removed; no other replication row is deleted.
+	b.WriteString(`GRANT DELETE ON cratectl.replication_conflicts TO cratectl_app;`)
+	return b.String()
+}
+
+var replicationSchemaStateBody = strings.Replace(frozenSchemaStateBody, migrationSafetySQL(), replicationSafetySQL(), 1)
+
+// replicationSafetySQL extends the previous migration's safety check: the
+// replication tables are tenant-scoped with forced row-level security, and
+// the runtime role cannot truncate, delete state or origins, or reference
+// them.
+func replicationSafetySQL() string {
+	checks := []string{}
+	for _, table := range replicationTables {
+		q := "cratectl." + table
+		checks = append(checks, `has_table_privilege('cratectl_app','`+q+`','SELECT,INSERT,UPDATE') AND NOT has_table_privilege('cratectl_app','`+q+`','TRUNCATE,REFERENCES,TRIGGER')`)
+	}
+	return `SELECT (` + credentialSafetySQL() + `) AND (` + migrationSafetySQLFor(schemaTablesV22) + `) AND
+ NOT has_table_privilege('cratectl_app','cratectl.replication_state','DELETE') AND
+ NOT has_table_privilege('cratectl_app','cratectl.replication_entries','DELETE') AND
+ ` + strings.Join(checks, " AND\n ")
+}

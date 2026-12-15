@@ -510,6 +510,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			fail(w, 405, "read_only_repository", "Publish to a hosted source, then consume through the proxy/group endpoint.")
 			return
 		}
+		if repo.Settings.Replication != nil {
+			fail(w, 405, "read_only_replica", "A replica takes content only from its replication source; publish to the source repository.")
+			return
+		}
 		if e := s.DB.AuthorizeWrite(r.Context(), i, repo.Name); e != nil {
 			respondErr(w, e)
 			return
@@ -644,6 +648,10 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request, i store.Iden
 			}
 			writeJSON(w, 200, value)
 
+		case strings.HasPrefix(p, "repositories/") && strings.HasSuffix(p, "/replication/entries"):
+			s.replicationEntries(w, r, i, strings.TrimSuffix(strings.TrimPrefix(p, "repositories/"), "/replication/entries"))
+		case strings.HasPrefix(p, "repositories/") && strings.HasSuffix(p, "/replication/content"):
+			s.replicationContent(w, r, i, strings.TrimSuffix(strings.TrimPrefix(p, "repositories/"), "/replication/content"))
 		case strings.HasPrefix(p, "repositories/") && strings.HasSuffix(p, "/artifacts/reference"):
 			s.managementReference(w, r, i, p)
 		case strings.HasPrefix(p, "repositories/") && strings.HasSuffix(p, "/artifacts"):

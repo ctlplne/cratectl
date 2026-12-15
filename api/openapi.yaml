@@ -1009,6 +1009,35 @@ paths:
         '403': {description: Current repository grant or content policy denied.}
         '404': {description: "Reference absent or no current local group selection. Generated Maven metadata, indexes and checksums have no single group reference."}
         '503': {description: Complete metadata exceeds the read budget or a required service is unavailable.}
+  /api/v1/repositories/{repository}/replication/entries:
+    parameters:
+      - {$ref: '#/components/parameters/Repository'}
+    get:
+      operationId: listReplicationEntries
+      description: "Replication feed of a hosted generic or Maven repository (ADR 0109): every path in path order. Present entries carry digest, size, media type, metadata and origin; denied, unreviewed and deleted entries are withdrawn with a reason and no content identity."
+      parameters:
+        - {in: query, name: after, schema: {type: string, maxLength: 2048}}
+        - {in: query, name: limit, schema: {type: integer, minimum: 1, maximum: 500, default: 200}}
+      responses:
+        '200': {description: "A page with entries, more and the next after value."}
+        '400': {description: "Invalid, repeated or unknown query parameter."}
+        '403': {description: Current repository grant denied.}
+        '404': {description: Repository absent from caller tenant.}
+        '409': {description: The repository is not a hosted generic or Maven repository.}
+        '503': {description: An entry's metadata exceeds the replication budget or a required service is unavailable.}
+  /api/v1/repositories/{repository}/replication/content:
+    parameters:
+      - {$ref: '#/components/parameters/Repository'}
+    get:
+      operationId: readReplicationContent
+      parameters:
+        - {in: query, name: path, required: true, schema: {type: string, maxLength: 2048}}
+      responses:
+        '200': {description: "Exact bytes of a present entry, read through the shared policy path; X-Cratectl-Digest names their SHA-256."}
+        '400': {description: Use exactly one canonical path query parameter.}
+        '403': {description: Current repository grant or content policy denied.}
+        '404': {description: Entry absent or deleted.}
+        '409': {description: The repository is not a hosted generic or Maven repository.}
   /api/v1/repositories/{repository}/policy:
     parameters:
       - {$ref: '#/components/parameters/Repository'}

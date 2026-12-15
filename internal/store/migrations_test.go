@@ -27,6 +27,7 @@ func TestAppliedMigrationDefinitionsStayImmutable(t *testing.T) {
 		"6c60ac3e1228e57b54cdd99397ef4bccfb91cbd942b3437e41a63441b9ad1035",
 		"0645615e7c59635cbfd0b9f8ffe610ad91dd4fefabf61ebc216852af64247561",
 		"fa485922e04986add3d506d2906ea83e4984f53e9749b1c9a2f9d0a453b92d3c",
+		"a822ef6f681bb6245faec756478f3fdcb8f7683cc8be4dd67360a65a4d662930",
 	}
 	steps := currentMigrations()
 	t.Logf("current schema %d checksum %s", steps[len(steps)-1].Version, hashMigration(steps[len(steps)-1]))

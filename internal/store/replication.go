@@ -1,0 +1,151 @@
+// SPDX-License-Identifier: BUSL-1.1
+package store
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+
+	"ctlplne.dev/cratectl/internal/upstream"
+	"github.com/jackc/pgx/v5"
+)
+
+// Replication limits (ADR 0109).
+const (
+	ReplicationPageLimit     = 500
+	ReplicationOriginHops    = 16
+	replicationMinInterval   = 60
+	replicationMaxInterval   = 86400
+	replicationMinRate       = 64 << 10
+	replicationMaxRate       = 16 << 30
+	replicationMetadataLimit = 1 << 20
+)
+
+// ReplicationSettings make a hosted repository a read-only replica of one
+// source repository's replication feed.
+type ReplicationSettings struct {
+	// Source is the source repository's feed root:
+	// https://HOST/api/v1/repositories/NAME/replication/
+	Source          upstream.Config `json:"source"`
+	IntervalSeconds int             `json:"interval_seconds"`
+	BytesPerSecond  int64           `json:"bytes_per_second,omitempty"`
+	// Deletion is mirror (withdraw what the source deletes) or retain (keep
+	// copies of deleted entries). Entries withdrawn by source policy are
+	// withdrawn under either.
+	Deletion string `json:"deletion"`
+}
+
+// ReplicableFormat reports whether a format's repositories can be replicated:
+// those whose native views derive from artifact rows alone.
+func ReplicableFormat(format string) bool { return format == "generic" || format == "maven" }
+
+func (r ReplicationSettings) validate(format string) error {
+	if !ReplicableFormat(format) {
+		return errors.New("replication supports generic and Maven repositories")
+	}
+	if r.IntervalSeconds < replicationMinInterval || r.IntervalSeconds > replicationMaxInterval {
+		return errors.New("replication interval must be 60 to 86400 seconds")
+	}
+	if r.BytesPerSecond != 0 && (r.BytesPerSecond < replicationMinRate || r.BytesPerSecond > replicationMaxRate) {
+		return errors.New("replication rate must be unlimited or 64 KiB/s to 16 GiB/s")
+	}
+	if r.Deletion != "mirror" && r.Deletion != "retain" {
+		return errors.New("replication deletion must be mirror or retain")
+	}
+	if r.Source.AllowSignedQuery || r.Source.Authentication == "cargo-token" {
+		return errors.New("replication sources use bearer or basic credentials without signed queries")
+	}
+	if ref := r.Source.CredentialRef; ref != "" && !Name.MatchString(ref) {
+		return errors.New("invalid credential reference")
+	}
+	if !strings.HasSuffix(r.Source.URL, "/replication/") {
+		return errors.New("replication source must be a repository's /replication/ feed URL")
+	}
+	endpoint, err := upstream.New(r.Source, "")
+	if err != nil {
+		return err
+	}
+	endpoint.Close()
+	return nil
+}
+
+// ReplicationHop names one feed an entry was replicated through.
+type ReplicationHop struct {
+	Feed string `json:"feed"`
+}
+
+// ReplicationEntry is one path of a source repository as a replica sees it.
+// A withdrawn entry carries no content: the source deleted it, or current
+// policy (denial or pending review) forbids consuming it.
+type ReplicationEntry struct {
+	Path      string           `json:"path"`
+	State     string           `json:"state"`
+	Reason    string           `json:"reason,omitempty"`
+	Digest    string           `json:"digest,omitempty"`
+	Size      int64            `json:"size,omitempty"`
+	MediaType string           `json:"media_type,omitempty"`
+	Metadata  json.RawMessage  `json:"metadata,omitempty"`
+	Origin    []ReplicationHop `json:"origin"`
+}
+
+// ReplicationEntries reads one page of a replicable hosted repository's
+// feed, ordered by path after the given path.
+func (s *Store) ReplicationEntries(ctx context.Context, i Identity, repo, after string, limit int) ([]ReplicationEntry, bool, error) {
+	if limit < 1 || limit > ReplicationPageLimit || len(after) > 2048 || strings.ContainsRune(after, 0) {
+		return nil, false, ErrConflict
+	}
+	out := []ReplicationEntry{}
+	more := false
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		r, err := repositoryInTx(ctx, tx, i, repo, "read")
+		if err != nil {
+			return err
+		}
+		if r.Mode != "hosted" || !ReplicableFormat(r.Format) {
+			return ErrConflict
+		}
+		rows, err := tx.Query(ctx, `SELECT left(a.path,2049),left(a.digest,65),a.size,left(a.media_type,257),
+ CASE WHEN octet_length(a.metadata::text)<=$4 THEN a.metadata ELSE NULL END,COALESCE(d.decision,a.decision),
+ COALESCE(nl.deleted,false),COALESCE(e.origin,'[]'::jsonb)
+FROM cratectl.artifacts a `+decisionJoin+nativeLifecycleJoin+`
+LEFT JOIN cratectl.replication_entries e ON (e.tenant,e.repository,e.path)=(a.tenant,a.repository,a.path)
+WHERE a.repository=$1 AND a.path COLLATE "C" > $2 COLLATE "C" ORDER BY a.path COLLATE "C" LIMIT $3`, repo, after, limit+1, replicationMetadataLimit)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var e ReplicationEntry
+			var decision string
+			var deleted bool
+			var origin []byte
+			if err := rows.Scan(&e.Path, &e.Digest, &e.Size, &e.MediaType, &e.Metadata, &decision, &deleted, &origin); err != nil {
+				return err
+			}
+			if len(out) == limit {
+				more = true
+				break
+			}
+			if json.Unmarshal(origin, &e.Origin) != nil || len(e.Origin) > ReplicationOriginHops {
+				return ErrConflict
+			}
+			e.State = "present"
+			switch {
+			case deleted:
+				e.State, e.Reason = "withdrawn", "deleted"
+			case decision == "denied" || r.RequireReview && decision != "allowed":
+				e.State, e.Reason = "withdrawn", "policy"
+			}
+			if e.State == "withdrawn" {
+				e.Digest, e.Size, e.MediaType, e.Metadata = "", 0, "", nil
+			}
+			if e.State == "present" && e.Metadata == nil {
+				return ErrMetadataLimit
+			}
+			out = append(out, e)
+		}
+		return rows.Err()
+	})
+	return out, more, err
+}

@@ -41,6 +41,7 @@ type RepositorySettings struct {
 	OCITokenService     string               `json:"oci_token_service,omitempty"`
 	MavenSnapshotPolicy string               `json:"maven_snapshot_policy,omitempty"`
 	GoChecksumAuthority *GoChecksumAuthority `json:"go_checksum_authority,omitempty"`
+	Replication         *ReplicationSettings `json:"replication,omitempty"`
 }
 type Repository struct {
 	SourceRevision int64              `json:"source_revision"`
@@ -138,6 +139,9 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 	if distribution := r.Settings.DebianDistribution; distribution != nil && (r.Format != "apt" || r.Mode != "hosted" || !distribution.Valid()) {
 		return errors.New("Debian distribution requires a hosted APT repository and a suite, component and distinct binary architectures")
 	}
+	if r.Settings.Replication != nil && r.Mode != "hosted" {
+		return errors.New("replication requires a hosted repository")
+	}
 	if r.Access == "" {
 		r.Access = "tenant"
 	}
@@ -193,6 +197,11 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 	case "hosted":
 		if r.Settings.Upstream != nil || len(r.Settings.Members) != 0 || len(r.Settings.DownloadSources) != 0 {
 			return errors.New("hosted sources are not permitted")
+		}
+		if r.Settings.Replication != nil {
+			if e := r.Settings.Replication.validate(r.Format); e != nil {
+				return e
+			}
 		}
 	case "proxy":
 		if r.Settings.Upstream == nil || len(r.Settings.Members) != 0 {

@@ -296,6 +296,8 @@ func TestCASReferenceFenceCoversEveryDigestColumn(t *testing.T) {
 	defer owner.Close(ctx)
 	notBytes := map[string]string{
 		"cas_reclamations.digest":                     "the fence record itself",
+		"replication_conflicts.local_digest":          "conflict history; the held copy is referenced by its artifact row",
+		"replication_conflicts.source_digest":         "conflict history naming the source's bytes, which were never stored",
 		"content_decisions.digest":                    "a policy decision outlives its bytes",
 		"event_projections.digest":                    "journal history",
 		"integrity_observations.digest":               "inspection history",
