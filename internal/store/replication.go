@@ -47,7 +47,7 @@ func ReplicableFormat(format string) bool {
 	return format == "generic" || format == "maven" || format == "npm" || format == "pypi" || format == "oci" || format == GitLFSFormat || format == LuaRocksFormat || format == HelmFormat ||
 		format == RubyGemsFormat || format == AnsibleFormat || format == PubFormat ||
 		format == TerraformFormat || format == ConanFormat || format == SwiftFormat ||
-		format == HuggingFaceFormat || format == "cargo" || format == "conda" || format == "composer"
+		format == HuggingFaceFormat || format == "cargo" || format == "conda" || format == "composer" || format == "go"
 }
 
 // ValidReplicationEntry checks a present feed entry against the replica's
@@ -62,7 +62,7 @@ func ValidReplicationEntry(r Repository, e ReplicationEntry) bool {
 
 func (r ReplicationSettings) validate(format string) error {
 	if !ReplicableFormat(format) {
-		return errors.New("replication supports generic, Maven, Git LFS, LuaRocks, Helm, RubyGems, Ansible, Pub, Terraform, Conan, Swift, Hugging Face, Cargo, Conda, npm, PyPI and OCI repositories")
+		return errors.New("replication supports generic, Maven, Git LFS, LuaRocks, Helm, RubyGems, Ansible, Pub, Terraform, Conan, Swift, Hugging Face, Cargo, Conda, Composer, Go, npm, PyPI and OCI repositories")
 	}
 	if r.IntervalSeconds < replicationMinInterval || r.IntervalSeconds > replicationMaxInterval {
 		return errors.New("replication interval must be 60 to 86400 seconds")

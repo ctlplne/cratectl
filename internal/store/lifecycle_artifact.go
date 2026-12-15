@@ -104,6 +104,11 @@ func materializedLifecycleReference(r Repository, a Artifact) bool {
 	case "composer":
 		_, err := decodeComposerPackage(a)
 		return err == nil
+	case "go":
+		// Each representation is one lifecycle reference; reads check the
+		// whole bundle, so deleting any one withdraws the version.
+		_, err := ValidateGoModuleArtifact(a)
+		return err == nil
 	case "conda":
 		_, err := ValidateCondaArtifact(a)
 		return err == nil

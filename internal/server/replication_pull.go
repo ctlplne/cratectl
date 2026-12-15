@@ -2,6 +2,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"encoding/hex"
 	"encoding/json"
@@ -17,8 +18,10 @@ import (
 	"ctlplne.dev/cratectl/internal/blob"
 	"ctlplne.dev/cratectl/internal/composer"
 	crypt "ctlplne.dev/cratectl/internal/crypto"
+	"ctlplne.dev/cratectl/internal/gomodule"
 	"ctlplne.dev/cratectl/internal/store"
 	"ctlplne.dev/cratectl/internal/upstream"
+	"ctlplne.dev/cratectl/internal/ziparchive"
 )
 
 // Bounds of one replication run (ADR 0109). A run that reaches them returns
@@ -393,6 +396,9 @@ func (s *Server) replicationDerive(ctx context.Context, i store.Identity, repo s
 	if repo.Format == "composer" {
 		return s.replicationDeriveComposer(ctx, i, e, object)
 	}
+	if repo.Format == "go" {
+		return s.replicationDeriveGo(ctx, i, e, object)
+	}
 	image, manifest := store.OCIManifestImage(e.Path)
 	if repo.Format != "oci" || !manifest {
 		return ""
@@ -447,6 +453,57 @@ func (s *Server) replicationDeriveComposer(ctx context.Context, i store.Identity
 		return "upstream_metadata_invalid"
 	}
 	e.MediaType = store.ComposerMedia
+	return ""
+}
+
+// replicationDeriveGo repeats a hosted upload's checks on a verified
+// representation: the ZIP must be a valid module archive whose root go.mod is
+// the bundle's go.mod, and the info must be the canonical document for its
+// timestamp. The bundle's three digests then bind the representations.
+func (s *Server) replicationDeriveGo(ctx context.Context, i store.Identity, e *store.ReplicationEntry, object blob.Object) string {
+	metadata, err := store.ValidateGoModuleArtifact(store.Artifact{Path: e.Path, Digest: object.Digest, Size: object.Size, MediaType: e.MediaType, Metadata: e.Metadata})
+	if err != nil {
+		return "upstream_metadata_invalid"
+	}
+	request, err := gomodule.ParseRequest(e.Path)
+	if err != nil {
+		return "upstream_metadata_invalid"
+	}
+	if request.Operation == "mod" {
+		return ""
+	}
+	limit := s.GoModuleUploadBytes
+	if request.Operation == "info" {
+		limit = 4096
+	}
+	if object.Size > limit {
+		return "upstream_archive_budget"
+	}
+	file, err := s.Blobs.OpenVerified(ctx, i.Tenant, object.Digest, object.Size)
+	if err != nil {
+		return "upstream_integrity_failure"
+	}
+	defer file.Close()
+	if request.Operation == "zip" {
+		inspected, err := gomodule.InspectArchive(ctx, file, object.Size, request.Coordinate, ziparchive.Limits{CompressedBytes: s.GoModuleUploadBytes,
+			ExpandedBytes: s.GoModuleExpandedBytes, DirectoryBytes: s.GoModuleDirectoryBytes, Files: s.GoModuleFileLimit})
+		if err != nil || crypt.Digest(inspected.GoMod) != metadata.Digests["mod"] {
+			return "upstream_archive_invalid"
+		}
+		return ""
+	}
+	data, err := io.ReadAll(io.LimitReader(file, limit+1))
+	if err != nil {
+		return "upstream_integrity_failure"
+	}
+	var info gomodule.Info
+	if json.Unmarshal(data, &info) != nil {
+		return "upstream_metadata_invalid"
+	}
+	canonical, err := gomodule.VersionInfo(request.Coordinate, info.Time.Format(time.RFC3339Nano))
+	if err != nil || !bytes.Equal(canonical, data) {
+		return "upstream_metadata_invalid"
+	}
 	return ""
 }
 
