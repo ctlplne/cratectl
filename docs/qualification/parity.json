@@ -11730,11 +11730,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Management search over hosted repository artifacts with current policy, grants and scoped cursors (internal/store/management_pages.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET /api/v1/repositories/{repo}/artifacts?q=",
+        "cli": "dart pub publish to publish; curl to search",
+        "ui": "Packages search"
       },
       "core": true,
       "dependencies": [
@@ -11763,11 +11763,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement pub search and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "cb978c0cf245ce8d007c0efe8b721c56dcc14839",
+      "evidence": [
+        "evidence/2026-12-15/search-pub-ansible-cb978c0-stock-curl-local.json"
+      ],
+      "limits": "Management API search of hosted Pub repositories at cb978c0 on macOS ARM64 with stock curl: name and case-insensitive matches, scoped paging, denial hidden from readers and tenant isolation. The stock client has no registry search command. Linux replay remains.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "FMT.PUB.AUTHORIZATION",
@@ -12807,11 +12809,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Management search over hosted repository artifacts with current policy, grants and scoped cursors (internal/store/management_pages.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET /api/v1/repositories/{repo}/artifacts?q=",
+        "cli": "ansible-galaxy collection publish to publish; curl to search",
+        "ui": "Packages search"
       },
       "core": true,
       "dependencies": [
@@ -12839,11 +12841,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement ansible search and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "cb978c0cf245ce8d007c0efe8b721c56dcc14839",
+      "evidence": [
+        "evidence/2026-12-15/search-pub-ansible-cb978c0-stock-curl-local.json"
+      ],
+      "limits": "Management API search of hosted Ansible repositories at cb978c0 on macOS ARM64 with stock curl: name and case-insensitive matches, scoped paging, denial hidden from readers and tenant isolation. The stock client has no registry search command. Linux replay remains.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "FMT.ANSIBLE.AUTHORIZATION",

@@ -3586,15 +3586,19 @@
     {
       "id": "J.PUB.SEARCH",
       "capability": "FMT.PUB.SEARCH",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "cb978c0cf245ce8d007c0efe8b721c56dcc14839",
+      "evidence": [
+        "evidence/2026-12-15/search-pub-ansible-cb978c0-stock-curl-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Management API search of hosted Pub repositories at cb978c0 on macOS ARM64 with stock curl: name and case-insensitive matches, scoped paging, denial hidden from readers and tenant isolation. The stock client has no registry search command. Linux replay remains.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.PUB.AUTHORIZATION",
@@ -3841,15 +3845,19 @@
     {
       "id": "J.ANSIBLE.SEARCH",
       "capability": "FMT.ANSIBLE.SEARCH",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "cb978c0cf245ce8d007c0efe8b721c56dcc14839",
+      "evidence": [
+        "evidence/2026-12-15/search-pub-ansible-cb978c0-stock-curl-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Management API search of hosted Ansible repositories at cb978c0 on macOS ARM64 with stock curl: name and case-insensitive matches, scoped paging, denial hidden from readers and tenant isolation. The stock client has no registry search command. Linux replay remains.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.ANSIBLE.AUTHORIZATION",

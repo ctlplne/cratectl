@@ -1,0 +1,37 @@
+{
+ "candidate": "cb978c0cf245ce8d007c0efe8b721c56dcc14839",
+ "observed_on": "2026-12-15",
+ "host": "Darwin arm64",
+ "result": "Packages published with stock Dart 3.14.2 and collections published with stock ansible-galaxy were found by name and case-insensitively through the management search API with stock curl 8.7.1; collections paged with a scoped cursor, a denied collection was not found by a reader, and another tenant with an equal repository name found nothing.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "server": "in-process cratectl server on a project-owned loopback listener",
+  "clients": {
+   "dart": "Dart SDK 3.14.2",
+   "ansible-galaxy": "ansible-core 2.22.1",
+   "curl": "curl 8.7.1"
+  },
+  "test": "TestPubAndAnsibleSearchFindsStockPublicationsWithCurl"
+ },
+ "observed": [
+  "Packages published with stock Dart 3.14.2 and collections published with stock ansible-galaxy were found by name and case-insensitively through the management search API with stock curl 8.7.1; collections paged with a scoped cursor, a denied collection was not found by a reader, and another tenant with an equal repository name found nothing."
+ ],
+ "passes": [
+  {
+   "gate": "Pub and Ansible search",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-wxu8td_r/integration.log",
+   "raw_sha256": "eec7ba8015860139a30f4236b404acf3c87883761e2660531a53b5e34d3370ac"
+  },
+  {
+   "gate": "make lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Stock dart and ansible-galaxy have no registry search command; search is qualified through cratectl's management API.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
