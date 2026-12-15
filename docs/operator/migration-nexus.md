@@ -1,0 +1,39 @@
+# Migrating from Nexus Repository
+
+`cratectl migrate-nexus` moves hosted raw and Maven repositories from Nexus
+Repository into existing cratectl hosted repositories through Nexus's public
+REST API. Create the target repositories first, then map each source to its
+target with `--map SOURCE=TARGET`. Every command takes:
+
+```sh
+cratectl migrate-nexus COMMAND --source https://nexus.example.test --source-user migrator \
+  --source-password-file /private/nexus.password --config /private/admin-client.json \
+  --state /private/migration-state --map raw-docs=docs --map maven-releases=libs
+```
+
+`--state` is an owner-private directory (mode 0700) holding the plan,
+checkpoint and reports.
+
+1. `plan` inventories the source version, every repository, the mapped
+   repositories' assets with SHA-256 and size, roles and users, and the
+   targets' current contents. It writes `plan.json` with per-asset actions
+   (copy, skip when identical bytes are present, conflict when different
+   bytes are present), capacity, unsupported items and the cutover and
+   recovery procedure. It changes nothing.
+2. `sync` copies every planned asset, verifying size and SHA-256 against the
+   inventory and publishing with the expected digest so cratectl verifies it
+   again. Each completed asset is recorded in `checkpoint.json`; an
+   interrupted sync resumes where it stopped. Running `sync` again copies
+   only new assets. Conflicts are never overwritten.
+3. `verify` compares the complete source inventory with the targets and
+   reports missing or different assets.
+4. `cutover --authorize-source-change` requires a complete verification, then
+   sets the mapped source repositories' write policy to DENY, recording the
+   previous policies. Run a final `sync` and `verify`, then move clients.
+5. `rollback --authorize-source-change` restores the recorded write policies.
+   The cratectl copies remain.
+
+The source is changed only by `cutover` and `rollback`. Roles and users are
+inventoried, not migrated: translate them into cratectl grants explicitly and
+never more broadly. Proxy and group repositories are recreated in cratectl,
+not copied, and formats other than raw and Maven are reported as unsupported.

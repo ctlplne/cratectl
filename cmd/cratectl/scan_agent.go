@@ -95,37 +95,11 @@ func runScanAgent(args []string, out io.Writer) error {
 		return errors.New("cannot read the scanner version")
 	}
 	scannerName := "osv-scanner " + strings.TrimPrefix(strings.SplitN(strings.TrimSpace(string(version)), "\n", 2)[0], "osv-scanner version: ")
-	var c configfile.Client
-	if err := configfile.Read(*configuration, &c); err != nil {
-		return err
-	}
-	u, err := url.Parse(c.URL)
-	if err != nil || c.Version != 1 || c.TokenFile == "" || u.Host == "" || u.User != nil || u.Scheme != "https" && u.Scheme != "http" {
-		return errors.New("client config requires version 1, token_file and an HTTPS authority without credentials")
-	}
-	if u.Scheme == "http" {
-		if ip := net.ParseIP(u.Hostname()); ip == nil || !ip.IsLoopback() {
-			return errors.New("HTTP is restricted to a literal loopback address")
-		}
-	}
-	token, err := configfile.ReadBytes(c.TokenFile, 257, true)
+	agent, closeAgent, err := openAgentClient(*configuration)
 	if err != nil {
 		return err
 	}
-	transport := http.DefaultTransport.(*http.Transport).Clone()
-	transport.Proxy = nil
-	if c.CAFile != "" {
-		pem, err := configfile.ReadBytes(c.CAFile, 1<<20, false)
-		if err != nil {
-			return err
-		}
-		if transport.TLSClientConfig, err = crypt.TLSWithCA(pem); err != nil {
-			return err
-		}
-	}
-	defer transport.CloseIdleConnections()
-	agent := agentClient{client: &http.Client{Transport: transport, Timeout: 10 * time.Minute, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
-		base: strings.TrimRight(c.URL, "/"), token: strings.TrimSpace(string(token))}
+	defer closeAgent()
 	ctx, cancel := context.WithTimeout(context.Background(), *timeout)
 	defer cancel()
 	raw, status, err := agent.do(ctx, "GET", "/api/v1/repositories/"+*repository+"/scans/queue", nil, 16<<20)
@@ -380,4 +354,39 @@ func scanSecrets(ctx context.Context, gitleaks, dir, artifactPath string, conten
 		}
 	}
 	return findings, "complete", ""
+}
+
+// openAgentClient builds a client for the cratectl API from a client config:
+// HTTPS with an optional private CA, or HTTP to a literal loopback address.
+func openAgentClient(configuration string) (agentClient, func(), error) {
+	var c configfile.Client
+	if err := configfile.Read(configuration, &c); err != nil {
+		return agentClient{}, nil, err
+	}
+	u, err := url.Parse(c.URL)
+	if err != nil || c.Version != 1 || c.TokenFile == "" || u.Host == "" || u.User != nil || u.Scheme != "https" && u.Scheme != "http" {
+		return agentClient{}, nil, errors.New("client config requires version 1, token_file and an HTTPS authority without credentials")
+	}
+	if u.Scheme == "http" {
+		if ip := net.ParseIP(u.Hostname()); ip == nil || !ip.IsLoopback() {
+			return agentClient{}, nil, errors.New("HTTP is restricted to a literal loopback address")
+		}
+	}
+	token, err := configfile.ReadBytes(c.TokenFile, 257, true)
+	if err != nil {
+		return agentClient{}, nil, err
+	}
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.Proxy = nil
+	if c.CAFile != "" {
+		pem, err := configfile.ReadBytes(c.CAFile, 1<<20, false)
+		if err != nil {
+			return agentClient{}, nil, err
+		}
+		if transport.TLSClientConfig, err = crypt.TLSWithCA(pem); err != nil {
+			return agentClient{}, nil, err
+		}
+	}
+	return agentClient{client: &http.Client{Transport: transport, Timeout: 10 * time.Minute, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
+		base: strings.TrimRight(c.URL, "/"), token: strings.TrimSpace(string(token))}, transport.CloseIdleConnections, nil
 }
