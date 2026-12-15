@@ -66,12 +66,6 @@ if test "$client_set" = all; then
   printf '%s  %s\n' "$mamba_sha" .cache/cratectl-conda-tools/micromamba | sha256sum --check --status
   chmod 700 .cache/cratectl-conda-tools/micromamba
 fi
-if test "$client_set" = all; then
-  # Stock OpenVox (the community continuation of Puppet) for the Puppet
-  # journeys (ADR 0115), in the gem directory the tests look for.
-  GEM_HOME=.cache/cratectl-openvox-gems GEM_PATH=.cache/cratectl-openvox-gems \
-    gem install --no-document --quiet openvox:9.5.0 ostruct
-fi
 if test "$client_set" = all && ! command -v bazelisk >/dev/null; then
   # The Bazel registry journey (ADR 0112) uses stock Bazel through bazelisk,
   # which verifies the Bazel release it downloads.
@@ -99,6 +93,10 @@ if test "$client_set" = all; then
   # ship them, and the stock-client journeys fail rather than skip without
   # each of them.
   sudo apt-get install --yes --quiet postgresql-client-16 ruby ruby-bundler git-lfs luarocks lua-cjson zip unzip php-cli php-zip composer r-base-core
+  # Stock OpenVox (the community continuation of Puppet) for the Puppet
+  # journeys (ADR 0115), in the gem directory the tests look for.
+  GEM_HOME=.cache/cratectl-openvox-gems GEM_PATH=.cache/cratectl-openvox-gems \
+    gem install --no-document --quiet openvox:9.5.0 ostruct
   # The stock Dart SDK, pinned to the reviewed release archive's SHA-256.
   case "$architecture" in
     amd64) dart_arch=x64; dart_sha=0cd47a07ebb8dc45d97ad8451448c08db545441005b4592773441e58640acd61 ;;
