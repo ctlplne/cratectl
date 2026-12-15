@@ -17,6 +17,7 @@ import (
 
 	"ctlplne.dev/cratectl/internal/blob"
 	"ctlplne.dev/cratectl/internal/composer"
+	"ctlplne.dev/cratectl/internal/cran"
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/gomodule"
 	"ctlplne.dev/cratectl/internal/nuget"
@@ -403,6 +404,9 @@ func (s *Server) replicationDerive(ctx context.Context, i store.Identity, repo s
 	if repo.Format == "nuget" {
 		return s.replicationDeriveNuGet(ctx, i, e, object)
 	}
+	if repo.Format == "cran" {
+		return s.replicationDeriveCRAN(ctx, i, e, object)
+	}
 	image, manifest := store.OCIManifestImage(e.Path)
 	if repo.Format != "oci" || !manifest {
 		return ""
@@ -457,6 +461,48 @@ func (s *Server) replicationDeriveComposer(ctx context.Context, i store.Identity
 		return "upstream_metadata_invalid"
 	}
 	e.MediaType = store.ComposerMedia
+	return ""
+}
+
+// replicationDeriveCRAN inspects a verified source or binary archive as a
+// hosted upload would and recomputes its DESCRIPTION metadata and MD5.
+func (s *Server) replicationDeriveCRAN(ctx context.Context, i store.Identity, e *store.ReplicationEntry, object blob.Object) string {
+	if object.Size > cran.MaxArchiveBytes {
+		return "upstream_archive_budget"
+	}
+	media := store.CRANMedia
+	coordinate, source := cran.ParsePath(e.Path)
+	var channel cran.BinaryChannel
+	if !source {
+		var ok bool
+		if channel, coordinate, ok = cran.ParseBinaryPath(e.Path); !ok {
+			return "upstream_metadata_invalid"
+		}
+		media = channel.MediaType()
+	}
+	file, err := s.Blobs.OpenVerified(ctx, i.Tenant, object.Digest, object.Size)
+	if err != nil {
+		return "upstream_integrity_failure"
+	}
+	defer file.Close()
+	checksum := crypt.CompatibilityHash("md5")
+	if _, err := io.Copy(checksum, io.NewSectionReader(file, 0, object.Size)); err != nil {
+		return "upstream_integrity_failure"
+	}
+	var metadata cran.Package
+	var built string
+	if source {
+		metadata, err = cran.Inspect(ctx, file, object.Size, coordinate)
+	} else {
+		metadata, built, err = cran.InspectBinary(ctx, file, object.Size, channel, coordinate)
+	}
+	if err != nil {
+		return "upstream_archive_invalid"
+	}
+	if e.Metadata, err = json.Marshal(store.CRANPackage{Description: metadata, MD5: hex.EncodeToString(checksum.Sum(nil)), Validated: true, Built: built}); err != nil {
+		return "upstream_metadata_invalid"
+	}
+	e.MediaType = media
 	return ""
 }
 

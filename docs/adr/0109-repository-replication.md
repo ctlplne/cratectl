@@ -1,16 +1,16 @@
 # 0109: Replicate hosted repositories by verified reconciliation
 
-Status: accepted in stages. Migration 22, the source feed, read-only
-replicas, administrator-run and scheduled pull passes and push replication
-are implemented with local macOS ARM64 stock-client evidence for generic,
-Maven, Git LFS, LuaRocks, Helm, RubyGems, Ansible, Pub, Terraform module,
-Conan, Swift, Hugging Face, Cargo, Conda, Composer, Go module, NuGet
-(listing), npm (dist-tags), PyPI (yanks) and OCI (tags) repositories. Replicas derive
-Composer and OCI metadata again from verified bytes and repeat Go module
+Status: accepted in stages. Migration 22, the source feed, read-only replicas,
+administrator-run and scheduled pull passes and push replication are
+implemented with local macOS ARM64 stock-client evidence for generic, Maven,
+Git LFS, LuaRocks, Helm, RubyGems, Ansible, Pub, Terraform module, Conan,
+Swift, Hugging Face, Cargo, Conda, Composer, CRAN, Go module, NuGet (listing),
+npm (dist-tags), PyPI (yanks) and OCI (tags) repositories. Replicas derive
+Composer, CRAN and OCI metadata again from verified bytes and repeat Go module
 archive and info checks. Go representations are lifecycle references, so a
-withdrawn representation withdraws its whole bundle. NuGet replicas rebuild each
-package's manifest binding and catalog and take only listing state from the
-source.
+withdrawn representation withdraws its whole bundle. NuGet replicas rebuild
+each package's manifest binding and catalog and take only listing state from
+the source.
 
 ## Problem
 

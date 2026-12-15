@@ -3,10 +3,10 @@
 A replica is a read-only hosted repository that copies another repository's
 content through its replication feed (ADR 0109). Generic, Maven, Git LFS,
 LuaRocks, Helm, RubyGems, Ansible, Pub, Terraform module, Conan, Swift,
-Hugging Face, Cargo, Conda, Composer, Go module, NuGet, npm, PyPI and OCI
-repositories can be replicated. A replica checks each entry against its
-format's publication rules before fetching its bytes. It derives Composer and
-OCI metadata again from the verified bytes, and repeats the Go module ZIP and
+Hugging Face, Cargo, Conda, Composer, CRAN, Go module, NuGet, npm, PyPI and
+OCI repositories can be replicated. A replica checks each entry against its
+format's publication rules before fetching its bytes. It derives Composer, CRAN
+and OCI metadata again from the verified bytes, and repeats the Go module ZIP and
 info checks, as an upload would, rather than trusting the source's copy. A Go
 version's ZIP, go.mod and info are three entries of one bundle: withdrawing any
 of them withdraws the version. A NuGet replica inspects each package and rebuilds its
@@ -16,7 +16,7 @@ installation or another tenant of the same one.
 
 ## Source feed
 
-Every hosted generic, Maven, Git LFS, LuaRocks, Helm, RubyGems, Ansible, Pub, Terraform, Conan, Swift, Hugging Face, Cargo, Conda, Composer, Go module, NuGet, npm, PyPI or OCI repository serves a feed to credentials that
+Every hosted generic, Maven, Git LFS, LuaRocks, Helm, RubyGems, Ansible, Pub, Terraform, Conan, Swift, Hugging Face, Cargo, Conda, Composer, CRAN, Go module, NuGet, npm, PyPI or OCI repository serves a feed to credentials that
 can read it:
 
 ```sh
