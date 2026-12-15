@@ -85,6 +85,11 @@ var ErrUnauthenticated = errors.New("credential expired or revoked")
 type Identity struct {
 	Tenant, Actor, Role string
 	CredentialHash      string
+	// Path is the artifact path a path-addressed request (generic and Maven
+	// /r/) names. Only such requests can use path-selector grants; every
+	// other protocol, listing and search leaves it empty and so denies an
+	// actor whose access to a restricted repository is only path-selected.
+	Path string
 }
 
 func (i Identity) CanWrite() bool { return i.Role == "writer" || i.Role == "admin" }
@@ -132,7 +137,7 @@ var schemaTablesV19 = append(append([]string(nil), schemaTablesV18...), "cargo_o
 
 // schemaTablesV22 adds repository replication state (ADR 0109) and repository
 // labels and artifact properties.
-var schemaTablesV22 = append(append([]string(nil), schemaTablesV20...), "replication_state", "replication_entries", "replication_conflicts", "repository_labels", "artifact_properties", "repository_owners")
+var schemaTablesV22 = append(append([]string(nil), schemaTablesV20...), "replication_state", "replication_entries", "replication_conflicts", "repository_labels", "artifact_properties", "repository_owners", "repository_path_grants")
 
 // legacySchemaSQL is migration 1. Freeze it and the five embedded SQL files;
 // subsequent schema changes belong in new checksummed steps.

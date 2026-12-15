@@ -56,3 +56,21 @@ changes and every other content change answer `409 repository_archived`, and
 open uploads are cancelled. Holds can still be placed. `resume` does not
 unarchive; send `unarchive` with the current revision. Proxies and groups
 cannot be archived.
+
+## Path selectors
+
+Path selectors give an actor access to part of a restricted generic or Maven
+repository without a repository grant:
+
+```sh
+curl --header @/private/admin.header --request PUT \
+  --data '{"actor": "acme-ci", "selectors": [{"selector": "com/acme/app/", "write": true}, {"selector": "com/acme/", "write": false}]}' \
+  https://cratectl.example.test/api/v1/repositories/vault/selectors
+```
+
+A selector ending in `/` matches every path below that directory; any other
+selector matches one exact path. Selected access only applies to
+path-addressed `/r/` requests. Listings, artifact pages, search and other
+protocols keep the repository hidden from a selected actor, so a selected
+actor fetches exact coordinates. Writing also needs a writer credential.
+Repository owners may manage selectors, and an empty list revokes them.

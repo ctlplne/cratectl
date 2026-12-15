@@ -56,6 +56,7 @@ SERVER_EXEC_TESTS={pathlib.Path('internal/server/go_module_export_collect_integr
                    pathlib.Path('internal/server/labels_integration_test.go'),
                    pathlib.Path('internal/server/owners_integration_test.go'),
                    pathlib.Path('internal/server/archive_integration_test.go'),
+                   pathlib.Path('internal/server/selectors_integration_test.go'),
                    pathlib.Path('internal/server/pub_process_integration_test.go'),
                    pathlib.Path('internal/server/pub_proxy_integration_test.go'),
                    pathlib.Path('internal/server/ansible_proxy_integration_test.go'),
@@ -76,7 +77,7 @@ SERVER_EXEC_TESTS={pathlib.Path('internal/server/go_module_export_collect_integr
                    pathlib.Path('internal/server/ansible_process_integration_test.go'),
                    pathlib.Path('internal/server/huggingface_process_integration_test.go'),
                    pathlib.Path('internal/server/credential_process_integration_test.go')}
-TENANT_TABLES=['tenants','repositories','artifacts','events','mutations','jobs','uploads','tags','repository_grants','retrievals','content_decisions','npm_tags','npm_sources','native_sources','python_yanks','queue_policies','event_projections','integrity_observations','upload_parts','sweep_items','inventory_entries','inventory_observations','bootstrap_receipts','artifact_lifecycle','repository_lifecycle','repository_configurations','integrity_schedules','integrity_schedule_revisions','integrity_schedule_runs','retention_policies','retention_revisions','retention_runs','retention_items','retention_observations','retention_schedules','retention_schedule_revisions','retention_schedule_runs','artifact_hold_cases','hold_matters','hold_matter_members','hold_matter_operations','hold_matter_targets','hold_matter_outcomes','go_checksum_checkpoint_revisions','go_checksum_checkpoints','go_module_checksum_receipts','replication_state','replication_entries','replication_conflicts','repository_labels','artifact_properties','repository_owners']
+TENANT_TABLES=['tenants','repositories','artifacts','events','mutations','jobs','uploads','tags','repository_grants','retrievals','content_decisions','npm_tags','npm_sources','native_sources','python_yanks','queue_policies','event_projections','integrity_observations','upload_parts','sweep_items','inventory_entries','inventory_observations','bootstrap_receipts','artifact_lifecycle','repository_lifecycle','repository_configurations','integrity_schedules','integrity_schedule_revisions','integrity_schedule_runs','retention_policies','retention_revisions','retention_runs','retention_items','retention_observations','retention_schedules','retention_schedule_revisions','retention_schedule_runs','artifact_hold_cases','hold_matters','hold_matter_members','hold_matter_operations','hold_matter_targets','hold_matter_outcomes','go_checksum_checkpoint_revisions','go_checksum_checkpoints','go_module_checksum_receipts','replication_state','replication_entries','replication_conflicts','repository_labels','artifact_properties','repository_owners','repository_path_grants']
 
 def architecture_errors(workspace=pathlib.Path('.')):
  errors=[]

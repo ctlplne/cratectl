@@ -18,7 +18,7 @@ func (s *Server) labelManagement(w http.ResponseWriter, r *http.Request, i store
 		return false
 	}
 	repo, action, ok := strings.Cut(rest, "/")
-	if !ok || action != "labels" && action != "properties" && action != "owners" || !store.Name.MatchString(repo) {
+	if !ok || action != "labels" && action != "properties" && action != "owners" && action != "selectors" || !store.Name.MatchString(repo) {
 		return false
 	}
 	w.Header().Set("Cache-Control", "no-store")
@@ -99,6 +99,32 @@ func (s *Server) labelManagement(w http.ResponseWriter, r *http.Request, i store
 			return true
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"repository": repo, "owners": body.Owners})
+	case action == "selectors" && r.Method == http.MethodGet:
+		actor := r.URL.Query().Get("actor")
+		if !store.Name.MatchString(actor) {
+			fail(w, 400, "invalid_actor", "Name one actor.")
+			return true
+		}
+		selectors, err := s.DB.PathGrants(r.Context(), i, repo, actor)
+		if err != nil {
+			respondErr(w, err)
+			return true
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"repository": repo, "actor": actor, "selectors": selectors})
+	case action == "selectors" && r.Method == http.MethodPut:
+		var body struct {
+			Actor     string               `json:"actor"`
+			Selectors []store.PathSelector `json:"selectors"`
+		}
+		if !decode(&body) || body.Selectors == nil || !store.Name.MatchString(body.Actor) {
+			fail(w, 400, "invalid_selectors", "Send {\"actor\": ..., \"selectors\": [{\"selector\": \"dir/\", \"write\": false}]} with at most 32 relative selectors.")
+			return true
+		}
+		if err := s.DB.SetPathGrants(r.Context(), i, repo, body.Actor, body.Selectors); err != nil {
+			respondErr(w, err)
+			return true
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"repository": repo, "actor": body.Actor, "selectors": body.Selectors})
 	default:
 		fail(w, 405, "method_not_allowed", "Read with GET; replace with PUT.")
 	}

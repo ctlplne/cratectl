@@ -1139,6 +1139,27 @@ paths:
       responses:
         '200': {description: The new owners.}
         '403': {description: An administrator credential is required.}
+  /api/v1/repositories/{repository}/selectors:
+    parameters:
+      - {$ref: '#/components/parameters/Repository'}
+    get:
+      operationId: readPathSelectors
+      description: "One actor's path selectors on a restricted repository. Administrators and the repository's owners."
+      parameters:
+        - {name: actor, in: query, required: true, schema: {type: string}}
+      responses:
+        '200': {description: "repository, actor and selectors."}
+    put:
+      operationId: setPathSelectors
+      description: "Replaces one actor's path selectors (at most 32). A selector ending in / matches every path below it; any other selector matches one exact path. Selected access works only for path-addressed (/r/) requests and never through listings, search or indexes. An empty list revokes it."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [actor, selectors], properties: {actor: {type: string}, selectors: {type: array, items: {type: object, required: [selector], properties: {selector: {type: string}, write: {type: boolean}}}}}}
+      responses:
+        '200': {description: The new selectors.}
+        '403': {description: An administrator or repository owner credential is required.}
   /api/v1/repositories/{repository}/properties:
     parameters:
       - {$ref: '#/components/parameters/Repository'}

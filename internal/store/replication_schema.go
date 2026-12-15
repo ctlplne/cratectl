@@ -78,6 +78,14 @@ CREATE TABLE cratectl.repository_owners (
 );
 ALTER TABLE cratectl.repository_lifecycle DROP CONSTRAINT repository_lifecycle_state_check;
 ALTER TABLE cratectl.repository_lifecycle ADD CONSTRAINT repository_lifecycle_state_check CHECK(state IN ('active','suspended','removed','archived'));
+CREATE TABLE cratectl.repository_path_grants (
+ tenant text NOT NULL, repository text NOT NULL,
+ actor text NOT NULL CHECK (actor ~ '^[a-z][a-z0-9-]{0,62}$'),
+ selector text NOT NULL CHECK (octet_length(selector) BETWEEN 1 AND 1024),
+ can_write boolean NOT NULL,
+ PRIMARY KEY (tenant, repository, actor, selector),
+ FOREIGN KEY (tenant, repository) REFERENCES cratectl.repositories(tenant, name)
+);
 `
 
 var replicationTables = schemaTablesV22[len(schemaTablesV20):]
@@ -90,7 +98,7 @@ func replicationGrants() string {
 	}
 	// A resolved conflict is removed, and label and property sets are
 	// replaced whole; no other replication row is deleted.
-	b.WriteString(`GRANT DELETE ON cratectl.replication_conflicts,cratectl.repository_labels,cratectl.artifact_properties,cratectl.repository_owners TO cratectl_app;`)
+	b.WriteString(`GRANT DELETE ON cratectl.replication_conflicts,cratectl.repository_labels,cratectl.artifact_properties,cratectl.repository_owners,cratectl.repository_path_grants TO cratectl_app;`)
 	return b.String()
 }
 

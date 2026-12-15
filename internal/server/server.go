@@ -485,6 +485,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(w, 404, "not_found", "Use the repository client configuration.")
 		return
 	}
+	// Path-addressed requests carry their path so that path-selector grants
+	// can admit them; every other route leaves it empty.
+	if parts[0] == "r" && len(parts) == 3 && ValidPath(parts[2]) {
+		i.Path = parts[2]
+	}
 	repo, e := s.DB.Repository(r.Context(), i, parts[1])
 	if e != nil {
 		respondErr(w, e)

@@ -101,7 +101,7 @@ func repositoryRecordInTx(ctx context.Context, tx pgx.Tx, i Identity, name, acti
 	var read, write bool
 	e = tx.QueryRow(ctx, `SELECT can_read,can_write FROM cratectl.repository_grants WHERE repository=$1 AND actor=$2`, name, i.Actor).Scan(&read, &write)
 	if errors.Is(e, pgx.ErrNoRows) {
-		return r, ErrDenied
+		return r, pathGrantInTx(ctx, tx, i, name, action)
 	}
 	if e != nil {
 		return r, e
