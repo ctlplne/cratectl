@@ -19,6 +19,7 @@ import (
 	"ctlplne.dev/cratectl/internal/composer"
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/gomodule"
+	"ctlplne.dev/cratectl/internal/nuget"
 	"ctlplne.dev/cratectl/internal/store"
 	"ctlplne.dev/cratectl/internal/upstream"
 	"ctlplne.dev/cratectl/internal/ziparchive"
@@ -399,6 +400,9 @@ func (s *Server) replicationDerive(ctx context.Context, i store.Identity, repo s
 	if repo.Format == "go" {
 		return s.replicationDeriveGo(ctx, i, e, object)
 	}
+	if repo.Format == "nuget" {
+		return s.replicationDeriveNuGet(ctx, i, e, object)
+	}
 	image, manifest := store.OCIManifestImage(e.Path)
 	if repo.Format != "oci" || !manifest {
 		return ""
@@ -453,6 +457,49 @@ func (s *Server) replicationDeriveComposer(ctx context.Context, i store.Identity
 		return "upstream_metadata_invalid"
 	}
 	e.MediaType = store.ComposerMedia
+	return ""
+}
+
+// replicationDeriveNuGet inspects a verified package as a hosted push would
+// and rebuilds its manifest binding and catalog. Only the listing state, which
+// the source may change after publication, is taken from the source.
+func (s *Server) replicationDeriveNuGet(ctx context.Context, i store.Identity, e *store.ReplicationEntry, object blob.Object) string {
+	var claimed store.NuGetPackage
+	if len(e.Metadata) > store.MaxNuGetMetadataBytes || json.Unmarshal(e.Metadata, &claimed) != nil {
+		return "upstream_metadata_invalid"
+	}
+	if object.Size > s.NuGetUploadBytes {
+		return "upstream_archive_budget"
+	}
+	file, err := s.Blobs.OpenVerified(ctx, i.Tenant, object.Digest, object.Size)
+	if err != nil {
+		return "upstream_integrity_failure"
+	}
+	inspected, err := nuget.InspectArchive(ctx, file, object.Size, nuget.ArchiveLimits{CompressedBytes: s.NuGetUploadBytes, ExpandedBytes: s.NuGetExpandedBytes,
+		DirectoryBytes: 16 << 20, Files: s.NuGetFileLimit})
+	file.Close()
+	if err != nil {
+		return "upstream_archive_invalid"
+	}
+	id, err := nuget.IDKey(inspected.Identity.ID)
+	if err != nil {
+		return "upstream_archive_invalid"
+	}
+	catalog, err := nuget.BuildCatalog(ctx, inspected.Nuspec)
+	if err != nil {
+		return "upstream_metadata_invalid"
+	}
+	m := store.NuGetPackage{ID: inspected.Identity.ID, IDKey: id, IDProfile: nuget.IDKeyProfile, RawVersion: inspected.Identity.RawVersion, VersionKey: inspected.Identity.VersionKey,
+		NuspecPath: inspected.NuspecPath, Nuspec: inspected.Nuspec, NuspecSHA256: crypt.Digest(inspected.Nuspec), Validated: true, Listed: claimed.Listed}
+	if store.NuGetPath(id, m.VersionKey) != e.Path {
+		return "upstream_metadata_invalid"
+	}
+	catalog.SourceSHA = m.NuspecSHA256
+	m.Catalog = &catalog
+	if e.Metadata, err = json.Marshal(m); err != nil || len(e.Metadata) > store.MaxNuGetMetadataBytes-8192 {
+		return "upstream_metadata_budget"
+	}
+	e.MediaType = "application/octet-stream"
 	return ""
 }
 

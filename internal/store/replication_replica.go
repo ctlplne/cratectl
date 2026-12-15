@@ -237,6 +237,17 @@ ON CONFLICT(tenant,repository,path) DO UPDATE SET local_digest=excluded.local_di
 			outcome = "restored"
 		case local.Exists:
 			outcome = "unchanged"
+			if pass.Repository.Format == "nuget" {
+				changed, held, err := syncReplicationNuGetListing(ctx, tx, repo, e)
+				if err != nil {
+					return nil, 0, err
+				}
+				if held {
+					outcome = "held"
+				} else if changed {
+					outcome = "updated"
+				}
+			}
 			if pass.Repository.Format == "pypi" {
 				changed, err := syncReplicationYank(ctx, tx, i, repo, e)
 				if err != nil {
@@ -276,7 +287,7 @@ ON CONFLICT(tenant,repository,path) DO UPDATE SET origin=excluded.origin,generat
 		if _, err := tx.Exec(ctx, `DELETE FROM cratectl.replication_conflicts WHERE repository=$1 AND path=$2`, repo, e.Path); err != nil {
 			return nil, 0, err
 		}
-		if outcome == "unchanged" || outcome == "retained" {
+		if outcome == "unchanged" || outcome == "retained" || outcome == "held" {
 			// Bookkeeping only: commit it, but record no journal event.
 			return nil, 0, errReplicationBookkeeping
 		}
@@ -346,6 +357,32 @@ func syncReplicationYank(ctx context.Context, tx pgx.Tx, i Identity, repo string
 	_, err = tx.Exec(ctx, `INSERT INTO cratectl.python_yanks(tenant,repository,filename,yanked,reason) VALUES($1,$2,$3,$4,$5)
 ON CONFLICT(tenant,repository,filename) DO UPDATE SET yanked=excluded.yanked,reason=excluded.reason,revision=cratectl.python_yanks.revision+1,updated_at=now()`, i.Tenant, repo, e.Path, want, why)
 	return err == nil, err
+}
+
+// syncReplicationNuGetListing carries the source's NuGet listing state, the
+// one part of a replicated package's metadata the source may change. A held
+// package keeps its state, as a local listing change would be refused.
+func syncReplicationNuGetListing(ctx context.Context, tx pgx.Tx, repo string, e ReplicationEntry) (changed, held bool, err error) {
+	var claimed NuGetPackage
+	if len(e.Metadata) > MaxNuGetMetadataBytes || json.Unmarshal(e.Metadata, &claimed) != nil {
+		return false, false, ErrConflict
+	}
+	var listed bool
+	if err := tx.QueryRow(ctx, `SELECT COALESCE((metadata->'listed')::boolean,true) FROM cratectl.artifacts WHERE repository=$1 AND path=$2`, repo, e.Path).Scan(&listed); err != nil {
+		return false, false, err
+	}
+	if listed == claimed.IsListed() {
+		return false, false, nil
+	}
+	state, err := artifactStateInTx(ctx, tx, repo, e.Path)
+	if err != nil {
+		return false, false, err
+	}
+	if state.Held {
+		return false, true, nil
+	}
+	_, err = tx.Exec(ctx, `UPDATE cratectl.artifacts SET metadata=jsonb_set(metadata,'{listed}',to_jsonb($3::boolean),true) WHERE repository=$1 AND path=$2`, repo, e.Path, claimed.IsListed())
+	return err == nil, false, err
 }
 
 var errReplicationUnchanged = errors.New("replication entry needs no change")

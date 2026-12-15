@@ -35,7 +35,7 @@ func TestReplicationFeedListsPolicyAndLifecycleAndRefusesReplicaWrites(t *testin
 	mavenRepositories(t, s, admin,
 		store.Repository{Name: source, Format: "generic", Mode: "hosted", Access: "tenant"},
 		store.Repository{Name: review, Format: "generic", Mode: "hosted", Access: "tenant", RequireReview: true},
-		store.Repository{Name: "feed-nuget", Format: "nuget", Mode: "hosted", Access: "tenant"})
+		store.Repository{Name: "feed-cran", Format: "cran", Mode: "hosted", Access: "tenant"})
 	files := map[string]string{"a/one.txt": "one", "b/two.txt": "two", "c/three.txt": "three", "d/four.txt": "four"}
 	for p, body := range files {
 		mavenPut(t, s, owner, source, p, body)
@@ -99,7 +99,7 @@ func TestReplicationFeedListsPolicyAndLifecycleAndRefusesReplicaWrites(t *testin
 			t.Fatal("invalid page accepted", query, code)
 		}
 	}
-	if code, _ := read(reader, "feed-nuget", ""); code != 409 {
+	if code, _ := read(reader, "feed-cran", ""); code != 409 {
 		t.Fatal("unreplicable format", code)
 	}
 
@@ -126,7 +126,7 @@ func TestReplicationFeedListsPolicyAndLifecycleAndRefusesReplicaWrites(t *testin
 	valid := store.ReplicationSettings{Source: feed, IntervalSeconds: 300, Deletion: "mirror"}
 	for name, repo := range map[string]store.Repository{
 		"proxy":    {Name: "replica-proxy", Format: "generic", Mode: "proxy", Settings: store.RepositorySettings{Upstream: &feed, Replication: &valid}},
-		"nuget":    {Name: "replica-nuget", Format: "nuget", Mode: "hosted", Settings: store.RepositorySettings{Replication: &valid}},
+		"apt":      {Name: "replica-apt", Format: "apt", Mode: "hosted", Settings: store.RepositorySettings{Replication: &valid}},
 		"cran":     {Name: "replica-cran", Format: "cran", Mode: "hosted", Settings: store.RepositorySettings{Replication: &valid}},
 		"interval": {Name: "replica-fast", Format: "generic", Settings: store.RepositorySettings{Replication: &store.ReplicationSettings{Source: feed, IntervalSeconds: 5, Deletion: "mirror"}}},
 		"deletion": {Name: "replica-del", Format: "generic", Settings: store.RepositorySettings{Replication: &store.ReplicationSettings{Source: feed, IntervalSeconds: 300, Deletion: "purge"}}},

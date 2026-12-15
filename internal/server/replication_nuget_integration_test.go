@@ -1,0 +1,226 @@
+//go:build integration
+
+// SPDX-License-Identifier: BUSL-1.1
+package server
+
+import (
+	"archive/zip"
+	"bytes"
+	"context"
+	"encoding/json"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+
+	"ctlplne.dev/cratectl/internal/store"
+)
+
+// nugetPackage builds an inert nupkg with a root nuspec and one content file.
+func nugetPackage(t *testing.T, id, version, dependency, payload string) []byte {
+	t.Helper()
+	dependencies := ""
+	if dependency != "" {
+		dependencies = `<dependencies><group targetFramework="net10.0"><dependency id="` + dependency + `" version="[1.0.0]" /></group></dependencies>`
+	}
+	nuspec := `<?xml version="1.0" encoding="utf-8"?><package xmlns="http://schemas.microsoft.com/packaging/2013/05/nuspec.xsd"><metadata><id>` + id +
+		`</id><version>` + version + `</version><authors>cratectl owned fixture</authors><description>Inert replication fixture</description>` + dependencies + `</metadata></package>`
+	var buffer bytes.Buffer
+	archive := zip.NewWriter(&buffer)
+	for _, file := range [][2]string{{id + ".nuspec", nuspec}, {"lib/net10.0/_._", ""}, {"content/owned.txt", payload}} {
+		w, err := archive.Create(file[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write([]byte(file[1])); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := archive.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buffer.Bytes()
+}
+
+// Stock dotnet pushes a package and its dependency to a source tenant; a
+// replica in another tenant pulls them, inspecting each package and
+// rebuilding its catalog, and stock dotnet restores the graph from the
+// replica with exact bytes. An unlisting at the source reaches the replica on
+// the next pass, the replica refuses pushes and unlisting, a package whose
+// nuspec names another identity is refused, and a source denial of the
+// dependency makes a fresh restore fail.
+func TestReplicationPullsNuGetPackagesWithStockDotnet(t *testing.T) {
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The project's pinned SDK locally; the runner's stock SDK on CI.
+	dotnet := filepath.Join(root, ".cache/cratectl-dotnet-sdk-10.0.403/install/dotnet")
+	if _, err := os.Stat(dotnet); err != nil {
+		if dotnet, err = exec.LookPath("dotnet"); err != nil {
+			t.Fatal("stock dotnet is required; integration never silently skips", err)
+		}
+	}
+	p, done := newReplicationPair(t, "nuget-replica")
+	defer done()
+	const repo = "dotnetpkgs"
+	const app, dependency = "Cratectl.Replica.Application", "Cratectl.Replica.Dependency"
+	p.repositories(repo, "nuget")
+	private := t.TempDir()
+	env := []string{"PATH=" + filepath.Dir(dotnet) + ":/usr/bin:/bin", "HOME=" + private, "TMPDIR=" + private, "DOTNET_CLI_HOME=" + filepath.Join(private, "home"),
+		"DOTNET_CLI_TELEMETRY_OPTOUT=1", "DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1", "DOTNET_NOLOGO=1", "NUGET_PACKAGES=" + filepath.Join(private, "packages"),
+		"NUGET_HTTP_CACHE_PATH=" + filepath.Join(private, "http-cache"), "NUGET_AUDIT_MODE=direct", "NO_PROXY=*", "no_proxy=*"}
+	run := func(dir string, extra []string, args ...string) (string, error) {
+		var out bytes.Buffer
+		cmd := exec.Command(dotnet, args...)
+		cmd.Dir, cmd.Stdout, cmd.Stderr, cmd.Env = dir, &out, &out, append(append([]string{}, env...), extra...)
+		err := cmd.Run()
+		return out.String(), err
+	}
+	source := p.base + "/nuget/" + repo + "/index.json"
+	// Each credential gets its own NuGet.Config, in its own directory for
+	// commands that only read the working directory's configuration: one URL
+	// serves both tenants.
+	configs := map[string]string{}
+	configFor := func(token string) string {
+		if path, ok := configs[token]; ok {
+			return path
+		}
+		dir := filepath.Join(private, "config-"+strconv.Itoa(len(configs)))
+		path := filepath.Join(dir, "NuGet.Config")
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(`<?xml version="1.0" encoding="utf-8"?><configuration><packageSources><clear /><add key="cratectl" value="`+source+
+			`" allowInsecureConnections="true" /></packageSources><packageSourceCredentials><cratectl><add key="Username" value="token" /><add key="ClearTextPassword" value="`+
+			token+`" /></cratectl></packageSourceCredentials></configuration>`), 0600); err != nil {
+			t.Fatal(err)
+		}
+		configs[token] = path
+		return path
+	}
+	packages := map[string][]byte{
+		dependency: nugetPackage(t, dependency, "1.0.0", "", "Owned replicated dependency.\n"),
+		app:        nugetPackage(t, app, "1.0.0", dependency, "Owned replicated application.\n"),
+	}
+	push := func(token, id string) (string, error) {
+		file := filepath.Join(private, id+".1.0.0.nupkg")
+		if err := os.WriteFile(file, packages[id], 0600); err != nil {
+			t.Fatal(err)
+		}
+		return run(private, []string{"NUGET_API_KEY=" + token}, "nuget", "push", file, "--source", "cratectl", "--configfile", configFor(token), "--no-symbols")
+	}
+	for _, id := range []string{dependency, app} {
+		if out, err := push(p.sourceOwner, id); err != nil {
+			t.Fatal("dotnet nuget push to the source", id, err, out)
+		}
+	}
+	if got := p.replicate(repo); got["copied"] != 2 {
+		t.Fatal("first pass", got)
+	}
+
+	// Stock dotnet restores the graph from the replica.
+	config := configFor(p.replicaReader)
+	restores := 0
+	restore := func() (string, error) {
+		restores++
+		dir := filepath.Join(private, "consumer-"+strconv.Itoa(restores))
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+		project := filepath.Join(dir, "Owned.csproj")
+		if err := os.WriteFile(project, []byte(`<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><NuGetAudit>false</NuGetAudit>`+
+			`<EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup><ItemGroup><PackageReference Include="`+app+`" Version="[1.0.0]" /></ItemGroup></Project>`), 0600); err != nil {
+			t.Fatal(err)
+		}
+		packageRoot := filepath.Join(dir, "packages")
+		out, err := run(dir, []string{"NUGET_HTTP_CACHE_PATH=" + filepath.Join(dir, "http-cache")}, "restore", project, "--configfile", config,
+			"--packages", packageRoot, "--no-http-cache", "--force", "--verbosity", "minimal")
+		if err != nil {
+			return out, err
+		}
+		for id, data := range packages {
+			key := strings.ToLower(id)
+			got, readErr := os.ReadFile(filepath.Join(packageRoot, key, "1.0.0", key+".1.0.0.nupkg"))
+			if readErr != nil || !bytes.Equal(got, data) {
+				t.Fatal("restored package bytes", id, readErr)
+			}
+		}
+		return out, nil
+	}
+	if out, err := restore(); err != nil {
+		t.Fatal("dotnet restore from the replica", err, out)
+	}
+
+	// An unlisting at the source reaches the replica on its next pass.
+	listed := func() bool {
+		t.Helper()
+		w := mavenHTTP(t, p.s, p.replicaReader, "GET", "/api/v1/repositories/"+repo+"/artifacts/reference?path="+url.QueryEscape(store.NuGetPath(strings.ToLower(app), "1.0.0")), "")
+		var item struct {
+			Metadata struct {
+				Listed *bool `json:"listed"`
+			} `json:"metadata"`
+		}
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &item) != nil {
+			t.Fatal("replica reference", w.Code, w.Body.String())
+		}
+		return item.Metadata.Listed == nil || *item.Metadata.Listed
+	}
+	unlist := func(token string) (string, error) {
+		// The pinned SDK's delete has no environment key or --configfile; it
+		// reads the working directory's NuGet.Config, and HTTP parsing drops
+		// the key's leading whitespace.
+		return run(filepath.Dir(configFor(token)), nil, "nuget", "delete", app, "1.0.0", "--source", "cratectl", "--api-key= "+token, "--non-interactive")
+	}
+	if out, err := unlist(p.sourceOwner); err != nil {
+		t.Fatal("dotnet nuget delete at the source", err, out)
+	}
+	if !listed() {
+		t.Fatal("replica unlisted before a pass")
+	}
+	if got := p.replicate(repo); got["updated"] != 1 {
+		t.Fatal("listing pass", got)
+	}
+	if listed() {
+		t.Fatal("replica still lists a package the source unlisted")
+	}
+	if out, err := restore(); err != nil {
+		t.Fatal("exact restore of an unlisted package", err, out)
+	}
+
+	// The replica refuses pushes and listing changes.
+	if out, err := push(p.replicaAdmin, dependency); err == nil {
+		t.Fatal("push to a replica accepted", out)
+	}
+	if out, err := unlist(p.replicaAdmin); err == nil {
+		t.Fatal("unlisting on a replica accepted", out)
+	}
+
+	// The replica inspects packages itself.
+	ctx := context.Background()
+	other := nugetPackage(t, "Cratectl.Replica.Other", "1.0.0", "", "Mismatched.\n")
+	object, err := p.s.Blobs.Put(ctx, p.replica.Tenant, bytes.NewReader(other), "", int64(len(other)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := store.ReplicationEntry{Path: store.NuGetPath(strings.ToLower(dependency), "1.0.0"), Digest: object.Digest, Size: object.Size, MediaType: "application/octet-stream", Metadata: []byte(`{}`)}
+	if failure := p.s.replicationDerive(ctx, p.replica, store.Repository{Name: repo, Format: "nuget"}, &entry, object); failure != "upstream_metadata_invalid" {
+		t.Fatal("a package naming another identity was accepted", failure)
+	}
+
+	// A source denial of the dependency withdraws it from the replica.
+	for path, digest := range p.artifacts(repo) {
+		if strings.Contains(path, strings.ToLower(dependency)) {
+			p.deny(repo, path, digest)
+		}
+	}
+	if got := p.replicate(repo); got["withdrawn"] != 1 {
+		t.Fatal("denial pass", got)
+	}
+	if out, err := restore(); err == nil {
+		t.Fatal("restored a dependency withdrawn at the source", out)
+	}
+}
