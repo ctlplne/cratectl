@@ -7127,9 +7127,11 @@
     {
       "id": "J.RELEASE.EVIDENCE-EXPORT",
       "capability": "RELEASE.EVIDENCE-EXPORT",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "53a1c3048824e1222cb5f02afed5967bb5d1e8d1",
+      "evidence": [
+        "evidence/2026-12-16/release-evidence-export-53a1c30-curl-openssl-cli-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
@@ -7137,7 +7139,9 @@
         "failure/recovery"
       ],
       "scope_boundary": "Export artifact/release evidence and verify external signatures; obtain requested signatures through customer-selected external tools/providers, without owning signing keys.",
-      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04"
+      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04",
+      "limits": "Stock curl recorded a build and a two-artifact release, which another writer approved and the builder promoted; curl exported the evidence bundle and downloaded the promoted bytes, the journal was exported through a checkpoint signed with stock OpenSSL Ed25519, and cratectl release-verify verified the manifest digest, the original journal events, one approval, the prod promotion, one included build and both artifact files. Verification failed for an unrelated public key, a missing signature, a changed manifest digest, a changed approval reason, changed events and changed artifact bytes; another tenant could not export the evidence. At 53a1c30. Attestations and scan evidence in bundles, indexed event selection, schema 22 acceptance and Linux replay remain.",
+      "next_action": "Include attestations and scan evidence, accept schema 22 and replay on Linux."
     },
     {
       "id": "J.DIST.SIGNED-BUNDLES",

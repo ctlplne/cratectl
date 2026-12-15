@@ -1,0 +1,39 @@
+{
+ "candidate": "53a1c3048824e1222cb5f02afed5967bb5d1e8d1",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "Stock curl recorded a build and a two-artifact release, which another writer approved and the builder promoted; curl exported the evidence bundle and downloaded the promoted bytes, the journal was exported through a checkpoint signed with stock OpenSSL Ed25519, and cratectl release-verify verified the manifest digest, the original journal events, one approval, the prod promotion, one included build and both artifact files. Verification failed for an unrelated public key, a missing signature, a changed manifest digest, a changed approval reason, changed events and changed artifact bytes; another tenant could not export the evidence.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22 (unaccepted)",
+  "clients": {
+   "curl": "curl 8.7.1",
+   "openssl": "OpenSSL 4.1.1 1 Dec 2026 (Library: OpenSSL 4.1.1 1 Dec 2026)",
+   "cratectl": "candidate CLI release-verify"
+  },
+  "test": "TestReleaseEvidenceVerifiesOfflineWithCurlAndOpenSSL"
+ },
+ "observed": [
+  "Stock curl recorded a build and a two-artifact release, which another writer approved and the builder promoted; curl exported the evidence bundle and downloaded the promoted bytes, the journal was exported through a checkpoint signed with stock OpenSSL Ed25519, and cratectl release-verify verified the manifest digest, the original journal events, one approval, the prod promotion, one included build and both artifact files. Verification failed for an unrelated public key, a missing signature, a changed manifest digest, a changed approval reason, changed events and changed artifact bytes; another tenant could not export the evidence.",
+  "24 release-, build-, journal-, CAS- and schema-sensitive server tests passed."
+ ],
+ "passes": [
+  {
+   "gate": "Evidence-sensitive server tests including the evidence journey",
+   "result": "pass: 24 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-w2gu32au/integration.log",
+   "raw_sha256": "fc5510974fd1d3aeade4a11a230f1c2f488049ad2dbac18d1dd03a89c4407e9b"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Bundle event selection scans the tenant journal by release name and version within a bounded result.",
+  "Attestations and scan results are not yet part of the bundle.",
+  "Schema 22 is not yet whole-campaign accepted.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
