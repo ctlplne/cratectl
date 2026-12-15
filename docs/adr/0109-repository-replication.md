@@ -73,6 +73,16 @@ carried too.
    side state (OCI tags, npm dist-tags, Go checksum records and others) are
    refused as replicas until their side state is carried and proven with a
    stock client.
+8. **Schedules.** An administrator enables or disables a replica's schedule
+   (`PUT .../replication/schedule`). Enabling records that administrator and
+   the hash of their credential, as integrity schedules do. The serving
+   process, which holds the object store, upstream credentials and public
+   URL, polls for due replicas through one bounded definer function and runs
+   each pass as the recorded administrator. Each attempt moves the next due
+   time one interval ahead. A revoked or expired authorizing credential stops
+   scheduled passes and is shown as the last error until an administrator
+   enables the schedule again. Run leases keep several serving processes
+   from running one replica at once.
 
 ## Consequences
 
