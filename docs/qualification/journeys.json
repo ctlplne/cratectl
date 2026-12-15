@@ -6284,15 +6284,19 @@
     {
       "id": "J.REPO.CLIENT-CONFIG",
       "capability": "REPO.CLIENT-CONFIG",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "5d06eee9aedce63b79137f17ab22753a166706af",
+      "evidence": [
+        "evidence/2026-12-15/console-3b688dc754.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "The real operator console at 5d06eee passed 186 Chromium assertions on macOS ARM64 with PostgreSQL 16 from clean binaries, including that client setup templates use placeholders and never the tab's credential and that the panel states what the repository's access grants and recommends the least-privileged credential. Templates exist for every hosted format; their native correctness is proven by each format's own stock-client journeys rather than by executing the copied text. Loopback HTTP profile only; browser CA deployment and Linux replay remain.",
+      "next_action": "Execute each copied template with its stock client and replay on Linux."
     },
     {
       "id": "J.AUTH.OIDC",
