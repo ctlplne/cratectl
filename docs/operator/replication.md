@@ -2,14 +2,14 @@
 
 A replica is a read-only hosted repository that copies another repository's
 content through its replication feed (ADR 0109). Generic, Maven, Git LFS,
-LuaRocks, Helm, RubyGems, Ansible, Pub and Terraform module repositories can
-be replicated. A replica checks each entry against its
+LuaRocks, Helm, RubyGems, Ansible, Pub, Terraform module and Conan
+repositories can be replicated. A replica checks each entry against its
 format's publication rules before fetching its bytes. The source may be in another cratectl
 installation or another tenant of the same one.
 
 ## Source feed
 
-Every hosted generic, Maven, Git LFS, LuaRocks, Helm, RubyGems, Ansible, Pub or Terraform repository serves a feed to credentials that
+Every hosted generic, Maven, Git LFS, LuaRocks, Helm, RubyGems, Ansible, Pub, Terraform or Conan repository serves a feed to credentials that
 can read it:
 
 ```sh

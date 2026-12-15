@@ -42,7 +42,7 @@ type ReplicationSettings struct {
 func ReplicableFormat(format string) bool {
 	return format == "generic" || format == "maven" || format == GitLFSFormat || format == LuaRocksFormat || format == HelmFormat ||
 		format == RubyGemsFormat || format == AnsibleFormat || format == PubFormat ||
-		format == TerraformFormat
+		format == TerraformFormat || format == ConanFormat
 }
 
 // ValidReplicationEntry checks a present feed entry against the replica's
@@ -57,7 +57,7 @@ func ValidReplicationEntry(r Repository, e ReplicationEntry) bool {
 
 func (r ReplicationSettings) validate(format string) error {
 	if !ReplicableFormat(format) {
-		return errors.New("replication supports generic, Maven, Git LFS, LuaRocks, Helm, RubyGems, Ansible, Pub and Terraform repositories")
+		return errors.New("replication supports generic, Maven, Git LFS, LuaRocks, Helm, RubyGems, Ansible, Pub, Terraform and Conan repositories")
 	}
 	if r.IntervalSeconds < replicationMinInterval || r.IntervalSeconds > replicationMaxInterval {
 		return errors.New("replication interval must be 60 to 86400 seconds")
