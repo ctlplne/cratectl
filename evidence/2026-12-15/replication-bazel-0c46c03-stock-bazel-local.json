@@ -1,0 +1,36 @@
+{
+ "candidate": "0c46c03dc380a100538d1b80466a87548620ecae",
+ "observed_on": "2026-12-15",
+ "host": "Darwin arm64",
+ "result": "A module archive published to a source tenant's hosted Bazel registry was replicated, the replica re-inspecting it and deriving its MODULE.bazel, and stock Bazel 9.3.3 built against the read-only replica in another tenant with the module's exact file. The replica refused publication (405), and a source denial withdrew the version so a fresh build failed.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22",
+  "server": "in-process cratectl server serving both tenants",
+  "clients": {
+   "bazel": "9.3.3 via bazelisk 1.31.0"
+  },
+  "test": "TestReplicationPullsBazelModulesWithStockBazel"
+ },
+ "observed": [
+  "A module archive published to a source tenant's hosted Bazel registry was replicated, the replica re-inspecting it and deriving its MODULE.bazel, and stock Bazel 9.3.3 built against the read-only replica in another tenant with the module's exact file. The replica refused publication (405), and a source denial withdrew the version so a fresh build failed.",
+  "All 29 replication integration tests passed together."
+ ],
+ "passes": [
+  {
+   "gate": "All replication integration tests",
+   "result": "pass: 29 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-w9j2ykq6/integration.log",
+   "raw_sha256": "29f1abc5aca6b3413fe1e674b886dd7dd571cfcb517eaf170e0471610522ceda"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "One installation; two-installation and Linux replay are pending.",
+  "Bazel's own module dependencies came from the public Bazel Central Registry."
+ ]
+}

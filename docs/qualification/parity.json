@@ -15959,10 +15959,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Pull and push replication of ADR 0109; replicas re-inspect module archives (internal/server/replication_pull.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "replication feed on the source; run, push, schedule and status",
+        "cli": "bazel build against the replica registry",
         "ui": null
       },
       "core": true,
@@ -15991,11 +15991,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement bazel replication and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "0c46c03dc380a100538d1b80466a87548620ecae",
+      "evidence": [
+        "evidence/2026-12-15/replication-bazel-0c46c03-stock-bazel-local.json"
+      ],
+      "limits": "A module archive published to a source tenant's hosted Bazel registry was replicated, the replica re-inspecting it and deriving its MODULE.bazel, and stock Bazel 9.3.3 built against the read-only replica in another tenant with the module's exact file. The replica refused publication (405), and a source denial withdrew the version so a fresh build failed. At 0c46c03 on macOS ARM64 with PostgreSQL 16. Two-installation and Linux replay remain.",
+      "next_action": "Replay across two installations and on Linux."
     },
     {
       "id": "FMT.BAZEL.SEARCH",
