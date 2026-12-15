@@ -6480,9 +6480,11 @@
     {
       "id": "J.AUTH.LDAP",
       "capability": "AUTH.LDAP",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "ac72b83103092c30b244397d6cc2a2f8648c6257",
+      "evidence": [
+        "evidence/2026-12-16/auth-ldap-ac72b83-slapd-pip-twine-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
@@ -6490,7 +6492,9 @@
         "failure/recovery"
       ],
       "scope_boundary": "Authenticate/map repository users and groups through external LDAP where required; no directory or general credential-management service.",
-      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04"
+      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04",
+      "limits": "A tenant administrator configured an ldapi:// directory backed by stock OpenLDAP slapd with test users and groups (an invalid configuration was refused). Stock twine published a wheel as alice@TENANT, a member of the writers group, while bob@TENANT (readers) was refused the upload (403); stock pip installed and imported the package as bob. An unmapped user, a wrong password, an unknown user, the same user named for another tenant, a user after ten failed attempts (throttled even with the right password) and all users after the directory was disabled were refused. The journal recorded identity.directory.login for alice without her password. At ac72b83. TLS directory runs, nested groups, schema 22 acceptance and Linux replay remain.",
+      "next_action": "Run against an LDAPS directory, expand nested groups, accept schema 22 and replay on Linux."
     },
     {
       "id": "J.AUTH.SCIM",

@@ -1,0 +1,40 @@
+{
+ "candidate": "ac72b83103092c30b244397d6cc2a2f8648c6257",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "A tenant administrator configured an ldapi:// directory backed by stock OpenLDAP slapd with test users and groups (an invalid configuration was refused). Stock twine published a wheel as alice@TENANT, a member of the writers group, while bob@TENANT (readers) was refused the upload (403); stock pip installed and imported the package as bob. An unmapped user, a wrong password, an unknown user, the same user named for another tenant, a user after ten failed attempts (throttled even with the right password) and all users after the directory was disabled were refused. The journal recorded identity.directory.login for alice without her password.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22 (unaccepted)",
+  "clients": {
+   "slapd": "@(#) $OpenLDAP: slapd 2.7.2 (Oct 22 2026 15:20:56) $",
+   "twine": "project client venv",
+   "pip": "project client venv"
+  },
+  "test": "TestLDAPDirectorySignInWithStockClients"
+ },
+ "observed": [
+  "A tenant administrator configured an ldapi:// directory backed by stock OpenLDAP slapd with test users and groups (an invalid configuration was refused). Stock twine published a wheel as alice@TENANT, a member of the writers group, while bob@TENANT (readers) was refused the upload (403); stock pip installed and imported the package as bob. An unmapped user, a wrong password, an unknown user, the same user named for another tenant, a user after ten failed attempts (throttled even with the right password) and all users after the directory was disabled were refused. The journal recorded identity.directory.login for alice without her password.",
+  "Directory unit tests, the full store suite and 65 directory-, credential-, workload-, schema- and restore-sensitive server tests passed."
+ ],
+ "passes": [
+  {
+   "gate": "Identity-sensitive server tests including the LDAP journey",
+   "result": "pass: 65 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-tus6jiwq/integration.log",
+   "raw_sha256": "ab33e27a19fc3c7e2bbfc1fb5f212967206b27568dc501bdb77b85fcba81f273"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Tested over a local ldapi socket; ldaps and StartTLS paths are implemented but not exercised against a TLS directory.",
+  "Directory users cannot use the credential administration functions, which need a cratectl admin credential.",
+  "Group membership by groupOfNames member DN; nested groups are not expanded.",
+  "Schema 22 is not yet whole-campaign accepted.",
+  "macOS ARM64 local evidence; Linux replay pending (CI installs slapd)."
+ ]
+}
