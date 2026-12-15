@@ -67,11 +67,24 @@ func TestReplicationPullsPyPIDistributionsAndYanksWithStockPip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Stock clients come from PATH (CI) or the project client venv (local).
 	venv := filepath.Join(root, ".cache/cratectl-clients-venv/bin")
-	twine, pip, python := filepath.Join(venv, "twine"), filepath.Join(venv, "pip"), filepath.Join(venv, "python3")
-	for _, tool := range []string{twine, pip, python} {
-		if _, err := os.Stat(tool); err != nil {
-			t.Fatal("stock twine and pip in the project client venv are required; integration never silently skips", err)
+	tool := func(name string) string {
+		if found, err := exec.LookPath(name); err == nil {
+			return found
+		}
+		local := filepath.Join(venv, name)
+		if _, err := os.Stat(local); err != nil {
+			t.Fatal("stock "+name+" is required; integration never silently skips", err)
+		}
+		return local
+	}
+	twine := tool("twine")
+	venv = filepath.Dir(twine)
+	pip, python := filepath.Join(venv, "pip"), filepath.Join(venv, "python3")
+	for _, path := range []string{pip, python} {
+		if _, err := os.Stat(path); err != nil {
+			t.Fatal("stock pip and python beside twine are required; integration never silently skips", err)
 		}
 	}
 	p, done := newReplicationPair(t, "pypi-replica")

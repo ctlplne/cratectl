@@ -27,10 +27,14 @@ func TestReplicationPullsCargoCratesWithStockCargo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The project's pinned cargo locally; the runner's stock cargo on CI.
 	toolchain := filepath.Join(root, ".cache/cratectl-rust-1.100.0/stock/bin")
 	cargo := filepath.Join(toolchain, "cargo")
 	if _, err := os.Stat(cargo); err != nil {
-		t.Fatal("the project's stock cargo 1.100.0 is required; integration never silently skips", err)
+		if cargo, err = exec.LookPath("cargo"); err != nil {
+			t.Fatal("stock cargo is required; integration never silently skips", err)
+		}
+		toolchain = filepath.Dir(cargo)
 	}
 	p, done := newReplicationPairWith(t, "cargo-replica", true)
 	defer done()

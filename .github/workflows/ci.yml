@@ -259,8 +259,12 @@ jobs:
           clients="$(python3 scripts/ci/bootstrap_iac_clients.py '${{ matrix.arch }}')"
           printf '%s\n' "$clients" >> "$GITHUB_PATH"
       - name: Real PostgreSQL integration and timing
+        env:
+          CRATECTL_CONDA_MICROMAMBA: ${{ github.workspace }}/.cache/cratectl-conda-tools/micromamba
         run: make integration BINDIR=.cache/ci-build
       - name: Real PostgreSQL integration with Go race detector
+        env:
+          CRATECTL_CONDA_MICROMAMBA: ${{ github.workspace }}/.cache/cratectl-conda-tools/micromamba
         run: make integration-race
       - name: Stock client compatibility on real registry
         run: python scripts/conformance.py all --require-clean-build

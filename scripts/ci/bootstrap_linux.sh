@@ -52,6 +52,20 @@ if test "$client_set" = all || test "$client_set" = upgrades; then
   tar -xzf ".cache/$oras_archive" -C .cache/bin oras
   chmod 755 .cache/bin/oras
 fi
+if test "$client_set" = all; then
+  # Replication journeys use the same digest-pinned stock micromamba as the
+  # Conda workflows (ADR 0109).
+  case "$architecture" in
+    amd64) mamba_package=linux-64; mamba_sha=366cd9cd8be14df1ab8ed50352a82111082a36686b2d389fdb79a92c3fafb3e3 ;;
+    arm64) mamba_package=linux-aarch64; mamba_sha=9f93b974adcb4d166996af969b6cd371287d1a3e52733704727884d9b74cb7a7 ;;
+  esac
+  mkdir -p .cache/cratectl-conda-tools
+  curl --disable --fail --silent --show-error --location --max-time 90 --max-filesize 30000000 \
+    --proto '=https' --proto-redir '=https' --output .cache/cratectl-conda-tools/micromamba \
+    "https://github.com/mamba-org/micromamba-releases/releases/download/2.9.0-0/micromamba-$mamba_package"
+  printf '%s  %s\n' "$mamba_sha" .cache/cratectl-conda-tools/micromamba | sha256sum --check --status
+  chmod 700 .cache/cratectl-conda-tools/micromamba
+fi
 
 # Controlled upgrades need stock npm (setup-node) and ORAS, not JVM/PyPI tools.
 if test "$client_set" = all; then
