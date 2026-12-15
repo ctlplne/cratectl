@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"time"
 
 	"ctlplne.dev/cratectl/internal/upstream"
 	"github.com/jackc/pgx/v5"
@@ -45,7 +46,8 @@ type ReplicationSettings struct {
 func ReplicableFormat(format string) bool {
 	return format == "generic" || format == "maven" || format == GitLFSFormat || format == LuaRocksFormat || format == HelmFormat ||
 		format == RubyGemsFormat || format == AnsibleFormat || format == PubFormat ||
-		format == TerraformFormat || format == ConanFormat || format == SwiftFormat
+		format == TerraformFormat || format == ConanFormat || format == SwiftFormat ||
+		format == HuggingFaceFormat
 }
 
 // ValidReplicationEntry checks a present feed entry against the replica's
@@ -60,7 +62,7 @@ func ValidReplicationEntry(r Repository, e ReplicationEntry) bool {
 
 func (r ReplicationSettings) validate(format string) error {
 	if !ReplicableFormat(format) {
-		return errors.New("replication supports generic, Maven, Git LFS, LuaRocks, Helm, RubyGems, Ansible, Pub, Terraform, Conan and Swift repositories")
+		return errors.New("replication supports generic, Maven, Git LFS, LuaRocks, Helm, RubyGems, Ansible, Pub, Terraform, Conan, Swift and Hugging Face repositories")
 	}
 	if r.IntervalSeconds < replicationMinInterval || r.IntervalSeconds > replicationMaxInterval {
 		return errors.New("replication interval must be 60 to 86400 seconds")
@@ -142,14 +144,17 @@ type ReplicationHop struct {
 // A withdrawn entry carries no content: the source deleted it, or current
 // policy (denial or pending review) forbids consuming it.
 type ReplicationEntry struct {
-	Path      string           `json:"path"`
-	State     string           `json:"state"`
-	Reason    string           `json:"reason,omitempty"`
-	Digest    string           `json:"digest,omitempty"`
-	Size      int64            `json:"size,omitempty"`
-	MediaType string           `json:"media_type,omitempty"`
-	Metadata  json.RawMessage  `json:"metadata,omitempty"`
-	Origin    []ReplicationHop `json:"origin"`
+	Path      string          `json:"path"`
+	State     string          `json:"state"`
+	Reason    string          `json:"reason,omitempty"`
+	Digest    string          `json:"digest,omitempty"`
+	Size      int64           `json:"size,omitempty"`
+	MediaType string          `json:"media_type,omitempty"`
+	Metadata  json.RawMessage `json:"metadata,omitempty"`
+	// Created is when the source first published the entry. A replica keeps
+	// it, so formats that order by publication time agree with the source.
+	Created *time.Time       `json:"created,omitempty"`
+	Origin  []ReplicationHop `json:"origin"`
 }
 
 // ReplicationEntries reads one page of a replicable hosted repository's
@@ -169,7 +174,7 @@ func (s *Store) ReplicationEntries(ctx context.Context, i Identity, repo, after 
 			return ErrConflict
 		}
 		rows, err := tx.Query(ctx, `SELECT left(a.path,2049),left(a.digest,65),a.size,left(a.media_type,257),
- CASE WHEN octet_length(a.metadata::text)<=$4 THEN a.metadata ELSE NULL END,COALESCE(d.decision,a.decision),
+ CASE WHEN octet_length(a.metadata::text)<=$4 THEN a.metadata ELSE NULL END,a.created_at,COALESCE(d.decision,a.decision),
  COALESCE(nl.deleted,false),COALESCE(e.origin,'[]'::jsonb)
 FROM cratectl.artifacts a `+decisionJoin+nativeLifecycleJoin+`
 LEFT JOIN cratectl.replication_entries e ON (e.tenant,e.repository,e.path)=(a.tenant,a.repository,a.path)
@@ -183,7 +188,8 @@ WHERE a.repository=$1 AND a.path COLLATE "C" > $2 COLLATE "C" ORDER BY a.path CO
 			var decision string
 			var deleted bool
 			var origin []byte
-			if err := rows.Scan(&e.Path, &e.Digest, &e.Size, &e.MediaType, &e.Metadata, &decision, &deleted, &origin); err != nil {
+			var created time.Time
+			if err := rows.Scan(&e.Path, &e.Digest, &e.Size, &e.MediaType, &e.Metadata, &created, &decision, &deleted, &origin); err != nil {
 				return err
 			}
 			if len(out) == limit {
@@ -202,6 +208,8 @@ WHERE a.repository=$1 AND a.path COLLATE "C" > $2 COLLATE "C" ORDER BY a.path CO
 			}
 			if e.State == "withdrawn" {
 				e.Digest, e.Size, e.MediaType, e.Metadata = "", 0, "", nil
+			} else {
+				e.Created = &created
 			}
 			if e.State == "present" && e.Metadata == nil {
 				return ErrMetadataLimit

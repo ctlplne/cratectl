@@ -244,6 +244,12 @@ ON CONFLICT(tenant,repository,path) DO UPDATE SET local_digest=excluded.local_di
 			if err := InsertArtifacts(ctx, tx, i, repo, []Artifact{{Path: e.Path, Digest: e.Digest, Size: e.Size, MediaType: e.MediaType, Metadata: e.Metadata}}); err != nil {
 				return nil, 0, err
 			}
+			// Keep the source's publication time, never a future one.
+			if e.Created != nil {
+				if _, err := tx.Exec(ctx, `UPDATE cratectl.artifacts SET created_at=least($3::timestamptz,created_at) WHERE repository=$1 AND path=$2`, repo, e.Path, *e.Created); err != nil {
+					return nil, 0, err
+				}
+			}
 			if _, err := tx.Exec(ctx, `UPDATE cratectl.replication_state SET entries_copied=entries_copied+1,bytes_copied=bytes_copied+$2 WHERE repository=$1`, repo, e.Size); err != nil {
 				return nil, 0, err
 			}

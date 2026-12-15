@@ -2,14 +2,14 @@
 
 A replica is a read-only hosted repository that copies another repository's
 content through its replication feed (ADR 0109). Generic, Maven, Git LFS,
-LuaRocks, Helm, RubyGems, Ansible, Pub, Terraform module, Conan and Swift
-repositories can be replicated. A replica checks each entry against its
+LuaRocks, Helm, RubyGems, Ansible, Pub, Terraform module, Conan, Swift and
+Hugging Face repositories can be replicated. A replica checks each entry against its
 format's publication rules before fetching its bytes. The source may be in another cratectl
 installation or another tenant of the same one.
 
 ## Source feed
 
-Every hosted generic, Maven, Git LFS, LuaRocks, Helm, RubyGems, Ansible, Pub, Terraform, Conan or Swift repository serves a feed to credentials that
+Every hosted generic, Maven, Git LFS, LuaRocks, Helm, RubyGems, Ansible, Pub, Terraform, Conan, Swift or Hugging Face repository serves a feed to credentials that
 can read it:
 
 ```sh
@@ -18,7 +18,9 @@ curl --header @/private/auth.header \
 ```
 
 Each page lists paths in order. A present entry has its digest, size, media
-type, metadata and origin. A withdrawn entry has a reason: `policy` (denied
+type, metadata, publication time and origin; a replica keeps the source's
+publication time, so formats that order by it, such as Hugging Face
+branches, agree with the source. A withdrawn entry has a reason: `policy` (denied
 or awaiting review) or `deleted`. It has no digest. Continue with
 `after=` set to the `next` value of the previous page. Withdrawn paths are
 visible to every reader of the repository, as a native read of a denied path
