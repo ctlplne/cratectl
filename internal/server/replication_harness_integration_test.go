@@ -79,6 +79,8 @@ func newReplicationPairWith(t *testing.T, replicaTenant string, secure bool) (*r
 	s.UpstreamCredentials[replicaTenant+"/source-feed"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/api/v1/repositories/"}
 	// A proxy in the replica tenant may read the source tenant's hosted Hub.
 	s.UpstreamCredentials[replicaTenant+"/source-hub"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/huggingface/"}
+	// A Bazel proxy in the replica tenant may read the source's registries.
+	s.UpstreamCredentials[replicaTenant+"/source-bazel"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/bazel/"}
 	// A replica may read another replica of its own tenant.
 	s.UpstreamCredentials[replicaTenant+"/replica-feed"] = UpstreamCredential{Value: p.replicaReader, AllowedURL: p.base + "/api/v1/repositories/"}
 	// A source pushes to the replica tenant with its administrator.

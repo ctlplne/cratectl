@@ -42,6 +42,6 @@ must name bytes cratectl verified, never a URL elsewhere.
 ## Consequences
 
 - Replicas (ADR 0109) re-inspect each archive and derive its metadata.
-- Groups follow ADR 0113. Proxies, yanking, patches and overlays are not
-  implemented yet.
+- Groups follow ADR 0113 and proxies ADR 0114. Hosted yanking, patches and
+  overlays are not implemented yet.
 - Bazel's own module dependencies still come from another registry.

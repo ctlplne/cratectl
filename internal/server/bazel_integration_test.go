@@ -125,7 +125,8 @@ func TestBazelRegistryWithStockBazel(t *testing.T) {
 	if err := os.WriteFile(tokenFile, []byte(reader), 0600); err != nil || os.WriteFile(helper, []byte("#!/bin/sh\ncat >/dev/null\nprintf '{\"headers\":{\"Authorization\":[\"Bearer %s\"]}}' \"$(cat '"+tokenFile+"')\"\n"), 0700) != nil {
 		t.Fatal("credential helper", err)
 	}
-	cache := filepath.Join(root, ".cache/cratectl-bazel-repository-cache")
+	// An empty repository cache makes Bazel fetch the archive from cratectl.
+	cache := filepath.Join(private, "repository-cache")
 	builds := 0
 	build := func() (string, error) {
 		builds++

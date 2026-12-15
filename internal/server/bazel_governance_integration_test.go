@@ -15,8 +15,11 @@ import (
 	"strings"
 	"testing"
 
+	"ctlplne.dev/cratectl/internal/bazelreg"
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
+	"ctlplne.dev/cratectl/internal/upstream"
+	"github.com/jackc/pgx/v5"
 )
 
 // bazelFixture is a registry, its stock clients and the greet@1.0.0 module.
@@ -30,6 +33,8 @@ type bazelFixture struct {
 	// module, version and file name the dependency a build uses; greet's
 	// greeting.txt at 1.0.0 by default.
 	module, version, file string
+	// repositoryCache overrides the fixture's own repository cache.
+	repositoryCache string
 }
 
 func newBazelFixture(t *testing.T, p *replicationPair, repo string, access string) *bazelFixture {
@@ -125,7 +130,7 @@ func (f *bazelFixture) build(token string) (string, error) {
 	outputRoot := filepath.Join(f.private, "bazel-out-"+strconv.Itoa(f.builds))
 	var out bytes.Buffer
 	cmd := exec.Command(f.bazel, "--batch", "--output_user_root="+outputRoot, "build", "//:out", "--lockfile_mode=off",
-		"--registry="+f.registry, "--registry=https://bcr.bazel.build/", "--repository_cache="+filepath.Join(f.root, ".cache/cratectl-bazel-repository-cache"),
+		"--registry="+f.registry, "--registry=https://bcr.bazel.build/", "--repository_cache="+f.cache(),
 		"--credential_helper=127.0.0.1="+helper)
 	cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &out
 	cmd.Env = []string{"PATH=" + filepath.Dir(f.bazel) + ":/usr/bin:/bin", "HOME=" + f.private, "TMPDIR=" + f.private,
@@ -140,6 +145,15 @@ func (f *bazelFixture) build(token string) (string, error) {
 		return out.String(), err
 	}
 	return string(result), nil
+}
+
+func (f *bazelFixture) cache() string {
+	if f.repositoryCache != "" {
+		return f.repositoryCache
+	}
+	// Each fixture starts with an empty cache, so its first build fetches
+	// every archive from cratectl rather than reusing one verified earlier.
+	return filepath.Join(f.private, "repository-cache")
 }
 
 const bazelGreeting = "Hello from a governed Bazel registry\n"
@@ -356,5 +370,57 @@ func TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel(t *testing.T) {
 		if code, body := group.request(p.sourceOwner, "GET", group.registry+file, nil); code == "200" {
 			t.Fatal("the group fell through to the lower member", file, body)
 		}
+	}
+}
+
+// A proxy in another tenant serves a hosted registry: it validates the
+// upstream's registry files, rewrites source.json to its own digest-pinned
+// archive locator, and stock Bazel builds through it with the module's exact
+// file. A locator naming another digest is refused, the proxy refuses
+// publication, and a denial of the proxied archive makes a fresh build fail.
+func TestBazelProxyServesVerifiedUpstreamModulesWithStockBazel(t *testing.T) {
+	p, done := newReplicationPair(t, "bazel-proxy-site")
+	defer done()
+	source := newBazelFixture(t, p, "bzlsrc", "tenant")
+	mavenRepositories(t, p.s, p.replica, store.Repository{Name: "bzl-proxy", Format: store.BazelFormat, Mode: "proxy", Access: "tenant",
+		Settings: store.RepositorySettings{Upstream: &upstream.Config{URL: source.registry, Networks: p.s.PrivateUpstreamNetworks, CredentialRef: "source-bazel"},
+			Cache: store.CacheSettings{FreshSeconds: 300, StaleSeconds: 3600, NegativeSeconds: 1}}})
+	proxy := *source
+	proxy.registry = p.base + "/bazel/bzl-proxy/"
+	// A fresh repository cache makes Bazel fetch the archive through the proxy.
+	proxy.repositoryCache = filepath.Join(proxy.private, "proxy-repository-cache")
+	if got, err := proxy.build(p.replicaReader); err != nil || got != bazelGreeting {
+		t.Fatal("build through the proxy", err, got)
+	}
+	code, body := proxy.request(p.replicaReader, "GET", proxy.registry+"modules/greet/1.0.0/source.json", nil)
+	var served bazelreg.Source
+	if code != "200" || json.Unmarshal([]byte(body), &served) != nil {
+		t.Fatal("source.json", code, body)
+	}
+	digest := crypt.Digest(source.greet)
+	locator := store.BazelProxyArchivePath(bazelreg.Coordinate{Name: "greet", Version: "1.0.0"}, digest, "greet-1.0.0.tar.gz")
+	if served.URL != proxy.registry+locator || served.StripPrefix != "greet-1.0.0" {
+		t.Fatal("source.json is not pinned to the proxy", served)
+	}
+	if code, _ := proxy.request(p.replicaReader, "GET", proxy.registry+store.BazelProxyArchivePath(bazelreg.Coordinate{Name: "greet", Version: "1.0.0"}, strings.Repeat("0", 64), "greet-1.0.0.tar.gz"), nil); code == "200" {
+		t.Fatal("served a locator source.json does not name", code)
+	}
+	if code, _ := proxy.request(p.replicaAdmin, "PUT", proxy.registry+source.archive, source.greet); code != "405" {
+		t.Fatal("the proxy accepted a publication", code)
+	}
+	ctx := context.Background()
+	if err := p.s.DB.Tx(ctx, p.replica, true, func(tx pgx.Tx) error {
+		_, err := store.Decide(ctx, tx, p.replica, "bzl-proxy", store.BazelProxyPrefix+locator, digest, "denied")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if code, _ := proxy.request(p.replicaReader, "GET", proxy.registry+locator, nil); code == "200" {
+		t.Fatal("served a denied proxied archive", code)
+	}
+	// Bazel reuses archives it verified; a fresh repository cache must fetch.
+	proxy.repositoryCache = filepath.Join(proxy.private, "post-denial-repository-cache")
+	if out, err := proxy.build(p.replicaReader); err == nil {
+		t.Fatal("built a denied proxied archive", out)
 	}
 }

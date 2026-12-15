@@ -43,8 +43,8 @@ bazel build //... \
 ```
 
 List this registry first. Bazel's own module dependencies still come from
-another registry such as the Bazel Central Registry. Proxies, yanking,
-patches and overlays are not implemented yet.
+another registry such as the Bazel Central Registry. Hosted registries do not
+support yanking, patches or overlays yet.
 
 ## Groups
 
@@ -59,3 +59,21 @@ A `group` serves several hosted registries under one `--registry` URL
 Each module comes whole from the member that owns its name: its namespace
 owner, or else the first member holding any archive of it. A denied or
 deleted version never falls through to another member. Publish to a member.
+
+## Proxies
+
+A `proxy` serves another registry read-only (ADR 0114):
+
+```json
+{"name": "bzl-proxy", "format": "bazel", "mode": "proxy",
+ "settings": {"upstream": {"url": "https://registry.example.test/bazel/bzl/", "credential_ref": "registry-reader"},
+              "download_sources": [{"url": "https://archives.example.test/"}],
+              "cache": {"fresh_seconds": 300, "stale_seconds": 86400, "negative_seconds": 60}}}
+```
+
+The proxy validates each registry file before caching it and rewrites
+`source.json` to its own archive locator pinned by SHA-256. Archive, patch and
+overlay bytes must match their integrity. Archives hosted outside the upstream
+need a matching download source. Only `sha256-` integrities and archive
+sources are accepted. Bazel keeps verified archives in its repository cache,
+so a denial reaches a client only when that cache lacks the archive.

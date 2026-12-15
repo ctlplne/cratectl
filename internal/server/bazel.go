@@ -19,6 +19,10 @@ import (
 
 // bazel serves a hosted Bazel module registry (ADR 0112).
 func (s *Server) bazel(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, p string) {
+	if repo.Mode == "proxy" {
+		s.bazelProxy(w, r, i, repo, p)
+		return
+	}
 	if repo.Mode != "hosted" && repo.Mode != "group" {
 		respondErr(w, store.ErrNotFound)
 		return
