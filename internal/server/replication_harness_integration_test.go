@@ -6,8 +6,11 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"encoding/pem"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -28,9 +31,18 @@ type replicationPair struct {
 	sourceOwner, replicaAdmin, replicaReader string
 	replica                                  store.Identity
 	ownerDSN                                 string
+	// caFile holds the test server's CA in PEM when the pair serves HTTPS.
+	caFile string
 }
 
 func newReplicationPair(t *testing.T, replicaTenant string) (*replicationPair, func()) {
+	t.Helper()
+	return newReplicationPairWith(t, replicaTenant, false)
+}
+
+// newReplicationPairWith serves HTTPS when secure is set: clients trust the
+// test CA through caFile, and the replica trusts it as a private upstream CA.
+func newReplicationPairWith(t *testing.T, replicaTenant string, secure bool) (*replicationPair, func()) {
 	t.Helper()
 	s, database, owner, admin := schemaServer(t)
 	ctx := context.Background()
@@ -58,12 +70,28 @@ func newReplicationPair(t *testing.T, replicaTenant string) (*replicationPair, f
 	if err != nil {
 		t.Fatal(err)
 	}
-	p.base = "http://" + listener.Addr().String()
+	scheme := "http://"
+	if secure {
+		scheme = "https://"
+	}
+	p.base = scheme + listener.Addr().String()
 	s.PublicURL = p.base
 	s.UpstreamCredentials[replicaTenant+"/source-feed"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/api/v1/repositories/"}
 	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: s}}
-	server.Start()
-	return p, server.Close
+	if !secure {
+		server.Start()
+		return p, server.Close
+	}
+	server.StartTLS()
+	bundle := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw})
+	p.caFile = filepath.Join(t.TempDir(), "ca.pem")
+	if err := os.WriteFile(p.caFile, bundle, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := upstream.SetTrustRoots(bundle); err != nil {
+		t.Fatal(err)
+	}
+	return p, func() { _ = upstream.SetTrustRoots(nil); server.Close() }
 }
 
 // repositories creates a hosted source repository and a replica of it with

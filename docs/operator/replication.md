@@ -2,14 +2,14 @@
 
 A replica is a read-only hosted repository that copies another repository's
 content through its replication feed (ADR 0109). Generic, Maven, Git LFS,
-LuaRocks, Helm, RubyGems, Ansible, Pub, Terraform module, Conan, Swift and
-Hugging Face repositories can be replicated. A replica checks each entry against its
+LuaRocks, Helm, RubyGems, Ansible, Pub, Terraform module, Conan, Swift,
+Hugging Face and Cargo repositories can be replicated. A replica checks each entry against its
 format's publication rules before fetching its bytes. The source may be in another cratectl
 installation or another tenant of the same one.
 
 ## Source feed
 
-Every hosted generic, Maven, Git LFS, LuaRocks, Helm, RubyGems, Ansible, Pub, Terraform, Conan, Swift or Hugging Face repository serves a feed to credentials that
+Every hosted generic, Maven, Git LFS, LuaRocks, Helm, RubyGems, Ansible, Pub, Terraform, Conan, Swift, Hugging Face or Cargo repository serves a feed to credentials that
 can read it:
 
 ```sh
@@ -50,6 +50,19 @@ Give the replica a reader credential of the source repository, not a writer.
   replica.
 
 A replica refuses local publication with `405 read_only_replica`.
+
+## Private certificate authorities
+
+If a source or push target presents a certificate from a private CA, give
+the server and the worker that CA bundle:
+
+```sh
+cratectld serve --config /private/runtime.json --upstream-ca-file /etc/cratectl/upstream-ca.pem
+cratectld worker --config /private/runtime.json --replication --upstream-ca-file /etc/cratectl/upstream-ca.pem
+```
+
+The bundle (PEM, at most 1 MiB) is trusted in addition to the system roots
+for every upstream connection, including proxies.
 
 ## Run and inspect
 
