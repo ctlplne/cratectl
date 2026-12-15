@@ -1129,7 +1129,7 @@ paths:
       parameters:
         - {name: path, in: query, required: true, schema: {type: string}}
       responses:
-        '200': {description: repository, path and properties.}
+        '200': {description: "repository, path and properties."}
     put:
       operationId: setArtifactProperties
       description: "Replaces a stored artifact's properties (at most 64; values up to 1024 bytes). Repository writers only; journaled. Search filters with property=KEY=VALUE."
