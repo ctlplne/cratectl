@@ -44,7 +44,7 @@ type ReplicationSettings struct {
 // those whose native views derive from artifact rows alone, each enabled once
 // a stock client proves it (ADR 0109).
 func ReplicableFormat(format string) bool {
-	return format == "generic" || format == "maven" || format == "npm" || format == GitLFSFormat || format == LuaRocksFormat || format == HelmFormat ||
+	return format == "generic" || format == "maven" || format == "npm" || format == "pypi" || format == GitLFSFormat || format == LuaRocksFormat || format == HelmFormat ||
 		format == RubyGemsFormat || format == AnsibleFormat || format == PubFormat ||
 		format == TerraformFormat || format == ConanFormat || format == SwiftFormat ||
 		format == HuggingFaceFormat || format == "cargo" || format == "conda"
@@ -62,7 +62,7 @@ func ValidReplicationEntry(r Repository, e ReplicationEntry) bool {
 
 func (r ReplicationSettings) validate(format string) error {
 	if !ReplicableFormat(format) {
-		return errors.New("replication supports generic, Maven, Git LFS, LuaRocks, Helm, RubyGems, Ansible, Pub, Terraform, Conan, Swift, Hugging Face, Cargo, Conda and npm repositories")
+		return errors.New("replication supports generic, Maven, Git LFS, LuaRocks, Helm, RubyGems, Ansible, Pub, Terraform, Conan, Swift, Hugging Face, Cargo, Conda, npm and PyPI repositories")
 	}
 	if r.IntervalSeconds < replicationMinInterval || r.IntervalSeconds > replicationMaxInterval {
 		return errors.New("replication interval must be 60 to 86400 seconds")
@@ -159,8 +159,15 @@ type ReplicationEntry struct {
 	Metadata  json.RawMessage `json:"metadata,omitempty"`
 	// Created is when the source first published the entry. A replica keeps
 	// it, so formats that order by publication time agree with the source.
-	Created *time.Time       `json:"created,omitempty"`
-	Origin  []ReplicationHop `json:"origin"`
+	Created *time.Time `json:"created,omitempty"`
+	// Yank is a Python distribution's yank state, which the replica keeps.
+	Yank   *ReplicationYank `json:"yank,omitempty"`
+	Origin []ReplicationHop `json:"origin"`
+}
+
+// ReplicationYank is a yanked Python distribution's reason.
+type ReplicationYank struct {
+	Reason string `json:"reason"`
 }
 
 // ReplicationEntries reads one page of a replicable hosted repository's
@@ -181,9 +188,10 @@ func (s *Store) ReplicationEntries(ctx context.Context, i Identity, repo, after 
 		}
 		rows, err := tx.Query(ctx, `SELECT left(a.path,2049),left(a.digest,65),a.size,left(a.media_type,257),
  CASE WHEN octet_length(a.metadata::text)<=$4 THEN a.metadata ELSE NULL END,a.created_at,COALESCE(d.decision,a.decision),
- COALESCE(nl.deleted,false),COALESCE(e.origin,'[]'::jsonb)
+ COALESCE(nl.deleted,false),COALESCE(e.origin,'[]'::jsonb),COALESCE(y.yanked,false),left(COALESCE(y.reason,''),4096)
 FROM cratectl.artifacts a `+decisionJoin+nativeLifecycleJoin+`
 LEFT JOIN cratectl.replication_entries e ON (e.tenant,e.repository,e.path)=(a.tenant,a.repository,a.path)
+LEFT JOIN cratectl.python_yanks y ON (y.tenant,y.repository,y.filename)=(a.tenant,a.repository,a.path)
 WHERE a.repository=$1 AND a.path COLLATE "C" > $2 COLLATE "C" ORDER BY a.path COLLATE "C" LIMIT $3`, repo, after, limit+1, replicationMetadataLimit)
 		if err != nil {
 			return err
@@ -195,7 +203,9 @@ WHERE a.repository=$1 AND a.path COLLATE "C" > $2 COLLATE "C" ORDER BY a.path CO
 			var deleted bool
 			var origin []byte
 			var created time.Time
-			if err := rows.Scan(&e.Path, &e.Digest, &e.Size, &e.MediaType, &e.Metadata, &created, &decision, &deleted, &origin); err != nil {
+			var yanked bool
+			var reason string
+			if err := rows.Scan(&e.Path, &e.Digest, &e.Size, &e.MediaType, &e.Metadata, &created, &decision, &deleted, &origin, &yanked, &reason); err != nil {
 				return err
 			}
 			if len(out) == limit {
@@ -216,6 +226,9 @@ WHERE a.repository=$1 AND a.path COLLATE "C" > $2 COLLATE "C" ORDER BY a.path CO
 				e.Digest, e.Size, e.MediaType, e.Metadata = "", 0, "", nil
 			} else {
 				e.Created = &created
+				if yanked {
+					e.Yank = &ReplicationYank{Reason: reason}
+				}
 			}
 			if e.State == "present" && e.Metadata == nil {
 				return ErrMetadataLimit

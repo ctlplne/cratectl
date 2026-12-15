@@ -237,6 +237,15 @@ ON CONFLICT(tenant,repository,path) DO UPDATE SET local_digest=excluded.local_di
 			outcome = "restored"
 		case local.Exists:
 			outcome = "unchanged"
+			if pass.Repository.Format == "pypi" {
+				changed, err := syncReplicationYank(ctx, tx, i, repo, e)
+				if err != nil {
+					return nil, 0, err
+				}
+				if changed {
+					outcome = "updated"
+				}
+			}
 		default:
 			if staged == nil || staged.Digest != e.Digest || staged.Size != e.Size {
 				return nil, 0, ErrConflict
@@ -252,6 +261,11 @@ ON CONFLICT(tenant,repository,path) DO UPDATE SET local_digest=excluded.local_di
 			}
 			if _, err := tx.Exec(ctx, `UPDATE cratectl.replication_state SET entries_copied=entries_copied+1,bytes_copied=bytes_copied+$2 WHERE repository=$1`, repo, e.Size); err != nil {
 				return nil, 0, err
+			}
+			if pass.Repository.Format == "pypi" {
+				if _, err := syncReplicationYank(ctx, tx, i, repo, e); err != nil {
+					return nil, 0, err
+				}
 			}
 			outcome = "copied"
 		}
@@ -282,6 +296,30 @@ ON CONFLICT(tenant,repository,path) DO UPDATE SET origin=excluded.origin,generat
 		})
 	}
 	return outcome, err
+}
+
+// syncReplicationYank sets a replicated Python distribution's yank state to
+// the source's and reports whether it changed.
+func syncReplicationYank(ctx context.Context, tx pgx.Tx, i Identity, repo string, e ReplicationEntry) (bool, error) {
+	var yanked bool
+	var reason string
+	err := tx.QueryRow(ctx, `SELECT yanked,reason FROM cratectl.python_yanks WHERE repository=$1 AND filename=$2`, repo, e.Path).Scan(&yanked, &reason)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return false, err
+	}
+	want, why := e.Yank != nil, ""
+	if want {
+		why = e.Yank.Reason
+	}
+	if yanked == want && (!want || reason == why) {
+		return false, nil
+	}
+	if len(why) > 4096 {
+		return false, ErrConflict
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO cratectl.python_yanks(tenant,repository,filename,yanked,reason) VALUES($1,$2,$3,$4,$5)
+ON CONFLICT(tenant,repository,filename) DO UPDATE SET yanked=excluded.yanked,reason=excluded.reason,revision=cratectl.python_yanks.revision+1,updated_at=now()`, i.Tenant, repo, e.Path, want, why)
+	return err == nil, err
 }
 
 var errReplicationUnchanged = errors.New("replication entry needs no change")

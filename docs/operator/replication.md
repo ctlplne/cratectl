@@ -3,13 +3,13 @@
 A replica is a read-only hosted repository that copies another repository's
 content through its replication feed (ADR 0109). Generic, Maven, Git LFS,
 LuaRocks, Helm, RubyGems, Ansible, Pub, Terraform module, Conan, Swift,
-Hugging Face, Cargo, Conda and npm repositories can be replicated. A replica checks each entry against its
+Hugging Face, Cargo, Conda, npm and PyPI repositories can be replicated. A replica checks each entry against its
 format's publication rules before fetching its bytes. The source may be in another cratectl
 installation or another tenant of the same one.
 
 ## Source feed
 
-Every hosted generic, Maven, Git LFS, LuaRocks, Helm, RubyGems, Ansible, Pub, Terraform, Conan, Swift, Hugging Face, Cargo, Conda or npm repository serves a feed to credentials that
+Every hosted generic, Maven, Git LFS, LuaRocks, Helm, RubyGems, Ansible, Pub, Terraform, Conan, Swift, Hugging Face, Cargo, Conda, npm or PyPI repository serves a feed to credentials that
 can read it:
 
 ```sh
@@ -29,7 +29,8 @@ already reveals. `replication/content?path=` serves a present entry's bytes.
 npm dist-tags are not artifact rows: `replication/state` lists them, and
 after its last page a replica sets its dist-tags to the source's, skipping
 tags whose version it does not hold and removing tags the source no longer
-has. npm repositories replicate by pull only.
+has. npm repositories replicate by pull only. A Python distribution's yank state travels
+with its feed entry, by pull or push, and a replica keeps it.
 
 Give the replica a reader credential of the source repository, not a writer.
 
