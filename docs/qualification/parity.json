@@ -27383,10 +27383,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Replication entries carry origin hops of opaque repository identities; pull and push passes refuse a page whose source is the replica or whose entries already passed through it, before applying any entry, and bound origins to 16 hops (ADR 0109; internal/server/replication_pull.go, internal/server/replication_push.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "replication feed origin, run, ingest and status (last_error replication_loop)",
+        "cli": "curl",
         "ui": null
       },
       "core": true,
@@ -27406,11 +27406,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence."
+      "state": "implementing",
+      "candidate": "58850064a93e73849b69f0c59677c7b6bf906ab8",
+      "evidence": [
+        "evidence/2026-12-15/replication-loops-5885006-local.json"
+      ],
+      "limits": "A hosted source and two chained replicas in another tenant replicated two files; the second replica's feed entries listed both hops (source, then first replica). After the first replica was repointed at the second, closing a cycle, its next pass failed with replication_loop, applied nothing (its feed was unchanged), its status reported replication_loop, and stock curl still read its files. A push replica refused a page whose entry carried its own hop and applied nothing, and refused an entry with 16 hops. Self-replication was already refused (replication pull journey). At 5885006 on macOS ARM64 with PostgreSQL 16. Two-installation topologies and Linux replay remain.",
+      "next_action": "Replay across two installations and on Linux."
     },
     {
       "id": "OPS.FAILOVER",

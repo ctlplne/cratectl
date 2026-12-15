@@ -7680,15 +7680,19 @@
     {
       "id": "J.OPS.LOOP-PROTECTION",
       "capability": "OPS.LOOP-PROTECTION",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "58850064a93e73849b69f0c59677c7b6bf906ab8",
+      "evidence": [
+        "evidence/2026-12-15/replication-loops-5885006-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "A hosted source and two chained replicas in another tenant replicated two files; the second replica's feed entries listed both hops (source, then first replica). After the first replica was repointed at the second, closing a cycle, its next pass failed with replication_loop, applied nothing (its feed was unchanged), its status reported replication_loop, and stock curl still read its files. A push replica refused a page whose entry carried its own hop and applied nothing, and refused an entry with 16 hops. Self-replication was already refused (replication pull journey). At 5885006 on macOS ARM64 with PostgreSQL 16. Two-installation topologies and Linux replay remain.",
+      "next_action": "Replay across two installations and on Linux."
     },
     {
       "id": "J.OPS.FAILOVER",

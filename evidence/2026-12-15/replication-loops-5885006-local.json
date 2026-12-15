@@ -1,0 +1,37 @@
+{
+ "candidate": "58850064a93e73849b69f0c59677c7b6bf906ab8",
+ "observed_on": "2026-12-15",
+ "host": "Darwin arm64",
+ "result": "A hosted source and two chained replicas in another tenant replicated two files; the second replica's feed entries listed both hops (source, then first replica). After the first replica was repointed at the second, closing a cycle, its next pass failed with replication_loop, applied nothing (its feed was unchanged), its status reported replication_loop, and stock curl still read its files. A push replica refused a page whose entry carried its own hop and applied nothing, and refused an entry with 16 hops. Self-replication was already refused (replication pull journey).",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22",
+  "server": "in-process cratectl server on a project-owned loopback listener serving both tenants",
+  "clients": {
+   "curl": "curl 8.7.1"
+  },
+  "test": "TestReplicationRefusesLoopsAcrossAChainOfReplicas"
+ },
+ "observed": [
+  "A hosted source and two chained replicas in another tenant replicated two files; the second replica's feed entries listed both hops (source, then first replica). After the first replica was repointed at the second, closing a cycle, its next pass failed with replication_loop, applied nothing (its feed was unchanged), its status reported replication_loop, and stock curl still read its files. A push replica refused a page whose entry carried its own hop and applied nothing, and refused an entry with 16 hops. Self-replication was already refused (replication pull journey).",
+  "All 27 replication integration tests passed together."
+ ],
+ "passes": [
+  {
+   "gate": "All replication integration tests",
+   "result": "pass: 27 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-f6a1_j1e/integration.log",
+   "raw_sha256": "b825d684c3e126360d6121ffc64e019a0c5f29a7bed946fe6f65983f0fd940ab"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "The cycle was created by changing stored settings, as a restore or migration could; the API has no settings update.",
+  "One installation; two-installation topologies and Linux replay are pending.",
+  "No test distinguishes the whole-page pre-check from per-entry checks, because every entry of the looping pages carries the loop."
+ ]
+}
