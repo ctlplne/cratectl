@@ -1,0 +1,38 @@
+{
+ "candidate": "0e41824af969fa3096bb5b1e3f4de651ebcc6535",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "Stock curl journey TestReleasesPromoteApprovedBytesThroughStagesWithCurl at 0e41824: the release's creator was refused (403 separation_of_duties) when approving its own release, and approvals by other writers counted.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22 (unaccepted)",
+  "clients": {
+   "curl": "curl 8.7.1"
+  },
+  "test": "TestReleasesPromoteApprovedBytesThroughStagesWithCurl"
+ },
+ "observed": [
+  "Stock curl journey TestReleasesPromoteApprovedBytesThroughStagesWithCurl at 0e41824: the release's creator was refused (403 separation_of_duties) when approving its own release, and approvals by other writers counted.",
+  "The full store suite and 67 release-, repository-, policy-, CAS- and schema-sensitive server tests passed."
+ ],
+ "passes": [
+  {
+   "gate": "Release-sensitive server tests including the release journey",
+   "result": "pass: 67 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-on6z2tfa/integration.log",
+   "raw_sha256": "b1c984e00b7c4fc24c0cc609b2fd2a77fe0541ca3eda56f74a639d69e3860cd5"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Promotion supports generic and Maven artifact files; index-derived formats need format-aware promotion.",
+  "Required evidence beyond exact digests (attestations, scans) is not yet a promotion gate.",
+  "No console view yet.",
+  "Schema 22 is not yet whole-campaign accepted.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

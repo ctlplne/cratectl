@@ -209,6 +209,11 @@ search spans every readable repository, owners manage delegated repositories,
 and process metrics export over OpenTelemetry.
 [Ownership evidence](evidence/2026-12-16/repo-ownership-ef4a6b9-curl-local.json)
 
+At `0e41824`, hosted repositories can be archived, path selectors scope
+restricted access, templates create repositories, and releases move exact,
+approved bytes through ordered stages with monitoring and rollback.
+[Release promotion evidence](evidence/2026-12-16/release-promotion-0e41824-curl-local.json)
+
 A cache cleanup on 2026-12-15 removed about 71 GB of finished-run databases
 and temporary directories. It also removed the pinned local micromamba
 2.9.0 binary; it was downloaded again, matched its pinned SHA-256, and the

@@ -25129,10 +25129,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Release manifests, stages, approvals and promotion (internal/store/releases.go, internal/server/releases.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "/api/v1/release-stages, /api/v1/releases",
+        "cli": "curl",
         "ui": null
       },
       "core": true,
@@ -25152,11 +25152,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence."
+      "state": "implementing",
+      "candidate": "0e41824af969fa3096bb5b1e3f4de651ebcc6535",
+      "evidence": [
+        "evidence/2026-12-16/release-immutable-manifest-0e41824-curl-local.json"
+      ],
+      "limits": "Stock curl journey TestReleasesPromoteApprovedBytesThroughStagesWithCurl at 0e41824: a reader could not record a release, a wrong supplied digest was refused, the recorded manifest carried the exact digest and a manifest digest, and redefining version 1.0 was refused. Format-aware promotion, evidence gates, console views, schema 22 acceptance and Linux replay remain.",
+      "next_action": "Add format-aware promotion and evidence gates, console views, accept schema 22 and replay on Linux."
     },
     {
       "id": "RELEASE.STAGES",
@@ -25176,10 +25178,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Release manifests, stages, approvals and promotion (internal/store/releases.go, internal/server/releases.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "/api/v1/release-stages, /api/v1/releases",
+        "cli": "curl",
         "ui": null
       },
       "core": true,
@@ -25199,11 +25201,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence."
+      "state": "implementing",
+      "candidate": "0e41824af969fa3096bb5b1e3f4de651ebcc6535",
+      "evidence": [
+        "evidence/2026-12-16/release-stages-0e41824-curl-local.json"
+      ],
+      "limits": "Stock curl journey TestReleasesPromoteApprovedBytesThroughStagesWithCurl at 0e41824: an administrator defined ordered staging and prod stages with approval counts and targets (a reader could not), and promotion to prod before staging stayed pending. Format-aware promotion, evidence gates, console views, schema 22 acceptance and Linux replay remain.",
+      "next_action": "Add format-aware promotion and evidence gates, console views, accept schema 22 and replay on Linux."
     },
     {
       "id": "RELEASE.APPROVALS",
@@ -25223,10 +25227,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Release manifests, stages, approvals and promotion (internal/store/releases.go, internal/server/releases.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "/api/v1/release-stages, /api/v1/releases",
+        "cli": "curl",
         "ui": null
       },
       "core": true,
@@ -25246,11 +25250,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence."
+      "state": "implementing",
+      "candidate": "0e41824af969fa3096bb5b1e3f4de651ebcc6535",
+      "evidence": [
+        "evidence/2026-12-16/release-approvals-0e41824-curl-local.json"
+      ],
+      "limits": "Stock curl journey TestReleasesPromoteApprovedBytesThroughStagesWithCurl at 0e41824: promotion without the stage's approval stayed pending; one approval promoted staging, prod needed two, and a rejection denied promotion with the denied outcome recorded until the rejecting approver approved. Format-aware promotion, evidence gates, console views, schema 22 acceptance and Linux replay remain.",
+      "next_action": "Add format-aware promotion and evidence gates, console views, accept schema 22 and replay on Linux."
     },
     {
       "id": "RELEASE.SEPARATION-OF-DUTIES",
@@ -25270,10 +25276,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Release manifests, stages, approvals and promotion (internal/store/releases.go, internal/server/releases.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "/api/v1/release-stages, /api/v1/releases",
+        "cli": "curl",
         "ui": null
       },
       "core": true,
@@ -25293,11 +25299,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence."
+      "state": "implementing",
+      "candidate": "0e41824af969fa3096bb5b1e3f4de651ebcc6535",
+      "evidence": [
+        "evidence/2026-12-16/release-separation-of-duties-0e41824-curl-local.json"
+      ],
+      "limits": "Stock curl journey TestReleasesPromoteApprovedBytesThroughStagesWithCurl at 0e41824: the release's creator was refused (403 separation_of_duties) when approving its own release, and approvals by other writers counted. Format-aware promotion, evidence gates, console views, schema 22 acceptance and Linux replay remain.",
+      "next_action": "Add format-aware promotion and evidence gates, console views, accept schema 22 and replay on Linux."
     },
     {
       "id": "RELEASE.PROMOTION",
@@ -25317,10 +25325,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Release manifests, stages, approvals and promotion (internal/store/releases.go, internal/server/releases.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "/api/v1/release-stages, /api/v1/releases",
+        "cli": "curl",
         "ui": null
       },
       "core": true,
@@ -25340,11 +25348,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence."
+      "state": "implementing",
+      "candidate": "0e41824af969fa3096bb5b1e3f4de651ebcc6535",
+      "evidence": [
+        "evidence/2026-12-16/release-promotion-0e41824-curl-local.json"
+      ],
+      "limits": "Stock curl journey TestReleasesPromoteApprovedBytesThroughStagesWithCurl at 0e41824: promotion verified stored bytes and current policy and placed the identical bytes at the staging and prod repositories, where a reader downloaded them; a source artifact denied after recording made promotion fail as release_denied with no bytes at the target, and corrupted stored bytes made it fail as release_failed, both recorded. Format-aware promotion, evidence gates, console views, schema 22 acceptance and Linux replay remain.",
+      "next_action": "Add format-aware promotion and evidence gates, console views, accept schema 22 and replay on Linux."
     },
     {
       "id": "RELEASE.ROLLBACK",
@@ -25364,10 +25374,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Release manifests, stages, approvals and promotion (internal/store/releases.go, internal/server/releases.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "/api/v1/release-stages, /api/v1/releases",
+        "cli": "curl",
         "ui": null
       },
       "core": true,
@@ -25387,11 +25397,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence."
+      "state": "implementing",
+      "candidate": "0e41824af969fa3096bb5b1e3f4de651ebcc6535",
+      "evidence": [
+        "evidence/2026-12-16/release-rollback-0e41824-curl-local.json"
+      ],
+      "limits": "Stock curl journey TestReleasesPromoteApprovedBytesThroughStagesWithCurl at 0e41824: after 1.1 became current in prod, rollback to a missing version was 404, to a never-promoted version 409, a reader was refused, and rollback to 1.0 made it current again and verified. Format-aware promotion, evidence gates, console views, schema 22 acceptance and Linux replay remain.",
+      "next_action": "Add format-aware promotion and evidence gates, console views, accept schema 22 and replay on Linux."
     },
     {
       "id": "RELEASE.MONITORING",
@@ -25411,10 +25423,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Release manifests, stages, approvals and promotion (internal/store/releases.go, internal/server/releases.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "/api/v1/release-stages, /api/v1/releases",
+        "cli": "curl",
         "ui": null
       },
       "core": true,
@@ -25434,11 +25446,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence."
+      "state": "implementing",
+      "candidate": "0e41824af969fa3096bb5b1e3f4de651ebcc6535",
+      "evidence": [
+        "evidence/2026-12-16/release-monitoring-0e41824-curl-local.json"
+      ],
+      "limits": "Stock curl journey TestReleasesPromoteApprovedBytesThroughStagesWithCurl at 0e41824: prod's current release 1.1 reported verified, then at_risk with a finding once its bytes were denied at the prod repository; another tenant saw neither releases nor stages. Format-aware promotion, evidence gates, console views, schema 22 acceptance and Linux replay remain.",
+      "next_action": "Add format-aware promotion and evidence gates, console views, accept schema 22 and replay on Linux."
     },
     {
       "id": "RELEASE.EVIDENCE-EXPORT",
