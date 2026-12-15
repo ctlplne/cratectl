@@ -85,6 +85,10 @@ func (s *Server) huggingFace(w http.ResponseWriter, r *http.Request, i store.Ide
 		s.hfProxy(w, r, i, repo, p)
 		return
 	}
+	if repo.Mode == "group" {
+		s.hfGroup(w, r, i, repo, p)
+		return
+	}
 	if repo.Mode != "hosted" {
 		respondErr(w, store.ErrNotFound)
 		return
@@ -182,6 +186,11 @@ func (s *Server) hfInfo(w http.ResponseWriter, r *http.Request, i store.Identity
 	if !ok {
 		return
 	}
+	writeHFInfo(w, target, rev)
+}
+
+// writeHFInfo answers a repository's info at a resolved revision.
+func writeHFInfo(w http.ResponseWriter, target hfTarget, rev store.HFRevision) {
 	siblings := make([]map[string]string, 0, len(rev.Commit.Files))
 	for _, f := range rev.Commit.Files {
 		siblings = append(siblings, map[string]string{"rfilename": f.Path})
@@ -218,6 +227,11 @@ func (s *Server) hfTree(w http.ResponseWriter, r *http.Request, i store.Identity
 	if !ok {
 		return
 	}
+	writeHFTree(w, r, rev, dir)
+}
+
+// writeHFTree answers a tree listing at a resolved revision.
+func writeHFTree(w http.ResponseWriter, r *http.Request, rev store.HFRevision, dir string) {
 	entries, found := rev.Commit.Tree(dir, r.URL.Query().Get("recursive") == "true" || r.URL.Query().Get("recursive") == "True" || r.URL.Query().Get("recursive") == "1")
 	if !found {
 		w.Header().Set("X-Repo-Commit", rev.ID)

@@ -108,3 +108,19 @@ for commits the upstream still serves. Uploads, repository creation and
 listings are refused. `allow_no_store` is needed when the upstream marks its
 responses `no-store`, as cratectl's hosted Hub API does. Proxying the public
 Hub and Xet transfers are not qualified.
+
+## Groups
+
+A `group` repository serves several hosted Hugging Face repositories under
+one `HF_ENDPOINT` (ADR 0111):
+
+```json
+{"name": "hub-group", "format": "huggingface", "mode": "group",
+ "settings": {"members": ["team-a", "team-b"]}}
+```
+
+Each model or dataset comes whole from the member that owns it: its explicit
+namespace owner, or else the first member holding any commit of it. A denied
+or deleted commit in the owner moves its `main` back; the group never falls
+through to another member's copy. Readers need grants on every restricted
+member. The group is read-only; publish to a member.
