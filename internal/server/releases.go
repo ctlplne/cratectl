@@ -1,0 +1,157 @@
+// SPDX-License-Identifier: BUSL-1.1
+package server
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+
+	"ctlplne.dev/cratectl/internal/store"
+)
+
+// releases serves release stages (/api/v1/release-stages[/{stage}]) and
+// releases (/api/v1/releases, /api/v1/releases/{name}/{version}[/approvals |
+// /promote], /api/v1/releases/{name}/stages/{stage}[/rollback]).
+func (s *Server) releases(w http.ResponseWriter, r *http.Request, i store.Identity, p string) bool {
+	if p != "release-stages" && !strings.HasPrefix(p, "release-stages/") && p != "releases" && !strings.HasPrefix(p, "releases/") {
+		return false
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	read := func(v any) bool {
+		data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
+		return err == nil && decodeManagement(data, v)
+	}
+	parts := strings.Split(p, "/")
+	switch {
+	case p == "release-stages" && r.Method == http.MethodGet:
+		stages, err := s.DB.ReleaseStages(r.Context(), i)
+		if err != nil {
+			respondErr(w, err)
+			return true
+		}
+		writeJSON(w, 200, map[string]any{"items": stages})
+	case len(parts) == 2 && parts[0] == "release-stages" && r.Method == http.MethodPut:
+		var stage store.ReleaseStage
+		if !read(&stage) || stage.Name != "" && stage.Name != parts[1] {
+			fail(w, 400, "invalid_release_stage", "Send {position, required_approvals, targets: {source: target}}.")
+			return true
+		}
+		stage.Name = parts[1]
+		if err := s.DB.SetReleaseStage(r.Context(), i, stage); err != nil {
+			respondErr(w, err)
+			return true
+		}
+		writeJSON(w, 200, stage)
+	case p == "releases" && r.Method == http.MethodPost:
+		var body struct {
+			Name      string                  `json:"name"`
+			Version   string                  `json:"version"`
+			Artifacts []store.ReleaseArtifact `json:"artifacts"`
+		}
+		if !read(&body) {
+			fail(w, 400, "invalid_release", "Send {name, version, artifacts: [{repository, path, digest?}]}.")
+			return true
+		}
+		release, err := s.DB.CreateRelease(r.Context(), i, body.Name, body.Version, body.Artifacts)
+		if err != nil {
+			respondErr(w, err)
+			return true
+		}
+		writeJSON(w, 201, release)
+	case len(parts) == 3 && parts[0] == "releases" && parts[2] != "stages" && r.Method == http.MethodGet:
+		release, err := s.DB.ReleaseByVersion(r.Context(), i, parts[1], parts[2])
+		if err != nil {
+			respondErr(w, err)
+			return true
+		}
+		writeJSON(w, 200, release)
+	case len(parts) == 4 && parts[0] == "releases" && parts[3] == "approvals" && r.Method == http.MethodPost:
+		var body struct {
+			Stage    string `json:"stage"`
+			Decision string `json:"decision"`
+			Reason   string `json:"reason"`
+		}
+		if !read(&body) {
+			fail(w, 400, "invalid_release_decision", "Send {stage, decision: approve|reject, reason}.")
+			return true
+		}
+		if err := s.DB.DecideRelease(r.Context(), i, parts[1], parts[2], body.Stage, body.Decision, body.Reason); err != nil {
+			respondErr(w, err)
+			return true
+		}
+		release, err := s.DB.ReleaseByVersion(r.Context(), i, parts[1], parts[2])
+		if err != nil {
+			respondErr(w, err)
+			return true
+		}
+		writeJSON(w, 200, release)
+	case len(parts) == 4 && parts[0] == "releases" && parts[3] == "promote" && r.Method == http.MethodPost:
+		var body struct {
+			Stage string `json:"stage"`
+		}
+		if !read(&body) {
+			fail(w, 400, "invalid_promotion", "Send {stage}.")
+			return true
+		}
+		s.promoteRelease(w, r, i, parts[1], parts[2], body.Stage)
+	case len(parts) == 4 && parts[0] == "releases" && parts[2] == "stages" && r.Method == http.MethodGet:
+		status, err := s.DB.CurrentRelease(r.Context(), i, parts[1], parts[3])
+		if err != nil {
+			respondErr(w, err)
+			return true
+		}
+		writeJSON(w, 200, status)
+	case len(parts) == 5 && parts[0] == "releases" && parts[2] == "stages" && parts[4] == "rollback" && r.Method == http.MethodPost:
+		var body struct {
+			Version string `json:"version"`
+		}
+		if !read(&body) {
+			fail(w, 400, "invalid_rollback", "Send {version} of a release previously promoted to this stage.")
+			return true
+		}
+		status, err := s.DB.Rollback(r.Context(), i, parts[1], parts[3], body.Version)
+		if err != nil {
+			respondErr(w, err)
+			return true
+		}
+		writeJSON(w, 200, status)
+	default:
+		fail(w, 404, "not_found", "Use a documented release API.")
+	}
+	return true
+}
+
+// promoteRelease verifies every manifest artifact's stored bytes, then
+// promotes in one transaction that re-checks approvals and policy. A denied
+// or failed attempt is recorded so the outcome stays visible.
+func (s *Server) promoteRelease(w http.ResponseWriter, r *http.Request, i store.Identity, name, version, stage string) {
+	ctx := r.Context()
+	plan, err := s.DB.PlanPromotion(ctx, i, name, version, stage)
+	if errors.Is(err, store.ErrReleaseDenied) {
+		_ = s.DB.RecordPromotionOutcome(ctx, i, name, version, stage, "denied", err.Error())
+	}
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	for _, a := range plan.Release.Manifest {
+		result, err := s.Blobs.CheckStored(ctx, i.Tenant, a.Digest, a.Size, a.Size+1, 0)
+		if err != nil || result != "verified" {
+			detail := fmt.Sprintf("%s/%s stored bytes are %s", a.Repository, a.Path, result)
+			_ = s.DB.RecordPromotionOutcome(ctx, i, name, version, stage, "failed", detail)
+			fail(w, 409, "release_failed", "Stored release bytes failed verification: "+detail+". Repair the content before promoting.")
+			return
+		}
+	}
+	release, err := s.DB.Promote(ctx, i, name, version, stage)
+	if errors.Is(err, store.ErrReleaseDenied) {
+		_ = s.DB.RecordPromotionOutcome(ctx, i, name, version, stage, "denied", err.Error())
+	}
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	writeJSON(w, 200, release)
+}

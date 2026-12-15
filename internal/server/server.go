@@ -255,6 +255,12 @@ func respondErr(w http.ResponseWriter, e error) {
 		fail(w, 404, "artifact_deleted", "This retained reference was deleted. A writer must preview and explicitly restore its verified bytes; cache refresh cannot restore it.")
 	case errors.Is(e, store.ErrRepositorySuspended):
 		fail(w, 503, "repository_suspended", "Ask a tenant administrator to inspect repository state and explicitly resume it.")
+	case errors.Is(e, store.ErrSeparationOfDuties):
+		fail(w, 403, "separation_of_duties", "Another writer or administrator must decide this release; its creator cannot approve it.")
+	case errors.Is(e, store.ErrReleasePending):
+		fail(w, 409, "release_pending", e.Error()+". Collect the stage's approvals and promote the earlier stages first.")
+	case errors.Is(e, store.ErrReleaseDenied):
+		fail(w, 409, "release_denied", e.Error()+". Current policy or a rejection prevents this promotion.")
 	case errors.Is(e, store.ErrRepositoryArchived):
 		fail(w, 409, "repository_archived", "This repository is archived: its content stays readable and nothing in it can change. A tenant administrator can unarchive it.")
 	case errors.Is(e, store.ErrRepositoryRemoved):
@@ -571,6 +577,9 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request, i store.Iden
 		return
 	}
 	if s.repositoryTemplates(w, r, i, p) {
+		return
+	}
+	if s.releases(w, r, i, p) {
 		return
 	}
 	if s.replicationManagement(w, r, i, p) {

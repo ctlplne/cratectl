@@ -1212,6 +1212,96 @@ paths:
       description: "Removes a template; repositories created from it are unchanged."
       responses:
         '200': {description: Deleted.}
+  /api/v1/release-stages:
+    get:
+      operationId: listReleaseStages
+      description: "Ordered release stages with their approval counts and target repositories."
+      responses:
+        '200': {description: items.}
+  /api/v1/release-stages/{stage}:
+    parameters:
+      - {name: stage, in: path, required: true, schema: {type: string}}
+    put:
+      operationId: setReleaseStage
+      description: "Creates or replaces a stage: position, required_approvals and targets mapping each source repository to a hosted generic or Maven repository of the same format. Administrators only."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [position, required_approvals, targets], properties: {position: {type: integer}, required_approvals: {type: integer}, targets: {type: object, additionalProperties: {type: string}}}}
+      responses:
+        '200': {description: The stage.}
+  /api/v1/releases:
+    post:
+      operationId: createRelease
+      description: "Records an immutable release: the exact digest of every named artifact under current policy. A supplied digest must match; a version is never redefined. Writers only."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [name, version, artifacts], properties: {name: {type: string}, version: {type: string}, artifacts: {type: array, items: {type: object, required: [repository, path], properties: {repository: {type: string}, path: {type: string}, digest: {type: string}}}}}}
+      responses:
+        '201': {description: "The release with its manifest and manifest_digest."}
+  /api/v1/releases/{name}/{version}:
+    get:
+      operationId: readRelease
+      description: "A release with its manifest, approvals and per-stage promotion state (promoted, denied or failed)."
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+        - {name: version, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: The release.}
+  /api/v1/releases/{name}/{version}/approvals:
+    post:
+      operationId: decideRelease
+      description: "Approves or rejects a release for one stage. The release's creator cannot decide it (403 separation_of_duties)."
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+        - {name: version, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [stage, decision], properties: {stage: {type: string}, decision: {type: string, enum: [approve, reject]}, reason: {type: string}}}
+      responses:
+        '200': {description: The release.}
+  /api/v1/releases/{name}/{version}/promote:
+    post:
+      operationId: promoteRelease
+      description: "Verifies every manifest artifact's stored bytes, re-checks approvals, stage order and current policy, then records the same bytes at the stage's target repositories. 409 release_pending, release_denied or release_failed otherwise; denied and failed outcomes are recorded."
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+        - {name: version, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [stage], properties: {stage: {type: string}}}
+      responses:
+        '200': {description: The promoted release.}
+  /api/v1/releases/{name}/stages/{stage}:
+    get:
+      operationId: readCurrentRelease
+      description: "The stage's current release re-checked against current policy: verified, or at_risk with findings."
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+        - {name: stage, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: "stage, name, version, state and findings."}
+  /api/v1/releases/{name}/stages/{stage}/rollback:
+    post:
+      operationId: rollbackRelease
+      description: "Makes an earlier version promoted to this stage current again after re-checking it against current policy."
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+        - {name: stage, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [version], properties: {version: {type: string}}}
+      responses:
+        '200': {description: The new current release status.}
   /api/v1/search:
     get:
       operationId: searchArtifacts

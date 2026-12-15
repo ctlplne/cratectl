@@ -94,6 +94,51 @@ CREATE TABLE cratectl.repository_templates (
  revision bigint NOT NULL CHECK (revision > 0),
  PRIMARY KEY (tenant, name)
 );
+CREATE TABLE cratectl.release_stages (
+ tenant text NOT NULL,
+ name text NOT NULL CHECK (name ~ '^[a-z][a-z0-9-]{0,62}$'),
+ position integer NOT NULL CHECK (position BETWEEN 1 AND 64),
+ required_approvals integer NOT NULL CHECK (required_approvals BETWEEN 0 AND 16),
+ targets jsonb NOT NULL CHECK (octet_length(targets::text) <= 65536),
+ PRIMARY KEY (tenant, name),
+ UNIQUE (tenant, position)
+);
+CREATE TABLE cratectl.releases (
+ tenant text NOT NULL,
+ name text NOT NULL CHECK (name ~ '^[a-z][a-z0-9-]{0,62}$'),
+ version text NOT NULL CHECK (version ~ '^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$'),
+ manifest jsonb NOT NULL CHECK (octet_length(manifest::text) <= 1048576),
+ manifest_digest text NOT NULL CHECK (manifest_digest ~ '^[a-f0-9]{64}$'),
+ creator text NOT NULL,
+ created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY (tenant, name, version)
+);
+CREATE TABLE cratectl.release_approvals (
+ tenant text NOT NULL, name text NOT NULL, version text NOT NULL,
+ stage text NOT NULL, approver text NOT NULL,
+ decision text NOT NULL CHECK (decision IN ('approve','reject')),
+ reason text NOT NULL CHECK (octet_length(reason) <= 1024),
+ decided_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY (tenant, name, version, stage, approver),
+ FOREIGN KEY (tenant, name, version) REFERENCES cratectl.releases(tenant, name, version),
+ FOREIGN KEY (tenant, stage) REFERENCES cratectl.release_stages(tenant, name)
+);
+CREATE TABLE cratectl.release_promotions (
+ tenant text NOT NULL, name text NOT NULL, version text NOT NULL, stage text NOT NULL,
+ state text NOT NULL CHECK (state IN ('promoted','denied','failed')),
+ actor text NOT NULL,
+ detail text NOT NULL CHECK (octet_length(detail) <= 4096),
+ changed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY (tenant, name, version, stage),
+ FOREIGN KEY (tenant, name, version) REFERENCES cratectl.releases(tenant, name, version),
+ FOREIGN KEY (tenant, stage) REFERENCES cratectl.release_stages(tenant, name)
+);
+CREATE TABLE cratectl.release_stage_current (
+ tenant text NOT NULL, stage text NOT NULL, name text NOT NULL, version text NOT NULL,
+ actor text NOT NULL, changed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY (tenant, stage, name),
+ FOREIGN KEY (tenant, name, version, stage) REFERENCES cratectl.release_promotions(tenant, name, version, stage)
+);
 `
 
 var replicationTables = schemaTablesV22[len(schemaTablesV20):]
