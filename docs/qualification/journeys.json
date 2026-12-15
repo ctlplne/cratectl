@@ -6869,15 +6869,19 @@
     {
       "id": "J.RELEASE.BUILD-INFO",
       "capability": "RELEASE.BUILD-INFO",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "92cce4d56777f0826ff906cf63baa7554b3f9137",
+      "evidence": [
+        "evidence/2026-12-16/release-build-info-92cce4d-curl-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock curl journey TestBuildInfoAndDependencyGraphWithCurl at 92cce4d: a reader could not record a build and a build naming an unstored output was refused; a CI writer recorded build-info documents carrying unknown JFrog-style fields for a library, an application and a bundle, with the source revision kept, two secret-named properties dropped and counted, URL credentials removed and a repeated build number refused. A build whose outputs sit in a restricted repository was refused for the CI writer, recorded by an administrator and hidden from a reader. CI identity attribution, native CI plugins, console views, schema 22 acceptance and Linux replay remain.",
+      "next_action": "Attribute builds to CI workload identities, add console views, accept schema 22 and replay on Linux."
     },
     {
       "id": "J.RELEASE.CI-IDENTITIES",
@@ -6897,15 +6901,19 @@
     {
       "id": "J.RELEASE.DEPENDENCY-GRAPHS",
       "capability": "RELEASE.DEPENDENCY-GRAPHS",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "92cce4d56777f0826ff906cf63baa7554b3f9137",
+      "evidence": [
+        "evidence/2026-12-16/release-dependency-graphs-92cce4d-curl-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock curl journey TestBuildInfoAndDependencyGraphWithCurl at 92cce4d: for the library digest, the graph reported where it is stored, the producing build, and the application (depth 1) and bundle (depth 2) as impacted; depth 1 stopped at the application, an administrator also saw the restricted tooling build, an external dependency that was never stored still traced its consumers, an invalid digest was refused and another tenant saw nothing. CI identity attribution, native CI plugins, console views, schema 22 acceptance and Linux replay remain.",
+      "next_action": "Attribute builds to CI workload identities, add console views, accept schema 22 and replay on Linux."
     },
     {
       "id": "J.RELEASE.COSIGN",

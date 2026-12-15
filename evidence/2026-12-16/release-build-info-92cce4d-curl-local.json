@@ -1,0 +1,38 @@
+{
+ "candidate": "92cce4d56777f0826ff906cf63baa7554b3f9137",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "Stock curl journey TestBuildInfoAndDependencyGraphWithCurl at 92cce4d: a reader could not record a build and a build naming an unstored output was refused; a CI writer recorded build-info documents carrying unknown JFrog-style fields for a library, an application and a bundle, with the source revision kept, two secret-named properties dropped and counted, URL credentials removed and a repeated build number refused. A build whose outputs sit in a restricted repository was refused for the CI writer, recorded by an administrator and hidden from a reader.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22 (unaccepted)",
+  "clients": {
+   "curl": "curl 8.7.1"
+  },
+  "test": "TestBuildInfoAndDependencyGraphWithCurl"
+ },
+ "observed": [
+  "Stock curl journey TestBuildInfoAndDependencyGraphWithCurl at 92cce4d: a reader could not record a build and a build naming an unstored output was refused; a CI writer recorded build-info documents carrying unknown JFrog-style fields for a library, an application and a bundle, with the source revision kept, two secret-named properties dropped and counted, URL credentials removed and a repeated build number refused. A build whose outputs sit in a restricted repository was refused for the CI writer, recorded by an administrator and hidden from a reader.",
+  "The full store suite and 62 build-, release-, repository-, CAS- and schema-sensitive server tests passed."
+ ],
+ "passes": [
+  {
+   "gate": "Build-sensitive server tests including the build journey",
+   "result": "pass: 62 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-vcmruv_l/integration.log",
+   "raw_sha256": "349069c6b3419a3daa0677248b3cc19634700ac1a3a14cd6e797c5af68eb8890"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Builds are recorded through the cratectl API with curl; the JFrog CLI's own endpoint is not emulated.",
+  "CI workload identities are not yet consumed for attribution.",
+  "No console graph view yet.",
+  "Schema 22 is not yet whole-campaign accepted.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
