@@ -1,0 +1,91 @@
+{
+ "candidate": "7aa047d23721d349134509c843ac278d7bd98313",
+ "observed_on": "2026-12-15",
+ "host": "Darwin arm64",
+ "result": "stock curl publishes generic files to a source tenant and reads them from a read-only replica in another tenant that pulls the source's replication feed; copies verify against the feed digest and size; passes resume from committed cursors; source denial, deletion and restore reach mirror replicas; retain replicas keep deleted copies but not denied ones; conflicts are recorded, never overwritten; loops, revoked credentials, concurrent runs and non-administrators fail closed",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; nonsuperuser, nonowner, NOBYPASSRLS runtime role; schema 22",
+  "server": "in-process cratectl server on a project-owned loopback listener serving both tenants; a wrapper can serve other bytes for one path or reverse a feed page",
+  "clients": {
+   "curl": "curl 8.7.1 (macOS system)"
+  },
+  "test": [
+   "TestReplicationPullsGenericRepositoriesWithStockCurl",
+   "TestReplicationFeedListsPolicyAndLifecycleAndRefusesReplicaWrites"
+  ]
+ },
+ "observed": [
+  "The feed listed every path in order with digest, size, media type and metadata for consumable entries; a denied and an unreviewed path were withdrawn for policy and a deleted one for deletion, without a digest. Content answered the exact bytes with their digest, 403 for the denied path and 404 for the deleted one. An npm repository's feed answered 409 and another tenant's request 404.",
+  "Invalid replicas (a proxy, npm, a 5-second interval, an unknown deletion policy, a non-feed URL, a 10 B/s rate) were refused; a replica refused stock curl publication with 405 read_only_replica.",
+  "A disordered feed page failed upstream_metadata_invalid and same-length forged bytes failed upstream_integrity_failure, with nothing copied or served.",
+  "A run was refused with 409 replication_running while another held the lease, and invalid run bounds answered 400.",
+  "With two pages of two entries per run, the first run copied four files and stopped; the next resumed from the committed cursor, copied the fifth and completed the same generation. stock curl read all five from the replica with the source's exact bytes. The next pass found all five unchanged and copied nothing.",
+  "A retain replica limited to 64 KiB/s copied the five files in at least the paced time.",
+  "Denying one source file and deleting another withdrew both from the mirror replica; the retain replica withdrew the denied file and kept the deleted one. Allowing and restoring them restored both on the mirror replica.",
+  "A replica administrator's own deletion was kept by the next pass, not restored.",
+  "A replica holding other bytes at a path recorded a conflict with both digests in its status and kept its copy.",
+  "A revoked source credential failed the run with upstream_rejected_request, recorded as the last error, while the replica kept serving its files. A replica reading its own feed failed replication_loop. Reader and writer credentials could not run a pass (403)."
+ ],
+ "passes": [
+  {
+   "gate": "replication, CAS fence and management page tests, -count=2",
+   "result": "pass: 8 test runs, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-n4ce9n45/integration.log",
+   "raw_sha256": "1b03a1161b2d7c82e1cd7fe3b82164e6fb3d43705184e6f15fec61e5da9ed08f"
+  },
+  {
+   "gate": "the same tests with the Go race detector",
+   "result": "pass: 4 tests, no data race",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-3_w9qa6j/integration.log",
+   "raw_sha256": "db490805c3d55b22cda5bc56e02bd7b67e6ceac7982f54ab6db56f4fa92190e5"
+  },
+  {
+   "gate": "full internal/store integration package at 0b00392 (store code unchanged at 7aa047d)",
+   "result": "pass: 284 top-level passes, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-e19me50s/integration.log",
+   "raw_sha256": "d3d1639c995927443899f84778400a1bbb46d9ec778918c2a19799dc90a8e024"
+  },
+  {
+   "gate": "make build, make test, make lint, architecture check; upstream query, POST and action unit tests; schema 22 campaign script tests",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [
+  {
+   "gate": "full internal/server integration package at 0b00392",
+   "result": "303 passes, 8 failures, 0 skips: the three Go module tests that require native Linux, and five Conda proxy tests whose pinned local micromamba 2.9.0 binary was removed by a cache cleanup on 2026-12-15; they are not replication failures and pass in Linux CI with its own pinned binary",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-u9t6qp96/integration.log",
+   "raw_sha256": "131dd579c3bb6eb9c372972d63ab7c93e870dc83bd3bf5ae168c0409c3640879"
+  }
+ ],
+ "mutations": {
+  "raw_log": ".private/replication-mutations.txt",
+  "raw_sha256": "15dcca90af2cf202634634ae4f7bc909cf7e2a41f30dbff534492843b6670773",
+  "killed": [
+   "fill stages bytes without the feed digest (alone, and with the replica's staged-object check removed)",
+   "conflicts overwritten",
+   "policy withdrawal ignored",
+   "mirror deletion ignored",
+   "administrator deletion restored",
+   "replication restore ignored",
+   "page cursor not committed",
+   "pass generation fixed",
+   "run lease ignored",
+   "own-feed loop unchecked",
+   "feed ignores policy",
+   "feed ignores deletion",
+   "withdrawn entries expose digests",
+   "feed page order unchecked (killed after adding a disordered page)",
+   "rate limit ignored (killed after tightening the paced bound)",
+   "any role may run a pass (killed after adding a writer)"
+  ],
+  "survived": []
+ },
+ "limits": [
+  "macOS ARM64 per-test evidence with both tenants on one installation; a two-installation replay and Linux replay are pending.",
+  "Runs are started through the API; scheduled passes, push replication, conflict resolution and Maven and other formats' stock journeys are not covered.",
+  "The origin-hop loop check beyond a replica's own feed is exercised only through the self-feed case.",
+  "The stale-path sweep (paths a complete listing no longer includes) is not exercised: cratectl sources never drop a path from the feed."
+ ]
+}

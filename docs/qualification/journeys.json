@@ -4756,15 +4756,19 @@
     {
       "id": "J.GENERIC.REPLICATION",
       "capability": "FMT.GENERIC.REPLICATION",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "7aa047d23721d349134509c843ac278d7bd98313",
+      "evidence": [
+        "evidence/2026-12-15/replication-pull-7aa047d-stock-curl-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Generic pull replication at 7aa047d on macOS ARM64 with PostgreSQL 16 and stock curl 8.7.1, both tenants on one installation: policy-filtered source feed, read-only replicas, administrator-run bounded passes that resume from committed cursors, digest- and size-verified copies, mirror and retain deletion with denial always withdrawn, recorded conflicts, opaque-identity loop refusal, rate limits, lease exclusion and admin-only runs. Sixteen mutations were killed with no survivors. Scheduled passes, push, two-installation and Linux replay, Maven and other formats remain.",
+      "next_action": "Add scheduled passes and push, replay across two installations and on Linux, then prove Maven replication with stock Maven."
     },
     {
       "id": "J.GENERIC.SEARCH",
@@ -7567,15 +7571,19 @@
     {
       "id": "J.OPS.REPLICATION-PULL",
       "capability": "OPS.REPLICATION-PULL",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "7aa047d23721d349134509c843ac278d7bd98313",
+      "evidence": [
+        "evidence/2026-12-15/replication-pull-7aa047d-stock-curl-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Generic pull replication at 7aa047d on macOS ARM64 with PostgreSQL 16 and stock curl 8.7.1, both tenants on one installation: policy-filtered source feed, read-only replicas, administrator-run bounded passes that resume from committed cursors, digest- and size-verified copies, mirror and retain deletion with denial always withdrawn, recorded conflicts, opaque-identity loop refusal, rate limits, lease exclusion and admin-only runs. Sixteen mutations were killed with no survivors. Scheduled passes, push, two-installation and Linux replay, Maven and other formats remain.",
+      "next_action": "Add scheduled passes and push, replay across two installations and on Linux, then prove Maven replication with stock Maven."
     },
     {
       "id": "J.OPS.FEDERATION-CONFLICTS",

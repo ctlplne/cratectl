@@ -32,6 +32,33 @@ Two macOS jobs were cancelled. [CI observations](evidence/2026-12-15/linux-luaro
 `83a1b05` pins Go 1.27.5 and golang.org/x/net v0.64.0. The module graphs
 verified in core, MCP and Terraform. The new native campaign needs review.
 
+## Repository replication
+
+Schema 21 is whole-campaign accepted at `9601b37` and is now the upgrade
+baseline; migration 22 adds forced-RLS replication state, origins and
+conflicts (ADR 0109). A hosted generic or Maven repository serves a
+policy-filtered replication feed. A hosted repository with a replication
+setting is a read-only replica that an administrator reconciles in bounded,
+leased, resumable runs.
+
+At `7aa047d`, stock curl 8.7.1 published to one tenant and read every file
+from a replica in another tenant with the source's exact bytes. Runs
+resumed from committed cursors, forged and disordered source responses
+copied nothing, and a second pass changed nothing. Source denial reached
+mirror and retain replicas; deletion and restore reached mirror replicas,
+while retain replicas kept deleted copies. A replica kept an
+administrator's deletion and recorded, rather than overwrote, a path
+holding other bytes. Loops, revoked source credentials, concurrent runs and
+non-administrators failed closed. Sixteen mutations failed the tests with
+no survivors; the race run was clean. Scheduled passes, push replication,
+two-installation and Linux replay and stock Maven replication remain.
+[Replication evidence](evidence/2026-12-15/replication-pull-7aa047d-stock-curl-local.json)
+
+A cache cleanup on 2026-12-15 removed about 71 GB of finished-run databases
+and temporary directories. It also removed the pinned local micromamba
+2.9.0 binary, so five local Conda proxy tests fail until it is restored;
+Linux CI downloads its own pinned copy.
+
 ## Current Conda proxy checkpoint
 
 `edf65b2` passed both original Linux x64 and ARM64 stock micromamba 2.9.0
