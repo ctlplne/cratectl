@@ -1,0 +1,37 @@
+{
+ "candidate": "1750fd5a0e2821d6bcaa289770682d9621defe3f",
+ "observed_on": "2026-12-15",
+ "host": "Darwin arm64",
+ "result": "Two hosted members published greet@1.0.0 with different bytes and the second also published rules_owned@2.0.0. Through a group of both, stock Bazel 9.3.3 built against greet with the first member's file and against rules_owned with the second member's file. After the first member's greet archive was denied, the group served none of metadata.json, MODULE.bazel, source.json or the archive for greet, never the lower member's copy, and the group refused publication (405).",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22",
+  "server": "in-process cratectl server on a project-owned loopback listener",
+  "clients": {
+   "bazel": "9.3.3 via bazelisk 1.31.0",
+   "curl": "curl 8.7.1"
+  },
+  "test": "TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel"
+ },
+ "observed": [
+  "Two hosted members published greet@1.0.0 with different bytes and the second also published rules_owned@2.0.0. Through a group of both, stock Bazel 9.3.3 built against greet with the first member's file and against rules_owned with the second member's file. After the first member's greet archive was denied, the group served none of metadata.json, MODULE.bazel, source.json or the archive for greet, never the lower member's copy, and the group refused publication (405)."
+ ],
+ "passes": [
+  {
+   "gate": "Bazel integration tests",
+   "result": "pass: 5 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-_2jrnb51/integration.log",
+   "raw_sha256": "5f7a24c2f0a424d68550730403f3690051757f51bb49b88187f4e226b2db9f13"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Hosted members only.",
+  "Bazel's own module dependencies came from the public Bazel Central Registry.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

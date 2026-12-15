@@ -182,6 +182,9 @@ At `b8dd220`, Bazel module registries are hosted (ADR 0112): stock Bazel 9.3.3
 resolved a module from cratectl ahead of the Bazel Central Registry, verified
 its archive and built against it; a denial made a fresh build fail.
 [Bazel evidence](evidence/2026-12-15/bazel-hosted-b8dd220-stock-bazel-local.json)
+Bazel registries also have authorization, search, lifecycle, replication and
+groups (ADR 0113) with stock Bazel evidence.
+[Bazel group evidence](evidence/2026-12-15/bazel-group-1750fd5-stock-bazel-local.json)
 
 A cache cleanup on 2026-12-15 removed about 71 GB of finished-run databases
 and temporary directories. It also removed the pinned local micromamba

@@ -15896,10 +15896,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Read-only ordered group over hosted Bazel registries with whole-module ownership, group and owner review and member grants (ADR 0113; internal/store/bazel.go, internal/server/bazel.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "/bazel/{group}/ registry files and archives",
+        "cli": "bazel --registry at the group",
         "ui": null
       },
       "core": true,
@@ -15928,11 +15928,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement bazel group and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "1750fd5a0e2821d6bcaa289770682d9621defe3f",
+      "evidence": [
+        "evidence/2026-12-15/bazel-group-1750fd5-stock-bazel-local.json"
+      ],
+      "limits": "Two hosted members published greet@1.0.0 with different bytes and the second also published rules_owned@2.0.0. Through a group of both, stock Bazel 9.3.3 built against greet with the first member's file and against rules_owned with the second member's file. After the first member's greet archive was denied, the group served none of metadata.json, MODULE.bazel, source.json or the archive for greet, never the lower member's copy, and the group refused publication (405). At 1750fd5 on macOS ARM64 with PostgreSQL 16. Proxy members and Linux replay remain.",
+      "next_action": "Admit proxy members and replay on Linux."
     },
     {
       "id": "FMT.BAZEL.REPLICATION",
