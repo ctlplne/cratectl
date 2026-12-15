@@ -194,6 +194,10 @@ Puppet repositories also have authorization, search, lifecycle, replication,
 groups (ADR 0116) and proxies (ADR 0117) with stock OpenVox evidence.
 [Puppet proxy evidence](evidence/2026-12-15/puppet-proxy-c64588e-stock-openvox-local.json)
 
+At `e2a2924`, Chef cookbook repositories are hosted (ADR 0118): stock
+Berkshelf resolved a dependency and vendored both cookbooks with exact files.
+[Chef evidence](evidence/2026-12-15/chef-hosted-e2a2924-stock-berkshelf-local.json)
+
 A cache cleanup on 2026-12-15 removed about 71 GB of finished-run databases
 and temporary directories. It also removed the pinned local micromamba
 2.9.0 binary; it was downloaded again, matched its pinned SHA-256, and the

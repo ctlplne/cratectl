@@ -13010,10 +13010,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted Supermarket subset for Berkshelf with inspected cookbook archives (ADR 0118; internal/chefcb, internal/store/chef.go, internal/server/chef.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "/chef/{repo}/universe and api/v1/cookbooks; PUT cookbooks/NAME/VERSION/NAME-VERSION.tar.gz",
+        "cli": "berks install and vendor; curl to publish",
         "ui": null
       },
       "core": true,
@@ -13042,11 +13042,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement chef hosted and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "e2a2924abf7ce26c610a05bf125c1ea6a9f4422f",
+      "evidence": [
+        "evidence/2026-12-15/chef-hosted-e2a2924-stock-berkshelf-local.json"
+      ],
+      "limits": "Stock curl published base 1.0.0 and app 1.2.0 (depending on base >= 1.0) to a hosted Chef repository. Stock Berkshelf 8.1.31, with a reader token from the environment in its source URL, resolved the dependency from universe, installed both cookbooks and vendored them with exact files. Republication (409), a cookbook whose metadata names another version (400), a reader upload (403) and an anonymous universe read (401) were refused; after the dependency was denied a fresh install failed naming base. At e2a2924 on macOS ARM64 with PostgreSQL 16. Knife share, other Chef clients and Linux replay remain.",
+      "next_action": "Add knife share and replay on Linux."
     },
     {
       "id": "FMT.CHEF.PROXY",

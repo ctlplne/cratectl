@@ -1,0 +1,38 @@
+{
+ "candidate": "e2a2924abf7ce26c610a05bf125c1ea6a9f4422f",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "Stock curl published base 1.0.0 and app 1.2.0 (depending on base >= 1.0) to a hosted Chef repository. Stock Berkshelf 8.1.31, with a reader token from the environment in its source URL, resolved the dependency from universe, installed both cookbooks and vendored them with exact files. Republication (409), a cookbook whose metadata names another version (400), a reader upload (403) and an anonymous universe read (401) were refused; after the dependency was denied a fresh install failed naming base.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22",
+  "server": "in-process cratectl server on a project-owned loopback listener",
+  "clients": {
+   "berkshelf": "8.1.31 on Ruby 4.0.10",
+   "curl": "curl 8.7.1"
+  },
+  "test": "TestChefCookbookRepositoryWithStockBerkshelf"
+ },
+ "observed": [
+  "Stock curl published base 1.0.0 and app 1.2.0 (depending on base >= 1.0) to a hosted Chef repository. Stock Berkshelf 8.1.31, with a reader token from the environment in its source URL, resolved the dependency from universe, installed both cookbooks and vendored them with exact files. Republication (409), a cookbook whose metadata names another version (400), a reader upload (403) and an anonymous universe read (401) were refused; after the dependency was denied a fresh install failed naming base.",
+  "Cookbook inspection has unit tests for metadata.rb-only archives, mismatched names and versions, bad constraints, multiple roots and traversal."
+ ],
+ "passes": [
+  {
+   "gate": "Chef journey",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-vn2s6bzu/integration.log",
+   "raw_sha256": "c4c787dee84d8c75386c70d243cf138a0c5d2e3c63bbb72ae41f9c486fd7b333"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Berkshelf prints its source URL including the token; the raw log is kept private and uncommitted.",
+  "Knife's signed supermarket share API is not implemented; publication uses curl.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

@@ -3896,15 +3896,19 @@
     {
       "id": "J.CHEF.HOSTED",
       "capability": "FMT.CHEF.HOSTED",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "e2a2924abf7ce26c610a05bf125c1ea6a9f4422f",
+      "evidence": [
+        "evidence/2026-12-15/chef-hosted-e2a2924-stock-berkshelf-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock curl published base 1.0.0 and app 1.2.0 (depending on base >= 1.0) to a hosted Chef repository. Stock Berkshelf 8.1.31, with a reader token from the environment in its source URL, resolved the dependency from universe, installed both cookbooks and vendored them with exact files. Republication (409), a cookbook whose metadata names another version (400), a reader upload (403) and an anonymous universe read (401) were refused; after the dependency was denied a fresh install failed naming base. At e2a2924 on macOS ARM64 with PostgreSQL 16. Knife share, other Chef clients and Linux replay remain.",
+      "next_action": "Add knife share and replay on Linux."
     },
     {
       "id": "J.CHEF.PROXY",
