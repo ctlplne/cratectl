@@ -224,7 +224,7 @@ func (s *Server) replicatePass(ctx context.Context, i store.Identity, pass *stor
 			next = page.Entries[len(page.Entries)-1].Path
 		}
 		if !page.More {
-			if pass.Repository.Format == "npm" {
+			if pass.Repository.Format == "npm" || pass.Repository.Format == "oci" {
 				if failure := s.replicateTags(ctx, i, pass, endpoint, &result); failure != "" {
 					result.Failure = failure
 					return result
@@ -336,6 +336,9 @@ func (s *Server) replicateEntry(ctx context.Context, i store.Identity, pass *sto
 		}
 		if !local.Exists {
 			object, failure := s.replicationFetch(ctx, i, endpoint, limiter, e)
+			if failure == "" {
+				failure = s.replicationDerive(ctx, i, pass.Repository, &e, object)
+			}
 			if failure != "" {
 				return failure
 			}
@@ -379,6 +382,36 @@ func (s *Server) replicationFetch(ctx context.Context, i store.Identity, endpoin
 		return blob.Object{}, "upstream_transfer_failure"
 	}
 	return object, ""
+}
+
+// replicationDerive recomputes format metadata a replica must not take on
+// trust from its source: an OCI manifest's descriptors come from the staged
+// manifest bytes, parsed as a pushed manifest is.
+func (s *Server) replicationDerive(ctx context.Context, i store.Identity, repo store.Repository, e *store.ReplicationEntry, object blob.Object) string {
+	image, manifest := store.OCIManifestImage(e.Path)
+	if repo.Format != "oci" || !manifest {
+		return ""
+	}
+	if object.Size > ociManifestBytes {
+		return "upstream_metadata_budget"
+	}
+	file, err := s.Blobs.OpenVerified(ctx, i.Tenant, object.Digest, object.Size)
+	if err != nil {
+		return "upstream_integrity_failure"
+	}
+	data, err := io.ReadAll(io.LimitReader(file, ociManifestBytes+1))
+	file.Close()
+	if err != nil {
+		return "upstream_integrity_failure"
+	}
+	parsed, err := parseOCIManifest(data, e.MediaType)
+	if err != nil {
+		return "upstream_metadata_invalid"
+	}
+	if e.Metadata, err = json.Marshal(parsed.metadata(image)); err != nil {
+		return "upstream_metadata_invalid"
+	}
+	return ""
 }
 
 // withdrawStale withdraws, after a complete listing, every replicated path
@@ -439,7 +472,7 @@ func (s *Server) replicateTags(ctx context.Context, i store.Identity, pass *stor
 			return "upstream_metadata_invalid"
 		}
 		for _, t := range page.Tags {
-			if t.Package == "" || len(t.Package) > 214 || t.Tag == "" || len(t.Tag) > 128 || t.Version == "" || len(t.Version) > 256 ||
+			if t.Package == "" || len(t.Package) > 512 || t.Tag == "" || len(t.Tag) > 128 || t.Version == "" || len(t.Version) > 256 ||
 				strings.ContainsAny(t.Package+t.Tag+t.Version, " \t\r\n\x00") {
 				return "upstream_metadata_invalid"
 			}

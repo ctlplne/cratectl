@@ -250,7 +250,7 @@ ON CONFLICT(tenant,repository,path) DO UPDATE SET local_digest=excluded.local_di
 			if staged == nil || staged.Digest != e.Digest || staged.Size != e.Size {
 				return nil, 0, ErrConflict
 			}
-			if err := InsertArtifacts(ctx, tx, i, repo, []Artifact{{Path: e.Path, Digest: e.Digest, Size: e.Size, MediaType: e.MediaType, Metadata: e.Metadata}}); err != nil {
+			if err := insertReplicatedArtifact(ctx, tx, i, pass.Repository, e); err != nil {
 				return nil, 0, err
 			}
 			// Keep the source's publication time, never a future one.
@@ -296,6 +296,32 @@ ON CONFLICT(tenant,repository,path) DO UPDATE SET origin=excluded.origin,generat
 		})
 	}
 	return outcome, err
+}
+
+// insertReplicatedArtifact commits one verified entry the way its format
+// publishes it: an OCI manifest through the OCI publication rules with the
+// metadata the replica derived from its bytes, an OCI blob as an OCI object,
+// and anything else as an artifact row.
+func insertReplicatedArtifact(ctx context.Context, tx pgx.Tx, i Identity, repo Repository, e ReplicationEntry) error {
+	a := Artifact{Path: e.Path, Digest: e.Digest, Size: e.Size, MediaType: e.MediaType, Metadata: e.Metadata}
+	if repo.Format != "oci" {
+		return InsertArtifacts(ctx, tx, i, repo.Name, []Artifact{a})
+	}
+	if image, ok := OCIManifestImage(e.Path); ok {
+		var metadata OCIManifestMetadata
+		if json.Unmarshal(e.Metadata, &metadata) != nil || !metadata.Validated {
+			return ErrConflict
+		}
+		a.Metadata = nil
+		return PublishOCI(ctx, tx, i, repo.Name, image, "", a, metadata)
+	}
+	return insertOCIObject(ctx, tx, i, repo.Name, a)
+}
+
+// OCIManifestImage returns the image of an OCI manifest path.
+func OCIManifestImage(p string) (string, bool) {
+	n := strings.LastIndex(p, "/manifests/sha256:")
+	return p[:max(n, 0)], n > 0
 }
 
 // syncReplicationYank sets a replicated Python distribution's yank state to
@@ -604,11 +630,19 @@ func (s *Store) ReplicationTags(ctx context.Context, i Identity, repo, afterPack
 		if err != nil {
 			return err
 		}
-		if r.Mode != "hosted" || r.Format != "npm" {
+		query := `SELECT package,tag,version FROM cratectl.npm_tags WHERE repository=$1 AND NOT deleted
+ AND (package COLLATE "C",tag COLLATE "C") > ($2 COLLATE "C",$3 COLLATE "C") ORDER BY package COLLATE "C",tag COLLATE "C" LIMIT $4`
+		switch {
+		case r.Mode != "hosted":
+			return nil
+		case r.Format == "oci":
+			// An OCI tag is carried as image, tag and manifest digest.
+			query = `SELECT image,tag,digest FROM cratectl.tags WHERE repository=$1 AND NOT deleted
+ AND (image COLLATE "C",tag COLLATE "C") > ($2 COLLATE "C",$3 COLLATE "C") ORDER BY image COLLATE "C",tag COLLATE "C" LIMIT $4`
+		case r.Format != "npm":
 			return nil
 		}
-		rows, err := tx.Query(ctx, `SELECT package,tag,version FROM cratectl.npm_tags WHERE repository=$1 AND NOT deleted
- AND (package COLLATE "C",tag COLLATE "C") > ($2 COLLATE "C",$3 COLLATE "C") ORDER BY package COLLATE "C",tag COLLATE "C" LIMIT $4`, repo, afterPackage, afterTag, limit+1)
+		rows, err := tx.Query(ctx, query, repo, afterPackage, afterTag, limit+1)
 		if err != nil {
 			return err
 		}
@@ -642,6 +676,16 @@ func (s *Store) ApplyReplicationTags(ctx context.Context, i Identity, pass Repli
 			return nil, 0, err
 		}
 		for _, t := range tags {
+			if pass.Repository.Format == "oci" {
+				changed, err := setReplicationOCITag(ctx, tx, i, pass.Repository.Name, t)
+				if err != nil {
+					return nil, 0, err
+				}
+				if changed {
+					applied++
+				}
+				continue
+			}
 			var current string
 			err := tx.QueryRow(ctx, `SELECT version FROM cratectl.npm_tags WHERE repository=$1 AND package=$2 AND tag=$3 AND NOT deleted`, pass.Repository.Name, t.Package, t.Tag).Scan(&current)
 			if err == nil && current == t.Version {
@@ -676,7 +720,11 @@ func (s *Store) PruneReplicationTags(ctx context.Context, i Identity, pass Repli
 		if err := leasedReplicationInTx(ctx, tx, i, pass); err != nil {
 			return nil, 0, err
 		}
-		rows, err := tx.Query(ctx, `SELECT package,tag FROM cratectl.npm_tags WHERE repository=$1 AND NOT deleted LIMIT $2`, pass.Repository.Name, ReplicationTagLimit+1)
+		query := `SELECT package,tag FROM cratectl.npm_tags WHERE repository=$1 AND NOT deleted LIMIT $2`
+		if pass.Repository.Format == "oci" {
+			query = `SELECT image,tag FROM cratectl.tags WHERE repository=$1 AND NOT deleted LIMIT $2`
+		}
+		rows, err := tx.Query(ctx, query, pass.Repository.Name, ReplicationTagLimit+1)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -693,7 +741,16 @@ func (s *Store) PruneReplicationTags(ctx context.Context, i Identity, pass Repli
 		}
 		rows.Close()
 		for _, t := range stale {
-			if err := npmTag(ctx, tx, i, pass.Repository.Name, t.Package, t.Tag, "", true, 128); err != nil && !errors.Is(err, ErrNotFound) {
+			if pass.Repository.Format == "oci" {
+				sequence, err := nextEventSequence(ctx, tx, i)
+				if err != nil {
+					return nil, 0, err
+				}
+				if _, err := tx.Exec(ctx, `UPDATE cratectl.tags SET deleted=true,version=version+1,changed_at=clock_timestamp(),change_sequence=$4 WHERE repository=$1 AND image=$2 AND tag=$3`,
+					pass.Repository.Name, t.Package, t.Tag, sequence); err != nil {
+					return nil, 0, err
+				}
+			} else if err := npmTag(ctx, tx, i, pass.Repository.Name, t.Package, t.Tag, "", true, 128); err != nil && !errors.Is(err, ErrNotFound) {
 				return nil, 0, err
 			}
 			removed++
@@ -707,4 +764,32 @@ func (s *Store) PruneReplicationTags(ctx context.Context, i Identity, pass Repli
 		err = nil
 	}
 	return removed, err
+}
+
+// setReplicationOCITag points an OCI tag at the source's manifest when the
+// replica holds that manifest, and reports whether it changed.
+func setReplicationOCITag(ctx context.Context, tx pgx.Tx, i Identity, repo string, t ReplicationTag) (bool, error) {
+	if !strings.HasPrefix(t.Version, "sha256:") || !uploadDigest.MatchString(strings.TrimPrefix(t.Version, "sha256:")) {
+		return false, ErrConflict
+	}
+	var held bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM cratectl.artifacts WHERE repository=$1 AND path=$2)`, repo, t.Package+"/manifests/"+t.Version).Scan(&held); err != nil || !held {
+		return false, err
+	}
+	var current string
+	err := tx.QueryRow(ctx, `SELECT digest FROM cratectl.tags WHERE repository=$1 AND image=$2 AND tag=$3 AND NOT deleted`, repo, t.Package, t.Tag).Scan(&current)
+	if err == nil && current == t.Version {
+		return false, nil
+	}
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return false, err
+	}
+	sequence, err := nextEventSequence(ctx, tx, i)
+	if err != nil {
+		return false, err
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO cratectl.tags(tenant,repository,image,tag,digest,change_sequence) VALUES($1,$2,$3,$4,$5,$6)
+ON CONFLICT(tenant,repository,image,tag) DO UPDATE SET digest=excluded.digest,deleted=false,version=cratectl.tags.version+1,changed_at=clock_timestamp(),change_sequence=excluded.change_sequence`,
+		i.Tenant, repo, t.Package, t.Tag, t.Version, sequence)
+	return err == nil, err
 }

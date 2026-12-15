@@ -234,6 +234,10 @@ func (s *Server) replicationIngestContent(w http.ResponseWriter, r *http.Request
 		respondErr(w, err)
 		return
 	}
+	if failure := s.replicationDerive(ctx, i, pass.Repository, entry, object); failure != "" {
+		fail(w, 422, failure, "The pushed bytes do not form a valid entry for this repository format.")
+		return
+	}
 	via := store.ReplicationHop{Feed: "push", Source: pending.Source}
 	outcome, err := s.DB.ApplyReplicationEntry(ctx, i, pass, *entry, append(append([]store.ReplicationHop(nil), entry.Origin...), via), &object)
 	if err != nil {

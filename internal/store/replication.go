@@ -44,7 +44,7 @@ type ReplicationSettings struct {
 // those whose native views derive from artifact rows alone, each enabled once
 // a stock client proves it (ADR 0109).
 func ReplicableFormat(format string) bool {
-	return format == "generic" || format == "maven" || format == "npm" || format == "pypi" || format == GitLFSFormat || format == LuaRocksFormat || format == HelmFormat ||
+	return format == "generic" || format == "maven" || format == "npm" || format == "pypi" || format == "oci" || format == GitLFSFormat || format == LuaRocksFormat || format == HelmFormat ||
 		format == RubyGemsFormat || format == AnsibleFormat || format == PubFormat ||
 		format == TerraformFormat || format == ConanFormat || format == SwiftFormat ||
 		format == HuggingFaceFormat || format == "cargo" || format == "conda"
@@ -62,7 +62,7 @@ func ValidReplicationEntry(r Repository, e ReplicationEntry) bool {
 
 func (r ReplicationSettings) validate(format string) error {
 	if !ReplicableFormat(format) {
-		return errors.New("replication supports generic, Maven, Git LFS, LuaRocks, Helm, RubyGems, Ansible, Pub, Terraform, Conan, Swift, Hugging Face, Cargo, Conda, npm and PyPI repositories")
+		return errors.New("replication supports generic, Maven, Git LFS, LuaRocks, Helm, RubyGems, Ansible, Pub, Terraform, Conan, Swift, Hugging Face, Cargo, Conda, npm, PyPI and OCI repositories")
 	}
 	if r.IntervalSeconds < replicationMinInterval || r.IntervalSeconds > replicationMaxInterval {
 		return errors.New("replication interval must be 60 to 86400 seconds")
@@ -73,7 +73,7 @@ func (r ReplicationSettings) validate(format string) error {
 	if r.Deletion != "mirror" && r.Deletion != "retain" {
 		return errors.New("replication deletion must be mirror or retain")
 	}
-	if r.Mode == "push" && format == "npm" {
+	if r.Mode == "push" && (format == "npm" || format == "oci") {
 		return errors.New("push replication does not carry npm dist-tags yet; pull instead")
 	}
 	if r.Mode == "push" {
@@ -113,8 +113,8 @@ type ReplicationPush struct {
 }
 
 func (r ReplicationPush) validate(format string) error {
-	if format == "npm" {
-		return errors.New("push replication does not carry npm dist-tags yet; pull instead")
+	if format == "npm" || format == "oci" {
+		return errors.New("push replication does not carry tags yet; pull instead")
 	}
 	if !ReplicableFormat(format) {
 		return errors.New("push replication supports the replicable formats only")
