@@ -1,0 +1,42 @@
+{
+ "candidate": "8279037a3a2218699510bcb2fa15e6595fc30b4a",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "Journey TestIntakeSecurityWorkflowWithStockScannerAndSigner at 8279037 (stock syft, osv-scanner, OpenSSL, curl and the cratectl scan-agent CLI): an OpenVEX not_affected statement for CVE-2099-0001 on pkg:npm/lodash@4.17.20 attached to the vulnerable app's bytes suppressed the finding and the app was served.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22 (unaccepted)",
+  "clients": {
+   "osv-scanner": "2.7.1 (darwin_arm64 sha256 b22c02877a811c8f78956e8643efa554932b7378f590d13f8e97d4e9448a29f3)",
+   "syft": "1.57.2",
+   "openssl": "OpenSSL 4.1.1 1 Dec 2026 (Library: OpenSSL 4.1.1 1 Dec 2026)",
+   "curl": "curl 8.7.1",
+   "cratectl": "candidate scan-agent"
+  },
+  "test": "TestIntakeSecurityWorkflowWithStockScannerAndSigner"
+ },
+ "observed": [
+  "Journey TestIntakeSecurityWorkflowWithStockScannerAndSigner at 8279037 (stock syft, osv-scanner, OpenSSL, curl and the cratectl scan-agent CLI): an OpenVEX not_affected statement for CVE-2099-0001 on pkg:npm/lodash@4.17.20 attached to the vulnerable app's bytes suppressed the finding and the app was served.",
+  "Scan agent unit tests, the full store suite and 98 intake-, decision-, review-, lifecycle-, CAS- and schema-sensitive server tests passed."
+ ],
+ "passes": [
+  {
+   "gate": "Assessment-sensitive server tests including the intake journey",
+   "result": "pass: 98 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-9x6zby_v/integration.log",
+   "raw_sha256": "d9019b8ea87319bb95401c366411aa76c87e78599056d21925a48da2b4a9adf2"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Intelligence was a small labeled fixture corpus, not a maintained commercial or full public feed; detection coverage is not compared.",
+  "Scanner isolation is a separate constrained process, not an OS sandbox or container; Linux namespace isolation is not yet applied.",
+  "Waiver expiry takes effect at the next evaluation; there is no scheduled re-evaluation yet.",
+  "Schema 22 is not yet whole-campaign accepted.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

@@ -225,6 +225,11 @@ SLSA and in-toto attestations and Notation signatures verified offline under
 customer keys and roots before readers pull images.
 [Notation evidence](evidence/2026-12-16/release-notation-51896a0-notation-local.json)
 
+At `8279037`, SBOMs attach to artifact bytes and an out-of-process scan
+agent evaluates them against signed offline intelligence, with license
+policy, waivers, VEX and rescans driving digest-bound decisions.
+[Intake assessment evidence](evidence/2026-12-16/sec-vulnerabilities-8279037-osv-agent-local.json)
+
 A cache cleanup on 2026-12-15 removed about 71 GB of finished-run databases
 and temporary directories. It also removed the pinned local micromamba
 2.9.0 binary; it was downloaded again, matched its pinned SHA-256, and the
