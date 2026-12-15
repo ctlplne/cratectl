@@ -4263,11 +4263,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Management search over hosted Go representations with current policy, grants and scoped cursors (internal/store/management_pages.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET /api/v1/repositories/{repo}/artifacts?q=",
+        "cli": "curl to search; go list -m -versions to confirm",
+        "ui": "Packages search"
       },
       "core": true,
       "dependencies": [
@@ -4295,16 +4295,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
+      "state": "implementing",
+      "candidate": "6d5f9f2086342224cf3e5d40b48281d1edcdc10e",
       "evidence": [
-        "evidence/2026-11-07/go-checksum-journal-development.json",
-        "evidence/2026-11-07/github-a3d8df2-checkpoint.json",
-        "evidence/2026-11-07/go-module-809e826-native-checkpoint.json",
-        "evidence/2026-11-07/github-809e826-upgrades-checkpoint.json"
+        "evidence/2026-12-15/go-search-6d5f9f2-stock-curl-go-local.json"
       ],
-      "limits": "Exact809e826 whole24-job selected campaign passes:258PGnormal/race/80Go/312stock/683baseline both actual Linuxhosts,52fuzz/source onthree native hosts,13historical18upgrades each and18main142Chromium with3declared UI stand-ins. Focused/NuGet-library/strictclient workflows unselected;0126three-host strict client failure and0122unknown intermittent remain open. New d179222 historical hosted offline fixture fails both dedicated native normal store suites only during default read-only Go cache TempDir cleanup; race/stock skip, no inferred pass.0128uses pinned SDKcleaner on only test-private cache; compile/vet only pending fresh259PG/81Go/53fuzz. Full format/export/provider/policy/authority/closure/import/backup/GC/later scope/readiness incomplete; first14definitions/primary11 unchanged.",
-      "next_action": "Qualify new259fullPG/81namedGo/53fuzz on actual GitHub hosts, retaining312stock/683baseline/18main142browser/JVM/OCI/13historical18upgrade profiles. Complete durable export snapshots/manifests/resume/GC protection, full offline dependency/policy/authority bundle and current-policy import, remaining cache/conditional refresh/lifecycle/backup/provider/platform outcomes and checksum-on stock proxy/group before public mode. Preserve0126strict-client failure,0122unknown intermittent and every450/41/later GOAL4.1requirement.",
+      "limits": "Stock curl 8.7.1 searched a hosted Go repository through the management API over HTTPS: a module path found each version's ZIP, go.mod and info, matching was case-insensitive, a scoped cursor paged nine representations as four, four and one without repeats, a denied version was not found by a reader, and another tenant's equal repository name found nothing. The stock go command (go1.27.5) listed v1.0.0 and v1.1.0, then only v1.0.0 after the denial, matching search. At 6d5f9f2 on macOS ARM64 with PostgreSQL 16. Linux replay remains.",
+      "next_action": "Replay on Linux.",
       "journal_attribution_development": "evidence/2026-11-07/go-checksum-journal-development.json",
       "checkpoint_foundation_candidate": "a3d8df2fcc9ae809f262057a0690de9eee78c1b6",
       "checkpoint_foundation_native": "evidence/2026-11-07/github-a3d8df2-checkpoint.json"

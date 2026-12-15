@@ -1,0 +1,36 @@
+{
+ "candidate": "6d5f9f2086342224cf3e5d40b48281d1edcdc10e",
+ "observed_on": "2026-12-15",
+ "host": "Darwin arm64",
+ "result": "Stock curl 8.7.1 searched a hosted Go repository through the management API over HTTPS: a module path found each version's ZIP, go.mod and info, matching was case-insensitive, a scoped cursor paged nine representations as four, four and one without repeats, a denied version was not found by a reader, and another tenant's equal repository name found nothing. The stock go command (go1.27.5) listed v1.0.0 and v1.1.0, then only v1.0.0 after the denial, matching search.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22",
+  "server": "in-process cratectl server on a project-owned loopback HTTPS listener",
+  "clients": {
+   "curl": "curl 8.7.1",
+   "go": "go1.27.5"
+  },
+  "test": "TestGoModuleSearchWithCurlAndStockGo"
+ },
+ "observed": [
+  "Stock curl 8.7.1 searched a hosted Go repository through the management API over HTTPS: a module path found each version's ZIP, go.mod and info, matching was case-insensitive, a scoped cursor paged nine representations as four, four and one without repeats, a denied version was not found by a reader, and another tenant's equal repository name found nothing. The stock go command (go1.27.5) listed v1.0.0 and v1.1.0, then only v1.0.0 after the denial, matching search."
+ ],
+ "passes": [
+  {
+   "gate": "Go module search",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-qqrwgb1m/integration.log",
+   "raw_sha256": "35ca0621522a4759a4fb14b6f1a0a329dacf30317dedb0c0c17d5cb4e58fdb2c"
+  },
+  {
+   "gate": "make lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "The go command has no search; search is qualified through cratectl's management API.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
