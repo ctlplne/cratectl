@@ -1053,6 +1053,22 @@ paths:
         '403': {description: An administrator credential is required.}
         '404': {description: Repository absent from caller tenant.}
         '409': {description: "The repository is not a replica, or another run holds it (replication_running)."}
+  /api/v1/repositories/{repository}/replication/schedule:
+    parameters:
+      - {$ref: '#/components/parameters/Repository'}
+    put:
+      operationId: setReplicationSchedule
+      description: "Enables or disables a replica's scheduled passes (ADR 0109). Enabling records the calling administrator; the worker runs each due pass as that administrator while their credential stays valid."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [enabled], properties: {enabled: {type: boolean}}}
+      responses:
+        '200': {description: "Replica status including schedule_enabled, authorized_actor and next_due_at."}
+        '400': {description: "Send {\"enabled\": true} or {\"enabled\": false}."}
+        '403': {description: An administrator credential is required.}
+        '409': {description: The repository is not a replica.}
   /api/v1/repositories/{repository}/replication/status:
     parameters:
       - {$ref: '#/components/parameters/Repository'}

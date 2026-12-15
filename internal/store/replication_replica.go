@@ -41,6 +41,9 @@ type ReplicationStatus struct {
 	EntriesWithdrawn int64      `json:"entries_withdrawn"`
 	Running          bool       `json:"running"`
 	Conflicts        int64      `json:"conflicts"`
+	ScheduleEnabled  bool       `json:"schedule_enabled"`
+	AuthorizedActor  string     `json:"authorized_actor,omitempty"`
+	NextDueAt        *time.Time `json:"next_due_at,omitempty"`
 }
 
 // ReplicationConflict is a path a pass refused to overwrite.
@@ -333,9 +336,10 @@ func (s *Store) ReplicationState(ctx context.Context, i Identity, repo string, l
 			return ErrNotFound
 		}
 		err = tx.QueryRow(ctx, `SELECT generation,cursor,pass_started_at,last_complete_at,last_attempt_at,last_error,entries_copied,bytes_copied,entries_withdrawn,
- lease_token<>'' AND lease_until>clock_timestamp(),(SELECT count(*) FROM cratectl.replication_conflicts c WHERE c.repository=s.repository)
+ lease_token<>'' AND lease_until>clock_timestamp(),(SELECT count(*) FROM cratectl.replication_conflicts c WHERE c.repository=s.repository),
+ schedule_enabled,authorized_actor,CASE WHEN schedule_enabled THEN next_due_at END
 FROM cratectl.replication_state s WHERE repository=$1`, repo).Scan(&st.Generation, &st.Cursor, &st.PassStartedAt, &st.LastCompleteAt, &st.LastAttemptAt, &st.LastError,
-			&st.EntriesCopied, &st.BytesCopied, &st.EntriesWithdrawn, &st.Running, &st.Conflicts)
+			&st.EntriesCopied, &st.BytesCopied, &st.EntriesWithdrawn, &st.Running, &st.Conflicts, &st.ScheduleEnabled, &st.AuthorizedActor, &st.NextDueAt)
 		if errors.Is(err, pgx.ErrNoRows) {
 			err = nil
 		}
@@ -357,4 +361,76 @@ FROM cratectl.replication_state s WHERE repository=$1`, repo).Scan(&st.Generatio
 		return rows.Err()
 	})
 	return st, conflicts, err
+}
+
+// SetReplicationSchedule enables or disables a replica's scheduled passes.
+// Enabling records the administrator and their credential; scheduled passes
+// run as that administrator only while the credential stays valid.
+func (s *Store) SetReplicationSchedule(ctx context.Context, i Identity, repo string, enabled bool) error {
+	if enabled && i.CredentialHash == "" {
+		return ErrUnauthenticated
+	}
+	_, err := s.MutateRepository(ctx, i, repo, "", "", "replication.schedule.changed", func(tx pgx.Tx) (any, int, error) {
+		if _, err := replicaInTx(ctx, tx, i, repo); err != nil {
+			return nil, 0, err
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO cratectl.replication_state(tenant,repository) VALUES($1,$2) ON CONFLICT DO NOTHING`, i.Tenant, repo); err != nil {
+			return nil, 0, err
+		}
+		actor, hash := "", ""
+		if enabled {
+			actor, hash = i.Actor, i.CredentialHash
+		}
+		_, err := tx.Exec(ctx, `UPDATE cratectl.replication_state SET schedule_enabled=$2,authorized_actor=$3,authorized_hash=$4,
+ next_due_at=CASE WHEN $2 THEN clock_timestamp() ELSE 'infinity' END,last_error=CASE WHEN $2 THEN '' ELSE last_error END WHERE repository=$1`, repo, enabled, actor, hash)
+		return map[string]any{"repository": repo, "enabled": enabled, "authorized_actor": actor}, 200, err
+	})
+	return err
+}
+
+// ErrReplicationAuthorization reports that a schedule's authorizing
+// credential is no longer valid; the schedule was disabled.
+var ErrReplicationAuthorization = errors.New("replication schedule authorization is unavailable")
+
+// DueReplication claims the next due scheduled replica of the worker's
+// tenant, moves its next due time one interval ahead, and returns the
+// identity its pass runs as.
+func (s *Store) DueReplication(ctx context.Context, wi WorkerIdentity) (string, Identity, error) {
+	var repo string
+	var requester Identity
+	// A lapsed authorization disables the schedule; that change commits
+	// before the caller learns of it.
+	lapsed := false
+	err := s.workerTx(ctx, wi, func(tx pgx.Tx) error {
+		var actor, hash string
+		err := tx.QueryRow(ctx, `SELECT repository,authorized_actor,authorized_hash FROM cratectl.replication_state
+WHERE schedule_enabled AND next_due_at<=clock_timestamp() AND (lease_token='' OR lease_until<=clock_timestamp())
+ORDER BY next_due_at,repository LIMIT 1 FOR UPDATE SKIP LOCKED`).Scan(&repo, &actor, &hash)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		requester = Identity{Tenant: wi.Tenant, Actor: actor, Role: "admin", CredentialHash: hash}
+		disable := func(code string) error {
+			_, err := tx.Exec(ctx, `UPDATE cratectl.replication_state SET schedule_enabled=false,next_due_at='infinity',last_error=$2 WHERE repository=$1`, repo, code)
+			return err
+		}
+		if hash == "" || checkIdentity(ctx, tx, requester) != nil {
+			lapsed = true
+			return disable("schedule_authorization_unavailable")
+		}
+		r, err := repositoryRecordInTx(ctx, tx, requester, repo, "write")
+		if err != nil || r.Mode != "hosted" || r.Settings.Replication == nil {
+			lapsed = true
+			return disable("schedule_repository_unavailable")
+		}
+		_, err = tx.Exec(ctx, `UPDATE cratectl.replication_state SET next_due_at=clock_timestamp()+make_interval(secs=>$2) WHERE repository=$1`, repo, r.Settings.Replication.IntervalSeconds)
+		return err
+	})
+	if err == nil && lapsed {
+		return repo, Identity{}, ErrReplicationAuthorization
+	}
+	return repo, requester, err
 }

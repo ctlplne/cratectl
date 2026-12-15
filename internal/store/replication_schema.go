@@ -23,9 +23,14 @@ CREATE TABLE cratectl.replication_state (
  entries_copied bigint NOT NULL DEFAULT 0 CHECK (entries_copied>=0),
  bytes_copied bigint NOT NULL DEFAULT 0 CHECK (bytes_copied>=0),
  entries_withdrawn bigint NOT NULL DEFAULT 0 CHECK (entries_withdrawn>=0),
+ schedule_enabled boolean NOT NULL DEFAULT false,
+ authorized_actor text NOT NULL DEFAULT '' CHECK (octet_length(authorized_actor)<=128),
+ authorized_hash text NOT NULL DEFAULT '' CHECK (authorized_hash='' OR authorized_hash ~ '^[a-f0-9]{64}$'),
+ next_due_at timestamptz NOT NULL DEFAULT 'infinity',
  PRIMARY KEY (tenant, repository),
  FOREIGN KEY (tenant, repository) REFERENCES cratectl.repositories(tenant, name)
 );
+CREATE INDEX replication_state_due ON cratectl.replication_state(tenant, next_due_at) WHERE schedule_enabled;
 CREATE TABLE cratectl.replication_entries (
  tenant text NOT NULL, repository text NOT NULL, path text NOT NULL,
  origin jsonb NOT NULL CHECK (jsonb_typeof(origin)='array' AND jsonb_array_length(origin) BETWEEN 1 AND 16),

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"flag"
 	"io"
+	"net/netip"
 	"os"
 	"os/signal"
 	"strings"
@@ -15,6 +16,7 @@ import (
 
 	"ctlplne.dev/cratectl/internal/blob"
 	"ctlplne.dev/cratectl/internal/configfile"
+	"ctlplne.dev/cratectl/internal/server"
 	"ctlplne.dev/cratectl/internal/store"
 	"ctlplne.dev/cratectl/internal/worker"
 )
@@ -57,6 +59,10 @@ func runWorker() error {
 	maxEvent := f.Int64("max-event-bytes", 16<<20, "maximum event payload bytes per projection")
 	rate := f.Int64("verify-bytes-per-second", 16<<20, "I/O pacing per integrity slot; zero disables pacing")
 	budget := f.Int64("identity-config-bytes", 1<<20, "maximum private identity configuration bytes")
+	replication := f.Bool("replication", false, "run scheduled replication passes (ADR 0109)")
+	credentials := f.String("upstream-credentials", "", "private JSON map of named upstream tokens for replication sources")
+	privateNetworks := f.String("allow-private-upstreams", "", "operator-authorized private upstream CIDRs, comma separated")
+	public := f.String("public-url", "", "public URL of this installation; replication loop identities use it")
 	if e := f.Parse(os.Args[2:]); e != nil {
 		return e
 	}
@@ -73,6 +79,9 @@ func runWorker() error {
 		}
 		if !set["identities"] {
 			*identities = c.WorkerIdentities
+		}
+		if !set["public-url"] {
+			*public = c.PublicURL
 		}
 	}
 	if *budget < 1 || *budget > 1<<30 {
@@ -108,6 +117,29 @@ func runWorker() error {
 	objects, e := blob.New(*root, *maxBytes)
 	if e != nil {
 		return e
+	}
+	if *replication {
+		h := server.New(db, objects, *public)
+		if *credentials != "" {
+			data, err := configfile.ReadBytes(*credentials, 64<<10, true)
+			if err != nil {
+				return errors.New("private regular upstream credential file within 64 KiB required")
+			}
+			err = json.Unmarshal(data, &h.UpstreamCredentials)
+			clear(data)
+			if err != nil {
+				return errors.New("invalid private upstream credentials JSON")
+			}
+		}
+		if *privateNetworks != "" {
+			for _, cidr := range strings.Split(*privateNetworks, ",") {
+				if _, err := netip.ParsePrefix(cidr); err != nil {
+					return errors.New("invalid private upstream network")
+				}
+				h.PrivateUpstreamNetworks = append(h.PrivateUpstreamNetworks, cidr)
+			}
+		}
+		opts.Replicate = h.RunScheduledReplication
 	}
 	encoder := json.NewEncoder(os.Stdout)
 	opts.Notice = func(n worker.Notice) { encoder.Encode(n) }

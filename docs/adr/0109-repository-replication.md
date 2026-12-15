@@ -1,9 +1,9 @@
 # 0109: Replicate hosted repositories by verified reconciliation
 
 Status: accepted in stages. Migration 22, the source feed, read-only
-replicas and administrator-run pull passes of generic repositories are
-implemented with local macOS ARM64 stock curl evidence. Scheduled passes,
-push replication and a stock Maven journey come next.
+replicas, administrator-run and scheduled pull passes of generic and Maven
+repositories are implemented with local macOS ARM64 stock curl and Maven
+evidence. Push replication comes next.
 
 ## Problem
 
@@ -75,14 +75,13 @@ carried too.
    stock client.
 8. **Schedules.** An administrator enables or disables a replica's schedule
    (`PUT .../replication/schedule`). Enabling records that administrator and
-   the hash of their credential, as integrity schedules do. The serving
-   process, which holds the object store, upstream credentials and public
-   URL, polls for due replicas through one bounded definer function and runs
-   each pass as the recorded administrator. Each attempt moves the next due
-   time one interval ahead. A revoked or expired authorizing credential stops
-   scheduled passes and is shown as the last error until an administrator
-   enables the schedule again. Run leases keep several serving processes
-   from running one replica at once.
+   the hash of their credential, as integrity schedules do. The worker finds
+   due replicas with its per-tenant identity and runs each pass, as the
+   recorded administrator, with the upstream credentials and public URL the
+   serving process uses. Each attempt moves the next due time one interval
+   ahead. A revoked or expired authorizing credential disables the schedule
+   and is shown as the last error until an administrator enables it again.
+   Run leases keep several workers from running one replica at once.
 
 ## Consequences
 

@@ -83,8 +83,32 @@ recorded, and the replica keeps serving what it holds.
 A replica refuses to read its own feed, and refuses entries whose origin
 already passed through it (`replication_loop`).
 
+## Schedule passes
+
+An administrator enables the schedule:
+
+```sh
+curl --request PUT --header @/private/auth.header --header 'Content-Type: application/json' \
+  --data '{"enabled": true}' \
+  https://replica.example.test/api/v1/repositories/releases/replication/schedule
+```
+
+The worker then runs a pass every `interval_seconds`, as that
+administrator. Start the worker with scheduled replication, the same
+upstream credentials as the server and, for private sources, the same
+private networks:
+
+```sh
+cratectld worker --config /private/runtime.json --replication \
+  --upstream-credentials /private/upstream-credentials.json \
+  --allow-private-upstreams 10.20.0.0/16
+```
+
+If that administrator's credential is revoked or expires, the schedule is
+disabled and status shows `schedule_authorization_unavailable` until an
+administrator enables it again. Disable a schedule with `{"enabled": false}`.
+
 ## Limits
 
-Runs are started through the API. Scheduled runs at `interval_seconds`, push
-replication, conflict resolution and formats other than generic and Maven
-are not implemented yet.
+Push replication, conflict resolution and formats other than generic and
+Maven are not implemented yet.

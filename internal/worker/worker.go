@@ -26,6 +26,9 @@ type Options struct {
 	Lease, Poll, Timeout                          time.Duration
 	MaxObjectBytes, MaxEventBytes, BytesPerSecond int64
 	Notice                                        func(Notice)
+	// Replicate runs one scheduled replication pass as the given identity
+	// and returns its outcome (ADR 0109). Nil disables scheduled passes.
+	Replicate func(ctx context.Context, i store.Identity, repo string) (string, error)
 }
 
 func (o Options) Validate() error {
@@ -73,6 +76,10 @@ func Run(ctx context.Context, db *store.Store, objects *blob.Local, o Options) e
 	go func() { defer all.Done(); runRetentionSchedules(ctx, db, o, emit) }()
 	all.Add(1)
 	go func() { defer all.Done(); runGoExportExpiry(ctx, db, o, emit) }()
+	if o.Replicate != nil {
+		all.Add(1)
+		go func() { defer all.Done(); runReplicationSchedules(ctx, db, o, emit) }()
+	}
 	all.Add(1)
 	go func() { defer all.Done(); runGoExportSetExpiry(ctx, db, o, emit) }()
 	for queue, count := range map[string]int{"events": o.EventConcurrency, "integrity": o.IntegrityConcurrency, "maintenance": o.MaintenanceConcurrency} {

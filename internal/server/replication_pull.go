@@ -40,7 +40,7 @@ func (s *Server) replicationManagement(w http.ResponseWriter, r *http.Request, i
 		return false
 	}
 	repo, action, ok := strings.Cut(rest, "/replication/")
-	if !ok || action != "run" && action != "status" {
+	if !ok || action != "run" && action != "status" && action != "schedule" {
 		return false
 	}
 	w.Header().Set("Cache-Control", "no-store")
@@ -54,8 +54,31 @@ func (s *Server) replicationManagement(w http.ResponseWriter, r *http.Request, i
 		writeJSON(w, 200, map[string]any{"status": status, "conflicts": conflicts})
 	case action == "run" && r.Method == http.MethodPost:
 		s.replicationRun(w, r, i, repo)
+	case action == "schedule" && r.Method == http.MethodPut:
+		var body struct {
+			Enabled *bool `json:"enabled"`
+		}
+		raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1024))
+		if err != nil || json.Unmarshal(raw, &body) != nil || body.Enabled == nil {
+			fail(w, 400, "invalid_replication_schedule", "Send {\"enabled\": true} or {\"enabled\": false}.")
+			return true
+		}
+		if i.Role != "admin" {
+			respondErr(w, store.ErrDenied)
+			return true
+		}
+		if err := s.DB.SetReplicationSchedule(r.Context(), i, repo, *body.Enabled); err != nil {
+			respondErr(w, err)
+			return true
+		}
+		status, conflicts, err := s.DB.ReplicationState(r.Context(), i, repo, replicationConflictList)
+		if err != nil {
+			respondErr(w, err)
+			return true
+		}
+		writeJSON(w, 200, map[string]any{"status": status, "conflicts": conflicts})
 	default:
-		fail(w, 405, "method_not_allowed", "Read replication status with GET and run a pass with POST.")
+		fail(w, 405, "method_not_allowed", "Read replication status with GET, run a pass with POST and set its schedule with PUT.")
 	}
 	return true
 }
@@ -117,6 +140,34 @@ func (s *Server) replicationRun(w http.ResponseWriter, r *http.Request, i store.
 		return
 	}
 	writeJSON(w, 200, result)
+}
+
+// RunScheduledReplication runs one bounded pass of a due replica as the
+// administrator who enabled its schedule (ADR 0109). It returns the run's
+// failure code, or complete or partial.
+func (s *Server) RunScheduledReplication(ctx context.Context, i store.Identity, repo string) (string, error) {
+	token, err := crypt.Token()
+	if err != nil {
+		return "", err
+	}
+	pass, err := s.DB.AcquireReplicationPass(ctx, i, repo, token, replicationLease)
+	if err != nil {
+		return "", err
+	}
+	result := s.replicatePass(ctx, i, &pass, replicationRunPages, replicationDefaultPage)
+	release, stop := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+	defer stop()
+	if err := s.DB.ReleaseReplicationPass(release, i, pass, result.Failure); err != nil {
+		return "", err
+	}
+	switch {
+	case result.Failure != "":
+		return result.Failure, nil
+	case result.Complete:
+		return "complete", nil
+	default:
+		return "partial", nil
+	}
 }
 
 // replicatePass reconciles pages of the source feed until the pass completes
