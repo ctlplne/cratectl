@@ -1,0 +1,41 @@
+{
+ "candidate": "bf290c829abd4c10ac49d2fb26f28995ae585874",
+ "observed_on": "2026-12-15",
+ "host": "Darwin arm64",
+ "result": "npm dist-tags and OCI tags travel by push replication.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22",
+  "server": "in-process cratectl server on a project-owned loopback listener serving both tenants",
+  "clients": {
+   "npm": "11.16.0",
+   "oras": "ORAS 1.3.6 (pinned)"
+  },
+  "test": [
+   "TestReplicationPushesNPMDistTagsWithStockNPM",
+   "TestReplicationPushesOCITagsWithStockORAS"
+  ]
+ },
+ "observed": [
+  "Stock npm 11.16.0 published two packages and a dist-tag at a source that pushed to a push replica in another tenant; the push carried both tarballs and all three dist-tags, stock npm read the replica's dist-tags and installed and ran the dependent package from it, and a tag removed at the source was removed by the next push. Tag pages before a complete entry pass were refused, and a bounded prune removed only the tag in its range.",
+  "Stock ORAS 1.3.6 pushed and tagged an artifact at a source that pushed to a push replica in another tenant; the push carried its blobs, manifest and both tags, stock ORAS pulled by either tag with exact bytes, and after the source tag was deleted the next push removed it while the other tag still resolved.",
+  "All 26 replication integration tests passed together; a mutant that ignores the prune bound fails the npm push test."
+ ],
+ "passes": [
+  {
+   "gate": "All replication integration tests",
+   "result": "pass: 26 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-ruka2_lt/integration.log",
+   "raw_sha256": "826d9629e2d1a6a3bbeb0ca63a7c067c29472174d1d6f04b72780ab94d9e2114"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 with both tenants on one installation over loopback HTTP; two-installation and Linux replay are pending.",
+  "Multi-page tag pushes are covered by the bounded prune check rather than a source with more than 500 tags."
+ ]
+}

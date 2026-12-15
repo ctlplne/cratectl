@@ -446,12 +446,13 @@
         "delete/restore"
       ],
       "state": "implementing",
-      "candidate": "2a18729e46feca10dd1153ca0f9ddf087f39b52b",
+      "candidate": "bf290c829abd4c10ac49d2fb26f28995ae585874",
       "evidence": [
-        "evidence/2026-12-15/replication-oci-2a18729-stock-oras-local.json"
+        "evidence/2026-12-15/replication-oci-2a18729-stock-oras-local.json",
+        "evidence/2026-12-15/replication-push-tags-bf290c8-stock-npm-oras-local.json"
       ],
-      "limits": "Stock ORAS 1.3.6 pushed and tagged an artifact at a source tenant; a read-only replica in another tenant copied its blobs, published its manifest from descriptors derived by parsing the staged bytes, and carried both tags, and stock ORAS pulled the artifact by either tag with exact bytes. The replica refused pushes, and a source denial of the manifest failed a fresh pull. At 2a18729 on macOS ARM64 with PostgreSQL 16. Push of tags, indexes and referrers, two-installation and Linux replay remain.",
-      "next_action": "Carry tags in push replication and exercise indexes and referrers, then replay across two installations and on Linux."
+      "limits": "Stock ORAS 1.3.6 pushed and tagged an artifact at a source tenant; a read-only replica in another tenant copied its blobs, published its manifest from descriptors derived by parsing the staged bytes, and carried both tags, and stock ORAS pulled the artifact by either tag with exact bytes. The replica refused pushes, and a source denial of the manifest failed a fresh pull. At 2a18729 on macOS ARM64 with PostgreSQL 16. Indexes and referrers, two-installation and Linux replay remain. At bf290c8: Stock ORAS 1.3.6 pushed and tagged an artifact at a source that pushed to a push replica in another tenant; the push carried its blobs, manifest and both tags, stock ORAS pulled by either tag with exact bytes, and after the source tag was deleted the next push removed it while the other tag still resolved.",
+      "next_action": "Exercise indexes and referrers, then replay across two installations and on Linux."
     },
     {
       "id": "FMT.OCI.SEARCH",
@@ -1889,12 +1890,13 @@
         "delete/restore"
       ],
       "state": "implementing",
-      "candidate": "12ede8357af1d16e032036b84974f8d5d69c1839",
+      "candidate": "bf290c829abd4c10ac49d2fb26f28995ae585874",
       "evidence": [
-        "evidence/2026-12-15/replication-npm-12ede83-stock-npm-local.json"
+        "evidence/2026-12-15/replication-npm-12ede83-stock-npm-local.json",
+        "evidence/2026-12-15/replication-push-tags-bf290c8-stock-npm-oras-local.json"
       ],
-      "limits": "Stock npm 11.16.0 published a package and a dependent one and added a dist-tag at a source tenant; a read-only replica in another tenant pulled the tarballs and dist-tags, and stock npm installed and ran the dependent package from it. Removing the tag at the source removed it from the replica, the replica refused publication, and a source denial of the dependency failed a fresh install. At 12ede83 on macOS ARM64 with PostgreSQL 16. Push of npm dist-tags, two-installation and Linux replay remain.",
-      "next_action": "Carry dist-tags in push replication, then replay across two installations and on Linux."
+      "limits": "Stock npm 11.16.0 published a package and a dependent one and added a dist-tag at a source tenant; a read-only replica in another tenant pulled the tarballs and dist-tags, and stock npm installed and ran the dependent package from it. Removing the tag at the source removed it from the replica, the replica refused publication, and a source denial of the dependency failed a fresh install. At 12ede83 on macOS ARM64 with PostgreSQL 16. Two-installation and Linux replay remain. At bf290c8: Stock npm 11.16.0 published two packages and a dist-tag at a source that pushed to a push replica in another tenant; the push carried both tarballs and all three dist-tags, stock npm read the replica's dist-tags and installed and ran the dependent package from it, and a tag removed at the source was removed by the next push. Tag pages before a complete entry pass were refused, and a bounded prune removed only the tag in its range.",
+      "next_action": "Replay across two installations and on Linux."
     },
     {
       "id": "FMT.NPM.SEARCH",

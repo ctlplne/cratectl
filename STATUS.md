@@ -148,6 +148,12 @@ replica refused uploads and a mismatched archive, and a source denial failed a
 fresh download. All 24 replication tests passed.
 [CRAN replication evidence](evidence/2026-12-15/replication-cran-1d8ef4a-stock-r-local.json)
 
+At `bf290c8`, push replication carries npm dist-tags and OCI tags in
+ordered pages after a complete entry pass, each page pruning only its own
+key range. Stock npm and stock ORAS read the pushed tags from a push replica,
+and a tag removed at the source was removed by the next push.
+[Tag push evidence](evidence/2026-12-15/replication-push-tags-bf290c8-stock-npm-oras-local.json)
+
 A cache cleanup on 2026-12-15 removed about 71 GB of finished-run databases
 and temporary directories. It also removed the pinned local micromamba
 2.9.0 binary; it was downloaded again, matched its pinned SHA-256, and the
