@@ -1,0 +1,64 @@
+{
+ "candidate": "9891215e328b9a2344546b063e938c7bba006158",
+ "observed_on": "2026-12-15",
+ "host": "Darwin arm64",
+ "result": "stock git and git-lfs clone Git LFS objects through a replica with the source's exact bytes, the replica refuses uploads, and a source denial fails a later clone; scheduled passes run in the worker as the enabling administrator and stop when that credential is revoked",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22",
+  "server": "in-process cratectl server on a project-owned loopback listener serving both tenants; the in-process worker runs scheduled passes",
+  "clients": {
+   "git": "git version 2.54.0 (Apple Git-157)",
+   "git-lfs": "git-lfs/3.8.1",
+   "maven": "Apache Maven 3.10.0",
+   "curl": "curl 8.7.1"
+  },
+  "test": [
+   "TestReplicationPullsGitLFSObjectsWithStockGitLFS",
+   "TestReplicationSchedulesRunAsTheEnablingAdministrator",
+   "TestReplicationPullsGenericRepositoriesWithStockCurl",
+   "TestReplicationPullsMavenRepositoriesWithStockMaven",
+   "TestReplicationFeedListsPolicyAndLifecycleAndRefusesReplicaWrites"
+  ]
+ },
+ "observed": [
+  "Stock git-lfs pushed two objects to the source; one replication run copied both; a reader cloned through the replica with the exact bytes.",
+  "An upload batch to the replica answered 405 read_only_replica.",
+  "Denying an object at the source withdrew it on the next pass, and a later clone failed.",
+  "A writer could not enable a schedule (403) and invalid bodies answered 400. An administrator enabled it; the worker ran the due pass on its own, as that administrator, copied both files and moved the next due time one interval ahead; the replica was not due again before then.",
+  "Revoking the enabling credential disabled the schedule with schedule_authorization_unavailable; a second administrator re-enabled and then disabled it.",
+  "A replica validates present entries with its format's publication rules (unit test: a Git LFS object at another digest's path, with another media type, with metadata or empty is refused)."
+ ],
+ "passes": [
+  {
+   "gate": "replication and Git LFS tests (hosted, proxy, group, replication journeys and schedules)",
+   "result": "pass: 8 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-laxn81ew/integration.log",
+   "raw_sha256": "694dc45f32e67f9a638a383059a5e3461c03a027fd0de6ac8ad1f49e57e4229d"
+  },
+  {
+   "gate": "make build, make test, make lint, architecture check",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "mutations": {
+  "raw_log": ".private/replication-mutations.txt",
+  "raw_sha256": "a5bb81dc27cb0cc89128510b8abd3aeb0162ef1bb2ba77bc5552d043d04181ba",
+  "killed": [
+   "schedule authorization unchecked",
+   "schedule next due time not advanced"
+  ],
+  "survived": [
+   {
+    "change": "schedule endpoint skips its administrator check",
+    "reason": "layered: the store's replica check requires an administrator"
+   }
+  ]
+ },
+ "limits": [
+  "macOS ARM64 with both tenants on one installation; two-installation and Linux replay are pending.",
+  "A replica trusts its configured source's metadata for bytes it verified by digest; format rules bound the shape of each entry.",
+  "Push replication is not implemented."
+ ]
+}

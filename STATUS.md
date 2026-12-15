@@ -59,6 +59,12 @@ application to the source and resolved both transitively from the replica
 with strict checksums and exact bytes; a source denial failed a fresh
 resolution. [Maven replication evidence](evidence/2026-12-15/replication-maven-8473053-stock-maven-local.json)
 
+At `9891215`, scheduled passes run in the worker as the administrator who
+enabled them and stop when that credential is revoked. Git LFS joined
+generic and Maven: stock git-lfs cloned through a replica with the exact
+objects, the replica refused uploads, and a source denial failed a later
+clone. [Git LFS replication and schedule evidence](evidence/2026-12-15/replication-gitlfs-schedules-9891215-local.json)
+
 A cache cleanup on 2026-12-15 removed about 71 GB of finished-run databases
 and temporary directories. It also removed the pinned local micromamba
 2.9.0 binary; it was downloaded again, matched its pinned SHA-256, and the
