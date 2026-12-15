@@ -16538,11 +16538,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Management search and reference inspection over Git LFS hosted, proxy and group repositories using the current download election (internal/store/gitlfs_group.go, internal/store/group_pages.go, internal/store/management_pages.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET /api/v1/repositories/{repo}/artifacts?q= and /artifacts/reference",
+        "cli": "cratectl management requests",
+        "ui": "Packages search and Inspect"
       },
       "core": true,
       "dependencies": [
@@ -16570,11 +16570,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement git-lfs search and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "4aa3bb2323d96166b49a20c962b525fa7bd25928",
+      "evidence": [
+        "evidence/2026-12-15/git-lfs-search-4aa3bb2-local.json"
+      ],
+      "limits": "Management API search and inspection of hosted, proxy and group Git LFS repositories at 4aa3bb2 on macOS ARM64: results match the download-elected source, never query the remote, hide uncertain or unauthorized objects and page without duplicates. Git LFS has no stock search command. Linux replay remains.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "FMT.GIT-LFS.AUTHORIZATION",

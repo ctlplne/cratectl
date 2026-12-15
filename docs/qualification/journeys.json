@@ -4601,15 +4601,19 @@
     {
       "id": "J.GIT-LFS.SEARCH",
       "capability": "FMT.GIT-LFS.SEARCH",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "4aa3bb2323d96166b49a20c962b525fa7bd25928",
+      "evidence": [
+        "evidence/2026-12-15/git-lfs-search-4aa3bb2-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Management API search and inspection of hosted, proxy and group Git LFS repositories at 4aa3bb2 on macOS ARM64: results match the download-elected source, never query the remote, hide uncertain or unauthorized objects and page without duplicates. Git LFS has no stock search command. Linux replay remains.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.GIT-LFS.AUTHORIZATION",

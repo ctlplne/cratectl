@@ -1,0 +1,33 @@
+{
+ "candidate": "4aa3bb2323d96166b49a20c962b525fa7bd25928",
+ "observed_on": "2026-12-15",
+ "host": "Darwin arm64",
+ "result": "Git LFS hosted, proxy and group repositories are searchable and inspectable through the management API with the same source a download elects, without remote traffic",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "server": "in-process cratectl server with stock git-lfs 3.8.1 populating the repositories",
+  "test": [
+   "TestGitLFSProxyWithStockGitLFSVerifiesObjectsAcrossPolicyAndOutage",
+   "TestGitLFSGroupRecoversInterruptedProxyFillAcrossDaemonRestarts"
+  ]
+ },
+ "observed": [
+  "Management search (GET /api/v1/repositories/{repo}/artifacts?q=) and reference inspection of hosted, proxy and group Git LFS repositories returned exactly the object each repository serves, attributed to the member a group download elects, with metadata omitted on request; searching by an upper-case object ID matched.",
+  "Discovery never queried the remote: a proxy object never filled, or a group whose preferred proxy entry was absent or uncertain, was hidden from search and inspection (403 or 404) rather than fetched.",
+  "A one-item scoped cursor traversed the group's elected paths forward and back without duplicating an object two members hold.",
+  "Revoked member access hid the object from the group search for that reader."
+ ],
+ "passes": [
+  {
+   "gate": "Git LFS hosted, proxy, group and recovery tests with management search",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-tq3o65r2/integration.log",
+   "raw_sha256": "0a71836b691bd6783b8fa1744c4faa0d298ec3ee04d6d8a7f933e7811c26e05f"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Git LFS has no stock client search command; search is qualified through cratectl's management API.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
