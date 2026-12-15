@@ -5886,28 +5886,36 @@
     {
       "id": "J.REPO.PROPERTIES",
       "capability": "REPO.PROPERTIES",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "22ad10821cfdb459f5522bcf765854458bac4f54",
+      "evidence": [
+        "evidence/2026-12-16/repo-properties-22ad108-curl-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock curl: a writer set properties on artifacts in three repositories (a reader and a missing artifact were refused); a reader found build.number=42 only in repositories it can read, narrowed by q, read properties back, lost a denied artifact from property search and could not read its properties, and another tenant found nothing. At 22ad108. Console views, native-client property capture, schema 22 acceptance and Linux replay remain.",
+      "next_action": "Add console views, accept schema 22 and replay on Linux."
     },
     {
       "id": "J.REPO.LABELS",
       "capability": "REPO.LABELS",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "22ad10821cfdb459f5522bcf765854458bac4f54",
+      "evidence": [
+        "evidence/2026-12-16/repo-labels-22ad108-curl-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock curl: an administrator labelled three repositories (a reader and an invalid key were refused); a reader selecting team=web saw only the tenant-visible repository while the administrator also saw the restricted one, tier=prod selected two, labels read back, and another tenant's selection was empty. At 22ad108. Console views, native-client property capture, schema 22 acceptance and Linux replay remain.",
+      "next_action": "Add console views, accept schema 22 and replay on Linux."
     },
     {
       "id": "J.REPO.OWNERSHIP",

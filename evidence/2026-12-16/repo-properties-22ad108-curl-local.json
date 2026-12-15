@@ -1,0 +1,36 @@
+{
+ "candidate": "22ad10821cfdb459f5522bcf765854458bac4f54",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "Stock curl: a writer set properties on artifacts in three repositories (a reader and a missing artifact were refused); a reader found build.number=42 only in repositories it can read, narrowed by q, read properties back, lost a denied artifact from property search and could not read its properties, and another tenant found nothing.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22 (unaccepted)",
+  "clients": {
+   "curl": "curl 8.7.1"
+  },
+  "test": "TestRepositoryLabelsAndArtifactPropertiesWithCurl"
+ },
+ "observed": [
+  "Stock curl: a writer set properties on artifacts in three repositories (a reader and a missing artifact were refused); a reader found build.number=42 only in repositories it can read, narrowed by q, read properties back, lost a denied artifact from property search and could not read its properties, and another tenant found nothing.",
+  "The full store suite and 76 schema-sensitive server tests passed with the new tables."
+ ],
+ "passes": [
+  {
+   "gate": "Schema-sensitive server tests including the labels journey",
+   "result": "pass: 76 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-roy91_6e/integration.log",
+   "raw_sha256": "328e42af9ea9454fa5261b2b233f2b0b1aa851ac25ab5381a0548bdefd9cd3fc"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "No console view yet; properties are not set by native clients.",
+  "Schema 22 is not yet whole-campaign accepted.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

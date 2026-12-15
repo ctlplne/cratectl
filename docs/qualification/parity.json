@@ -21932,10 +21932,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Artifact properties with writer replacement, policy-checked reads and property search across readable repositories (internal/store/labels.go, internal/store/search.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "PUT/GET /api/v1/repositories/{repo}/properties; GET /api/v1/search?property=KEY=VALUE",
+        "cli": "curl",
         "ui": null
       },
       "core": true,
@@ -21955,11 +21955,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence."
+      "state": "implementing",
+      "candidate": "22ad10821cfdb459f5522bcf765854458bac4f54",
+      "evidence": [
+        "evidence/2026-12-16/repo-properties-22ad108-curl-local.json"
+      ],
+      "limits": "Stock curl: a writer set properties on artifacts in three repositories (a reader and a missing artifact were refused); a reader found build.number=42 only in repositories it can read, narrowed by q, read properties back, lost a denied artifact from property search and could not read its properties, and another tenant found nothing. At 22ad108. Console views, native-client property capture, schema 22 acceptance and Linux replay remain.",
+      "next_action": "Add console views, accept schema 22 and replay on Linux."
     },
     {
       "id": "REPO.LABELS",
@@ -21979,10 +21981,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Repository labels with administrator replacement and label selection in the repository listing (internal/store/labels.go, internal/server/labels.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "PUT/GET /api/v1/repositories/{repo}/labels; GET /api/v1/repositories?label=KEY=VALUE",
+        "cli": "curl",
         "ui": null
       },
       "core": true,
@@ -22002,11 +22004,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence."
+      "state": "implementing",
+      "candidate": "22ad10821cfdb459f5522bcf765854458bac4f54",
+      "evidence": [
+        "evidence/2026-12-16/repo-labels-22ad108-curl-local.json"
+      ],
+      "limits": "Stock curl: an administrator labelled three repositories (a reader and an invalid key were refused); a reader selecting team=web saw only the tenant-visible repository while the administrator also saw the restricted one, tier=prod selected two, labels read back, and another tenant's selection was empty. At 22ad108. Console views, native-client property capture, schema 22 acceptance and Linux replay remain.",
+      "next_action": "Add console views, accept schema 22 and replay on Linux."
     },
     {
       "id": "REPO.OWNERSHIP",
