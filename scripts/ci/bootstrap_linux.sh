@@ -106,6 +106,33 @@ if test "$client_set" = all && ! command -v notation >/dev/null; then
   chmod 755 .cache/bin/notation
   rm -r .cache/cratectl-notation-download
 fi
+if test "$client_set" = all && ! command -v syft >/dev/null; then
+  # SBOM journeys generate SPDX and CycloneDX documents with stock syft.
+  case "$architecture" in
+    amd64) syft_sha=ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b ;;
+    arm64) syft_sha=8efe605309c98798e1ee0cffdcf8c05ca26819b4cd44c0b03650f1e963e9bdb6 ;;
+  esac
+  mkdir -p .cache/cratectl-syft-download
+  curl --disable --fail --silent --show-error --location --max-time 180 --max-filesize 200000000 \
+    --proto '=https' --proto-redir '=https' --output .cache/cratectl-syft-download/syft.tar.gz \
+    "https://github.com/anchore/syft/releases/download/v1.57.2/syft_1.57.2_linux_$architecture.tar.gz"
+  printf '%s  %s\n' "$syft_sha" .cache/cratectl-syft-download/syft.tar.gz | sha256sum --check --status
+  tar -xzf .cache/cratectl-syft-download/syft.tar.gz -C .cache/bin syft
+  chmod 755 .cache/bin/syft
+  rm -r .cache/cratectl-syft-download
+fi
+if test "$client_set" = all && ! command -v osv-scanner >/dev/null; then
+  # Vulnerability scanning uses stock osv-scanner against offline databases.
+  case "$architecture" in
+    amd64) osv_sha=fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8 ;;
+    arm64) osv_sha=983d22fbad9724514e3fcc6acc83b5fa64c5ffa6b0d9f510028f22c1b223ff81 ;;
+  esac
+  curl --disable --fail --silent --show-error --location --max-time 180 --max-filesize 200000000 \
+    --proto '=https' --proto-redir '=https' --output .cache/bin/osv-scanner \
+    "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_$architecture"
+  printf '%s  %s\n' "$osv_sha" .cache/bin/osv-scanner | sha256sum --check --status
+  chmod 755 .cache/bin/osv-scanner
+fi
 
 # Controlled upgrades need stock npm (setup-node) and ORAS, not JVM/PyPI tools.
 if test "$client_set" = all; then

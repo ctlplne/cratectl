@@ -296,6 +296,8 @@ func TestCASReferenceFenceCoversEveryDigestColumn(t *testing.T) {
 	defer owner.Close(ctx)
 	notBytes := map[string]string{
 		"cas_reclamations.digest":                     "the fence record itself",
+		"artifact_sboms.artifact_digest":              "binds an SBOM to bytes its artifact row references",
+		"artifact_sboms.document_sha256":              "a digest of the SBOM document kept in the row",
 		"build_artifacts.digest":                      "build records name outputs, which their artifact rows reference, and dependencies that may be stored elsewhere",
 		"releases.manifest_digest":                    "a digest of the release manifest; promoted bytes are referenced by their artifact rows",
 		"replication_conflicts.local_digest":          "conflict history; the held copy is referenced by its artifact row",

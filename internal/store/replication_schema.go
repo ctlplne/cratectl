@@ -200,6 +200,20 @@ BEGIN
   VALUES(token_hash,exchange_tenant,p.actor,p.role,new_expires,'workload:'||policy_name,new_description)
   RETURNING k.id,k.actor,k.role,k.expires_at;
 END $$;
+CREATE TABLE cratectl.artifact_sboms (
+ tenant text NOT NULL, repository text NOT NULL, path text NOT NULL,
+ artifact_digest text NOT NULL CHECK (artifact_digest ~ '^[a-f0-9]{64}$'),
+ format text NOT NULL CHECK (format IN ('spdx','cyclonedx')),
+ spec_version text NOT NULL CHECK (octet_length(spec_version) <= 32),
+ document bytea NOT NULL CHECK (octet_length(document) <= 16777216),
+ document_sha256 text NOT NULL CHECK (document_sha256 ~ '^[a-f0-9]{64}$'),
+ components jsonb NOT NULL CHECK (octet_length(components::text) <= 8388608),
+ component_count integer NOT NULL CHECK (component_count >= 0),
+ recorded_by text NOT NULL,
+ recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY (tenant, repository, path, format),
+ FOREIGN KEY (tenant, repository, path) REFERENCES cratectl.artifacts(tenant, repository, path)
+);
 `
 
 var replicationTables = schemaTablesV22[len(schemaTablesV20):]

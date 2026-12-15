@@ -1393,6 +1393,28 @@ paths:
         - {name: digest, in: query, required: true, schema: {type: string}}
       responses:
         '200': {description: The verification report.}
+  /api/v1/repositories/{repository}/sbom:
+    parameters:
+      - {$ref: '#/components/parameters/Repository'}
+      - {name: path, in: query, required: true, schema: {type: string}}
+    put:
+      operationId: attachSBOM
+      description: "Attaches an SPDX 2.x or CycloneDX 1.x JSON SBOM (at most 16 MiB and 20000 components) to the artifact's exact bytes, replacing an earlier SBOM in the same format. Writers only."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object}
+      responses:
+        '201': {description: "format, spec_version, artifact_digest, document_sha256 and component count."}
+    get:
+      operationId: readSBOM
+      description: "The normalized components of the artifact's SBOM in format spdx or cyclonedx, or the original document with document=1, for readers who can see the artifact."
+      parameters:
+        - {name: format, in: query, required: true, schema: {type: string, enum: [spdx, cyclonedx]}}
+        - {name: document, in: query, schema: {type: string}}
+      responses:
+        '200': {description: The SBOM.}
   /api/v1/search:
     get:
       operationId: searchArtifacts
