@@ -1,0 +1,36 @@
+{
+ "candidate": "9b1af0808472101abb6fb2d73ac89ac31a66439f",
+ "observed_on": "2026-12-15",
+ "host": "Darwin arm64",
+ "result": "Stock cargo 1.100.0 published a crate and a dependent one over HTTPS to a source tenant and fetched the graph from a read-only replica in another tenant with exact crate bytes; the replica read its feed over HTTPS, trusting the source private CA through the upstream CA bundle, refused publication, and a source denial of the dependency failed a fresh fetch.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22",
+  "server": "in-process cratectl server on the project-owned loopback listener over TLS with a test CA, serving both tenants",
+  "clients": {
+   "cargo": "cargo 1.100.0 (3acc79c0c 2026-11-05)"
+  },
+  "test": "TestReplicationPullsCargoCratesWithStockCargo"
+ },
+ "observed": [
+  "Stock cargo 1.100.0 published a crate and a dependent one over HTTPS to a source tenant and fetched the graph from a read-only replica in another tenant with exact crate bytes; the replica read its feed over HTTPS, trusting the source private CA through the upstream CA bundle, refused publication, and a source denial of the dependency failed a fresh fetch.",
+  "An upstream unit test showed a privately signed upstream failing verification without the bundle, passing with it, and failing again once it was cleared.",
+  "All 16 replication tests passed together at this candidate."
+ ],
+ "passes": [
+  {
+   "gate": "all replication tests",
+   "result": "pass: 16 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-19net5m1/integration.log",
+   "raw_sha256": "b62bb2e2ca7b83f4d287aa13084c4309c931c1cc7f6a0d4d7e3c581fa7db90ac"
+  },
+  {
+   "gate": "make build, make test, make lint, architecture check",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 with both tenants on one installation; two-installation and Linux replay are pending."
+ ]
+}

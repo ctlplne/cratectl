@@ -95,6 +95,12 @@ hf 2.5.0 downloaded a replicated model with exact bytes, the replica
 refused uploads, and a source denial moved its branch back.
 [Hugging Face replication evidence](evidence/2026-12-15/replication-huggingface-fd866ce-stock-hf-local.json)
 
+At `9b1af08`, upstream connections can trust a private CA bundle
+(`--upstream-ca-file`), and Cargo joined: stock cargo 1.100.0 fetched a
+replicated graph over HTTPS with exact bytes, the replica refused
+publication, and a source denial failed a later fetch. All 16
+replication tests passed together. [Cargo replication evidence](evidence/2026-12-15/replication-cargo-9b1af08-stock-cargo-local.json)
+
 A cache cleanup on 2026-12-15 removed about 71 GB of finished-run databases
 and temporary directories. It also removed the pinned local micromamba
 2.9.0 binary; it was downloaded again, matched its pinned SHA-256, and the
