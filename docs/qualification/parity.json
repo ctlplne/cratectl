@@ -2438,10 +2438,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Pull and push replication of ADR 0109 with distribution rows and per-entry yank state (internal/store/replication.go, internal/store/replication_replica.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "replication feed on the source; run, push, schedule and status",
+        "cli": "twine upload to the source; pip install from the replica",
         "ui": null
       },
       "core": true,
@@ -2457,7 +2457,10 @@
         "twine",
         "poetry"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "twine": "7.0.0",
+        "pip": "26.1.2"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -2473,11 +2476,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement pypi replication and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "6939b28f242e29ac25d0bc5714cd30cfad592ab8",
+      "evidence": [
+        "evidence/2026-12-15/replication-pypi-6939b28-stock-pip-local.json"
+      ],
+      "limits": "Stock twine 7.0.0 uploaded wheels to a source tenant; stock pip installed and imported the dependent package from a read-only replica in another tenant, honouring a yank made at the source. Unyanking reached the replica, the replica refused uploads, and with the dependency yanked and denied at the source a fresh install failed. At 6939b28 on macOS ARM64 with PostgreSQL 16. Two-installation and Linux replay remain.",
+      "next_action": "Replay across two installations and on Linux."
     },
     {
       "id": "FMT.PYPI.SEARCH",

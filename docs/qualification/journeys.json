@@ -892,15 +892,19 @@
     {
       "id": "J.PYPI.REPLICATION",
       "capability": "FMT.PYPI.REPLICATION",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "6939b28f242e29ac25d0bc5714cd30cfad592ab8",
+      "evidence": [
+        "evidence/2026-12-15/replication-pypi-6939b28-stock-pip-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock twine 7.0.0 uploaded wheels to a source tenant; stock pip installed and imported the dependent package from a read-only replica in another tenant, honouring a yank made at the source. Unyanking reached the replica, the replica refused uploads, and with the dependency yanked and denied at the source a fresh install failed. At 6939b28 on macOS ARM64 with PostgreSQL 16. Two-installation and Linux replay remain.",
+      "next_action": "Replay across two installations and on Linux."
     },
     {
       "id": "J.PYPI.SEARCH",

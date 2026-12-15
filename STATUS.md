@@ -111,6 +111,11 @@ Stock npm 11.16.0 installed a replicated package, tag additions and
 removals reached the replica, and a source denial failed a later install.
 [npm replication evidence](evidence/2026-12-15/replication-npm-12ede83-stock-npm-local.json)
 
+At `6939b28`, PyPI joined with yank state carried per entry: stock pip
+installed from a replica honouring a source yank, unyanking reached the
+replica, and a source denial failed a later install.
+[PyPI replication evidence](evidence/2026-12-15/replication-pypi-6939b28-stock-pip-local.json)
+
 A cache cleanup on 2026-12-15 removed about 71 GB of finished-run databases
 and temporary directories. It also removed the pinned local micromamba
 2.9.0 binary; it was downloaded again, matched its pinned SHA-256, and the

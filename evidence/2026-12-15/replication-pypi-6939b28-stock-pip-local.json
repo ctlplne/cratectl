@@ -1,0 +1,35 @@
+{
+ "candidate": "6939b28f242e29ac25d0bc5714cd30cfad592ab8",
+ "observed_on": "2026-12-15",
+ "host": "Darwin arm64",
+ "result": "Stock twine 7.0.0 uploaded wheels to a source tenant; stock pip installed and imported the dependent package from a read-only replica in another tenant, honouring a yank made at the source. Unyanking reached the replica, the replica refused uploads, and with the dependency yanked and denied at the source a fresh install failed.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22",
+  "server": "in-process cratectl server on a project-owned loopback listener serving both tenants",
+  "clients": {
+   "twine": "twine 7.0.0",
+   "pip": "pip 26.1.2 (project venv, Python 3.14)"
+  },
+  "test": "TestReplicationPullsPyPIDistributionsAndYanksWithStockPip"
+ },
+ "observed": [
+  "Stock twine 7.0.0 uploaded wheels to a source tenant; stock pip installed and imported the dependent package from a read-only replica in another tenant, honouring a yank made at the source. Unyanking reached the replica, the replica refused uploads, and with the dependency yanked and denied at the source a fresh install failed."
+ ],
+ "passes": [
+  {
+   "gate": "PyPI replication journey",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-2np23wsr/integration.log",
+   "raw_sha256": "aca39ee1199b95dd98d7c7c2d303e908e48f0313466b5d5e9a90a6b65fde8ad4"
+  },
+  {
+   "gate": "make build, make test, make lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 with both tenants on one installation; two-installation and Linux replay are pending."
+ ]
+}
