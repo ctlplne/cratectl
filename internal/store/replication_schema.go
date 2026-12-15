@@ -46,6 +46,11 @@ CREATE TABLE cratectl.replication_conflicts (
  source_digest text NOT NULL CHECK (source_digest ~ '^[a-f0-9]{64}$'),
  generation bigint NOT NULL CHECK (generation>0),
  observed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ resolution text NOT NULL DEFAULT '' CHECK (resolution IN ('', 'keep', 'adopt')),
+ resolved_by text NOT NULL DEFAULT '' CHECK (length(resolved_by) <= 256),
+ resolution_reason text NOT NULL DEFAULT '' CHECK (length(resolution_reason) <= 1024),
+ resolved_at timestamptz,
+ CHECK ((resolution = '') = (resolved_at IS NULL)),
  PRIMARY KEY (tenant, repository, path),
  FOREIGN KEY (tenant, repository) REFERENCES cratectl.repositories(tenant, name)
 );

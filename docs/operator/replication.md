@@ -105,6 +105,8 @@ Outcomes:
 | `restored` | The source presents a path again that replication had withdrawn |
 | `retained` | A retain replica kept a deleted path, or an administrator deleted the replica's copy |
 | `conflict` | The replica holds other bytes at the path; it keeps them and records the conflict |
+| `kept` | An administrator chose to keep the replica's copy over these source bytes |
+| `adopted` | An administrator chose the source's bytes; they verified and replaced the copy |
 | `held` | A legal hold kept a copy the source withdrew |
 
 `GET .../replication/status` shows the generation, cursor, last complete
@@ -180,9 +182,28 @@ in that page's key range that the page omits; the last page's range runs to
 the end. Tags sent before the pass completes are refused
 (`replication_entries_incomplete`).
 
+## Conflicts
+
+A conflict never overwrites the replica: it keeps its copy until an
+administrator decides. Decide with the digests the status reports:
+
+```sh
+curl --header @/private/admin.header --request PUT \
+  --data '{"path": "release/app.txt", "local_digest": "<local>", "source_digest": "<source>",
+           "resolution": "adopt", "reason": "Site B is the release authority"}' \
+  https://replica.example.test/api/v1/repositories/federated/replication/conflicts
+```
+
+`keep` keeps the copy and stops counting the conflict while both digests
+stay the same. `adopt` makes the next pull pass, or the next push that
+presents the path, fetch the source's bytes, verify them and replace the copy.
+A held or deleted copy is never adopted. An empty resolution reopens the
+conflict. A decision for other digests than the recorded ones is refused
+(409), and a conflict over other bytes reopens. Each decision is journaled
+with its author and reason, and the status lists it.
+
 ## Limits
 
-Conflict resolution and formats beyond those listed are not implemented
-yet. Except for the Composer, CRAN, Go module, NuGet and OCI metadata it
+Formats beyond those listed are not implemented yet. Except for the Composer, CRAN, Go module, NuGet and OCI metadata it
 derives again, a replica trusts its configured source's metadata for bytes it
 verified by digest.

@@ -47,7 +47,7 @@ func (s *Server) replicationManagement(w http.ResponseWriter, r *http.Request, i
 		return false
 	}
 	repo, action, ok := strings.Cut(rest, "/replication/")
-	if !ok || action != "run" && action != "status" && action != "schedule" && action != "push" && action != "ingest" && action != "ingest/content" {
+	if !ok || action != "run" && action != "status" && action != "schedule" && action != "push" && action != "ingest" && action != "ingest/content" && action != "conflicts" {
 		return false
 	}
 	w.Header().Set("Cache-Control", "no-store")
@@ -81,6 +81,25 @@ func (s *Server) replicationManagement(w http.ResponseWriter, r *http.Request, i
 			return true
 		}
 		if err := s.DB.SetReplicationSchedule(r.Context(), i, repo, *body.Enabled); err != nil {
+			respondErr(w, err)
+			return true
+		}
+		status, conflicts, err := s.DB.ReplicationState(r.Context(), i, repo, replicationConflictList)
+		if err != nil {
+			respondErr(w, err)
+			return true
+		}
+		writeJSON(w, 200, map[string]any{"status": status, "conflicts": conflicts})
+	case action == "conflicts" && r.Method == http.MethodPut:
+		var body store.ReplicationConflictResolution
+		raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 8192))
+		decoder := json.NewDecoder(bytes.NewReader(raw))
+		decoder.DisallowUnknownFields()
+		if err != nil || decoder.Decode(&body) != nil {
+			fail(w, 400, "invalid_replication_resolution", "Send the conflict's path, local_digest and source_digest, a resolution of keep, adopt or \"\" and a reason.")
+			return true
+		}
+		if err := s.DB.ResolveReplicationConflict(r.Context(), i, repo, body); err != nil {
 			respondErr(w, err)
 			return true
 		}
@@ -349,7 +368,13 @@ func (s *Server) replicateEntry(ctx context.Context, i store.Identity, pass *sto
 		if err != nil {
 			return replicationStoreFailure(err)
 		}
-		if !local.Exists {
+		adopt := false
+		if local.Exists && local.Digest != e.Digest && !local.Deleted && !local.Held {
+			if adopt, err = s.DB.ReplicationAdopts(ctx, i, *pass, e.Path, local.Digest, e.Digest); err != nil {
+				return replicationStoreFailure(err)
+			}
+		}
+		if !local.Exists || adopt {
 			object, failure := s.replicationFetch(ctx, i, endpoint, limiter, e)
 			if failure == "" {
 				failure = s.replicationDerive(ctx, i, pass.Repository, &e, object)

@@ -1101,6 +1101,31 @@ paths:
         '200': {description: The bytes verified against the pending entry and committed.}
         '409': {description: "The path is not needed by the pending page, or the lease ended."}
         '422': {description: The bytes do not match the entry's digest and size.}
+  /api/v1/repositories/{repository}/replication/conflicts:
+    parameters:
+      - {$ref: '#/components/parameters/Repository'}
+    put:
+      operationId: resolveReplicationConflict
+      description: "Records a replica administrator's decision on one conflict (ADR 0109), journaled with its reason. keep keeps the replica's copy and stops reporting the conflict while both digests stay the same; adopt makes the next pass fetch, verify and adopt the source's bytes at the path; an empty resolution reopens it. The digests must be the recorded ones."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [path, local_digest, source_digest, resolution, reason]
+              additionalProperties: false
+              properties:
+                path: {type: string}
+                local_digest: {type: string, pattern: '^[a-f0-9]{64}$'}
+                source_digest: {type: string, pattern: '^[a-f0-9]{64}$'}
+                resolution: {type: string, enum: ['', keep, adopt]}
+                reason: {type: string, maxLength: 1024}
+      responses:
+        '200': {description: "Replica status and conflicts, each with any resolution, its author, reason and time."}
+        '400': {description: Send one bounded resolution object.}
+        '403': {description: An administrator credential is required.}
+        '409': {description: "No conflict with those digests is recorded, the resolution or reason is invalid, or the repository is not a replica."}
   /api/v1/repositories/{repository}/replication/schedule:
     parameters:
       - {$ref: '#/components/parameters/Repository'}

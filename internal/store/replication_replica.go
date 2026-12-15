@@ -53,6 +53,23 @@ type ReplicationConflict struct {
 	SourceDigest string    `json:"source_digest"`
 	Generation   int64     `json:"generation"`
 	ObservedAt   time.Time `json:"observed_at"`
+	// Resolution is an administrator's decision: keep the replica's copy, or
+	// adopt the source's bytes on the next pass. Empty means open.
+	Resolution       string     `json:"resolution,omitempty"`
+	ResolvedBy       string     `json:"resolved_by,omitempty"`
+	ResolutionReason string     `json:"resolution_reason,omitempty"`
+	ResolvedAt       *time.Time `json:"resolved_at,omitempty"`
+}
+
+// ReplicationConflictResolution decides one recorded conflict. The digests
+// must still be the recorded ones, so a decision never applies to bytes its
+// author did not see.
+type ReplicationConflictResolution struct {
+	Path         string `json:"path"`
+	LocalDigest  string `json:"local_digest"`
+	SourceDigest string `json:"source_digest"`
+	Resolution   string `json:"resolution"`
+	Reason       string `json:"reason"`
 }
 
 // scheduledReplicationInTx admits a pull replica or a push source, the two
@@ -212,12 +229,38 @@ func (s *Store) ApplyReplicationEntry(ctx context.Context, i Identity, pass Repl
 		case e.State == "withdrawn":
 			outcome = "retained"
 			return nil, 0, errReplicationUnchanged
-		case local.Exists && local.Digest != e.Digest:
-			outcome = "conflict"
-			_, err := tx.Exec(ctx, `INSERT INTO cratectl.replication_conflicts(tenant,repository,path,local_digest,source_digest,generation) VALUES($1,$2,$3,$4,$5,$6)
-ON CONFLICT(tenant,repository,path) DO UPDATE SET local_digest=excluded.local_digest,source_digest=excluded.source_digest,generation=excluded.generation,observed_at=clock_timestamp()`,
-				i.Tenant, repo, e.Path, local.Digest, e.Digest, pass.Generation)
-			return map[string]any{"repository": repo, "path": e.Path, "outcome": outcome}, 200, err
+		case local.Exists && local.Digest != e.Digest && e.State == "present":
+			resolution, err := replicationResolutionInTx(ctx, tx, repo, e.Path, local.Digest, e.Digest)
+			if err != nil {
+				return nil, 0, err
+			}
+			switch {
+			case resolution == "keep":
+				// The administrator kept the replica's copy of these bytes.
+				outcome = "kept"
+				return nil, 0, errReplicationBookkeeping
+			case resolution == "adopt" && staged != nil && staged.Digest == e.Digest && staged.Size == e.Size && !local.Deleted && !local.Held:
+				if _, err := tx.Exec(ctx, `UPDATE cratectl.artifacts SET digest=$3,size=$4,media_type=$5,metadata=$6 WHERE repository=$1 AND path=$2 AND digest=$7`,
+					repo, e.Path, e.Digest, e.Size, e.MediaType, replicationMetadata(e.Metadata), local.Digest); err != nil {
+					return nil, 0, err
+				}
+				if _, err := tx.Exec(ctx, `UPDATE cratectl.replication_state SET entries_copied=entries_copied+1,bytes_copied=bytes_copied+$2 WHERE repository=$1`, repo, e.Size); err != nil {
+					return nil, 0, err
+				}
+				outcome = "adopted"
+			default:
+				outcome = "conflict"
+				// A conflict over other bytes than a decision named reopens.
+				_, err := tx.Exec(ctx, `INSERT INTO cratectl.replication_conflicts AS c(tenant,repository,path,local_digest,source_digest,generation) VALUES($1,$2,$3,$4,$5,$6)
+ON CONFLICT(tenant,repository,path) DO UPDATE SET generation=excluded.generation,observed_at=clock_timestamp(),
+ resolution=CASE WHEN c.local_digest=excluded.local_digest AND c.source_digest=excluded.source_digest THEN c.resolution ELSE '' END,
+ resolved_by=CASE WHEN c.local_digest=excluded.local_digest AND c.source_digest=excluded.source_digest THEN c.resolved_by ELSE '' END,
+ resolution_reason=CASE WHEN c.local_digest=excluded.local_digest AND c.source_digest=excluded.source_digest THEN c.resolution_reason ELSE '' END,
+ resolved_at=CASE WHEN c.local_digest=excluded.local_digest AND c.source_digest=excluded.source_digest THEN c.resolved_at END,
+ local_digest=excluded.local_digest,source_digest=excluded.source_digest`,
+					i.Tenant, repo, e.Path, local.Digest, e.Digest, pass.Generation)
+				return map[string]any{"repository": repo, "path": e.Path, "outcome": outcome}, 200, err
+			}
 		case local.Exists && local.Deleted && !local.Withdrawn:
 			// An administrator deleted the replica's copy: keep that decision.
 			outcome = "retained"
@@ -385,6 +428,66 @@ func syncReplicationNuGetListing(ctx context.Context, tx pgx.Tx, repo string, e 
 	return err == nil, false, err
 }
 
+// replicationMetadata stores absent metadata as an empty object, as
+// InsertArtifacts does.
+func replicationMetadata(raw json.RawMessage) json.RawMessage {
+	if len(raw) == 0 || string(raw) == "null" {
+		return json.RawMessage(`{}`)
+	}
+	return raw
+}
+
+// replicationResolutionInTx reads the decision recorded for a conflict over
+// exactly these local and source digests, or "" when none applies.
+func replicationResolutionInTx(ctx context.Context, tx pgx.Tx, repo, path, local, source string) (string, error) {
+	var resolution string
+	err := tx.QueryRow(ctx, `SELECT resolution FROM cratectl.replication_conflicts WHERE repository=$1 AND path=$2 AND local_digest=$3 AND source_digest=$4`,
+		repo, path, local, source).Scan(&resolution)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return resolution, err
+}
+
+// ReplicationAdopts reports whether an administrator chose to adopt the
+// source's bytes for a path the replica holds with other bytes, so the pass
+// fetches them.
+func (s *Store) ReplicationAdopts(ctx context.Context, i Identity, pass ReplicationPass, path, local, source string) (bool, error) {
+	adopt := false
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		resolution, err := replicationResolutionInTx(ctx, tx, pass.Repository.Name, path, local, source)
+		adopt = resolution == "adopt"
+		return err
+	})
+	return adopt, err
+}
+
+// ResolveReplicationConflict records an administrator's decision on one
+// conflict, journaled with its reason. Choosing "" reopens it.
+func (s *Store) ResolveReplicationConflict(ctx context.Context, i Identity, repo string, r ReplicationConflictResolution) error {
+	if r.Resolution != "" && r.Resolution != "keep" && r.Resolution != "adopt" || !validLifecycleReason(r.Reason) || strings.TrimSpace(r.Reason) == "" ||
+		!uploadDigest.MatchString(r.LocalDigest) || !uploadDigest.MatchString(r.SourceDigest) || len(r.Path) > 2048 {
+		return ErrConflict
+	}
+	_, err := s.MutateRepository(ctx, i, repo, "", "", "replication.conflict.resolved", func(tx pgx.Tx) (any, int, error) {
+		if _, err := replicaInTx(ctx, tx, i, repo); err != nil {
+			return nil, 0, err
+		}
+		tag, err := tx.Exec(ctx, `UPDATE cratectl.replication_conflicts SET resolution=$5,resolved_by=CASE WHEN $5='' THEN '' ELSE $6 END,
+ resolution_reason=CASE WHEN $5='' THEN '' ELSE $7 END,resolved_at=CASE WHEN $5='' THEN NULL ELSE clock_timestamp() END
+ WHERE repository=$1 AND path=$2 AND local_digest=$3 AND source_digest=$4`, repo, r.Path, r.LocalDigest, r.SourceDigest, r.Resolution, i.Actor, r.Reason)
+		if err != nil {
+			return nil, 0, err
+		}
+		if tag.RowsAffected() != 1 {
+			return nil, 0, ErrConflict
+		}
+		return map[string]any{"repository": repo, "path": r.Path, "local_digest": r.LocalDigest, "source_digest": r.SourceDigest,
+			"resolution": r.Resolution, "reason": r.Reason}, 200, nil
+	})
+	return err
+}
+
 var errReplicationUnchanged = errors.New("replication entry needs no change")
 var errReplicationBookkeeping = errors.New("replication entry needs bookkeeping only")
 
@@ -464,7 +567,7 @@ func (s *Store) ReplicationState(ctx context.Context, i Identity, repo string, l
 			return ErrNotFound
 		}
 		err = tx.QueryRow(ctx, `SELECT generation,cursor,pass_started_at,last_complete_at,last_attempt_at,last_error,entries_copied,bytes_copied,entries_withdrawn,
- lease_token<>'' AND lease_until>clock_timestamp(),(SELECT count(*) FROM cratectl.replication_conflicts c WHERE c.repository=s.repository),
+ lease_token<>'' AND lease_until>clock_timestamp(),(SELECT count(*) FROM cratectl.replication_conflicts c WHERE c.repository=s.repository AND c.resolution<>'keep'),
  schedule_enabled,authorized_actor,CASE WHEN schedule_enabled THEN next_due_at END
 FROM cratectl.replication_state s WHERE repository=$1`, repo).Scan(&st.Generation, &st.Cursor, &st.PassStartedAt, &st.LastCompleteAt, &st.LastAttemptAt, &st.LastError,
 			&st.EntriesCopied, &st.BytesCopied, &st.EntriesWithdrawn, &st.Running, &st.Conflicts, &st.ScheduleEnabled, &st.AuthorizedActor, &st.NextDueAt)
@@ -474,14 +577,14 @@ FROM cratectl.replication_state s WHERE repository=$1`, repo).Scan(&st.Generatio
 		if err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT path,local_digest,source_digest,generation,observed_at FROM cratectl.replication_conflicts WHERE repository=$1 ORDER BY path COLLATE "C" LIMIT $2`, repo, limit)
+		rows, err := tx.Query(ctx, `SELECT path,local_digest,source_digest,generation,observed_at,resolution,resolved_by,resolution_reason,resolved_at FROM cratectl.replication_conflicts WHERE repository=$1 ORDER BY path COLLATE "C" LIMIT $2`, repo, limit)
 		if err != nil {
 			return err
 		}
 		defer rows.Close()
 		for rows.Next() {
 			var c ReplicationConflict
-			if err := rows.Scan(&c.Path, &c.LocalDigest, &c.SourceDigest, &c.Generation, &c.ObservedAt); err != nil {
+			if err := rows.Scan(&c.Path, &c.LocalDigest, &c.SourceDigest, &c.Generation, &c.ObservedAt, &c.Resolution, &c.ResolvedBy, &c.ResolutionReason, &c.ResolvedAt); err != nil {
 				return err
 			}
 			conflicts = append(conflicts, c)

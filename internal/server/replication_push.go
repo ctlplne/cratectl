@@ -174,7 +174,14 @@ func (s *Server) replicationIngestPage(w http.ResponseWriter, r *http.Request, i
 				respondErr(w, err)
 				return
 			}
-			if !local.Exists {
+			adopt := false
+			if local.Exists && local.Digest != e.Digest && !local.Deleted && !local.Held {
+				if adopt, err = s.DB.ReplicationAdopts(ctx, i, pass, e.Path, local.Digest, e.Digest); err != nil {
+					respondErr(w, err)
+					return
+				}
+			}
+			if !local.Exists || adopt {
 				pending.Entries = append(pending.Entries, e)
 				need = append(need, e.Path)
 				continue
@@ -276,7 +283,7 @@ func (s *Server) replicationIngestAdvance(w http.ResponseWriter, r *http.Request
 			respondErr(w, err)
 			return
 		}
-		if !local.Exists {
+		if !local.Exists || local.Digest != e.Digest {
 			fail(w, 409, "replication_content_missing", "Upload every needed path before advancing.")
 			return
 		}
@@ -507,12 +514,13 @@ func (s *Server) pushPass(ctx context.Context, i store.Identity, repo store.Repo
 				end(result.Failure)
 				return result
 			}
-			if failure := s.pushContent(ctx, i, endpoint, &limiter, begun.Token, e); failure != "" {
+			outcome, failure := s.pushContent(ctx, i, endpoint, &limiter, begun.Token, e)
+			if failure != "" {
 				result.Failure = failure
 				end(failure)
 				return result
 			}
-			result.Outcomes["copied"]++
+			result.Outcomes[outcome]++
 			result.Bytes += e.Size
 		}
 		advanced, failure := call(replicationIngestRequest{Token: begun.Token, Advance: true})
@@ -543,22 +551,30 @@ func (s *Server) pushPass(ctx context.Context, i store.Identity, repo store.Repo
 }
 
 // pushContent sends one entry's exact stored bytes to the target.
-func (s *Server) pushContent(ctx context.Context, i store.Identity, endpoint *upstream.Endpoint, limiter *replicationLimiter, token string, e store.ReplicationEntry) string {
+// It returns the target's outcome for the entry, such as copied or adopted.
+func (s *Server) pushContent(ctx context.Context, i store.Identity, endpoint *upstream.Endpoint, limiter *replicationLimiter, token string, e store.ReplicationEntry) (string, string) {
 	file, err := s.Blobs.OpenVerified(ctx, i.Tenant, e.Digest, e.Size)
 	if err != nil {
-		return "replication_source_integrity"
+		return "", "replication_source_integrity"
 	}
 	defer file.Close()
 	response, err := endpoint.PutQuery(ctx, "ingest/content", url.Values{"token": {token}, "path": {e.Path}}, "application/octet-stream", limiter.reader(ctx, file), e.Size)
 	if err != nil {
-		return cargoTransportFailure(err)
+		return "", cargoTransportFailure(err)
 	}
 	defer response.Body.Close()
 	switch {
 	case response.StatusCode >= 500:
-		return "transient_upstream_failure"
+		return "", "transient_upstream_failure"
 	case response.StatusCode != http.StatusOK:
-		return "upstream_rejected_request"
+		return "", "upstream_rejected_request"
 	}
-	return ""
+	var applied struct {
+		Outcome string `json:"outcome"`
+	}
+	raw, err := io.ReadAll(io.LimitReader(response.Body, 4096))
+	if err != nil || json.Unmarshal(raw, &applied) != nil || applied.Outcome == "" || len(applied.Outcome) > 32 {
+		return "", "upstream_metadata_invalid"
+	}
+	return applied.Outcome, ""
 }

@@ -61,7 +61,12 @@ carried too.
    - an entry already held with the same digest is unchanged;
    - an entry held with a different digest is a **conflict**: the local copy
      is kept, the conflict is recorded and shown, and the path is not
-     changed until an operator resolves it;
+     changed until an administrator resolves it. A resolution names the
+     recorded local and source digests: `keep` keeps the copy and stops
+     counting the conflict; `adopt` lets the next pass fetch, verify and
+     adopt the source's bytes in one journaled transaction, never for a held
+     or deleted copy. A conflict over other digests reopens. There is no
+     last-writer-wins;
    - a withdrawn entry, and after a complete pass any held entry the source
      no longer lists, is withdrawn locally through lifecycle deletion when
      the policy is `mirror`. With `retain`, copies of entries the source
