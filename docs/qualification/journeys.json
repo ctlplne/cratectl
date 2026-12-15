@@ -6678,9 +6678,11 @@
     {
       "id": "J.SEC.SIGNATURES",
       "capability": "SEC.SIGNATURES",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "4891460a",
+      "evidence": [
+        "evidence/2026-12-16/sec-signatures-4891460-cosign-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
@@ -6688,14 +6690,18 @@
         "failure/recovery"
       ],
       "scope_boundary": "Ingest/verify artifact signatures and enforce exact-digest trust policy; request signing through external tools/providers. No signing service, CA, timestamp authority or key custody.",
-      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04"
+      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04",
+      "limits": "At intake for hosted OCI repositories, a signature policy evaluated cosign signatures (and, from 51896a0, Notation signatures) under customer keys and roots: unsigned and rogue-key images were refused to readers and correctly signed images served (journey TestCosignSignaturePolicyWithStockCosign with stock cosign 3.1.6). Package-native signatures and provenance (npm, PyPI, Maven), trusted publishers and Linux replay remain.",
+      "next_action": "Evaluate package-native signatures and provenance for npm, PyPI and Maven, then replay on Linux."
     },
     {
       "id": "J.SEC.PROVENANCE",
       "capability": "SEC.PROVENANCE",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "4891460a",
+      "evidence": [
+        "evidence/2026-12-16/sec-provenance-4891460-cosign-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
@@ -6703,7 +6709,9 @@
         "failure/recovery"
       ],
       "scope_boundary": "Verify and bind artifact/build attestations to exact bytes and externally established signer identity; no identity issuance or signing/custody service.",
-      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04"
+      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04",
+      "limits": "At intake for hosted OCI repositories, a policy requiring SLSA provenance v1 and a custom in-toto predicate refused an image until cosign attestations of both verified under the customer key, then served it; build provenance for other formats is recorded through build-info ingestion (journey TestCosignSignaturePolicyWithStockCosign). Package-native signatures and provenance (npm, PyPI, Maven), trusted publishers and Linux replay remain.",
+      "next_action": "Evaluate package-native signatures and provenance for npm, PyPI and Maven, then replay on Linux."
     },
     {
       "id": "J.SEC.VULNERABILITIES",

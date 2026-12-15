@@ -1,0 +1,32 @@
+{
+ "candidate": "4891460a",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "At intake for hosted OCI repositories, a policy requiring SLSA provenance v1 and a custom in-toto predicate refused an image until cosign attestations of both verified under the customer key, then served it; build provenance for other formats is recorded through build-info ingestion (journey TestCosignSignaturePolicyWithStockCosign).",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": {
+   "cosign": "v3.1.6",
+   "curl": "curl 8.7.1"
+  },
+  "test": "TestCosignSignaturePolicyWithStockCosign"
+ },
+ "observed": [
+  "At intake for hosted OCI repositories, a policy requiring SLSA provenance v1 and a custom in-toto predicate refused an image until cosign attestations of both verified under the customer key, then served it; build provenance for other formats is recorded through build-info ingestion (journey TestCosignSignaturePolicyWithStockCosign).",
+  "63 OCI- and signature-sensitive server tests passed in the same run."
+ ],
+ "passes": [
+  {
+   "gate": "OCI and signature server tests including the cosign journey",
+   "result": "pass: 63 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-_b3ahcxf/integration.log",
+   "raw_sha256": "b0512c81c85d4890b3ba9f524dee761ad1ba621a7e6fdaaf1943f1eb7da81a09"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Evaluated for hosted OCI repositories only; npm provenance, PyPI attestations and other package-native signatures are not yet evaluated at intake.",
+  "Trusted-publisher identity rules (keyless certificates) are not evaluated.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
