@@ -2530,15 +2530,19 @@
     {
       "id": "J.HELM-HTTP.REPLICATION",
       "capability": "FMT.HELM-HTTP.REPLICATION",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "b741ca93ffdc9fe476413b3de46386db5e8c80f7",
+      "evidence": [
+        "evidence/2026-12-15/replication-formats-b741ca9-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Charts packaged with stock Helm v4.2.2 were pulled with stock Helm from a read-only replica with exact bytes; the replica refused uploads, and a source denial removed the chart from the replica index at b741ca9 on macOS ARM64 with PostgreSQL 16, both tenants on one installation. Push, two-installation and Linux replay remain.",
+      "next_action": "Add push replication, then replay across two installations and on Linux."
     },
     {
       "id": "J.HELM-HTTP.SEARCH",
@@ -2896,15 +2900,19 @@
     {
       "id": "J.RUBYGEMS.REPLICATION",
       "capability": "FMT.RUBYGEMS.REPLICATION",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "b741ca93ffdc9fe476413b3de46386db5e8c80f7",
+      "evidence": [
+        "evidence/2026-12-15/replication-formats-b741ca9-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock gem 4.1.0 pushed a library and a dependent gem to the source, installed and ran the dependent gem with its dependency from a read-only replica, and could not push to the replica; a source denial of the library failed a fresh install at b741ca9 on macOS ARM64 with PostgreSQL 16, both tenants on one installation. Push, two-installation and Linux replay remain.",
+      "next_action": "Add push replication, then replay across two installations and on Linux."
     },
     {
       "id": "J.RUBYGEMS.SEARCH",
@@ -5192,15 +5200,19 @@
     {
       "id": "J.LUAROCKS.REPLICATION",
       "capability": "FMT.LUAROCKS.REPLICATION",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "b741ca93ffdc9fe476413b3de46386db5e8c80f7",
+      "evidence": [
+        "evidence/2026-12-15/replication-formats-b741ca9-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock LuaRocks 3.13.0 uploaded a two-rock graph to a source tenant and installed and ran it from a read-only replica in another tenant; the replica refused uploads, and a source denial of the dependency source rock failed a fresh install at b741ca9 on macOS ARM64 with PostgreSQL 16, both tenants on one installation. Push, two-installation and Linux replay remain.",
+      "next_action": "Add push replication, then replay across two installations and on Linux."
     },
     {
       "id": "J.LUAROCKS.SEARCH",

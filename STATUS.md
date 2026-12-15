@@ -65,6 +65,11 @@ generic and Maven: stock git-lfs cloned through a replica with the exact
 objects, the replica refused uploads, and a source denial failed a later
 clone. [Git LFS replication and schedule evidence](evidence/2026-12-15/replication-gitlfs-schedules-9891215-local.json)
 
+At `b741ca9`, LuaRocks, Helm and RubyGems joined: stock LuaRocks 3.13.0,
+Helm v4.2.2 and gem 4.1.0 installed or pulled replicated content with
+exact bytes, replicas refused publication, and source denials failed later
+installs. [Format replication evidence](evidence/2026-12-15/replication-formats-b741ca9-local.json)
+
 A cache cleanup on 2026-12-15 removed about 71 GB of finished-run databases
 and temporary directories. It also removed the pinned local micromamba
 2.9.0 binary; it was downloaded again, matched its pinned SHA-256, and the

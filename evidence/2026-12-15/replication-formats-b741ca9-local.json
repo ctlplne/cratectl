@@ -1,0 +1,48 @@
+{
+ "candidate": "b741ca93ffdc9fe476413b3de46386db5e8c80f7",
+ "observed_on": "2026-12-15",
+ "host": "Darwin arm64",
+ "result": "stock LuaRocks, Helm and gem consume content replicated from a source tenant to a read-only replica in another tenant with exact bytes; replicas refuse publication and withdraw what the source denies",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22",
+  "server": "in-process cratectl server on a project-owned loopback listener serving both tenants",
+  "clients": {
+   "luarocks": "LuaRocks 3.13.0",
+   "helm": "helm v4.2.2",
+   "gem": "gem 4.1.0",
+   "git-lfs": "3.8.1",
+   "maven": "Apache Maven 3.10.0",
+   "curl": "8.7.1"
+  },
+  "test": [
+   "TestReplicationPullsLuaRocksWithStockLuaRocks",
+   "TestReplicationPullsHelmChartsWithStockHelm",
+   "TestReplicationPullsRubyGemsWithStockGem"
+  ]
+ },
+ "observed": [
+  "Stock LuaRocks 3.13.0 uploaded a two-rock graph to a source tenant and installed and ran it from a read-only replica in another tenant; the replica refused uploads, and a source denial of the dependency source rock failed a fresh install.",
+  "Charts packaged with stock Helm v4.2.2 were pulled with stock Helm from a read-only replica with exact bytes; the replica refused uploads, and a source denial removed the chart from the replica index.",
+  "Stock gem 4.1.0 pushed a library and a dependent gem to the source, installed and ran the dependent gem with its dependency from a read-only replica, and could not push to the replica; a source denial of the library failed a fresh install.",
+  "Every replication test (generic, Maven, Git LFS, LuaRocks, Helm, RubyGems, feed and schedules) passed together at this candidate."
+ ],
+ "passes": [
+  {
+   "gate": "all replication tests",
+   "result": "pass: 8 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-hz4022qs/integration.log",
+   "raw_sha256": "0e2265e070478645adbdfb13a63ee194389e020f99c113aba88fe98368a71dd8"
+  },
+  {
+   "gate": "make lint, architecture check, replication entry unit tests",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 with both tenants on one installation; two-installation and Linux replay are pending.",
+  "A replica trusts its configured source's metadata for bytes it verified by digest; format rules bound each entry's shape.",
+  "Push replication is not implemented."
+ ]
+}

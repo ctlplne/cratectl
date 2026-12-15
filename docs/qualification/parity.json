@@ -7333,10 +7333,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Pull replication of ADR 0109 with format entry validation and replica write refusal (internal/store/replication.go, internal/server/replication_pull.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "replication feed on the source; run, schedule and status on the replica",
+        "cli": "HTTP PUT of helm-packaged charts to the source; helm repo add and helm pull from the replica",
         "ui": null
       },
       "core": true,
@@ -7349,7 +7349,9 @@
       "clients": [
         "helm"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "helm": "helm v4.2.2"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -7365,11 +7367,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement helm-http replication and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "b741ca93ffdc9fe476413b3de46386db5e8c80f7",
+      "evidence": [
+        "evidence/2026-12-15/replication-formats-b741ca9-local.json"
+      ],
+      "limits": "Charts packaged with stock Helm v4.2.2 were pulled with stock Helm from a read-only replica with exact bytes; the replica refused uploads, and a source denial removed the chart from the replica index at b741ca9 on macOS ARM64 with PostgreSQL 16, both tenants on one installation. Push, two-installation and Linux replay remain.",
+      "next_action": "Add push replication, then replay across two installations and on Linux."
     },
     {
       "id": "FMT.HELM-HTTP.SEARCH",
@@ -8929,10 +8933,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Pull replication of ADR 0109 with format entry validation and replica write refusal (internal/store/replication.go, internal/server/replication_pull.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "replication feed on the source; run, schedule and status on the replica",
+        "cli": "gem build and gem push to the source; gem install from the replica",
         "ui": null
       },
       "core": true,
@@ -8946,7 +8950,9 @@
         "gem",
         "bundler"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "gem": "gem 4.1.0"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -8962,11 +8968,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement rubygems replication and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "b741ca93ffdc9fe476413b3de46386db5e8c80f7",
+      "evidence": [
+        "evidence/2026-12-15/replication-formats-b741ca9-local.json"
+      ],
+      "limits": "Stock gem 4.1.0 pushed a library and a dependent gem to the source, installed and ran the dependent gem with its dependency from a read-only replica, and could not push to the replica; a source denial of the library failed a fresh install at b741ca9 on macOS ARM64 with PostgreSQL 16, both tenants on one installation. Push, two-installation and Linux replay remain.",
+      "next_action": "Add push replication, then replay across two installations and on Linux."
     },
     {
       "id": "FMT.RUBYGEMS.SEARCH",
@@ -19321,10 +19329,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Pull replication of ADR 0109 with format entry validation and replica write refusal (internal/store/replication.go, internal/server/replication_pull.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "replication feed on the source; run, schedule and status on the replica",
+        "cli": "luarocks upload to the source; luarocks install from the replica",
         "ui": null
       },
       "core": true,
@@ -19337,7 +19345,9 @@
       "clients": [
         "luarocks"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "luarocks": "LuaRocks 3.13.0"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -19353,11 +19363,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement luarocks replication and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "b741ca93ffdc9fe476413b3de46386db5e8c80f7",
+      "evidence": [
+        "evidence/2026-12-15/replication-formats-b741ca9-local.json"
+      ],
+      "limits": "Stock LuaRocks 3.13.0 uploaded a two-rock graph to a source tenant and installed and ran it from a read-only replica in another tenant; the replica refused uploads, and a source denial of the dependency source rock failed a fresh install at b741ca9 on macOS ARM64 with PostgreSQL 16, both tenants on one installation. Push, two-installation and Linux replay remain.",
+      "next_action": "Add push replication, then replay across two installations and on Linux."
     },
     {
       "id": "FMT.LUAROCKS.SEARCH",
