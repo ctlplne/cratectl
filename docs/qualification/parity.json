@@ -4519,11 +4519,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted Go representations use the shared retained-delete and verified-restore operations with bundle-wide reads, and publication refuses retired versions before replay (internal/store/lifecycle_artifact.go, internal/store/go_module.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "PUT /api/v1/repositories/{repo}/artifacts/lifecycle",
+        "cli": "go list -m -versions and go mod download against the repository",
+        "ui": "Packages Inspect lifecycle"
       },
       "core": true,
       "dependencies": [
@@ -4551,33 +4551,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
+      "state": "implementing",
+      "candidate": "de51d3f68c50db83bfc38dc421ac9dad81c2a183",
       "evidence": [
-        "evidence/2026-11-07/github-92ec23f-checkpoint.json",
-        "evidence/2026-11-07/go-module-92ec23f-native-checkpoint.json",
-        "evidence/2026-11-07/github-92ec23f-upgrades-checkpoint.json",
-        "evidence/2026-11-07/go-checksum-legacy-development.json",
-        "evidence/2026-11-07/go-module-5816b27-native-checkpoint.json",
-        "evidence/2026-11-07/github-5816b27-upgrades-checkpoint.json",
-        "evidence/2026-11-07/go-checksum-client-negative-control-first.json",
-        "evidence/2026-11-07/github-5816b27-checkpoint.json",
-        "evidence/2026-11-07/go-checksum-journal-development.json",
-        "evidence/2026-11-07/github-a3d8df2-checkpoint.json",
-        "evidence/2026-11-07/go-module-809e826-native-checkpoint.json",
-        "evidence/2026-11-07/github-809e826-upgrades-checkpoint.json",
-        "evidence/2026-11-07/go-durable-export-development.json",
-        "evidence/2026-11-07/go-module-1a61120-native-checkpoint.json",
-        "evidence/2026-11-07/go-export-expiry-development.json",
-        "evidence/2026-11-07/go-module-fbe3bf9-native-checkpoint.json",
-        "evidence/2026-11-07/github-a17bf87-upgrades-checkpoint.json",
-        "evidence/2026-11-07/go-module-fca2d4a-native-checkpoint.json",
-        "evidence/2026-11-07/github-fca2d4a-upgrades-checkpoint.json",
-        "evidence/2026-11-07/github-fbe3bf9-final-checkpoint.json",
-        "evidence/2026-11-07/go-export-portability-development.json"
+        "evidence/2026-12-15/go-lifecycle-de51d3f-stock-go-local.json"
       ],
-      "limits": "Exact809e826 whole24-job selected campaign passes:258PGnormal/race/80Go/312stock/683baseline both actual Linuxhosts,52fuzz/source onthree native hosts,13historical18upgrades each and18main142Chromium with3declared UI stand-ins. Focused/NuGet-library/strictclient workflows unselected;0126three-host strict client failure and0122unknown intermittent remain open. New d179222 historical hosted offline fixture fails both dedicated native normal store suites only during default read-only Go cache TempDir cleanup; race/stock skip, no inferred pass.0128uses pinned SDKcleaner on only test-private cache; compile/vet only pending fresh259PG/81Go/53fuzz. Full format/export/provider/policy/authority/closure/import/backup/GC/later scope/readiness incomplete; first14definitions/primary11 unchanged.",
-      "next_action": "Qualify new259fullPG/81namedGo/53fuzz on actual GitHub hosts, retaining312stock/683baseline/18main142browser/JVM/OCI/13historical18upgrade profiles. Complete durable export snapshots/manifests/resume/GC protection, full offline dependency/policy/authority bundle and current-policy import, remaining cache/conditional refresh/lifecycle/backup/provider/platform outcomes and checksum-on stock proxy/group before public mode. Preserve0126strict-client failure,0122unknown intermittent and every450/41/later GOAL4.1requirement.",
+      "limits": "The stock go command (go1.27.5) listed two hosted versions over HTTPS; a previewed then idempotent retirement of v1.1.0's ZIP removed the version from go list -m -versions and made go mod download, its go.mod and its info fail, a republication (including a replay of the original upload) was refused, and the other version still downloaded with exact bytes. Restoration failed with 503 while the retained bytes were unavailable, then succeeded, and the go command listed and downloaded v1.1.0 with identical bytes. At de51d3f on macOS ARM64 with PostgreSQL 16. Retention, GC, offline export of retired versions and Linux replay remain.",
+      "next_action": "Replay on Linux and add retention.",
       "latest_native_replay": "evidence/2026-11-07/github-5816b27-checkpoint.json",
       "native_checkpoint": "evidence/2026-11-07/go-module-5816b27-native-checkpoint.json",
       "legacy_development": "evidence/2026-11-07/go-checksum-legacy-development.json",

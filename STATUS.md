@@ -154,6 +154,12 @@ key range. Stock npm and stock ORAS read the pushed tags from a push replica,
 and a tag removed at the source was removed by the next push.
 [Tag push evidence](evidence/2026-12-15/replication-push-tags-bf290c8-stock-npm-oras-local.json)
 
+At `de51d3f`, hosted Go versions can be retired and restored. The stock go
+command lost a retired version from its list and downloads and got it back
+with identical bytes after restoration; republishing a retired version, which
+had replayed its original upload, is now refused.
+[Go lifecycle evidence](evidence/2026-12-15/go-lifecycle-de51d3f-stock-go-local.json)
+
 A cache cleanup on 2026-12-15 removed about 71 GB of finished-run databases
 and temporary directories. It also removed the pinned local micromamba
 2.9.0 binary; it was downloaded again, matched its pinned SHA-256, and the

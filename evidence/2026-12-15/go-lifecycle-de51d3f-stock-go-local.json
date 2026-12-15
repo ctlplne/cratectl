@@ -1,0 +1,44 @@
+{
+ "candidate": "de51d3f68c50db83bfc38dc421ac9dad81c2a183",
+ "observed_on": "2026-12-15",
+ "host": "Darwin arm64",
+ "result": "The stock go command (go1.27.5) listed two hosted versions over HTTPS; a previewed then idempotent retirement of v1.1.0's ZIP removed the version from go list -m -versions and made go mod download, its go.mod and its info fail, a republication (including a replay of the original upload) was refused, and the other version still downloaded with exact bytes. Restoration failed with 503 while the retained bytes were unavailable, then succeeded, and the go command listed and downloaded v1.1.0 with identical bytes.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22",
+  "server": "in-process cratectl server on a project-owned loopback HTTPS listener",
+  "clients": {
+   "go": "go1.27.5"
+  },
+  "test": "TestGoModuleHostedLifecycleWithStockGo"
+ },
+ "observed": [
+  "The stock go command (go1.27.5) listed two hosted versions over HTTPS; a previewed then idempotent retirement of v1.1.0's ZIP removed the version from go list -m -versions and made go mod download, its go.mod and its info fail, a republication (including a replay of the original upload) was refused, and the other version still downloaded with exact bytes. Restoration failed with 503 while the retained bytes were unavailable, then succeeded, and the go command listed and downloaded v1.1.0 with identical bytes.",
+  "Republication of a retired version used to replay the original 201 through the derived idempotency key; this candidate refuses it before replay."
+ ],
+ "passes": [
+  {
+   "gate": "Server Go module and Go replication integration tests",
+   "result": "pass: 57 tests; the three Linux-only native export tests fail at their platform check on macOS and are not part of this claim",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-f94zzrwb/integration.log",
+   "raw_sha256": "24786436c852fea2f239eacc4491f31308f750e7e09ba3798bb1c5d4adde835d"
+  },
+  {
+   "gate": "Store Go module and lifecycle integration tests",
+   "result": "pass: 95 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-yyg0wspa/integration.log",
+   "raw_sha256": "68ef5fbcbab85a15cea155cac8aa5877fecf1b9810838df974283a6666e109a3"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [
+  "TestGoModuleRequirementNativeReplacementAndExclusionDifferentials, TestGoModuleRequirementCollectionNativeSignedCompetingVersionsAndOffline and TestGoModuleCommonSetOfflineNativeGraphAndUncertainAcknowledgement require ordinary-user native Linux and fail at that check on macOS."
+ ],
+ "limits": [
+  "macOS ARM64 local evidence; Linux replay pending.",
+  "Retention policies, GC and offline export of retired versions are not claimed."
+ ]
+}
