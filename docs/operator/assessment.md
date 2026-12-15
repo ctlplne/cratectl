@@ -1,0 +1,72 @@
+# Vulnerability, license and intake assessment
+
+cratectl assesses stored artifacts against vulnerability intelligence you
+import, with a maintained scanner that runs outside the registry process.
+
+## Intelligence feeds
+
+1. Publish OSV database archives (one `all.zip` per ecosystem) to a hosted
+   generic repository, for example `intel/osv/2026-12-16/npm/all.zip`.
+2. Configure the feed once with the public keys that sign its manifests:
+   `PUT /api/v1/intelligence/feeds/osv {"public_keys": [PEM], "repository": "intel", "max_age_seconds": 86400}`.
+3. Sign a manifest outside cratectl as a DSSE envelope with payload type
+   `application/vnd.cratectl.intelligence.manifest.v1+json`:
+   `{"feed": "osv", "version": 7, "published_at": "...", "archives": {"npm": {"path": "...", "sha256": "..."}}}`
+   and import it with `POST /api/v1/intelligence/feeds/osv/snapshots`.
+
+A snapshot must be newer than the current one in both version and
+publication time; replays are refused with `intelligence_rollback`. Every
+archive must already be stored with the manifest digest.
+`GET /api/v1/intelligence/feeds/osv` reports the current version, age and
+whether it is stale.
+
+## Policy and scans
+
+Set a repository policy:
+`PUT /api/v1/repositories/apps/vulnerability-policy {"policy": {"feed": "osv", "max_cvss": 7.0, "deny_unscored": false, "denied_licenses": ["GPL-3.0-only"]}}`.
+Combine it with `require_review` so that unassessed content is not served.
+
+Name the scanner credentials in the policy with `"scanner_actors": ["scan-bot"]`;
+only they may report results, so publishers cannot assess their own content.
+
+Attach an SBOM (see `sbom.md`), then request a scan:
+`POST /api/v1/repositories/apps/scans {"path": ...}`. The content is
+unassessed until a scanner reports. Run the scan agent, on any host, with a
+scanner credential:
+
+```sh
+cratectl scan-agent --config scan-bot.json --repository apps \
+  --osv-scanner /opt/osv-scanner/osv-scanner --osv-scanner-sha256 <sha256>
+```
+
+The agent takes the pending scans, downloads only the SBOMs and the current
+snapshot's archives (verifying their digests) and runs the pinned scanner in
+a separate process with an empty environment, a private temporary directory,
+offline flags and time and output limits. It never fetches package bytes. The
+server accepts a result only from a scanner actor, for the artifact's current
+bytes and the feed's current snapshot.
+
+The decision is bound to the artifact digest, the policy digest and the
+snapshot version:
+
+- `denied` when an unsuppressed finding scores at or above `max_cvss`, when
+  `deny_unscored` is set and a finding has no score, or when a component's
+  license is denied;
+- `allowed` otherwise;
+- `unassessed` when there is no SBOM, the scan failed, no snapshot exists,
+  the snapshot is stale or newer than the scan, or the bytes changed. A
+  missing result is never treated as clean.
+
+Manual decisions by administrators are never replaced by scans.
+`GET .../scans?path=` returns findings, reasons and the isolation used.
+
+## Waivers, VEX and rescans
+
+- `PUT .../waivers/{id} {"vulnerability": "CVE-...", "purl_prefix": "pkg:npm/lodash@", "reason": "...", "expires_at": "..."}`
+  waives one vulnerability for matching packages for at most a year;
+  `DELETE` removes it. Expiry takes effect at the next evaluation.
+- `PUT .../vex?path=` attaches an OpenVEX document; `not_affected` and
+  `fixed` statements suppress matching findings for those bytes.
+- `POST .../scans/evaluate` re-applies policy, waivers, VEX and intelligence
+  age; `POST .../scans/rescan` queues every artifact with an SBOM for the scan
+  agent. Import a new snapshot, request a rescan and run the agent.

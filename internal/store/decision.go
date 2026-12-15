@@ -33,7 +33,7 @@ func Decide(ctx context.Context, tx pgx.Tx, i Identity, repo, path, digest, deci
 		return nil, ErrConflict
 	}
 	var version int64
-	e := tx.QueryRow(ctx, `INSERT INTO cratectl.content_decisions(tenant,repository,digest,decision) VALUES($1,$2,$3,$4) ON CONFLICT(tenant,repository,digest) DO UPDATE SET decision=excluded.decision,version=cratectl.content_decisions.version+1,updated_at=now() RETURNING version`, i.Tenant, repo, digest, decision).Scan(&version)
+	e := tx.QueryRow(ctx, `INSERT INTO cratectl.content_decisions(tenant,repository,digest,decision) VALUES($1,$2,$3,$4) ON CONFLICT(tenant,repository,digest) DO UPDATE SET decision=excluded.decision,evidence_kind='manual',version=cratectl.content_decisions.version+1,updated_at=now() RETURNING version`, i.Tenant, repo, digest, decision).Scan(&version)
 	if e != nil {
 		return nil, e
 	}

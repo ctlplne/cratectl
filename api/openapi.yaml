@@ -1415,6 +1415,105 @@ paths:
         - {name: document, in: query, schema: {type: string}}
       responses:
         '200': {description: The SBOM.}
+  /api/v1/intelligence/feeds/{feed}:
+    parameters:
+      - {name: feed, in: path, required: true, schema: {type: string}}
+    put:
+      operationId: setIntelligenceFeed
+      description: "Configures a feed: PEM keys that sign its manifests, the hosted generic repository holding its archives and the maximum snapshot age. Administrators only."
+      responses:
+        '200': {description: The feed.}
+    get:
+      operationId: readIntelligenceFeed
+      description: "The feed's current snapshot version, publication time, age and staleness."
+      responses:
+        '200': {description: The current snapshot.}
+  /api/v1/intelligence/feeds/{feed}/snapshots:
+    parameters:
+      - {name: feed, in: path, required: true, schema: {type: string}}
+    post:
+      operationId: importIntelligenceSnapshot
+      description: "Imports a DSSE-signed snapshot manifest. It must verify under the feed's keys, exceed the current version and publication time (409 intelligence_rollback otherwise) and name archives already stored with their digests. Administrators only."
+      responses:
+        '201': {description: The imported snapshot.}
+  /api/v1/repositories/{repository}/vulnerability-policy:
+    parameters:
+      - {$ref: '#/components/parameters/Repository'}
+    put:
+      operationId: setVulnerabilityPolicy
+      description: "Sets or removes ({policy: null}) the repository's assessment policy: feed, max_cvss, deny_unscored, denied_licenses and scanner_actors; re-evaluates stored scans. Administrators only."
+      responses:
+        '200': {description: "repository and enforced."}
+  /api/v1/repositories/{repository}/scans:
+    parameters:
+      - {$ref: '#/components/parameters/Repository'}
+    post:
+      operationId: scanArtifact
+      description: "Queues a scan of one artifact's current bytes; the content is unassessed until a scanner actor reports. Writers only."
+      responses:
+        '202': {description: The pending scan.}
+    get:
+      operationId: readScan
+      description: "An artifact's latest scan, findings, decision, reasons and isolation."
+      parameters:
+        - {name: path, in: query, required: true, schema: {type: string}}
+      responses:
+        '200': {description: The scan.}
+  /api/v1/repositories/{repository}/scans/rescan:
+    parameters:
+      - {$ref: '#/components/parameters/Repository'}
+    post:
+      operationId: rescanRepository
+      description: "Queues every artifact with an SBOM (at most 1000) for rescanning against the current snapshot. Writers only."
+      responses:
+        '202': {description: The requested paths.}
+  /api/v1/repositories/{repository}/scans/queue:
+    parameters:
+      - {$ref: '#/components/parameters/Repository'}
+    get:
+      operationId: scanQueue
+      description: "The feed's current snapshot and the pending scans, for the policy's scanner actors (cratectl scan-agent)."
+      responses:
+        '200': {description: "repository, snapshot and items."}
+  /api/v1/repositories/{repository}/scans/results:
+    parameters:
+      - {$ref: '#/components/parameters/Repository'}
+    post:
+      operationId: recordScanResult
+      description: "Records a scanner actor's result for the artifact's current bytes and the feed's current snapshot, then evaluates the policy. Other callers get 403; stale results get 409."
+      responses:
+        '201': {description: The evaluated scan.}
+  /api/v1/repositories/{repository}/scans/evaluate:
+    parameters:
+      - {$ref: '#/components/parameters/Repository'}
+    post:
+      operationId: evaluateRepository
+      description: "Re-applies policy, waivers, VEX and intelligence age to stored scans without rescanning. Writers only."
+      responses:
+        '200': {description: "repository and evaluated count."}
+  /api/v1/repositories/{repository}/waivers/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/Repository'}
+      - {name: id, in: path, required: true, schema: {type: string}}
+    put:
+      operationId: setWaiver
+      description: "Waives one vulnerability for packages whose purl starts with purl_prefix until expires_at (within a year) and re-evaluates. Administrators only."
+      responses:
+        '200': {description: The waiver.}
+    delete:
+      operationId: deleteWaiver
+      description: "Removes a waiver and re-evaluates. Administrators only."
+      responses:
+        '200': {description: Deleted.}
+  /api/v1/repositories/{repository}/vex:
+    parameters:
+      - {$ref: '#/components/parameters/Repository'}
+      - {name: path, in: query, required: true, schema: {type: string}}
+    put:
+      operationId: attachVEX
+      description: "Attaches an OpenVEX document to the artifact's bytes; not_affected and fixed statements suppress matching findings. Administrators only."
+      responses:
+        '200': {description: "repository, path and statement count."}
   /api/v1/search:
     get:
       operationId: searchArtifacts

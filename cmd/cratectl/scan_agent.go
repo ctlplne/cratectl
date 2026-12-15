@@ -1,0 +1,302 @@
+// SPDX-License-Identifier: BUSL-1.1
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"ctlplne.dev/cratectl/internal/configfile"
+	crypt "ctlplne.dev/cratectl/internal/crypto"
+	"ctlplne.dev/cratectl/internal/store"
+)
+
+// The scan agent is the out-of-process scanner adapter. It runs outside the
+// registry, on any host, with a scanner credential named in the
+// repository's vulnerability policy. For each pending scan it fetches only
+// the SBOM and the snapshot's verified database archives, runs a pinned
+// osv-scanner in a private temporary directory with an empty environment,
+// offline flags and time and output limits, and reports the result. It never
+// fetches or runs package bytes.
+const (
+	agentScanTimeout  = 2 * time.Minute
+	agentOutputLimit  = 32 << 20
+	agentArchiveLimit = 4 << 30
+	agentIsolation    = "scan agent outside the registry; separate scanner process; offline flags; empty environment; private temporary directory holding only the SBOM and verified archives; 2-minute and 32 MiB output limits"
+)
+
+type agentClient struct {
+	client *http.Client
+	base   string
+	token  string
+}
+
+func (a agentClient) do(ctx context.Context, method, path string, body []byte, limit int64) ([]byte, int, error) {
+	var reader io.Reader
+	if body != nil {
+		reader = bytes.NewReader(body)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, a.base+path, reader)
+	if err != nil {
+		return nil, 0, err
+	}
+	req.Header.Set("Authorization", "Bearer "+a.token)
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Idempotency-Key", "scan-agent-"+strconv.FormatInt(time.Now().UnixNano(), 36))
+	}
+	response, err := a.client.Do(req)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer response.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
+	if err != nil || int64(len(raw)) > limit {
+		return nil, response.StatusCode, errors.New("response exceeds its limit")
+	}
+	return raw, response.StatusCode, nil
+}
+
+func runScanAgent(args []string, out io.Writer) error {
+	f := flag.NewFlagSet("scan-agent", flag.ContinueOnError)
+	configuration := f.String("config", "", "owner-private cratectl client JSON for a scanner credential")
+	repository := f.String("repository", "", "repository whose pending scans to process")
+	scanner := f.String("osv-scanner", "", "absolute path of the pinned osv-scanner binary")
+	scannerSHA := f.String("osv-scanner-sha256", "", "SHA-256 the osv-scanner binary must match")
+	timeout := f.Duration("timeout", 30*time.Minute, "total time for one pass, at most 24h")
+	if err := f.Parse(args); err != nil {
+		return err
+	}
+	if f.NArg() != 0 || *configuration == "" || !store.Name.MatchString(*repository) || !filepath.IsAbs(*scanner) || *timeout <= 0 || *timeout > 24*time.Hour {
+		return errors.New("supply config, repository and an absolute osv-scanner path with its osv-scanner-sha256")
+	}
+	binary, err := os.ReadFile(*scanner)
+	if err != nil || crypt.Digest(binary) != *scannerSHA {
+		return errors.New("the osv-scanner binary does not match osv-scanner-sha256")
+	}
+	version, err := exec.Command(*scanner, "--version").Output()
+	if err != nil {
+		return errors.New("cannot read the scanner version")
+	}
+	scannerName := "osv-scanner " + strings.TrimPrefix(strings.SplitN(strings.TrimSpace(string(version)), "\n", 2)[0], "osv-scanner version: ")
+	var c configfile.Client
+	if err := configfile.Read(*configuration, &c); err != nil {
+		return err
+	}
+	u, err := url.Parse(c.URL)
+	if err != nil || c.Version != 1 || c.TokenFile == "" || u.Host == "" || u.User != nil || u.Scheme != "https" && u.Scheme != "http" {
+		return errors.New("client config requires version 1, token_file and an HTTPS authority without credentials")
+	}
+	if u.Scheme == "http" {
+		if ip := net.ParseIP(u.Hostname()); ip == nil || !ip.IsLoopback() {
+			return errors.New("HTTP is restricted to a literal loopback address")
+		}
+	}
+	token, err := configfile.ReadBytes(c.TokenFile, 257, true)
+	if err != nil {
+		return err
+	}
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.Proxy = nil
+	if c.CAFile != "" {
+		pem, err := configfile.ReadBytes(c.CAFile, 1<<20, false)
+		if err != nil {
+			return err
+		}
+		if transport.TLSClientConfig, err = crypt.TLSWithCA(pem); err != nil {
+			return err
+		}
+	}
+	defer transport.CloseIdleConnections()
+	agent := agentClient{client: &http.Client{Transport: transport, Timeout: 10 * time.Minute, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
+		base: strings.TrimRight(c.URL, "/"), token: strings.TrimSpace(string(token))}
+	ctx, cancel := context.WithTimeout(context.Background(), *timeout)
+	defer cancel()
+	raw, status, err := agent.do(ctx, "GET", "/api/v1/repositories/"+*repository+"/scans/queue", nil, 16<<20)
+	if err != nil || status != 200 {
+		return fmt.Errorf("cannot read the scan queue (HTTP %d); check that this credential is a scanner actor in the repository's policy", status)
+	}
+	var queue store.ScanQueue
+	if err := json.Unmarshal(raw, &queue); err != nil {
+		return errors.New("unreadable scan queue")
+	}
+	dir, err := os.MkdirTemp("", "cratectl-scan-agent-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(dir)
+	// Stage the snapshot's archives once, verifying each digest.
+	for ecosystem, archive := range queue.Snapshot.Archives {
+		if strings.ContainsAny(ecosystem, `/\`) || ecosystem == "." || ecosystem == ".." {
+			return errors.New("refusing an unsafe ecosystem name")
+		}
+		data, status, err := agent.do(ctx, "GET", "/r/"+queue.Snapshot.Repository+"/"+archive.Path, nil, agentArchiveLimit)
+		if err != nil || status != 200 || crypt.Digest(data) != archive.SHA256 {
+			return fmt.Errorf("intelligence archive for %s is unavailable or does not match the snapshot", ecosystem)
+		}
+		target := filepath.Join(dir, "db", "osv-scalibr", ecosystem)
+		if err := os.MkdirAll(target, 0700); err != nil || os.WriteFile(filepath.Join(target, "all.zip"), data, 0600) != nil {
+			return errors.New("cannot stage the intelligence archive")
+		}
+	}
+	type outcome struct {
+		Path     string `json:"path"`
+		Status   string `json:"status"`
+		Decision string `json:"decision,omitempty"`
+		Findings int    `json:"findings"`
+		Error    string `json:"error,omitempty"`
+	}
+	outcomes := []outcome{}
+	for _, item := range queue.Items {
+		result := store.ScanResult{Path: item.Path, ArtifactDigest: item.ArtifactDigest, SnapshotVersion: queue.Snapshot.Version, Scanner: scannerName, Isolation: agentIsolation, Status: "failed", Findings: []store.Finding{}}
+		if item.SBOMFormat == "" {
+			result.Error = "no SBOM is attached to these bytes"
+		} else {
+			q := url.Values{"path": {item.Path}, "format": {item.SBOMFormat}, "document": {"1"}}
+			sbom, status, err := agent.do(ctx, "GET", "/api/v1/repositories/"+*repository+"/sbom?"+q.Encode(), nil, store.MaxSBOMBytes)
+			if err != nil || status != 200 {
+				result.Error = "the SBOM could not be read"
+			} else {
+				result.Findings, result.Status, result.Error = scanSBOM(ctx, *scanner, dir, item.SBOMFormat, sbom)
+			}
+		}
+		body, _ := json.Marshal(result)
+		raw, status, err := agent.do(ctx, "POST", "/api/v1/repositories/"+*repository+"/scans/results", body, 16<<20)
+		o := outcome{Path: item.Path, Status: result.Status, Findings: len(result.Findings), Error: result.Error}
+		var scan store.Scan
+		if err != nil || status != 201 || json.Unmarshal(raw, &scan) != nil {
+			o.Error = strings.TrimSpace(fmt.Sprintf("result not recorded (HTTP %d) %s", status, o.Error))
+		} else {
+			o.Decision = scan.Decision
+		}
+		outcomes = append(outcomes, o)
+	}
+	return json.NewEncoder(out).Encode(map[string]any{"repository": *repository, "scanner": scannerName, "snapshot_version": queue.Snapshot.Version, "scans": outcomes})
+}
+
+type boundedOutput struct {
+	bytes.Buffer
+	limit int
+	over  bool
+}
+
+func (b *boundedOutput) Write(p []byte) (int, error) {
+	if b.Len()+len(p) > b.limit {
+		b.over = true
+		return len(p), nil
+	}
+	return b.Buffer.Write(p)
+}
+
+// scanSBOM runs the scanner on one SBOM against the staged databases.
+func scanSBOM(ctx context.Context, scanner, dir, format string, sbom []byte) ([]store.Finding, string, string) {
+	work, err := os.MkdirTemp(dir, "scan-")
+	if err != nil {
+		return nil, "failed", "cannot create the scan directory"
+	}
+	defer os.RemoveAll(work)
+	name := "bom.cdx.json"
+	if format == "spdx" {
+		name = "bom.spdx.json"
+	}
+	input := filepath.Join(work, name)
+	if os.WriteFile(input, sbom, 0600) != nil || os.MkdirAll(filepath.Join(work, "tmp"), 0700) != nil {
+		return nil, "failed", "cannot stage the SBOM"
+	}
+	run, cancel := context.WithTimeout(ctx, agentScanTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(run, scanner, "scan", "source", "--offline", "--offline-vulnerabilities", "--format", "json", "--lockfile", input)
+	cmd.Dir = work
+	cmd.Env = []string{"HOME=" + work, "TMPDIR=" + filepath.Join(work, "tmp"), "PATH=/usr/bin:/bin", "OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY=" + filepath.Join(dir, "db"), "NO_COLOR=1"}
+	stdout, stderr := &boundedOutput{limit: agentOutputLimit}, &boundedOutput{limit: 64 << 10}
+	cmd.Stdout, cmd.Stderr = stdout, stderr
+	err = cmd.Run()
+	var exit *exec.ExitError
+	switch {
+	case run.Err() != nil:
+		return nil, "failed", "the scanner exceeded its time limit"
+	case stdout.over:
+		return nil, "failed", "the scanner exceeded its output limit"
+	case err != nil && !(errors.As(err, &exit) && exit.ExitCode() == 1):
+		lines := strings.Split(strings.TrimSpace(stderr.String()), "\n")
+		return nil, "failed", "the scanner failed: " + lines[len(lines)-1]
+	}
+	findings, err := parseOSVOutput(stdout.Bytes())
+	if err != nil {
+		return nil, "failed", "the scanner output could not be read"
+	}
+	return findings, "complete", ""
+}
+
+func parseOSVOutput(raw []byte) ([]store.Finding, error) {
+	var out struct {
+		Results []struct {
+			Packages []struct {
+				Package struct {
+					Name      string `json:"name"`
+					Version   string `json:"version"`
+					Ecosystem string `json:"ecosystem"`
+					PURL      string `json:"purl"`
+				} `json:"package"`
+				Vulnerabilities []struct {
+					ID      string `json:"id"`
+					Summary string `json:"summary"`
+				} `json:"vulnerabilities"`
+				Groups []struct {
+					IDs         []string `json:"ids"`
+					Aliases     []string `json:"aliases"`
+					MaxSeverity string   `json:"max_severity"`
+				} `json:"groups"`
+			} `json:"packages"`
+		} `json:"results"`
+	}
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return nil, err
+	}
+	findings := []store.Finding{}
+	for _, result := range out.Results {
+		for _, p := range result.Packages {
+			summaries := map[string]string{}
+			for _, v := range p.Vulnerabilities {
+				summaries[v.ID] = v.Summary
+			}
+			for _, g := range p.Groups {
+				if len(g.IDs) == 0 {
+					continue
+				}
+				cvss := -1.0
+				if score, err := strconv.ParseFloat(g.MaxSeverity, 64); err == nil && score >= 0 && score <= 10 {
+					cvss = score
+				}
+				aliases := []string{}
+				for _, a := range append(g.IDs[1:], g.Aliases...) {
+					if a != g.IDs[0] {
+						aliases = append(aliases, a)
+					}
+				}
+				purl := p.Package.PURL
+				if n := strings.IndexAny(purl, "?#"); n >= 0 {
+					purl = purl[:n]
+				}
+				findings = append(findings, store.Finding{ID: g.IDs[0], Aliases: aliases, Package: p.Package.Name, Version: p.Package.Version, Ecosystem: p.Package.Ecosystem, PURL: purl, CVSS: cvss, Summary: summaries[g.IDs[0]]})
+				if len(findings) > store.MaxScanFindings {
+					return nil, errors.New("too many findings")
+				}
+			}
+		}
+	}
+	return findings, nil
+}

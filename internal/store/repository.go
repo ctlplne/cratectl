@@ -45,6 +45,7 @@ type RepositorySettings struct {
 	ReplicationPush     *ReplicationPush     `json:"replication_push,omitempty"`
 	Quota               *RepositoryQuota     `json:"quota,omitempty"`
 	SignaturePolicy     *SignaturePolicy     `json:"signature_policy,omitempty"`
+	VulnerabilityPolicy *VulnerabilityPolicy `json:"vulnerability_policy,omitempty"`
 }
 type Repository struct {
 	SourceRevision int64              `json:"source_revision"`
@@ -130,6 +131,9 @@ func ValidateRepository(r *Repository) error {
 func validateRepository(r *Repository, retainedGoProxy bool) error {
 	if r.Settings.Quota != nil && !r.Settings.Quota.valid() {
 		return errors.New("quota values must be zero (unlimited) or positive and at most 2^60")
+	}
+	if r.Settings.VulnerabilityPolicy != nil && (r.Mode != "hosted" || !r.Settings.VulnerabilityPolicy.valid()) {
+		return errors.New("a vulnerability policy applies to hosted repositories with a feed, a CVSS threshold above 0 and at most 10, and bounded license identifiers")
 	}
 	if r.Settings.SignaturePolicy != nil && (r.Format != "oci" || r.Mode != "hosted" || !r.Settings.SignaturePolicy.valid()) {
 		return errors.New("a signature policy applies to hosted OCI repositories with trusted public keys or Notation root certificates (each at most 16) and 1–8 required predicate types")

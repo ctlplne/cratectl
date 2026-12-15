@@ -38,10 +38,12 @@ func (a adapter) Serve(w http.ResponseWriter, r *http.Request, i store.Identity,
 }
 
 type Server struct {
-	DB                           *store.Store
-	PaginationKey                *crypt.CursorKey
-	ManagementMetadataBytes      int
-	Blobs                        *blob.Local
+	DB                      *store.Store
+	PaginationKey           *crypt.CursorKey
+	ManagementMetadataBytes int
+	Blobs                   *blob.Local
+	// OSVScanner is the pinned osv-scanner binary scans run, or empty.
+	OSVScanner                   string
 	PublicURL                    string
 	UpstreamCredentials          map[string]UpstreamCredential
 	PrivateUpstreamNetworks      []string
@@ -596,6 +598,12 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request, i store.Iden
 		return
 	}
 	if s.sbomManagement(w, r, i, p) {
+		return
+	}
+	if s.intelligenceManagement(w, r, i, p) {
+		return
+	}
+	if s.assessmentManagement(w, r, i, p) {
 		return
 	}
 	if s.replicationManagement(w, r, i, p) {

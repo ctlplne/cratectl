@@ -63,6 +63,9 @@ func run() error {
 	if len(os.Args) > 1 && os.Args[1] == "journal-export" {
 		return runJournalExport(os.Args[2:], os.Stdout)
 	}
+	if len(os.Args) > 1 && os.Args[1] == "scan-agent" {
+		return runScanAgent(os.Args[2:], os.Stdout)
+	}
 	if len(os.Args) > 1 && os.Args[1] == "release-verify" {
 		return runReleaseVerify(os.Args[2:], os.Stdout)
 	}

@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"sort"
 	"strings"
 
@@ -244,6 +245,13 @@ func (s *Store) ArtifactSBOM(ctx context.Context, i Identity, repo, path, format
 			return err
 		}
 		a, err := readArtifact(ctx, tx, repo, path, r.RequireReview, repositoryReadBudget(r))
+		// The repository's scanner actors assess content that review or a
+		// decision withholds from readers; deleted content stays hidden.
+		if errors.Is(err, ErrDenied) && r.Settings.VulnerabilityPolicy != nil && slices.Contains(r.Settings.VulnerabilityPolicy.ScannerActors, i.Actor) {
+			if err = notDeletedInTx(ctx, tx, repo, path); err == nil {
+				err = tx.QueryRow(ctx, `SELECT digest FROM cratectl.artifacts WHERE repository=$1 AND path=$2`, repo, path).Scan(&a.Digest)
+			}
+		}
 		if err != nil {
 			return err
 		}

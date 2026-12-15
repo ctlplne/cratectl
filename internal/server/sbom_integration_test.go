@@ -36,12 +36,18 @@ func syftTool(t *testing.T) string {
 
 // npmProject writes a small npm project with a lockfile naming exact
 // dependency versions and licenses.
-func npmProject(t *testing.T, dir string, deps map[string]string) {
+func npmProject(t *testing.T, dir string, deps map[string]string, licenses ...map[string]string) {
 	t.Helper()
+	license := func(name string) string {
+		if len(licenses) > 0 && licenses[0][name] != "" {
+			return licenses[0][name]
+		}
+		return "MIT"
+	}
 	packages := map[string]any{"": map[string]any{"name": "acme-app", "version": "1.0.0", "license": "Apache-2.0", "dependencies": deps}}
 	for name, version := range deps {
 		packages["node_modules/"+name] = map[string]any{"version": version, "resolved": "https://registry.npmjs.org/" + name + "/-/" + name + "-" + version + ".tgz",
-			"integrity": "sha512-" + strings.Repeat("A", 86) + "==", "license": "MIT"}
+			"integrity": "sha512-" + strings.Repeat("A", 86) + "==", "license": license(name)}
 	}
 	lock, _ := json.MarshalIndent(map[string]any{"name": "acme-app", "version": "1.0.0", "lockfileVersion": 3, "requires": true, "packages": packages}, "", "  ")
 	manifest, _ := json.MarshalIndent(map[string]any{"name": "acme-app", "version": "1.0.0", "license": "Apache-2.0", "dependencies": deps}, "", "  ")

@@ -214,6 +214,68 @@ CREATE TABLE cratectl.artifact_sboms (
  PRIMARY KEY (tenant, repository, path, format),
  FOREIGN KEY (tenant, repository, path) REFERENCES cratectl.artifacts(tenant, repository, path)
 );
+CREATE TABLE cratectl.intelligence_feeds (
+ tenant text NOT NULL,
+ name text NOT NULL CHECK (name ~ '^[a-z][a-z0-9-]{0,62}$'),
+ public_keys jsonb NOT NULL CHECK (octet_length(public_keys::text) <= 65536),
+ repository text NOT NULL,
+ max_age_seconds integer NOT NULL CHECK (max_age_seconds BETWEEN 3600 AND 31536000),
+ PRIMARY KEY (tenant, name),
+ FOREIGN KEY (tenant, repository) REFERENCES cratectl.repositories(tenant, name)
+);
+CREATE TABLE cratectl.intelligence_snapshots (
+ tenant text NOT NULL, feed text NOT NULL,
+ version bigint NOT NULL CHECK (version > 0),
+ published_at timestamptz NOT NULL,
+ archives jsonb NOT NULL CHECK (octet_length(archives::text) <= 65536),
+ manifest_sha256 text NOT NULL CHECK (manifest_sha256 ~ '^[a-f0-9]{64}$'),
+ imported_by text NOT NULL,
+ imported_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY (tenant, feed, version),
+ FOREIGN KEY (tenant, feed) REFERENCES cratectl.intelligence_feeds(tenant, name)
+);
+CREATE TABLE cratectl.artifact_scans (
+ tenant text NOT NULL, repository text NOT NULL, path text NOT NULL,
+ feed text NOT NULL,
+ artifact_digest text NOT NULL CHECK (artifact_digest ~ '^[a-f0-9]{64}$'),
+ snapshot_version bigint NOT NULL,
+ scanner text NOT NULL CHECK (octet_length(scanner) <= 128),
+ status text NOT NULL CHECK (status IN ('pending','complete','failed')),
+ findings jsonb NOT NULL CHECK (octet_length(findings::text) <= 8388608),
+ error text NOT NULL CHECK (octet_length(error) <= 1024),
+ isolation text NOT NULL CHECK (octet_length(isolation) <= 512),
+ decision text NOT NULL CHECK (decision IN ('allowed','denied','unassessed')),
+ policy_sha256 text NOT NULL,
+ reasons jsonb NOT NULL CHECK (octet_length(reasons::text) <= 1048576),
+ scanned_by text NOT NULL,
+ scanned_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ evaluated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY (tenant, repository, path, feed),
+ FOREIGN KEY (tenant, repository, path) REFERENCES cratectl.artifacts(tenant, repository, path)
+);
+CREATE TABLE cratectl.vulnerability_waivers (
+ tenant text NOT NULL,
+ id text NOT NULL CHECK (id ~ '^[a-z][a-z0-9-]{0,62}$'),
+ repository text NOT NULL,
+ vulnerability text NOT NULL CHECK (octet_length(vulnerability) BETWEEN 1 AND 256),
+ purl_prefix text NOT NULL CHECK (octet_length(purl_prefix) <= 1024),
+ reason text NOT NULL CHECK (octet_length(reason) BETWEEN 1 AND 1024),
+ expires_at timestamptz NOT NULL,
+ created_by text NOT NULL,
+ created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY (tenant, id),
+ FOREIGN KEY (tenant, repository) REFERENCES cratectl.repositories(tenant, name)
+);
+CREATE TABLE cratectl.artifact_vex (
+ tenant text NOT NULL, repository text NOT NULL, path text NOT NULL,
+ artifact_digest text NOT NULL CHECK (artifact_digest ~ '^[a-f0-9]{64}$'),
+ document bytea NOT NULL CHECK (octet_length(document) <= 4194304),
+ statements jsonb NOT NULL CHECK (octet_length(statements::text) <= 4194304),
+ recorded_by text NOT NULL,
+ recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY (tenant, repository, path),
+ FOREIGN KEY (tenant, repository, path) REFERENCES cratectl.artifacts(tenant, repository, path)
+);
 `
 
 var replicationTables = schemaTablesV22[len(schemaTablesV20):]
@@ -226,7 +288,7 @@ func replicationGrants() string {
 	}
 	// A resolved conflict is removed, and label and property sets are
 	// replaced whole; no other replication row is deleted.
-	b.WriteString(`GRANT DELETE ON cratectl.replication_conflicts,cratectl.repository_labels,cratectl.artifact_properties,cratectl.repository_owners,cratectl.repository_path_grants,cratectl.repository_templates TO cratectl_app;`)
+	b.WriteString(`GRANT DELETE ON cratectl.replication_conflicts,cratectl.repository_labels,cratectl.artifact_properties,cratectl.repository_owners,cratectl.repository_path_grants,cratectl.repository_templates,cratectl.vulnerability_waivers TO cratectl_app;`)
 	b.WriteString(`REVOKE ALL ON FUNCTION ` + exchangeFunction + ` FROM PUBLIC; GRANT EXECUTE ON FUNCTION ` + exchangeFunction + ` TO cratectl_app;`)
 	return b.String()
 }
