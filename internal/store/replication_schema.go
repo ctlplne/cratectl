@@ -27,6 +27,7 @@ CREATE TABLE cratectl.replication_state (
  authorized_actor text NOT NULL DEFAULT '' CHECK (octet_length(authorized_actor)<=128),
  authorized_hash text NOT NULL DEFAULT '' CHECK (authorized_hash='' OR authorized_hash ~ '^[a-f0-9]{64}$'),
  next_due_at timestamptz NOT NULL DEFAULT 'infinity',
+ pending jsonb NOT NULL DEFAULT 'null' CHECK (octet_length(pending::text)<=16777216),
  PRIMARY KEY (tenant, repository),
  FOREIGN KEY (tenant, repository) REFERENCES cratectl.repositories(tenant, name)
 );

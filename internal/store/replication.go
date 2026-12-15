@@ -25,6 +25,9 @@ const (
 // ReplicationSettings make a hosted repository a read-only replica of one
 // source repository's replication feed.
 type ReplicationSettings struct {
+	// Mode is pull (the replica reads Source) or push (a source writes
+	// through the replica's ingest API and Source is unset).
+	Mode string `json:"mode,omitempty"`
 	// Source is the source repository's feed root:
 	// https://HOST/api/v1/repositories/NAME/replication/
 	Source          upstream.Config `json:"source"`
@@ -68,6 +71,15 @@ func (r ReplicationSettings) validate(format string) error {
 	if r.Deletion != "mirror" && r.Deletion != "retain" {
 		return errors.New("replication deletion must be mirror or retain")
 	}
+	if r.Mode == "push" {
+		if r.Source.URL != "" || len(r.Source.Networks) != 0 || r.Source.CredentialRef != "" || r.Source.Authentication != "" || r.Source.AllowSignedQuery {
+			return errors.New("a push replica takes no source; its source pushes to it")
+		}
+		return nil
+	}
+	if r.Mode != "" && r.Mode != "pull" {
+		return errors.New("replication mode must be pull or push")
+	}
 	if r.Source.AllowSignedQuery || r.Source.Authentication == "cargo-token" {
 		return errors.New("replication sources use bearer or basic credentials without signed queries")
 	}
@@ -78,6 +90,40 @@ func (r ReplicationSettings) validate(format string) error {
 		return errors.New("replication source must be a repository's /replication/ feed URL")
 	}
 	endpoint, err := upstream.New(r.Source, "")
+	if err != nil {
+		return err
+	}
+	endpoint.Close()
+	return nil
+}
+
+// ReplicationPush configures a hosted repository to push its feed to a push
+// replica's ingest API (ADR 0109).
+type ReplicationPush struct {
+	// Target is the replica's replication root:
+	// https://HOST/api/v1/repositories/NAME/replication/
+	Target          upstream.Config `json:"target"`
+	IntervalSeconds int             `json:"interval_seconds"`
+	BytesPerSecond  int64           `json:"bytes_per_second,omitempty"`
+}
+
+func (r ReplicationPush) validate(format string) error {
+	if !ReplicableFormat(format) {
+		return errors.New("push replication supports the replicable formats only")
+	}
+	if r.IntervalSeconds < replicationMinInterval || r.IntervalSeconds > replicationMaxInterval {
+		return errors.New("replication interval must be 60 to 86400 seconds")
+	}
+	if r.BytesPerSecond != 0 && (r.BytesPerSecond < replicationMinRate || r.BytesPerSecond > replicationMaxRate) {
+		return errors.New("replication rate must be unlimited or 64 KiB/s to 16 GiB/s")
+	}
+	if r.Target.AllowSignedQuery || r.Target.Authentication == "cargo-token" || !strings.HasSuffix(r.Target.URL, "/replication/") {
+		return errors.New("a push target is a repository's /replication/ URL with a bearer or basic credential")
+	}
+	if ref := r.Target.CredentialRef; ref != "" && !Name.MatchString(ref) {
+		return errors.New("invalid credential reference")
+	}
+	endpoint, err := upstream.New(r.Target, "")
 	if err != nil {
 		return err
 	}

@@ -1,9 +1,10 @@
 # 0109: Replicate hosted repositories by verified reconciliation
 
 Status: accepted in stages. Migration 22, the source feed, read-only
-replicas, administrator-run and scheduled pull passes of generic and Maven
-repositories are implemented with local macOS ARM64 stock curl and Maven
-evidence. Push replication comes next.
+replicas, administrator-run and scheduled pull passes and push replication
+are implemented with local macOS ARM64 stock-client evidence for generic,
+Maven, Git LFS, LuaRocks, Helm, RubyGems, Ansible, Pub, Terraform module and
+Conan repositories.
 
 ## Problem
 

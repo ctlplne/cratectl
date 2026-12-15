@@ -1053,6 +1053,40 @@ paths:
         '403': {description: An administrator credential is required.}
         '404': {description: Repository absent from caller tenant.}
         '409': {description: "The repository is not a replica, or another run holds it (replication_running)."}
+  /api/v1/repositories/{repository}/replication/push:
+    parameters:
+      - {$ref: '#/components/parameters/Repository'}
+    post:
+      operationId: pushReplication
+      description: "Pushes one bounded run of a source repository's feed to its push replica (ADR 0109). Administrators only."
+      responses:
+        '200': {description: "Completion, cursor, outcome counts, bytes sent and any failure code; target refusals are prefixed target_."}
+        '403': {description: An administrator credential is required.}
+        '409': {description: "The repository has no push target, or another run holds it."}
+  /api/v1/repositories/{repository}/replication/ingest:
+    parameters:
+      - {$ref: '#/components/parameters/Repository'}
+    post:
+      operationId: ingestReplication
+      description: "A push source's calls to a push replica: begin a leased pass, submit the page after the cursor, advance once every needed path is held, or end. Administrators of the replica only."
+      responses:
+        '200': {description: "Lease token, generation and cursor; for a page, the paths whose bytes the replica needs."}
+        '400': {description: Invalid ingest call.}
+        '403': {description: An administrator credential is required.}
+        '409': {description: "Another pass holds the replica, the lease ended, the page does not follow the cursor, needed bytes are missing or the replica is not a push replica."}
+        '422': {description: An entry does not meet the repository format's publication rules.}
+  /api/v1/repositories/{repository}/replication/ingest/content:
+    parameters:
+      - {$ref: '#/components/parameters/Repository'}
+    put:
+      operationId: ingestReplicationContent
+      parameters:
+        - {in: query, name: token, required: true, schema: {type: string, maxLength: 128}}
+        - {in: query, name: path, required: true, schema: {type: string, maxLength: 2048}}
+      responses:
+        '200': {description: The bytes verified against the pending entry and committed.}
+        '409': {description: "The path is not needed by the pending page, or the lease ended."}
+        '422': {description: The bytes do not match the entry's digest and size.}
   /api/v1/repositories/{repository}/replication/schedule:
     parameters:
       - {$ref: '#/components/parameters/Repository'}

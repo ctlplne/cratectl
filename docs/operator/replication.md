@@ -110,8 +110,38 @@ If that administrator's credential is revoked or expires, the schedule is
 disabled and status shows `schedule_authorization_unavailable` until an
 administrator enables it again. Disable a schedule with `{"enabled": false}`.
 
+## Push replication
+
+When the replica cannot reach the source, the source pushes instead. Create
+a push replica, which takes no source:
+
+```json
+{"name": "releases", "format": "generic", "mode": "hosted",
+ "settings": {"replication": {"mode": "push", "interval_seconds": 300, "deletion": "mirror"}}}
+```
+
+On the source, add a push target with an administrator credential of the
+replica's tenant, bound to the target URL in the source's upstream
+credentials:
+
+```json
+{"settings": {"replication_push": {
+   "target": {"url": "https://replica.example.test/api/v1/repositories/releases/replication/",
+              "networks": ["203.0.113.0/24"], "credential_ref": "replica-admin"},
+   "interval_seconds": 300}}}
+```
+
+`POST .../replication/push` on the source runs one bounded push; enable its
+schedule as for pull replicas. Each page goes to the replica's ingest API,
+which reports the paths it lacks; only those bytes are uploaded, verified
+against the page's digest and size, and the replica's cursor advances only
+once it holds every entry of the page. The replica applies the same policy,
+deletion, conflict and loop rules as a pull pass. A pull replica refuses
+pushes (`target_conflict`), and a push replica refuses pull runs
+(`replica_receives_pushes`).
+
 ## Limits
 
-Push replication, conflict resolution and other formats are not implemented
+Conflict resolution and formats beyond those listed are not implemented
 yet. A replica trusts its configured source's metadata for bytes it verified
 by digest.

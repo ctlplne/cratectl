@@ -42,6 +42,7 @@ type RepositorySettings struct {
 	MavenSnapshotPolicy string               `json:"maven_snapshot_policy,omitempty"`
 	GoChecksumAuthority *GoChecksumAuthority `json:"go_checksum_authority,omitempty"`
 	Replication         *ReplicationSettings `json:"replication,omitempty"`
+	ReplicationPush     *ReplicationPush     `json:"replication_push,omitempty"`
 }
 type Repository struct {
 	SourceRevision int64              `json:"source_revision"`
@@ -139,7 +140,7 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 	if distribution := r.Settings.DebianDistribution; distribution != nil && (r.Format != "apt" || r.Mode != "hosted" || !distribution.Valid()) {
 		return errors.New("Debian distribution requires a hosted APT repository and a suite, component and distinct binary architectures")
 	}
-	if r.Settings.Replication != nil && r.Mode != "hosted" {
+	if (r.Settings.Replication != nil || r.Settings.ReplicationPush != nil) && r.Mode != "hosted" {
 		return errors.New("replication requires a hosted repository")
 	}
 	if r.Access == "" {
@@ -200,6 +201,14 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 		}
 		if r.Settings.Replication != nil {
 			if e := r.Settings.Replication.validate(r.Format); e != nil {
+				return e
+			}
+		}
+		if r.Settings.ReplicationPush != nil {
+			if r.Settings.Replication != nil {
+				return errors.New("a replica cannot also push")
+			}
+			if e := r.Settings.ReplicationPush.validate(r.Format); e != nil {
 				return e
 			}
 		}

@@ -40,7 +40,7 @@ func (s *Server) replicationManagement(w http.ResponseWriter, r *http.Request, i
 		return false
 	}
 	repo, action, ok := strings.Cut(rest, "/replication/")
-	if !ok || action != "run" && action != "status" && action != "schedule" {
+	if !ok || action != "run" && action != "status" && action != "schedule" && action != "push" && action != "ingest" && action != "ingest/content" {
 		return false
 	}
 	w.Header().Set("Cache-Control", "no-store")
@@ -54,6 +54,12 @@ func (s *Server) replicationManagement(w http.ResponseWriter, r *http.Request, i
 		writeJSON(w, 200, map[string]any{"status": status, "conflicts": conflicts})
 	case action == "run" && r.Method == http.MethodPost:
 		s.replicationRun(w, r, i, repo)
+	case action == "push" && r.Method == http.MethodPost:
+		s.replicationPushRun(w, r, i, repo)
+	case action == "ingest" && r.Method == http.MethodPost:
+		s.replicationIngest(w, r, i, repo)
+	case action == "ingest/content" && r.Method == http.MethodPut:
+		s.replicationIngestContent(w, r, i, repo)
 	case action == "schedule" && r.Method == http.MethodPut:
 		var body struct {
 			Enabled *bool `json:"enabled"`
@@ -146,6 +152,10 @@ func (s *Server) replicationRun(w http.ResponseWriter, r *http.Request, i store.
 // administrator who enabled its schedule (ADR 0109). It returns the run's
 // failure code, or complete or partial.
 func (s *Server) RunScheduledReplication(ctx context.Context, i store.Identity, repo string) (string, error) {
+	if current, err := s.DB.Repository(ctx, i, repo); err == nil && current.Settings.ReplicationPush != nil {
+		outcome, _, err := s.pushReplication(ctx, i, repo)
+		return outcome, err
+	}
 	token, err := crypt.Token()
 	if err != nil {
 		return "", err
@@ -176,6 +186,10 @@ func (s *Server) RunScheduledReplication(ctx context.Context, i store.Identity, 
 func (s *Server) replicatePass(ctx context.Context, i store.Identity, pass *store.ReplicationPass, runPages, pageSize int) replicationRunResult {
 	result := replicationRunResult{Generation: pass.Generation, Outcomes: map[string]int{}}
 	settings := *pass.Repository.Settings.Replication
+	if settings.Mode == "push" {
+		result.Failure = "replica_receives_pushes"
+		return result
+	}
 	own := s.replicationIdentity(i.Tenant, pass.Repository.Name)
 	credential, err := s.credential(i.Tenant, settings.Source)
 	if err != nil {
@@ -261,8 +275,21 @@ func replicationPage(ctx context.Context, endpoint *upstream.Endpoint, after str
 		return replicationFeedPage{}, "upstream_metadata_budget"
 	}
 	var page replicationFeedPage
-	if json.Unmarshal(body, &page) != nil || !replicationDigest.MatchString(page.Source) || len(page.Entries) > size || page.More && len(page.Entries) == 0 {
+	if json.Unmarshal(body, &page) != nil {
 		return replicationFeedPage{}, "upstream_metadata_invalid"
+	}
+	if failure := validateFeedPage(page, after, size); failure != "" {
+		return replicationFeedPage{}, failure
+	}
+	return page, ""
+}
+
+// validateFeedPage checks a feed page: a source identity, at most size
+// entries in strictly increasing path order after the cursor, each well
+// formed.
+func validateFeedPage(page replicationFeedPage, after string, size int) string {
+	if !replicationDigest.MatchString(page.Source) || len(page.Entries) > size || page.More && len(page.Entries) == 0 {
+		return "upstream_metadata_invalid"
 	}
 	previous := after
 	for _, e := range page.Entries {
@@ -277,11 +304,11 @@ func replicationPage(ctx context.Context, endpoint *upstream.Endpoint, after str
 			valid = false
 		}
 		if !valid {
-			return replicationFeedPage{}, "upstream_metadata_invalid"
+			return "upstream_metadata_invalid"
 		}
 		previous = e.Path
 	}
-	return page, ""
+	return ""
 }
 
 func (s *Server) replicateEntry(ctx context.Context, i store.Identity, pass *store.ReplicationPass, endpoint *upstream.Endpoint, limiter *replicationLimiter,

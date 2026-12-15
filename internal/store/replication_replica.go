@@ -55,6 +55,23 @@ type ReplicationConflict struct {
 	ObservedAt   time.Time `json:"observed_at"`
 }
 
+// scheduledReplicationInTx admits a pull replica or a push source, the two
+// repositories whose passes a schedule can run.
+func scheduledReplicationInTx(ctx context.Context, tx pgx.Tx, i Identity, repo string) (Repository, error) {
+	if i.Role != "admin" {
+		return Repository{}, ErrDenied
+	}
+	r, err := repositoryInTx(ctx, tx, i, repo, "write")
+	if err != nil {
+		return r, err
+	}
+	pull := r.Settings.Replication != nil && r.Settings.Replication.Mode != "push"
+	if r.Mode != "hosted" || !ReplicableFormat(r.Format) || !pull && r.Settings.ReplicationPush == nil {
+		return r, ErrConflict
+	}
+	return r, nil
+}
+
 func replicaInTx(ctx context.Context, tx pgx.Tx, i Identity, repo string) (Repository, error) {
 	if i.Role != "admin" {
 		return Repository{}, ErrDenied
@@ -79,6 +96,10 @@ func (s *Store) AcquireReplicationPass(ctx context.Context, i Identity, repo, to
 	}
 	err := s.Tx(ctx, i, true, func(tx pgx.Tx) error {
 		r, err := replicaInTx(ctx, tx, i, repo)
+		if errors.Is(err, ErrConflict) && r.Settings.ReplicationPush != nil {
+			// A push source leases its own row so two pushes never overlap.
+			r, err = scheduledReplicationInTx(ctx, tx, i, repo)
+		}
 		if err != nil {
 			return err
 		}
@@ -332,7 +353,7 @@ func (s *Store) ReplicationState(ctx context.Context, i Identity, repo string, l
 		if err != nil {
 			return err
 		}
-		if r.Settings.Replication == nil {
+		if r.Settings.Replication == nil && r.Settings.ReplicationPush == nil {
 			return ErrNotFound
 		}
 		err = tx.QueryRow(ctx, `SELECT generation,cursor,pass_started_at,last_complete_at,last_attempt_at,last_error,entries_copied,bytes_copied,entries_withdrawn,
@@ -371,7 +392,7 @@ func (s *Store) SetReplicationSchedule(ctx context.Context, i Identity, repo str
 		return ErrUnauthenticated
 	}
 	_, err := s.MutateRepository(ctx, i, repo, "", "", "replication.schedule.changed", func(tx pgx.Tx) (any, int, error) {
-		if _, err := replicaInTx(ctx, tx, i, repo); err != nil {
+		if _, err := scheduledReplicationInTx(ctx, tx, i, repo); err != nil {
 			return nil, 0, err
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO cratectl.replication_state(tenant,repository) VALUES($1,$2) ON CONFLICT DO NOTHING`, i.Tenant, repo); err != nil {
@@ -422,7 +443,11 @@ ORDER BY next_due_at,repository LIMIT 1 FOR UPDATE SKIP LOCKED`).Scan(&repo, &ac
 			return disable("schedule_authorization_unavailable")
 		}
 		r, err := repositoryRecordInTx(ctx, tx, requester, repo, "write")
-		if err != nil || r.Mode != "hosted" || r.Settings.Replication == nil {
+		if err == nil && r.Settings.Replication == nil && r.Settings.ReplicationPush != nil {
+			// A push source's schedule advances by its own interval.
+			r.Settings.Replication = &ReplicationSettings{IntervalSeconds: r.Settings.ReplicationPush.IntervalSeconds}
+		}
+		if err != nil || r.Mode != "hosted" || r.Settings.Replication == nil || r.Settings.Replication.Mode == "push" {
 			lapsed = true
 			return disable("schedule_repository_unavailable")
 		}
@@ -433,4 +458,78 @@ ORDER BY next_due_at,repository LIMIT 1 FOR UPDATE SKIP LOCKED`).Scan(&repo, &ac
 		return repo, Identity{}, ErrReplicationAuthorization
 	}
 	return repo, requester, err
+}
+
+// ReplicationPending is the page a push source submitted and whose missing
+// bytes it is still uploading; the cursor advances past it only once every
+// entry in it is held (ADR 0109).
+type ReplicationPending struct {
+	Entries []ReplicationEntry `json:"entries"`
+	More    bool               `json:"more"`
+	Source  string             `json:"source"`
+	Last    string             `json:"last"`
+}
+
+// ResumeReplicationPass finds the pass a lease token holds and extends its
+// lease, so a push source's calls keep one pass alive between pages.
+func (s *Store) ResumeReplicationPass(ctx context.Context, i Identity, repo, token string, lease time.Duration) (ReplicationPass, error) {
+	out := ReplicationPass{Token: token}
+	if len(token) < 32 || len(token) > 128 || lease < time.Second || lease > time.Hour {
+		return out, ErrLeaseLost
+	}
+	err := s.Tx(ctx, i, true, func(tx pgx.Tx) error {
+		r, err := replicaInTx(ctx, tx, i, repo)
+		if err != nil {
+			return err
+		}
+		out.Repository = r
+		err = tx.QueryRow(ctx, `UPDATE cratectl.replication_state SET lease_until=clock_timestamp()+make_interval(secs=>$3)
+WHERE repository=$1 AND lease_token=$2 AND lease_until>clock_timestamp() RETURNING generation,cursor`, repo, token, lease.Seconds()).Scan(&out.Generation, &out.Cursor)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrLeaseLost
+		}
+		return err
+	})
+	return out, err
+}
+
+// SetReplicationPending records, or with nil clears, the pass's pending page.
+func (s *Store) SetReplicationPending(ctx context.Context, i Identity, pass ReplicationPass, pending *ReplicationPending) error {
+	raw := []byte("null")
+	if pending != nil {
+		var err error
+		if raw, err = json.Marshal(pending); err != nil {
+			return err
+		}
+	}
+	if len(raw) > 16<<20 {
+		return ErrMetadataLimit
+	}
+	return s.Tx(ctx, i, true, func(tx pgx.Tx) error {
+		if err := leasedReplicationInTx(ctx, tx, i, pass); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `UPDATE cratectl.replication_state SET pending=$2 WHERE repository=$1`, pass.Repository.Name, raw)
+		return err
+	})
+}
+
+// ReplicationPendingPage reads the pass's pending page, or nil.
+func (s *Store) ReplicationPendingPage(ctx context.Context, i Identity, pass ReplicationPass) (*ReplicationPending, error) {
+	var out *ReplicationPending
+	err := s.Tx(ctx, i, true, func(tx pgx.Tx) error {
+		if err := leasedReplicationInTx(ctx, tx, i, pass); err != nil {
+			return err
+		}
+		var raw []byte
+		if err := tx.QueryRow(ctx, `SELECT pending FROM cratectl.replication_state WHERE repository=$1`, pass.Repository.Name).Scan(&raw); err != nil {
+			return err
+		}
+		if string(raw) == "null" {
+			return nil
+		}
+		out = &ReplicationPending{}
+		return json.Unmarshal(raw, out)
+	})
+	return out, err
 }

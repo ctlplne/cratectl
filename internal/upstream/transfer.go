@@ -4,6 +4,7 @@ package upstream
 import (
 	"bytes"
 	"context"
+	"io"
 	"mime"
 	"net/http"
 	"net/textproto"
@@ -13,7 +14,7 @@ import (
 )
 
 // MaxPostBytes bounds a request body this package sends.
-const MaxPostBytes = 1 << 20
+const MaxPostBytes = 16 << 20
 
 // Transfer actions may set at most this many headers, each at most
 // maxActionHeaderBytes long.
@@ -105,7 +106,7 @@ func validHeaderName(name string) bool {
 
 // replicationQueryKeys are the only query parameters a replication request
 // carries.
-var replicationQueryKeys = map[string]bool{"after": true, "limit": true, "path": true}
+var replicationQueryKeys = map[string]bool{"after": true, "limit": true, "path": true, "token": true}
 
 // GetQuery reads p under the base with a small query this package bounds:
 // each key one of after, limit or path, with one value of at most 2 KiB and
@@ -125,5 +126,36 @@ func (e *Endpoint) GetQuery(ctx context.Context, p string, query url.Values) (*h
 	client := *e.client
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return ErrRedirect }
 	response, err := e.getUsing(ctx, &u, nil, &client)
+	return response, sanitizeRegistryError(ctx, err)
+}
+
+// PutQuery sends exactly size bytes to p under the base with a bounded query
+// (the replication keys) and this endpoint's credential. Redirects are
+// refused, so the body and credential never reach another resource.
+func (e *Endpoint) PutQuery(ctx context.Context, p string, query url.Values, contentType string, body io.Reader, size int64) (*http.Response, error) {
+	parsed, _, err := mime.ParseMediaType(contentType)
+	if !SafePath(p) || len(query) > len(replicationQueryKeys) || size < 0 || err != nil || parsed != contentType {
+		return nil, ErrPath
+	}
+	for key, values := range query {
+		if !replicationQueryKeys[key] || len(values) != 1 || len(values[0]) > 2048 || strings.IndexFunc(values[0], unicode.IsControl) >= 0 {
+			return nil, ErrPath
+		}
+	}
+	u := *e.base
+	u.Path += p
+	u.RawQuery = query.Encode()
+	r, err := http.NewRequestWithContext(ctx, http.MethodPut, u.String(), io.LimitReader(body, size))
+	if err != nil {
+		return nil, ErrPath
+	}
+	r.ContentLength = size
+	r.Header.Set("Content-Type", contentType)
+	if err := e.authorize(r); err != nil {
+		return nil, err
+	}
+	client := *e.client
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return ErrRedirect }
+	response, err := client.Do(r)
 	return response, sanitizeRegistryError(ctx, err)
 }
