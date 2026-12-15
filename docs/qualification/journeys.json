@@ -7935,15 +7935,19 @@
     {
       "id": "J.OPS.OTEL",
       "capability": "OPS.OTEL",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "0599bfe1fc70ca2c124b0a6b57a41f3ee4fdaf8b",
+      "evidence": [
+        "evidence/2026-12-16/ops-otel-0599bfe-stock-collector-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "cratectl exported its process metrics as OTLP JSON; the stock OpenTelemetry Collector contrib 0.167.0 (digest-pinned image, run with no network) ingested the export through its otlpjsonfile receiver and re-exported through its file exporter the resource service.name cratectld and service.instance.id, cumulative request counts by protocol and outcome (npm success 2, other client_error 2), the npm duration histogram count 2, npm response bytes 26 and the transfer capacity and rejected counters. At 0599bfe. HTTP push to a live collector, traces, logs and Linux replay remain.",
+      "next_action": "Push to a live collector, add traces and logs, and replay on Linux."
     },
     {
       "id": "J.MIGRATE.NEXUS",
