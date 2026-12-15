@@ -135,6 +135,13 @@ non-canonical info, and a source denial failed a fresh build. All 22
 replication tests passed.
 [Go replication evidence](evidence/2026-12-15/replication-go-d3955e1-stock-go-local.json)
 
+At `481ed2d`, NuGet joined: replicas rebuild each package's catalog and
+carry listing state. Stock dotnet restored a replicated graph with exact
+bytes, a source unlisting reached the replica, the replica refused pushes,
+unlisting and a mismatched package, and a source denial failed a fresh
+restore. All 23 replication tests passed.
+[NuGet replication evidence](evidence/2026-12-15/replication-nuget-481ed2d-stock-dotnet-local.json)
+
 A cache cleanup on 2026-12-15 removed about 71 GB of finished-run databases
 and temporary directories. It also removed the pinned local micromamba
 2.9.0 binary; it was downloaded again, matched its pinned SHA-256, and the

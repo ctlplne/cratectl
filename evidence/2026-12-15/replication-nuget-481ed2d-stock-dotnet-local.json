@@ -1,0 +1,35 @@
+{
+ "candidate": "481ed2d9b7eb94b521c01feb10111d76a53157f3",
+ "observed_on": "2026-12-15",
+ "host": "Darwin arm64",
+ "result": "A package and its dependency pushed with stock dotnet 10.0.403 to a source tenant were replicated, with the replica inspecting each package and rebuilding its catalog, and restored by stock dotnet from a read-only replica in another tenant with exact bytes. An unlisting with stock dotnet at the source reached the replica on its next pass while an exact restore still succeeded; the replica refused stock dotnet push and unlisting and a package whose nuspec names another identity; and a source denial of the dependency made a fresh restore fail.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22",
+  "server": "in-process cratectl server on a project-owned loopback listener serving both tenants",
+  "clients": {
+   "dotnet": "pinned .NET SDK 10.0.403"
+  },
+  "test": "TestReplicationPullsNuGetPackagesWithStockDotnet"
+ },
+ "observed": [
+  "A package and its dependency pushed with stock dotnet 10.0.403 to a source tenant were replicated, with the replica inspecting each package and rebuilding its catalog, and restored by stock dotnet from a read-only replica in another tenant with exact bytes. An unlisting with stock dotnet at the source reached the replica on its next pass while an exact restore still succeeded; the replica refused stock dotnet push and unlisting and a package whose nuspec names another identity; and a source denial of the dependency made a fresh restore fail.",
+  "All 23 replication integration tests and the existing NuGet server integration tests passed together (40 tests)."
+ ],
+ "passes": [
+  {
+   "gate": "Replication and NuGet server integration tests",
+   "result": "pass: 40 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-4k71378i/integration.log",
+   "raw_sha256": "7bd2e72229914ab4375cfeba7388741900e5acb68bbe3d339f3c0f99917d436b"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 with both tenants on one installation over loopback HTTP; two-installation, HTTPS and Linux replay are pending."
+ ]
+}

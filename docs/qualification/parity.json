@@ -3150,10 +3150,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Pull and push replication of ADR 0109; replicas re-inspect packages, rebuild catalogs and carry listing state (internal/server/replication_pull.go, internal/store/replication_replica.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "replication feed on the source; run, push, schedule and status",
+        "cli": "dotnet restore against the replica feed",
         "ui": null
       },
       "core": true,
@@ -3185,11 +3185,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement nuget replication and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "481ed2d9b7eb94b521c01feb10111d76a53157f3",
+      "evidence": [
+        "evidence/2026-12-15/replication-nuget-481ed2d-stock-dotnet-local.json"
+      ],
+      "limits": "A package and its dependency pushed with stock dotnet 10.0.403 to a source tenant were replicated, with the replica inspecting each package and rebuilding its catalog, and restored by stock dotnet from a read-only replica in another tenant with exact bytes. An unlisting with stock dotnet at the source reached the replica on its next pass while an exact restore still succeeded; the replica refused stock dotnet push and unlisting and a package whose nuspec names another identity; and a source denial of the dependency made a fresh restore fail. At 481ed2d on macOS ARM64 with PostgreSQL 16. Two-installation, HTTPS and Linux replay remain.",
+      "next_action": "Replay across two installations, over HTTPS and on Linux."
     },
     {
       "id": "FMT.NUGET.SEARCH",
