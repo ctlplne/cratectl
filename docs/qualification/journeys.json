@@ -3541,15 +3541,19 @@
     {
       "id": "J.PUB.REPLICATION",
       "capability": "FMT.PUB.REPLICATION",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "5137c87198d628af61f339f1f10d9cd9b8b87742",
+      "evidence": [
+        "evidence/2026-12-15/replication-formats-5137c87-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock Dart 3.14.2 published a package and a dependent one to the source, resolved and ran an application against a read-only replica, and could not publish to the replica; a source denial of the dependency failed a fresh resolution. At 5137c87 on macOS ARM64 with PostgreSQL 16, both tenants on one installation. Push, two-installation and Linux replay remain.",
+      "next_action": "Add push replication, then replay across two installations and on Linux."
     },
     {
       "id": "J.PUB.SEARCH",
@@ -3661,15 +3665,19 @@
     {
       "id": "J.TERRAFORM.REPLICATION",
       "capability": "FMT.TERRAFORM.REPLICATION",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "5137c87198d628af61f339f1f10d9cd9b8b87742",
+      "evidence": [
+        "evidence/2026-12-15/replication-formats-5137c87-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock OpenTofu 1.12.6 resolved, downloaded and applied a nested module graph from a read-only replica; the replica refused publication, and a source denial of the inner module failed a fresh init. Provider replication is not proven with a stock client yet. At 5137c87 on macOS ARM64 with PostgreSQL 16, both tenants on one installation. Push, two-installation and Linux replay remain.",
+      "next_action": "Add push replication, then replay across two installations and on Linux."
     },
     {
       "id": "J.TERRAFORM.SEARCH",
@@ -3788,15 +3796,19 @@
     {
       "id": "J.ANSIBLE.REPLICATION",
       "capability": "FMT.ANSIBLE.REPLICATION",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "5137c87198d628af61f339f1f10d9cd9b8b87742",
+      "evidence": [
+        "evidence/2026-12-15/replication-formats-5137c87-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock ansible-galaxy published a collection and a dependent one to the source, installed the dependent collection with its dependency from a read-only replica, and could not publish to the replica; a source denial of the dependency failed a fresh install. At 5137c87 on macOS ARM64 with PostgreSQL 16, both tenants on one installation. Push, two-installation and Linux replay remain.",
+      "next_action": "Add push replication, then replay across two installations and on Linux."
     },
     {
       "id": "J.ANSIBLE.SEARCH",

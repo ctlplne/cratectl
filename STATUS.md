@@ -70,6 +70,11 @@ Helm v4.2.2 and gem 4.1.0 installed or pulled replicated content with
 exact bytes, replicas refused publication, and source denials failed later
 installs. [Format replication evidence](evidence/2026-12-15/replication-formats-b741ca9-local.json)
 
+At `5137c87`, Ansible, Pub and Terraform modules joined: stock ansible-galaxy,
+Dart 3.14.2 and OpenTofu 1.12.6 consumed replicated content, replicas
+refused publication, and source denials failed later installs.
+[Format replication evidence](evidence/2026-12-15/replication-formats-5137c87-local.json)
+
 A cache cleanup on 2026-12-15 removed about 71 GB of finished-run databases
 and temporary directories. It also removed the pinned local micromamba
 2.9.0 binary; it was downloaded again, matched its pinned SHA-256, and the

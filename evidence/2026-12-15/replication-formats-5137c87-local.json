@@ -1,0 +1,45 @@
+{
+ "candidate": "5137c87198d628af61f339f1f10d9cd9b8b87742",
+ "observed_on": "2026-12-15",
+ "host": "Darwin arm64",
+ "result": "stock ansible-galaxy, Dart and OpenTofu consume content replicated from a source tenant to a read-only replica in another tenant; replicas refuse publication and withdraw what the source denies",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22",
+  "server": "in-process cratectl server on a project-owned loopback listener serving both tenants",
+  "clients": {
+   "ansible-galaxy": "project venv ansible-core",
+   "dart": "Dart SDK 3.14.2",
+   "tofu": "OpenTofu 1.12.6"
+  },
+  "test": [
+   "TestReplicationPullsAnsibleCollectionsWithStockGalaxy",
+   "TestReplicationPullsPubPackagesWithStockDart",
+   "TestReplicationPullsTerraformModulesWithStockTofu"
+  ]
+ },
+ "observed": [
+  "Stock ansible-galaxy published a collection and a dependent one to the source, installed the dependent collection with its dependency from a read-only replica, and could not publish to the replica; a source denial of the dependency failed a fresh install.",
+  "Stock Dart 3.14.2 published a package and a dependent one to the source, resolved and ran an application against a read-only replica, and could not publish to the replica; a source denial of the dependency failed a fresh resolution.",
+  "Stock OpenTofu 1.12.6 resolved, downloaded and applied a nested module graph from a read-only replica; the replica refused publication, and a source denial of the inner module failed a fresh init. Provider replication is not proven with a stock client yet.",
+  "Every replication test passed together at this candidate."
+ ],
+ "passes": [
+  {
+   "gate": "all replication tests",
+   "result": "pass: 11 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-uac9iolv/integration.log",
+   "raw_sha256": "2ae802b7f8d55a3b517f5bbdd315a5055c76e4b89a07cd8d78167d5e5777fdd9"
+  },
+  {
+   "gate": "make lint, architecture check, replication entry unit tests",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 with both tenants on one installation; two-installation and Linux replay are pending.",
+  "A replica trusts its configured source's metadata for bytes it verified by digest; format rules bound each entry's shape.",
+  "Push replication is not implemented."
+ ]
+}
