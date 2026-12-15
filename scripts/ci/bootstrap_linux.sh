@@ -161,7 +161,7 @@ if test "$client_set" = all; then
   # Composer, and R from Ubuntu's signed archive: the runner images do not all
   # ship them, and the stock-client journeys fail rather than skip without
   # each of them.
-  sudo apt-get install --yes --quiet postgresql-client-16 ruby ruby-bundler git-lfs luarocks lua-cjson zip unzip php-cli php-zip composer r-base-core
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install --yes --quiet postgresql-client-16 ruby ruby-bundler git-lfs luarocks lua-cjson zip unzip php-cli php-zip composer r-base-core slapd ldap-utils
   # Stock OpenVox (the community continuation of Puppet) for the Puppet
   # journeys (ADR 0115), in the gem directory the tests look for.
   GEM_HOME=.cache/cratectl-openvox-gems GEM_PATH=.cache/cratectl-openvox-gems \

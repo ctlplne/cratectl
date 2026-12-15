@@ -34,6 +34,12 @@ dependencies `github.com/aquasecurity/go-version` v0.0.1 (Apache-2.0) and
 `golang.org/x/xerrors` (BSD-3-Clause). Their license texts are retained under
 `third_party/licenses/`; no third-party license is replaced by the core identifier.
 
+Directory (LDAP) authentication adds `github.com/go-ldap/ldap/v3` v3.4.15 (MIT)
+with its runtime dependencies `github.com/go-asn1-ber/asn1-ber` v1.5.8 (MIT),
+`github.com/Azure/go-ntlmssp` v0.1.1 (MIT), `github.com/google/uuid` v1.6.0
+(BSD-3-Clause) and `golang.org/x/crypto` v0.60.0 (BSD-3-Clause). Their license
+texts are retained under `third_party/licenses/`.
+
 The local Terraform/OpenTofu provider under `integrations/terraform` uses
 MPL-2.0. Its separate Go module pins Terraform Plugin Framework v1.19.0. The
 framework's license is retained at

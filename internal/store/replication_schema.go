@@ -276,6 +276,12 @@ CREATE TABLE cratectl.artifact_vex (
  PRIMARY KEY (tenant, repository, path),
  FOREIGN KEY (tenant, repository, path) REFERENCES cratectl.artifacts(tenant, repository, path)
 );
+CREATE TABLE cratectl.ldap_directories (
+ tenant text NOT NULL PRIMARY KEY,
+ config jsonb NOT NULL CHECK (octet_length(config::text) <= 131072),
+ enabled boolean NOT NULL,
+ revision bigint NOT NULL CHECK (revision > 0)
+);
 `
 
 var replicationTables = schemaTablesV22[len(schemaTablesV20):]

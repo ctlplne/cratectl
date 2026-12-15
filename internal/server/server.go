@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"path"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -42,6 +43,9 @@ type Server struct {
 	PaginationKey           *crypt.CursorKey
 	ManagementMetadataBytes int
 	Blobs                   *blob.Local
+	// directoryOnce guards directoryState, the directory sign-in cache.
+	directoryOnce  sync.Once
+	directoryState *directoryState
 	// OSVScanner is the pinned osv-scanner binary scans run, or empty.
 	OSVScanner                   string
 	PublicURL                    string
@@ -462,7 +466,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	token, e := requestCredential(r)
 	var i store.Identity
-	if e == nil {
+	if user, tenant, password, ok := directoryUser(r); ok {
+		// USER@TENANT Basic credentials sign in through the tenant's
+		// directory instead of a cratectl token.
+		i, e = s.directoryLogin(r.Context(), user, tenant, password)
+	} else if e == nil {
 		i, e = s.DB.Authenticate(r.Context(), token)
 	}
 	if e != nil {
@@ -604,6 +612,9 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request, i store.Iden
 		return
 	}
 	if s.assessmentManagement(w, r, i, p) {
+		return
+	}
+	if s.directoryManagement(w, r, i, p) {
 		return
 	}
 	if s.replicationManagement(w, r, i, p) {

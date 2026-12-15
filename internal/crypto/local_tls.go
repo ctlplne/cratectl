@@ -77,6 +77,10 @@ func LocalIdentity(host string, now time.Time) (LocalTLS, error) {
 	fingerprint := sha256.Sum256(caDER)
 	return LocalTLS{CA: string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: caDER})), Certificate: string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})), Key: string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: key})), Fingerprint: hex.EncodeToString(fingerprint[:])}, nil
 }
+
+// DefaultTLS is a client TLS configuration that trusts the system roots.
+func DefaultTLS() *tls.Config { return &tls.Config{MinVersion: tls.VersionTLS12} }
+
 func TLSWithCA(data []byte) (*tls.Config, error) {
 	roots, e := x509.SystemCertPool()
 	if e != nil {
