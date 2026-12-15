@@ -51,7 +51,7 @@ test('blank operator workflow, policy, isolation, recovery and accessibility',as
       const r=await api('/api/v1/repositories');expect((await r.json()).items.filter(x=>x.name==='web-packages')).toHaveLength(1);
     });await page.unroute('**/api/v1/repositories');
     await check('native configuration templates omit the active credential',async()=>{
-      await page.getByRole('button',{name:'Client setup'}).click();await expect(page.getByRole('dialog')).toContainText('${CRATECTL_TOKEN}');expect((await page.getByRole('dialog').textContent()).includes(tokens.admin)).toBe(false);await page.getByRole('button',{name:'Close dialog'}).click();
+      await page.getByRole('button',{name:'Client setup'}).click();await expect(page.getByRole('dialog')).toContainText('${CRATECTL_TOKEN}');await expect(page.getByRole('dialog')).toContainText('Tenant readers can read this repository; tenant writers and administrators can publish to it.');await expect(page.getByRole('dialog')).toContainText('Use the least-privileged credential');expect((await page.getByRole('dialog').textContent()).includes(tokens.admin)).toBe(false);await page.getByRole('button',{name:'Close dialog'}).click();
     });
     await native(['npm','publish','--ignore-scripts','--access','public'],{cwd:path.join(fixture.private,'npm-package')});
     const denied=path.join(fixture.private,'denied-consumer');await fs.mkdir(denied);const deniedOutput=await native(['npm','install','--ignore-scripts','--no-audit','--no-fund','cratectl-console-proof@1.0.0'],{cwd:denied,expectSuccess:false});expect(deniedOutput).toMatch(/npm error (?:code E404|404 Not Found)/);

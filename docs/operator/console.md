@@ -26,7 +26,10 @@ even when the preserved search/page excludes its name.
 Review is enabled by default. Use **Client setup** to copy an endpoint or native
 configuration template, supply a scoped reader/writer credential privately, and
 publish with the package's ordinary client. The templates contain placeholders,
-not this tab's credential. In **Packages**, inspect the exact path and SHA-256
+not this tab's credential. The panel states what the repository's access mode
+grants (tenant roles, or per-actor read and write grants), says when a proxy or
+group is read-only, and recommends the least-privileged credential for each
+task. In **Packages**, inspect the exact path and SHA-256
 before choosing **Allow** or **Deny**. Allowing a digest changes availability; it
 does not establish malware, vulnerability, license or signature approval. Current
 server policy governs every download, including after the displayed observation
