@@ -22030,10 +22030,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Repository owners delegated by administrators to manage grants, review policy and labels without content access (internal/store/owners.go, internal/server/labels.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "PUT/GET /api/v1/repositories/{repo}/owners; owners use PUT .../grants, .../policy and .../labels",
+        "cli": "curl",
         "ui": null
       },
       "core": true,
@@ -22053,11 +22053,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence."
+      "state": "implementing",
+      "candidate": "ef4a6b9e8a46945f8f2305bd5b32f477312dae1d",
+      "evidence": [
+        "evidence/2026-12-16/repo-ownership-ef4a6b9-curl-local.json"
+      ],
+      "limits": "With stock curl, a writer could not manage a restricted repository or make itself owner; after an administrator made it owner it granted a reader (who then read content), required review (unreviewed bytes stopped being served) and labelled the repository. The owner was refused another repository's grants, a quota and owner changes, a non-owner writer was refused, and clearing the owners revoked policy and label changes. At ef4a6b9. Team principals, console views, schema 22 acceptance and Linux replay remain.",
+      "next_action": "Add team principals and console views, accept schema 22 and replay on Linux."
     },
     {
       "id": "REPO.SELECTORS",

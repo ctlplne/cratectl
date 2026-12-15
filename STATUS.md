@@ -204,6 +204,11 @@ At `b3842e4`, operators can set repository quotas: writes past them answer 507
 and store nothing, and concurrent writes cannot overshoot together.
 [Quota evidence](evidence/2026-12-16/store-quotas-b3842e4-local.json)
 
+At `ef4a6b9`, repositories carry labels, artifacts carry properties, tenant
+search spans every readable repository, owners manage delegated repositories,
+and process metrics export over OpenTelemetry.
+[Ownership evidence](evidence/2026-12-16/repo-ownership-ef4a6b9-curl-local.json)
+
 A cache cleanup on 2026-12-15 removed about 71 GB of finished-run databases
 and temporary directories. It also removed the pinned local micromamba
 2.9.0 binary; it was downloaded again, matched its pinned SHA-256, and the

@@ -1,0 +1,37 @@
+{
+ "candidate": "ef4a6b9e8a46945f8f2305bd5b32f477312dae1d",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "With stock curl, a writer could not manage a restricted repository or make itself owner; after an administrator made it owner it granted a reader (who then read content), required review (unreviewed bytes stopped being served) and labelled the repository. The owner was refused another repository's grants, a quota and owner changes, a non-owner writer was refused, and clearing the owners revoked policy and label changes.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22 (unaccepted)",
+  "clients": {
+   "curl": "curl 8.7.1"
+  },
+  "test": "TestRepositoryOwnersManageGrantsPolicyAndLabelsWithCurl"
+ },
+ "observed": [
+  "With stock curl, a writer could not manage a restricted repository or make itself owner; after an administrator made it owner it granted a reader (who then read content), required review (unreviewed bytes stopped being served) and labelled the repository. The owner was refused another repository's grants, a quota and owner changes, a non-owner writer was refused, and clearing the owners revoked policy and label changes.",
+  "The full store suite and 106 schema- and authorization-sensitive server tests passed."
+ ],
+ "passes": [
+  {
+   "gate": "Schema- and authorization-sensitive server tests",
+   "result": "pass: 106 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-e1vcxo9e/integration.log",
+   "raw_sha256": "d31c5766990f9dead92a95e8f1bc97d1df5a666dec74ef07496dc69dd47350c7"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Owners are individual actors; group or team principals are not modelled.",
+  "No console view yet.",
+  "Schema 22 is not yet whole-campaign accepted.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

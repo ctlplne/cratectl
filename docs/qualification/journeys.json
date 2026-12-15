@@ -5920,15 +5920,19 @@
     {
       "id": "J.REPO.OWNERSHIP",
       "capability": "REPO.OWNERSHIP",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "ef4a6b9e8a46945f8f2305bd5b32f477312dae1d",
+      "evidence": [
+        "evidence/2026-12-16/repo-ownership-ef4a6b9-curl-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "With stock curl, a writer could not manage a restricted repository or make itself owner; after an administrator made it owner it granted a reader (who then read content), required review (unreviewed bytes stopped being served) and labelled the repository. The owner was refused another repository's grants, a quota and owner changes, a non-owner writer was refused, and clearing the owners revoked policy and label changes. At ef4a6b9. Team principals, console views, schema 22 acceptance and Linux replay remain.",
+      "next_action": "Add team principals and console views, accept schema 22 and replay on Linux."
     },
     {
       "id": "J.REPO.SELECTORS",
