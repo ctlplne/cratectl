@@ -100,6 +100,13 @@ func (s *Store) PublishGoModule(ctx context.Context, i Identity, repo string, as
 		if r.Format != "go" || r.Mode != "hosted" {
 			return ErrConflict
 		}
+		// A retired version stays retired: neither a new publication nor a
+		// replay of the original one may answer for it.
+		for _, a := range as {
+			if e := notDeletedInTx(ctx, tx, repo, a.Path); e != nil {
+				return e
+			}
+		}
 		return nil
 	}
 	return s.mutateIntentChecked(ctx, i, key, fingerprint, "go.module.published", true, authorize, func(tx pgx.Tx) (any, int, error) {

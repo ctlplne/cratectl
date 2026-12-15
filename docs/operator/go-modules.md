@@ -8,7 +8,7 @@ proxy creation/routing remain gated. The separate strict checksum-client profile
 fails under DEFECT0126 on three native hosts; the312hosted/group profile uses
 an explicit private-fixture GONOSUMDB bypass. Keep those claims separate.
 Branch/revision queries, modules without root go.mod, full warm/offline caches,
-lifecycle/GC, backup, migration and broader fault/scale/platform cases remain.
+GC, backup, migration and broader fault/scale/platform cases remain.
 The new [historically authenticated offline preparation](../go-module-offline.md)
 command passes ARM development checks but requires fresh native qualification.
 
@@ -110,6 +110,14 @@ Defaults admit 64MiB compressed ZIP, 256MiB expanded bytes, 4MiB central directo
 entry budgets through `--go-module-upload-bytes`, `--go-module-expanded-bytes`,
 `--go-module-directory-bytes` and `--go-module-file-budget`. These are resource
 budgets. ZIP64, split archives, links and alternate path records are rejected.
+
+Hosted versions use the shared retained-delete and verified-restore
+operations (`PUT /api/v1/repositories/{repo}/artifacts/lifecycle`). Each of a
+version's ZIP, go.mod and info is a reference, and reads check the whole
+bundle, so retiring any one withdraws the version from `@v/list`, `@latest`
+and every representation. A retired version cannot be published again, and
+an identical upload is not replayed for it; restoring requires the exact
+retained bytes.
 
 Protocol and authentication: [official Go module reference](https://go.dev/ref/mod).
 The [architecture record](../adr/0044-go-module-publication.md) explains admission
