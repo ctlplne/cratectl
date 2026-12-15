@@ -87,3 +87,24 @@ repositories with `--search` or `--author`.
   the configured upload budget per LFS object.
 - Xet, branches other than `main`, tags, pull requests, spaces, Hub proxies
   and groups are not implemented.
+
+## Proxies
+
+A `proxy` repository serves another Hub read-only (ADR 0110). Point its
+upstream at the Hub's endpoint and bind a reader credential to that URL:
+
+```json
+{"name": "hub-proxy", "format": "huggingface", "mode": "proxy",
+ "settings": {"upstream": {"url": "https://hub.example.test/huggingface/hub/", "credential_ref": "hub-reader"},
+              "cache": {"fresh_seconds": 300, "stale_seconds": 86400, "negative_seconds": 60, "allow_no_store": true}}}
+```
+
+Clients use `HF_ENDPOINT=https://cratectl.example.test/huggingface/hub-proxy`
+and download as from a hosted repository. The proxy resolves `main` or a
+commit to the upstream commit and records its tree; each file is fetched once
+and verified against its LFS SHA-256 or git blob ID. A newer upstream commit
+appears after the catalog's fresh window. Downloads by commit ID keep working
+for commits the upstream still serves. Uploads, repository creation and
+listings are refused. `allow_no_store` is needed when the upstream marks its
+responses `no-store`, as cratectl's hosted Hub API does. Proxying the public
+Hub and Xet transfers are not qualified.

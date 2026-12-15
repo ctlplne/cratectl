@@ -81,6 +81,10 @@ func (t hfTarget) webPath() string {
 // /huggingface/REPOSITORY: repository creation, revision and tree reads,
 // file resolution, preupload, LFS batch uploads and commits.
 func (s *Server) huggingFace(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, p string) {
+	if repo.Mode == "proxy" {
+		s.hfProxy(w, r, i, repo, p)
+		return
+	}
 	if repo.Mode != "hosted" {
 		respondErr(w, store.ErrNotFound)
 		return

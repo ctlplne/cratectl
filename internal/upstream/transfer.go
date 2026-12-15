@@ -106,7 +106,7 @@ func validHeaderName(name string) bool {
 
 // replicationQueryKeys are the only query parameters a replication request
 // carries.
-var replicationQueryKeys = map[string]bool{"after": true, "limit": true, "path": true, "token": true}
+var replicationQueryKeys = map[string]bool{"after": true, "limit": true, "path": true, "token": true, "recursive": true}
 
 // GetQuery reads p under the base with a small query this package bounds:
 // each key one of after, limit or path, with one value of at most 2 KiB and
