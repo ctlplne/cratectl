@@ -732,15 +732,19 @@
     {
       "id": "J.NPM.REPLICATION",
       "capability": "FMT.NPM.REPLICATION",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "12ede8357af1d16e032036b84974f8d5d69c1839",
+      "evidence": [
+        "evidence/2026-12-15/replication-npm-12ede83-stock-npm-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock npm 11.16.0 published a package and a dependent one and added a dist-tag at a source tenant; a read-only replica in another tenant pulled the tarballs and dist-tags, and stock npm installed and ran the dependent package from it. Removing the tag at the source removed it from the replica, the replica refused publication, and a source denial of the dependency failed a fresh install. At 12ede83 on macOS ARM64 with PostgreSQL 16. Push of npm dist-tags, two-installation and Linux replay remain.",
+      "next_action": "Carry dist-tags in push replication, then replay across two installations and on Linux."
     },
     {
       "id": "J.NPM.SEARCH",

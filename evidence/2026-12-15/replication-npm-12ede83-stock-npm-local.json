@@ -1,0 +1,35 @@
+{
+ "candidate": "12ede8357af1d16e032036b84974f8d5d69c1839",
+ "observed_on": "2026-12-15",
+ "host": "Darwin arm64",
+ "result": "Stock npm 11.16.0 published a package and a dependent one and added a dist-tag at a source tenant; a read-only replica in another tenant pulled the tarballs and dist-tags, and stock npm installed and ran the dependent package from it. Removing the tag at the source removed it from the replica, the replica refused publication, and a source denial of the dependency failed a fresh install.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22",
+  "server": "in-process cratectl server on a project-owned loopback listener serving both tenants",
+  "clients": {
+   "npm": "npm 11.16.0"
+  },
+  "test": "TestReplicationPullsNPMPackagesAndDistTagsWithStockNPM"
+ },
+ "observed": [
+  "Stock npm 11.16.0 published a package and a dependent one and added a dist-tag at a source tenant; a read-only replica in another tenant pulled the tarballs and dist-tags, and stock npm installed and ran the dependent package from it. Removing the tag at the source removed it from the replica, the replica refused publication, and a source denial of the dependency failed a fresh install."
+ ],
+ "passes": [
+  {
+   "gate": "npm replication journey",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-w9nrzevv/integration.log",
+   "raw_sha256": "bb170067850f5737b53a415962cb0a7b17fb3bb7d2e8b1504550003a0e72f5c4"
+  },
+  {
+   "gate": "make build, make test, make lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 with both tenants on one installation; two-installation and Linux replay are pending.",
+  "npm repositories replicate by pull only; push does not carry dist-tags yet."
+ ]
+}
