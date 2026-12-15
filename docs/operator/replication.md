@@ -2,13 +2,13 @@
 
 A replica is a read-only hosted repository that copies another repository's
 content through its replication feed (ADR 0109). Generic, Maven, Git LFS,
-LuaRocks and Helm repositories can be replicated. A replica checks each entry against its
+LuaRocks, Helm and RubyGems repositories can be replicated. A replica checks each entry against its
 format's publication rules before fetching its bytes. The source may be in another cratectl
 installation or another tenant of the same one.
 
 ## Source feed
 
-Every hosted generic, Maven, Git LFS, LuaRocks or Helm repository serves a feed to credentials that
+Every hosted generic, Maven, Git LFS, LuaRocks, Helm or RubyGems repository serves a feed to credentials that
 can read it:
 
 ```sh

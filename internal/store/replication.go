@@ -40,7 +40,8 @@ type ReplicationSettings struct {
 // those whose native views derive from artifact rows alone, each enabled once
 // a stock client proves it (ADR 0109).
 func ReplicableFormat(format string) bool {
-	return format == "generic" || format == "maven" || format == GitLFSFormat || format == LuaRocksFormat || format == HelmFormat
+	return format == "generic" || format == "maven" || format == GitLFSFormat || format == LuaRocksFormat || format == HelmFormat ||
+		format == RubyGemsFormat
 }
 
 // ValidReplicationEntry checks a present feed entry against the replica's
@@ -55,7 +56,7 @@ func ValidReplicationEntry(r Repository, e ReplicationEntry) bool {
 
 func (r ReplicationSettings) validate(format string) error {
 	if !ReplicableFormat(format) {
-		return errors.New("replication supports generic, Maven, Git LFS, LuaRocks and Helm repositories")
+		return errors.New("replication supports generic, Maven, Git LFS, LuaRocks, Helm and RubyGems repositories")
 	}
 	if r.IntervalSeconds < replicationMinInterval || r.IntervalSeconds > replicationMaxInterval {
 		return errors.New("replication interval must be 60 to 86400 seconds")
