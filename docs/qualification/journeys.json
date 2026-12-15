@@ -3312,15 +3312,19 @@
     {
       "id": "J.COCOAPODS.PROXY",
       "capability": "FMT.COCOAPODS.PROXY",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "f3ea5ebad68289a10566118377c24faa9b24a774",
+      "evidence": [
+        "evidence/2026-12-16/fmt-cocoapods-proxy-f3ea5eb-pod-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock CocoaPods 1.17.0 installed AcmeKit 1.0.0 and its dependency AcmeCore 1.0.0 through a cocoapods proxy in another tenant whose upstream was a hosted CDN source; the proxy served podspecs whose sources named its own cached archive URLs (not the upstream's), the archives and podspecs were cached as proxy artifacts, a second install succeeded from the cache, a missing pod was 404 and publication to the proxy was refused (405). At f3ea5eb. Git-source caching, a public-CDN run and macOS CI replay remain.",
+      "next_action": "Cache git sources through archive endpoints, run against the public CDN and replay on macOS CI."
     },
     {
       "id": "J.COCOAPODS.GROUP",

@@ -1,0 +1,36 @@
+{
+ "candidate": "f3ea5ebad68289a10566118377c24faa9b24a774",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "Stock CocoaPods 1.17.0 installed AcmeKit 1.0.0 and its dependency AcmeCore 1.0.0 through a cocoapods proxy in another tenant whose upstream was a hosted CDN source; the proxy served podspecs whose sources named its own cached archive URLs (not the upstream's), the archives and podspecs were cached as proxy artifacts, a second install succeeded from the cache, a missing pod was 404 and publication to the proxy was refused (405).",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": {
+   "cocoapods": "1.17.0"
+  },
+  "test": "TestCocoaPodsProxyWithStockPod"
+ },
+ "observed": [
+  "Stock CocoaPods 1.17.0 installed AcmeKit 1.0.0 and its dependency AcmeCore 1.0.0 through a cocoapods proxy in another tenant whose upstream was a hosted CDN source; the proxy served podspecs whose sources named its own cached archive URLs (not the upstream's), the archives and podspecs were cached as proxy artifacts, a second install succeeded from the cache, a missing pod was 404 and publication to the proxy was refused (405).",
+  "52 CocoaPods-, Puppet- and proxy-sensitive server tests passed."
+ ],
+ "passes": [
+  {
+   "gate": "Proxy-sensitive server tests including the CocoaPods proxy journey",
+   "result": "pass: 52 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-pnipsj99/integration.log",
+   "raw_sha256": "424929b65d232ad967c30d537e1238c21ed0bd0f4edd312d5a4d232bf6e756f7"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Pods whose podspecs use git sources are passed through, not cached.",
+  "The public CocoaPods CDN was not used; the upstream was a cratectl hosted CDN source.",
+  "CocoaPods is a macOS tool; no Linux replay."
+ ]
+}
