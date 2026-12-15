@@ -3,8 +3,10 @@
 Status: accepted in stages. Migration 22, the source feed, read-only
 replicas, administrator-run and scheduled pull passes and push replication
 are implemented with local macOS ARM64 stock-client evidence for generic,
-Maven, Git LFS, LuaRocks, Helm, RubyGems, Ansible, Pub, Terraform module and
-Conan repositories.
+Maven, Git LFS, LuaRocks, Helm, RubyGems, Ansible, Pub, Terraform module,
+Conan, Swift, Hugging Face, Cargo, Conda, Composer, npm (dist-tags), PyPI
+(yanks) and OCI (tags) repositories. Replicas derive Composer and OCI
+metadata again from verified bytes.
 
 ## Problem
 

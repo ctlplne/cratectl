@@ -3,6 +3,7 @@ package server
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	"ctlplne.dev/cratectl/internal/blob"
+	"ctlplne.dev/cratectl/internal/composer"
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
 	"ctlplne.dev/cratectl/internal/upstream"
@@ -388,6 +390,9 @@ func (s *Server) replicationFetch(ctx context.Context, i store.Identity, endpoin
 // trust from its source: an OCI manifest's descriptors come from the staged
 // manifest bytes, parsed as a pushed manifest is.
 func (s *Server) replicationDerive(ctx context.Context, i store.Identity, repo store.Repository, e *store.ReplicationEntry, object blob.Object) string {
+	if repo.Format == "composer" {
+		return s.replicationDeriveComposer(ctx, i, e, object)
+	}
 	image, manifest := store.OCIManifestImage(e.Path)
 	if repo.Format != "oci" || !manifest {
 		return ""
@@ -411,6 +416,37 @@ func (s *Server) replicationDerive(ctx context.Context, i store.Identity, repo s
 	if e.Metadata, err = json.Marshal(parsed.metadata(image)); err != nil {
 		return "upstream_metadata_invalid"
 	}
+	return ""
+}
+
+// replicationDeriveComposer rebuilds Composer metadata from the archive the
+// replica verified, as a hosted upload would: the source's claims about
+// composer.json and the SHA-1 are never trusted.
+func (s *Server) replicationDeriveComposer(ctx context.Context, i store.Identity, e *store.ReplicationEntry, object blob.Object) string {
+	coordinate, ok := composer.ParseDistribution(e.Path)
+	if !ok {
+		return "upstream_metadata_invalid"
+	}
+	if object.Size > composer.UploadBytes {
+		return "upstream_archive_budget"
+	}
+	file, err := s.Blobs.OpenVerified(ctx, i.Tenant, object.Digest, object.Size)
+	if err != nil {
+		return "upstream_integrity_failure"
+	}
+	defer file.Close()
+	hash := crypt.CompatibilityHash("sha1")
+	if _, err := io.Copy(hash, io.NewSectionReader(file, 0, object.Size)); err != nil {
+		return "upstream_integrity_failure"
+	}
+	meta, err := composer.Inspect(ctx, file, object.Size, coordinate)
+	if err != nil {
+		return "upstream_archive_invalid"
+	}
+	if e.Metadata, err = json.Marshal(store.ComposerPackage{Package: meta, SHA1: hex.EncodeToString(hash.Sum(nil)), Validated: true}); err != nil {
+		return "upstream_metadata_invalid"
+	}
+	e.MediaType = store.ComposerMedia
 	return ""
 }
 

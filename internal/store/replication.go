@@ -47,7 +47,7 @@ func ReplicableFormat(format string) bool {
 	return format == "generic" || format == "maven" || format == "npm" || format == "pypi" || format == "oci" || format == GitLFSFormat || format == LuaRocksFormat || format == HelmFormat ||
 		format == RubyGemsFormat || format == AnsibleFormat || format == PubFormat ||
 		format == TerraformFormat || format == ConanFormat || format == SwiftFormat ||
-		format == HuggingFaceFormat || format == "cargo" || format == "conda"
+		format == HuggingFaceFormat || format == "cargo" || format == "conda" || format == "composer"
 }
 
 // ValidReplicationEntry checks a present feed entry against the replica's

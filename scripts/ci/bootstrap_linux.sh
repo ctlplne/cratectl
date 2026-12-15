@@ -75,10 +75,11 @@ if test "$client_set" = all; then
 fi
 sudo apt-get update -qq
 if test "$client_set" = all; then
-  # Stock Ruby, RubyGems, Bundler, Git LFS and LuaRocks with its Lua from
-  # Ubuntu's signed archive: the runner image ships gem but not bundle, and
-  # the stock-client journeys fail rather than skip without each of them.
-  sudo apt-get install --yes --quiet postgresql-client-16 ruby ruby-bundler git-lfs luarocks lua-cjson zip unzip
+  # Stock Ruby, RubyGems, Bundler, Git LFS, LuaRocks with its Lua, and PHP
+  # with Composer from Ubuntu's signed archive: the runner images do not all
+  # ship them, and the stock-client journeys fail rather than skip without
+  # each of them.
+  sudo apt-get install --yes --quiet postgresql-client-16 ruby ruby-bundler git-lfs luarocks lua-cjson zip unzip php-cli php-zip composer
   # The stock Dart SDK, pinned to the reviewed release archive's SHA-256.
   case "$architecture" in
     amd64) dart_arch=x64; dart_sha=0cd47a07ebb8dc45d97ad8451448c08db545441005b4592773441e58640acd61 ;;
