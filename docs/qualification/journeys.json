@@ -5873,15 +5873,19 @@
     {
       "id": "J.REPO.TEMPLATES",
       "capability": "REPO.TEMPLATES",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "6c696526de42c899aad5b35868d85d659b814345",
+      "evidence": [
+        "evidence/2026-12-16/repo-templates-6c69652-curl-pip-twine-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "With stock curl, a reader could not define a template and templates with a fixed name, an unsupported format or an invalid label key were refused. An administrator defined a PyPI template with labels and created two repositories from it, which readers found by label; a duplicate name and a missing template were refused. Stock twine published to, and stock pip installed and imported from, a repository created from the template. Revising the template (revision 2) changed only repositories created afterwards, deleting it left existing repositories serving, and another tenant could neither list nor instantiate it. At 6c69652. Templated access, console views, schema 22 acceptance and Linux replay remain.",
+      "next_action": "Template access settings, add console views, accept schema 22 and replay on Linux."
     },
     {
       "id": "J.REPO.PROPERTIES",

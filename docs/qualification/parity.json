@@ -21885,10 +21885,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Tenant repository templates with labels, instantiated through validated journaled repository creation (internal/store/templates.go, internal/server/templates.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "GET /api/v1/templates; GET/PUT/DELETE /api/v1/templates/{name}; POST /api/v1/repositories {name, template}",
+        "cli": "curl",
         "ui": null
       },
       "core": true,
@@ -21908,11 +21908,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence."
+      "state": "implementing",
+      "candidate": "6c696526de42c899aad5b35868d85d659b814345",
+      "evidence": [
+        "evidence/2026-12-16/repo-templates-6c69652-curl-pip-twine-local.json"
+      ],
+      "limits": "With stock curl, a reader could not define a template and templates with a fixed name, an unsupported format or an invalid label key were refused. An administrator defined a PyPI template with labels and created two repositories from it, which readers found by label; a duplicate name and a missing template were refused. Stock twine published to, and stock pip installed and imported from, a repository created from the template. Revising the template (revision 2) changed only repositories created afterwards, deleting it left existing repositories serving, and another tenant could neither list nor instantiate it. At 6c69652. Templated access, console views, schema 22 acceptance and Linux replay remain.",
+      "next_action": "Template access settings, add console views, accept schema 22 and replay on Linux."
     },
     {
       "id": "REPO.PROPERTIES",

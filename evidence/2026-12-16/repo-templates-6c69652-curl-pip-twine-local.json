@@ -1,0 +1,39 @@
+{
+ "candidate": "6c696526de42c899aad5b35868d85d659b814345",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "With stock curl, a reader could not define a template and templates with a fixed name, an unsupported format or an invalid label key were refused. An administrator defined a PyPI template with labels and created two repositories from it, which readers found by label; a duplicate name and a missing template were refused. Stock twine published to, and stock pip installed and imported from, a repository created from the template. Revising the template (revision 2) changed only repositories created afterwards, deleting it left existing repositories serving, and another tenant could neither list nor instantiate it.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22 (unaccepted)",
+  "clients": {
+   "curl": "curl 8.7.1",
+   "twine": "project client venv twine",
+   "pip": "project client venv pip"
+  },
+  "test": "TestRepositoryTemplatesCreateWorkingRepositoriesWithStockClients"
+ },
+ "observed": [
+  "With stock curl, a reader could not define a template and templates with a fixed name, an unsupported format or an invalid label key were refused. An administrator defined a PyPI template with labels and created two repositories from it, which readers found by label; a duplicate name and a missing template were refused. Stock twine published to, and stock pip installed and imported from, a repository created from the template. Revising the template (revision 2) changed only repositories created afterwards, deleting it left existing repositories serving, and another tenant could neither list nor instantiate it.",
+  "The full store suite and 81 repository-, management-, console- and schema-sensitive server tests passed."
+ ],
+ "passes": [
+  {
+   "gate": "Repository- and schema-sensitive server tests including the templates journey",
+   "result": "pass: 81 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-ecwivbdi/integration.log",
+   "raw_sha256": "96aabe0df460f6d032b77c402e0a8e7bfb4bc0c5fa4cf390a782c331001e3c74"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Templates carry definitions and labels; owners, grants and selectors are not templated.",
+  "No console view yet.",
+  "Schema 22 is not yet whole-campaign accepted.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
