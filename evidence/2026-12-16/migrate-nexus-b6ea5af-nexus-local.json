@@ -1,0 +1,34 @@
+{
+ "candidate": "b6ea5af30387262dcdad3c4a0147953df4babfba",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64 (Nexus under linux/amd64 emulation)",
+ "result": "Journey TestNexusMigrationWithRealNexus at b6ea5af against a real Nexus Repository OSS 3.70.4 container (sonatype/nexus3@sha256:21e3ecb4f2287e2939be6b6bdbfb8676c764a17b15df44be1ceb31f18de63bb3), the candidate cratectl CLI running inside it and reaching cratectl over TLS: hosted raw (3 files) and Maven (3 files) repositories were migrated into generic and Maven repositories; every migrated file downloaded through cratectl byte-for-byte, and the source was changed only by authorized cutover and rollback.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "source": "Nexus Repository OSS 3.70.4 (Docker, no published port)",
+  "cratectl": "candidate CLI built for linux/amd64"
+ },
+ "observed": [
+  "Journey TestNexusMigrationWithRealNexus at b6ea5af against a real Nexus Repository OSS 3.70.4 container (sonatype/nexus3@sha256:21e3ecb4f2287e2939be6b6bdbfb8676c764a17b15df44be1ceb31f18de63bb3), the candidate cratectl CLI running inside it and reaching cratectl over TLS: hosted raw (3 files) and Maven (3 files) repositories were migrated into generic and Maven repositories; every migrated file downloaded through cratectl byte-for-byte, and the source was changed only by authorized cutover and rollback."
+ ],
+ "passes": [
+  {
+   "gate": "Nexus migration journey",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-55169qpl/integration.log",
+   "raw_sha256": "56014b6a2275c4e80224a01908553626c85192a4da4148c4119a816c45c7d1ad"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Nexus Repository OSS 3.70.4 was used because current Community Edition requires accepting a license agreement, which the owner has not authorized.",
+  "Only hosted raw and Maven repositories are copied; other formats, proxies, groups, roles, users and cleanup policies are inventoried and reported, not migrated.",
+  "Small fixture repositories; migration time at scale is not measured.",
+  "Local macOS evidence; Linux CI replay pending."
+ ]
+}

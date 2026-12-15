@@ -230,6 +230,11 @@ agent evaluates them against signed offline intelligence, with license
 policy, waivers, VEX and rescans driving digest-bound decisions.
 [Intake assessment evidence](evidence/2026-12-16/sec-vulnerabilities-8279037-osv-agent-local.json)
 
+At `b6ea5af`, CocoaPods hosted, group, proxy and replica repositories serve
+stock `pod install`, and `cratectl migrate-nexus` plans, checkpoints,
+verifies, cuts over and rolls back migrations from a real Nexus Repository.
+[Nexus migration evidence](evidence/2026-12-16/migrate-nexus-b6ea5af-nexus-local.json)
+
 A cache cleanup on 2026-12-15 removed about 71 GB of finished-run databases
 and temporary directories. It also removed the pinned local micromamba
 2.9.0 binary; it was downloaded again, matched its pinned SHA-256, and the
