@@ -1,0 +1,274 @@
+//go:build integration
+
+// SPDX-License-Identifier: BUSL-1.1
+package server
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+
+	crypt "ctlplne.dev/cratectl/internal/crypto"
+	"ctlplne.dev/cratectl/internal/store"
+)
+
+// bazelFixture is a registry, its stock clients and the greet@1.0.0 module.
+type bazelFixture struct {
+	t                          *testing.T
+	p                          *replicationPair
+	repo, registry, private    string
+	curl, bazel, root, archive string
+	greet                      []byte
+	builds                     int
+}
+
+func newBazelFixture(t *testing.T, p *replicationPair, repo string, access string) *bazelFixture {
+	t.Helper()
+	curl, err := exec.LookPath("curl")
+	if err != nil {
+		t.Fatal("stock curl is required; integration never silently skips", err)
+	}
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bazel, err := exec.LookPath("bazelisk")
+	if err != nil {
+		if _, statErr := os.Stat(filepath.Join(root, ".cache/bin/bazelisk")); statErr == nil {
+			bazel, err = filepath.Join(root, ".cache/bin/bazelisk"), nil
+		} else if bazel, err = exec.LookPath("bazel"); err != nil {
+			t.Fatal("stock bazel or bazelisk is required; integration never silently skips", err)
+		}
+	}
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: store.BazelFormat, Mode: "hosted", Access: access})
+	f := &bazelFixture{t: t, p: p, repo: repo, registry: p.base + "/bazel/" + repo + "/", private: t.TempDir(), curl: curl, bazel: bazel, root: root,
+		archive: "archives/greet/1.0.0/greet-1.0.0.tar.gz"}
+	f.greet = bazelModuleArchive(t, "greet-1.0.0", map[string]string{
+		"MODULE.bazel": "module(name = \"greet\", version = \"1.0.0\")\n",
+		"BUILD.bazel":  "exports_files([\"greeting.txt\"])\n",
+		"greeting.txt": "Hello from a governed Bazel registry\n",
+	})
+	if code, _ := f.request(p.sourceOwner, "PUT", f.registry+f.archive, f.greet); code != "201" {
+		t.Fatal("publish", code)
+	}
+	return f
+}
+
+// request runs stock curl and returns the status and body.
+func (f *bazelFixture) request(token, method, target string, body []byte) (string, string) {
+	f.t.Helper()
+	args := []string{"--silent", "--noproxy", "*", "--output", "-", "--write-out", "\n%{http_code}", "--request", method}
+	if token != "" {
+		header := filepath.Join(f.private, token[:8]+".header")
+		if err := os.WriteFile(header, []byte("Authorization: Bearer "+token+"\n"), 0600); err != nil {
+			f.t.Fatal(err)
+		}
+		args = append(args, "--header", "@"+header)
+	}
+	if body != nil {
+		file := filepath.Join(f.private, "upload.bin")
+		if err := os.WriteFile(file, body, 0600); err != nil {
+			f.t.Fatal(err)
+		}
+		args = append(args, "--upload-file", file)
+	}
+	var out bytes.Buffer
+	cmd := exec.Command(f.curl, append(args, target)...)
+	cmd.Env, cmd.Stdout = []string{"PATH=/usr/bin:/bin"}, &out
+	if err := cmd.Run(); err != nil {
+		f.t.Fatal("curl", err)
+	}
+	text := out.String()
+	n := strings.LastIndexByte(text, '\n')
+	return text[n+1:], text[:n]
+}
+
+// build runs stock Bazel against the registry as token and returns the
+// built file, or Bazel's output when it fails.
+func (f *bazelFixture) build(token string) (string, error) {
+	f.t.Helper()
+	f.builds++
+	dir := filepath.Join(f.private, "consumer-"+strconv.Itoa(f.builds))
+	helper := filepath.Join(f.private, "helper-"+strconv.Itoa(f.builds))
+	tokenFile := helper + ".token"
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		f.t.Fatal(err)
+	}
+	for name, body := range map[string]string{
+		"MODULE.bazel": "module(name = \"consumer\")\nbazel_dep(name = \"greet\", version = \"1.0.0\")\n",
+		"BUILD.bazel":  "genrule(name = \"out\", srcs = [\"@greet//:greeting.txt\"], outs = [\"out.txt\"], cmd = \"cp $< $@\")\n",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0600); err != nil {
+			f.t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(tokenFile, []byte(token), 0600); err != nil || os.WriteFile(helper, []byte("#!/bin/sh\ncat >/dev/null\nprintf '{\"headers\":{\"Authorization\":[\"Bearer %s\"]}}' \"$(cat '"+tokenFile+"')\"\n"), 0700) != nil {
+		f.t.Fatal("credential helper", err)
+	}
+	outputRoot := filepath.Join(f.private, "bazel-out-"+strconv.Itoa(f.builds))
+	var out bytes.Buffer
+	cmd := exec.Command(f.bazel, "--batch", "--output_user_root="+outputRoot, "build", "//:out", "--lockfile_mode=off",
+		"--registry="+f.registry, "--registry=https://bcr.bazel.build/", "--repository_cache="+filepath.Join(f.root, ".cache/cratectl-bazel-repository-cache"),
+		"--credential_helper=127.0.0.1="+helper)
+	cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &out
+	cmd.Env = []string{"PATH=" + filepath.Dir(f.bazel) + ":/usr/bin:/bin", "HOME=" + f.private, "TMPDIR=" + f.private,
+		"BAZELISK_HOME=" + filepath.Join(f.root, ".cache/cratectl-bazelisk"), "USE_BAZEL_VERSION=9.3.3"}
+	err := cmd.Run()
+	var result []byte
+	if err == nil {
+		result, err = os.ReadFile(filepath.Join(dir, "bazel-bin", "out.txt"))
+	}
+	_ = exec.Command("chmod", "-R", "u+w", outputRoot).Run()
+	if err != nil {
+		return out.String(), err
+	}
+	return string(result), nil
+}
+
+const bazelGreeting = "Hello from a governed Bazel registry\n"
+
+// A restricted Bazel registry serves stock Bazel only with a current grant:
+// anonymous, ungranted and unknown credentials are refused, a granted reader
+// cannot publish, revoking the grant refuses the next build until it is
+// restored, and another tenant's registry of the same name holds only its own
+// module.
+func TestBazelRegistryAuthorizationWithStockBazel(t *testing.T) {
+	p, done := newReplicationPair(t, "bazel-authz-other")
+	defer done()
+	f := newBazelFixture(t, p, "bzlprivate", "restricted")
+	granted, ungranted := provisionReader(t, p, "bazel-granted"), provisionReader(t, p, "bazel-ungranted")
+	grant := func(read bool, key string) {
+		t.Helper()
+		if w := lifecycleHTTP(t, p.s, p.sourceOwner)("PUT", "/api/v1/repositories/"+f.repo+"/grants", map[string]any{"actor": "bazel-granted", "read": read}, key); w.Code != 200 {
+			t.Fatal("grant", w.Code, w.Body.String())
+		}
+	}
+	grant(true, "bazel-grant-read")
+	if got, err := f.build(granted); err != nil || got != bazelGreeting {
+		t.Fatal("granted build", err, got)
+	}
+	for name, token := range map[string]string{"anonymous": "", "ungranted": ungranted, "unknown": strings.Repeat("A", 43)} {
+		if code, _ := f.request(token, "GET", f.registry+"modules/greet/metadata.json", nil); code == "200" {
+			t.Fatal(name+" read the registry", code)
+		}
+	}
+	if code, _ := f.request(granted, "PUT", f.registry+"archives/greet/1.1.0/greet-1.1.0.tar.gz", f.greet); code != "403" {
+		t.Fatal("a reader published", code)
+	}
+	grant(false, "bazel-grant-revoke")
+	if out, err := f.build(granted); err == nil {
+		t.Fatal("built after the grant was revoked", out)
+	}
+	grant(true, "bazel-grant-restore")
+	if got, err := f.build(granted); err != nil || got != bazelGreeting {
+		t.Fatal("build after the grant was restored", err, got)
+	}
+	// Another tenant's registry with the same name holds only its own module.
+	mavenRepositories(t, p.s, p.replica, store.Repository{Name: f.repo, Format: store.BazelFormat, Mode: "hosted", Access: "tenant"})
+	if code, body := f.request(p.replicaReader, "GET", f.registry+"modules/greet/metadata.json", nil); code != "404" {
+		t.Fatal("another tenant saw this tenant's module", code, body)
+	}
+}
+
+// Bazel has no search command, so modules are searched through the
+// management API with stock curl; denied archives are hidden from readers.
+func TestBazelRegistrySearchWithCurl(t *testing.T) {
+	p, done := newReplicationPair(t, "bazel-search-other")
+	defer done()
+	f := newBazelFixture(t, p, "bzlsearch", "tenant")
+	reader := provisionReader(t, p, "bazel-search-reader")
+	other := bazelModuleArchive(t, "rules_owned-2.0.0", map[string]string{"MODULE.bazel": "module(name = \"rules_owned\", version = \"2.0.0\")\n"})
+	if code, _ := f.request(p.sourceOwner, "PUT", f.registry+"archives/rules_owned/2.0.0/rules_owned-2.0.0.tar.gz", other); code != "201" {
+		t.Fatal("publish rules_owned", code)
+	}
+	search := func(query string) []string {
+		t.Helper()
+		code, body := f.request(reader, "GET", p.base+"/api/v1/repositories/"+f.repo+"/artifacts?metadata=omit&q="+url.QueryEscape(query), nil)
+		var page struct {
+			Items []store.Artifact `json:"items"`
+		}
+		if code != "200" || json.Unmarshal([]byte(body), &page) != nil {
+			t.Fatal("search", query, code, body)
+		}
+		paths := []string{}
+		for _, a := range page.Items {
+			paths = append(paths, a.Path)
+		}
+		return paths
+	}
+	if got := search("GREET"); len(got) != 1 || got[0] != f.archive {
+		t.Fatal("search by module name", got)
+	}
+	if got := search("archives/"); len(got) != 2 {
+		t.Fatal("search every archive", got)
+	}
+	p.deny(f.repo, f.archive, crypt.Digest(f.greet))
+	if got := search("greet"); len(got) != 0 {
+		t.Fatal("a denied archive was found by a reader", got)
+	}
+}
+
+// Retiring a module's archive removes the version from stock Bazel's view;
+// restoring needs the retained bytes and returns the version.
+func TestBazelRegistryLifecycleWithStockBazel(t *testing.T) {
+	p, done := newReplicationPair(t, "bazel-life-other")
+	defer done()
+	f := newBazelFixture(t, p, "bzllife", "tenant")
+	ctx := context.Background()
+	if got, err := f.build(p.sourceOwner); err != nil || got != bazelGreeting {
+		t.Fatal("build before retirement", err, got)
+	}
+	state, err := p.s.DB.ArtifactState(ctx, p.source, f.repo, f.archive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	endpoint := "/api/v1/repositories/" + f.repo + "/artifacts/lifecycle"
+	api := lifecycleHTTP(t, p.s, p.sourceOwner)
+	input := store.ArtifactStateRequest{Path: f.archive, Digest: crypt.Digest(f.greet), Action: "delete", ExpectedRevision: state.Revision, Reason: "Retire the owned fixture module"}
+	if w := api("PUT", endpoint, input, "bazel-delete"); w.Code != 200 {
+		t.Fatal("retire", w.Code, w.Body.String())
+	}
+	if code, _ := f.request(p.sourceOwner, "GET", f.registry+"modules/greet/metadata.json", nil); code != "404" {
+		t.Fatal("a retired module is still listed", code)
+	}
+	if code, _ := f.request(p.sourceOwner, "PUT", f.registry+f.archive, f.greet); code == "201" {
+		t.Fatal("republished a retired version", code)
+	}
+	if out, err := f.build(p.sourceOwner); err == nil {
+		t.Fatal("built a retired module", out)
+	}
+	state, err = p.s.DB.ArtifactState(ctx, p.source, f.repo, f.archive)
+	if err != nil || !state.Deleted {
+		t.Fatal("retirement state", state, err)
+	}
+	input.Action, input.ExpectedRevision, input.Reason = "restore", state.Revision, "Return the verified fixture module"
+	file, err := p.s.Blobs.Open(p.source.Tenant, input.Digest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := file.Name()
+	_ = file.Close()
+	if err := os.Rename(name, name+".cratectl-owned-unavailable"); err != nil {
+		t.Fatal(err)
+	}
+	w := api("PUT", endpoint, input, "bazel-restore")
+	if err := os.Rename(name+".cratectl-owned-unavailable", name); err != nil {
+		t.Fatal(err)
+	}
+	if w.Code != 503 {
+		t.Fatal("restore without retained bytes", w.Code, w.Body.String())
+	}
+	if w := api("PUT", endpoint, input, "bazel-restore"); w.Code != 200 {
+		t.Fatal("restore", w.Code, w.Body.String())
+	}
+	if got, err := f.build(p.sourceOwner); err != nil || got != bazelGreeting {
+		t.Fatal("build after restoration", err, got)
+	}
+}
