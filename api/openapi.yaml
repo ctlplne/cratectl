@@ -1483,7 +1483,7 @@ paths:
       operationId: scannerContent
       description: "The artifact's verified stored bytes for the policy's scanner actors when the policy denies secrets; everyone else gets 403."
       responses:
-        '200': {description: The bytes, with a Digest header.}
+        '200': {description: "The bytes, with a Digest header."}
   /api/v1/repositories/{repository}/scans/results:
     parameters:
       - {$ref: '#/components/parameters/Repository'}
