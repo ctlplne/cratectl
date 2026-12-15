@@ -6843,9 +6843,11 @@
     {
       "id": "J.SEC.REVERSE-IMPACT",
       "capability": "SEC.REVERSE-IMPACT",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "2d905521ac920e96fd40b2108989c7df14a38501",
+      "evidence": [
+        "evidence/2026-12-16/sec-reverse-impact-2d90552-curl-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
@@ -6853,7 +6855,9 @@
         "failure/recovery"
       ],
       "scope_boundary": "Dependency/build/release impact of artifact findings only; no enterprise credential graph or fleet credential-remediation platform.",
-      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04"
+      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04",
+      "limits": "After stock osv-scanner reported CRATECTL-TEST-0003 (alias CVE-2099-0003) for two app versions, GET /api/v1/impact queried by the alias listed both artifacts with their denied decisions and the build deploy#1 (depth 1, consuming app 2.0) and fleet#1 (depth 2, consuming deploy's output); another tenant's query returned nothing. At 2d90552. Deployment tracking, exploitability and Linux replay remain.",
+      "next_action": "Track deployments, add console views and replay on Linux."
     },
     {
       "id": "J.SEC.OFFLINE-INTELLIGENCE",

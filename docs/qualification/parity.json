@@ -24516,10 +24516,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Vulnerability reverse-impact query over scan findings and the build graph (internal/store/security.go ImpactOf).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "GET /api/v1/impact?vulnerability=&depth=",
+        "cli": "curl",
         "ui": null
       },
       "core": true,
@@ -24539,11 +24539,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence.",
+      "state": "implementing",
+      "candidate": "2d905521ac920e96fd40b2108989c7df14a38501",
+      "evidence": [
+        "evidence/2026-12-16/sec-reverse-impact-2d90552-curl-local.json"
+      ],
+      "limits": "After stock osv-scanner reported CRATECTL-TEST-0003 (alias CVE-2099-0003) for two app versions, GET /api/v1/impact queried by the alias listed both artifacts with their denied decisions and the build deploy#1 (depth 1, consuming app 2.0) and fleet#1 (depth 2, consuming deploy's output); another tenant's query returned nothing. At 2d90552. Deployment tracking, exploitability and Linux replay remain.",
+      "next_action": "Track deployments, add console views and replay on Linux.",
       "scope_boundary": "Dependency/build/release impact of artifact findings only; no enterprise credential graph or fleet credential-remediation platform.",
       "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04"
     },

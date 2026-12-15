@@ -1,0 +1,37 @@
+{
+ "candidate": "2d905521ac920e96fd40b2108989c7df14a38501",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "After stock osv-scanner reported CRATECTL-TEST-0003 (alias CVE-2099-0003) for two app versions, GET /api/v1/impact queried by the alias listed both artifacts with their denied decisions and the build deploy#1 (depth 1, consuming app 2.0) and fleet#1 (depth 2, consuming deploy's output); another tenant's query returned nothing.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22 (unaccepted)",
+  "clients": {
+   "curl": "curl 8.7.1",
+   "osv-scanner": "2.7.1"
+  },
+  "test": "TestIntakeSecurityWorkflowWithStockScannerAndSigner"
+ },
+ "observed": [
+  "After stock osv-scanner reported CRATECTL-TEST-0003 (alias CVE-2099-0003) for two app versions, GET /api/v1/impact queried by the alias listed both artifacts with their denied decisions and the build deploy#1 (depth 1, consuming app 2.0) and fleet#1 (depth 2, consuming deploy's output); another tenant's query returned nothing.",
+  "The intake and build-graph journeys passed together."
+ ],
+ "passes": [
+  {
+   "gate": "Intake and build-graph journeys",
+   "result": "pass: 2 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-nz0usuh0/integration.log",
+   "raw_sha256": "ac0bbf75b4d2307749dc2fa5fb1378c75dd3ad1a9f4109ae86c7bab63c324470"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Impact covers scanned artifacts and recorded builds; deployments outside cratectl are not tracked.",
+  "Application-specific exploitability is not assessed.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
