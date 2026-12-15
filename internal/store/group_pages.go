@@ -12,7 +12,7 @@ import (
 // maxGroupPageScanned bounds the member paths one group page examines.
 const maxGroupPageScanned = 1000
 
-// groupArtifactPage lists the references a generic or Maven group would serve
+// groupArtifactPage lists the references a generic, Maven or Git LFS group would serve
 // for each matching path, in path order. Candidate paths come from readable
 // members; each is then resolved through the live pull order from local state
 // only, as a read would choose it. A path whose preferred member could still
@@ -21,8 +21,21 @@ const maxGroupPageScanned = 1000
 func groupArtifactPage(ctx context.Context, tx pgx.Tx, i Identity, group Repository, prefix string, req ListRequest) ([]Artifact, ListWindow, error) {
 	out := []Artifact{}
 	window := ListWindow{}
-	if group.Format != "generic" && group.Format != "maven" {
+	if group.Format != "generic" && group.Format != "maven" && group.Format != GitLFSFormat {
 		return out, window, nil
+	}
+	sources := map[string]Repository{}
+	scanLimit := maxGroupPageScanned
+	if group.Format == GitLFSFormat {
+		// Even an exact object owner requires access to every configured
+		// member. Check this before reading any paths or issuing a cursor.
+		var err error
+		group, sources, err = groupInTx(ctx, tx, i, group.Name, GitLFSFormat, group.SourceRevision, true)
+		if err != nil {
+			return out, window, err
+		}
+		// Bound the total number of member probes even for a sparse group.
+		scanLimit /= len(group.Settings.Members)
 	}
 	match, e := regexp.Compile(literalSearch(req.Query))
 	if e != nil {
@@ -36,7 +49,7 @@ func groupArtifactPage(ctx context.Context, tx pgx.Tx, i Identity, group Reposit
  LEFT JOIN cratectl.repository_grants g ON (g.tenant,g.repository,g.actor)=(a.tenant,a.repository,$3)
  WHERE a.repository=ANY($1::text[]) AND r.format=$2 AND r.mode IN ('hosted','proxy') AND ($4::boolean OR r.access='tenant' OR g.can_read)
  AND starts_with(a.path,$5) AND a.path COLLATE "C" `+compare+` $6 COLLATE "C" AND octet_length(a.path)<=2048
- ORDER BY path `+order+` LIMIT $7`, group.Settings.Members, group.Format, i.Actor, i.Role == "admin", prefix, req.Key, maxGroupPageScanned+1)
+ ORDER BY path `+order+` LIMIT $7`, group.Settings.Members, group.Format, i.Actor, i.Role == "admin", prefix, req.Key, scanLimit+1)
 	if e != nil {
 		return out, window, e
 	}
@@ -44,10 +57,9 @@ func groupArtifactPage(ctx context.Context, tx pgx.Tx, i Identity, group Reposit
 	if e != nil {
 		return out, window, e
 	}
-	sources := map[string]Repository{}
 	bytes := 0
 	for n, path := range paths {
-		if n == maxGroupPageScanned || len(out) == req.Limit {
+		if n == scanLimit || len(out) == req.Limit {
 			window.More = true
 			break
 		}
@@ -56,7 +68,12 @@ func groupArtifactPage(ctx context.Context, tx pgx.Tx, i Identity, group Reposit
 		}
 		window.Last = path
 		budget := req.metadataBudget()
-		a, e := groupCatalogArtifact(ctx, tx, i, group, path, sources)
+		var a Artifact
+		if group.Format == GitLFSFormat {
+			a, e = gitLFSGroupReference(ctx, tx, group, sources, path)
+		} else {
+			a, e = groupCatalogArtifact(ctx, tx, i, group, path, sources)
+		}
 		switch {
 		case nativeSearchSourceUnavailable(e) || errors.Is(e, ErrDeleted) || errors.Is(e, errNativeSearchCatalog) || errors.Is(e, ErrSourceChanged) || errors.Is(e, ErrOCIUnvalidated):
 			continue

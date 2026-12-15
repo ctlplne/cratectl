@@ -118,3 +118,29 @@ An uncached proxy lookup runs when the client redeems its download action.
 If the group order changes during checkout, repeat `git lfs pull` to obtain
 new actions. If the remote recovered after a failed request, wait for the
 two-second failure cache to expire first.
+
+## Find an object by ID
+
+Use **Packages** to select a group and search by full or partial SHA-256
+object ID. The **Source** field identifies the member that currently owns
+the object. **Inspect** repeats selection with current permissions. Open
+the physical repository to change a decision or manage retention.
+
+The management CLI uses the same live view. Set `OID` to the SHA-256 value
+from a Git LFS pointer, without the `sha256:` prefix.
+
+```sh
+cratectl --url https://cratectl.example.test --token-file /private/reader.token \
+  --method GET --path "/api/v1/repositories/assets-all/artifacts?q=$OID&limit=50&metadata=omit"
+```
+
+Search compares the path and digest as case-insensitive literal text. The
+response includes the physical repository, path, digest and size. Follow
+the returned `next` cursor with the same query even if a page is empty.
+Each page checks at most 1,000 member locations. A reader needs access to
+every member. Group searches apply the same policy to administrators.
+
+Search never fetches a remote object. A preferred proxy without a current
+binding hides the object until a client downloads it or establishes a
+current absence. A deletion or denied copy also hides lower copies. Group
+search cannot list Git file names or branches, which live on the Git remote.

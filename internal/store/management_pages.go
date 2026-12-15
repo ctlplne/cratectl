@@ -230,6 +230,14 @@ func (s *Store) ArtifactReference(ctx context.Context, i Identity, repo, path st
 		if e != nil {
 			return e
 		}
+		if r.Mode == "group" && r.Format == GitLFSFormat {
+			group, members, err := groupInTx(ctx, tx, i, r.Name, GitLFSFormat, r.SourceRevision, true)
+			if err != nil {
+				return err
+			}
+			a, err = gitLFSGroupReference(ctx, tx, group, members, path)
+			return err
+		}
 		if i.Role != "admin" {
 			a, e = readArtifact(ctx, tx, repo, path, r.RequireReview, repositoryReadBudget(r))
 			return e

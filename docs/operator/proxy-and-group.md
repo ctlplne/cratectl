@@ -139,7 +139,10 @@ snapshot extension/classifier mappings under current grants and digest policy.
 Recursive groups, complete format/client/lifecycle/scale campaigns and broader
 per-content selectors remain unfinished in the capability ledger.
 
-### Search generic and Maven groups
+### Search generic, Maven and Git LFS groups
+
+For Git LFS object IDs, exact owner rules and source inspection, see
+[Find an object by ID](git-lfs.md#find-an-object-by-id).
 
 `GET /api/v1/repositories/NAME/artifacts?q=TEXT` searches a generic or Maven
 repository by case-insensitive literal substring of path or digest. On a

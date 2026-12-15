@@ -35,6 +35,13 @@ selection and require the same physical member, source revision, digest
 and size before sending headers. This catches a higher-priority copy added
 during hashing. Clients retry with a fresh batch if the source changed.
 
+Group artifact pages and individual reference inspection share this
+selection inside a single read transaction. Check all member permissions
+before listing paths or exposing cursors. When the proxy would have to
+fetch or refresh, omit the object without contacting the remote. A page
+examines at most 1,000 paths divided by the member count, bounding work
+even if each object needs a complete traversal.
+
 ## Limits
 
 An uncached object may require contacting successive remote servers during

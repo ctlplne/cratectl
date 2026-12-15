@@ -546,6 +546,41 @@ func TestGitLFSProxyWithStockGitLFSVerifiesObjectsAcrossPolicyAndOutage(t *testi
 	}
 	checkSource(group, model, local)
 	checkSource(group, texture, mirror)
+	// Management discovery and inspection must use the same elected source.
+	// An absent or uncertain proxy binding cannot trigger upstream traffic.
+	search := func(token, name string, data []byte, source string) {
+		t.Helper()
+		oid := crypt.Digest(data)
+		base := "/api/v1/repositories/" + name + "/artifacts"
+		n := batches.Load()
+		request := lifecycleHTTP(t, s, token)
+		w := request("GET", base+"?q="+strings.ToUpper(oid)+"&metadata=omit", nil, "")
+		var page struct {
+			Items []store.Artifact `json:"items"`
+		}
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &page) != nil {
+			t.Fatal("search", name, w.Code)
+		}
+		w = request("GET", base+"/reference?path="+url.QueryEscape(store.GitLFSObjectPath(oid)), nil, "")
+		if batches.Load() != n {
+			t.Fatal("discovery queried the upstream")
+		}
+		if source == "" {
+			if len(page.Items) != 0 || (w.Code != 403 && w.Code != 404) {
+				t.Fatal("hidden group object disclosed", name, len(page.Items), w.Code)
+			}
+			return
+		}
+		var detail store.Artifact
+		if len(page.Items) != 1 || page.Items[0].Repository != source || page.Items[0].Digest != oid || !page.Items[0].MetadataOmitted ||
+			w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &detail) != nil || detail.Repository != source || detail.Digest != oid || detail.MetadataOmitted {
+			t.Fatal("search and inspection diverged", name, len(page.Items), w.Code)
+		}
+	}
+	search(reader, group, model, local)
+	search(reader, group, texture, mirror)
+	search(reader, local, model, local)
+	search(reader, mirror, texture, mirror)
 	if w, _ := batch(owner, group, "upload", model, len(model)); w.Code != 405 {
 		t.Fatal("upload to group", w.Code)
 	}
@@ -583,14 +618,44 @@ func TestGitLFSProxyWithStockGitLFSVerifiesObjectsAcrossPolicyAndOutage(t *testi
 		}
 	}
 	refused(group, texture, 403)
+	search(reader, group, texture, "")
+	search(owner, group, texture, "")
 	if _, _, err := clone("reader", group); err == nil {
 		t.Fatal("clone fell through a denied copy")
 	}
 	decide(local, texture, "allowed")
 	lifecycle(local, texture, "delete")
 	refused(group, texture, 410)
+	search(reader, group, texture, "")
 	lifecycle(local, texture, "restore")
 	checkSource(group, texture, local)
+	search(reader, group, texture, local)
+	// The two member copies of the texture must not duplicate it on a
+	// later page. A scoped cursor traverses the elected paths both ways.
+	pageURL := "/api/v1/repositories/" + group + "/artifacts?limit=1&metadata=omit"
+	type searchPage struct {
+		Items    []store.Artifact `json:"items"`
+		Next     string           `json:"next"`
+		Previous string           `json:"previous"`
+	}
+	readPage := func(cursor string) searchPage {
+		t.Helper()
+		w := lifecycleHTTP(t, s, reader)("GET", pageURL+"&cursor="+url.QueryEscape(cursor), nil, "")
+		var page searchPage
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &page) != nil || len(page.Items) != 1 || page.Items[0].Repository != local {
+			t.Fatal("unexpected group page", w.Code, len(page.Items))
+		}
+		return page
+	}
+	firstPage := readPage("")
+	secondPage := readPage(firstPage.Next)
+	if firstPage.Next == "" || secondPage.Next != "" || secondPage.Previous == "" || firstPage.Items[0].Path >= secondPage.Items[0].Path ||
+		readPage(secondPage.Previous).Items[0].Path != firstPage.Items[0].Path {
+		t.Fatal("group search cursor omitted or duplicated an object")
+	}
+	if w := lifecycleHTTP(t, s, reader)("GET", pageURL+"&q=other&cursor="+url.QueryEscape(firstPage.Next), nil, ""); w.Code != 400 {
+		t.Fatal("group cursor reused under a different query", w.Code)
+	}
 
 	const pinned, reviewed, fallback, uncached, noTTL = "cratectl-lfs-pin", "cratectl-lfs-reviewed", "cratectl-lfs-fallback", "cratectl-lfs-uncached", "cratectl-lfs-zero"
 	zero := settings
@@ -608,12 +673,17 @@ func TestGitLFSProxyWithStockGitLFSVerifiesObjectsAcrossPolicyAndOutage(t *testi
 		store.Repository{Name: noTTL, Format: store.GitLFSFormat, Mode: "group", Access: "tenant",
 			Settings: store.RepositorySettings{Members: []string{uncached, local}}})
 	checkSource(pinned, texture, mirror)
+	search(reader, pinned, texture, mirror)
 	refused(reviewed, model, 403)
+	search(reader, reviewed, model, "")
 	decide(local, model, "allowed")
 	checkSource(reviewed, model, local)
 	publish(local, ghost)
+	search(reader, fallback, ghost, "")
 	asked = batches.Load()
 	checkSource(fallback, ghost, local)
+	search(reader, fallback, ghost, local)
+	search(reader, pinned, ghost, "")
 	checkSource(fallback, ghost, local)
 	refused(pinned, ghost, 404)
 	if batches.Load() != asked+1 {
@@ -678,6 +748,7 @@ func TestGitLFSProxyWithStockGitLFSVerifiesObjectsAcrossPolicyAndOutage(t *testi
 	}
 	refused(fallback, later, 410)
 	refused(mirror, later, 410)
+	search(reader, fallback, later, "")
 	// Older releases stored a remote 410 as an unvalidated 404. Require a
 	// fresh remote answer before allowing a lower copy after an upgrade.
 	if err := s.DB.Tx(ctx, admin, true, func(tx pgx.Tx) error {
@@ -718,9 +789,13 @@ WHERE repository=$1 AND path=$2`, mirror, store.GitLFSObjectPath(crypt.Digest(la
 	}
 	refused(guarded, texture, 403)
 	grant(true, "lfs-member-grant")
+	search(reader, guarded, texture, local)
 	old = single(reader, guarded, texture).Actions["download"].Href
 	checkSource(guarded, texture, local)
 	grant(false, "lfs-member-revoke")
+	if w := lifecycleHTTP(t, s, reader)("GET", "/api/v1/repositories/"+guarded+"/artifacts?limit=1", nil, ""); w.Code != 403 {
+		t.Fatal("group search accepted a revoked member grant", w.Code)
+	}
 	if w := redeem(http.MethodGet, old); w.Code != 403 {
 		t.Fatal("group grant survived revocation on another member", w.Code)
 	}
@@ -743,6 +818,7 @@ WHERE repository=$1 AND path=$2`, mirror, store.GitLFSObjectPath(crypt.Digest(la
 	if got := single(other, group, texture); got.Error == nil || got.Error.Code != 404 {
 		t.Fatal("another tenant saw the group object")
 	}
+	search(other, group, texture, "")
 	if got := single(other, proxy, model); got.Error == nil || got.Error.Code != 404 {
 		t.Fatal("another tenant saw this tenant's cached object", got)
 	}

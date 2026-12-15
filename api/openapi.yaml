@@ -976,7 +976,7 @@ paths:
           description: Optional bounded summary. Every returned reference sets metadata_omitted=true and metadata={}; fetch its current full reference separately.
       responses:
         '200':
-          description: Current tenant references; administrator inventory includes quarantine, other roles see permitted references after complete OCI graph policy. On a generic or Maven group, each matching path lists the reference its pull order serves from local state; a path whose preferred proxy member has no fresh current retrieval is omitted, and upstream is never fetched. Groups of other formats list nothing here.
+          description: Current tenant references. Administrator inventory on physical repositories includes quarantine. Other roles see permitted references after complete OCI graph policy. Generic, Maven and Git LFS groups list only the matching references their pull order can serve from local state. Git LFS requires access to every member and applies exact object owners and current review policy. No group search contacts an upstream. Paths requiring a proxy fill or refresh are omitted. Other group formats return an empty list.
           content:
             application/json:
               schema: {$ref: '#/components/schemas/ManagementPage'}

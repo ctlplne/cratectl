@@ -101,7 +101,27 @@ test('source configuration previews, changes native selection and rolls back wit
     await page.getByLabel('Existing source repository names, in order',{exact:true}).fill(lfsMember+', '+lfsProxy);await axe('Git LFS group repository creation');await page.getByRole('dialog').getByRole('button',{name:'Create repository',exact:true}).click();await expect(page.getByRole('dialog')).toHaveCount(0);
     const lfsCreated=await (await api('/api/v1/repositories/'+lfsGroup)).json();expect([lfsCreated.format,lfsCreated.mode,lfsCreated.settings.members]).toEqual(['git-lfs','group',[lfsMember,lfsProxy]]);
     await page.getByRole('button',{name:'Configure new repository',exact:true}).click();const lfsConfig=page.getByRole('dialog');await expect(lfsConfig).toContainText('/lfs/'+lfsGroup);await expect(lfsConfig).toContainText('A group is read-only');await expect(lfsConfig).toContainText('git lfs pull');expect(await lfsConfig.textContent()).not.toContain('git push');await page.getByRole('button',{name:'Close dialog',exact:true}).click();
-    checks.push('Git LFS offers hosted, proxy and group modes, creates a proxy and an ordered group of hosted and proxy sources, and offers read-only client instructions for each');
+    const bytes=Buffer.from('cratectl-lfs-browser-search'),oid='ddc1abadeecb79fa3de8dda7695bf8a8dd74caed292777cc5e96b0879d5c7b07';
+    const lfsPath='objects/dd/c1/'+oid,media='application/vnd.git-lfs+json';
+    const batch=await api('/lfs/'+lfsMember+'/objects/batch',{method:'POST',headers:{Accept:media,'Content-Type':media},data:{operation:'upload',objects:[{oid,size:bytes.length}]}});
+    expect(batch.status()).toBe(200);
+    const upload=new URL((await batch.json()).objects[0].actions.upload.href);
+    expect(upload.origin).toBe(new URL(fixture.base_url).origin);
+    expect((await request.put(upload.href,{data:bytes,headers:{'Content-Type':'application/octet-stream'}})).status()).toBe(200);
+    expect((await api('/api/v1/repositories/'+lfsMember+'/decisions',{method:'PUT',data:{path:lfsPath,digest:oid,decision:'allowed'}})).status()).toBe(200);
+    await page.evaluate(name=>{location.hash='packages?repository='+name},lfsGroup);
+    const findObject=page.getByRole('search',{name:'Search package paths or digests'});
+    await findObject.getByRole('searchbox').fill(oid.toUpperCase());
+    await findObject.getByRole('button',{name:'Search',exact:true}).click();
+    const hit=page.getByRole('row').filter({hasText:lfsPath});
+    await expect(hit).toContainText('Source · '+lfsMember);
+    await expect(hit.getByRole('button')).toHaveCount(1);
+    await hit.getByRole('button',{name:'Inspect',exact:true}).click();
+    await page.getByText('Current full reference and metadata',{exact:true}).click();
+    await expect(page.getByRole('dialog')).toContainText(lfsMember);
+    await page.getByRole('button',{name:'Close dialog',exact:true}).click();
+    await axe('Git LFS group search');
+    checks.push('Git LFS creates a proxy and an ordered group with read-only instructions, finds an approved object by ID and shows its source and inspection action');
     expect(await page.content()).not.toContain(token);expect(await page.evaluate(()=>localStorage.length+sessionStorage.length)).toBe(0);checks.push('source configuration exposes no credential value in DOM or persistent browser storage');
   }finally{await fs.writeFile(path.join(fixture.private,'source-configuration-browser-proof.json'),JSON.stringify({checks,accessibility,browser:browser.version(),scope:'Named group/proxy source and hosted Maven snapshot policy administration workflows in Chromium. Proxy connectivity is not claimed by preview; full client, provider, platform and assistive-technology qualification remains open.'},null,2))}
 });

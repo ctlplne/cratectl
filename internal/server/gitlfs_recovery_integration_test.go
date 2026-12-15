@@ -97,7 +97,7 @@ func TestGitLFSGroupRecoversInterruptedProxyFillAcrossDaemonRestarts(t *testing.
 	for _, repo := range []store.Repository{
 		{Name: "assets", Format: store.GitLFSFormat, Mode: "hosted", Access: "tenant"},
 		{Name: proxy, Format: store.GitLFSFormat, Mode: "proxy", Access: "tenant", Settings: store.RepositorySettings{
-			Upstream: &upstream.Config{URL: originURL, Networks: []string{"::1/128"}}, Cache: store.CacheSettings{FreshSeconds: 1}}},
+			Upstream: &upstream.Config{URL: originURL, Networks: []string{"::1/128"}}, Cache: store.CacheSettings{FreshSeconds: 600}}},
 		{Name: group, Format: store.GitLFSFormat, Mode: "group", Access: "tenant",
 			Settings: store.RepositorySettings{Members: []string{"assets", proxy}}},
 	} {
@@ -192,11 +192,28 @@ func TestGitLFSGroupRecoversInterruptedProxyFillAcrossDaemonRestarts(t *testing.
 	if err != nil || ready.State != "ready" || ready.Generation <= lease.Generation || transfers.Load() != 2 || calls.Load() != 4 {
 		t.Fatal("expected exactly one replacement fill", ready.State, transfers.Load(), calls.Load(), err)
 	}
+	// Expire the binding explicitly instead of racing a short freshness
+	// window while the stock client starts and the CLI inspects its result.
+	if code, _ := f.request("PUT", "/api/v1/repositories/"+proxy+"/cache", "expire-lfs-object", map[string]string{"path": path}); code != 0 {
+		t.Fatal("could not expire the recovered proxy binding")
+	}
 	stopProcess(t, second)
 	offline.Store(true)
-	time.Sleep(1100 * time.Millisecond)
 	third := f.serve("cratectl-lfs-third")
+	query := "/api/v1/repositories/" + group + "/artifacts?q=" + strings.ToUpper(oid) + "&metadata=omit"
+	var page struct {
+		Items []store.Artifact `json:"items"`
+	}
+	code, raw := f.request("GET", query, "", nil)
+	if code != 0 || json.Unmarshal(raw, &page) != nil || page.Items == nil || len(page.Items) != 0 || calls.Load() != 4 {
+		t.Fatal("group search exposed or refreshed an expired object")
+	}
 	stockGitLFSSmudge(t, endpoint, reader, data)
+	code, raw = f.request("GET", query, "", nil)
+	if code != 0 || json.Unmarshal(raw, &page) != nil || len(page.Items) != 1 || page.Items[0].Repository != proxy ||
+		page.Items[0].Path != path || page.Items[0].Digest != oid || !page.Items[0].MetadataOmitted {
+		t.Fatal("cratectl search did not find the recovered group object", code, len(page.Items))
+	}
 	if calls.Load() != 4 {
 		t.Fatal("offline replay contacted the origin")
 	}
