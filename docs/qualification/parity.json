@@ -16898,11 +16898,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Read-only ordered group over hosted Hub members with whole-repository ownership, group and owner review and member grants (ADR 0111; internal/server/huggingface_group.go, internal/store/huggingface_group.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/huggingface/{group}/ Hub API subset (info, revision, tree, resolve)",
+        "cli": "hf download with HF_ENDPOINT at the group",
+        "ui": "Repository client setup"
       },
       "core": true,
       "dependencies": [
@@ -16930,11 +16930,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement huggingface group and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "b08f9bc688a91dde46b590923befdfbde20d557f",
+      "evidence": [
+        "evidence/2026-12-15/huggingface-group-b08f9bc-stock-hf-local.json"
+      ],
+      "limits": "Two hosted members published demo/tiny with different bytes and the second also published demo/other. Through a group of both, stock hf 2.5.0 downloaded demo/tiny with the first member's exact bytes and demo/other with the second's. Uploads to the group were refused, a tenant reader without a grant on the restricted second member was refused, and after the first member's weights were denied the group served that member's earlier commit, never the second member's weights or config. At b08f9bc on macOS ARM64 with PostgreSQL 16. Proxy members, namespace-owner and group-review journeys and Linux replay remain.",
+      "next_action": "Admit proxy members, exercise namespace owners and group review, and replay on Linux."
     },
     {
       "id": "FMT.HUGGINGFACE.REPLICATION",

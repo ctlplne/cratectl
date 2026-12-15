@@ -174,6 +174,10 @@ bytes, followed a new upstream commit, kept an earlier commit by ID, and was
 refused denied weights.
 [Hugging Face proxy evidence](evidence/2026-12-15/huggingface-proxy-08db55a-stock-hf-local.json)
 
+At `b08f9bc`, Hugging Face groups serve each repository whole from its owning
+member (ADR 0111); stock hf never received a lower member's bytes.
+[Hugging Face group evidence](evidence/2026-12-15/huggingface-group-b08f9bc-stock-hf-local.json)
+
 A cache cleanup on 2026-12-15 removed about 71 GB of finished-run databases
 and temporary directories. It also removed the pinned local micromamba
 2.9.0 binary; it was downloaded again, matched its pinned SHA-256, and the

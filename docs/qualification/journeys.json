@@ -4693,15 +4693,19 @@
     {
       "id": "J.HUGGINGFACE.GROUP",
       "capability": "FMT.HUGGINGFACE.GROUP",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "b08f9bc688a91dde46b590923befdfbde20d557f",
+      "evidence": [
+        "evidence/2026-12-15/huggingface-group-b08f9bc-stock-hf-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Two hosted members published demo/tiny with different bytes and the second also published demo/other. Through a group of both, stock hf 2.5.0 downloaded demo/tiny with the first member's exact bytes and demo/other with the second's. Uploads to the group were refused, a tenant reader without a grant on the restricted second member was refused, and after the first member's weights were denied the group served that member's earlier commit, never the second member's weights or config. At b08f9bc on macOS ARM64 with PostgreSQL 16. Proxy members, namespace-owner and group-review journeys and Linux replay remain.",
+      "next_action": "Admit proxy members, exercise namespace owners and group review, and replay on Linux."
     },
     {
       "id": "J.HUGGINGFACE.REPLICATION",

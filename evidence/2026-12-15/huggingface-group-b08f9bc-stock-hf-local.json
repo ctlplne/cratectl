@@ -1,0 +1,37 @@
+{
+ "candidate": "b08f9bc688a91dde46b590923befdfbde20d557f",
+ "observed_on": "2026-12-15",
+ "host": "Darwin arm64",
+ "result": "Two hosted members published demo/tiny with different bytes and the second also published demo/other. Through a group of both, stock hf 2.5.0 downloaded demo/tiny with the first member's exact bytes and demo/other with the second's. Uploads to the group were refused, a tenant reader without a grant on the restricted second member was refused, and after the first member's weights were denied the group served that member's earlier commit, never the second member's weights or config.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22",
+  "server": "in-process cratectl server on a project-owned loopback listener",
+  "clients": {
+   "huggingface_hub": "2.5.0 (hf CLI)"
+  },
+  "test": "TestHuggingFaceGroupServesEachRepositoryFromItsOwnerWithStockHF"
+ },
+ "observed": [
+  "Two hosted members published demo/tiny with different bytes and the second also published demo/other. Through a group of both, stock hf 2.5.0 downloaded demo/tiny with the first member's exact bytes and demo/other with the second's. Uploads to the group were refused, a tenant reader without a grant on the restricted second member was refused, and after the first member's weights were denied the group served that member's earlier commit, never the second member's weights or config.",
+  "All Hugging Face integration tests passed together (5 tests)."
+ ],
+ "passes": [
+  {
+   "gate": "Hugging Face integration tests",
+   "result": "pass: 5 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-qcyzf0_a/integration.log",
+   "raw_sha256": "fef46d1d2c055e74e32c46ec104f9d28175ecd9d67a0f20dce094fb5ed424f98"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Hosted members only; proxies cannot be members.",
+  "Explicit namespace owners and group review are implemented through shared code but not exercised by this journey.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
