@@ -1120,6 +1120,25 @@ paths:
       responses:
         '200': {description: The new labels.}
         '403': {description: An administrator credential is required.}
+  /api/v1/repositories/{repository}/owners:
+    parameters:
+      - {$ref: '#/components/parameters/Repository'}
+    get:
+      operationId: readRepositoryOwners
+      description: "The actors a tenant administrator delegated the repository's grants, review policy and labels to. Readers of the repository."
+      responses:
+        '200': {description: repository and owners.}
+    put:
+      operationId: setRepositoryOwners
+      description: "Replaces a repository's owners (at most 32 actor names). Administrators only; journaled. Ownership delegates grant, policy and label changes for this repository and adds no content access."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [owners], properties: {owners: {type: array, items: {type: string}}}}
+      responses:
+        '200': {description: The new owners.}
+        '403': {description: An administrator credential is required.}
   /api/v1/repositories/{repository}/properties:
     parameters:
       - {$ref: '#/components/parameters/Repository'}

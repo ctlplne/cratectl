@@ -691,8 +691,8 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request, i store.Iden
 		}
 		return
 	}
-	if i.Role != "admin" {
-		fail(w, 403, "forbidden", "A tenant administrator token is required.")
+	if i.Role != "admin" && !s.ownerMayManage(r, i, p) {
+		fail(w, 403, "forbidden", "A tenant administrator token, or ownership of this repository for its grants and policy, is required.")
 		return
 	}
 	key := r.Header.Get("Idempotency-Key")

@@ -70,6 +70,12 @@ CREATE TABLE cratectl.artifact_properties (
  FOREIGN KEY (tenant, repository, path) REFERENCES cratectl.artifacts(tenant, repository, path)
 );
 CREATE INDEX artifact_properties_value ON cratectl.artifact_properties(tenant, key, value);
+CREATE TABLE cratectl.repository_owners (
+ tenant text NOT NULL, repository text NOT NULL,
+ actor text NOT NULL CHECK (actor ~ '^[a-z][a-z0-9-]{0,62}$'),
+ PRIMARY KEY (tenant, repository, actor),
+ FOREIGN KEY (tenant, repository) REFERENCES cratectl.repositories(tenant, name)
+);
 `
 
 var replicationTables = schemaTablesV22[len(schemaTablesV20):]
@@ -82,7 +88,7 @@ func replicationGrants() string {
 	}
 	// A resolved conflict is removed, and label and property sets are
 	// replaced whole; no other replication row is deleted.
-	b.WriteString(`GRANT DELETE ON cratectl.replication_conflicts,cratectl.repository_labels,cratectl.artifact_properties TO cratectl_app;`)
+	b.WriteString(`GRANT DELETE ON cratectl.replication_conflicts,cratectl.repository_labels,cratectl.artifact_properties,cratectl.repository_owners TO cratectl_app;`)
 	return b.String()
 }
 

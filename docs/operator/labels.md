@@ -26,3 +26,17 @@ Find artifacts by property across every repository you can read with
 `GET /api/v1/search?property=build.number=42`, optionally with `q`. At most 64
 labels per repository and 64 properties per artifact are kept; keys are
 lowercase letters, digits, `.`, `-` and `_`.
+
+## Owners
+
+An administrator delegates a repository to owners:
+
+```sh
+curl --header @/private/admin.header --request PUT --data '{"owners": ["team-lead"]}' \
+  https://cratectl.example.test/api/v1/repositories/team/owners
+```
+
+Owners may change that repository's grants (`PUT .../grants`), review policy
+(`PUT .../policy`) and labels. Ownership adds no content access: an owner's
+role and grants still govern reads and writes. Quotas, owners and every other
+setting stay with administrators. Clearing the owners revokes the delegation.

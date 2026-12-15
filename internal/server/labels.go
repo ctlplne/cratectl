@@ -18,7 +18,7 @@ func (s *Server) labelManagement(w http.ResponseWriter, r *http.Request, i store
 		return false
 	}
 	repo, action, ok := strings.Cut(rest, "/")
-	if !ok || action != "labels" && action != "properties" || !store.Name.MatchString(repo) {
+	if !ok || action != "labels" && action != "properties" && action != "owners" || !store.Name.MatchString(repo) {
 		return false
 	}
 	w.Header().Set("Cache-Control", "no-store")
@@ -79,8 +79,40 @@ func (s *Server) labelManagement(w http.ResponseWriter, r *http.Request, i store
 			return true
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"repository": repo, "path": body.Path, "properties": body.Properties})
+	case action == "owners" && r.Method == http.MethodGet:
+		owners, err := s.DB.RepositoryOwners(r.Context(), i, repo)
+		if err != nil {
+			respondErr(w, err)
+			return true
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"repository": repo, "owners": owners})
+	case action == "owners" && r.Method == http.MethodPut:
+		var body struct {
+			Owners []string `json:"owners"`
+		}
+		if !decode(&body) || body.Owners == nil {
+			fail(w, 400, "invalid_owners", "Send {\"owners\": [\"actor\"]} with at most 32 actor names.")
+			return true
+		}
+		if err := s.DB.SetRepositoryOwners(r.Context(), i, repo, body.Owners); err != nil {
+			respondErr(w, err)
+			return true
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"repository": repo, "owners": body.Owners})
 	default:
 		fail(w, 405, "method_not_allowed", "Read with GET; replace with PUT.")
 	}
 	return true
+}
+
+// ownerMayManage lets a repository's owner change its grants and review
+// policy through the management mutations; everything else needs an
+// administrator.
+func (s *Server) ownerMayManage(r *http.Request, i store.Identity, p string) bool {
+	bits := strings.Split(p, "/")
+	if len(bits) != 3 || bits[0] != "repositories" || !store.Name.MatchString(bits[1]) || bits[2] != "grants" && bits[2] != "policy" || r.Method != http.MethodPut {
+		return false
+	}
+	owner, err := s.DB.IsRepositoryOwner(r.Context(), i, bits[1])
+	return err == nil && owner
 }

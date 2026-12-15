@@ -69,17 +69,25 @@ func (s *Store) RepositoryLabels(ctx context.Context, i Identity, repo string) (
 	return out, err
 }
 
-// SetRepositoryLabels replaces a repository's labels; administrators only.
+// SetRepositoryLabels replaces a repository's labels; administrators and the
+// repository's owners only.
 func (s *Store) SetRepositoryLabels(ctx context.Context, i Identity, repo string, labels map[string]string) error {
-	if i.Role != "admin" {
-		return ErrDenied
-	}
 	if !validPairs(labels, MaxLabels, maxLabelValue) {
 		return ErrConflict
 	}
-	_, err := s.MutateRepository(ctx, i, repo, "", "", "repository.labels.changed", func(tx pgx.Tx) (any, int, error) {
-		if _, err := repositoryInTx(ctx, tx, i, repo, "write"); err != nil {
+	// Labels apply to every repository mode, so this is not a content write.
+	_, err := s.Mutate(ctx, i, "", "", "repository.labels.changed", func(tx pgx.Tx) (any, int, error) {
+		// Administrators and the repository's owners label it. Ownership
+		// delegates management, not content access, so an owner needs no read
+		// grant.
+		if i.Role == "admin" {
+			if _, err := repositoryInTx(ctx, tx, i, repo, "read"); err != nil {
+				return nil, 0, err
+			}
+		} else if owner, err := ownsRepositoryInTx(ctx, tx, i, repo); err != nil {
 			return nil, 0, err
+		} else if !owner {
+			return nil, 0, ErrDenied
 		}
 		if _, err := tx.Exec(ctx, `DELETE FROM cratectl.repository_labels WHERE repository=$1`, repo); err != nil {
 			return nil, 0, err
