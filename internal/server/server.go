@@ -570,6 +570,9 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request, i store.Iden
 	if s.labelManagement(w, r, i, p) {
 		return
 	}
+	if s.repositoryTemplates(w, r, i, p) {
+		return
+	}
 	if s.replicationManagement(w, r, i, p) {
 		return
 	}
@@ -718,6 +721,23 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request, i store.Iden
 	kind := ""
 	if p == "repositories" && r.Method == "POST" {
 		var v store.Repository
+		// {"name": ..., "template": ...} instantiates a repository template;
+		// the result passes the same validation and credential checks.
+		var fromTemplate struct {
+			Name     string `json:"name"`
+			Template string `json:"template"`
+		}
+		templateLabels := map[string]string{}
+		if decodeManagement(data, &fromTemplate) && fromTemplate.Template != "" {
+			t, e := s.DB.RepositoryTemplateByName(ctx, i, fromTemplate.Template)
+			if e != nil {
+				respondErr(w, e)
+				return
+			}
+			v, templateLabels = t.Definition, t.Labels
+			v.Name = fromTemplate.Name
+			data, _ = json.Marshal(v)
+		}
 		if !decodeManagement(data, &v) || s.adapters[v.Format] == nil || store.ValidateRepository(&v) != nil {
 			fail(w, 400, "invalid_repository", "Use a valid name, access policy, supported format/mode and bounded source configuration.")
 			return
@@ -742,7 +762,12 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request, i store.Iden
 		}
 
 		kind = "repository.created"
-		fn = func(tx pgx.Tx) (any, int, error) { e := store.CreateRepository(ctx, tx, i, v); return v, 201, e }
+		fn = func(tx pgx.Tx) (any, int, error) {
+			if e := store.CreateRepository(ctx, tx, i, v); e != nil {
+				return nil, 0, e
+			}
+			return v, 201, store.LabelRepositoryInTx(ctx, tx, i, v.Name, templateLabels)
+		}
 
 	} else {
 		bits := strings.Split(p, "/")

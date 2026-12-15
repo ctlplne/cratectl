@@ -11,7 +11,7 @@ import re
 from pathlib import Path
 
 CURRENT_SCHEMA = 22
-CURRENT_TENANT_TABLES = 67
+CURRENT_TENANT_TABLES = 68
 
 
 def dotnet_sdk_pin(root=None):

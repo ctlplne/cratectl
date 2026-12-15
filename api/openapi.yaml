@@ -1182,6 +1182,36 @@ paths:
         '200': {description: The new properties.}
         '403': {description: A writer credential is required.}
         '404': {description: The artifact is absent or retired.}
+  /api/v1/templates:
+    get:
+      operationId: listRepositoryTemplates
+      description: "The tenant's repository templates (at most 256). Administrators only."
+      responses:
+        '200': {description: items.}
+  /api/v1/templates/{template}:
+    parameters:
+      - {name: template, in: path, required: true, schema: {type: string}}
+    get:
+      operationId: readRepositoryTemplate
+      description: "One repository template. Administrators only."
+      responses:
+        '200': {description: "name, definition, labels and revision."}
+    put:
+      operationId: setRepositoryTemplate
+      description: "Creates or replaces a template: a repository definition without a name, plus labels. Create a repository from it with POST /api/v1/repositories {name, template}; later template changes never alter existing repositories."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [definition], properties: {definition: {type: object}, labels: {type: object, additionalProperties: {type: string}}}}
+      responses:
+        '200': {description: The stored template and its revision.}
+        '403': {description: An administrator credential is required.}
+    delete:
+      operationId: deleteRepositoryTemplate
+      description: "Removes a template; repositories created from it are unchanged."
+      responses:
+        '200': {description: Deleted.}
   /api/v1/search:
     get:
       operationId: searchArtifacts

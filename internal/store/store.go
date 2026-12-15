@@ -137,7 +137,7 @@ var schemaTablesV19 = append(append([]string(nil), schemaTablesV18...), "cargo_o
 
 // schemaTablesV22 adds repository replication state (ADR 0109) and repository
 // labels and artifact properties.
-var schemaTablesV22 = append(append([]string(nil), schemaTablesV20...), "replication_state", "replication_entries", "replication_conflicts", "repository_labels", "artifact_properties", "repository_owners", "repository_path_grants")
+var schemaTablesV22 = append(append([]string(nil), schemaTablesV20...), "replication_state", "replication_entries", "replication_conflicts", "repository_labels", "artifact_properties", "repository_owners", "repository_path_grants", "repository_templates")
 
 // legacySchemaSQL is migration 1. Freeze it and the five embedded SQL files;
 // subsequent schema changes belong in new checksummed steps.

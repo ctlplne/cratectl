@@ -74,3 +74,22 @@ path-addressed `/r/` requests. Listings, artifact pages, search and other
 protocols keep the repository hidden from a selected actor, so a selected
 actor fetches exact coordinates. Writing also needs a writer credential.
 Repository owners may manage selectors, and an empty list revokes them.
+
+## Templates
+
+Administrators keep repository definitions as templates and create
+repositories from them:
+
+```sh
+curl --header @/private/admin.header --request PUT \
+  --data '{"definition": {"format": "pypi", "mode": "hosted", "access": "tenant", "settings": {}}, "labels": {"team": "python"}}' \
+  https://cratectl.example.test/api/v1/templates/python-team
+curl --header @/private/admin.header --request POST \
+  --data '{"name": "py-alpha", "template": "python-team"}' \
+  https://cratectl.example.test/api/v1/repositories
+```
+
+A repository created from a template goes through the same validation and
+upstream credential checks as any other, and it gets the template's labels.
+Changing or deleting a template never changes repositories already created
+from it.

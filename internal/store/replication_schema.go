@@ -86,6 +86,14 @@ CREATE TABLE cratectl.repository_path_grants (
  PRIMARY KEY (tenant, repository, actor, selector),
  FOREIGN KEY (tenant, repository) REFERENCES cratectl.repositories(tenant, name)
 );
+CREATE TABLE cratectl.repository_templates (
+ tenant text NOT NULL,
+ name text NOT NULL CHECK (name ~ '^[a-z][a-z0-9-]{0,62}$'),
+ definition jsonb NOT NULL CHECK (octet_length(definition::text) <= 65536),
+ labels jsonb NOT NULL DEFAULT '{}' CHECK (octet_length(labels::text) <= 65536),
+ revision bigint NOT NULL CHECK (revision > 0),
+ PRIMARY KEY (tenant, name)
+);
 `
 
 var replicationTables = schemaTablesV22[len(schemaTablesV20):]
@@ -98,7 +106,7 @@ func replicationGrants() string {
 	}
 	// A resolved conflict is removed, and label and property sets are
 	// replaced whole; no other replication row is deleted.
-	b.WriteString(`GRANT DELETE ON cratectl.replication_conflicts,cratectl.repository_labels,cratectl.artifact_properties,cratectl.repository_owners,cratectl.repository_path_grants TO cratectl_app;`)
+	b.WriteString(`GRANT DELETE ON cratectl.replication_conflicts,cratectl.repository_labels,cratectl.artifact_properties,cratectl.repository_owners,cratectl.repository_path_grants,cratectl.repository_templates TO cratectl_app;`)
 	return b.String()
 }
 
