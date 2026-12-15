@@ -128,6 +128,13 @@ HTTPS, the replica refused uploads and a mismatched archive, and a source
 denial failed a fresh install. All 21 replication tests passed.
 [Composer replication evidence](evidence/2026-12-15/replication-composer-d13f3eb-stock-composer-local.json)
 
+At `d3955e1`, Go modules joined: replicas repeat the ZIP and info checks
+and withdraw whole bundles. The stock go command built and ran a program
+through the replica, the replica refused uploads, a mismatched go.mod and a
+non-canonical info, and a source denial failed a fresh build. All 22
+replication tests passed.
+[Go replication evidence](evidence/2026-12-15/replication-go-d3955e1-stock-go-local.json)
+
 A cache cleanup on 2026-12-15 removed about 71 GB of finished-run databases
 and temporary directories. It also removed the pinned local micromamba
 2.9.0 binary; it was downloaded again, matched its pinned SHA-256, and the

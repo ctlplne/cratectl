@@ -1,0 +1,47 @@
+{
+ "candidate": "d3955e1321e16cee97d9ee2cee1767b5371424c9",
+ "observed_on": "2026-12-15",
+ "host": "Darwin arm64",
+ "result": "Two modules uploaded with stock curl to a source tenant were replicated as three-representation bundles over HTTPS with a private CA, and the stock go command (go1.27.5) built and ran a program through the replica as its GOPROXY. The replica refused an upload (405), a ZIP whose root go.mod differs from the bundle's go.mod, and a non-canonical info; after a source denial of the library ZIP, a fresh build failed, and the replica refused the version's ZIP, go.mod and info and omitted it from its list.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22",
+  "server": "in-process cratectl server on a project-owned loopback HTTPS listener serving both tenants",
+  "clients": {
+   "go": "go1.27.5",
+   "curl": "curl 8.7.1"
+  },
+  "test": "TestReplicationPullsGoModulesWithStockGo"
+ },
+ "observed": [
+  "Two modules uploaded with stock curl to a source tenant were replicated as three-representation bundles over HTTPS with a private CA, and the stock go command (go1.27.5) built and ran a program through the replica as its GOPROXY. The replica refused an upload (405), a ZIP whose root go.mod differs from the bundle's go.mod, and a non-canonical info; after a source denial of the library ZIP, a fresh build failed, and the replica refused the version's ZIP, go.mod and info and omitted it from its list.",
+  "All 22 replication integration tests passed together.",
+  "Enabling Go representations as lifecycle references left 96 store Go module, lifecycle and replication integration tests passing."
+ ],
+ "passes": [
+  {
+   "gate": "All replication integration tests",
+   "result": "pass: 22 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-hqdvu18n/integration.log",
+   "raw_sha256": "1ac69e8fdc9e1ea0b201d6d52047a84596f6f59f71edd281cf6b8cdf8e976767"
+  },
+  {
+   "gate": "Store Go module, lifecycle and replication integration tests",
+   "result": "pass: 96 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-1td2p7p1/integration.log",
+   "raw_sha256": "3a391e1c79a5fed635a3688598db7246a053a280a31ef72bd47a99e85ab6e027"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [
+  "Three server Go export tests (native requirement differential, requirement collection offline, common-set offline) require ordinary-user Linux and fail on macOS at their platform check; they were not part of this claim."
+ ],
+ "limits": [
+  "macOS ARM64 with both tenants on one installation; two-installation and Linux replay are pending.",
+  "Replicated Go modules carry no hosted publication journal event, so offline Go export provenance for a replica's modules is not claimed.",
+  "Go has no stock upload command; uploads use stock curl against the hosted Go upload route."
+ ]
+}
