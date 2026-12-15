@@ -4496,7 +4496,9 @@
       "candidate": "33710031ec6b5684a48a761cf6f03c9feccfe41a",
       "evidence": [
         "evidence/2026-12-05/git-lfs-proxy-3371003-stock-git-lfs-local.json",
-        "evidence/2026-12-04/console-52ad00fc03.json"
+        "evidence/2026-12-04/console-52ad00fc03.json",
+        "evidence/2026-12-15/linux-luarocks-git-lfs.json",
+        "evidence/2026-12-15/git-lfs-group-60e7fd8-daemon-recovery.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -4504,21 +4506,28 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock git 2.54.0 and git-lfs 3.8.1 on macOS ARM64 with PostgreSQL 16 at 3371003, against a cratectl hosted remote: read-only proxies; uncached objects filled on download through the remote's batch API and a transfer action only inside the upstream URL or an approved download source, with signed queries only where allowed and reserved headers refused; bytes cached only when they hash to the object ID at the requested size; cached objects never refetched and served with the remote down; missing objects cached as negatives; denial, deletion and review apply; uploads (405), misused grants and another tenant fail closed; the remote's credential never left its URL. Console proxy creation with verification guidance passed (185 assertions). Ten mutations were killed; two survivors are layered. Linux replay, a public Git host replay, locking, groups, replication and a daemon restart remain.",
-      "next_action": "Replay on Linux and against a public Git host's LFS server, then add Git LFS groups."
+      "limits": "Stock git 2.54.0 and git-lfs 3.8.1 on macOS ARM64 with PostgreSQL 16 at 3371003, against a cratectl hosted remote: read-only proxies; uncached objects filled on download through the remote's batch API and a transfer action only inside the upstream URL or an approved download source, with signed queries only where allowed and reserved headers refused; bytes cached only when they hash to the object ID at the requested size; cached objects never refetched and served with the remote down; missing objects cached as negatives; denial, deletion and review apply; uploads (405), misused grants and another tenant fail closed; the remote's credential never left its URL. Console proxy creation with verification guidance passed (185 assertions). Ten mutations were killed; two survivors are layered. Linux replay, a public Git host replay, locking, groups, replication and a daemon restart remain. Both original Linux PostgreSQL integration and race steps passed at this source according to workflow metadata. No individual stock-client version or per-test report was independently confirmed. A separate macOS ARM64 crash and offline recovery test at 60e7fd8 used the clean 0f0836c binaries.",
+      "next_action": "Qualify independent Git hosts, locked file workflows and multi-host failover."
     },
     {
       "id": "J.GIT-LFS.GROUP",
       "capability": "FMT.GIT-LFS.GROUP",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "0f0836ce0be95d1de6faf8d89d06de57237be2d5",
+      "evidence": [
+        "evidence/2026-12-15/git-lfs-group-0f0836c-stock-git-lfs-local.json",
+        "evidence/2026-12-15/console-43b491086a.json",
+        "evidence/2026-12-15/linux-luarocks-git-lfs.json",
+        "evidence/2026-12-15/git-lfs-group-60e7fd8-daemon-recovery.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Mixed hosted and proxy Git LFS downloads passed on macOS ARM64 with Git 2.54.0, git-lfs 3.8.1 and PostgreSQL 16.16. Coverage includes ownership, range and concurrent transfers, access revocation, review, tenant isolation, deleted and missing objects, outages and Chromium configuration. Linux CI reported passing integration and race steps on amd64 and arm64, without per-test reports. The whole CI run failed. A separate macOS ARM64 crash and offline recovery test at 60e7fd8 used the clean 0f0836c binaries.",
+      "next_action": "Qualify independent Git hosts, locked file workflows and multi-host failover."
     },
     {
       "id": "J.GIT-LFS.REPLICATION",
@@ -5137,7 +5146,8 @@
       "candidate": "f3b86a26049ffa54698147f9c7ef65befceb6c2c",
       "evidence": [
         "evidence/2026-12-05/luarocks-proxy-f3b86a2-stock-luarocks-local.json",
-        "evidence/2026-12-04/console-fd07fc98c1.json"
+        "evidence/2026-12-04/console-fd07fc98c1.json",
+        "evidence/2026-12-15/linux-luarocks-git-lfs.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -5145,8 +5155,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock LuaRocks 3.13.0 with Lua 5.5 on macOS ARM64 with PostgreSQL 16 at f3b86a2, against a cratectl hosted remote: read-only proxies; the remote Lua manifest read with a literal-only parser that never runs it; rockspecs filled only when they declare the rock their file names; source rocks filled only when they carry exactly the cached rockspec; cached files never refetched or replaced; failed and unverified fills withdraw versions until a later fill verifies; denial, deletion and review withdraw versions; install from cache with the remote down while unread versions stay unlisted; uploads (405) and another tenant fail closed; a proxy is refused as a group member. Integrity is trust on the first verified fill, since LuaRocks servers publish no checksums. Console proxy creation with verification guidance passed (184 assertions). Fifteen mutations were killed; three survivors are layered. Linux replay, a luarocks.org replay, binary rocks, signature files, proxy group members, replication and a daemon restart remain.",
-      "next_action": "Replay on Linux and against luarocks.org's manifest layout, then add binary rocks."
+      "limits": "Stock LuaRocks 3.13.0 with Lua 5.5 on macOS ARM64 with PostgreSQL 16 at f3b86a2, against a cratectl hosted remote: read-only proxies; the remote Lua manifest read with a literal-only parser that never runs it; rockspecs filled only when they declare the rock their file names; source rocks filled only when they carry exactly the cached rockspec; cached files never refetched or replaced; failed and unverified fills withdraw versions until a later fill verifies; denial, deletion and review withdraw versions; install from cache with the remote down while unread versions stay unlisted; uploads (405) and another tenant fail closed; a proxy is refused as a group member. Integrity is trust on the first verified fill, since LuaRocks servers publish no checksums. Console proxy creation with verification guidance passed (184 assertions). Fifteen mutations were killed; three survivors are layered. Linux replay, a luarocks.org replay, binary rocks, signature files, proxy group members, replication and a daemon restart remain. Both original Linux PostgreSQL integration and race steps passed at this source according to workflow metadata. No individual stock-client version or per-test report was independently confirmed.",
+      "next_action": "Replay against the luarocks.org manifest layout and cover binary rocks."
     },
     {
       "id": "J.LUAROCKS.GROUP",
@@ -5155,7 +5165,8 @@
       "candidate": "6e95cf0307a20ad127af2f6516abd40d41ebe0b6",
       "evidence": [
         "evidence/2026-12-05/luarocks-group-6e95cf0-stock-luarocks-local.json",
-        "evidence/2026-12-04/console-d6b6d6785c.json"
+        "evidence/2026-12-04/console-d6b6d6785c.json",
+        "evidence/2026-12-15/linux-luarocks-git-lfs.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -5163,8 +5174,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock LuaRocks 3.13.0 with Lua 5.5 on macOS ARM64 with PostgreSQL 16 at 6e95cf0: ordered groups of hosted members where each rock name is owned by its explicit owner or the first member holding any rockspec or source rock of it; the manifest and file reads come only from the owner; luarocks install and search through two member orders and an explicit owner; a lower member's newer version of an owned rock is never offered; a longer rock name does not claim a shorter one; denied or deleted owner files withdraw the version instead of falling through; group and member review, a restricted member, another tenant and uploads (405) fail closed. Console group creation with ownership guidance passed (184 assertions). Thirteen mutations were killed; three survivors are layered. Linux replay, proxies, binary rocks, replication and a daemon restart remain.",
-      "next_action": "Replay on Linux, then add LuaRocks proxies."
+      "limits": "Stock LuaRocks 3.13.0 with Lua 5.5 on macOS ARM64 with PostgreSQL 16 at 6e95cf0: ordered groups of hosted members where each rock name is owned by its explicit owner or the first member holding any rockspec or source rock of it; the manifest and file reads come only from the owner; luarocks install and search through two member orders and an explicit owner; a lower member's newer version of an owned rock is never offered; a longer rock name does not claim a shorter one; denied or deleted owner files withdraw the version instead of falling through; group and member review, a restricted member, another tenant and uploads (405) fail closed. Console group creation with ownership guidance passed (184 assertions). Thirteen mutations were killed; three survivors are layered. Linux replay, proxies, binary rocks, replication and a daemon restart remain. Both original Linux PostgreSQL integration and race steps passed at this source according to workflow metadata. No individual stock-client version or per-test report was independently confirmed.",
+      "next_action": "Add proxy group members and replay mixed hosted and remote selection with stock LuaRocks."
     },
     {
       "id": "J.LUAROCKS.REPLICATION",

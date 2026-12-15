@@ -1,0 +1,18 @@
+{
+  "candidate": "60e7fd8b0e545e285dd82fb76af77de50889d40d",
+  "observed_on": "2026-12-15",
+  "runtime_candidate": "0f0836ce0be95d1de6faf8d89d06de57237be2d5",
+  "binaries": {
+    "cratectld": "16e30cd702c3d54f85d730719601b4cf039e191989ad2036f3aaead8f4287691",
+    "cratectl": "d210b70059913ddb0c9ed0d93aa456e2b90a2ad9387036fe27fb59f9fc34273f"
+  },
+  "test": "TestGitLFSGroupRecoversInterruptedProxyFillAcrossDaemonRestarts",
+  "test_run": "go test -v -p=1 -count=1 -tags=integration -race -run ^TestGitLFS ./internal/server",
+  "platform": "macOS ARM64, Go 1.27.4, PostgreSQL 16.16, Git 2.54.0, git-lfs 3.8.1. Three sequential candidate service processes on IPv4 loopback port 38443. A controlled LFS upstream uses IPv6 loopback on the same port.",
+  "result": "All three Git LFS tests passed under the race detector. The recovery test captured exactly half of the object in staging, killed the serving process, verified no headers or visible reference, waited for lease expiry and replayed the original action. Only one replacement fill occurred. After a second restart, stock git lfs smudge in a new local repository materialized every byte with zero further remote calls.",
+  "log": {
+    "file": ".private/cratectl-conda-group-proxy-pg-412wztes/integration.log",
+    "sha256": "e48472e1695247aa6293d9929d47bde9e551a30d265c799e8e301f06032781db"
+  },
+  "limits": "The test-only commit ran with the clean 0f0836c CLI and daemon. The race detector covered the test process. The daemon was built normally. This was one host with controlled HTTP sources. Multi-host failover, reclamation of this staging file and vendor interoperability remain open."
+}

@@ -1,10 +1,36 @@
 # cratectl execution status
 
-Execution is active following the owner's2026-11-18 resume. The full amended
-GOAL4.1 remains committed:450 capabilities,41 format families,14 export cases,
-seven environments and every later stage. Both commit identities must be
-imfeelingtheagi on main. The owner authorized using GitHub CI for this work.
-Broad readiness,security and packaging remain unqualified.
+Execution is active following the owner's 2026-12-15 resume. The amended
+goal covers 450 capabilities, 41 format families, 14 export cases, seven
+environments and every later stage. Both commit identities must be
+imfeelingtheagi on main. The owner authorized GitHub CI for this work.
+Broad readiness, security and packaging remain unqualified.
+
+## Git LFS downloads and recovery
+
+At `0f0836c`, stock Git and Git LFS cloned through an ordered group with
+one hosted object and one remote object. Only the missing object reached
+the remote. Review, denial, deletion, member access and revocation applied
+on download. The normal and race suites passed on macOS ARM64. Chromium
+passed 185 checks across 23 workflows without skips or flaky results.
+[Stock-client evidence](evidence/2026-12-15/git-lfs-group-0f0836c-stock-git-lfs-local.json)
+and [console evidence](evidence/2026-12-15/console-43b491086a.json).
+
+The `60e7fd8` recovery test stopped the `0f0836c` daemon halfway through a
+proxy download. The incomplete object stayed unavailable. After lease
+expiry, the original action recovered the exact bytes. After another
+restart, stock Git LFS read the object while the remote was offline.
+[Daemon recovery evidence](evidence/2026-12-15/git-lfs-group-60e7fd8-daemon-recovery.json).
+
+The Linux integration and race steps passed on both architectures at the
+LuaRocks group, LuaRocks proxy, Git LFS proxy and Git LFS group commits.
+Two later steps failed at `3371003` on amd64 in durable jobs and SBT2.
+Both SBT2 jobs passed at `0f0836c`. Maven Central then returned HTTP 429 on
+amd64 before durable jobs, and the Go scan reported required patches.
+Two macOS jobs were cancelled. [CI observations](evidence/2026-12-15/linux-luarocks-git-lfs.json).
+
+`83a1b05` pins Go 1.27.5 and golang.org/x/net v0.64.0. The module graphs
+verified in core, MCP and Terraform. The new native campaign needs review.
 
 ## Current Conda proxy checkpoint
 

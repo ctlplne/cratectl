@@ -1,0 +1,46 @@
+{
+  "candidate": "0f0836ce0be95d1de6faf8d89d06de57237be2d5",
+  "observed_on": "2026-12-15",
+  "result": "Two Git LFS integration tests passed normally and under the Go race detector. The console suite passed on the same commit.",
+  "platform": "macOS arm64, Git 2.54.0 Apple Git-157, git-lfs 3.8.1, Go 1.27.4. Real PostgreSQL 16.16 with an isolated nonowner runtime role, in-process registry and an owned hosted remote. Loopback HTTP only.",
+  "first_failure": {
+    "source_parent": "818612e57658ca6a12eca7cc88b9358148ab0f43",
+    "observation": "The new mixed group fixture was refused by repository validation before a stock clone could start.",
+    "file": ".private/cratectl-conda-group-proxy-pg-0sdliv67/integration.log",
+    "sha256": "c535847321ece4368cfda3872cd9308af00ab1af03020d8a44082445768945de"
+  },
+  "binaries": {
+    "cratectld": "16e30cd702c3d54f85d730719601b4cf039e191989ad2036f3aaead8f4287691",
+    "cratectl": "d210b70059913ddb0c9ed0d93aa456e2b90a2ad9387036fe27fb59f9fc34273f"
+  },
+  "tests": {
+    "normal": {
+      "file": ".cache/cratectl-ci-push-source-f5ub7f2r/.private/cratectl-conda-group-proxy-pg-1ak5cpvt/integration.log",
+      "sha256": "e70e47f54dbcf2d04730a02e367a2afd39a62eac0af3167e6e36d558a0a8af13"
+    },
+    "race": {
+      "file": ".cache/cratectl-ci-push-source-f5ub7f2r/.private/cratectl-conda-group-proxy-pg-6vdp14ug/integration.log",
+      "sha256": "d9512c234c23e08d3e72d704ea6eb0804bb77e9aeecef18cabc03525746a5595"
+    },
+    "console": {
+      "file": "evidence/2026-12-15/console-43b491086a.json",
+      "sha256": "ad4aef04a5338ebe21b1b3b0d09e55e5ea6f8a7179a6778356cf3a93b269e951"
+    },
+    "console_checks": 185,
+    "browser_workflows": {
+      "expected": 23,
+      "unexpected": 0,
+      "skipped": 0,
+      "flaky": 0
+    }
+  },
+  "observations": [
+    "Git cloned two tracked files. The hosted member served the exact model. Only the texture required a remote fetch. Group upload and stock push failed.",
+    "Per-object review, denial, deletion and restore applied to the first matching copy. A new higher-priority copy invalidated a prior selection during final authorization. An exact object ID owner excluded other sources.",
+    "Cold batches issued group actions without network activity. A real 404 permitted fallback, with a zero lifetime requiring one fresh proof per request. Outages and a remote 410 stopped lookup. An older ambiguous 404 was rechecked before fallback.",
+    "Four concurrent downloads shared one origin transfer. A request starting at byte 65536 received the exact remaining bytes with HTTP 206.",
+    "Group reordering, member grant revocation and credential revocation invalidated outstanding actions. Identical names in another tenant did not expose the object.",
+    "Chromium exercised setup of the Git LFS proxy and group, verified ordered membership and read-only snippets and found no axe violations on the two setup dialogs."
+  ],
+  "limits": "Controlled sources and basic SHA-256 transfer only. Process crash and restoration are a separate test. External hosting providers, SSH, lock APIs, replication, fleet scale, broad security and release qualification remain open. Early attempts lacked local psql, ORAS and Python client paths. After linking those project tools in the clean checkout the complete 23-workflow suite passed."
+}
