@@ -1,0 +1,38 @@
+{
+ "candidate": "08db55a74847a2d9e003e9d3e0d9fe15f6a12495",
+ "observed_on": "2026-12-15",
+ "host": "Darwin arm64",
+ "result": "Stock hf 2.5.0 (huggingface_hub) uploaded a model with inline and LFS files to a hosted Hub repository in a source tenant. A Hugging Face proxy in another tenant resolved main to the upstream commit, recorded its tree, and stock hf downloaded every file through the proxy with exact bytes. After a second upstream commit and catalog expiry, hf downloaded the new files, and the earlier commit stayed downloadable by its ID with its original bytes. A denial of the cached new weights refused the download, uploads to the proxy were refused, and once the upstream rejected the proxy's revoked credential an expired catalog was not served.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22",
+  "server": "in-process cratectl server on a project-owned loopback listener; the proxy's upstream is the same server's hosted Hub endpoint in another tenant",
+  "clients": {
+   "huggingface_hub": "2.5.0 (hf CLI)"
+  },
+  "test": "TestHuggingFaceProxyServesVerifiedUpstreamRevisionsWithStockHF"
+ },
+ "observed": [
+  "Stock hf 2.5.0 (huggingface_hub) uploaded a model with inline and LFS files to a hosted Hub repository in a source tenant. A Hugging Face proxy in another tenant resolved main to the upstream commit, recorded its tree, and stock hf downloaded every file through the proxy with exact bytes. After a second upstream commit and catalog expiry, hf downloaded the new files, and the earlier commit stayed downloadable by its ID with its original bytes. A denial of the cached new weights refused the download, uploads to the proxy were refused, and once the upstream rejected the proxy's revoked credential an expired catalog was not served.",
+  "Hosted Hugging Face, replication and proxy integration tests passed together (4 tests); catalog validation and Link parsing have unit tests."
+ ],
+ "passes": [
+  {
+   "gate": "Hugging Face integration tests",
+   "result": "pass: 4 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-o5olk5kg/integration.log",
+   "raw_sha256": "2a8c8f460f298642a01ef73ebee91517c94c1b042d6a49ca214f1de793d79fd2"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "The upstream is cratectl's hosted Hub API, not the public Hub; Xet transfers and gated repositories are not supported.",
+  "Stale service during a transient upstream outage is shared retrieval behavior and is not replayed in this journey.",
+  "Tree pagination through Link headers is unit-tested only; the hosted upstream does not paginate.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

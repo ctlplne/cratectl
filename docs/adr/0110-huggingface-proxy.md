@@ -38,7 +38,8 @@ files.
    `resolve/COMMIT/PATH` from the upstream. LFS bytes must equal the SHA-256
    and size; other bytes must hash to the git blob ID and match the size.
    Different bytes fail with `upstream_integrity_failure` and nothing is
-   cached. A cached object is reused without contacting the upstream.
+   cached. A cached object is fetched again only after its cache window, and
+   must verify again against the catalog that admitted it.
 4. **Reads.** `info`, `revision` and `tree` are answered from the catalog
    with the upstream commit SHA as the revision. `resolve` sets
    `X-Repo-Commit`, `X-Linked-Etag` (the SHA-256 for LFS files, the blob ID

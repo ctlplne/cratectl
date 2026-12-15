@@ -16825,11 +16825,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Read-only Hub proxy: revision catalogs pinned to upstream commits and files verified against the tree's LFS SHA-256 or git blob ID, through the shared retrieval lease, cache windows and read policy (ADR 0110; internal/server/huggingface_proxy.go, internal/store/huggingface_proxy.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/huggingface/{repo}/ Hub API subset (info, revision, tree, resolve)",
+        "cli": "hf download and huggingface_hub with HF_ENDPOINT at the proxy",
+        "ui": "Repository client setup"
       },
       "core": true,
       "dependencies": [
@@ -16857,11 +16857,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement huggingface proxy and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "08db55a74847a2d9e003e9d3e0d9fe15f6a12495",
+      "evidence": [
+        "evidence/2026-12-15/huggingface-proxy-08db55a-stock-hf-local.json"
+      ],
+      "limits": "Stock hf 2.5.0 (huggingface_hub) uploaded a model with inline and LFS files to a hosted Hub repository in a source tenant. A Hugging Face proxy in another tenant resolved main to the upstream commit, recorded its tree, and stock hf downloaded every file through the proxy with exact bytes. After a second upstream commit and catalog expiry, hf downloaded the new files, and the earlier commit stayed downloadable by its ID with its original bytes. A denial of the cached new weights refused the download, uploads to the proxy were refused, and once the upstream rejected the proxy's revoked credential an expired catalog was not served. At 08db55a on macOS ARM64 with PostgreSQL 16. Public Hub, Xet, outage replay and Linux replay remain.",
+      "next_action": "Replay an upstream outage and on Linux; qualify the public Hub."
     },
     {
       "id": "FMT.HUGGINGFACE.GROUP",

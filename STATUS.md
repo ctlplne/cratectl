@@ -168,6 +168,12 @@ record every hop and refuse cycles before applying a page.
 [Conflict evidence](evidence/2026-12-15/replication-conflicts-76a1104-local.json) and
 [loop evidence](evidence/2026-12-15/replication-loops-5885006-local.json)
 
+At `08db55a`, Hugging Face repositories can be proxied (ADR 0110): stock hf
+downloaded a model through a proxy of another tenant's hosted Hub with exact
+bytes, followed a new upstream commit, kept an earlier commit by ID, and was
+refused denied weights.
+[Hugging Face proxy evidence](evidence/2026-12-15/huggingface-proxy-08db55a-stock-hf-local.json)
+
 A cache cleanup on 2026-12-15 removed about 71 GB of finished-run databases
 and temporary directories. It also removed the pinned local micromamba
 2.9.0 binary; it was downloaded again, matched its pinned SHA-256, and the
