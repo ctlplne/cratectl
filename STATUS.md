@@ -197,6 +197,12 @@ groups (ADR 0116) and proxies (ADR 0117) with stock OpenVox evidence.
 At `e2a2924`, Chef cookbook repositories are hosted (ADR 0118): stock
 Berkshelf resolved a dependency and vendored both cookbooks with exact files.
 [Chef evidence](evidence/2026-12-15/chef-hosted-e2a2924-stock-berkshelf-local.json)
+Chef repositories also have authorization, search, lifecycle, replication and
+groups (ADR 0119).
+
+At `b3842e4`, operators can set repository quotas: writes past them answer 507
+and store nothing, and concurrent writes cannot overshoot together.
+[Quota evidence](evidence/2026-12-16/store-quotas-b3842e4-local.json)
 
 A cache cleanup on 2026-12-15 removed about 71 GB of finished-run databases
 and temporary directories. It also removed the pinned local micromamba

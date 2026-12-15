@@ -26674,10 +26674,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Operator repository quotas on stored references and bytes, enforced under a repository row lock on hosted inserts with 507 refusals, journaled changes and usage reads (internal/store/quota.go, internal/server/quota.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "PUT /api/v1/repositories/{repo}/quota; GET /api/v1/repositories/{repo}/usage",
+        "cli": "curl; native clients see 507",
         "ui": null
       },
       "core": true,
@@ -26697,11 +26697,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence."
+      "state": "implementing",
+      "candidate": "b3842e49148b0f8058c1a036c5c2c525e8f83e93",
+      "evidence": [
+        "evidence/2026-12-16/store-quotas-b3842e4-local.json"
+      ],
+      "limits": "An administrator set a quota on a hosted generic repository; stock curl uploads stopped at the artifact limit with 507 repository_quota_exceeded, two concurrent uploads racing for the last slot stored exactly one, usage reported 2 artifacts and 11 bytes, and removing the quota admitted the next upload. On a hosted npm repository stock npm publish was refused past a 100-byte quota with nothing stored and succeeded after the quota was raised. A reader could not set a quota and a negative quota was refused. At b3842e4 on macOS ARM64 with PostgreSQL 16. Proxy cache quotas, console controls and Linux replay remain.",
+      "next_action": "Add console controls, cover proxy caches and replay on Linux."
     },
     {
       "id": "STORE.ENCRYPTION",

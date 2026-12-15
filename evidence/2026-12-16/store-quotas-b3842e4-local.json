@@ -1,0 +1,45 @@
+{
+ "candidate": "b3842e49148b0f8058c1a036c5c2c525e8f83e93",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "An administrator set a quota on a hosted generic repository; stock curl uploads stopped at the artifact limit with 507 repository_quota_exceeded, two concurrent uploads racing for the last slot stored exactly one, usage reported 2 artifacts and 11 bytes, and removing the quota admitted the next upload. On a hosted npm repository stock npm publish was refused past a 100-byte quota with nothing stored and succeeded after the quota was raised. A reader could not set a quota and a negative quota was refused.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22",
+  "server": "in-process cratectl server on a project-owned loopback listener",
+  "clients": {
+   "curl": "curl 8.7.1",
+   "npm": "stock npm 11.16.0"
+  },
+  "test": "TestRepositoryQuotasRefuseWritesPastTheLimitWithStockClients"
+ },
+ "observed": [
+  "An administrator set a quota on a hosted generic repository; stock curl uploads stopped at the artifact limit with 507 repository_quota_exceeded, two concurrent uploads racing for the last slot stored exactly one, usage reported 2 artifacts and 11 bytes, and removing the quota admitted the next upload. On a hosted npm repository stock npm publish was refused past a 100-byte quota with nothing stored and succeeded after the quota was raised. A reader could not set a quota and a negative quota was refused.",
+  "The complete server integration suite (362 passing tests) and the complete store suite passed with quota checks on every hosted insert; the only failures were the three Linux-only Go export tests at their platform check."
+ ],
+ "passes": [
+  {
+   "gate": "Quota journey",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-1zsxmwaa/integration.log",
+   "raw_sha256": "b7411230c4258c938c429ba9eae3e0ed57d139eb6562ddf3990812a77fb9776c"
+  },
+  {
+   "gate": "Complete server integration suite",
+   "result": "362 passed; 3 Linux-only Go export tests failed at their platform check",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-xyfxb39z/integration.log",
+   "raw_sha256": "f038ae76c8a33ffb6caa11a35319ef9ab104d8b84fd0c1689bcfb845a5dbc2aa"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [
+  "TestGoModuleRequirementNativeReplacementAndExclusionDifferentials, TestGoModuleRequirementCollectionNativeSignedCompetingVersionsAndOffline and TestGoModuleCommonSetOfflineNativeGraphAndUncertainAcknowledgement require native Linux."
+ ],
+ "limits": [
+  "Quotas cover hosted repositories' stored references; proxy caches and generated APT release metadata are not counted toward a quota.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
