@@ -14,8 +14,7 @@
  "observed": [
   "Management search (GET /api/v1/repositories/{repo}/artifacts?q=) and reference inspection of hosted, proxy and group Git LFS repositories returned exactly the object each repository serves, attributed to the member a group download elects, with metadata omitted on request; searching by an upper-case object ID matched.",
   "Discovery never queried the remote: a proxy object never filled, or a group whose preferred proxy entry was absent or uncertain, was hidden from search and inspection (403 or 404) rather than fetched.",
-  "A one-item scoped cursor traversed the group's elected paths forward and back without duplicating an object two members hold.",
-  "Revoked member access hid the object from the group search for that reader."
+  "A one-item scoped cursor traversed the group's elected paths forward and back without duplicating an object two members hold."
  ],
  "passes": [
   {
