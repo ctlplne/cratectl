@@ -79,6 +79,19 @@ if test "$client_set" = all && ! command -v bazelisk >/dev/null; then
   printf '%s  %s\n' "$bazelisk_sha" .cache/bin/bazelisk | sha256sum --check --status
   chmod 755 .cache/bin/bazelisk
 fi
+if test "$client_set" = all && ! command -v cosign >/dev/null; then
+  # Signature and attestation journeys sign with stock cosign and customer
+  # keys only; cratectl verifies offline.
+  case "$architecture" in
+    amd64) cosign_sha=318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6 ;;
+    arm64) cosign_sha=bbb2ebc765f483cf9fac42da8763dddc2b55b350ee12ea0c44a520a6d6d52334 ;;
+  esac
+  curl --disable --fail --silent --show-error --location --max-time 180 --max-filesize 200000000 \
+    --proto '=https' --proto-redir '=https' --output .cache/bin/cosign \
+    "https://github.com/sigstore/cosign/releases/download/v3.1.6/cosign-linux-$architecture"
+  printf '%s  %s\n' "$cosign_sha" .cache/bin/cosign | sha256sum --check --status
+  chmod 755 .cache/bin/cosign
+fi
 
 # Controlled upgrades need stock npm (setup-node) and ORAS, not JVM/PyPI tools.
 if test "$client_set" = all; then

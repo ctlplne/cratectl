@@ -1,0 +1,270 @@
+//go:build integration
+
+// SPDX-License-Identifier: BUSL-1.1
+package server
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+
+	crypt "ctlplne.dev/cratectl/internal/crypto"
+	"ctlplne.dev/cratectl/internal/store"
+)
+
+func cosignTool(t *testing.T) string {
+	t.Helper()
+	if found, err := exec.LookPath("cosign"); err == nil {
+		return found
+	}
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	local := filepath.Join(root, ".cache/cratectl-cosign-3.1.6/cosign")
+	if _, err := os.Stat(local); err != nil {
+		t.Fatal("stock cosign is required; integration never silently skips", err)
+	}
+	return local
+}
+
+// ociPushWithCurl uploads a minimal single-layer image with the distribution
+// API and returns its manifest digest.
+func ociPushWithCurl(t *testing.T, curl, base, token, repo, image, tag, layer string) string {
+	t.Helper()
+	private := t.TempDir()
+	header := filepath.Join(private, "auth")
+	if err := os.WriteFile(header, []byte("Authorization: Bearer "+token+"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	send := func(method, target, contentType string, body []byte) (int, string) {
+		t.Helper()
+		file := filepath.Join(private, "body")
+		if err := os.WriteFile(file, body, 0600); err != nil {
+			t.Fatal(err)
+		}
+		args := []string{"--silent", "--noproxy", "*", "--output", "/dev/null", "--dump-header", "-", "--write-out", "%{http_code}", "--header", "@" + header, "--request", method, "--data-binary", "@" + file}
+		if contentType != "" {
+			args = append(args, "--header", "Content-Type: "+contentType)
+		}
+		var out bytes.Buffer
+		cmd := exec.Command(curl, append(args, base+target)...)
+		cmd.Env, cmd.Stdout = []string{"PATH=/usr/bin:/bin"}, &out
+		if err := cmd.Run(); err != nil {
+			t.Fatal("curl", err)
+		}
+		text := out.String()
+		code, _ := strconv.Atoi(text[len(text)-3:])
+		return code, text
+	}
+	blob := func(body []byte) string {
+		digest := "sha256:" + crypt.Digest(body)
+		code, headers := send("POST", "/v2/"+repo+"/"+image+"/blobs/uploads/", "", nil)
+		if code != 202 {
+			t.Fatal("start upload", code, headers)
+		}
+		location := ""
+		for _, line := range strings.Split(headers, "\r\n") {
+			if strings.HasPrefix(strings.ToLower(line), "location:") {
+				location = strings.TrimSpace(line[len("location:"):])
+			}
+		}
+		location = strings.TrimPrefix(location, base)
+		separator := "?"
+		if strings.Contains(location, "?") {
+			separator = "&"
+		}
+		if code, headers := send("PUT", location+separator+"digest="+digest, "application/octet-stream", body); code != 201 {
+			t.Fatal("finish upload", code, headers)
+		}
+		return digest
+	}
+	config := []byte(`{"architecture":"amd64","os":"linux","rootfs":{"type":"layers","diff_ids":[]}}`)
+	configDigest, layerDigest := blob(config), blob([]byte(layer))
+	manifest := []byte(`{"schemaVersion":2,"mediaType":"application/vnd.oci.image.manifest.v1+json","config":{"mediaType":"application/vnd.oci.image.config.v1+json","digest":"` + configDigest + `","size":` + strconv.Itoa(len(config)) +
+		`},"layers":[{"mediaType":"application/vnd.oci.image.layer.v1.tar","digest":"` + layerDigest + `","size":` + strconv.Itoa(len(layer)) + `}]}`)
+	if code, headers := send("PUT", "/v2/"+repo+"/"+image+"/manifests/"+tag, "application/vnd.oci.image.manifest.v1+json", manifest); code != 201 {
+		t.Fatal("manifest", code, headers)
+	}
+	return "sha256:" + crypt.Digest(manifest)
+}
+
+// Stock cosign signs and attests images in a hosted OCI repository with
+// customer keys and no public Sigstore services. The repository's signature
+// policy serves image manifests only when bundles verify offline under its
+// own trusted keys for every required predicate: unsigned images, rogue-key
+// signatures and missing SLSA or in-toto attestations are refused while HEAD
+// and the signature artifacts stay available. Stock cosign verifies offline,
+// the verification report names what verified, and another tenant sees
+// nothing.
+func TestCosignSignaturePolicyWithStockCosign(t *testing.T) {
+	curl, err := exec.LookPath("curl")
+	if err != nil {
+		t.Fatal("stock curl is required; integration never silently skips", err)
+	}
+	cosign := cosignTool(t)
+	p, done := newReplicationPair(t, "cosign-other")
+	defer done()
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "images", Format: "oci", Mode: "hosted", Access: "tenant"})
+	reader := provisionReader(t, p, "image-consumer")
+	signed := ociPushWithCurl(t, curl, p.base, p.sourceOwner, "images", "app", "1.0", "signed layer\n")
+	unsigned := ociPushWithCurl(t, curl, p.base, p.sourceOwner, "images", "app", "2.0", "unsigned layer\n")
+	private := t.TempDir()
+	host := strings.TrimPrefix(p.base, "http://")
+	env := []string{"PATH=/usr/bin:/bin", "HOME=" + private, "COSIGN_PASSWORD=", "NO_PROXY=*", "no_proxy=*", "COSIGN_YES=true", "SIGSTORE_NO_CACHE=true", "TUF_ROOT=" + filepath.Join(private, "tuf")}
+	run := func(want bool, dir string, args ...string) string {
+		t.Helper()
+		var out bytes.Buffer
+		cmd := exec.Command(cosign, args...)
+		cmd.Env, cmd.Dir, cmd.Stdout, cmd.Stderr = env, dir, &out, &out
+		err := cmd.Run()
+		if (err == nil) != want {
+			t.Fatal("cosign", args, err, out.String())
+		}
+		return out.String()
+	}
+	trusted, rogue := filepath.Join(private, "trusted"), filepath.Join(private, "rogue")
+	for _, dir := range []string{trusted, rogue} {
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+		run(true, dir, "generate-key-pair")
+	}
+	t.Log(strings.TrimSpace(strings.Split(run(true, private, "version"), "GitVersion:")[1][:20]))
+	signing := filepath.Join(private, "signing-config.json")
+	if err := os.WriteFile(signing, []byte(`{"mediaType":"application/vnd.dev.sigstore.signingconfig.v0.2+json","caUrls":[],"oidcUrls":[],"rekorTlogUrls":[],"tsaUrls":[],"rekorTlogConfig":{"selector":"ANY"},"tsaConfig":{"selector":"ANY"}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	registry := []string{"--allow-http-registry", "--registry-username", "token"}
+	writer := append(registry, "--registry-password", p.sourceOwner)
+	consumer := append(registry, "--registry-password", reader)
+	calls := 0
+	call := func(token, method, target, body string, headers ...string) (int, string) {
+		t.Helper()
+		calls++
+		header := filepath.Join(private, "h"+strconv.Itoa(calls))
+		if err := os.WriteFile(header, []byte("Authorization: Bearer "+token+"\nIdempotency-Key: cosign-"+strconv.Itoa(calls)+"\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		args := []string{"--silent", "--noproxy", "*", "--output", "-", "--write-out", "\n%{http_code}", "--header", "@" + header, "--request", method}
+		if method == "HEAD" {
+			args = append(args[:len(args)-2], "--head")
+		}
+		for _, h := range headers {
+			args = append(args, "--header", h)
+		}
+		if body != "" {
+			file := filepath.Join(private, "b"+strconv.Itoa(calls))
+			if err := os.WriteFile(file, []byte(body), 0600); err != nil {
+				t.Fatal(err)
+			}
+			args = append(args, "--header", "Content-Type: application/json", "--data-binary", "@"+file)
+		}
+		var out bytes.Buffer
+		cmd := exec.Command(curl, append(args, p.base+target)...)
+		cmd.Env, cmd.Stdout = []string{"PATH=/usr/bin:/bin"}, &out
+		if err := cmd.Run(); err != nil {
+			t.Fatal("curl", err)
+		}
+		text := out.String()
+		n := strings.LastIndexByte(text, '\n')
+		code, _ := strconv.Atoi(text[n+1:])
+		return code, text[:n]
+	}
+	pull := func(ref string) int {
+		code, _ := call(reader, "GET", "/v2/images/app/manifests/"+ref, "", "Accept: application/vnd.oci.image.manifest.v1+json")
+		return code
+	}
+	pem := func(dir string) string {
+		raw, err := os.ReadFile(filepath.Join(dir, "cosign.pub"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(raw)
+	}
+	setPolicy := func(token string, required ...string) int {
+		t.Helper()
+		body := `{"policy": null}`
+		if len(required) > 0 {
+			raw, _ := json.Marshal(map[string]any{"policy": map[string]any{"public_keys": []string{pem(trusted)}, "required_predicates": required}})
+			body = string(raw)
+		}
+		code, _ := call(token, "PUT", "/api/v1/repositories/images/signature-policy", body)
+		return code
+	}
+	const signature, slsa, review = "https://sigstore.dev/cosign/sign/v1", "https://slsa.dev/provenance/v1", "https://example.test/release-review/v1"
+	if code := setPolicy(reader, signature); code != 403 {
+		t.Fatal("a reader set a signature policy", code)
+	}
+	if code, _ := call(p.sourceOwner, "PUT", "/api/v1/repositories/images/signature-policy", `{"policy": {"public_keys": [], "required_predicates": ["x"]}}`); code < 400 {
+		t.Fatal("a policy without keys was accepted", code)
+	}
+	if code := setPolicy(p.sourceOwner, signature); code != 200 {
+		t.Fatal("set policy", code)
+	}
+	// Unsigned images are refused for pulls but HEAD still resolves them.
+	if code := pull("1.0"); code != 403 {
+		t.Fatal("an unsigned image was served", code)
+	}
+	if code, _ := call(reader, "HEAD", "/v2/images/app/manifests/1.0", "", "Accept: application/vnd.oci.image.manifest.v1+json"); code != 200 {
+		t.Fatal("HEAD refused", code)
+	}
+	ref := func(digest string) string { return host + "/images/app@" + digest }
+	run(true, trusted, append(append([]string{"sign", "--key", "cosign.key", "--signing-config", signing}, writer...), ref(signed))...)
+	run(true, rogue, append(append([]string{"sign", "--key", "cosign.key", "--signing-config", signing}, writer...), ref(unsigned))...)
+	for _, r := range []string{"1.0", signed} {
+		if code := pull(r); code != 200 {
+			t.Fatal("a signed image was refused", r, code)
+		}
+	}
+	if code := pull("2.0"); code != 403 {
+		t.Fatal("a rogue-key signature satisfied the policy", code)
+	}
+	run(true, private, append(append([]string{"verify", "--key", filepath.Join(trusted, "cosign.pub"), "--insecure-ignore-tlog"}, consumer...), ref(signed))...)
+	run(false, private, append(append([]string{"verify", "--key", filepath.Join(trusted, "cosign.pub"), "--insecure-ignore-tlog"}, consumer...), ref(unsigned))...)
+
+	// Attestations: SLSA provenance and a custom in-toto predicate.
+	if code := setPolicy(p.sourceOwner, signature, slsa, review); code != 200 {
+		t.Fatal("require attestations", code)
+	}
+	if code := pull("1.0"); code != 403 {
+		t.Fatal("an image without attestations was served", code)
+	}
+	provenance := filepath.Join(private, "provenance.json")
+	os.WriteFile(provenance, []byte(`{"buildDefinition":{"buildType":"https://example.test/ci/v1","externalParameters":{"repository":"acme/app","ref":"refs/heads/main"}},"runDetails":{"builder":{"id":"https://ci.example.test/runner"}}}`), 0600)
+	reviewed := filepath.Join(private, "review.json")
+	os.WriteFile(reviewed, []byte(`{"reviewer":"qa","decision":"approved"}`), 0600)
+	run(true, trusted, append(append([]string{"attest", "--key", "cosign.key", "--signing-config", signing, "--type", "slsaprovenance1", "--predicate", provenance}, writer...), ref(signed))...)
+	if code := pull("1.0"); code != 403 {
+		t.Fatal("served with one required attestation missing", code)
+	}
+	run(true, trusted, append(append([]string{"attest", "--key", "cosign.key", "--signing-config", signing, "--type", review, "--predicate", reviewed}, writer...), ref(signed))...)
+	if code := pull("1.0"); code != 200 {
+		t.Fatal("a fully attested image was refused", code)
+	}
+	run(true, private, append(append([]string{"verify-attestation", "--key", filepath.Join(trusted, "cosign.pub"), "--insecure-ignore-tlog", "--type", "slsaprovenance1"}, consumer...), ref(signed))...)
+	code, out := call(reader, "GET", "/api/v1/repositories/images/signatures?image=app&digest="+signed, "")
+	var report SignatureReport
+	if code != 200 || json.Unmarshal([]byte(out), &report) != nil || !report.Satisfied || len(report.Verified) != 3 {
+		t.Fatal("verification report", code, out)
+	}
+	code, out = call(reader, "GET", "/api/v1/repositories/images/signatures?image=app&digest="+unsigned, "")
+	if code != 200 || json.Unmarshal([]byte(out), &report) != nil || report.Satisfied || report.Rejected != 1 || len(report.Missing) != 3 {
+		t.Fatal("rogue report", code, out)
+	}
+	// Removing the policy serves unsigned images again; another tenant sees nothing.
+	if code := setPolicy(p.sourceOwner); code != 200 {
+		t.Fatal("remove policy", code)
+	}
+	if code := pull("2.0"); code != 200 {
+		t.Fatal("unsigned pull after removing the policy", code)
+	}
+	if code, _ := call(p.replicaAdmin, "GET", "/api/v1/repositories/images/signatures?image=app&digest="+signed, ""); code != 404 {
+		t.Fatal("another tenant read verification", code)
+	}
+}

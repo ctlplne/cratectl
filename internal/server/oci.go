@@ -61,6 +61,20 @@ func (s *Server) oci(w http.ResponseWriter, r *http.Request, i store.Identity, r
 				respondErr(w, e)
 				return
 			}
+			// A signature policy gates consumers' pulls (GET). Writers of the
+			// repository, who publish and sign, can fetch an image before it
+			// is signed; HEAD only reports the digest.
+			if r.Method == "GET" && repo.Settings.SignaturePolicy != nil && s.DB.AuthorizeWrite(ctx, i, repo.Name) != nil {
+				report, allowed, e := s.enforceSignaturePolicy(ctx, i, repo, image, resolved.artifact)
+				if e != nil {
+					respondErr(w, e)
+					return
+				}
+				if !allowed {
+					writeJSON(w, http.StatusForbidden, map[string]any{"errors": []map[string]any{{"code": "DENIED", "message": "the image lacks verified signatures or attestations required by this repository's policy", "detail": map[string]any{"missing_predicates": report.Missing}}}})
+					return
+				}
+			}
 			s.serveResolvedArtifact(w, r, i, resolved)
 			return
 		}

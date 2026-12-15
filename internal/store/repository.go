@@ -44,6 +44,7 @@ type RepositorySettings struct {
 	Replication         *ReplicationSettings `json:"replication,omitempty"`
 	ReplicationPush     *ReplicationPush     `json:"replication_push,omitempty"`
 	Quota               *RepositoryQuota     `json:"quota,omitempty"`
+	SignaturePolicy     *SignaturePolicy     `json:"signature_policy,omitempty"`
 }
 type Repository struct {
 	SourceRevision int64              `json:"source_revision"`
@@ -129,6 +130,9 @@ func ValidateRepository(r *Repository) error {
 func validateRepository(r *Repository, retainedGoProxy bool) error {
 	if r.Settings.Quota != nil && !r.Settings.Quota.valid() {
 		return errors.New("quota values must be zero (unlimited) or positive and at most 2^60")
+	}
+	if r.Settings.SignaturePolicy != nil && (r.Format != "oci" || r.Mode != "hosted" || !r.Settings.SignaturePolicy.valid()) {
+		return errors.New("a signature policy applies to hosted OCI repositories with 1–16 trusted public keys and 1–8 required predicate types")
 	}
 	if r.SourceRevision != 0 {
 		return errors.New("source_revision is read-only")
