@@ -30,7 +30,7 @@ func TestValidReplicationEntryAppliesFormatRules(t *testing.T) {
 	if !ValidReplicationEntry(Repository{Format: "generic"}, ReplicationEntry{Path: "any/path", Digest: oid}) {
 		t.Fatal("generic entry refused")
 	}
-	for _, format := range []string{"generic", "maven", GitLFSFormat} {
+	for _, format := range []string{"generic", "maven", GitLFSFormat, LuaRocksFormat} {
 		if !ReplicableFormat(format) {
 			t.Fatal("format not replicable", format)
 		}
