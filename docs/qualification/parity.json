@@ -22079,10 +22079,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Path-selector grants on restricted repositories, fail-closed outside path-addressed requests (internal/store/selectors.go, internal/store/repository.go, internal/server/server.go).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "PUT/GET /api/v1/repositories/{repo}/selectors",
+        "cli": "curl",
         "ui": null
       },
       "core": true,
@@ -22102,11 +22102,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence."
+      "state": "implementing",
+      "candidate": "a60718189a093bca32dc0f4130baae6dcea31156",
+      "evidence": [
+        "evidence/2026-12-16/repo-selectors-a607181-curl-local.json"
+      ],
+      "limits": "With stock curl, an ungranted reader was refused; a writer could not grant itself selectors and absolute, dot-segment and wildcard selectors were rejected. A reader selected on com/acme/ and readme.txt read those paths but not com/secret/, com/acmeish/, a dot-segment escape or another repository, and saw the repository in no listing, artifact page or search. A writer selected by the repository owner uploaded below its writable selector but not below a read-only one or outside its selectors. Revocation removed access and another tenant could not read the selectors. At a607181. Format-attribute expressions, selected index access, console views, schema 22 acceptance and Linux replay remain.",
+      "next_action": "Add format-attribute expressions and console views, accept schema 22 and replay on Linux."
     },
     {
       "id": "REPO.SEARCH",

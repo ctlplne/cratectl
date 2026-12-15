@@ -1,0 +1,37 @@
+{
+ "candidate": "a60718189a093bca32dc0f4130baae6dcea31156",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "With stock curl, an ungranted reader was refused; a writer could not grant itself selectors and absolute, dot-segment and wildcard selectors were rejected. A reader selected on com/acme/ and readme.txt read those paths but not com/secret/, com/acmeish/, a dot-segment escape or another repository, and saw the repository in no listing, artifact page or search. A writer selected by the repository owner uploaded below its writable selector but not below a read-only one or outside its selectors. Revocation removed access and another tenant could not read the selectors.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22 (unaccepted)",
+  "clients": {
+   "curl": "curl 8.7.1"
+  },
+  "test": "TestPathSelectorsScopeRestrictedRepositoryAccessWithCurl"
+ },
+ "observed": [
+  "With stock curl, an ungranted reader was refused; a writer could not grant itself selectors and absolute, dot-segment and wildcard selectors were rejected. A reader selected on com/acme/ and readme.txt read those paths but not com/secret/, com/acmeish/, a dot-segment escape or another repository, and saw the repository in no listing, artifact page or search. A writer selected by the repository owner uploaded below its writable selector but not below a read-only one or outside its selectors. Revocation removed access and another tenant could not read the selectors.",
+  "The full store suite and 119 authorization-, Maven-, generic-, group- and schema-sensitive server tests passed."
+ ],
+ "passes": [
+  {
+   "gate": "Authorization-sensitive server tests including the selector journey",
+   "result": "pass: 119 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-fes3z3bo/integration.log",
+   "raw_sha256": "17ea4f79ddd5f6aae6e9895e953e5aad89f175ddefde70b014a1ad3df7ebe215"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Selectors are path prefixes or exact paths, not a general expression language over format attributes.",
+  "Selected access applies to path-addressed generic and Maven requests only; native index protocols stay denied.",
+  "Schema 22 is not yet whole-campaign accepted.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
