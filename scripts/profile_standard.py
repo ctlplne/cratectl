@@ -37,7 +37,6 @@ import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PG = ROOT / '.cache/cratectl-conda-zst-pg-bin'
-TENANTS, VERSIONS = 100, 10000
 
 
 def free_port():
@@ -79,8 +78,11 @@ def main():
     parser.add_argument('--seconds', type=int, default=120)
     parser.add_argument('--transfer-concurrency', type=int, default=512)
     parser.add_argument('--skip-large', action='store_true')
+    parser.add_argument('--tenants', type=int, default=100, help='standard profile: 100; large profile: 1000')
+    parser.add_argument('--versions-per-tenant', type=int, default=10000, help='standard: 10000 (1M total); large: 10000 with 1000 tenants (10M)')
     parser.add_argument('--slow-query-log', help='copy statements slower than 50 ms to this file')
     args = parser.parse_args()
+    TENANTS, VERSIONS = args.tenants, args.versions_per_tenant
     bindir, vegeta = pathlib.Path(args.bin).resolve(), pathlib.Path(args.vegeta).resolve()
     os.umask(0o077)
     private = pathlib.Path(tempfile.mkdtemp(prefix='cratectl-profile-', dir=ROOT / '.private'))
@@ -97,6 +99,7 @@ def main():
               'host': {'cpu': subprocess.run(['sysctl', '-n', 'machdep.cpu.brand_string'], capture_output=True, text=True).stdout.strip(),
                        'logical_cpus': os.cpu_count(), 'memory_bytes': int(subprocess.run(['sysctl', '-n', 'hw.memsize'], capture_output=True, text=True).stdout)},
               'configuration': {'GOMAXPROCS': 8, 'transfer_concurrency': args.transfer_concurrency, 'transport': 'loopback HTTP (dev profile)', 'storage': 'local APFS SSD object directory', 'database': 'PostgreSQL 16 on the same host'},
+              'dataset_parameters': {'tenants': args.tenants, 'versions_per_tenant': args.versions_per_tenant},
               'targets': {'metadata_rate': args.rate, 'p95_ms': 100, 'p99_ms': 250, 'large_object_ratio': 0.8, 'memory_growth_ratio_max': 2.0}, 'results': {}, 'verdict': []}
 
     def sql(text):

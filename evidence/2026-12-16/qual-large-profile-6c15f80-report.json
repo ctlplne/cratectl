@@ -1,0 +1,62 @@
+{
+ "candidate": "6c15f804430956891e0b1833d7a08ac3c6809054",
+ "host": {
+  "cpu": "Apple M1 Max",
+  "logical_cpus": 10,
+  "memory_bytes": 68719476736
+ },
+ "configuration": {
+  "GOMAXPROCS": 8,
+  "transfer_concurrency": 512,
+  "transport": "loopback HTTP (dev profile)",
+  "storage": "local APFS SSD object directory",
+  "database": "PostgreSQL 16 on the same host"
+ },
+ "dataset_parameters": {
+  "tenants": 1000,
+  "versions_per_tenant": 10000
+ },
+ "targets": {
+  "metadata_rate": 1000,
+  "p95_ms": 100,
+  "p99_ms": 250,
+  "large_object_ratio": 0.8,
+  "memory_growth_ratio_max": 2.0
+ },
+ "results": {
+  "empty_install": {
+   "database_bytes": 12377111,
+   "binaries_bytes": 45151220
+  },
+  "idle": {
+   "rss_bytes": 28459008,
+   "cpu_percent": 0.0
+  },
+  "dataset": {
+   "artifact_versions": 10003000,
+   "tenants": 1000,
+   "seed_seconds": 1149.7,
+   "size_mix": "80% 1 KiB, 18% 64 KiB, 2% 1 MiB",
+   "database_bytes": 7287987223
+  },
+  "metadata_resolution": {
+   "rate_per_second": 193.8,
+   "throughput": 186.3,
+   "requests": 11629,
+   "success": 1,
+   "status_codes": {
+    "200": 11629
+   },
+   "p50_ms": 2631.251056,
+   "p95_ms": 3538.556761,
+   "p99_ms": 3774.233245,
+   "max_ms": 4074.912333,
+   "peak_rss_bytes": 87195648
+  }
+ },
+ "verdict": [
+  "metadata resolution missed its target: 186.3/s, p95 3538.556761 ms, p99 3774.233245 ms, success 1",
+  "large-object phase skipped"
+ ],
+ "passed": false
+}

@@ -30541,10 +30541,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Large-profile definition and sizing (docs/operator/capacity-profiles.md) with the parameterized harness scripts/profile_standard.py.",
       "surfaces": {
         "api": null,
-        "cli": null,
+        "cli": "python3 scripts/profile_standard.py --tenants 1000 --versions-per-tenant 10000",
         "ui": null
       },
       "core": true,
@@ -30564,11 +30564,14 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence."
+      "state": "implementing",
+      "candidate": "6c15f804430956891e0b1833d7a08ac3c6809054",
+      "evidence": [
+        "evidence/2026-12-16/qual-large-profile-6c15f80-local.json",
+        "evidence/2026-12-16/qual-large-profile-6c15f80-report.json"
+      ],
+      "limits": "Large-profile dataset on one shared workstation node: 10003000 artifact-version records across 1000 tenants, seeded in 1150 s; database 7.29 GB (about 730 MB per million records, used for the sizing in docs/operator/capacity-profiles.md). Metadata resolution at an offered 1,000/s on a single node reached 186.3/s at 100% success, p95 3539 ms, p99 3774 ms, peak daemon memory 83 MiB: TARGET MISSED. Large-profile targets and the external capacity they need (3+ independent 16-vCPU serving nodes, a sized PostgreSQL primary with standby, an object store and separate load generators) are defined; that capacity is not available locally. At 6c15f80.",
+      "next_action": "Provision the recorded external capacity and run the large profile across independent nodes with 1,000 concurrent clients."
     },
     {
       "id": "QUAL.SOAK24H",
