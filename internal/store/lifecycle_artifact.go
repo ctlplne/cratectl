@@ -145,6 +145,9 @@ func materializedLifecycleReference(r Repository, a Artifact) bool {
 	case ChefFormat:
 		_, _, err := ValidateChefArtifact(a)
 		return err == nil
+	case RPMFormat:
+		_, err := ValidateRPMArtifact(a)
+		return err == nil
 	case CocoaPodsFormat:
 		if r.Mode == "proxy" {
 			return ValidateCocoaPodsProxyArtifact(a) == nil

@@ -1,0 +1,311 @@
+//go:build integration
+
+// SPDX-License-Identifier: BUSL-1.1
+package server
+
+import (
+	"bytes"
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	crypt "ctlplne.dev/cratectl/internal/crypto"
+	"ctlplne.dev/cratectl/internal/store"
+)
+
+// rpmClientImage is Fedora 43 (multi-architecture index), whose stock
+// rpmbuild, rpmsign, gpg and dnf build, sign and install the fixtures.
+const rpmClientImage = "docker.io/library/fedora@sha256:f01112b9a1f1d0504ad962d9adfa401425033f8ab067e0a821904ebdde5b8ca5"
+
+const rpmFixtureSpecs = `mkdir -p /root/rpmbuild/SPECS && cd /root/rpmbuild/SPECS
+cat > base.spec <<'SPEC'
+Name: cratectl-base
+Version: 1.0
+Release: 1
+Summary: Base fixture for cratectl RPM repositories
+License: MIT
+BuildArch: noarch
+%description
+A base package that hello depends on.
+%install
+mkdir -p %{buildroot}/usr/share/cratectl-base
+echo base > %{buildroot}/usr/share/cratectl-base/base.txt
+%files
+/usr/share/cratectl-base/base.txt
+SPEC
+cat > hello.spec <<'SPEC'
+Name: cratectl-hello
+Version: 2.1
+Release: 3
+Epoch: 1
+Summary: Hello fixture for cratectl RPM repositories
+License: Apache-2.0
+BuildArch: noarch
+Requires: cratectl-base >= 1.0
+%description
+Prints a greeting.
+%install
+mkdir -p %{buildroot}/usr/share/cratectl-hello %{buildroot}/usr/bin
+echo 'Hello from a governed RPM repository' > %{buildroot}/usr/share/cratectl-hello/hello.txt
+printf '#!/bin/sh\ncat /usr/share/cratectl-hello/hello.txt\n' > %{buildroot}/usr/bin/cratectl-hello
+chmod 755 %{buildroot}/usr/bin/cratectl-hello
+%files
+/usr/bin/cratectl-hello
+/usr/share/cratectl-hello/hello.txt
+SPEC
+cat > unsigned.spec <<'SPEC'
+Name: cratectl-unsigned
+Version: 1.0
+Release: 1
+Summary: An unsigned fixture
+License: MIT
+BuildArch: noarch
+%description
+Never signed.
+%install
+mkdir -p %{buildroot}/usr/share/cratectl-unsigned
+echo unsigned > %{buildroot}/usr/share/cratectl-unsigned/u.txt
+%files
+/usr/share/cratectl-unsigned/u.txt
+SPEC
+rpmbuild -bb --quiet base.spec hello.spec unsigned.spec
+cat > /tmp/key.batch <<'KEY'
+%no-protection
+Key-Type: RSA
+Key-Length: 3072
+Name-Real: cratectl fixture signer
+Name-Email: signer@example.com
+Expire-Date: 0
+%commit
+KEY
+gpg --batch --quiet --gen-key /tmp/key.batch
+gpg --export -a signer@example.com > /opt/key.pub
+rpmsign --define '_gpg_name signer@example.com' --addsign /root/rpmbuild/RPMS/noarch/cratectl-base-1.0-1.noarch.rpm /root/rpmbuild/RPMS/noarch/cratectl-hello-2.1-3.noarch.rpm
+rpm --import /opt/key.pub
+rpm -K /root/rpmbuild/RPMS/noarch/cratectl-base-1.0-1.noarch.rpm /root/rpmbuild/RPMS/noarch/cratectl-hello-2.1-3.noarch.rpm
+`
+
+type rpmClient struct {
+	t                *testing.T
+	docker, name     string
+	private, baseURL string
+}
+
+func (c *rpmClient) run(want bool, args ...string) string {
+	c.t.Helper()
+	var out bytes.Buffer
+	cmd := exec.Command(c.docker, args...)
+	cmd.Stdout, cmd.Stderr = &out, &out
+	err := cmd.Run()
+	if (err == nil) != want {
+		c.t.Fatal("docker", args[:min(len(args), 3)], err, out.String())
+	}
+	return out.String()
+}
+
+func (c *rpmClient) exec(script string) (string, error) {
+	var out bytes.Buffer
+	cmd := exec.Command(c.docker, "exec", c.name, "sh", "-c", script)
+	cmd.Stdout, cmd.Stderr = &out, &out
+	err := cmd.Run()
+	return out.String(), err
+}
+
+// install configures dnf with the named repositories and token, then
+// installs pkg from them alone after clearing every cache and earlier
+// fixture installation.
+func (c *rpmClient) install(token, pkg string, repos ...string) (string, error) {
+	c.t.Helper()
+	var config strings.Builder
+	for _, repo := range repos {
+		config.WriteString("[cratectl-" + repo + "]\nname=cratectl " + repo + "\nbaseurl=" + c.baseURL + "/rpm/" + repo + "/\nsslcacert=/opt/ca.pem\n" +
+			"username=token\npassword=" + token + "\ngpgcheck=1\ngpgkey=file:///opt/key.pub\nrepo_gpgcheck=0\nenabled=1\nmetadata_expire=0\nskip_if_unavailable=False\n\n")
+	}
+	file := filepath.Join(c.private, "cratectl.repo")
+	if err := os.WriteFile(file, []byte(config.String()), 0600); err != nil {
+		c.t.Fatal(err)
+	}
+	c.run(true, "cp", file, c.name+":/etc/yum.repos.d/cratectl.repo")
+	return c.exec(`for p in cratectl-hello cratectl-base cratectl-unsigned; do rpm -q $p >/dev/null && rpm -e --nodeps $p; done; dnf -q clean all >/dev/null 2>&1;
+if rpm -q cratectl-hello >/dev/null; then echo 'fixture still installed'; exit 3; fi;
+dnf -y --disablerepo='*' --enablerepo='cratectl-*' --setopt=install_weak_deps=False install ` + pkg + ` 2>&1 && if rpm -q cratectl-hello >/dev/null; then cratectl-hello; fi`)
+}
+
+// Stock rpmbuild, rpmsign and dnf use hosted and group RPM repositories:
+// dnf installs a signed package and its dependency through a group, refuses
+// an unsigned package under gpgcheck, installs from a replica in another
+// tenant, honours grants and revocation on a restricted repository, stops
+// installing a denied or retired package until it is restored, and search
+// hides a denied package.
+func TestRPMRepositoriesWithStockDNF(t *testing.T) {
+	docker, err := exec.LookPath("docker")
+	if err != nil {
+		t.Fatal("stock docker is required to run dnf; integration never silently skips", err)
+	}
+	curl, err := exec.LookPath("curl")
+	if err != nil {
+		t.Fatal("stock curl is required; integration never silently skips", err)
+	}
+	p, done := newReplicationPairWith(t, "rpm-other", true)
+	defer done()
+	ctx := context.Background()
+	p.repositories("rpm-a", store.RPMFormat)
+	p.repositories("rpm-b", store.RPMFormat)
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "rpm-all", Format: store.RPMFormat, Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{"rpm-a", "rpm-b"}}})
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "rpm-private", Format: store.RPMFormat, Mode: "hosted", Access: "restricted"})
+
+	token, err := crypt.Token()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &rpmClient{t: t, docker: docker, name: "cratectl-rpm-" + token[:10], private: t.TempDir(), baseURL: strings.Replace(p.base, "127.0.0.1", "example.com", 1)}
+	if strings.TrimSpace(c.run(true, "images", "-q", rpmClientImage)) == "" {
+		c.run(true, "pull", rpmClientImage)
+	}
+	c.run(true, "run", "--detach", "--rm", "--name", c.name, "--add-host", "example.com:host-gateway", rpmClientImage, "sleep", "1800")
+	defer exec.Command(docker, "stop", "--time", "1", c.name).Run()
+	c.run(true, "cp", p.caFile, c.name+":/opt/ca.pem")
+	if out, err := c.exec("dnf -y -q install rpm-build rpm-sign gnupg2 >/dev/null 2>&1 && rpm --version && " + rpmFixtureSpecs); err != nil {
+		t.Fatal("building fixtures", err, out)
+	} else {
+		t.Log(out)
+	}
+	built := filepath.Join(c.private, "built")
+	c.run(true, "cp", c.name+":/root/rpmbuild/RPMS/noarch", built)
+	read := func(name string) []byte {
+		b, err := os.ReadFile(filepath.Join(built, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	base, hello, unsigned := read("cratectl-base-1.0-1.noarch.rpm"), read("cratectl-hello-2.1-3.noarch.rpm"), read("cratectl-unsigned-1.0-1.noarch.rpm")
+	// Publish with stock curl.
+	header := filepath.Join(c.private, "owner.header")
+	os.WriteFile(header, []byte("Authorization: Bearer "+p.sourceOwner+"\n"), 0600)
+	publish := func(repo, path, file string) string {
+		t.Helper()
+		var out bytes.Buffer
+		cmd := exec.Command(curl, "--silent", "--noproxy", "*", "--cacert", p.caFile, "--header", "@"+header, "--upload-file", filepath.Join(built, file), "--output", "/dev/null", "--write-out", "%{http_code}", p.base+"/rpm/"+repo+"/"+path)
+		cmd.Env, cmd.Stdout = []string{"PATH=/usr/bin:/bin"}, &out
+		if err := cmd.Run(); err != nil {
+			t.Fatal("curl", err)
+		}
+		return out.String()
+	}
+	if code := publish("rpm-a", "Packages/c/cratectl-base-9.9-9.noarch.rpm", "cratectl-base-1.0-1.noarch.rpm"); code != "409" {
+		t.Fatal("a package was accepted at another coordinate", code)
+	}
+	for _, f := range []struct{ repo, file string }{{"rpm-b", "cratectl-base-1.0-1.noarch.rpm"}, {"rpm-a", "cratectl-hello-2.1-3.noarch.rpm"}, {"rpm-a", "cratectl-unsigned-1.0-1.noarch.rpm"},
+		{"rpm-private", "cratectl-hello-2.1-3.noarch.rpm"}, {"rpm-private", "cratectl-base-1.0-1.noarch.rpm"}} {
+		if code := publish(f.repo, "Packages/c/"+f.file, f.file); code != "201" {
+			t.Fatal("publish", f, code)
+		}
+	}
+	if w := mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/rpm/rpm-a/Packages/c/cratectl-junk-1-1.noarch.rpm", "not an rpm"); w.Code != 400 {
+		t.Fatal("a non-RPM was accepted", w.Code)
+	}
+	if w := mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/rpm/rpm-all/Packages/c/cratectl-base-1.0-1.noarch.rpm", string(base)); w.Code != 405 {
+		t.Fatal("a group accepted a publication", w.Code)
+	}
+
+	// dnf installs the signed package and its dependency through the group.
+	reader := provisionReader(t, p, "rpm-consumer")
+	if out, err := c.install(reader, "cratectl-hello", "rpm-all"); err != nil || !strings.Contains(out, "Hello from a governed RPM repository") {
+		t.Fatal("dnf install through the group", err, out)
+	}
+	if out, err := c.exec("rpm -q cratectl-base cratectl-hello"); err != nil || !strings.Contains(out, "cratectl-hello-2.1-3.noarch") {
+		t.Fatal("installed packages", err, out)
+	}
+	// gpgcheck refuses the unsigned package; bad credentials fail.
+	if out, err := c.install(reader, "cratectl-unsigned", "rpm-all"); err == nil {
+		t.Fatal("dnf installed an unsigned package under gpgcheck", out)
+	}
+	if out, err := c.install("not-a-valid-token-for-this-registry", "cratectl-hello", "rpm-all"); err == nil {
+		t.Fatal("dnf installed without a valid credential", out)
+	}
+
+	// A replica in another tenant re-reads every header and serves dnf.
+	if got := p.replicate("rpm-a"); got["copied"] != 2 {
+		t.Fatal("replication rpm-a", got)
+	}
+	if got := p.replicate("rpm-b"); got["copied"] != 1 {
+		t.Fatal("replication rpm-b", got)
+	}
+	if out, err := c.install(p.replicaReader, "cratectl-hello", "rpm-a", "rpm-b"); err != nil || !strings.Contains(out, "Hello from a governed RPM repository") {
+		t.Fatal("dnf install from the replica", err, out)
+	}
+	if w := mavenHTTP(t, p.s, p.replicaAdmin, "PUT", "/rpm/rpm-a/Packages/c/cratectl-base-1.0-1.noarch.rpm", string(base)); w.Code < 400 {
+		t.Fatal("the replica accepted a publication", w.Code)
+	}
+
+	// A restricted repository serves dnf only to granted readers.
+	secure := provisionReader(t, p, "rpm-secure")
+	if out, err := c.install(secure, "cratectl-hello", "rpm-private"); err == nil {
+		t.Fatal("an ungranted reader installed", out)
+	}
+	grant := func(read bool, key string) {
+		t.Helper()
+		if w := mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/api/v1/repositories/rpm-private/grants", `{"actor": "rpm-secure", "read": `+map[bool]string{true: "true", false: "false"}[read]+`, "write": false}`, "Idempotency-Key", key); w.Code != 200 {
+			t.Fatal("grant", w.Code, w.Body.String())
+		}
+	}
+	grant(true, "rpm-grant")
+	if out, err := c.install(secure, "cratectl-hello", "rpm-private"); err != nil || !strings.Contains(out, "Hello from a governed RPM repository") {
+		t.Fatal("granted install", err, out)
+	}
+	if w := mavenHTTP(t, p.s, secure, "PUT", "/rpm/rpm-private/Packages/c/cratectl-unsigned-1.0-1.noarch.rpm", string(unsigned)); w.Code != 403 {
+		t.Fatal("a reader published", w.Code)
+	}
+	grant(false, "rpm-revoke")
+	if out, err := c.install(secure, "cratectl-hello", "rpm-private"); err == nil {
+		t.Fatal("installed after revocation", out)
+	}
+	grant(true, "rpm-regrant")
+
+	// A denied package leaves repodata and search.
+	path := "Packages/c/cratectl-hello-2.1-3.noarch.rpm"
+	p.deny("rpm-a", path, crypt.Digest(hello))
+	if out, err := c.install(reader, "cratectl-hello", "rpm-all"); err == nil {
+		t.Fatal("dnf installed a denied package", out)
+	}
+	w := mavenHTTP(t, p.s, secure, "GET", "/api/v1/search?q=cratectl-hello", "")
+	if w.Code != 200 || strings.Contains(w.Body.String(), `"repository":"rpm-a"`) || !strings.Contains(w.Body.String(), "rpm-private") {
+		t.Fatal("search", w.Code, w.Body.String())
+	}
+
+	// Lifecycle: retire the package, then restore it.
+	state, err := p.s.DB.ArtifactState(ctx, p.source, "rpm-private", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	api := lifecycleHTTP(t, p.s, p.sourceOwner)
+	endpoint := "/api/v1/repositories/rpm-private/artifacts/lifecycle"
+	input := store.ArtifactStateRequest{Path: path, Digest: crypt.Digest(hello), Action: "delete", ExpectedRevision: state.Revision, Reason: "Retire the fixture package"}
+	if w := api("PUT", endpoint, input, "rpm-delete"); w.Code != 200 {
+		t.Fatal("retire", w.Code, w.Body.String())
+	}
+	if w := mavenHTTP(t, p.s, secure, "GET", "/rpm/rpm-private/repodata/repomd.xml", ""); w.Code != 200 {
+		t.Fatal("repomd after retirement", w.Code)
+	}
+	if out, err := c.install(secure, "cratectl-hello", "rpm-private"); err == nil {
+		t.Fatal("dnf installed a retired package", out)
+	}
+	state, err = p.s.DB.ArtifactState(ctx, p.source, "rpm-private", path)
+	if err != nil || !state.Deleted {
+		t.Fatal("retirement state", state, err)
+	}
+	input.Action, input.ExpectedRevision, input.Reason = "restore", state.Revision, "Return the fixture package"
+	if w := api("PUT", endpoint, input, "rpm-restore"); w.Code != 200 {
+		t.Fatal("restore", w.Code, w.Body.String())
+	}
+	if out, err := c.install(secure, "cratectl-hello", "rpm-private"); err != nil || !strings.Contains(out, "Hello from a governed RPM repository") {
+		t.Fatal("install after restore", err, out)
+	}
+	if w := mavenHTTP(t, p.s, p.replicaAdmin, "GET", "/rpm/rpm-private/repodata/repomd.xml", ""); w.Code != 404 {
+		t.Fatal("another tenant read the repository", w.Code)
+	}
+}

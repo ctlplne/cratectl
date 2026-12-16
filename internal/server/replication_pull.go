@@ -25,6 +25,7 @@ import (
 	"ctlplne.dev/cratectl/internal/nuget"
 	"ctlplne.dev/cratectl/internal/podspec"
 	"ctlplne.dev/cratectl/internal/puppetmod"
+	"ctlplne.dev/cratectl/internal/rpm"
 	"ctlplne.dev/cratectl/internal/store"
 	"ctlplne.dev/cratectl/internal/upstream"
 	"ctlplne.dev/cratectl/internal/ziparchive"
@@ -455,6 +456,9 @@ func (s *Server) replicationDerive(ctx context.Context, i store.Identity, repo s
 	}
 	if repo.Format == store.CocoaPodsFormat {
 		return s.replicationDeriveCocoaPods(ctx, i, e, object)
+	}
+	if repo.Format == store.RPMFormat {
+		return s.replicationDeriveRPM(ctx, i, e, object)
 	}
 	image, manifest := store.OCIManifestImage(e.Path)
 	if repo.Format != "oci" || !manifest {
@@ -904,4 +908,29 @@ func (lr limitedReader) Read(p []byte) (int, error) {
 		}
 	}
 	return n, err
+}
+
+// replicationDeriveRPM reads a verified package's header as a hosted upload
+// would and renders its own repodata; the source's metadata is not trusted.
+func (s *Server) replicationDeriveRPM(ctx context.Context, i store.Identity, e *store.ReplicationEntry, object blob.Object) string {
+	if !rpm.ValidLocation(e.Path) {
+		return "upstream_metadata_invalid"
+	}
+	if object.Size > rpm.MaxPackageBytes {
+		return "upstream_archive_budget"
+	}
+	file, err := s.Blobs.OpenVerified(ctx, i.Tenant, object.Digest, object.Size)
+	if err != nil {
+		return "upstream_integrity_failure"
+	}
+	pkg, err := rpm.Inspect(file, object.Size)
+	file.Close()
+	if err != nil || pkg.Location() != e.Path {
+		return "upstream_archive_invalid"
+	}
+	if e.Metadata, err = json.Marshal(store.RPMPackage{NEVRA: pkg.NEVRA(), Fragments: pkg.Render(object.Digest, object.Size, time.Now().Unix()), Validated: true}); err != nil {
+		return "upstream_metadata_invalid"
+	}
+	e.MediaType = store.RPMMedia
+	return ""
 }
