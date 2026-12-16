@@ -1,0 +1,31 @@
+{
+ "candidate": "c8ab7ea38d7768f5f4607cf3b05a6c233e12c6f8",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "In the stock-nix cache journey (nixos/nix 2.32.4), GET /api/v1/search?q=cratectl-nix-hello returned the hosted cache's .narinfo, stored under its hash, by the package name in its store path; 17 search and Nix journeys passed together.",
+ "observed": [
+  "In the stock-nix cache journey (nixos/nix 2.32.4), GET /api/v1/search?q=cratectl-nix-hello returned the hosted cache's .narinfo, stored under its hash, by the package name in its store path; 17 search and Nix journeys passed together."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "client": "stock nix 2.32.4 in a container"
+ },
+ "passes": [
+  {
+   "gate": "Nix and search journeys",
+   "result": "pass: 17",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-4slwanql/integration.log",
+   "raw_sha256": "244f3afe49dae4445ec704e180ef191326222f870d4f8b85607a3fd55de4d25b"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "nix search queries flakes, not binary caches; search is cratectl's management search by store-path name.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

@@ -20059,11 +20059,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Nix .narinfo artifacts found by store-path name in the common management search.",
       "surfaces": {
-        "api": null,
+        "api": "GET /api/v1/search",
         "cli": null,
-        "ui": null
+        "ui": "console search"
       },
       "core": true,
       "dependencies": [
@@ -20091,11 +20091,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement nix search and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "c8ab7ea38d7768f5f4607cf3b05a6c233e12c6f8",
+      "evidence": [
+        "evidence/2026-12-16/fmt-nix-search-c8ab7ea-local.json"
+      ],
+      "limits": "In the stock-nix cache journey (nixos/nix 2.32.4), GET /api/v1/search?q=cratectl-nix-hello returned the hosted cache's .narinfo, stored under its hash, by the package name in its store path; 17 search and Nix journeys passed together. At c8ab7ea. Linux replay remains.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "FMT.NIX.AUTHORIZATION",

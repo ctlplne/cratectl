@@ -5682,15 +5682,19 @@
     {
       "id": "J.NIX.SEARCH",
       "capability": "FMT.NIX.SEARCH",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "c8ab7ea38d7768f5f4607cf3b05a6c233e12c6f8",
+      "evidence": [
+        "evidence/2026-12-16/fmt-nix-search-c8ab7ea-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "In the stock-nix cache journey (nixos/nix 2.32.4), GET /api/v1/search?q=cratectl-nix-hello returned the hosted cache's .narinfo, stored under its hash, by the package name in its store path; 17 search and Nix journeys passed together. At c8ab7ea. Linux replay remains.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.NIX.AUTHORIZATION",
