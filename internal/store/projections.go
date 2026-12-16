@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: BUSL-1.1
+package store
+
+import (
+	"context"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// ProjectionStatus reports how far the event projections (the activity
+// index workers build from the journal) trail the authoritative journal.
+// Projections never authorize anything: reads use authoritative state, so a
+// stalled projection delays the index, not access.
+type ProjectionStatus struct {
+	JournalHead       int64  `json:"journal_head"`
+	ProjectedThrough  int64  `json:"projected_through"`
+	Pending           int64  `json:"pending"`
+	Failed            int64  `json:"failed"`
+	OldestPendingSecs int64  `json:"oldest_pending_seconds"`
+	State             string `json:"state"`
+}
+
+// Projections reports projection lag; administrators only.
+func (s *Store) Projections(ctx context.Context, i Identity) (ProjectionStatus, error) {
+	var out ProjectionStatus
+	if i.Role != "admin" {
+		return out, ErrDenied
+	}
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		var oldest *time.Time
+		if err := tx.QueryRow(ctx, `SELECT COALESCE((SELECT max(sequence) FROM cratectl.events),0),COALESCE((SELECT max(sequence) FROM cratectl.event_projections),0),
+ count(*) FILTER (WHERE state IN ('pending','retry','running','cancel_requested')),count(*) FILTER (WHERE state IN ('failed','uncertain')),
+ min(available_at) FILTER (WHERE state IN ('pending','retry','running','cancel_requested'))
+ FROM cratectl.jobs WHERE queue='events'`).Scan(&out.JournalHead, &out.ProjectedThrough, &out.Pending, &out.Failed, &oldest); err != nil {
+			return err
+		}
+		if oldest != nil {
+			out.OldestPendingSecs = int64(time.Since(*oldest).Seconds())
+		}
+		switch {
+		case out.Failed > 0:
+			out.State = "stalled"
+		case out.Pending > 0:
+			out.State = "catching_up"
+		default:
+			out.State = "current"
+		}
+		return nil
+	})
+	return out, err
+}
+
+// RebuildProjections requeues failed projection jobs so the index catches up
+// from the journal; administrators only.
+func (s *Store) RebuildProjections(ctx context.Context, i Identity) (int64, error) {
+	if i.Role != "admin" {
+		return 0, ErrDenied
+	}
+	var requeued int64
+	_, err := s.mutateIntent(ctx, i, "", "", "projections.rebuild.requested", false, func(tx pgx.Tx) (any, int, error) {
+		tag, err := tx.Exec(ctx, `UPDATE cratectl.jobs SET state='retry',generation=generation+1,cycle_attempts=0,available_at=clock_timestamp(),lease_until='epoch',lease_token='',last_error='',finished_at=NULL,updated_at=clock_timestamp()
+ WHERE (tenant,sequence,task) IN (SELECT tenant,sequence,task FROM cratectl.jobs WHERE queue='events' AND state IN ('failed','uncertain') ORDER BY sequence LIMIT 10000)`)
+		if err != nil {
+			return nil, 0, err
+		}
+		requeued = tag.RowsAffected()
+		return map[string]any{"requeued": requeued}, 200, nil
+	})
+	return requeued, err
+}

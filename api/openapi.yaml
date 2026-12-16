@@ -1615,6 +1615,18 @@ paths:
       description: "The tenant's emergency access grants issued by the installation owner (cratectld emergency-access), with operator, reason and expiry. Administrators only."
       responses:
         '200': {description: items.}
+  /api/v1/projections:
+    get:
+      operationId: projectionStatus
+      description: "Projection lag: journal head, the last projected event, pending and failed projection jobs, the oldest pending age, and current, catching_up or stalled. Projections never gate access. Administrators only."
+      responses:
+        '200': {description: The projection status.}
+  /api/v1/projections/rebuild:
+    post:
+      operationId: rebuildProjections
+      description: "Requeues failed projection jobs so the index catches up from the journal. Administrators only."
+      responses:
+        '200': {description: "requeued count."}
   /api/v1/search:
     get:
       operationId: searchArtifacts

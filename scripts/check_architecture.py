@@ -72,6 +72,7 @@ SERVER_EXEC_TESTS={pathlib.Path('internal/server/go_module_export_collect_integr
                    pathlib.Path('internal/server/emergency_integration_test.go'),
                    pathlib.Path('internal/server/distribution_integration_test.go'),
                    pathlib.Path('internal/server/offline_install_integration_test.go'),
+                   pathlib.Path('internal/server/projections_integration_test.go'),
                    pathlib.Path('internal/server/pub_process_integration_test.go'),
                    pathlib.Path('internal/server/pub_proxy_integration_test.go'),
                    pathlib.Path('internal/server/ansible_proxy_integration_test.go'),

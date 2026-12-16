@@ -176,3 +176,31 @@ func (s *Server) emergencyManagement(w http.ResponseWriter, r *http.Request, i s
 	writeJSON(w, 200, map[string]any{"items": grants})
 	return true
 }
+
+// projectionManagement serves GET /api/v1/projections (lag and state) and
+// POST /api/v1/projections/rebuild; administrators.
+func (s *Server) projectionManagement(w http.ResponseWriter, r *http.Request, i store.Identity, p string) bool {
+	if p != "projections" && p != "projections/rebuild" {
+		return false
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	switch {
+	case p == "projections" && r.Method == http.MethodGet:
+		status, err := s.DB.Projections(r.Context(), i)
+		if err != nil {
+			respondErr(w, err)
+			return true
+		}
+		writeJSON(w, 200, status)
+	case p == "projections/rebuild" && r.Method == http.MethodPost:
+		requeued, err := s.DB.RebuildProjections(r.Context(), i)
+		if err != nil {
+			respondErr(w, err)
+			return true
+		}
+		writeJSON(w, 200, map[string]any{"requeued": requeued})
+	default:
+		fail(w, 405, "method_not_allowed", "Read projection lag with GET; rebuild with POST.")
+	}
+	return true
+}
