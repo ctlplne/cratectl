@@ -4588,15 +4588,19 @@
     {
       "id": "J.HEX.PROXY",
       "capability": "FMT.HEX.PROXY",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "35ea30a6a3940486061f8b91657dcf7fc9117bb2",
+      "evidence": [
+        "evidence/2026-12-16/fmt-hex-proxy-35ea30a-mix-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "With stock mix (Elixir 1.19.7, Hex 2.8.0): a Hex proxy in the replica tenant, upstream the source tenant's hosted registry and hex_public_key its signing key, served packages/greeter and the greeter 0.1.0 tarball and mix deps.get resolved greeter through it; the proxy's public_key returned the configured key. A second proxy configured with another key refused packages/greeter (the upstream signature did not verify) and mix failed through it. The proxy refused a publication. At 35ea30a. repo.hex.pm, TLS and Linux replay remain.",
+      "next_action": "Proxy repo.hex.pm with its published key, over TLS, and replay on Linux."
     },
     {
       "id": "J.HEX.GROUP",

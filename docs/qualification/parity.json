@@ -15516,11 +15516,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hex proxy admitting upstream registry files that verify with the configured key and tarballs matching verified checksums (internal/server/hex_proxy.go, ADR 0145).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET /hex/{proxy}/...",
+        "cli": "mix hex.repo add/set; mix deps.get",
+        "ui": "console repository snippet"
       },
       "core": true,
       "dependencies": [
@@ -15548,11 +15548,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement hex proxy and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "35ea30a6a3940486061f8b91657dcf7fc9117bb2",
+      "evidence": [
+        "evidence/2026-12-16/fmt-hex-proxy-35ea30a-mix-local.json"
+      ],
+      "limits": "With stock mix (Elixir 1.19.7, Hex 2.8.0): a Hex proxy in the replica tenant, upstream the source tenant's hosted registry and hex_public_key its signing key, served packages/greeter and the greeter 0.1.0 tarball and mix deps.get resolved greeter through it; the proxy's public_key returned the configured key. A second proxy configured with another key refused packages/greeter (the upstream signature did not verify) and mix failed through it. The proxy refused a publication. At 35ea30a. repo.hex.pm, TLS and Linux replay remain.",
+      "next_action": "Proxy repo.hex.pm with its published key, over TLS, and replay on Linux."
     },
     {
       "id": "FMT.HEX.GROUP",

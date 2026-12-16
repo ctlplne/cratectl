@@ -1,0 +1,41 @@
+{
+ "candidate": "35ea30a6a3940486061f8b91657dcf7fc9117bb2",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "With stock mix (Elixir 1.19.7, Hex 2.8.0): a Hex proxy in the replica tenant, upstream the source tenant's hosted registry and hex_public_key its signing key, served packages/greeter and the greeter 0.1.0 tarball and mix deps.get resolved greeter through it; the proxy's public_key returned the configured key. A second proxy configured with another key refused packages/greeter (the upstream signature did not verify) and mix failed through it. The proxy refused a publication.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "client": "docker.io/library/elixir@sha256:f6154f53926ec313d54c18b70cf66ab80af912e7b56658b42cfeffacb3e914c8 with Hex 2.8.0",
+  "upstream": "cratectl hosted Hex repository in the source tenant (not hex.pm)",
+  "transport": "HTTP"
+ },
+ "observed": [
+  "With stock mix (Elixir 1.19.7, Hex 2.8.0): a Hex proxy in the replica tenant, upstream the source tenant's hosted registry and hex_public_key its signing key, served packages/greeter and the greeter 0.1.0 tarball and mix deps.get resolved greeter through it; the proxy's public_key returned the configured key. A second proxy configured with another key refused packages/greeter (the upstream signature did not verify) and mix failed through it. The proxy refused a publication.",
+  "24 related proxy, lifecycle and console server tests passed."
+ ],
+ "passes": [
+  {
+   "gate": "Hex proxy and hosted journeys",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-m0k5iema/integration.log",
+   "raw_sha256": "0fa17262c7b543ee449c78e1c92474ee95a9db25618a4c18355f59450d869dc0"
+  },
+  {
+   "gate": "Related server tests",
+   "result": "pass: 24",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-_za2w85l/integration.log",
+   "raw_sha256": "dc742ef498e1e40db6d1d840700b7f0adb37982883b7840dac4181ba8d52b87e"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "The upstream was a cratectl hosted registry; repo.hex.pm itself was not exercised.",
+  "mix ran over HTTP.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
