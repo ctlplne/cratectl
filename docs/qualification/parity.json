@@ -6186,11 +6186,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted and group Alpine repositories with customer-signed per-architecture indexes (internal/apk, internal/store/apk.go, ADR 0127).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/apk/{repository}/{arch}/APKINDEX.tar.gz; /apk/{repository}/{arch}/APKINDEX.unsigned.tar.gz; /apk/{repository}/{arch}/{name}-{version}.apk",
+        "cli": "apk; abuild; abuild-sign",
+        "ui": "console client configuration"
       },
       "core": true,
       "dependencies": [
@@ -6218,11 +6218,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement apk hosted and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "797f49dde136447c3cb80a144be10ba3291cd67b",
+      "evidence": [
+        "evidence/2026-12-16/fmt-apk-797f49d-apk-local.json"
+      ],
+      "limits": "Stock abuild 3.16 (Alpine 3.23) built signed v2 packages; curl-equivalent uploads to hosted repositories were accepted at ARCH/NAME-VERSION.apk (another architecture got 409, a non-package 400); the administrator signed each live index with stock abuild-sign, and stock apk-tools 3.0.9 installed the package with its dependency. The index entry matches stock apk index byte for byte (unit test). At 797f49d; local macOS with an Alpine 3.23 container. Linux replay pending.",
+      "next_action": "Replay on Linux CI with the pinned Alpine container."
     },
     {
       "id": "FMT.APK.PROXY",
@@ -6328,11 +6330,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted and group Alpine repositories with customer-signed per-architecture indexes (internal/apk, internal/store/apk.go, ADR 0127).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/apk/{repository}/{arch}/APKINDEX.tar.gz; /apk/{repository}/{arch}/APKINDEX.unsigned.tar.gz; /apk/{repository}/{arch}/{name}-{version}.apk",
+        "cli": "apk; abuild; abuild-sign",
+        "ui": "console client configuration"
       },
       "core": true,
       "dependencies": [
@@ -6360,11 +6362,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement apk group and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "797f49dde136447c3cb80a144be10ba3291cd67b",
+      "evidence": [
+        "evidence/2026-12-16/fmt-apk-797f49d-apk-local.json"
+      ],
+      "limits": "Stock apk installed cratectl-apk-hello and its dependency from different hosted members through a group whose administrator signed the merged index; the group refused package publication (405). At 797f49d; local macOS with an Alpine 3.23 container. Linux replay pending.",
+      "next_action": "Replay on Linux CI with the pinned Alpine container."
     },
     {
       "id": "FMT.APK.REPLICATION",
@@ -6399,11 +6403,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted and group Alpine repositories with customer-signed per-architecture indexes (internal/apk, internal/store/apk.go, ADR 0127).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/apk/{repository}/{arch}/APKINDEX.tar.gz; /apk/{repository}/{arch}/APKINDEX.unsigned.tar.gz; /apk/{repository}/{arch}/{name}-{version}.apk",
+        "cli": "apk; abuild; abuild-sign",
+        "ui": "console client configuration"
       },
       "core": true,
       "dependencies": [
@@ -6431,11 +6435,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement apk replication and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "797f49dde136447c3cb80a144be10ba3291cd67b",
+      "evidence": [
+        "evidence/2026-12-16/fmt-apk-797f49d-apk-local.json"
+      ],
+      "limits": "Pull replication copied two hosted Alpine repositories (packages and signed index) into another tenant; the replicas re-inspected every package, served the source's signed index against their own matching indexes, refused publication, and stock apk installed from them. At 797f49d; local macOS with an Alpine 3.23 container. Linux replay pending.",
+      "next_action": "Replay on Linux CI with the pinned Alpine container."
     },
     {
       "id": "FMT.APK.SEARCH",
@@ -6470,11 +6476,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted and group Alpine repositories with customer-signed per-architecture indexes (internal/apk, internal/store/apk.go, ADR 0127).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/apk/{repository}/{arch}/APKINDEX.tar.gz; /apk/{repository}/{arch}/APKINDEX.unsigned.tar.gz; /apk/{repository}/{arch}/{name}-{version}.apk",
+        "cli": "apk; abuild; abuild-sign",
+        "ui": "console client configuration"
       },
       "core": true,
       "dependencies": [
@@ -6502,11 +6508,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement apk search and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "797f49dde136447c3cb80a144be10ba3291cd67b",
+      "evidence": [
+        "evidence/2026-12-16/fmt-apk-797f49d-apk-local.json"
+      ],
+      "limits": "Tenant search for cratectl-apk-hello returned the restricted repository's package to a granted reader and hid the denied copy. At 797f49d; local macOS with an Alpine 3.23 container. Linux replay pending.",
+      "next_action": "Replay on Linux CI with the pinned Alpine container."
     },
     {
       "id": "FMT.APK.AUTHORIZATION",
@@ -6541,11 +6549,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted and group Alpine repositories with customer-signed per-architecture indexes (internal/apk, internal/store/apk.go, ADR 0127).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/apk/{repository}/{arch}/APKINDEX.tar.gz; /apk/{repository}/{arch}/APKINDEX.unsigned.tar.gz; /apk/{repository}/{arch}/{name}-{version}.apk",
+        "cli": "apk; abuild; abuild-sign",
+        "ui": "console client configuration"
       },
       "core": true,
       "dependencies": [
@@ -6573,11 +6581,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement apk authorization and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "797f49dde136447c3cb80a144be10ba3291cd67b",
+      "evidence": [
+        "evidence/2026-12-16/fmt-apk-797f49d-apk-local.json"
+      ],
+      "limits": "Stock apk refused an index signed by an untrusted key (BAD signature), failed with an invalid token, failed for an ungranted reader on a restricted repository, installed after the grant and failed after revocation; another tenant got 404. At 797f49d; local macOS with an Alpine 3.23 container. Linux replay pending.",
+      "next_action": "Replay on Linux CI with the pinned Alpine container."
     },
     {
       "id": "FMT.APK.LIFECYCLE",
@@ -6612,11 +6622,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted and group Alpine repositories with customer-signed per-architecture indexes (internal/apk, internal/store/apk.go, ADR 0127).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/apk/{repository}/{arch}/APKINDEX.tar.gz; /apk/{repository}/{arch}/APKINDEX.unsigned.tar.gz; /apk/{repository}/{arch}/{name}-{version}.apk",
+        "cli": "apk; abuild; abuild-sign",
+        "ui": "console client configuration"
       },
       "core": true,
       "dependencies": [
@@ -6644,11 +6654,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement apk lifecycle and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "797f49dde136447c3cb80a144be10ba3291cd67b",
+      "evidence": [
+        "evidence/2026-12-16/fmt-apk-797f49d-apk-local.json"
+      ],
+      "limits": "Denying the package fenced the group's signed index (409) until the administrator re-signed, after which apk could not install it; retiring it through the lifecycle API did the same, and restoring and re-signing let apk install it again. At 797f49d; local macOS with an Alpine 3.23 container. Linux replay pending.",
+      "next_action": "Replay on Linux CI with the pinned Alpine container."
     },
     {
       "id": "FMT.OPKG.HOSTED",
