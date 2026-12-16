@@ -71,6 +71,7 @@ SERVER_EXEC_TESTS={pathlib.Path('internal/server/go_module_export_collect_integr
                    pathlib.Path('internal/server/directory_integration_test.go'),
                    pathlib.Path('internal/server/emergency_integration_test.go'),
                    pathlib.Path('internal/server/distribution_integration_test.go'),
+                   pathlib.Path('internal/server/offline_install_integration_test.go'),
                    pathlib.Path('internal/server/pub_process_integration_test.go'),
                    pathlib.Path('internal/server/pub_proxy_integration_test.go'),
                    pathlib.Path('internal/server/ansible_proxy_integration_test.go'),
@@ -95,6 +96,12 @@ TENANT_TABLES=['tenants','repositories','artifacts','events','mutations','jobs',
 
 def architecture_errors(workspace=pathlib.Path('.')):
  errors=[]
+ # Client SDKs and protocol integrations use the MPL-2.0 client model and ship
+ # its text (GOAL section 3); core never imports them.
+ for p in sorted((workspace / 'integrations').rglob('*.go')) if (workspace / 'integrations').exists() else []:
+  if 'SPDX-License-Identifier: MPL-2.0' not in p.read_text(): errors.append(f'{p.relative_to(workspace)}: integration code must carry MPL-2.0')
+ for directory in sorted((workspace / 'integrations').iterdir()) if (workspace / 'integrations').exists() else []:
+  if directory.is_dir() and not (directory / 'LICENSE').exists(): errors.append(f'{directory.relative_to(workspace)}: missing the MPL-2.0 LICENSE text')
  for root in ('internal','cmd','pkg'):
   for p in (workspace / root).rglob('*.go'):
    p=p.relative_to(workspace)

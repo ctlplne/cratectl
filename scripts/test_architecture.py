@@ -32,5 +32,12 @@ class ArchitectureBoundary(unittest.TestCase):
   self.assertTrue(any('core imports ee'in e for e in errors))
   self.assertTrue(any('missing license'in e for e in errors))
   self.assertTrue(any('missing forced RLS'in e for e in errors))
+ def test_integrations_keep_the_mpl_client_model(self):
+  self.write('integrations/sdk/client.go','// SPDX-License-Identifier: MPL-2.0\npackage sdk\n')
+  self.assertTrue(any('missing the MPL-2.0 LICENSE'in e for e in architecture_errors(self.root)))
+  self.write('integrations/sdk/LICENSE','Mozilla Public License Version 2.0\n')
+  self.assertEqual(architecture_errors(self.root),[])
+  self.write('integrations/sdk/extra.go','// SPDX-License-Identifier: BUSL-1.1\npackage sdk\n')
+  self.assertTrue(any('must carry MPL-2.0'in e for e in architecture_errors(self.root)))
 
 if __name__=='__main__':unittest.main()
