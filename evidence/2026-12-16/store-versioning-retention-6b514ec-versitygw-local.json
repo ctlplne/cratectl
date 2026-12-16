@@ -1,0 +1,38 @@
+{
+ "candidate": "6b514ec6e9c405bc323fcc8bd8ad95c360ea1d01",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "With stock Versity Gateway versioning enabled, a published object's bucket copy was overwritten with other bytes and its local copy lost; cratectl found the current version failed verification, listed the object's versions, and served the original bytes from the earlier version. A bucket created without Object Lock failed cratectl's retention check; in an Object Lock bucket every stored object carried COMPLIANCE retention (read back with stock curl's ?retention), and the store refused to delete the retained version (403).",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "object_store": "versitygw 1.12.0 posix backend with --versioning-dir on an ephemeral loopback port",
+  "clients": {
+   "curl": "curl 8.7.1 with --aws-sigv4"
+  },
+  "test": "TestObjectStoreVersionsAndLocksObjects"
+ },
+ "observed": [
+  "With stock Versity Gateway versioning enabled, a published object's bucket copy was overwritten with other bytes and its local copy lost; cratectl found the current version failed verification, listed the object's versions, and served the original bytes from the earlier version.",
+  "A bucket created without Object Lock failed cratectl's retention check; in an Object Lock bucket every stored object carried COMPLIANCE retention (read back with stock curl's ?retention), and the store refused to delete the retained version (403)."
+ ],
+ "passes": [
+  {
+   "gate": "Object store journeys",
+   "result": "pass: 3 tests",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-58yb8zk8/integration.log",
+   "raw_sha256": "15cca7a0ce3d08835ffb98028e4c7b20cfd5681747b20b5c0cc695a2bbcc6c28"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Retention on multipart uploads was not exercised against the gateway.",
+  "Exercised against Versity Gateway, not AWS S3.",
+  "Garbage collection does not yet remove bucket copies.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

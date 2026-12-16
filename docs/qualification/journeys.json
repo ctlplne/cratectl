@@ -7974,28 +7974,36 @@
     {
       "id": "J.STORE.VERSIONING",
       "capability": "STORE.VERSIONING",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "6b514ec6e9c405bc323fcc8bd8ad95c360ea1d01",
+      "evidence": [
+        "evidence/2026-12-16/store-versioning-retention-6b514ec-versitygw-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "next_action": "Exercise against a production S3 store and replay on Linux.",
+      "limits": "With stock Versity Gateway versioning enabled, a published object's bucket copy was overwritten with other bytes and its local copy lost; cratectl found the current version failed verification, listed the object's versions, and served the original bytes from the earlier version. At 6b514ec; local macOS. Linux replay pending."
     },
     {
       "id": "J.STORE.RETENTION-LOCK",
       "capability": "STORE.RETENTION-LOCK",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "6b514ec6e9c405bc323fcc8bd8ad95c360ea1d01",
+      "evidence": [
+        "evidence/2026-12-16/store-versioning-retention-6b514ec-versitygw-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "next_action": "Exercise against a production S3 store and replay on Linux.",
+      "limits": "A bucket created without Object Lock failed cratectl's retention check; in an Object Lock bucket every stored object carried COMPLIANCE retention (read back with stock curl's ?retention), and the store refused to delete the retained version (403). At 6b514ec; local macOS. Linux replay pending."
     },
     {
       "id": "J.STORE.INTEGRITY",

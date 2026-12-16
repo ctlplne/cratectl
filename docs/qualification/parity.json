@@ -27039,10 +27039,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Bucket versioning recovery and Object Lock retention for the object store (internal/blob/s3.go, ADR 0134).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "cratectld --object-store-config (require_versioning, retention)",
+        "cli": "cratectld",
         "ui": null
       },
       "core": true,
@@ -27062,11 +27062,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence."
+      "state": "implementing",
+      "candidate": "6b514ec6e9c405bc323fcc8bd8ad95c360ea1d01",
+      "evidence": [
+        "evidence/2026-12-16/store-versioning-retention-6b514ec-versitygw-local.json"
+      ],
+      "limits": "With stock Versity Gateway versioning enabled, a published object's bucket copy was overwritten with other bytes and its local copy lost; cratectl found the current version failed verification, listed the object's versions, and served the original bytes from the earlier version. At 6b514ec; local macOS. Linux replay pending.",
+      "next_action": "Exercise against a production S3 store and replay on Linux."
     },
     {
       "id": "STORE.RETENTION-LOCK",
@@ -27086,10 +27088,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Bucket versioning recovery and Object Lock retention for the object store (internal/blob/s3.go, ADR 0134).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "cratectld --object-store-config (require_versioning, retention)",
+        "cli": "cratectld",
         "ui": null
       },
       "core": true,
@@ -27109,11 +27111,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence."
+      "state": "implementing",
+      "candidate": "6b514ec6e9c405bc323fcc8bd8ad95c360ea1d01",
+      "evidence": [
+        "evidence/2026-12-16/store-versioning-retention-6b514ec-versitygw-local.json"
+      ],
+      "limits": "A bucket created without Object Lock failed cratectl's retention check; in an Object Lock bucket every stored object carried COMPLIANCE retention (read back with stock curl's ?retention), and the store refused to delete the retained version (403). At 6b514ec; local macOS. Linux replay pending.",
+      "next_action": "Exercise against a production S3 store and replay on Linux."
     },
     {
       "id": "STORE.INTEGRITY",
