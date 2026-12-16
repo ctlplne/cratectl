@@ -5,6 +5,7 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"net"
 	"os"
 	"os/exec"
@@ -283,5 +284,76 @@ func TestObjectStoreEncryptsBucketCopies(t *testing.T) {
 	lose(large)
 	if code, _ := get("large.bin"); code == 200 {
 		t.Fatal("served an object from tampered ciphertext")
+	}
+}
+
+// With bucket versioning and Object Lock, every stored object carries
+// COMPLIANCE retention the store enforces against deletion, and a current
+// bucket copy that fails verification is recovered from an earlier version
+// that verifies.
+func TestObjectStoreVersionsAndLocksObjects(t *testing.T) {
+	const access, secret = "cratectl-test-access", "cratectl-test-secret-key-0123456789"
+	versions := t.TempDir()
+	endpoint, stop := objectStoreGateway(t, access, secret, "--versioning-dir", versions)
+	defer stop()
+	if code, body := s3curl(t, access, secret, "--request", "PUT", endpoint+"/cratectl-plain"); code != "200" {
+		t.Fatal("create plain bucket", code, body)
+	}
+	plain, err := blob.NewS3(blob.S3Config{Endpoint: endpoint, Bucket: "cratectl-plain", Region: "us-east-1", AccessKey: access, SecretKey: secret,
+		Retention: &blob.S3Retention{Mode: "COMPLIANCE", Days: 1}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := plain.CheckBucket(context.Background()); err == nil {
+		t.Fatal("a bucket without Object Lock passed the retention check")
+	}
+	if code, body := s3curl(t, access, secret, "--request", "PUT", "--header", "x-amz-bucket-object-lock-enabled: true", endpoint+"/cratectl-locked"); code != "200" {
+		t.Fatal("create locked bucket", code, body)
+	}
+	remote, err := blob.NewS3(blob.S3Config{Endpoint: endpoint, Bucket: "cratectl-locked", Region: "us-east-1", AccessKey: access, SecretKey: secret,
+		Retention: &blob.S3Retention{Mode: "COMPLIANCE", Days: 1}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := remote.CheckBucket(context.Background()); err != nil {
+		t.Fatal("bucket check", err)
+	}
+	p, done := newReplicationPair(t, "locked-other")
+	defer done()
+	blobs, err := blob.New(t.TempDir(), 64<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	blobs.SetRemote(remote, nil)
+	p.s.Blobs = blobs
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "files", Format: "generic", Mode: "hosted", Access: "tenant"})
+	body := []byte("bytes kept by versioning and Object Lock\n")
+	mavenPut(t, p.s, p.sourceOwner, "files", "kept.txt", string(body))
+	key := endpoint + "/cratectl-locked/" + remote.Key(p.source.Tenant, crypt.Digest(body))
+	listed, err := remote.Versions(context.Background(), remote.Key(p.source.Tenant, crypt.Digest(body)))
+	if err != nil || len(listed) != 1 {
+		t.Fatal("versions", listed, err)
+	}
+	if code, retention := s3curl(t, access, secret, key+"?retention&versionId="+listed[0]); code != "200" || !strings.Contains(retention, "<Mode>COMPLIANCE</Mode>") {
+		t.Fatal("retention", code, retention)
+	}
+	if code, _ := s3curl(t, access, secret, "--request", "DELETE", key+"?versionId="+listed[0]); code != "403" {
+		t.Fatal("the store let a retained version be deleted", code)
+	}
+	// Overwrite the bucket copy, then lose the local copy: the newest
+	// version fails verification and the retained earlier one is used.
+	tampered := filepath.Join(t.TempDir(), "tampered")
+	os.WriteFile(tampered, []byte("replacement bytes written over the bucket copy\n"), 0600)
+	if code, out := s3curl(t, access, secret, "--upload-file", tampered, key); code != "200" {
+		t.Fatal("overwrite", code, out)
+	}
+	f, err := p.s.Blobs.Open(p.source.Tenant, crypt.Digest(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+	os.Remove(f.Name())
+	if w := mavenHTTP(t, p.s, p.sourceOwner, "GET", "/r/files/kept.txt", ""); w.Code != 200 || !bytes.Equal(w.Body.Bytes(), body) {
+		t.Fatal("recovery from an earlier version", w.Code, w.Body.String())
 	}
 }

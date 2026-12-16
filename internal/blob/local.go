@@ -79,19 +79,38 @@ func (s *Local) pushRemote(ctx context.Context, tenant, digest string, size int6
 }
 
 // restore copies a missing local object back from the bucket through Put,
-// which verifies its digest and size before it becomes visible.
+// which verifies its digest and size before it becomes visible. With bucket
+// versioning, a current copy that fails verification is recovered from the
+// newest earlier version that verifies (ADR 0134).
 func (s *Local) restore(ctx context.Context, tenant, digest string, size int64) error {
+	err := s.restoreVersion(ctx, tenant, digest, size, "")
+	if !errors.Is(err, ErrIntegrity) || !s.remote.Versioned() {
+		return err
+	}
+	versions, verr := s.remote.Versions(ctx, s.remote.Key(tenant, digest))
+	if verr != nil {
+		return err
+	}
+	for _, version := range versions {
+		if rerr := s.restoreVersion(ctx, tenant, digest, size, version); rerr == nil {
+			return nil
+		}
+	}
+	return err
+}
+
+func (s *Local) restoreVersion(ctx context.Context, tenant, digest string, size int64, version string) error {
 	pr, pw := io.Pipe()
 	go func() {
 		key := s.remote.Key(tenant, digest)
 		if s.sealing == nil {
-			_, err := s.remote.GetTo(ctx, key, pw, size)
+			_, err := s.remote.GetVersionTo(ctx, key, version, pw, size)
 			pw.CloseWithError(err)
 			return
 		}
 		cr, cw := io.Pipe()
 		go func() {
-			_, err := s.remote.GetTo(ctx, key, cw, crypt.EnvelopeSize(size, "")+64)
+			_, err := s.remote.GetVersionTo(ctx, key, version, cw, crypt.EnvelopeSize(size, "")+64)
 			cw.CloseWithError(err)
 		}()
 		_, err := s.sealing.Open(pw, cr, size)

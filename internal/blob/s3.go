@@ -34,6 +34,17 @@ type S3Config struct {
 	SecretKey string `json:"secret_access_key"`
 	// PartBytes is the multipart upload part size; zero means 64 MiB.
 	PartBytes int64 `json:"part_bytes,omitempty"`
+	// Versioned requires bucket versioning: a copy that fails verification
+	// is then recovered from an earlier version (ADR 0134).
+	Versioned bool `json:"require_versioning,omitempty"`
+	// Retention places S3 Object Lock retention on every object stored.
+	Retention *S3Retention `json:"retention,omitempty"`
+}
+
+// S3Retention is the Object Lock mode and period for stored objects.
+type S3Retention struct {
+	Mode string `json:"mode"` // COMPLIANCE or GOVERNANCE
+	Days int    `json:"days"`
 }
 
 // ErrRemote reports an object store failure; nothing is published.
@@ -69,6 +80,9 @@ func NewS3(cfg S3Config, client *http.Client) (*S3, error) {
 	if !bucketRule.MatchString(cfg.Bucket) || !prefixRule.MatchString(cfg.Prefix) || !regionRule.MatchString(cfg.Region) || cfg.AccessKey == "" || cfg.SecretKey == "" ||
 		len(cfg.AccessKey) > 256 || len(cfg.SecretKey) > 256 {
 		return nil, errors.New("supply a bucket, region, optional slash-terminated prefix and credentials")
+	}
+	if r := cfg.Retention; r != nil && (r.Mode != "COMPLIANCE" && r.Mode != "GOVERNANCE" || r.Days < 1 || r.Days > 36500) {
+		return nil, errors.New("retention needs mode COMPLIANCE or GOVERNANCE and 1-36500 days")
 	}
 	if cfg.PartBytes == 0 {
 		cfg.PartBytes = 64 << 20
@@ -118,6 +132,109 @@ func remoteStatus(resp *http.Response) error {
 	return fmt.Errorf("%w: %s %s", ErrRemote, resp.Status, strings.TrimSpace(string(detail)))
 }
 
+func (s *S3) lockHeaders(h http.Header) http.Header {
+	if h == nil {
+		h = http.Header{}
+	}
+	if r := s.cfg.Retention; r != nil {
+		h.Set("X-Amz-Object-Lock-Mode", r.Mode)
+		h.Set("X-Amz-Object-Lock-Retain-Until-Date", time.Now().UTC().AddDate(0, 0, r.Days).Format(time.RFC3339))
+	}
+	return h
+}
+
+func checksumHeader(digest string) (http.Header, error) {
+	raw, err := hex.DecodeString(digest)
+	if err != nil {
+		return nil, err
+	}
+	return http.Header{"X-Amz-Checksum-Sha256": {base64.StdEncoding.EncodeToString(raw)}}, nil
+}
+
+// CheckBucket confirms the bucket's versioning and Object Lock settings
+// match the configuration.
+func (s *S3) CheckBucket(ctx context.Context) error {
+	get := func(query string) (string, error) {
+		u := *s.base
+		u.Path = "/" + s.cfg.Bucket
+		u.RawQuery = query
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+		if err != nil {
+			return "", err
+		}
+		crypt.SignAWSV4(req, s.cfg.AccessKey, s.cfg.SecretKey, s.cfg.Region, "s3", crypt.EmptySHA256, time.Now())
+		resp, err := s.client.Do(req)
+		if err != nil {
+			return "", fmt.Errorf("%w: %v", ErrRemote, err)
+		}
+		defer resp.Body.Close()
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+		if resp.StatusCode != http.StatusOK {
+			return "", fmt.Errorf("%w: %s %s", ErrRemote, resp.Status, body)
+		}
+		return string(body), nil
+	}
+	if s.cfg.Versioned || s.cfg.Retention != nil {
+		body, err := get("versioning")
+		if err != nil {
+			return err
+		}
+		if !strings.Contains(body, "<Status>Enabled</Status>") {
+			return errors.New("the object store bucket must have versioning enabled")
+		}
+	}
+	if s.cfg.Retention != nil {
+		body, err := get("object-lock")
+		if err != nil {
+			return err
+		}
+		if !strings.Contains(body, "<ObjectLockEnabled>Enabled</ObjectLockEnabled>") {
+			return errors.New("the object store bucket must have Object Lock enabled")
+		}
+	}
+	return nil
+}
+
+// Versioned reports whether the configuration requires bucket versioning.
+func (s *S3) Versioned() bool { return s.cfg.Versioned || s.cfg.Retention != nil }
+
+// Versions lists an object's version IDs, newest first.
+func (s *S3) Versions(ctx context.Context, key string) ([]string, error) {
+	u := *s.base
+	u.Path = "/" + s.cfg.Bucket
+	u.RawQuery = url.Values{"versions": {""}, "prefix": {key}}.Encode()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+	crypt.SignAWSV4(req, s.cfg.AccessKey, s.cfg.SecretKey, s.cfg.Region, "s3", crypt.EmptySHA256, time.Now())
+	resp, err := s.client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrRemote, err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		return nil, remoteStatus(resp)
+	}
+	defer resp.Body.Close()
+	var listing struct {
+		Versions []struct {
+			Key          string `xml:"Key"`
+			VersionID    string `xml:"VersionId"`
+			LastModified string `xml:"LastModified"`
+		} `xml:"Version"`
+	}
+	if err := xml.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&listing); err != nil {
+		return nil, fmt.Errorf("%w: version listing", ErrRemote)
+	}
+	out := []string{}
+	for _, v := range listing.Versions {
+		if v.Key == key && v.VersionID != "" && v.VersionID != "null" {
+			out = append(out, v.VersionID)
+		}
+	}
+	return out, nil
+}
+
 // Head returns an object's size, or fs.ErrNotExist.
 func (s *S3) Head(ctx context.Context, key string) (int64, error) {
 	resp, err := s.request(ctx, http.MethodHead, key, nil, nil, 0, crypt.EmptySHA256, nil)
@@ -136,12 +253,11 @@ func (s *S3) Head(ctx context.Context, key string) (int64, error) {
 // its signed SHA-256.
 func (s *S3) PutFile(ctx context.Context, key string, f *os.File, size int64, digest string) error {
 	if size <= s.cfg.PartBytes {
-		raw, err := hex.DecodeString(digest)
+		header, err := checksumHeader(digest)
 		if err != nil {
 			return err
 		}
-		header := http.Header{"X-Amz-Checksum-Sha256": {base64.StdEncoding.EncodeToString(raw)}}
-		resp, err := s.request(ctx, http.MethodPut, key, nil, io.NewSectionReader(f, 0, size), size, digest, header)
+		resp, err := s.request(ctx, http.MethodPut, key, nil, io.NewSectionReader(f, 0, size), size, digest, s.lockHeaders(header))
 		if err != nil {
 			return err
 		}
@@ -163,7 +279,8 @@ func (s *S3) PutFile(ctx context.Context, key string, f *os.File, size int64, di
 }
 
 func (s *S3) putMultipart(ctx context.Context, key string, f *os.File, size int64) error {
-	resp, err := s.request(ctx, http.MethodPost, key, url.Values{"uploads": {""}}, nil, 0, crypt.EmptySHA256, nil)
+	resp, err := s.request(ctx, http.MethodPost, key, url.Values{"uploads": {""}}, nil, 0, crypt.EmptySHA256,
+		s.lockHeaders(http.Header{"X-Amz-Checksum-Algorithm": {"SHA256"}}))
 	if err != nil {
 		return err
 	}
@@ -186,8 +303,9 @@ func (s *S3) putMultipart(ctx context.Context, key string, f *os.File, size int6
 		}
 	}
 	type part struct {
-		Number int    `xml:"PartNumber"`
-		ETag   string `xml:"ETag"`
+		Number   int    `xml:"PartNumber"`
+		ETag     string `xml:"ETag"`
+		Checksum string `xml:"ChecksumSHA256"`
 	}
 	var parts []part
 	for offset, number := int64(0), 1; offset < size; offset, number = offset+s.cfg.PartBytes, number+1 {
@@ -197,8 +315,14 @@ func (s *S3) putMultipart(ctx context.Context, key string, f *os.File, size int6
 			abort()
 			return err
 		}
+		partDigest := hex.EncodeToString(h.Sum(nil))
+		header, err := checksumHeader(partDigest)
+		if err != nil {
+			abort()
+			return err
+		}
 		resp, err := s.request(ctx, http.MethodPut, key, url.Values{"partNumber": {strconv.Itoa(number)}, "uploadId": {created.UploadID}},
-			io.NewSectionReader(f, offset, length), length, hex.EncodeToString(h.Sum(nil)), nil)
+			io.NewSectionReader(f, offset, length), length, partDigest, header)
 		if err != nil {
 			abort()
 			return err
@@ -207,7 +331,7 @@ func (s *S3) putMultipart(ctx context.Context, key string, f *os.File, size int6
 			abort()
 			return remoteStatus(resp)
 		}
-		parts = append(parts, part{Number: number, ETag: resp.Header.Get("ETag")})
+		parts = append(parts, part{Number: number, ETag: resp.Header.Get("ETag"), Checksum: header.Get("X-Amz-Checksum-Sha256")})
 		resp.Body.Close()
 	}
 	body, err := xml.Marshal(struct {
@@ -239,7 +363,17 @@ func (s *S3) putMultipart(ctx context.Context, key string, f *os.File, size int6
 
 // GetTo copies an object (at most limit bytes) into w.
 func (s *S3) GetTo(ctx context.Context, key string, w io.Writer, limit int64) (int64, error) {
-	resp, err := s.request(ctx, http.MethodGet, key, nil, nil, 0, crypt.EmptySHA256, nil)
+	return s.GetVersionTo(ctx, key, "", w, limit)
+}
+
+// GetVersionTo copies one version of an object (the current one when
+// version is empty) into w.
+func (s *S3) GetVersionTo(ctx context.Context, key, version string, w io.Writer, limit int64) (int64, error) {
+	var query url.Values
+	if version != "" {
+		query = url.Values{"versionId": {version}}
+	}
+	resp, err := s.request(ctx, http.MethodGet, key, query, nil, 0, crypt.EmptySHA256, nil)
 	if err != nil {
 		return 0, err
 	}

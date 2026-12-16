@@ -29,4 +29,8 @@ Add an `encryption` section to seal every bucket copy (ADR 0133):
 
 Each key file is private and holds 64 hexadecimal characters (a 256-bit key that you generate and keep). New objects are sealed under the current key, and every listed key opens older objects. To rotate, add a new key and make it current; keep older keys listed while any object still uses them. The local cache is plaintext, so use disk encryption on the host.
 
+## Versioning and retention lock
+
+Add `"require_versioning": true` to require bucket versioning, or `"retention": {"mode": "COMPLIANCE", "days": 30}` to place S3 Object Lock retention on every object (ADR 0134). The bucket must be created with Object Lock enabled. `cratectld` refuses to start otherwise. With versioning, a tampered or overwritten bucket copy is recovered from the newest earlier version that verifies.
+
 Garbage collection does not yet remove bucket copies.

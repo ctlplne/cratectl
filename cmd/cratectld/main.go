@@ -342,6 +342,9 @@ func run() error {
 			if _, err := remote.Head(ctx, config.Prefix+"cratectl-reachability-check"); err != nil && !errors.Is(err, fs.ErrNotExist) {
 				return fmt.Errorf("object store unreachable: %w", err)
 			}
+			if err := remote.CheckBucket(ctx); err != nil {
+				return err
+			}
 			b.SetRemote(remote, sealing)
 		}
 		h := server.New(db, b, *public)
