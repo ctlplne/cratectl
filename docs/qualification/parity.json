@@ -27487,10 +27487,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Clustered serving over a shared database, object bucket and pagination secret, with cluster-wide sign-in sealing and challenge spending (ADR 0146).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "all serving endpoints on every node; /health/ready",
+        "cli": "cratectld serve --object-store-config --pagination-key-file",
         "ui": null
       },
       "core": true,
@@ -27510,11 +27510,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence."
+      "state": "implementing",
+      "candidate": "150c8cceba911d4392612b78a65df3bc17dbc1b5",
+      "evidence": [
+        "evidence/2026-12-16/ops-cluster-150c8cc-local.json"
+      ],
+      "limits": "Content published through node A was served by node B, which restored it from the shared bucket; a listing cursor issued by A continued on B; sign-in ceremony state is sealed with a key derived from the shared secret and challenges are spent once cluster-wide (OIDC, SAML and passkey journeys passed against the durable guard). At 150c8cc. Single host only; multi-host HA, database failover and Linux replay remain.",
+      "next_action": "Run the topology on independent hosts, exercise database failover and partitions, and replay on Linux."
     },
     {
       "id": "OPS.REPLICATION-PUSH",
@@ -27735,10 +27737,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Node failover: no node-local truth; surviving nodes serve and accept writes, leases expire and restarted nodes restore from the bucket (ADR 0146).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "all serving endpoints on every node; /health/ready",
+        "cli": "cratectld serve --object-store-config --pagination-key-file",
         "ui": null
       },
       "core": true,
@@ -27758,11 +27760,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence."
+      "state": "implementing",
+      "candidate": "150c8cceba911d4392612b78a65df3bc17dbc1b5",
+      "evidence": [
+        "evidence/2026-12-16/ops-failover-150c8cc-local.json"
+      ],
+      "limits": "After node A was killed with SIGKILL, node B served all 6 acknowledged publications (first read 102 ms after the failure) and accepted a new publication; A restarted to ready in 193 ms and served B's publication. At 150c8cc. Single host only; multi-host HA, database failover and Linux replay remain.",
+      "next_action": "Run the topology on independent hosts, exercise database failover and partitions, and replay on Linux."
     },
     {
       "id": "OPS.PARTITIONS",
@@ -27782,10 +27786,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Storage partition behaviour: publication fails closed, verified local content stays served, uncached content is refused, recovery without restart (ADR 0146).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "all serving endpoints on every node; /health/ready",
+        "cli": "cratectld serve --object-store-config --pagination-key-file",
         "ui": null
       },
       "core": true,
@@ -27805,11 +27809,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence."
+      "state": "implementing",
+      "candidate": "150c8cceba911d4392612b78a65df3bc17dbc1b5",
+      "evidence": [
+        "evidence/2026-12-16/ops-partitions-150c8cc-local.json"
+      ],
+      "limits": "With the shared bucket stopped for 449 ms, publication failed closed on both nodes, node A kept serving content it held and had verified locally, and node B refused content it neither held nor could restore; when the bucket returned, publication resumed in 93 ms and B restored the content, without restarting either node. At 150c8cc. Single host only; multi-host HA, database failover and Linux replay remain.",
+      "next_action": "Run the topology on independent hosts, exercise database failover and partitions, and replay on Linux."
     },
     {
       "id": "OPS.RPO-RTO",
@@ -27829,10 +27835,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "RPO/RTO measured against the named two-node single-host topology (ADR 0146).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "all serving endpoints on every node; /health/ready",
+        "cli": "cratectld serve --object-store-config --pagination-key-file",
         "ui": null
       },
       "core": true,
@@ -27852,11 +27858,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence."
+      "state": "implementing",
+      "candidate": "150c8cceba911d4392612b78a65df3bc17dbc1b5",
+      "evidence": [
+        "evidence/2026-12-16/ops-rpo-rto-150c8cc-local.json"
+      ],
+      "limits": "Against the named topology: RPO 0 for acknowledged publications (none of 6 lost on node failure); RTO for the surviving node was immediate (first read 102 ms after the failure); restart RTO of a failed node 193 ms; storage-partition recovery 93 ms after the bucket returned. At 150c8cc. Single host only; multi-host HA, database failover and Linux replay remain.",
+      "next_action": "Run the topology on independent hosts, exercise database failover and partitions, and replay on Linux."
     },
     {
       "id": "OPS.UPGRADE",

@@ -1,0 +1,59 @@
+{
+ "candidate": "150c8cceba911d4392612b78a65df3bc17dbc1b5",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "runtime": {
+  "topology": "two cratectld serve nodes on one macOS ARM64 host (127.0.0.1:38443 and an ephemeral loopback port), each with its own local object directory, sharing one forced-RLS PostgreSQL 16 database (127.0.0.1:35432), one Versity Gateway 1.12.0 bucket and one pagination secret; stock curl as the client",
+  "measurements": {
+   "acknowledged_publications": 6,
+   "failed_node_restart_ms": 193,
+   "lost_after_node_failure": 0,
+   "partition_duration_ms": 449,
+   "publication_recovery_after_heal_ms": 93,
+   "surviving_node_first_read_ms": 102
+  }
+ },
+ "passes": [
+  {
+   "gate": "Cluster journey",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-myq4l1x4/integration.log",
+   "raw_sha256": "65aa2b66d0602a23489fc86480221bbc4efa921bef57cb4619f3f7f716cc0ca8"
+  },
+  {
+   "gate": "Related server tests",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-1upctpff/integration.log",
+   "raw_sha256": "15602c7f8aea881aa94e5501ba1e31c99c416f7294e36fd7bd69d83ac3750bde"
+  },
+  {
+   "gate": "Sign-in journeys with the durable challenge guard",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-0fg9s9mb/integration.log",
+   "raw_sha256": "c2899768947522bf6e266621856c04ee686a749716252238ea325b6422a2e659"
+  },
+  {
+   "gate": "Store suites",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-ag89srtg/integration.log",
+   "raw_sha256": "d6bb675df3d756e3c9aa5023c07074decd8be0edf30c100909ea9b716bd0196d"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "One host: GOAL section 13 states several processes on one machine do not prove multi-host HA; independent hosts remain a qualification blocker.",
+  "Database failover and database partitions were not exercised; the database's own HA is assumed.",
+  "Worker crash under cluster load, lost acknowledgments and repeated recovery cycles remain to be exercised.",
+  "Measurements are single runs with small (64 KiB) objects, not a capacity profile.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ],
+ "result": "After node A was killed with SIGKILL, node B served all 6 acknowledged publications (first read 102 ms after the failure) and accepted a new publication; A restarted to ready in 193 ms and served B's publication.",
+ "observed": [
+  "After node A was killed with SIGKILL, node B served all 6 acknowledged publications (first read 102 ms after the failure) and accepted a new publication; A restarted to ready in 193 ms and served B's publication."
+ ]
+}
