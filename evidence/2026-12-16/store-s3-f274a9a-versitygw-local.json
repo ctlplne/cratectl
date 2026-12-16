@@ -1,0 +1,38 @@
+{
+ "candidate": "f274a9a9e4d341fefea0686ba8c90b4062b9fb64",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "With stock Versity Gateway 1.12.0 (S3-compatible) on loopback as the object store and stock curl as the client: a 41-byte and a 12 MiB artifact published through cratectl were held in the bucket with identical bytes (the 12 MiB object uploaded in 5 MiB SigV4-signed parts); after each local copy was deleted, downloads returned the original bytes and the local copy was restored; a bucket copy overwritten with other bytes was refused rather than served; with the gateway stopped, a publication failed and no reference was published (404).",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "object_store": "versitygw 1.12.0 (versitygw_v1.12.0_Darwin_arm64.tar.gz sha256 82ac17ed41ab90feff4faf02c4e97ed9ef6bbfa5f20575171376deb54b40f6b3) posix backend on an ephemeral loopback port",
+  "clients": {
+   "curl": "curl 8.7.1 (also --aws-sigv4 for bucket checks)"
+  },
+  "test": "TestObjectStoreHoldsEveryPublication"
+ },
+ "observed": [
+  "With stock Versity Gateway 1.12.0 (S3-compatible) on loopback as the object store and stock curl as the client: a 41-byte and a 12 MiB artifact published through cratectl were held in the bucket with identical bytes (the 12 MiB object uploaded in 5 MiB SigV4-signed parts); after each local copy was deleted, downloads returned the original bytes and the local copy was restored; a bucket copy overwritten with other bytes was refused rather than served; with the gateway stopped, a publication failed and no reference was published (404).",
+  "SigV4 signing reproduces AWS's documented S3 GET Object example signature (unit test)."
+ ],
+ "passes": [
+  {
+   "gate": "Object store journey",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-sx2sevmm/integration.log",
+   "raw_sha256": "77fb23385493a89e939a16c74af2d8acc3ad5fa75eedc941e179b5f28f98a45d"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Exercised against Versity Gateway, not AWS S3 or another production store.",
+  "Garbage collection does not yet remove bucket copies.",
+  "Inventory, repair and integrity sampling still read local copies.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

@@ -7883,15 +7883,19 @@
     {
       "id": "J.STORE.S3",
       "capability": "STORE.S3",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "f274a9a9e4d341fefea0686ba8c90b4062b9fb64",
+      "evidence": [
+        "evidence/2026-12-16/store-s3-f274a9a-versitygw-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "With stock Versity Gateway 1.12.0 (S3-compatible) on loopback as the object store and stock curl as the client: a 41-byte and a 12 MiB artifact published through cratectl were held in the bucket with identical bytes (the 12 MiB object uploaded in 5 MiB SigV4-signed parts); after each local copy was deleted, downloads returned the original bytes and the local copy was restored; a bucket copy overwritten with other bytes was refused rather than served; with the gateway stopped, a publication failed and no reference was published (404). At f274a9a. Production stores, GC of bucket copies and Linux replay remain.",
+      "next_action": "Reclaim bucket copies in GC, extend inventory/repair to the bucket, and replay on Linux."
     },
     {
       "id": "J.STORE.MULTIPART",

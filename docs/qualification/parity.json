@@ -26787,10 +26787,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "S3-compatible durable object store with SigV4, multipart and verified local cache (internal/blob/s3.go, ADR 0132).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "cratectld --object-store-config",
+        "cli": "cratectld",
         "ui": null
       },
       "core": true,
@@ -26810,11 +26810,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence."
+      "state": "implementing",
+      "candidate": "f274a9a9e4d341fefea0686ba8c90b4062b9fb64",
+      "evidence": [
+        "evidence/2026-12-16/store-s3-f274a9a-versitygw-local.json"
+      ],
+      "limits": "With stock Versity Gateway 1.12.0 (S3-compatible) on loopback as the object store and stock curl as the client: a 41-byte and a 12 MiB artifact published through cratectl were held in the bucket with identical bytes (the 12 MiB object uploaded in 5 MiB SigV4-signed parts); after each local copy was deleted, downloads returned the original bytes and the local copy was restored; a bucket copy overwritten with other bytes was refused rather than served; with the gateway stopped, a publication failed and no reference was published (404). At f274a9a. Production stores, GC of bucket copies and Linux replay remain.",
+      "next_action": "Reclaim bucket copies in GC, extend inventory/repair to the bucket, and replay on Linux."
     },
     {
       "id": "STORE.MULTIPART",
