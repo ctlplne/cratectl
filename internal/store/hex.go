@@ -105,15 +105,42 @@ func (s *Store) PublishHex(ctx context.Context, i Identity, repo string, a Artif
 	if m.Kind == "public_key" && i.Role != "admin" {
 		return ErrDenied
 	}
-	_, err := s.MutateRepository(ctx, i, repo, "", "", "hex.resource.published", func(tx pgx.Tx) (any, int, error) {
+	group, err := s.hexGroupPublication(ctx, i, repo)
+	if err != nil {
+		return err
+	}
+	if group && (i.Role != "admin" || (m.Kind != "public_key" && m.Kind != "names" && m.Kind != "versions")) {
+		return ErrDenied
+	}
+	mutate := func(fn func(pgx.Tx) (any, int, error)) error {
+		_, err := s.MutateRepository(ctx, i, repo, "", "", "hex.resource.published", fn)
+		return err
+	}
+	if group {
+		// A group's own index is not repository content subject to
+		// publication policy; it is the administrator's signed view.
+		mutate = func(fn func(pgx.Tx) (any, int, error)) error {
+			_, err := s.Mutate(ctx, i, "", "", "hex.group_index.published", fn)
+			return err
+		}
+	}
+	err = mutate(func(tx pgx.Tx) (any, int, error) {
 		r, err := repositoryInTx(ctx, tx, i, repo, "write")
 		if err != nil {
 			return nil, 0, err
 		}
-		if r.Format != HexFormat || r.Mode != "hosted" {
+		if r.Format != HexFormat || (r.Mode != "hosted" && r.Mode != "group") {
 			return nil, 0, ErrConflict
 		}
 		event := map[string]any{"repository": repo, "path": a.Path, "digest": a.Digest, "kind": m.Kind}
+		var members []string
+		if r.Mode == "group" {
+			g, _, err := hostedGroupInTx(ctx, tx, i, repo, HexFormat, r.SourceRevision)
+			if err != nil {
+				return nil, 0, err
+			}
+			members = g.Settings.Members
+		}
 		if m.Kind == "tarball" {
 			if err := InsertArtifacts(ctx, tx, i, repo, []Artifact{a}); err != nil {
 				return nil, 0, err
@@ -136,9 +163,9 @@ func (s *Store) PublishHex(ctx context.Context, i Identity, repo string, a Artif
 			}
 		case "versions", "names":
 			for name, versions := range m.Packages {
-				_, pkg, err := hexStored(ctx, tx, repo, "packages/"+name)
+				pkg, err := hexPackageFor(ctx, tx, repo, members, name, m.PublicKeySHA256)
 				if err != nil || pkg.Repository != m.Repository {
-					return nil, 0, fmt.Errorf("%w: publish packages/%s first", ErrConflict, name)
+					return nil, 0, fmt.Errorf("%w: publish packages/%s first, signed with the same key", ErrConflict, name)
 				}
 				if m.Kind == "versions" {
 					listed := slices.Clone(versions)
@@ -224,4 +251,90 @@ func ValidateHexProxyArtifact(a Artifact) error {
 		return ErrConflict
 	}
 	return nil
+}
+
+// hexGroupPublication reports whether repo is a Hex group, whose
+// administrator publishes only its own public_key, names and versions.
+func (s *Store) hexGroupPublication(ctx context.Context, i Identity, repo string) (bool, error) {
+	group := false
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		r, err := repositoryInTx(ctx, tx, i, repo, "read")
+		group = err == nil && r.Format == HexFormat && r.Mode == "group"
+		return err
+	})
+	return group, err
+}
+
+// hexPackageFor finds packages/NAME in a hosted repository or, for a
+// group, in the first member holding it, signed with key.
+func hexPackageFor(ctx context.Context, tx pgx.Tx, repo string, members []string, name, key string) (HexResource, error) {
+	sources := members
+	if len(sources) == 0 {
+		sources = []string{repo}
+	}
+	for _, source := range sources {
+		_, pkg, err := hexStored(ctx, tx, source, "packages/"+name)
+		if errors.Is(err, pgx.ErrNoRows) || errors.Is(err, ErrDeleted) {
+			continue
+		}
+		if err != nil {
+			return pkg, err
+		}
+		if pkg.PublicKeySHA256 != key {
+			return pkg, ErrConflict
+		}
+		return pkg, nil
+	}
+	return HexResource{}, ErrNotFound
+}
+
+// HexGroupResource reads a Hex group's file: its own public_key, names and
+// versions, or packages/NAME and tarballs from the first member holding
+// them. Signed files must be signed with the group's current key.
+func (s *Store) HexGroupResource(ctx context.Context, i Identity, group, path string, groupRevision int64) (Artifact, Repository, error) {
+	var a Artifact
+	var owner Repository
+	kind, _, _, ok := hex.Kind(path)
+	if !ok {
+		return a, owner, ErrNotFound
+	}
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		g, sources, err := hostedGroupInTx(ctx, tx, i, group, HexFormat, groupRevision)
+		if err != nil {
+			return err
+		}
+		key, _, err := hexStored(ctx, tx, group, "public_key")
+		if err != nil {
+			return fmt.Errorf("%w: the group's administrator has not published its public_key", ErrConflict)
+		}
+		candidates := g.Settings.Members
+		if kind == "public_key" || kind == "names" || kind == "versions" {
+			candidates = []string{group}
+			sources = map[string]Repository{group: g}
+		}
+		for _, name := range candidates {
+			source := sources[name]
+			budget := repositoryReadBudget(source)
+			budget.sqlMetadataBytes = hexMetadataSize
+			found, err := readArtifact(ctx, tx, name, path, g.RequireReview || source.RequireReview, budget)
+			if errors.Is(err, ErrNotFound) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			if err := ValidateHexArtifact(found); err != nil {
+				return err
+			}
+			var m HexResource
+			json.Unmarshal(found.Metadata, &m)
+			if (kind == "package" || kind == "names" || kind == "versions") && m.PublicKeySHA256 != key.Digest {
+				return fmt.Errorf("%w: the file is not signed with the group's current key", ErrConflict)
+			}
+			a, owner = found, source
+			return nil
+		}
+		return ErrNotFound
+	})
+	return a, owner, err
 }

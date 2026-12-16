@@ -26,7 +26,7 @@ func (s *Server) hexRepository(w http.ResponseWriter, r *http.Request, i store.I
 		s.hexProxy(w, r, i, repo, p, kind)
 		return
 	}
-	if repo.Mode != "hosted" || !ok {
+	if (repo.Mode != "hosted" && repo.Mode != "group") || !ok {
 		respondErr(w, store.ErrNotFound)
 		return
 	}
@@ -35,6 +35,20 @@ func (s *Server) hexRepository(w http.ResponseWriter, r *http.Request, i store.I
 	r = r.WithContext(ctx)
 	switch r.Method {
 	case http.MethodGet, http.MethodHead:
+		if repo.Mode == "group" {
+			a, owner, err := s.DB.HexGroupResource(ctx, i, repo.Name, p, repo.SourceRevision)
+			if err != nil {
+				respondErr(w, err)
+				return
+			}
+			if owner.Name == repo.Name {
+				// The group's own signed index.
+				s.serveResolvedArtifact(w, r, i, resolvedArtifact{artifact: a, source: owner})
+				return
+			}
+			s.serveResolvedArtifact(w, r, i, resolvedArtifact{artifact: a, source: owner, groups: []string{repo.Name}, groupRevisions: map[string]int64{repo.Name: repo.SourceRevision}})
+			return
+		}
 		if kind == "package" || kind == "versions" || kind == "names" {
 			if _, err := s.DB.HexResourceFor(ctx, i, repo.Name, p); err != nil {
 				respondErr(w, err)

@@ -41,3 +41,10 @@ lists. Point mix at the proxy with the same key:
 ```bash
 mix hex.repo set hexpm --url https://REGISTRY/hex/hexpm-proxy --public-key hexpm.pem --auth-key READER_TOKEN
 ```
+
+## Groups
+
+Members of a group must be signed with one key. Build a registry over all
+members' tarballs with that key, then, as the group's administrator, upload
+`public_key`, `versions` and `names` to `https://REGISTRY/hex/GROUP/`. mix
+reads packages and tarballs from the first member holding them.

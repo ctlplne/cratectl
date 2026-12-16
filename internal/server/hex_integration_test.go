@@ -43,14 +43,24 @@ func (c *hexClient) run(want bool, script string) string {
 
 // get resolves greeter ~> 0.1 from repo with mix deps.get.
 func (c *hexClient) get(token, repo, key string) (string, error) {
+	return c.getDeps(token, repo, key, `{:greeter, "~> 0.1", repo: "acme"}`, "greeter")
+}
+
+// getDeps resolves deps from repo and checks that each named package's
+// source was fetched.
+func (c *hexClient) getDeps(token, repo, key, deps string, packages ...string) (string, error) {
+	check := ""
+	for _, name := range packages {
+		check += " && test -f deps/" + name + "/lib/" + name + ".ex"
+	}
 	var out bytes.Buffer
 	cmd := exec.Command(c.docker, "exec", c.name, "sh", "-c", `set -e
 rm -rf /work/app /root/.hex/cache* /root/.hex/packages /root/.cache && mkdir -p /work/app && cd /work/app
-printf 'defmodule App.MixProject do\n  use Mix.Project\n  def project, do: [app: :app, version: "0.1.0", deps: [{:greeter, "~> 0.1", repo: "acme"}]]\nend\n' > mix.exs
+printf 'defmodule App.MixProject do\n  use Mix.Project\n  def project, do: [app: :app, version: "0.1.0", deps: [`+deps+`]]\nend\n' > mix.exs
 mix hex.repo remove acme >/dev/null 2>&1 || true
 mix hex.repo add acme `+c.host+`/hex/`+repo+` --public-key `+key+` --auth-key '`+token+`'
 mix deps.get 2>&1
-test -f deps/greeter/lib/greeter.ex && echo GREETER_FETCHED`)
+true`+check+` && echo GREETER_FETCHED`)
 	cmd.Stdout, cmd.Stderr = &out, &out
 	err := cmd.Run()
 	return out.String(), err
@@ -163,6 +173,28 @@ func TestHexRepositoriesWithStockMix(t *testing.T) {
 	if out, err := c.get(p.replicaReader, "hex-a", "/fx/key/public_key"); err != nil || !strings.Contains(out, "GREETER_FETCHED") {
 		t.Fatal("mix deps.get from the replica", err, out)
 	}
+	// A group of two hosted members serves packages from both under the
+	// group administrator's own signed names and versions.
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "hex-c", Format: store.HexFormat, Mode: "hosted", Access: "tenant"},
+		store.Repository{Name: "hex-all", Format: store.HexFormat, Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{"hex-a", "hex-c"}}},
+		store.Repository{Name: "hex-empty", Format: store.HexFormat, Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{"hex-b"}}})
+	put(201, p.sourceOwner, "hex-c", "public_key", read("key/public_key"))
+	put(201, writer, "hex-c", "tarballs/welcome-0.1.0.tar", read("welcome-0.1.0.tar"))
+	put(201, writer, "hex-c", "packages/welcome", read("all/packages/welcome"))
+	put(403, writer, "hex-all", "public_key", read("key/public_key"))
+	put(201, p.sourceOwner, "hex-all", "public_key", read("key/public_key"))
+	put(409, p.sourceOwner, "hex-all", "names", read("other/names"))
+	put(405, p.sourceOwner, "hex-all", "tarballs/welcome-0.1.0.tar", read("welcome-0.1.0.tar"))
+	put(201, p.sourceOwner, "hex-empty", "public_key", read("key/public_key"))
+	put(409, p.sourceOwner, "hex-empty", "names", read("all/names"))
+	put(201, p.sourceOwner, "hex-all", "versions", read("all/versions"))
+	put(201, p.sourceOwner, "hex-all", "names", read("all/names"))
+	if out, err := c.getDeps(reader, "hex-all", "/fx/key/public_key", `{:greeter, "~> 0.1", repo: "acme"}, {:welcome, "~> 0.1", repo: "acme"}`, "greeter", "welcome"); err != nil || !strings.Contains(out, "GREETER_FETCHED") {
+		t.Fatal("mix deps.get through the group", err, out)
+	}
+	if w := mavenHTTP(t, p.s, reader, "GET", "/hex/hex-all/names", ""); w.Code != 200 || w.Body.String() != read("all/names") {
+		t.Fatal("group names", w.Code)
+	}
 	// Replacing the public key withholds files signed with the old key.
 	put(201, p.sourceOwner, "hex-a", "public_key", read("other/public_key"))
 	if w := mavenHTTP(t, p.s, reader, "GET", "/hex/hex-a/packages/greeter", ""); w.Code != 409 {
@@ -193,7 +225,11 @@ mkdir -p /fx && cd /tmp && rm -rf greeter && mix new greeter >/dev/null && cd gr
 sed -i 's/deps: deps()/deps: deps(), description: "Greets", package: [licenses: ["Apache-2.0"], links: %{}]/' mix.exs
 mix hex.build >/dev/null && cp greeter-0.1.0.tar /fx/
 openssl genrsa -out /fx/key.pem 2048 2>/dev/null && openssl genrsa -out /fx/other.pem 2048 2>/dev/null
+cd /tmp && rm -rf welcome && mix new welcome >/dev/null && cd welcome
+sed -i 's/deps: deps()/deps: deps(), description: "Welcomes", package: [licenses: ["Apache-2.0"], links: %{}]/' mix.exs
+mix hex.build >/dev/null && cp welcome-0.2.0.tar /fx/ 2>/dev/null || cp welcome-0.1.0.tar /fx/
 for k in key other; do mkdir -p /fx/$k/tarballs && cp /fx/greeter-0.1.0.tar /fx/$k/tarballs/ && cd /fx && mix hex.registry build $k --name=acme --private-key=$k.pem >/dev/null; done
+mkdir -p /fx/all/tarballs && cp /fx/greeter-0.1.0.tar /fx/welcome-0.1.0.tar /fx/all/tarballs/ && cd /fx && mix hex.registry build all --name=acme --private-key=key.pem >/dev/null
 echo BUILT`).CombinedOutput()
 		if err == nil && strings.Contains(string(out), "BUILT") {
 			break

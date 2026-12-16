@@ -563,6 +563,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if repo.Format == store.OPKGFormat && repo.Mode == "group" && r.Method == http.MethodPut && p == store.OPKGSignaturePath {
 		groupRelease = true
 	}
+	// A Hex group's administrator publishes the group's own signed index.
+	if repo.Format == store.HexFormat && repo.Mode == "group" && r.Method == http.MethodPut && (p == "public_key" || p == "names" || p == "versions") {
+		groupRelease = true
+	}
 	if !readOnly {
 		if repo.Mode != "hosted" && !groupRelease {
 			fail(w, 405, "read_only_repository", "Publish to a hosted source, then consume through the proxy/group endpoint.")

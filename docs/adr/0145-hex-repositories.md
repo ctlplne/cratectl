@@ -48,9 +48,16 @@ signing out of cratectl.
    The proxy's `public_key` is the configured key, so mix verifies the same
    signatures.
 
+6. **Groups.** A group's administrator publishes the group's own
+   `public_key`, `names` and `versions`, built with `mix hex.registry build`
+   over the members' tarballs and signed with the members' shared key. Each
+   listed package must exist in a member, signed with that key, with the
+   same releases. `packages/NAME` and tarballs come from the first member
+   holding them, and are refused if signed with another key.
+
 ## Consequences
 
 Teams host private Hex packages for stock mix with cratectl governance, and
-the signing key stays with them. Publishing with `mix hex.publish` and groups remain planned: a group cannot merge registries signed by
-different keys. The stock-client evidence ran over HTTP, because Erlang's
+the signing key stays with them. Publishing with `mix hex.publish` remains unsupported. A group cannot merge
+registries signed by different keys. The stock-client evidence ran over HTTP, because Erlang's
 TLS refuses the test harness's self-signed leaf certificate.

@@ -202,7 +202,7 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 		!(r.Format == "apt" && (r.Mode == "group" || r.Mode == "proxy")) &&
 		!(r.Format == APKFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
 		!(r.Format == OPKGFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
-		!(r.Format == HexFormat && r.Mode == "proxy") &&
+		!(r.Format == HexFormat && (r.Mode == "proxy" || r.Mode == "group")) &&
 		!(r.Format == VagrantFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
 		!(r.Format == NixFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
 		!(r.Format == "go" && (r.Mode == "group" || r.Mode == "proxy" && retainedGoProxy)) {
