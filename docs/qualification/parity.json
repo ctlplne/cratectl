@@ -14000,11 +14000,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Vagrant box catalogs from current references with SHA-256 boxes (internal/vagrant, internal/store/vagrant.go, ADR 0129).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/vagrant/{repository}/{org}/{box}; /vagrant/{repository}/{org}/{box}/{version}/{provider}.box",
+        "cli": "vagrant box add",
+        "ui": "console client configuration"
       },
       "core": true,
       "dependencies": [
@@ -14032,11 +14032,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement vagrant hosted and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "a6204bfe0073dcbbc64f5b9ca9beee4068950675",
+      "evidence": [
+        "evidence/2026-12-16/fmt-vagrant-a6204bf-vagrant-local.json"
+      ],
+      "limits": "Boxes published through the HTTP API at ORG/BOX/VERSION/PROVIDER.box (a box naming another provider got 400) were served in Vagrant catalogs with SHA-256 checksums; stock Vagrant 2.4.9 (amd64, emulated in a Debian 13 container) added the newest version and a pinned version, authenticated with VAGRANT_SERVER_URL and VAGRANT_CLOUD_TOKEN. At a6204bf; local macOS with emulated amd64 Vagrant. Linux replay pending.",
+      "next_action": "Replay on Linux CI with the pinned Vagrant package."
     },
     {
       "id": "FMT.VAGRANT.PROXY",
@@ -14063,11 +14065,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Vagrant box catalogs from current references with SHA-256 boxes (internal/vagrant, internal/store/vagrant.go, ADR 0129).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/vagrant/{repository}/{org}/{box}; /vagrant/{repository}/{org}/{box}/{version}/{provider}.box",
+        "cli": "vagrant box add",
+        "ui": "console client configuration"
       },
       "core": true,
       "dependencies": [
@@ -14095,11 +14097,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement vagrant proxy and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "a6204bfe0073dcbbc64f5b9ca9beee4068950675",
+      "evidence": [
+        "evidence/2026-12-16/fmt-vagrant-a6204bf-vagrant-local.json"
+      ],
+      "limits": "Through a Vagrant proxy of an external loopback catalog, the proxy offered only SHA-256-checksummed providers rewritten to itself (a SHA-1-only version was dropped); stock Vagrant was refused a box whose bytes differed from the catalog's SHA-256 (not cached), added and cached a matching box, the proxy refused publication, and a denial in the proxy's tenant refused the box until lifted. At a6204bf; local macOS with emulated amd64 Vagrant. Linux replay pending.",
+      "next_action": "Replay on Linux CI with the pinned Vagrant package."
     },
     {
       "id": "FMT.VAGRANT.GROUP",
@@ -14126,11 +14130,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Vagrant box catalogs from current references with SHA-256 boxes (internal/vagrant, internal/store/vagrant.go, ADR 0129).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/vagrant/{repository}/{org}/{box}; /vagrant/{repository}/{org}/{box}/{version}/{provider}.box",
+        "cli": "vagrant box add",
+        "ui": "console client configuration"
       },
       "core": true,
       "dependencies": [
@@ -14158,11 +14162,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement vagrant group and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "a6204bfe0073dcbbc64f5b9ca9beee4068950675",
+      "evidence": [
+        "evidence/2026-12-16/fmt-vagrant-a6204bf-vagrant-local.json"
+      ],
+      "limits": "Stock Vagrant added the newest version (from one member) and a pinned version (from the first member holding it, shadowing another member's copy) through a group; the group refused publication (405). At a6204bf; local macOS with emulated amd64 Vagrant. Linux replay pending.",
+      "next_action": "Replay on Linux CI with the pinned Vagrant package."
     },
     {
       "id": "FMT.VAGRANT.REPLICATION",
@@ -14189,11 +14195,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Vagrant box catalogs from current references with SHA-256 boxes (internal/vagrant, internal/store/vagrant.go, ADR 0129).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/vagrant/{repository}/{org}/{box}; /vagrant/{repository}/{org}/{box}/{version}/{provider}.box",
+        "cli": "vagrant box add",
+        "ui": "console client configuration"
       },
       "core": true,
       "dependencies": [
@@ -14221,11 +14227,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement vagrant replication and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "a6204bfe0073dcbbc64f5b9ca9beee4068950675",
+      "evidence": [
+        "evidence/2026-12-16/fmt-vagrant-a6204bf-vagrant-local.json"
+      ],
+      "limits": "Pull replication copied a hosted box repository into another tenant, re-checking every box, and stock Vagrant added the newest box from the replica, which refused publication. At a6204bf; local macOS with emulated amd64 Vagrant. Linux replay pending.",
+      "next_action": "Replay on Linux CI with the pinned Vagrant package."
     },
     {
       "id": "FMT.VAGRANT.SEARCH",
@@ -14252,11 +14260,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Vagrant box catalogs from current references with SHA-256 boxes (internal/vagrant, internal/store/vagrant.go, ADR 0129).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/vagrant/{repository}/{org}/{box}; /vagrant/{repository}/{org}/{box}/{version}/{provider}.box",
+        "cli": "vagrant box add",
+        "ui": "console client configuration"
       },
       "core": true,
       "dependencies": [
@@ -14284,11 +14292,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement vagrant search and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "a6204bfe0073dcbbc64f5b9ca9beee4068950675",
+      "evidence": [
+        "evidence/2026-12-16/fmt-vagrant-a6204bf-vagrant-local.json"
+      ],
+      "limits": "Tenant search returned the restricted repository's boxes to a granted reader and hid the denied version. At a6204bf; local macOS with emulated amd64 Vagrant. Linux replay pending.",
+      "next_action": "Replay on Linux CI with the pinned Vagrant package."
     },
     {
       "id": "FMT.VAGRANT.AUTHORIZATION",
@@ -14315,11 +14325,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Vagrant box catalogs from current references with SHA-256 boxes (internal/vagrant, internal/store/vagrant.go, ADR 0129).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/vagrant/{repository}/{org}/{box}; /vagrant/{repository}/{org}/{box}/{version}/{provider}.box",
+        "cli": "vagrant box add",
+        "ui": "console client configuration"
       },
       "core": true,
       "dependencies": [
@@ -14347,11 +14357,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement vagrant authorization and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "a6204bfe0073dcbbc64f5b9ca9beee4068950675",
+      "evidence": [
+        "evidence/2026-12-16/fmt-vagrant-a6204bf-vagrant-local.json"
+      ],
+      "limits": "Stock Vagrant failed with an invalid token, failed for an ungranted reader on a restricted repository, added after the grant and failed after revocation; a reader's publication got 403 and another tenant got 404. At a6204bf; local macOS with emulated amd64 Vagrant. Linux replay pending.",
+      "next_action": "Replay on Linux CI with the pinned Vagrant package."
     },
     {
       "id": "FMT.VAGRANT.LIFECYCLE",
@@ -14378,11 +14390,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Vagrant box catalogs from current references with SHA-256 boxes (internal/vagrant, internal/store/vagrant.go, ADR 0129).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/vagrant/{repository}/{org}/{box}; /vagrant/{repository}/{org}/{box}/{version}/{provider}.box",
+        "cli": "vagrant box add",
+        "ui": "console client configuration"
       },
       "core": true,
       "dependencies": [
@@ -14410,11 +14422,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement vagrant lifecycle and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "a6204bfe0073dcbbc64f5b9ca9beee4068950675",
+      "evidence": [
+        "evidence/2026-12-16/fmt-vagrant-a6204bf-vagrant-local.json"
+      ],
+      "limits": "Denying the newest version removed it from the group's catalog: Vagrant added the newest remaining version and could not pin the denied one; retiring a version through the lifecycle API did the same until restoring it let Vagrant add it again. At a6204bf; local macOS with emulated amd64 Vagrant. Linux replay pending.",
+      "next_action": "Replay on Linux CI with the pinned Vagrant package."
     },
     {
       "id": "FMT.P2.HOSTED",

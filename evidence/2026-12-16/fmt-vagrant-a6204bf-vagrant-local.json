@@ -1,0 +1,65 @@
+{
+ "candidate": "a6204bfe0073dcbbc64f5b9ca9beee4068950675",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64 with Docker Desktop (Debian 13 amd64 client container, emulated)",
+ "result": "Boxes published through the HTTP API at ORG/BOX/VERSION/PROVIDER.box (a box naming another provider got 400) were served in Vagrant catalogs with SHA-256 checksums; stock Vagrant 2.4.9 (amd64, emulated in a Debian 13 container) added the newest version and a pinned version, authenticated with VAGRANT_SERVER_URL and VAGRANT_CLOUD_TOKEN. Through a Vagrant proxy of an external loopback catalog, the proxy offered only SHA-256-checksummed providers rewritten to itself (a SHA-1-only version was dropped); stock Vagrant was refused a box whose bytes differed from the catalog's SHA-256 (not cached), added and cached a matching box, the proxy refused publication, and a denial in the proxy's tenant refused the box until lifted. Stock Vagrant added the newest version (from one member) and a pinned version (from the first member holding it, shadowing another member's copy) through a group; the group refused publication (405). Pull replication copied a hosted box repository into another tenant, re-checking every box, and stock Vagrant added the newest box from the replica, which refused publication. Tenant search returned the restricted repository's boxes to a granted reader and hid the denied version. Stock Vagrant failed with an invalid token, failed for an ungranted reader on a restricted repository, added after the grant and failed after revocation; a reader's publication got 403 and another tenant got 404. Denying the newest version removed it from the group's catalog: Vagrant added the newest remaining version and could not pin the denied one; retiring a version through the lifecycle API did the same until restoring it let Vagrant add it again.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": {
+   "vagrant": "2.4.9 (vagrant_2.4.9-1_amd64.deb sha256 42d830d05e6e9e647f8a5c854d9f5295e319dac74edd37d54b97b4f29cbbd70d)",
+   "image": "docker.io/library/debian@sha256:ab3b3c8c5159eebfca4376430132d53c4d425f869c765ecbe47177a030da575d"
+  },
+  "tests": [
+   "TestVagrantBoxesWithStockVagrant",
+   "TestVagrantProxyWithStockVagrant"
+  ]
+ },
+ "observed": [
+  "Boxes published through the HTTP API at ORG/BOX/VERSION/PROVIDER.box (a box naming another provider got 400) were served in Vagrant catalogs with SHA-256 checksums; stock Vagrant 2.4.9 (amd64, emulated in a Debian 13 container) added the newest version and a pinned version, authenticated with VAGRANT_SERVER_URL and VAGRANT_CLOUD_TOKEN.",
+  "Through a Vagrant proxy of an external loopback catalog, the proxy offered only SHA-256-checksummed providers rewritten to itself (a SHA-1-only version was dropped); stock Vagrant was refused a box whose bytes differed from the catalog's SHA-256 (not cached), added and cached a matching box, the proxy refused publication, and a denial in the proxy's tenant refused the box until lifted.",
+  "Stock Vagrant added the newest version (from one member) and a pinned version (from the first member holding it, shadowing another member's copy) through a group; the group refused publication (405).",
+  "Pull replication copied a hosted box repository into another tenant, re-checking every box, and stock Vagrant added the newest box from the replica, which refused publication.",
+  "Tenant search returned the restricted repository's boxes to a granted reader and hid the denied version.",
+  "Stock Vagrant failed with an invalid token, failed for an ungranted reader on a restricted repository, added after the grant and failed after revocation; a reader's publication got 403 and another tenant got 404.",
+  "Denying the newest version removed it from the group's catalog: Vagrant added the newest remaining version and could not pin the denied one; retiring a version through the lifecycle API did the same until restoring it let Vagrant add it again.",
+  "52 Vagrant, console, replication and lifecycle server tests passed in one run; its two failures were replication tests still naming Vagrant as unreplicable, since updated and passed (2 tests)."
+ ],
+ "passes": [
+  {
+   "gate": "Vagrant journey",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-sind_ynl/integration.log",
+   "raw_sha256": "0c413e28eb4c6db56a5a459d9f34cbcb32c067ad680043164c3f3552acc490f2"
+  },
+  {
+   "gate": "Vagrant proxy journey",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-ow2e53kw/integration.log",
+   "raw_sha256": "5cad735810a5de7fadc4bc9779a10a3c8241b0a224056d6e1fa0e2c560f77a38"
+  },
+  {
+   "gate": "Related server tests",
+   "result": "52 passed; 2 obsolete assertions since updated",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-m46kt5by/integration.log",
+   "raw_sha256": "7ce76749c38069bf5425417e16f455ff975a5154a3a2881ee6514b171f4ef9b3"
+  },
+  {
+   "gate": "Updated replication tests",
+   "result": "pass: 2",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-h2f9islr/integration.log",
+   "raw_sha256": "230997776910e02c67321bf6bb95dad40c22c53e210a8d28b4ca85f5789bcbd7"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Fixture boxes were built by the test, not by vagrant package.",
+  "Vagrant authentication relies on its custom-server token behaviour; credentials in the catalog URL are not forwarded to box downloads.",
+  "The proxy upstream was an ephemeral loopback catalog, not Vagrant Cloud.",
+  "macOS ARM64 local evidence with emulated amd64 Vagrant; Linux replay pending."
+ ]
+}
