@@ -1,0 +1,50 @@
+{
+ "candidate": "df711469df2ceaa39162b526c2437f0611284a0b",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "With stock Keycloak 26.8.3 (on Temurin 21.0.13.1, realm imported into an in-memory database, signed responses and assertions) and Playwright's stock Chromium: kilgore, in group authors mapped to writer, signed in on Keycloak's login page and the console connected as kilgore with role Writer, the credential removed from the address; trout, in no mapped group, got a refusal naming the missing mapping. The captured SAMLResponse with its RelayState, posted again, was refused as already used, and the same response with its NameID changed was refused because its signature did not verify. cratectl served SP metadata naming its assertion consumer service.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "provider": "keycloak 26.8.3 from https://github.com/keycloak/keycloak/releases/download/26.8.3/keycloak-26.8.3.tar.gz (sha256 93c1f35fe34d210332c54f16ce7feb6e01b4da456baa5d6700d18125b98e2641) on an ephemeral loopback port",
+  "java": "Temurin 21.0.13.1 (sha256 48067f2b7c958ed104a9d8a5749be7d25220b0a356b4d2d1bcfaab3e16ad0b14)",
+  "browser": "Playwright 1.64.1 Chromium 1248 headless",
+  "libraries": "gosaml2 v0.12.0, goxmldsig v1.6.1"
+ },
+ "observed": [
+  "With stock Keycloak 26.8.3 (on Temurin 21.0.13.1, realm imported into an in-memory database, signed responses and assertions) and Playwright's stock Chromium: kilgore, in group authors mapped to writer, signed in on Keycloak's login page and the console connected as kilgore with role Writer, the credential removed from the address; trout, in no mapped group, got a refusal naming the missing mapping. The captured SAMLResponse with its RelayState, posted again, was refused as already used, and the same response with its NameID changed was refused because its signature did not verify. cratectl served SP metadata naming its assertion consumer service.",
+  "7 SAML, OIDC, passkey, SCIM and console server tests and 44 store suites passed with the changed schema."
+ ],
+ "passes": [
+  {
+   "gate": "SAML browser journey",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-x16qvwkd/integration.log",
+   "raw_sha256": "3e9a553660c31783c6eb51337fc3bae3f2fba41f9ab87420705f5b4e7ec5535c"
+  },
+  {
+   "gate": "Identity server tests",
+   "result": "pass: 7",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-jo972c1g/integration.log",
+   "raw_sha256": "28a9b6d0028dd042cd031d1334afc5c0f3657f79f3e22c3ad0bb2dc396da3b43"
+  },
+  {
+   "gate": "Store suites",
+   "result": "pass: 44",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-4gggo4jr/integration.log",
+   "raw_sha256": "1c9ce25128580afb55df77efeddcaf2246948bfb7166a98fccfc9d08aed344d8"
+  },
+  {
+   "gate": "make build test lint console-check",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Encrypted assertions and signed AuthnRequests are not supported.",
+  "One identity provider (Keycloak) was exercised.",
+  "The replay guard is per process.",
+  "Schema 22 changed (91 tenant tables); it remains unaccepted.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

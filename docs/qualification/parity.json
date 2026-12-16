@@ -23382,11 +23382,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "SAML 2.0 service provider per tenant with signed-assertion verification and group role mapping (internal/server/saml.go, ADR 0144).",
       "surfaces": {
-        "api": null,
+        "api": "GET/PUT /api/v1/saml; /auth/saml/{tenant}/login|acs|metadata",
         "cli": null,
-        "ui": null
+        "ui": "console single sign-on hand-off"
       },
       "core": true,
       "dependencies": [],
@@ -23405,11 +23405,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence.",
+      "state": "implementing",
+      "candidate": "df711469df2ceaa39162b526c2437f0611284a0b",
+      "evidence": [
+        "evidence/2026-12-16/auth-saml-df71146-keycloak-local.json"
+      ],
+      "limits": "With stock Keycloak 26.8.3 (on Temurin 21.0.13.1, realm imported into an in-memory database, signed responses and assertions) and Playwright's stock Chromium: kilgore, in group authors mapped to writer, signed in on Keycloak's login page and the console connected as kilgore with role Writer, the credential removed from the address; trout, in no mapped group, got a refusal naming the missing mapping. The captured SAMLResponse with its RelayState, posted again, was refused as already used, and the same response with its NameID changed was refused because its signature did not verify. cratectl served SP metadata naming its assertion consumer service. At df71146. Encrypted assertions, other providers and Linux replay remain.",
+      "next_action": "Replay on Linux, exercise a second provider and add encrypted-assertion support.",
       "scope_boundary": "Consume an external SAML provider for cratectl sign-in; no identity-provider service or estate-wide identity lifecycle.",
       "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04"
     },
