@@ -9263,15 +9263,20 @@
     {
       "id": "J.QUAL.IMAGE-SCAN",
       "capability": "QUAL.IMAGE-SCAN",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "aa10a98f746eba1bf79a6e897eac9a8961ee3d60",
+      "evidence": [
+        "evidence/2026-12-16/qual-image-scan-aa10a98-local.json",
+        "evidence/2026-12-16/qual-image-scan-aa10a98-trivy-report.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Trivy 0.77.0 (vulnerability DB updated None) scanned the candidate evaluation image for linux/amd64 and linux/arm64 (built from freshly cross-compiled binaries) and found no vulnerabilities or secrets; it analyzed usr/local/bin/cratectld and usr/local/bin/cratectl as Go binaries (linux/amd64: {'usr/local/bin/cratectl': 20, 'usr/local/bin/cratectld': 27}; linux/arm64: {'usr/local/bin/cratectl': 20, 'usr/local/bin/cratectld': 27}). The pinned compose PostgreSQL image docker.io/library/postgres:16.16-alpine@sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e carries {'HIGH': 39, 'UNKNOWN': 13, 'MEDIUM': 45, 'LOW': 16, 'CRITICAL': 1}, including 40 HIGH/CRITICAL with fixes: OS packages fixed by the rebuilt postgres:16-alpine (digest 7f634ea2...) and the Go standard library in upstream's gosu, which no current upstream image fixes. At aa10a98.",
+      "next_action": "Move the compose and CI PostgreSQL pin to the rebuilt image under an amended campaign contract, scan the Helm and offline-bundle images, and run in Linux CI."
     },
     {
       "id": "J.QUAL.SBOM",

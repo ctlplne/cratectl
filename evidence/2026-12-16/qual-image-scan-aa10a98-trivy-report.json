@@ -1,0 +1,261 @@
+{
+ "candidate": "aa10a98f746eba1bf79a6e897eac9a8961ee3d60",
+ "trivy": "0.77.0",
+ "scanned_at": "2026-12-16T06:05:57Z",
+ "inputs": [
+  {
+   "image": "cratectl evaluation image linux/amd64",
+   "image_id": "sha256:1f3cf1b39219e1427da67c0115d4df31f7bc9387a4c77dfe59d4a183144b4d00",
+   "archive_sha256": "f6e53b8f9b5a29b6acf29e3f6e65eb54d685181d4658a817064ff4a67a7f25c9",
+   "analyzed_targets": {
+    "usr/local/bin/cratectl": {
+     "type": "gobinary",
+     "packages": 20
+    },
+    "usr/local/bin/cratectld": {
+     "type": "gobinary",
+     "packages": 27
+    }
+   },
+   "counts": {},
+   "cratectl_findings": []
+  },
+  {
+   "image": "cratectl evaluation image linux/arm64",
+   "image_id": "sha256:ca0b884e449f275f608b08f7ff88018dd901f697155427617c85730c84e533e7",
+   "archive_sha256": "b8c796389f3da041cc1be2f042a700a2717217ca1aa5e6c4022e3d138525d798",
+   "analyzed_targets": {
+    "usr/local/bin/cratectl": {
+     "type": "gobinary",
+     "packages": 20
+    },
+    "usr/local/bin/cratectld": {
+     "type": "gobinary",
+     "packages": 27
+    }
+   },
+   "counts": {},
+   "cratectl_findings": []
+  },
+  {
+   "image": "docker.io/library/postgres:16.16-alpine@sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e",
+   "role": "compose PostgreSQL and CA source for the evaluation image",
+   "counts": {
+    "HIGH": 39,
+    "UNKNOWN": 13,
+    "MEDIUM": 45,
+    "LOW": 16,
+    "CRITICAL": 1
+   },
+   "high_or_critical_with_fix": [
+    [
+     "CVE-2025-61726",
+     "stdlib",
+     "HIGH"
+    ],
+    [
+     "CVE-2025-61729",
+     "stdlib",
+     "HIGH"
+    ],
+    [
+     "CVE-2025-68121",
+     "stdlib",
+     "CRITICAL"
+    ],
+    [
+     "CVE-2026-107494",
+     "libcrypto3",
+     "HIGH"
+    ],
+    [
+     "CVE-2026-107494",
+     "libssl3",
+     "HIGH"
+    ],
+    [
+     "CVE-2026-111943",
+     "stdlib",
+     "HIGH"
+    ],
+    [
+     "CVE-2026-11979",
+     "libxml2",
+     "HIGH"
+    ],
+    [
+     "CVE-2026-124709",
+     "libcrypto3",
+     "HIGH"
+    ],
+    [
+     "CVE-2026-124709",
+     "libssl3",
+     "HIGH"
+    ],
+    [
+     "CVE-2026-140044",
+     "busybox",
+     "HIGH"
+    ],
+    [
+     "CVE-2026-140044",
+     "busybox-binsh",
+     "HIGH"
+    ],
+    [
+     "CVE-2026-140044",
+     "ssl_client",
+     "HIGH"
+    ],
+    [
+     "CVE-2026-25679",
+     "stdlib",
+     "HIGH"
+    ],
+    [
+     "CVE-2026-27145",
+     "stdlib",
+     "HIGH"
+    ],
+    [
+     "CVE-2026-32280",
+     "stdlib",
+     "HIGH"
+    ],
+    [
+     "CVE-2026-32281",
+     "stdlib",
+     "HIGH"
+    ],
+    [
+     "CVE-2026-32283",
+     "stdlib",
+     "HIGH"
+    ],
+    [
+     "CVE-2026-33811",
+     "stdlib",
+     "HIGH"
+    ],
+    [
+     "CVE-2026-33814",
+     "stdlib",
+     "HIGH"
+    ],
+    [
+     "CVE-2026-33818",
+     "stdlib",
+     "HIGH"
+    ],
+    [
+     "CVE-2026-39820",
+     "stdlib",
+     "HIGH"
+    ],
+    [
+     "CVE-2026-39821",
+     "stdlib",
+     "HIGH"
+    ],
+    [
+     "CVE-2026-39822",
+     "stdlib",
+     "HIGH"
+    ],
+    [
+     "CVE-2026-39836",
+     "stdlib",
+     "HIGH"
+    ],
+    [
+     "CVE-2026-42499",
+     "stdlib",
+     "HIGH"
+    ],
+    [
+     "CVE-2026-42504",
+     "stdlib",
+     "HIGH"
+    ],
+    [
+     "CVE-2026-56853",
+     "stdlib",
+     "HIGH"
+    ],
+    [
+     "CVE-2026-56858",
+     "stdlib",
+     "HIGH"
+    ],
+    [
+     "CVE-2026-56859",
+     "stdlib",
+     "HIGH"
+    ],
+    [
+     "CVE-2026-56860",
+     "stdlib",
+     "HIGH"
+    ],
+    [
+     "CVE-2026-56862",
+     "stdlib",
+     "HIGH"
+    ],
+    [
+     "CVE-2026-78667",
+     "stdlib",
+     "HIGH"
+    ],
+    [
+     "CVE-2026-78669",
+     "stdlib",
+     "HIGH"
+    ],
+    [
+     "CVE-2026-86138",
+     "libxml2",
+     "HIGH"
+    ],
+    [
+     "CVE-2026-86139",
+     "libxml2",
+     "HIGH"
+    ],
+    [
+     "CVE-2026-86140",
+     "libxml2",
+     "HIGH"
+    ],
+    [
+     "CVE-2026-86142",
+     "libxml2",
+     "HIGH"
+    ],
+    [
+     "CVE-2026-86143",
+     "libxml2",
+     "HIGH"
+    ],
+    [
+     "CVE-2026-86144",
+     "libxml2",
+     "HIGH"
+    ],
+    [
+     "CVE-2026-97031",
+     "stdlib",
+     "HIGH"
+    ]
+   ]
+  }
+ ],
+ "policy": "fail on HIGH or CRITICAL vulnerabilities with an available fix in cratectl binaries; report base-image findings",
+ "failures": [],
+ "vulnerability_db": {
+  "updated_at": "2026-12-16T01:11:48.179131099Z",
+  "next_update": "2026-12-17T01:11:48.179130708Z",
+  "downloaded_at": "2026-12-16T06:03:02.91957Z"
+ }
+}
