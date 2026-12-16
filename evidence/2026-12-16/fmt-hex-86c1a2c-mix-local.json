@@ -1,0 +1,47 @@
+{
+ "candidate": "86c1a2c0d74233b6062f4cacf53f4af3ce401ddf",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "With stock mix (Elixir 1.19.7, OTP 28, Hex 2.8.0, image elixir@sha256:f6154f53...) a greeter 0.1.0 tarball from mix hex.build and a registry signed by mix hex.registry build were published file by file to a hosted Hex repository; mix hex.repo add with --public-key and --auth-key and mix deps.get fetched greeter through cratectl. A wrong auth key and a different public key made mix fail. cratectl refused a signed file before public_key (409), public_key from a writer (403), a package before its tarball (409), names signed by another key (409), a tarball at another coordinate and a non-tarball (400), and a restricted repository to an ungranted reader. Replication copied the five files and mix deps.get succeeded from the replica tenant. After public_key was replaced, packages/greeter was withheld (409) while the tarball stayed served.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "client": "docker.io/library/elixir@sha256:f6154f53926ec313d54c18b70cf66ab80af912e7b56658b42cfeffacb3e914c8 with Hex 2.8.0 from mix local.hex",
+  "transport": "HTTP: Erlang's TLS refuses the harness's self-signed leaf certificate"
+ },
+ "observed": [
+  "With stock mix (Elixir 1.19.7, OTP 28, Hex 2.8.0, image elixir@sha256:f6154f53...) a greeter 0.1.0 tarball from mix hex.build and a registry signed by mix hex.registry build were published file by file to a hosted Hex repository; mix hex.repo add with --public-key and --auth-key and mix deps.get fetched greeter through cratectl. A wrong auth key and a different public key made mix fail. cratectl refused a signed file before public_key (409), public_key from a writer (403), a package before its tarball (409), names signed by another key (409), a tarball at another coordinate and a non-tarball (400), and a restricted repository to an ungranted reader. Replication copied the five files and mix deps.get succeeded from the replica tenant. After public_key was replaced, packages/greeter was withheld (409) while the tarball stayed served.",
+  "A run of 24 related server tests (Hex, OPKG, lifecycle and format journeys) passed; the console format-list test was corrected for the new format and passed separately."
+ ],
+ "passes": [
+  {
+   "gate": "Hex journey",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-ifw06_tu/integration.log",
+   "raw_sha256": "66d18e70a1012da99dc973155513e2ac980d1a0ea5409fb98defb32f78f97d69"
+  },
+  {
+   "gate": "Related server tests",
+   "result": "pass: 24; console test corrected",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-3l0z4se0/integration.log",
+   "raw_sha256": "89b9d97e7161acbb25f0ae0c929f9e8d9e3614e1c884e5c480b319ae2c4f16ff"
+  },
+  {
+   "gate": "Console session test",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-7m36ad0p/integration.log",
+   "raw_sha256": "f64cd56d7e594e209a894d7c3594f5ea72516ef89dc9775534a754402a43bce6"
+  },
+  {
+   "gate": "make build test lint console-check",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "mix ran over HTTP; a TLS run needs a CA-issued server certificate for Erlang.",
+  "Proxy of hex.pm, groups, search and lifecycle journeys remain.",
+  "mix hex.publish is not supported; publishing uploads the customer-built registry files.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

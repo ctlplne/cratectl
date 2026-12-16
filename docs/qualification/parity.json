@@ -15451,11 +15451,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted customer-signed Hex registry served to stock mix (internal/server/hex.go, ADR 0145).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "PUT/GET /hex/{repo}/{public_key,names,versions,packages/NAME,tarballs/FILE}",
+        "cli": "mix hex.repo add; mix deps.get",
+        "ui": "console repository snippet"
       },
       "core": true,
       "dependencies": [
@@ -15483,11 +15483,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement hex hosted and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "86c1a2c0d74233b6062f4cacf53f4af3ce401ddf",
+      "evidence": [
+        "evidence/2026-12-16/fmt-hex-86c1a2c-mix-local.json"
+      ],
+      "limits": "With stock mix (Elixir 1.19.7, OTP 28, Hex 2.8.0, image elixir@sha256:f6154f53...) a greeter 0.1.0 tarball from mix hex.build and a registry signed by mix hex.registry build were published file by file to a hosted Hex repository; mix hex.repo add with --public-key and --auth-key and mix deps.get fetched greeter through cratectl. A wrong auth key and a different public key made mix fail. cratectl refused a signed file before public_key (409), public_key from a writer (403), a package before its tarball (409), names signed by another key (409), a tarball at another coordinate and a non-tarball (400), and a restricted repository to an ungranted reader. Replication copied the five files and mix deps.get succeeded from the replica tenant. After public_key was replaced, packages/greeter was withheld (409) while the tarball stayed served. At 86c1a2c. TLS with Erlang and Linux replay remain.",
+      "next_action": "Replay on Linux with a CA-issued certificate so mix runs over TLS."
     },
     {
       "id": "FMT.HEX.PROXY",
@@ -15640,11 +15642,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hex replication re-deriving each registry file with the source's key binding (ADR 0145).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "PUT/GET /hex/{repo}/{public_key,names,versions,packages/NAME,tarballs/FILE}",
+        "cli": "mix hex.repo add; mix deps.get",
+        "ui": "console repository snippet"
       },
       "core": true,
       "dependencies": [
@@ -15672,11 +15674,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement hex replication and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "86c1a2c0d74233b6062f4cacf53f4af3ce401ddf",
+      "evidence": [
+        "evidence/2026-12-16/fmt-hex-86c1a2c-mix-local.json"
+      ],
+      "limits": "With stock mix (Elixir 1.19.7, OTP 28, Hex 2.8.0, image elixir@sha256:f6154f53...) a greeter 0.1.0 tarball from mix hex.build and a registry signed by mix hex.registry build were published file by file to a hosted Hex repository; mix hex.repo add with --public-key and --auth-key and mix deps.get fetched greeter through cratectl. A wrong auth key and a different public key made mix fail. cratectl refused a signed file before public_key (409), public_key from a writer (403), a package before its tarball (409), names signed by another key (409), a tarball at another coordinate and a non-tarball (400), and a restricted repository to an ungranted reader. Replication copied the five files and mix deps.get succeeded from the replica tenant. After public_key was replaced, packages/greeter was withheld (409) while the tarball stayed served. At 86c1a2c. TLS with Erlang and Linux replay remain.",
+      "next_action": "Replay on Linux with a CA-issued certificate so mix runs over TLS."
     },
     {
       "id": "FMT.HEX.SEARCH",
@@ -15766,11 +15770,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hex repository access through tenant credentials (mix --auth-key) and restricted-repository grants (ADR 0145).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "PUT/GET /hex/{repo}/{public_key,names,versions,packages/NAME,tarballs/FILE}",
+        "cli": "mix hex.repo add; mix deps.get",
+        "ui": "console repository snippet"
       },
       "core": true,
       "dependencies": [
@@ -15798,11 +15802,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement hex authorization and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "86c1a2c0d74233b6062f4cacf53f4af3ce401ddf",
+      "evidence": [
+        "evidence/2026-12-16/fmt-hex-86c1a2c-mix-local.json"
+      ],
+      "limits": "With stock mix (Elixir 1.19.7, OTP 28, Hex 2.8.0, image elixir@sha256:f6154f53...) a greeter 0.1.0 tarball from mix hex.build and a registry signed by mix hex.registry build were published file by file to a hosted Hex repository; mix hex.repo add with --public-key and --auth-key and mix deps.get fetched greeter through cratectl. A wrong auth key and a different public key made mix fail. cratectl refused a signed file before public_key (409), public_key from a writer (403), a package before its tarball (409), names signed by another key (409), a tarball at another coordinate and a non-tarball (400), and a restricted repository to an ungranted reader. Replication copied the five files and mix deps.get succeeded from the replica tenant. After public_key was replaced, packages/greeter was withheld (409) while the tarball stayed served. At 86c1a2c. TLS with Erlang and Linux replay remain.",
+      "next_action": "Replay on Linux with a CA-issued certificate so mix runs over TLS."
     },
     {
       "id": "FMT.HEX.LIFECYCLE",
