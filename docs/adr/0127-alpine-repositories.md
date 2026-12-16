@@ -1,8 +1,7 @@
 # 0127: Hosted and group Alpine repositories
 
 Status: accepted. Local macOS ARM64 evidence with stock abuild 3.16 and
-apk-tools 3.0.9 from Alpine 3.23 in a container; no Linux replay yet. Alpine
-proxies are future work.
+apk-tools 3.0.9 from Alpine 3.23 in a container; no Linux replay yet.
 
 ## Problem
 
@@ -32,6 +31,15 @@ signs.
 4. **Replication.** Alpine repositories replicate. A replica re-inspects
    every package and serves the source's signed index only while its own
    index matches it.
+
+5. **Proxies.** A proxy caches each upstream `ARCH/APKINDEX.tar.gz` under
+   its cache policy and serves it unchanged, so apk verifies the upstream's
+   own signature. A package is admitted only when its control checksum
+   equals the `C:Q1` entry a cached index lists for it. apk-tools 3 requests
+   noarch packages under `noarch/`. The proxy finds those entries in any
+   cached architecture index and fetches the package from that
+   architecture's upstream directory, where Alpine archives keep noarch
+   packages. Denials and review apply at download.
 
 ## Consequences
 

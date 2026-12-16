@@ -153,6 +153,9 @@ func materializedLifecycleReference(r Repository, a Artifact) bool {
 		_, _, err := ValidateChefArtifact(a)
 		return err == nil
 	case APKFormat:
+		if r.Mode == "proxy" {
+			return ValidateAPKProxyArtifact(a) == nil
+		}
 		return ValidateAPKArtifact(a) == nil
 	case RPMFormat:
 		if r.Mode == "proxy" {

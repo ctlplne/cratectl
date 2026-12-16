@@ -64,3 +64,22 @@ func TestPaths(t *testing.T) {
 		}
 	}
 }
+
+func TestIndexChecksums(t *testing.T) {
+	raw, _ := os.ReadFile("testdata/cratectl-apk-hello-2.0-r1.apk")
+	p, err := Inspect(bytes.NewReader(raw), int64(len(raw)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	index, err := UnsignedIndex([]string{p.Stanza(), "C:Q1x\nP:other\nV:1-r0\n\n"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := IndexChecksums(append(append([]byte{}, raw[:699]...), index...))
+	if err != nil || got["cratectl-apk-hello-2.0-r1.apk"] != p.Checksum || got["other-1-r0.apk"] != "Q1x" || len(got) != 2 {
+		t.Fatal(got, err)
+	}
+	if _, err := IndexChecksums(index); err == nil {
+		t.Fatal("an unsigned index parsed")
+	}
+}

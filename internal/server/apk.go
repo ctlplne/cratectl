@@ -20,6 +20,10 @@ import (
 // ARCH/APKINDEX.tar.gz signed by the customer, ARCH/APKINDEX.unsigned.tar.gz
 // for signing, and packages under ARCH/ or noarch/.
 func (s *Server) apkRepository(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, p string) {
+	if repo.Mode == "proxy" {
+		s.apkProxy(w, r, i, repo, p)
+		return
+	}
 	if repo.Mode != "hosted" && repo.Mode != "group" {
 		respondErr(w, store.ErrNotFound)
 		return

@@ -657,6 +657,9 @@ func (s *Server) fillProxyOnce(parent context.Context, i store.Identity, repo st
 	if repo.Format == "apt" {
 		return s.fillAPTProxy(parent, i, repo, lease)
 	}
+	if repo.Format == store.APKFormat {
+		return s.fillAPKProxy(parent, i, repo, lease)
+	}
 	if repo.Format == store.AnsibleFormat {
 		return s.fillAnsibleProxy(parent, i, repo, lease)
 	}

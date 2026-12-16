@@ -1,6 +1,6 @@
 # Alpine (APK) repositories
 
-Hosted and group repositories serve apk (ADR 0127).
+Hosted, group and proxy repositories serve apk (ADR 0127).
 
 ## Publish packages
 
@@ -26,3 +26,7 @@ cratectl serves the signed index only while it matches the live index. After any
 ## Consume
 
 Add `https://token:READER_TOKEN@REGISTRY/apk/REPOSITORY` to `/etc/apk/repositories`, and copy your public signing key into `/etc/apk/keys/`.
+
+## Proxy
+
+A proxy repository names an upstream repository base URL in `settings.upstream`, for example a mirror's `.../v3.23/main/` directory. Trust the upstream's signing keys in `/etc/apk/keys/`, because the proxy serves its indexes unchanged. A package is cached only when its control checksum matches the cached index. A denied package stays listed, but its download is refused.

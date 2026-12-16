@@ -15,6 +15,8 @@ import (
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
+	"ctlplne.dev/cratectl/internal/upstream"
+	"github.com/jackc/pgx/v5"
 )
 
 // apkClientImage is Alpine 3.23 (multi-architecture index), whose stock
@@ -150,30 +152,7 @@ func TestAPKRepositoriesWithStockApk(t *testing.T) {
 	mavenRepositories(t, p.s, p.source, store.Repository{Name: "apk-all", Format: store.APKFormat, Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{"apk-a", "apk-b"}}})
 	mavenRepositories(t, p.s, p.source, store.Repository{Name: "apk-private", Format: store.APKFormat, Mode: "hosted", Access: "restricted"})
 
-	token, err := crypt.Token()
-	if err != nil {
-		t.Fatal(err)
-	}
-	base, err := url.Parse(strings.Replace(p.base, "127.0.0.1", "example.com", 1))
-	if err != nil {
-		t.Fatal(err)
-	}
-	c := &apkClient{t: t, docker: docker, name: "cratectl-apk-" + strings.ToLower(token[:10]), private: t.TempDir(), scheme: base.Scheme, host: base.Host}
-	if strings.TrimSpace(c.docker2(true, "images", "-q", apkClientImage)) == "" {
-		c.docker2(true, "pull", apkClientImage)
-	}
-	c.docker2(true, "run", "--detach", "--rm", "--name", c.name, "--add-host", "example.com:host-gateway", apkClientImage, "sleep", "1800")
-	defer exec.Command(docker, "stop", "--time", "1", c.name).Run()
-	c.docker2(true, "cp", p.caFile, c.name+":/opt/ca.pem")
-	out, err := c.exec(apkFixtures)
-	if err != nil {
-		t.Fatal("building fixtures", err, out)
-	}
-	t.Log(out)
-	arch, _ := c.exec("apk --print-arch")
-	c.arch = strings.TrimSpace(arch)
-	built := filepath.Join(c.private, "fx")
-	c.docker2(true, "cp", c.name+":/fx", built)
+	c, built := startAPKClient(t, docker, p)
 	read := func(name string) []byte {
 		b, err := os.ReadFile(filepath.Join(built, name))
 		if err != nil {
@@ -311,5 +290,112 @@ func TestAPKRepositoriesWithStockApk(t *testing.T) {
 	}
 	if w := mavenHTTP(t, p.s, p.replicaAdmin, "GET", "/apk/apk-private/"+c.arch+"/APKINDEX.tar.gz", ""); w.Code != 404 {
 		t.Fatal("another tenant read the repository", w.Code)
+	}
+}
+
+// startAPKClient starts an Alpine client container that reaches the test
+// server as example.com, builds the fixtures with stock abuild and makes two
+// signing keys, and copies the packages to the returned directory. The
+// container stops when the test ends.
+func startAPKClient(t *testing.T, docker string, p *replicationPair) (*apkClient, string) {
+	t.Helper()
+	token, err := crypt.Token()
+	if err != nil {
+		t.Fatal(err)
+	}
+	base, err := url.Parse(strings.Replace(p.base, "127.0.0.1", "example.com", 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &apkClient{t: t, docker: docker, name: "cratectl-apk-" + strings.ToLower(token[:10]), private: t.TempDir(), scheme: base.Scheme, host: base.Host}
+	if strings.TrimSpace(c.docker2(true, "images", "-q", apkClientImage)) == "" {
+		c.docker2(true, "pull", apkClientImage)
+	}
+	c.docker2(true, "run", "--detach", "--rm", "--name", c.name, "--add-host", "example.com:host-gateway", apkClientImage, "sleep", "1800")
+	t.Cleanup(func() { exec.Command(docker, "stop", "--time", "1", c.name).Run() })
+	c.docker2(true, "cp", p.caFile, c.name+":/opt/ca.pem")
+	out, err := c.exec(apkFixtures)
+	if err != nil {
+		t.Fatal("building fixtures", err, out)
+	}
+	t.Log(out)
+	arch, _ := c.exec("apk --print-arch")
+	c.arch = strings.TrimSpace(arch)
+	built := filepath.Join(c.private, "fx")
+	c.docker2(true, "cp", c.name+":/fx", built)
+	return c, built
+}
+
+// Stock apk installs through an Alpine proxy of another tenant's hosted
+// repository and verifies the upstream's own index signature: the proxy
+// caches the index and the packages its entries name, refuses publication
+// and a package the index does not list, and a denial in the proxy's tenant
+// refuses the download until it is lifted.
+func TestAPKProxyWithStockApk(t *testing.T) {
+	docker, err := exec.LookPath("docker")
+	if err != nil {
+		t.Fatal("stock docker is required to run apk; integration never silently skips", err)
+	}
+	p, done := newReplicationPairWith(t, "apk-proxy-other", true)
+	defer done()
+	ctx := context.Background()
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "apk-up", Format: store.APKFormat, Mode: "hosted", Access: "tenant"})
+	mavenRepositories(t, p.s, p.replica, store.Repository{Name: "apk-proxy", Format: store.APKFormat, Mode: "proxy", Access: "tenant",
+		Settings: store.RepositorySettings{Upstream: &upstream.Config{URL: p.base + "/apk/apk-up/", Networks: p.s.PrivateUpstreamNetworks, CredentialRef: "source-apk"},
+			Cache: store.CacheSettings{FreshSeconds: 1, StaleSeconds: 3600, NegativeSeconds: 1, AllowNoStore: true}}})
+	c, built := startAPKClient(t, docker, p)
+	read := func(name string) []byte {
+		b, err := os.ReadFile(filepath.Join(built, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	basePkg, hello := read("cratectl-apk-base-1.0-r0.apk"), read("cratectl-apk-hello-2.0-r1.apk")
+	for path, body := range map[string][]byte{"noarch/cratectl-apk-base-1.0-r0.apk": basePkg, "noarch/cratectl-apk-hello-2.0-r1.apk": hello} {
+		if w := mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/apk/apk-up/"+path, string(body)); w.Code != 201 {
+			t.Fatal("publish upstream", path, w.Code, w.Body.String())
+		}
+	}
+	if code := c.sign(p, "apk-up", "signer"); code != 201 {
+		t.Fatal("sign upstream", code)
+	}
+	if out, err := c.install(p.replicaReader, "cratectl-apk-hello", "apk-proxy"); err != nil || !strings.Contains(out, "Hello from a governed APK repository") {
+		t.Fatal("apk add through the proxy", err, out)
+	}
+	// apk-tools 3 asks for noarch packages under noarch/.
+	helloPath := "noarch/cratectl-apk-hello-2.0-r1.apk"
+	if w := mavenHTTP(t, p.s, p.replicaAdmin, "PUT", "/apk/apk-proxy/"+helloPath, string(hello)); w.Code != 405 {
+		t.Fatal("the proxy accepted a publication", w.Code)
+	}
+	cached := 0
+	for _, path := range []string{store.APKIndexPath(c.arch), "noarch/cratectl-apk-base-1.0-r0.apk", helloPath} {
+		if _, err := p.s.DB.ArtifactState(ctx, p.replica, "apk-proxy", path); err == nil {
+			cached++
+		}
+	}
+	if cached != 3 {
+		t.Fatal("proxy cache", cached)
+	}
+	if w := mavenHTTP(t, p.s, p.replicaReader, "GET", "/apk/apk-proxy/"+c.arch+"/cratectl-apk-unlisted-1.0-r0.apk", ""); w.Code != 404 {
+		t.Fatal("a package the index does not list was served", w.Code)
+	}
+	if err := p.s.DB.Tx(ctx, p.replica, true, func(tx pgx.Tx) error {
+		_, err := store.Decide(ctx, tx, p.replica, "apk-proxy", helloPath, crypt.Digest(hello), "denied")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := c.install(p.replicaReader, "cratectl-apk-hello", "apk-proxy"); err == nil {
+		t.Fatal("apk installed a denied proxied package", out)
+	}
+	if err := p.s.DB.Tx(ctx, p.replica, true, func(tx pgx.Tx) error {
+		_, err := store.Decide(ctx, tx, p.replica, "apk-proxy", helloPath, crypt.Digest(hello), "allowed")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := c.install(p.replicaReader, "cratectl-apk-hello", "apk-proxy"); err != nil || !strings.Contains(out, "Hello from a governed APK repository") {
+		t.Fatal("apk add after the denial was lifted", err, out)
 	}
 }

@@ -296,3 +296,61 @@ func SplitSigned(data []byte) ([]byte, error) {
 	}
 	return data[length:], nil
 }
+
+// MaxIndexText bounds a decompressed APKINDEX.
+const MaxIndexText = 256 << 20
+
+// IndexChecksums reads a signed APKINDEX.tar.gz's entries: package file
+// name (NAME-VERSION.apk) mapped to its Q1 control checksum. apk verifies
+// the index signature itself; a proxy uses the entries to admit packages.
+func IndexChecksums(signed []byte) (map[string]string, error) {
+	unsigned, err := SplitSigned(signed)
+	if err != nil {
+		return nil, err
+	}
+	z, err := gzip.NewReader(bytes.NewReader(unsigned))
+	if err != nil {
+		return nil, ErrPackage
+	}
+	tr := tar.NewReader(io.LimitReader(z, MaxIndexText+1<<20))
+	var text []byte
+	for {
+		h, err := tr.Next()
+		if err != nil {
+			return nil, ErrPackage
+		}
+		if h.Name == "APKINDEX" {
+			if h.Size > MaxIndexText {
+				return nil, ErrPackage
+			}
+			if text, err = io.ReadAll(io.LimitReader(tr, MaxIndexText)); err != nil {
+				return nil, ErrPackage
+			}
+			break
+		}
+	}
+	out := map[string]string{}
+	var checksum, name, version string
+	flush := func() {
+		if checksum != "" && name != "" && version != "" {
+			out[name+"-"+version+".apk"] = checksum
+		}
+		checksum, name, version = "", "", ""
+	}
+	for line := range strings.SplitSeq(string(text), "\n") {
+		if line == "" {
+			flush()
+			continue
+		}
+		switch {
+		case strings.HasPrefix(line, "C:"):
+			checksum = line[2:]
+		case strings.HasPrefix(line, "P:"):
+			name = line[2:]
+		case strings.HasPrefix(line, "V:"):
+			version = line[2:]
+		}
+	}
+	flush()
+	return out, nil
+}
