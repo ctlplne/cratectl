@@ -1,0 +1,36 @@
+{
+ "candidate": "5069329250ebf04aee2ff5b9dc011a3d06319360",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "With no worker, stock curl downloaded a just-published package at once while GET /api/v1/projections reported catching_up (journal head ahead of the projected event, pending jobs) and the activity index did not claim the publication; a failed projection job made the status stalled while downloads continued; POST /api/v1/projections/rebuild requeued it, and an in-process worker brought the projection current with the publication indexed.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": {
+   "curl": "curl 8.7.1"
+  },
+  "test": "TestProjectionsLagWithoutGatingAccess"
+ },
+ "observed": [
+  "With no worker, stock curl downloaded a just-published package at once while GET /api/v1/projections reported catching_up (journal head ahead of the projected event, pending jobs) and the activity index did not claim the publication; a failed projection job made the status stalled while downloads continued; POST /api/v1/projections/rebuild requeued it, and an in-process worker brought the projection current with the publication indexed.",
+  "11 projection-, job-, activity-, worker- and queue-sensitive server tests passed."
+ ],
+ "passes": [
+  {
+   "gate": "Projection and job server tests",
+   "result": "pass: 11 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-h0m2z9b0/integration.log",
+   "raw_sha256": "e81b3c3adb14c4ed720f4fddfe00de90c1f029fdfc49e2532a63bf0d5b4cf164"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "The activity index is the projection exercised; search reads authoritative tables directly.",
+  "The failure was simulated by marking a projection job failed.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

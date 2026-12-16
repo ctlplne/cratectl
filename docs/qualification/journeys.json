@@ -7654,15 +7654,19 @@
     {
       "id": "J.STATE.PROJECTIONS",
       "capability": "STATE.PROJECTIONS",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "5069329250ebf04aee2ff5b9dc011a3d06319360",
+      "evidence": [
+        "evidence/2026-12-16/state-projections-5069329-curl-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "With no worker, stock curl downloaded a just-published package at once while GET /api/v1/projections reported catching_up (journal head ahead of the projected event, pending jobs) and the activity index did not claim the publication; a failed projection job made the status stalled while downloads continued; POST /api/v1/projections/rebuild requeued it, and an in-process worker brought the projection current with the publication indexed. At 5069329. Projection lag metrics on the metrics endpoint and Linux replay remain.",
+      "next_action": "Export projection lag as a metric and replay on Linux."
     },
     {
       "id": "J.STATE.AUDIT-CHAIN",
