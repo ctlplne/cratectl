@@ -24503,11 +24503,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Scan-agent reachability analysis of Go executables with pinned govulncheck and a deny-reachable-only policy (cmd/cratectl/scan_reachability.go, ADR 0140).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "PUT /api/v1/repositories/{repo}/vulnerability-policy (analyze_reachability, deny_reachable_only); GET .../scans",
+        "cli": "cratectl scan-agent --govulncheck",
+        "ui": "console scan findings"
       },
       "core": true,
       "dependencies": [],
@@ -24526,11 +24526,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence."
+      "state": "implementing",
+      "candidate": "436d4b9e90ba769c250d8989cdb853c2c0193e61",
+      "evidence": [
+        "evidence/2026-12-16/sec-reachability-436d4b9-govulncheck-local.json"
+      ],
+      "limits": "Two Go executables built with golang.org/x/text v0.3.7, one calling language.ParseAcceptLanguage and one only language.Make: stock syft inventoried both and stock osv-scanner 2.7.1 reported GO-2022-1059 (CVSS 7.5 in the signed fixture snapshot) for both, so a package-level policy denied both. With analyze_reachability and deny_reachable_only, the scan agent's pinned govulncheck 1.11.0 (binary mode, local database from the snapshot) recorded 'called govulncheck: golang.org/x/text/language.ParseAcceptLanguage' for the first and 'imported govulncheck: golang.org/x/text/language' for the second; the first was denied and withheld, the second allowed and served with a reason naming it unreachable. The agent refused to run without the pinned analyzer the policy needed. At 436d4b9. Go executables only; Linux replay remains.",
+      "next_action": "Replay on Linux, exercise a full Go advisory feed, and extend reachability beyond Go executables where an analyzer supports it."
     },
     {
       "id": "SEC.WAIVERS",

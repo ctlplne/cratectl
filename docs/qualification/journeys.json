@@ -7032,15 +7032,19 @@
     {
       "id": "J.SEC.REACHABILITY",
       "capability": "SEC.REACHABILITY",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "436d4b9e90ba769c250d8989cdb853c2c0193e61",
+      "evidence": [
+        "evidence/2026-12-16/sec-reachability-436d4b9-govulncheck-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Two Go executables built with golang.org/x/text v0.3.7, one calling language.ParseAcceptLanguage and one only language.Make: stock syft inventoried both and stock osv-scanner 2.7.1 reported GO-2022-1059 (CVSS 7.5 in the signed fixture snapshot) for both, so a package-level policy denied both. With analyze_reachability and deny_reachable_only, the scan agent's pinned govulncheck 1.11.0 (binary mode, local database from the snapshot) recorded 'called govulncheck: golang.org/x/text/language.ParseAcceptLanguage' for the first and 'imported govulncheck: golang.org/x/text/language' for the second; the first was denied and withheld, the second allowed and served with a reason naming it unreachable. The agent refused to run without the pinned analyzer the policy needed. At 436d4b9. Go executables only; Linux replay remains.",
+      "next_action": "Replay on Linux, exercise a full Go advisory feed, and extend reachability beyond Go executables where an analyzer supports it."
     },
     {
       "id": "J.SEC.WAIVERS",

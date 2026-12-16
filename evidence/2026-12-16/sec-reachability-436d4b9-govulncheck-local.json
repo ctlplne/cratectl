@@ -1,0 +1,47 @@
+{
+ "candidate": "436d4b9e90ba769c250d8989cdb853c2c0193e61",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "Two Go executables built with golang.org/x/text v0.3.7, one calling language.ParseAcceptLanguage and one only language.Make: stock syft inventoried both and stock osv-scanner 2.7.1 reported GO-2022-1059 (CVSS 7.5 in the signed fixture snapshot) for both, so a package-level policy denied both. With analyze_reachability and deny_reachable_only, the scan agent's pinned govulncheck 1.11.0 (binary mode, local database from the snapshot) recorded 'called govulncheck: golang.org/x/text/language.ParseAcceptLanguage' for the first and 'imported govulncheck: golang.org/x/text/language' for the second; the first was denied and withheld, the second allowed and served with a reason naming it unreachable. The agent refused to run without the pinned analyzer the policy needed.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "tools": {
+   "govulncheck": "v1.11.0 installed from golang.org/x/vuln (sha256 7cca4f8c5ecf4baca6d67538700e482cc4133e7fcb6561be9863a3de13e79005 locally)",
+   "osv-scanner": "2.7.1",
+   "syft": "stock syft",
+   "curl": "curl 8.7.1"
+  },
+  "fixture_advisory": "GO-2022-1059 from vuln.go.dev with the NVD CVSS 3.1 vector of CVE-2022-32149 added",
+  "test": "TestReachabilityWithStockGovulncheck"
+ },
+ "observed": [
+  "Two Go executables built with golang.org/x/text v0.3.7, one calling language.ParseAcceptLanguage and one only language.Make: stock syft inventoried both and stock osv-scanner 2.7.1 reported GO-2022-1059 (CVSS 7.5 in the signed fixture snapshot) for both, so a package-level policy denied both. With analyze_reachability and deny_reachable_only, the scan agent's pinned govulncheck 1.11.0 (binary mode, local database from the snapshot) recorded 'called govulncheck: golang.org/x/text/language.ParseAcceptLanguage' for the first and 'imported govulncheck: golang.org/x/text/language' for the second; the first was denied and withheld, the second allowed and served with a reason naming it unreachable. The agent refused to run without the pinned analyzer the policy needed.",
+  "6 intake, secret, SBOM, console and reachability tests passed together."
+ ],
+ "passes": [
+  {
+   "gate": "Reachability journey",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-60l65m3f/integration.log",
+   "raw_sha256": "97fbf208225b7a8d400bd74fe5241d6ed8ca008a6932878e2cae90e4bf5f8669"
+  },
+  {
+   "gate": "Related scanning tests",
+   "result": "pass: 6",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-uljd2_p7/integration.log",
+   "raw_sha256": "681b3b15cff50a03a1c84cb7b1962c3e8595b26a642644efd4dc7b01d3f9afe9"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Reachability covers Go executables only (govulncheck binary mode); other ecosystems and library packages keep package-level findings.",
+  "Static analysis of linked symbols: reflection and dynamic dispatch are not modelled.",
+  "The fixture snapshot held one advisory; a full Go advisory feed was not exercised.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
