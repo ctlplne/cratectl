@@ -53,5 +53,18 @@ each architecture relative to the Release file, such as
 under its own binary index directory. A policy change in any included
 architecture invalidates the signed view.
 
-xz and zstd control members, proxy and group routing, and further native
-package-manager qualification remain open.
+## Groups and replicas
+
+A group repository uses the same `debian_distribution` as each of its
+hosted members (ADR 0125). Its index merges the members' consumable
+packages, each pool path from the first member holding it. Sign the group's
+own index and publish it at the group's `InRelease` path; that is the only
+write a group accepts. Pool files are served from the owning member. A
+denial, review requirement or retirement in any member changes the index,
+and the group's InRelease returns 409 until you sign the new index.
+
+APT repositories replicate. A replica re-inspects every package and serves
+the source's signed InRelease only while its own index matches it.
+
+xz and zstd control members, proxies, and further native package-manager
+qualification remain open.

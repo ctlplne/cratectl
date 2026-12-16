@@ -79,10 +79,10 @@ func TestReplicationPushesGenericRepositoriesToAPushReplica(t *testing.T) {
 		store.Repository{Name: "misdirected", Format: "generic", Mode: "hosted", Access: "tenant",
 			Settings: store.RepositorySettings{ReplicationPush: &store.ReplicationPush{Target: target("pulled"), IntervalSeconds: 300}}})
 	for name, repo := range map[string]store.Repository{
-		"push with source": {Name: "bad-push", Format: "generic", Settings: store.RepositorySettings{Replication: &store.ReplicationSettings{Mode: "push", IntervalSeconds: 300, Deletion: "mirror", Source: target("x")}}},
-		"replica pushing":  {Name: "bad-both", Format: "generic", Settings: store.RepositorySettings{Replication: &store.ReplicationSettings{Mode: "push", IntervalSeconds: 300, Deletion: "mirror"}, ReplicationPush: &store.ReplicationPush{Target: target("inbound"), IntervalSeconds: 300}}},
-		"apt push":         {Name: "bad-apt", Format: "apt", Settings: store.RepositorySettings{ReplicationPush: &store.ReplicationPush{Target: target("inbound"), IntervalSeconds: 300}}},
-		"unknown mode":     {Name: "bad-mode", Format: "generic", Settings: store.RepositorySettings{Replication: &store.ReplicationSettings{Mode: "sync", IntervalSeconds: 300, Deletion: "mirror", Source: target("x")}}},
+		"push with source":  {Name: "bad-push", Format: "generic", Settings: store.RepositorySettings{Replication: &store.ReplicationSettings{Mode: "push", IntervalSeconds: 300, Deletion: "mirror", Source: target("x")}}},
+		"replica pushing":   {Name: "bad-both", Format: "generic", Settings: store.RepositorySettings{Replication: &store.ReplicationSettings{Mode: "push", IntervalSeconds: 300, Deletion: "mirror"}, ReplicationPush: &store.ReplicationPush{Target: target("inbound"), IntervalSeconds: 300}}},
+		"unreplicable push": {Name: "bad-vagrant", Format: "vagrant", Settings: store.RepositorySettings{ReplicationPush: &store.ReplicationPush{Target: target("inbound"), IntervalSeconds: 300}}},
+		"unknown mode":      {Name: "bad-mode", Format: "generic", Settings: store.RepositorySettings{Replication: &store.ReplicationSettings{Mode: "sync", IntervalSeconds: 300, Deletion: "mirror", Source: target("x")}}},
 	} {
 		if err := s.DB.Tx(ctx, admin, true, func(tx pgx.Tx) error { return store.CreateRepository(ctx, tx, admin, repo) }); err == nil {
 			t.Fatal("accepted", name)

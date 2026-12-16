@@ -62,10 +62,14 @@ func (s *Store) PublishDebianRelease(ctx context.Context, i Identity, repo strin
 	if i.Role != "admin" {
 		return ErrDenied
 	}
-	_, err := s.MutateRepository(ctx, i, repo, "", "", "apt.release.published", func(tx pgx.Tx) (any, int, error) {
+	// A group's administrator signs the group's own merged index.
+	_, err := s.Mutate(ctx, i, "", "", "apt.release.published", func(tx pgx.Tx) (any, int, error) {
 		r, err := repositoryInTx(ctx, tx, i, repo, "write")
 		if err != nil {
 			return nil, 0, err
+		}
+		if r.Format != "apt" || (r.Mode != "hosted" && r.Mode != "group") {
+			return nil, 0, ErrDenied
 		}
 		distribution := r.Settings.DebianDistribution
 		release, err := decodeDebianRelease(a, distribution)
@@ -122,7 +126,7 @@ func (s *Store) DebianRelease(ctx context.Context, i Identity, repo string, limi
 		if err != nil {
 			return err
 		}
-		if r.Format != "apt" || r.Mode != "hosted" {
+		if r.Format != "apt" || (r.Mode != "hosted" && r.Mode != "group") {
 			return ErrConflict
 		}
 		distribution := r.Settings.DebianDistribution

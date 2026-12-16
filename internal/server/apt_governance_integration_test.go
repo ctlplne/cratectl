@@ -1,0 +1,320 @@
+//go:build integration
+
+// SPDX-License-Identifier: BUSL-1.1
+package server
+
+import (
+	"bytes"
+	"context"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	crypt "ctlplne.dev/cratectl/internal/crypto"
+	"ctlplne.dev/cratectl/internal/store"
+)
+
+// aptClientImage is Debian 13 (multi-architecture index), whose stock
+// dpkg-deb, gpg and apt build, sign and install the fixtures.
+const aptClientImage = "docker.io/library/debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0"
+
+const aptFixtures = `set -e
+mkdir -p /fx/base/DEBIAN /fx/base/usr/share/cratectl-apt-base /fx/hello/DEBIAN /fx/hello/usr/bin
+cat > /fx/base/DEBIAN/control <<'C'
+Package: cratectl-apt-base
+Version: 1.0-1
+Architecture: all
+Maintainer: cratectl fixtures <fixtures@example.com>
+Description: Base fixture for cratectl APT repositories
+C
+echo base > /fx/base/usr/share/cratectl-apt-base/base.txt
+cat > /fx/hello/DEBIAN/control <<'C'
+Package: cratectl-apt-hello
+Version: 2.0-1
+Architecture: all
+Depends: cratectl-apt-base (>= 1.0)
+Maintainer: cratectl fixtures <fixtures@example.com>
+Description: Hello fixture for cratectl APT repositories
+C
+printf '#!/bin/sh\necho Hello from a governed APT repository\n' > /fx/hello/usr/bin/cratectl-apt-hello
+chmod 755 /fx/hello/usr/bin/cratectl-apt-hello
+dpkg-deb --root-owner-group -Zgzip --build /fx/base /fx/cratectl-apt-base.deb >/dev/null
+dpkg-deb --root-owner-group -Zgzip --build /fx/hello /fx/cratectl-apt-hello.deb >/dev/null
+for name in signer other; do
+cat > /tmp/$name.batch <<KEY
+%no-protection
+Key-Type: RSA
+Key-Length: 3072
+Name-Real: cratectl $name
+Name-Email: $name@example.com
+Expire-Date: 0
+%commit
+KEY
+gpg --batch --quiet --gen-key /tmp/$name.batch
+done
+gpg --export signer@example.com > /opt/signer.gpg
+rm -f /etc/apt/sources.list.d/debian.sources /etc/apt/sources.list
+apt-get --version | head -1
+`
+
+type aptClient struct {
+	t                *testing.T
+	docker, name     string
+	private, baseURL string
+}
+
+func (c *aptClient) docker2(want bool, args ...string) string {
+	c.t.Helper()
+	var out bytes.Buffer
+	cmd := exec.Command(c.docker, args...)
+	cmd.Stdout, cmd.Stderr = &out, &out
+	if err := cmd.Run(); (err == nil) != want {
+		c.t.Fatal("docker", args[:min(len(args), 3)], err, out.String())
+	}
+	return out.String()
+}
+
+func (c *aptClient) exec(script string) (string, error) {
+	var out bytes.Buffer
+	cmd := exec.Command(c.docker, "exec", c.name, "sh", "-c", script)
+	cmd.Stdout, cmd.Stderr = &out, &out
+	err := cmd.Run()
+	return out.String(), err
+}
+
+// install points apt at the named repositories with the token, then
+// installs pkg from them after purging earlier fixture installations.
+func (c *aptClient) install(token, pkg string, repos ...string) (string, error) {
+	c.t.Helper()
+	u, err := url.Parse(c.baseURL)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	var sources strings.Builder
+	for _, repo := range repos {
+		sources.WriteString("deb [signed-by=/opt/signer.gpg] " + c.baseURL + "/apt/" + repo + "/ ./\n")
+	}
+	files := map[string]string{"/etc/apt/sources.list.d/cratectl.list": sources.String(),
+		"/etc/apt/auth.conf.d/cratectl.conf": "machine " + u.Host + " login token password " + token + "\n",
+		"/etc/apt/apt.conf.d/99cratectl":     "Acquire::https::CaInfo \"/opt/ca.pem\";\n"}
+	for target, content := range files {
+		local := filepath.Join(c.private, filepath.Base(target))
+		if err := os.WriteFile(local, []byte(content), 0600); err != nil {
+			c.t.Fatal(err)
+		}
+		c.docker2(true, "cp", local, c.name+":"+target)
+	}
+	return c.exec(`chmod 600 /etc/apt/auth.conf.d/cratectl.conf; chmod 644 /opt/ca.pem /opt/signer.gpg; dpkg --purge cratectl-apt-hello cratectl-apt-base >/dev/null 2>&1;
+rm -rf /var/lib/apt/lists/*; apt-get -q update 2>&1 && apt-get -y -q install --no-install-recommends ` + pkg + ` 2>&1 && cratectl-apt-hello`)
+}
+
+// Stock dpkg-deb, gpg and apt use hosted and group APT repositories whose
+// InRelease each tenant administrator signs with their own key: apt installs
+// a package and its dependency through a group, refuses a Release signed by
+// another key and bad credentials, installs from replicas in another tenant,
+// honours a restricted repository's grant and revocation, and a denial or
+// retirement fences the signed Release until it is re-signed without the
+// package; restoring and re-signing installs it again, and search hides the
+// denied package.
+func TestAPTGovernanceWithStockAPT(t *testing.T) {
+	docker, err := exec.LookPath("docker")
+	if err != nil {
+		t.Fatal("stock docker is required to run apt; integration never silently skips", err)
+	}
+	p, done := newReplicationPairWith(t, "apt-other", true)
+	defer done()
+	ctx := context.Background()
+	p.repositories("apt-a", "apt")
+	p.repositories("apt-b", "apt")
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "apt-all", Format: "apt", Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{"apt-a", "apt-b"}}})
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "apt-private", Format: "apt", Mode: "hosted", Access: "restricted"})
+
+	token, err := crypt.Token()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &aptClient{t: t, docker: docker, name: "cratectl-apt-" + strings.ToLower(token[:10]), private: t.TempDir(), baseURL: strings.Replace(p.base, "127.0.0.1", "example.com", 1)}
+	if strings.TrimSpace(c.docker2(true, "images", "-q", aptClientImage)) == "" {
+		c.docker2(true, "pull", aptClientImage)
+	}
+	c.docker2(true, "run", "--detach", "--rm", "--name", c.name, "--add-host", "example.com:host-gateway", aptClientImage, "sleep", "1800")
+	defer exec.Command(docker, "stop", "--time", "1", c.name).Run()
+	c.docker2(true, "cp", p.caFile, c.name+":/opt/ca.pem")
+	if out, err := c.exec("apt-get -q update >/dev/null 2>&1 && DEBIAN_FRONTEND=noninteractive apt-get -y -q install gnupg >/dev/null 2>&1 && " + aptFixtures); err != nil {
+		t.Fatal("building fixtures", err, out)
+	} else {
+		t.Log(out)
+	}
+	built := filepath.Join(c.private, "fx")
+	c.docker2(true, "cp", c.name+":/fx", built)
+	read := func(name string) []byte {
+		b, err := os.ReadFile(filepath.Join(built, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	base, hello := read("cratectl-apt-base.deb"), read("cratectl-apt-hello.deb")
+	basePath, helloPath := "pool/cratectl-apt-base/1.0-1/all/cratectl-apt-base.deb", "pool/cratectl-apt-hello/2.0-1/all/cratectl-apt-hello.deb"
+	for _, f := range []struct {
+		repo, path string
+		body       []byte
+	}{{"apt-b", basePath, base}, {"apt-a", helloPath, hello}, {"apt-private", basePath, base}, {"apt-private", helloPath, hello}} {
+		if w := mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/apt/"+f.repo+"/"+f.path, string(f.body)); w.Code != 201 {
+			t.Fatal("publish", f.repo, f.path, w.Code, w.Body.String())
+		}
+	}
+	if w := mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/apt/apt-all/"+basePath, string(base)); w.Code != 405 {
+		t.Fatal("a group accepted a publication", w.Code)
+	}
+	// sign has the administrator sign the repository's current index with
+	// the named key inside the client container and publish the InRelease.
+	issued := map[string]time.Time{}
+	sign := func(repo, key string) int {
+		t.Helper()
+		var release strings.Builder
+		now := time.Now().UTC()
+		// Each replacement must be issued after the one it replaces.
+		date := now.Add(-5 * time.Second).Truncate(time.Second)
+		if last, ok := issued[repo]; ok && !date.After(last) {
+			date = last.Add(time.Second)
+		}
+		issued[repo] = date
+		release.WriteString("Origin: cratectl\nLabel: " + repo + "\nDate: " + date.Format(time.RFC1123) + "\nValid-Until: " + now.Add(time.Hour).Format(time.RFC1123) + "\nSHA256:\n")
+		for _, name := range []string{"Packages", "Packages.gz"} {
+			w := mavenHTTP(t, p.s, p.sourceOwner, "GET", "/apt/"+repo+"/"+name, "")
+			if w.Code != 200 {
+				t.Fatal("index", repo, name, w.Code, w.Body.String())
+			}
+			release.WriteString(" " + crypt.Digest(w.Body.Bytes()) + " " + strconv.Itoa(w.Body.Len()) + " " + name + "\n")
+		}
+		local := filepath.Join(c.private, "Release")
+		os.WriteFile(local, []byte(release.String()), 0600)
+		c.docker2(true, "cp", local, c.name+":/tmp/Release")
+		if out, err := c.exec("rm -f /tmp/InRelease && gpg --batch --yes --quiet --digest-algo SHA256 -u " + key + "@example.com --clearsign -o /tmp/InRelease /tmp/Release"); err != nil {
+			t.Fatal("sign", err, out)
+		}
+		c.docker2(true, "cp", c.name+":/tmp/InRelease", filepath.Join(c.private, "InRelease"))
+		signed, _ := os.ReadFile(filepath.Join(c.private, "InRelease"))
+		return mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/apt/"+repo+"/InRelease", string(signed)).Code
+	}
+	for _, repo := range []string{"apt-a", "apt-b", "apt-private"} {
+		if code := sign(repo, "signer"); code != 201 {
+			t.Fatal("sign", repo, code)
+		}
+	}
+	// A Release signed by a key apt does not trust is refused.
+	if code := sign("apt-all", "other"); code != 201 {
+		t.Fatal("sign group with the other key", code)
+	}
+	reader := provisionReader(t, p, "apt-consumer")
+	if out, err := c.install(reader, "cratectl-apt-hello", "apt-all"); err == nil || !strings.Contains(out, "OpenPGP signature verification failed") {
+		t.Fatal("apt trusted a Release signed by another key", err, out)
+	}
+	if code := sign("apt-all", "signer"); code != 201 {
+		t.Fatal("sign group", code)
+	}
+	if out, err := c.install(reader, "cratectl-apt-hello", "apt-all"); err != nil || !strings.Contains(out, "Hello from a governed APT repository") {
+		t.Fatal("apt install through the group", err, out)
+	}
+	if out, err := c.install("not-a-valid-token-for-this-registry", "cratectl-apt-hello", "apt-all"); err == nil || !strings.Contains(out, "401") {
+		t.Fatal("apt installed without a valid credential", err, out)
+	}
+
+	// Replicas in another tenant re-inspect every package and serve the
+	// source's signed InRelease while their indexes match it.
+	if got := p.replicate("apt-a"); got["copied"] != 2 {
+		t.Fatal("replication apt-a", got)
+	}
+	if got := p.replicate("apt-b"); got["copied"] != 2 {
+		t.Fatal("replication apt-b", got)
+	}
+	if out, err := c.install(p.replicaReader, "cratectl-apt-hello", "apt-a", "apt-b"); err != nil || !strings.Contains(out, "Hello from a governed APT repository") {
+		t.Fatal("apt install from the replicas", err, out)
+	}
+	if w := mavenHTTP(t, p.s, p.replicaAdmin, "PUT", "/apt/apt-a/"+basePath, string(base)); w.Code < 400 {
+		t.Fatal("the replica accepted a publication", w.Code)
+	}
+
+	// A restricted repository serves apt only to granted readers.
+	secure := provisionReader(t, p, "apt-secure")
+	if out, err := c.install(secure, "cratectl-apt-hello", "apt-private"); err == nil {
+		t.Fatal("an ungranted reader installed", out)
+	}
+	grant := func(read bool, key string) {
+		t.Helper()
+		if w := mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/api/v1/repositories/apt-private/grants", `{"actor": "apt-secure", "read": `+map[bool]string{true: "true", false: "false"}[read]+`, "write": false}`, "Idempotency-Key", key); w.Code != 200 {
+			t.Fatal("grant", w.Code, w.Body.String())
+		}
+	}
+	grant(true, "apt-grant")
+	if out, err := c.install(secure, "cratectl-apt-hello", "apt-private"); err != nil || !strings.Contains(out, "Hello from a governed APT repository") {
+		t.Fatal("granted install", err, out)
+	}
+	grant(false, "apt-revoke")
+	if out, err := c.install(secure, "cratectl-apt-hello", "apt-private"); err == nil {
+		t.Fatal("installed after revocation", out)
+	}
+	grant(true, "apt-regrant")
+
+	// A denial fences the group's signed Release until it is re-signed
+	// without the package.
+	p.deny("apt-a", helloPath, crypt.Digest(hello))
+	if w := mavenHTTP(t, p.s, reader, "GET", "/apt/apt-all/InRelease", ""); w.Code != 409 {
+		t.Fatal("a Release naming a denied package was served", w.Code)
+	}
+	if code := sign("apt-all", "signer"); code != 201 {
+		t.Fatal("re-sign group", code)
+	}
+	if out, err := c.install(reader, "cratectl-apt-hello", "apt-all"); err == nil || !strings.Contains(out, "cratectl-apt-hello") {
+		t.Fatal("apt installed a denied package", err, out)
+	}
+	w := mavenHTTP(t, p.s, secure, "GET", "/api/v1/search?q=cratectl-apt-hello", "")
+	if w.Code != 200 || strings.Contains(w.Body.String(), `"repository":"apt-a"`) || !strings.Contains(w.Body.String(), "apt-private") {
+		t.Fatal("search", w.Code, w.Body.String())
+	}
+
+	// Lifecycle: retiring fences the Release; re-signing serves an index
+	// without the package; restoring and re-signing installs it again.
+	state, err := p.s.DB.ArtifactState(ctx, p.source, "apt-private", helloPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	api := lifecycleHTTP(t, p.s, p.sourceOwner)
+	endpoint := "/api/v1/repositories/apt-private/artifacts/lifecycle"
+	input := store.ArtifactStateRequest{Path: helloPath, Digest: crypt.Digest(hello), Action: "delete", ExpectedRevision: state.Revision, Reason: "Retire the fixture package"}
+	if w := api("PUT", endpoint, input, "apt-delete"); w.Code != 200 {
+		t.Fatal("retire", w.Code, w.Body.String())
+	}
+	if w := mavenHTTP(t, p.s, secure, "GET", "/apt/apt-private/InRelease", ""); w.Code != 409 {
+		t.Fatal("a Release naming a retired package was served", w.Code)
+	}
+	if code := sign("apt-private", "signer"); code != 201 {
+		t.Fatal("re-sign after retirement", code)
+	}
+	if out, err := c.install(secure, "cratectl-apt-hello", "apt-private"); err == nil {
+		t.Fatal("apt installed a retired package", out)
+	}
+	state, err = p.s.DB.ArtifactState(ctx, p.source, "apt-private", helloPath)
+	if err != nil || !state.Deleted {
+		t.Fatal("retirement state", state, err)
+	}
+	input.Action, input.ExpectedRevision, input.Reason = "restore", state.Revision, "Return the fixture package"
+	if w := api("PUT", endpoint, input, "apt-restore"); w.Code != 200 {
+		t.Fatal("restore", w.Code, w.Body.String())
+	}
+	if code := sign("apt-private", "signer"); code != 201 {
+		t.Fatal("re-sign after restore", code)
+	}
+	if out, err := c.install(secure, "cratectl-apt-hello", "apt-private"); err != nil || !strings.Contains(out, "Hello from a governed APT repository") {
+		t.Fatal("install after restore", err, out)
+	}
+	if w := mavenHTTP(t, p.s, p.replicaAdmin, "GET", "/apt/apt-private/InRelease", ""); w.Code != 404 {
+		t.Fatal("another tenant read the repository", w.Code)
+	}
+}

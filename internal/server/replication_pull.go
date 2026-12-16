@@ -21,6 +21,7 @@ import (
 	"ctlplne.dev/cratectl/internal/composer"
 	"ctlplne.dev/cratectl/internal/cran"
 	crypt "ctlplne.dev/cratectl/internal/crypto"
+	"ctlplne.dev/cratectl/internal/debian"
 	"ctlplne.dev/cratectl/internal/gomodule"
 	"ctlplne.dev/cratectl/internal/nuget"
 	"ctlplne.dev/cratectl/internal/podspec"
@@ -459,6 +460,9 @@ func (s *Server) replicationDerive(ctx context.Context, i store.Identity, repo s
 	}
 	if repo.Format == store.RPMFormat {
 		return s.replicationDeriveRPM(ctx, i, e, object)
+	}
+	if repo.Format == "apt" {
+		return s.replicationDeriveDebian(ctx, i, repo, e, object)
 	}
 	image, manifest := store.OCIManifestImage(e.Path)
 	if repo.Format != "oci" || !manifest {
@@ -932,5 +936,48 @@ func (s *Server) replicationDeriveRPM(ctx context.Context, i store.Identity, e *
 		return "upstream_metadata_invalid"
 	}
 	e.MediaType = store.RPMMedia
+	return ""
+}
+
+// replicationDeriveDebian inspects a verified package's control file, or
+// parses a verified InRelease against the replica's distribution, as a
+// hosted publication would. The replica serves the InRelease only while its
+// own index matches the signed digests.
+func (s *Server) replicationDeriveDebian(ctx context.Context, i store.Identity, repo store.Repository, e *store.ReplicationEntry, object blob.Object) string {
+	distribution := repo.Settings.DebianDistribution
+	file, err := s.Blobs.OpenVerified(ctx, i.Tenant, object.Digest, object.Size)
+	if err != nil {
+		return "upstream_integrity_failure"
+	}
+	defer file.Close()
+	if e.Path == distribution.ReleasePath() {
+		if object.Size > debian.MaxReleaseBytes {
+			return "upstream_metadata_budget"
+		}
+		raw, err := io.ReadAll(io.LimitReader(file, debian.MaxReleaseBytes+1))
+		if err != nil {
+			return "upstream_integrity_failure"
+		}
+		release, err := debian.ParseInRelease(raw, distribution)
+		if err != nil {
+			return "upstream_metadata_invalid"
+		}
+		if e.Metadata, err = json.Marshal(release); err != nil {
+			return "upstream_metadata_invalid"
+		}
+		e.MediaType = store.DebianReleaseMedia
+		return ""
+	}
+	if !debian.ValidPoolPath(e.Path) || object.Size > debian.MaxArchiveBytes {
+		return "upstream_archive_invalid"
+	}
+	control, err := debian.Inspect(ctx, file, object.Size)
+	if err != nil || control.PoolPath() != e.Path || !distribution.SupportsArchitecture(control.Architecture) {
+		return "upstream_archive_invalid"
+	}
+	if e.Metadata, err = json.Marshal(store.DebianPackage{Control: []byte(control.Stanza), Validated: true}); err != nil {
+		return "upstream_metadata_invalid"
+	}
+	e.MediaType = store.DebianMedia
 	return ""
 }

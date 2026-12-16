@@ -4,7 +4,6 @@ package store
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"time"
 
 	"ctlplne.dev/cratectl/internal/rpm"
@@ -139,31 +138,8 @@ func (s *Store) RPMIndex(ctx context.Context, i Identity, repo string, groupRevi
 // RPMGroupPackage reads a package location from the first group member that
 // holds it consumably.
 func (s *Store) RPMGroupPackage(ctx context.Context, i Identity, group, path string, groupRevision int64) (Artifact, Repository, error) {
-	var a Artifact
-	var owner Repository
-	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
-		g, sources, err := hostedGroupInTx(ctx, tx, i, group, RPMFormat, groupRevision)
-		if err != nil {
-			return err
-		}
-		for _, member := range g.Settings.Members {
-			source := sources[member]
-			budget := repositoryReadBudget(source)
-			budget.sqlMetadataBytes = rpmMetadataLimit
-			found, err := readArtifact(ctx, tx, member, path, g.RequireReview || source.RequireReview, budget)
-			if errors.Is(err, ErrNotFound) {
-				continue
-			}
-			if err != nil {
-				return err
-			}
-			if _, err := ValidateRPMArtifact(found); err != nil {
-				return err
-			}
-			a, owner = found, source
-			return nil
-		}
-		return ErrNotFound
+	return s.groupMemberArtifact(ctx, i, group, RPMFormat, path, groupRevision, rpmMetadataLimit, func(a Artifact) error {
+		_, err := ValidateRPMArtifact(a)
+		return err
 	})
-	return a, owner, err
 }

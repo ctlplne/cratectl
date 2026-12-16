@@ -99,6 +99,10 @@ func materializedLifecycleReference(r Repository, a Artifact) bool {
 	case "nuget":
 		return strings.HasPrefix(a.Path, "nuget-packages/") && strings.HasSuffix(a.Path, ".nupkg")
 	case "apt":
+		if distribution := r.Settings.DebianDistribution; a.Path == distribution.ReleasePath() {
+			_, err := decodeDebianRelease(a, distribution)
+			return err == nil
+		}
 		_, err := ValidateDebianArtifact(a)
 		return err == nil
 	case "composer":

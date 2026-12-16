@@ -153,7 +153,7 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 	if r.Mode == "" {
 		r.Mode = "hosted"
 	}
-	if distribution := r.Settings.DebianDistribution; distribution != nil && (r.Format != "apt" || r.Mode != "hosted" || !distribution.Valid()) {
+	if distribution := r.Settings.DebianDistribution; distribution != nil && (r.Format != "apt" || (r.Mode != "hosted" && r.Mode != "group") || !distribution.Valid()) {
 		return errors.New("Debian distribution requires a hosted APT repository and a suite, component and distinct binary architectures")
 	}
 	if (r.Settings.Replication != nil || r.Settings.ReplicationPush != nil) && r.Mode != "hosted" {
@@ -195,6 +195,7 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 		!(r.Format == ChefFormat && r.Mode == "group") &&
 		!(r.Format == CocoaPodsFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
 		!(r.Format == RPMFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
+		!(r.Format == "apt" && r.Mode == "group") &&
 		!(r.Format == "go" && (r.Mode == "group" || r.Mode == "proxy" && retainedGoProxy)) {
 		return errors.New("proxy/group native adapters not yet implemented for this format")
 	}

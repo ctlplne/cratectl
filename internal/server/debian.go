@@ -40,8 +40,21 @@ func (s *Server) apt(w http.ResponseWriter, r *http.Request, i store.Identity, r
 	r = r.WithContext(ctx)
 	switch r.Method {
 	case http.MethodPut:
+		if repo.Mode == "group" {
+			fail(w, 405, "method_not_allowed", "Publish to a hosted member of the group.")
+			return
+		}
 		s.publishDebian(w, r, i, repo.Name, path)
 	case http.MethodGet, http.MethodHead:
+		if repo.Mode == "group" {
+			a, owner, err := s.DB.DebianGroupPackage(ctx, i, repo.Name, path, repo.SourceRevision)
+			if err != nil {
+				respondErr(w, err)
+				return
+			}
+			s.serveResolvedArtifact(w, r, i, resolvedArtifact{artifact: a, source: owner, groups: []string{repo.Name}, groupRevisions: map[string]int64{repo.Name: repo.SourceRevision}})
+			return
+		}
 		resolved, err := s.resolve(ctx, i, repo, path, false)
 		if err != nil {
 			respondErr(w, err)
