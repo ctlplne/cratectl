@@ -6443,15 +6443,19 @@
     {
       "id": "J.REPO.TIERS",
       "capability": "REPO.TIERS",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "3d3d0c6e3aab8f98e33115ab1d94663191f5cbf6",
+      "evidence": [
+        "evidence/2026-12-16/repo-tiers-3d3d0c6-versitygw-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "With stock Versity Gateway as the object store: tiering without an object store returned 409; the tiering preview listed only the object whose local copy was older than the cutoff; applying it without an Idempotency-Key got 400 and with one evicted that local copy (journaled) while the recent object's local copy stayed; stock curl then downloaded the evicted object and its local copy was restored and verified. At 3d3d0c6. Scheduled tier policies, observed provider storage classes and Linux replay remain.",
+      "next_action": "Schedule tier policies, observe storage classes on a provider that supports them, and replay on Linux."
     },
     {
       "id": "J.REPO.DELETE",

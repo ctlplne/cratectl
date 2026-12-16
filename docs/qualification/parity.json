@@ -22904,10 +22904,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Local and object-store tiers with confirmed eviction and verified restore, plus bucket storage classes (internal/blob/tiering.go, ADR 0136).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "POST /api/v1/maintenance/tiering",
+        "cli": "curl",
         "ui": null
       },
       "core": true,
@@ -22927,11 +22927,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence."
+      "state": "implementing",
+      "candidate": "3d3d0c6e3aab8f98e33115ab1d94663191f5cbf6",
+      "evidence": [
+        "evidence/2026-12-16/repo-tiers-3d3d0c6-versitygw-local.json"
+      ],
+      "limits": "With stock Versity Gateway as the object store: tiering without an object store returned 409; the tiering preview listed only the object whose local copy was older than the cutoff; applying it without an Idempotency-Key got 400 and with one evicted that local copy (journaled) while the recent object's local copy stayed; stock curl then downloaded the evicted object and its local copy was restored and verified. At 3d3d0c6. Scheduled tier policies, observed provider storage classes and Linux replay remain.",
+      "next_action": "Schedule tier policies, observe storage classes on a provider that supports them, and replay on Linux."
     },
     {
       "id": "REPO.DELETE",

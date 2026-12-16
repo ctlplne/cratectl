@@ -1,0 +1,36 @@
+{
+ "candidate": "3d3d0c6e3aab8f98e33115ab1d94663191f5cbf6",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "With stock Versity Gateway as the object store: tiering without an object store returned 409; the tiering preview listed only the object whose local copy was older than the cutoff; applying it without an Idempotency-Key got 400 and with one evicted that local copy (journaled) while the recent object's local copy stayed; stock curl then downloaded the evicted object and its local copy was restored and verified.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "object_store": "versitygw 1.12.0 on an ephemeral loopback port",
+  "clients": {
+   "curl": "curl 8.7.1"
+  },
+  "test": "TestObjectStoreTiersLocalCopies"
+ },
+ "observed": [
+  "With stock Versity Gateway as the object store: tiering without an object store returned 409; the tiering preview listed only the object whose local copy was older than the cutoff; applying it without an Idempotency-Key got 400 and with one evicted that local copy (journaled) while the recent object's local copy stayed; stock curl then downloaded the evicted object and its local copy was restored and verified."
+ ],
+ "passes": [
+  {
+   "gate": "Object store journeys",
+   "result": "pass: 4 tests",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-ulvo98l9/integration.log",
+   "raw_sha256": "c043a9aa6c9a4320090a0d5bdd0095a703363226bd864c9955d2bb95ac1a3efe"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Versity's POSIX backend stores every object as STANDARD; the configured S3 storage class is sent but not observed.",
+  "Tiering is an administrator action, not yet a scheduled policy.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
