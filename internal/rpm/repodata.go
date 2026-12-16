@@ -4,6 +4,7 @@ package rpm
 import (
 	"bytes"
 	"compress/gzip"
+	"encoding/xml"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -184,4 +185,42 @@ func Repomd(revision int64, data []Data) []byte {
 	}
 	b.WriteString("</repomd>\n")
 	return []byte(b.String())
+}
+
+// MaxRepomdBytes bounds an upstream repomd.xml.
+const MaxRepomdBytes = 1 << 20
+
+// RepomdData is one data entry an upstream repomd.xml names.
+type RepomdData struct {
+	Type, Href, ChecksumType, Checksum string
+}
+
+// ParseRepomd reads an upstream repomd.xml's data entries.
+func ParseRepomd(raw []byte) ([]RepomdData, error) {
+	if len(raw) > MaxRepomdBytes {
+		return nil, ErrPackage
+	}
+	var doc struct {
+		XMLName xml.Name `xml:"repomd"`
+		Data    []struct {
+			Type     string `xml:"type,attr"`
+			Checksum struct {
+				Type  string `xml:"type,attr"`
+				Value string `xml:",chardata"`
+			} `xml:"checksum"`
+			Location struct {
+				Href string `xml:"href,attr"`
+			} `xml:"location"`
+		} `xml:"data"`
+	}
+	decoder := xml.NewDecoder(bytes.NewReader(raw))
+	decoder.Strict = true
+	if err := decoder.Decode(&doc); err != nil || len(doc.Data) == 0 || len(doc.Data) > 256 {
+		return nil, ErrPackage
+	}
+	out := make([]RepomdData, 0, len(doc.Data))
+	for _, d := range doc.Data {
+		out = append(out, RepomdData{Type: d.Type, Href: d.Location.Href, ChecksumType: d.Checksum.Type, Checksum: strings.TrimSpace(d.Checksum.Value)})
+	}
+	return out, nil
 }

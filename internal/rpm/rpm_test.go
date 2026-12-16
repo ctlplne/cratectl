@@ -72,3 +72,16 @@ func TestLocations(t *testing.T) {
 		t.Fatal("location")
 	}
 }
+
+func TestParseRepomd(t *testing.T) {
+	raw := Repomd(7, []Data{{Type: "primary", Checksum: "aa", OpenChecksum: "bb", Size: 1, OpenSize: 2}})
+	data, err := ParseRepomd(raw)
+	if err != nil || len(data) != 1 || data[0] != (RepomdData{Type: "primary", Href: "repodata/aa-primary.xml.gz", ChecksumType: "sha256", Checksum: "aa"}) {
+		t.Fatal(data, err)
+	}
+	for _, bad := range []string{"", "<repomd></repomd>", "<metadata/>", "<repomd><data type='x'>"} {
+		if _, err := ParseRepomd([]byte(bad)); err == nil {
+			t.Fatal("parsed", bad)
+		}
+	}
+}

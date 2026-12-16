@@ -2,7 +2,7 @@
 
 Status: accepted. Local macOS ARM64 evidence with stock rpmbuild, rpmsign,
 gpg and dnf from Fedora 43 (RPM 6.0.2) in a container, and curl; no Linux
-replay yet. Proxy RPM repositories are future work.
+replay yet.
 
 ## Problem
 
@@ -33,8 +33,16 @@ metadata. Repositories commonly rely on publisher-signed packages.
    member holding it consumably. A replica re-reads every package header and
    renders its own repodata instead of trusting the source's.
 
+6. **Proxies.** A proxy caches the upstream `repomd.xml` under its cache
+   policy. A data file is admitted only when its bytes match the SHA-256
+   that the cached `repomd.xml` names for it, and a name it does not list is
+   404. A package is admitted only when its header names the requested file.
+   Denials and review apply when a package is downloaded. Upstream repodata
+   is served unchanged, so a denied package stays listed but cannot be
+   fetched.
+
 ## Consequences
 
 Stock dnf installs from hosted, group and replica repositories with
 per-repository grants, decisions and lifecycle. `repo_gpgcheck` needs signed
-repository metadata, which remains future work, as do proxy repositories.
+repository metadata, which remains future work.

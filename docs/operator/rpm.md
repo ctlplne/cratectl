@@ -1,6 +1,6 @@
 # RPM repositories
 
-Hosted and group repositories serve dnf and yum (ADR 0124).
+Hosted, group and proxy repositories serve dnf and yum (ADR 0124).
 
 ## Publish
 
@@ -29,3 +29,12 @@ gpgkey=file:///private/path/package-signing-key.asc
 Repodata reflects current decisions, review and lifecycle. Denied, unreviewed and retired packages are absent.
 
 A group lists each package location once, from its first member that holds it.
+
+## Proxy
+
+A proxy repository names an upstream repository base URL in `settings.upstream`, for example a distribution mirror's `.../os/` directory.
+
+- `repomd.xml` follows the cache policy.
+- A data file is cached only when it matches the SHA-256 that `repomd.xml` names for it.
+- Packages are cached on first download.
+- A denied or unreviewed package stays listed in the upstream repodata, but its download is refused.

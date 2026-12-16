@@ -14,6 +14,8 @@ import (
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
+	"ctlplne.dev/cratectl/internal/upstream"
+	"github.com/jackc/pgx/v5"
 )
 
 // rpmClientImage is Fedora 43 (multi-architecture index), whose stock
@@ -157,24 +159,7 @@ func TestRPMRepositoriesWithStockDNF(t *testing.T) {
 	mavenRepositories(t, p.s, p.source, store.Repository{Name: "rpm-all", Format: store.RPMFormat, Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{"rpm-a", "rpm-b"}}})
 	mavenRepositories(t, p.s, p.source, store.Repository{Name: "rpm-private", Format: store.RPMFormat, Mode: "hosted", Access: "restricted"})
 
-	token, err := crypt.Token()
-	if err != nil {
-		t.Fatal(err)
-	}
-	c := &rpmClient{t: t, docker: docker, name: "cratectl-rpm-" + token[:10], private: t.TempDir(), baseURL: strings.Replace(p.base, "127.0.0.1", "example.com", 1)}
-	if strings.TrimSpace(c.run(true, "images", "-q", rpmClientImage)) == "" {
-		c.run(true, "pull", rpmClientImage)
-	}
-	c.run(true, "run", "--detach", "--rm", "--name", c.name, "--add-host", "example.com:host-gateway", rpmClientImage, "sleep", "1800")
-	defer exec.Command(docker, "stop", "--time", "1", c.name).Run()
-	c.run(true, "cp", p.caFile, c.name+":/opt/ca.pem")
-	if out, err := c.exec("dnf -y -q install rpm-build rpm-sign gnupg2 >/dev/null 2>&1 && rpm --version && " + rpmFixtureSpecs); err != nil {
-		t.Fatal("building fixtures", err, out)
-	} else {
-		t.Log(out)
-	}
-	built := filepath.Join(c.private, "built")
-	c.run(true, "cp", c.name+":/root/rpmbuild/RPMS/noarch", built)
+	c, built := startRPMClient(t, docker, p)
 	read := func(name string) []byte {
 		b, err := os.ReadFile(filepath.Join(built, name))
 		if err != nil {
@@ -307,5 +292,108 @@ func TestRPMRepositoriesWithStockDNF(t *testing.T) {
 	}
 	if w := mavenHTTP(t, p.s, p.replicaAdmin, "GET", "/rpm/rpm-private/repodata/repomd.xml", ""); w.Code != 404 {
 		t.Fatal("another tenant read the repository", w.Code)
+	}
+}
+
+// startRPMClient starts a Fedora client container that reaches the test
+// server as example.com, builds and signs the fixtures with stock rpmbuild
+// and rpmsign, and copies them to the returned directory. The container
+// stops when the test ends.
+func startRPMClient(t *testing.T, docker string, p *replicationPair) (*rpmClient, string) {
+	t.Helper()
+	token, err := crypt.Token()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &rpmClient{t: t, docker: docker, name: "cratectl-rpm-" + strings.ToLower(token[:10]), private: t.TempDir(), baseURL: strings.Replace(p.base, "127.0.0.1", "example.com", 1)}
+	if strings.TrimSpace(c.run(true, "images", "-q", rpmClientImage)) == "" {
+		c.run(true, "pull", rpmClientImage)
+	}
+	c.run(true, "run", "--detach", "--rm", "--name", c.name, "--add-host", "example.com:host-gateway", rpmClientImage, "sleep", "1800")
+	t.Cleanup(func() { exec.Command(docker, "stop", "--time", "1", c.name).Run() })
+	c.run(true, "cp", p.caFile, c.name+":/opt/ca.pem")
+	out, err := c.exec("dnf -y -q install rpm-build rpm-sign gnupg2 >/dev/null 2>&1 && rpm --version && " + rpmFixtureSpecs)
+	if err != nil {
+		t.Fatal("building fixtures", err, out)
+	}
+	t.Log(out)
+	built := filepath.Join(c.private, "built")
+	c.run(true, "cp", c.name+":/root/rpmbuild/RPMS/noarch", built)
+	return c, built
+}
+
+// Stock dnf installs through an RPM proxy of another tenant's hosted
+// repository: the proxy caches repomd.xml, the data files it names and the
+// packages; a data file repomd.xml does not name is refused; a denial in
+// the proxy's tenant refuses the package download until it is lifted.
+func TestRPMProxyWithStockDNF(t *testing.T) {
+	docker, err := exec.LookPath("docker")
+	if err != nil {
+		t.Fatal("stock docker is required to run dnf; integration never silently skips", err)
+	}
+	p, done := newReplicationPairWith(t, "rpm-proxy-other", true)
+	defer done()
+	ctx := context.Background()
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "rpm-up", Format: store.RPMFormat, Mode: "hosted", Access: "tenant"})
+	mavenRepositories(t, p.s, p.replica, store.Repository{Name: "rpm-proxy", Format: store.RPMFormat, Mode: "proxy", Access: "tenant",
+		Settings: store.RepositorySettings{Upstream: &upstream.Config{URL: p.base + "/rpm/rpm-up/", Networks: p.s.PrivateUpstreamNetworks, CredentialRef: "source-rpm"},
+			Cache: store.CacheSettings{FreshSeconds: 1, StaleSeconds: 3600, NegativeSeconds: 1, AllowNoStore: true}}})
+	c, built := startRPMClient(t, docker, p)
+	read := func(name string) []byte {
+		b, err := os.ReadFile(filepath.Join(built, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	base, hello := read("cratectl-base-1.0-1.noarch.rpm"), read("cratectl-hello-2.1-3.noarch.rpm")
+	for path, body := range map[string][]byte{"Packages/c/cratectl-base-1.0-1.noarch.rpm": base, "Packages/c/cratectl-hello-2.1-3.noarch.rpm": hello} {
+		if w := mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/rpm/rpm-up/"+path, string(body)); w.Code != 201 {
+			t.Fatal("publish upstream", path, w.Code, w.Body.String())
+		}
+	}
+	if out, err := c.install(p.replicaReader, "cratectl-hello", "rpm-proxy"); err != nil || !strings.Contains(out, "Hello from a governed RPM repository") {
+		t.Fatal("dnf install through the proxy", err, out)
+	}
+	if w := mavenHTTP(t, p.s, p.replicaAdmin, "PUT", "/rpm/rpm-proxy/Packages/c/cratectl-base-1.0-1.noarch.rpm", string(base)); w.Code != 405 {
+		t.Fatal("the proxy accepted a publication", w.Code)
+	}
+	// The proxy cached repomd.xml, the data files and both packages.
+	cached := 0
+	for _, path := range []string{"repodata/repomd.xml", "Packages/c/cratectl-base-1.0-1.noarch.rpm", "Packages/c/cratectl-hello-2.1-3.noarch.rpm"} {
+		if _, err := p.s.DB.ArtifactState(ctx, p.replica, "rpm-proxy", path); err == nil {
+			cached++
+		}
+	}
+	if cached != 3 {
+		t.Fatal("proxy cache", cached)
+	}
+	// A data file the cached repomd.xml does not name is refused.
+	if w := mavenHTTP(t, p.s, p.replicaReader, "GET", "/rpm/rpm-proxy/repodata/0000-primary.xml.gz", ""); w.Code != 404 {
+		t.Fatal("an unnamed data file was served", w.Code)
+	}
+	// A denial in the proxy's tenant refuses the download.
+	helloPath := "Packages/c/cratectl-hello-2.1-3.noarch.rpm"
+	if err := p.s.DB.Tx(ctx, p.replica, true, func(tx pgx.Tx) error {
+		_, err := store.Decide(ctx, tx, p.replica, "rpm-proxy", helloPath, crypt.Digest(hello), "denied")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := c.install(p.replicaReader, "cratectl-hello", "rpm-proxy"); err == nil {
+		t.Fatal("dnf installed a denied proxied package", out)
+	}
+	// Lifting the denial serves the cached package again.
+	if err := p.s.DB.Tx(ctx, p.replica, true, func(tx pgx.Tx) error {
+		_, err := store.Decide(ctx, tx, p.replica, "rpm-proxy", helloPath, crypt.Digest(hello), "allowed")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if w := mavenHTTP(t, p.s, p.replicaReader, "GET", "/rpm/rpm-proxy/"+helloPath, ""); w.Code != 200 || crypt.Digest(w.Body.Bytes()) != crypt.Digest(hello) {
+		t.Fatal("cached package after allowing", w.Code)
+	}
+	if out, err := c.install(p.replicaReader, "cratectl-hello", "rpm-proxy"); err != nil || !strings.Contains(out, "Hello from a governed RPM repository") {
+		t.Fatal("dnf install after the denial was lifted", err, out)
 	}
 }

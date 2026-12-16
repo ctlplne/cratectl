@@ -18,6 +18,10 @@ import (
 // rpmRepository serves hosted and group RPM repositories (ADR 0124):
 // packages under Packages/ and repodata assembled from current references.
 func (s *Server) rpmRepository(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, p string) {
+	if repo.Mode == "proxy" {
+		s.rpmProxy(w, r, i, repo, p)
+		return
+	}
 	if repo.Mode != "hosted" && repo.Mode != "group" {
 		respondErr(w, store.ErrNotFound)
 		return
