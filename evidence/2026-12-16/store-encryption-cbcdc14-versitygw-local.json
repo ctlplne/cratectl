@@ -1,0 +1,37 @@
+{
+ "candidate": "cbcdc1468853b2963ca10a714511156e4748aed4",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "With envelope encryption configured, the stock Versity Gateway bucket held only ciphertext of the exact envelope size for a small and a 7 MiB object (no plaintext prefix visible to stock curl); after local copies were lost, cratectl restored them by decrypting and verifying, and served the original bytes; a bucket copy with flipped ciphertext was refused rather than served. Unit tests cover truncation, reordering-by-truncation, extension and wrong-key refusal. Customer-supplied 256-bit key files sealed bucket copies: with key k1 current, objects were sealed under k1; after rotating to k2 (k1 still listed), new objects were sealed under k2 and an object sealed under k1 still restored; with only an unrelated key configured, nothing was served.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "object_store": "versitygw 1.12.0 posix backend on an ephemeral loopback port",
+  "clients": {
+   "curl": "curl 8.7.1 with --aws-sigv4"
+  },
+  "test": "TestObjectStoreEncryptsBucketCopies"
+ },
+ "observed": [
+  "With envelope encryption configured, the stock Versity Gateway bucket held only ciphertext of the exact envelope size for a small and a 7 MiB object (no plaintext prefix visible to stock curl); after local copies were lost, cratectl restored them by decrypting and verifying, and served the original bytes; a bucket copy with flipped ciphertext was refused rather than served. Unit tests cover truncation, reordering-by-truncation, extension and wrong-key refusal.",
+  "Customer-supplied 256-bit key files sealed bucket copies: with key k1 current, objects were sealed under k1; after rotating to k2 (k1 still listed), new objects were sealed under k2 and an object sealed under k1 still restored; with only an unrelated key configured, nothing was served."
+ ],
+ "passes": [
+  {
+   "gate": "Object store journeys",
+   "result": "pass: 2 tests",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-b01qy76o/integration.log",
+   "raw_sha256": "ccc2b9534fe5658751c59a428e04918f65fa3cedfbe49e7cf9f2b89e86d59f98"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "The local filesystem cache stores plaintext; host disk encryption is required for it.",
+  "Keys are customer-supplied files; no external KMS adapter exists yet.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

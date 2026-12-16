@@ -26937,10 +26937,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Envelope-encrypted object store copies under customer-supplied rotating keys (internal/crypto/envelope.go, ADR 0133).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "cratectld --object-store-config (encryption section)",
+        "cli": "cratectld",
         "ui": null
       },
       "core": true,
@@ -26960,11 +26960,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence.",
+      "state": "implementing",
+      "candidate": "cbcdc1468853b2963ca10a714511156e4748aed4",
+      "evidence": [
+        "evidence/2026-12-16/store-encryption-cbcdc14-versitygw-local.json"
+      ],
+      "limits": "With envelope encryption configured, the stock Versity Gateway bucket held only ciphertext of the exact envelope size for a small and a 7 MiB object (no plaintext prefix visible to stock curl); after local copies were lost, cratectl restored them by decrypting and verifying, and served the original bytes; a bucket copy with flipped ciphertext was refused rather than served. Unit tests cover truncation, reordering-by-truncation, extension and wrong-key refusal. At cbcdc14; local macOS. Linux replay pending.",
+      "next_action": "Encrypt the local cache or document disk-encryption requirements, and replay on Linux.",
       "scope_boundary": "Encrypt cratectl artifact storage and protect its local configuration using supported provider clients; no transit-encryption/KMIP service or general secrets vault.",
       "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04"
     },
@@ -26986,10 +26988,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Envelope-encrypted object store copies under customer-supplied rotating keys (internal/crypto/envelope.go, ADR 0133).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "cratectld --object-store-config (encryption section)",
+        "cli": "cratectld",
         "ui": null
       },
       "core": true,
@@ -27009,11 +27011,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence.",
+      "state": "implementing",
+      "candidate": "cbcdc1468853b2963ca10a714511156e4748aed4",
+      "evidence": [
+        "evidence/2026-12-16/store-encryption-cbcdc14-versitygw-local.json"
+      ],
+      "limits": "Customer-supplied 256-bit key files sealed bucket copies: with key k1 current, objects were sealed under k1; after rotating to k2 (k1 still listed), new objects were sealed under k2 and an object sealed under k1 still restored; with only an unrelated key configured, nothing was served. At cbcdc14; local macOS. Linux replay pending.",
+      "next_action": "Add an external KMS adapter and replay on Linux.",
       "scope_boundary": "Consume customer-managed storage-encryption keys through external KMS/HSM/provider interfaces; no KMS/HSM administration, general key custody or signing platform.",
       "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04"
     },

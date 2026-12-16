@@ -7936,9 +7936,11 @@
     {
       "id": "J.STORE.ENCRYPTION",
       "capability": "STORE.ENCRYPTION",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "cbcdc1468853b2963ca10a714511156e4748aed4",
+      "evidence": [
+        "evidence/2026-12-16/store-encryption-cbcdc14-versitygw-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
@@ -7946,14 +7948,18 @@
         "failure/recovery"
       ],
       "scope_boundary": "Encrypt cratectl artifact storage and protect its local configuration using supported provider clients; no transit-encryption/KMIP service or general secrets vault.",
-      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04"
+      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04",
+      "next_action": "Encrypt the local cache or document disk-encryption requirements, and replay on Linux.",
+      "limits": "With envelope encryption configured, the stock Versity Gateway bucket held only ciphertext of the exact envelope size for a small and a 7 MiB object (no plaintext prefix visible to stock curl); after local copies were lost, cratectl restored them by decrypting and verifying, and served the original bytes; a bucket copy with flipped ciphertext was refused rather than served. Unit tests cover truncation, reordering-by-truncation, extension and wrong-key refusal. At cbcdc14; local macOS. Linux replay pending."
     },
     {
       "id": "J.STORE.CUSTOMER-KEYS",
       "capability": "STORE.CUSTOMER-KEYS",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "cbcdc1468853b2963ca10a714511156e4748aed4",
+      "evidence": [
+        "evidence/2026-12-16/store-encryption-cbcdc14-versitygw-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
@@ -7961,7 +7967,9 @@
         "failure/recovery"
       ],
       "scope_boundary": "Consume customer-managed storage-encryption keys through external KMS/HSM/provider interfaces; no KMS/HSM administration, general key custody or signing platform.",
-      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04"
+      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04",
+      "next_action": "Add an external KMS adapter and replay on Linux.",
+      "limits": "Customer-supplied 256-bit key files sealed bucket copies: with key k1 current, objects were sealed under k1; after rotating to k2 (k1 still listed), new objects were sealed under k2 and an object sealed under k1 still restored; with only an unrelated key configured, nothing was served. At cbcdc14; local macOS. Linux replay pending."
     },
     {
       "id": "J.STORE.VERSIONING",
