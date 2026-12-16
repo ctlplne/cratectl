@@ -1,0 +1,58 @@
+name: Linux candidate vulnerability scan and provenance
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/candidate-assurance.yml'
+      - 'scripts/ci/candidate_assurance.sh'
+      - 'scripts/linux_candidate_attest.py'
+      - 'scripts/package_linux.py'
+      - 'go.mod'
+      - 'go.sum'
+      - 'Makefile'
+
+permissions:
+  contents: read
+
+jobs:
+  assurance:
+    if: github.ref == 'refs/heads/main' && github.repository == 'ctlplne/cratectl'
+    name: Scan and attest Linux candidates (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    concurrency:
+      group: cratectl-candidate-assurance-${{ matrix.runner }}-${{ github.sha }}
+      cancel-in-progress: false
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    env:
+      GOENV: 'off'
+      GOTOOLCHAIN: local
+      GOMODCACHE: ${{ github.workspace }}/.cache/go-mod
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - name: Download modules
+        run: go mod download
+      - name: Build, scan and attest both Linux candidates
+        run: bash scripts/ci/candidate_assurance.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ci-candidate-assurance-${{ matrix.runner }}
+          path: .cache/ci-candidate-assurance.json
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 14
