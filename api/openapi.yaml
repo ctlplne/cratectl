@@ -1651,6 +1651,14 @@ paths:
         - {name: id, in: path, required: true, description: The passkey credential ID (base64url)., schema: {type: string}}
       responses:
         '200': {description: The passkey was removed.}
+  /api/v1/distributions:
+    get:
+      operationId: destinationDistributions
+      description: "Lists every release distributed to the destination named in the destination query, with its wave and state, for an edge agent that keeps the destination in step."
+      parameters:
+        - {name: destination, in: query, required: true, description: The destination name., schema: {type: string}}
+      responses:
+        '200': {description: The distributions.}
   /api/v1/oidc:
     get:
       operationId: oidcProvider

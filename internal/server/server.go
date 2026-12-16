@@ -671,6 +671,20 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request, i store.Iden
 	if s.samlManagement(w, r, i, p) {
 		return
 	}
+	if p == "distributions" && r.Method == http.MethodGet {
+		// An edge agent lists the releases distributed to its destination.
+		items, err := s.DB.DestinationDistributions(r.Context(), i, r.URL.Query().Get("destination"))
+		if errors.Is(err, store.ErrConflict) {
+			fail(w, 400, "invalid_destination", "Name one destination in the destination query.")
+			return
+		}
+		if err != nil {
+			respondErr(w, err)
+			return
+		}
+		writeJSON(w, 200, map[string]any{"items": items})
+		return
+	}
 	if s.replicationManagement(w, r, i, p) {
 		return
 	}

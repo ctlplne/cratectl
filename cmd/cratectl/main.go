@@ -75,6 +75,9 @@ func run() error {
 	if len(os.Args) > 1 && os.Args[1] == "migrate-pulp" {
 		return runMigratePulp(os.Args[2:], os.Stdout)
 	}
+	if len(os.Args) > 1 && os.Args[1] == "edge-sync" {
+		return runEdgeSync(os.Args[2:], os.Stdout)
+	}
 	if len(os.Args) > 1 && os.Args[1] == "scan-corpus" {
 		return runScanCorpus(os.Args[2:], os.Stdout)
 	}

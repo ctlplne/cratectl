@@ -275,3 +275,34 @@ func (s *Store) Withdraw(ctx context.Context, i Identity, name, version, destina
 }
 
 func decodeBase64(s string) ([]byte, error) { return base64.StdEncoding.DecodeString(s) }
+
+// DestinationDistribution is one release distribution to a destination.
+type DestinationDistribution struct {
+	Name      string    `json:"name"`
+	Version   string    `json:"version"`
+	Wave      int       `json:"wave"`
+	State     string    `json:"state"`
+	ChangedAt time.Time `json:"changed_at"`
+}
+
+// DestinationDistributions lists every release distributed to destination,
+// for an edge agent that keeps the destination in step (ADR 0147).
+func (s *Store) DestinationDistributions(ctx context.Context, i Identity, destination string) ([]DestinationDistribution, error) {
+	out := []DestinationDistribution{}
+	if !Name.MatchString(destination) {
+		return out, ErrConflict
+	}
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `SELECT name,version,wave,state,changed_at FROM cratectl.release_distributions WHERE destination=$1 ORDER BY changed_at,name,version LIMIT 1000`, destination)
+		if err != nil {
+			return err
+		}
+		out, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (DestinationDistribution, error) {
+			var d DestinationDistribution
+			err := row.Scan(&d.Name, &d.Version, &d.Wave, &d.State, &d.ChangedAt)
+			return d, err
+		})
+		return err
+	})
+	return out, err
+}
