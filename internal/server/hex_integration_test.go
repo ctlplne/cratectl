@@ -1,0 +1,170 @@
+//go:build integration
+
+// SPDX-License-Identifier: BUSL-1.1
+package server
+
+import (
+	"bytes"
+	"context"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	crypt "ctlplne.dev/cratectl/internal/crypto"
+	"ctlplne.dev/cratectl/internal/store"
+)
+
+// elixirImage is stock Elixir 1.19.7 (Erlang/OTP 28) slim, linux/arm64 and
+// amd64 index.
+const elixirImage = "docker.io/library/elixir@sha256:f6154f53926ec313d54c18b70cf66ab80af912e7b56658b42cfeffacb3e914c8"
+
+type hexClient struct {
+	t                  *testing.T
+	docker, name, host string
+	private            string
+}
+
+func (c *hexClient) run(want bool, script string) string {
+	c.t.Helper()
+	var out bytes.Buffer
+	cmd := exec.Command(c.docker, "exec", c.name, "sh", "-c", script)
+	cmd.Stdout, cmd.Stderr = &out, &out
+	err := cmd.Run()
+	if (err == nil) != want {
+		c.t.Fatal("client", err, out.String())
+	}
+	return out.String()
+}
+
+// get resolves greeter ~> 0.1 from repo with mix deps.get.
+func (c *hexClient) get(token, repo, key string) (string, error) {
+	var out bytes.Buffer
+	cmd := exec.Command(c.docker, "exec", c.name, "sh", "-c", `set -e
+rm -rf /work/app /root/.hex/cache* /root/.cache && mkdir -p /work/app && cd /work/app
+printf 'defmodule App.MixProject do\n  use Mix.Project\n  def project, do: [app: :app, version: "0.1.0", deps: [{:greeter, "~> 0.1", repo: "acme"}]]\nend\n' > mix.exs
+mix hex.repo remove acme >/dev/null 2>&1 || true
+mix hex.repo add acme `+c.host+`/hex/`+repo+` --public-key `+key+` --auth-key '`+token+`'
+mix deps.get 2>&1
+test -f deps/greeter/lib/greeter.ex && echo GREETER_FETCHED`)
+	cmd.Stdout, cmd.Stderr = &out, &out
+	err := cmd.Run()
+	return out.String(), err
+}
+
+// Hosted Hex repositories with stock mix: the registry mix hex.registry
+// build signs is published file by file and checked against the
+// repository's public key and stored tarballs; mix deps.get resolves a
+// dependency through cratectl with an auth key; replication carries it to
+// a replica; and replacing the public key withholds the old signed files.
+func TestHexRepositoriesWithStockMix(t *testing.T) {
+	docker, err := exec.LookPath("docker")
+	if err != nil {
+		t.Fatal("stock docker is required to run mix; integration never silently skips", err)
+	}
+	// Erlang's TLS refuses the harness's self-signed leaf certificate even
+	// when trusted, so mix reaches this server over HTTP.
+	p, done := newReplicationPairWith(t, "hex-other", false)
+	defer done()
+	p.repositories("hex-a", store.HexFormat)
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "hex-b", Format: store.HexFormat, Mode: "hosted", Access: "tenant"})
+	token, _ := crypt.Token()
+	base, _ := url.Parse(strings.Replace(p.base, "127.0.0.1", "example.com", 1))
+	c := &hexClient{t: t, docker: docker, name: "cratectl-hex-" + strings.ToLower(token[:10]), host: base.String(), private: t.TempDir()}
+	if out, err := exec.Command(docker, "run", "--detach", "--rm", "--name", c.name, "--add-host", "example.com:host-gateway", elixirImage, "sleep", "1800").CombinedOutput(); err != nil {
+		t.Fatal("start client", err, string(out))
+	}
+	t.Cleanup(func() { exec.Command(docker, "stop", "--time", "1", c.name).Run() })
+	var built string
+	for attempt := 0; ; attempt++ {
+		out, err := exec.Command(docker, "exec", c.name, "sh", "-c", `set -e
+apt-get update -qq >/dev/null && apt-get install -y -qq ca-certificates openssl >/dev/null
+mix local.hex --force >/dev/null
+mkdir -p /fx && cd /tmp && rm -rf greeter && mix new greeter >/dev/null && cd greeter
+sed -i 's/deps: deps()/deps: deps(), description: "Greets", package: [licenses: ["Apache-2.0"], links: %{}]/' mix.exs
+mix hex.build >/dev/null && cp greeter-0.1.0.tar /fx/
+openssl genrsa -out /fx/key.pem 2048 2>/dev/null && openssl genrsa -out /fx/other.pem 2048 2>/dev/null
+for k in key other; do mkdir -p /fx/$k/tarballs && cp /fx/greeter-0.1.0.tar /fx/$k/tarballs/ && cd /fx && mix hex.registry build $k --name=acme --private-key=$k.pem >/dev/null; done
+echo BUILT`).CombinedOutput()
+		if err == nil && strings.Contains(string(out), "BUILT") {
+			break
+		}
+		if attempt == 2 {
+			t.Fatal("build fixtures", err, string(out))
+		}
+		time.Sleep(10 * time.Second)
+	}
+	built = filepath.Join(c.private, "fx")
+	if out, err := exec.Command(docker, "cp", c.name+":/fx", built).CombinedOutput(); err != nil {
+		t.Fatal(err, string(out))
+	}
+	read := func(path string) string {
+		b, err := os.ReadFile(filepath.Join(built, path))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	put := func(want int, token, repo, path, body string) string {
+		t.Helper()
+		w := mavenHTTP(t, p.s, token, "PUT", "/hex/"+repo+"/"+path, body)
+		if w.Code != want {
+			t.Fatal("PUT", repo, path, w.Code, want, w.Body.String())
+		}
+		return w.Body.String()
+	}
+	writer, _ := crypt.Token()
+	if err := store.Provision(context.Background(), p.ownerDSN, p.source.Tenant, "hex-writer", "writer", writer, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	// Publication order and trust are enforced.
+	put(409, writer, "hex-b", "packages/greeter", read("key/packages/greeter"))
+	put(403, writer, "hex-b", "public_key", read("key/public_key"))
+	put(201, p.sourceOwner, "hex-b", "public_key", read("key/public_key"))
+	if body := put(409, writer, "hex-b", "packages/greeter", read("key/packages/greeter")); !strings.Contains(body, "tarballs/greeter-0.1.0.tar") {
+		t.Fatal("a package resource was accepted before its tarball", body)
+	}
+	put(409, writer, "hex-b", "names", read("other/names"))
+	put(400, writer, "hex-b", "tarballs/greeter-9.9.9.tar", read("greeter-0.1.0.tar"))
+	put(400, writer, "hex-b", "tarballs/greeter-0.1.0.tar", "not a tarball")
+	// A restricted repository is invisible to a reader without a grant.
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "hex-private", Format: store.HexFormat, Mode: "hosted", Access: "restricted"})
+	put(201, p.sourceOwner, "hex-private", "public_key", read("key/public_key"))
+	outsider := provisionReader(t, p, "hex-outsider")
+	if w := mavenHTTP(t, p.s, outsider, "GET", "/hex/hex-private/public_key", ""); w.Code != 403 && w.Code != 404 {
+		t.Fatal("a reader without a grant read a restricted Hex repository", w.Code)
+	}
+	// The full registry.
+	put(201, p.sourceOwner, "hex-a", "public_key", read("key/public_key"))
+	for _, path := range []string{"tarballs/greeter-0.1.0.tar", "packages/greeter", "versions", "names"} {
+		put(201, writer, "hex-a", path, read("key/"+path))
+	}
+	reader := provisionReader(t, p, "hex-consumer")
+	if out, err := c.get(reader, "hex-a", "/fx/key/public_key"); err != nil || !strings.Contains(out, "GREETER_FETCHED") {
+		t.Fatal("mix deps.get through cratectl", err, out)
+	}
+	if out, err := c.get("not-a-valid-token-for-this-registry-0000", "hex-a", "/fx/key/public_key"); err == nil || strings.Contains(out, "GREETER_FETCHED") {
+		t.Fatal("mix fetched without a valid credential", out)
+	}
+	if out, err := c.get(reader, "hex-a", "/fx/other/public_key"); err == nil || strings.Contains(out, "GREETER_FETCHED") {
+		t.Fatal("mix accepted the registry under another public key", out)
+	}
+	// Replication carries the registry to the replica tenant.
+	if got := p.replicate("hex-a"); got["copied"] != 5 {
+		t.Fatal("replication", got)
+	}
+	if out, err := c.get(p.replicaReader, "hex-a", "/fx/key/public_key"); err != nil || !strings.Contains(out, "GREETER_FETCHED") {
+		t.Fatal("mix deps.get from the replica", err, out)
+	}
+	// Replacing the public key withholds files signed with the old key.
+	put(201, p.sourceOwner, "hex-a", "public_key", read("other/public_key"))
+	if w := mavenHTTP(t, p.s, reader, "GET", "/hex/hex-a/packages/greeter", ""); w.Code != 409 {
+		t.Fatal("a package signed with a replaced key was served", w.Code)
+	}
+	if w := mavenHTTP(t, p.s, reader, "GET", "/hex/hex-a/tarballs/greeter-0.1.0.tar", ""); w.Code != 200 || w.Body.String() != read("greeter-0.1.0.tar") {
+		t.Fatal("tarball", w.Code)
+	}
+}

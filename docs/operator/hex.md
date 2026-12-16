@@ -1,0 +1,31 @@
+# Hex repositories
+
+A hosted Hex repository serves a registry you build and sign (ADR 0145).
+
+## Publish
+
+```bash
+openssl genrsa -out private_key.pem 2048        # keep this private
+mkdir -p public/tarballs && cp greeter-0.1.0.tar public/tarballs/   # from mix hex.build
+mix hex.registry build public --name=acme --private-key=private_key.pem
+```
+
+Upload `public_key` as a tenant administrator, then, as a writer, each
+tarball, `packages/*`, `versions` and `names` to
+`https://REGISTRY/hex/REPO/<same path>` with PUT. cratectl refuses:
+
+- files that are not signed by the uploaded key;
+- packages whose tarballs are missing or differ;
+- indexes that list packages or releases it does not hold.
+
+Rebuild and re-upload `packages/NAME`, `versions` and `names` after adding
+tarballs.
+
+## Consume
+
+```bash
+mix hex.repo add acme https://REGISTRY/hex/REPO --public-key public/public_key --auth-key READER_TOKEN
+```
+
+Depend with `{:greeter, "~> 0.1", repo: "acme"}`. Replacing `public_key`
+withholds files signed with the old key until you rebuild and republish.

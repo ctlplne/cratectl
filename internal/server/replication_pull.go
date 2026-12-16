@@ -480,6 +480,9 @@ func (s *Server) replicationDerive(ctx context.Context, i store.Identity, repo s
 	if repo.Format == store.NixFormat {
 		return s.replicationDeriveNix(ctx, i, e, object)
 	}
+	if repo.Format == store.HexFormat {
+		return s.replicationDeriveHex(ctx, i, repo, e, object)
+	}
 	image, manifest := store.OCIManifestImage(e.Path)
 	if repo.Format != "oci" || !manifest {
 		return ""
