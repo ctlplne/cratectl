@@ -217,6 +217,18 @@ func (s *Server) oidcClaims(ctx context.Context, e *upstream.Endpoint, d oidcDis
 	if claims["iss"] != o.Issuer || !audience || exp <= now || iat > now+60 || claims["nonce"] != nonce {
 		return "", "", "", errors.New("the ID token is not for this sign-in")
 	}
+	if o.RequireMFA {
+		methods := map[string]bool{}
+		list, _ := claims["amr"].([]any)
+		for _, m := range list {
+			if name, ok := m.(string); ok && name != "" {
+				methods[name] = true
+			}
+		}
+		if !methods["mfa"] && len(methods) < 2 {
+			return "", "", "", errors.New("the identity provider did not report multi-factor authentication, which this tenant requires")
+		}
+	}
 	subject, _ := claims["sub"].(string)
 	actor, _ := claims[o.ActorClaim].(string)
 	// An email address names its account by the local part.

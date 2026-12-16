@@ -18,3 +18,31 @@ curl --fail -X PUT --header @/private/path/admin.header -H 'Content-Type: applic
 ## Sign in
 
 On the console's sign-in page, enter the tenant name and choose **Sign in with single sign-on**. The account's role is the highest role mapped to any of its groups. Accounts in no mapped group, and deactivated SCIM accounts, cannot sign in. Credentials expire after `max_session_seconds`.
+
+## Requiring multi-factor authentication
+
+Set `"require_mfa": true` to accept only ID tokens whose `amr` claim
+(RFC 8176) names `mfa` or at least two authentication methods. Configure
+your identity provider to report `amr`; providers that omit it cannot sign
+in to such a tenant.
+
+## Passkeys
+
+Operators can also sign in with a passkey (ADR 0143). The installation's
+public URL must be https with a DNS name, which is the WebAuthn relying
+party. `http://localhost` also works, for development.
+
+1. Sign in with any reader, writer or administrator credential and open
+   **Passkeys**. Name the passkey and choose **Register a passkey**. Your
+   device must verify you, with a biometric or PIN, so the passkey is a
+   second factor in itself.
+2. Later, on the sign-in page, enter the tenant name and choose **Sign in
+   with a passkey**.
+
+A passkey signs in as the account that registered it, with that credential's
+role, for at most its `max_session_seconds` (default 8 hours). Each
+challenge is accepted once. An authenticator whose signature counter goes
+backwards is refused, and so is a SCIM-deactivated or downgraded account.
+Remove a passkey under **Passkeys** or with
+`DELETE /api/v1/passkeys/{id}`. Credentials it already issued remain valid
+until they expire or are revoked.

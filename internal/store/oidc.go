@@ -27,8 +27,11 @@ type OIDCSettings struct {
 	RoleMappings      map[string]string `json:"role_mappings"`
 	MaxSessionSeconds int               `json:"max_session_seconds"`
 	Networks          []string          `json:"networks,omitempty"`
-	Enabled           bool              `json:"enabled"`
-	Revision          int64             `json:"revision"`
+	// RequireMFA refuses an ID token whose amr claim (RFC 8176) names
+	// neither "mfa" nor at least two authentication methods (ADR 0143).
+	RequireMFA bool  `json:"require_mfa,omitempty"`
+	Enabled    bool  `json:"enabled"`
+	Revision   int64 `json:"revision"`
 }
 
 var (

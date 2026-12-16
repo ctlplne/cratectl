@@ -83,9 +83,10 @@ connectors:
 		time.Sleep(100 * time.Millisecond)
 	}
 	p.s.UpstreamCredentials[tenant+"/dex-client"] = UpstreamCredential{Value: secret, AllowedURL: issuer}
+	requireMFA := false
 	configure := func(mappings map[string]string, enabled bool) {
 		t.Helper()
-		body, _ := json.Marshal(map[string]any{"issuer": issuer, "client_id": "cratectl", "client_secret_ref": "dex-client", "scopes": []string{"profile", "email", "groups"},
+		body, _ := json.Marshal(map[string]any{"require_mfa": requireMFA, "issuer": issuer, "client_id": "cratectl", "client_secret_ref": "dex-client", "scopes": []string{"profile", "email", "groups"},
 			"actor_claim": "email", "groups_claim": "groups", "role_mappings": mappings, "max_session_seconds": 900, "networks": []string{"127.0.0.1/32"}, "enabled": enabled})
 		if w := mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/api/v1/oidc", string(body)); w.Code != 200 {
 			t.Fatal("configure", w.Code, w.Body.String())
@@ -140,6 +141,14 @@ connectors:
 	if code, token := signIn(); token != "" || code != 403 {
 		t.Fatal("an unmapped group signed in", code)
 	}
+	// A tenant requiring multi-factor authentication refuses an ID token
+	// whose amr claim reports none (Dex's mock connector sends no amr).
+	requireMFA = true
+	configure(map[string]string{"authors": "writer"}, true)
+	if code, token := signIn(); token != "" || code != 403 || !strings.Contains(lastBody, "multi-factor") {
+		t.Fatal("sign-in without MFA was accepted", code, lastBody)
+	}
+	requireMFA = false
 	configure(map[string]string{"authors": "writer"}, true)
 	// A callback whose state does not match the sealed cookie is refused.
 	if w := mavenHTTP(t, p.s, "", "GET", "/auth/oidc/"+tenant+"/callback?code=x&state=forged", ""); w.Code != 400 {

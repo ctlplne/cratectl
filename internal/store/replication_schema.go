@@ -378,6 +378,46 @@ BEGIN
  RETURN QUERY INSERT INTO cratectl_private.tokens AS k(hash,tenant,actor,role,expires_at,created_by,description)
   VALUES(token_hash,issue_tenant,new_actor,new_role,new_expires,'oidc',new_description) RETURNING k.id,k.expires_at;
 END $$;
+CREATE TABLE cratectl.passkeys (
+ tenant text NOT NULL,
+ id text NOT NULL CHECK (id ~ '^[A-Za-z0-9_-]+$' AND length(id) BETWEEN 16 AND 1366),
+ actor text NOT NULL CHECK (actor ~ '^[a-z][a-z0-9-]{0,62}$'),
+ role text NOT NULL CHECK (role IN ('reader','writer','admin')),
+ label text NOT NULL CHECK (octet_length(label) <= 128),
+ public_key bytea NOT NULL CHECK (octet_length(public_key) <= 2048),
+ algorithm integer NOT NULL CHECK (algorithm IN (-7,-8,-257)),
+ sign_count bigint NOT NULL CHECK (sign_count >= 0),
+ max_session_seconds integer NOT NULL CHECK (max_session_seconds BETWEEN 300 AND 43200),
+ created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ last_used_at timestamptz,
+ PRIMARY KEY (tenant, id)
+);
+-- Passkey sign-in (ADR 0143): the runtime verified the assertion; this
+-- function refuses a regressed authenticator counter and mints a credential
+-- with the passkey's role within its session lifetime.
+CREATE FUNCTION cratectl.passkey_session_issue(issue_tenant text, credential text, new_count bigint, token_hash text, new_expires timestamptz, new_description text)
+ RETURNS TABLE(actor text, role text, expires_at timestamptz)
+ LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+#variable_conflict use_column
+DECLARE p record;
+BEGIN
+ IF issue_tenant IS DISTINCT FROM current_setting('cratectl.tenant',true) THEN
+  RAISE EXCEPTION 'sign-in tenant mismatch' USING ERRCODE='42501';
+ END IF;
+ SELECT k.actor,k.role,k.sign_count,k.max_session_seconds INTO p FROM cratectl.passkeys k WHERE k.tenant=issue_tenant AND k.id=credential FOR UPDATE;
+ IF NOT FOUND THEN
+  RAISE EXCEPTION 'unknown passkey' USING ERRCODE='42501';
+ END IF;
+ IF (new_count <> 0 OR p.sign_count <> 0) AND new_count <= p.sign_count THEN
+  RAISE EXCEPTION 'the authenticator counter did not advance' USING ERRCODE='42501';
+ END IF;
+ IF token_hash !~ '^[a-f0-9]{64}$' OR new_expires<=clock_timestamp() OR new_expires>clock_timestamp()+make_interval(secs=>p.max_session_seconds) OR octet_length(new_description)>256 THEN
+  RAISE EXCEPTION 'invalid sign-in request' USING ERRCODE='22023';
+ END IF;
+ UPDATE cratectl.passkeys k SET sign_count=new_count,last_used_at=clock_timestamp() WHERE k.tenant=issue_tenant AND k.id=credential;
+ RETURN QUERY INSERT INTO cratectl_private.tokens AS k(hash,tenant,actor,role,expires_at,created_by,description)
+  VALUES(token_hash,issue_tenant,p.actor,p.role,new_expires,'passkey',new_description) RETURNING k.actor,k.role,k.expires_at;
+END $$;
 CREATE FUNCTION cratectl.scim_revoke_actor(caller text, target_actor text, max_role text)
  RETURNS integer
  LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
@@ -410,9 +450,9 @@ func replicationGrants() string {
 	}
 	// A resolved conflict is removed, and label and property sets are
 	// replaced whole; no other replication row is deleted.
-	b.WriteString(`GRANT DELETE ON cratectl.replication_conflicts,cratectl.repository_labels,cratectl.artifact_properties,cratectl.repository_owners,cratectl.repository_path_grants,cratectl.repository_templates,cratectl.vulnerability_waivers,cratectl.scim_resources,cratectl.scim_role_mappings TO cratectl_app;`)
+	b.WriteString(`GRANT DELETE ON cratectl.replication_conflicts,cratectl.repository_labels,cratectl.artifact_properties,cratectl.repository_owners,cratectl.repository_path_grants,cratectl.repository_templates,cratectl.vulnerability_waivers,cratectl.scim_resources,cratectl.scim_role_mappings,cratectl.passkeys TO cratectl_app;`)
 	b.WriteString(`REVOKE ALL ON FUNCTION cratectl.cas_release_fence() FROM PUBLIC; GRANT EXECUTE ON FUNCTION cratectl.cas_release_fence() TO cratectl_app;`)
-	for _, f := range []string{exchangeFunction, scimRevokeFunction, oidcIssueFunction} {
+	for _, f := range []string{exchangeFunction, scimRevokeFunction, oidcIssueFunction, passkeyIssueFunction} {
 		b.WriteString(`REVOKE ALL ON FUNCTION ` + f + ` FROM PUBLIC; GRANT EXECUTE ON FUNCTION ` + f + ` TO cratectl_app;`)
 	}
 	return b.String()
@@ -423,6 +463,8 @@ const exchangeFunction = "cratectl.credential_exchange(text,text,text,timestamp 
 const scimRevokeFunction = "cratectl.scim_revoke_actor(text,text,text)"
 
 const oidcIssueFunction = "cratectl.oidc_session_issue(text,text,text,text,timestamp with time zone,text)"
+
+const passkeyIssueFunction = "cratectl.passkey_session_issue(text,text,bigint,text,timestamp with time zone,text)"
 
 var replicationSchemaStateBody = strings.Replace(frozenSchemaStateBody, migrationSafetySQL(), replicationSafetySQL(), 1)
 
@@ -442,5 +484,6 @@ func replicationSafetySQL() string {
  has_function_privilege('cratectl_app','` + exchangeFunction + `','EXECUTE') AND EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid='` + exchangeFunction + `'::regprocedure AND p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog']) AND
  has_function_privilege('cratectl_app','` + scimRevokeFunction + `','EXECUTE') AND EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid='` + scimRevokeFunction + `'::regprocedure AND p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog']) AND
  has_function_privilege('cratectl_app','` + oidcIssueFunction + `','EXECUTE') AND EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid='` + oidcIssueFunction + `'::regprocedure AND p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog']) AND
+ has_function_privilege('cratectl_app','` + passkeyIssueFunction + `','EXECUTE') AND EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid='` + passkeyIssueFunction + `'::regprocedure AND p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog']) AND
  ` + strings.Join(checks, " AND\n ")
 }
