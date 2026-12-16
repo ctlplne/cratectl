@@ -1,0 +1,51 @@
+{
+ "candidate": "6c708ad6bc11d94ee4b9c3920d4a5c2d205bc2eb",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64 with Docker Desktop (nixos/nix 2.32.4 client container)",
+ "result": "Stock nix copy (Nix 2.32.4) uploaded signed closures (a path referencing another) to hosted caches with netrc credentials; a reader's direct upload got 403; stock nix-store -r substituted the closure, verifying signatures against trusted-public-keys. Stock nix-store substituted a closure through a Nix cache proxy of another tenant's hosted cache; the proxy cached both .narinfo files and the NARs (each admitted only with the SHA-256 its name encodes), refused an upload (405), and a denial of the NAR in the proxy's tenant refused substitution until lifted. Stock nix-store substituted a closure through a group whose members split it (one held the whole closure, the other only the dependency); the group refused uploads (405). Pull replication copied a hosted cache (two .narinfo files and two NARs) into another tenant, re-checking each NAR's digest and each .narinfo, and stock nix-store substituted the closure from the replica. Stock Nix refused paths signed by an untrusted key and failed with an invalid token; on a restricted cache it failed for an ungranted reader, substituted after the grant and failed after revocation; another tenant got 404. Denying a path's NAR made the group's .narinfo answer 404 and substitution fail; retiring a .narinfo through the lifecycle API made substitution fail until restoring it let Nix substitute again.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": {
+   "nix": "2.32.4",
+   "image": "docker.io/nixos/nix@sha256:0d9c872db1ca2f3eaa4a095baa57ed9b72c09d53a0905a4428813f61f0ea98db"
+  },
+  "tests": [
+   "TestNixCachesWithStockNix",
+   "TestNixProxyWithStockNix"
+  ]
+ },
+ "observed": [
+  "Stock nix copy (Nix 2.32.4) uploaded signed closures (a path referencing another) to hosted caches with netrc credentials; a reader's direct upload got 403; stock nix-store -r substituted the closure, verifying signatures against trusted-public-keys.",
+  "Stock nix-store substituted a closure through a Nix cache proxy of another tenant's hosted cache; the proxy cached both .narinfo files and the NARs (each admitted only with the SHA-256 its name encodes), refused an upload (405), and a denial of the NAR in the proxy's tenant refused substitution until lifted.",
+  "Stock nix-store substituted a closure through a group whose members split it (one held the whole closure, the other only the dependency); the group refused uploads (405).",
+  "Pull replication copied a hosted cache (two .narinfo files and two NARs) into another tenant, re-checking each NAR's digest and each .narinfo, and stock nix-store substituted the closure from the replica.",
+  "Stock Nix refused paths signed by an untrusted key and failed with an invalid token; on a restricted cache it failed for an ungranted reader, substituted after the grant and failed after revocation; another tenant got 404.",
+  "Denying a path's NAR made the group's .narinfo answer 404 and substitution fail; retiring a .narinfo through the lifecycle API made substitution fail until restoring it let Nix substitute again.",
+  "54 Nix, console, replication and lifecycle server tests passed in one run."
+ ],
+ "passes": [
+  {
+   "gate": "Nix journeys",
+   "result": "pass: 2 tests",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-m8mv2ij4/integration.log",
+   "raw_sha256": "3aea4bed17a0632ed6c4dbbacf7412618f88a0241d15d5ebb6ec9d571ab411f5"
+  },
+  {
+   "gate": "Related server tests",
+   "result": "pass: 54 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-ux3ci2j_/integration.log",
+   "raw_sha256": "a817245891e258d76d93c7b02835d4b1daee8e97a866a8013bca367494567346"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Tenant search does not find store paths by name (FMT.NIX.SEARCH remains planned).",
+  "The proxy upstream was a cratectl hosted cache, not cache.nixos.org.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

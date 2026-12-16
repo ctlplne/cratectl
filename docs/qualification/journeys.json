@@ -5582,54 +5582,70 @@
     {
       "id": "J.NIX.HOSTED",
       "capability": "FMT.NIX.HOSTED",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "6c708ad6bc11d94ee4b9c3920d4a5c2d205bc2eb",
+      "evidence": [
+        "evidence/2026-12-16/fmt-nix-6c708ad-nix-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "next_action": "Replay on Linux CI with the pinned nix image.",
+      "limits": "Stock nix copy (Nix 2.32.4) uploaded signed closures (a path referencing another) to hosted caches with netrc credentials; a reader's direct upload got 403; stock nix-store -r substituted the closure, verifying signatures against trusted-public-keys. At 6c708ad; local macOS with a Nix container. Linux replay pending."
     },
     {
       "id": "J.NIX.PROXY",
       "capability": "FMT.NIX.PROXY",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "6c708ad6bc11d94ee4b9c3920d4a5c2d205bc2eb",
+      "evidence": [
+        "evidence/2026-12-16/fmt-nix-6c708ad-nix-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "next_action": "Replay on Linux CI with the pinned nix image.",
+      "limits": "Stock nix-store substituted a closure through a Nix cache proxy of another tenant's hosted cache; the proxy cached both .narinfo files and the NARs (each admitted only with the SHA-256 its name encodes), refused an upload (405), and a denial of the NAR in the proxy's tenant refused substitution until lifted. At 6c708ad; local macOS with a Nix container. Linux replay pending."
     },
     {
       "id": "J.NIX.GROUP",
       "capability": "FMT.NIX.GROUP",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "6c708ad6bc11d94ee4b9c3920d4a5c2d205bc2eb",
+      "evidence": [
+        "evidence/2026-12-16/fmt-nix-6c708ad-nix-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "next_action": "Replay on Linux CI with the pinned nix image.",
+      "limits": "Stock nix-store substituted a closure through a group whose members split it (one held the whole closure, the other only the dependency); the group refused uploads (405). At 6c708ad; local macOS with a Nix container. Linux replay pending."
     },
     {
       "id": "J.NIX.REPLICATION",
       "capability": "FMT.NIX.REPLICATION",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "6c708ad6bc11d94ee4b9c3920d4a5c2d205bc2eb",
+      "evidence": [
+        "evidence/2026-12-16/fmt-nix-6c708ad-nix-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "next_action": "Replay on Linux CI with the pinned nix image.",
+      "limits": "Pull replication copied a hosted cache (two .narinfo files and two NARs) into another tenant, re-checking each NAR's digest and each .narinfo, and stock nix-store substituted the closure from the replica. At 6c708ad; local macOS with a Nix container. Linux replay pending."
     },
     {
       "id": "J.NIX.SEARCH",
@@ -5647,28 +5663,36 @@
     {
       "id": "J.NIX.AUTHORIZATION",
       "capability": "FMT.NIX.AUTHORIZATION",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "6c708ad6bc11d94ee4b9c3920d4a5c2d205bc2eb",
+      "evidence": [
+        "evidence/2026-12-16/fmt-nix-6c708ad-nix-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "next_action": "Replay on Linux CI with the pinned nix image.",
+      "limits": "Stock Nix refused paths signed by an untrusted key and failed with an invalid token; on a restricted cache it failed for an ungranted reader, substituted after the grant and failed after revocation; another tenant got 404. At 6c708ad; local macOS with a Nix container. Linux replay pending."
     },
     {
       "id": "J.NIX.LIFECYCLE",
       "capability": "FMT.NIX.LIFECYCLE",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "6c708ad6bc11d94ee4b9c3920d4a5c2d205bc2eb",
+      "evidence": [
+        "evidence/2026-12-16/fmt-nix-6c708ad-nix-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "next_action": "Replay on Linux CI with the pinned nix image.",
+      "limits": "Denying a path's NAR made the group's .narinfo answer 404 and substitution fail; retiring a .narinfo through the lifecycle API made substitution fail until restoring it let Nix substitute again. At 6c708ad; local macOS with a Nix container. Linux replay pending."
     },
     {
       "id": "J.NVIDIA.HOSTED",
