@@ -97,6 +97,11 @@ func NewSealer() (*Sealer, error) {
 	if _, err := rand.Read(key); err != nil {
 		return nil, err
 	}
+	defer clear(key)
+	return sealerFromKey(key)
+}
+
+func sealerFromKey(key []byte) (*Sealer, error) {
 	block, err := aes.NewCipher(key)
 	if err != nil {
 		return nil, err

@@ -13,7 +13,10 @@ import (
 
 // CursorKey is separate from TLS and credentials. Operators share it across
 // replicas and rotate it before 2^32 seals, the GCM random-nonce key-use limit.
-type CursorKey struct{ aead, grant cipher.AEAD }
+type CursorKey struct {
+	aead, grant cipher.AEAD
+	signIn      *Sealer
+}
 
 // Individual endpoints can enforce smaller limits. Global hold positions need
 // one 63-byte repository, one separator and a 2,048-byte canonical path.
@@ -40,7 +43,18 @@ func ParseCursorKey(secret string) (*CursorKey, error) {
 	if e != nil {
 		return nil, e
 	}
-	return &CursorKey{aead: aead, grant: grant}, nil
+	// Sign-in ceremonies (OIDC, SAML, passkeys) seal their state with a
+	// third derived key, so a ceremony may finish on any replica.
+	signInKey, e := hkdf.Key(sha256.New, b, nil, "cratectl sign-in v1", 32)
+	if e != nil {
+		return nil, e
+	}
+	defer clear(signInKey)
+	signIn, e := sealerFromKey(signInKey)
+	if e != nil {
+		return nil, e
+	}
+	return &CursorKey{aead: aead, grant: grant, signIn: signIn}, nil
 }
 
 func randomNonceGCM(key []byte) (cipher.AEAD, error) {
@@ -74,4 +88,13 @@ func (k *CursorKey) Open(scope, token string) (string, bool, error) {
 		return "", false, invalid
 	}
 	return string(data[1:]), data[0] == 1, nil
+}
+
+// SignInSealer seals sign-in ceremony state with a key every replica that
+// shares the pagination secret derives alike.
+func (k *CursorKey) SignInSealer() *Sealer {
+	if k == nil {
+		return nil
+	}
+	return k.signIn
 }

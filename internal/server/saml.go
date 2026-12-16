@@ -121,7 +121,7 @@ func (s *Server) serveSAML(w http.ResponseWriter, r *http.Request, rest string) 
 		signInPage(w, 502, "The identity provider is unusable: "+err.Error()+".")
 		return
 	}
-	sealer, err := loginSealer()
+	sealer, err := s.loginSealer()
 	if err != nil {
 		signInPage(w, 500, "Sign-in is unavailable.")
 		return
@@ -168,7 +168,7 @@ func (s *Server) serveSAML(w http.ResponseWriter, r *http.Request, rest string) 
 		return
 	}
 	confirmation := info.Assertions[0].Subject.SubjectConfirmation.SubjectConfirmationData
-	if confirmation == nil || confirmation.InResponseTo != relay.Request || !spendChallenge([]byte("saml:"+relay.Request), relay.Expires) {
+	if confirmation == nil || confirmation.InResponseTo != relay.Request || !s.spendChallenge(ctx, tenant, []byte("saml:"+relay.Request), relay.Expires) {
 		signInPage(w, 403, "The assertion does not answer this sign-in, or was already used.")
 		return
 	}

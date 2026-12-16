@@ -378,6 +378,27 @@ BEGIN
  RETURN QUERY INSERT INTO cratectl_private.tokens AS k(hash,tenant,actor,role,expires_at,created_by,description)
   VALUES(token_hash,issue_tenant,new_actor,new_role,new_expires,'oidc',new_description) RETURNING k.id,k.expires_at;
 END $$;
+CREATE TABLE cratectl_private.sign_in_challenges (
+ tenant text NOT NULL,
+ challenge text NOT NULL CHECK (challenge ~ '^[a-f0-9]{64}$'),
+ expires_at timestamptz NOT NULL,
+ PRIMARY KEY (tenant, challenge)
+);
+-- Sign-in ceremonies (ADR 0146) spend each challenge once across every node.
+CREATE FUNCTION cratectl.spend_sign_in_challenge(spend_tenant text, challenge_hash text, until timestamptz)
+ RETURNS boolean
+ LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+BEGIN
+ IF spend_tenant IS DISTINCT FROM current_setting('cratectl.tenant',true) THEN
+  RAISE EXCEPTION 'sign-in tenant mismatch' USING ERRCODE='42501';
+ END IF;
+ IF challenge_hash !~ '^[a-f0-9]{64}$' OR until <= clock_timestamp() OR until > clock_timestamp()+interval '15 minutes' THEN
+  RAISE EXCEPTION 'invalid sign-in challenge' USING ERRCODE='22023';
+ END IF;
+ DELETE FROM cratectl_private.sign_in_challenges c WHERE c.tenant=spend_tenant AND c.expires_at < clock_timestamp();
+ INSERT INTO cratectl_private.sign_in_challenges(tenant,challenge,expires_at) VALUES(spend_tenant,challenge_hash,until) ON CONFLICT DO NOTHING;
+ RETURN FOUND;
+END $$;
 CREATE TABLE cratectl.saml_providers (
  tenant text NOT NULL PRIMARY KEY,
  config jsonb NOT NULL CHECK (octet_length(config::text) <= 65536),
@@ -483,7 +504,7 @@ func replicationGrants() string {
 	// replaced whole; no other replication row is deleted.
 	b.WriteString(`GRANT DELETE ON cratectl.replication_conflicts,cratectl.repository_labels,cratectl.artifact_properties,cratectl.repository_owners,cratectl.repository_path_grants,cratectl.repository_templates,cratectl.vulnerability_waivers,cratectl.scim_resources,cratectl.scim_role_mappings,cratectl.passkeys TO cratectl_app;`)
 	b.WriteString(`REVOKE ALL ON FUNCTION cratectl.cas_release_fence() FROM PUBLIC; GRANT EXECUTE ON FUNCTION cratectl.cas_release_fence() TO cratectl_app;`)
-	for _, f := range []string{exchangeFunction, scimRevokeFunction, oidcIssueFunction, passkeyIssueFunction, samlIssueFunction} {
+	for _, f := range []string{exchangeFunction, scimRevokeFunction, oidcIssueFunction, passkeyIssueFunction, samlIssueFunction, challengeFunction} {
 		b.WriteString(`REVOKE ALL ON FUNCTION ` + f + ` FROM PUBLIC; GRANT EXECUTE ON FUNCTION ` + f + ` TO cratectl_app;`)
 	}
 	return b.String()
@@ -498,6 +519,8 @@ const oidcIssueFunction = "cratectl.oidc_session_issue(text,text,text,text,times
 const passkeyIssueFunction = "cratectl.passkey_session_issue(text,text,bigint,text,timestamp with time zone,text)"
 
 const samlIssueFunction = "cratectl.saml_session_issue(text,text,text,text,timestamp with time zone,text)"
+
+const challengeFunction = "cratectl.spend_sign_in_challenge(text,text,timestamp with time zone)"
 
 var replicationSchemaStateBody = strings.Replace(frozenSchemaStateBody, migrationSafetySQL(), replicationSafetySQL(), 1)
 
@@ -519,5 +542,6 @@ func replicationSafetySQL() string {
  has_function_privilege('cratectl_app','` + oidcIssueFunction + `','EXECUTE') AND EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid='` + oidcIssueFunction + `'::regprocedure AND p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog']) AND
  has_function_privilege('cratectl_app','` + passkeyIssueFunction + `','EXECUTE') AND EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid='` + passkeyIssueFunction + `'::regprocedure AND p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog']) AND
  has_function_privilege('cratectl_app','` + samlIssueFunction + `','EXECUTE') AND EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid='` + samlIssueFunction + `'::regprocedure AND p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog']) AND
+ has_function_privilege('cratectl_app','` + challengeFunction + `','EXECUTE') AND EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid='` + challengeFunction + `'::regprocedure AND p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog']) AND
  ` + strings.Join(checks, " AND\n ")
 }

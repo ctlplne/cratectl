@@ -2,6 +2,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -9,7 +10,6 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"sync"
 	"time"
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
@@ -33,27 +33,11 @@ type passkeyState struct {
 	Expires   int64  `json:"expires"`
 }
 
-var usedChallenges = struct {
-	sync.Mutex
-	seen map[string]int64
-}{seen: map[string]int64{}}
-
-// spendChallenge accepts each challenge once within its lifetime.
-func spendChallenge(challenge []byte, expires int64) bool {
-	usedChallenges.Lock()
-	defer usedChallenges.Unlock()
-	now := time.Now().Unix()
-	for k, until := range usedChallenges.seen {
-		if until < now {
-			delete(usedChallenges.seen, k)
-		}
-	}
-	key := string(challenge)
-	if _, spent := usedChallenges.seen[key]; spent || len(usedChallenges.seen) > 100000 {
-		return false
-	}
-	usedChallenges.seen[key] = expires
-	return true
+// spendChallenge accepts each sign-in challenge once per tenant across
+// every node, recording it durably until it expires.
+func (s *Server) spendChallenge(ctx context.Context, tenant string, challenge []byte, expires int64) bool {
+	spent, err := s.DB.SpendSignInChallenge(ctx, tenant, crypt.Digest(challenge), time.Unix(expires, 0))
+	return err == nil && spent
 }
 
 // relyingParty is the installation's WebAuthn RP ID and origin; passkeys
@@ -73,7 +57,7 @@ func (s *Server) passkeyState(kind, tenant, actor string) (string, []byte, error
 	}
 	raw := []byte(challenge)
 	st, _ := json.Marshal(passkeyState{Kind: kind, Challenge: raw, Tenant: tenant, Actor: actor, Expires: time.Now().Add(passkeyCeremony).Unix()})
-	sealer, err := loginSealer()
+	sealer, err := s.loginSealer()
 	if err != nil {
 		return "", nil, err
 	}
@@ -81,14 +65,14 @@ func (s *Server) passkeyState(kind, tenant, actor string) (string, []byte, error
 	return sealed, raw, err
 }
 
-func openPasskeyState(sealed, kind, tenant string) (passkeyState, error) {
+func (s *Server) openPasskeyState(ctx context.Context, sealed, kind, tenant string) (passkeyState, error) {
 	var st passkeyState
-	sealer, err := loginSealer()
+	sealer, err := s.loginSealer()
 	if err != nil {
 		return st, err
 	}
 	raw, err := sealer.Open("passkey", sealed)
-	if err != nil || json.Unmarshal(raw, &st) != nil || st.Kind != kind || st.Tenant != tenant || time.Now().Unix() > st.Expires || !spendChallenge(st.Challenge, st.Expires) {
+	if err != nil || json.Unmarshal(raw, &st) != nil || st.Kind != kind || st.Tenant != tenant || time.Now().Unix() > st.Expires || !s.spendChallenge(ctx, tenant, st.Challenge, st.Expires) {
 		return st, errors.New("the passkey ceremony is invalid, expired or already used; start again")
 	}
 	return st, nil
@@ -151,7 +135,7 @@ func (s *Server) passkeyManagement(w http.ResponseWriter, r *http.Request, i sto
 			fail(w, 400, "invalid_passkey", "Send state, label and the browser's credential from navigator.credentials.create.")
 			return true
 		}
-		st, err := openPasskeyState(body.State, "register", i.Tenant)
+		st, err := s.openPasskeyState(r.Context(), body.State, "register", i.Tenant)
 		if err != nil || st.Actor != i.Actor {
 			fail(w, 400, "invalid_passkey", "The registration is invalid, expired or already used; start again.")
 			return true
@@ -250,7 +234,7 @@ func (s *Server) servePasskeySignIn(w http.ResponseWriter, r *http.Request, rest
 		refuse()
 		return
 	}
-	st, err := openPasskeyState(body.State, "login", tenant)
+	st, err := s.openPasskeyState(r.Context(), body.State, "login", tenant)
 	if err != nil {
 		fail(w, 400, "invalid_passkey", err.Error())
 		return

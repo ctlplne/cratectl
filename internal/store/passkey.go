@@ -163,3 +163,13 @@ func (s *Store) IssuePasskeySession(ctx context.Context, tenant, id string, sign
 	out.Token = issued
 	return out, nil
 }
+
+// SpendSignInChallenge records a sign-in challenge's hash until it
+// expires; false when it was already spent on any node.
+func (s *Store) SpendSignInChallenge(ctx context.Context, tenant, challengeHash string, expires time.Time) (bool, error) {
+	spent := false
+	err := s.Tx(ctx, Identity{Tenant: tenant, Actor: "sign-in"}, true, func(tx pgx.Tx) error {
+		return tx.QueryRow(ctx, `SELECT cratectl.spend_sign_in_challenge($1,$2,$3)`, tenant, challengeHash, expires).Scan(&spent)
+	})
+	return spent, err
+}

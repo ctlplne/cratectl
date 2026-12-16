@@ -41,3 +41,29 @@ func TestOIDCHelpers(t *testing.T) {
 		t.Fatal("opened under another key")
 	}
 }
+
+// Replicas sharing a pagination secret derive one sign-in sealer, so a
+// ceremony may finish on another node; another secret cannot open it.
+func TestSignInSealerIsSharedAcrossReplicas(t *testing.T) {
+	secret, _ := Token()
+	other, _ := Token()
+	first, err := ParseCursorKey(secret)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, _ := ParseCursorKey(secret)
+	stranger, _ := ParseCursorKey(other)
+	sealed, err := first.SignInSealer().Seal("oidc-login", []byte("state"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if raw, err := second.SignInSealer().Open("oidc-login", sealed); err != nil || string(raw) != "state" {
+		t.Fatal("a replica could not open the ceremony", err)
+	}
+	if _, err := stranger.SignInSealer().Open("oidc-login", sealed); err == nil {
+		t.Fatal("another secret opened the ceremony")
+	}
+	if _, err := second.SignInSealer().Open("saml-relay", sealed); err == nil {
+		t.Fatal("a sealed value opened for another purpose")
+	}
+}

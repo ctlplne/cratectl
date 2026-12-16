@@ -32,7 +32,13 @@ var (
 	oidcSealerErr  error
 )
 
-func loginSealer() (*crypt.Sealer, error) {
+// loginSealer seals sign-in ceremony state. With the shared pagination
+// secret every replica derives the same key, so a ceremony may finish on
+// another node; without it a per-process key confines it to this node.
+func (s *Server) loginSealer() (*crypt.Sealer, error) {
+	if sealer := s.PaginationKey.SignInSealer(); sealer != nil {
+		return sealer, nil
+	}
 	oidcSealerOnce.Do(func() { oidcSealer, oidcSealerErr = crypt.NewSealer() })
 	return oidcSealer, oidcSealerErr
 }
@@ -102,7 +108,7 @@ func (s *Server) serveOIDC(w http.ResponseWriter, r *http.Request, rest string) 
 		signInPage(w, 502, "The identity provider's discovery document is unusable.")
 		return
 	}
-	sealer, err := loginSealer()
+	sealer, err := s.loginSealer()
 	if err != nil {
 		signInPage(w, 500, "Sign-in is unavailable.")
 		return
