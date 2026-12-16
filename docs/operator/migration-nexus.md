@@ -52,3 +52,21 @@ not copied, and formats other than raw and Maven are reported as unsupported.
 
 - File repositories migrate to generic repositories, downloaded through each repository's distribution and checked against Pulp's SHA-256.
 - Pulp cannot freeze a repository, so freeze writes by hand and add `--source-frozen` to `cutover` and `rollback`.
+
+## From Harbor
+
+Harbor projects hold container images and OCI artifacts. Copy them into
+cratectl OCI repositories (ADR 0150):
+
+```bash
+cratectl migrate-harbor plan --source https://harbor.example --username admin --password-file /private/harbor.pw \
+  --config /private/cratectl.json --state /private/harbor-state --map apps=oci-apps
+cratectl migrate-harbor sync ...     # repeat until it copies nothing
+cratectl migrate-harbor verify ...
+cratectl migrate-harbor cutover --authorize-source-change ...   # Harbor read-only
+cratectl migrate-harbor sync ... && cratectl migrate-harbor verify ...
+```
+
+`rollback --authorize-source-change` makes Harbor writable again. Digests
+are preserved; tags already pointing at other digests in cratectl are
+reported as conflicts and left unchanged.
