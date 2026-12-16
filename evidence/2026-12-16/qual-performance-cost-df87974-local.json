@@ -1,0 +1,28 @@
+{
+ "candidate": "df8797485a29fe0c118e95bfa5efebefe6a90bf6",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "runtime": {
+  "host": "Apple M1 Max, 10 cores, 64 GiB, shared with other workloads (load average above 30 from remote desktop, the Docker VM, another workspace's builds and a browser); cratectld limited to GOMAXPROCS=8; PostgreSQL 16 and the vegeta load generator on the same host",
+  "report": "evidence/2026-12-16/qual-standard-profile-df87974-report.json",
+  "tools": "vegeta 12.13.0 (go install, checksum database), stock curl, stock python http.server"
+ },
+ "failures": [],
+ "result": "Empty install: 12 MB database after migration, 45 MB of binaries. Idle daemon: 17 MiB resident, 0.0% CPU. Database growth for the 1,000,000-record dataset: 727 MB. Peak memory under 1,000/s offered load: 85 MiB.",
+ "observed": [
+  "Empty install: 12 MB database after migration, 45 MB of binaries. Idle daemon: 17 MiB resident, 0.0% CPU. Database growth for the 1,000,000-record dataset: 727 MB. Peak memory under 1,000/s offered load: 85 MiB."
+ ],
+ "passes": [
+  {
+   "gate": "scripts/profile_standard.py",
+   "result": "ran; targets reported, not all met",
+   "raw_log": "evidence/2026-12-16/qual-standard-profile-df87974-report.json",
+   "raw_sha256": "d34b7a3c5873a98e346b9f86e27f33ef4cb875b33cf264d1fcc4fbe12453c61d"
+  }
+ ],
+ "limits": [
+  "Restore duration, storage and transfer amplification, operator maintenance effort and an end-to-end customer cost comparison remain to be measured.",
+  "Single shared host; not a sized deployment.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

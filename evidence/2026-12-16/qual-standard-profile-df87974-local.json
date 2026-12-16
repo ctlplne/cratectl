@@ -1,0 +1,29 @@
+{
+ "candidate": "df8797485a29fe0c118e95bfa5efebefe6a90bf6",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "runtime": {
+  "host": "Apple M1 Max, 10 cores, 64 GiB, shared with other workloads (load average above 30 from remote desktop, the Docker VM, another workspace's builds and a browser); cratectld limited to GOMAXPROCS=8; PostgreSQL 16 and the vegeta load generator on the same host",
+  "report": "evidence/2026-12-16/qual-standard-profile-df87974-report.json",
+  "tools": "vegeta 12.13.0 (go install, checksum database), stock curl, stock python http.server"
+ },
+ "failures": [],
+ "result": "Standard-profile dataset: 1000300 artifact-version records across 100 tenants (80% 1 KiB, 18% 64 KiB, 2% 1 MiB), seeded in 156 s. Warm metadata resolution (HEAD of random versions, each tenant with its own credential) at an offered 1,000/s with stock vegeta 12.13.0 achieved 68.4/s at 100% success, p95 12379 ms, p99 13061 ms: TARGET MISSED (1,000/s, p95 < 100 ms, p99 < 250 ms). Large-object transfer through cratectl reached 42% (1 GiB) and 72% (10 GiB) of stock python http.server serving the same stored file over loopback: TARGET MISSED (80%); cratectl verifies the object's full SHA-256 before every response. Peak daemon memory streaming 1 GiB was 23 MiB and 10 GiB 34 MiB (ratio 1.42): bounded.",
+ "observed": [
+  "Standard-profile dataset: 1000300 artifact-version records across 100 tenants (80% 1 KiB, 18% 64 KiB, 2% 1 MiB), seeded in 156 s. Warm metadata resolution (HEAD of random versions, each tenant with its own credential) at an offered 1,000/s with stock vegeta 12.13.0 achieved 68.4/s at 100% success, p95 12379 ms, p99 13061 ms: TARGET MISSED (1,000/s, p95 < 100 ms, p99 < 250 ms). Large-object transfer through cratectl reached 42% (1 GiB) and 72% (10 GiB) of stock python http.server serving the same stored file over loopback: TARGET MISSED (80%); cratectl verifies the object's full SHA-256 before every response. Peak daemon memory streaming 1 GiB was 23 MiB and 10 GiB 34 MiB (ratio 1.42): bounded."
+ ],
+ "passes": [
+  {
+   "gate": "scripts/profile_standard.py",
+   "result": "ran; targets reported, not all met",
+   "raw_log": "evidence/2026-12-16/qual-standard-profile-df87974-report.json",
+   "raw_sha256": "d34b7a3c5873a98e346b9f86e27f33ef4cb875b33cf264d1fcc4fbe12453c61d"
+  }
+ ],
+ "limits": [
+  "The host is not the profile's dedicated 8-vCPU/32-GiB application host with sized dependencies; it was heavily shared, and an earlier run at the same code reached about 280/s, so absolute throughput here does not qualify either way.",
+  "Metadata resolution and large-object transfer missed their targets; the schema-gate bottleneck was removed (ADR 0148) and the full-object verification on every read remains.",
+  "No realistic dependency graph, format-specific budgets or concurrent publish/scan/replication mix yet.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

@@ -30492,10 +30492,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "scripts/profile_standard.py: reproducible standard-profile dataset and measurements against GOAL section 17 targets.",
       "surfaces": {
         "api": null,
-        "cli": null,
+        "cli": "python3 scripts/profile_standard.py",
         "ui": null
       },
       "core": true,
@@ -30515,11 +30515,14 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence."
+      "state": "implementing",
+      "candidate": "df8797485a29fe0c118e95bfa5efebefe6a90bf6",
+      "evidence": [
+        "evidence/2026-12-16/qual-standard-profile-df87974-local.json",
+        "evidence/2026-12-16/qual-standard-profile-df87974-report.json"
+      ],
+      "limits": "Standard-profile dataset: 1000300 artifact-version records across 100 tenants (80% 1 KiB, 18% 64 KiB, 2% 1 MiB), seeded in 156 s. Warm metadata resolution (HEAD of random versions, each tenant with its own credential) at an offered 1,000/s with stock vegeta 12.13.0 achieved 68.4/s at 100% success, p95 12379 ms, p99 13061 ms: TARGET MISSED (1,000/s, p95 < 100 ms, p99 < 250 ms). Large-object transfer through cratectl reached 42% (1 GiB) and 72% (10 GiB) of stock python http.server serving the same stored file over loopback: TARGET MISSED (80%); cratectl verifies the object's full SHA-256 before every response. Peak daemon memory streaming 1 GiB was 23 MiB and 10 GiB 34 MiB (ratio 1.42): bounded. At df87974.",
+      "next_action": "Run on a dedicated sized host, remove the per-read full-object rehash where integrity sweeps already verify, and add format-specific budgets."
     },
     {
       "id": "QUAL.LARGE-PROFILE",
@@ -30630,10 +30633,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "scripts/profile_standard.py cost measurements: empty install, idle, peak memory and database growth.",
       "surfaces": {
         "api": null,
-        "cli": null,
+        "cli": "python3 scripts/profile_standard.py",
         "ui": null
       },
       "core": true,
@@ -30653,11 +30656,14 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence."
+      "state": "implementing",
+      "candidate": "df8797485a29fe0c118e95bfa5efebefe6a90bf6",
+      "evidence": [
+        "evidence/2026-12-16/qual-performance-cost-df87974-local.json",
+        "evidence/2026-12-16/qual-standard-profile-df87974-report.json"
+      ],
+      "limits": "Empty install: 12 MB database after migration, 45 MB of binaries. Idle daemon: 17 MiB resident, 0.0% CPU. Database growth for the 1,000,000-record dataset: 727 MB. Peak memory under 1,000/s offered load: 85 MiB. At df87974.",
+      "next_action": "Measure restore duration, amplification and maintenance effort, and compare end-to-end customer cost."
     },
     {
       "id": "QUAL.PAID-COMPARISON",

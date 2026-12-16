@@ -1,0 +1,104 @@
+{
+ "candidate": "df8797485a29fe0c118e95bfa5efebefe6a90bf6",
+ "host": {
+  "cpu": "Apple M1 Max",
+  "logical_cpus": 10,
+  "memory_bytes": 68719476736
+ },
+ "configuration": {
+  "GOMAXPROCS": 8,
+  "transfer_concurrency": 512,
+  "transport": "loopback HTTP (dev profile)",
+  "storage": "local APFS SSD object directory",
+  "database": "PostgreSQL 16 on the same host"
+ },
+ "targets": {
+  "metadata_rate": 1000,
+  "p95_ms": 100,
+  "p99_ms": 250,
+  "large_object_ratio": 0.8,
+  "memory_growth_ratio_max": 2.0
+ },
+ "results": {
+  "empty_install": {
+   "database_bytes": 12377111,
+   "binaries_bytes": 45151220
+  },
+  "idle": {
+   "rss_bytes": 18087936,
+   "cpu_percent": 0.0
+  },
+  "dataset": {
+   "artifact_versions": 1000300,
+   "tenants": 100,
+   "seed_seconds": 155.5,
+   "size_mix": "80% 1 KiB, 18% 64 KiB, 2% 1 MiB",
+   "database_bytes": 740310039
+  },
+  "metadata_resolution": {
+   "rate_per_second": 72.4,
+   "throughput": 68.4,
+   "requests": 8685,
+   "success": 1,
+   "status_codes": {
+    "200": 8685
+   },
+   "p50_ms": 6890.19488,
+   "p95_ms": 12378.855257,
+   "p99_ms": 13061.14352,
+   "max_ms": 15221.581792,
+   "peak_rss_bytes": 89210880
+  },
+  "large_object": {
+   "one_gib": {
+    "gib": 1,
+    "publish_seconds": 3.8,
+    "through_cratectl_mib_s": [
+     440,
+     356,
+     593
+    ],
+    "direct_http_mib_s": [
+     1081,
+     1037,
+     1049
+    ],
+    "raw_file_read_mib_s": [
+     4613,
+     4952,
+     6240
+    ],
+    "ratio_median": 0.42,
+    "peak_rss_bytes": 25116672
+   },
+   "ten_gib": {
+    "gib": 10,
+    "publish_seconds": 62.8,
+    "through_cratectl_mib_s": [
+     543,
+     341,
+     439
+    ],
+    "direct_http_mib_s": [
+     1574,
+     521,
+     614
+    ],
+    "raw_file_read_mib_s": [
+     2714,
+     1425,
+     1887
+    ],
+    "ratio_median": 0.716,
+    "peak_rss_bytes": 35749888
+   },
+   "memory_growth_ratio": 1.42
+  },
+  "database_growth_bytes": 727932928
+ },
+ "verdict": [
+  "metadata resolution missed its target: 68.4/s, p95 12378.855257 ms, p99 13061.14352 ms, success 1",
+  "large-object transfer reached 42% of the direct HTTP path, below 80%"
+ ],
+ "passed": false
+}
