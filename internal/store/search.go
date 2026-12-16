@@ -39,7 +39,7 @@ func (s *Store) SearchArtifacts(ctx context.Context, i Identity, query, property
  AND r.mode IN ('hosted','proxy') AND NOT COALESCE(nl.deleted,false) AND COALESCE(d.decision,a.decision)<>'denied'
  AND (NOT r.require_review OR COALESCE(d.decision,a.decision)='allowed') AND (r.mode<>'proxy' OR a.source_revision=r.source_revision)
  AND (a.repository COLLATE "C",a.path COLLATE "C") > ($3 COLLATE "C",$4 COLLATE "C")
- AND (a.repository||' '||a.path||' '||a.digest) COLLATE "C" ~ $5
+ AND (a.repository||' '||a.path||' '||a.digest||' '||COALESCE(a.metadata->>'store_path','')) COLLATE "C" ~ $5
  AND ($7='' OR EXISTS(SELECT 1 FROM cratectl.artifact_properties ap WHERE (ap.tenant,ap.repository,ap.path)=(a.tenant,a.repository,a.path) AND ap.key=$7 AND ap.value=$8))
  ORDER BY a.repository COLLATE "C",a.path COLLATE "C" LIMIT $6`, i.Role == "admin", i.Actor, afterRepo, afterPath, literalSearch(query), limit+1, propertyKey, propertyValue)
 		if err != nil {

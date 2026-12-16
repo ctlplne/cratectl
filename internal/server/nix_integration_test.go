@@ -172,6 +172,10 @@ func TestNixCachesWithStockNix(t *testing.T) {
 	if out, err := c.realise(reader, "nix-all"); err != nil || !strings.Contains(out, "Hello from a governed Nix cache") {
 		t.Fatal("nix-store -r through the group", err, out)
 	}
+	// Search finds the .narinfo by the package name in its store path.
+	if w := mavenHTTP(t, p.s, reader, "GET", "/api/v1/search?q=cratectl-nix-hello", ""); w.Code != 200 || !strings.Contains(w.Body.String(), narInfoPath(c.out)) {
+		t.Fatal("search by store-path name", w.Code, w.Body.String())
+	}
 	if out, err := c.realise(reader, "nix-untrusted"); err == nil {
 		t.Fatal("nix substituted paths signed by an untrusted key", out)
 	}
