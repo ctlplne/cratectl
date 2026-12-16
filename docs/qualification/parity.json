@@ -23331,11 +23331,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "OpenID Connect authorization-code sign-in with PKCE, JWKS-verified ID tokens and bounded credential issuance (internal/server/oidc.go, ADR 0139).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET/PUT /api/v1/oidc; /auth/oidc/{tenant}/login; /auth/oidc/{tenant}/callback",
+        "cli": "curl",
+        "ui": "console single sign-on"
       },
       "core": true,
       "dependencies": [],
@@ -23354,11 +23354,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence.",
+      "state": "implementing",
+      "candidate": "5595f8877b27d57b22dfc06b819bbdea97760375",
+      "evidence": [
+        "evidence/2026-12-16/auth-oidc-5595f88-dex-local.json"
+      ],
+      "limits": "With stock Dex 2.46.1 (built from its release source tarball, sha256 05e2e149...) as the OpenID provider and stock curl following the browser redirects with a cookie jar: the authorization-code flow with PKCE completed, cratectl verified the ID token against Dex's JWKS and issued a credential handed to the console in the URL fragment, whose session was actor kilgore with role writer (group authors mapped to writer); an account in no mapped group got 403 and no credential; a forged callback state got 400; a deactivated SCIM account with the same actor got 403; a disabled provider offered no sign-in (404). At 5595f88. A real-browser console run, a production provider and Linux replay remain.",
+      "next_action": "Drive the console sign-in in Chromium, exercise a production provider, and replay on Linux.",
       "scope_boundary": "Consume an external OIDC provider for cratectl sign-in and artifact access; no identity-provider or workload-issuer service.",
       "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04"
     },

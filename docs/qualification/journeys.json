@@ -6618,9 +6618,11 @@
     {
       "id": "J.AUTH.OIDC",
       "capability": "AUTH.OIDC",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "5595f8877b27d57b22dfc06b819bbdea97760375",
+      "evidence": [
+        "evidence/2026-12-16/auth-oidc-5595f88-dex-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
@@ -6628,7 +6630,9 @@
         "failure/recovery"
       ],
       "scope_boundary": "Consume an external OIDC provider for cratectl sign-in and artifact access; no identity-provider or workload-issuer service.",
-      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04"
+      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04",
+      "limits": "With stock Dex 2.46.1 (built from its release source tarball, sha256 05e2e149...) as the OpenID provider and stock curl following the browser redirects with a cookie jar: the authorization-code flow with PKCE completed, cratectl verified the ID token against Dex's JWKS and issued a credential handed to the console in the URL fragment, whose session was actor kilgore with role writer (group authors mapped to writer); an account in no mapped group got 403 and no credential; a forged callback state got 400; a deactivated SCIM account with the same actor got 403; a disabled provider offered no sign-in (404). At 5595f88. A real-browser console run, a production provider and Linux replay remain.",
+      "next_action": "Drive the console sign-in in Chromium, exercise a production provider, and replay on Linux."
     },
     {
       "id": "J.AUTH.SAML",

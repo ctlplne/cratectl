@@ -1,0 +1,51 @@
+{
+ "candidate": "5595f8877b27d57b22dfc06b819bbdea97760375",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "With stock Dex 2.46.1 (built from its release source tarball, sha256 05e2e149...) as the OpenID provider and stock curl following the browser redirects with a cookie jar: the authorization-code flow with PKCE completed, cratectl verified the ID token against Dex's JWKS and issued a credential handed to the console in the URL fragment, whose session was actor kilgore with role writer (group authors mapped to writer); an account in no mapped group got 403 and no credential; a forged callback state got 400; a deactivated SCIM account with the same actor got 403; a disabled provider offered no sign-in (404).",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "provider": "dex 2.46.1 built from https://github.com/dexidp/dex/archive/refs/tags/v2.46.1.tar.gz (sha256 05e2e149b53f9876269362fefa9061b4b1abd3d5437f23247d79e44a77ac487d), mockCallback connector, memory storage, ephemeral loopback port",
+  "clients": {
+   "curl": "curl 8.7.1"
+  },
+  "test": "TestOIDCSignInWithStockDex"
+ },
+ "observed": [
+  "With stock Dex 2.46.1 (built from its release source tarball, sha256 05e2e149...) as the OpenID provider and stock curl following the browser redirects with a cookie jar: the authorization-code flow with PKCE completed, cratectl verified the ID token against Dex's JWKS and issued a credential handed to the console in the URL fragment, whose session was actor kilgore with role writer (group authors mapped to writer); an account in no mapped group got 403 and no credential; a forged callback state got 400; a deactivated SCIM account with the same actor got 403; a disabled provider offered no sign-in (404).",
+  "21 OIDC, SCIM, console, workload, credential, directory and emergency server tests and 44 store migration, schema, RLS, restore and credential tests passed with the changed schema."
+ ],
+ "passes": [
+  {
+   "gate": "OIDC journey",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-8lbg0ycc/integration.log",
+   "raw_sha256": "f9160adda0e99fe2c2fb54d1fcfed42b2a33d0106e37a41ca9175983376def55"
+  },
+  {
+   "gate": "Related server tests",
+   "result": "pass: 21",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-vazpu7nz/integration.log",
+   "raw_sha256": "a80caa8cf7a2d06a39948842224c3ce8816a1b51f146a65ce590368f7b639523"
+  },
+  {
+   "gate": "Store suites",
+   "result": "pass: 44",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-2fw29v2t/integration.log",
+   "raw_sha256": "ccd82c99cbdc81906d10fac030c511ccc8cdc1f474e264904d8dc9bb34c0bd64"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "The browser was stood in for by curl following redirects; a real browser run of the console flow is pending.",
+  "Dex's mock connector was the identity source; a production provider was not exercised.",
+  "The login-state key is per process.",
+  "Schema 22 changed (89 tenant tables, checksum c109dd5a...); it remains unaccepted.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
