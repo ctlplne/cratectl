@@ -45,7 +45,7 @@ func (c *hexClient) run(want bool, script string) string {
 func (c *hexClient) get(token, repo, key string) (string, error) {
 	var out bytes.Buffer
 	cmd := exec.Command(c.docker, "exec", c.name, "sh", "-c", `set -e
-rm -rf /work/app /root/.hex/cache* /root/.cache && mkdir -p /work/app && cd /work/app
+rm -rf /work/app /root/.hex/cache* /root/.hex/packages /root/.cache && mkdir -p /work/app && cd /work/app
 printf 'defmodule App.MixProject do\n  use Mix.Project\n  def project, do: [app: :app, version: "0.1.0", deps: [{:greeter, "~> 0.1", repo: "acme"}]]\nend\n' > mix.exs
 mix hex.repo remove acme >/dev/null 2>&1 || true
 mix hex.repo add acme `+c.host+`/hex/`+repo+` --public-key `+key+` --auth-key '`+token+`'
@@ -123,6 +123,38 @@ func TestHexRepositoriesWithStockMix(t *testing.T) {
 	}
 	if out, err := c.get(reader, "hex-a", "/fx/other/public_key"); err == nil || strings.Contains(out, "GREETER_FETCHED") {
 		t.Fatal("mix accepted the registry under another public key", out)
+	}
+	// Search finds the package for readers of the repository.
+	if w := mavenHTTP(t, p.s, reader, "GET", "/api/v1/search?q=greeter", ""); w.Code != 200 || !strings.Contains(w.Body.String(), `"repository":"hex-a"`) || !strings.Contains(w.Body.String(), "tarballs/greeter-0.1.0.tar") {
+		t.Fatal("search", w.Code, w.Body.String())
+	}
+	// Lifecycle: retiring the tarball stops mix; restoring it returns it.
+	tarball := "tarballs/greeter-0.1.0.tar"
+	state, err := p.s.DB.ArtifactState(context.Background(), p.source, "hex-a", tarball)
+	if err != nil {
+		t.Fatal(err)
+	}
+	api := lifecycleHTTP(t, p.s, p.sourceOwner)
+	endpoint := "/api/v1/repositories/hex-a/artifacts/lifecycle"
+	input := store.ArtifactStateRequest{Path: tarball, Digest: crypt.Digest([]byte(read("greeter-0.1.0.tar"))), Action: "delete", ExpectedRevision: state.Revision, Reason: "Retire the fixture release"}
+	if w := api("PUT", endpoint, input, "hex-delete"); w.Code != 200 {
+		t.Fatal("retire", w.Code, w.Body.String())
+	}
+	if w := mavenHTTP(t, p.s, reader, "GET", "/hex/hex-a/"+tarball, ""); w.Code < 400 {
+		t.Fatal("a retired tarball was served", w.Code)
+	}
+	if out, err := c.get(reader, "hex-a", "/fx/key/public_key"); err == nil || strings.Contains(out, "GREETER_FETCHED") {
+		t.Fatal("mix fetched a retired tarball", out)
+	}
+	if state, err = p.s.DB.ArtifactState(context.Background(), p.source, "hex-a", tarball); err != nil || !state.Deleted {
+		t.Fatal("retirement state", state, err)
+	}
+	input.Action, input.ExpectedRevision, input.Reason = "restore", state.Revision, "Return the fixture release"
+	if w := api("PUT", endpoint, input, "hex-restore"); w.Code != 200 {
+		t.Fatal("restore", w.Code, w.Body.String())
+	}
+	if out, err := c.get(reader, "hex-a", "/fx/key/public_key"); err != nil || !strings.Contains(out, "GREETER_FETCHED") {
+		t.Fatal("mix after restore", err, out)
 	}
 	// Replication carries the registry to the replica tenant.
 	if got := p.replicate("hex-a"); got["copied"] != 5 {
