@@ -87,7 +87,7 @@ directly or through other builds' outputs.
   nested archives with redaction. Findings name the rule, the file inside the
   package and the line, never the secret. Only scanner actors can read
   package bytes through `GET .../scans/content`, and only when the policy
-  denies secrets or analyzes reachability.
+  denies secrets or analyzes reachability or code.
 - `"deny_malicious": true` denies any package named by a malicious-package
   advisory (an ID or alias starting with `MAL-`, as in the OpenSSF
   malicious-packages feed published through OSV) whatever its score.
@@ -116,3 +116,20 @@ The reasons say so. A finding without analysis, such as one in a
 non-Go artifact, still counts. Secrets and malicious-package denials are
 unaffected. Reachability describes this executable only: a library package
 has no single call graph, so its findings stay package-level.
+
+## Code analysis
+
+`"analyze_code": true` makes the scan agent statically analyze Python
+packages (sdists, wheels, zips and lone `.py` files) with a pinned Bandit
+(`--bandit` and `--bandit-sha256`, the launcher's SHA-256). The agent
+extracts only the `.py` files, refusing links and paths that escape, within
+size and count limits. Bandit parses each file's syntax tree; nothing is
+imported or run. `# nosec` markers in the package are ignored.
+
+Findings have `"kind": "code"`, an ID such as `CODE:bandit-B602`, the CWE as
+an alias, the file and line, and `severity` and `confidence`.
+`"deny_code_severity": "high"` (or `medium` or `low`) denies content with a
+finding of at least that severity and at least medium confidence. Others are
+recorded in the reasons. A file Bandit cannot parse fails the scan, because
+an unanalyzed file is not a clean result. Waivers apply to code findings by
+ID. Packages without Python source get no code analysis.

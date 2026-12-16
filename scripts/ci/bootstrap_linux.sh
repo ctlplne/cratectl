@@ -176,6 +176,9 @@ if test "$client_set" = all; then
   find .cache/cratectl-versitygw-download -name versitygw -type f -exec mv {} .cache/cratectl-versitygw-1.12.0/versitygw \;
   chmod 755 .cache/cratectl-versitygw-1.12.0/versitygw
   rm -r .cache/cratectl-versitygw-download
+  # Code-analysis journeys run Bandit 1.9.4 from wheels in its own venv.
+  python3 -m venv .cache/cratectl-bandit-1.9.4
+  .cache/cratectl-bandit-1.9.4/bin/python -m pip install --disable-pip-version-check --only-binary :all: bandit==1.9.4
   # Reachability journeys run govulncheck 1.11.0 from its module, verified
   # by the Go checksum database.
   GOBIN="$root/.cache/cratectl-govulncheck-1.11.0" GOFLAGS=-trimpath go install golang.org/x/vuln/cmd/govulncheck@v1.11.0

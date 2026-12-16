@@ -31,8 +31,8 @@ import (
 // the SBOM and the snapshot's verified database archives, runs a pinned
 // osv-scanner in a private temporary directory with an empty environment,
 // offline flags and time and output limits, and reports the result. Package
-// bytes are fetched only for the secret scanner and reachability analysis,
-// and are never run.
+// bytes are fetched only for the secret scanner, reachability and code
+// analysis, and are never run.
 const (
 	agentScanTimeout  = 2 * time.Minute
 	agentOutputLimit  = 32 << 20
@@ -83,6 +83,8 @@ func runScanAgent(args []string, out io.Writer) error {
 	gitleaksSHA := f.String("gitleaks-sha256", "", "SHA-256 the gitleaks binary must match")
 	govulncheck := f.String("govulncheck", "", "absolute path of the pinned govulncheck binary, required when the policy analyzes reachability")
 	govulncheckSHA := f.String("govulncheck-sha256", "", "SHA-256 the govulncheck binary must match")
+	bandit := f.String("bandit", "", "absolute path of the pinned bandit launcher, required when the policy analyzes code")
+	banditSHA := f.String("bandit-sha256", "", "SHA-256 the bandit launcher must match")
 	timeout := f.Duration("timeout", 30*time.Minute, "total time for one pass, at most 24h")
 	if err := f.Parse(args); err != nil {
 		return err
@@ -133,6 +135,17 @@ func runScanAgent(args []string, out io.Writer) error {
 		}
 		scannerName += " + govulncheck " + info.Main.Version
 	}
+	if queue.AnalyzeCode {
+		raw, err := os.ReadFile(*bandit)
+		if !filepath.IsAbs(*bandit) || err != nil || crypt.Digest(raw) != *banditSHA {
+			return errors.New("the policy analyzes code: supply an absolute bandit path matching bandit-sha256")
+		}
+		version, err := exec.Command(*bandit, "--version").Output()
+		if err != nil || !strings.HasPrefix(string(version), "bandit ") {
+			return errors.New("cannot read the bandit version")
+		}
+		scannerName += " + " + strings.SplitN(strings.TrimSpace(string(version)), "\n", 2)[0]
+	}
 	dir, err := os.MkdirTemp("", "cratectl-scan-agent-")
 	if err != nil {
 		return err
@@ -174,7 +187,7 @@ func runScanAgent(args []string, out io.Writer) error {
 			}
 		}
 		var content []byte
-		if (queue.ScanSecrets || queue.AnalyzeReachability) && result.Status == "complete" {
+		if (queue.ScanSecrets || queue.AnalyzeReachability || queue.AnalyzeCode) && result.Status == "complete" {
 			var status int
 			content, status, err = agent.do(ctx, "GET", "/api/v1/repositories/"+*repository+"/scans/content?"+url.Values{"path": {item.Path}}.Encode(), nil, agentContentLimit)
 			if err != nil || status != 200 || crypt.Digest(content) != item.ArtifactDigest {
@@ -198,6 +211,14 @@ func runScanAgent(args []string, out io.Writer) error {
 				} else {
 					result.Findings = annotateReachability(result.Findings, analysis)
 				}
+			}
+		}
+		if queue.AnalyzeCode && content != nil && result.Status == "complete" {
+			code, _, err := analyzeCode(ctx, *bandit, dir, item.Path, content)
+			if err != nil {
+				result.Status, result.Error = "failed", "code analysis failed: "+err.Error()
+			} else {
+				result.Findings = append(result.Findings, code...)
 			}
 		}
 		if queue.ScanSecrets && result.Status == "complete" {

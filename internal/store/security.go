@@ -88,11 +88,18 @@ type VulnerabilityPolicy struct {
 	// vulnerabilities the analysis proved unreachable. A finding without
 	// analysis still counts.
 	DenyReachableOnly bool `json:"deny_reachable_only,omitempty"`
+	// AnalyzeCode asks the scan agent for static analysis of package
+	// source (ADR 0142).
+	AnalyzeCode bool `json:"analyze_code,omitempty"`
+	// DenyCodeSeverity denies content with a code-analysis finding of at
+	// least this severity ("low", "medium" or "high") and at least medium
+	// confidence.
+	DenyCodeSeverity string `json:"deny_code_severity,omitempty"`
 }
 
 func (p VulnerabilityPolicy) valid() bool {
 	if !Name.MatchString(p.Feed) || math.IsNaN(p.MaxCVSS) || p.MaxCVSS <= 0 || p.MaxCVSS > 10 || len(p.DeniedLicenses) > 64 || len(p.ScannerActors) == 0 || len(p.ScannerActors) > 8 || p.MinAgeSeconds < 0 || p.MinAgeSeconds > 31536000 ||
-		(p.DenyReachableOnly && !p.AnalyzeReachability) {
+		(p.DenyReachableOnly && !p.AnalyzeReachability) || (p.DenyCodeSeverity != "" && (!p.AnalyzeCode || codeRanks[p.DenyCodeSeverity] == 0)) {
 		return false
 	}
 	for _, actor := range p.ScannerActors {
@@ -131,7 +138,13 @@ type Finding struct {
 	// ReachabilityTrace names the analyzer's evidence, such as the
 	// vulnerable symbol found.
 	ReachabilityTrace string `json:"reachability_trace,omitempty"`
+	// Severity and Confidence are a code-analysis finding's ratings
+	// ("low", "medium" or "high"; ADR 0142).
+	Severity   string `json:"severity,omitempty"`
+	Confidence string `json:"confidence,omitempty"`
 }
+
+var codeRanks = map[string]int{"low": 1, "medium": 2, "high": 3}
 
 func (f Finding) unreachable() bool {
 	return f.Reachability == "imported" || f.Reachability == "required"
@@ -341,8 +354,10 @@ type ScanQueue struct {
 	// ScanSecrets asks the agent to scan the package bytes for secrets.
 	ScanSecrets bool `json:"scan_secrets"`
 	// AnalyzeReachability asks the agent for call-graph evidence.
-	AnalyzeReachability bool       `json:"analyze_reachability,omitempty"`
-	Items               []ScanItem `json:"items"`
+	AnalyzeReachability bool `json:"analyze_reachability,omitempty"`
+	// AnalyzeCode asks the agent for static analysis of package source.
+	AnalyzeCode bool       `json:"analyze_code,omitempty"`
+	Items       []ScanItem `json:"items"`
 }
 
 func scannerPolicyInTx(ctx context.Context, tx pgx.Tx, i Identity, repo, action string) (*VulnerabilityPolicy, error) {
@@ -403,7 +418,7 @@ func (s *Store) PendingScans(ctx context.Context, i Identity, repo string, limit
 		if out.Snapshot, err = currentSnapshotInTx(ctx, tx, policy.Feed, now); err != nil {
 			return err
 		}
-		out.ScanSecrets, out.AnalyzeReachability = policy.DenySecrets, policy.AnalyzeReachability
+		out.ScanSecrets, out.AnalyzeReachability, out.AnalyzeCode = policy.DenySecrets, policy.AnalyzeReachability, policy.AnalyzeCode
 		rows, err := tx.Query(ctx, `SELECT s.path,s.artifact_digest,COALESCE((SELECT b.format FROM cratectl.artifact_sboms b WHERE (b.tenant,b.repository,b.path)=(s.tenant,s.repository,s.path) AND b.artifact_digest=s.artifact_digest ORDER BY b.format='cyclonedx' DESC LIMIT 1),'')
  FROM cratectl.artifact_scans s WHERE s.repository=$1 AND s.feed=$2 AND s.status='pending' ORDER BY s.path LIMIT $3`, repo, policy.Feed, limit)
 		if err != nil {
@@ -446,7 +461,8 @@ func (s *Store) RecordScanResult(ctx context.Context, i Identity, repo string, r
 		result.Findings = []Finding{}
 	}
 	for _, f := range result.Findings {
-		if (f.Reachability != "" && f.Reachability != "called" && f.Reachability != "imported" && f.Reachability != "required") || len(f.ReachabilityTrace) > 512 {
+		if (f.Reachability != "" && f.Reachability != "called" && f.Reachability != "imported" && f.Reachability != "required") || len(f.ReachabilityTrace) > 512 ||
+			(f.Severity != "" && codeRanks[f.Severity] == 0) || (f.Confidence != "" && codeRanks[f.Confidence] == 0) || (f.Kind != "" && f.Kind != "vulnerability" && f.Kind != "secret" && f.Kind != "code") {
 			return out, ErrConflict
 		}
 	}
@@ -616,6 +632,16 @@ func evaluateInTx(ctx context.Context, tx pgx.Tx, i Identity, repo, path, feed s
 				return slices.Contains(names, w.vulnerability) && strings.HasPrefix(f.PURL, w.prefix)
 			}); n >= 0 {
 				reasons = append(reasons, fmt.Sprintf("%s in %s@%s waived by %s", f.ID, f.Package, f.Version, waivers[n].id))
+				continue
+			}
+			if f.Kind == "code" {
+				where := fmt.Sprintf("%s in %s at line %s (%s severity, %s confidence)", strings.TrimPrefix(f.ID, "CODE:"), f.Package, f.Version, f.Severity, f.Confidence)
+				if policy.DenyCodeSeverity != "" && codeRanks[f.Severity] >= codeRanks[policy.DenyCodeSeverity] && codeRanks[f.Confidence] >= codeRanks["medium"] {
+					decision = "denied"
+					reasons = append(reasons, "code analysis found "+where)
+				} else {
+					reasons = append(reasons, "code analysis found "+where+"; below the policy's code-analysis threshold")
+				}
 				continue
 			}
 			if f.Kind == "secret" {
@@ -1019,7 +1045,7 @@ func (s *Store) ImpactOf(ctx context.Context, i Identity, vulnerability string, 
 
 // ScannerContent returns an artifact's current stored bytes reference to
 // one of the repository's scanner actors, when the policy scans for
-// secrets or analyzes reachability, whatever review or decisions
+// secrets or analyzes reachability or code, whatever review or decisions
 // withhold from readers; deleted content stays hidden.
 func (s *Store) ScannerContent(ctx context.Context, i Identity, repo, path string) (Artifact, error) {
 	var a Artifact
@@ -1028,7 +1054,7 @@ func (s *Store) ScannerContent(ctx context.Context, i Identity, repo, path strin
 		if err != nil {
 			return err
 		}
-		if !slices.Contains(policy.ScannerActors, i.Actor) || !(policy.DenySecrets || policy.AnalyzeReachability) {
+		if !slices.Contains(policy.ScannerActors, i.Actor) || !(policy.DenySecrets || policy.AnalyzeReachability || policy.AnalyzeCode) {
 			return ErrDenied
 		}
 		if err := notDeletedInTx(ctx, tx, repo, path); err != nil {
