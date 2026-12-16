@@ -88,7 +88,8 @@ func startAPTClient(t *testing.T, docker string, p *replicationPair) (*aptClient
 	c.docker2(true, "run", "--detach", "--rm", "--name", c.name, "--add-host", "example.com:host-gateway", aptClientImage, "sleep", "1800")
 	t.Cleanup(func() { exec.Command(docker, "stop", "--time", "1", c.name).Run() })
 	c.docker2(true, "cp", p.caFile, c.name+":/opt/ca.pem")
-	out, err := c.exec("apt-get -q update >/dev/null 2>&1 && DEBIAN_FRONTEND=noninteractive apt-get -y -q install gnupg >/dev/null 2>&1 && " + aptFixtures)
+	// Package mirrors fail transiently; retry and require the tool.
+	out, err := c.exec("for attempt in 1 2 3; do apt-get -q update >/dev/null 2>&1; DEBIAN_FRONTEND=noninteractive apt-get -y -q install gnupg >/dev/null 2>&1; command -v gpg >/dev/null && break; sleep 5; done; command -v gpg >/dev/null && " + aptFixtures)
 	if err != nil {
 		t.Fatal("building fixtures", err, out)
 	}

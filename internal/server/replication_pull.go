@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"ctlplne.dev/cratectl/internal/apk"
 	"ctlplne.dev/cratectl/internal/bazelreg"
 	"ctlplne.dev/cratectl/internal/blob"
 	"ctlplne.dev/cratectl/internal/chefcb"
@@ -463,6 +464,9 @@ func (s *Server) replicationDerive(ctx context.Context, i store.Identity, repo s
 	}
 	if repo.Format == "apt" {
 		return s.replicationDeriveDebian(ctx, i, repo, e, object)
+	}
+	if repo.Format == store.APKFormat {
+		return s.replicationDeriveAPK(ctx, i, e, object)
 	}
 	image, manifest := store.OCIManifestImage(e.Path)
 	if repo.Format != "oci" || !manifest {
@@ -979,5 +983,43 @@ func (s *Server) replicationDeriveDebian(ctx context.Context, i store.Identity, 
 		return "upstream_metadata_invalid"
 	}
 	e.MediaType = store.DebianMedia
+	return ""
+}
+
+// replicationDeriveAPK reads a verified package's control member, or a
+// verified signed index's structure, as a hosted publication would. The
+// replica serves the signed index only while its own index matches it.
+func (s *Server) replicationDeriveAPK(ctx context.Context, i store.Identity, e *store.ReplicationEntry, object blob.Object) string {
+	file, err := s.Blobs.OpenVerified(ctx, i.Tenant, object.Digest, object.Size)
+	if err != nil {
+		return "upstream_integrity_failure"
+	}
+	defer file.Close()
+	if _, index := store.ParseAPKIndexPath(e.Path); index {
+		if object.Size > apk.MaxIndexBytes {
+			return "upstream_metadata_budget"
+		}
+		raw, err := io.ReadAll(io.LimitReader(file, apk.MaxIndexBytes+1))
+		if err != nil {
+			return "upstream_integrity_failure"
+		}
+		unsigned, err := apk.SplitSigned(raw)
+		if err != nil {
+			return "upstream_metadata_invalid"
+		}
+		if e.Metadata, err = json.Marshal(store.APKSignedIndex{UnsignedSHA256: crypt.Digest(unsigned), UnsignedSize: int64(len(unsigned)), Validated: true}); err != nil {
+			return "upstream_metadata_invalid"
+		}
+		e.MediaType = store.APKIndexMedia
+		return ""
+	}
+	pkg, err := apk.Inspect(file, object.Size)
+	if err != nil || pkg.Path() != e.Path {
+		return "upstream_archive_invalid"
+	}
+	if e.Metadata, err = json.Marshal(store.APKPackage{Stanza: pkg.Stanza(), Arch: pkg.Arch, Validated: true}); err != nil {
+		return "upstream_metadata_invalid"
+	}
+	e.MediaType = store.APKMedia
 	return ""
 }

@@ -312,7 +312,9 @@ func startRPMClient(t *testing.T, docker string, p *replicationPair) (*rpmClient
 	c.run(true, "run", "--detach", "--rm", "--name", c.name, "--add-host", "example.com:host-gateway", rpmClientImage, "sleep", "1800")
 	t.Cleanup(func() { exec.Command(docker, "stop", "--time", "1", c.name).Run() })
 	c.run(true, "cp", p.caFile, c.name+":/opt/ca.pem")
-	out, err := c.exec("dnf -y -q install rpm-build rpm-sign gnupg2 >/dev/null 2>&1 && rpm --version && " + rpmFixtureSpecs)
+	// Package mirrors fail transiently; retry and require the tools.
+	out, err := c.exec("for attempt in 1 2 3; do dnf -y -q install rpm-build rpm-sign gnupg2 >/dev/null 2>&1; command -v rpmbuild >/dev/null && command -v rpmsign >/dev/null && break; sleep 5; done; " +
+		"command -v rpmbuild >/dev/null && command -v rpmsign >/dev/null && rpm --version && " + rpmFixtureSpecs)
 	if err != nil {
 		t.Fatal("building fixtures", err, out)
 	}
