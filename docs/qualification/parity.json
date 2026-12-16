@@ -15581,11 +15581,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hex groups with an administrator-signed index over members sharing one key (internal/store/hex.go, ADR 0145).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "PUT/GET /hex/{group}/{public_key,names,versions}; GET /hex/{group}/packages/NAME, tarballs/FILE",
+        "cli": "mix deps.get",
+        "ui": "console repository snippet"
       },
       "core": true,
       "dependencies": [
@@ -15613,11 +15613,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement hex group and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "a4ddf56734d0075db9a1c0a829178936a3fecd6c",
+      "evidence": [
+        "evidence/2026-12-16/fmt-hex-group-a4ddf56-mix-local.json"
+      ],
+      "limits": "With stock mix (Elixir 1.19.7, Hex 2.8.0): a Hex group over hosted hex-a (greeter) and hex-c (welcome), whose administrator published the group's own public_key, versions and names built by mix hex.registry build over both tarballs with the members' key, served mix deps.get of greeter and welcome together. The group refused public_key from a writer (403), names signed by another key (409) and a tarball upload (405); a group over a member holding no packages refused names listing them (409). At a4ddf56. Linux replay remains.",
+      "next_action": "Replay on Linux over TLS."
     },
     {
       "id": "FMT.HEX.REPLICATION",

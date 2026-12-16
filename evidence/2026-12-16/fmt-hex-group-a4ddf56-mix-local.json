@@ -1,0 +1,41 @@
+{
+ "candidate": "a4ddf56734d0075db9a1c0a829178936a3fecd6c",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "With stock mix (Elixir 1.19.7, Hex 2.8.0): a Hex group over hosted hex-a (greeter) and hex-c (welcome), whose administrator published the group's own public_key, versions and names built by mix hex.registry build over both tarballs with the members' key, served mix deps.get of greeter and welcome together. The group refused public_key from a writer (403), names signed by another key (409) and a tarball upload (405); a group over a member holding no packages refused names listing them (409).",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "client": "docker.io/library/elixir@sha256:f6154f53926ec313d54c18b70cf66ab80af912e7b56658b42cfeffacb3e914c8 with Hex 2.8.0",
+  "transport": "HTTP"
+ },
+ "observed": [
+  "With stock mix (Elixir 1.19.7, Hex 2.8.0): a Hex group over hosted hex-a (greeter) and hex-c (welcome), whose administrator published the group's own public_key, versions and names built by mix hex.registry build over both tarballs with the members' key, served mix deps.get of greeter and welcome together. The group refused public_key from a writer (403), names signed by another key (409) and a tarball upload (405); a group over a member holding no packages refused names listing them (409).",
+  "34 related group, APK, OPKG and console server tests passed."
+ ],
+ "passes": [
+  {
+   "gate": "Hex journeys",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-jzmucs8v/integration.log",
+   "raw_sha256": "2c5161bd80474f753eeba9214254477e10fd77f5351ed5cc0635fb24008ec237"
+  },
+  {
+   "gate": "Related server tests",
+   "result": "pass: 34",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-dj7u7q_m/integration.log",
+   "raw_sha256": "1574fe2230092d0394b3ce3491c47597292ef2d730a6a69ff4c3540cbea2bbcf"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Group members must share one signing key; the group's index is customer-signed.",
+  "Proxies are not group members.",
+  "mix ran over HTTP.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
