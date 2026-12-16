@@ -4406,15 +4406,19 @@
     {
       "id": "J.P2.PROXY",
       "capability": "FMT.P2.PROXY",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "81aad489ab11b9d15fb96d3ebac4faf68432acc0",
+      "evidence": [
+        "evidence/2026-12-16/fmt-p2-proxy-81aad48-tycho-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "A p2 proxy in the replica tenant, upstream the source tenant's hosted p2 repository, served its own jar-only p2.index, cached the upstream artifacts.jar and content.jar, and admitted the bundle only with the SHA-256 the upstream artifacts.jar lists; a stock Tycho 5.0.4 consumer resolved and compiled through it. The proxy refused a publication and an artifact its upstream index does not list (404). At 81aad48. Composite/xz upstreams and Linux replay remain.",
+      "next_action": "Support composite and xz upstreams (download.eclipse.org) and replay on Linux."
     },
     {
       "id": "J.P2.GROUP",

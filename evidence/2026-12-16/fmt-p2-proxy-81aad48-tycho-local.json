@@ -1,0 +1,32 @@
+{
+ "candidate": "81aad489ab11b9d15fb96d3ebac4faf68432acc0",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "A p2 proxy in the replica tenant, upstream the source tenant's hosted p2 repository, served its own jar-only p2.index, cached the upstream artifacts.jar and content.jar, and admitted the bundle only with the SHA-256 the upstream artifacts.jar lists; a stock Tycho 5.0.4 consumer resolved and compiled through it. The proxy refused a publication and an artifact its upstream index does not list (404).",
+ "observed": [
+  "A p2 proxy in the replica tenant, upstream the source tenant's hosted p2 repository, served its own jar-only p2.index, cached the upstream artifacts.jar and content.jar, and admitted the bundle only with the SHA-256 the upstream artifacts.jar lists; a stock Tycho 5.0.4 consumer resolved and compiled through it. The proxy refused a publication and an artifact its upstream index does not list (404)."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock Maven 3.10.0, Tycho 5.0.4, JDK 21.0.13",
+  "upstream": "cratectl hosted p2 repository (not download.eclipse.org)"
+ },
+ "passes": [
+  {
+   "gate": "p2 journey",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-8vfxar5m/integration.log",
+   "raw_sha256": "2229f0673ad96d54e20776e3bbad2b013bde358d705ae6c9c11a7680410e8922"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Only simple upstream repositories with jar indexes; composite and xz-only upstreams such as download.eclipse.org are not yet supported.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

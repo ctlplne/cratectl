@@ -14538,10 +14538,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "p2 proxy of simple repositories admitting artifacts only with the verified upstream artifacts index's SHA-256 (internal/server/p2_proxy.go, ADR 0149).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "GET /p2/{proxy}/...",
+        "cli": "Maven + Tycho",
         "ui": null
       },
       "core": true,
@@ -14570,11 +14570,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement p2 proxy and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "81aad489ab11b9d15fb96d3ebac4faf68432acc0",
+      "evidence": [
+        "evidence/2026-12-16/fmt-p2-proxy-81aad48-tycho-local.json"
+      ],
+      "limits": "A p2 proxy in the replica tenant, upstream the source tenant's hosted p2 repository, served its own jar-only p2.index, cached the upstream artifacts.jar and content.jar, and admitted the bundle only with the SHA-256 the upstream artifacts.jar lists; a stock Tycho 5.0.4 consumer resolved and compiled through it. The proxy refused a publication and an artifact its upstream index does not list (404). At 81aad48. Composite/xz upstreams and Linux replay remain.",
+      "next_action": "Support composite and xz upstreams (download.eclipse.org) and replay on Linux."
     },
     {
       "id": "FMT.P2.GROUP",
