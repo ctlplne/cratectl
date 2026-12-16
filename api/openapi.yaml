@@ -1615,6 +1615,17 @@ paths:
       description: "The tenant's emergency access grants issued by the installation owner (cratectld emergency-access), with operator, reason and expiry. Administrators only."
       responses:
         '200': {description: items.}
+  /api/v1/saml:
+    get:
+      operationId: samlProvider
+      description: "The tenant's SAML 2.0 identity provider for single sign-on. Administrators only."
+      responses:
+        '200': {description: The provider settings.}
+    put:
+      operationId: setSamlProvider
+      description: "Replaces the SAML provider: idp_metadata_url, groups_attribute, role_mappings, max_session_seconds, enabled, and optionally actor_attribute and networks. Administrators only."
+      responses:
+        '200': {description: The stored settings.}
   /api/v1/passkeys:
     get:
       operationId: passkeys

@@ -34,6 +34,13 @@ dependencies `github.com/aquasecurity/go-version` v0.0.1 (Apache-2.0) and
 `golang.org/x/xerrors` (BSD-3-Clause). Their license texts are retained under
 `third_party/licenses/`; no third-party license is replaced by the core identifier.
 
+SAML sign-in (ADR 0144) adds `github.com/russellhaering/gosaml2` v0.12.0 and
+`github.com/russellhaering/goxmldsig` v1.6.1 (Apache-2.0), with runtime
+dependencies `github.com/beevik/etree` v1.7.0 (BSD-2-Clause),
+`github.com/jonboulle/clockwork` v0.5.0 (Apache-2.0) and
+`github.com/mattermost/xml-roundtrip-validator` v0.1.0 (Apache-2.0). Their
+license texts are retained under `third_party/licenses/`.
+
 Directory (LDAP) authentication adds `github.com/go-ldap/ldap/v3` v3.4.15 (MIT)
 with its runtime dependencies `github.com/go-asn1-ber/asn1-ber` v1.5.8 (MIT),
 `github.com/Azure/go-ntlmssp` v0.1.1 (MIT), `github.com/google/uuid` v1.6.0

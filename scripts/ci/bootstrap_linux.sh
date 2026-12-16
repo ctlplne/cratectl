@@ -176,6 +176,14 @@ if test "$client_set" = all; then
   find .cache/cratectl-versitygw-download -name versitygw -type f -exec mv {} .cache/cratectl-versitygw-1.12.0/versitygw \;
   chmod 755 .cache/cratectl-versitygw-1.12.0/versitygw
   rm -r .cache/cratectl-versitygw-download
+  # SAML journeys run stock Keycloak 26.8.3 on the runner's Java 21.
+  mkdir -p .cache/cratectl-keycloak-dl .cache/cratectl-keycloak-26.8.3
+  curl --disable --fail --silent --show-error --location --max-time 900 --max-filesize 250000000 \
+    --proto '=https' --proto-redir '=https' --output .cache/cratectl-keycloak-dl/keycloak-26.8.3.tar.gz \
+    https://github.com/keycloak/keycloak/releases/download/26.8.3/keycloak-26.8.3.tar.gz
+  printf '%s  %s\n' 93c1f35fe34d210332c54f16ce7feb6e01b4da456baa5d6700d18125b98e2641 .cache/cratectl-keycloak-dl/keycloak-26.8.3.tar.gz | sha256sum --check --status
+  tar -xzf .cache/cratectl-keycloak-dl/keycloak-26.8.3.tar.gz -C .cache/cratectl-keycloak-26.8.3 --strip-components 1
+  rm -r .cache/cratectl-keycloak-dl
   # Code-analysis journeys run Bandit 1.9.4 from wheels in its own venv.
   python3 -m venv .cache/cratectl-bandit-1.9.4
   .cache/cratectl-bandit-1.9.4/bin/python -m pip install --disable-pip-version-check --only-binary :all: bandit==1.9.4

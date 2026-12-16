@@ -46,3 +46,34 @@ backwards is refused, and so is a SCIM-deactivated or downgraded account.
 Remove a passkey under **Passkeys** or with
 `DELETE /api/v1/passkeys/{id}`. Credentials it already issued remain valid
 until they expire or are revoked.
+
+## SAML 2.0
+
+cratectl is a SAML service provider for each tenant (ADR 0144):
+
+- entity ID and metadata: `https://REGISTRY/auth/saml/TENANT/metadata`
+- assertion consumer service (HTTP-POST): `https://REGISTRY/auth/saml/TENANT/acs`
+
+Register those with your identity provider. Sign the response or the
+assertion, send the account name as the NameID (or name an attribute), and
+send group memberships as an attribute. Then, as a tenant administrator:
+
+```bash
+curl --fail -X PUT --header @/private/path/admin.header -H 'Content-Type: application/json' https://REGISTRY/api/v1/saml -d '{
+  "idp_metadata_url": "https://idp.example.com/realms/corp/protocol/saml/descriptor",
+  "groups_attribute": "groups", "role_mappings": {"registry-admins": "admin", "developers": "writer"},
+  "max_session_seconds": 28800, "enabled": true}'
+```
+
+Users start at `https://REGISTRY/auth/saml/TENANT/login`. cratectl reads the
+provider's signing certificates and redirect sign-on endpoint from its
+metadata at each sign-in. It refuses a response that:
+
+- has a signature that does not verify;
+- comes from another issuer;
+- is for another recipient or audience;
+- is outside its validity window;
+- does not answer the sign-in it started;
+- was already used.
+
+The role is the highest one mapped to the account's groups.

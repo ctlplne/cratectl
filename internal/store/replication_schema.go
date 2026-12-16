@@ -378,6 +378,37 @@ BEGIN
  RETURN QUERY INSERT INTO cratectl_private.tokens AS k(hash,tenant,actor,role,expires_at,created_by,description)
   VALUES(token_hash,issue_tenant,new_actor,new_role,new_expires,'oidc',new_description) RETURNING k.id,k.expires_at;
 END $$;
+CREATE TABLE cratectl.saml_providers (
+ tenant text NOT NULL PRIMARY KEY,
+ config jsonb NOT NULL CHECK (octet_length(config::text) <= 65536),
+ enabled boolean NOT NULL,
+ max_session_seconds integer NOT NULL CHECK (max_session_seconds BETWEEN 300 AND 43200),
+ allowed_roles text[] NOT NULL CHECK (allowed_roles <@ ARRAY['reader','writer','admin']::text[]),
+ revision bigint NOT NULL CHECK (revision > 0)
+);
+-- SAML sign-in (ADR 0144): the runtime verified the signed assertion; this
+-- function only mints a credential within the provider's roles and session
+-- lifetime.
+CREATE FUNCTION cratectl.saml_session_issue(issue_tenant text, new_actor text, new_role text, token_hash text, new_expires timestamptz, new_description text)
+ RETURNS TABLE(id text, expires_at timestamptz)
+ LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+#variable_conflict use_column
+DECLARE p record;
+BEGIN
+ IF issue_tenant IS DISTINCT FROM current_setting('cratectl.tenant',true) THEN
+  RAISE EXCEPTION 'sign-in tenant mismatch' USING ERRCODE='42501';
+ END IF;
+ SELECT o.max_session_seconds,o.allowed_roles INTO p FROM cratectl.saml_providers o WHERE o.tenant=issue_tenant AND o.enabled;
+ IF NOT FOUND OR NOT new_role = ANY(p.allowed_roles) THEN
+  RAISE EXCEPTION 'no enabled identity provider grants that role' USING ERRCODE='42501';
+ END IF;
+ IF token_hash !~ '^[a-f0-9]{64}$' OR new_actor !~ '^[a-z][a-z0-9-]{0,62}$' OR new_expires<=clock_timestamp()
+  OR new_expires>clock_timestamp()+make_interval(secs=>p.max_session_seconds) OR octet_length(new_description)>256 THEN
+  RAISE EXCEPTION 'invalid sign-in request' USING ERRCODE='22023';
+ END IF;
+ RETURN QUERY INSERT INTO cratectl_private.tokens AS k(hash,tenant,actor,role,expires_at,created_by,description)
+  VALUES(token_hash,issue_tenant,new_actor,new_role,new_expires,'saml',new_description) RETURNING k.id,k.expires_at;
+END $$;
 CREATE TABLE cratectl.passkeys (
  tenant text NOT NULL,
  id text NOT NULL CHECK (id ~ '^[A-Za-z0-9_-]+$' AND length(id) BETWEEN 16 AND 1366),
@@ -452,7 +483,7 @@ func replicationGrants() string {
 	// replaced whole; no other replication row is deleted.
 	b.WriteString(`GRANT DELETE ON cratectl.replication_conflicts,cratectl.repository_labels,cratectl.artifact_properties,cratectl.repository_owners,cratectl.repository_path_grants,cratectl.repository_templates,cratectl.vulnerability_waivers,cratectl.scim_resources,cratectl.scim_role_mappings,cratectl.passkeys TO cratectl_app;`)
 	b.WriteString(`REVOKE ALL ON FUNCTION cratectl.cas_release_fence() FROM PUBLIC; GRANT EXECUTE ON FUNCTION cratectl.cas_release_fence() TO cratectl_app;`)
-	for _, f := range []string{exchangeFunction, scimRevokeFunction, oidcIssueFunction, passkeyIssueFunction} {
+	for _, f := range []string{exchangeFunction, scimRevokeFunction, oidcIssueFunction, passkeyIssueFunction, samlIssueFunction} {
 		b.WriteString(`REVOKE ALL ON FUNCTION ` + f + ` FROM PUBLIC; GRANT EXECUTE ON FUNCTION ` + f + ` TO cratectl_app;`)
 	}
 	return b.String()
@@ -465,6 +496,8 @@ const scimRevokeFunction = "cratectl.scim_revoke_actor(text,text,text)"
 const oidcIssueFunction = "cratectl.oidc_session_issue(text,text,text,text,timestamp with time zone,text)"
 
 const passkeyIssueFunction = "cratectl.passkey_session_issue(text,text,bigint,text,timestamp with time zone,text)"
+
+const samlIssueFunction = "cratectl.saml_session_issue(text,text,text,text,timestamp with time zone,text)"
 
 var replicationSchemaStateBody = strings.Replace(frozenSchemaStateBody, migrationSafetySQL(), replicationSafetySQL(), 1)
 
@@ -485,5 +518,6 @@ func replicationSafetySQL() string {
  has_function_privilege('cratectl_app','` + scimRevokeFunction + `','EXECUTE') AND EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid='` + scimRevokeFunction + `'::regprocedure AND p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog']) AND
  has_function_privilege('cratectl_app','` + oidcIssueFunction + `','EXECUTE') AND EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid='` + oidcIssueFunction + `'::regprocedure AND p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog']) AND
  has_function_privilege('cratectl_app','` + passkeyIssueFunction + `','EXECUTE') AND EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid='` + passkeyIssueFunction + `'::regprocedure AND p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog']) AND
+ has_function_privilege('cratectl_app','` + samlIssueFunction + `','EXECUTE') AND EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid='` + samlIssueFunction + `'::regprocedure AND p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog']) AND
  ` + strings.Join(checks, " AND\n ")
 }
