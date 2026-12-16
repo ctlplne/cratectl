@@ -113,6 +113,22 @@ CREATE TABLE cratectl.releases (
  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  PRIMARY KEY (tenant, name, version)
 );
+-- A release manifest names exact bytes. Like any reference insert, it must
+-- not commit after those bytes were reclaimed during its transaction
+-- (ADR 0077, ADR 0135).
+CREATE FUNCTION cratectl.cas_release_fence() RETURNS trigger LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+BEGIN
+ IF current_setting('transaction_isolation') <> 'read committed' THEN
+  RAISE EXCEPTION 'stored object references require read committed transactions' USING ERRCODE = '0A000';
+ END IF;
+ PERFORM pg_advisory_xact_lock_shared(hashtext('cratectl.cas_reclamation'), hashtext(NEW.tenant));
+ IF EXISTS (SELECT 1 FROM jsonb_array_elements(NEW.manifest) m JOIN cratectl.cas_reclamations r
+   ON r.tenant = NEW.tenant AND r.digest = m->>'digest' AND r.recorded_at >= transaction_timestamp()) THEN
+  RAISE EXCEPTION 'stored object was reclaimed while this transaction was open' USING ERRCODE = '40001';
+ END IF;
+ RETURN NEW;
+END $$;
+CREATE TRIGGER cas_release_fence BEFORE INSERT ON cratectl.releases FOR EACH ROW EXECUTE FUNCTION cratectl.cas_release_fence();
 CREATE TABLE cratectl.release_approvals (
  tenant text NOT NULL, name text NOT NULL, version text NOT NULL,
  stage text NOT NULL, approver text NOT NULL,
@@ -364,6 +380,7 @@ func replicationGrants() string {
 	// A resolved conflict is removed, and label and property sets are
 	// replaced whole; no other replication row is deleted.
 	b.WriteString(`GRANT DELETE ON cratectl.replication_conflicts,cratectl.repository_labels,cratectl.artifact_properties,cratectl.repository_owners,cratectl.repository_path_grants,cratectl.repository_templates,cratectl.vulnerability_waivers,cratectl.scim_resources,cratectl.scim_role_mappings TO cratectl_app;`)
+	b.WriteString(`REVOKE ALL ON FUNCTION cratectl.cas_release_fence() FROM PUBLIC; GRANT EXECUTE ON FUNCTION cratectl.cas_release_fence() TO cratectl_app;`)
 	for _, f := range []string{exchangeFunction, scimRevokeFunction} {
 		b.WriteString(`REVOKE ALL ON FUNCTION ` + f + ` FROM PUBLIC; GRANT EXECUTE ON FUNCTION ` + f + ` TO cratectl_app;`)
 	}

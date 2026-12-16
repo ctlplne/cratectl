@@ -146,6 +146,9 @@ func casReferenced(ctx context.Context, tx pgx.Tx, digests []string) (map[string
 			parts = append(parts, `SELECT regexp_replace(`+col+`,'^sha256:','') FROM `+q+` WHERE `+col+`=ANY($1) OR `+col+`=ANY($2)`)
 		}
 	}
+	// Release manifests name exact bytes that must outlive their artifact
+	// rows (ADR 0135).
+	parts = append(parts, `SELECT m->>'digest' FROM cratectl.releases r, jsonb_array_elements(r.manifest) m WHERE m->>'digest'=ANY($1)`)
 	rows, e := tx.Query(ctx, strings.Join(parts, " UNION ")+` LIMIT 100000`, digests, prefixed)
 	if e != nil {
 		return nil, e

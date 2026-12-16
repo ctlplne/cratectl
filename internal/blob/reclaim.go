@@ -157,6 +157,12 @@ func (s *Local) ReclaimCAS(ctx context.Context, tenant, rootID string, want CASF
 	case errors.Is(e, os.ErrNotExist):
 		current, e := root.Lstat(object)
 		if errors.Is(e, os.ErrNotExist) {
+			// A crash after the local removal may have left the bucket copy.
+			if s.remote != nil {
+				if e = s.reclaimRemote(ctx, tenant, want.Digest, root, object); e != nil {
+					return "", e
+				}
+			}
 			return "absent", nil
 		}
 		if e != nil {
@@ -206,7 +212,31 @@ func (s *Local) ReclaimCAS(ctx context.Context, tenant, rootID string, want CASF
 			return "", e
 		}
 	}
+	if s.remote != nil && result == "removed" {
+		if e = s.reclaimRemote(ctx, tenant, want.Digest, root, object); e != nil {
+			return "", e
+		}
+	}
 	return result, nil
+}
+
+// reclaimRemote removes the bucket copy of a reclaimed object (with
+// versioning, a delete marker; retained versions stay until their
+// retention ends). A concurrent Put of the same bytes links its local copy
+// before checking the bucket, so if the name exists again after the
+// delete, the object is pushed back.
+func (s *Local) reclaimRemote(ctx context.Context, tenant, digest string, root *os.Root, object string) error {
+	if e := s.remote.Delete(ctx, s.remote.Key(tenant, digest)); e != nil {
+		return e
+	}
+	info, e := root.Lstat(object)
+	if errors.Is(e, os.ErrNotExist) {
+		return nil
+	}
+	if e != nil {
+		return e
+	}
+	return s.pushRemote(ctx, tenant, digest, info.Size())
 }
 
 func syncObjectDirectory(root *os.Root, digest string) error {
