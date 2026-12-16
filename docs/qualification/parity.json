@@ -24456,11 +24456,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Scan-agent static analysis of Python package source with pinned Bandit and a code-severity policy (cmd/cratectl/scan_code.go, ADR 0142).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "PUT /api/v1/repositories/{repo}/vulnerability-policy (analyze_code, deny_code_severity); GET .../scans",
+        "cli": "cratectl scan-agent --bandit",
+        "ui": "console scan findings"
       },
       "core": true,
       "dependencies": [],
@@ -24479,11 +24479,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence."
+      "state": "implementing",
+      "candidate": "069a80b0c9997ced7e3664d6f928cdba5761b859",
+      "evidence": [
+        "evidence/2026-12-16/sec-code-analysis-069a80b-bandit-local.json"
+      ],
+      "limits": "With stock Bandit 1.9.4 (installed from wheels) run by the scan agent under analyze_code and deny_code_severity high: an sdist whose subprocess.call(cmd, shell=True) carried a '# nosec' marker was denied for bandit-B602 (high severity, high confidence, CWE-78) at its file and line and withheld from readers; a wheel with an unsafe yaml.load was recorded as bandit-B506 (medium) below the threshold and served; a JavaScript package had no code findings; a Python 2-only file Bandit could not parse failed the scan, leaving the content unassessed and withheld. The agent refused to run without the pinned analyzer the policy needed, and package bytes were refused to a non-scanner owner. At 069a80b. Python only; Linux replay remains.",
+      "next_action": "Replay on Linux and add a maintained engine for further languages behind the code finding kind."
     },
     {
       "id": "SEC.REACHABILITY",
