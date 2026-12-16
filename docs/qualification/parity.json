@@ -27358,11 +27358,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "CAS reclamation fenced on references, holds, uploads, exports, release manifests and concurrent publishes, with bucket-copy reclamation (internal/store/cas_reclaim.go, internal/blob/reclaim.go, ADRs 0077 and 0135).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "POST /api/v1/maintenance/storage-inventories; POST /api/v1/maintenance/cas-reclamations",
+        "cli": "cratectl",
+        "ui": "console maintenance"
       },
       "core": true,
       "dependencies": [],
@@ -27381,20 +27381,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
+      "state": "implementing",
+      "candidate": "b1dd98dd628a4f42b6d176925c101ac6c6b4a1f8",
       "evidence": [
-        "evidence/2026-11-07/go-durable-export-development.json",
-        "evidence/2026-11-07/go-module-1a61120-native-checkpoint.json",
-        "evidence/2026-11-07/go-export-expiry-development.json",
-        "evidence/2026-11-07/go-module-fbe3bf9-native-checkpoint.json",
-        "evidence/2026-11-07/go-module-fca2d4a-native-checkpoint.json",
-        "evidence/2026-11-07/github-fca2d4a-upgrades-checkpoint.json",
-        "evidence/2026-11-07/github-fbe3bf9-final-checkpoint.json",
-        "evidence/2026-11-07/go-export-portability-development.json"
+        "evidence/2026-12-16/store-gc-safety-b1dd98d-local.json"
       ],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence."
+      "limits": "After a released artifact's row was purged, the CAS reclamation preview kept its bytes as referenced by the release manifest and selected only an unreferenced orphan; applying it (preview digest, idempotency key, durable job) removed the orphan locally and from the stock Versity Gateway bucket (curl HEAD 404) while the released bytes stayed both locally and in the bucket; a release insert from a transaction opened before the reclamation failed with 40001. The existing reclamation journeys (unreferenced-only removal, every digest column fenced, removal intent across a lost worker, journal divergence, separate daemon processes, restore after metadata restore) passed in the same run. At b1dd98d; local macOS. Linux replay pending.",
+      "next_action": "Replay on Linux with the whole campaign."
     },
     {
       "id": "OPS.SINGLE-NODE",

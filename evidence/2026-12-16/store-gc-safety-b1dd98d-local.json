@@ -1,0 +1,49 @@
+{
+ "candidate": "b1dd98dd628a4f42b6d176925c101ac6c6b4a1f8",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "After a released artifact's row was purged, the CAS reclamation preview kept its bytes as referenced by the release manifest and selected only an unreferenced orphan; applying it (preview digest, idempotency key, durable job) removed the orphan locally and from the stock Versity Gateway bucket (curl HEAD 404) while the released bytes stayed both locally and in the bucket; a release insert from a transaction opened before the reclamation failed with 40001. The existing reclamation journeys (unreferenced-only removal, every digest column fenced, removal intent across a lost worker, journal divergence, separate daemon processes, restore after metadata restore) passed in the same run.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "object_store": "versitygw 1.12.0 on an ephemeral loopback port",
+  "clients": {
+   "curl": "curl 8.7.1 with --aws-sigv4"
+  },
+  "test": "TestGCSafetyHonoursReleasesAndReclaimsBucketCopies"
+ },
+ "observed": [
+  "After a released artifact's row was purged, the CAS reclamation preview kept its bytes as referenced by the release manifest and selected only an unreferenced orphan; applying it (preview digest, idempotency key, durable job) removed the orphan locally and from the stock Versity Gateway bucket (curl HEAD 404) while the released bytes stayed both locally and in the bucket; a release insert from a transaction opened before the reclamation failed with 40001. The existing reclamation journeys (unreferenced-only removal, every digest column fenced, removal intent across a lost worker, journal divergence, separate daemon processes, restore after metadata restore) passed in the same run.",
+  "43 store migration, schema, RLS, release and restore tests and 14 release, distribution and build server tests passed with the changed schema."
+ ],
+ "passes": [
+  {
+   "gate": "GC and reclamation journeys",
+   "result": "pass: 7 tests",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-gg7z4esp/integration.log",
+   "raw_sha256": "b27ff4c6295a743b415f0c76759bd63e7066d26de97905c98696bd196930335d"
+  },
+  {
+   "gate": "Store suites",
+   "result": "pass: 43",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-i0g5x_tq/integration.log",
+   "raw_sha256": "3223e83704d7bb837572df855a7a1928deac235fd4171788508e6451012097b1"
+  },
+  {
+   "gate": "Release suites",
+   "result": "pass: 14",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-_fzr48za/integration.log",
+   "raw_sha256": "d27795724a62e548fbce514d1f0ab13d4c08fd198c1eb414abd45cde59b9ebf2"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Schema 22 changed again (checksum d61668be...); it remains unaccepted until a whole Linux campaign.",
+  "Bucket deletion under versioning writes a delete marker; retained versions persist until retention ends.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

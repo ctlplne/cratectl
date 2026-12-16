@@ -8101,24 +8101,19 @@
     {
       "id": "J.STORE.GC-SAFETY",
       "capability": "STORE.GC-SAFETY",
-      "state": "planned",
-      "candidate": null,
+      "state": "implementing",
+      "candidate": "b1dd98dd628a4f42b6d176925c101ac6c6b4a1f8",
       "evidence": [
-        "evidence/2026-11-07/go-durable-export-development.json",
-        "evidence/2026-11-07/go-module-1a61120-native-checkpoint.json",
-        "evidence/2026-11-07/go-export-expiry-development.json",
-        "evidence/2026-11-07/go-module-fbe3bf9-native-checkpoint.json",
-        "evidence/2026-11-07/go-module-fca2d4a-native-checkpoint.json",
-        "evidence/2026-11-07/github-fca2d4a-upgrades-checkpoint.json",
-        "evidence/2026-11-07/github-fbe3bf9-final-checkpoint.json",
-        "evidence/2026-11-07/go-export-portability-development.json"
+        "evidence/2026-12-16/store-gc-safety-b1dd98d-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "After a released artifact's row was purged, the CAS reclamation preview kept its bytes as referenced by the release manifest and selected only an unreferenced orphan; applying it (preview digest, idempotency key, durable job) removed the orphan locally and from the stock Versity Gateway bucket (curl HEAD 404) while the released bytes stayed both locally and in the bucket; a release insert from a transaction opened before the reclamation failed with 40001. The existing reclamation journeys (unreferenced-only removal, every digest column fenced, removal intent across a lost worker, journal divergence, separate daemon processes, restore after metadata restore) passed in the same run. At b1dd98d; local macOS. Linux replay pending.",
+      "next_action": "Replay on Linux with the whole campaign."
     },
     {
       "id": "J.OPS.SINGLE-NODE",
