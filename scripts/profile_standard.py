@@ -1,0 +1,269 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: BUSL-1.1
+"""Measure the standard profile (QUAL.STANDARD-PROFILE, QUAL.PERFORMANCE-COST).
+
+On a private PostgreSQL and the candidate cratectld (GOMAXPROCS=8, ephemeral
+loopback ports) this seeds 1,000,000 artifact-version records across 100
+tenants with mixed sizes, then measures against GOAL section 17:
+
+- warm authorized metadata resolution (HEAD of random versions across all
+  tenants, each with its own credential) at 1,000 requests/second with
+  stock vegeta: p95 < 100 ms and p99 < 250 ms on loopback;
+- large-object transfer of a 1 GiB object through cratectl against a direct
+  read of the same stored file: at least 80 percent;
+- peak daemon memory while streaming a 1 GiB and a 10 GiB object: the larger
+  object must not grow memory proportionally;
+- empty-install size, idle memory and CPU, and database growth.
+
+Every sample is kept; targets are not adjusted. Private data is removed.
+
+Usage: python3 -I scripts/profile_standard.py --bin DIR --vegeta PATH --report PATH
+"""
+import argparse
+import hashlib
+import json
+import os
+import pathlib
+import random
+import secrets
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.request
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+PG = ROOT / '.cache/cratectl-conda-zst-pg-bin'
+TENANTS, VERSIONS = 100, 10000
+
+
+def free_port():
+    with socket.socket() as s:
+        s.bind(('127.0.0.1', 0))
+        return s.getsockname()[1]
+
+
+def rss(pid):
+    out = subprocess.run(['ps', '-o', 'rss=,%cpu=', '-p', str(pid)], capture_output=True, text=True).stdout.split()
+    return (int(out[0]) * 1024, float(out[1])) if out else (0, 0.0)
+
+
+class Peak:
+    def __init__(self, pid):
+        self.pid, self.peak, self.stop = pid, 0, threading.Event()
+        self.thread = threading.Thread(target=self.run, daemon=True)
+
+    def run(self):
+        while not self.stop.is_set():
+            self.peak = max(self.peak, rss(self.pid)[0])
+            time.sleep(0.1)
+
+    def __enter__(self):
+        self.thread.start()
+        return self
+
+    def __exit__(self, *exc):
+        self.stop.set()
+        self.thread.join()
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--bin', required=True)
+    parser.add_argument('--vegeta', required=True)
+    parser.add_argument('--report', required=True)
+    parser.add_argument('--rate', type=int, default=1000)
+    parser.add_argument('--seconds', type=int, default=120)
+    parser.add_argument('--transfer-concurrency', type=int, default=512)
+    parser.add_argument('--skip-large', action='store_true')
+    parser.add_argument('--slow-query-log', help='copy statements slower than 50 ms to this file')
+    args = parser.parse_args()
+    bindir, vegeta = pathlib.Path(args.bin).resolve(), pathlib.Path(args.vegeta).resolve()
+    os.umask(0o077)
+    private = pathlib.Path(tempfile.mkdtemp(prefix='cratectl-profile-', dir=ROOT / '.private'))
+    pg_port, http_port = free_port(), free_port()
+    base = f'http://127.0.0.1:{http_port}'
+    owner_key, runtime_key = secrets.token_hex(24), secrets.token_hex(24)
+    env = {k: v for k, v in os.environ.items() if not k.startswith(('CRATECTL_', 'PG'))}
+    env.update(CRATECTL_OWNER_DSN=f'postgres://cratectl_owner:{owner_key}@127.0.0.1:{pg_port}/postgres?sslmode=disable',
+               CRATECTL_DSN=f'postgres://cratectl_app:{runtime_key}@127.0.0.1:{pg_port}/postgres?sslmode=disable')
+    data, objects = private / 'db', private / 'objects'
+    psql = [PG / 'psql', '-qXAtw', '-v', 'ON_ERROR_STOP=1', '-h', '127.0.0.1', '-p', str(pg_port), '-U', 'cratectl_owner', '-d', 'postgres']
+    pg_env = {**env, 'PGPASSWORD': owner_key}
+    report = {'candidate': subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=ROOT, capture_output=True, text=True).stdout.strip(),
+              'host': {'cpu': subprocess.run(['sysctl', '-n', 'machdep.cpu.brand_string'], capture_output=True, text=True).stdout.strip(),
+                       'logical_cpus': os.cpu_count(), 'memory_bytes': int(subprocess.run(['sysctl', '-n', 'hw.memsize'], capture_output=True, text=True).stdout)},
+              'configuration': {'GOMAXPROCS': 8, 'transfer_concurrency': args.transfer_concurrency, 'transport': 'loopback HTTP (dev profile)', 'storage': 'local APFS SSD object directory', 'database': 'PostgreSQL 16 on the same host'},
+              'targets': {'metadata_rate': args.rate, 'p95_ms': 100, 'p99_ms': 250, 'large_object_ratio': 0.8, 'memory_growth_ratio_max': 2.0}, 'results': {}, 'verdict': []}
+
+    def sql(text):
+        return subprocess.run(psql, env=pg_env, input=text, capture_output=True, text=True, check=True).stdout.strip()
+
+    def run(label, argv, environment=env):
+        with (private / (label + '.log')).open('xb') as out:
+            if subprocess.run(argv, env=environment, stdout=out, stderr=subprocess.STDOUT, timeout=600).returncode:
+                raise RuntimeError(label + ' failed; see ' + str(private / (label + '.log')))
+
+    def api(method, path, token, body=None, headers=None):
+        req = urllib.request.Request(base + path, data=body, method=method, headers={'Authorization': 'Bearer ' + token, **(headers or {})})
+        with urllib.request.urlopen(req, timeout=600) as r:
+            return r.status, r.read()
+
+    server = None
+    try:
+        pw = private / 'pw'
+        pw.write_text(owner_key + '\n')
+        run('init', [PG / 'initdb', '-D', data, '--username=cratectl_owner', '--auth=scram-sha-256', '--locale=C', '--encoding=UTF8', '--pwfile=' + str(pw)])
+        pw.unlink()
+        run('start', [PG / 'pg_ctl', '-D', data, '-l', private / 'postgres.log', '-o', f"-h 127.0.0.1 -p {pg_port} -c unix_socket_directories='' -c max_connections=64 -c shared_buffers=1GB" + (" -c log_min_duration_statement=" + os.environ.get('CRATECTL_PROFILE_LOG_MS', '50') if args.slow_query_log else ""), 'start', '-w'])
+        sql(f"CREATE ROLE cratectl_app LOGIN NOSUPERUSER NOINHERIT NOBYPASSRLS PASSWORD '{runtime_key}';\n")
+        run('migrate', [bindir / 'cratectld', 'migrate'])
+        report['results']['empty_install'] = {'database_bytes': int(sql("SELECT pg_database_size('postgres')")), 'binaries_bytes': sum((bindir / b).stat().st_size for b in ('cratectld', 'cratectl'))}
+        tokens = []
+        for n in range(TENANTS):
+            tf = private / f't{n}.token'
+            run(f'provision-{n}', [bindir / 'cratectld', 'provision', '--tenant', f'tenant-{n:03d}', '--actor', 'operator', '--role', 'admin', '--token-file', tf, '--expires-in', '6h'])
+            tokens.append(tf.read_text().strip())
+        log = (private / 'cratectld.log').open('xb')
+        server = subprocess.Popen([bindir / 'cratectld', 'serve', '--dev-loopback-http', '--listen', f'127.0.0.1:{http_port}', '--public-url', base, '--objects', objects,
+                                   '--pagination-key-file', private / 'pagination.key', '--max-object-bytes', str(11 << 30), '--transfer-timeout', '30m',
+                                   '--transfer-concurrency', str(args.transfer_concurrency)],
+                                  env={**{k: v for k, v in env.items() if k != 'CRATECTL_OWNER_DSN'}, 'GOMAXPROCS': '8'}, stdout=log, stderr=subprocess.STDOUT, cwd=private)
+        for _ in range(200):
+            try:
+                urllib.request.urlopen(base + '/health/ready', timeout=1)
+                break
+            except OSError:
+                time.sleep(0.1)
+        time.sleep(5)
+        idle = [rss(server.pid) for _ in range(10) if not time.sleep(1)]
+        report['results']['idle'] = {'rss_bytes': max(r for r, _ in idle), 'cpu_percent': round(sum(c for _, c in idle) / len(idle), 2)}
+        # Seed: three objects per tenant, then 10,000 version records each.
+        sizes = (1024, 64 << 10, 1 << 20)
+        seeds = []
+        for n, token in enumerate(tokens):
+            api('POST', '/api/v1/repositories', token, json.dumps({'name': 'pkgs', 'format': 'generic', 'mode': 'hosted', 'access': 'tenant'}).encode(),
+                {'Content-Type': 'application/json', 'Idempotency-Key': f'profile-repo-{n}'})
+            digests = []
+            for i, size in enumerate(sizes):
+                body = os.urandom(size)
+                api('PUT', f'/r/pkgs/seed/{i}.bin', token, body)
+                digests.append((hashlib.sha256(body).hexdigest(), size))
+            seeds.append(digests)
+        started = time.time()
+        for n, digests in enumerate(seeds):
+            (a, sa), (b, sb), (c, sc) = digests
+            sql(f"""BEGIN; SELECT set_config('cratectl.tenant','tenant-{n:03d}',true);
+INSERT INTO cratectl.artifacts(tenant,repository,path,digest,size,media_type)
+SELECT 'tenant-{n:03d}','pkgs','pkg-'||(g/10)||'/1.'||(g%10)||'/artifact.bin',
+ CASE WHEN g%50=0 THEN '{c}' WHEN g%5=0 THEN '{b}' ELSE '{a}' END,
+ CASE WHEN g%50=0 THEN {sc} WHEN g%5=0 THEN {sb} ELSE {sa} END,'application/octet-stream'
+FROM generate_series(0,{VERSIONS - 1}) g; COMMIT;""")
+        sql('ANALYZE cratectl.artifacts;')
+        count = int(sql("SELECT count(*) FROM cratectl.artifacts"))
+        report['results']['dataset'] = {'artifact_versions': count, 'tenants': TENANTS, 'seed_seconds': round(time.time() - started, 1),
+                                        'size_mix': '80% 1 KiB, 18% 64 KiB, 2% 1 MiB', 'database_bytes': int(sql("SELECT pg_database_size('postgres')"))}
+        # Metadata resolution with vegeta.
+        rnd = random.Random(5)
+        targets = private / 'targets.txt'
+        with targets.open('w') as f:
+            for _ in range(60000):
+                n, g = rnd.randrange(TENANTS), rnd.randrange(VERSIONS)
+                f.write(f'HEAD {base}/r/pkgs/pkg-{g // 10}/1.{g % 10}/artifact.bin\nAuthorization: Bearer {tokens[n]}\n\n')
+
+        def attack(seconds):
+            out = subprocess.run([vegeta, 'attack', '-targets', targets, '-rate', f'{args.rate}/s', '-duration', f'{seconds}s', '-workers', '64', '-max-workers', '512', '-keepalive=true'],
+                                 capture_output=True, check=True).stdout
+            return json.loads(subprocess.run([vegeta, 'report', '-type', 'json'], input=out, capture_output=True, check=True).stdout)
+        attack(30)
+        with Peak(server.pid) as peak:
+            result = attack(args.seconds)
+        lat = result['latencies']
+        report['results']['metadata_resolution'] = {'rate_per_second': round(result['rate'], 1), 'throughput': round(result['throughput'], 1), 'requests': result['requests'],
+                                                    'success': result['success'], 'status_codes': result['status_codes'], 'p50_ms': lat['50th'] / 1e6, 'p95_ms': lat['95th'] / 1e6,
+                                                    'p99_ms': lat['99th'] / 1e6, 'max_ms': lat['max'] / 1e6, 'peak_rss_bytes': peak.peak}
+        m = report['results']['metadata_resolution']
+        if m['success'] < 1 or m['p95_ms'] >= 100 or m['p99_ms'] >= 250 or m['throughput'] < 0.98 * args.rate:
+            report['verdict'].append(f"metadata resolution missed its target: {m['throughput']}/s, p95 {m['p95_ms']} ms, p99 {m['p99_ms']} ms, success {m['success']}")
+        # Large objects: throughput and memory.
+        def large(gib):
+            path = private / f'large-{gib}.bin'
+            subprocess.run(['dd', 'if=/dev/urandom', 'of=' + str(path), 'bs=1048576', f'count={gib * 1024}'], capture_output=True, check=True)
+            h = hashlib.sha256()
+            with path.open('rb') as f:
+                for chunk in iter(lambda: f.read(8 << 20), b''):
+                    h.update(chunk)
+            digest = h.hexdigest()
+            t0 = time.time()
+            subprocess.run(['curl', '--silent', '--fail', '--noproxy', '*', '--header', 'Authorization: Bearer ' + tokens[0], '--upload-file', path, f'{base}/r/pkgs/large/{gib}.bin'], check=True)
+            publish = time.time() - t0
+            path.unlink()
+            stored = objects / 'tenant-000' / 'sha256' / digest[:2] / digest
+            through, direct = [], []
+            with Peak(server.pid) as peak:
+                for _ in range(3):
+                    t0 = time.time()
+                    subprocess.run(['curl', '--silent', '--fail', '--noproxy', '*', '--header', 'Authorization: Bearer ' + tokens[0], '--output', '/dev/null', f'{base}/r/pkgs/large/{gib}.bin'], check=True)
+                    through.append((gib << 30) / (time.time() - t0))
+            # The equivalent direct path: stock Python http.server serving the
+            # same stored file over loopback HTTP to the same curl.
+            port = free_port()
+            files = subprocess.Popen([sys.executable, '-I', '-m', 'http.server', str(port), '--bind', '127.0.0.1', '--directory', str(stored.parent)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            try:
+                for _ in range(100):
+                    try:
+                        urllib.request.urlopen(f'http://127.0.0.1:{port}/', timeout=1)
+                        break
+                    except OSError:
+                        time.sleep(0.1)
+                for _ in range(3):
+                    t0 = time.time()
+                    subprocess.run(['curl', '--silent', '--fail', '--noproxy', '*', '--output', '/dev/null', f'http://127.0.0.1:{port}/{digest}'], check=True)
+                    direct.append((gib << 30) / (time.time() - t0))
+            finally:
+                files.terminate()
+                files.wait()
+            raw = []
+            for _ in range(3):
+                t0 = time.time()
+                with stored.open('rb') as f:
+                    while f.read(8 << 20):
+                        pass
+                raw.append((gib << 30) / (time.time() - t0))
+            return {'gib': gib, 'publish_seconds': round(publish, 1), 'through_cratectl_mib_s': [round(x / (1 << 20)) for x in through],
+                    'direct_http_mib_s': [round(x / (1 << 20)) for x in direct], 'raw_file_read_mib_s': [round(x / (1 << 20)) for x in raw], 'ratio_median': round(sorted(through)[1] / sorted(direct)[1], 3), 'peak_rss_bytes': peak.peak}
+        if args.skip_large:
+            report['passed'] = False
+            report['verdict'].append('large-object phase skipped')
+            return 1
+        one = large(1)
+        ten = large(10)
+        report['results']['large_object'] = {'one_gib': one, 'ten_gib': ten, 'memory_growth_ratio': round(ten['peak_rss_bytes'] / max(one['peak_rss_bytes'], 1), 2)}
+        if one['ratio_median'] < 0.8:
+            report['verdict'].append(f"large-object transfer reached {one['ratio_median']:.0%} of the direct HTTP path, below 80%")
+        if report['results']['large_object']['memory_growth_ratio'] > 2.0:
+            report['verdict'].append('memory grew with object size')
+        report['results']['database_growth_bytes'] = int(sql("SELECT pg_database_size('postgres')")) - report['results']['empty_install']['database_bytes']
+        report['passed'] = not report['verdict']
+    finally:
+        if server and server.poll() is None:
+            server.terminate()
+            try:
+                server.wait(30)
+            except subprocess.TimeoutExpired:
+                server.kill()
+        if (data / 'postmaster.pid').exists():
+            subprocess.run([PG / 'pg_ctl', '-D', data, 'stop', '-w', '-m', 'fast'], capture_output=True)
+        pathlib.Path(args.report).write_text(json.dumps(report, indent=1) + '\n')
+        if args.slow_query_log and (private / 'postgres.log').exists():
+            shutil.copyfile(private / 'postgres.log', args.slow_query_log)
+        shutil.rmtree(private, ignore_errors=True)
+    print(json.dumps({'passed': report.get('passed'), 'verdict': report['verdict']}))
+    return 0 if report.get('passed') else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

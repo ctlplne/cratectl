@@ -378,6 +378,20 @@ BEGIN
  RETURN QUERY INSERT INTO cratectl_private.tokens AS k(hash,tenant,actor,role,expires_at,created_by,description)
   VALUES(token_hash,issue_tenant,new_actor,new_role,new_expires,'oidc',new_description) RETURNING k.id,k.expires_at;
 END $$;
+-- The schema fingerprint (ADR 0148) is each covered catalog's and the
+-- ledger's row count and sum of row versions: any insert, update or delete
+-- changes it, so a runtime transaction repeats the full check whenever
+-- anything it covers has changed.
+CREATE FUNCTION cratectl.schema_fingerprint() RETURNS text
+ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$SELECT concat_ws('|',
+ (SELECT count(*)::text||':'||COALESCE(sum(c.xmin::text::bigint),0)::text FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('cratectl','cratectl_private')),
+ (SELECT count(*)::text||':'||COALESCE(sum(p.xmin::text::bigint),0)::text FROM pg_policy p JOIN pg_class c ON c.oid=p.polrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('cratectl','cratectl_private')),
+ (SELECT count(*)::text||':'||COALESCE(sum(f.xmin::text::bigint),0)::text FROM pg_proc f JOIN pg_namespace n ON n.oid=f.pronamespace WHERE n.nspname IN ('cratectl','cratectl_private')),
+ (SELECT count(*)::text||':'||COALESCE(sum(t.xmin::text::bigint),0)::text FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('cratectl','cratectl_private')),
+ (SELECT count(*)::text||':'||COALESCE(sum(n.xmin::text::bigint),0)::text FROM pg_namespace n WHERE n.nspname IN ('cratectl','cratectl_private')),
+ (SELECT count(*)::text||':'||COALESCE(sum(m.xmin::text::bigint),0)::text FROM cratectl_private.schema_migrations m),
+ (SELECT r.rolsuper::text||r.rolbypassrls::text||r.rolinherit::text||r.rolcreaterole::text FROM pg_roles r WHERE r.rolname=session_user),
+ (SELECT count(*)::text||':'||COALESCE(sum(a.xmin::text::bigint),0)::text FROM pg_auth_members a JOIN pg_roles r ON r.oid=a.member WHERE r.rolname=session_user))$$;
 CREATE TABLE cratectl_private.sign_in_challenges (
  tenant text NOT NULL,
  challenge text NOT NULL CHECK (challenge ~ '^[a-f0-9]{64}$'),
@@ -504,7 +518,7 @@ func replicationGrants() string {
 	// replaced whole; no other replication row is deleted.
 	b.WriteString(`GRANT DELETE ON cratectl.replication_conflicts,cratectl.repository_labels,cratectl.artifact_properties,cratectl.repository_owners,cratectl.repository_path_grants,cratectl.repository_templates,cratectl.vulnerability_waivers,cratectl.scim_resources,cratectl.scim_role_mappings,cratectl.passkeys TO cratectl_app;`)
 	b.WriteString(`REVOKE ALL ON FUNCTION cratectl.cas_release_fence() FROM PUBLIC; GRANT EXECUTE ON FUNCTION cratectl.cas_release_fence() TO cratectl_app;`)
-	for _, f := range []string{exchangeFunction, scimRevokeFunction, oidcIssueFunction, passkeyIssueFunction, samlIssueFunction, challengeFunction} {
+	for _, f := range []string{exchangeFunction, scimRevokeFunction, oidcIssueFunction, passkeyIssueFunction, samlIssueFunction, challengeFunction, fingerprintFunction} {
 		b.WriteString(`REVOKE ALL ON FUNCTION ` + f + ` FROM PUBLIC; GRANT EXECUTE ON FUNCTION ` + f + ` TO cratectl_app;`)
 	}
 	return b.String()
@@ -521,6 +535,20 @@ const passkeyIssueFunction = "cratectl.passkey_session_issue(text,text,bigint,te
 const samlIssueFunction = "cratectl.saml_session_issue(text,text,text,text,timestamp with time zone,text)"
 
 const challengeFunction = "cratectl.spend_sign_in_challenge(text,text,timestamp with time zone)"
+
+const fingerprintFunction = "cratectl.schema_fingerprint()"
+
+// SchemaFingerprintBody is schema_fingerprint's exact body, which every
+// full schema check verifies.
+const SchemaFingerprintBody = `SELECT concat_ws('|',
+ (SELECT count(*)::text||':'||COALESCE(sum(c.xmin::text::bigint),0)::text FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('cratectl','cratectl_private')),
+ (SELECT count(*)::text||':'||COALESCE(sum(p.xmin::text::bigint),0)::text FROM pg_policy p JOIN pg_class c ON c.oid=p.polrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('cratectl','cratectl_private')),
+ (SELECT count(*)::text||':'||COALESCE(sum(f.xmin::text::bigint),0)::text FROM pg_proc f JOIN pg_namespace n ON n.oid=f.pronamespace WHERE n.nspname IN ('cratectl','cratectl_private')),
+ (SELECT count(*)::text||':'||COALESCE(sum(t.xmin::text::bigint),0)::text FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('cratectl','cratectl_private')),
+ (SELECT count(*)::text||':'||COALESCE(sum(n.xmin::text::bigint),0)::text FROM pg_namespace n WHERE n.nspname IN ('cratectl','cratectl_private')),
+ (SELECT count(*)::text||':'||COALESCE(sum(m.xmin::text::bigint),0)::text FROM cratectl_private.schema_migrations m),
+ (SELECT r.rolsuper::text||r.rolbypassrls::text||r.rolinherit::text||r.rolcreaterole::text FROM pg_roles r WHERE r.rolname=session_user),
+ (SELECT count(*)::text||':'||COALESCE(sum(a.xmin::text::bigint),0)::text FROM pg_auth_members a JOIN pg_roles r ON r.oid=a.member WHERE r.rolname=session_user))`
 
 var replicationSchemaStateBody = strings.Replace(frozenSchemaStateBody, migrationSafetySQL(), replicationSafetySQL(), 1)
 
@@ -543,5 +571,6 @@ func replicationSafetySQL() string {
  has_function_privilege('cratectl_app','` + passkeyIssueFunction + `','EXECUTE') AND EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid='` + passkeyIssueFunction + `'::regprocedure AND p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog']) AND
  has_function_privilege('cratectl_app','` + samlIssueFunction + `','EXECUTE') AND EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid='` + samlIssueFunction + `'::regprocedure AND p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog']) AND
  has_function_privilege('cratectl_app','` + challengeFunction + `','EXECUTE') AND EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid='` + challengeFunction + `'::regprocedure AND p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog']) AND
+ has_function_privilege('cratectl_app','` + fingerprintFunction + `','EXECUTE') AND EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid='` + fingerprintFunction + `'::regprocedure AND p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog']) AND
  ` + strings.Join(checks, " AND\n ")
 }

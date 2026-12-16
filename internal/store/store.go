@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
@@ -94,7 +95,12 @@ type Identity struct {
 
 func (i Identity) CanWrite() bool { return i.Role == "writer" || i.Role == "admin" }
 
-type Store struct{ Pool *pgxpool.Pool }
+type Store struct {
+	Pool *pgxpool.Pool
+	// validSchema is the schema fingerprint key of the last full schema
+	// check that passed (ADR 0148).
+	validSchema atomic.Value
+}
 
 func Open(ctx context.Context, dsn string) (*Store, error) {
 	p, e := pgxpool.New(ctx, dsn)
@@ -107,7 +113,7 @@ func Open(ctx context.Context, dsn string) (*Store, error) {
 		p.Close()
 		return nil, errors.New("runtime requires nonowner role without superuser or BYPASSRLS")
 	}
-	store := &Store{p}
+	store := &Store{Pool: p}
 	if e = store.Ready(ctx); e != nil {
 		p.Close()
 		return nil, e
