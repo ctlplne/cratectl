@@ -154,6 +154,8 @@ if test "$client_set" = all; then
   bash scripts/ci/install_maven.sh
 
   python -m pip install --disable-pip-version-check twine==7.0.0 build==1.3.0 conan==2.35.0 ansible-core==2.22.1 huggingface_hub==2.5.0 hf-xet==1.8.0
+  # SCIM provisioning journeys use stock scim2-cli and its conformance checker.
+  python -m pip install --disable-pip-version-check --only-binary :all: scim2-cli==0.8.0 scim2-tester==0.6.6 scim2-client==0.14.1 scim2-models==0.12.7
 fi
 sudo apt-get update -qq
 if test "$client_set" = all; then
