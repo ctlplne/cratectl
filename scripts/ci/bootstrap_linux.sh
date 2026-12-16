@@ -161,6 +161,21 @@ if test "$client_set" = all; then
     --proto '=https' --proto-redir '=https' --output .cache/cratectl-vagrant-2.4.9/vagrant_2.4.9-1_amd64.deb \
     https://releases.hashicorp.com/vagrant/2.4.9/vagrant_2.4.9-1_amd64.deb
   printf '%s  %s\n' 42d830d05e6e9e647f8a5c854d9f5295e319dac74edd37d54b97b4f29cbbd70d .cache/cratectl-vagrant-2.4.9/vagrant_2.4.9-1_amd64.deb | sha256sum --check --status
+  # Object store journeys run stock Versity Gateway (an S3-compatible server)
+  # on an ephemeral loopback port.
+  case "$architecture" in
+    amd64) vgw_asset=versitygw_v1.12.0_Linux_x86_64.tar.gz vgw_sha=15b44981a0e50e3c96eaa44c416b396a12122fe3f625e71f2db1c26cf36d508e ;;
+    arm64) vgw_asset=versitygw_v1.12.0_Linux_arm64.tar.gz vgw_sha=3d7f2cf798db0d50029af945a713cf0377b67a50d314b0ad3f4b0fe47970d7b6 ;;
+  esac
+  mkdir -p .cache/cratectl-versitygw-download .cache/cratectl-versitygw-1.12.0
+  curl --disable --fail --silent --show-error --location --max-time 300 --max-filesize 100000000 \
+    --proto '=https' --proto-redir '=https' --output ".cache/cratectl-versitygw-download/$vgw_asset" \
+    "https://github.com/versity/versitygw/releases/download/v1.12.0/$vgw_asset"
+  printf '%s  %s\n' "$vgw_sha" ".cache/cratectl-versitygw-download/$vgw_asset" | sha256sum --check --status
+  tar -xzf ".cache/cratectl-versitygw-download/$vgw_asset" -C .cache/cratectl-versitygw-download
+  find .cache/cratectl-versitygw-download -name versitygw -type f -exec mv {} .cache/cratectl-versitygw-1.12.0/versitygw \;
+  chmod 755 .cache/cratectl-versitygw-1.12.0/versitygw
+  rm -r .cache/cratectl-versitygw-download
   # SCIM provisioning journeys use stock scim2-cli and its conformance checker.
   python -m pip install --disable-pip-version-check --only-binary :all: scim2-cli==0.8.0 scim2-tester==0.6.6 scim2-client==0.14.1 scim2-models==0.12.7
 fi

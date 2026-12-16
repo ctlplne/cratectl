@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -27,6 +28,48 @@ type Object struct {
 type Local struct {
 	root string
 	max  int64
+	// remote, when set, holds every object durably (ADR 0132); local
+	// files are then a verified cache restored from it on demand.
+	remote *S3
+}
+
+// SetRemote makes an S3-compatible bucket the durable store.
+func (s *Local) SetRemote(r *S3) { s.remote = r }
+
+// Remote returns the durable object store, if any.
+func (s *Local) Remote() *S3 { return s.remote }
+
+// pushRemote stores a committed local object in the bucket unless the
+// bucket already holds it at that size, and confirms it.
+func (s *Local) pushRemote(ctx context.Context, tenant, digest string, size int64) error {
+	key := s.remote.Key(tenant, digest)
+	if stored, err := s.remote.Head(ctx, key); err == nil && stored == size {
+		return nil
+	} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	f, err := s.Open(tenant, digest)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	return s.remote.PutFile(ctx, key, f, size, digest)
+}
+
+// restore copies a missing local object back from the bucket through Put,
+// which verifies its digest and size before it becomes visible.
+func (s *Local) restore(ctx context.Context, tenant, digest string, size int64) error {
+	pr, pw := io.Pipe()
+	go func() {
+		_, err := s.remote.GetTo(ctx, s.remote.Key(tenant, digest), pw, size)
+		pw.CloseWithError(err)
+	}()
+	_, err := s.Put(ctx, tenant, pr, digest, size)
+	pr.CloseWithError(err)
+	if errors.Is(err, ErrDigest) || errors.Is(err, ErrLength) || errors.Is(err, ErrLimit) {
+		return fmt.Errorf("%w: object store copy", ErrIntegrity)
+	}
+	return err
 }
 
 func New(root string, max int64) (*Local, error) {
@@ -40,7 +83,7 @@ func New(root string, max int64) (*Local, error) {
 	if e = os.MkdirAll(a, 0700); e != nil {
 		return nil, e
 	}
-	return &Local{a, max}, nil
+	return &Local{root: a, max: max}, nil
 }
 func (s *Local) path(tenant, digest string) (string, error) {
 	if !namespace.MatchString(tenant) || len(digest) != 64 {
@@ -67,6 +110,12 @@ func (s *Local) OpenVerified(ctx context.Context, tenant, digest string, size in
 		return nil, ErrIntegrity
 	}
 	f, err := s.Open(tenant, digest)
+	if errors.Is(err, fs.ErrNotExist) && s.remote != nil {
+		if err = s.restore(ctx, tenant, digest, size); err != nil {
+			return nil, err
+		}
+		f, err = s.Open(tenant, digest)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -229,6 +278,13 @@ func (s *Local) Put(ctx context.Context, tenant string, r io.Reader, expected st
 	visible.Close()
 	if e = ctx.Err(); e != nil {
 		return Object{}, e
+	}
+	// With an object store, the object is durable only once the bucket
+	// confirms it; no reference may be published before then.
+	if s.remote != nil {
+		if e = s.pushRemote(ctx, tenant, digest, n); e != nil {
+			return Object{}, e
+		}
 	}
 	return Object{Digest: digest, Size: n}, nil
 }

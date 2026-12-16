@@ -7,6 +7,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io/fs"
 	"net"
 	"net/http"
 	"net/netip"
@@ -154,6 +155,7 @@ func run() error {
 		otlpFile := f.String("otlp-metrics-file", "", "absolute path of a private file that receives one OTLP JSON metrics request per line")
 		otlpInterval := f.Duration("otlp-interval", time.Minute, "OTLP metrics export interval, 1s to 1h")
 		bundleRate := f.Int64("bundle-bytes-per-second", 0, "bandwidth limit for each release bundle download; 0 is unlimited")
+		objectStore := f.String("object-store-config", "", "private JSON file naming an S3-compatible bucket (endpoint, bucket, region, prefix, access_key_id, secret_access_key) that holds every object durably")
 		dev := f.Bool("dev-loopback-http", false, "explicit development HTTP exception")
 		max := f.Int64("max-object-bytes", 1<<30, "per-object byte limit")
 		privateNetworks := f.String("allow-private-upstreams", "", "operator-authorized private upstream CIDRs, comma separated")
@@ -295,6 +297,26 @@ func run() error {
 		b, e := blob.New(*root, *max)
 		if e != nil {
 			return e
+		}
+		if *objectStore != "" {
+			data, err := configfile.ReadBytes(*objectStore, 16<<10, true)
+			if err != nil {
+				return errors.New("private regular object store configuration file within 16 KiB required")
+			}
+			var config blob.S3Config
+			err = json.Unmarshal(data, &config)
+			clear(data)
+			if err != nil {
+				return errors.New("invalid object store configuration JSON")
+			}
+			remote, err := blob.NewS3(config, nil)
+			if err != nil {
+				return err
+			}
+			if _, err := remote.Head(ctx, config.Prefix+"cratectl-reachability-check"); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return fmt.Errorf("object store unreachable: %w", err)
+			}
+			b.SetRemote(remote)
 		}
 		h := server.New(db, b, *public)
 		if *bundleRate < 0 {
