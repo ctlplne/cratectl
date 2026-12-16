@@ -1,0 +1,35 @@
+{
+ "candidate": "8dce1803194cd103c4188105574b9da725386883",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64 with Docker Desktop",
+ "result": "Against a real Pulp 3.126 server (docker.io/pulp/pulp@sha256:451c344b...): cratectl migrate-pulp plan inventoried a file repository's latest version (3 files to copy) without changing cratectl; a sync interrupted after 2 assets resumed from its checkpoint; verify was complete and the migrated bytes (downloaded through the repository's distribution) downloaded unchanged through cratectl; an incremental sync copied only a newly uploaded file; cutover refused until --source-frozen and then recorded the source inventory fingerprint; rollback reported a file uploaded after cutover.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "source": {
+   "pulp": "docker.io/pulp/pulp@sha256:451c344b8c469570c151c36259c67f6e26c93cfae4855df74b4431842a7e97c3 (pulpcore 3.126.0)"
+  },
+  "test": "TestPulpMigrationWithRealPulp"
+ },
+ "observed": [
+  "Against a real Pulp 3.126 server (docker.io/pulp/pulp@sha256:451c344b...): cratectl migrate-pulp plan inventoried a file repository's latest version (3 files to copy) without changing cratectl; a sync interrupted after 2 assets resumed from its checkpoint; verify was complete and the migrated bytes (downloaded through the repository's distribution) downloaded unchanged through cratectl; an incremental sync copied only a newly uploaded file; cutover refused until --source-frozen and then recorded the source inventory fingerprint; rollback reported a file uploaded after cutover."
+ ],
+ "passes": [
+  {
+   "gate": "Pulp migration journey",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-5i9zngy0/integration.log",
+   "raw_sha256": "0efd4ec81b982d65b888537ece4f5ef7d6cd97f851e926350460aea933e2a21c"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Only Pulp file repositories map; RPM, container, Python and other Pulp content types are reported as unsupported.",
+  "Pulp cannot freeze repositories; cutover relies on an attested manual freeze.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
