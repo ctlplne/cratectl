@@ -11,6 +11,7 @@ import (
 	"ctlplne.dev/cratectl/internal/composer"
 	"ctlplne.dev/cratectl/internal/conda"
 	"ctlplne.dev/cratectl/internal/cran"
+	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/debian"
 	"ctlplne.dev/cratectl/internal/galaxy"
 	"ctlplne.dev/cratectl/internal/gomodule"
@@ -46,6 +47,9 @@ type RepositorySettings struct {
 	Quota               *RepositoryQuota     `json:"quota,omitempty"`
 	SignaturePolicy     *SignaturePolicy     `json:"signature_policy,omitempty"`
 	VulnerabilityPolicy *VulnerabilityPolicy `json:"vulnerability_policy,omitempty"`
+	// HexPublicKey is a Hex proxy's upstream registry key (PEM RSA); the
+	// proxy admits only resources it signed (ADR 0145).
+	HexPublicKey string `json:"hex_public_key,omitempty"`
 }
 type Repository struct {
 	SourceRevision int64              `json:"source_revision"`
@@ -198,6 +202,7 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 		!(r.Format == "apt" && (r.Mode == "group" || r.Mode == "proxy")) &&
 		!(r.Format == APKFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
 		!(r.Format == OPKGFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
+		!(r.Format == HexFormat && r.Mode == "proxy") &&
 		!(r.Format == VagrantFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
 		!(r.Format == NixFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
 		!(r.Format == "go" && (r.Mode == "group" || r.Mode == "proxy" && retainedGoProxy)) {
@@ -242,6 +247,11 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 	case "proxy":
 		if r.Settings.Upstream == nil || len(r.Settings.Members) != 0 {
 			return errors.New("proxy requires exactly one upstream")
+		}
+		if r.Format == HexFormat {
+			if _, e := crypt.HexPublicKey([]byte(r.Settings.HexPublicKey)); e != nil {
+				return errors.New("a Hex proxy requires hex_public_key, the upstream registry's PEM RSA public key")
+			}
 		}
 		if ref := r.Settings.Upstream.CredentialRef; ref != "" && !Name.MatchString(ref) {
 			return errors.New("invalid credential reference")

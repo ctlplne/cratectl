@@ -29,3 +29,15 @@ mix hex.repo add acme https://REGISTRY/hex/REPO --public-key public/public_key -
 
 Depend with `{:greeter, "~> 0.1", repo: "acme"}`. Replacing `public_key`
 withholds files signed with the old key until you rebuild and republish.
+
+## Proxy hex.pm
+
+Create a proxy with `"upstream": {"url": "https://repo.hex.pm/"}` and
+`"hex_public_key"` set to hex.pm's registry public key, obtained from Hex's
+documentation and verified independently. cratectl admits only registry
+files that key verifies, and tarballs whose SHA-256 the verified package
+lists. Point mix at the proxy with the same key:
+
+```bash
+mix hex.repo set hexpm --url https://REGISTRY/hex/hexpm-proxy --public-key hexpm.pem --auth-key READER_TOKEN
+```

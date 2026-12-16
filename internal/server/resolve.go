@@ -660,6 +660,9 @@ func (s *Server) fillProxyOnce(parent context.Context, i store.Identity, repo st
 	if repo.Format == store.APKFormat {
 		return s.fillAPKProxy(parent, i, repo, lease)
 	}
+	if repo.Format == store.HexFormat {
+		return s.fillHexProxy(parent, i, repo, lease)
+	}
 	if repo.Format == store.OPKGFormat {
 		return s.fillOPKGProxy(parent, i, repo, lease)
 	}

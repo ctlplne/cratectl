@@ -40,10 +40,17 @@ signing out of cratectl.
    before `public_key`. The replica serves them only once it holds that key,
    and mix verifies the signatures.
 
+5. **Proxy.** A Hex proxy names its upstream (for example
+   `https://repo.hex.pm/`) and that registry's `hex_public_key`. Upstream
+   `names`, `versions` and `packages/NAME` are cached unchanged, admitted
+   only when they verify with that key. A tarball is admitted only with the
+   outer checksum that the verified `packages/NAME` lists for its version.
+   The proxy's `public_key` is the configured key, so mix verifies the same
+   signatures.
+
 ## Consequences
 
 Teams host private Hex packages for stock mix with cratectl governance, and
-the signing key stays with them. Publishing with `mix hex.publish`, proxying
-hex.pm and groups remain planned: a group cannot merge registries signed by
+the signing key stays with them. Publishing with `mix hex.publish` and groups remain planned: a group cannot merge registries signed by
 different keys. The stock-client evidence ran over HTTP, because Erlang's
 TLS refuses the test harness's self-signed leaf certificate.

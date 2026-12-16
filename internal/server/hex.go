@@ -22,6 +22,10 @@ import (
 // `mix hex.repo add NAME URL --public-key public_key --auth-key TOKEN`.
 func (s *Server) hexRepository(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, p string) {
 	kind, _, _, ok := hex.Kind(p)
+	if repo.Mode == "proxy" && ok {
+		s.hexProxy(w, r, i, repo, p, kind)
+		return
+	}
 	if repo.Mode != "hosted" || !ok {
 		respondErr(w, store.ErrNotFound)
 		return

@@ -16,6 +16,7 @@ import (
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
+	"ctlplne.dev/cratectl/internal/upstream"
 )
 
 // elixirImage is stock Elixir 1.19.7 (Erlang/OTP 28) slim, linux/arm64 and
@@ -71,36 +72,7 @@ func TestHexRepositoriesWithStockMix(t *testing.T) {
 	defer done()
 	p.repositories("hex-a", store.HexFormat)
 	mavenRepositories(t, p.s, p.source, store.Repository{Name: "hex-b", Format: store.HexFormat, Mode: "hosted", Access: "tenant"})
-	token, _ := crypt.Token()
-	base, _ := url.Parse(strings.Replace(p.base, "127.0.0.1", "example.com", 1))
-	c := &hexClient{t: t, docker: docker, name: "cratectl-hex-" + strings.ToLower(token[:10]), host: base.String(), private: t.TempDir()}
-	if out, err := exec.Command(docker, "run", "--detach", "--rm", "--name", c.name, "--add-host", "example.com:host-gateway", elixirImage, "sleep", "1800").CombinedOutput(); err != nil {
-		t.Fatal("start client", err, string(out))
-	}
-	t.Cleanup(func() { exec.Command(docker, "stop", "--time", "1", c.name).Run() })
-	var built string
-	for attempt := 0; ; attempt++ {
-		out, err := exec.Command(docker, "exec", c.name, "sh", "-c", `set -e
-apt-get update -qq >/dev/null && apt-get install -y -qq ca-certificates openssl >/dev/null
-mix local.hex --force >/dev/null
-mkdir -p /fx && cd /tmp && rm -rf greeter && mix new greeter >/dev/null && cd greeter
-sed -i 's/deps: deps()/deps: deps(), description: "Greets", package: [licenses: ["Apache-2.0"], links: %{}]/' mix.exs
-mix hex.build >/dev/null && cp greeter-0.1.0.tar /fx/
-openssl genrsa -out /fx/key.pem 2048 2>/dev/null && openssl genrsa -out /fx/other.pem 2048 2>/dev/null
-for k in key other; do mkdir -p /fx/$k/tarballs && cp /fx/greeter-0.1.0.tar /fx/$k/tarballs/ && cd /fx && mix hex.registry build $k --name=acme --private-key=$k.pem >/dev/null; done
-echo BUILT`).CombinedOutput()
-		if err == nil && strings.Contains(string(out), "BUILT") {
-			break
-		}
-		if attempt == 2 {
-			t.Fatal("build fixtures", err, string(out))
-		}
-		time.Sleep(10 * time.Second)
-	}
-	built = filepath.Join(c.private, "fx")
-	if out, err := exec.Command(docker, "cp", c.name+":/fx", built).CombinedOutput(); err != nil {
-		t.Fatal(err, string(out))
-	}
+	c, built := startHexClient(t, docker, p)
 	read := func(path string) string {
 		b, err := os.ReadFile(filepath.Join(built, path))
 		if err != nil {
@@ -166,5 +138,94 @@ echo BUILT`).CombinedOutput()
 	}
 	if w := mavenHTTP(t, p.s, reader, "GET", "/hex/hex-a/tarballs/greeter-0.1.0.tar", ""); w.Code != 200 || w.Body.String() != read("greeter-0.1.0.tar") {
 		t.Fatal("tarball", w.Code)
+	}
+}
+
+// startHexClient starts a stock Elixir container that reaches the test
+// server as example.com, installs Hex and builds the fixtures: greeter
+// 0.1.0 and registries signed with key.pem (key/) and other.pem (other/).
+func startHexClient(t *testing.T, docker string, p *replicationPair) (*hexClient, string) {
+	t.Helper()
+	token, _ := crypt.Token()
+	base, _ := url.Parse(strings.Replace(p.base, "127.0.0.1", "example.com", 1))
+	c := &hexClient{t: t, docker: docker, name: "cratectl-hex-" + strings.ToLower(token[:10]), host: base.String(), private: t.TempDir()}
+	if out, err := exec.Command(docker, "run", "--detach", "--rm", "--name", c.name, "--add-host", "example.com:host-gateway", elixirImage, "sleep", "1800").CombinedOutput(); err != nil {
+		t.Fatal("start client", err, string(out))
+	}
+	t.Cleanup(func() { exec.Command(docker, "stop", "--time", "1", c.name).Run() })
+	for attempt := 0; ; attempt++ {
+		out, err := exec.Command(docker, "exec", c.name, "sh", "-c", `set -e
+apt-get update -qq >/dev/null && apt-get install -y -qq ca-certificates openssl >/dev/null
+mix local.hex --force >/dev/null
+mkdir -p /fx && cd /tmp && rm -rf greeter && mix new greeter >/dev/null && cd greeter
+sed -i 's/deps: deps()/deps: deps(), description: "Greets", package: [licenses: ["Apache-2.0"], links: %{}]/' mix.exs
+mix hex.build >/dev/null && cp greeter-0.1.0.tar /fx/
+openssl genrsa -out /fx/key.pem 2048 2>/dev/null && openssl genrsa -out /fx/other.pem 2048 2>/dev/null
+for k in key other; do mkdir -p /fx/$k/tarballs && cp /fx/greeter-0.1.0.tar /fx/$k/tarballs/ && cd /fx && mix hex.registry build $k --name=acme --private-key=$k.pem >/dev/null; done
+echo BUILT`).CombinedOutput()
+		if err == nil && strings.Contains(string(out), "BUILT") {
+			break
+		}
+		if attempt == 2 {
+			t.Fatal("build fixtures", err, string(out))
+		}
+		time.Sleep(10 * time.Second)
+	}
+	built := filepath.Join(c.private, "fx")
+	if out, err := exec.Command(docker, "cp", c.name+":/fx", built).CombinedOutput(); err != nil {
+		t.Fatal(err, string(out))
+	}
+	return c, built
+}
+
+// A Hex proxy in another tenant serves the upstream's signed registry to
+// stock mix unchanged, admitting only resources that verify with its
+// configured key and tarballs matching the verified package checksums; a
+// proxy configured with another key admits nothing.
+func TestHexProxyWithStockMix(t *testing.T) {
+	docker, err := exec.LookPath("docker")
+	if err != nil {
+		t.Fatal("stock docker is required to run mix; integration never silently skips", err)
+	}
+	p, done := newReplicationPairWith(t, "hex-proxy-other", false)
+	defer done()
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "hex-src", Format: store.HexFormat, Mode: "hosted", Access: "tenant"})
+	c, built := startHexClient(t, docker, p)
+	read := func(path string) string {
+		b, err := os.ReadFile(filepath.Join(built, path))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	if w := mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/hex/hex-src/public_key", read("key/public_key")); w.Code != 201 {
+		t.Fatal("public_key", w.Code, w.Body.String())
+	}
+	for _, path := range []string{"tarballs/greeter-0.1.0.tar", "packages/greeter", "versions", "names"} {
+		if w := mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/hex/hex-src/"+path, read("key/"+path)); w.Code != 201 {
+			t.Fatal(path, w.Code, w.Body.String())
+		}
+	}
+	proxy := func(name, key string) {
+		mavenRepositories(t, p.s, p.replica, store.Repository{Name: name, Format: store.HexFormat, Mode: "proxy", Access: "tenant", Settings: store.RepositorySettings{
+			HexPublicKey: key, Upstream: &upstream.Config{URL: p.base + "/hex/hex-src/", Networks: p.s.PrivateUpstreamNetworks, CredentialRef: "source-hex"},
+			Cache: store.CacheSettings{FreshSeconds: 1, StaleSeconds: 3600, NegativeSeconds: 1, AllowNoStore: true}}})
+	}
+	proxy("hex-proxy", read("key/public_key"))
+	proxy("hex-wrong", read("other/public_key"))
+	if out, err := c.get(p.replicaReader, "hex-proxy", "/fx/key/public_key"); err != nil || !strings.Contains(out, "GREETER_FETCHED") {
+		t.Fatal("mix deps.get through the proxy", err, out)
+	}
+	if w := mavenHTTP(t, p.s, p.replicaReader, "GET", "/hex/hex-proxy/public_key", ""); w.Code != 200 || w.Body.String() != read("key/public_key") {
+		t.Fatal("proxy public_key", w.Code)
+	}
+	if w := mavenHTTP(t, p.s, p.replicaReader, "GET", "/hex/hex-wrong/packages/greeter", ""); w.Code < 400 {
+		t.Fatal("a proxy admitted a resource its key does not verify", w.Code)
+	}
+	if out, err := c.get(p.replicaReader, "hex-wrong", "/fx/other/public_key"); err == nil || strings.Contains(out, "GREETER_FETCHED") {
+		t.Fatal("mix fetched through a proxy with the wrong key", out)
+	}
+	if w := mavenHTTP(t, p.s, p.replicaAdmin, "PUT", "/hex/hex-proxy/names", read("key/names")); w.Code < 400 {
+		t.Fatal("a proxy accepted a publication", w.Code)
 	}
 }
