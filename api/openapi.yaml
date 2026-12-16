@@ -1260,6 +1260,72 @@ paths:
         - {name: version, in: path, required: true, schema: {type: string}}
       responses:
         '200': {description: The evidence bundle.}
+  /api/v1/releases/{name}/{version}/bundle-document:
+    get:
+      operationId: readBundleDocument
+      description: "The exact bundle document a customer signs (DSSE, payload type application/vnd.cratectl.release-bundle.v1+json) before distribution."
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+        - {name: version, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: The document.}
+  /api/v1/releases/{name}/{version}/bundle-signature:
+    put:
+      operationId: attachBundleSignature
+      description: "Attaches the customer's DSSE signature over the exact bundle document. Writers only."
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+        - {name: version, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: Signed.}
+  /api/v1/releases/{name}/{version}/bundle:
+    get:
+      operationId: downloadBundle
+      description: "The deterministic release bundle for an open distribution, with Range and If-Range for resumable transfer and an operator bandwidth limit; 410 when withdrawn."
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+        - {name: version, in: path, required: true, schema: {type: string}}
+        - {name: destination, in: query, required: true, schema: {type: string}}
+      responses:
+        '200': {description: The bundle archive.}
+        '206': {description: A range of the bundle archive.}
+  /api/v1/releases/{name}/{version}/distributions:
+    get:
+      operationId: listDistributions
+      description: "The release's distributions with wave, state and receipt."
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+        - {name: version, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: items.}
+    post:
+      operationId: openDistribution
+      description: "Opens a distribution to a destination in a rollout wave; 409 rollout_pending until every earlier wave acknowledged. Writers only."
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+        - {name: version, in: path, required: true, schema: {type: string}}
+      responses:
+        '201': {description: Opened.}
+  /api/v1/releases/{name}/{version}/distributions/{destination}/acknowledgment:
+    post:
+      operationId: acknowledgeDistribution
+      description: "Records a destination receipt that names exactly this release, destination, manifest digest and every file."
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+        - {name: version, in: path, required: true, schema: {type: string}}
+        - {name: destination, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: Acknowledged.}
+  /api/v1/releases/{name}/{version}/distributions/{destination}/withdraw:
+    post:
+      operationId: withdrawDistribution
+      description: "Withdraws a distribution with a reason; its bundle is no longer served."
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}}
+        - {name: version, in: path, required: true, schema: {type: string}}
+        - {name: destination, in: path, required: true, schema: {type: string}}
+      responses:
+        '200': {description: Withdrawn.}
   /api/v1/releases/{name}/{version}/approvals:
     post:
       operationId: decideRelease

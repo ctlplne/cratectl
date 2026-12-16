@@ -24,6 +24,9 @@ func (s *Server) releases(w http.ResponseWriter, r *http.Request, i store.Identi
 		return err == nil && decodeManagement(data, v)
 	}
 	parts := strings.Split(p, "/")
+	if len(parts) >= 4 && parts[0] == "releases" && s.distribution(w, r, i, parts[1], parts[2], parts[3:]) {
+		return true
+	}
 	switch {
 	case p == "release-stages" && r.Method == http.MethodGet:
 		stages, err := s.DB.ReleaseStages(r.Context(), i)

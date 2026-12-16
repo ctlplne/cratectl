@@ -153,6 +153,7 @@ func run() error {
 		otlpEndpoint := f.String("otlp-metrics-endpoint", "", "OTLP/HTTP metrics URL (for example https://collector.example/v1/metrics) to export process metrics to")
 		otlpFile := f.String("otlp-metrics-file", "", "absolute path of a private file that receives one OTLP JSON metrics request per line")
 		otlpInterval := f.Duration("otlp-interval", time.Minute, "OTLP metrics export interval, 1s to 1h")
+		bundleRate := f.Int64("bundle-bytes-per-second", 0, "bandwidth limit for each release bundle download; 0 is unlimited")
 		dev := f.Bool("dev-loopback-http", false, "explicit development HTTP exception")
 		max := f.Int64("max-object-bytes", 1<<30, "per-object byte limit")
 		privateNetworks := f.String("allow-private-upstreams", "", "operator-authorized private upstream CIDRs, comma separated")
@@ -296,6 +297,10 @@ func run() error {
 			return e
 		}
 		h := server.New(db, b, *public)
+		if *bundleRate < 0 {
+			return errors.New("bundle-bytes-per-second must not be negative")
+		}
+		h.BundleBytesPerSecond = *bundleRate
 		if *managementBytes < 1024 || *managementBytes > 64<<20 {
 			return errors.New("management-metadata-bytes must be 1024–67108864")
 		}

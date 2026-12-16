@@ -44,8 +44,10 @@ type Server struct {
 	ManagementMetadataBytes int
 	Blobs                   *blob.Local
 	// directoryOnce guards directoryState, the directory sign-in cache.
-	directoryOnce  sync.Once
-	directoryState *directoryState
+	// BundleBytesPerSecond limits each release bundle download; 0 is unlimited.
+	BundleBytesPerSecond int64
+	directoryOnce        sync.Once
+	directoryState       *directoryState
 	// OSVScanner is the pinned osv-scanner binary scans run, or empty.
 	OSVScanner                   string
 	PublicURL                    string

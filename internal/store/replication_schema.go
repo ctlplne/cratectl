@@ -292,6 +292,26 @@ CREATE TABLE cratectl.emergency_access (
  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  PRIMARY KEY (tenant, credential_id)
 );
+CREATE TABLE cratectl.release_bundle_signatures (
+ tenant text NOT NULL, name text NOT NULL, version text NOT NULL,
+ envelope jsonb NOT NULL CHECK (octet_length(envelope::text) <= 65536),
+ signed_by text NOT NULL,
+ signed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY (tenant, name, version),
+ FOREIGN KEY (tenant, name, version) REFERENCES cratectl.releases(tenant, name, version)
+);
+CREATE TABLE cratectl.release_distributions (
+ tenant text NOT NULL, name text NOT NULL, version text NOT NULL,
+ destination text NOT NULL CHECK (destination ~ '^[a-z][a-z0-9-]{0,62}$'),
+ wave integer NOT NULL CHECK (wave BETWEEN 1 AND 100),
+ state text NOT NULL CHECK (state IN ('pending','acknowledged','withdrawn')),
+ receipt jsonb,
+ created_by text NOT NULL,
+ created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ changed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY (tenant, name, version, destination),
+ FOREIGN KEY (tenant, name, version) REFERENCES cratectl.releases(tenant, name, version)
+);
 `
 
 var replicationTables = schemaTablesV22[len(schemaTablesV20):]
