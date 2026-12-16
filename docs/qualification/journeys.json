@@ -8510,15 +8510,19 @@
     {
       "id": "J.MIGRATE.HARBOR",
       "capability": "MIGRATE.HARBOR",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "4b659fd3ad03304d45a2dd57656dc87949b41e07",
+      "evidence": [
+        "evidence/2026-12-16/migrate-harbor-4b659fd-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock Harbor 2.16.0 (online installer sha256 3646b291..., its arm64 images; prepare run without --privileged or a home-directory mount; on a private Docker network with no published ports) held a file artifact pushed by stock oras 1.4.0 and busybox 1.37.0's multi-platform index copied in by oras. The candidate cratectl migrate-harbor, in a container on that network, planned 2 artifacts to copy, synced them (index children first, digests checked), verified every digest and tag, and copied nothing on a second sync; stock oras fetched the index by its original digest and pulled the file artifact from cratectl; cutover without --authorize-source-change was refused, with it Harbor became read-only and refused an oras push, and rollback made it writable again. At 4b659fd. Linux replay remains.",
+      "next_action": "Stand up Harbor in Linux CI and replay; consider migrating project membership as explicit grants."
     },
     {
       "id": "J.MIGRATE.PULP",
