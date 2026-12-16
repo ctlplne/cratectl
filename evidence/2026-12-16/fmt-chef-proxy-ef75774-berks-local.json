@@ -1,0 +1,35 @@
+{
+ "candidate": "ef757747d0eb9ef14d1bb97e2cfc3b3eea726a0b",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "Stock Berkshelf installed a cookbook and its dependency through a Chef proxy of another tenant's hosted Supermarket; the proxy cached the universe and both archives (each checked against its metadata.json), refused publication (405) and a version the universe does not list (404), and a denial in the proxy's tenant refused the archive until it was lifted. The hosted, group, authorization, search and lifecycle Chef journeys passed in the same run (6 tests).",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": {
+   "berkshelf": "stock Berkshelf from the project's Ruby client cache"
+  },
+  "test": "TestChefProxyWithStockBerkshelf"
+ },
+ "observed": [
+  "Stock Berkshelf installed a cookbook and its dependency through a Chef proxy of another tenant's hosted Supermarket; the proxy cached the universe and both archives (each checked against its metadata.json), refused publication (405) and a version the universe does not list (404), and a denial in the proxy's tenant refused the archive until it was lifted. The hosted, group, authorization, search and lifecycle Chef journeys passed in the same run (6 tests)."
+ ],
+ "passes": [
+  {
+   "gate": "Chef journeys",
+   "result": "pass: 6 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-ei800zok/integration.log",
+   "raw_sha256": "8efbdabea206ab93e1f81f6be89a0d4a3cf0ee888230e096b1f6bfb4ce462f25"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Supermarket publishes no checksums; the first verified fetch is what the proxy keeps.",
+  "The upstream was a cratectl hosted repository, not supermarket.chef.io.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

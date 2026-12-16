@@ -13157,11 +13157,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Chef Supermarket proxy caching the universe and metadata-checked archives (internal/server/chef_proxy.go, ADR 0131).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/chef/{proxy}/universe; /chef/{proxy}/api/v1/cookbooks/\u2026",
+        "cli": "berks",
+        "ui": "console client configuration"
       },
       "core": true,
       "dependencies": [
@@ -13189,11 +13189,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement chef proxy and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "ef757747d0eb9ef14d1bb97e2cfc3b3eea726a0b",
+      "evidence": [
+        "evidence/2026-12-16/fmt-chef-proxy-ef75774-berks-local.json"
+      ],
+      "limits": "Stock Berkshelf installed a cookbook and its dependency through a Chef proxy of another tenant's hosted Supermarket; the proxy cached the universe and both archives (each checked against its metadata.json), refused publication (405) and a version the universe does not list (404), and a denial in the proxy's tenant refused the archive until it was lifted. The hosted, group, authorization, search and lifecycle Chef journeys passed in the same run (6 tests). At ef75774. A public Supermarket and Linux replay remain.",
+      "next_action": "Proxy supermarket.chef.io and replay on Linux CI."
     },
     {
       "id": "FMT.CHEF.GROUP",

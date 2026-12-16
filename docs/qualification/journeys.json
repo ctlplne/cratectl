@@ -4049,15 +4049,19 @@
     {
       "id": "J.CHEF.PROXY",
       "capability": "FMT.CHEF.PROXY",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "ef757747d0eb9ef14d1bb97e2cfc3b3eea726a0b",
+      "evidence": [
+        "evidence/2026-12-16/fmt-chef-proxy-ef75774-berks-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock Berkshelf installed a cookbook and its dependency through a Chef proxy of another tenant's hosted Supermarket; the proxy cached the universe and both archives (each checked against its metadata.json), refused publication (405) and a version the universe does not list (404), and a denial in the proxy's tenant refused the archive until it was lifted. The hosted, group, authorization, search and lifecycle Chef journeys passed in the same run (6 tests). At ef75774. A public Supermarket and Linux replay remain.",
+      "next_action": "Proxy supermarket.chef.io and replay on Linux CI."
     },
     {
       "id": "J.CHEF.GROUP",
