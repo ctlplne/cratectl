@@ -88,6 +88,7 @@ func newReplicationPairWith(t *testing.T, replicaTenant string, secure bool) (*r
 	s.UpstreamCredentials[replicaTenant+"/source-apk"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/apk/"}
 	s.UpstreamCredentials[replicaTenant+"/source-opkg"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/opkg/"}
 	s.UpstreamCredentials[replicaTenant+"/source-hex"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/hex/"}
+	s.UpstreamCredentials[replicaTenant+"/source-p2"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/p2/"}
 	s.UpstreamCredentials[replicaTenant+"/source-vagrant"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/vagrant/"}
 	s.UpstreamCredentials[replicaTenant+"/source-nix"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/nix/"}
 	s.UpstreamCredentials[replicaTenant+"/source-chef"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/chef/"}

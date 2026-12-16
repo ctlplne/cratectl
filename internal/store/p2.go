@@ -111,3 +111,13 @@ created_at=CASE WHEN cratectl.artifacts.digest=excluded.digest THEN cratectl.art
 	})
 	return err
 }
+
+// ValidateP2ProxyArtifact accepts a p2 proxy's cached upstream file.
+func ValidateP2ProxyArtifact(a Artifact) error {
+	kind, _, _, ok := p2.Kind(a.Path)
+	if !ok || kind == "index" || !uploadDigest.MatchString(a.Digest) || a.Size < 0 || a.MediaType != P2Media ||
+		((kind == "artifacts" || kind == "content") && a.Size > p2.MaxIndexBytes) || a.Size > p2.MaxArtifactBytes {
+		return ErrConflict
+	}
+	return nil
+}

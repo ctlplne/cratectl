@@ -14,6 +14,7 @@ import (
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
+	"ctlplne.dev/cratectl/internal/upstream"
 )
 
 const tychoParent = `<project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion>
@@ -184,6 +185,20 @@ func TestP2RepositoriesWithStockTycho(t *testing.T) {
 	}
 	repository = "p2-all"
 	consume(true, reader)
+	repository = "p2-a"
+	// A proxy in the replica tenant serves the hosted repository; artifacts
+	// are admitted only with the SHA-256 its artifacts.jar lists.
+	mavenRepositories(t, p.s, p.replica, store.Repository{Name: "p2-proxy", Format: store.P2Format, Mode: "proxy", Access: "tenant", Settings: store.RepositorySettings{
+		Upstream: &upstream.Config{URL: p.base + "/p2/p2-a/", Networks: p.s.PrivateUpstreamNetworks, CredentialRef: "source-p2"},
+		Cache:    store.CacheSettings{FreshSeconds: 1, StaleSeconds: 3600, NegativeSeconds: 1, AllowNoStore: true}}})
+	if w := mavenHTTP(t, p.s, p.replicaAdmin, "PUT", "/p2/p2-proxy/"+plugin, read(plugin)); w.Code < 400 {
+		t.Fatal("a proxy accepted a publication", w.Code)
+	}
+	if w := mavenHTTP(t, p.s, p.replicaReader, "GET", "/p2/p2-proxy/plugins/cratectl.p2.unlisted_1.0.0.jar", ""); w.Code != 404 {
+		t.Fatal("a proxy served an artifact its index does not list", w.Code)
+	}
+	repository = "p2-proxy"
+	consume(true, p.replicaReader)
 	repository = "p2-a"
 	// Replication carries the repository to the replica tenant.
 	if got := p.replicate("p2-a"); got["copied"] != float64(len(published)) {

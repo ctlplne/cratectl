@@ -23,6 +23,10 @@ func (s *Server) p2Repository(w http.ResponseWriter, r *http.Request, i store.Id
 		s.p2Group(w, r, i, repo, p)
 		return
 	}
+	if repo.Mode == "proxy" {
+		s.p2Proxy(w, r, i, repo, p)
+		return
+	}
 	kind, _, _, ok := p2.Kind(p)
 	if repo.Mode != "hosted" || !ok {
 		respondErr(w, store.ErrNotFound)

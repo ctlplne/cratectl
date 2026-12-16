@@ -36,9 +36,14 @@ repositories.
    under that member's own grants, so a group cannot widen access.
    Loading is not atomic, so a member that cannot be read is skipped.
 
+5. **Proxy of simple repositories.** A p2 proxy caches an upstream's
+   `artifacts.jar` and `content.jar` after validating them, and serves its
+   own `p2.index` naming only those jar indexes. An artifact is admitted
+   only with the SHA-256 the verified upstream `artifacts.jar` lists for it.
+
 ## Consequences
 
 Tycho builds resolve from governed p2 repositories with replication, search,
-lifecycle and grants like other formats. Proxying upstream p2 repositories,
-which are often composites over mirrors, remains planned. It needs
-composite and xz index handling.
+lifecycle and grants like other formats. Upstreams published only as composites or with xz-only indexes, as
+download.eclipse.org is, are not proxied yet; they need composite rewriting
+and xz decoding.
