@@ -53,6 +53,11 @@ type nexusSource struct {
 	base     string
 	user     string
 	password string
+	// kind is "nexus" or "artifactory" (ADR 0137).
+	kind string
+	// frozen records that the operator froze an Artifactory OSS source by
+	// hand, since its API cannot change repository state.
+	frozen bool
 }
 
 func (n nexusSource) get(ctx context.Context, p string, limit int64) ([]byte, http.Header, int, error) {
@@ -128,17 +133,26 @@ type migrationPlan struct {
 	InventoryTook string             `json:"inventory_duration"`
 }
 
-var nexusFormats = map[string]string{"raw": "generic", "maven2": "maven"}
+var nexusFormats = map[string]string{"raw": "generic", "maven2": "maven", "generic": "generic", "maven": "maven"}
 
-func runMigrateNexus(args []string, out io.Writer) error {
+func runMigrateNexus(args []string, out io.Writer) error { return runMigrate("nexus", args, out) }
+
+// runMigrateArtifactory migrates hosted generic and Maven repositories from
+// Artifactory (ADR 0137).
+func runMigrateArtifactory(args []string, out io.Writer) error {
+	return runMigrate("artifactory", args, out)
+}
+
+func runMigrate(kind string, args []string, out io.Writer) error {
 	if len(args) == 0 {
 		return errors.New("choose plan, sync, verify, cutover or rollback")
 	}
 	command := args[0]
-	f := flag.NewFlagSet("migrate-nexus "+command, flag.ContinueOnError)
-	source := f.String("source", "", "Nexus Repository base URL")
-	user := f.String("source-user", "", "Nexus user with read access (and repository administration for cutover)")
-	passwordFile := f.String("source-password-file", "", "owner-private file holding the Nexus password")
+	f := flag.NewFlagSet("migrate-"+kind+" "+command, flag.ContinueOnError)
+	source := f.String("source", "", "source server base URL")
+	user := f.String("source-user", "", "source user with read access (and repository administration for cutover)")
+	passwordFile := f.String("source-password-file", "", "owner-private file holding the source password")
+	frozen := f.Bool("source-frozen", false, "artifactory cutover and rollback: the operator froze writes by hand because the source's edition cannot change repository state")
 	configuration := f.String("config", "", "owner-private cratectl client JSON for an administrator")
 	state := f.String("state", "", "owner-private directory for the plan, checkpoint and reports")
 	maxAssets := f.Int("max-assets", 0, "sync: stop after copying this many assets (0 copies all); the checkpoint resumes")
@@ -183,7 +197,7 @@ func runMigrateNexus(args []string, out io.Writer) error {
 	transport.Proxy = nil
 	defer transport.CloseIdleConnections()
 	nexus := nexusSource{client: &http.Client{Transport: transport, Timeout: 30 * time.Minute, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
-		base: strings.TrimRight(*source, "/"), user: *user, password: strings.TrimSpace(string(password))}
+		base: strings.TrimRight(*source, "/"), user: *user, password: strings.TrimSpace(string(password)), kind: kind, frozen: *frozen && kind == "artifactory"}
 	target, closeTarget, err := openAgentClient(*configuration)
 	if err != nil {
 		return err
@@ -252,6 +266,9 @@ func writeState(dir, name string, value any) error {
 }
 
 func sourceRepositories(ctx context.Context, n nexusSource) ([]nexusRepository, string, error) {
+	if n.kind == "artifactory" {
+		return artifactoryRepositories(ctx, n)
+	}
 	raw, header, status, err := n.get(ctx, "/service/rest/v1/repositories", 16<<20)
 	if err != nil || status != 200 {
 		return nil, "", fmt.Errorf("cannot list source repositories (HTTP %d)", status)
@@ -264,6 +281,9 @@ func sourceRepositories(ctx context.Context, n nexusSource) ([]nexusRepository, 
 }
 
 func sourceAssets(ctx context.Context, n nexusSource, repo string) ([]nexusAsset, error) {
+	if n.kind == "artifactory" {
+		return artifactoryAssets(ctx, n, repo)
+	}
 	out := []nexusAsset{}
 	token := ""
 	for page := 0; ; page++ {
@@ -364,13 +384,17 @@ func targetInventory(ctx context.Context, c agentClient, repo string) (map[strin
 
 func buildMigrationPlan(ctx context.Context, n nexusSource, target agentClient, pairs [][2]string) (migrationPlan, error) {
 	started := time.Now()
-	plan := migrationPlan{Format: migrationPlanFormat, GeneratedAt: started.UTC(), SourceURL: n.base, Unsupported: []string{}, Actions: []migrationAction{}, Mappings: []migrationMapping{}, Roles: []string{}}
+	format := migrationPlanFormat
+	if n.kind == "artifactory" {
+		format = "cratectl-artifactory-migration-plan-v1"
+	}
+	plan := migrationPlan{Format: format, GeneratedAt: started.UTC(), SourceURL: n.base, Unsupported: []string{}, Actions: []migrationAction{}, Mappings: []migrationMapping{}, Roles: []string{}}
 	repos, server, err := sourceRepositories(ctx, n)
 	if err != nil {
 		return plan, err
 	}
 	plan.Repositories, plan.SourceServer = repos, server
-	if raw, _, status, err := n.get(ctx, "/service/rest/v1/security/roles", 16<<20); err == nil && status == 200 {
+	if raw, _, status, err := n.get(ctx, "/service/rest/v1/security/roles", 16<<20); n.kind == "nexus" && err == nil && status == 200 {
 		var roles []struct {
 			ID string `json:"id"`
 		}
@@ -380,7 +404,7 @@ func buildMigrationPlan(ctx context.Context, n nexusSource, target agentClient, 
 			}
 		}
 	}
-	if raw, _, status, err := n.get(ctx, "/service/rest/v1/security/users", 16<<20); err == nil && status == 200 {
+	if raw, _, status, err := n.get(ctx, "/service/rest/v1/security/users", 16<<20); n.kind == "nexus" && err == nil && status == 200 {
 		var users []json.RawMessage
 		if json.Unmarshal(raw, &users) == nil {
 			plan.Users = len(users)
@@ -455,6 +479,10 @@ func buildMigrationPlan(ctx context.Context, n nexusSource, target agentClient, 
 	}
 	plan.Cutover = "Run sync until it copies nothing, run verify until it is complete, then run cutover --authorize-source-change to make the mapped source repositories read-only, run a final sync and verify, and point clients at cratectl."
 	plan.Recovery = "Until clients move, the source keeps serving. rollback --authorize-source-change restores the source write policies recorded at cutover; cratectl copies remain and can be archived or removed."
+	if n.kind == "artifactory" {
+		plan.Cutover = "Run sync until it copies nothing and verify until it is complete. Then run cutover --authorize-source-change, which blacks out the mapped source repositories where the source's edition allows it. Otherwise, freeze writes by hand and add --source-frozen. Cutover records the source inventory fingerprint. Run a final sync and verify, then point clients at cratectl."
+		plan.Recovery = "Until clients move, the source keeps serving. rollback --authorize-source-change lifts the blackout (or, with --source-frozen, reports whether the source changed since cutover); cratectl copies remain and can be archived or removed."
+	}
 	plan.InventoryTook = time.Since(started).Round(time.Millisecond).String()
 	return plan, nil
 }
@@ -535,7 +563,11 @@ func copyAsset(ctx context.Context, n nexusSource, target agentClient, a migrati
 		return errors.New("unsafe asset path")
 	}
 	escaped := (&url.URL{Path: a.Path}).EscapedPath()
-	req, err := http.NewRequestWithContext(ctx, "GET", n.base+"/repository/"+url.PathEscape(a.Source)+"/"+escaped, nil)
+	download := n.base + "/repository/" + url.PathEscape(a.Source) + "/" + escaped
+	if n.kind == "artifactory" {
+		download = n.base + "/artifactory/" + url.PathEscape(a.Source) + "/" + escaped
+	}
+	req, err := http.NewRequestWithContext(ctx, "GET", download, nil)
 	if err != nil {
 		return err
 	}
@@ -629,6 +661,9 @@ func switchSource(ctx context.Context, n nexusSource, target agentClient, pairs 
 		if err != nil || json.Unmarshal(raw, &recorded) != nil {
 			return errors.New("no cutover record to roll back")
 		}
+	}
+	if n.kind == "artifactory" {
+		return artifactorySwitch(ctx, n, pairs, state, command, recorded, out)
 	}
 	repos, _, err := sourceRepositories(ctx, n)
 	if err != nil {

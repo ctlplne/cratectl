@@ -37,3 +37,11 @@ The source is changed only by `cutover` and `rollback`. Roles and users are
 inventoried, not migrated: translate them into cratectl grants explicitly and
 never more broadly. Proxy and group repositories are recreated in cratectl,
 not copied, and formats other than raw and Maven are reported as unsupported.
+
+## Artifactory
+
+`cratectl migrate-artifactory` accepts the same subcommands and flags (ADR 0137). Use the server base URL as `--source` (for example `https://artifactory.example.internal`), and a user with read access.
+
+- Files are found by walking the folder and file info APIs, and each copy is checked against Artifactory's SHA-256.
+- On editions that allow it, cutover blacks out the mapped repositories, and rollback lifts the blackout.
+- On Artifactory OSS, freeze writes by hand and add `--source-frozen` to `cutover` and `rollback`. Cutover then records the source inventory fingerprint, and rollback reports whether the source changed since cutover.
