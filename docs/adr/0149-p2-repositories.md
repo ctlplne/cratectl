@@ -30,9 +30,15 @@ repositories.
    password. For Tycho, that is a `settings.xml` server whose id matches the
    repository's.
 
+4. **Groups as composites.** A p2 group serves a generated
+   `compositeArtifacts.jar`, `compositeContent.jar` and `p2.index` whose
+   children are its members' URLs. Clients read each member directly,
+   under that member's own grants, so a group cannot widen access.
+   Loading is not atomic, so a member that cannot be read is skipped.
+
 ## Consequences
 
 Tycho builds resolve from governed p2 repositories with replication, search,
 lifecycle and grants like other formats. Proxying upstream p2 repositories,
-which are often composites over mirrors, and groups remain planned. They
-need composite and xz index handling.
+which are often composites over mirrors, remains planned. It needs
+composite and xz index handling.

@@ -245,3 +245,52 @@ func InspectArtifact(kind, id, version string, raw []byte) error {
 	}
 	return nil
 }
+
+// Composite returns a deterministic composite repository index as a jar:
+// compositeArtifacts.jar or compositeContent.jar naming the children (ADR
+// 0149), and the p2.index that points clients at it.
+func Composite(file, name string, children []string) ([]byte, error) {
+	kind, instruction := "org.eclipse.equinox.internal.p2.artifact.repository.CompositeArtifactRepository", "compositeArtifactRepository"
+	member := "compositeArtifacts.xml"
+	if file == "compositeContent.jar" {
+		kind, instruction, member = "org.eclipse.equinox.internal.p2.metadata.repository.CompositeMetadataRepository", "compositeMetadataRepository", "compositeContent.xml"
+	} else if file != "compositeArtifacts.jar" {
+		return nil, errors.New("not a composite index")
+	}
+	var x bytes.Buffer
+	x.WriteString("<?xml version='1.0' encoding='UTF-8'?>\n<?" + instruction + " version='1.0.0'?>\n<repository name='")
+	xml.EscapeText(&x, []byte(name))
+	x.WriteString("' type='" + kind + "' version='1.0.0'>\n  <properties size='1'>\n    <property name='p2.atomic.composite.loading' value='false'/>\n  </properties>\n")
+	x.WriteString("  <children size='" + itoa(len(children)) + "'>\n")
+	for _, c := range children {
+		x.WriteString("    <child location='")
+		xml.EscapeText(&x, []byte(c))
+		x.WriteString("'/>\n")
+	}
+	x.WriteString("  </children>\n</repository>\n")
+	var out bytes.Buffer
+	z := zip.NewWriter(&out)
+	w, err := z.CreateHeader(&zip.FileHeader{Name: member, Method: zip.Deflate})
+	if err != nil {
+		return nil, err
+	}
+	w.Write(x.Bytes())
+	if err := z.Close(); err != nil {
+		return nil, err
+	}
+	return out.Bytes(), nil
+}
+
+// CompositeIndex is a composite repository's p2.index.
+const CompositeIndex = "version=1\nmetadata.repository.factory.order=compositeContent.xml,\\!\nartifact.repository.factory.order=compositeArtifacts.xml,\\!\n"
+
+func itoa(n int) string {
+	if n == 0 {
+		return "0"
+	}
+	s := ""
+	for ; n > 0; n /= 10 {
+		s = string(rune('0'+n%10)) + s
+	}
+	return s
+}

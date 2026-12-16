@@ -19,6 +19,10 @@ import (
 // /p2/REPO/: p2.index, artifacts.jar, content.jar and plugins/, features/
 // and binary/ artifacts, as Tycho and the p2 director read them.
 func (s *Server) p2Repository(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, p string) {
+	if repo.Mode == "group" {
+		s.p2Group(w, r, i, repo, p)
+		return
+	}
 	kind, _, _, ok := p2.Kind(p)
 	if repo.Mode != "hosted" || !ok {
 		respondErr(w, store.ErrNotFound)
@@ -132,4 +136,36 @@ func (s *Server) replicationDeriveP2(ctx context.Context, i store.Identity, e *s
 	}
 	e.MediaType = store.P2Media
 	return ""
+}
+
+// p2Group serves a p2 group as a composite repository whose children are
+// its members (ADR 0149): clients then read each member directly, under
+// that member's own grants, so a group cannot widen access.
+func (s *Server) p2Group(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, p string) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		w.Header().Set("Allow", "GET, HEAD")
+		fail(w, 405, "method_not_allowed", "A p2 group is read-only; publish to a hosted member.")
+		return
+	}
+	var body []byte
+	switch p {
+	case "p2.index":
+		body = []byte(p2.CompositeIndex)
+	case "compositeArtifacts.jar", "compositeContent.jar":
+		children := []string{}
+		for _, member := range repo.Settings.Members {
+			children = append(children, s.url("/p2/"+member))
+		}
+		var err error
+		if body, err = p2.Composite(p, repo.Name, children); err != nil {
+			respondErr(w, err)
+			return
+		}
+	default:
+		respondErr(w, store.ErrNotFound)
+		return
+	}
+	w.Header().Set("Content-Type", store.P2Media)
+	w.Header().Set("Cache-Control", "no-cache")
+	http.ServeContent(w, r, p, time.Time{}, bytes.NewReader(body))
 }

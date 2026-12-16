@@ -120,6 +120,7 @@ func TestP2RepositoriesWithStockTycho(t *testing.T) {
 		put(201, "p2-a", path, read(path))
 	}
 
+	repository := "p2-a"
 	consume := func(want bool, token string) string {
 		// Tycho caches resolved bundles and remote metadata in the local
 		// repository; clear them so every run resolves through cratectl.
@@ -130,7 +131,7 @@ func TestP2RepositoriesWithStockTycho(t *testing.T) {
 			"package cratectl.p2.app;\npublic final class App { public static String run() { return cratectl.p2.greeter.Greeter.greet(); } }\n"))
 		writeFiles(t, consumer, map[string]string{
 			"pom.xml": strings.NewReplacer("PARENT", "consumer", "MODULES", "<module>app</module>",
-				"REPOSITORIES", "<repositories><repository><id>cratectl</id><layout>p2</layout><url>"+p.base+"/p2/p2-a</url></repository></repositories>").Replace(tychoParent),
+				"REPOSITORIES", "<repositories><repository><id>cratectl</id><layout>p2</layout><url>"+p.base+"/p2/"+repository+"</url></repository></repositories>").Replace(tychoParent),
 			"settings.xml": "<settings><servers><server><id>cratectl</id><username>p2-consumer</username><password>" + token + "</password></server></servers></settings>",
 		})
 		out := maven(want, consumer, "-s", filepath.Join(consumer, "settings.xml"), "verify")
@@ -173,6 +174,17 @@ func TestP2RepositoriesWithStockTycho(t *testing.T) {
 		t.Fatal("restore", w.Code, w.Body.String())
 	}
 	consume(true, reader)
+	// A group serves a composite of its members; Tycho resolves through it.
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "p2-all", Format: store.P2Format, Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{"p2-b", "p2-a"}}})
+	if w := mavenHTTP(t, p.s, reader, "GET", "/p2/p2-all/compositeArtifacts.jar", ""); w.Code != 200 {
+		t.Fatal("group composite", w.Code, w.Body.String())
+	}
+	if w := mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/p2/p2-all/"+plugin, read(plugin)); w.Code < 400 {
+		t.Fatal("a group accepted a publication", w.Code)
+	}
+	repository = "p2-all"
+	consume(true, reader)
+	repository = "p2-a"
 	// Replication carries the repository to the replica tenant.
 	if got := p.replicate("p2-a"); got["copied"] != float64(len(published)) {
 		t.Fatal("replication", got)
