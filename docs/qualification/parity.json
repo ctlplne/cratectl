@@ -27318,10 +27318,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Single-node installation with local storage (cratectld init/serve; TestCoreRunsWithNoNetwork).",
       "surfaces": {
         "api": null,
-        "cli": null,
+        "cli": "cratectld init/serve/migrate, cratectl",
         "ui": null
       },
       "core": true,
@@ -27341,11 +27341,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence."
+      "state": "implementing",
+      "candidate": "ddca44d766f585743cc678ac394a7e6f35eab72c",
+      "evidence": [
+        "evidence/2026-12-16/ops-single-node-ddca44d-local.json"
+      ],
+      "limits": "Journey TestCoreRunsWithNoNetwork at ddca44d: a single node with local filesystem storage and a local PostgreSQL 16 was initialized from blank, served over TLS on loopback, published and read a package through the stock CLI and a plain HTTPS client, survived a process restart with its data, and reported its schema current through migrate --plan. Remaining: Qualify packaged installs (systemd, container image) and upgrades between releases, then replay on Linux CI.",
+      "next_action": "Qualify packaged installs (systemd, container image) and upgrades between releases, then replay on Linux CI."
     },
     {
       "id": "OPS.CLUSTER",
@@ -30625,10 +30627,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Core runs with no network, account or entitlement (TestCoreRunsWithNoNetwork; scripts/check_architecture.py).",
       "surfaces": {
         "api": null,
-        "cli": null,
+        "cli": "cratectld init/serve/migrate, cratectl",
         "ui": null
       },
       "core": true,
@@ -30648,11 +30650,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence."
+      "state": "implementing",
+      "candidate": "ddca44d766f585743cc678ac394a7e6f35eab72c",
+      "evidence": [
+        "evidence/2026-12-16/legal-core-no-entitlements-ddca44d-local.json"
+      ],
+      "limits": "Journey TestCoreRunsWithNoNetwork at ddca44d: in a Docker container whose routing table had no routes (network none) and no name resolution, the candidate linux binaries initialized a blank installation against PostgreSQL 16, served, published and read a package, restarted and read it again, and planned migrations, without any vendor account, trial key, remote entitlement check, usage export or telemetry consent; the dependency graph of both binaries (323 packages) contains no telemetry or entitlement client. Remaining: Measure upgrade from a prior release and backup/restore offline, then replay on Linux CI.",
+      "next_action": "Measure upgrade from a prior release and backup/restore offline, then replay on Linux CI."
     },
     {
       "id": "LEGAL.CLIENT-MPL",
@@ -30671,10 +30675,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "MPL-2.0 identifiers and LICENSE files for integrations, enforced by scripts/check_architecture.py.",
       "surfaces": {
         "api": null,
-        "cli": null,
+        "cli": "cratectld init/serve/migrate, cratectl",
         "ui": null
       },
       "core": true,
@@ -30694,11 +30698,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence."
+      "state": "implementing",
+      "candidate": "ddca44d766f585743cc678ac394a7e6f35eab72c",
+      "evidence": [
+        "evidence/2026-12-16/legal-client-mpl-ddca44d-local.json"
+      ],
+      "limits": "At ddca44d all nine Go files under integrations/ (Terraform provider and MCP adapter) carry SPDX MPL-2.0, each integration ships the MPL-2.0 text (sha256 3f3d9e0024b1921b067d6f7f88deb4a60cbe7a78e76c64e3f1d7fc3b779b9d04, from mozilla.org), and the architecture check now requires both, with a regression test. Remaining: Publish client SDKs under pkg/ with the same model and include notices in distributions.",
+      "next_action": "Publish client SDKs under pkg/ with the same model and include notices in distributions."
     },
     {
       "id": "LEGAL.EE-BOUNDARY",
@@ -30717,10 +30723,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "No ee/ imports in core, enforced by scripts/check_architecture.py.",
       "surfaces": {
         "api": null,
-        "cli": null,
+        "cli": "cratectld init/serve/migrate, cratectl",
         "ui": null
       },
       "core": true,
@@ -30740,11 +30746,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence."
+      "state": "implementing",
+      "candidate": "ddca44d766f585743cc678ac394a7e6f35eab72c",
+      "evidence": [
+        "evidence/2026-12-16/legal-ee-boundary-ddca44d-local.json"
+      ],
+      "limits": "At ddca44d there is no ee/ tree; go list -deps of cmd/cratectl and cmd/cratectld lists 323 packages, 0 under ee/; the architecture check rejects any core import of ee/ (regression test test_core_ee_and_required_rls_checks_still_reject_real_source_fixtures), so the core-only build is the whole build, and the offline journey exercised it. Remaining: Introduce build-tagged attach seams with core-only twins only when a commercial feature exists.",
+      "next_action": "Introduce build-tagged attach seams with core-only twins only when a commercial feature exists."
     }
   ],
   "provenance_reset": {

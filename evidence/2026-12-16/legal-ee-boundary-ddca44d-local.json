@@ -1,0 +1,33 @@
+{
+ "candidate": "ddca44d766f585743cc678ac394a7e6f35eab72c",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64 (linux/arm64 container for the runtime journey)",
+ "result": "At ddca44d there is no ee/ tree; go list -deps of cmd/cratectl and cmd/cratectld lists 323 packages, 0 under ee/; the architecture check rejects any core import of ee/ (regression test test_core_ee_and_required_rls_checks_still_reject_real_source_fixtures), so the core-only build is the whole build, and the offline journey exercised it.",
+ "runtime": {
+  "postgresql": "postgres@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a (16)",
+  "network": "none",
+  "test": "architecture check"
+ },
+ "observed": [
+  "At ddca44d there is no ee/ tree; go list -deps of cmd/cratectl and cmd/cratectld lists 323 packages, 0 under ee/; the architecture check rejects any core import of ee/ (regression test test_core_ee_and_required_rls_checks_still_reject_real_source_fixtures), so the core-only build is the whole build, and the offline journey exercised it."
+ ],
+ "passes": [
+  {
+   "gate": "Offline installation journey",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-7dqiep13/integration.log",
+   "raw_sha256": "e99b86af34952eb44bfeed709ff7eee5e4af0ce221a566bda42c0ff705e9f859"
+  },
+  {
+   "gate": "make build test lint, including check_architecture.py",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "The license grant text (LEGAL.GRANT) still awaits the owner's approved wording.",
+  "One container on one host; no packaged installer or prior-release upgrade was exercised.",
+  "Linux CI replay pending."
+ ]
+}

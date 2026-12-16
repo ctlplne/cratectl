@@ -1,0 +1,33 @@
+{
+ "candidate": "ddca44d766f585743cc678ac394a7e6f35eab72c",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64 (linux/arm64 container for the runtime journey)",
+ "result": "At ddca44d all nine Go files under integrations/ (Terraform provider and MCP adapter) carry SPDX MPL-2.0, each integration ships the MPL-2.0 text (sha256 3f3d9e0024b1921b067d6f7f88deb4a60cbe7a78e76c64e3f1d7fc3b779b9d04, from mozilla.org), and the architecture check now requires both, with a regression test.",
+ "runtime": {
+  "postgresql": "postgres@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a (16)",
+  "network": "none",
+  "test": "architecture check"
+ },
+ "observed": [
+  "At ddca44d all nine Go files under integrations/ (Terraform provider and MCP adapter) carry SPDX MPL-2.0, each integration ships the MPL-2.0 text (sha256 3f3d9e0024b1921b067d6f7f88deb4a60cbe7a78e76c64e3f1d7fc3b779b9d04, from mozilla.org), and the architecture check now requires both, with a regression test."
+ ],
+ "passes": [
+  {
+   "gate": "Offline installation journey",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-7dqiep13/integration.log",
+   "raw_sha256": "e99b86af34952eb44bfeed709ff7eee5e4af0ce221a566bda42c0ff705e9f859"
+  },
+  {
+   "gate": "make build test lint, including check_architecture.py",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "The license grant text (LEGAL.GRANT) still awaits the owner's approved wording.",
+  "One container on one host; no packaged installer or prior-release upgrade was exercised.",
+  "Linux CI replay pending."
+ ]
+}
