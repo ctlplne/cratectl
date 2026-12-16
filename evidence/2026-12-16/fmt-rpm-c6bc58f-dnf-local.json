@@ -1,0 +1,52 @@
+{
+ "candidate": "c6bc58fb83cb844459493dad17f7a3a356ce9427",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64 with Docker Desktop (Fedora 43 client container)",
+ "result": "Stock rpmbuild and rpmsign (Fedora 43, RPM 6.0.2) built and signed fixtures; stock curl published them to hosted repositories at their canonical locations (a mismatched location got 409, a non-RPM 400); stock dnf with gpgcheck=1 installed the signed package and refused an unsigned one. Stock dnf installed cratectl-hello and its cratectl-base dependency from different hosted members through one group; the group refused publication with 405. Pull replication copied both hosted repositories into another tenant, re-reading every package header, and stock dnf installed the package and its dependency from the replicas, which refused publication. Tenant search for cratectl-hello returned the restricted repository's package to a granted reader and hid the denied copy. Stock dnf failed with an invalid token, failed for an ungranted reader on a restricted repository, installed after the grant, failed after revocation, and a reader's publication got 403; another tenant got 404. Denying the package's digest removed it from repodata so stock dnf could not install it; retiring it through the lifecycle API did the same until restoring it let dnf install it again.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": {
+   "dnf": "Fedora 43 dnf5",
+   "rpm": "6.0.2",
+   "image": "docker.io/library/fedora@sha256:f01112b9a1f1d0504ad962d9adfa401425033f8ab067e0a821904ebdde5b8ca5",
+   "curl": "curl 8.7.1"
+  },
+  "test": "TestRPMRepositoriesWithStockDNF"
+ },
+ "observed": [
+  "Stock rpmbuild and rpmsign (Fedora 43, RPM 6.0.2) built and signed fixtures; stock curl published them to hosted repositories at their canonical locations (a mismatched location got 409, a non-RPM 400); stock dnf with gpgcheck=1 installed the signed package and refused an unsigned one.",
+  "Stock dnf installed cratectl-hello and its cratectl-base dependency from different hosted members through one group; the group refused publication with 405.",
+  "Pull replication copied both hosted repositories into another tenant, re-reading every package header, and stock dnf installed the package and its dependency from the replicas, which refused publication.",
+  "Tenant search for cratectl-hello returned the restricted repository's package to a granted reader and hid the denied copy.",
+  "Stock dnf failed with an invalid token, failed for an ungranted reader on a restricted repository, installed after the grant, failed after revocation, and a reader's publication got 403; another tenant got 404.",
+  "Denying the package's digest removed it from repodata so stock dnf could not install it; retiring it through the lifecycle API did the same until restoring it let dnf install it again.",
+  "The repodata renderer reproduces stock createrepo_c 1.2.6 primary, filelists and other.xml byte for byte for the fixtures (internal/rpm unit tests).",
+  "59 RPM, console, replication, lifecycle, CocoaPods and Debian server tests passed."
+ ],
+ "passes": [
+  {
+   "gate": "RPM journey",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-5e3yr6aa/integration.log",
+   "raw_sha256": "36b1bbb61c1f7102518f7873dc7ca5c4d426ebf25cc00dcfca55891469957acc"
+  },
+  {
+   "gate": "Related server tests",
+   "result": "pass: 59 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-n3redw8g/integration.log",
+   "raw_sha256": "b8289e09be56ee8b4e531b37f43a3187d80c69b7f090ce9819dc16f87d78c0eb"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Proxy RPM repositories are not implemented.",
+  "Signed repository metadata (repomd.xml.asc, repo_gpgcheck) is not offered; package signatures are verified by dnf.",
+  "Only noarch fixtures were exercised.",
+  "macOS ARM64 local evidence with a Fedora container; Linux replay pending."
+ ]
+}

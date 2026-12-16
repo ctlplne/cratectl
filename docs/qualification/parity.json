@@ -5656,11 +5656,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted and group RPM repositories with repodata from current references (internal/rpm, internal/store/rpm.go, ADR 0124).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/rpm/{repository}/Packages/\u2026; /rpm/{repository}/repodata/repomd.xml",
+        "cli": "dnf; rpmbuild; rpmsign; curl",
+        "ui": "console client configuration"
       },
       "core": true,
       "dependencies": [
@@ -5689,11 +5689,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement rpm hosted and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "c6bc58fb83cb844459493dad17f7a3a356ce9427",
+      "evidence": [
+        "evidence/2026-12-16/fmt-rpm-c6bc58f-dnf-local.json"
+      ],
+      "limits": "Stock rpmbuild and rpmsign (Fedora 43, RPM 6.0.2) built and signed fixtures; stock curl published them to hosted repositories at their canonical locations (a mismatched location got 409, a non-RPM 400); stock dnf with gpgcheck=1 installed the signed package and refused an unsigned one. At c6bc58f; local macOS with a Fedora 43 container. Linux replay pending.",
+      "next_action": "Replay on Linux CI with the pinned Fedora container; add signed repository metadata."
     },
     {
       "id": "FMT.RPM.PROXY",
@@ -5800,11 +5802,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted and group RPM repositories with repodata from current references (internal/rpm, internal/store/rpm.go, ADR 0124).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/rpm/{repository}/Packages/\u2026; /rpm/{repository}/repodata/repomd.xml",
+        "cli": "dnf; rpmbuild; rpmsign; curl",
+        "ui": "console client configuration"
       },
       "core": true,
       "dependencies": [
@@ -5833,11 +5835,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement rpm group and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "c6bc58fb83cb844459493dad17f7a3a356ce9427",
+      "evidence": [
+        "evidence/2026-12-16/fmt-rpm-c6bc58f-dnf-local.json"
+      ],
+      "limits": "Stock dnf installed cratectl-hello and its cratectl-base dependency from different hosted members through one group; the group refused publication with 405. At c6bc58f; local macOS with a Fedora 43 container. Linux replay pending.",
+      "next_action": "Replay on Linux CI with the pinned Fedora container; add signed repository metadata."
     },
     {
       "id": "FMT.RPM.REPLICATION",
@@ -5872,11 +5876,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted and group RPM repositories with repodata from current references (internal/rpm, internal/store/rpm.go, ADR 0124).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/rpm/{repository}/Packages/\u2026; /rpm/{repository}/repodata/repomd.xml",
+        "cli": "dnf; rpmbuild; rpmsign; curl",
+        "ui": "console client configuration"
       },
       "core": true,
       "dependencies": [
@@ -5905,11 +5909,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement rpm replication and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "c6bc58fb83cb844459493dad17f7a3a356ce9427",
+      "evidence": [
+        "evidence/2026-12-16/fmt-rpm-c6bc58f-dnf-local.json"
+      ],
+      "limits": "Pull replication copied both hosted repositories into another tenant, re-reading every package header, and stock dnf installed the package and its dependency from the replicas, which refused publication. At c6bc58f; local macOS with a Fedora 43 container. Linux replay pending.",
+      "next_action": "Replay on Linux CI with the pinned Fedora container; add signed repository metadata."
     },
     {
       "id": "FMT.RPM.SEARCH",
@@ -5944,11 +5950,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted and group RPM repositories with repodata from current references (internal/rpm, internal/store/rpm.go, ADR 0124).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/rpm/{repository}/Packages/\u2026; /rpm/{repository}/repodata/repomd.xml",
+        "cli": "dnf; rpmbuild; rpmsign; curl",
+        "ui": "console client configuration"
       },
       "core": true,
       "dependencies": [
@@ -5977,11 +5983,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement rpm search and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "c6bc58fb83cb844459493dad17f7a3a356ce9427",
+      "evidence": [
+        "evidence/2026-12-16/fmt-rpm-c6bc58f-dnf-local.json"
+      ],
+      "limits": "Tenant search for cratectl-hello returned the restricted repository's package to a granted reader and hid the denied copy. At c6bc58f; local macOS with a Fedora 43 container. Linux replay pending.",
+      "next_action": "Replay on Linux CI with the pinned Fedora container; add signed repository metadata."
     },
     {
       "id": "FMT.RPM.AUTHORIZATION",
@@ -6016,11 +6024,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted and group RPM repositories with repodata from current references (internal/rpm, internal/store/rpm.go, ADR 0124).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/rpm/{repository}/Packages/\u2026; /rpm/{repository}/repodata/repomd.xml",
+        "cli": "dnf; rpmbuild; rpmsign; curl",
+        "ui": "console client configuration"
       },
       "core": true,
       "dependencies": [
@@ -6049,11 +6057,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement rpm authorization and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "c6bc58fb83cb844459493dad17f7a3a356ce9427",
+      "evidence": [
+        "evidence/2026-12-16/fmt-rpm-c6bc58f-dnf-local.json"
+      ],
+      "limits": "Stock dnf failed with an invalid token, failed for an ungranted reader on a restricted repository, installed after the grant, failed after revocation, and a reader's publication got 403; another tenant got 404. At c6bc58f; local macOS with a Fedora 43 container. Linux replay pending.",
+      "next_action": "Replay on Linux CI with the pinned Fedora container; add signed repository metadata."
     },
     {
       "id": "FMT.RPM.LIFECYCLE",
@@ -6088,11 +6098,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hosted and group RPM repositories with repodata from current references (internal/rpm, internal/store/rpm.go, ADR 0124).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/rpm/{repository}/Packages/\u2026; /rpm/{repository}/repodata/repomd.xml",
+        "cli": "dnf; rpmbuild; rpmsign; curl",
+        "ui": "console client configuration"
       },
       "core": true,
       "dependencies": [
@@ -6121,11 +6131,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement rpm lifecycle and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "c6bc58fb83cb844459493dad17f7a3a356ce9427",
+      "evidence": [
+        "evidence/2026-12-16/fmt-rpm-c6bc58f-dnf-local.json"
+      ],
+      "limits": "Denying the package's digest removed it from repodata so stock dnf could not install it; retiring it through the lifecycle API did the same until restoring it let dnf install it again. At c6bc58f; local macOS with a Fedora 43 container. Linux replay pending.",
+      "next_action": "Replay on Linux CI with the pinned Fedora container; add signed repository metadata."
     },
     {
       "id": "FMT.APK.HOSTED",
