@@ -14609,10 +14609,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "p2 groups served as generated composite repositories over their members (ADR 0149).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "GET /p2/{group}/p2.index, compositeArtifacts.jar, compositeContent.jar",
+        "cli": "Maven + Tycho",
         "ui": null
       },
       "core": true,
@@ -14641,11 +14641,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement p2 group and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "5f4c00d0773b23cfade6a083a90f62740fe78c2b",
+      "evidence": [
+        "evidence/2026-12-16/fmt-p2-group-5f4c00d-tycho-local.json"
+      ],
+      "limits": "A p2 group over hosted p2-b (holding no repository indexes) and p2-a served a generated composite naming both members; a stock Tycho 5.0.4 consumer bundle resolved and compiled through the group URL, the unreadable member skipped and the bundle read from p2-a under its own grants; the group refused a publication. At 5f4c00d. Linux replay remains.",
+      "next_action": "Replay on Linux; allow proxy members once p2 proxies exist."
     },
     {
       "id": "FMT.P2.REPLICATION",

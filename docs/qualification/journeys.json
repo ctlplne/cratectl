@@ -4419,15 +4419,19 @@
     {
       "id": "J.P2.GROUP",
       "capability": "FMT.P2.GROUP",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "5f4c00d0773b23cfade6a083a90f62740fe78c2b",
+      "evidence": [
+        "evidence/2026-12-16/fmt-p2-group-5f4c00d-tycho-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "A p2 group over hosted p2-b (holding no repository indexes) and p2-a served a generated composite naming both members; a stock Tycho 5.0.4 consumer bundle resolved and compiled through the group URL, the unreadable member skipped and the bundle read from p2-a under its own grants; the group refused a publication. At 5f4c00d. Linux replay remains.",
+      "next_action": "Replay on Linux; allow proxy members once p2 proxies exist."
     },
     {
       "id": "J.P2.REPLICATION",

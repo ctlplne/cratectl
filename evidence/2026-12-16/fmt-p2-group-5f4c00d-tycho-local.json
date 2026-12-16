@@ -1,0 +1,32 @@
+{
+ "candidate": "5f4c00d0773b23cfade6a083a90f62740fe78c2b",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "A p2 group over hosted p2-b (holding no repository indexes) and p2-a served a generated composite naming both members; a stock Tycho 5.0.4 consumer bundle resolved and compiled through the group URL, the unreadable member skipped and the bundle read from p2-a under its own grants; the group refused a publication.",
+ "observed": [
+  "A p2 group over hosted p2-b (holding no repository indexes) and p2-a served a generated composite naming both members; a stock Tycho 5.0.4 consumer bundle resolved and compiled through the group URL, the unreadable member skipped and the bundle read from p2-a under its own grants; the group refused a publication."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock Maven 3.10.0, Tycho 5.0.4, JDK 21.0.13",
+  "transport": "loopback HTTP"
+ },
+ "passes": [
+  {
+   "gate": "p2 journey",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-gllcve8y/integration.log",
+   "raw_sha256": "3f307c53d8a85441c237441b7d448b722341ff91ee90fe7827ae5c284276e2b5"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Members are hosted repositories; proxy members remain.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
