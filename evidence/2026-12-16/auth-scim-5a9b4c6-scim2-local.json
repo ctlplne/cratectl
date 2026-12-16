@@ -1,0 +1,52 @@
+{
+ "candidate": "5a9b4c66d57d1a0709d493bdae2342c7eaaa2cfc",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "The stock scim2-cli 0.8.0 conformance check (scim2-tester 0.6.6, status-code and content-type checks on) passed all 103 checks against /scim/v2: discovery, Users and Groups CRUD, attribute selection, root and per-type .search, and PATCH add, replace and remove. With stock scim2-cli and curl: an account in a group mapped to writer was refused an admin credential and issued a writer credential that uploaded; deactivating the account revoked it at once and refused new issuance; after reactivation, removing it from its group revoked a reader credential; lowering the group's mapping to reader revoked a writer credential; another tenant saw no accounts; a reader could not list accounts; deleting the account revoked its credentials and removed it from its group.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": {
+   "scim2-cli": "0.8.0",
+   "scim2-tester": "0.6.6",
+   "curl": "curl 8.7.1"
+  },
+  "test": "TestSCIMProvisionsAccounts"
+ },
+ "observed": [
+  "The stock scim2-cli 0.8.0 conformance check (scim2-tester 0.6.6, status-code and content-type checks on) passed all 103 checks against /scim/v2: discovery, Users and Groups CRUD, attribute selection, root and per-type .search, and PATCH add, replace and remove.",
+  "With stock scim2-cli and curl: an account in a group mapped to writer was refused an admin credential and issued a writer credential that uploaded; deactivating the account revoked it at once and refused new issuance; after reactivation, removing it from its group revoked a reader credential; lowering the group's mapping to reader revoked a writer credential; another tenant saw no accounts; a reader could not list accounts; deleting the account revoked its credentials and removed it from its group.",
+  "21 SCIM, credential, directory, emergency, workload and projection server tests and 59 migration, schema, RLS, credential, tenant and restore store tests passed."
+ ],
+ "passes": [
+  {
+   "gate": "SCIM journey",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-0nb_f3ys/integration.log",
+   "raw_sha256": "ac9968b60ec937b06b0f4661dc8eb218980784e6659a91ec46c6069e289e76f1"
+  },
+  {
+   "gate": "Related server tests",
+   "result": "pass: 21 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-zt082y9q/integration.log",
+   "raw_sha256": "cfe9af0e469b7602916661028ad4f859d65591adc204abcbe96cc5339d15f0e1"
+  },
+  {
+   "gate": "Related store tests",
+   "result": "pass: 59 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-36qw5q2l/integration.log",
+   "raw_sha256": "94ece7c41dd82d9dec99ced7f3955adcfac8407e03fea3cb00b4cc092d60460d"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Provisioning authenticates a tenant administrator credential; a narrower provisioning-only credential does not exist yet.",
+  "No identity provider product (Entra ID, Okta) was exercised; the stock client is scim2-cli.",
+  "Bulk, sort and ETags are not offered.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
