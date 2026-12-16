@@ -81,10 +81,18 @@ type VulnerabilityPolicy struct {
 	// DenyMalicious denies any package named by a malicious-package
 	// advisory (an OSV ID or alias starting with MAL-) whatever its score.
 	DenyMalicious bool `json:"deny_malicious,omitempty"`
+	// AnalyzeReachability asks the scan agent for call-graph evidence of
+	// each vulnerability in Go executables (ADR 0140).
+	AnalyzeReachability bool `json:"analyze_reachability,omitempty"`
+	// DenyReachableOnly stops threshold and unscored denials for
+	// vulnerabilities the analysis proved unreachable. A finding without
+	// analysis still counts.
+	DenyReachableOnly bool `json:"deny_reachable_only,omitempty"`
 }
 
 func (p VulnerabilityPolicy) valid() bool {
-	if !Name.MatchString(p.Feed) || math.IsNaN(p.MaxCVSS) || p.MaxCVSS <= 0 || p.MaxCVSS > 10 || len(p.DeniedLicenses) > 64 || len(p.ScannerActors) == 0 || len(p.ScannerActors) > 8 || p.MinAgeSeconds < 0 || p.MinAgeSeconds > 31536000 {
+	if !Name.MatchString(p.Feed) || math.IsNaN(p.MaxCVSS) || p.MaxCVSS <= 0 || p.MaxCVSS > 10 || len(p.DeniedLicenses) > 64 || len(p.ScannerActors) == 0 || len(p.ScannerActors) > 8 || p.MinAgeSeconds < 0 || p.MinAgeSeconds > 31536000 ||
+		(p.DenyReachableOnly && !p.AnalyzeReachability) {
 		return false
 	}
 	for _, actor := range p.ScannerActors {
@@ -114,6 +122,19 @@ type Finding struct {
 	PURL      string   `json:"purl,omitempty"`
 	CVSS      float64  `json:"cvss"`
 	Summary   string   `json:"summary,omitempty"`
+	// Reachability is the scan agent's call-graph evidence for this
+	// vulnerability in the artifact (ADR 0140): "called" when a vulnerable
+	// function is reachable, "imported" when only the vulnerable package is
+	// linked, "required" when only its module is. Empty means no analysis,
+	// which never counts as unreachable.
+	Reachability string `json:"reachability,omitempty"`
+	// ReachabilityTrace names the analyzer's evidence, such as the
+	// vulnerable symbol found.
+	ReachabilityTrace string `json:"reachability_trace,omitempty"`
+}
+
+func (f Finding) unreachable() bool {
+	return f.Reachability == "imported" || f.Reachability == "required"
 }
 
 func (f Finding) names() []string { return append([]string{f.ID}, f.Aliases...) }
@@ -318,8 +339,10 @@ type ScanQueue struct {
 	Repository string               `json:"repository"`
 	Snapshot   IntelligenceSnapshot `json:"snapshot"`
 	// ScanSecrets asks the agent to scan the package bytes for secrets.
-	ScanSecrets bool       `json:"scan_secrets"`
-	Items       []ScanItem `json:"items"`
+	ScanSecrets bool `json:"scan_secrets"`
+	// AnalyzeReachability asks the agent for call-graph evidence.
+	AnalyzeReachability bool       `json:"analyze_reachability,omitempty"`
+	Items               []ScanItem `json:"items"`
 }
 
 func scannerPolicyInTx(ctx context.Context, tx pgx.Tx, i Identity, repo, action string) (*VulnerabilityPolicy, error) {
@@ -380,7 +403,7 @@ func (s *Store) PendingScans(ctx context.Context, i Identity, repo string, limit
 		if out.Snapshot, err = currentSnapshotInTx(ctx, tx, policy.Feed, now); err != nil {
 			return err
 		}
-		out.ScanSecrets = policy.DenySecrets
+		out.ScanSecrets, out.AnalyzeReachability = policy.DenySecrets, policy.AnalyzeReachability
 		rows, err := tx.Query(ctx, `SELECT s.path,s.artifact_digest,COALESCE((SELECT b.format FROM cratectl.artifact_sboms b WHERE (b.tenant,b.repository,b.path)=(s.tenant,s.repository,s.path) AND b.artifact_digest=s.artifact_digest ORDER BY b.format='cyclonedx' DESC LIMIT 1),'')
  FROM cratectl.artifact_scans s WHERE s.repository=$1 AND s.feed=$2 AND s.status='pending' ORDER BY s.path LIMIT $3`, repo, policy.Feed, limit)
 		if err != nil {
@@ -421,6 +444,11 @@ func (s *Store) RecordScanResult(ctx context.Context, i Identity, repo string, r
 	}
 	if result.Findings == nil {
 		result.Findings = []Finding{}
+	}
+	for _, f := range result.Findings {
+		if (f.Reachability != "" && f.Reachability != "called" && f.Reachability != "imported" && f.Reachability != "required") || len(f.ReachabilityTrace) > 512 {
+			return out, ErrConflict
+		}
 	}
 	encoded, err := json.Marshal(result.Findings)
 	if err != nil {
@@ -605,6 +633,8 @@ func evaluateInTx(ctx context.Context, tx pgx.Tx, i Identity, repo, path, feed s
 				continue
 			}
 			switch {
+			case policy.DenyReachableOnly && f.unreachable() && (f.CVSS >= policy.MaxCVSS || (f.CVSS < 0 && policy.DenyUnscored)):
+				reasons = append(reasons, fmt.Sprintf("%s in %s@%s is not reachable: only its %s is linked (%s)", f.ID, f.Package, f.Version, map[string]string{"imported": "package", "required": "module"}[f.Reachability], f.ReachabilityTrace))
 			case f.CVSS >= policy.MaxCVSS:
 				decision = "denied"
 				reasons = append(reasons, fmt.Sprintf("%s in %s@%s scores %.1f, at or above %.1f", f.ID, f.Package, f.Version, f.CVSS, policy.MaxCVSS))
@@ -988,7 +1018,8 @@ func (s *Store) ImpactOf(ctx context.Context, i Identity, vulnerability string, 
 }
 
 // ScannerContent returns an artifact's current stored bytes reference to
-// one of the repository's scanner actors, whatever review or decisions
+// one of the repository's scanner actors, when the policy scans for
+// secrets or analyzes reachability, whatever review or decisions
 // withhold from readers; deleted content stays hidden.
 func (s *Store) ScannerContent(ctx context.Context, i Identity, repo, path string) (Artifact, error) {
 	var a Artifact
@@ -997,7 +1028,7 @@ func (s *Store) ScannerContent(ctx context.Context, i Identity, repo, path strin
 		if err != nil {
 			return err
 		}
-		if !slices.Contains(policy.ScannerActors, i.Actor) || !policy.DenySecrets {
+		if !slices.Contains(policy.ScannerActors, i.Actor) || !(policy.DenySecrets || policy.AnalyzeReachability) {
 			return ErrDenied
 		}
 		if err := notDeletedInTx(ctx, tx, repo, path); err != nil {

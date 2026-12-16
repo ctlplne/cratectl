@@ -176,6 +176,9 @@ if test "$client_set" = all; then
   find .cache/cratectl-versitygw-download -name versitygw -type f -exec mv {} .cache/cratectl-versitygw-1.12.0/versitygw \;
   chmod 755 .cache/cratectl-versitygw-1.12.0/versitygw
   rm -r .cache/cratectl-versitygw-download
+  # Reachability journeys run govulncheck 1.11.0 from its module, verified
+  # by the Go checksum database.
+  GOBIN="$root/.cache/cratectl-govulncheck-1.11.0" GOFLAGS=-trimpath go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
   # Single sign-on journeys run stock Dex 2.46.1, built from its release
   # source tarball (Dex publishes no binaries).
   mkdir -p .cache/cratectl-dex-src .cache/cratectl-dex-2.46.1

@@ -1,0 +1,263 @@
+//go:build integration
+
+// SPDX-License-Identifier: BUSL-1.1
+package server
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"ctlplne.dev/cratectl/internal/blob"
+	crypt "ctlplne.dev/cratectl/internal/crypto"
+	"ctlplne.dev/cratectl/internal/store"
+)
+
+func govulncheckTool(t *testing.T) string {
+	t.Helper()
+	root, _ := filepath.Abs("../..")
+	local := filepath.Join(root, ".cache/cratectl-govulncheck-1.11.0/govulncheck")
+	if _, err := os.Stat(local); err != nil {
+		t.Fatal("stock govulncheck 1.11.0 is required at", local, err)
+	}
+	return local
+}
+
+// GO-2022-1059 as the Go vulnerability database publishes it, with the
+// NVD CVSS 3.1 vector for its CVE alias (7.5) added as the feed's score.
+const reachabilityAdvisory = `{"schema_version":"1.3.1","id":"GO-2022-1059","modified":"2024-05-20T16:03:47Z","published":"2022-10-11T18:16:24Z","aliases":["CVE-2022-32149","GHSA-69ch-w2m2-3vjp"],"summary":"Denial of service via crafted Accept-Language header in golang.org/x/text/language","affected":[{"package":{"name":"golang.org/x/text","ecosystem":"Go"},"ranges":[{"type":"SEMVER","events":[{"introduced":"0"},{"fixed":"0.3.8"}]}],"ecosystem_specific":{"imports":[{"path":"golang.org/x/text/language","symbols":["MatchStrings","ParseAcceptLanguage"]}]}}],"severity":[{"type":"CVSS_V3","score":"CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"}]}`
+
+// Two Go executables built with the same vulnerable golang.org/x/text
+// v0.3.7: one calls the vulnerable ParseAcceptLanguage, the other only
+// language.Make. Stock syft inventories both and stock osv-scanner reports
+// GO-2022-1059 for both. The scan agent's pinned govulncheck, reading the
+// executables without running them, records the first as called and the
+// second as imported; a policy that denies only reachable vulnerabilities
+// denies the first and allows the second, while a policy without
+// reachability denies both. The agent refuses to run without the pinned
+// analyzer the policy needs.
+func TestReachabilityWithStockGovulncheck(t *testing.T) {
+	curl, err := exec.LookPath("curl")
+	if err != nil {
+		t.Fatal("stock curl is required; integration never silently skips", err)
+	}
+	openssl, err := exec.LookPath("openssl")
+	if err != nil {
+		t.Fatal("stock OpenSSL is required; integration never silently skips", err)
+	}
+	goTool, err := exec.LookPath("go")
+	if err != nil {
+		t.Fatal("the Go toolchain is required to build the fixture executables", err)
+	}
+	syft, scanner, govulncheck := syftTool(t), osvScannerTool(t), govulncheckTool(t)
+	root, _ := filepath.Abs("../..")
+	binaries := os.Getenv("CRATECTL_QUALIFICATION_BIN_DIR")
+	if binaries == "" {
+		t.Fatal("actual candidate CLI directory required")
+	}
+	if !filepath.IsAbs(binaries) {
+		binaries = filepath.Join(root, binaries)
+	}
+	cli := filepath.Join(binaries, "cratectl")
+	p, done := newReplicationPair(t, "reach-other")
+	defer done()
+	// Executables exceed the harness's 1 MiB object limit.
+	blobs, err := blob.New(t.TempDir(), 64<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.s.Blobs = blobs
+	mavenRepositories(t, p.s, p.source,
+		store.Repository{Name: "intel", Format: "generic", Mode: "hosted", Access: "tenant"},
+		store.Repository{Name: "apps", Format: "generic", Mode: "hosted", Access: "tenant", RequireReview: true})
+	reader := provisionReader(t, p, "app-consumer")
+	scanToken, _ := crypt.Token()
+	if err := store.Provision(context.Background(), p.ownerDSN, p.source.Tenant, "scan-bot", "writer", scanToken, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	private := t.TempDir()
+	run := func(want bool, env []string, program string, args ...string) string {
+		t.Helper()
+		var out bytes.Buffer
+		cmd := exec.Command(program, args...)
+		cmd.Env, cmd.Stdout, cmd.Stderr = append([]string{"PATH=/usr/bin:/bin", "HOME=" + private, "SYFT_CHECK_FOR_APP_UPDATE=false"}, env...), &out, &out
+		err := cmd.Run()
+		if (err == nil) != want {
+			t.Fatal(program, args, err, out.String())
+		}
+		return out.String()
+	}
+	calls := 0
+	expect := func(want int, token, method, target string, body []byte) string {
+		t.Helper()
+		calls++
+		header := filepath.Join(private, "h"+strconv.Itoa(calls))
+		os.WriteFile(header, []byte("Authorization: Bearer "+token+"\nIdempotency-Key: reach-"+strconv.Itoa(calls)+"\n"), 0600)
+		args := []string{"--silent", "--noproxy", "*", "--output", "-", "--write-out", "\n%{http_code}", "--header", "@" + header, "--request", method}
+		if body != nil {
+			file := filepath.Join(private, "b"+strconv.Itoa(calls))
+			os.WriteFile(file, body, 0600)
+			if method == "PUT" && strings.HasPrefix(target, "/r/") {
+				args = append(args, "--upload-file", file)
+			} else {
+				args = append(args, "--header", "Content-Type: application/json", "--data-binary", "@"+file)
+			}
+		}
+		var out bytes.Buffer
+		cmd := exec.Command(curl, append(args, p.base+target)...)
+		cmd.Env, cmd.Stdout = []string{"PATH=/usr/bin:/bin"}, &out
+		if err := cmd.Run(); err != nil {
+			t.Fatal("curl", err)
+		}
+		text := out.String()
+		n := strings.LastIndexByte(text, '\n')
+		code, _ := strconv.Atoi(text[n+1:])
+		if code != want {
+			t.Fatal(method, target, code, want, text[:n])
+		}
+		return text[:n]
+	}
+	// The fixture executables; the toolchain fetches x/text v0.3.7 through
+	// the module proxy into the caller's module cache.
+	sources := map[string]string{
+		"called":   "package main\n\nimport (\n\t\"fmt\"\n\t\"os\"\n\n\t\"golang.org/x/text/language\"\n)\n\nfunc main() {\n\ttags, _, err := language.ParseAcceptLanguage(os.Getenv(\"ACCEPT\"))\n\tfmt.Println(tags, err)\n}\n",
+		"imported": "package main\n\nimport (\n\t\"fmt\"\n\n\t\"golang.org/x/text/language\"\n)\n\nfunc main() {\n\tfmt.Println(language.Make(\"en-US\"))\n}\n",
+	}
+	goEnv := []string{"GOFLAGS=-mod=mod", "GOTOOLCHAIN=local", "CGO_ENABLED=0", "GOCACHE=" + filepath.Join(private, "gocache")}
+	for _, name := range []string{"GOMODCACHE", "GOPROXY", "GOSUMDB"} {
+		if v := os.Getenv(name); v != "" {
+			goEnv = append(goEnv, name+"="+v)
+		}
+	}
+	if os.Getenv("GOMODCACHE") == "" {
+		goEnv = append(goEnv, "GOMODCACHE="+filepath.Join(root, ".cache/go-mod"))
+	}
+	executables := map[string][]byte{}
+	for name, source := range sources {
+		dir := filepath.Join(private, name)
+		os.MkdirAll(dir, 0700)
+		os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/"+name+"\n\ngo 1.22\n\nrequire golang.org/x/text v0.3.7\n"), 0600)
+		os.WriteFile(filepath.Join(dir, "main.go"), []byte(source), 0600)
+		out := filepath.Join(private, name+".bin")
+		build := exec.Command(goTool, "build", "-trimpath", "-o", out, ".")
+		build.Dir, build.Env = dir, append(goEnv, "PATH=/usr/bin:/bin", "HOME="+private)
+		if raw, err := build.CombinedOutput(); err != nil {
+			t.Fatal("build fixture", name, err, string(raw))
+		}
+		executables[name], _ = os.ReadFile(out)
+	}
+	// Signed intelligence carrying the Go advisory.
+	key, public := filepath.Join(private, "feed.pem"), filepath.Join(private, "feed.pub")
+	run(true, nil, openssl, "genpkey", "-algorithm", "ED25519", "-out", key)
+	run(true, nil, openssl, "pkey", "-in", key, "-pubout", "-out", public)
+	publicPEM, _ := os.ReadFile(public)
+	archive := osvArchive(t, reachabilityAdvisory)
+	expect(201, p.sourceOwner, "PUT", "/r/intel/osv/v1/Go/all.zip", archive)
+	feed, _ := json.Marshal(map[string]any{"public_keys": []string{string(publicPEM)}, "repository": "intel", "max_age_seconds": 86400})
+	expect(200, p.sourceOwner, "PUT", "/api/v1/intelligence/feeds/osv", feed)
+	payload, _ := json.Marshal(map[string]any{"feed": "osv", "version": 1, "published_at": time.Now().UTC().Add(-time.Minute).Format(time.RFC3339), "archives": map[string]any{"Go": map[string]string{"path": "osv/v1/Go/all.zip", "sha256": crypt.Digest(archive)}}})
+	payloadType := store.IntelligenceManifestType
+	pae := filepath.Join(private, "pae")
+	os.WriteFile(pae, []byte("DSSEv1 "+strconv.Itoa(len(payloadType))+" "+payloadType+" "+strconv.Itoa(len(payload))+" "+string(payload)), 0600)
+	signature := run(true, nil, openssl, "pkeyutl", "-sign", "-rawin", "-inkey", key, "-in", pae)
+	envelope, _ := json.Marshal(map[string]any{"payload": base64.StdEncoding.EncodeToString(payload), "payloadType": payloadType, "signatures": []map[string]string{{"sig": base64.StdEncoding.EncodeToString([]byte(signature))}}})
+	expect(201, p.sourceOwner, "POST", "/api/v1/intelligence/feeds/osv/snapshots", envelope)
+
+	paths := map[string]string{"called": "called/1.0/app", "imported": "imported/1.0/app"}
+	for name, path := range paths {
+		expect(201, p.sourceOwner, "PUT", "/r/apps/"+path, executables[name])
+		sbom := filepath.Join(private, name+".cdx.json")
+		run(true, nil, syft, "scan", "file:"+filepath.Join(private, name+".bin"), "-o", "cyclonedx-json="+sbom)
+		raw, _ := os.ReadFile(sbom)
+		expect(201, p.sourceOwner, "PUT", "/api/v1/repositories/apps/sbom?path="+url.QueryEscape(path), raw)
+	}
+	tokenFile := filepath.Join(private, "scan-bot.token")
+	os.WriteFile(tokenFile, []byte(scanToken), 0600)
+	config, _ := json.Marshal(map[string]any{"version": 1, "url": p.base, "token_file": tokenFile})
+	configFile := filepath.Join(private, "scan-bot.json")
+	os.WriteFile(configFile, config, 0600)
+	scannerRaw, _ := os.ReadFile(scanner)
+	govulncheckRaw, _ := os.ReadFile(govulncheck)
+	agent := []string{"scan-agent", "--config", configFile, "--repository", "apps", "--osv-scanner", scanner, "--osv-scanner-sha256", crypt.Digest(scannerRaw)}
+	assess := func(policy map[string]any, withAnalyzer bool) map[string]store.Scan {
+		t.Helper()
+		body, _ := json.Marshal(map[string]any{"policy": policy})
+		expect(200, p.sourceOwner, "PUT", "/api/v1/repositories/apps/vulnerability-policy", body)
+		for _, path := range paths {
+			body, _ := json.Marshal(map[string]string{"path": path})
+			expect(202, p.sourceOwner, "POST", "/api/v1/repositories/apps/scans", body)
+		}
+		args := agent
+		if withAnalyzer {
+			args = append(args, "--govulncheck", govulncheck, "--govulncheck-sha256", crypt.Digest(govulncheckRaw))
+		}
+		run(true, nil, cli, args...)
+		out := map[string]store.Scan{}
+		for name, path := range paths {
+			var s store.Scan
+			if raw := expect(200, reader, "GET", "/api/v1/repositories/apps/scans?path="+url.QueryEscape(path), nil); json.Unmarshal([]byte(raw), &s) != nil {
+				t.Fatal(raw)
+			}
+			out[name] = s
+		}
+		return out
+	}
+	base := map[string]any{"feed": "osv", "max_cvss": 7.0, "scanner_actors": []string{"scan-bot"}}
+	// Without reachability, the package-level finding denies both.
+	plain := assess(base, false)
+	for name, s := range plain {
+		if s.Decision != "denied" || len(s.Findings) == 0 || s.Findings[0].Reachability != "" {
+			t.Fatal("package-level", name, s.Decision, s.Status, s.Error, s.Reasons, s.Findings)
+		}
+	}
+	// A policy that denies only reachable vulnerabilities.
+	reach := map[string]any{"feed": "osv", "max_cvss": 7.0, "scanner_actors": []string{"scan-bot"}, "analyze_reachability": true, "deny_reachable_only": true}
+	body, _ := json.Marshal(map[string]any{"policy": reach})
+	expect(200, p.sourceOwner, "PUT", "/api/v1/repositories/apps/vulnerability-policy", body)
+	for _, path := range paths {
+		body, _ := json.Marshal(map[string]string{"path": path})
+		expect(202, p.sourceOwner, "POST", "/api/v1/repositories/apps/scans", body)
+	}
+	if out := run(false, nil, cli, agent...); !strings.Contains(out, "govulncheck") {
+		t.Fatal("the agent ran without the analyzer the policy needs", out)
+	}
+	analyzed := assess(reach, true)
+	called, imported := analyzed["called"], analyzed["imported"]
+	if called.Decision != "denied" || !strings.Contains(called.Scanner, "govulncheck v1.11.0") {
+		t.Fatal("called", called.Decision, called.Scanner, called.Error, called.Reasons, called.Findings)
+	}
+	if imported.Decision != "allowed" || !strings.Contains(strings.Join(imported.Reasons, ";"), "is not reachable: only its package is linked") {
+		t.Fatal("imported", imported.Decision, imported.Error, imported.Reasons, imported.Findings)
+	}
+	evidence := map[string]string{}
+	for name, s := range analyzed {
+		for _, f := range s.Findings {
+			if f.ID == "GO-2022-1059" || strings.Contains(strings.Join(f.Aliases, ","), "GO-2022-1059") || strings.Contains(strings.Join(f.Aliases, ","), "CVE-2022-32149") {
+				evidence[name] = f.Reachability + " " + f.ReachabilityTrace
+			}
+		}
+	}
+	if evidence["called"] != "called govulncheck: golang.org/x/text/language.ParseAcceptLanguage" || evidence["imported"] != "imported govulncheck: golang.org/x/text/language" {
+		t.Fatal("reachability evidence", evidence)
+	}
+	// Denied bytes are not served; allowed bytes are.
+	for name, path := range paths {
+		var code bytes.Buffer
+		cmd := exec.Command(curl, "--silent", "--noproxy", "*", "--output", "/dev/null", "--write-out", "%{http_code}", "--header", "Authorization: Bearer "+reader, p.base+"/r/apps/"+path)
+		cmd.Env, cmd.Stdout = []string{"PATH=/usr/bin:/bin"}, &code
+		cmd.Run()
+		if (code.String() == "200") != (name == "imported") {
+			t.Fatal("served", name, code.String())
+		}
+	}
+	t.Log("reachability evidence:", evidence)
+}

@@ -4,6 +4,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"debug/buildinfo"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -29,8 +30,9 @@ import (
 // repository's vulnerability policy. For each pending scan it fetches only
 // the SBOM and the snapshot's verified database archives, runs a pinned
 // osv-scanner in a private temporary directory with an empty environment,
-// offline flags and time and output limits, and reports the result. It never
-// fetches or runs package bytes.
+// offline flags and time and output limits, and reports the result. Package
+// bytes are fetched only for the secret scanner and reachability analysis,
+// and are never run.
 const (
 	agentScanTimeout  = 2 * time.Minute
 	agentOutputLimit  = 32 << 20
@@ -79,6 +81,8 @@ func runScanAgent(args []string, out io.Writer) error {
 	scannerSHA := f.String("osv-scanner-sha256", "", "SHA-256 the osv-scanner binary must match")
 	gitleaks := f.String("gitleaks", "", "absolute path of the pinned gitleaks binary, required when the policy denies secrets")
 	gitleaksSHA := f.String("gitleaks-sha256", "", "SHA-256 the gitleaks binary must match")
+	govulncheck := f.String("govulncheck", "", "absolute path of the pinned govulncheck binary, required when the policy analyzes reachability")
+	govulncheckSHA := f.String("govulncheck-sha256", "", "SHA-256 the govulncheck binary must match")
 	timeout := f.Duration("timeout", 30*time.Minute, "total time for one pass, at most 24h")
 	if err := f.Parse(args); err != nil {
 		return err
@@ -115,6 +119,19 @@ func runScanAgent(args []string, out io.Writer) error {
 		if !filepath.IsAbs(*gitleaks) || err != nil || crypt.Digest(raw) != *gitleaksSHA {
 			return errors.New("the policy denies secrets: supply an absolute gitleaks path matching gitleaks-sha256")
 		}
+	}
+	if queue.AnalyzeReachability {
+		raw, err := os.ReadFile(*govulncheck)
+		if !filepath.IsAbs(*govulncheck) || err != nil || crypt.Digest(raw) != *govulncheckSHA {
+			return errors.New("the policy analyzes reachability: supply an absolute govulncheck path matching govulncheck-sha256")
+		}
+		// The version comes from the binary's build information; running
+		// govulncheck -version would contact the public database.
+		info, err := buildinfo.Read(bytes.NewReader(raw))
+		if err != nil || info.Main.Path != "golang.org/x/vuln" {
+			return errors.New("the govulncheck binary carries no golang.org/x/vuln build information")
+		}
+		scannerName += " + govulncheck " + info.Main.Version
 	}
 	dir, err := os.MkdirTemp("", "cratectl-scan-agent-")
 	if err != nil {
@@ -156,16 +173,38 @@ func runScanAgent(args []string, out io.Writer) error {
 				result.Findings, result.Status, result.Error = scanSBOM(ctx, *scanner, dir, item.SBOMFormat, sbom)
 			}
 		}
-		if queue.ScanSecrets && result.Status == "complete" {
-			content, status, err := agent.do(ctx, "GET", "/api/v1/repositories/"+*repository+"/scans/content?"+url.Values{"path": {item.Path}}.Encode(), nil, agentContentLimit)
+		var content []byte
+		if (queue.ScanSecrets || queue.AnalyzeReachability) && result.Status == "complete" {
+			var status int
+			content, status, err = agent.do(ctx, "GET", "/api/v1/repositories/"+*repository+"/scans/content?"+url.Values{"path": {item.Path}}.Encode(), nil, agentContentLimit)
 			if err != nil || status != 200 || crypt.Digest(content) != item.ArtifactDigest {
-				result.Status, result.Error = "failed", "the package bytes could not be read or do not match the artifact digest"
-			} else {
-				secrets, status, message := scanSecrets(ctx, *gitleaks, dir, item.Path, content)
-				result.Findings = append(result.Findings, secrets...)
-				if status != "complete" {
-					result.Status, result.Error = status, message
+				result.Status, result.Error, content = "failed", "the package bytes could not be read or do not match the artifact digest", nil
+			}
+		}
+		if queue.AnalyzeReachability && content != nil && goExecutable(content) {
+			db := filepath.Join(dir, "govulndb")
+			if _, err := os.Stat(db); err != nil {
+				if _, ok := queue.Snapshot.Archives["Go"]; !ok {
+					result.Status, result.Error = "failed", "reachability analysis needs the snapshot's Go advisories"
+				} else if err := stageGoVulnDB(filepath.Join(dir, "db", "osv-scalibr", "Go", "all.zip"), db); err != nil {
+					os.RemoveAll(db)
+					result.Status, result.Error = "failed", "cannot stage the Go advisories for reachability analysis"
 				}
+			}
+			if result.Status == "complete" {
+				analysis, err := analyzeReachability(ctx, *govulncheck, db, dir, content)
+				if err != nil {
+					result.Status, result.Error = "failed", "reachability analysis failed: "+err.Error()
+				} else {
+					result.Findings = annotateReachability(result.Findings, analysis)
+				}
+			}
+		}
+		if queue.ScanSecrets && result.Status == "complete" {
+			secrets, status, message := scanSecrets(ctx, *gitleaks, dir, item.Path, content)
+			result.Findings = append(result.Findings, secrets...)
+			if status != "complete" {
+				result.Status, result.Error = status, message
 			}
 		}
 		body, _ := json.Marshal(result)

@@ -87,8 +87,32 @@ directly or through other builds' outputs.
   nested archives with redaction. Findings name the rule, the file inside the
   package and the line, never the secret. Only scanner actors can read
   package bytes through `GET .../scans/content`, and only when the policy
-  denies secrets.
+  denies secrets or analyzes reachability.
 - `"deny_malicious": true` denies any package named by a malicious-package
   advisory (an ID or alias starting with `MAL-`, as in the OpenSSF
   malicious-packages feed published through OSV) whatever its score.
   Detection depends on the advisories in your imported intelligence.
+
+## Reachability
+
+`"analyze_reachability": true` makes the scan agent analyze each Go
+executable with a pinned govulncheck (`--govulncheck` and
+`--govulncheck-sha256`) in binary mode, against the Go advisories in the
+current intelligence snapshot. The agent reads the executable's symbols and
+build information; it never runs it. Each matching finding records
+`reachability`:
+
+- `called`: a vulnerable function is linked and reachable;
+- `imported`: only the vulnerable package is linked;
+- `required`: only its module is.
+
+`reachability_trace` names the evidence, such as
+`govulncheck: golang.org/x/text/language.ParseAcceptLanguage`. Advisories
+that govulncheck finds but the SBOM scan missed are added as findings.
+
+`"deny_reachable_only": true` (which requires `analyze_reachability`) stops
+threshold and unscored denials for findings proven `imported` or `required`.
+The reasons say so. A finding without analysis, such as one in a
+non-Go artifact, still counts. Secrets and malicious-package denials are
+unaffected. Reachability describes this executable only: a library package
+has no single call graph, so its findings stay package-level.
