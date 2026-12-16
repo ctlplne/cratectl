@@ -175,7 +175,9 @@ func (s *Store) artifact(ctx context.Context, i Identity, repo, path string, int
 		}
 		if e == nil && r.Format == "apt" {
 			distribution := r.Settings.DebianDistribution
-			if a.Path == distribution.ReleasePath() {
+			if r.Mode == "proxy" {
+				e = ValidateDebianProxyArtifact(a)
+			} else if a.Path == distribution.ReleasePath() {
 				_, e = decodeDebianRelease(a, distribution)
 			} else {
 				_, e = ValidateDebianArtifact(a)

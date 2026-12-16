@@ -17,6 +17,10 @@ import (
 
 func (s *Server) apt(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, path string) {
 	path = strings.TrimPrefix(path, "./")
+	if repo.Mode == "proxy" {
+		s.aptProxy(w, r, i, repo, path)
+		return
+	}
 	distribution := repo.Settings.DebianDistribution
 	if path == distribution.ReleasePath() {
 		s.debianRelease(w, r, i, repo)

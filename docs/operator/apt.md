@@ -66,5 +66,14 @@ and the group's InRelease returns 409 until you sign the new index.
 APT repositories replicate. A replica re-inspects every package and serves
 the source's signed InRelease only while its own index matches it.
 
-xz and zstd control members, proxies, and further native package-manager
-qualification remain open.
+## Proxies
+
+A proxy repository names an upstream archive base URL in `settings.upstream`,
+for example `https://deb.debian.org/debian/` (ADR 0126). Configure apt with
+the archive's own signing key, because the proxy serves the upstream
+InRelease unchanged. Indexes are cached only when they match the InRelease
+digests. Packages are cached on first download. A denied package stays listed
+in the upstream index, but its download is refused.
+
+xz and zstd control members, and further native package-manager
+qualification, remain open.
