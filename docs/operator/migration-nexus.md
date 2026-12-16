@@ -45,3 +45,10 @@ not copied, and formats other than raw and Maven are reported as unsupported.
 - Files are found by walking the folder and file info APIs, and each copy is checked against Artifactory's SHA-256.
 - On editions that allow it, cutover blacks out the mapped repositories, and rollback lifts the blackout.
 - On Artifactory OSS, freeze writes by hand and add `--source-frozen` to `cutover` and `rollback`. Cutover then records the source inventory fingerprint, and rollback reports whether the source changed since cutover.
+
+## Pulp
+
+`cratectl migrate-pulp` accepts the same subcommands and flags (ADR 0138). Use the Pulp API base URL as `--source`.
+
+- File repositories migrate to generic repositories, downloaded through each repository's distribution and checked against Pulp's SHA-256.
+- Pulp cannot freeze a repository, so freeze writes by hand and add `--source-frozen` to `cutover` and `rollback`.
