@@ -28145,10 +28145,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "cratectl migrate-artifactory sharing the Nexus migration machinery with folder-walk inventory (cmd/cratectl/migrate_artifactory.go, ADR 0137).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "source Artifactory REST APIs; cratectl repositories",
+        "cli": "cratectl migrate-artifactory",
         "ui": null
       },
       "core": true,
@@ -28168,11 +28168,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence."
+      "state": "implementing",
+      "candidate": "49d53444f8ca0efc73c5ac1a020d01ed03dee7b5",
+      "evidence": [
+        "evidence/2026-12-16/migrate-artifactory-49d5344-local.json"
+      ],
+      "limits": "Against a real Artifactory OSS server (releases-docker.jfrog.io/jfrog/artifactory-oss@sha256:d103c046..., on PostgreSQL in a project-owned network): cratectl migrate-artifactory plan inventoried example-repo-local through the folder/file info APIs (3 files to copy) without changing cratectl; a sync interrupted after 2 assets resumed from its checkpoint; verify was complete and the migrated bytes downloaded unchanged through cratectl; an incremental sync copied only a newly uploaded file; cutover refused on the OSS edition until --source-frozen and then recorded the source inventory fingerprint; rollback reported a file written after cutover (source_changed_since_cutover true). The Nexus migration journey passed again after the shared refactor. At 49d5344. Pro-edition blackout, Maven repositories and Linux replay remain.",
+      "next_action": "Exercise blackout cutover and Maven repositories against a Pro edition, and replay on Linux."
     },
     {
       "id": "MIGRATE.HARBOR",

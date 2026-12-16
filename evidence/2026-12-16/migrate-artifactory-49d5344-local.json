@@ -1,0 +1,45 @@
+{
+ "candidate": "49d53444f8ca0efc73c5ac1a020d01ed03dee7b5",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64 with Docker Desktop",
+ "result": "Against a real Artifactory OSS server (releases-docker.jfrog.io/jfrog/artifactory-oss@sha256:d103c046..., on PostgreSQL in a project-owned network): cratectl migrate-artifactory plan inventoried example-repo-local through the folder/file info APIs (3 files to copy) without changing cratectl; a sync interrupted after 2 assets resumed from its checkpoint; verify was complete and the migrated bytes downloaded unchanged through cratectl; an incremental sync copied only a newly uploaded file; cutover refused on the OSS edition until --source-frozen and then recorded the source inventory fingerprint; rollback reported a file written after cutover (source_changed_since_cutover true). The Nexus migration journey passed again after the shared refactor.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "source": {
+   "artifactory": "releases-docker.jfrog.io/jfrog/artifactory-oss@sha256:d103c0464d33645acdcbfbb6fc61310d7faf14c9893975cbee562487eaeac1d1",
+   "database": "docker.io/library/postgres@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6"
+  },
+  "tests": [
+   "TestArtifactoryMigrationWithRealArtifactory",
+   "TestNexusMigrationWithRealNexus"
+  ]
+ },
+ "observed": [
+  "Against a real Artifactory OSS server (releases-docker.jfrog.io/jfrog/artifactory-oss@sha256:d103c046..., on PostgreSQL in a project-owned network): cratectl migrate-artifactory plan inventoried example-repo-local through the folder/file info APIs (3 files to copy) without changing cratectl; a sync interrupted after 2 assets resumed from its checkpoint; verify was complete and the migrated bytes downloaded unchanged through cratectl; an incremental sync copied only a newly uploaded file; cutover refused on the OSS edition until --source-frozen and then recorded the source inventory fingerprint; rollback reported a file written after cutover (source_changed_since_cutover true). The Nexus migration journey passed again after the shared refactor."
+ ],
+ "passes": [
+  {
+   "gate": "Artifactory migration journey",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-5mgvzzbk/integration.log",
+   "raw_sha256": "99cb55beb7ec6108689c58063e1a2dd8b665b71bf64212ff1f85bd3a5acd0ba0"
+  },
+  {
+   "gate": "Nexus migration journey",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-pt69chqv/integration.log",
+   "raw_sha256": "df5c5695225856117db005b083f243283e986dc8b78f33e9ad677631230be607"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Artifactory OSS cannot create repositories or black them out through its API; only the default generic repository and the manual-freeze cutover were exercised.",
+  "Maven repositories and the blackout cutover need a Pro edition, not exercised.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
