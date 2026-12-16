@@ -25,6 +25,7 @@ import (
 	"ctlplne.dev/cratectl/internal/debian"
 	"ctlplne.dev/cratectl/internal/gomodule"
 	"ctlplne.dev/cratectl/internal/nuget"
+	"ctlplne.dev/cratectl/internal/opkg"
 	"ctlplne.dev/cratectl/internal/podspec"
 	"ctlplne.dev/cratectl/internal/puppetmod"
 	"ctlplne.dev/cratectl/internal/rpm"
@@ -467,6 +468,9 @@ func (s *Server) replicationDerive(ctx context.Context, i store.Identity, repo s
 	}
 	if repo.Format == store.APKFormat {
 		return s.replicationDeriveAPK(ctx, i, e, object)
+	}
+	if repo.Format == store.OPKGFormat {
+		return s.replicationDeriveOPKG(ctx, i, e, object)
 	}
 	image, manifest := store.OCIManifestImage(e.Path)
 	if repo.Format != "oci" || !manifest {
@@ -1021,5 +1025,34 @@ func (s *Server) replicationDeriveAPK(ctx context.Context, i store.Identity, e *
 		return "upstream_metadata_invalid"
 	}
 	e.MediaType = store.APKMedia
+	return ""
+}
+
+// replicationDeriveOPKG inspects a verified package's control file as a
+// hosted publication would. A Packages.sig keeps the source's recorded
+// binding after its shape is checked; the replica serves it only while its
+// own Packages matches that binding, and opkg verifies the signature.
+func (s *Server) replicationDeriveOPKG(ctx context.Context, i store.Identity, e *store.ReplicationEntry, object blob.Object) string {
+	file, err := s.Blobs.OpenVerified(ctx, i.Tenant, object.Digest, object.Size)
+	if err != nil {
+		return "upstream_integrity_failure"
+	}
+	defer file.Close()
+	if e.Path == store.OPKGSignaturePath {
+		raw, err := io.ReadAll(io.LimitReader(file, opkg.MaxSignatureBytes+1))
+		if err != nil || !opkg.ValidSignature(raw) {
+			return "upstream_metadata_invalid"
+		}
+		e.MediaType = store.OPKGSignatureMedia
+		return ""
+	}
+	pkg, err := opkg.Inspect(file, object.Size)
+	if err != nil || pkg.FileName() != e.Path {
+		return "upstream_archive_invalid"
+	}
+	if e.Metadata, err = opkgMetadata(pkg); err != nil {
+		return "upstream_metadata_invalid"
+	}
+	e.MediaType = store.OPKGMedia
 	return ""
 }

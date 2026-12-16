@@ -152,6 +152,11 @@ func materializedLifecycleReference(r Repository, a Artifact) bool {
 	case ChefFormat:
 		_, _, err := ValidateChefArtifact(a)
 		return err == nil
+	case OPKGFormat:
+		if r.Mode == "proxy" {
+			return ValidateOPKGProxyArtifact(a) == nil
+		}
+		return ValidateOPKGArtifact(a) == nil
 	case APKFormat:
 		if r.Mode == "proxy" {
 			return ValidateAPKProxyArtifact(a) == nil

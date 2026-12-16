@@ -1,0 +1,367 @@
+//go:build integration
+
+// SPDX-License-Identifier: BUSL-1.1
+package server
+
+import (
+	"bytes"
+	"context"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+
+	crypt "ctlplne.dev/cratectl/internal/crypto"
+	"ctlplne.dev/cratectl/internal/store"
+	"ctlplne.dev/cratectl/internal/upstream"
+	"github.com/jackc/pgx/v5"
+)
+
+// opkgClientImages are OpenWrt 24.10.5's rootfs manifests (its stock opkg,
+// usign and busybox) for each runner architecture.
+var opkgClientImages = map[string]string{
+	"arm64": "docker.io/openwrt/rootfs@sha256:93f980c266b9b68e3085f3eee7909c04f1dc4061047558e18a9ef12aec43efa9",
+	"amd64": "docker.io/openwrt/rootfs@sha256:54e2fa790627bb7ad25791921a345bcc33f31bee818f84da9ac572c4215ba06d",
+}
+
+// opkgFixtures builds the fixtures as OpenWrt's ipkg-build does, makes two
+// usign keys and trusts the signer's.
+const opkgFixtures = `set -e
+mkdir -p /fx /var/lock
+build() {
+  d=/tmp/build-$1; rm -rf $d; mkdir -p $d/control $d/data/usr/bin
+  { echo "Package: $1"; echo "Version: $2"; [ -n "$3" ] && echo "Depends: $3"; echo "License: MIT"; echo "Section: utils"; echo "Architecture: all"; echo "Installed-Size: 1"; echo "Description: $1 fixture for cratectl opkg feeds"; } > $d/control/control
+  printf '#!/bin/sh\necho Hello from a governed opkg feed\n' > $d/data/usr/bin/$1; chmod 755 $d/data/usr/bin/$1
+  echo 2.0 > $d/debian-binary
+  (cd $d/data && tar -czf ../data.tar.gz .); (cd $d/control && tar -czf ../control.tar.gz .)
+  (cd $d && tar -czf /fx/$1_$2_all.ipk ./debian-binary ./data.tar.gz ./control.tar.gz)
+}
+build cratectl-opkg-base 1.0-r1 ""
+build cratectl-opkg-hello 2.0-r1 "cratectl-opkg-base"
+usign -G -s /root/signer.sec -p /root/signer.pub -c "cratectl signer"
+usign -G -s /root/other.sec -p /root/other.pub -c "cratectl other"
+opkg-key add /root/signer.pub >/dev/null
+rm -f /etc/opkg/distfeeds.conf
+cp /root/ca.pem /etc/ssl/certs/cratectl.crt
+ls /fx
+`
+
+type opkgClient struct {
+	t                     *testing.T
+	docker, name          string
+	private, scheme, host string
+}
+
+func (c *opkgClient) docker2(want bool, args ...string) string {
+	c.t.Helper()
+	var out bytes.Buffer
+	cmd := exec.Command(c.docker, args...)
+	cmd.Stdout, cmd.Stderr = &out, &out
+	if err := cmd.Run(); (err == nil) != want {
+		c.t.Fatal("docker", args[:min(len(args), 3)], err, out.String())
+	}
+	return out.String()
+}
+
+func (c *opkgClient) exec(script string) (string, error) {
+	var out bytes.Buffer
+	cmd := exec.Command(c.docker, "exec", c.name, "sh", "-c", script)
+	cmd.Stdout, cmd.Stderr = &out, &out
+	err := cmd.Run()
+	return out.String(), err
+}
+
+// install points opkg at the named feeds alone with the token as Basic
+// credentials, then installs pkg after removing earlier fixtures.
+func (c *opkgClient) install(token, pkg string, repos ...string) (string, error) {
+	c.t.Helper()
+	var feeds strings.Builder
+	for _, repo := range repos {
+		feeds.WriteString("src/gz cratectl_" + strings.ReplaceAll(repo, "-", "_") + " " + c.scheme + "://token:" + url.PathEscape(token) + "@" + c.host + "/opkg/" + repo + "\n")
+	}
+	local := filepath.Join(c.private, "customfeeds.conf")
+	if err := os.WriteFile(local, []byte(feeds.String()), 0600); err != nil {
+		c.t.Fatal(err)
+	}
+	c.docker2(true, "cp", local, c.name+":/etc/opkg/customfeeds.conf")
+	return c.exec(`opkg remove --force-depends cratectl-opkg-hello cratectl-opkg-base >/dev/null 2>&1; rm -rf /var/opkg-lists;
+opkg update 2>&1 && opkg install ` + pkg + ` 2>&1 && test -x /usr/bin/cratectl-opkg-hello && cratectl-opkg-hello`)
+}
+
+// sign has the administrator sign the feed's live Packages with the named
+// usign key and publish Packages.sig.
+func (c *opkgClient) sign(p *replicationPair, repo, key string) int {
+	t := c.t
+	t.Helper()
+	w := mavenHTTP(t, p.s, p.sourceOwner, "GET", "/opkg/"+repo+"/Packages", "")
+	if w.Code != 200 {
+		t.Fatal("Packages", repo, w.Code, w.Body.String())
+	}
+	local := filepath.Join(c.private, "Packages")
+	os.WriteFile(local, w.Body.Bytes(), 0644)
+	c.docker2(true, "cp", local, c.name+":/tmp/Packages")
+	if out, err := c.exec("rm -f /tmp/Packages.sig && usign -S -m /tmp/Packages -s /root/" + key + ".sec -x /tmp/Packages.sig"); err != nil {
+		t.Fatal("usign", err, out)
+	}
+	c.docker2(true, "cp", c.name+":/tmp/Packages.sig", filepath.Join(c.private, "Packages.sig"))
+	signed, _ := os.ReadFile(filepath.Join(c.private, "Packages.sig"))
+	return mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/opkg/"+repo+"/Packages.sig", string(signed)).Code
+}
+
+// startOPKGClient starts an OpenWrt client container that reaches the test
+// server as example.com and builds the fixtures; it stops with the test.
+func startOPKGClient(t *testing.T, docker string, p *replicationPair) (*opkgClient, string) {
+	t.Helper()
+	image, ok := opkgClientImages[runtime.GOARCH]
+	if !ok {
+		t.Fatal("no pinned OpenWrt rootfs for", runtime.GOARCH)
+	}
+	token, err := crypt.Token()
+	if err != nil {
+		t.Fatal(err)
+	}
+	base, err := url.Parse(strings.Replace(p.base, "127.0.0.1", "example.com", 1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &opkgClient{t: t, docker: docker, name: "cratectl-opkg-" + strings.ToLower(token[:10]), private: t.TempDir(), scheme: base.Scheme, host: base.Host}
+	if strings.TrimSpace(c.docker2(true, "images", "-q", image)) == "" {
+		c.docker2(true, "pull", image)
+	}
+	c.docker2(true, "run", "--detach", "--rm", "--name", c.name, "--add-host", "example.com:host-gateway", image, "sleep", "1800")
+	t.Cleanup(func() { exec.Command(docker, "stop", "--time", "1", c.name).Run() })
+	c.docker2(true, "cp", p.caFile, c.name+":/root/ca.pem")
+	out, err := c.exec(opkgFixtures)
+	if err != nil {
+		t.Fatal("building fixtures", err, out)
+	}
+	t.Log(out)
+	built := filepath.Join(c.private, "fx")
+	c.docker2(true, "cp", c.name+":/fx", built)
+	return c, built
+}
+
+// Stock opkg (OpenWrt 24.10) with signature checking installs from hosted
+// and group feeds whose Packages each tenant administrator signs with usign:
+// opkg installs a package and its dependency through a group, refuses a
+// Packages.sig made by another key and bad credentials, installs from
+// replicas in another tenant, honours a restricted feed's grant and
+// revocation, and a denial or retirement fences Packages.sig until it is
+// re-signed without the package; restoring and re-signing installs it
+// again, and search hides the denied package.
+func TestOPKGFeedsWithStockOpkg(t *testing.T) {
+	docker, err := exec.LookPath("docker")
+	if err != nil {
+		t.Fatal("stock docker is required to run opkg; integration never silently skips", err)
+	}
+	p, done := newReplicationPairWith(t, "opkg-other", true)
+	defer done()
+	ctx := context.Background()
+	p.repositories("opkg-a", store.OPKGFormat)
+	p.repositories("opkg-b", store.OPKGFormat)
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "opkg-all", Format: store.OPKGFormat, Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{"opkg-a", "opkg-b"}}})
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "opkg-private", Format: store.OPKGFormat, Mode: "hosted", Access: "restricted"})
+	c, built := startOPKGClient(t, docker, p)
+	read := func(name string) []byte {
+		b, err := os.ReadFile(filepath.Join(built, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	basePath, helloPath := "cratectl-opkg-base_1.0-r1_all.ipk", "cratectl-opkg-hello_2.0-r1_all.ipk"
+	base, hello := read(basePath), read(helloPath)
+	if w := mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/opkg/opkg-a/cratectl-opkg-hello_9.9-r9_all.ipk", string(hello)); w.Code != 409 {
+		t.Fatal("a package was accepted at another coordinate", w.Code)
+	}
+	for _, f := range []struct {
+		repo, path string
+		body       []byte
+	}{{"opkg-b", basePath, base}, {"opkg-a", helloPath, hello}, {"opkg-private", basePath, base}, {"opkg-private", helloPath, hello}} {
+		if w := mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/opkg/"+f.repo+"/"+f.path, string(f.body)); w.Code != 201 {
+			t.Fatal("publish", f.repo, f.path, w.Code, w.Body.String())
+		}
+	}
+	if w := mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/opkg/opkg-a/cratectl-junk_1_all.ipk", "not a package"); w.Code != 400 {
+		t.Fatal("a non-package was accepted", w.Code)
+	}
+	if w := mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/opkg/opkg-all/"+basePath, string(base)); w.Code != 405 {
+		t.Fatal("a group accepted a publication", w.Code)
+	}
+	for _, repo := range []string{"opkg-a", "opkg-b", "opkg-private"} {
+		if code := c.sign(p, repo, "signer"); code != 201 {
+			t.Fatal("sign", repo, code)
+		}
+	}
+	if code := c.sign(p, "opkg-all", "other"); code != 201 {
+		t.Fatal("sign group with the other key", code)
+	}
+	reader := provisionReader(t, p, "opkg-consumer")
+	if out, err := c.install(reader, "cratectl-opkg-hello", "opkg-all"); err == nil || !strings.Contains(out, "ignature") {
+		t.Fatal("opkg trusted a Packages.sig made by another key", err, out)
+	}
+	if code := c.sign(p, "opkg-all", "signer"); code != 201 {
+		t.Fatal("sign group", code)
+	}
+	if out, err := c.install(reader, "cratectl-opkg-hello", "opkg-all"); err != nil || !strings.Contains(out, "Hello from a governed opkg feed") {
+		t.Fatal("opkg install through the group", err, out)
+	}
+	if out, err := c.install("not-a-valid-token-for-this-registry", "cratectl-opkg-hello", "opkg-all"); err == nil {
+		t.Fatal("opkg installed without a valid credential", out)
+	}
+
+	if got := p.replicate("opkg-a"); got["copied"] != 2 {
+		t.Fatal("replication opkg-a", got)
+	}
+	if got := p.replicate("opkg-b"); got["copied"] != 2 {
+		t.Fatal("replication opkg-b", got)
+	}
+	if out, err := c.install(p.replicaReader, "cratectl-opkg-hello", "opkg-a", "opkg-b"); err != nil || !strings.Contains(out, "Hello from a governed opkg feed") {
+		t.Fatal("opkg install from the replicas", err, out)
+	}
+	if w := mavenHTTP(t, p.s, p.replicaAdmin, "PUT", "/opkg/opkg-a/"+basePath, string(base)); w.Code < 400 {
+		t.Fatal("the replica accepted a publication", w.Code)
+	}
+
+	secure := provisionReader(t, p, "opkg-secure")
+	if out, err := c.install(secure, "cratectl-opkg-hello", "opkg-private"); err == nil {
+		t.Fatal("an ungranted reader installed", out)
+	}
+	grant := func(read bool, key string) {
+		t.Helper()
+		if w := mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/api/v1/repositories/opkg-private/grants", `{"actor": "opkg-secure", "read": `+map[bool]string{true: "true", false: "false"}[read]+`, "write": false}`, "Idempotency-Key", key); w.Code != 200 {
+			t.Fatal("grant", w.Code, w.Body.String())
+		}
+	}
+	grant(true, "opkg-grant")
+	if out, err := c.install(secure, "cratectl-opkg-hello", "opkg-private"); err != nil || !strings.Contains(out, "Hello from a governed opkg feed") {
+		t.Fatal("granted install", err, out)
+	}
+	grant(false, "opkg-revoke")
+	if out, err := c.install(secure, "cratectl-opkg-hello", "opkg-private"); err == nil {
+		t.Fatal("installed after revocation", out)
+	}
+	grant(true, "opkg-regrant")
+
+	p.deny("opkg-a", helloPath, crypt.Digest(hello))
+	if w := mavenHTTP(t, p.s, reader, "GET", "/opkg/opkg-all/Packages.sig", ""); w.Code != 409 {
+		t.Fatal("a signature over a denied package was served", w.Code)
+	}
+	if code := c.sign(p, "opkg-all", "signer"); code != 201 {
+		t.Fatal("re-sign group", code)
+	}
+	if out, err := c.install(reader, "cratectl-opkg-hello", "opkg-all"); err == nil {
+		t.Fatal("opkg installed a denied package", out)
+	}
+	w := mavenHTTP(t, p.s, secure, "GET", "/api/v1/search?q=cratectl-opkg-hello", "")
+	if w.Code != 200 || strings.Contains(w.Body.String(), `"repository":"opkg-a"`) || !strings.Contains(w.Body.String(), "opkg-private") {
+		t.Fatal("search", w.Code, w.Body.String())
+	}
+
+	state, err := p.s.DB.ArtifactState(ctx, p.source, "opkg-private", helloPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	api := lifecycleHTTP(t, p.s, p.sourceOwner)
+	endpoint := "/api/v1/repositories/opkg-private/artifacts/lifecycle"
+	input := store.ArtifactStateRequest{Path: helloPath, Digest: crypt.Digest(hello), Action: "delete", ExpectedRevision: state.Revision, Reason: "Retire the fixture package"}
+	if w := api("PUT", endpoint, input, "opkg-delete"); w.Code != 200 {
+		t.Fatal("retire", w.Code, w.Body.String())
+	}
+	if w := mavenHTTP(t, p.s, secure, "GET", "/opkg/opkg-private/Packages.sig", ""); w.Code != 409 {
+		t.Fatal("a signature over a retired package was served", w.Code)
+	}
+	if code := c.sign(p, "opkg-private", "signer"); code != 201 {
+		t.Fatal("re-sign after retirement", code)
+	}
+	if out, err := c.install(secure, "cratectl-opkg-hello", "opkg-private"); err == nil {
+		t.Fatal("opkg installed a retired package", out)
+	}
+	state, err = p.s.DB.ArtifactState(ctx, p.source, "opkg-private", helloPath)
+	if err != nil || !state.Deleted {
+		t.Fatal("retirement state", state, err)
+	}
+	input.Action, input.ExpectedRevision, input.Reason = "restore", state.Revision, "Return the fixture package"
+	if w := api("PUT", endpoint, input, "opkg-restore"); w.Code != 200 {
+		t.Fatal("restore", w.Code, w.Body.String())
+	}
+	if code := c.sign(p, "opkg-private", "signer"); code != 201 {
+		t.Fatal("re-sign after restore", code)
+	}
+	if out, err := c.install(secure, "cratectl-opkg-hello", "opkg-private"); err != nil || !strings.Contains(out, "Hello from a governed opkg feed") {
+		t.Fatal("install after restore", err, out)
+	}
+	if w := mavenHTTP(t, p.s, p.replicaAdmin, "GET", "/opkg/opkg-private/Packages.sig", ""); w.Code != 404 {
+		t.Fatal("another tenant read the feed", w.Code)
+	}
+}
+
+// Stock opkg installs through an opkg proxy of another tenant's hosted feed
+// and verifies the upstream's own usign signature: the proxy caches the
+// index, signature and packages, refuses publication and a package the
+// index does not list, and a denial in the proxy's tenant refuses the
+// download until it is lifted.
+func TestOPKGProxyWithStockOpkg(t *testing.T) {
+	docker, err := exec.LookPath("docker")
+	if err != nil {
+		t.Fatal("stock docker is required to run opkg; integration never silently skips", err)
+	}
+	p, done := newReplicationPairWith(t, "opkg-proxy-other", true)
+	defer done()
+	ctx := context.Background()
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "opkg-up", Format: store.OPKGFormat, Mode: "hosted", Access: "tenant"})
+	mavenRepositories(t, p.s, p.replica, store.Repository{Name: "opkg-proxy", Format: store.OPKGFormat, Mode: "proxy", Access: "tenant",
+		Settings: store.RepositorySettings{Upstream: &upstream.Config{URL: p.base + "/opkg/opkg-up/", Networks: p.s.PrivateUpstreamNetworks, CredentialRef: "source-opkg"},
+			Cache: store.CacheSettings{FreshSeconds: 1, StaleSeconds: 3600, NegativeSeconds: 1, AllowNoStore: true}}})
+	c, built := startOPKGClient(t, docker, p)
+	basePath, helloPath := "cratectl-opkg-base_1.0-r1_all.ipk", "cratectl-opkg-hello_2.0-r1_all.ipk"
+	hello, _ := os.ReadFile(filepath.Join(built, helloPath))
+	for _, path := range []string{basePath, helloPath} {
+		body, _ := os.ReadFile(filepath.Join(built, path))
+		if w := mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/opkg/opkg-up/"+path, string(body)); w.Code != 201 {
+			t.Fatal("publish upstream", path, w.Code, w.Body.String())
+		}
+	}
+	if code := c.sign(p, "opkg-up", "signer"); code != 201 {
+		t.Fatal("sign upstream", code)
+	}
+	if out, err := c.install(p.replicaReader, "cratectl-opkg-hello", "opkg-proxy"); err != nil || !strings.Contains(out, "Hello from a governed opkg feed") {
+		t.Fatal("opkg install through the proxy", err, out)
+	}
+	if w := mavenHTTP(t, p.s, p.replicaAdmin, "PUT", "/opkg/opkg-proxy/"+helloPath, string(hello)); w.Code != 405 {
+		t.Fatal("the proxy accepted a publication", w.Code)
+	}
+	cached := 0
+	for _, path := range []string{"Packages.gz", "Packages.sig", basePath, helloPath} {
+		if _, err := p.s.DB.ArtifactState(ctx, p.replica, "opkg-proxy", path); err == nil {
+			cached++
+		}
+	}
+	if cached != 4 {
+		t.Fatal("proxy cache", cached)
+	}
+	if w := mavenHTTP(t, p.s, p.replicaReader, "GET", "/opkg/opkg-proxy/cratectl-unlisted_1.0-r0_all.ipk", ""); w.Code != 404 {
+		t.Fatal("a package the index does not list was served", w.Code)
+	}
+	if err := p.s.DB.Tx(ctx, p.replica, true, func(tx pgx.Tx) error {
+		_, err := store.Decide(ctx, tx, p.replica, "opkg-proxy", helloPath, crypt.Digest(hello), "denied")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := c.install(p.replicaReader, "cratectl-opkg-hello", "opkg-proxy"); err == nil {
+		t.Fatal("opkg installed a denied proxied package", out)
+	}
+	if err := p.s.DB.Tx(ctx, p.replica, true, func(tx pgx.Tx) error {
+		_, err := store.Decide(ctx, tx, p.replica, "opkg-proxy", helloPath, crypt.Digest(hello), "allowed")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := c.install(p.replicaReader, "cratectl-opkg-hello", "opkg-proxy"); err != nil || !strings.Contains(out, "Hello from a governed opkg feed") {
+		t.Fatal("opkg install after the denial was lifted", err, out)
+	}
+}

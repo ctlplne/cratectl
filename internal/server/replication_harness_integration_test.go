@@ -86,6 +86,7 @@ func newReplicationPairWith(t *testing.T, replicaTenant string, secure bool) (*r
 	s.UpstreamCredentials[replicaTenant+"/source-rpm"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/rpm/"}
 	s.UpstreamCredentials[replicaTenant+"/source-apt"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/apt/"}
 	s.UpstreamCredentials[replicaTenant+"/source-apk"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/apk/"}
+	s.UpstreamCredentials[replicaTenant+"/source-opkg"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/opkg/"}
 	// A replica may read another replica of its own tenant.
 	s.UpstreamCredentials[replicaTenant+"/replica-feed"] = UpstreamCredential{Value: p.replicaReader, AllowedURL: p.base + "/api/v1/repositories/"}
 	// A source pushes to the replica tenant with its administrator.
