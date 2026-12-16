@@ -6259,11 +6259,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Alpine proxy serving upstream signed indexes unchanged with checksum-bound packages (internal/server/apk_proxy.go, ADR 0127).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/apk/{proxy}/{arch}/APKINDEX.tar.gz; /apk/{proxy}/{arch}/{file}.apk",
+        "cli": "apk",
+        "ui": "console client configuration"
       },
       "core": true,
       "dependencies": [
@@ -6291,11 +6291,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement apk proxy and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "818a52a1e934387996d2d77c50af5d99fae4b892",
+      "evidence": [
+        "evidence/2026-12-16/fmt-apk-proxy-818a52a-apk-local.json"
+      ],
+      "limits": "Stock apk-tools 3.0.9 (Alpine 3.23) verified the upstream's own index signature and installed cratectl-apk-hello and its dependency through an Alpine proxy of another tenant's hosted repository, requesting the noarch packages under noarch/; the proxy cached the index and both packages, admitted each only with the control checksum its index lists, refused publication (405) and a package its index does not list (404), and a denial in the proxy's tenant refused the download until it was lifted. The hosted, group and replica journey passed again in the same run. At 818a52a. A public mirror and Linux replay remain.",
+      "next_action": "Proxy a public Alpine mirror and replay on Linux CI."
     },
     {
       "id": "FMT.APK.GROUP",
