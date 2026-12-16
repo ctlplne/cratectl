@@ -312,6 +312,45 @@ CREATE TABLE cratectl.release_distributions (
  PRIMARY KEY (tenant, name, version, destination),
  FOREIGN KEY (tenant, name, version) REFERENCES cratectl.releases(tenant, name, version)
 );
+CREATE TABLE cratectl.scim_resources (
+ tenant text NOT NULL,
+ kind text NOT NULL CHECK (kind IN ('User','Group')),
+ id text NOT NULL CHECK (id ~ '^[a-f0-9]{32}$'),
+ name text NOT NULL CHECK (octet_length(name) BETWEEN 1 AND 1024),
+ name_key text NOT NULL CHECK (name_key = lower(name)),
+ document jsonb NOT NULL CHECK (octet_length(document::text) <= 1048576),
+ revision bigint NOT NULL CHECK (revision > 0),
+ created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY (tenant, kind, id),
+ UNIQUE (tenant, kind, name_key)
+);
+CREATE TABLE cratectl.scim_role_mappings (
+ tenant text NOT NULL,
+ group_key text NOT NULL CHECK (octet_length(group_key) BETWEEN 1 AND 1024 AND group_key = lower(group_key)),
+ role text NOT NULL CHECK (role IN ('reader','writer','admin')),
+ PRIMARY KEY (tenant, group_key)
+);
+CREATE FUNCTION cratectl.scim_revoke_actor(caller text, target_actor text, max_role text)
+ RETURNS integer
+ LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE admin record; ranks text[] := ARRAY['none','reader','writer','admin']; n integer;
+BEGIN
+ -- SCIM deprovisioning: revoke the account's credentials above the role its
+ -- groups still grant. The provisioning credential itself is never revoked.
+ SELECT * INTO admin FROM cratectl_private.credential_admin(caller);
+ IF NOT FOUND THEN
+  RAISE EXCEPTION 'SCIM provisioning requires an active admin credential' USING ERRCODE='42501';
+ END IF;
+ IF target_actor !~ '^[a-z][a-z0-9-]{0,62}$' OR NOT max_role = ANY(ranks) THEN
+  RAISE EXCEPTION 'invalid deprovisioning request' USING ERRCODE='22023';
+ END IF;
+ UPDATE cratectl_private.tokens t SET revoked=true,revoked_at=clock_timestamp(),revoked_by='scim:'||admin.actor
+  WHERE t.tenant=admin.tenant AND t.actor=target_actor AND NOT t.revoked AND t.hash<>caller
+   AND t.role IN ('reader','writer','admin') AND array_position(ranks,t.role) > array_position(ranks,max_role);
+ GET DIAGNOSTICS n = ROW_COUNT;
+ RETURN n;
+END $$;
 `
 
 var replicationTables = schemaTablesV22[len(schemaTablesV20):]
@@ -324,12 +363,16 @@ func replicationGrants() string {
 	}
 	// A resolved conflict is removed, and label and property sets are
 	// replaced whole; no other replication row is deleted.
-	b.WriteString(`GRANT DELETE ON cratectl.replication_conflicts,cratectl.repository_labels,cratectl.artifact_properties,cratectl.repository_owners,cratectl.repository_path_grants,cratectl.repository_templates,cratectl.vulnerability_waivers TO cratectl_app;`)
-	b.WriteString(`REVOKE ALL ON FUNCTION ` + exchangeFunction + ` FROM PUBLIC; GRANT EXECUTE ON FUNCTION ` + exchangeFunction + ` TO cratectl_app;`)
+	b.WriteString(`GRANT DELETE ON cratectl.replication_conflicts,cratectl.repository_labels,cratectl.artifact_properties,cratectl.repository_owners,cratectl.repository_path_grants,cratectl.repository_templates,cratectl.vulnerability_waivers,cratectl.scim_resources,cratectl.scim_role_mappings TO cratectl_app;`)
+	for _, f := range []string{exchangeFunction, scimRevokeFunction} {
+		b.WriteString(`REVOKE ALL ON FUNCTION ` + f + ` FROM PUBLIC; GRANT EXECUTE ON FUNCTION ` + f + ` TO cratectl_app;`)
+	}
 	return b.String()
 }
 
 const exchangeFunction = "cratectl.credential_exchange(text,text,text,timestamp with time zone,text)"
+
+const scimRevokeFunction = "cratectl.scim_revoke_actor(text,text,text)"
 
 var replicationSchemaStateBody = strings.Replace(frozenSchemaStateBody, migrationSafetySQL(), replicationSafetySQL(), 1)
 
@@ -347,5 +390,6 @@ func replicationSafetySQL() string {
  NOT has_table_privilege('cratectl_app','cratectl.replication_state','DELETE') AND
  NOT has_table_privilege('cratectl_app','cratectl.replication_entries','DELETE') AND
  has_function_privilege('cratectl_app','` + exchangeFunction + `','EXECUTE') AND EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid='` + exchangeFunction + `'::regprocedure AND p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog']) AND
+ has_function_privilege('cratectl_app','` + scimRevokeFunction + `','EXECUTE') AND EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid='` + scimRevokeFunction + `'::regprocedure AND p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog']) AND
  ` + strings.Join(checks, " AND\n ")
 }

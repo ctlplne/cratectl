@@ -322,6 +322,8 @@ func respondErr(w http.ResponseWriter, e error) {
 		fail(w, 503, "nuget_catalog_rebuild_required", "Ask an administrator to preview and rebuild bounded batches at /api/v1/repositories/REPOSITORY/nuget/reindex, then retry discovery.")
 	case errors.Is(e, store.ErrCredentialInput):
 		fail(w, 400, "invalid_credential_request", "Name an actor (lowercase letter first), a reader, writer or admin role, an expiry within 400 days, a description of at most 256 printable bytes, grace_seconds of at most 86400 and a credential ID from the listing.")
+	case errors.Is(e, store.ErrCredentialAccount):
+		fail(w, 409, "credential_account_role", "The actor is a SCIM-provisioned account: activate it and map one of its groups to at least this role, or request a lower role.")
 	case errors.Is(e, store.ErrCredentialProtected):
 		fail(w, 409, "credential_protected", "Keep another active admin credential before revoking this one, and revoke your own credential from another admin credential or rotate it with a grace period.")
 	case errors.Is(e, store.ErrQuotaExceeded):
@@ -484,6 +486,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(w, 401, "unauthenticated", "Configure an unexpired tenant service token.")
 		return
 	}
+	if rest, ok := strings.CutPrefix(r.URL.Path, "/scim/v2"); ok && (rest == "" || strings.HasPrefix(rest, "/")) {
+		s.serveSCIM(w, r, i, rest)
+		return
+	}
 	if r.URL.Path == "/v2/" {
 		w.Header().Set("Docker-Distribution-Api-Version", "registry/2.0")
 		w.WriteHeader(200)
@@ -623,6 +629,9 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request, i store.Iden
 		return
 	}
 	if s.projectionManagement(w, r, i, p) {
+		return
+	}
+	if s.scimRoleManagement(w, r, i, p) {
 		return
 	}
 	if s.replicationManagement(w, r, i, p) {

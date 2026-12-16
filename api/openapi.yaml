@@ -1615,6 +1615,17 @@ paths:
       description: "The tenant's emergency access grants issued by the installation owner (cratectld emergency-access), with operator, reason and expiry. Administrators only."
       responses:
         '200': {description: items.}
+  /api/v1/scim/roles:
+    get:
+      operationId: scimRoleMappings
+      description: "Group-name to cratectl role mappings for SCIM-provisioned accounts. Administrators only."
+      responses:
+        '200': {description: The mappings.}
+    put:
+      operationId: setScimRoleMappings
+      description: "Replaces the mappings and revokes provisioned accounts' credentials above their new role. Administrators only."
+      responses:
+        '200': {description: The stored mappings.}
   /api/v1/projections:
     get:
       operationId: projectionStatus

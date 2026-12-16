@@ -27,6 +27,9 @@ var (
 	// ErrCredentialProtected refuses revoking the last active admin
 	// credential, or the caller's own credential at once.
 	ErrCredentialProtected = errors.New("credential revocation would lock the tenant out")
+	// ErrCredentialAccount refuses a credential above the role a
+	// SCIM-provisioned account's state and groups grant.
+	ErrCredentialAccount = errors.New("the provisioned account does not grant that role")
 )
 
 // Credential describes one service credential. It never carries the token
@@ -155,6 +158,11 @@ func (s *Store) IssueCredential(ctx context.Context, i Identity, key, fingerprin
 	res, e := s.mutateIntent(ctx, i, key, fingerprint, "identity.issued", false, func(tx pgx.Tx) (any, int, error) {
 		var id string
 		var created time.Time
+		if granted, e := scimAccountRole(ctx, tx, r.Actor); e != nil {
+			return nil, 0, e
+		} else if granted != "" && (r.Role == "worker" || scimRanks[r.Role] > scimRanks[granted]) {
+			return nil, 0, ErrCredentialAccount
+		}
 		if e := tx.QueryRow(ctx, `SELECT id,created_at FROM cratectl.credential_issue($1,$2,$3,$4,$5,$6)`,
 			i.CredentialHash, crypt.Digest([]byte(token)), r.Actor, r.Role, r.Expires, r.Description).Scan(&id, &created); e != nil {
 			return nil, 0, e
