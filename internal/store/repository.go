@@ -198,6 +198,7 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 		!(r.Format == "apt" && (r.Mode == "group" || r.Mode == "proxy")) &&
 		!(r.Format == APKFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
 		!(r.Format == OPKGFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
+		!(r.Format == VagrantFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
 		!(r.Format == "go" && (r.Mode == "group" || r.Mode == "proxy" && retainedGoProxy)) {
 		return errors.New("proxy/group native adapters not yet implemented for this format")
 	}

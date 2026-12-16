@@ -154,6 +154,13 @@ if test "$client_set" = all; then
   bash scripts/ci/install_maven.sh
 
   python -m pip install --disable-pip-version-check twine==7.0.0 build==1.3.0 conan==2.35.0 ansible-core==2.22.1 huggingface_hub==2.5.0 hf-xet==1.8.0
+  # Vagrant box journeys install stock Vagrant (amd64 only) into a client
+  # container from HashiCorp's published package.
+  mkdir -p .cache/cratectl-vagrant-2.4.9
+  curl --disable --fail --silent --show-error --location --max-time 300 --max-filesize 200000000 \
+    --proto '=https' --proto-redir '=https' --output .cache/cratectl-vagrant-2.4.9/vagrant_2.4.9-1_amd64.deb \
+    https://releases.hashicorp.com/vagrant/2.4.9/vagrant_2.4.9-1_amd64.deb
+  printf '%s  %s\n' 42d830d05e6e9e647f8a5c854d9f5295e319dac74edd37d54b97b4f29cbbd70d .cache/cratectl-vagrant-2.4.9/vagrant_2.4.9-1_amd64.deb | sha256sum --check --status
   # SCIM provisioning journeys use stock scim2-cli and its conformance checker.
   python -m pip install --disable-pip-version-check --only-binary :all: scim2-cli==0.8.0 scim2-tester==0.6.6 scim2-client==0.14.1 scim2-models==0.12.7
 fi

@@ -31,6 +31,7 @@ import (
 	"ctlplne.dev/cratectl/internal/rpm"
 	"ctlplne.dev/cratectl/internal/store"
 	"ctlplne.dev/cratectl/internal/upstream"
+	"ctlplne.dev/cratectl/internal/vagrant"
 	"ctlplne.dev/cratectl/internal/ziparchive"
 )
 
@@ -471,6 +472,9 @@ func (s *Server) replicationDerive(ctx context.Context, i store.Identity, repo s
 	}
 	if repo.Format == store.OPKGFormat {
 		return s.replicationDeriveOPKG(ctx, i, e, object)
+	}
+	if repo.Format == store.VagrantFormat {
+		return s.replicationDeriveVagrant(ctx, i, e, object)
 	}
 	image, manifest := store.OCIManifestImage(e.Path)
 	if repo.Format != "oci" || !manifest {
@@ -1054,5 +1058,27 @@ func (s *Server) replicationDeriveOPKG(ctx context.Context, i store.Identity, e 
 		return "upstream_metadata_invalid"
 	}
 	e.MediaType = store.OPKGMedia
+	return ""
+}
+
+// replicationDeriveVagrant checks a verified box's metadata.json as a
+// hosted publication would.
+func (s *Server) replicationDeriveVagrant(ctx context.Context, i store.Identity, e *store.ReplicationEntry, object blob.Object) string {
+	c, ok := vagrant.ParsePath(e.Path)
+	if !ok {
+		return "upstream_metadata_invalid"
+	}
+	file, err := s.Blobs.OpenVerified(ctx, i.Tenant, object.Digest, object.Size)
+	if err != nil {
+		return "upstream_integrity_failure"
+	}
+	defer file.Close()
+	if vagrant.Inspect(file, object.Size, c.Provider) != nil {
+		return "upstream_archive_invalid"
+	}
+	if e.Metadata, err = json.Marshal(store.VagrantBox{Provider: c.Provider, Validated: true}); err != nil {
+		return "upstream_metadata_invalid"
+	}
+	e.MediaType = store.VagrantMedia
 	return ""
 }
