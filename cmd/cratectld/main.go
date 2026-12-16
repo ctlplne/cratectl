@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -303,20 +304,45 @@ func run() error {
 			if err != nil {
 				return errors.New("private regular object store configuration file within 16 KiB required")
 			}
-			var config blob.S3Config
+			var config struct {
+				blob.S3Config
+				Encryption *struct {
+					Current  string            `json:"current_key_id"`
+					KeyFiles map[string]string `json:"key_files"`
+				} `json:"encryption"`
+			}
 			err = json.Unmarshal(data, &config)
 			clear(data)
 			if err != nil {
 				return errors.New("invalid object store configuration JSON")
 			}
-			remote, err := blob.NewS3(config, nil)
+			var sealing *crypt.Keyring
+			if config.Encryption != nil {
+				sealing = &crypt.Keyring{Current: config.Encryption.Current, Keys: map[string][]byte{}}
+				for id, file := range config.Encryption.KeyFiles {
+					raw, err := configfile.ReadBytes(file, 128, true)
+					if err != nil {
+						return errors.New("each encryption key must be a private regular file")
+					}
+					key, err := hex.DecodeString(strings.TrimSpace(string(raw)))
+					clear(raw)
+					if err != nil || len(key) != 32 {
+						return errors.New("each encryption key file must hold 64 hexadecimal characters (256 bits)")
+					}
+					sealing.Keys[id] = key
+				}
+				if !sealing.Valid() {
+					return errors.New("encryption needs a current_key_id among key_files and key IDs of 1-64 letters, digits, '.', '_' or '-'")
+				}
+			}
+			remote, err := blob.NewS3(config.S3Config, nil)
 			if err != nil {
 				return err
 			}
 			if _, err := remote.Head(ctx, config.Prefix+"cratectl-reachability-check"); err != nil && !errors.Is(err, fs.ErrNotExist) {
 				return fmt.Errorf("object store unreachable: %w", err)
 			}
-			b.SetRemote(remote)
+			b.SetRemote(remote, sealing)
 		}
 		h := server.New(db, b, *public)
 		if *bundleRate < 0 {

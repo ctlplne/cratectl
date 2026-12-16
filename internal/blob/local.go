@@ -31,10 +31,13 @@ type Local struct {
 	// remote, when set, holds every object durably (ADR 0132); local
 	// files are then a verified cache restored from it on demand.
 	remote *S3
+	// sealing, when set, encrypts every bucket copy (ADR 0133).
+	sealing *crypt.Keyring
 }
 
-// SetRemote makes an S3-compatible bucket the durable store.
-func (s *Local) SetRemote(r *S3) { s.remote = r }
+// SetRemote makes an S3-compatible bucket the durable store; with a
+// keyring, bucket copies are envelope-encrypted.
+func (s *Local) SetRemote(r *S3, sealing *crypt.Keyring) { s.remote, s.sealing = r, sealing }
 
 // Remote returns the durable object store, if any.
 func (s *Local) Remote() *S3 { return s.remote }
@@ -43,7 +46,11 @@ func (s *Local) Remote() *S3 { return s.remote }
 // bucket already holds it at that size, and confirms it.
 func (s *Local) pushRemote(ctx context.Context, tenant, digest string, size int64) error {
 	key := s.remote.Key(tenant, digest)
-	if stored, err := s.remote.Head(ctx, key); err == nil && stored == size {
+	want := size
+	if s.sealing != nil {
+		want = crypt.EnvelopeSize(size, s.sealing.Current)
+	}
+	if stored, err := s.remote.Head(ctx, key); err == nil && stored == want {
 		return nil
 	} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
@@ -53,7 +60,22 @@ func (s *Local) pushRemote(ctx context.Context, tenant, digest string, size int6
 		return err
 	}
 	defer f.Close()
-	return s.remote.PutFile(ctx, key, f, size, digest)
+	if s.sealing == nil {
+		return s.remote.PutFile(ctx, key, f, size, digest)
+	}
+	// Seal into a private temporary file, hashing the ciphertext the
+	// bucket must verify.
+	sealed, err := os.CreateTemp(s.root, ".seal-")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(sealed.Name())
+	defer sealed.Close()
+	h := crypt.SHA256()
+	if err := s.sealing.Seal(io.MultiWriter(sealed, h), io.NewSectionReader(f, 0, size), size); err != nil {
+		return err
+	}
+	return s.remote.PutFile(ctx, key, sealed, want, hex.EncodeToString(h.Sum(nil)))
 }
 
 // restore copies a missing local object back from the bucket through Put,
@@ -61,7 +83,22 @@ func (s *Local) pushRemote(ctx context.Context, tenant, digest string, size int6
 func (s *Local) restore(ctx context.Context, tenant, digest string, size int64) error {
 	pr, pw := io.Pipe()
 	go func() {
-		_, err := s.remote.GetTo(ctx, s.remote.Key(tenant, digest), pw, size)
+		key := s.remote.Key(tenant, digest)
+		if s.sealing == nil {
+			_, err := s.remote.GetTo(ctx, key, pw, size)
+			pw.CloseWithError(err)
+			return
+		}
+		cr, cw := io.Pipe()
+		go func() {
+			_, err := s.remote.GetTo(ctx, key, cw, crypt.EnvelopeSize(size, "")+64)
+			cw.CloseWithError(err)
+		}()
+		_, err := s.sealing.Open(pw, cr, size)
+		cr.CloseWithError(err)
+		if errors.Is(err, crypt.ErrEnvelope) {
+			err = fmt.Errorf("%w: %v", ErrIntegrity, err)
+		}
 		pw.CloseWithError(err)
 	}()
 	_, err := s.Put(ctx, tenant, pr, digest, size)

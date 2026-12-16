@@ -19,4 +19,14 @@ Start `cratectld` with `--object-store-config /private/path/object-store.json`. 
 - Requests are signed with SigV4 over the payload's SHA-256. Large objects upload in 64 MiB parts.
 - Missing local objects are restored from the bucket and verified before they are served. A bucket copy with other bytes is refused.
 
+## Encryption with your keys
+
+Add an `encryption` section to seal every bucket copy (ADR 0133):
+
+```json
+"encryption": {"current_key_id": "2026-12", "key_files": {"2026-12": "/private/keys/2026-12.key", "2026-06": "/private/keys/2026-06.key"}}
+```
+
+Each key file is private and holds 64 hexadecimal characters (a 256-bit key that you generate and keep). New objects are sealed under the current key, and every listed key opens older objects. To rotate, add a new key and make it current; keep older keys listed while any object still uses them. The local cache is plaintext, so use disk encryption on the host.
+
 Garbage collection does not yet remove bucket copies.

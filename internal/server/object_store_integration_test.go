@@ -102,7 +102,7 @@ func TestObjectStoreHoldsEveryPublication(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	blobs.SetRemote(remote)
+	blobs.SetRemote(remote, nil)
 	p.s.Blobs = blobs
 	mavenRepositories(t, p.s, p.source, store.Repository{Name: "files", Format: "generic", Mode: "hosted", Access: "tenant"})
 	curl, _ := exec.LookPath("curl")
@@ -184,5 +184,104 @@ func TestObjectStoreHoldsEveryPublication(t *testing.T) {
 	}
 	if code, _ := client("GET", "/r/files/late.txt", ""); code != "404" {
 		t.Fatal("a reference was published without a durable object", code)
+	}
+}
+
+// With encryption configured, every bucket copy is envelope-encrypted: the
+// bucket never holds plaintext, lost local copies are restored by
+// decrypting, a rotated keyring still opens older objects while sealing new
+// ones under the new key, and a wrong key or tampered ciphertext is refused
+// rather than served.
+func TestObjectStoreEncryptsBucketCopies(t *testing.T) {
+	const access, secret = "cratectl-test-access", "cratectl-test-secret-key-0123456789"
+	endpoint, stop := objectStoreGateway(t, access, secret)
+	defer stop()
+	if code, body := s3curl(t, access, secret, "--request", "PUT", endpoint+"/cratectl-sealed"); code != "200" {
+		t.Fatal("create bucket", code, body)
+	}
+	remote, err := blob.NewS3(blob.S3Config{Endpoint: endpoint, Bucket: "cratectl-sealed", Region: "us-east-1", AccessKey: access, SecretKey: secret, PartBytes: 5 << 20}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	k1, k2 := bytes.Repeat([]byte{0x11}, 32), bytes.Repeat([]byte{0x22}, 32)
+	p, done := newReplicationPair(t, "sealed-other")
+	defer done()
+	root := t.TempDir()
+	useKeys := func(current string, keys map[string][]byte) {
+		t.Helper()
+		blobs, err := blob.New(root, 64<<20)
+		if err != nil {
+			t.Fatal(err)
+		}
+		blobs.SetRemote(remote, &crypt.Keyring{Current: current, Keys: keys})
+		p.s.Blobs = blobs
+	}
+	useKeys("k1", map[string][]byte{"k1": k1})
+	small := []byte("sealed artifact bytes that must never reach the bucket in the clear\n")
+	large := bytes.Repeat([]byte("0123456789abcdef"), (7<<20)/16+3)
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "files", Format: "generic", Mode: "hosted", Access: "tenant"})
+	mavenPut(t, p.s, p.sourceOwner, "files", "small.txt", string(small))
+	mavenPut(t, p.s, p.sourceOwner, "files", "large.bin", string(large))
+	key := func(body []byte) string {
+		return endpoint + "/cratectl-sealed/" + remote.Key(p.source.Tenant, crypt.Digest(body))
+	}
+	for _, body := range [][]byte{small, large} {
+		code, stored := s3curl(t, access, secret, key(body))
+		if code != "200" || int64(len(stored)) != crypt.EnvelopeSize(int64(len(body)), "k1") || strings.Contains(stored, string(body[:32])) {
+			t.Fatal("the bucket copy is not sealed", code, len(stored))
+		}
+	}
+	lose := func(body []byte) {
+		t.Helper()
+		f, err := p.s.Blobs.Open(p.source.Tenant, crypt.Digest(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.Close()
+		os.Remove(f.Name())
+	}
+	get := func(name string) (int, []byte) {
+		w := mavenHTTP(t, p.s, p.sourceOwner, "GET", "/r/files/"+name, "")
+		return w.Code, w.Body.Bytes()
+	}
+	for name, body := range map[string][]byte{"small.txt": small, "large.bin": large} {
+		lose(body)
+		if code, out := get(name); code != 200 || !bytes.Equal(out, body) {
+			t.Fatal("restore by decrypting", name, code)
+		}
+	}
+	// Rotation: k2 seals new objects; k1 still opens older ones.
+	useKeys("k2", map[string][]byte{"k1": k1, "k2": k2})
+	fresh := []byte("sealed under the rotated key\n")
+	mavenPut(t, p.s, p.sourceOwner, "files", "fresh.txt", string(fresh))
+	if code, stored := s3curl(t, access, secret, key(fresh)); code != "200" || !strings.Contains(stored[:16], "k2") {
+		t.Fatal("new objects are not sealed under the current key", code)
+	}
+	lose(small)
+	if code, out := get("small.txt"); code != 200 || !bytes.Equal(out, small) {
+		t.Fatal("a rotated keyring did not open an older object", code)
+	}
+	// Without the right key, nothing is served.
+	useKeys("k3", map[string][]byte{"k3": bytes.Repeat([]byte{0x33}, 32)})
+	lose(small)
+	if code, out := get("small.txt"); code == 200 || bytes.Contains(out, small[:16]) {
+		t.Fatal("served an object without its key", code)
+	}
+	// Tampered ciphertext is refused.
+	useKeys("k1", map[string][]byte{"k1": k1})
+	code, stored := s3curl(t, access, secret, key(large))
+	if code != "200" {
+		t.Fatal("read sealed copy", code)
+	}
+	damaged := []byte(stored)
+	damaged[len(damaged)/2] ^= 0xff
+	tampered := filepath.Join(t.TempDir(), "tampered")
+	os.WriteFile(tampered, damaged, 0600)
+	if code, body := s3curl(t, access, secret, "--upload-file", tampered, key(large)); code != "200" {
+		t.Fatal("tamper", code, body)
+	}
+	lose(large)
+	if code, _ := get("large.bin"); code == 200 {
+		t.Fatal("served an object from tampered ciphertext")
 	}
 }
