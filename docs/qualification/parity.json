@@ -5301,11 +5301,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "APT groups and replication under customer-signed InRelease binding (internal/store/debian.go, ADR 0125).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/apt/{repository}/InRelease; /apt/{repository}/Packages; /apt/{repository}/pool/\u2026",
+        "cli": "apt; dpkg-deb; gpg",
+        "ui": "console client configuration"
       },
       "core": true,
       "dependencies": [
@@ -5333,11 +5333,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement apt group and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "eefe41d29ff7ce3f2a81b9a6514dd42515b01b6c",
+      "evidence": [
+        "evidence/2026-12-16/fmt-apt-eefe41d-apt-local.json"
+      ],
+      "limits": "Stock apt 3.0.4 installed cratectl-apt-hello and its dependency from different hosted members through an APT group whose administrator signed the group's merged index; the group refused package publication (405). At eefe41d; local macOS with a Debian 13 container. Linux replay pending.",
+      "next_action": "Replay on Linux CI with the pinned Debian container."
     },
     {
       "id": "FMT.APT.REPLICATION",
@@ -5372,11 +5374,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "APT groups and replication under customer-signed InRelease binding (internal/store/debian.go, ADR 0125).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/apt/{repository}/InRelease; /apt/{repository}/Packages; /apt/{repository}/pool/\u2026",
+        "cli": "apt; dpkg-deb; gpg",
+        "ui": "console client configuration"
       },
       "core": true,
       "dependencies": [
@@ -5404,11 +5406,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement apt replication and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "eefe41d29ff7ce3f2a81b9a6514dd42515b01b6c",
+      "evidence": [
+        "evidence/2026-12-16/fmt-apt-eefe41d-apt-local.json"
+      ],
+      "limits": "Pull replication copied two hosted APT repositories, each package and its signed InRelease, into another tenant; the replicas re-inspected every package, served the source's InRelease against their own matching indexes, refused publication, and stock apt installed the package and its dependency from them. At eefe41d; local macOS with a Debian 13 container. Linux replay pending.",
+      "next_action": "Replay on Linux CI with the pinned Debian container."
     },
     {
       "id": "FMT.APT.SEARCH",
@@ -5443,11 +5447,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "APT groups and replication under customer-signed InRelease binding (internal/store/debian.go, ADR 0125).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/apt/{repository}/InRelease; /apt/{repository}/Packages; /apt/{repository}/pool/\u2026",
+        "cli": "apt; dpkg-deb; gpg",
+        "ui": "console client configuration"
       },
       "core": true,
       "dependencies": [
@@ -5475,11 +5479,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement apt search and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "eefe41d29ff7ce3f2a81b9a6514dd42515b01b6c",
+      "evidence": [
+        "evidence/2026-12-16/fmt-apt-eefe41d-apt-local.json"
+      ],
+      "limits": "Tenant search for cratectl-apt-hello returned the restricted repository's package to a granted reader and hid the denied copy. At eefe41d; local macOS with a Debian 13 container. Linux replay pending.",
+      "next_action": "Replay on Linux CI with the pinned Debian container."
     },
     {
       "id": "FMT.APT.AUTHORIZATION",
@@ -5514,11 +5520,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "APT groups and replication under customer-signed InRelease binding (internal/store/debian.go, ADR 0125).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/apt/{repository}/InRelease; /apt/{repository}/Packages; /apt/{repository}/pool/\u2026",
+        "cli": "apt; dpkg-deb; gpg",
+        "ui": "console client configuration"
       },
       "core": true,
       "dependencies": [
@@ -5546,11 +5552,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement apt authorization and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "eefe41d29ff7ce3f2a81b9a6514dd42515b01b6c",
+      "evidence": [
+        "evidence/2026-12-16/fmt-apt-eefe41d-apt-local.json"
+      ],
+      "limits": "Stock apt refused a Release signed by a key other than the configured signed-by key (OpenPGP verification failed), failed with an invalid token (401), failed for an ungranted reader on a restricted repository, installed after the grant and failed after revocation; another tenant got 404. At eefe41d; local macOS with a Debian 13 container. Linux replay pending.",
+      "next_action": "Replay on Linux CI with the pinned Debian container."
     },
     {
       "id": "FMT.APT.LIFECYCLE",
@@ -5585,11 +5593,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "APT groups and replication under customer-signed InRelease binding (internal/store/debian.go, ADR 0125).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/apt/{repository}/InRelease; /apt/{repository}/Packages; /apt/{repository}/pool/\u2026",
+        "cli": "apt; dpkg-deb; gpg",
+        "ui": "console client configuration"
       },
       "core": true,
       "dependencies": [
@@ -5617,11 +5625,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement apt lifecycle and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "eefe41d29ff7ce3f2a81b9a6514dd42515b01b6c",
+      "evidence": [
+        "evidence/2026-12-16/fmt-apt-eefe41d-apt-local.json"
+      ],
+      "limits": "Denying the package fenced the group's signed InRelease (409) until the administrator re-signed the new index, after which apt could not locate the package; retiring it through the lifecycle API did the same, and restoring and re-signing let apt install it again. At eefe41d; local macOS with a Debian 13 container. Linux replay pending.",
+      "next_action": "Replay on Linux CI with the pinned Debian container."
     },
     {
       "id": "FMT.RPM.HOSTED",

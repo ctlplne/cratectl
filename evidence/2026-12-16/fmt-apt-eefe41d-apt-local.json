@@ -1,0 +1,55 @@
+{
+ "candidate": "eefe41d29ff7ce3f2a81b9a6514dd42515b01b6c",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64 with Docker Desktop (Debian 13 client container)",
+ "result": "Stock apt 3.0.4 installed cratectl-apt-hello and its dependency from different hosted members through an APT group whose administrator signed the group's merged index; the group refused package publication (405). Pull replication copied two hosted APT repositories, each package and its signed InRelease, into another tenant; the replicas re-inspected every package, served the source's InRelease against their own matching indexes, refused publication, and stock apt installed the package and its dependency from them. Tenant search for cratectl-apt-hello returned the restricted repository's package to a granted reader and hid the denied copy. Stock apt refused a Release signed by a key other than the configured signed-by key (OpenPGP verification failed), failed with an invalid token (401), failed for an ungranted reader on a restricted repository, installed after the grant and failed after revocation; another tenant got 404. Denying the package fenced the group's signed InRelease (409) until the administrator re-signed the new index, after which apt could not locate the package; retiring it through the lifecycle API did the same, and restoring and re-signing let apt install it again.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": {
+   "apt": "3.0.4",
+   "dpkg-deb": "Debian 13",
+   "gpg": "Debian 13 gnupg",
+   "image": "docker.io/library/debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0"
+  },
+  "test": "TestAPTGovernanceWithStockAPT"
+ },
+ "observed": [
+  "Stock apt 3.0.4 installed cratectl-apt-hello and its dependency from different hosted members through an APT group whose administrator signed the group's merged index; the group refused package publication (405).",
+  "Pull replication copied two hosted APT repositories, each package and its signed InRelease, into another tenant; the replicas re-inspected every package, served the source's InRelease against their own matching indexes, refused publication, and stock apt installed the package and its dependency from them.",
+  "Tenant search for cratectl-apt-hello returned the restricted repository's package to a granted reader and hid the denied copy.",
+  "Stock apt refused a Release signed by a key other than the configured signed-by key (OpenPGP verification failed), failed with an invalid token (401), failed for an ungranted reader on a restricted repository, installed after the grant and failed after revocation; another tenant got 404.",
+  "Denying the package fenced the group's signed InRelease (409) until the administrator re-signed the new index, after which apt could not locate the package; retiring it through the lifecycle API did the same, and restoring and re-signing let apt install it again.",
+  "84 Debian, APT, RPM, replication, lifecycle, console and group server tests passed in one run; the two replication tests that pinned APT as unreplicable were updated and passed (2 tests)."
+ ],
+ "passes": [
+  {
+   "gate": "APT journey",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-thg_t3s5/integration.log",
+   "raw_sha256": "1c6053e501991c4e9672f0b592a3683decdac216775e2cdf6b97b814ac9111db"
+  },
+  {
+   "gate": "Related server tests",
+   "result": "84 passed; 2 failed only on obsolete APT-unreplicable assertions, since updated",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-aapd3nyx/integration.log",
+   "raw_sha256": "5cb6800f7552dd9e1938e8272b1f9447f416eeeed3f8c641323bdf636fb6eb3f"
+  },
+  {
+   "gate": "Updated replication tests",
+   "result": "pass: 2 tests",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-9eugb5x3/integration.log",
+   "raw_sha256": "5af03fc4977a8ecf25ae0365af8bcd6eba2bd272bfb7a3b23b0cb39c0989c7d7"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "APT proxies are not implemented.",
+  "Flat repository layout was exercised; named suites were covered by existing hosted tests only.",
+  "macOS ARM64 local evidence with a Debian container; Linux replay pending."
+ ]
+}
