@@ -1,0 +1,33 @@
+{
+ "candidate": "b041eb5b18c2f1ef5a7babe0ee1fdd73a577d86b",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "Tycho authenticated with the reader token as the settings.xml server password; a wrong token made the build fail, and a reader without a grant could not read a restricted p2 repository.",
+ "observed": [
+  "Tycho authenticated with the reader token as the settings.xml server password; a wrong token made the build fail, and a reader without a grant could not read a restricted p2 repository."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock Maven 3.10.0, Tycho 5.0.4, JDK 21.0.13",
+  "transport": "loopback HTTP"
+ },
+ "passes": [
+  {
+   "gate": "p2 journey",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-14uy9_21/integration.log",
+   "raw_sha256": "e470fd154e58a28d4428526a2dd0d173d742aacfb12d4998cf191c8e6595a236"
+  },
+  {
+   "gate": "make build test lint console-check",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Customer-built repositories only; proxying upstream composite and xz repositories and groups remain.",
+  "Tycho ran over loopback HTTP.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

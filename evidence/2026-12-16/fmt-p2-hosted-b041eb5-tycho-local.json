@@ -1,0 +1,33 @@
+{
+ "candidate": "b041eb5b18c2f1ef5a7babe0ee1fdd73a577d86b",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "A stock Tycho 5.0.4 build (Maven 3.10.0, JDK 21) produced a p2 repository without xz; its bundle, artifacts.jar and content.jar were published to a hosted p2 repository, and a stock Tycho consumer bundle importing the published package resolved and compiled through cratectl. Publishing artifacts.jar before its bundle (409), a p2.index naming xz files (400) and a bundle under another name (400) were refused.",
+ "observed": [
+  "A stock Tycho 5.0.4 build (Maven 3.10.0, JDK 21) produced a p2 repository without xz; its bundle, artifacts.jar and content.jar were published to a hosted p2 repository, and a stock Tycho consumer bundle importing the published package resolved and compiled through cratectl. Publishing artifacts.jar before its bundle (409), a p2.index naming xz files (400) and a bundle under another name (400) were refused."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock Maven 3.10.0, Tycho 5.0.4, JDK 21.0.13",
+  "transport": "loopback HTTP"
+ },
+ "passes": [
+  {
+   "gate": "p2 journey",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-14uy9_21/integration.log",
+   "raw_sha256": "e470fd154e58a28d4428526a2dd0d173d742aacfb12d4998cf191c8e6595a236"
+  },
+  {
+   "gate": "make build test lint console-check",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Customer-built repositories only; proxying upstream composite and xz repositories and groups remain.",
+  "Tycho ran over loopback HTTP.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
