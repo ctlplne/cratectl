@@ -315,3 +315,21 @@ func (e *Endpoint) authorize(r *http.Request) error {
 	}
 	return nil
 }
+
+// PostFormBasic posts a URL-encoded form to a permitted URL with HTTP Basic
+// client authentication (an OAuth 2.0 token request). Redirects are refused.
+func (e *Endpoint) PostFormBasic(ctx context.Context, raw string, form url.Values, user, password string) (*http.Response, error) {
+	if !e.AllowsURL(raw) || strings.ContainsAny(user+password, "\r\n\x00") {
+		return nil, ErrDestination
+	}
+	r, err := http.NewRequestWithContext(ctx, http.MethodPost, raw, strings.NewReader(form.Encode()))
+	if err != nil {
+		return nil, ErrPath
+	}
+	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	r.Header.Set("Accept", "application/json")
+	r.SetBasicAuth(url.QueryEscape(user), url.QueryEscape(password))
+	client := *e.client
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return ErrRedirect }
+	return client.Do(r)
+}

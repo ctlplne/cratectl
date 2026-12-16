@@ -1615,6 +1615,17 @@ paths:
       description: "The tenant's emergency access grants issued by the installation owner (cratectld emergency-access), with operator, reason and expiry. Administrators only."
       responses:
         '200': {description: items.}
+  /api/v1/oidc:
+    get:
+      operationId: oidcProvider
+      description: "The tenant's OpenID Connect provider for single sign-on. Administrators only."
+      responses:
+        '200': {description: The provider settings.}
+    put:
+      operationId: setOidcProvider
+      description: "Replaces the provider: issuer, client_id, client_secret_ref (a daemon credential name), scopes, actor_claim, groups_claim, role_mappings, max_session_seconds and enabled. Administrators only."
+      responses:
+        '200': {description: The stored settings.}
   /api/v1/maintenance/tiering:
     post:
       operationId: tierLocalCopies

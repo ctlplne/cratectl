@@ -176,6 +176,16 @@ if test "$client_set" = all; then
   find .cache/cratectl-versitygw-download -name versitygw -type f -exec mv {} .cache/cratectl-versitygw-1.12.0/versitygw \;
   chmod 755 .cache/cratectl-versitygw-1.12.0/versitygw
   rm -r .cache/cratectl-versitygw-download
+  # Single sign-on journeys run stock Dex 2.46.1, built from its release
+  # source tarball (Dex publishes no binaries).
+  mkdir -p .cache/cratectl-dex-src .cache/cratectl-dex-2.46.1
+  curl --disable --fail --silent --show-error --location --max-time 300 --max-filesize 50000000 \
+    --proto '=https' --proto-redir '=https' --output .cache/cratectl-dex-src/dex-2.46.1.tar.gz \
+    https://github.com/dexidp/dex/archive/refs/tags/v2.46.1.tar.gz
+  printf '%s  %s\n' 05e2e149b53f9876269362fefa9061b4b1abd3d5437f23247d79e44a77ac487d .cache/cratectl-dex-src/dex-2.46.1.tar.gz | sha256sum --check --status
+  tar -xzf .cache/cratectl-dex-src/dex-2.46.1.tar.gz -C .cache/cratectl-dex-src
+  (cd .cache/cratectl-dex-src/dex-2.46.1 && GOFLAGS=-mod=mod GOMODCACHE="$root/.cache/cratectl-dex-mod" CGO_ENABLED=0 go build -trimpath -o "$root/.cache/cratectl-dex-2.46.1/dex" ./cmd/dex)
+  rm -r .cache/cratectl-dex-src
   # SCIM provisioning journeys use stock scim2-cli and its conformance checker.
   python -m pip install --disable-pip-version-check --only-binary :all: scim2-cli==0.8.0 scim2-tester==0.6.6 scim2-client==0.14.1 scim2-models==0.12.7
 fi
