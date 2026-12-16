@@ -80,7 +80,8 @@
     "Replication (ADR 0109) is implementing at 9cfe1b4: pull, scheduled and push replication with stock-client journeys for generic (curl), Maven, Git LFS, LuaRocks, Helm, RubyGems, Ansible, Pub, Terraform modules and Conan. Next: Conda, Swift, Cargo and Hugging Face replication, two-installation and Linux replay, then other planned capabilities.",
     "Cargo replication passed at 9b1af08 over HTTPS with private upstream trust roots (--upstream-ca-file). Conda replication needs a micromamba journey; npm, PyPI, OCI, NuGet and Go replication need their side state carried.",
     "Replication (ADR 0109, migration 22, unaccepted) at 2056b04: pull, scheduled, push, private upstream CAs, and stock-client journeys for 16 formats: generic, Maven, Git LFS, LuaRocks, Helm, RubyGems, Ansible, Pub, Terraform modules, Conan, Swift, Hugging Face, Cargo (HTTPS), Conda, npm (dist-tags), PyPI (yanks) and OCI (tags, re-parsed manifests). Remaining: Go (needs hosted Go validation and checksum state), NuGet (derived catalog must be rebuilt on the replica), CRAN, Composer and APT (stock clients), push of npm/OCI tags, two-installation and Linux replay, and schema 22 whole-campaign acceptance.",
-    "2026-12-15 later: replication reaches Composer, Go, NuGet and CRAN with replica-side re-derivation; npm and OCI tags push; loops are refused before a page applies; conflicts need an administrator's keep or adopt decision (migration 22 gained resolution columns; still unaccepted). Go lifecycle and search, Composer authorization, Pub, Ansible and Git LFS search are recorded. Capability states: 209 implementing, 3 implemented, 238 planned. Remaining replication work: APT (Linux stock apt and signed metadata), OCI indexes and referrers, two-installation and Linux replay, schema 22 acceptance. Next large items: Hugging Face proxy and group, then whole planned formats and the AUTH, SEC, RELEASE, MIGRATE, OPS and STORE families."
+    "2026-12-15 later: replication reaches Composer, Go, NuGet and CRAN with replica-side re-derivation; npm and OCI tags push; loops are refused before a page applies; conflicts need an administrator's keep or adopt decision (migration 22 gained resolution columns; still unaccepted). Go lifecycle and search, Composer authorization, Pub, Ansible and Git LFS search are recorded. Capability states: 209 implementing, 3 implemented, 238 planned. Remaining replication work: APT (Linux stock apt and signed metadata), OCI indexes and referrers, two-installation and Linux replay, schema 22 acceptance. Next large items: Hugging Face proxy and group, then whole planned formats and the AUTH, SEC, RELEASE, MIGRATE, OPS and STORE families.",
+    "2026-12-16 local progress at c0d267c9: 379 capabilities implementing, 68 planned, 3 implemented, none verified. Since 8dce1803: OIDC, passkeys/MFA and SAML sign-in; Go reachability (govulncheck), Bandit code analysis and an independently labeled scanner corpus; Hex hosted/proxy/group/replication/search/lifecycle/authorization with stock mix; clustered serving with failover, storage partition and RPO/RTO measurements (one host); edge-sync; image scanning (Trivy); schema fingerprint gate (ADR 0148); standard/large profile and cost measurements (targets missed on a shared workstation, recorded); Nix search. Migration 22 remains unaccepted (91 tenant tables). A 24-hour soak is in progress."
   ],
   "external_inputs": [
     {
@@ -97,6 +98,31 @@
       "id": "QUAL.LARGE-PROFILE",
       "input": "Independent hosts and standard/large capacity",
       "blocks": "Scale/multi-host qualification only"
+    },
+    {
+      "id": "QUAL.WINDOWS",
+      "input": "A Windows host (amd64 and arm64) for native CLI and package-client qualification",
+      "blocks": "Windows qualification only"
+    },
+    {
+      "id": "OPS.CLUSTER",
+      "input": "Independent hosts and an HA PostgreSQL for multi-host HA, database failover and partition runs",
+      "blocks": "Multi-host HA qualification only; single-host cluster behaviour is implemented and measured"
+    },
+    {
+      "id": "FMT.AI-EDITOR-EXTENSIONS",
+      "input": "Owner decision on anonymous or proxy-injected read access: VS Code-family galleries and JetBrains plugin repositories send no credentials, and cratectl authenticates every read",
+      "blocks": "Editor-extension and JetBrains plugin feeds"
+    },
+    {
+      "id": "FMT.SKILLS",
+      "input": "Owner definition of the skills, agent-plugin, NVIDIA and ML-repository formats (protocols and stock clients); the baseline names only 'documented clients'",
+      "blocks": "FMT.SKILLS, FMT.AGENT-PLUGINS, FMT.NVIDIA, FMT.ML-REPOSITORY"
+    },
+    {
+      "id": "MIGRATE.HARBOR",
+      "input": "A Harbor deployment reachable without publishing new host ports (Harbor's installer publishes nginx and syslog ports), or owner approval for an isolated network run",
+      "blocks": "Harbor migration evidence"
     }
   ],
   "unfinished_capabilities": [
