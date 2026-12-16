@@ -1,0 +1,39 @@
+{
+ "candidate": "825b6a33ba9ef206887256ef7050963cb457dcf4",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64 with Docker Desktop (Debian 13 client container)",
+ "result": "Stock apt 3.0.4 (Debian 13) verified the upstream's own signature and installed cratectl-apt-hello and its dependency through an APT proxy of another tenant's hosted repository; the proxy cached InRelease and both packages, refused publication (405) and an index its cached InRelease does not name (404), and a denial in the proxy's tenant refused the download until it was lifted. The group, replica and restricted-repository APT journey passed again in the same run.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": {
+   "apt": "3.0.4",
+   "image": "docker.io/library/debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0"
+  },
+  "tests": [
+   "TestAPTProxyWithStockAPT",
+   "TestAPTGovernanceWithStockAPT"
+  ]
+ },
+ "observed": [
+  "Stock apt 3.0.4 (Debian 13) verified the upstream's own signature and installed cratectl-apt-hello and its dependency through an APT proxy of another tenant's hosted repository; the proxy cached InRelease and both packages, refused publication (405) and an index its cached InRelease does not name (404), and a denial in the proxy's tenant refused the download until it was lifted. The group, replica and restricted-repository APT journey passed again in the same run."
+ ],
+ "passes": [
+  {
+   "gate": "APT journeys",
+   "result": "pass: 2 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-m46yhhrd/integration.log",
+   "raw_sha256": "056e58ecf3cbaa0b54cb3d6a46ad422bdcbc7ecba4fa8f449a6f3c3c0ee1c7ef"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "The upstream was a cratectl hosted repository; a public Debian mirror was not exercised.",
+  "Upstream indexes are served unchanged, so a denied package stays listed but cannot be downloaded.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
