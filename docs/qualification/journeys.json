@@ -7274,9 +7274,11 @@
     {
       "id": "J.DIST.SIGNED-BUNDLES",
       "capability": "DIST.SIGNED-BUNDLES",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "fd5c562da39bdf9e496a57a300de436632313af1",
+      "evidence": [
+        "evidence/2026-12-16/dist-signed-bundles-fd5c562-curl-openssl-cli-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
@@ -7284,85 +7286,111 @@
         "failure/recovery"
       ],
       "scope_boundary": "Distribute exact artifact manifests and verification material with externally produced signatures; no signing/custody or credential-distribution platform.",
-      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04"
+      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04",
+      "limits": "Journey TestReleaseDistributionToDisconnectedDestination at fd5c562 (stock curl and OpenSSL, candidate cratectl CLI): the bundle document was signed outside cratectl with OpenSSL Ed25519 and attached; the bundle carried the signature, and the destination CLI verified it under the trusted public key before reading any file and refused the bundle under a rogue key. A separate remote installation, destination-side withdrawal, more formats, schema 22 acceptance and Linux replay remain.",
+      "next_action": "Distribute to a separate installation, apply withdrawal at destinations and replay on Linux."
     },
     {
       "id": "J.DIST.RESUMABLE",
       "capability": "DIST.RESUMABLE",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "fd5c562da39bdf9e496a57a300de436632313af1",
+      "evidence": [
+        "evidence/2026-12-16/dist-resumable-fd5c562-curl-openssl-cli-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Journey TestReleaseDistributionToDisconnectedDestination at fd5c562 (stock curl and OpenSSL, candidate cratectl CLI): curl downloaded the first 10000 bytes, then resumed with --continue-at to a file byte-identical to a full download, the deterministic bundle's SHA-256 serving as a stable ETag. A separate remote installation, destination-side withdrawal, more formats, schema 22 acceptance and Linux replay remain.",
+      "next_action": "Distribute to a separate installation, apply withdrawal at destinations and replay on Linux."
     },
     {
       "id": "J.DIST.INTEGRITY",
       "capability": "DIST.INTEGRITY",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "fd5c562da39bdf9e496a57a300de436632313af1",
+      "evidence": [
+        "evidence/2026-12-16/dist-integrity-fd5c562-curl-openssl-cli-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Journey TestReleaseDistributionToDisconnectedDestination at fd5c562 (stock curl and OpenSSL, candidate cratectl CLI): a bundle with one flipped byte in a file was refused by the destination CLI with nothing published; the verified bundle published both files and the destination served the exact bytes. A separate remote installation, destination-side withdrawal, more formats, schema 22 acceptance and Linux replay remain.",
+      "next_action": "Distribute to a separate installation, apply withdrawal at destinations and replay on Linux."
     },
     {
       "id": "J.DIST.ACKNOWLEDGMENTS",
       "capability": "DIST.ACKNOWLEDGMENTS",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "fd5c562da39bdf9e496a57a300de436632313af1",
+      "evidence": [
+        "evidence/2026-12-16/dist-acknowledgments-fd5c562-curl-openssl-cli-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Journey TestReleaseDistributionToDisconnectedDestination at fd5c562 (stock curl and OpenSSL, candidate cratectl CLI): the destination's receipt was accepted only when it named the exact release, destination, manifest digest and files; a receipt with a changed digest was refused (409) and the accepted receipt is stored with the acknowledged distribution. A separate remote installation, destination-side withdrawal, more formats, schema 22 acceptance and Linux replay remain.",
+      "next_action": "Distribute to a separate installation, apply withdrawal at destinations and replay on Linux."
     },
     {
       "id": "J.DIST.RATE-LIMITS",
       "capability": "DIST.RATE-LIMITS",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "fd5c562da39bdf9e496a57a300de436632313af1",
+      "evidence": [
+        "evidence/2026-12-16/dist-rate-limits-fd5c562-curl-openssl-cli-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Journey TestReleaseDistributionToDisconnectedDestination at fd5c562 (stock curl and OpenSSL, candidate cratectl CLI): with a 64 KiB/s bundle limit the resumed 160 KiB download took over a second; the limit is an operator flag (--bundle-bytes-per-second). A separate remote installation, destination-side withdrawal, more formats, schema 22 acceptance and Linux replay remain.",
+      "next_action": "Distribute to a separate installation, apply withdrawal at destinations and replay on Linux."
     },
     {
       "id": "J.DIST.ROLLOUT",
       "capability": "DIST.ROLLOUT",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "fd5c562da39bdf9e496a57a300de436632313af1",
+      "evidence": [
+        "evidence/2026-12-16/dist-rollout-fd5c562-curl-openssl-cli-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Journey TestReleaseDistributionToDisconnectedDestination at fd5c562 (stock curl and OpenSSL, candidate cratectl CLI): a wave-2 distribution was refused (409 rollout_pending) until the wave-1 destination acknowledged, then opened. A separate remote installation, destination-side withdrawal, more formats, schema 22 acceptance and Linux replay remain.",
+      "next_action": "Distribute to a separate installation, apply withdrawal at destinations and replay on Linux."
     },
     {
       "id": "J.DIST.WITHDRAWAL",
       "capability": "DIST.WITHDRAWAL",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "fd5c562da39bdf9e496a57a300de436632313af1",
+      "evidence": [
+        "evidence/2026-12-16/dist-withdrawal-fd5c562-curl-openssl-cli-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Journey TestReleaseDistributionToDisconnectedDestination at fd5c562 (stock curl and OpenSSL, candidate cratectl CLI): withdrawing the wave-2 distribution with a reason stopped its bundle (410) and the distribution list showed site-a acknowledged and site-b withdrawn. A separate remote installation, destination-side withdrawal, more formats, schema 22 acceptance and Linux replay remain.",
+      "next_action": "Distribute to a separate installation, apply withdrawal at destinations and replay on Linux."
     },
     {
       "id": "J.DIST.DISCONNECTED",

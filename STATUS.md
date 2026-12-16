@@ -235,6 +235,11 @@ stock `pod install`, and `cratectl migrate-nexus` plans, checkpoints,
 verifies, cuts over and rolls back migrations from a real Nexus Repository.
 [Nexus migration evidence](evidence/2026-12-16/migrate-nexus-b6ea5af-nexus-local.json)
 
+At `fd5c562`, directory (LDAP) and emergency sign-in are available, and
+releases distribute as signed, resumable bundles with receipts, rollout
+waves and withdrawal.
+[Distribution evidence](evidence/2026-12-16/dist-signed-bundles-fd5c562-curl-openssl-cli-local.json)
+
 A cache cleanup on 2026-12-15 removed about 71 GB of finished-run databases
 and temporary directories. It also removed the pinned local micromamba
 2.9.0 binary; it was downloaded again, matched its pinned SHA-256, and the

@@ -1,0 +1,40 @@
+{
+ "candidate": "fd5c562da39bdf9e496a57a300de436632313af1",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "Journey TestReleaseDistributionToDisconnectedDestination at fd5c562 (stock curl and OpenSSL, candidate cratectl CLI): the destination's receipt was accepted only when it named the exact release, destination, manifest digest and files; a receipt with a changed digest was refused (409) and the accepted receipt is stored with the acknowledged distribution.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; schema 22 (unaccepted)",
+  "clients": {
+   "curl": "curl 8.7.1",
+   "openssl": "OpenSSL 4.1.1 1 Dec 2026 (Library: OpenSSL 4.1.1 1 Dec 2026)",
+   "cratectl": "candidate dist-import"
+  },
+  "test": "TestReleaseDistributionToDisconnectedDestination"
+ },
+ "observed": [
+  "Journey TestReleaseDistributionToDisconnectedDestination at fd5c562 (stock curl and OpenSSL, candidate cratectl CLI): the destination's receipt was accepted only when it named the exact release, destination, manifest digest and files; a receipt with a changed digest was refused (409) and the accepted receipt is stored with the acknowledged distribution.",
+  "The full store suite and 37 distribution-, release-, build-, CAS- and schema-sensitive server tests passed."
+ ],
+ "passes": [
+  {
+   "gate": "Distribution-sensitive server tests",
+   "result": "pass: 37 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-qpr8aql7/integration.log",
+   "raw_sha256": "911d83e4d282c8d3906d6c03bf6c41a1f86a6065170e01f0f8f0eb5ba9e356e6"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Destinations were another tenant of the same installation; no separate remote installation.",
+  "Withdrawal is enforced at the source; destinations must act on the notice.",
+  "Generic and Maven artifact files only.",
+  "Schema 22 is not yet whole-campaign accepted.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
