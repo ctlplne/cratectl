@@ -1,0 +1,34 @@
+{
+ "candidate": "15beef50f4603f5c499a4575808d76fa6615a5be",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "With the candidate cratectl edge-sync against a source tenant and an edge tenant: a pass cut off by its 1.5 s timeout under a 64 KiB/s bundle limit left a partial bundle, and the next pass resumed it with Range/If-Range, verified the assembled bundle against the source's SHA-256 ETag, imported app 1.0 under the trusted Ed25519 key, and acknowledged it; the edge served the release bytes and the source recorded the destination acknowledged; a repeated pass changed nothing. Release 1.1, signed by another key, was refused, nothing was published and the distribution stayed pending. After the source withdrew 1.0, the next pass retired its files on the edge and stock curl could no longer fetch them.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "candidate cratectl edge-sync, stock OpenSSL (Ed25519 DSSE signing), stock curl",
+  "topology": "source and edge as two tenants of one test installation"
+ },
+ "observed": [
+  "With the candidate cratectl edge-sync against a source tenant and an edge tenant: a pass cut off by its 1.5 s timeout under a 64 KiB/s bundle limit left a partial bundle, and the next pass resumed it with Range/If-Range, verified the assembled bundle against the source's SHA-256 ETag, imported app 1.0 under the trusted Ed25519 key, and acknowledged it; the edge served the release bytes and the source recorded the destination acknowledged; a repeated pass changed nothing. Release 1.1, signed by another key, was refused, nothing was published and the distribution stayed pending. After the source withdrew 1.0, the next pass retired its files on the edge and stock curl could no longer fetch them."
+ ],
+ "passes": [
+  {
+   "gate": "Edge journey",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-31h79li4/integration.log",
+   "raw_sha256": "469147daa7ef09db8ccf7205fc827f0b301deabfc0e6856ea919cb9caf12e2b6"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Source and edge were tenants of one installation, not separate sites over a WAN.",
+  "Retirement at the edge cannot stop copies its clients already downloaded.",
+  "edge-sync is a scheduled command, not a resident service.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

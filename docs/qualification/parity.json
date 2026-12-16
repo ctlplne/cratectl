@@ -26141,10 +26141,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "cratectl edge-sync keeping an edge installation in step with a source's distributions, including resumable download, verified import, acknowledgment and withdrawal retirement (cmd/cratectl/edge_sync.go, ADR 0147).",
       "surfaces": {
-        "api": null,
-        "cli": null,
+        "api": "GET /api/v1/distributions?destination=; release bundle, acknowledgment and lifecycle APIs",
+        "cli": "cratectl edge-sync",
         "ui": null
       },
       "core": true,
@@ -26164,11 +26164,13 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence."
+      "state": "implementing",
+      "candidate": "15beef50f4603f5c499a4575808d76fa6615a5be",
+      "evidence": [
+        "evidence/2026-12-16/dist-edge-15beef5-local.json"
+      ],
+      "limits": "With the candidate cratectl edge-sync against a source tenant and an edge tenant: a pass cut off by its 1.5 s timeout under a 64 KiB/s bundle limit left a partial bundle, and the next pass resumed it with Range/If-Range, verified the assembled bundle against the source's SHA-256 ETag, imported app 1.0 under the trusted Ed25519 key, and acknowledged it; the edge served the release bytes and the source recorded the destination acknowledged; a repeated pass changed nothing. Release 1.1, signed by another key, was refused, nothing was published and the distribution stayed pending. After the source withdrew 1.0, the next pass retired its files on the edge and stock curl could no longer fetch them. At 15beef5. Separate sites and Linux replay remain.",
+      "next_action": "Run source and edge as separate installations across a constrained link, and replay on Linux."
     },
     {
       "id": "STATE.POSTGRES-RLS",
