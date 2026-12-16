@@ -1,0 +1,33 @@
+{
+ "candidate": "fa5a9600271289a77a05dcc9a58d13c694d14199",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "GET /api/v1/search?q=greeter returned the hosted hex-a repository's greeter tarball for a reader of that repository.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "client": "docker.io/library/elixir@sha256:f6154f53926ec313d54c18b70cf66ab80af912e7b56658b42cfeffacb3e914c8 with Hex 2.8.0",
+  "transport": "HTTP"
+ },
+ "observed": [
+  "GET /api/v1/search?q=greeter returned the hosted hex-a repository's greeter tarball for a reader of that repository."
+ ],
+ "passes": [
+  {
+   "gate": "Hex journeys",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-efv3v1wk/integration.log",
+   "raw_sha256": "ab403450b2b39498815aed6001e92a8afdffb0a59e7a095c2c6a0f79f42ea052"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "previous candidate tree; test-only change"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "mix ran over HTTP.",
+  "Search is cratectl's management search; mix hex.search queries hex.pm's API, not repositories.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

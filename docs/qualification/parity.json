@@ -15709,11 +15709,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hex repositories in the common management search (ADR 0145).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "GET /api/v1/search",
+        "cli": "mix deps.get",
+        "ui": "console repository views"
       },
       "core": true,
       "dependencies": [
@@ -15741,11 +15741,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement hex search and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "fa5a9600271289a77a05dcc9a58d13c694d14199",
+      "evidence": [
+        "evidence/2026-12-16/fmt-hex-search-fa5a960-mix-local.json"
+      ],
+      "limits": "GET /api/v1/search?q=greeter returned the hosted hex-a repository's greeter tarball for a reader of that repository. At fa5a960. Linux replay remains.",
+      "next_action": "Replay on Linux over TLS."
     },
     {
       "id": "FMT.HEX.AUTHORIZATION",
@@ -15837,11 +15839,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Hex artifacts under the common lifecycle API (delete/restore with expected revisions) (ADR 0145).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "PUT /api/v1/repositories/{repo}/artifacts/lifecycle",
+        "cli": "mix deps.get",
+        "ui": "console repository views"
       },
       "core": true,
       "dependencies": [
@@ -15869,11 +15871,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement hex lifecycle and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "fa5a9600271289a77a05dcc9a58d13c694d14199",
+      "evidence": [
+        "evidence/2026-12-16/fmt-hex-lifecycle-fa5a960-mix-local.json"
+      ],
+      "limits": "With stock mix: retiring tarballs/greeter-0.1.0.tar through PUT /api/v1/repositories/hex-a/artifacts/lifecycle (delete, expected revision) made cratectl refuse the tarball and mix deps.get fail with a cleared Hex cache; restoring it let mix deps.get fetch greeter again. At fa5a960. Linux replay remains.",
+      "next_action": "Replay on Linux over TLS."
     },
     {
       "id": "FMT.BAZEL.HOSTED",

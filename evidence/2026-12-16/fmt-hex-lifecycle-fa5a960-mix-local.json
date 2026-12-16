@@ -1,0 +1,33 @@
+{
+ "candidate": "fa5a9600271289a77a05dcc9a58d13c694d14199",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "With stock mix: retiring tarballs/greeter-0.1.0.tar through PUT /api/v1/repositories/hex-a/artifacts/lifecycle (delete, expected revision) made cratectl refuse the tarball and mix deps.get fail with a cleared Hex cache; restoring it let mix deps.get fetch greeter again.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "client": "docker.io/library/elixir@sha256:f6154f53926ec313d54c18b70cf66ab80af912e7b56658b42cfeffacb3e914c8 with Hex 2.8.0",
+  "transport": "HTTP"
+ },
+ "observed": [
+  "With stock mix: retiring tarballs/greeter-0.1.0.tar through PUT /api/v1/repositories/hex-a/artifacts/lifecycle (delete, expected revision) made cratectl refuse the tarball and mix deps.get fail with a cleared Hex cache; restoring it let mix deps.get fetch greeter again."
+ ],
+ "passes": [
+  {
+   "gate": "Hex journeys",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-efv3v1wk/integration.log",
+   "raw_sha256": "ab403450b2b39498815aed6001e92a8afdffb0a59e7a095c2c6a0f79f42ea052"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "previous candidate tree; test-only change"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "mix ran over HTTP.",
+  "Retention and holds were not exercised for Hex specifically.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
