@@ -2222,15 +2222,19 @@
     {
       "id": "J.RPM.PROXY",
       "capability": "FMT.RPM.PROXY",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "d400f66d9af5fc5aba042339a438dafe23662707",
+      "evidence": [
+        "evidence/2026-12-16/fmt-rpm-proxy-d400f66-dnf-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Stock dnf (Fedora 43) installed cratectl-hello and its dependency through an RPM proxy of another tenant's hosted repository; the proxy cached repomd.xml and both packages, refused publication (405) and a data file its cached repomd.xml does not name (404), and a denial in the proxy's tenant refused the package download until it was lifted, after which the cached package installed again. The hosted, group and replica RPM journey passed again in the same run. At d400f66. A public mirror and Linux replay remain.",
+      "next_action": "Proxy a public Fedora mirror and replay on Linux CI."
     },
     {
       "id": "J.RPM.GROUP",

@@ -1,0 +1,40 @@
+{
+ "candidate": "d400f66d9af5fc5aba042339a438dafe23662707",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64 with Docker Desktop (Fedora 43 client container)",
+ "result": "Stock dnf (Fedora 43) installed cratectl-hello and its dependency through an RPM proxy of another tenant's hosted repository; the proxy cached repomd.xml and both packages, refused publication (405) and a data file its cached repomd.xml does not name (404), and a denial in the proxy's tenant refused the package download until it was lifted, after which the cached package installed again. The hosted, group and replica RPM journey passed again in the same run.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": {
+   "dnf": "Fedora 43 dnf5",
+   "rpm": "6.0.2",
+   "image": "docker.io/library/fedora@sha256:f01112b9a1f1d0504ad962d9adfa401425033f8ab067e0a821904ebdde5b8ca5"
+  },
+  "tests": [
+   "TestRPMProxyWithStockDNF",
+   "TestRPMRepositoriesWithStockDNF"
+  ]
+ },
+ "observed": [
+  "Stock dnf (Fedora 43) installed cratectl-hello and its dependency through an RPM proxy of another tenant's hosted repository; the proxy cached repomd.xml and both packages, refused publication (405) and a data file its cached repomd.xml does not name (404), and a denial in the proxy's tenant refused the package download until it was lifted, after which the cached package installed again. The hosted, group and replica RPM journey passed again in the same run."
+ ],
+ "passes": [
+  {
+   "gate": "RPM journeys",
+   "result": "pass: 2 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-8emcdqpw/integration.log",
+   "raw_sha256": "a6a8a7f7e1e12e8afe7c4b5665ce67ac28582487dd338d121a859ab3e386ce69"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "The upstream was a cratectl hosted repository; a public distribution mirror was not exercised.",
+  "Upstream repodata is served unchanged, so a denied package stays listed but cannot be downloaded.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
