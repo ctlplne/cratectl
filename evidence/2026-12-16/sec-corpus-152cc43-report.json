@@ -1,0 +1,201 @@
+{
+ "corpus": "github-reviewed-advisories-2025-h1",
+ "corpus_sha256": "62714caf76860b848a7273fb5a657efb9c16e84d4abf3e505f3c297d8fa06016",
+ "label_source": "GitHub Advisory Database reviewed advisories via https://api.github.com/advisories (CC-BY-4.0); secret cases: token formats from each provider's documentation, generated at run time from templates",
+ "measured_at": "2026-12-16T04:17:15.350933Z",
+ "outcomes": [
+  {
+   "id": "GHSA-2r2v-9pf8-6342/patched",
+   "outcome": "false_positive",
+   "detail": "pkg:golang/github.com/h44z/wg-portal@v2.0.0-alpha.3"
+  },
+  {
+   "id": "GHSA-2v2w-8v8c-wcm9/patched",
+   "outcome": "false_positive",
+   "detail": "pkg:golang/github.com/rancher/rancher@v2.9.4"
+  }
+ ],
+ "secrets": {
+  "cases": 14,
+  "true_positive": 8,
+  "false_negative": 0,
+  "false_positive": 0,
+  "true_negative": 6,
+  "uncovered": 0,
+  "failed": 0,
+  "precision": 1,
+  "recall": 1,
+  "seconds": 6.197534041
+ },
+ "vulnerabilities": {
+  "by_ecosystem": {
+   "Go": {
+    "cases": 16,
+    "true_positive": 8,
+    "false_negative": 0,
+    "false_positive": 2,
+    "true_negative": 6,
+    "uncovered": 0,
+    "failed": 0,
+    "precision": 0.8,
+    "recall": 1,
+    "seconds": 1.086614833,
+    "peak_rss_bytes": 98320384
+   },
+   "Maven": {
+    "cases": 16,
+    "true_positive": 8,
+    "false_negative": 0,
+    "false_positive": 0,
+    "true_negative": 8,
+    "uncovered": 0,
+    "failed": 0,
+    "precision": 1,
+    "recall": 1,
+    "seconds": 0.931496625,
+    "peak_rss_bytes": 89227264
+   },
+   "NuGet": {
+    "cases": 16,
+    "true_positive": 8,
+    "false_negative": 0,
+    "false_positive": 0,
+    "true_negative": 8,
+    "uncovered": 0,
+    "failed": 0,
+    "precision": 1,
+    "recall": 1,
+    "seconds": 0.387013125,
+    "peak_rss_bytes": 67846144
+   },
+   "Packagist": {
+    "cases": 16,
+    "true_positive": 8,
+    "false_negative": 0,
+    "false_positive": 0,
+    "true_negative": 8,
+    "uncovered": 0,
+    "failed": 0,
+    "precision": 1,
+    "recall": 1,
+    "seconds": 0.905670041,
+    "peak_rss_bytes": 93880320
+   },
+   "PyPI": {
+    "cases": 16,
+    "true_positive": 8,
+    "false_negative": 0,
+    "false_positive": 0,
+    "true_negative": 8,
+    "uncovered": 0,
+    "failed": 0,
+    "precision": 1,
+    "recall": 1,
+    "seconds": 2.041626375,
+    "peak_rss_bytes": 168034304
+   },
+   "RubyGems": {
+    "cases": 10,
+    "true_positive": 5,
+    "false_negative": 0,
+    "false_positive": 0,
+    "true_negative": 5,
+    "uncovered": 0,
+    "failed": 0,
+    "precision": 1,
+    "recall": 1,
+    "seconds": 0.394477458,
+    "peak_rss_bytes": 79478784
+   },
+   "crates.io": {
+    "cases": 16,
+    "true_positive": 8,
+    "false_negative": 0,
+    "false_positive": 0,
+    "true_negative": 8,
+    "uncovered": 0,
+    "failed": 0,
+    "precision": 1,
+    "recall": 1,
+    "seconds": 0.301618583,
+    "peak_rss_bytes": 69550080
+   },
+   "npm": {
+    "cases": 16,
+    "true_positive": 8,
+    "false_negative": 0,
+    "false_positive": 0,
+    "true_negative": 8,
+    "uncovered": 0,
+    "failed": 0,
+    "precision": 1,
+    "recall": 1,
+    "seconds": 10.009110333,
+    "peak_rss_bytes": 632815616
+   }
+  },
+  "feed": {
+   "Go": {
+    "sha256": "078d03095816fc0e2cb96eb6efcb3ae294fbacd8a8a21dbf6f20664d6800c469",
+    "entries": 10231,
+    "newest_modified": "2026-12-16T03:42:29.684593877Z",
+    "age_hours": 0.5793517608675
+   },
+   "Maven": {
+    "sha256": "03dfb26472eaf15ece51bbc74ea6180b5c4b6b89771aacbbf64f581f737cc5d9",
+    "entries": 7354,
+    "newest_modified": "2026-12-13T22:26:17.406452742Z",
+    "age_hours": 53.84942902229389
+   },
+   "NuGet": {
+    "sha256": "bdfe9d41ece2ae279787725763e9069bcea7d803c7419e0f94c4ceb59da7d14e",
+    "entries": 2079,
+    "newest_modified": "2026-12-12T00:30:06.841490596Z",
+    "age_hours": 99.78569706733444
+   },
+   "Packagist": {
+    "sha256": "a50162351e70e1e79ce4f9a82fd00206760c75be0ec54ed0e854dce2f1d0d72a",
+    "entries": 7638,
+    "newest_modified": "2026-12-15T20:10:45.197287429Z",
+    "age_hours": 8.108376012658612
+   },
+   "PyPI": {
+    "sha256": "73390bb413642e513984879d43049ab8b72c5d4b9b2142b650f9ea2af93f15ce",
+    "entries": 27283,
+    "newest_modified": "2026-12-16T02:45:07.351446253Z",
+    "age_hours": 1.5355554129852778
+   },
+   "RubyGems": {
+    "sha256": "97bc7041a816673c7ab5727b4e8efa693ff1da0a5f40a8b1f4264509f83939db",
+    "entries": 5619,
+    "newest_modified": "2026-12-12T08:30:03.459692454Z",
+    "age_hours": 91.78663645570722
+   },
+   "crates.io": {
+    "sha256": "5a2607202f5fbceee49513d5ce04225953abe84a8dac54c070b14d82d09c4f12",
+    "entries": 3316,
+    "newest_modified": "2026-12-15T19:27:46.747057756Z",
+    "age_hours": 8.824612187567778
+   },
+   "npm": {
+    "sha256": "c44e2c5ec49fc0f562629e99206595b8738325fbe043660a99b1116399782e90",
+    "entries": 234485,
+    "newest_modified": "2026-12-16T02:45:07.321000622Z",
+    "age_hours": 1.5355638701049998
+   }
+  },
+  "total": {
+   "cases": 122,
+   "true_positive": 61,
+   "false_negative": 0,
+   "false_positive": 2,
+   "true_negative": 59,
+   "uncovered": 0,
+   "failed": 0,
+   "precision": 0.9682539682539683,
+   "recall": 1,
+   "seconds": 16.057627373,
+   "peak_rss_bytes": 632815616
+  }
+ }
+}

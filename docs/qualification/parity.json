@@ -24750,10 +24750,10 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "cratectl scan-corpus measuring the pinned scan adapters against an independently labeled corpus (cmd/cratectl/scan_corpus.go, ADR 0141).",
       "surfaces": {
         "api": null,
-        "cli": null,
+        "cli": "cratectl scan-corpus",
         "ui": null
       },
       "core": true,
@@ -24773,11 +24773,14 @@
         "partial failure",
         "recovery"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "Not implemented or qualified.",
-      "next_action": "Specify and implement the owner-required journey, then retain observed evidence."
+      "state": "implementing",
+      "candidate": "152cc4352c870b21f731ce8155009e68f6dc2c70",
+      "evidence": [
+        "evidence/2026-12-16/sec-corpus-fp-fn-152cc43-local.json",
+        "evidence/2026-12-16/sec-corpus-152cc43-report.json"
+      ],
+      "limits": "Against 122 labeled vulnerability cases (61 GitHub reviewed advisories, 8 ecosystems) with osv.dev archives fetched 2026-12-16, osv-scanner 2.7.1 through cratectl's adapter had 61 true positives, 0 false negatives, 2 false positives and 59 true negatives (precision 0.968, recall 1.000), none uncovered or failed; the false positives GHSA-2r2v-9pf8-6342/patched, GHSA-2v2w-8v8c-wcm9/patched are Go vulnerability database entries (GO-2025-3371, GO-2025-3391) aliasing the GHSA but marking every version of the unversioned module path affected. Against 14 secret cases gitleaks 8.30.1 had 8 true positives, 0 false negatives, 0 false positives and 6 true negatives. Total scanner time 22.3s; peak scanner memory 603 MiB (npm). At 152cc43. Linux replay and a larger corpus remain.",
+      "next_action": "Replay on Linux in CI with freshly fetched archives, and extend the corpus with more advisories and secret formats."
     },
     {
       "id": "SEC.SCANNER-ISOLATION",

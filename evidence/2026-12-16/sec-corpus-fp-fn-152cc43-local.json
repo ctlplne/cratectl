@@ -1,0 +1,92 @@
+{
+ "candidate": "152cc4352c870b21f731ce8155009e68f6dc2c70",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "Against 122 labeled vulnerability cases (61 GitHub reviewed advisories, 8 ecosystems) with osv.dev archives fetched 2026-12-16, osv-scanner 2.7.1 through cratectl's adapter had 61 true positives, 0 false negatives, 2 false positives and 59 true negatives (precision 0.968, recall 1.000), none uncovered or failed; the false positives GHSA-2r2v-9pf8-6342/patched, GHSA-2v2w-8v8c-wcm9/patched are Go vulnerability database entries (GO-2025-3371, GO-2025-3391) aliasing the GHSA but marking every version of the unversioned module path affected. Against 14 secret cases gitleaks 8.30.1 had 8 true positives, 0 false negatives, 0 false positives and 6 true negatives. Total scanner time 22.3s; peak scanner memory 603 MiB (npm).",
+ "runtime": {
+  "osv-scanner": "2.7.1",
+  "gitleaks": "8.30.1",
+  "archives": {
+   "Go": {
+    "entries": 10231,
+    "newest_modified": "2026-12-16T03:42:29.684593877Z",
+    "age_hours": 0.6,
+    "sha256": "078d03095816fc0e2cb96eb6efcb3ae294fbacd8a8a21dbf6f20664d6800c469"
+   },
+   "Maven": {
+    "entries": 7354,
+    "newest_modified": "2026-12-13T22:26:17.406452742Z",
+    "age_hours": 53.8,
+    "sha256": "03dfb26472eaf15ece51bbc74ea6180b5c4b6b89771aacbbf64f581f737cc5d9"
+   },
+   "NuGet": {
+    "entries": 2079,
+    "newest_modified": "2026-12-12T00:30:06.841490596Z",
+    "age_hours": 99.8,
+    "sha256": "bdfe9d41ece2ae279787725763e9069bcea7d803c7419e0f94c4ceb59da7d14e"
+   },
+   "Packagist": {
+    "entries": 7638,
+    "newest_modified": "2026-12-15T20:10:45.197287429Z",
+    "age_hours": 8.1,
+    "sha256": "a50162351e70e1e79ce4f9a82fd00206760c75be0ec54ed0e854dce2f1d0d72a"
+   },
+   "PyPI": {
+    "entries": 27283,
+    "newest_modified": "2026-12-16T02:45:07.351446253Z",
+    "age_hours": 1.5,
+    "sha256": "73390bb413642e513984879d43049ab8b72c5d4b9b2142b650f9ea2af93f15ce"
+   },
+   "RubyGems": {
+    "entries": 5619,
+    "newest_modified": "2026-12-12T08:30:03.459692454Z",
+    "age_hours": 91.8,
+    "sha256": "97bc7041a816673c7ab5727b4e8efa693ff1da0a5f40a8b1f4264509f83939db"
+   },
+   "crates.io": {
+    "entries": 3316,
+    "newest_modified": "2026-12-15T19:27:46.747057756Z",
+    "age_hours": 8.8,
+    "sha256": "5a2607202f5fbceee49513d5ce04225953abe84a8dac54c070b14d82d09c4f12"
+   },
+   "npm": {
+    "entries": 234485,
+    "newest_modified": "2026-12-16T02:45:07.321000622Z",
+    "age_hours": 1.5,
+    "sha256": "c44e2c5ec49fc0f562629e99206595b8738325fbe043660a99b1116399782e90"
+   }
+  },
+  "corpus": "docs/qualification/scan-corpus/github-advisories-2025-h1.json",
+  "corpus_sha256": "62714caf76860b848a7273fb5a657efb9c16e84d4abf3e505f3c297d8fa06016"
+ },
+ "observed": [
+  "Against 122 labeled vulnerability cases (61 GitHub reviewed advisories, 8 ecosystems) with osv.dev archives fetched 2026-12-16, osv-scanner 2.7.1 through cratectl's adapter had 61 true positives, 0 false negatives, 2 false positives and 59 true negatives (precision 0.968, recall 1.000), none uncovered or failed; the false positives GHSA-2r2v-9pf8-6342/patched, GHSA-2v2w-8v8c-wcm9/patched are Go vulnerability database entries (GO-2025-3371, GO-2025-3391) aliasing the GHSA but marking every version of the unversioned module path affected. Against 14 secret cases gitleaks 8.30.1 had 8 true positives, 0 false negatives, 0 false positives and 6 true negatives. Total scanner time 22.3s; peak scanner memory 603 MiB (npm).",
+  "The fixture integration test TestScanCorpusMeasuresStockScanners produced exact tallies for each outcome, reported a database-less ecosystem as uncovered, and never echoed a generated credential."
+ ],
+ "passes": [
+  {
+   "gate": "Real-archive corpus measurement",
+   "result": "measured",
+   "raw_log": "evidence/2026-12-16/sec-corpus-152cc43-report.json",
+   "raw_sha256": "6383f3d532d8a0838f8bd740e7dc0c5fcb4cab11811dd2d2a9f1bddf7bbd328b"
+  },
+  {
+   "gate": "Corpus integration test",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-13s7zhue/integration.log",
+   "raw_sha256": "ac67e1e7d1aa2bcdd0ee6f1602dc25d6e95a3a44a61dc9ff4019cbd4911b4c22"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "The corpus measures matching of published advisories (61 advisories, 2025 H1); it does not measure detection of undisclosed vulnerabilities or malicious code.",
+  "Labels are GitHub's ranges; where curations disagree the scanner's report counts as a false positive against these labels.",
+  "Peak memory is per scanner process on macOS; Linux replay pending.",
+  "The secret corpus covers 8 token formats and 6 look-alikes."
+ ]
+}
