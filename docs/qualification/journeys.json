@@ -2467,93 +2467,121 @@
     {
       "id": "J.OPKG.HOSTED",
       "capability": "FMT.OPKG.HOSTED",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "f28fdf9bbc2079be8395106cc93bd236eb054a3a",
+      "evidence": [
+        "evidence/2026-12-16/fmt-opkg-f28fdf9-opkg-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "next_action": "Replay on Linux CI with the pinned amd64 OpenWrt rootfs.",
+      "limits": "Fixtures built in OpenWrt 24.10.5's rootfs as ipkg-build does were published to hosted feeds at NAME_VERSION_ARCH.ipk through the HTTP API (another coordinate got 409, a non-package 400); the administrator signed the live Packages with stock usign, and stock opkg with check_signature installed the package and its dependency. At f28fdf9; local macOS with an OpenWrt container. Linux replay pending."
     },
     {
       "id": "J.OPKG.PROXY",
       "capability": "FMT.OPKG.PROXY",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "f28fdf9bbc2079be8395106cc93bd236eb054a3a",
+      "evidence": [
+        "evidence/2026-12-16/fmt-opkg-f28fdf9-opkg-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "next_action": "Replay on Linux CI with the pinned amd64 OpenWrt rootfs.",
+      "limits": "Stock opkg verified the upstream's own usign signature and installed through an opkg proxy of another tenant's hosted feed; the proxy cached Packages.gz, Packages.sig and both packages, refused publication (405) and a package its index does not list (404), and a denial in the proxy's tenant refused the download until lifted. At f28fdf9; local macOS with an OpenWrt container. Linux replay pending."
     },
     {
       "id": "J.OPKG.GROUP",
       "capability": "FMT.OPKG.GROUP",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "f28fdf9bbc2079be8395106cc93bd236eb054a3a",
+      "evidence": [
+        "evidence/2026-12-16/fmt-opkg-f28fdf9-opkg-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "next_action": "Replay on Linux CI with the pinned amd64 OpenWrt rootfs.",
+      "limits": "Stock opkg installed cratectl-opkg-hello and its dependency from different hosted members through a group whose administrator signed the merged Packages; the group refused package publication (405). At f28fdf9; local macOS with an OpenWrt container. Linux replay pending."
     },
     {
       "id": "J.OPKG.REPLICATION",
       "capability": "FMT.OPKG.REPLICATION",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "f28fdf9bbc2079be8395106cc93bd236eb054a3a",
+      "evidence": [
+        "evidence/2026-12-16/fmt-opkg-f28fdf9-opkg-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "next_action": "Replay on Linux CI with the pinned amd64 OpenWrt rootfs.",
+      "limits": "Pull replication copied two hosted feeds (packages and Packages.sig) into another tenant; the replicas re-inspected every package and served the signature only while their own Packages matched it, and stock opkg installed from them; the replica refused publication. At f28fdf9; local macOS with an OpenWrt container. Linux replay pending."
     },
     {
       "id": "J.OPKG.SEARCH",
       "capability": "FMT.OPKG.SEARCH",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "f28fdf9bbc2079be8395106cc93bd236eb054a3a",
+      "evidence": [
+        "evidence/2026-12-16/fmt-opkg-f28fdf9-opkg-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "next_action": "Replay on Linux CI with the pinned amd64 OpenWrt rootfs.",
+      "limits": "Tenant search for cratectl-opkg-hello returned the restricted feed's package to a granted reader and hid the denied copy. At f28fdf9; local macOS with an OpenWrt container. Linux replay pending."
     },
     {
       "id": "J.OPKG.AUTHORIZATION",
       "capability": "FMT.OPKG.AUTHORIZATION",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "f28fdf9bbc2079be8395106cc93bd236eb054a3a",
+      "evidence": [
+        "evidence/2026-12-16/fmt-opkg-f28fdf9-opkg-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "next_action": "Replay on Linux CI with the pinned amd64 OpenWrt rootfs.",
+      "limits": "Stock opkg refused a Packages.sig made by another usign key, failed with an invalid token, failed for an ungranted reader on a restricted feed, installed after the grant and failed after revocation; another tenant got 404. At f28fdf9; local macOS with an OpenWrt container. Linux replay pending."
     },
     {
       "id": "J.OPKG.LIFECYCLE",
       "capability": "FMT.OPKG.LIFECYCLE",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "f28fdf9bbc2079be8395106cc93bd236eb054a3a",
+      "evidence": [
+        "evidence/2026-12-16/fmt-opkg-f28fdf9-opkg-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "next_action": "Replay on Linux CI with the pinned amd64 OpenWrt rootfs.",
+      "limits": "Denying the package fenced the group's Packages.sig (409) until the administrator re-signed, after which opkg could not install it; retiring it through the lifecycle API did the same, and restoring and re-signing let opkg install it again. At f28fdf9; local macOS with an OpenWrt container. Linux replay pending."
     },
     {
       "id": "J.HELM-HTTP.HOSTED",

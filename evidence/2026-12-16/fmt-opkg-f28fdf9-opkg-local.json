@@ -1,0 +1,57 @@
+{
+ "candidate": "f28fdf9bbc2079be8395106cc93bd236eb054a3a",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64 with Docker Desktop (OpenWrt 24.10.5 armsr-armv8 rootfs)",
+ "result": "Fixtures built in OpenWrt 24.10.5's rootfs as ipkg-build does were published to hosted feeds at NAME_VERSION_ARCH.ipk through the HTTP API (another coordinate got 409, a non-package 400); the administrator signed the live Packages with stock usign, and stock opkg with check_signature installed the package and its dependency. Stock opkg verified the upstream's own usign signature and installed through an opkg proxy of another tenant's hosted feed; the proxy cached Packages.gz, Packages.sig and both packages, refused publication (405) and a package its index does not list (404), and a denial in the proxy's tenant refused the download until lifted. Stock opkg installed cratectl-opkg-hello and its dependency from different hosted members through a group whose administrator signed the merged Packages; the group refused package publication (405). Pull replication copied two hosted feeds (packages and Packages.sig) into another tenant; the replicas re-inspected every package and served the signature only while their own Packages matched it, and stock opkg installed from them; the replica refused publication. Tenant search for cratectl-opkg-hello returned the restricted feed's package to a granted reader and hid the denied copy. Stock opkg refused a Packages.sig made by another usign key, failed with an invalid token, failed for an ungranted reader on a restricted feed, installed after the grant and failed after revocation; another tenant got 404. Denying the package fenced the group's Packages.sig (409) until the administrator re-signed, after which opkg could not install it; retiring it through the lifecycle API did the same, and restoring and re-signing let opkg install it again.",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": {
+   "opkg": "2024-10-16 (38eccbb1)",
+   "usign": "OpenWrt 24.10.5",
+   "images": {
+    "arm64": "docker.io/openwrt/rootfs@sha256:93f980c266b9b68e3085f3eee7909c04f1dc4061047558e18a9ef12aec43efa9",
+    "amd64": "docker.io/openwrt/rootfs@sha256:54e2fa790627bb7ad25791921a345bcc33f31bee818f84da9ac572c4215ba06d"
+   }
+  },
+  "tests": [
+   "TestOPKGFeedsWithStockOpkg",
+   "TestOPKGProxyWithStockOpkg"
+  ]
+ },
+ "observed": [
+  "Fixtures built in OpenWrt 24.10.5's rootfs as ipkg-build does were published to hosted feeds at NAME_VERSION_ARCH.ipk through the HTTP API (another coordinate got 409, a non-package 400); the administrator signed the live Packages with stock usign, and stock opkg with check_signature installed the package and its dependency.",
+  "Stock opkg verified the upstream's own usign signature and installed through an opkg proxy of another tenant's hosted feed; the proxy cached Packages.gz, Packages.sig and both packages, refused publication (405) and a package its index does not list (404), and a denial in the proxy's tenant refused the download until lifted.",
+  "Stock opkg installed cratectl-opkg-hello and its dependency from different hosted members through a group whose administrator signed the merged Packages; the group refused package publication (405).",
+  "Pull replication copied two hosted feeds (packages and Packages.sig) into another tenant; the replicas re-inspected every package and served the signature only while their own Packages matched it, and stock opkg installed from them; the replica refused publication.",
+  "Tenant search for cratectl-opkg-hello returned the restricted feed's package to a granted reader and hid the denied copy.",
+  "Stock opkg refused a Packages.sig made by another usign key, failed with an invalid token, failed for an ungranted reader on a restricted feed, installed after the grant and failed after revocation; another tenant got 404.",
+  "Denying the package fenced the group's Packages.sig (409) until the administrator re-signed, after which opkg could not install it; retiring it through the lifecycle API did the same, and restoring and re-signing let opkg install it again.",
+  "56 opkg, APK, console, replication and lifecycle server tests passed in one run."
+ ],
+ "passes": [
+  {
+   "gate": "opkg journeys",
+   "result": "pass: 2 tests",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-jgq90acd/integration.log",
+   "raw_sha256": "a44c76d65e059c85d1f17ea9399f184976dafde311ed6a32cd3709258e06049b"
+  },
+  {
+   "gate": "Related server tests",
+   "result": "pass: 56 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-asyqn2lh/integration.log",
+   "raw_sha256": "e0d5489495fa3e0b67d30a4af7d6d0949ac9eb8c5c2d109c59a7fce7899bd822"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "A replicated Packages.sig keeps the source's recorded binding; opkg verifies the signature.",
+  "cratectl checks the usign signature's shape, not its cryptography.",
+  "Only architecture-independent (all) packages were exercised.",
+  "macOS ARM64 local evidence; the amd64 image is pinned for Linux replay, which is pending."
+ ]
+}
