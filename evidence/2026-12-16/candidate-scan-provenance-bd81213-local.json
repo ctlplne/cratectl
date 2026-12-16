@@ -1,0 +1,60 @@
+{
+ "candidate": "bd81213005a73a014b6ac093af54e401000d59ba",
+ "archives_candidate": "4bc7afe054ee307dff34af700a55a25cbfff52d7",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64 (cross-built Linux archives)",
+ "result": "syft 1.57.2 cataloged 42 Go modules in each Linux candidate archive (amd64, arm64) built from 4bc7afe; osv-scanner 2.7.1 scanned them offline against the OSV Go database (sha256 4614f09da1f249267a238517e6b9a6ef3d680b117e128ddb4dd820f8c5c24996) with 0 findings, while an outdated standard-library control produced 108 findings. cosign 3.1.6 attested a SLSA v1 provenance predicate binding each archive digest to source commit 4bc7afe under an ephemeral key with no transparency services, verified it, and refused verification for a tampered archive.",
+ "runtime": {
+  "tools": {
+   "syft": "1.57.2",
+   "osv-scanner": "2.7.1",
+   "cosign": "v3.1.6"
+  },
+  "osv_go_db_sha256": "4614f09da1f249267a238517e6b9a6ef3d680b117e128ddb4dd820f8c5c24996",
+  "script": "scripts/linux_candidate_attest.py"
+ },
+ "archives": [
+  {
+   "archive": "cratectl-linux-amd64.tar.gz",
+   "sha256": "93ae1140ce6c2e674d3343bf0f0f37de44490b0b4e6b75e08f8d01a234114d70",
+   "sbom_components": 44,
+   "go_modules": 42,
+   "provenance_verified": true,
+   "tampered_archive_refused": true,
+   "findings": 0
+  },
+  {
+   "archive": "cratectl-linux-arm64.tar.gz",
+   "sha256": "8626aa52adbcf81314b275e305220815a239031443e874b20376bdc86e656a31",
+   "sbom_components": 44,
+   "go_modules": 42,
+   "provenance_verified": true,
+   "tampered_archive_refused": true,
+   "findings": 0
+  }
+ ],
+ "observed": [
+  "syft 1.57.2 cataloged 42 Go modules in each Linux candidate archive (amd64, arm64) built from 4bc7afe; osv-scanner 2.7.1 scanned them offline against the OSV Go database (sha256 4614f09da1f249267a238517e6b9a6ef3d680b117e128ddb4dd820f8c5c24996) with 0 findings, while an outdated standard-library control produced 108 findings.",
+  "cosign 3.1.6 attested a SLSA v1 provenance predicate binding each archive digest to source commit 4bc7afe under an ephemeral key with no transparency services, verified it, and refused verification for a tampered archive.",
+  "An earlier run without normalization matched every published standard-library advisory (338) against go1.27.5; syft's go-prefixed version is now normalized and unit-tested."
+ ],
+ "passes": [
+  {
+   "gate": "Candidate scan and provenance",
+   "result": "pass",
+   "raw_report_sha256": "4780a90994036e78ef244ab21fb98d6c1070130f925a90104b4ebf03812902dd"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local run on macOS with cross-built Linux archives; the GitHub-hosted workflow on amd64 and arm64 runners is pending.",
+  "Ephemeral signing key; no customer key, transparency log or timestamp authority.",
+  "Scan covers Go modules and the standard library; there is no container image in the distribution, so image scanning applies only once one exists.",
+  "The OSV database is a snapshot of 2026-12-16."
+ ]
+}
