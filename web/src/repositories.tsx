@@ -70,7 +70,7 @@ function RepositorySettings({repository:r,...p}:Common&{repository:Repository}){
   return <><h3>Review policy</h3><MutationForm client={p.client}label="Save review policy"onDone={p.done}build={()=>({method:'PUT',path:`/api/v1/repositories/${r.name}/policy`,body:{require_review:review}})}><p><strong>{r.name}</strong> · {r.format} · {r.mode}</p><label className="checkbox"><input type="checkbox"checked={review}onChange={e=>setReview(e.target.checked)}/>Require review before unassessed download</label><p className="message">{review?'Unassessed downloads will be denied until an exact-digest approval.':'Unassessed bytes will be downloadable. This does not constitute a security assessment.'}</p></MutationForm><h3>Set an actor grant</h3><MutationForm client={p.client}label="Save actor grant"onDone={p.done}build={()=>({method:'PUT',path:`/api/v1/repositories/${r.name}/grants`,body:{actor,read,write}})}><label htmlFor="grant-actor">Actor name</label><input id="grant-actor"required pattern="[a-z][a-z0-9-]{0,62}"value={actor}onChange={e=>setActor(e.target.value)}/><label className="checkbox"><input type="checkbox"checked={read}onChange={e=>{setRead(e.target.checked);if(!e.target.checked)setWrite(false)}}/>Read</label><label className="checkbox"><input type="checkbox"checked={write}onChange={e=>{setWrite(e.target.checked);if(e.target.checked)setRead(true)}}/>Write</label><p className="field-help">This sets the named actor’s grant. Restricted repositories require grants; a credential’s role still limits its actions. Clear both rights to revoke the grant.</p></MutationForm><Details title="Current repository configuration"value={r}/></>;
 }
 export function ClientConfiguration({repository:r,publicURL}:{repository:Repository;publicURL:string}){
-  const base=publicURL.replace(/\/$/,'');let endpoint=base+'/'+({npm:'npm',pypi:'pypi',oci:'v2',nuget:'nuget',go:'go',cargo:'cargo',apt:'apt',composer:'composer',conda:'conda',cran:'cran','helm-http':'helm',swift:'swift',rubygems:'rubygems',terraform:'terraform','git-lfs':'lfs',pub:'pub',luarocks:'luarocks',conan:'conan',ansible:'ansible',huggingface:'huggingface',bazel:'bazel',puppet:'puppet',chef:'chef',cocoapods:'cocoapods',rpm:'rpm',apk:'apk',opkg:'opkg',vagrant:'vagrant',generic:'r',maven:'r'}[r.format]??'r')+'/'+r.name+'/';if(r.format==='nuget')endpoint+='index.json';if(r.format==='cargo')endpoint='sparse+'+endpoint+'index/';
+  const base=publicURL.replace(/\/$/,'');let endpoint=base+'/'+({npm:'npm',pypi:'pypi',oci:'v2',nuget:'nuget',go:'go',cargo:'cargo',apt:'apt',composer:'composer',conda:'conda',cran:'cran','helm-http':'helm',swift:'swift',rubygems:'rubygems',terraform:'terraform','git-lfs':'lfs',pub:'pub',luarocks:'luarocks',conan:'conan',ansible:'ansible',huggingface:'huggingface',bazel:'bazel',puppet:'puppet',chef:'chef',cocoapods:'cocoapods',rpm:'rpm',apk:'apk',opkg:'opkg',vagrant:'vagrant',nix:'nix',generic:'r',maven:'r'}[r.format]??'r')+'/'+r.name+'/';if(r.format==='nuget')endpoint+='index.json';if(r.format==='cargo')endpoint='sparse+'+endpoint+'index/';
   const authority=new URL(base).host;let snippet='';
   if(r.format==='npm')snippet=`registry=${endpoint}\n//${authority}/npm/${r.name}/:_authToken=\${CRATECTL_TOKEN}\nstrict-ssl=true\ncafile=/private/path/ca.crt\n`;
   else if(r.format==='pypi')snippet=`# pip: use a private NETRC file for authentication\nexport NETRC=/private/path/tenant.netrc\nexport PIP_CERT=/private/path/ca.crt\nexport PIP_INDEX_URL=${endpoint}simple/\npip install PACKAGE\n\n# twine: supply TWINE_USERNAME=token and TWINE_PASSWORD privately\nexport TWINE_REPOSITORY_URL=${endpoint}\nexport REQUESTS_CA_BUNDLE=/private/path/ca.crt\ntwine upload dist/*`;
@@ -306,6 +306,15 @@ curl --fail --header @/private/path/writer.header --upload-file NAME-VERSION.tar
 curl --fail --header @/private/path/writer.header --upload-file NAME.podspec.json \\
   '${endpoint}pods/NAME/VERSION/NAME.podspec.json'`:`
 # This ${r.mode} is read-only. Publish through a hosted repository.`);
+  else if(r.format==='nix')snippet=`# nix.conf: Nix reads credentials from a private netrc file
+#   machine ${new URL(base).hostname} login token password READER_TOKEN
+netrc-file = /private/path/netrc
+substituters = ${endpoint.replace(/\/$/,'')}
+trusted-public-keys = YOUR-SIGNING-KEY-NAME:PUBLIC-KEY
+`+(r.mode==='hosted'?`
+# Upload a closure, signed with your key (writer credentials in the netrc file)
+nix copy --to '${endpoint.replace(/\/$/,'')}?secret-key=/private/path/signing.sec&compression=xz' STORE-PATH`:`
+# This ${r.mode} is read-only. Upload to a hosted cache.`);
   else if(r.format==='vagrant')snippet=`# Vagrant sends VAGRANT_CLOUD_TOKEN to the host named in VAGRANT_SERVER_URL,
 # for both catalogs and box downloads. Keep the token in a private environment.
 export VAGRANT_SERVER_URL='${base}'

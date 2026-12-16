@@ -24,6 +24,7 @@ import (
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/debian"
 	"ctlplne.dev/cratectl/internal/gomodule"
+	"ctlplne.dev/cratectl/internal/nix"
 	"ctlplne.dev/cratectl/internal/nuget"
 	"ctlplne.dev/cratectl/internal/opkg"
 	"ctlplne.dev/cratectl/internal/podspec"
@@ -475,6 +476,9 @@ func (s *Server) replicationDerive(ctx context.Context, i store.Identity, repo s
 	}
 	if repo.Format == store.VagrantFormat {
 		return s.replicationDeriveVagrant(ctx, i, e, object)
+	}
+	if repo.Format == store.NixFormat {
+		return s.replicationDeriveNix(ctx, i, e, object)
 	}
 	image, manifest := store.OCIManifestImage(e.Path)
 	if repo.Format != "oci" || !manifest {
@@ -1080,5 +1084,36 @@ func (s *Server) replicationDeriveVagrant(ctx context.Context, i store.Identity,
 		return "upstream_metadata_invalid"
 	}
 	e.MediaType = store.VagrantMedia
+	return ""
+}
+
+// replicationDeriveNix re-reads a verified .narinfo, or requires a NAR to
+// have the SHA-256 its name encodes, as a hosted upload would.
+func (s *Server) replicationDeriveNix(ctx context.Context, i store.Identity, e *store.ReplicationEntry, object blob.Object) string {
+	if digest, ok := nix.NarDigest(e.Path); ok {
+		if object.Digest != digest {
+			return "upstream_integrity_failure"
+		}
+		e.Metadata, e.MediaType = []byte(`{}`), store.NixNarMedia
+		return ""
+	}
+	hash, ok := nix.NarInfoPath(e.Path)
+	if !ok || object.Size > nix.MaxNarInfoBytes {
+		return "upstream_metadata_invalid"
+	}
+	file, err := s.Blobs.OpenVerified(ctx, i.Tenant, object.Digest, object.Size)
+	if err != nil {
+		return "upstream_integrity_failure"
+	}
+	raw, err := io.ReadAll(io.LimitReader(file, nix.MaxNarInfoBytes+1))
+	file.Close()
+	info, perr := nix.ParseNarInfo(raw)
+	if err != nil || perr != nil || info.HashPart != hash || len(info.Signatures) == 0 {
+		return "upstream_metadata_invalid"
+	}
+	if e.Metadata, err = json.Marshal(store.NixInfo{StorePath: info.StorePath, NarPath: info.URL, FileSHA256: info.FileSHA256, Validated: true}); err != nil {
+		return "upstream_metadata_invalid"
+	}
+	e.MediaType = store.NixInfoMedia
 	return ""
 }
