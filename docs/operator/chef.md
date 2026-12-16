@@ -33,3 +33,7 @@ A `group` serves several hosted repositories under one Berksfile source
 (ADR 0119); each cookbook comes whole from the member that owns it. Hosted
 Chef repositories can be replicated (ADR 0109); replicas re-inspect every
 cookbook. Search through `GET /api/v1/repositories/{repo}/artifacts?q=`.
+
+## Proxy
+
+A proxy repository names an upstream Supermarket in `settings.upstream`, for example `https://supermarket.chef.io/` (ADR 0131). Berkshelf uses the proxy's URL as its `source`. The universe is cached under the cache policy. Cookbook archives are cached on first download, and only when their `metadata.json` matches the requested version. Add any separate download host to `settings.download_sources`.

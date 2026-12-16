@@ -150,6 +150,9 @@ func materializedLifecycleReference(r Repository, a Artifact) bool {
 		_, err := ValidateLuaRockArtifact(a)
 		return err == nil
 	case ChefFormat:
+		if r.Mode == "proxy" {
+			return ValidateChefProxyArtifact(a) == nil
+		}
 		_, _, err := ValidateChefArtifact(a)
 		return err == nil
 	case NixFormat:

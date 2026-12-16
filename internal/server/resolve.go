@@ -669,6 +669,9 @@ func (s *Server) fillProxyOnce(parent context.Context, i store.Identity, repo st
 	if repo.Format == store.NixFormat {
 		return s.fillNixProxy(parent, i, repo, lease)
 	}
+	if repo.Format == store.ChefFormat {
+		return s.fillChefProxy(parent, i, repo, lease)
+	}
 	if repo.Format == store.AnsibleFormat {
 		return s.fillAnsibleProxy(parent, i, repo, lease)
 	}

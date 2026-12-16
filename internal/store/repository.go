@@ -192,7 +192,7 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 		!(r.Format == HuggingFaceFormat && (r.Mode == "proxy" || r.Mode == "group")) &&
 		!(r.Format == BazelFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
 		!(r.Format == PuppetFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
-		!(r.Format == ChefFormat && r.Mode == "group") &&
+		!(r.Format == ChefFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
 		!(r.Format == CocoaPodsFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
 		!(r.Format == RPMFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
 		!(r.Format == "apt" && (r.Mode == "group" || r.Mode == "proxy")) &&

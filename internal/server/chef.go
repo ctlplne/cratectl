@@ -15,6 +15,10 @@ import (
 
 // chef serves a hosted Supermarket subset for Berkshelf (ADR 0118).
 func (s *Server) chef(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, p string) {
+	if repo.Mode == "proxy" {
+		s.chefProxy(w, r, i, repo, p)
+		return
+	}
 	if repo.Mode != "hosted" && repo.Mode != "group" {
 		respondErr(w, store.ErrNotFound)
 		return
