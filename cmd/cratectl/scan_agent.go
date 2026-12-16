@@ -237,9 +237,17 @@ func (b *boundedOutput) Write(p []byte) (int, error) {
 
 // scanSBOM runs the scanner on one SBOM against the staged databases.
 func scanSBOM(ctx context.Context, scanner, dir, format string, sbom []byte) ([]store.Finding, string, string) {
+	findings, status, message, _ := runOSVScanner(ctx, scanner, dir, filepath.Join(dir, "db"), format, sbom)
+	return findings, status, message
+}
+
+// runOSVScanner runs the pinned osv-scanner offline on one SBOM with the
+// databases in db (osv-scalibr/ECOSYSTEM/all.zip), returning the process's
+// resource use as well.
+func runOSVScanner(ctx context.Context, scanner, dir, db, format string, sbom []byte) ([]store.Finding, string, string, *os.ProcessState) {
 	work, err := os.MkdirTemp(dir, "scan-")
 	if err != nil {
-		return nil, "failed", "cannot create the scan directory"
+		return nil, "failed", "cannot create the scan directory", nil
 	}
 	defer os.RemoveAll(work)
 	name := "bom.cdx.json"
@@ -248,31 +256,31 @@ func scanSBOM(ctx context.Context, scanner, dir, format string, sbom []byte) ([]
 	}
 	input := filepath.Join(work, name)
 	if os.WriteFile(input, sbom, 0600) != nil || os.MkdirAll(filepath.Join(work, "tmp"), 0700) != nil {
-		return nil, "failed", "cannot stage the SBOM"
+		return nil, "failed", "cannot stage the SBOM", nil
 	}
 	run, cancel := context.WithTimeout(ctx, agentScanTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(run, scanner, "scan", "source", "--offline", "--offline-vulnerabilities", "--format", "json", "--lockfile", input)
 	cmd.Dir = work
-	cmd.Env = []string{"HOME=" + work, "TMPDIR=" + filepath.Join(work, "tmp"), "PATH=/usr/bin:/bin", "OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY=" + filepath.Join(dir, "db"), "NO_COLOR=1"}
+	cmd.Env = []string{"HOME=" + work, "TMPDIR=" + filepath.Join(work, "tmp"), "PATH=/usr/bin:/bin", "OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY=" + db, "NO_COLOR=1"}
 	stdout, stderr := &boundedOutput{limit: agentOutputLimit}, &boundedOutput{limit: 64 << 10}
 	cmd.Stdout, cmd.Stderr = stdout, stderr
 	err = cmd.Run()
 	var exit *exec.ExitError
 	switch {
 	case run.Err() != nil:
-		return nil, "failed", "the scanner exceeded its time limit"
+		return nil, "failed", "the scanner exceeded its time limit", cmd.ProcessState
 	case stdout.over:
-		return nil, "failed", "the scanner exceeded its output limit"
+		return nil, "failed", "the scanner exceeded its output limit", cmd.ProcessState
 	case err != nil && !(errors.As(err, &exit) && exit.ExitCode() == 1):
 		lines := strings.Split(strings.TrimSpace(stderr.String()), "\n")
-		return nil, "failed", "the scanner failed: " + lines[len(lines)-1]
+		return nil, "failed", "the scanner failed: " + lines[len(lines)-1], cmd.ProcessState
 	}
 	findings, err := parseOSVOutput(stdout.Bytes())
 	if err != nil {
-		return nil, "failed", "the scanner output could not be read"
+		return nil, "failed", "the scanner output could not be read", cmd.ProcessState
 	}
-	return findings, "complete", ""
+	return findings, "complete", "", cmd.ProcessState
 }
 
 func parseOSVOutput(raw []byte) ([]store.Finding, error) {
