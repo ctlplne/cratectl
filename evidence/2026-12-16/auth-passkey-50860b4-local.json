@@ -1,0 +1,54 @@
+{
+ "candidate": "50860b482bc3eb158e9d92bcc99e9f95ff32b9e7",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "browser": "Playwright 1.64.1 Chromium 1248 headless with WebAuthn virtual authenticator (ctap2, internal, resident key, user verification)",
+  "provider": "dex 2.46.1 built from source",
+  "node": "v26.0.0"
+ },
+ "failures": [],
+ "limits": [
+  "Chromium's virtual authenticator stood in for a hardware or platform authenticator; attestation is not verified.",
+  "A positive OIDC MFA path needs a provider that reports amr; Dex's mock connector does not.",
+  "Removing a passkey does not revoke credentials it already issued; the replay guard is per process.",
+  "Schema 22 changed (90 tenant tables); it remains unaccepted.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ],
+ "result": "In Playwright's stock Chromium (build 1248) with a CTAP2 virtual authenticator that verifies the user, a writer registered a passkey through the console's Passkeys page and then signed in with it from the sign-in page; the console showed actor pat-writer with role Writer and the passkey listing recorded the writer role and its last use. The captured assertion replayed to /auth/passkey/TENANT/assert was refused (400, challenge already used); after SCIM deactivated the account the passkey sign-in was refused; passkeys were refused (409) while the public URL named an IP address.",
+ "observed": [
+  "In Playwright's stock Chromium (build 1248) with a CTAP2 virtual authenticator that verifies the user, a writer registered a passkey through the console's Passkeys page and then signed in with it from the sign-in page; the console showed actor pat-writer with role Writer and the passkey listing recorded the writer role and its last use. The captured assertion replayed to /auth/passkey/TENANT/assert was refused (400, challenge already used); after SCIM deactivated the account the passkey sign-in was refused; passkeys were refused (409) while the public URL named an IP address."
+ ],
+ "passes": [
+  {
+   "gate": "Passkey browser journey",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-eqfcshiu/integration.log",
+   "raw_sha256": "ad5f8b66cf857e87565f51584f0f3c15c2d92fbfd37e689047639e9e2306298d"
+  },
+  {
+   "gate": "OIDC journey with require_mfa",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-kvy0da2u/integration.log",
+   "raw_sha256": "efc7a52433a7c202d9b4179fd5680f3d38b22ffff01d4f087a92b6168087bded"
+  },
+  {
+   "gate": "Identity server tests",
+   "result": "pass: 22",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-cbagkp5t/integration.log",
+   "raw_sha256": "a0f2c6eef2ba105146a883c4aaa22f06ab0479315b9a5e67e2dc93b408c35654"
+  },
+  {
+   "gate": "Store suites",
+   "result": "pass: 44",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-0dxmd9am/integration.log",
+   "raw_sha256": "1a408bd241256af1a435b9a693cf603752668403a9c56dabb8dc0cb0a160b8e0"
+  },
+  {
+   "gate": "make build test lint console-check",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ]
+}

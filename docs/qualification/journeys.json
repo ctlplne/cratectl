@@ -6709,9 +6709,11 @@
     {
       "id": "J.AUTH.MFA",
       "capability": "AUTH.MFA",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "50860b482bc3eb158e9d92bcc99e9f95ff32b9e7",
+      "evidence": [
+        "evidence/2026-12-16/auth-mfa-50860b4-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
@@ -6719,14 +6721,18 @@
         "failure/recovery"
       ],
       "scope_boundary": "Protect cratectl sign-in and sensitive repository actions; no general authentication/identity provider.",
-      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04"
+      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04",
+      "limits": "Passkey sign-in requires user verification (UV flag checked server-side; unit tests reject assertions without it). Against stock Dex 2.46.1, an OIDC provider with require_mfa refused the mock connector's ID token, which carries no amr claim, with a page naming the missing multi-factor authentication; with require_mfa off the same account signed in. In Playwright's stock Chromium (build 1248) with a CTAP2 virtual authenticator that verifies the user, a writer registered a passkey through the console's Passkeys page and then signed in with it from the sign-in page; the console showed actor pat-writer with role Writer and the passkey listing recorded the writer role and its last use. The captured assertion replayed to /auth/passkey/TENANT/assert was refused (400, challenge already used); after SCIM deactivated the account the passkey sign-in was refused; passkeys were refused (409) while the public URL named an IP address. At 50860b4. Hardware authenticators, a provider reporting amr and Linux replay remain.",
+      "next_action": "Exercise a platform or hardware authenticator, an identity provider that reports amr, and replay on Linux."
     },
     {
       "id": "J.AUTH.PASSKEY",
       "capability": "AUTH.PASSKEY",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "50860b482bc3eb158e9d92bcc99e9f95ff32b9e7",
+      "evidence": [
+        "evidence/2026-12-16/auth-passkey-50860b4-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
@@ -6734,7 +6740,9 @@
         "failure/recovery"
       ],
       "scope_boundary": "Passkeys for cratectl accounts/sign-in only; no estate-wide identity platform.",
-      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04"
+      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04",
+      "limits": "In Playwright's stock Chromium (build 1248) with a CTAP2 virtual authenticator that verifies the user, a writer registered a passkey through the console's Passkeys page and then signed in with it from the sign-in page; the console showed actor pat-writer with role Writer and the passkey listing recorded the writer role and its last use. The captured assertion replayed to /auth/passkey/TENANT/assert was refused (400, challenge already used); after SCIM deactivated the account the passkey sign-in was refused; passkeys were refused (409) while the public URL named an IP address. At 50860b4. Hardware authenticators, a provider reporting amr and Linux replay remain.",
+      "next_action": "Exercise a platform or hardware authenticator, an identity provider that reports amr, and replay on Linux."
     },
     {
       "id": "J.AUTH.SERVICE-TOKENS",
