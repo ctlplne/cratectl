@@ -184,6 +184,16 @@ if test "$client_set" = all; then
   printf '%s  %s\n' 93c1f35fe34d210332c54f16ce7feb6e01b4da456baa5d6700d18125b98e2641 .cache/cratectl-keycloak-dl/keycloak-26.8.3.tar.gz | sha256sum --check --status
   tar -xzf .cache/cratectl-keycloak-dl/keycloak-26.8.3.tar.gz -C .cache/cratectl-keycloak-26.8.3 --strip-components 1
   rm -r .cache/cratectl-keycloak-dl
+  # Image scanning (scripts/image_scan.py) runs Trivy 0.77.0.
+  case "$(uname -m)" in x86_64) trivy_asset=Linux-64bit trivy_sum=c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6 ;;
+    aarch64) trivy_asset=Linux-ARM64 trivy_sum=fd74c0251b136a68532f1cdbe38c3a52c2da1b4f11b0b81f643babfbc36ca595 ;; esac
+  mkdir -p .cache/cratectl-trivy-dl .cache/cratectl-trivy-0.77.0
+  curl --disable --fail --silent --show-error --location --max-time 600 --max-filesize 100000000 \
+    --proto '=https' --proto-redir '=https' --output .cache/cratectl-trivy-dl/trivy.tar.gz \
+    "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_${trivy_asset}.tar.gz"
+  printf '%s  %s\n' "$trivy_sum" .cache/cratectl-trivy-dl/trivy.tar.gz | sha256sum --check --status
+  tar -xzf .cache/cratectl-trivy-dl/trivy.tar.gz -C .cache/cratectl-trivy-0.77.0 trivy
+  rm -r .cache/cratectl-trivy-dl
   # Code-analysis journeys run Bandit 1.9.4 from wheels in its own venv.
   python3 -m venv .cache/cratectl-bandit-1.9.4
   .cache/cratectl-bandit-1.9.4/bin/python -m pip install --disable-pip-version-check --only-binary :all: bandit==1.9.4
