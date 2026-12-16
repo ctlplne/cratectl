@@ -357,3 +357,72 @@ func TestObjectStoreVersionsAndLocksObjects(t *testing.T) {
 		t.Fatal("recovery from an earlier version", w.Code, w.Body.String())
 	}
 }
+
+// Tiering moves local copies older than a cutoff to the object-store-only
+// tier after the bucket confirms it holds them; stock curl still downloads them, restoring the local copy,
+// and without an object store tiering is refused.
+func TestObjectStoreTiersLocalCopies(t *testing.T) {
+	const access, secret = "cratectl-test-access", "cratectl-test-secret-key-0123456789"
+	endpoint, stop := objectStoreGateway(t, access, secret)
+	defer stop()
+	if code, body := s3curl(t, access, secret, "--request", "PUT", endpoint+"/cratectl-tiers"); code != "200" {
+		t.Fatal("create bucket", code, body)
+	}
+	remote, err := blob.NewS3(blob.S3Config{Endpoint: endpoint, Bucket: "cratectl-tiers", Region: "us-east-1", AccessKey: access, SecretKey: secret, StorageClass: "STANDARD_IA"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, done := newReplicationPair(t, "tiers-other")
+	defer done()
+	api := lifecycleHTTP(t, p.s, p.sourceOwner)
+	if w := api("POST", "/api/v1/maintenance/tiering", map[string]any{"older_than_days": 1, "limit": 10, "dry_run": true}, ""); w.Code != 409 || !strings.Contains(w.Body.String(), "object_store_required") {
+		t.Fatal("tiering without an object store", w.Code, w.Body.String())
+	}
+	p.s.Blobs.SetRemote(remote, nil)
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "files", Format: "generic", Mode: "hosted", Access: "tenant"})
+	cold, hot := []byte("rarely read bytes that leave the local tier\n"), []byte("recently stored bytes\n")
+	mavenPut(t, p.s, p.sourceOwner, "files", "cold.txt", string(cold))
+	mavenPut(t, p.s, p.sourceOwner, "files", "hot.txt", string(hot))
+	// Versity's POSIX backend accepts the storage-class header but stores
+	// every object as STANDARD, so only the bucket copy is checked here.
+	if code, headers := s3curl(t, access, secret, "--head", endpoint+"/cratectl-tiers/"+remote.Key(p.source.Tenant, crypt.Digest(cold))); code != "200" {
+		t.Fatal("the bucket lacks the cold object", code, headers)
+	}
+	f, err := p.s.Blobs.Open(p.source.Tenant, crypt.Digest(cold))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.Close()
+	old := time.Now().Add(-72 * time.Hour)
+	os.Chtimes(f.Name(), old, old)
+	w := api("POST", "/api/v1/maintenance/tiering", map[string]any{"older_than_days": 2, "limit": 10, "dry_run": true}, "")
+	if w.Code != 200 || !strings.Contains(w.Body.String(), crypt.Digest(cold)) || strings.Contains(w.Body.String(), crypt.Digest(hot)) || !strings.Contains(w.Body.String(), `"count":1`) {
+		t.Fatal("preview", w.Code, w.Body.String())
+	}
+	if w := api("POST", "/api/v1/maintenance/tiering", map[string]any{"older_than_days": 2, "limit": 10, "dry_run": false}, ""); w.Code != 400 {
+		t.Fatal("applied without an idempotency key", w.Code)
+	}
+	if w := api("POST", "/api/v1/maintenance/tiering", map[string]any{"older_than_days": 2, "limit": 10, "dry_run": false}, "tier-apply"); w.Code != 200 || !strings.Contains(w.Body.String(), `"evicted":1`) {
+		t.Fatal("apply", w.Code, w.Body.String())
+	}
+	if _, err := os.Stat(f.Name()); !os.IsNotExist(err) {
+		t.Fatal("the cold local copy remains", err)
+	}
+	if hotFile, err := p.s.Blobs.Open(p.source.Tenant, crypt.Digest(hot)); err != nil {
+		t.Fatal("the hot local copy was evicted", err)
+	} else {
+		hotFile.Close()
+	}
+	curl, _ := exec.LookPath("curl")
+	header := filepath.Join(t.TempDir(), "auth")
+	os.WriteFile(header, []byte("Authorization: Bearer "+p.sourceOwner+"\n"), 0600)
+	var out bytes.Buffer
+	cmd := exec.Command(curl, "--silent", "--fail", "--noproxy", "*", "--header", "@"+header, p.base+"/r/files/cold.txt")
+	cmd.Env, cmd.Stdout = []string{"PATH=/usr/bin:/bin"}, &out
+	if err := cmd.Run(); err != nil || !bytes.Equal(out.Bytes(), cold) {
+		t.Fatal("stock curl after tiering", err, out.String())
+	}
+	if _, err := os.Stat(f.Name()); err != nil {
+		t.Fatal("reading did not restore the local copy", err)
+	}
+}

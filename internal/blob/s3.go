@@ -39,6 +39,9 @@ type S3Config struct {
 	Versioned bool `json:"require_versioning,omitempty"`
 	// Retention places S3 Object Lock retention on every object stored.
 	Retention *S3Retention `json:"retention,omitempty"`
+	// StorageClass is the S3 storage class for bucket copies, such as
+	// STANDARD_IA; empty uses the bucket's default (ADR 0136).
+	StorageClass string `json:"storage_class,omitempty"`
 }
 
 // S3Retention is the Object Lock mode and period for stored objects.
@@ -83,6 +86,9 @@ func NewS3(cfg S3Config, client *http.Client) (*S3, error) {
 	}
 	if r := cfg.Retention; r != nil && (r.Mode != "COMPLIANCE" && r.Mode != "GOVERNANCE" || r.Days < 1 || r.Days > 36500) {
 		return nil, errors.New("retention needs mode COMPLIANCE or GOVERNANCE and 1-36500 days")
+	}
+	if cfg.StorageClass != "" && !regexp.MustCompile(`^[A-Z][A-Z_]{1,31}$`).MatchString(cfg.StorageClass) {
+		return nil, errors.New("the storage class must be an S3 storage class name such as STANDARD_IA")
 	}
 	if cfg.PartBytes == 0 {
 		cfg.PartBytes = 64 << 20
@@ -135,6 +141,9 @@ func remoteStatus(resp *http.Response) error {
 func (s *S3) lockHeaders(h http.Header) http.Header {
 	if h == nil {
 		h = http.Header{}
+	}
+	if s.cfg.StorageClass != "" {
+		h.Set("X-Amz-Storage-Class", s.cfg.StorageClass)
 	}
 	if r := s.cfg.Retention; r != nil {
 		h.Set("X-Amz-Object-Lock-Mode", r.Mode)

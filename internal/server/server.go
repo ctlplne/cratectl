@@ -643,6 +643,9 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request, i store.Iden
 	if s.scimRoleManagement(w, r, i, p) {
 		return
 	}
+	if s.tieringManagement(w, r, i, p) {
+		return
+	}
 	if s.replicationManagement(w, r, i, p) {
 		return
 	}
