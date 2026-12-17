@@ -28,6 +28,16 @@ import (
 // source accepts only an exact receipt; later rollout waves wait for earlier
 // acknowledgments; and a withdrawn distribution's bundle is no longer served.
 func TestReleaseDistributionToDisconnectedDestination(t *testing.T) {
+	releaseDistributionJourney(t, false)
+}
+
+// The same journey with the destination as a separate installation: its own
+// server, database, object store and address.
+func TestAcrossInstallationsReleaseDistributionToDisconnectedDestination(t *testing.T) {
+	releaseDistributionJourney(t, true)
+}
+
+func releaseDistributionJourney(t *testing.T, installations bool) {
 	curl, err := exec.LookPath("curl")
 	if err != nil {
 		t.Fatal("stock curl is required; integration never silently skips", err)
@@ -45,10 +55,10 @@ func TestReleaseDistributionToDisconnectedDestination(t *testing.T) {
 		binaries = filepath.Join(root, binaries)
 	}
 	cli := filepath.Join(binaries, "cratectl")
-	p, done := newReplicationPair(t, "site-a-tenant")
+	p, done := newReplicationPairOn(t, "site-a-tenant", false, installations)
 	defer done()
 	mavenRepositories(t, p.s, p.source, store.Repository{Name: "builds", Format: "generic", Mode: "hosted", Access: "tenant"})
-	mavenRepositories(t, p.s, p.replica, store.Repository{Name: "site-apps", Format: "generic", Mode: "hosted", Access: "tenant"})
+	mavenRepositories(t, p.rs, p.replica, store.Repository{Name: "site-apps", Format: "generic", Mode: "hosted", Access: "tenant"})
 	payload := make([]byte, 160<<10)
 	rand.New(rand.NewSource(7)).Read(payload)
 	mavenPut(t, p.s, p.sourceOwner, "builds", "app/1.0/app.tar", string(payload))
@@ -124,7 +134,7 @@ func TestReleaseDistributionToDisconnectedDestination(t *testing.T) {
 	p.s.BundleBytesPerSecond = 0
 	// Import at the destination.
 	os.WriteFile(path("site.token"), []byte(p.replicaAdmin), 0600)
-	config, _ := json.Marshal(map[string]any{"version": 1, "url": p.base, "token_file": path("site.token")})
+	config, _ := json.Marshal(map[string]any{"version": 1, "url": p.rbase, "token_file": path("site.token")})
 	os.WriteFile(path("site.json"), config, 0600)
 	importArgs := func(bundle, key, receipt string) []string {
 		return []string{"dist-import", "--bundle", bundle, "--trusted-key", key, "--config", path("site.json"), "--destination", "site-a", "--map", "builds=site-apps", "--receipt", receipt}
@@ -134,14 +144,14 @@ func TestReleaseDistributionToDisconnectedDestination(t *testing.T) {
 	os.WriteFile(path("tampered.tar"), tampered, 0600)
 	run(false, cli, importArgs(path("tampered.tar"), path("signer.pub"), path("r1.json"))...)
 	run(false, cli, importArgs(path("full.tar"), path("rogue.pub"), path("r2.json"))...)
-	if w := mavenHTTP(t, p.s, p.replicaAdmin, "GET", "/r/site-apps/app/1.0/notes.txt", ""); w.Code != 404 {
+	if w := mavenHTTP(t, p.rs, p.replicaAdmin, "GET", "/r/site-apps/app/1.0/notes.txt", ""); w.Code != 404 {
 		t.Fatal("a refused import published files", w.Code)
 	}
 	out := run(true, cli, importArgs(path("full.tar"), path("signer.pub"), path("receipt.json"))...)
 	if !strings.Contains(out, `"imported":2`) {
 		t.Fatal("import", out)
 	}
-	if w := mavenHTTP(t, p.s, p.replicaAdmin, "GET", "/r/site-apps/app/1.0/app.tar", ""); w.Code != 200 || !bytes.Equal(w.Body.Bytes(), payload) {
+	if w := mavenHTTP(t, p.rs, p.replicaAdmin, "GET", "/r/site-apps/app/1.0/app.tar", ""); w.Code != 200 || !bytes.Equal(w.Body.Bytes(), payload) {
 		t.Fatal("imported bytes", w.Code)
 	}
 	// The source accepts only an exact receipt.

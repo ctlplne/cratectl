@@ -28,7 +28,14 @@ import (
 // pass changes nothing; a bundle signed by another key is refused and stays
 // unacknowledged; and a withdrawal at the source retires the files on the
 // edge so its clients can no longer fetch them.
-func TestEdgeSyncKeepsAnEdgeInStep(t *testing.T) {
+func TestEdgeSyncKeepsAnEdgeInStep(t *testing.T) { edgeSyncJourney(t, false) }
+
+// The same journey with the edge as a separate installation: its own
+// server, database, object store and address, reaching the source over a
+// bandwidth-limited link.
+func TestAcrossInstallationsEdgeSyncKeepsAnEdgeInStep(t *testing.T) { edgeSyncJourney(t, true) }
+
+func edgeSyncJourney(t *testing.T, installations bool) {
 	openssl, err := exec.LookPath("openssl")
 	if err != nil {
 		t.Fatal("stock OpenSSL is required; integration never silently skips", err)
@@ -46,10 +53,10 @@ func TestEdgeSyncKeepsAnEdgeInStep(t *testing.T) {
 		binaries = filepath.Join(root, binaries)
 	}
 	cli := filepath.Join(binaries, "cratectl")
-	p, done := newReplicationPair(t, "edge-tenant")
+	p, done := newReplicationPairOn(t, "edge-tenant", false, installations)
 	defer done()
 	mavenRepositories(t, p.s, p.source, store.Repository{Name: "builds", Format: "generic", Mode: "hosted", Access: "tenant"})
-	mavenRepositories(t, p.s, p.replica, store.Repository{Name: "edge-apps", Format: "generic", Mode: "hosted", Access: "tenant"})
+	mavenRepositories(t, p.rs, p.replica, store.Repository{Name: "edge-apps", Format: "generic", Mode: "hosted", Access: "tenant"})
 	private := t.TempDir()
 	path := func(name string) string { return filepath.Join(private, name) }
 	run := func(want bool, program string, args ...string) string {
@@ -99,13 +106,13 @@ func TestEdgeSyncKeepsAnEdgeInStep(t *testing.T) {
 	if err := store.Provision(context.Background(), p.ownerDSN, p.source.Tenant, "edge-link", "writer", link, time.Now().Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	client := func(name, token string) string {
+	client := func(name, base, token string) string {
 		os.WriteFile(path(name+".token"), []byte(token), 0600)
-		raw, _ := json.Marshal(map[string]any{"version": 1, "url": p.base, "token_file": path(name + ".token"), "ca_file": p.caFile})
+		raw, _ := json.Marshal(map[string]any{"version": 1, "url": base, "token_file": path(name + ".token"), "ca_file": p.caFile})
 		os.WriteFile(path(name+".json"), raw, 0600)
 		return path(name + ".json")
 	}
-	sourceConfig, edgeConfig := client("source", link), client("edge", p.replicaAdmin)
+	sourceConfig, edgeConfig := client("source", p.base, link), client("edge", p.rbase, p.replicaAdmin)
 	state := path("edge-state")
 	sync := func(want bool, key, timeout string) string {
 		return run(want, cli, "edge-sync", "--source-config", sourceConfig, "--config", edgeConfig, "--destination", "edge-1", "--trusted-key", path(key),
@@ -125,7 +132,7 @@ func TestEdgeSyncKeepsAnEdgeInStep(t *testing.T) {
 	if out := sync(true, "signer.pub", "2m"); !strings.Contains(out, `"acknowledged":["app@1.0"]`) {
 		t.Fatal("edge-sync", out)
 	}
-	if w := mavenHTTP(t, p.s, p.replicaReader, "GET", "/r/edge-apps/app/1.0/app.tar", ""); w.Code != 200 || !bytes.Equal(w.Body.Bytes(), payload) {
+	if w := mavenHTTP(t, p.rs, p.replicaReader, "GET", "/r/edge-apps/app/1.0/app.tar", ""); w.Code != 200 || !bytes.Equal(w.Body.Bytes(), payload) {
 		t.Fatal("the edge does not serve the release", w.Code)
 	}
 	if w := mavenHTTP(t, p.s, p.sourceOwner, "GET", "/api/v1/releases/app/1.0/distributions", ""); !strings.Contains(w.Body.String(), `"destination":"edge-1","wave":1,"state":"acknowledged"`) {
@@ -137,7 +144,7 @@ func TestEdgeSyncKeepsAnEdgeInStep(t *testing.T) {
 	// A bundle signed by another key is refused and stays unacknowledged.
 	release("1.1", map[string]string{"notes.txt": "edge release 1.1\n"}, "rogue.pem")
 	sync(false, "signer.pub", "2m")
-	if w := mavenHTTP(t, p.s, p.replicaReader, "GET", "/r/edge-apps/app/1.1/notes.txt", ""); w.Code != 404 {
+	if w := mavenHTTP(t, p.rs, p.replicaReader, "GET", "/r/edge-apps/app/1.1/notes.txt", ""); w.Code != 404 {
 		t.Fatal("an untrusted bundle was imported", w.Code)
 	}
 	if w := mavenHTTP(t, p.s, p.sourceOwner, "GET", "/api/v1/releases/app/1.1/distributions", ""); !strings.Contains(w.Body.String(), `"state":"pending"`) {
@@ -154,7 +161,7 @@ func TestEdgeSyncKeepsAnEdgeInStep(t *testing.T) {
 		t.Fatal("edge-sync after withdrawal", out)
 	}
 	var code bytes.Buffer
-	cmd := exec.Command(curl, "--silent", "--noproxy", "*", "--cacert", p.caFile, "--output", "/dev/null", "--write-out", "%{http_code}", "--header", "Authorization: Bearer "+p.replicaReader, p.base+"/r/edge-apps/app/1.0/app.tar")
+	cmd := exec.Command(curl, "--silent", "--noproxy", "*", "--cacert", p.caFile, "--output", "/dev/null", "--write-out", "%{http_code}", "--header", "Authorization: Bearer "+p.replicaReader, p.rbase+"/r/edge-apps/app/1.0/app.tar")
 	cmd.Env, cmd.Stdout = []string{"PATH=/usr/bin:/bin"}, &code
 	cmd.Run()
 	if code.String() == "200" {
