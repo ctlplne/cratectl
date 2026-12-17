@@ -245,9 +245,15 @@ func (s *Store) HexResourceFor(ctx context.Context, i Identity, repo, path strin
 
 // ValidateHexProxyArtifact accepts a Hex proxy's cached upstream resource.
 func ValidateHexProxyArtifact(a Artifact) error {
-	kind, _, _, ok := hex.Kind(a.Path)
-	if !ok || kind == "public_key" || !uploadDigest.MatchString(a.Digest) || a.Size < 0 || a.MediaType != HexMedia ||
-		(kind == "tarball" && a.Size > hex.MaxTarballBytes) || (kind != "tarball" && a.Size > hex.MaxRegistryBytes) {
+	kind, _, _, ok := hex.ProxyKind(a.Path)
+	limit := int64(hex.MaxRegistryBytes)
+	switch kind {
+	case "tarball":
+		limit = hex.MaxTarballBytes
+	case "keys":
+		limit = hex.MaxKeyListBytes
+	}
+	if !ok || kind == "public_key" || !uploadDigest.MatchString(a.Digest) || a.Size < 0 || a.MediaType != HexMedia || a.Size > limit {
 		return ErrConflict
 	}
 	return nil

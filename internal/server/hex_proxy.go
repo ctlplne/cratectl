@@ -3,6 +3,7 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -20,9 +21,11 @@ type hexProxyContextKey struct{}
 
 // hexProxy serves a read-only Hex proxy (ADR 0145): the upstream's signed
 // names, versions and packages/NAME reach mix unchanged, admitted only when
-// they verify with the configured hex_public_key; a tarball is admitted only
-// with the outer checksum the verified package resource lists for it.
-// public_key is the configured upstream key.
+// they verify with the configured hex_public_key, and with the upstream's
+// signed freshness for them; a tarball is admitted only with the outer
+// checksum the verified package resource lists for it. public_key is the
+// configured upstream key; keys/intermediate and keys/signing are the
+// upstream's key lists, which clients verify with their root keys.
 func (s *Server) hexProxy(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, p, kind string) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.Header().Set("Allow", "GET, HEAD")
@@ -75,7 +78,20 @@ func (s *Server) hexProxy(w http.ResponseWriter, r *http.Request, i store.Identi
 		respondErr(w, err)
 		return
 	}
+	if hex.Registry(kind) {
+		// Hex 2.8 clients verify a registry resource only with the
+		// freshness signed for its payload, on 200 and 304 alike.
+		var m hexProxyMetadata
+		if json.Unmarshal(resolved.artifact.Metadata, &m) == nil && m.Freshness != "" {
+			w.Header().Set(hex.FreshnessHeader, m.Freshness)
+		}
+	}
 	s.serveResolvedArtifact(w, r, i, resolved)
+}
+
+// hexProxyMetadata is a cached registry resource's upstream freshness.
+type hexProxyMetadata struct {
+	Freshness string `json:"hex_freshness,omitempty"`
 }
 
 func (s *Server) readArtifactBytes(ctx context.Context, i store.Identity, a store.Artifact, limit int64) ([]byte, error) {
@@ -107,7 +123,7 @@ func (s *Server) fetchHexProxy(ctx context.Context, i store.Identity, repo store
 	if repo.Settings.Upstream == nil {
 		return store.RetrievalResult{Failure: "upstream_authority_failure"}
 	}
-	kind, name, version, ok := hex.Kind(lease.Path)
+	kind, name, version, ok := hex.ProxyKind(lease.Path)
 	if !ok || kind == "public_key" {
 		return store.RetrievalResult{Failure: "upstream_metadata_invalid"}
 	}
@@ -141,8 +157,11 @@ func (s *Server) fetchHexProxy(ctx context.Context, i store.Identity, repo store
 		return result
 	}
 	limit := int64(hex.MaxRegistryBytes)
-	if kind == "tarball" {
+	switch kind {
+	case "tarball":
 		limit = hex.MaxTarballBytes
+	case "keys":
+		limit = hex.MaxKeyListBytes
 	}
 	object, err := s.Blobs.Put(ctx, i.Tenant, io.LimitReader(response.Body, limit+1), expected, response.ContentLength)
 	if errors.Is(err, blob.ErrDigest) || errors.Is(err, blob.ErrIntegrity) || errors.Is(err, blob.ErrLength) {
@@ -163,6 +182,12 @@ func (s *Server) fetchHexProxy(ctx context.Context, i store.Identity, repo store
 			result.Failure = "upstream_archive_invalid"
 			return result
 		}
+	} else if kind == "keys" {
+		// Clients verify key lists against their own root keys.
+		if len(raw) == 0 {
+			result.Failure = "upstream_metadata_invalid"
+			return result
+		}
 	} else {
 		signed, err := hex.DecodeSigned(raw)
 		if err != nil || crypt.VerifyHexSignature([]byte(repo.Settings.HexPublicKey), signed.Payload, signed.Signature) != nil {
@@ -173,6 +198,15 @@ func (s *Server) fetchHexProxy(ctx context.Context, i store.Identity, repo store
 			if pkg, err := hex.ParsePackage(signed.Payload); err != nil || pkg.Name != name {
 				result.Failure = "upstream_metadata_invalid"
 				return result
+			}
+		}
+		// The upstream's signed freshness is kept with the payload, which is
+		// fresh no longer than it: five minutes before it expires the
+		// resource is fetched again.
+		if header := response.Header.Get(hex.FreshnessHeader); header != "" {
+			if expires, ok := hex.Freshness(header); ok {
+				result.Metadata, _ = json.Marshal(hexProxyMetadata{Freshness: header})
+				result.FreshSeconds = max(0, min(result.FreshSeconds, int(expires-time.Now().Unix())-300))
 			}
 		}
 	}

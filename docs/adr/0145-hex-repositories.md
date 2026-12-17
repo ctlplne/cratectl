@@ -47,6 +47,27 @@ signing out of cratectl.
    outer checksum that the verified `packages/NAME` lists for its version.
    The proxy's `public_key` is the configured key, so mix verifies the same
    signatures.
+   - **Key lists and freshness.** Hex 2.8 verifies repo.hex.pm with
+     Hex.pm's root keys. It reads the key lists `keys/intermediate` and
+     `keys/signing`, and needs the signed `x-hex-freshness` header issued
+     for each registry record. The proxy serves the key lists unchanged,
+     within 64 KiB, and clients verify them with their root keys. It keeps
+     each record's freshness header and relays it on 200 and 304 alike,
+     after checking only its syntax. It treats the record as fresh no
+     longer than five minutes before that header expires.
+   - **mix configuration.** Hex 2.8 fetches the key lists without the
+     repository's credentials. cratectl authenticates every read, so mix
+     reaches a proxy of repo.hex.pm with that registry's published key
+     pinned:
+
+     ```bash
+     mix hex.repo set hexpm --url URL --public-key hexpm.pem --auth-key TOKEN --no-oauth-exchange
+     ```
+
+     A hexpm repository with a public key of its own is verified with that
+     key's RSA signatures and its origin, not with the key lists.
+     `--no-oauth-exchange` is required. Hex otherwise sends the hexpm
+     repository's key to hex.pm, to exchange it for an OAuth token.
 
 6. **Groups.** A group's administrator publishes the group's own
    `public_key`, `names` and `versions`, built with `mix hex.registry build`
@@ -59,5 +80,15 @@ signing out of cratectl.
 
 Teams host private Hex packages for stock mix with cratectl governance, and
 the signing key stays with them. Publishing with `mix hex.publish` remains unsupported. A group cannot merge
-registries signed by different keys. The stock-client evidence ran over HTTP, because Erlang's
-TLS refuses the test harness's self-signed leaf certificate.
+registries signed by different keys.
+
+The stock-client journeys run over TLS. Erlang refuses a self-signed leaf
+even when it is trusted, so the harness serves a certificate for 127.0.0.1
+issued by a local CA. mix trusts that CA through `HEX_CACERTS_PATH`, and
+refuses the server without it.
+
+Stock mix resolved jason from repo.hex.pm through a proxy. It used Hex.pm's
+published key and checked RSA signatures and origin, and a denial stopped mix
+until it was lifted. The proxy relayed repo.hex.pm's freshness header and key
+lists. Hex 2.8's key-list verification through cratectl would need
+unauthenticated reads of the key lists, which is an owner decision.

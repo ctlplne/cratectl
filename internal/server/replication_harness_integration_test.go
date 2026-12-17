@@ -65,6 +65,20 @@ func newReplicationPairWith(t *testing.T, replicaTenant string, secure bool) (*r
 // credentials.
 func newReplicationPairOn(t *testing.T, replicaTenant string, secure, installations bool) (*replicationPair, func()) {
 	t.Helper()
+	return newReplicationPairTLS(t, replicaTenant, secure, installations, false)
+}
+
+// newReplicationPairWithIdentity serves HTTPS with a certificate for
+// 127.0.0.1 issued by a local CA (crypt.LocalIdentity) instead of the
+// httptest certificate, which is its own issuer: Erlang's TLS refuses such a
+// self-signed leaf even when it is trusted.
+func newReplicationPairWithIdentity(t *testing.T, replicaTenant string) (*replicationPair, func()) {
+	t.Helper()
+	return newReplicationPairTLS(t, replicaTenant, true, false, true)
+}
+
+func newReplicationPairTLS(t *testing.T, replicaTenant string, secure, installations, identity bool) (*replicationPair, func()) {
+	t.Helper()
 	s, database, owner, admin := schemaServer(t)
 	ctx := context.Background()
 	s.PrivateUpstreamNetworks = []string{"127.0.0.1/32"}
@@ -151,10 +165,27 @@ func newReplicationPairOn(t *testing.T, replicaTenant string, secure, installati
 	}
 	// Every httptest server presents the same test certificate, so one
 	// trusted bundle serves both installations.
+	var bundle []byte
+	if identity {
+		local, err := crypt.LocalIdentity("127.0.0.1", time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		config, err := crypt.ServerTLS(local)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, server := range servers {
+			server.TLS = config
+		}
+		bundle = []byte(local.CA)
+	}
 	for _, server := range servers {
 		server.StartTLS()
 	}
-	bundle := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: servers[0].Certificate().Raw})
+	if bundle == nil {
+		bundle = pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: servers[0].Certificate().Raw})
+	}
 	p.caFile = filepath.Join(t.TempDir(), "ca.pem")
 	if err := os.WriteFile(p.caFile, bundle, 0600); err != nil {
 		t.Fatal(err)

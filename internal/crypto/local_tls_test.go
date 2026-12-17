@@ -2,6 +2,7 @@
 package crypto
 
 import (
+	"crypto/tls"
 	"crypto/x509"
 	"encoding/pem"
 	"testing"
@@ -39,5 +40,45 @@ func TestLocalTrustBindsAuthorityAndExpiry(t *testing.T) {
 	}
 	if _, e = TLSWithCA([]byte("not a certificate")); e == nil {
 		t.Fatal("empty trust accepted")
+	}
+}
+
+// A client trusting only the local identity's CA completes a TLS handshake
+// with a server presenting ServerTLS, so strict clients that refuse
+// self-signed leaves can be qualified against an issued chain.
+func TestServerTLSPresentsTheIssuedChain(t *testing.T) {
+	local, err := LocalIdentity("127.0.0.1", time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	server, err := ServerTLS(local)
+	if err != nil {
+		t.Fatal(err)
+	}
+	listener, err := tls.Listen("tcp", "127.0.0.1:0", server)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	go func() {
+		if c, err := listener.Accept(); err == nil {
+			c.(*tls.Conn).Handshake()
+			c.Close()
+		}
+	}()
+	client, err := TLSWithCA([]byte(local.CA))
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn, err := tls.Dial("tcp", listener.Addr().String(), client)
+	if err != nil {
+		t.Fatal("handshake with the issued chain", err)
+	}
+	if chains := conn.ConnectionState().VerifiedChains; len(chains) != 1 || len(chains[0]) != 2 || chains[0][1].Subject.CommonName != "cratectl local installation CA" {
+		t.Fatal("unexpected verified chain", chains)
+	}
+	conn.Close()
+	if _, err := ServerTLS(LocalTLS{Certificate: local.Certificate, Key: "not a key"}); err == nil {
+		t.Fatal("accepted an unreadable key")
 	}
 }

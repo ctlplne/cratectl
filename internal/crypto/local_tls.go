@@ -78,6 +78,16 @@ func LocalIdentity(host string, now time.Time) (LocalTLS, error) {
 	return LocalTLS{CA: string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: caDER})), Certificate: string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})), Key: string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: key})), Fingerprint: hex.EncodeToString(fingerprint[:])}, nil
 }
 
+// ServerTLS is a server configuration presenting a local identity's
+// certificate, for in-process servers that clients reach with its CA.
+func ServerTLS(l LocalTLS) (*tls.Config, error) {
+	pair, e := tls.X509KeyPair([]byte(l.Certificate), []byte(l.Key))
+	if e != nil {
+		return nil, e
+	}
+	return &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{pair}}, nil
+}
+
 // DefaultTLS is a client TLS configuration that trusts the system roots.
 func DefaultTLS() *tls.Config { return &tls.Config{MinVersion: tls.VersionTLS12} }
 

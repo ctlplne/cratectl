@@ -39,8 +39,20 @@ files that key verifies, and tarballs whose SHA-256 the verified package
 lists. Point mix at the proxy with the same key:
 
 ```bash
-mix hex.repo set hexpm --url https://REGISTRY/hex/hexpm-proxy --public-key hexpm.pem --auth-key READER_TOKEN
+mix hex.repo set hexpm --url https://REGISTRY/hex/hexpm-proxy --public-key hexpm.pem --auth-key READER_TOKEN --no-oauth-exchange
 ```
+
+Keep `--no-oauth-exchange`. For the `hexpm` repository, Hex 2.8 and later
+otherwise send the auth key to hex.pm, to exchange it for an OAuth token.
+
+Pinning `--public-key` makes mix verify the registry's RSA signatures and
+origin with that key, not Hex.pm's key lists. Hex fetches the key lists
+without the repository's credentials, and cratectl authenticates every read.
+The proxy still serves the key lists to authenticated clients, and relays the
+signed `x-hex-freshness` header of each registry record.
+
+When cratectl's certificate is issued by a private CA, give mix the CA bundle
+with `HEX_CACERTS_PATH=/path/to/ca.pem`.
 
 ## Groups
 
