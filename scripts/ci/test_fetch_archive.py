@@ -85,7 +85,7 @@ else:
         self.assertEqual(len(self.requests()), 2)
 
     def test_harbor_installer_source_version_and_cap_are_exact(self):
-        archive='harbor-online-installer-v2.16.0.tgz'
+        archive='harbor-online-installer-v2.16.0-arm64.tgz'
         url='https://github.com/goharbor/harbor/releases/download/v2.16.0/'+archive
         result=self.run_fetch(archive=archive,url=url,maximum=str(1<<20))
         self.assertEqual(result.returncode,0,result.stderr)
@@ -93,7 +93,8 @@ else:
         for name,source,maximum in [
             (archive,url,str((1<<20)+1024)),
             (archive.replace('2.16.0','2.16.1'),url.replace('2.16.0','2.16.1'),'4096'),
-            ('harbor-offline-installer-v2.16.0.tgz',url.replace('online','offline'),'4096'),
+            (archive.replace('online','offline'),url.replace('online','offline'),'4096'),
+            (archive.replace('-arm64',''),url.replace('-arm64',''),'4096'),
             (archive,url.replace('/goharbor/harbor/','/other/harbor/'),'4096'),
         ]:
             with self.subTest(source=source,maximum=maximum):

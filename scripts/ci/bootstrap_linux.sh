@@ -230,19 +230,37 @@ if test "$client_set" = all; then
   # Stock Berkshelf for the Chef journeys (ADR 0118).
   GEM_HOME="$root/.cache/cratectl-berkshelf-gems" GEM_PATH="$root/.cache/cratectl-berkshelf-gems" \
     gem install --no-document --quiet berkshelf:8.1.31 ostruct
+  if test "$architecture" = arm64; then
+    # Nexus 3.70.4 (the last EPL-licensed release) and Vagrant publish
+    # amd64 Linux images and builds only; arm64 runs them emulated, as
+    # Docker Desktop does.
+    sudo DEBIAN_FRONTEND=noninteractive apt-get install --yes --quiet qemu-user-static
+  fi
+  # Stock CocoaPods 1.17.0 for the CocoaPods journeys, behind the same
+  # GEM_HOME wrapper Homebrew's pod uses, from which the tests find its Ruby
+  # and gem home.
+  GEM_HOME="$root/.cache/cratectl-cocoapods-gems" GEM_PATH="$root/.cache/cratectl-cocoapods-gems" \
+    gem install --no-document --quiet cocoapods:1.17.0
+  printf '#!/bin/sh\nGEM_HOME="%s" exec "%s" "$@"\n' "$root/.cache/cratectl-cocoapods-gems" "$root/.cache/cratectl-cocoapods-gems/bin/pod" > .cache/bin/pod
+  chmod 755 .cache/bin/pod
   # Stock bower 1.8.14 for the Bower journeys (ADR 0151), with package
   # scripts disabled, where the tests look for it.
   npm install --prefix .cache/cratectl-bower-1.8.14 --ignore-scripts --no-audit --no-fund --silent bower@1.8.14
   # The Harbor 2.16.0 online installer for the Harbor migration journey
   # (ADR 0150); its images are pulled by digest during the test.
-  harbor_sha=3646b2917b14715a9835fcb3b492fce521d3b32e5a9ee898720534423bf9bf64
-  python3 scripts/ci/fetch_archive.py --archive harbor-online-installer-v2.16.0.tgz \
-    --url "https://github.com/goharbor/harbor/releases/download/v2.16.0/harbor-online-installer-v2.16.0.tgz" \
+  case "$architecture" in
+    amd64) harbor_sha=c8972341e93e0752bd840855eb008c6dccfa6d6debf6942ce809d05e8c781621 ;;
+    arm64) harbor_sha=3646b2917b14715a9835fcb3b492fce521d3b32e5a9ee898720534423bf9bf64 ;;
+    *) printf 'Unsupported CI architecture: %s\n' "$architecture" >&2; exit 1 ;;
+  esac
+  harbor_archive="harbor-online-installer-v2.16.0-$architecture.tgz"
+  python3 scripts/ci/fetch_archive.py --archive "$harbor_archive" \
+    --url "https://github.com/goharbor/harbor/releases/download/v2.16.0/$harbor_archive" \
     --sha256 "$harbor_sha" --max-bytes 1048576
-  printf '%s  %s\n' "$harbor_sha" .cache/harbor-online-installer-v2.16.0.tgz | sha256sum --check --status
+  printf '%s  %s\n' "$harbor_sha" ".cache/$harbor_archive" | sha256sum --check --status
   rm -rf .cache/cratectl-harbor-2.16.0
   mkdir -p .cache/cratectl-harbor-2.16.0
-  tar -xzf .cache/harbor-online-installer-v2.16.0.tgz -C .cache/cratectl-harbor-2.16.0
+  tar -xzf ".cache/$harbor_archive" -C .cache/cratectl-harbor-2.16.0
   # The stock Dart SDK, pinned to the reviewed release archive's SHA-256.
   case "$architecture" in
     amd64) dart_arch=x64; dart_sha=0cd47a07ebb8dc45d97ad8451448c08db545441005b4592773441e58640acd61 ;;
@@ -259,6 +277,9 @@ if test "$client_set" = all; then
   unzip -q ".cache/$dart_archive" -d .cache/dart-3.14.2
   : "${GITHUB_PATH:?Run this bootstrap in GitHub Actions}"
   printf '%s\n' "$root/.cache/dart-3.14.2/dart-sdk/bin" >> "$GITHUB_PATH"
+  # The pinned tools above (cosign, notation, syft, osv-scanner, gitleaks,
+  # pod) are found on PATH, as the journeys look for them.
+  printf '%s\n' "$root/.cache/bin" >> "$GITHUB_PATH"
 else
   sudo apt-get install --yes --quiet postgresql-client-16
 fi
