@@ -104,6 +104,31 @@ Work since 2026-12-16, each with an ADR and local stock-client evidence:
   - The arm64 job now records the Nexus and Vagrant journeys as not run.
     Neither vendor ships for arm64 Linux, and both crash under QEMU.
 
+- Public upstreams: proxies now pass against public origins with stock
+  clients, and a local denial stops each client until it is lifted.
+  - **Debian.** apt 3.0.4 against the Debian trixie archive. Package
+    inspection now reads xz and zstd control members, using
+    `github.com/ulikunitz/xz` v0.5.18, whose memory grows only with output.
+  - **Fedora.** dnf5 against Fedora 43 Everything.
+  - **Eclipse (ADR 0149).** Tycho 5.0.4 against the 4.38 update site. The
+    p2 proxy follows composite children and reads xz indexes. It serves its
+    own artifact index without Eclipse's mirror list, so no download goes
+    around cratectl. Groups accept proxy members.
+  - **Hex (ADR 0145).** mix with Hex 2.8.0 against repo.hex.pm, with
+    Hex.pm's key pinned and OAuth exchange off. The operator guide's
+    command lacked `--no-oauth-exchange`, which would have sent the reader
+    token to hex.pm. The proxy also relays Hex.pm's key lists and signed
+    freshness for hex_core clients. Hex 2.8's own key-list verification
+    needs unauthenticated reads, the owner decision pending for editor
+    galleries.
+- The Hex journeys run over TLS with a locally issued chain, because Erlang
+  refuses a self-signed leaf. mix refuses the server without the CA.
+- The CocoaPods journeys passed natively on a macOS 15 arm64 CI runner
+  (`cocoapods-macos.yml`, run 50108079254).
+- The candidate assurance workflow had failed since it was added: cosign
+  could not open a relatively named archive. Its tools now get absolute
+  paths.
+
 A 24-hour soak is running at `8cb9ac7`. A first attempt ran 9.2 hours with
 no errors before it was interrupted.
 
@@ -125,9 +150,12 @@ The 38 planned capabilities wait on owner inputs recorded in
 - Licensed comparator systems.
 - Windows hosts.
 
-Linux CI had not reached its integration step since Berkshelf joined the
-bootstrap (`e2a2924`). The following fixes are pushed, and their CI runs
-are pending:
+Linux CI at `e904b6b` reached integration on amd64 and failed two
+journeys. The console session test still listed the adapters as they were
+before Skills. The Harbor client's files were readable by others under CI's
+umask. Both are repaired at `973d5c0`. The NuGet replica journey passed.
+
+Earlier fixes, already pushed:
 
 - The bootstrap uses absolute gem homes.
 - The pinned Harbor installer, stock bower and Playwright's Chromium are
