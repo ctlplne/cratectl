@@ -114,3 +114,30 @@ func TestParseManifestBoundsKeptFields(t *testing.T) {
 		t.Fatal("unbounded repository fields accepted")
 	}
 }
+
+// Binary arches are returned for the versions kept, sorted; a version that
+// offers only a binary rock is still skipped, as are invalid arches.
+func TestParseManifestBinariesListsBinaryArchesOfKeptVersions(t *testing.T) {
+	text := `repository = {
+   lpeg = {
+      ["1.1.0-2"] = {
+         { arch = "rockspec" }, { arch = "src" }, { arch = "macosx-arm64" }, { arch = "all" }, { arch = "linux-x86_64" }, { arch = "Bad-Arch" },
+      },
+      ["1.0.0-1"] = { { arch = "macosx-arm64" } },
+   },
+   words = { ["1.0-1"] = { { arch = "rockspec" }, { arch = "src" } } },
+}
+`
+	rocks, binaries, err := ParseManifestBinaries([]byte(text), 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(rocks["lpeg"], ",") != "1.1.0-2" || strings.Join(binaries["lpeg"]["1.1.0-2"], ",") != "all,linux-x86_64,macosx-arm64" ||
+		len(binaries["lpeg"]) != 1 || binaries["words"] != nil {
+		t.Fatal(rocks, binaries)
+	}
+	// Versions and binary arches share the limit.
+	if _, _, err := ParseManifestBinaries([]byte(text), 4); err == nil {
+		t.Fatal("more versions and binary arches than the limit were accepted")
+	}
+}

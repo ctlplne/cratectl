@@ -20,6 +20,20 @@ luarocks upload words-1.0-1.rockspec --server=https://cratectl.example.test/luar
 Use `--temp-key` so the key is not saved to the client's upload
 configuration. `--sign` is not supported.
 
+The client uploads only source rocks. Upload a binary rock that `luarocks
+pack` built (`NAME-VERSION.ARCH.rock`, for example
+`hello-1.0-1.linux-x86_64.rock` or a pure-Lua `.all.rock`) to the same API
+after the rockspec, keeping its file name. ID is the version ID the rockspec
+upload returned:
+
+```bash
+curl --fail --form rock_file=@hello-1.0-1.linux-x86_64.rock \
+  "https://cratectl.example.test/luarocks/rocks/api/1/$CRATECTL_WRITER_TOKEN/upload_rock/ID"
+```
+
+luarocks then installs that binary rock on matching platforms instead of
+building from the source rock.
+
 ## Install and search
 
 Readers pass the repository with a token in the URL:
@@ -43,9 +57,10 @@ Keep that URL in private configuration on trusted machines only.
 - The manifest lists a version only while both its rockspec and source rock
   are consumable. Deny either file to withdraw the version.
 - Approve, deny, delete and restore files with the usual decision and
-  lifecycle APIs. Their paths are `NAME-VERSION.rockspec` and
-  `NAME-VERSION.src.rock`.
-- Binary rocks are not implemented.
+  lifecycle APIs. Their paths are `NAME-VERSION.rockspec`,
+  `NAME-VERSION.src.rock` and `NAME-VERSION.ARCH.rock`.
+- A binary rock must carry the published rockspec of its version. Denying it
+  withdraws only that arch; clients then build from the source rock.
 
 ## Group repositories
 
@@ -102,6 +117,8 @@ object limit must admit it.
   rockspecs compute their version from local variables (busted, luassert,
   say and others in their family); those versions are refused and withdrawn
   from the proxy's manifest.
+- Binary rocks the remote lists for a version are proxied and verified as
+  source rocks are.
 - LuaRocks servers publish no checksums, so the first bytes that verify are
   kept and never fetched again. Use review on the proxy to approve rocks
   before anyone installs them.

@@ -52,14 +52,16 @@ func TestParseRockspecReadsLiteralIdentityOnly(t *testing.T) {
 }
 
 func TestFileNamesRoundTripWithDashedNames(t *testing.T) {
-	for _, c := range []struct{ name, version, arch string }{{"lua-greeter", "1.0-1", ArchRockspec}, {"words", "2.10.3-12", ArchSource}, {"x", "scm-1", ArchRockspec}} {
+	for _, c := range []struct{ name, version, arch string }{{"lua-greeter", "1.0-1", ArchRockspec}, {"words", "2.10.3-12", ArchSource}, {"x", "scm-1", ArchRockspec},
+		{"lua-greeter", "1.0-1", "macosx-arm64"}, {"words", "2.10.3-12", "linux-x86_64"}, {"x", "1.0-1", ArchAll}, {"x", "1.0-1", "win32-x86"}} {
 		file := FileName(c.name, c.version, c.arch)
 		name, version, arch, ok := ParseFileName(file)
 		if !ok || name != c.name || version != c.version || arch != c.arch {
 			t.Fatal(file, name, version, arch, ok)
 		}
 	}
-	for _, file := range []string{"x-1.0.rockspec", "x-1.0-1.rock", "x-1.0-1.macosx-arm64.rock", "-1.0-1.rockspec", "X-1.0-1.rockspec", "x-1.0-1.rockspec.sig"} {
+	for _, file := range []string{"x-1.0.rockspec", "x-1.0-1.rock", "-1.0-1.rockspec", "X-1.0-1.rockspec", "x-1.0-1.rockspec.sig", "x-1.0-1.rockspec.rock",
+		"x-1.0-1.linux.rock", "x-1.0-1.MacOSX-arm64.rock", "x-1.0-1.linux-x86-64-v2.rock", "x-1.0-1.1linux-x86_64.rock", "x-1.0.linux-x86_64.rock", "x-1.0-1..rock"} {
 		if _, _, _, ok := ParseFileName(file); ok {
 			t.Fatal("parsed", file)
 		}
@@ -123,10 +125,15 @@ func TestManifestIsSortedLuaWithoutEscapes(t *testing.T) {
 	if got != want {
 		t.Fatalf("%s", got)
 	}
-	for _, bad := range []map[string]map[string][]string{{"a\"]=os.exit()--": {"1.0-1": {"src"}}}, {"a": {"1.0-1\n": {"src"}}}, {"a": {"1.0-1": {"all"}}}} {
+	for _, bad := range []map[string]map[string][]string{{"a\"]=os.exit()--": {"1.0-1": {"src"}}}, {"a": {"1.0-1\n": {"src"}}}, {"a": {"1.0-1": {"linux"}}},
+		{"a": {"1.0-1": {"linux-x86_64\"}"}}}} {
 		if _, err := Manifest(bad); err == nil {
 			t.Fatal("rendered", bad)
 		}
+	}
+	binary, err := Manifest(map[string]map[string][]string{"hello": {"1.0-1": {"rockspec", "src", "macosx-aarch64", "all"}}})
+	if err != nil || !strings.Contains(binary, "arch = \"all\"") || !strings.Contains(binary, "arch = \"macosx-aarch64\"") {
+		t.Fatal("binary arches", binary, err)
 	}
 }
 

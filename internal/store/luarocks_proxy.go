@@ -23,13 +23,17 @@ const (
 	LuaRocksProxyCatalogVersions = 200000
 )
 
-// LuaRocksProxyCatalog maps each remote rock name to its offered versions.
+// LuaRocksProxyCatalog maps each remote rock name to its offered versions
+// and, for those versions, the binary rock arches the remote offers.
+// Catalogs cached before binary rocks were proxied have no Binaries.
 type LuaRocksProxyCatalog struct {
-	Rocks map[string][]string `json:"rocks"`
+	Rocks    map[string][]string            `json:"rocks"`
+	Binaries map[string]map[string][]string `json:"binaries,omitempty"`
 }
 
 // DecodeLuaRocksProxyCatalog checks a stored catalog: valid, unique names
-// and versions, at most limit versions in all.
+// and versions, binary arches only for listed versions, at most limit
+// versions and binary arches in all.
 func DecodeLuaRocksProxyCatalog(a Artifact, limit int) (LuaRocksProxyCatalog, error) {
 	var c LuaRocksProxyCatalog
 	if a.Path != LuaRocksProxyCatalogPath || a.MediaType != LuaRocksProxyCatalogMedia || len(a.Metadata) > luaRocksProxyCatalogLimit ||
@@ -37,19 +41,40 @@ func DecodeLuaRocksProxyCatalog(a Artifact, limit int) (LuaRocksProxyCatalog, er
 		return c, ErrConflict
 	}
 	count := 0
+	listed := map[[2]string]bool{}
 	for name, versions := range c.Rocks {
 		if !luarock.ValidName(name) {
 			return c, ErrConflict
 		}
-		seen := make(map[string]bool, len(versions))
 		for _, v := range versions {
-			if count++; count > limit || !luarock.ValidVersion(v) || seen[v] {
+			key := [2]string{name, v}
+			if count++; count > limit || !luarock.ValidVersion(v) || listed[key] {
 				return c, ErrConflict
 			}
-			seen[v] = true
+			listed[key] = true
+		}
+	}
+	for name, versions := range c.Binaries {
+		for v, arches := range versions {
+			if !listed[[2]string{name, v}] || len(arches) == 0 {
+				return c, ErrConflict
+			}
+			seen := make(map[string]bool, len(arches))
+			for _, arch := range arches {
+				if count++; count > limit || !luarock.ValidBinaryArch(arch) || seen[arch] {
+					return c, ErrConflict
+				}
+				seen[arch] = true
+			}
 		}
 	}
 	return c, nil
+}
+
+// Arches lists a cataloged version's files: its rockspec, its source rock
+// and its binary rocks.
+func (c LuaRocksProxyCatalog) Arches(name, version string) []string {
+	return append([]string{luarock.ArchRockspec, luarock.ArchSource}, c.Binaries[name][version]...)
 }
 
 // luaRocksProxyUnverified are the fill failures that mean the remote's file

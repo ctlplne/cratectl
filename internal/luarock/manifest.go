@@ -3,6 +3,7 @@ package luarock
 
 import (
 	"bytes"
+	"slices"
 	"unicode/utf8"
 )
 
@@ -20,41 +21,50 @@ const (
 // assignments of literal tables, strings, numbers and booleans; anything
 // computed is refused. A version is returned only when its repository entry
 // lists both a rockspec and a source rock and its name and version are
-// valid; other entries, such as binary rocks, are skipped. More than limit
+// valid; versions offering only binary rocks are skipped. More than limit
 // returned versions is an error.
 func ParseManifest(data []byte, limit int) (map[string][]string, error) {
+	rocks, _, err := ParseManifestBinaries(data, limit)
+	return rocks, err
+}
+
+// ParseManifestBinaries is ParseManifest that also returns, for each version
+// it keeps, the sorted binary rock arches its entry lists. Versions and
+// binary arches together are bounded by limit.
+func ParseManifestBinaries(data []byte, limit int) (map[string][]string, map[string]map[string][]string, error) {
 	if len(data) == 0 || len(data) > MaxManifestBytes || !utf8.Valid(data) || bytes.IndexByte(data, 0) >= 0 {
-		return nil, ErrRock
+		return nil, nil, ErrRock
 	}
 	p := manifestParser{sc: scanner{src: string(data)}}
 	if err := p.advance(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	rocks := map[string][]string{}
+	binaries := map[string]map[string][]string{}
 	repositories := 0
 	for p.ok {
 		if p.tok.kind != tokenName || controlFlow[p.tok.text] || p.tok.text == "local" {
-			return nil, ErrRock
+			return nil, nil, ErrRock
 		}
 		name := p.tok.text
 		if err := p.advance(); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if !p.is("=") {
-			return nil, ErrRock
+			return nil, nil, ErrRock
 		}
 		if err := p.advance(); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		v, err := p.value(0, name == "repository")
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if name != "repository" {
 			continue
 		}
 		if repositories++; repositories > 1 || v.table == nil {
-			return nil, ErrRock
+			return nil, nil, ErrRock
 		}
 		count := 0
 		for _, rock := range v.table {
@@ -77,16 +87,33 @@ func ParseManifest(data []byte, limit int) (map[string][]string, error) {
 					continue
 				}
 				if count++; count > limit {
-					return nil, ErrRock
+					return nil, nil, ErrRock
 				}
 				rocks[rock.key.text] = append(rocks[rock.key.text], version.key.text)
+				var binary []string
+				for arch := range arches {
+					if ValidBinaryArch(arch) {
+						binary = append(binary, arch)
+					}
+				}
+				if len(binary) == 0 {
+					continue
+				}
+				if count += len(binary); count > limit {
+					return nil, nil, ErrRock
+				}
+				slices.Sort(binary)
+				if binaries[rock.key.text] == nil {
+					binaries[rock.key.text] = map[string][]string{}
+				}
+				binaries[rock.key.text][version.key.text] = binary
 			}
 		}
 	}
 	if repositories != 1 {
-		return nil, ErrRock
+		return nil, nil, ErrRock
 	}
-	return rocks, nil
+	return rocks, binaries, nil
 }
 
 // manifestValue is a literal or a table of fields; positional fields have

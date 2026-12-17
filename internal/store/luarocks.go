@@ -22,8 +22,8 @@ type LuaRock struct {
 	Version   string `json:"version"`
 	Arch      string `json:"arch"`
 	Validated bool   `json:"validated"`
-	// Rockspec is the digest of the rockspec a proxied source rock carries;
-	// hosted source rocks are bound at publication instead.
+	// Rockspec is the digest of the rockspec a proxied source or binary rock
+	// carries; hosted rocks are bound at publication instead.
 	Rockspec string `json:"rockspec,omitempty"`
 }
 
@@ -51,7 +51,7 @@ func ValidateLuaRockArtifact(a Artifact) (LuaRock, error) {
 	if !ok || a.MediaType != luaRockMedia(arch) || a.Size < 1 || a.Size > limit || !uploadDigest.MatchString(a.Digest) ||
 		len(a.Metadata) > luaRocksMetadataLimit || json.Unmarshal(a.Metadata, &rock) != nil || !rock.Validated ||
 		rock.Package != name || rock.Version != version || rock.Arch != arch ||
-		rock.Rockspec != "" && (arch != luarock.ArchSource || !uploadDigest.MatchString(rock.Rockspec)) {
+		rock.Rockspec != "" && (arch == luarock.ArchRockspec || !uploadDigest.MatchString(rock.Rockspec)) {
 		return LuaRock{}, ErrConflict
 	}
 	return rock, nil

@@ -35,11 +35,19 @@ func ValidVersion(version string) bool {
 	return len(version) <= 64 && versionPattern.MatchString(version)
 }
 
-// Arches a repository serves: the rockspec and the source rock.
+// Arches a repository serves: the rockspec, the source rock, and binary
+// rocks: ArchAll for pure Lua, or a platform such as linux-x86_64.
 const (
 	ArchRockspec = "rockspec"
 	ArchSource   = "src"
+	ArchAll      = "all"
 )
+
+var binaryArch = regexp.MustCompile(`^[a-z][a-z0-9]{0,15}-[a-z0-9_]{1,16}$`)
+
+// ValidBinaryArch reports the arch of a binary rock: "all" for pure Lua, or
+// a LuaRocks platform PLATFORM-PROCESSOR such as macosx-aarch64.
+func ValidBinaryArch(arch string) bool { return arch == ArchAll || binaryArch.MatchString(arch) }
 
 // FileName is the repository file of one rock version and arch.
 func FileName(name, version, arch string) string {
@@ -49,15 +57,24 @@ func FileName(name, version, arch string) string {
 	return name + "-" + version + "." + arch + ".rock"
 }
 
-// ParseFileName splits NAME-VERSION-REVISION.rockspec or .src.rock. Names
-// may contain dashes, so the version is the last two dash-separated fields.
+// ParseFileName splits NAME-VERSION-REVISION.rockspec, .src.rock or a binary
+// rock's .ARCH.rock. Names may contain dashes, so the version is the last two
+// dash-separated fields; an arch holds no dot.
 func ParseFileName(file string) (string, string, string, bool) {
 	stem, arch := "", ""
 	switch {
 	case strings.HasSuffix(file, ".rockspec"):
 		stem, arch = strings.TrimSuffix(file, ".rockspec"), ArchRockspec
-	case strings.HasSuffix(file, ".src.rock"):
-		stem, arch = strings.TrimSuffix(file, ".src.rock"), ArchSource
+	case strings.HasSuffix(file, ".rock"):
+		rest := strings.TrimSuffix(file, ".rock")
+		dot := strings.LastIndexByte(rest, '.')
+		if dot < 1 {
+			return "", "", "", false
+		}
+		stem, arch = rest[:dot], rest[dot+1:]
+		if arch != ArchSource && !ValidBinaryArch(arch) {
+			return "", "", "", false
+		}
 	default:
 		return "", "", "", false
 	}
@@ -281,9 +298,10 @@ func longBracket(s string) (int, bool) {
 	return level, level+1 < len(s) && s[level+1] == '['
 }
 
-// InspectSourceRock checks a source rock as a zip without extracting it: a
-// bounded set of regular files and directories with contained, distinct
-// names, holding exactly the given rockspec at its root.
+// InspectSourceRock checks a source or binary rock as a zip without
+// extracting it: a bounded set of regular files and directories with
+// contained, distinct names, holding exactly the given rockspec at its root.
+// luarocks pack copies the installed rockspec unchanged into a binary rock.
 func InspectSourceRock(r io.ReaderAt, size int64, name, version string, rockspec []byte) error {
 	if size < 22 || size > MaxRockBytes {
 		return ErrRock
@@ -380,7 +398,7 @@ func Manifest(rocks map[string]map[string][]string) (string, error) {
 			arches := slices.Clone(rocks[name][version])
 			slices.Sort(arches)
 			for _, arch := range slices.Compact(arches) {
-				if arch != ArchRockspec && arch != ArchSource {
+				if arch != ArchRockspec && arch != ArchSource && !ValidBinaryArch(arch) {
 					return "", ErrRock
 				}
 				b.WriteString("         {\n            arch = " + strconv.Quote(arch) + "\n         },\n")

@@ -1,10 +1,10 @@
 # 0088: Serve hosted LuaRocks repositories
 
-Status: accepted. Hosted rockspecs and source rocks through the LuaRocks
-upload API and generated manifests. Local macOS ARM64 evidence with stock
-luarocks and Lua; Linux and CI replay pending. Binary rocks, proxies, groups,
-signatures (`--sign`) and replication are not implemented yet. Groups are
-ADR 0105 and proxies ADR 0106.
+Status: accepted. Hosted rockspecs, source rocks and binary rocks through the
+LuaRocks upload API and generated manifests. Local macOS ARM64 evidence with
+stock luarocks and Lua; Linux and CI replay pending. Signatures (`--sign`)
+are not implemented. Groups are ADR 0105, proxies ADR 0106 and replication
+ADR 0109.
 
 ## Problem
 
@@ -57,14 +57,22 @@ must not.
    two-step upload needs no server state. The source rock must belong to the
    named, already-published rockspec. Errors are `{"errors": [...]}`, which
    the client prints.
+
+   A binary rock (`NAME-VERSION.ARCH.rock`, ARCH `all` or a LuaRocks
+   platform such as `linux-x86_64`, as `luarocks pack` names it) is uploaded
+   through `upload_rock/ID` under that file name. It is inspected as a source
+   rock is and must carry the same published rockspec, which `luarocks pack`
+   copies unchanged from the installed tree.
 5. **Manifest.** `manifest`, `manifest-5.x` and their siblings are generated
    from current, consumable files on each request, so review, denial and
    lifecycle apply to install and search alike.
 
    A version is listed only while both its rockspec and its source rock are
    consumable. A rockspec alone would make the client fetch sources from the
-   rockspec's own URL, outside cratectl's policy. The zip and JSON manifest
-   forms answer 404, and the client falls back to plain Lua.
+   rockspec's own URL, outside cratectl's policy. A listed version also lists
+   its consumable binary rocks; luarocks installs the one for its platform
+   instead of building, and `luarocks search` shows its arch. The zip and
+   JSON manifest forms answer 404, and the client falls back to plain Lua.
 6. **Reads.** Each file resolves through the shared read path. Clients
    authenticate with Basic credentials carried in the server URL's userinfo.
 
@@ -78,5 +86,8 @@ must not.
   request path, as the stock protocol requires. cratectl writes no access
   log, but a reverse proxy in front of it must not record request paths
   under `/luarocks/`.
-- Binary rocks (`ARCH.rock` other than `src`), `.all.rock`, signature upload,
-  and replication remain. Groups are ADR 0105; proxies are ADR 0106.
+- Denying a binary rock withdraws only that arch: clients then build from
+  the source rock, which needs a compiler for C modules.
+- The stock client uploads only source rocks; binary rocks are uploaded to
+  the same API with curl. Signature upload remains. Groups are ADR 0105;
+  proxies are ADR 0106.

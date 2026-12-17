@@ -27,15 +27,16 @@ rockspecs are Lua programs, which cratectl must not execute (ADR 0088).
    - the manifest is at most 32 MiB.
 
    The proxy keeps, as a cached catalog, the versions whose entries list
-   both a rockspec and a source rock and whose name and version are valid;
-   binary rocks are skipped. At most 200,000 versions are kept. The catalog
-   uses the repository's cache lifetimes.
+   both a rockspec and a source rock and whose name and version are valid,
+   with the binary rock arches (`all` or a platform) each lists. At most
+   200,000 versions and binary arches are kept. The catalog uses the
+   repository's cache lifetimes.
 3. **Verified fills.** Files are filled as uploads are accepted:
    - a rockspec must declare, literally, the package and version its file
      name gives;
-   - a source rock is filled only after its rockspec, and must be a bounded
-     zip that carries exactly the cached rockspec bytes at its root. The
-     completing transaction refuses a source rock whose recorded rockspec
+   - a source or binary rock is filled only after its rockspec, and must be
+     a bounded zip that carries exactly the cached rockspec bytes at its
+     root. The completing transaction refuses a rock whose recorded rockspec
      digest is not the cached one.
    Since the remote publishes no checksums, the first bytes that verify are
    kept: a cached file is never fetched again, so a remote that later serves
@@ -70,5 +71,7 @@ rockspecs are Lua programs, which cratectl must not execute (ADR 0088).
   without evaluating Lua, so their fills fail and the versions are withdrawn
   from the manifest. Only versions whose rockspecs declare both literally
   install through the proxy.
-- Binary rocks, `.all.rock` and signature files remain planned; replication
-  is ADR 0109.
+- A listed version also lists the binary rocks the catalog offers for it,
+  except those denied, deleted or unverified; under review or while stale,
+  only binary rocks cached and consumable. Signature files remain planned;
+  replication is ADR 0109.

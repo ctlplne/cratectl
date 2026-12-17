@@ -716,3 +716,201 @@ io.write(type(require("argparse")))`)
 		t.Fatal("install after the denial was lifted", err, out)
 	}
 }
+
+// Stock luarocks builds a C module rock and packs it as a binary rock for its
+// platform. The rockspec and source rock are published with stock luarocks
+// upload, the binary rock through the same upload API. With no working
+// compiler, stock luarocks installs the binary rock from the hosted
+// repository, from a proxy of it and through a group; luarocks search lists
+// its arch; the proxy caches it byte for byte. A denial of the binary rock withdraws it, so
+// an install without a compiler fails until the denial is lifted.
+func TestLuaRocksBinaryRocksWithStockLuaRocks(t *testing.T) {
+	luarocks, err := exec.LookPath("luarocks")
+	if err != nil {
+		t.Fatal("stock luarocks is required; integration never silently skips", err)
+	}
+	curl, err := exec.LookPath("curl")
+	if err != nil {
+		t.Fatal("curl is required by stock luarocks; integration never silently skips", err)
+	}
+	s, database, owner, admin := schemaServer(t)
+	ctx := context.Background()
+	s.PrivateUpstreamNetworks = []string{"127.0.0.1/32"}
+	provision := func(actor string) string {
+		t.Helper()
+		token, err := crypt.Token()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := store.Provision(ctx, database.OwnerDSN, admin.Tenant, actor, "reader", token, time.Now().Add(time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+		return token
+	}
+	reader, credential := provision("rocks-binary-reader"), provision("rocks-binary-origin")
+	listener, err := testnet.ListenOwned()
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: s}}
+	server.Start()
+	defer server.Close()
+	s.PublicURL = server.URL
+	const hosted, proxy, group = "cratectl-rocks-binary", "cratectl-rocks-binary-proxy", "cratectl-rocks-binary-all"
+	endpoint := func(name string) string { return server.URL + "/luarocks/" + name }
+	config := upstream.Config{URL: endpoint(hosted) + "/", Networks: s.PrivateUpstreamNetworks, CredentialRef: "rocks-binary-origin"}
+	s.UpstreamCredentials[admin.Tenant+"/"+config.CredentialRef] = UpstreamCredential{Value: credential, AllowedURL: config.URL}
+	mavenRepositories(t, s, admin,
+		store.Repository{Name: hosted, Format: store.LuaRocksFormat, Mode: "hosted", Access: "tenant"},
+		store.Repository{Name: proxy, Format: store.LuaRocksFormat, Mode: "proxy", Access: "tenant",
+			Settings: store.RepositorySettings{Upstream: &config, Cache: store.CacheSettings{FreshSeconds: 1, StaleSeconds: 600, NegativeSeconds: 1, AllowNoStore: true}}},
+		store.Repository{Name: group, Format: store.LuaRocksFormat, Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{hosted}}})
+	withToken := func(name string) string {
+		u, err := url.Parse(endpoint(name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		u.User = url.UserPassword("rocks", reader)
+		return u.String()
+	}
+
+	private := t.TempDir()
+	home := filepath.Join(private, "home")
+	if err := os.MkdirAll(filepath.Join(home, ".luarocks"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	configured := func(key string) string {
+		cmd := exec.Command(luarocks, "config", key)
+		cmd.Env = []string{"PATH=" + filepath.Dir(luarocks) + ":/usr/bin:/bin", "HOME=" + home}
+		out, err := cmd.Output()
+		if err != nil {
+			return ""
+		}
+		return strings.TrimSpace(string(out))
+	}
+	luaVersion, arch := configured("lua_version"), configured("arch")
+	lua := configured("variables.LUA")
+	if lua == "" {
+		lua = filepath.Join(configured("variables.LUA_BINDIR"), configured("lua_interpreter"))
+	}
+	if !regexp.MustCompile(`^5\.[1-9]$`).MatchString(luaVersion) || !filepath.IsAbs(lua) || !luarock.ValidBinaryArch(arch) {
+		t.Fatal("stock luarocks names no Lua interpreter or platform; integration never silently skips", luaVersion, lua, arch)
+	}
+	pathEnv := "PATH=" + strings.Join([]string{filepath.Dir(luarocks), filepath.Dir(lua), filepath.Dir(curl), "/usr/bin", "/bin", "/usr/local/bin", "/opt/homebrew/bin"}, ":")
+	runs := 0
+	// compiler false configures a C compiler and linker that do not exist,
+	// so only an installed binary rock can succeed.
+	run := func(dir string, compiler bool, args ...string) (string, error) {
+		t.Helper()
+		runs++
+		cache := filepath.Join(private, "cache", strconv.Itoa(runs))
+		variables := "WGET = " + luaString(filepath.Join(private, "no-wget")) + ", CURL = " + luaString(curl)
+		if !compiler {
+			missing := luaString(filepath.Join(private, "no-compiler"))
+			variables += ", CC = " + missing + ", LD = " + missing
+		}
+		config := "variables = { " + variables + " }\nlocal_cache = " + luaString(cache) + "\n"
+		if err := os.WriteFile(filepath.Join(home, ".luarocks", "config-"+luaVersion+".lua"), []byte(config), 0600); err != nil {
+			t.Fatal(err)
+		}
+		var out bytes.Buffer
+		cmd := exec.Command(luarocks, args...)
+		cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &out
+		cmd.Env = []string{pathEnv, "HOME=" + home, "TMPDIR=" + private, "XDG_CACHE_HOME=" + cache, "NO_PROXY=*", "no_proxy=*"}
+		err := cmd.Run()
+		return out.String(), err
+	}
+
+	// A C module rock, published as a rockspec and source rock, then built
+	// and packed as a binary rock for this platform.
+	work := filepath.Join(private, "work")
+	if err := os.MkdirAll(work, 0700); err != nil {
+		t.Fatal(err)
+	}
+	archive := filepath.Join(work, "hello-1.0.tar.gz")
+	writeTarGz(t, archive, map[string]string{"hello-1.0/hello.c": `#include "lua.h"
+#include "lauxlib.h"
+static int greet(lua_State *L) { lua_pushstring(L, "hello from a binary rock"); return 1; }
+int luaopen_hello(lua_State *L) { lua_newtable(L); lua_pushcfunction(L, greet); lua_setfield(L, -2, "greet"); return 1; }
+`})
+	spec := filepath.Join(work, "hello-1.0-1.rockspec")
+	if err := os.WriteFile(spec, []byte("package = \"hello\"\nversion = \"1.0-1\"\nsource = {\n   url = \"file://"+archive+"\",\n   dir = \"hello-1.0\",\n}\n"+
+		"description = {\n   summary = \"cratectl binary rock proof\",\n   license = \"MIT\",\n}\ndependencies = {\n   \"lua >= 5.1\",\n}\n"+
+		"build = {\n   type = \"builtin\",\n   modules = {\n      hello = \"hello.c\",\n   },\n}\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := run(work, true, "upload", "--server="+endpoint(hosted), "--temp-key="+owner, spec); err != nil || !strings.Contains(out, "Done: "+endpoint(hosted)+"/") {
+		t.Fatal("upload", err, out)
+	}
+	build := filepath.Join(private, "build")
+	if out, err := run(work, true, "--tree="+build, "build", spec); err != nil {
+		t.Fatal("luarocks build", err, out)
+	}
+	if out, err := run(work, true, "--tree="+build, "pack", "hello", "1.0-1"); err != nil {
+		t.Fatal("luarocks pack", err, out)
+	}
+	file := luarock.FileName("hello", "1.0-1", arch)
+	binary, err := os.ReadFile(filepath.Join(work, file))
+	if err != nil {
+		t.Fatal("luarocks pack wrote no binary rock for this platform", err)
+	}
+	var upload bytes.Buffer
+	cmd := exec.Command(curl, "--silent", "--noproxy", "*", "--output", "-", "--write-out", "\n%{http_code}", "--form", "rock_file=@"+file,
+		endpoint(hosted)+"/api/1/"+owner+"/upload_rock/"+strconv.FormatInt(luaRocksVersionID("hello", "1.0-1"), 10))
+	cmd.Dir, cmd.Stdout, cmd.Stderr = work, &upload, &upload
+	if err := cmd.Run(); err != nil || !strings.HasSuffix(upload.String(), "\n200") || !strings.Contains(upload.String(), file) {
+		t.Fatal("binary rock upload", err, upload.String())
+	}
+
+	install := func(repo string) (string, string, error) {
+		tree := filepath.Join(private, "tree", strconv.Itoa(runs+1))
+		out, err := run(private, false, "--tree="+tree, "install", "--only-server="+withToken(repo), "hello")
+		return tree, out, err
+	}
+	greet := func(tree string) string {
+		t.Helper()
+		cmd := exec.Command(lua, "-e", `package.cpath = os.getenv("CRATECTL_ROCK_TREE") .. "/lib/lua/" .. os.getenv("CRATECTL_LUA_VERSION") .. "/?.so"; io.write(require("hello").greet())`)
+		cmd.Env = []string{pathEnv, "HOME=" + home, "CRATECTL_ROCK_TREE=" + tree, "CRATECTL_LUA_VERSION=" + luaVersion, "LUA_PATH=", "LUA_CPATH="}
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatal("lua", err, string(out))
+		}
+		return string(out)
+	}
+	for _, repo := range []string{hosted, proxy, group} {
+		if out, err := run(private, false, "search", "--only-server="+withToken(repo), "hello"); err != nil || !strings.Contains(out, arch) {
+			t.Fatal("luarocks search does not list the binary rock", repo, err, out)
+		}
+		tree, out, err := install(repo)
+		if err != nil || !strings.Contains(out, file) {
+			t.Fatal("install of the binary rock without a compiler", repo, err, out)
+		}
+		if got := greet(tree); got != "hello from a binary rock" {
+			t.Fatal("the installed binary rock printed", repo, got)
+		}
+	}
+	cached, err := s.DB.ArtifactForPublication(ctx, admin, proxy, file)
+	if err != nil || cached.Digest != crypt.Digest(binary) {
+		t.Fatal("the proxy did not cache the binary rock byte for byte", err)
+	}
+	decide := func(decision string) {
+		t.Helper()
+		if err := s.DB.Tx(ctx, admin, true, func(tx pgx.Tx) error {
+			_, err := store.Decide(ctx, tx, admin, hosted, file, crypt.Digest(binary), decision)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	decide("denied")
+	if out, err := run(private, false, "search", "--only-server="+withToken(hosted), "hello"); err != nil || strings.Contains(out, arch) || !strings.Contains(out, "src") {
+		t.Fatal("a denied binary rock is still listed", err, out)
+	}
+	if _, out, err := install(hosted); err == nil {
+		t.Fatal("installed without a compiler while the binary rock is denied", out)
+	}
+	decide("allowed")
+	if tree, out, err := install(hosted); err != nil || greet(tree) != "hello from a binary rock" {
+		t.Fatal("install after the denial was lifted", err, out)
+	}
+}

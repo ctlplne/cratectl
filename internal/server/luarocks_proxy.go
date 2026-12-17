@@ -20,13 +20,14 @@ import (
 // manifest consults.
 const luaRocksProxyListLimit = 50000
 
-// luaRocksProxyRocks lists the remote's rock versions under current policy
-// (ADR 0106). A version is withdrawn while either of its files is denied or
-// deleted, failed to fill within the retry window, or never verified. Under
-// review, and while the remote is down and the catalog is served stale, only
-// versions whose rockspec and source rock are both cached and consumable are
-// listed, so a client never picks a version the proxy cannot serve.
-func (s *Server) luaRocksProxyRocks(ctx context.Context, i store.Identity, repo store.Repository, force bool) (map[string][]string, error) {
+// luaRocksProxyRocks lists the remote's rock versions, each with the arches
+// listed for it, under current policy (ADR 0106). A version is withdrawn
+// while its rockspec or source rock is denied or deleted, failed to fill
+// within the retry window, or never verified; a binary rock is left out on
+// the same terms for itself. Under review, and while the remote is down and
+// the catalog is served stale, only files cached and consumable are listed,
+// so a client never picks a file the proxy cannot serve.
+func (s *Server) luaRocksProxyRocks(ctx context.Context, i store.Identity, repo store.Repository, force bool) (map[string]map[string][]string, error) {
 	catalog, err := s.resolveProxy(ctx, i, repo, store.LuaRocksProxyCatalogPath, force)
 	if err != nil {
 		return nil, err
@@ -41,34 +42,41 @@ func (s *Server) luaRocksProxyRocks(ctx context.Context, i store.Identity, repo 
 	}
 	// Through a reviewed group, only versions allowed in the proxy are listed.
 	via, _ := ctx.Value(luaRocksGroupVia{}).(store.Repository)
-	var allowed map[[2]string]bool
+	var allowed map[[2]string]map[string]bool
 	if repo.RequireReview || via.RequireReview || catalog.cache == "stale" {
 		entries, err := s.DB.LuaRocksReviewed(ctx, i, repo.Name, via.RequireReview, luaRocksProxyListLimit)
 		if err != nil {
 			return nil, err
 		}
-		allowed = map[[2]string]bool{}
-		for key, arches := range luaRocksArches(entries) {
-			allowed[key] = arches[luarock.ArchRockspec] && arches[luarock.ArchSource]
-		}
+		allowed = luaRocksArches(entries)
 	}
-	visible := map[string][]string{}
+	visible := map[string]map[string][]string{}
 	for name, versions := range listed.Rocks {
 		for _, version := range versions {
+			key := [2]string{name, version}
 			if withdrawn.Withdrawn(luarock.FileName(name, version, luarock.ArchRockspec)) ||
 				withdrawn.Withdrawn(luarock.FileName(name, version, luarock.ArchSource)) ||
-				allowed != nil && !allowed[[2]string{name, version}] {
+				allowed != nil && (!allowed[key][luarock.ArchRockspec] || !allowed[key][luarock.ArchSource]) {
 				continue
 			}
-			visible[name] = append(visible[name], version)
+			arches := []string{luarock.ArchRockspec, luarock.ArchSource}
+			for _, arch := range listed.Binaries[name][version] {
+				if !withdrawn.Withdrawn(luarock.FileName(name, version, arch)) && (allowed == nil || allowed[key][arch]) {
+					arches = append(arches, arch)
+				}
+			}
+			if visible[name] == nil {
+				visible[name] = map[string][]string{}
+			}
+			visible[name][version] = arches
 		}
 	}
 	return visible, nil
 }
 
 // luaRocksProxyFile fills one file of a version the catalog offers, then reads
-// it through the shared resolution path as a hosted file is read. A source
-// rock needs the rockspec of its version first, because it must carry
+// it through the shared resolution path as a hosted file is read. A source or
+// binary rock needs the rockspec of its version first, because it must carry
 // exactly those bytes.
 func (s *Server) luaRocksProxyFile(ctx context.Context, i store.Identity, repo store.Repository, p string, force bool) (resolvedArtifact, error) {
 	name, version, arch, ok := luarock.ParseFileName(p)
@@ -87,17 +95,17 @@ func (s *Server) luaRocksProxyFile(ctx context.Context, i store.Identity, repo s
 	if err != nil {
 		return resolvedArtifact{}, err
 	}
-	if !slices.Contains(listed.Rocks[name], version) || withdrawn.Policy[p] {
+	if !slices.Contains(listed.Rocks[name], version) || !slices.Contains(listed.Arches(name, version), arch) || withdrawn.Policy[p] {
 		// A denied or deleted cached file answers as a hosted one does.
 		if _, err := s.DB.Artifact(ctx, i, repo.Name, p); errors.Is(err, store.ErrDenied) {
 			return resolvedArtifact{}, err
 		}
 		return resolvedArtifact{}, store.ErrNotFound
 	}
-	if arch == luarock.ArchSource {
+	if arch != luarock.ArchRockspec {
 		// Filling the rockspec is what matters here; its own decision governs
 		// its own reads, as a hosted rockspec's does, so an unreviewed or
-		// denied rockspec does not stop the source rock from filling.
+		// denied rockspec does not stop the rock from filling.
 		if _, err := s.resolveProxy(ctx, i, repo, luarock.FileName(name, version, luarock.ArchRockspec), force); err != nil && !errors.Is(err, store.ErrDenied) {
 			return resolvedArtifact{}, err
 		}
@@ -154,12 +162,13 @@ func (s *Server) fetchLuaRocksProxy(ctx context.Context, i store.Identity, repo 
 	case arch == luarock.ArchRockspec:
 		return t.rockspec(ctx, lease, name, version)
 	default:
-		return t.sourceRock(ctx, lease, name, version)
+		return t.rock(ctx, lease, name, version, arch)
 	}
 }
 
 // manifest reads the remote's Lua manifest without executing it and keeps
-// the versions that offer both a rockspec and a source rock.
+// the versions that offer both a rockspec and a source rock, with the binary
+// rocks they offer.
 func (t luaRocksRemote) manifest(ctx context.Context, lease store.Retrieval) store.RetrievalResult {
 	response, failure := t.get(ctx, "manifest", "*/*")
 	if failure != "" {
@@ -180,14 +189,14 @@ func (t luaRocksRemote) manifest(ctx context.Context, lease store.Retrieval) sto
 	if len(body) > luarock.MaxManifestBytes {
 		return store.RetrievalResult{Failure: "upstream_metadata_budget"}
 	}
-	rocks, err := luarock.ParseManifest(body, store.LuaRocksProxyCatalogVersions)
+	rocks, binaries, err := luarock.ParseManifestBinaries(body, store.LuaRocksProxyCatalogVersions)
 	if err != nil {
 		return store.RetrievalResult{Failure: "upstream_metadata_invalid"}
 	}
 	for _, versions := range rocks {
 		slices.Sort(versions)
 	}
-	metadata, err := json.Marshal(store.LuaRocksProxyCatalog{Rocks: rocks}, json.Deterministic(true))
+	metadata, err := json.Marshal(store.LuaRocksProxyCatalog{Rocks: rocks, Binaries: binaries}, json.Deterministic(true))
 	if err != nil {
 		return store.RetrievalResult{Failure: "upstream_metadata_invalid"}
 	}
@@ -234,10 +243,10 @@ func (t luaRocksRemote) rockspec(ctx context.Context, lease store.Retrieval, nam
 	return result
 }
 
-// sourceRock fills one source rock as an upload is accepted: it must be a
-// bounded zip that carries, at its root, exactly the rockspec the proxy
+// rock fills one source or binary rock as an upload is accepted: it must be
+// a bounded zip that carries, at its root, exactly the rockspec the proxy
 // holds for its version.
-func (t luaRocksRemote) sourceRock(ctx context.Context, lease store.Retrieval, name, version string) store.RetrievalResult {
+func (t luaRocksRemote) rock(ctx context.Context, lease store.Retrieval, name, version, arch string) store.RetrievalResult {
 	rockspec, err := t.s.DB.LuaRocksProxyCached(ctx, t.i, t.repo.Name, luarock.FileName(name, version, luarock.ArchRockspec))
 	if err != nil {
 		return store.RetrievalResult{Failure: "upstream_luarocks_rockspec_unavailable"}
@@ -274,7 +283,7 @@ func (t luaRocksRemote) sourceRock(ctx context.Context, lease store.Retrieval, n
 	if err != nil {
 		return store.RetrievalResult{Failure: "upstream_archive_invalid"}
 	}
-	metadata, err := json.Marshal(store.LuaRock{Package: name, Version: version, Arch: luarock.ArchSource, Validated: true, Rockspec: rockspec.Digest})
+	metadata, err := json.Marshal(store.LuaRock{Package: name, Version: version, Arch: arch, Validated: true, Rockspec: rockspec.Digest})
 	if err != nil {
 		return store.RetrievalResult{Failure: "upstream_metadata_invalid"}
 	}

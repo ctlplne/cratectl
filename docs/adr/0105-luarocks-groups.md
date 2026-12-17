@@ -52,4 +52,5 @@ resolver would pick it. A group also must not widen anyone's access.
 - Moving a rock to another member changes the group's answer only when the
   first member no longer holds any file of it, or when an operator sets an
   explicit owner.
-- Binary rocks remain planned; replication is ADR 0109.
+- A member's binary rocks are listed with its versions; replication is
+  ADR 0109.

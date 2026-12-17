@@ -9,7 +9,9 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"path"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -123,15 +125,17 @@ func (s *Server) luaRocks(w http.ResponseWriter, r *http.Request, i store.Identi
 // review, denial and lifecycle apply to install and search alike. A version is
 // listed only while both its rockspec and its source rock are consumable: a
 // rockspec alone would send clients to fetch sources from outside cratectl.
-// The manifest carries no validators; clients refetch it. A group's manifest
-// lists each rock name only from its owning member.
+// Its consumable binary rocks are listed with it, and luarocks installs the
+// one for its platform instead of building. The manifest carries no
+// validators; clients refetch it. A group's manifest lists each rock name
+// only from its owning member.
 func (s *Server) luaRocksManifest(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository) {
 	rocks := map[string]map[string][]string{}
-	add := func(name, version string) {
+	add := func(name, version string, arches []string) {
 		if rocks[name] == nil {
 			rocks[name] = map[string][]string{}
 		}
-		rocks[name][version] = []string{luarock.ArchRockspec, luarock.ArchSource}
+		rocks[name][version] = arches
 	}
 	if repo.Mode == "proxy" {
 		visible, err := s.luaRocksProxyRocks(r.Context(), i, repo, forceRefresh(r))
@@ -140,8 +144,8 @@ func (s *Server) luaRocksManifest(w http.ResponseWriter, r *http.Request, i stor
 			return
 		}
 		for name, versions := range visible {
-			for _, version := range versions {
-				add(name, version)
+			for version, arches := range versions {
+				add(name, version, arches)
 			}
 		}
 	} else {
@@ -161,7 +165,7 @@ func (s *Server) luaRocksManifest(w http.ResponseWriter, r *http.Request, i stor
 		}
 		for key, arches := range luaRocksArches(entries) {
 			if arches[luarock.ArchRockspec] && arches[luarock.ArchSource] {
-				add(key[0], key[1])
+				add(key[0], key[1], luaRocksListedArches(arches))
 			}
 		}
 	}
@@ -182,6 +186,20 @@ func (s *Server) luaRocksManifest(w http.ResponseWriter, r *http.Request, i stor
 }
 
 // luaRocksArches groups files by rock name and version.
+// luaRocksListedArches orders a listed version's arches for its manifest
+// entry: rockspec, source rock, then binary rocks by name.
+func luaRocksListedArches(arches map[string]bool) []string {
+	listed := []string{luarock.ArchRockspec, luarock.ArchSource}
+	var binaries []string
+	for arch := range arches {
+		if luarock.ValidBinaryArch(arch) {
+			binaries = append(binaries, arch)
+		}
+	}
+	slices.Sort(binaries)
+	return append(listed, binaries...)
+}
+
 func luaRocksArches(entries []store.LuaRockEntry) map[[2]string]map[string]bool {
 	present := map[[2]string]map[string]bool{}
 	for _, entry := range entries {
@@ -259,7 +277,7 @@ func (s *Server) luaRocksAPI(w http.ResponseWriter, r *http.Request, i store.Ide
 // memory; rockspecs are small.
 func (s *Server) luaRocksFormFile(w http.ResponseWriter, r *http.Request, i store.Identity, field string, limit int) ([]byte, bool) {
 	var body []byte
-	err := s.luaRocksForm(w, r, field, func(part io.Reader) error {
+	err := s.luaRocksForm(w, r, field, func(part io.Reader, _ string) error {
 		var err error
 		body, err = io.ReadAll(io.LimitReader(part, int64(limit)+1))
 		if err == nil && len(body) > limit {
@@ -276,7 +294,7 @@ func (s *Server) luaRocksFormFile(w http.ResponseWriter, r *http.Request, i stor
 
 var errLuaRocksForm = errors.New("invalid luarocks upload form")
 
-func (s *Server) luaRocksForm(w http.ResponseWriter, r *http.Request, field string, read func(io.Reader) error) error {
+func (s *Server) luaRocksForm(w http.ResponseWriter, r *http.Request, field string, read func(part io.Reader, file string) error) error {
 	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || media != "multipart/form-data" {
 		return errLuaRocksForm
@@ -302,7 +320,7 @@ func (s *Server) luaRocksForm(w http.ResponseWriter, r *http.Request, field stri
 			continue
 		}
 		found = true
-		if err := read(part); err != nil {
+		if err := read(part, part.FileName()); err != nil {
 			return err
 		}
 	}
@@ -324,13 +342,16 @@ func (s *Server) luaRocksFormError(w http.ResponseWriter, err error) {
 	}
 }
 
-// luaRocksUploadRock stores the source rock for a version whose rockspec is
+// luaRocksUploadRock stores the source rock, or a binary rock named by the
+// uploaded file's NAME-VERSION.ARCH.rock, for a version whose rockspec is
 // already published. The rock must carry exactly that rockspec at its root.
 func (s *Server) luaRocksUploadRock(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, base, id string) {
 	ctx, cancel := context.WithTimeout(r.Context(), luaRocksUploadTimeout)
 	defer cancel()
 	var object blob.Object
-	err := s.luaRocksForm(w, r, "rock_file", func(part io.Reader) error {
+	var uploaded string
+	err := s.luaRocksForm(w, r, "rock_file", func(part io.Reader, file string) error {
+		uploaded = file
 		var err error
 		object, err = s.Blobs.Put(ctx, i.Tenant, io.LimitReader(part, luarock.MaxRockBytes+1), "", -1)
 		if err == nil && object.Size > luarock.MaxRockBytes {
@@ -349,8 +370,14 @@ func (s *Server) luaRocksUploadRock(w http.ResponseWriter, r *http.Request, i st
 	}
 	defer file.Close()
 	name, version, rockspec, ok := s.luaRocksSourceIdentity(ctx, i, repo, file, object.Size, id)
+	// luarocks upload names the source rock it packed; a binary rock keeps
+	// the name luarocks pack gave it, whose version must be the rock's.
+	arch := luarock.ArchSource
+	if named, namedVersion, namedArch, parsed := luarock.ParseFileName(path.Base(uploaded)); ok && parsed && namedArch != luarock.ArchRockspec {
+		ok, arch = named == name && namedVersion == version, namedArch
+	}
 	if !ok {
-		fail(w, 422, "invalid_source_rock", "Upload a .src.rock zip of regular files that holds exactly the published rockspec of this version at its root.")
+		fail(w, 422, "invalid_source_rock", "Upload a .src.rock, or a binary NAME-VERSION.ARCH.rock, zip of regular files that holds exactly the published rockspec of this version at its root.")
 		return
 	}
 	if _, err := file.Seek(0, io.SeekStart); err != nil {
@@ -358,10 +385,10 @@ func (s *Server) luaRocksUploadRock(w http.ResponseWriter, r *http.Request, i st
 		return
 	}
 	spec := luarock.Rockspec{Package: name, Version: version}
-	if !s.luaRocksPublish(w, r, i, repo, luarock.FileName(name, version, luarock.ArchSource), spec, luarock.ArchSource, file, object.Size, rockspec.Digest) {
+	if !s.luaRocksPublish(w, r, i, repo, luarock.FileName(name, version, arch), spec, arch, file, object.Size, rockspec.Digest) {
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"module_url": s.url(base + "/" + luarock.FileName(name, version, luarock.ArchSource))})
+	writeJSON(w, http.StatusOK, map[string]any{"module_url": s.url(base + "/" + luarock.FileName(name, version, arch))})
 }
 
 // luaRocksSourceIdentity finds which published version a source rock belongs
@@ -398,9 +425,9 @@ func (s *Server) luaRocksPublish(w http.ResponseWriter, r *http.Request, i store
 	}
 	metadata, err := json.Marshal(store.LuaRock{Package: spec.Package, Version: spec.Version, Arch: arch, Validated: true})
 	if err == nil {
-		media := store.LuaRockspecMedia
-		if arch == luarock.ArchSource {
-			media = store.LuaSourceRockMedia
+		media := store.LuaSourceRockMedia
+		if arch == luarock.ArchRockspec {
+			media = store.LuaRockspecMedia
 		}
 		err = s.DB.PublishLuaRock(r.Context(), i, repo.Name, store.Artifact{Path: file, Digest: object.Digest, Size: object.Size, MediaType: media, Metadata: metadata}, rockspecDigest)
 	}
@@ -419,7 +446,7 @@ type luaRocksGroupVia struct{}
 // members offer of names that no hosted member owns and the namespace owners
 // leave to that proxy, each name from the first proxy member listing it
 // (ADR 0105). luarocks reads only names the manifest lists.
-func (s *Server) luaRocksGroupProxyRocks(r *http.Request, i store.Identity, group store.Repository, add func(name, version string)) error {
+func (s *Server) luaRocksGroupProxyRocks(r *http.Request, i store.Identity, group store.Repository, add func(name, version string, arches []string)) error {
 	ctx := r.Context()
 	names, err := s.DB.LuaRocksGroupIndex(ctx, i, group.Name, group.SourceRevision, s.NativeVersionLimit)
 	if err != nil || len(names.Proxies) == 0 {
@@ -438,8 +465,8 @@ func (s *Server) luaRocksGroupProxyRocks(r *http.Request, i store.Identity, grou
 				continue
 			}
 			taken[name] = true
-			for _, version := range versions {
-				add(name, version)
+			for version, arches := range versions {
+				add(name, version, arches)
 			}
 		}
 		for name := range taken {
