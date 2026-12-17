@@ -1,0 +1,27 @@
+{
+ "candidate": "cd9d7ca0c4b15843ee8d31834a66a5373a0a0cd2",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "With the edge as a separate installation, edge-sync pulled through a 64 KiB/s bundle limit, resumed a pass interrupted by its timeout, verified and imported release 1.0 into the edge installation and acknowledged it at the source; a repeated pass changed nothing; release 1.1 signed by another key was refused and stayed pending; after the source withdrew 1.0 the next pass retired the edge's copy, and stock curl could no longer fetch it from the edge.",
+ "observed": [
+  "With the edge as a separate installation, edge-sync pulled through a 64 KiB/s bundle limit, resumed a pass interrupted by its timeout, verified and imported release 1.0 into the edge installation and acknowledged it at the source; a repeated pass changed nothing; release 1.1 signed by another key was refused and stayed pending; after the source withdrew 1.0 the next pass retired the edge's copy, and stock curl could no longer fetch it from the edge."
+ ],
+ "runtime": {
+  "postgresql": "two isolated databases in the project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock curl and OpenSSL, the candidate cratectl CLI (dist-import and edge-sync)",
+  "installations": "two in-process cratectl servers with separate databases, object stores and loopback addresses"
+ },
+ "passes": [
+  {
+   "gate": "release distribution and edge journeys across installations",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-6aswwp48/integration.log",
+   "raw_sha256": "7e390c837fed8028ffecc6be6e6a057e958fb752c24e576c7f927521931e4f96"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Both installations ran on one host over loopback; the constrained link is the source's per-bundle rate limit, not a network shaper.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
