@@ -1,0 +1,30 @@
+{
+ "candidate": "bda199a6cbea2a2da46db3ee11913767d6fc80c3",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Stock Conan 1.66.0 with revisions enabled logged in through v1/users/authenticate, created and uploaded words/1.0@demo/stable and greeter/1.0@ (requiring words) with their binaries, and a reader in a fresh cache installed greeter and words from the hosted repository and through a group with the published bytes; a reader's new recipe (Permission denied) and a wrong password were refused. cratectl accepted each Conan 1 conaninfo.txt only after recomputing its package ID as ConanInfo.package_id does (five real Conan 1.66.0 files as unit fixtures). The Conan 2 hosted, group, proxy, restart, search and three replication journeys passed in the same run.",
+ "observed": [
+  "Stock Conan 1.66.0 with revisions enabled logged in through v1/users/authenticate, created and uploaded words/1.0@demo/stable and greeter/1.0@ (requiring words) with their binaries, and a reader in a fresh cache installed greeter and words from the hosted repository and through a group with the published bytes; a reader's new recipe (Permission denied) and a wrong password were refused. cratectl accepted each Conan 1 conaninfo.txt only after recomputing its package ID as ConanInfo.package_id does (five real Conan 1.66.0 files as unit fixtures). The Conan 2 hosted, group, proxy, restart, search and three replication journeys passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock Conan 1.66.0 and Conan 2"
+ },
+ "passes": [
+  {
+   "gate": "Conan journeys (Conan 1, hosted, group, proxy, restart, search, replication pull, push and across installations)",
+   "result": "pass: 9 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-m5yueic8/integration.log",
+   "raw_sha256": "1292b02a900e34a3e7425a637c81f636d64ba97ece719005c527b44f6a952452"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
