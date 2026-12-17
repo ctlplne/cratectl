@@ -15,6 +15,7 @@ import (
 var ErrDeleted = errors.New("retained artifact reference is deleted")
 var ErrHeld = errors.New("retained content has an active hold")
 var ErrReferenced = errors.New("retained content has active incoming references")
+var ErrPurged = errors.New("retired content was purged and its bytes may be gone")
 var ErrRepositorySuspended = errors.New("repository is suspended")
 var ErrRepositoryRemoved = errors.New("repository is retained in removed state")
 
@@ -39,6 +40,10 @@ type ArtifactState struct {
 	Actor          string     `json:"actor,omitempty"`
 	ChangedAt      *time.Time `json:"changed_at,omitempty"`
 	ChangeSequence int64      `json:"change_sequence"`
+	// Purged retired content keeps its record but not necessarily its
+	// bytes; it is never restored (ADR 0156).
+	Purged   bool       `json:"purged,omitempty"`
+	PurgedAt *time.Time `json:"purged_at,omitempty"`
 }
 type RepositoryState struct {
 	Repository     string     `json:"repository"`
@@ -52,11 +57,12 @@ type RepositoryState struct {
 
 func artifactStateInTx(ctx context.Context, tx pgx.Tx, repo, p string) (ArtifactState, error) {
 	s := ArtifactState{Repository: repo, Path: p}
-	e := tx.QueryRow(ctx, `SELECT digest,deleted,hold_reason<>'' AND (hold_until IS NULL OR hold_until>clock_timestamp()),revision,hold_reason,hold_until,reason,left(actor,257),changed_at,change_sequence,
+	e := tx.QueryRow(ctx, `SELECT digest,deleted,hold_reason<>'' AND (hold_until IS NULL OR hold_until>clock_timestamp()),revision,hold_reason,hold_until,reason,left(actor,257),changed_at,change_sequence,purged_at,
  EXISTS(SELECT 1 FROM cratectl.artifact_hold_cases c WHERE (c.tenant,c.repository,c.path)=(l.tenant,l.repository,l.path) AND NOT c.released AND (c.hold_until IS NULL OR c.hold_until>clock_timestamp())),
  EXISTS(SELECT 1 FROM cratectl.hold_matter_members m WHERE (m.tenant,m.repository,m.path)=(l.tenant,l.repository,l.path) AND NOT m.released AND (m.hold_until IS NULL OR m.hold_until>clock_timestamp()))
- FROM cratectl.artifact_lifecycle l WHERE repository=$1 AND path=$2`, repo, p).Scan(&s.Digest, &s.Deleted, &s.LegacyHeld, &s.Revision, &s.HoldReason, &s.HoldUntil, &s.Reason, &s.Actor, &s.ChangedAt, &s.ChangeSequence, &s.CaseHeld, &s.MatterHeld)
+ FROM cratectl.artifact_lifecycle l WHERE repository=$1 AND path=$2`, repo, p).Scan(&s.Digest, &s.Deleted, &s.LegacyHeld, &s.Revision, &s.HoldReason, &s.HoldUntil, &s.Reason, &s.Actor, &s.ChangedAt, &s.ChangeSequence, &s.PurgedAt, &s.CaseHeld, &s.MatterHeld)
 	s.Held = s.LegacyHeld || s.CaseHeld || s.MatterHeld
+	s.Purged = s.PurgedAt != nil
 	if len(s.Actor) > 256 {
 		return ArtifactState{}, ErrMetadataLimit
 	}

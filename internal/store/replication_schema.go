@@ -505,6 +505,11 @@ BEGIN
  GET DIAGNOSTICS n = ROW_COUNT;
  RETURN n;
 END $$;
+-- A purged lifecycle record keeps the artifact's row as its tombstone, and
+-- its bytes no longer count as referenced (ADR 0156). Only retired content
+-- is purged, and purged content is never restored.
+ALTER TABLE cratectl.artifact_lifecycle ADD COLUMN purged_at timestamptz;
+ALTER TABLE cratectl.artifact_lifecycle ADD CONSTRAINT artifact_lifecycle_purged_retired CHECK (purged_at IS NULL OR deleted);
 `
 
 var replicationTables = schemaTablesV22[len(schemaTablesV20):]

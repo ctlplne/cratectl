@@ -292,6 +292,11 @@ func artifactStatePreview(ctx context.Context, tx pgx.Tx, i Identity, repo strin
 	if e != nil {
 		return out, e
 	}
+	// Purged content may have lost its bytes: it is neither restored nor
+	// held again, though an existing hold can be released (ADR 0156).
+	if out.Current.Purged && input.Action != "release_hold" {
+		return out, ErrPurged
+	}
 	if a.Digest != input.Digest || out.Current.Revision != input.ExpectedRevision || out.Current.Digest != "" && out.Current.Digest != a.Digest {
 		return out, ErrLifecycleRevision
 	}

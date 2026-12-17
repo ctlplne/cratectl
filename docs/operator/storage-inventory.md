@@ -171,7 +171,8 @@ through this endpoint, never by hand ([ADR 0077](../adr/0077-unreferenced-cas-re
      its latest hash check was `verified`
    - it is older than 24 hours 5 minutes
    - no artifact, lifecycle record, tag, upload part, export, hold or Go
-     checksum record names its digest
+     checksum record names its digest, other than purged retired content
+     (see below)
    - the storage journal checkpoints prove that the database held every
      reference that could name it ([ADR 0079](../adr/0079-cas-reclamation-metadata-restore-fence.md))
 
@@ -194,6 +195,40 @@ stored again after the inventory are reported `changed` and kept. Results are
 `removed`, `changed`, `referenced`, `metadata_restored`,
 `after_journal_checkpoint` or `absent_after_intent`. Removed objects
 are journalled as `storage.cas.reclaimed` events.
+
+## Collect retired content
+
+Lifecycle deletion and retention retire content, but the retired row still
+names its bytes, so reclamation keeps them and they can be restored. To
+collect them, purge the retired content first, then reclaim
+([ADR 0156](../adr/0156-purge-retired-content.md)).
+
+1. Preview a purge of one hosted repository (not OCI):
+
+   ```sh
+   printf '%s' '{"retired_seconds":2592000,"max_targets":1000,"reason":"collect releases retired for 30 days","dry_run":true}' > /private/path/purge.json
+   bin/cratectl --token-file /private/path/admin.token --method POST \
+     --path /api/v1/repositories/NAME/purges --body-file /private/path/purge.json
+   ```
+
+   The preview lists, in path order and at most `max_targets`, retired
+   content that is not held and that was retired for at least
+   `retired_seconds` (at least 3600). It counts the held and recent content
+   it skipped, and sets `more` when the repository holds more retired
+   content than one purge covers.
+2. Apply the same body with `"dry_run":false`, the preview's `digest` as
+   `preview_digest` and an `Idempotency-Key`. If the repository's retired
+   content changed, the apply is refused with `409 purge_changed`; preview
+   again.
+
+Purged content is final:
+
+- Restore and new holds answer `410 artifact_purged`.
+- The path stays closed to republication.
+- The artifact row and lifecycle record remain as the tombstone.
+
+Reclamation then removes the bytes that nothing else names: no live
+artifact elsewhere, hold, export, upload or release.
 
 ### Metadata restores
 

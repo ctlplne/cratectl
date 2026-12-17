@@ -143,7 +143,7 @@ func casReferenced(ctx context.Context, tx pgx.Tx, digests []string) (map[string
 		for _, c := range t.Columns {
 			q := pgx.Identifier{"cratectl", t.Table}.Sanitize()
 			col := pgx.Identifier{c}.Sanitize()
-			parts = append(parts, `SELECT regexp_replace(`+col+`,'^sha256:','') FROM `+q+` WHERE `+col+`=ANY($1) OR `+col+`=ANY($2)`)
+			parts = append(parts, `SELECT regexp_replace(r.`+col+`,'^sha256:','') FROM `+q+` r WHERE (r.`+col+`=ANY($1) OR r.`+col+`=ANY($2))`+casPurgedExclusion[t.Table])
 		}
 	}
 	// Release manifests name exact bytes that must outlive their artifact
@@ -162,6 +162,14 @@ func casReferenced(ctx context.Context, tx pgx.Tx, digests []string) (map[string
 		found[d] = true
 	}
 	return found, rows.Err()
+}
+
+// casPurgedExclusion keeps purged retired content from counting as a
+// reference (ADR 0156): its artifact row and lifecycle record stay as a
+// tombstone, and no reader can obtain or restore it.
+var casPurgedExclusion = map[string]string{
+	"artifacts":          ` AND NOT EXISTS(SELECT 1 FROM cratectl.artifact_lifecycle l WHERE (l.tenant,l.repository,l.path)=(r.tenant,r.repository,r.path) AND l.purged_at IS NOT NULL)`,
+	"artifact_lifecycle": ` AND r.purged_at IS NULL`,
 }
 
 // casReclaimBusy reports whether an inventory, integrity inspection or other

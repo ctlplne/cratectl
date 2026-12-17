@@ -277,6 +277,8 @@ func respondErr(w http.ResponseWriter, e error) {
 		fail(w, 409, "artifact_held", "Inspect the current hold. An administrator must release it or wait for its recorded expiry before changing discovery or deletion state.")
 	case errors.Is(e, store.ErrReferenced):
 		fail(w, 409, "artifact_referenced", "Preview the active incoming manifest references and retire their parents before deleting this child.")
+	case errors.Is(e, store.ErrPurged):
+		fail(w, 410, "artifact_purged", "This retired content was purged and its bytes may be gone; it cannot be restored or held. Publish a new coordinate.")
 	case errors.Is(e, store.ErrLifecycleRevision):
 		fail(w, 409, "lifecycle_changed", "Read and preview current state, then retry with its exact revision and digest using a new idempotency key.")
 	case errors.Is(e, store.ErrSchemaMaintenance):
@@ -761,6 +763,9 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request, i store.Iden
 		return
 	}
 	if s.lifecycleManagement(w, r, i, p) {
+		return
+	}
+	if s.purgeManagement(w, r, i, p) {
 		return
 	}
 	if p == "session" {
