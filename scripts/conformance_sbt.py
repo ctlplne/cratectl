@@ -75,7 +75,7 @@ def hosted(h,series):
             properties['cratectl.credentials']=credential
             if dependency:properties.update({'cratectl.dependencyArtifact':dependency[0],'cratectl.dependencyVersion':dependency[1]})
         argv,environment=invocation(jdk,launcher,runtime,cache,repositories,h.env,properties,task if bootstrap else checked_task(task),series)
-        for attempt in range(3 if bootstrap else 1):
+        for attempt in range(5 if bootstrap else 1):
             try:
                 code,output=run_owned_client(argv,directory,environment,timeout=300 if bootstrap else 120)
             finally:
@@ -83,9 +83,10 @@ def hosted(h,series):
                 # survive outside this owned disposable cache; the seed never changes.
                 if not bootstrap:shutil.rmtree(cache)
             # Only the bootstrap reads the public tool repository, which answers
-            # shared CI runners with HTTP 429; that refusal is retried after a pause.
-            if not(bootstrap and code and re.search(r'response code: 429\b',output)) or attempt==2:break
-            time.sleep(60*(attempt+1))
+            # shared CI runners with HTTP 429, sometimes for minutes; that refusal
+            # is retried after doubling pauses (1, 2, 4 and 8 minutes).
+            if not(bootstrap and code and re.search(r'response code: 429\b',output)) or attempt==4:break
+            time.sleep(60*2**attempt)
         check_runtime_config(runtime)
         for value in h.tokens.values():output=output.replace(value,'[REDACTED]')
         h.commands.append({'argv':[str(a).replace(str(h.PRIVATE),'PRIVATE') for a in argv],'exit':code,'output':output[-12000:],'expected_failure':fail})
