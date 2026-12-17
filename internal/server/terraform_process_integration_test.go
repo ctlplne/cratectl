@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -353,6 +354,56 @@ func TestTerraformModuleRegistryWithStockOpenTofuAcrossPolicyLifecycleAndTenants
 	decide(reviewRepo, "modules/example/words/null/1.0.0.tar.gz", crypt.Digest(words10), "allowed")
 	if got := versions(reader, reviewRepo, "example/words/null"); strings.Join(got, ",") != "1.0.0" {
 		t.Fatal("approved version", got)
+	}
+
+	// Retention keeps each module's newest version (ADR 0155): stock
+	// OpenTofu cannot install a retired version until it is restored.
+	const retainedRepo = "modules-retained"
+	mavenRepositories(t, s, admin, store.Repository{Name: retainedRepo, Format: store.TerraformFormat, Mode: "hosted", Access: "tenant"})
+	for _, version := range []string{"1.0.0", "1.1.0", "2.0.0"} {
+		if w := publish(owner, retainedRepo, "example/words/null", version, words("Retained "+version)); w.Code != 201 {
+			t.Fatal("publish", version, w.Code, w.Body.String())
+		}
+	}
+	items, progress := retainNewest(t, s, database.OwnerDSN, owner, admin, retainedRepo, 1)
+	retained := func(version string) store.RetentionItem {
+		for path, item := range items {
+			if strings.Contains(path, version) {
+				return item
+			}
+		}
+		t.Fatal("no retention item for", version, items)
+		return store.RetentionItem{}
+	}
+	if progress["retired"] != int64(2) || retained("2.0.0").Status != "newest" {
+		t.Fatal("module retention", progress, items)
+	}
+	retainedApps := 0
+	initVersion := func(constraint string) (string, error) {
+		t.Helper()
+		retainedApps++
+		dir := filepath.Join(private, "retained-"+strconv.Itoa(retainedApps))
+		if err := os.MkdirAll(dir, 0700); err != nil || os.WriteFile(filepath.Join(dir, "main.tf"), []byte("module \"words\" {\n  source  = \""+host+"/"+retainedRepo+
+			"__example/words/null\"\n  version = \""+constraint+"\"\n}\n"), 0600) != nil {
+			t.Fatal("configuration", err)
+		}
+		var out bytes.Buffer
+		cmd := exec.Command(tofu, "init", "-input=false", "-no-color")
+		cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &out
+		cmd.Env = []string{"PATH=/usr/bin:/bin:" + filepath.Dir(tofu), "HOME=" + private, "TMPDIR=" + private, "TF_CLI_CONFIG_FILE=" + config,
+			"TF_IN_AUTOMATION=1", "CHECKPOINT_DISABLE=1", "NO_PROXY=*", "no_proxy=*"}
+		err := cmd.Run()
+		return out.String(), err
+	}
+	if out, err := initVersion("2.0.0"); err != nil {
+		t.Fatal("the newest module after retention", err, out)
+	}
+	if out, err := initVersion("~> 1.0"); err == nil {
+		t.Fatal("stock OpenTofu installed a retired version", out)
+	}
+	restoreRetired(t, s, owner, retainedRepo, retained("1.1.0"))
+	if out, err := initVersion("~> 1.0"); err != nil {
+		t.Fatal("a restored module", err, out)
 	}
 
 	// Another tenant's equal address is its own module.
