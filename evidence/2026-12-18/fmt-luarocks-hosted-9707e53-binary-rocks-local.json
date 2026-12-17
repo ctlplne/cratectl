@@ -1,0 +1,31 @@
+{
+ "candidate": "9707e538128eb283ccb79e00073c0b4fd63c26c1",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Binary rocks: stock LuaRocks 3.13.0 with Lua 5.5 built a C module rock and packed it as hello-1.0-1.macosx-aarch64.rock; the rockspec and source rock were published with luarocks upload and the binary rock through the upload API under its file name. With no working compiler, stock luarocks installed the binary rock from the hosted repository, from a proxy of it and through a group, and the module loaded; luarocks search listed the arch in all three; the proxy cached the binary rock byte for byte; denying it withdrew the arch so a compiler-free install failed until the denial was lifted. All 12 LuaRocks journeys passed in the same run.",
+ "observed": [
+  "Binary rocks: stock LuaRocks 3.13.0 with Lua 5.5 built a C module rock and packed it as hello-1.0-1.macosx-aarch64.rock; the rockspec and source rock were published with luarocks upload and the binary rock through the upload API under its file name. With no working compiler, stock luarocks installed the binary rock from the hosted repository, from a proxy of it and through a group, and the module loaded; luarocks search listed the arch in all three; the proxy cached the binary rock byte for byte; denying it withdrew the arch so a compiler-free install failed until the denial was lifted. All 12 LuaRocks journeys passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock LuaRocks 3.13.0 with Lua 5.5 and the system C compiler"
+ },
+ "passes": [
+  {
+   "gate": "LuaRocks journeys (binary rocks, luarocks.org proxy, proxy with outage, hosted, group, restart, unit, replication pull, push and across installations)",
+   "result": "pass: 12 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-yucu98ua/integration.log",
+   "raw_sha256": "608f73db73744544b8a60246b5deea7882d764b61a81102d1964086b6b9dbf8f"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "The binary rock is built for the local platform (macosx-aarch64); stock luarocks uploads only source rocks, so the binary rock is uploaded with curl.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
