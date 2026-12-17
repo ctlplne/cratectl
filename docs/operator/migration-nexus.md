@@ -125,3 +125,12 @@ cratectl migrate-harbor sync ... && cratectl migrate-harbor verify ...
 `rollback --authorize-source-change` makes Harbor writable again. Digests
 are preserved; tags already pointing at other digests in cratectl are
 reported as conflicts and left unchanged.
+
+To carry project members over, name each member and the cratectl actor
+that should hold it, for example `--grant alice=alice --grant ci-group=ci`:
+
+- guests read;
+- developers, maintainers and project administrators read and write.
+
+Project administration, robot accounts and unnamed members are listed in
+the plan under `untranslated_members`.

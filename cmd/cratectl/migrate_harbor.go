@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -337,6 +338,15 @@ func runMigrateHarbor(args []string, out io.Writer) error {
 	timeout := f.Duration("timeout", 2*time.Hour, "total time, at most 24h")
 	var maps []string
 	f.Func("map", "PROJECT=REPOSITORY: copy a Harbor project into a cratectl OCI repository", func(v string) error { maps = append(maps, v); return nil })
+	named := map[string]string{}
+	f.Func("grant", "MEMBER=ACTOR: translate a Harbor project member's role on mapped projects into grants for a cratectl actor; repeat per member", func(v string) error {
+		member, actor, ok := strings.Cut(v, "=")
+		if !ok || member == "" || strings.ContainsAny(member, "/?#") || !store.Name.MatchString(actor) || named[member] != "" {
+			return fmt.Errorf("invalid or repeated grant %q; use MEMBER=ACTOR once per member", v)
+		}
+		named[member] = actor
+		return nil
+	})
 	if err := f.Parse(args[1:]); err != nil {
 		return err
 	}
@@ -397,7 +407,11 @@ func runMigrateHarbor(args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	plan := map[string]any{"source": h.base, "artifacts": len(inventory), "copy": 0, "skip": 0, "conflict": 0}
+	grants, untranslated, err := h.translateMembers(ctx, mappings, named)
+	if err != nil {
+		return err
+	}
+	plan := map[string]any{"source": h.base, "artifacts": len(inventory), "copy": 0, "skip": 0, "conflict": 0, "grants": grants, "untranslated_members": untranslated}
 	for n := range inventory {
 		a := &inventory[n]
 		a.Action = "copy"
@@ -456,7 +470,11 @@ func runMigrateHarbor(args []string, out io.Writer) error {
 				return err
 			}
 		}
-		report := map[string]any{"copied": copied, "artifacts": len(inventory), "conflicts": conflicts}
+		granted, err := applyGrants(ctx, agent, grants)
+		if err != nil {
+			return err
+		}
+		report := map[string]any{"copied": copied, "artifacts": len(inventory), "conflicts": conflicts, "grants": granted}
 		if err := writeState(*state, "sync.json", report); err != nil {
 			return err
 		}
@@ -492,4 +510,84 @@ func runMigrateHarbor(args []string, out io.Writer) error {
 		}
 		return nil
 	}
+}
+
+// translateMembers turns each named member of a mapped Harbor project into a
+// grant on its cratectl repository: guests and limited guests read;
+// developers, maintainers and project administrators read and write.
+// Administering the project itself, every member not named, robot accounts
+// and names absent from the mapped projects are reported, never widened.
+func (h *harborSource) translateMembers(ctx context.Context, mappings map[string]string, named map[string]string) ([]migrationGrant, []string, error) {
+	grants, untranslated := []migrationGrant{}, []string{}
+	if len(named) == 0 {
+		return grants, untranslated, nil
+	}
+	projects := make([]string, 0, len(mappings))
+	for project := range mappings {
+		projects = append(projects, project)
+	}
+	sort.Strings(projects)
+	seen := map[string]bool{}
+	merged := map[[2]string]*migrationGrant{}
+	order := [][2]string{}
+	for _, project := range projects {
+		for page := 1; ; page++ {
+			var members []struct {
+				EntityName string `json:"entity_name"`
+				EntityType string `json:"entity_type"`
+				RoleID     int    `json:"role_id"`
+				RoleName   string `json:"role_name"`
+			}
+			if err := h.api(ctx, fmt.Sprintf("/api/v2.0/projects/%s/members?page=%d&page_size=100", url.PathEscape(project), page), &members); err != nil {
+				return nil, nil, err
+			}
+			for _, m := range members {
+				kind := map[string]string{"u": "user", "g": "group"}[m.EntityType]
+				actor, ok := named[m.EntityName]
+				if !ok {
+					untranslated = append(untranslated, project+": "+kind+" "+m.EntityName+" ("+m.RoleName+") is not named with --grant")
+					continue
+				}
+				seen[m.EntityName] = true
+				write := false
+				switch m.RoleID {
+				case 3, 5:
+				case 2, 4:
+					write = true
+				case 1:
+					write = true
+					untranslated = append(untranslated, project+": "+m.EntityName+" administers the project; repository administration stays with tenant administrators")
+				default:
+					untranslated = append(untranslated, project+": "+m.EntityName+" holds unknown role "+strconv.Itoa(m.RoleID))
+					continue
+				}
+				key := [2]string{actor, mappings[project]}
+				g := merged[key]
+				if g == nil {
+					g = &migrationGrant{Role: m.RoleName, Actor: actor, Source: project, Target: mappings[project], Read: true}
+					merged[key] = g
+					order = append(order, key)
+				}
+				g.Write = g.Write || write
+			}
+			if len(members) < 100 || page >= 100 {
+				break
+			}
+		}
+	}
+	names := make([]string, 0, len(named))
+	for name := range named {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		if !seen[name] {
+			untranslated = append(untranslated, name+" is not a member of any mapped project")
+		}
+	}
+	untranslated = append(untranslated, "robot accounts are not migrated; issue cratectl service tokens instead")
+	for _, key := range order {
+		grants = append(grants, *merged[key])
+	}
+	return grants, untranslated, nil
 }

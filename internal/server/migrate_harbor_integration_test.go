@@ -5,6 +5,7 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"os"
 	"os/exec"
@@ -138,6 +139,25 @@ func TestMigrateHarborWithStockHarbor(t *testing.T) {
 	if code := curl("-o", "/dev/null", "-w", "%{http_code}", "-X", "POST", "-H", "Content-Type: application/json", "-d", `{"project_name":"apps","metadata":{"public":"false"}}`, "http://proxy:8080/api/v2.0/projects"); code != "201" {
 		t.Fatal("create project", code)
 	}
+	// Two members whose roles the migration translates: a developer and a
+	// guest, each with a generated password.
+	for _, member := range []struct {
+		name string
+		role int
+	}{{"alice-dev", 2}, {"bob-guest", 3}} {
+		secret, err := crypt.Token()
+		if err != nil {
+			t.Fatal(err)
+		}
+		user := `{"username":"` + member.name + `","email":"` + member.name + `@example.invalid","realname":"` + member.name + `","password":"Aa1` + secret[:20] + `","comment":"cratectl fixture"}`
+		if code := curl("-o", "/dev/null", "-w", "%{http_code}", "-X", "POST", "-H", "Content-Type: application/json", "-d", user, "http://proxy:8080/api/v2.0/users"); code != "201" {
+			t.Fatal("create Harbor user", member.name, code)
+		}
+		body := `{"role_id":` + strconv.Itoa(member.role) + `,"member_user":{"username":"` + member.name + `"}}`
+		if code := curl("-o", "/dev/null", "-w", "%{http_code}", "-X", "POST", "-H", "Content-Type: application/json", "-d", body, "http://proxy:8080/api/v2.0/projects/apps/members"); code != "201" {
+			t.Fatal("add project member", member.name, code)
+		}
+	}
 	fixtures := filepath.Join(work, "fixtures")
 	os.MkdirAll(fixtures, 0700)
 	os.WriteFile(filepath.Join(fixtures, "notes.txt"), []byte("release notes held in Harbor\n"), 0644)
@@ -167,7 +187,8 @@ func TestMigrateHarborWithStockHarbor(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.s.Blobs = blobs
-	mavenRepositories(t, p.s, p.source, store.Repository{Name: "harbor-apps", Format: "oci", Mode: "hosted", Access: "tenant"})
+	// Restricted, so the translated member grants decide who reads it.
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "harbor-apps", Format: "oci", Mode: "hosted", Access: "restricted"})
 	arch := runtime.GOARCH
 	clientDir := filepath.Join(work, "client")
 	os.MkdirAll(clientDir, 0755)
@@ -191,13 +212,23 @@ func TestMigrateHarborWithStockHarbor(t *testing.T) {
 		// The client runs as the owner of its private files, as an operator would.
 		full := append([]string{"run", "--rm", "--network", network, "--add-host", "example.com:host-gateway", "-u", strconv.Itoa(os.Getuid()) + ":" + strconv.Itoa(os.Getgid()),
 			"-v", clientDir + ":/client", "--entrypoint", "/client/cratectl", harborCurlImage, "migrate-harbor"}, args...)
-		full = append(full, "--source", "http://proxy:8080", "--password-file", "/client/harbor.pw", "--config", "/client/client.json", "--state", "/client/state", "--map", "apps=harbor-apps")
+		full = append(full, "--source", "http://proxy:8080", "--password-file", "/client/harbor.pw", "--config", "/client/client.json", "--state", "/client/state", "--map", "apps=harbor-apps",
+			"--grant", "alice-dev=harbor-dev", "--grant", "bob-guest=harbor-guest")
 		return run(want, full...)
 	}
 	// The password file must be private inside the container too.
 	os.Chmod(filepath.Join(clientDir, "harbor.pw"), 0600)
 	plan := migrate(true, "plan")
-	if !strings.Contains(plan, `"artifacts":2`) || !strings.Contains(plan, `"copy":2`) {
+	var planned struct {
+		Grants []struct {
+			Actor, Target string
+			Read, Write   bool
+		} `json:"grants"`
+		Untranslated []string `json:"untranslated_members"`
+	}
+	if !strings.Contains(plan, `"artifacts":2`) || !strings.Contains(plan, `"copy":2`) || json.Unmarshal([]byte(plan), &planned) != nil || len(planned.Grants) != 2 ||
+		planned.Grants[0].Actor != "harbor-dev" || !planned.Grants[0].Write || planned.Grants[1].Actor != "harbor-guest" || planned.Grants[1].Write ||
+		!strings.Contains(strings.Join(planned.Untranslated, ";"), "user admin (projectAdmin) is not named") {
 		t.Fatal("plan", plan)
 	}
 	if out := migrate(true, "sync"); !strings.Contains(out, `"copied":2`) {
@@ -210,15 +241,16 @@ func TestMigrateHarborWithStockHarbor(t *testing.T) {
 		t.Fatal("a repeated sync copied again", out)
 	}
 	// Stock oras reads the migrated artifacts from cratectl.
-	orasHost := func(args ...string) string {
+	orasAs := func(token string, want bool, args ...string) string {
 		var out bytes.Buffer
-		cmd := exec.Command(oras, append(args, "--ca-file", p.caFile, "--username", "token", "--password", p.sourceOwner)...)
-		cmd.Env, cmd.Stdout, cmd.Stderr = []string{"PATH=/usr/bin:/bin", "HOME=" + t.TempDir()}, &out, &out
-		if err := cmd.Run(); err != nil {
+		cmd := exec.Command(oras, append(args, "--ca-file", p.caFile, "--username", "token", "--password", token)...)
+		cmd.Env, cmd.Stdout, cmd.Stderr, cmd.Dir = []string{"PATH=/usr/bin:/bin", "HOME=" + t.TempDir()}, &out, &out, fixtures
+		if err := cmd.Run(); (err == nil) != want {
 			t.Fatal("oras", args, err, out.String())
 		}
 		return out.String()
 	}
+	orasHost := func(args ...string) string { return orasAs(p.sourceOwner, true, args...) }
 	p.s.PublicURL = p.base
 	host := strings.TrimPrefix(p.base, "https://")
 	if out := orasHost("manifest", "fetch", "--descriptor", host+"/harbor-apps/busybox:1.37.0"); !strings.Contains(out, "sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028") {
@@ -229,6 +261,26 @@ func TestMigrateHarborWithStockHarbor(t *testing.T) {
 	if got, _ := os.ReadFile(filepath.Join(pulled, "notes.txt")); string(got) != "release notes held in Harbor\n" {
 		t.Fatal("the migrated file artifact differs", string(got))
 	}
+	// The translated grants admit the named members only: the guest reads
+	// and cannot push, the developer pushes, and an actor no member names is
+	// refused.
+	provision := func(actor, role string) string {
+		t.Helper()
+		token, err := crypt.Token()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := store.Provision(context.Background(), p.ownerDSN, p.source.Tenant, actor, role, token, time.Now().Add(time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+		return token
+	}
+	guest, developer, stranger := provision("harbor-guest", "reader"), provision("harbor-dev", "writer"), provision("harbor-stranger", "reader")
+	orasAs(guest, true, "manifest", "fetch", "--descriptor", host+"/harbor-apps/notes:1.0")
+	orasAs(stranger, false, "manifest", "fetch", "--descriptor", host+"/harbor-apps/notes:1.0")
+	orasAs(guest, false, "push", host+"/harbor-apps/notes:guest", "notes.txt:text/plain")
+	orasAs(developer, true, "push", host+"/harbor-apps/notes:developer", "notes.txt:text/plain")
+
 	// Cutover makes Harbor read-only; rollback restores it.
 	migrate(false, "cutover")
 	migrate(true, "cutover", "--authorize-source-change")

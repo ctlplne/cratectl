@@ -27,10 +27,22 @@ project:
    at cratectl.
 4. **cutover** and **rollback** switch Harbor's system read-only mode, and
    only with `--authorize-source-change`.
+5. **Members become grants only when the operator names them.** Pass
+   `--grant MEMBER=ACTOR` once per Harbor user or group.
+   - The plan reads each mapped project's members:
+     - guests and limited guests become read grants;
+     - developers, maintainers and project administrators become read and
+       write grants on the mapped repository.
+   - Administering the project itself is not translated; it stays with
+     tenant administrators.
+   - Every member not named, robot accounts, and names that are in no
+     mapped project are listed under `untranslated_members`.
+   - `sync` applies the grants with one idempotency key each.
 
 ## Consequences
 
 Harbor users move images and OCI artifacts, multi-platform indexes
 included, with digests preserved and Harbor frozen during the final pass.
-Harbor's robot accounts, project members, replication rules and scan
-results are not migrated. Translate access into cratectl grants explicitly.
+Named project members keep their access, never widened. Robot accounts,
+replication rules and scan results are not migrated: issue cratectl service
+tokens instead of robot accounts.
