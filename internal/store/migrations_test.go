@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: BUSL-1.1
 package store
 
-import "testing"
+import (
+	"os"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"testing"
+)
 
 func TestAppliedMigrationDefinitionsStayImmutable(t *testing.T) {
 	// Appending a step is allowed. Changing one of these requires a separate new
@@ -39,5 +45,41 @@ func TestAppliedMigrationDefinitionsStayImmutable(t *testing.T) {
 	steps[0].SQL = "modified by caller"
 	if hashMigration(currentMigrations()[0]) != expected[0] {
 		t.Fatal("caller changed the immutable plan")
+	}
+}
+
+// The qualification scripts state the current schema's forced-RLS table count
+// and the cold snapshot's migration checksum; Linux conformance compares the
+// database with them, so they must follow every change to the latest step.
+func TestQualificationScriptsMatchTheLatestMigration(t *testing.T) {
+	steps := currentMigrations()
+	latest := steps[len(steps)-1]
+	read := func(path string) string {
+		t.Helper()
+		data, err := os.ReadFile(filepath.Join("..", "..", "scripts", path))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	contract := regexp.MustCompile(`(?m)^CURRENT_SCHEMA = (\d+)$|(?m)^CURRENT_TENANT_TABLES = (\d+)$`).FindAllStringSubmatch(read("qualification_contract.py"), -1)
+	values := map[string]string{}
+	for _, m := range contract {
+		if m[1] != "" {
+			values["schema"] = m[1]
+		}
+		if m[2] != "" {
+			values["tables"] = m[2]
+		}
+	}
+	if values["schema"] != strconv.Itoa(latest.Version) || values["tables"] != strconv.Itoa(len(schemaTablesV22)) {
+		t.Fatalf("qualification_contract.py states schema %s with %s tables; the latest step is %d with %d tenant tables",
+			values["schema"], values["tables"], latest.Version, len(schemaTablesV22))
+	}
+	snapshot := read("cold_snapshot.py")
+	checksum := regexp.MustCompile(`(?m)^MIGRATION_` + strconv.Itoa(latest.Version) + ` = '([a-f0-9]{64})'$`).FindStringSubmatch(snapshot)
+	restore := regexp.MustCompile(strconv.Itoa(latest.Version) + `: \(MIGRATION_` + strconv.Itoa(latest.Version) + `, (\d+)\)`).FindStringSubmatch(snapshot)
+	if checksum == nil || checksum[1] != hashMigration(latest) || restore == nil || restore[1] != strconv.Itoa(len(schemaTablesV22)) {
+		t.Fatalf("cold_snapshot.py does not pin migration %d (checksum %s, %d tenant tables)", latest.Version, hashMigration(latest), len(schemaTablesV22))
 	}
 }
