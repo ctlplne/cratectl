@@ -1,0 +1,30 @@
+{
+ "candidate": "ebce152a5abe8f3dadaf7328c080a98189e0b69d",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A Skills group listing a proxy member first and a hosted member second, over TLS: stock clawhub 0.28.0 installed the hosted member's weather 5.0.0 through the group and could not get the remote's weather 1.0.0 through it (hosted members own the slugs they hold whatever the order), installed and inspected forecast 2.0.0, which only the proxy's upstream holds, through the proxy member, and was refused forecast once the proxy's cached copy was denied. The hosted group, proxy, public ClawHub, restart and three replication Skills journeys passed in the same run.",
+ "observed": [
+  "A Skills group listing a proxy member first and a hosted member second, over TLS: stock clawhub 0.28.0 installed the hosted member's weather 5.0.0 through the group and could not get the remote's weather 1.0.0 through it (hosted members own the slugs they hold whatever the order), installed and inspected forecast 2.0.0, which only the proxy's upstream holds, through the proxy member, and was refused forecast once the proxy's cached copy was denied. The hosted group, proxy, public ClawHub, restart and three replication Skills journeys passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock clawhub 0.28.0 (Node.js)"
+ },
+ "passes": [
+  {
+   "gate": "Skills journeys (hosted with group, proxy, public ClawHub, group with proxy members, restart, replication pull, push and across installations)",
+   "result": "pass: 8 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-qv0p_hrl/integration.log",
+   "raw_sha256": "48cd89a334495a015e9a652d903890f79979216423a5f34c5f3ec2d5fa48fbf5"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

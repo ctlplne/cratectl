@@ -6228,7 +6228,8 @@
       "candidate": "318a21c45ca753569ff7b2e67407704a7e180839",
       "evidence": [
         "evidence/2026-12-17/fmt-skills-group-318a21c-skills-local.json",
-        "evidence/2026-12-17/fmt-skills-group-d0a5ec5-skills-replay-local.json"
+        "evidence/2026-12-17/fmt-skills-group-d0a5ec5-skills-replay-local.json",
+        "evidence/2026-12-18/fmt-skills-group-ebce152-proxy-members-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -6236,8 +6237,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: a group of two hosted members served weather from the first member holding it while the second member's 9.0.0 of the same slug stayed hidden, served currents from the second member, found both in search, and refused publication. Limits: Group members are hosted repositories; proxies are not implemented. macOS ARM64 local evidence; Linux CI replay pending. Replay at d0a5ec5: With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: After the proxy and its shared registry handlers were added, the hosted, group, lifecycle, authorization, search and pull, push and two-installation replication journeys passed unchanged at the candidate.",
-      "next_action": "Admit proxy members once Skills proxies exist, then replay on Linux."
+      "limits": "With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: a group of two hosted members served weather from the first member holding it while the second member's 9.0.0 of the same slug stayed hidden, served currents from the second member, found both in search, and refused publication. Limits: Group members are hosted repositories; proxies are not implemented. macOS ARM64 local evidence; Linux CI replay pending. Replay at d0a5ec5: With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: After the proxy and its shared registry handlers were added, the hosted, group, lifecycle, authorization, search and pull, push and two-installation replication journeys passed unchanged at the candidate. Proxy members at ebce152: A Skills group listing a proxy member first and a hosted member second, over TLS: stock clawhub 0.28.0 installed the hosted member's weather 5.0.0 through the group and could not get the remote's weather 1.0.0 through it (hosted members own the slugs they hold whatever the order), installed and inspected forecast 2.0.0, which only the proxy's upstream holds, through the proxy member, and was refused forecast once the proxy's cached copy was denied. The hosted group, proxy, public ClawHub, restart and three replication Skills journeys passed in the same run.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.SKILLS.REPLICATION",
