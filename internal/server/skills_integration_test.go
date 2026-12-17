@@ -63,8 +63,10 @@ func (c clawHub) user(token, repo string) clawUser {
 func (u clawUser) run(args ...string) (string, error) {
 	cmd := exec.Command(u.c.node, append([]string{u.c.cli, "--no-input", "--registry", u.registry, "--workdir", filepath.Join(u.home, "work")}, args...)...)
 	cmd.Env = []string{"PATH=" + filepath.Dir(u.c.node) + ":/usr/bin:/bin", "HOME=" + u.home, "XDG_CONFIG_HOME=" + filepath.Join(u.home, ".config"),
-		"CLAWHUB_CONFIG_PATH=" + filepath.Join(u.home, "clawhub.json"), "CLAWHUB_DISABLE_TELEMETRY=1", "NODE_EXTRA_CA_CERTS=" + u.c.ca,
-		"NO_COLOR=1", "NO_PROXY=*", "no_proxy=*"}
+		"CLAWHUB_CONFIG_PATH=" + filepath.Join(u.home, "clawhub.json"), "CLAWHUB_DISABLE_TELEMETRY=1", "NO_COLOR=1", "NO_PROXY=*", "no_proxy=*"}
+	if u.c.ca != "" {
+		cmd.Env = append(cmd.Env, "NODE_EXTRA_CA_CERTS="+u.c.ca)
+	}
 	cmd.Dir = u.home
 	out, err := cmd.CombinedOutput()
 	return string(out), err
