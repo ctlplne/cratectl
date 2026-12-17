@@ -6,6 +6,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"net/url"
 	"testing"
 	"time"
 
@@ -183,4 +184,67 @@ func retainOnSchedule(t *testing.T, s *Server, ownerDSN, adminToken string, admi
 		t.Fatal("scheduled retention run", repo, detail)
 	}
 	return detail
+}
+
+// retainNewestThroughProcesses applies retention as retainNewest does, but
+// through the stock cratectl CLI against the separate daemon process, with
+// a separate worker process executing the approved run. JSON numbers in
+// the returned progress are float64.
+func retainNewestThroughProcesses(f *reclaimProcesses, tenant, repo string, keep int) (map[string]store.RetentionItem, map[string]any) {
+	t := f.t
+	t.Helper()
+	ctx := context.Background()
+	owner, err := pgx.Connect(ctx, f.database.OwnerDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer owner.Close(ctx)
+	if _, err := owner.Exec(ctx, `UPDATE cratectl.artifacts SET created_at=created_at-interval '1 hour' WHERE tenant=$1 AND repository=$2`, tenant, repo); err != nil {
+		t.Fatal(err)
+	}
+	policy := "/api/v1/repositories/" + repo + "/retention-policies/newest"
+	settings := store.RetentionSettings{MinAgeSeconds: 60, KeepLast: keep, Enabled: true, Reason: "Keep the newest versions of each package"}
+	if code, raw := f.request("PUT", policy, "retention-policy-"+repo, store.RetentionPolicyRequest{RetentionSettings: settings}); code != 0 {
+		t.Fatal("retention policy", repo, string(raw))
+	}
+	run := store.RetentionRequest{ExpectedRevision: 1, Reason: "Retire superseded versions", DryRun: true}
+	code, raw := f.request("POST", policy+"/runs", "", run)
+	var plan store.RetentionPlan
+	if code != 0 || json.Unmarshal(raw, &plan) != nil {
+		t.Fatal("retention preview", repo, string(raw))
+	}
+	items := map[string]store.RetentionItem{}
+	for _, item := range plan.Items {
+		items[item.Path] = item
+	}
+	run.DryRun, run.EvaluatedAt, run.PreviewDigest = false, &plan.EvaluatedAt, plan.Digest
+	code, raw = f.request("POST", policy+"/runs", "retention-run-"+repo, run)
+	if code != 0 {
+		t.Fatal("retention run", repo, string(raw))
+	}
+	job := f.job(raw)
+	f.worker()
+	f.wait(job)
+	code, raw = f.request("GET", "/api/v1/maintenance/retention-runs/"+job, "", nil)
+	var progress map[string]any
+	if code != 0 || json.Unmarshal(raw, &progress) != nil || progress["all_targets_processed"] != true {
+		t.Fatal("retention progress", repo, string(raw))
+	}
+	return items, progress
+}
+
+// restoreThroughProcesses restores one retired version through the CLI.
+func restoreThroughProcesses(f *reclaimProcesses, repo string, item store.RetentionItem) {
+	t := f.t
+	t.Helper()
+	endpoint := "/api/v1/repositories/" + repo + "/artifacts/lifecycle"
+	code, raw := f.request("GET", endpoint+"?path="+url.QueryEscape(item.Path), "", nil)
+	var state store.ArtifactState
+	if code != 0 || json.Unmarshal(raw, &state) != nil || !state.Deleted {
+		t.Fatal("retired state", item.Path, string(raw))
+	}
+	input := store.ArtifactStateRequest{Path: item.Path, Digest: item.Digest, Action: "restore", ExpectedRevision: state.Revision, Reason: "Return a retired version"}
+	if code, raw := f.request("PUT", endpoint, "restore-"+item.Digest[:12], input); code != 0 {
+		t.Fatal("restore", item.Path, string(raw))
+	}
 }

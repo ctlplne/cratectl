@@ -61,8 +61,9 @@ already hides retired artifacts.
 
 - **Proven with stock clients.** Retired versions became unavailable to
   stock dart, gem, ansible-galaxy, bower, git, OpenTofu, npm, pip, go,
-  luarocks, SwiftPM, conan, hf and composer, and became available again
-  once restored.
+  luarocks, SwiftPM, conan, hf, composer and helm, and became available
+  again once restored. Approved schedules retired Composer and CRAN
+  versions without a reviewed run.
 - **Proven over HTTP only.** CRAN and NuGet were checked through their
   native indexes over HTTP, without stock R or dotnet.
 - **Hub objects stay current.** Hugging Face objects are shared between
@@ -71,5 +72,6 @@ already hides retired artifacts.
 - **Bytes are kept.** Retirement is logical, as before.
 - **Not covered yet.** Maven, Cargo, Conda and the OS package formats need
   their own units. Git LFS objects have no versions.
-- **No stock-client retention journey yet.** Helm and Hex have units, but
-  no journey exercises them.
+- **No stock-client retention journey yet.** Hex has units, but no journey
+  exercises them. Helm's journey runs retention through the CLI against
+  separate daemon and worker processes.

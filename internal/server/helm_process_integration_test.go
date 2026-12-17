@@ -543,6 +543,44 @@ func TestHelmHTTPRepositoryAndGroupsWithStockHelmAcrossPolicyLifecycleAndTenants
 		t.Fatal("granted restricted member", got)
 	}
 
+	// Retention keeps each chart's newest version (ADR 0155): a separate
+	// worker process executes the approved run, and stock helm neither lists
+	// nor pulls a retired version until it is restored.
+	retainedBody := filepath.Join(f.private, "retained.json")
+	retainedRaw, _ := json.Marshal(map[string]any{"name": "retained", "format": "helm-http", "mode": "hosted"})
+	if err := os.WriteFile(retainedBody, retainedRaw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if code, out := cli("admin", "--method", "POST", "--path", "/api/v1/repositories", "--body-file", retainedBody, "--idempotency-key", "helm-retained"); code != 200 {
+		t.Fatal("create retained Helm repository", code, string(out))
+	}
+	keepers := map[string]string{}
+	for _, version := range []string{"1.0.0", "1.1.0", "2.0.0"} {
+		keepers[version] = pack("admin", "keeper", version, "Retained chart "+version, "")
+		if code := publish("admin", "retained", keepers[version], ""); code != 201 {
+			t.Fatal("publish keeper", version, code)
+		}
+	}
+	items, progress := retainNewestThroughProcesses(f, tenant, "retained", 1)
+	if progress["retired"] != float64(2) || items["charts/keeper-2.0.0.tgz"].Status != "newest" || items["charts/keeper-1.1.0.tgz"].Status != "eligible" {
+		t.Fatal("chart retention", progress, items)
+	}
+	addRepo("reader", "reader", "retained")
+	if got := versions("reader", "keeper"); !slices.Equal(got, []string{"2.0.0"}) {
+		t.Fatal("index after retention", got)
+	}
+	if out, err := pull("reader", "keeper", "1.1.0"); err == nil {
+		t.Fatal("stock helm pulled a retired chart", out)
+	}
+	restoreThroughProcesses(f, "retained", items["charts/keeper-1.1.0.tgz"])
+	if got := versions("reader", "keeper"); !slices.Equal(got, []string{"2.0.0", "1.1.0"}) {
+		t.Fatal("index after restore", got)
+	}
+	if file, err := pull("reader", "keeper", "1.1.0"); err != nil || digest(file) != digest(keepers["1.1.0"]) {
+		t.Fatal("a restored chart", err)
+	}
+	addRepo("reader", "reader", "charts")
+
 	// Revocation ends consumption with the configured credential.
 	if err := store.Revoke(ctx, f.database.OwnerDSN, tokens["reader"]); err != nil {
 		t.Fatal(err)
