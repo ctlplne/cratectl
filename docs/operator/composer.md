@@ -29,9 +29,9 @@ of `composer.json` and `composer.lock`. Use `composer install --no-scripts
 
 ## Ordered groups
 
-Create a Composer group with hosted members in
-`settings.members`, ordered by preference. The first member that retains
-any archive for a package name supplies its complete version list. Consumers
+Create a Composer group with hosted or proxy members in
+`settings.members`, ordered by preference. The first hosted member that
+retains any archive for a package name supplies its complete version list. Consumers
 need read grants on the group and each consulted member. An explicit
 `settings.namespace_owners` entry such as `"acme/library/": "team-releases"`
 selects that member for the package. Review and deletion still apply in the
@@ -41,6 +41,13 @@ Use the same Composer source configuration with the group repository name.
 Composer records a SHA-256 pin in its download URL. If a new member comes to
 own the package and has different bytes for a locked coordinate, the old URL
 fails. Refresh the lockfile after reviewing the newly selected source.
+
+A proxy member supplies only packages that no hosted member holds, whatever
+the order, so a public repository cannot shadow a private package; a package
+pinned to a hosted member with `namespace_owners` never comes from a proxy.
+The first proxy member whose remote lists the package supplies its versions,
+with download URLs pinned through the group, under the group's review as
+well as the proxy's policy.
 
 Composer reads tagged releases and prereleases under the ordinary package
 index. It requests a separate development index when the project allows
@@ -68,9 +75,8 @@ the exact pinned archive using the approved source metadata, review the
 retained digest, then run Composer against the proxy. Cache expiry requires
 revalidation of the configured source.
 
-Public origins that do not supply this strong digest, mixed proxy/hosted
-groups, additional version forms, other distribution formats and broader
-package metadata remain open.
+Public origins that do not supply this strong digest, additional version
+forms, other distribution formats and broader package metadata remain open.
 
 ## Hosted discovery
 

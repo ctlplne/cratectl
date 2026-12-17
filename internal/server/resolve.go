@@ -930,8 +930,13 @@ func (s *Server) guardResolved(ctx context.Context, i store.Identity, a resolved
 		return current, nil
 	}
 	if a.composerProxy != nil {
-		return s.DB.ComposerProxyArtifact(ctx, i, a.source, a.artifact.Path, a.composerProxy.catalogDigest,
+		current, err := s.DB.ComposerProxyArtifact(ctx, i, a.source, a.artifact.Path, a.composerProxy.catalogDigest,
 			s.NativeVersionLimit, s.NativeMetadataBytes, a.admissions)
+		if err != nil {
+			return current, err
+		}
+		// Served through a group, the group's review applies too.
+		return current, s.guardGroupReview(ctx, i, a.groups, current)
 	}
 	if a.cranProxy != nil {
 		return s.DB.CRANProxyArtifact(ctx, i, a.source, a.artifact.Path, a.cranProxy.CatalogDigest, a.admissions)

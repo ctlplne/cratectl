@@ -3,13 +3,16 @@ package store
 
 import (
 	"context"
+	"errors"
 
 	"ctlplne.dev/cratectl/internal/composer"
 	"github.com/jackc/pgx/v5"
 )
 
-// composerSourceInTx selects the first member retaining any version of the
-// package. Withdrawn and denied versions still reserve the package identity.
+// composerSourceInTx selects the first hosted member retaining any version of
+// the package. Withdrawn and denied versions still reserve the package
+// identity. Proxy members are consulted by the server only for packages no
+// hosted member owns, so a remote never shadows a private package.
 func composerSourceInTx(ctx context.Context, tx pgx.Tx, i Identity, endpoint Repository, name string) (Repository, error) {
 	if endpoint.Format != "composer" {
 		return Repository{}, ErrConflict
@@ -25,8 +28,11 @@ func composerSourceInTx(ctx context.Context, tx pgx.Tx, i Identity, endpoint Rep
 		if err != nil {
 			return Repository{}, err
 		}
-		if source.Format != "composer" || source.Mode != "hosted" {
+		if source.Format != "composer" {
 			return Repository{}, ErrConflict
+		}
+		if source.Mode != "hosted" {
+			continue
 		}
 		var owns bool
 		err = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM cratectl.artifacts WHERE repository=$1 AND starts_with(path,$2))`,
@@ -75,4 +81,42 @@ func (s *Store) ComposerGroupArtifact(ctx context.Context, i Identity, repo, pat
 		return err
 	})
 	return artifact, source, err
+}
+
+// ComposerGroupRoute reports whether a hosted member of a Composer group owns
+// a package, and lists the proxy members its namespace owner allows, in member
+// order, each read under the requester's own grant.
+func (s *Store) ComposerGroupRoute(ctx context.Context, i Identity, repo, name string, revision int64) (bool, []Repository, error) {
+	if !composer.ValidName(name) {
+		return false, nil, ErrNotFound
+	}
+	owned := false
+	var proxies []Repository
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		owned, proxies = false, nil
+		endpoint, err := repositoryInTx(ctx, tx, i, repo, "read")
+		if err != nil {
+			return err
+		}
+		if endpoint.SourceRevision != revision || endpoint.Mode != "group" {
+			return ErrSourceChanged
+		}
+		if _, err := composerSourceInTx(ctx, tx, i, endpoint, name); err == nil {
+			owned = true
+			return nil
+		} else if !errors.Is(err, ErrNotFound) {
+			return err
+		}
+		for _, member := range MembersForPath(endpoint, name+"/") {
+			source, err := repositoryInTx(ctx, tx, i, member, "read")
+			if err != nil {
+				return err
+			}
+			if source.Format == "composer" && source.Mode == "proxy" {
+				proxies = append(proxies, source)
+			}
+		}
+		return nil
+	})
+	return owned, proxies, err
 }

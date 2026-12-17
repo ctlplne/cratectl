@@ -87,8 +87,11 @@ func composerReadCatalog(ctx context.Context, tx pgx.Tx, r Repository, name stri
 
 // ComposerProxyVersions filters one admitted catalog using current package
 // decisions and retained lifecycle. Its URLs continue to pin exact SHA-256.
+//
+// With review set only allowed cached versions are listed whatever the
+// proxy's own policy, as a reviewed group reading a proxy member does.
 func (s *Store) ComposerProxyVersions(ctx context.Context, i Identity, repo Repository, a Artifact,
-	limit int, byteLimit int64, admissions []NativeAdmission) ([]composer.RemoteDistribution, error) {
+	limit int, byteLimit int64, admissions []NativeAdmission, review bool) ([]composer.RemoteDistribution, error) {
 	var out []composer.RemoteDistribution
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
 		r, err := repositoryInTx(ctx, tx, i, repo.Name, "read")
@@ -134,7 +137,7 @@ WHERE NOT COALESCE(l.deleted,false) AND COALESCE(d.decision,a.decision,'unassess
  AND (a.path IS NULL OR ((a.metadata->'package')-'description')=requested.installation::jsonb)
  AND (NOT $7::boolean OR (COALESCE(d.decision,a.decision)='allowed' AND a.digest=requested.digest AND
       a.metadata->>'archive_validated'='true' AND cached.state='ready' AND cached.fresh_until>clock_timestamp()))
-ORDER BY requested.position`, paths, digests, installations, i.Tenant, r.Name, r.SourceRevision, r.RequireReview)
+ORDER BY requested.position`, paths, digests, installations, i.Tenant, r.Name, r.SourceRevision, r.RequireReview || review)
 		if err != nil {
 			return err
 		}

@@ -92,6 +92,28 @@ func (s *Server) composer(w http.ResponseWriter, r *http.Request, i store.Identi
 		response.Packages[name] = rows
 	} else {
 		versions, err := s.DB.ComposerVersions(r.Context(), i, repo.Name, name, development, repo.SourceRevision, s.NativeVersionLimit, s.NativeMetadataBytes)
+		if repo.Mode == "group" && errors.Is(err, store.ErrNotFound) {
+			// No hosted member owns the package: the first proxy member whose
+			// remote lists it answers, with distributions pinned through the group.
+			rows, found, err := s.composerGroupProxyVersions(r, i, repo, base, name, development)
+			if err != nil {
+				respondErr(w, err)
+				return
+			}
+			if found {
+				response.Packages[name] = rows
+				data, err := json.Marshal(response)
+				if err == nil && int64(len(data)) > s.NativeMetadataBytes {
+					err = store.ErrMetadataLimit
+				}
+				if err != nil {
+					respondErr(w, err)
+					return
+				}
+				serveComposerJSON(w, r, data)
+				return
+			}
+		}
 		if err != nil {
 			respondErr(w, err)
 			return
@@ -136,6 +158,16 @@ func (s *Server) serveComposerGroup(w http.ResponseWriter, r *http.Request, i st
 		return
 	}
 	artifact, source, err := s.DB.ComposerGroupArtifact(r.Context(), i, group.Name, coordinate.Path(), digest, group.SourceRevision)
+	if errors.Is(err, store.ErrNotFound) {
+		if resolved, ok, err := s.composerGroupProxyArchive(r, i, group, coordinate, digest); ok || err != nil {
+			if err != nil {
+				respondErr(w, err)
+				return
+			}
+			s.serveResolvedArtifact(w, r, i, resolved)
+			return
+		}
+	}
 	if errors.Is(err, store.ErrConflict) {
 		fail(w, 409, "composer_distribution_changed", "Read current Composer metadata and review the selected distribution before changing the lockfile.")
 		return
@@ -194,4 +226,59 @@ func (s *Server) publishComposer(w http.ResponseWriter, r *http.Request, i store
 	}
 	w.Header().Set("X-Checksum-Sha256", object.Digest)
 	w.WriteHeader(http.StatusCreated)
+}
+
+// composerGroupVia carries the group a proxy member answers through, so the
+// group's review applies to what the proxy lists.
+type composerGroupVia struct{}
+
+// composerGroupProxyVersions lists a package that no hosted member of a group
+// owns from the first proxy member whose remote lists it, with distribution
+// URLs pinned through the group. found is false when no proxy member lists it.
+func (s *Server) composerGroupProxyVersions(r *http.Request, i store.Identity, group store.Repository, base, name string, development bool) ([]composerVersion, bool, error) {
+	ctx := r.Context()
+	owned, proxies, err := s.DB.ComposerGroupRoute(ctx, i, group.Name, name, group.SourceRevision)
+	if err != nil || owned {
+		return nil, false, err
+	}
+	via := r.WithContext(context.WithValue(ctx, composerGroupVia{}, group))
+	for _, proxy := range proxies {
+		rows, err := s.composerProxyVersions(via, i, proxy, base, name, development)
+		if errors.Is(err, store.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, true, err
+		}
+		return rows, true, nil
+	}
+	return nil, false, nil
+}
+
+// composerGroupProxyArchive serves a digest-pinned distribution of a package
+// that no hosted member of a group owns from the first proxy member whose
+// catalog binds it, under the group's policy as well as the proxy's. ok is
+// false when no proxy member serves it.
+func (s *Server) composerGroupProxyArchive(r *http.Request, i store.Identity, group store.Repository, coordinate composer.Coordinate, digest string) (resolvedArtifact, bool, error) {
+	ctx := r.Context()
+	owned, proxies, err := s.DB.ComposerGroupRoute(ctx, i, group.Name, coordinate.Name, group.SourceRevision)
+	if err != nil || owned {
+		return resolvedArtifact{}, false, err
+	}
+	for _, proxy := range proxies {
+		resolved, err := s.composerProxyArchive(ctx, i, proxy, coordinate, digest, forceRefresh(r))
+		if errors.Is(err, store.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return resolved, true, err
+		}
+		resolved.groups = append(resolved.groups, group.Name)
+		if resolved.groupRevisions == nil {
+			resolved.groupRevisions = map[string]int64{}
+		}
+		resolved.groupRevisions[group.Name] = group.SourceRevision
+		return resolved, true, nil
+	}
+	return resolvedArtifact{}, false, nil
 }

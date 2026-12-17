@@ -9,6 +9,9 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -23,8 +26,15 @@ import (
 )
 
 func TestComposerProxyBindsStrongCatalogAndSeparateDownloadAuthority(t *testing.T) {
+	composerCLI, err := exec.LookPath("composer")
+	if err != nil {
+		t.Fatal("stock composer is required; integration never silently skips", err)
+	}
+	php, err := exec.LookPath("php")
+	if err != nil {
+		t.Fatal("stock php is required; integration never silently skips", err)
+	}
 	s, database, token, admin := schemaServer(t)
-	s.PublicURL = "https://127.0.0.1:38443"
 	networks := []string{"127.0.0.1/32"}
 	s.PrivateUpstreamNetworks = networks
 	ctx := context.Background()
@@ -60,9 +70,16 @@ func TestComposerProxyBindsStrongCatalogAndSeparateDownloadAuthority(t *testing.
 		t.Fatal(err)
 	}
 	authority := "http://" + listener.Addr().String()
+	// The origin's listener also serves cratectl, so stock Composer can reach
+	// a group over plain HTTP on the owned port.
+	s.PublicURL = authority
 	var mode atomic.Int32
 	var metadataReads, archiveReads, foreignReads atomic.Int64
 	origin := &httptest.Server{Listener: listener, Config: &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/composer/") {
+			s.ServeHTTP(w, r)
+			return
+		}
 		w.Header().Set("Cache-Control", "max-age=120")
 		switch r.URL.Path {
 		case packages + index:
@@ -166,6 +183,63 @@ func TestComposerProxyBindsStrongCatalogAndSeparateDownloadAuthority(t *testing.
 	request(s, reader, index, 404, false)
 	request(s, reader, locator, 403, false)
 	decide("allowed")
+
+	// A group may list the proxy. composer-lib, which a hosted
+	// member holds, comes from it; composer-app, which no hosted member
+	// holds, comes through the proxy member with its distribution pinned
+	// through the group, and stock Composer installs both.
+	const local, mix, pinnedMix = "cratectl-composer-local", "cratectl-composer-mix", "cratectl-composer-pinned"
+	mavenRepositories(t, s, admin, store.Repository{Name: local, Format: "composer", Mode: "hosted", Access: "tenant"})
+	mavenRepositories(t, s, admin,
+		store.Repository{Name: mix, Format: "composer", Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{repo, local}}},
+		store.Repository{Name: pinnedMix, Format: "composer", Mode: "group", Access: "tenant",
+			Settings: store.RepositorySettings{Members: []string{repo, local}, NamespaceOwners: map[string]string{"cratectl/composer-app/": local}}})
+	library := composerArchive(t, "cratectl/composer-lib", "2.4.0", "", "Owned local library.\n")
+	if w := nugetHTTP(t, s, token, "PUT", "/composer/"+local+"/dist/cratectl/composer-lib/2.4.0.zip", library, "application/zip"); w.Code != 201 {
+		t.Fatal("publish composer-lib to the hosted member", w.Code, w.Body.String())
+	}
+	group := func(name, target string, want int) *httptest.ResponseRecorder {
+		t.Helper()
+		w := nugetHTTP(t, s, reader, "GET", "/composer/"+name+"/"+target, nil, "")
+		if w.Code != want {
+			t.Fatalf("Composer group %s %s returned %d, expected %d: %.300s", name, target, w.Code, want, w.Body.String())
+		}
+		return w
+	}
+	if body := group(mix, index, 200).Body.String(); !strings.Contains(body, s.PublicURL+"/composer/"+mix+"/"+locator) || strings.Contains(body, root) {
+		t.Fatal("the group did not pin the proxy's distribution through the group", body)
+	}
+	if !bytes.Equal(group(mix, locator, 200).Body.Bytes(), archive) {
+		t.Fatal("the group served other bytes for the proxy's distribution")
+	}
+	if !strings.Contains(group(mix, "p2/cratectl/composer-lib.json", 200).Body.String(), `"2.4.0"`) {
+		t.Fatal("the group did not serve the hosted member's composer-lib")
+	}
+	project, _ := json.Marshal(map[string]any{"name": "cratectl/group-consumer", "require": map[string]string{"cratectl/composer-app": "1.2.3"},
+		"repositories": []any{map[string]string{"type": "composer", "url": s.PublicURL + "/composer/" + mix + "/"}, map[string]bool{"packagist.org": false}},
+		"config":       map[string]any{"preferred-install": "dist", "allow-plugins": false, "secure-http": false}})
+	consumer := t.TempDir()
+	if err := os.WriteFile(filepath.Join(consumer, "composer.json"), project, 0600); err != nil {
+		t.Fatal(err)
+	}
+	auth, _ := json.Marshal(map[string]any{"http-basic": map[string]any{strings.TrimPrefix(authority, "http://"): map[string]string{"username": "token", "password": reader}}})
+	var out bytes.Buffer
+	cmd := exec.Command(php, composerCLI, "--no-interaction", "--no-ansi", "--no-scripts", "--no-plugins", "update", "--prefer-dist", "--no-progress", "--no-autoloader")
+	cmd.Dir, cmd.Stdout, cmd.Stderr = consumer, &out, &out
+	cmd.Env = []string{"PATH=" + filepath.Dir(php) + ":/usr/bin:/bin", "HOME=" + consumer, "COMPOSER_HOME=" + filepath.Join(consumer, "home"),
+		"COMPOSER_CACHE_DIR=" + filepath.Join(consumer, "cache"), "COMPOSER_NO_INTERACTION=1", "COMPOSER_AUTH=" + string(auth), "NO_PROXY=*", "no_proxy=*"}
+	if err := cmd.Run(); err != nil {
+		t.Fatal("stock composer through the mixed group", err, out.String())
+	}
+	app, _ := os.ReadFile(filepath.Join(consumer, "vendor", "cratectl", "composer-app", "src", "owned.php"))
+	lib, _ := os.ReadFile(filepath.Join(consumer, "vendor", "cratectl", "composer-lib", "src", "owned.txt"))
+	if string(app) != "Owned original Composer origin ZIP." || string(lib) != "Owned local library.\n" {
+		t.Fatal("stock composer installed other content through the mixed group", string(app), string(lib), out.String())
+	}
+	// A namespace owner pinning composer-app to the hosted member confines it
+	// there: the group never falls through to the proxy for it.
+	group(pinnedMix, index, 404)
+	group(pinnedMix, locator, 404)
 
 	mode.Store(1)
 	request(s, reader, index, 502, true)

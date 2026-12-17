@@ -28,32 +28,39 @@ type composerProxyRead struct {
 
 func (s *Server) serveComposerProxy(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, coordinate composer.Coordinate) {
 	digest, pinned := strings.CutPrefix(r.URL.RawQuery, "sha256=")
-	path := store.ComposerProxyArchivePath(coordinate, digest)
-	if _, _, ok := store.ParseComposerProxyArchive(path); !pinned || !ok {
+	if _, _, ok := store.ParseComposerProxyArchive(store.ComposerProxyArchivePath(coordinate, digest)); !pinned || !ok {
 		fail(w, 400, "composer_proxy_digest_required", "Use the SHA-256-pinned archive URL advertised in Composer metadata.")
 		return
 	}
-	ctx := r.Context()
-	catalog, err := s.resolveProxy(ctx, i, repo, store.ComposerCatalogPath(coordinate.Name, coordinate.Development()), forceRefresh(r))
+	resolved, err := s.composerProxyArchive(r.Context(), i, repo, coordinate, digest, forceRefresh(r))
 	if err != nil {
 		respondErr(w, err)
 		return
+	}
+	s.serveResolvedArtifact(w, r, i, resolved)
+}
+
+// composerProxyArchive resolves a digest-pinned distribution the proxy's
+// admitted catalog binds to an upstream URL.
+func (s *Server) composerProxyArchive(ctx context.Context, i store.Identity, repo store.Repository, coordinate composer.Coordinate, digest string, force bool) (resolvedArtifact, error) {
+	path := store.ComposerProxyArchivePath(coordinate, digest)
+	catalog, err := s.resolveProxy(ctx, i, repo, store.ComposerCatalogPath(coordinate.Name, coordinate.Development()), force)
+	if err != nil {
+		return resolvedArtifact{}, err
 	}
 	plan := &composerProxyRead{catalogDigest: catalog.artifact.Digest, admissions: catalog.admissions}
 	if _, err = s.DB.ComposerProxyBinding(ctx, i, repo, coordinate, digest, plan.catalogDigest,
 		s.NativeVersionLimit, s.NativeMetadataBytes, plan.admissions); err != nil {
-		respondErr(w, err)
-		return
+		return resolvedArtifact{}, err
 	}
 	authorized := context.WithValue(ctx, composerProxyContextKey{}, plan)
-	resolved, err := s.resolveProxy(authorized, i, repo, path, forceRefresh(r))
+	resolved, err := s.resolveProxy(authorized, i, repo, path, force)
 	if err != nil {
-		respondErr(w, err)
-		return
+		return resolved, err
 	}
 	resolved.composerProxy = plan
 	resolved.admissions = append(resolved.admissions, plan.admissions...)
-	s.serveResolvedArtifact(w, r, i, resolved)
+	return resolved, nil
 }
 
 func (s *Server) composerProxyVersions(r *http.Request, i store.Identity, repo store.Repository, base, name string, development bool) ([]composerVersion, error) {
@@ -62,7 +69,9 @@ func (s *Server) composerProxyVersions(r *http.Request, i store.Identity, repo s
 	if err != nil {
 		return nil, err
 	}
-	versions, err := s.DB.ComposerProxyVersions(ctx, i, repo, catalog.artifact, s.NativeVersionLimit, s.NativeMetadataBytes, catalog.admissions)
+	// Through a reviewed group, only versions allowed in the proxy are listed.
+	via, _ := ctx.Value(composerGroupVia{}).(store.Repository)
+	versions, err := s.DB.ComposerProxyVersions(ctx, i, repo, catalog.artifact, s.NativeVersionLimit, s.NativeMetadataBytes, catalog.admissions, via.RequireReview)
 	if err != nil {
 		return nil, err
 	}

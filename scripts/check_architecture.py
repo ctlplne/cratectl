@@ -41,6 +41,7 @@ SERVER_EXEC_TESTS={pathlib.Path('internal/server/go_module_export_collect_integr
                    pathlib.Path('internal/server/go_lifecycle_integration_test.go'),
                    pathlib.Path('internal/server/go_search_integration_test.go'),
                    pathlib.Path('internal/server/composer_authorization_integration_test.go'),
+                   pathlib.Path('internal/server/composer_proxy_integration_test.go'),
                    pathlib.Path('internal/server/replication_loop_integration_test.go'),
                    pathlib.Path('internal/server/replication_conflict_integration_test.go'),
                    pathlib.Path('internal/server/huggingface_proxy_integration_test.go'),
