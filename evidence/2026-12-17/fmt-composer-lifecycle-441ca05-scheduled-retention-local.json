@@ -1,0 +1,34 @@
+{
+ "candidate": "441ca057b2834e1264931fc342e05bd8324073c9",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "After 3.0.0 was published, an approved retention schedule that runs at once retired 2.0.0 and the previously restored 1.1.0 without a reviewed run; stock composer installed ^3.0 and could install neither ^2.0 nor 1.1.0.",
+ "observed": [
+  "After 3.0.0 was published, an approved retention schedule that runs at once retired 2.0.0 and the previously restored 1.1.0 without a reviewed run; stock composer installed ^3.0 and could install neither ^2.0 nor 1.1.0."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock composer with PHP",
+  "worker": "in-process cratectl worker admitting and executing the scheduled run"
+ },
+ "passes": [
+  {
+   "gate": "scheduled retention journeys",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-04k7inkc/integration.log",
+   "raw_sha256": "747693b568a9c7771d44fd85deeab8a167bef0b3293ee9243fd4de72cbcec8c0"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "A schedule that runs at once was observed; later calendar intervals were not waited for.",
+  "CRAN was checked over HTTP, not with stock R.",
+  "Physical collection of retired bytes is not part of retention.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
