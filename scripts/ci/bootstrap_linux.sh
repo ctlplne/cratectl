@@ -230,6 +230,19 @@ if test "$client_set" = all; then
   # Stock Berkshelf for the Chef journeys (ADR 0118).
   GEM_HOME="$root/.cache/cratectl-berkshelf-gems" GEM_PATH="$root/.cache/cratectl-berkshelf-gems" \
     gem install --no-document --quiet berkshelf:8.1.31 ostruct
+  # Stock bower 1.8.14 for the Bower journeys (ADR 0151), with package
+  # scripts disabled, where the tests look for it.
+  npm install --prefix .cache/cratectl-bower-1.8.14 --ignore-scripts --no-audit --no-fund --silent bower@1.8.14
+  # The Harbor 2.16.0 online installer for the Harbor migration journey
+  # (ADR 0150); its images are pulled by digest during the test.
+  harbor_sha=3646b2917b14715a9835fcb3b492fce521d3b32e5a9ee898720534423bf9bf64
+  python3 scripts/ci/fetch_archive.py --archive harbor-online-installer-v2.16.0.tgz \
+    --url "https://github.com/goharbor/harbor/releases/download/v2.16.0/harbor-online-installer-v2.16.0.tgz" \
+    --sha256 "$harbor_sha" --max-bytes 1048576
+  printf '%s  %s\n' "$harbor_sha" .cache/harbor-online-installer-v2.16.0.tgz | sha256sum --check --status
+  rm -rf .cache/cratectl-harbor-2.16.0
+  mkdir -p .cache/cratectl-harbor-2.16.0
+  tar -xzf .cache/harbor-online-installer-v2.16.0.tgz -C .cache/cratectl-harbor-2.16.0
   # The stock Dart SDK, pinned to the reviewed release archive's SHA-256.
   case "$architecture" in
     amd64) dart_arch=x64; dart_sha=0cd47a07ebb8dc45d97ad8451448c08db545441005b4592773441e58640acd61 ;;

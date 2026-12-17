@@ -84,6 +84,22 @@ else:
             self.assertNotEqual(wrong.returncode, 0)
         self.assertEqual(len(self.requests()), 2)
 
+    def test_harbor_installer_source_version_and_cap_are_exact(self):
+        archive='harbor-online-installer-v2.16.0.tgz'
+        url='https://github.com/goharbor/harbor/releases/download/v2.16.0/'+archive
+        result=self.run_fetch(archive=archive,url=url,maximum=str(1<<20))
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertEqual((self.root/'.cache'/archive).read_bytes(),PAYLOAD)
+        for name,source,maximum in [
+            (archive,url,str((1<<20)+1024)),
+            (archive.replace('2.16.0','2.16.1'),url.replace('2.16.0','2.16.1'),'4096'),
+            ('harbor-offline-installer-v2.16.0.tgz',url.replace('online','offline'),'4096'),
+            (archive,url.replace('/goharbor/harbor/','/other/harbor/'),'4096'),
+        ]:
+            with self.subTest(source=source,maximum=maximum):
+                self.assertNotEqual(self.run_fetch(archive=name,url=source,maximum=maximum).returncode,0)
+        self.assertEqual(len(self.requests()),1)
+
     def test_postgresql_archive_version_and_source_are_bound(self):
         base = 'https://ftp.postgresql.org/pub/source/'
         for version in ('16.15', '16.16'):

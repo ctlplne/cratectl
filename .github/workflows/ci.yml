@@ -258,6 +258,8 @@ jobs:
           umask 077
           clients="$(python3 scripts/ci/bootstrap_iac_clients.py '${{ matrix.arch }}')"
           printf '%s\n' "$clients" >> "$GITHUB_PATH"
+      - name: Prepare stock Chromium for the passkey and SAML journeys
+        run: web/node_modules/.bin/playwright install --with-deps chromium
       - name: Real PostgreSQL integration and timing
         env:
           CRATECTL_CONDA_MICROMAMBA: ${{ github.workspace }}/.cache/cratectl-conda-tools/micromamba
