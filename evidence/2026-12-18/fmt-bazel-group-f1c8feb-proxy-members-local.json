@@ -1,0 +1,30 @@
+{
+ "candidate": "f1c8feb308ff34bce5420d5126229463ee0df21b",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A Bazel group listing a proxy member first and a hosted member second: stock Bazel built greet, held only by the proxy's upstream, through the group, whose source.json named the group's digest-pinned locator; built rules_local from the hosted member, whose source.json named the group's hosted archive path; and the proxy's denial of the cached greet archive applied through the group. The hosted-member group journey and the proxy journey passed in the same run; all nine Bazel journeys passed at the commit.",
+ "observed": [
+  "A Bazel group listing a proxy member first and a hosted member second: stock Bazel built greet, held only by the proxy's upstream, through the group, whose source.json named the group's digest-pinned locator; built rules_local from the hosted member, whose source.json named the group's hosted archive path; and the proxy's denial of the cached greet archive applied through the group. The hosted-member group journey and the proxy journey passed in the same run; all nine Bazel journeys passed at the commit."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock Bazel (bazelisk) and curl"
+ },
+ "passes": [
+  {
+   "gate": "Bazel group and proxy journeys",
+   "result": "pass: 3 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-0aipe8gb/integration.log",
+   "raw_sha256": "6b51577ab4b565d2650cb0202d42ad862637cfe8bdc28986be9cb9bc8c12ef99"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

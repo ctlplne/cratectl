@@ -16182,10 +16182,11 @@
       "candidate": "1750fd5a0e2821d6bcaa289770682d9621defe3f",
       "evidence": [
         "evidence/2026-12-15/bazel-group-1750fd5-stock-bazel-local.json",
-        "evidence/2026-12-15/bazel-fresh-cache-replay-0653b92-local.json"
+        "evidence/2026-12-15/bazel-fresh-cache-replay-0653b92-local.json",
+        "evidence/2026-12-18/fmt-bazel-group-f1c8feb-proxy-members-local.json"
       ],
-      "limits": "Two hosted members published greet@1.0.0 with different bytes and the second also published rules_owned@2.0.0. Through a group of both, stock Bazel 9.3.3 built against greet with the first member's file and against rules_owned with the second member's file. After the first member's greet archive was denied, the group served none of metadata.json, MODULE.bazel, source.json or the archive for greet, never the lower member's copy, and the group refused publication (405). At 1750fd5 on macOS ARM64 with PostgreSQL 16. Proxy members and Linux replay remain. Replayed at 0653b92 with an empty repository cache per test.",
-      "next_action": "Admit proxy members and replay on Linux."
+      "limits": "Two hosted members published greet@1.0.0 with different bytes and the second also published rules_owned@2.0.0. Through a group of both, stock Bazel 9.3.3 built against greet with the first member's file and against rules_owned with the second member's file. After the first member's greet archive was denied, the group served none of metadata.json, MODULE.bazel, source.json or the archive for greet, never the lower member's copy, and the group refused publication (405). At 1750fd5 on macOS ARM64 with PostgreSQL 16. Proxy members and Linux replay remain. Replayed at 0653b92 with an empty repository cache per test. Proxy members at f1c8feb: A Bazel group listing a proxy member first and a hosted member second: stock Bazel built greet, held only by the proxy's upstream, through the group, whose source.json named the group's digest-pinned locator; built rules_local from the hosted member, whose source.json named the group's hosted archive path; and the proxy's denial of the cached greet archive applied through the group. The hosted-member group journey and the proxy journey passed in the same run; all nine Bazel journeys passed at the commit.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "FMT.BAZEL.REPLICATION",
