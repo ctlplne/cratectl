@@ -6,6 +6,38 @@ environments and every later stage. Both commit identities must be
 imfeelingtheagi on main. The owner authorized GitHub CI for this work.
 Broad readiness, security and packaging remain unqualified.
 
+## 2026-12-17 to 2026-12-18 progress
+
+The ledger is unchanged at 409 capabilities implementing, 38 planned and 3
+implemented. None is verified until Linux CI replays the local evidence.
+
+- **Groups with proxy members.** Conan, Hugging Face, Terraform, RubyGems,
+  LuaRocks, Helm, Composer and CRAN groups now accept proxy members, as
+  Bazel and Skills groups do.
+  - Hosted members alone own names. A proxy member serves only names that
+    no hosted member owns, so a public source cannot shadow a private
+    package.
+  - A namespace owner confines a name to its member. A reviewed group
+    serves only what is allowed in the proxy.
+  - Each journey uses its stock client where one exists: Conan 2 and
+    1.66.0, hf, OpenTofu and HashiCorp Terraform, gem and Bundler,
+    luarocks, helm and composer. CRAN was checked over HTTP.
+- **Bundler 2.4.** Ubuntu's Bundler 2.4 fetches info files only for gems
+  the `versions` index lists. A RubyGems group with proxy members therefore
+  merges the proxy's upstream index with its hosted gems. It streams the
+  merge, so a 64 MiB index never sits in memory. A pinned Bundler 2.4.20
+  resolved through the merged index; without the merge it could not find
+  the remote gem.
+- **Namespace owners** now also stop the proxy fallback in Conan, Bazel,
+  Skills and Hugging Face groups. Each new check failed when its rule was
+  removed.
+- **HashiCorp Terraform 1.17.2** now runs every Terraform registry journey
+  alongside OpenTofu 1.13.9, locally and on Linux CI.
+- **Hugging Face.** Groups now exercise namespace owners and group review.
+  The proxy serves cached content stale through an upstream outage. The
+  pair harness gained a request intercept for this, so a relay shares the
+  owned port.
+
 ## 2026-12-16 to 2026-12-17 progress
 
 The ledger stands at 409 capabilities implementing, 38 planned and 3
@@ -147,7 +179,7 @@ Work since 2026-12-16, each with an ADR and local stock-client evidence:
 - Integration runs now print each test's outcome, so Linux CI evidence can
   be recorded per test.
 
-A 24-hour soak is running at `8cb9ac7`. After 11 hours it has taken 662
+A 24-hour soak is running at `8cb9ac7`. After 13 hours it has taken 783
 samples with no errors. A first attempt ran 9.2 hours with no errors before
 it was interrupted.
 
