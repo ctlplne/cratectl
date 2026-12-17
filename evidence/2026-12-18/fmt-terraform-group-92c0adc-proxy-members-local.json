@@ -1,0 +1,30 @@
+{
+ "candidate": "92c0adc16be767b371da350517ef821f4d2acd68",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A Terraform group listing a proxy before a hosted member: stock OpenTofu and HashiCorp Terraform installed words from the hosted member (Local, its 5.0.0) although the proxy is listed first, and the greeter module and the cratectl provider type, which no hosted member holds, through the proxy member, with the provider locked at the remote's 1.2.0 hashes; the group listed only the hosted words versions, and a greeter grant it issued redeemed the remote's exact bytes through the group. A group pinning greeter and the provider type to the hosted member listed neither from the proxy, and a reviewed group listed and granted greeter only after it was allowed in the proxy. Each of those checks failed with its rule removed.",
+ "observed": [
+  "A Terraform group listing a proxy before a hosted member: stock OpenTofu and HashiCorp Terraform installed words from the hosted member (Local, its 5.0.0) although the proxy is listed first, and the greeter module and the cratectl provider type, which no hosted member holds, through the proxy member, with the provider locked at the remote's 1.2.0 hashes; the group listed only the hosted words versions, and a greeter grant it issued redeemed the remote's exact bytes through the group. A group pinning greeter and the provider type to the hosted member listed neither from the proxy, and a reviewed group listed and granted greeter only after it was allowed in the proxy. Each of those checks failed with its rule removed."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock HashiCorp Terraform v1.17.2 and OpenTofu v1.13.9"
+ },
+ "passes": [
+  {
+   "gate": "Terraform journeys (module, provider, group, proxy with mixed groups and restart, each with OpenTofu and HashiCorp Terraform subtests; replication pull, push and across installations)",
+   "result": "pass: 8 tests and 10 client subtests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-dpnz5jnn/integration.log",
+   "raw_sha256": "d924970c58fb04490104ba057795e96c5dc6c773b8886d9d7db5d2a28f12e484"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
