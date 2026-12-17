@@ -39,6 +39,67 @@ type reclaimProcesses struct {
 	identities       string
 	environment      []string
 	workers          int
+	// public and ca are set once serveTLS has issued the daemon a loopback
+	// certificate; until then requests use plain loopback HTTP.
+	public, ca string
+}
+
+// url is the daemon's public URL: HTTPS once serveTLS ran.
+func (f *reclaimProcesses) url() string {
+	if f.public != "" {
+		return f.public
+	}
+	return reclaimPublicURL
+}
+
+// client trusts the daemon's loopback CA once serveTLS ran.
+func (f *reclaimProcesses) client(timeout time.Duration) *http.Client {
+	transport := &http.Transport{Proxy: nil, DisableKeepAlives: true}
+	if f.ca != "" {
+		bundle, err := os.ReadFile(f.ca)
+		if err != nil {
+			f.t.Fatal(err)
+		}
+		if transport.TLSClientConfig, err = crypt.TLSWithCA(bundle); err != nil {
+			f.t.Fatal(err)
+		}
+	}
+	return &http.Client{Timeout: timeout, Transport: transport}
+}
+
+// serveTLS starts the daemon over HTTPS with a certificate the loopback
+// evaluation authority issued for 127.0.0.1, as stock clients that refuse
+// plain HTTP registries need. The CA stays at f.ca for those clients.
+func (f *reclaimProcesses) serveTLS(label string) *exec.Cmd {
+	t := f.t
+	t.Helper()
+	if f.ca == "" {
+		identity, err := crypt.LocalIdentity("127.0.0.1", time.Now().UTC())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, body := range map[string]string{"tls-ca.pem": identity.CA, "tls-cert.pem": identity.Certificate, "tls-key.pem": identity.Key} {
+			if err := os.WriteFile(filepath.Join(f.private, name), []byte(body), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		f.ca, f.public = filepath.Join(f.private, "tls-ca.pem"), "https://127.0.0.1:38443"
+	}
+	cmd := f.process(label, "serve", "--listen", "127.0.0.1:38443", "--public-url", f.public,
+		"--tls-cert", filepath.Join(f.private, "tls-cert.pem"), "--tls-key", filepath.Join(f.private, "tls-key.pem"),
+		"--objects", f.objects, "--pagination-key-file", filepath.Join(f.private, "pagination.key"),
+		"--allow-private-upstreams", "::1/128", "--proxy-lease", "2s")
+	probe := f.client(time.Second)
+	for deadline := time.Now().Add(15 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		if response, err := probe.Get(f.public + "/health/ready"); err == nil {
+			response.Body.Close()
+			if response.StatusCode == http.StatusOK {
+				return cmd
+			}
+		}
+	}
+	t.Fatal("owned cratectld process did not become ready over TLS; inspect its private log", label)
+	return nil
 }
 
 const reclaimPublicURL = "http://127.0.0.1:38443"
@@ -143,7 +204,10 @@ func (f *reclaimProcesses) worker() *exec.Cmd {
 func (f *reclaimProcesses) request(method, path, key string, payload any) (int, []byte) {
 	t := f.t
 	t.Helper()
-	args := []string{"--url", reclaimPublicURL, "--token-file", f.adminFile, "--method", method, "--path", path}
+	args := []string{"--url", f.url(), "--token-file", f.adminFile, "--method", method, "--path", path}
+	if f.ca != "" {
+		args = append(args, "--ca-file", f.ca)
+	}
 	if payload != nil {
 		raw, err := json.Marshal(payload)
 		if err != nil {
@@ -222,13 +286,12 @@ func (f *reclaimProcesses) inventory(key string) string {
 // hosted sends one artifact request to a daemon process.
 func (f *reclaimProcesses) hosted(method, path string, body []byte) (int, []byte) {
 	f.t.Helper()
-	request, err := http.NewRequest(method, reclaimPublicURL+path, bytes.NewReader(body))
+	request, err := http.NewRequest(method, f.url()+path, bytes.NewReader(body))
 	if err != nil {
 		f.t.Fatal(err)
 	}
 	request.Header.Set("Authorization", "Bearer "+f.admin)
-	client := &http.Client{Timeout: 15 * time.Second, Transport: &http.Transport{Proxy: nil, DisableKeepAlives: true}}
-	response, err := client.Do(request)
+	response, err := f.client(15 * time.Second).Do(request)
 	if err != nil {
 		f.t.Fatal("hosted request", method, path, err)
 	}
