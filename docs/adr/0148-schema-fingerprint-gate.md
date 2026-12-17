@@ -65,5 +65,8 @@ time.
 
 Generic, Maven, npm, Go, Composer, Bazel, Puppet, Chef and CocoaPods reads
 no longer look the repository up a second time. They serve from the request's
-own read, and the response guard still binds the source revision. A warm
-read now takes four gated transactions instead of five.
+own read, and the response guard still binds the source revision. A repository request now also authenticates its token and reads its
+repository in one transaction, scoped by the credential's tenant as before.
+A credential failure still answers 401 first, and directory sign-ins keep
+the separate steps. A warm read now takes three gated transactions instead
+of five.
