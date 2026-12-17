@@ -58,6 +58,19 @@ class SbtFixture(unittest.TestCase):
             self.assertNotIn('COURSIER_CACHE_SERVER',environment)
             self.assertNotIn('COURSIER_CHECKSUMS',environment)
 
+    def test_mirror_replaces_central_in_every_tool_resolver(self):
+        import sbt_fixture
+        saved=list(sbt_fixture._tool_source)
+        try:
+            self.assertEqual(sbt_fixture.tool_repository(),TOOL_REPOSITORY)
+            sbt_fixture.use_tool_mirror()
+            for series in ['sbt1','sbt2']:
+                meta=meta_definition(series)
+                self.assertIn(sbt_fixture.TOOL_MIRROR,meta)
+                self.assertNotIn(TOOL_REPOSITORY,meta)
+        finally:
+            sbt_fixture._tool_source[:]=saved
+
     def test_build_compiler_and_package_resolution_are_separate_even_on_denial(self):
         for series in ['sbt1','sbt2']:
             meta=meta_definition(series)

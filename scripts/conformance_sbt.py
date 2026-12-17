@@ -13,7 +13,7 @@ import zipfile
 
 from bounded_client import run_owned_client
 from ci.sbt_evidence import FIXTURES, SNAPSHOT_FIXTURES, SNAPSHOT_CASES
-from sbt_fixture import GROUP,TOOL_REPOSITORY,build_definition,checked_task,check_runtime_config,configure_runtime,copy_seed,invocation,meta_definition,require_resolver_observation,seed_manifest
+from sbt_fixture import GROUP,TOOL_MIRROR,build_definition,tool_repository,use_tool_mirror,checked_task,check_runtime_config,configure_runtime,copy_seed,invocation,meta_definition,require_resolver_observation,seed_manifest
 
 GROUP_PATH=GROUP.replace('.','/')
 
@@ -56,26 +56,26 @@ def hosted(h,series):
         return directory
 
     def command(directory,task,artifact='consumer',version='1.0.0',dependency=None,token='reader',repo='sbt-hosted',fail=False,bootstrap=False,publication_repo=None):
-        cache=seed if bootstrap else directory/('cache-'+str(len(h.commands)))
-        if not bootstrap: copy_seed(seed,cache,seed_identity)
-        repositories=directory/('repositories-'+str(len(h.commands)))
-        repository=TOOL_REPOSITORY if bootstrap else h.BASE+'/r/'+repo+'/'
-        # Launcher and owned build compiler always use tool coordinates. Root
-        # project dependencies have their own explicit, runtime-checked source.
-        repositories.write_text('[repositories]\ncratectl-tools: '+TOOL_REPOSITORY+'\n');repositories.chmod(0o600)
-        properties={'cratectl.group':'dev.cratectl.toolbootstrap' if bootstrap else GROUP,'cratectl.artifact':artifact,
-                    'cratectl.version':version,'cratectl.repository':repository,'cratectl.cache':cache,
-                    'cratectl.publication':repository if bootstrap else h.BASE+'/r/'+(publication_repo or repo)+'/'}
-        if not bootstrap:
-            credential=directory/('credential-'+str(len(h.commands))+'.properties')
-            value=h.tokens[token]
-            # Provisioned tokens are single-line ASCII; never put one in argv or a URL.
-            check('SBT credential fits its private properties representation',bool(value) and value.isascii() and not any(c in value for c in '\r\n\\'))
-            credential.write_text('realm=cratectl\nhost=127.0.0.1\nuser=token\npassword='+value+'\n');credential.chmod(0o600)
-            properties['cratectl.credentials']=credential
-            if dependency:properties.update({'cratectl.dependencyArtifact':dependency[0],'cratectl.dependencyVersion':dependency[1]})
-        argv,environment=invocation(jdk,launcher,runtime,cache,repositories,h.env,properties,task if bootstrap else checked_task(task),series)
         for attempt in range(5 if bootstrap else 1):
+            cache=seed if bootstrap else directory/('cache-'+str(len(h.commands)))
+            if not bootstrap: copy_seed(seed,cache,seed_identity)
+            repositories=directory/('repositories-'+str(len(h.commands)))
+            repository=tool_repository() if bootstrap else h.BASE+'/r/'+repo+'/'
+            # Launcher and owned build compiler always use tool coordinates. Root
+            # project dependencies have their own explicit, runtime-checked source.
+            repositories.write_text('[repositories]\ncratectl-tools: '+tool_repository()+'\n');repositories.chmod(0o600)
+            properties={'cratectl.group':'dev.cratectl.toolbootstrap' if bootstrap else GROUP,'cratectl.artifact':artifact,
+                        'cratectl.version':version,'cratectl.repository':repository,'cratectl.cache':cache,
+                        'cratectl.publication':repository if bootstrap else h.BASE+'/r/'+(publication_repo or repo)+'/'}
+            if not bootstrap:
+                credential=directory/('credential-'+str(len(h.commands))+'.properties')
+                value=h.tokens[token]
+                # Provisioned tokens are single-line ASCII; never put one in argv or a URL.
+                check('SBT credential fits its private properties representation',bool(value) and value.isascii() and not any(c in value for c in '\r\n\\'))
+                credential.write_text('realm=cratectl\nhost=127.0.0.1\nuser=token\npassword='+value+'\n');credential.chmod(0o600)
+                properties['cratectl.credentials']=credential
+                if dependency:properties.update({'cratectl.dependencyArtifact':dependency[0],'cratectl.dependencyVersion':dependency[1]})
+            argv,environment=invocation(jdk,launcher,runtime,cache,repositories,h.env,properties,task if bootstrap else checked_task(task),series)
             try:
                 code,output=run_owned_client(argv,directory,environment,timeout=300 if bootstrap else 120)
             finally:
@@ -83,10 +83,16 @@ def hosted(h,series):
                 # survive outside this owned disposable cache; the seed never changes.
                 if not bootstrap:shutil.rmtree(cache)
             # Only the bootstrap reads the public tool repository, which answers
-            # shared CI runners with HTTP 429, sometimes for minutes; that refusal
-            # is retried after doubling pauses (1, 2, 4 and 8 minutes).
+            # shared CI runners with HTTP 429, sometimes for many minutes. After two
+            # refused attempts the run moves all tool resolution to Central's
+            # verbatim mirror, from an empty seed, so every later command agrees.
             if not(bootstrap and code and re.search(r'response code: 429\b',output)) or attempt==4:break
+            if attempt==1 and tool_repository()!=TOOL_MIRROR:
+                use_tool_mirror()
+                shutil.rmtree(seed);seed.mkdir(mode=0o700)
+                (directory/'project/plugins.sbt').write_text(meta_definition(series))
             time.sleep(60*2**attempt)
+        contract['tool_repository']=tool_repository()
         check_runtime_config(runtime)
         for value in h.tokens.values():output=output.replace(value,'[REDACTED]')
         h.commands.append({'argv':[str(a).replace(str(h.PRIVATE),'PRIVATE') for a in argv],'exit':code,'output':output[-12000:],'expected_failure':fail})

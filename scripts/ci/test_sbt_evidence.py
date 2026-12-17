@@ -34,6 +34,16 @@ class SbtEvidence(unittest.TestCase):
             for field in ['fixture_sha256','reference_sha256','wire_sha256']:bad[field]['snapshot_second_jar']=bad[field]['snapshot_first_jar']
             with self.subTest(series=series),self.assertRaises(ValueError):safe_sbt_contract(bad,'passed')
 
+    def test_tool_source_is_central_or_its_reviewed_mirror(self):
+        for series in ['sbt1','sbt2']:
+            value=snapshot_contract(series)
+            for source in ['https://repo.maven.apache.org/maven2/','https://maven-central.storage-download.googleapis.com/maven2/']:
+                with self.subTest(series=series,source=source):
+                    self.assertEqual(safe_sbt_contract({**value,'tool_repository':source},'passed')['tool_repository'],source)
+            for source in ['https://example.invalid/maven2/','',None]:
+                with self.subTest(series=series,source=source),self.assertRaises(ValueError):
+                    safe_sbt_contract({**value,'tool_repository':source},'passed')
+
     def test_partial_snapshot_failure_keeps_observations_without_premature_completion(self):
         value={**snapshot_contract(),'completed':SNAPSHOT_STAGES[:6],'phase':'snapshots','snapshot_cases_completed':SNAPSHOT_CASES[:2]}
         self.assertEqual(safe_sbt_contract(value,'failed'),value)

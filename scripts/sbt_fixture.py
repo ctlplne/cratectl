@@ -11,13 +11,26 @@ MAX_SEED_FILES = 20000
 MAX_SEED_BYTES = 768 << 20
 CONFIG_FILES = {'scala-cli.json':b'{}\n','mirror.properties':b'','extra-mirrors.properties':b''}
 TOOL_REPOSITORY = 'https://repo.maven.apache.org/maven2/'
+# Google's verbatim mirror of Maven Central. A run switches its whole tool
+# resolution to it only after Central keeps refusing that run with HTTP 429.
+TOOL_MIRROR = 'https://maven-central.storage-download.googleapis.com/maven2/'
+_tool_source = [TOOL_REPOSITORY]
+
+
+def tool_repository():
+    """The tool repository this run resolves the launcher and compiler from."""
+    return _tool_source[0]
+
+
+def use_tool_mirror():
+    _tool_source[0] = TOOL_MIRROR
 RESOLVER_MARKER = 'CRATECTL_RESOLVERS_OK'
 
 
 def meta_definition(series):
     """Only the owned build compiler may resolve official tool dependencies."""
     if series not in ('sbt1','sbt2'):raise ValueError('Unknown owned SBT series')
-    resolvers='Vector("cratectl-tools" at "' + TOOL_REPOSITORY + '")'
+    resolvers='Vector("cratectl-tools" at "' + tool_repository() + '")'
     effective='externalResolvers.value'
     if series=='sbt2':
         resolvers='Def.uncached(' + resolvers + ')'

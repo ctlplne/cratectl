@@ -18,8 +18,13 @@ def safe_sbt_contract(value,status):
               'fixture_sha256','reference_sha256','wire_sha256','completed','phase','diagnostics'}
     snapshot=isinstance(value,dict) and value.get('profile')=='maven-snapshots-v2'
     if snapshot:fields.add('snapshot_cases_completed')
-    if not isinstance(value,dict) or set(value)!=fields or value['profile'] not in ('maven-release-v1','maven-snapshots-v2'):
+    # Which reviewed source supplied the tools: Maven Central, or its mirror
+    # after Central refused the run.
+    optional={'tool_repository'}&set(value) if isinstance(value,dict) else set()
+    if not isinstance(value,dict) or set(value)-optional!=fields or value['profile'] not in ('maven-release-v1','maven-snapshots-v2'):
         raise ValueError('SBT fields must identify the reviewed native profile')
+    if optional and value['tool_repository'] not in ('https://repo.maven.apache.org/maven2/','https://maven-central.storage-download.googleapis.com/maven2/'):
+        raise ValueError('SBT tools must come from Maven Central or its reviewed mirror')
     if value['series'] not in ('sbt1','sbt2') or not isinstance(value['version'],str) or not re.fullmatch(('1' if value['series']=='sbt1' else '2')+r'\.\d{1,3}\.\d{1,3}',value['version']):
         raise ValueError('SBT series and version must agree')
     observed=value['runtime_version']
