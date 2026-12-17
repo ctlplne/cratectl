@@ -1,0 +1,31 @@
+{
+ "candidate": "6530226790a58afc76a36f2f087dc4f2f72b03c6",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Forge publication: stock curl published acme-base 1.0.0 and acme-motd 1.2.0 through POST /v3/releases with each archive as the multipart field file; each answer was 201 naming the release's uri, slug and file_uri, the module and version coming from metadata.json. Stock OpenVox puppet installed the module and its dependency from the repository and through a group; republishing a version answered 409, and a reader (403), an anonymous caller (401), an invalid archive (400), a missing file field (400) and a group (405) were refused. The other Puppet journeys passed in the same run.",
+ "observed": [
+  "Forge publication: stock curl published acme-base 1.0.0 and acme-motd 1.2.0 through POST /v3/releases with each archive as the multipart field file; each answer was 201 naming the release's uri, slug and file_uri, the module and version coming from metadata.json. Stock OpenVox puppet installed the module and its dependency from the repository and through a group; republishing a version answered 409, and a reader (403), an anonymous caller (401), an invalid archive (400), a missing file field (400) and a group (405) were refused. The other Puppet journeys passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock curl and OpenVox puppet 9.5.0"
+ },
+ "passes": [
+  {
+   "gate": "Puppet journeys (Forge publication, public Forge proxy, proxy, hosted, groups, authorization, search, lifecycle, replication)",
+   "result": "pass: 9 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-wj95yc1_/integration.log",
+   "raw_sha256": "ce3de3092d4116e8826261460d82fbd47863ed1b67dc4abb9be098dc88f4b66d"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Publication was exercised with stock curl in the Forge API documented form; PDK and puppet-blacksmith were not run.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
