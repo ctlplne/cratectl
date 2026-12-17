@@ -33,6 +33,14 @@ implemented. None is verified until Linux CI replays the local evidence.
   removed.
 - **HashiCorp Terraform 1.17.2** now runs every Terraform registry journey
   alongside OpenTofu 1.13.9, locally and on Linux CI.
+- **Linux CI at `e6ab856`.** Every integration test passed on both Linux
+  architectures, each outcome now recorded: 792 on amd64 and 786 on arm64,
+  where the Nexus and Vagrant journeys do not run. The race-detector step
+  found three races, all in test fixtures or a test-adjusted setting, fixed
+  at `c74ca7c`. The secret scan flagged a public Hex.pm header quoted in a
+  test, allowlisted exactly at `c7afa01`. The schema contract had missed the
+  notification endpoints table (fixed at `9b96602`); a unit test now ties
+  the contract and the cold snapshot to the latest migration.
 - **Hugging Face.** Groups now exercise namespace owners and group review.
   The proxy serves cached content stale through an upstream outage. The
   pair harness gained a request intercept for this, so a relay shares the
