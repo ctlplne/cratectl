@@ -198,15 +198,17 @@ func TestMigrateHarborWithStockHarbor(t *testing.T) {
 		t.Fatal("build the linux client", err, string(out))
 	}
 	ca, _ := os.ReadFile(p.caFile)
-	os.WriteFile(filepath.Join(clientDir, "ca.pem"), ca, 0644)
-	os.WriteFile(filepath.Join(clientDir, "token"), []byte(p.sourceOwner), 0644)
+	// The client refuses private files that others can read; write them
+	// private whatever the umask.
+	os.WriteFile(filepath.Join(clientDir, "ca.pem"), ca, 0600)
+	os.WriteFile(filepath.Join(clientDir, "token"), []byte(p.sourceOwner), 0600)
 	os.WriteFile(filepath.Join(clientDir, "harbor.pw"), []byte(password+"\n"), 0600)
 	target := strings.Replace(p.base, "127.0.0.1", "example.com", 1)
 	// The client reaches cratectl as example.com, so that is its public URL
 	// (upload Locations are absolute).
 	p.s.PublicURL = target
 	clientConfig, _ := json.Marshal(map[string]any{"version": 1, "url": target, "token_file": "/client/token", "ca_file": "/client/ca.pem"})
-	os.WriteFile(filepath.Join(clientDir, "client.json"), clientConfig, 0644)
+	os.WriteFile(filepath.Join(clientDir, "client.json"), clientConfig, 0600)
 	migrate := func(want bool, args ...string) string {
 		t.Helper()
 		// The client runs as the owner of its private files, as an operator would.
