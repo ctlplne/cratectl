@@ -5718,10 +5718,11 @@
       "state": "implementing",
       "candidate": "c6bc58fb83cb844459493dad17f7a3a356ce9427",
       "evidence": [
-        "evidence/2026-12-16/fmt-rpm-c6bc58f-dnf-local.json"
+        "evidence/2026-12-16/fmt-rpm-c6bc58f-dnf-local.json",
+        "evidence/2026-12-18/fmt-rpm-hosted-0f039fb-signed-repodata-local.json"
       ],
-      "limits": "Stock rpmbuild and rpmsign (Fedora 43, RPM 6.0.2) built and signed fixtures; stock curl published them to hosted repositories at their canonical locations (a mismatched location got 409, a non-RPM 400); stock dnf with gpgcheck=1 installed the signed package and refused an unsigned one. At c6bc58f; local macOS with a Fedora 43 container. Linux replay pending.",
-      "next_action": "Replay on Linux CI with the pinned Fedora container; add signed repository metadata."
+      "limits": "Stock rpmbuild and rpmsign (Fedora 43, RPM 6.0.2) built and signed fixtures; stock curl published them to hosted repositories at their canonical locations (a mismatched location got 409, a non-RPM 400); stock dnf with gpgcheck=1 installed the signed package and refused an unsigned one. At c6bc58f; local macOS with a Fedora 43 container. Linux replay pending. Signed repodata at 0f039fb: Signed repository metadata: an administrator published the fixture public key at repodata/repomd.xml.key and a stock-gpg detached signature over the live repomd.xml; stock dnf5 with repo_gpgcheck=1 refused the repository before it was signed, installed once it was, refused it again after another publication made the signature stale (repomd.xml.asc answered 404), and installed after re-signing. A signature before the key (409) and a signature over other bytes (422) were refused. cratectl signs nothing.",
+      "next_action": "Replay on Linux CI with the pinned Fedora container."
     },
     {
       "id": "FMT.RPM.PROXY",
@@ -5867,10 +5868,11 @@
       "state": "implementing",
       "candidate": "c6bc58fb83cb844459493dad17f7a3a356ce9427",
       "evidence": [
-        "evidence/2026-12-16/fmt-rpm-c6bc58f-dnf-local.json"
+        "evidence/2026-12-16/fmt-rpm-c6bc58f-dnf-local.json",
+        "evidence/2026-12-18/fmt-rpm-group-0f039fb-signed-repodata-local.json"
       ],
-      "limits": "Stock dnf installed cratectl-hello and its cratectl-base dependency from different hosted members through one group; the group refused publication with 405. At c6bc58f; local macOS with a Fedora 43 container. Linux replay pending.",
-      "next_action": "Replay on Linux CI with the pinned Fedora container; add signed repository metadata."
+      "limits": "Stock dnf installed cratectl-hello and its cratectl-base dependency from different hosted members through one group; the group refused publication with 405. At c6bc58f; local macOS with a Fedora 43 container. Linux replay pending. Signed repodata at 0f039fb: A group's administrator published the key and signed the group's own repomd.xml with stock gpg; stock dnf5 with repo_gpgcheck=1 installed cratectl-hello and its dependency through the signed group.",
+      "next_action": "Replay on Linux CI with the pinned Fedora container."
     },
     {
       "id": "FMT.RPM.REPLICATION",
@@ -5941,10 +5943,11 @@
       "state": "implementing",
       "candidate": "c6bc58fb83cb844459493dad17f7a3a356ce9427",
       "evidence": [
-        "evidence/2026-12-16/fmt-rpm-c6bc58f-dnf-local.json"
+        "evidence/2026-12-16/fmt-rpm-c6bc58f-dnf-local.json",
+        "evidence/2026-12-18/fmt-rpm-replication-0f039fb-signed-repodata-local.json"
       ],
-      "limits": "Pull replication copied both hosted repositories into another tenant, re-reading every package header, and stock dnf installed the package and its dependency from the replicas, which refused publication. At c6bc58f; local macOS with a Fedora 43 container. Linux replay pending.",
-      "next_action": "Replay on Linux CI with the pinned Fedora container; add signed repository metadata."
+      "limits": "Pull replication copied both hosted repositories into another tenant, re-reading every package header, and stock dnf installed the package and its dependency from the replicas, which refused publication. At c6bc58f; local macOS with a Fedora 43 container. Linux replay pending. Signed repodata at 0f039fb: Replication passed with stock dnf5 from the replica tenant. A replica keeps a replicated signature's binding but renders its own repodata and refuses writes, so it withholds the signature; serving signed metadata from replicas is not implemented.",
+      "next_action": "Replay on Linux CI with the pinned Fedora container; serve signed repository metadata from replicas."
     },
     {
       "id": "FMT.RPM.SEARCH",
@@ -6015,10 +6018,11 @@
       "state": "implementing",
       "candidate": "c6bc58fb83cb844459493dad17f7a3a356ce9427",
       "evidence": [
-        "evidence/2026-12-16/fmt-rpm-c6bc58f-dnf-local.json"
+        "evidence/2026-12-16/fmt-rpm-c6bc58f-dnf-local.json",
+        "evidence/2026-12-18/fmt-rpm-search-0f039fb-signed-repodata-local.json"
       ],
-      "limits": "Tenant search for cratectl-hello returned the restricted repository's package to a granted reader and hid the denied copy. At c6bc58f; local macOS with a Fedora 43 container. Linux replay pending.",
-      "next_action": "Replay on Linux CI with the pinned Fedora container; add signed repository metadata."
+      "limits": "Tenant search for cratectl-hello returned the restricted repository's package to a granted reader and hid the denied copy. At c6bc58f; local macOS with a Fedora 43 container. Linux replay pending. Signed repodata at 0f039fb: Signed repodata is served only while it signs the live repomd.xml, so dnf's metadata views follow the same signed index; search still hid the denied package in the same run.",
+      "next_action": "Replay on Linux CI with the pinned Fedora container."
     },
     {
       "id": "FMT.RPM.AUTHORIZATION",
@@ -6089,10 +6093,11 @@
       "state": "implementing",
       "candidate": "c6bc58fb83cb844459493dad17f7a3a356ce9427",
       "evidence": [
-        "evidence/2026-12-16/fmt-rpm-c6bc58f-dnf-local.json"
+        "evidence/2026-12-16/fmt-rpm-c6bc58f-dnf-local.json",
+        "evidence/2026-12-18/fmt-rpm-authorization-0f039fb-signed-repodata-local.json"
       ],
-      "limits": "Stock dnf failed with an invalid token, failed for an ungranted reader on a restricted repository, installed after the grant, failed after revocation, and a reader's publication got 403; another tenant got 404. At c6bc58f; local macOS with a Fedora 43 container. Linux replay pending.",
-      "next_action": "Replay on Linux CI with the pinned Fedora container; add signed repository metadata."
+      "limits": "Stock dnf failed with an invalid token, failed for an ungranted reader on a restricted repository, installed after the grant, failed after revocation, and a reader's publication got 403; another tenant got 404. At c6bc58f; local macOS with a Fedora 43 container. Linux replay pending. Signed repodata at 0f039fb: Only administrators publish repodata keys and signatures: a reader publishing the key was refused 403; grants and revocation on the restricted repository passed with stock dnf5 in the same run, including installs under repo_gpgcheck with a granted reader.",
+      "next_action": "Replay on Linux CI with the pinned Fedora container."
     },
     {
       "id": "FMT.RPM.LIFECYCLE",
@@ -6163,10 +6168,11 @@
       "state": "implementing",
       "candidate": "c6bc58fb83cb844459493dad17f7a3a356ce9427",
       "evidence": [
-        "evidence/2026-12-16/fmt-rpm-c6bc58f-dnf-local.json"
+        "evidence/2026-12-16/fmt-rpm-c6bc58f-dnf-local.json",
+        "evidence/2026-12-18/fmt-rpm-lifecycle-0f039fb-signed-repodata-local.json"
       ],
-      "limits": "Denying the package's digest removed it from repodata so stock dnf could not install it; retiring it through the lifecycle API did the same until restoring it let dnf install it again. At c6bc58f; local macOS with a Fedora 43 container. Linux replay pending.",
-      "next_action": "Replay on Linux CI with the pinned Fedora container; add signed repository metadata."
+      "limits": "Denying the package's digest removed it from repodata so stock dnf could not install it; retiring it through the lifecycle API did the same until restoring it let dnf install it again. At c6bc58f; local macOS with a Fedora 43 container. Linux replay pending. Signed repodata at 0f039fb: Retiring a package changed the repodata, so repomd.xml.asc answered 404; restoring exactly the signed state served the signature again and stock dnf5 with repo_gpgcheck=1 installed with it.",
+      "next_action": "Replay on Linux CI with the pinned Fedora container."
     },
     {
       "id": "FMT.APK.HOSTED",

@@ -1,0 +1,30 @@
+{
+ "candidate": "0f039fb36ff54313cf290db5170c8ba49c53cd99",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Replication passed with stock dnf5 from the replica tenant. A replica keeps a replicated signature's binding but renders its own repodata and refuses writes, so it withholds the signature; serving signed metadata from replicas is not implemented.",
+ "observed": [
+  "Replication passed with stock dnf5 from the replica tenant. A replica keeps a replicated signature's binding but renders its own repodata and refuses writes, so it withholds the signature; serving signed metadata from replicas is not implemented."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock dnf5, gpg and rpmsign from the pinned Fedora 43 container (RPM 6.0.2), and curl"
+ },
+ "passes": [
+  {
+   "gate": "RPM journeys with stock dnf5 in the pinned Fedora 43 container (hosted, group, replica, grants, denial, lifecycle and signed repodata; proxy)",
+   "result": "pass: 2 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-2sl4h2_x/integration.log",
+   "raw_sha256": "a63aa4167ec1c5d4c1adce17c0fe4096ed2ce298152174d44c521a30ac4f519d"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
