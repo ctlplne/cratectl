@@ -100,6 +100,23 @@ carried too.
    and is shown as the last error until an administrator enables it again.
    Run leases keep several workers from running one replica at once.
 
+9. **Order.** The feed is ordered by path, and OCI manifest paths sort by
+   digest, so an image index can come before the manifests it names, or a
+   child's withdrawal before its parent's:
+   - A replica holds back a manifest whose referenced manifests are not yet
+     present, with its verified bytes staged. A pull pass applies held-back
+     manifests after each page. A push source uploads a page's content in
+     dependency order. The replica also applies staged held-back manifests
+     when a page advances, before checking that the page's content is
+     present.
+   - A manifest still waiting when the pass ends, because its references
+     are absent at the source or lie on a later push page, is counted as
+     `deferred`. The next pass delivers it. It is never a failure.
+   - A replicated withdrawal retires a manifest even if a live index still
+     references it, which lifecycle deletion otherwise refuses. The replica
+     mirrors a state its source already reached: a denied child under a
+     live index, or a deletion whose child sorts before its parent.
+
 ## Consequences
 
 - Replication is eventually consistent per replica. Policy at the source is

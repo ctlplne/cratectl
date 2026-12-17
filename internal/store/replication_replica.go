@@ -213,8 +213,8 @@ func (s *Store) ApplyReplicationEntry(ctx context.Context, i Identity, pass Repl
 			if err != nil {
 				return nil, 0, err
 			}
-			if _, _, err := changeArtifactState(ctx, tx, i, repo, ArtifactStateRequest{Path: e.Path, Digest: local.Digest, Action: "delete", ExpectedRevision: state.Revision,
-				Reason: ReplicationWithdrawReason + " " + why + "."}, replicationLifecycleBudget, nil); err != nil {
+			if _, _, err := changeArtifactStateReferenced(ctx, tx, i, repo, ArtifactStateRequest{Path: e.Path, Digest: local.Digest, Action: "delete", ExpectedRevision: state.Revision,
+				Reason: ReplicationWithdrawReason + " " + why + "."}, replicationLifecycleBudget, nil, true); err != nil {
 				return nil, 0, err
 			}
 			outcome = "withdrawn"
@@ -339,6 +339,10 @@ ON CONFLICT(tenant,repository,path) DO UPDATE SET origin=excluded.origin,generat
 	if errors.Is(err, errReplicationUnchanged) {
 		return outcome, nil
 	}
+	if errors.Is(err, errReplicationDeferred) {
+		// Nothing committed; the pass applies it once its children arrive.
+		return "deferred", nil
+	}
 	if errors.Is(err, errReplicationBookkeeping) {
 		return outcome, s.Tx(ctx, i, true, func(tx pgx.Tx) error {
 			if err := leasedReplicationInTx(ctx, tx, i, pass); err != nil {
@@ -367,10 +371,20 @@ func insertReplicatedArtifact(ctx context.Context, tx pgx.Tx, i Identity, repo R
 			return ErrConflict
 		}
 		a.Metadata = nil
-		return PublishOCI(ctx, tx, i, repo.Name, image, "", a, metadata)
+		err := PublishOCI(ctx, tx, i, repo.Name, image, "", a, metadata)
+		if errors.Is(err, ErrNotFound) {
+			// The feed is ordered by path, so an index can precede the
+			// manifests it names; it waits for them instead of failing.
+			return errReplicationDeferred
+		}
+		return err
 	}
 	return insertOCIObject(ctx, tx, i, repo.Name, a)
 }
+
+// errReplicationDeferred marks a replicated OCI manifest whose referenced
+// manifests are not yet present; ApplyReplicationEntry reports it deferred.
+var errReplicationDeferred = errors.New("replicated manifest waits for its referenced manifests")
 
 // OCIManifestImage returns the image of an OCI manifest path.
 func OCIManifestImage(p string) (string, bool) {

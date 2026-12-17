@@ -277,18 +277,31 @@ func (s *Server) replicationIngestAdvance(w http.ResponseWriter, r *http.Request
 		fail(w, 409, "replication_page_missing", "Send a page before advancing.")
 		return
 	}
+	result := replicationRunResult{Outcomes: map[string]int{}}
+	// An OCI manifest whose bytes arrived before the manifests it references
+	// was deferred; with the page's content in place, apply it now. One
+	// still waiting for a later page's manifests is counted, and the next
+	// pass delivers it.
+	waiting, failure := s.retryStagedManifests(ctx, i, pass, *pending, &result)
+	if failure != "" {
+		fail(w, 503, failure, "Retry the advance.")
+		return
+	}
 	for _, e := range pending.Entries {
 		local, err := s.DB.ReplicationHolds(ctx, i, pass, e.Path)
 		if err != nil {
 			respondErr(w, err)
 			return
 		}
-		if !local.Exists || local.Digest != e.Digest {
+		if (!local.Exists || local.Digest != e.Digest) && !waiting[e.Path] {
 			fail(w, 409, "replication_content_missing", "Upload every needed path before advancing.")
 			return
 		}
 	}
-	result := replicationRunResult{Outcomes: map[string]int{}}
+	result.Outcomes["deferred"] += len(waiting)
+	if result.Outcomes["deferred"] == 0 {
+		delete(result.Outcomes, "deferred")
+	}
 	complete := !pending.More
 	if complete && pass.Repository.Settings.Replication.Deletion == "mirror" {
 		if failure := s.withdrawStale(ctx, i, &pass, &result); failure != "" {
@@ -305,6 +318,61 @@ func (s *Server) replicationIngestAdvance(w http.ResponseWriter, r *http.Request
 		return
 	}
 	writeJSON(w, 200, replicationIngestResponse{Cursor: pass.Cursor, Complete: complete, Outcomes: result.Outcomes})
+}
+
+// retryStagedManifests applies a pending page's OCI manifests that are not
+// yet held but whose exact bytes are staged, until a round applies none. It
+// returns the paths still waiting for manifests outside the page.
+func (s *Server) retryStagedManifests(ctx context.Context, i store.Identity, pass store.ReplicationPass, pending store.ReplicationPending, result *replicationRunResult) (map[string]bool, string) {
+	waiting := map[string]bool{}
+	if pass.Repository.Format != "oci" {
+		return waiting, ""
+	}
+	var candidates []store.ReplicationEntry
+	for _, e := range pending.Entries {
+		if _, manifest := store.OCIManifestImage(e.Path); !manifest || e.State != "present" {
+			continue
+		}
+		local, err := s.DB.ReplicationHolds(ctx, i, pass, e.Path)
+		if err != nil {
+			return nil, replicationStoreFailure(err)
+		}
+		if local.Exists {
+			continue
+		}
+		file, err := s.Blobs.OpenVerified(ctx, i.Tenant, e.Digest, e.Size)
+		if err != nil {
+			continue // never uploaded: the content check refuses the advance
+		}
+		file.Close()
+		candidates = append(candidates, e)
+	}
+	via := store.ReplicationHop{Feed: "push", Source: pending.Source}
+	for progress := true; progress && len(candidates) > 0; {
+		progress = false
+		left := candidates[:0]
+		for _, e := range candidates {
+			object := blob.Object{Digest: e.Digest, Size: e.Size}
+			if failure := s.replicationDerive(ctx, i, pass.Repository, &e, object); failure != "" {
+				return nil, failure
+			}
+			outcome, err := s.DB.ApplyReplicationEntry(ctx, i, pass, e, append(append([]store.ReplicationHop(nil), e.Origin...), via), &object)
+			if err != nil {
+				return nil, replicationStoreFailure(err)
+			}
+			if outcome == "deferred" {
+				left = append(left, e)
+				continue
+			}
+			result.Outcomes[outcome]++
+			progress = true
+		}
+		candidates = left
+	}
+	for _, e := range candidates {
+		waiting[e.Path] = true
+	}
+	return waiting, ""
 }
 
 // replicationIngestTags applies one ordered page of the source's tags and
@@ -507,7 +575,7 @@ func (s *Server) pushPass(ctx context.Context, i store.Identity, repo store.Repo
 		for _, e := range entries {
 			byPath[e.Path] = e
 		}
-		for _, p := range page.Need {
+		for _, p := range dependencyOrder(page.Need, byPath) {
 			e, ok := byPath[p]
 			if !ok || e.State != "present" {
 				result.Failure = "upstream_metadata_invalid"
@@ -548,6 +616,41 @@ func (s *Server) pushPass(ctx context.Context, i store.Identity, repo store.Repo
 	}
 	end("")
 	return result
+}
+
+// dependencyOrder orders a page's needed paths so that an OCI manifest
+// follows the manifests and blobs it references that the page also needs:
+// the replica publishes a manifest only once its children are present. A
+// reference outside the page keeps the feed's path order.
+func dependencyOrder(need []string, byPath map[string]store.ReplicationEntry) []string {
+	needed := map[string]bool{}
+	for _, p := range need {
+		needed[p] = true
+	}
+	ordered := make([]string, 0, len(need))
+	placed := map[string]bool{}
+	var place func(p string, depth int)
+	place = func(p string, depth int) {
+		if placed[p] || depth > 32 {
+			return
+		}
+		placed[p] = true
+		var metadata struct {
+			References []string `json:"oci_references"`
+		}
+		if json.Unmarshal(byPath[p].Metadata, &metadata) == nil {
+			for _, child := range metadata.References {
+				if needed[child] {
+					place(child, depth+1)
+				}
+			}
+		}
+		ordered = append(ordered, p)
+	}
+	for _, p := range need {
+		place(p, 0)
+	}
+	return ordered
 }
 
 // pushContent sends one entry's exact stored bytes to the target.

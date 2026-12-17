@@ -133,6 +133,8 @@ type replicationRunResult struct {
 	Outcomes   map[string]int `json:"outcomes"`
 	Bytes      int64          `json:"bytes"`
 	Failure    string         `json:"failure,omitempty"`
+	// deferred holds manifests waiting for the manifests they reference.
+	deferred []deferredReplicationEntry
 }
 
 func (s *Server) replicationRun(w http.ResponseWriter, r *http.Request, i store.Identity, repo string) {
@@ -263,11 +265,21 @@ func (s *Server) replicatePass(ctx context.Context, i store.Identity, pass *stor
 				return result
 			}
 		}
+		if failure := s.applyDeferred(ctx, i, pass, &result); failure != "" {
+			result.Failure = failure
+			return result
+		}
 		next := pass.Cursor
 		if len(page.Entries) > 0 {
 			next = page.Entries[len(page.Entries)-1].Path
 		}
 		if !page.More {
+			// Manifests whose referenced manifests never arrived wait for a
+			// later pass; the count shows them.
+			if len(result.deferred) > 0 {
+				result.Outcomes["deferred"] += len(result.deferred)
+				result.deferred = nil
+			}
 			if pass.Repository.Format == "npm" || pass.Repository.Format == "oci" {
 				if failure := s.replicateTags(ctx, i, pass, endpoint, &result); failure != "" {
 					result.Failure = failure
@@ -400,7 +412,49 @@ func (s *Server) replicateEntry(ctx context.Context, i store.Identity, pass *sto
 	if err != nil {
 		return replicationStoreFailure(err)
 	}
+	if outcome == "deferred" {
+		if len(result.deferred) >= replicationDeferredLimit {
+			return "replication_deferred_budget"
+		}
+		result.deferred = append(result.deferred, deferredReplicationEntry{entry: e, origin: origin, staged: staged})
+		return ""
+	}
 	result.Outcomes[outcome]++
+	return ""
+}
+
+// replicationDeferredLimit bounds the manifests one pass holds back for
+// their referenced manifests.
+const replicationDeferredLimit = 4096
+
+// deferredReplicationEntry is a verified entry held back until the manifests
+// it references are present; its bytes stay staged.
+type deferredReplicationEntry struct {
+	entry  store.ReplicationEntry
+	origin []store.ReplicationHop
+	staged *blob.Object
+}
+
+// applyDeferred retries held-back entries until a round applies none of
+// them; those still waiting stay held for a later round or pass.
+func (s *Server) applyDeferred(ctx context.Context, i store.Identity, pass *store.ReplicationPass, result *replicationRunResult) string {
+	for progress := true; progress && len(result.deferred) > 0; {
+		progress = false
+		waiting := result.deferred[:0]
+		for _, d := range result.deferred {
+			outcome, err := s.DB.ApplyReplicationEntry(ctx, i, *pass, d.entry, d.origin, d.staged)
+			if err != nil {
+				return replicationStoreFailure(err)
+			}
+			if outcome == "deferred" {
+				waiting = append(waiting, d)
+				continue
+			}
+			result.Outcomes[outcome]++
+			progress = true
+		}
+		result.deferred = waiting
+	}
 	return ""
 }
 

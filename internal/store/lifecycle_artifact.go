@@ -463,6 +463,15 @@ func (s *Store) ReplayArtifactLifecycle(ctx context.Context, i Identity, repo, k
 	return s.replayMutationChecked(ctx, i, key, fp, func(tx pgx.Tx) error { return authorizeArtifactLifecycle(ctx, tx, i, repo, input) })
 }
 func changeArtifactState(ctx context.Context, tx pgx.Tx, i Identity, repo string, input ArtifactStateRequest, budget int, verified []Artifact) (any, int, error) {
+	return changeArtifactStateReferenced(ctx, tx, i, repo, input, budget, verified, false)
+}
+
+// changeArtifactStateReferenced may delete a manifest that live manifests
+// still reference when referenced is set. Only replication sets it: a
+// replica mirrors a state its source already reached, whose feed can present
+// a child's withdrawal before its parent's, or a denied child under a live
+// index.
+func changeArtifactStateReferenced(ctx context.Context, tx pgx.Tx, i Identity, repo string, input ArtifactStateRequest, budget int, verified []Artifact, referenced bool) (any, int, error) {
 	out, e := artifactStatePreview(ctx, tx, i, repo, input, budget)
 	if e != nil {
 		return nil, 0, e
@@ -473,7 +482,7 @@ func changeArtifactState(ctx context.Context, tx pgx.Tx, i Identity, repo string
 	}
 	switch input.Action {
 	case "delete":
-		if len(out.StrongParents) > 0 {
+		if len(out.StrongParents) > 0 && !referenced {
 			return nil, 0, ErrReferenced
 		}
 		state.Deleted = true
