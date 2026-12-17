@@ -1,0 +1,32 @@
+{
+ "candidate": "e733564a19203bd2650b468506a92c82c1b51c43",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "The current OSV PyPI and npm archives, which carry the OpenSSF Malicious Packages project's MAL- records (PyPI all.zip 38,737,319 bytes, sha256 b7696e5c09047bcca0bda982bdc54bc3a26380fe6d5f6591cb7177dbd41129ee, 12,193 records; npm all.zip 224,590,775 bytes, sha256 95c8b9bc28d651b7fba11e51a9137334f74d37d6be2538dfe2e68b76ebcebe24, 226,181 records), were imported as signed intelligence snapshots; 100 evenly spaced records per ecosystem were pinned in lockfiles by name and version only (nothing downloaded or run), catalogued by stock syft 1.57.2 and scanned by the scan agent's stock osv-scanner 2.7.1 under deny_malicious: every sampled record denied its package and was named in the reasons (PyPI 100/100, npm 100/100), and the six control packages depending only on well-known releases were allowed. Scanning took 20 s for PyPI and 2 min 3 s for npm. The labeled-fixture secret and malicious-package journey passed in the same run.",
+ "observed": [
+  "The current OSV PyPI and npm archives, which carry the OpenSSF Malicious Packages project's MAL- records (PyPI all.zip 38,737,319 bytes, sha256 b7696e5c09047bcca0bda982bdc54bc3a26380fe6d5f6591cb7177dbd41129ee, 12,193 records; npm all.zip 224,590,775 bytes, sha256 95c8b9bc28d651b7fba11e51a9137334f74d37d6be2538dfe2e68b76ebcebe24, 226,181 records), were imported as signed intelligence snapshots; 100 evenly spaced records per ecosystem were pinned in lockfiles by name and version only (nothing downloaded or run), catalogued by stock syft 1.57.2 and scanned by the scan agent's stock osv-scanner 2.7.1 under deny_malicious: every sampled record denied its package and was named in the reasons (PyPI 100/100, npm 100/100), and the six control packages depending only on well-known releases were allowed. Scanning took 20 s for PyPI and 2 min 3 s for npm. The labeled-fixture secret and malicious-package journey passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock syft 1.57.2, osv-scanner 2.7.1, curl and OpenSSL"
+ },
+ "passes": [
+  {
+   "gate": "TestMaliciousPackageFeedDetectionWithStockScanners (PyPI and npm) and TestSecretAndMaliciousPackagePolicyWithStockScanners",
+   "result": "pass: 2 tests (2 subtests), 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-ushh5xbr/integration.log",
+   "raw_sha256": "0da17e90a81fb4c88a23e710e69d5cd3f7494c1819bdd2757be06593a9d6e693"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Depends on osv-vulnerabilities.storage.googleapis.com being reachable; the feed changes daily, so later runs measure later archives.",
+  "Measures matching of published malicious-package reports, not detection of undisclosed malicious code.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

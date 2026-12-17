@@ -7254,7 +7254,8 @@
       "state": "implementing",
       "candidate": "f1a2630b62a0c268037439f1834a53d5d6a5f0c5",
       "evidence": [
-        "evidence/2026-12-16/sec-malicious-content-f1a2630-agent-local.json"
+        "evidence/2026-12-16/sec-malicious-content-f1a2630-agent-local.json",
+        "evidence/2026-12-17/sec-malicious-content-e733564-openssf-feed-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -7262,8 +7263,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Journey TestSecretAndMaliciousPackagePolicyWithStockScanners at f1a2630 (stock gitleaks 8.30.1, osv-scanner 2.7.1, syft, OpenSSL, curl and the scan agent): a labeled OSV malicious-package advisory MAL-2099-0001 for evil-pkg (no score) denied the package whose SBOM depends on it under deny_malicious, with the advisory named in the reasons, while the clean package was allowed. Full feeds, broader detectors and Linux replay remain.",
-      "next_action": "Import the OpenSSF malicious-packages feed and measure detection, then replay on Linux."
+      "limits": "Journey TestSecretAndMaliciousPackagePolicyWithStockScanners at f1a2630 (stock gitleaks 8.30.1, osv-scanner 2.7.1, syft, OpenSSL, curl and the scan agent): a labeled OSV malicious-package advisory MAL-2099-0001 for evil-pkg (no score) denied the package whose SBOM depends on it under deny_malicious, with the advisory named in the reasons, while the clean package was allowed. Full feeds, broader detectors and Linux replay remain. OpenSSF feed at e733564: The current OSV PyPI and npm archives, which carry the OpenSSF Malicious Packages project's MAL- records (PyPI all.zip 38,737,319 bytes, sha256 b7696e5c09047bcca0bda982bdc54bc3a26380fe6d5f6591cb7177dbd41129ee, 12,193 records; npm all.zip 224,590,775 bytes, sha256 95c8b9bc28d651b7fba11e51a9137334f74d37d6be2538dfe2e68b76ebcebe24, 226,181 records), were imported as signed intelligence snapshots; 100 evenly spaced records per ecosystem were pinned in lockfiles by name and version only (nothing downloaded or run), catalogued by stock syft 1.57.2 and scanned by the scan agent's stock osv-scanner 2.7.1 under deny_malicious: every sampled record denied its package and was named in the reasons (PyPI 100/100, npm 100/100), and the six control packages depending only on well-known releases were allowed. Scanning took 20 s for PyPI and 2 min 3 s for npm. The labeled-fixture secret and malicious-package journey passed in the same run.",
+      "next_action": "Replay on Linux; extend the measurement to the feed's other ecosystems."
     },
     {
       "id": "J.SEC.SECRETS",
