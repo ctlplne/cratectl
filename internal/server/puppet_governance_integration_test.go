@@ -502,3 +502,95 @@ func TestPuppetProxyOfThePublicForgeWithStockPuppet(t *testing.T) {
 		t.Fatal("install after the denial was lifted", err, out)
 	}
 }
+
+// Stock curl publishes releases through the Forge API's POST /v3/releases,
+// with the archive as the multipart field file, the form the Forge API
+// documents. The module and version come from the archive's metadata.json, the
+// answer names the release, and stock puppet installs the module and its
+// dependency. Publishing a version again conflicts, as on the Forge; a
+// reader, an invalid archive, a missing file field and a group are refused.
+func TestPuppetForgePublishWithStockCurlAndPuppet(t *testing.T) {
+	p, done := newReplicationPair(t, "puppet-forge-publish")
+	defer done()
+	curl, err := exec.LookPath("curl")
+	if err != nil {
+		t.Fatal("stock curl is required; integration never silently skips", err)
+	}
+	puppet, env := puppetClient(t)
+	const repo, group = "forgepub", "forgepub-all"
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: store.PuppetFormat, Mode: "hosted", Access: "tenant"},
+		store.Repository{Name: group, Format: store.PuppetFormat, Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{repo}}})
+	f := &puppetFixture{t: t, p: p, repo: repo, forge: p.base + "/puppet/" + repo, private: t.TempDir(), curl: curl, puppet: puppet, env: env}
+	reader := provisionReader(t, p, "forge-publish-reader")
+	f.base, f.motd = puppetReleases(t, puppetMotd)
+	publish := func(token, target string, form ...string) (string, string) {
+		t.Helper()
+		args := []string{"--silent", "--noproxy", "*", "--output", "-", "--write-out", "\n%{http_code}"}
+		if token != "" {
+			header := filepath.Join(f.private, token[:8]+".header")
+			if err := os.WriteFile(header, []byte("Authorization: Bearer "+token+"\n"), 0600); err != nil {
+				t.Fatal(err)
+			}
+			args = append(args, "--header", "@"+header)
+		}
+		for _, field := range form {
+			args = append(args, "--form", field)
+		}
+		var out bytes.Buffer
+		cmd := exec.Command(curl, append(args, target+"/v3/releases")...)
+		cmd.Dir, cmd.Env, cmd.Stdout = f.private, []string{"PATH=/usr/bin:/bin"}, &out
+		if err := cmd.Run(); err != nil {
+			t.Fatal("curl", err)
+		}
+		text := out.String()
+		cut := strings.LastIndexByte(text, '\n')
+		if cut < 0 {
+			t.Fatal("curl wrote no status", text)
+		}
+		return text[cut+1:], strings.TrimSpace(text[:cut])
+	}
+	write := func(name string, data []byte) string {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(f.private, name), data, 0600); err != nil {
+			t.Fatal(err)
+		}
+		return name
+	}
+	base, motd := write("acme-base-1.0.0.tar.gz", f.base), write("acme-motd-1.2.0.tar.gz", f.motd)
+	for _, c := range []struct{ file, slug string }{{base, "acme-base-1.0.0"}, {motd, "acme-motd-1.2.0"}} {
+		code, body := publish(p.sourceOwner, f.forge, "file=@"+c.file)
+		var answer struct {
+			URI     string `json:"uri"`
+			Slug    string `json:"slug"`
+			FileURI string `json:"file_uri"`
+		}
+		if code != "201" || json.Unmarshal([]byte(body), &answer) != nil || answer.Slug != c.slug || answer.URI != "/v3/releases/"+c.slug ||
+			answer.FileURI != "/v3/files/"+c.slug+".tar.gz" {
+			t.Fatal("Forge publication", c.slug, code, body)
+		}
+	}
+	if got, err := f.install(reader, f.forge); err != nil || got != puppetMotd {
+		t.Fatal("puppet module install of Forge-published releases", err, got)
+	}
+	if got, err := f.install(reader, p.base+"/puppet/"+group); err != nil || got != puppetMotd {
+		t.Fatal("puppet module install through a group", err, got)
+	}
+	if code, body := publish(p.sourceOwner, f.forge, "file=@"+motd); code != "409" {
+		t.Fatal("a published version was published again", code, body)
+	}
+	other := write("other.tar.gz", puppetRelease(t, "acme-other-1.0.0", map[string]string{"metadata.json": `{"name": "Acme-other", "version": "1.0.0"}`}))
+	for _, c := range []struct {
+		token, target, want string
+		form                []string
+	}{
+		{reader, f.forge, "403", []string{"file=@" + base}},
+		{"", f.forge, "401", []string{"file=@" + base}},
+		{p.sourceOwner, f.forge, "400", []string{"file=@" + other}},
+		{p.sourceOwner, f.forge, "400", []string{"archive=@" + base}},
+		{p.sourceOwner, p.base + "/puppet/" + group, "405", []string{"file=@" + base}},
+	} {
+		if code, body := publish(c.token, c.target, c.form...); code != c.want {
+			t.Fatal("Forge publication", c.target, c.form, "answered", code, body, "want", c.want)
+		}
+	}
+}

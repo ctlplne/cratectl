@@ -56,3 +56,25 @@ func TestInspectBindsMetadataToTheFileName(t *testing.T) {
 		}
 	}
 }
+
+func TestIdentifyReadsTheCoordinateFromMetadata(t *testing.T) {
+	good := `{"name": "acme/motd", "version": "1.2.0", "dependencies": [{"name": "acme-base", "version_requirement": ">= 1.0.0"}]}`
+	c, doc, err := Identify(context.Background(), bytes.NewReader(release(t, [2]string{"acme-motd-1.2.0/metadata.json", good})))
+	if err != nil || c != (Coordinate{Owner: "acme", Name: "motd", Version: "1.2.0"}) || string(doc) != good {
+		t.Fatal(c, err)
+	}
+	for name, archive := range map[string][]byte{
+		"invalid owner":   release(t, [2]string{"x/metadata.json", `{"name": "Acme-motd", "version": "1.2.0"}`}),
+		"invalid module":  release(t, [2]string{"x/metadata.json", `{"name": "acme-9motd", "version": "1.2.0"}`}),
+		"invalid version": release(t, [2]string{"x/metadata.json", `{"name": "acme-motd", "version": "1.2"}`}),
+		"no name":         release(t, [2]string{"x/metadata.json", `{"version": "1.2.0"}`}),
+		"bad dependency":  release(t, [2]string{"x/metadata.json", `{"name": "acme-motd", "version": "1.2.0", "dependencies": [{"name": "../x"}]}`}),
+		"two roots":       release(t, [2]string{"x/metadata.json", `{"name": "acme-motd", "version": "1.2.0"}`}, [2]string{"y/z", ""}),
+		"no metadata":     release(t, [2]string{"x/README", ""}),
+		"not an archive":  []byte("not gzip"),
+	} {
+		if _, _, err := Identify(context.Background(), bytes.NewReader(archive)); err == nil {
+			t.Fatal("identified", name)
+		}
+	}
+}

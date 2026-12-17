@@ -25,6 +25,13 @@ downloading. A release archive is a gzip tar holding `metadata.json`.
    `version` match the file name, with bounded `dependencies` of names and
    version requirements. Only the archive is stored, with the metadata
    document and the MD5 the Forge reports. Releases are immutable.
+
+   The Forge API's own publication, `POST v3/releases` with the archive as
+   the multipart/form-data field `file`, is accepted too. The module and
+   version then come from `metadata.json`, the archive is checked the same
+   way, and the answer is `201` with the release's `uri`, `slug` and
+   `file_uri`. Publishing an existing version answers `409`, as the Forge
+   does. Groups and proxies refuse it.
 3. **Reads.** `v3/releases?module=OWNER-NAME` lists consumable releases
    under current decisions, review and lifecycle, oldest first, with
    `metadata`, `file_uri`, `file_sha256` and `file_md5`; a module without
@@ -37,5 +44,7 @@ downloading. A release archive is a gzip tar holding `metadata.json`.
 
 - Replicas (ADR 0109) re-inspect each release and recompute its metadata and
   MD5; groups follow ADR 0116.
-- Proxies follow ADR 0117. The Forge's publish and search endpoints are not
-  implemented yet; search is offered through the management API.
+- Proxies follow ADR 0117. The Forge's search endpoints are not implemented;
+  search is offered through the management API.
+- Publication was exercised with stock curl in the Forge API's documented
+  form; PDK and puppet-blacksmith were not run.

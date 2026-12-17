@@ -16,7 +16,16 @@ curl --fail --header @/private/writer.header --upload-file acme-motd-1.2.0.tar.g
 ```
 
 The file name must match `metadata.json`'s `name` and `version`; releases
-are immutable. Install with a reader token:
+are immutable. The Forge API's own publication form also works, taking the
+module and version from `metadata.json`:
+
+```sh
+curl --fail --header @/private/writer.header --form file=@acme-motd-1.2.0.tar.gz \
+  https://cratectl.example.test/puppet/forge/v3/releases
+```
+
+It answers `201` with the release's `uri`, `slug` and `file_uri`, and `409`
+for a version already published. Install with a reader token:
 
 ```sh
 puppet module install acme-motd \

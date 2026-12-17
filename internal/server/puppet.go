@@ -7,10 +7,12 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"mime"
 	"net/http"
 	"slices"
 	"time"
 
+	"ctlplne.dev/cratectl/internal/blob"
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/puppetmod"
 	"ctlplne.dev/cratectl/internal/store"
@@ -48,6 +50,15 @@ func (s *Server) puppet(w http.ResponseWriter, r *http.Request, i store.Identity
 			w.Header().Set("Allow", "GET, HEAD, PUT")
 			fail(w, 405, "method_not_allowed", "Download releases with GET; publish one with PUT.")
 		}
+		return
+	}
+	if p == "v3/releases" && r.Method == http.MethodPost {
+		if group {
+			w.Header().Set("Allow", "GET, HEAD")
+			fail(w, 405, "method_not_allowed", "A Puppet group is read-only; publish to a hosted member.")
+			return
+		}
+		s.publishPuppetForgeRelease(w, r, i, repo)
 		return
 	}
 	if p != "v3/releases" || r.Method != http.MethodGet && r.Method != http.MethodHead {
@@ -133,14 +144,106 @@ func (s *Server) publishPuppetRelease(w http.ResponseWriter, r *http.Request, i 
 		fail(w, 400, "invalid_puppet_release", "Upload a gzip tar with one top-level directory whose metadata.json names this module and version.")
 		return
 	}
-	metadata, err := json.Marshal(store.PuppetRelease{Metadata: document, MD5: hex.EncodeToString(checksum.Sum(nil)), Validated: true})
-	if err != nil {
-		respondErr(w, err)
-		return
-	}
-	if err := s.DB.PublishPuppetRelease(ctx, i, repo.Name, store.Artifact{Path: p, Digest: object.Digest, Size: object.Size, MediaType: store.PuppetArchiveMedia, Metadata: metadata}); err != nil {
+	if err := s.storePuppetRelease(ctx, i, repo, p, object, hex.EncodeToString(checksum.Sum(nil)), string(document)); err != nil {
 		respondErr(w, err)
 		return
 	}
 	w.WriteHeader(http.StatusCreated)
+}
+
+// storePuppetRelease records an inspected release archive at its path.
+func (s *Server) storePuppetRelease(ctx context.Context, i store.Identity, repo store.Repository, p string, object blob.Object, md5, document string) error {
+	metadata, err := json.Marshal(store.PuppetRelease{Metadata: json.RawMessage(document), MD5: md5, Validated: true})
+	if err != nil {
+		return err
+	}
+	return s.DB.PublishPuppetRelease(ctx, i, repo.Name, store.Artifact{Path: p, Digest: object.Digest, Size: object.Size, MediaType: store.PuppetArchiveMedia, Metadata: metadata})
+}
+
+// puppetForgeUploadParts bounds the multipart parts of one Forge upload.
+const puppetForgeUploadParts = 8
+
+var errPuppetForm = errors.New("invalid puppet forge upload form")
+
+// publishPuppetForgeRelease accepts the Forge API's documented publication:
+// POST /v3/releases with the release archive as the multipart/form-data field
+// "file". The module and version come from the archive's metadata.json; the
+// archive is checked as a PUT upload is.
+func (s *Server) publishPuppetForgeRelease(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository) {
+	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || media != "multipart/form-data" {
+		fail(w, 400, "invalid_puppet_upload", "Send the release archive as the multipart/form-data field file, as the Forge API takes it.")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Minute)
+	defer cancel()
+	r.Body = http.MaxBytesReader(w, r.Body, puppetmod.MaxArchiveBytes+1<<20)
+	reader, err := r.MultipartReader()
+	if err != nil {
+		fail(w, 400, "invalid_puppet_upload", "Send the release archive as the multipart/form-data field file, as the Forge API takes it.")
+		return
+	}
+	var object blob.Object
+	checksum := crypt.CompatibilityHash("md5")
+	found := false
+	for parts := 0; ; parts++ {
+		part, err := reader.NextPart()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err == nil && parts == puppetForgeUploadParts {
+			err = errPuppetForm
+		}
+		if err == nil && (part.FormName() != "file" || found) {
+			_, err = io.Copy(io.Discard, io.LimitReader(part, 64<<10))
+			if err == nil {
+				continue
+			}
+		}
+		if err == nil {
+			found = true
+			object, err = s.Blobs.Put(ctx, i.Tenant, io.TeeReader(io.LimitReader(part, puppetmod.MaxArchiveBytes+1), checksum), "", -1)
+			if err == nil && object.Size > puppetmod.MaxArchiveBytes {
+				err = blob.ErrLimit
+			}
+			if err == nil {
+				continue
+			}
+		}
+		var tooLarge *http.MaxBytesError
+		switch {
+		case errors.As(err, &tooLarge), errors.Is(err, blob.ErrLimit):
+			fail(w, 413, "puppet_release_budget", "Reduce the release archive within the upload limit.")
+		case errors.Is(err, errPuppetForm) || !found:
+			fail(w, 400, "invalid_puppet_upload", "Send the release archive as the multipart/form-data field file, as the Forge API takes it.")
+		default:
+			respondErr(w, err)
+		}
+		return
+	}
+	if !found {
+		fail(w, 400, "invalid_puppet_upload", "Send the release archive as the multipart/form-data field file, as the Forge API takes it.")
+		return
+	}
+	file, err := s.Blobs.OpenVerified(ctx, i.Tenant, object.Digest, object.Size)
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	c, document, err := puppetmod.Identify(ctx, file)
+	file.Close()
+	if ctx.Err() != nil {
+		respondErr(w, ctx.Err())
+		return
+	}
+	if err != nil {
+		fail(w, 400, "invalid_puppet_release", "Upload a gzip tar with one top-level directory whose metadata.json names a valid module and version.")
+		return
+	}
+	if err := s.storePuppetRelease(ctx, i, repo, c.FilePath(), object, hex.EncodeToString(checksum.Sum(nil)), string(document)); err != nil {
+		respondErr(w, err)
+		return
+	}
+	slug := c.Full() + "-" + c.Version
+	writeJSON(w, http.StatusCreated, map[string]any{"uri": "/v3/releases/" + slug, "slug": slug, "file_uri": "/" + c.FilePath()})
 }

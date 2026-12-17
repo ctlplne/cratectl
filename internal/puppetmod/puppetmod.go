@@ -104,6 +104,44 @@ func Check(document []byte, c Coordinate) (Metadata, error) {
 // holding a regular metadata.json that declares the coordinate, and returns
 // that document.
 func Inspect(ctx context.Context, input io.Reader, c Coordinate) ([]byte, error) {
+	document, err := scan(ctx, input)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := Check(document, c); err != nil {
+		return nil, err
+	}
+	return document, nil
+}
+
+// Identify reads a release archive as Inspect does and returns the
+// coordinate its metadata.json declares, for a publication that names no
+// coordinate, such as the Forge's POST /v3/releases.
+func Identify(ctx context.Context, input io.Reader) (Coordinate, []byte, error) {
+	document, err := scan(ctx, input)
+	if err != nil {
+		return Coordinate{}, nil, err
+	}
+	var m Metadata
+	if json.Unmarshal(document, &m) != nil {
+		return Coordinate{}, nil, ErrModule
+	}
+	o, n, ok := ParseFullName(m.Name)
+	c := Coordinate{Owner: o, Name: n, Version: m.Version}
+	if !ok || !ValidVersion(m.Version) {
+		return Coordinate{}, nil, ErrModule
+	}
+	if parsed, ok := ParseFilePath(c.FilePath()); !ok || parsed != c {
+		return Coordinate{}, nil, ErrModule
+	}
+	if _, err := Check(document, c); err != nil {
+		return Coordinate{}, nil, err
+	}
+	return c, document, nil
+}
+
+// scan checks a release archive's structure and returns its metadata.json.
+func scan(ctx context.Context, input io.Reader) ([]byte, error) {
 	compressed, err := gzip.NewReader(io.LimitReader(input, MaxArchiveBytes+1))
 	if err != nil {
 		return nil, ErrModule
@@ -150,9 +188,6 @@ func Inspect(ctx context.Context, input io.Reader, c Coordinate) ([]byte, error)
 	}
 	if document == nil {
 		return nil, ErrModule
-	}
-	if _, err := Check(document, c); err != nil {
-		return nil, err
 	}
 	return document, nil
 }
