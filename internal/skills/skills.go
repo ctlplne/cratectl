@@ -10,6 +10,7 @@ import (
 	"archive/zip"
 	"context"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"hash"
@@ -310,4 +311,58 @@ func Inspect(ctx context.Context, r io.ReaderAt, size int64) ([]File, Frontmatte
 	}
 	front, err = ParseManifest(manifest)
 	return files, front, err
+}
+
+// RegistryMetaFile is the metadata file a registry such as clawhub.ai adds
+// to each version it serves: owner, slug, version and publication time.
+const RegistryMetaFile = "_meta.json"
+
+const maxRegistryMetaBytes = 4 << 10
+
+// boundedCapture keeps at most limit bytes and reports overflow.
+type boundedCapture struct {
+	data     []byte
+	limit    int
+	overflow bool
+}
+
+func (b *boundedCapture) Write(p []byte) (int, error) {
+	if len(b.data)+len(p) > b.limit {
+		b.overflow = true
+		return 0, fmt.Errorf("%w: %s exceeds %d bytes", ErrInvalid, RegistryMetaFile, b.limit)
+	}
+	b.data = append(b.data, p...)
+	return len(p), nil
+}
+
+// RegistryMeta reads a skill ZIP's registry metadata file, when it has one,
+// and returns the slug and version it names. The file must be a small JSON
+// object; nothing else of it is used.
+func RegistryMeta(ctx context.Context, r io.ReaderAt, size int64) (slug, version string, found bool, err error) {
+	if size < 1 || size > MaxPackageBytes {
+		return "", "", false, fmt.Errorf("%w: a skill archive holds 1 to %d bytes", ErrInvalid, MaxPackageBytes)
+	}
+	capture := &boundedCapture{limit: maxRegistryMetaBytes}
+	limits := ziparchive.Limits{CompressedBytes: MaxPackageBytes, ExpandedBytes: MaxPackageBytes, DirectoryBytes: 1 << 20, Files: MaxFiles * 2}
+	_, err = ziparchive.Inspect(ctx, r, size, limits, func(name string, directory bool, expanded int64) (io.Writer, error) {
+		if directory || name != RegistryMetaFile {
+			return io.Discard, nil
+		}
+		if found {
+			return nil, fmt.Errorf("%w: repeated %s", ErrInvalid, RegistryMetaFile)
+		}
+		found = true
+		return capture, nil
+	})
+	if err != nil || !found {
+		return "", "", false, err
+	}
+	var meta struct {
+		Slug    string `json:"slug"`
+		Version string `json:"version"`
+	}
+	if json.Unmarshal(capture.data, &meta) != nil || !ValidSlug(meta.Slug) || !ValidVersion(meta.Version) {
+		return "", "", true, fmt.Errorf("%w: %s names no valid slug and version", ErrInvalid, RegistryMetaFile)
+	}
+	return meta.Slug, meta.Version, true, nil
 }

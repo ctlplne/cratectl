@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -355,15 +356,32 @@ func (t skillsRemote) archive(ctx context.Context, lease store.Retrieval, slug, 
 		return store.RetrievalResult{Failure: "upstream_integrity_failure"}
 	}
 	files, manifest, err := skills.Inspect(ctx, file, object.Size)
+	var metaSlug, metaVersion string
+	var meta bool
+	if err == nil {
+		metaSlug, metaVersion, meta, err = skills.RegistryMeta(ctx, file, object.Size)
+	}
 	file.Close()
 	if err != nil {
 		return store.RetrievalResult{Failure: "upstream_archive_invalid"}
 	}
-	fingerprint := skills.Fingerprint(files)
-	if failure := t.matchStated(ctx, slug, version, fingerprint, files); failure != "" {
+	// A registry's own metadata file (clawhub.ai adds _meta.json to each
+	// download) is accepted beside the stated files only when it names this
+	// slug and version.
+	registryMeta := meta && metaSlug == slug && metaVersion == version
+	if meta && !registryMeta {
+		return store.RetrievalResult{Failure: "upstream_skills_fingerprint_mismatch"}
+	}
+	// The version's files, and so its fingerprint, are the published ones.
+	published := files
+	if registryMeta {
+		published = slices.DeleteFunc(slices.Clone(files), func(f skills.File) bool { return f.Path == skills.RegistryMetaFile })
+	}
+	fingerprint := skills.Fingerprint(published)
+	if failure := t.matchStated(ctx, slug, version, fingerprint, published); failure != "" {
 		return store.RetrievalResult{Failure: failure}
 	}
-	v.Fingerprint, v.Files, v.Manifest, v.Validated = fingerprint, len(files), manifest, true
+	v.Fingerprint, v.Files, v.Manifest, v.Validated = fingerprint, len(published), manifest, true
 	if v.Summary == "" {
 		v.Summary = manifest.Description
 		if len(v.Summary) > 1024 {

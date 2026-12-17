@@ -83,6 +83,11 @@ can be a registry of its own.
      only the `slug`, `version` and `cursor` keys and refuses redirects.
    - The ZIP is inspected like a published one. Where the remote states
      the version's fingerprint or file digests, the ZIP must match them.
+     clawhub.ai adds its own `_meta.json` (owner, slug, version, publication
+     time) to every download, and does not list it. The proxy accepts that
+     one file only when it is small JSON naming the requested slug and
+     version. The fingerprint and file count cover the published files
+     without it.
    - Once cached, a ZIP never changes.
    - Versions withdrawn by a local denial or deletion, or by a failed or
      empty fill within the retry window, are not offered. Under review, or

@@ -2,6 +2,7 @@
 package skills
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
 	"io"
@@ -111,6 +112,46 @@ func TestDeterministicZipRoundTrips(t *testing.T) {
 	} {
 		if ValidateFiles(bad) == nil {
 			t.Errorf("accepted %v", bad)
+		}
+	}
+}
+
+func TestRegistryMetaReadsOnlyASmallMatchingFile(t *testing.T) {
+	archive := func(files ...[2]string) []byte {
+		var buffer bytes.Buffer
+		z := zip.NewWriter(&buffer)
+		for _, f := range files {
+			w, err := z.Create(f[0])
+			if err != nil {
+				t.Fatal(err)
+			}
+			w.Write([]byte(f[1]))
+		}
+		if err := z.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return buffer.Bytes()
+	}
+	read := func(raw []byte) (string, string, bool, error) {
+		return RegistryMeta(context.Background(), bytes.NewReader(raw), int64(len(raw)))
+	}
+	// clawhub.ai's _meta.json, as served with a version (December 2026).
+	served := archive([2]string{"SKILL.md", "---\nname: x\ndescription: y\n---\n"},
+		[2]string{"_meta.json", `{"ownerId": "kn76grxde5x9832ek1tkcessc182nk9e", "slug": "okdata-keyword-heat-compare", "version": "0.2.0", "publishedAt": 1797533830462}`})
+	if slug, version, found, err := read(served); err != nil || !found || slug != "okdata-keyword-heat-compare" || version != "0.2.0" {
+		t.Fatal(slug, version, found, err)
+	}
+	if _, _, found, err := read(archive([2]string{"SKILL.md", "x"})); found || err != nil {
+		t.Fatal("a ZIP without registry metadata", found, err)
+	}
+	for name, raw := range map[string][]byte{
+		"not json":   archive([2]string{"_meta.json", "slug=x"}),
+		"no version": archive([2]string{"_meta.json", `{"slug":"weather"}`}),
+		"oversized":  archive([2]string{"_meta.json", `{"slug":"weather","version":"1.0.0","pad":"` + strings.Repeat("x", 5000) + `"}`}),
+		"repeated":   archive([2]string{"_meta.json", `{"slug":"weather","version":"1.0.0"}`}, [2]string{"_meta.json", `{"slug":"weather","version":"1.0.0"}`}),
+	} {
+		if _, _, _, err := read(raw); err == nil {
+			t.Fatal("accepted registry metadata that is", name)
 		}
 	}
 }

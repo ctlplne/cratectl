@@ -51,9 +51,14 @@ clawhub skill publish ./weather --slug weather --name Weather --version 1.0.0 --
 ## Proxies
 
 A proxy serves a remote ClawHub-compatible registry, such as another
-cratectl Skills repository or a private ClawHub. Set its upstream URL to
-the registry base, and its credential reference to a token the remote
-accepts as a Bearer token.
+cratectl Skills repository, a private ClawHub or the public
+`https://clawhub.ai/`. Set its upstream URL to the registry base, and its
+credential reference to a token the remote accepts as a Bearer token.
+
+clawhub.ai marks each version download `private, no-store`. To cache those
+downloads, set `"allow_no_store": true` in the proxy's cache settings.
+Otherwise the proxy refuses to store them. Some public slugs are shared by
+several publishers, and clawhub.ai refuses those without an owner handle.
 
 - Each skill's catalog follows the cache policy, and `latest` follows the
   remote.

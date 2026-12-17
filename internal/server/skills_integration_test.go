@@ -4,12 +4,17 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -406,5 +411,93 @@ func TestSkillsProxyWithStockClawHub(t *testing.T) {
 	}
 	if u := proxied(); u.must("install", "weather") == "" || u.installed("weather", "scripts/forecast.sh") != "#!/bin/sh\necho 'rain'\n" {
 		t.Fatal("latest did not fall back past the denied version")
+	}
+}
+
+// Stock clawhub 0.28.0 installs a skill from the public ClawHub registry
+// (https://clawhub.ai) through a cratectl Skills proxy that allows storing
+// the registry's no-store downloads. The skill is chosen
+// at run time from the public catalog (one whose slug is unambiguous), its
+// archive is cached and served with the registry's exact bytes, and a local
+// denial of the cached version stops the install until it is lifted.
+// SKILL.md is data: nothing installed is run.
+func TestSkillsProxyOfClawHubWithStockClawHub(t *testing.T) {
+	p, done := newReplicationPairWith(t, "skills-public-other", true)
+	defer done()
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "clawhub", Format: store.SkillsFormat, Mode: "proxy", Access: "tenant", Settings: store.RepositorySettings{
+		Upstream: &upstream.Config{URL: "https://clawhub.ai/", Networks: []string{"0.0.0.0/0", "::/0"}},
+		// clawhub.ai marks version downloads private, no-store; an
+		// operator proxying it allows storing them.
+		Cache: store.CacheSettings{FreshSeconds: 3600, StaleSeconds: 86400, NegativeSeconds: 60, AllowNoStore: true}}})
+	// A public skill whose slug downloads without an owner handle.
+	client := &http.Client{Timeout: 30 * time.Second}
+	fetch := func(target string) (int, []byte) {
+		t.Helper()
+		response, err := client.Get("https://clawhub.ai/" + target)
+		if err != nil {
+			t.Fatal("the public registry is unreachable", err)
+		}
+		defer response.Body.Close()
+		body, _ := io.ReadAll(io.LimitReader(response.Body, 8<<20))
+		return response.StatusCode, body
+	}
+	code, raw := fetch("api/v1/skills?limit=25")
+	var catalog struct {
+		Items []struct {
+			Slug string
+			Tags map[string]string
+		}
+	}
+	if code != 200 || json.Unmarshal(raw, &catalog) != nil || len(catalog.Items) == 0 {
+		t.Fatal("public catalog", code, string(raw[:min(len(raw), 300)]))
+	}
+	slug, version := "", ""
+	var upstreamZip []byte
+	for _, item := range catalog.Items {
+		latest := item.Tags["latest"]
+		if !skills.ValidSlug(item.Slug) || !skills.ValidVersion(latest) {
+			continue
+		}
+		if code, body := fetch("api/v1/download?slug=" + url.QueryEscape(item.Slug) + "&version=" + url.QueryEscape(latest)); code == 200 && len(body) > 0 {
+			slug, version, upstreamZip = item.Slug, latest, body
+			break
+		}
+	}
+	if slug == "" {
+		t.Fatal("no unambiguous public skill to install", catalog.Items)
+	}
+	t.Log("public skill", slug, version)
+	reader := provisionReader(t, p, "skills-public-reader")
+	claw := newClawHub(t, p.base, p.caFile)
+	install := func() (string, error) {
+		return claw.user(reader, "clawhub").run("install", slug, "--version", version)
+	}
+	if out, err := install(); err != nil {
+		var states []string
+		for _, path := range []string{store.SkillsProxyCatalogPath(slug), skills.PackagePath(slug, version)} {
+			r, rerr := p.s.DB.Retrieval(context.Background(), p.source, "clawhub", path)
+			states = append(states, path+": "+r.State+" "+r.LastError+" "+strconv.Itoa(r.LastStatus)+" "+fmt.Sprint(rerr))
+		}
+		t.Fatal("install through the proxy of clawhub.ai", err, out, states)
+	}
+	proxyZip := mavenHTTP(t, p.s, reader, "GET", "/skills/clawhub/api/v1/download?slug="+url.QueryEscape(slug)+"&version="+url.QueryEscape(version), "")
+	if proxyZip.Code != 200 || !bytes.Equal(proxyZip.Body.Bytes(), upstreamZip) {
+		t.Fatal("the proxy did not serve the registry's archive bytes", proxyZip.Code)
+	}
+	api := lifecycleHTTP(t, p.s, p.sourceOwner)
+	path := skills.PackagePath(slug, version)
+	decide := func(decision, key string) {
+		t.Helper()
+		if w := api("PUT", "/api/v1/repositories/clawhub/decisions", map[string]any{"path": path, "digest": crypt.Digest(upstreamZip), "decision": decision}, key); w.Code != 200 {
+			t.Fatal("decision", decision, w.Code, w.Body.String())
+		}
+	}
+	decide("denied", "skills-public-deny")
+	if out, err := install(); err == nil {
+		t.Fatal("installed a denied cached skill", out)
+	}
+	decide("allowed", "skills-public-allow")
+	if out, err := install(); err != nil {
+		t.Fatal("install after the denial was lifted", err, out)
 	}
 }
