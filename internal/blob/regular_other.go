@@ -6,6 +6,7 @@ package blob
 import (
 	"fmt"
 	"os"
+	"time"
 )
 
 func regularReadFlags() int { return 0 }
@@ -20,3 +21,6 @@ func platformFileIdentity(info os.FileInfo) string {
 	}
 	return fmt.Sprintf("%s:%s:%d", info.Name(), info.Mode(), info.ModTime().UnixNano())
 }
+
+// verifiedIdentity has no change time here, so every read is fully checked.
+func verifiedIdentity(*os.File) (string, time.Time, bool) { return "", time.Time{}, false }

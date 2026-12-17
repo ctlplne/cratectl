@@ -240,6 +240,10 @@ func (s *Local) CheckInventoryObject(ctx context.Context, tenant, rootID string,
 		return "changed", nil
 	}
 	status, e := checkStoredFile(ctx, f, entry.Digest, entry.Size, maxBytes, rate)
+	if status == "corrupt" {
+		// A read must not trust an earlier verification of these bytes.
+		s.verified.forget(tenant + "/" + entry.Digest)
+	}
 	if !matches() {
 		return "changed", nil
 	}

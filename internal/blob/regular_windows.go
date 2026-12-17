@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"syscall"
+	"time"
 )
 
 func regularReadFlags() int { return 0 }
@@ -25,3 +26,6 @@ func platformRootIdentity(root *os.Root, info os.FileInfo) (string, error) {
 	}
 	return fmt.Sprintf("%d:%d:%d", identity.VolumeSerialNumber, identity.FileIndexHigh, identity.FileIndexLow), nil
 }
+
+// verifiedIdentity has no change time here, so every read is fully checked.
+func verifiedIdentity(*os.File) (string, time.Time, bool) { return "", time.Time{}, false }

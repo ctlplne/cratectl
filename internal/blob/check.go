@@ -27,7 +27,12 @@ func (s *Local) CheckStored(ctx context.Context, tenant, digest string, size, ma
 	}
 	defer f.Close()
 
-	return checkStoredFile(ctx, f, digest, size, maxBytes, bytesPerSecond)
+	status, e := checkStoredFile(ctx, f, digest, size, maxBytes, bytesPerSecond)
+	if status == "corrupt" {
+		// A read must not trust an earlier verification of these bytes.
+		s.verified.forget(tenant + "/" + digest)
+	}
+	return status, e
 }
 func checkStoredFile(ctx context.Context, f *os.File, digest string, size, maxBytes, bytesPerSecond int64) (string, error) {
 	if size < 0 || maxBytes < 1 || size > maxBytes || size >= 1<<62 || bytesPerSecond < 0 {

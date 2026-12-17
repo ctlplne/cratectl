@@ -33,6 +33,8 @@ type Local struct {
 	remote *S3
 	// sealing, when set, encrypts every bucket copy (ADR 0133).
 	sealing *crypt.Keyring
+	// verified remembers files whose full hash matched (ADR 0154).
+	verified *verifiedReads
 }
 
 // SetRemote makes an S3-compatible bucket the durable store; with a
@@ -139,7 +141,7 @@ func New(root string, max int64) (*Local, error) {
 	if e = os.MkdirAll(a, 0700); e != nil {
 		return nil, e
 	}
-	return &Local{root: a, max: max}, nil
+	return &Local{root: a, max: max, verified: newVerifiedReads(verifiedEntries, verifiedTTL)}, nil
 }
 func (s *Local) path(tenant, digest string) (string, error) {
 	if !namespace.MatchString(tenant) || len(digest) != 64 {
@@ -159,8 +161,8 @@ func (s *Local) Open(tenant, digest string) (*os.File, error) {
 }
 
 // OpenVerified checks the durable bytes before making a response visible. The
-// fixed read buffer bounds memory; the initial implementation trades extra disk
-// reads for immediate corruption detection. Performance remains unqualified.
+// fixed read buffer bounds memory. An unchanged file whose full hash already
+// matched within the TTL is not hashed again (ADR 0154).
 func (s *Local) OpenVerified(ctx context.Context, tenant, digest string, size int64) (*os.File, error) {
 	if size < 0 || size >= 1<<62 {
 		return nil, ErrIntegrity
@@ -175,11 +177,22 @@ func (s *Local) OpenVerified(ctx context.Context, tenant, digest string, size in
 	if err != nil {
 		return nil, err
 	}
+	key := tenant + "/" + digest
+	before, changed, identified := verifiedIdentity(f)
+	if identified && s.verified.known(key, before) {
+		return f, nil
+	}
+	s.verified.counted()
 	h := crypt.SHA256()
 	n, err := io.CopyBuffer(h, io.LimitReader(contextReader{ctx, f}, size+1), make([]byte, 64<<10))
 	if err != nil || n != size || hex.EncodeToString(h.Sum(nil)) != digest {
+		s.verified.forget(key)
 		f.Close()
 		return nil, ErrIntegrity
+	}
+	// Remember only a file that did not change while it was hashed.
+	if after, _, ok := verifiedIdentity(f); identified && ok && after == before {
+		s.verified.remember(key, before, changed)
 	}
 	if _, err = f.Seek(0, io.SeekStart); err != nil {
 		f.Close()
@@ -413,6 +426,7 @@ func (s *Local) verifyObject(ctx context.Context, tenant, digest string, n int64
 	check := crypt.SHA256()
 	size, e := io.CopyBuffer(check, io.LimitReader(contextReader{ctx, existing}, n+1), make([]byte, 64<<10))
 	if e != nil || size != n || hex.EncodeToString(check.Sum(nil)) != digest {
+		s.verified.forget(tenant + "/" + digest)
 		return fmt.Errorf("%w: existing object", ErrIntegrity)
 	}
 	return nil
