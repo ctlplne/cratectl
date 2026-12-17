@@ -199,6 +199,13 @@ var retentionUnitsByFormat = map[string]retentionUnits{
 		version:   `split_part(a.path,'/',3)`,
 		validated: `COALESCE((a.metadata->>'validated')='true',false)`,
 	},
+	// Generic files have no package identity: each directory's files are
+	// the versions of one package, newest first.
+	"generic": {
+		where:     `a.path<>''`,
+		key:       `left(a.path,length(a.path)-length(regexp_replace(a.path,'^.*/','')))`,
+		validated: `true`,
+	},
 	// A Hub commit is a version of its branch; the objects it names are
 	// shared with other commits and stay.
 	HuggingFaceFormat: {

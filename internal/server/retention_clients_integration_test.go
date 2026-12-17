@@ -359,3 +359,69 @@ func TestRetentionWithStockComposerRetiresOlderVersions(t *testing.T) {
 		}
 	}
 }
+
+// Retention keeps the newest files of each directory of a generic
+// repository (ADR 0155): stock curl can no longer download a retired file,
+// a directory's only file stays, and restore serves the exact bytes again.
+func TestRetentionWithStockCurlKeepsNewestFilesPerDirectory(t *testing.T) {
+	curl, err := exec.LookPath("curl")
+	if err != nil {
+		t.Fatal("stock curl is required; integration never silently skips", err)
+	}
+	p, done := newReplicationPair(t, "generic-retention-unused")
+	defer done()
+	const repo = "files-retained"
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: "generic", Mode: "hosted", Access: "tenant"})
+	reader := provisionReader(t, p, "generic-retention-consumer")
+	private := t.TempDir()
+	transfer := func(token, method, path string, body []byte) (string, []byte) {
+		t.Helper()
+		header := filepath.Join(private, "auth.header")
+		if err := os.WriteFile(header, []byte("Authorization: Bearer "+token+"\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		output := filepath.Join(private, "response")
+		args := []string{"--silent", "--noproxy", "*", "--output", output, "--write-out", "%{http_code}", "--header", "@" + header, "--request", method}
+		if body != nil {
+			file := filepath.Join(private, "upload")
+			if err := os.WriteFile(file, body, 0600); err != nil {
+				t.Fatal(err)
+			}
+			args = append(args, "--upload-file", file)
+		}
+		var out bytes.Buffer
+		cmd := exec.Command(curl, append(args, p.base+"/r/"+repo+"/"+path)...)
+		cmd.Env, cmd.Stdout = []string{"PATH=/usr/bin:/bin"}, &out
+		if err := cmd.Run(); err != nil {
+			t.Fatal("curl", method, path, err)
+		}
+		got, _ := os.ReadFile(output)
+		return out.String(), got
+	}
+	files := map[string][]byte{}
+	for _, path := range []string{"releases/app/app-1.0.tgz", "releases/app/app-1.1.tgz", "releases/app/app-2.0.tgz", "docs/readme.txt"} {
+		files[path] = []byte("retained " + path + "\n")
+		if code, _ := transfer(p.sourceOwner, "PUT", path, files[path]); code != "201" {
+			t.Fatal("upload", path, code)
+		}
+	}
+	items, progress := retainNewest(t, p.s, p.ownerDSN, p.sourceOwner, p.source, repo, 1)
+	for path, status := range map[string]string{"releases/app/app-1.0.tgz": "eligible", "releases/app/app-1.1.tgz": "eligible", "releases/app/app-2.0.tgz": "newest", "docs/readme.txt": "newest"} {
+		if items[path].Status != status {
+			t.Fatal("generic retention plan", path, items)
+		}
+	}
+	if progress["retired"] != int64(2) {
+		t.Fatal("generic retention", progress)
+	}
+	for path, data := range files {
+		code, got := transfer(reader, "GET", path, nil)
+		if kept := items[path].Status == "newest"; kept != (code == "200") || kept && !bytes.Equal(got, data) {
+			t.Fatal("curl after retention", path, code)
+		}
+	}
+	restoreRetired(t, p.s, p.sourceOwner, repo, items["releases/app/app-1.1.tgz"])
+	if code, got := transfer(reader, "GET", "releases/app/app-1.1.tgz", nil); code != "200" || !bytes.Equal(got, files["releases/app/app-1.1.tgz"]) {
+		t.Fatal("curl after restore", code)
+	}
+}

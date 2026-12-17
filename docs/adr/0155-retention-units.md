@@ -39,6 +39,7 @@ already hides retired artifacts.
    | CRAN | source package and every binary | package |
    | Conan | every recipe and package revision of a version | name, user and channel |
    | Hugging Face | commit | repository and branch |
+   | Generic | file | its directory |
 
 2. **Versions that span several files.** A version is ordered among its
    package's versions by its first file's publication, counting retired
@@ -71,7 +72,15 @@ already hides retired artifacts.
   revision, while the branch keeps serving its newest commit.
 - **Bytes are kept.** Retirement is logical, as before.
 - **Not covered yet.** Maven, Cargo, Conda and the OS package formats need
-  their own units. Git LFS objects have no versions.
+  their own units.
+- **Git LFS has no safe units.** LFS objects have no versions. The Git
+  repository that knows which objects its current commits still reference
+  is not hosted by cratectl. Retiring objects by age or count would break
+  checkouts of current files that have not changed. Git LFS retention needs
+  object reachability from the Git repository, so it is not offered.
+- **Generic retention is per directory.** A generic repository has no
+  package identity, so a policy keeps the newest files of each directory.
+  Unrelated files that share a directory compete.
 - **No stock-client retention journey yet.** Hex has units, but no journey
   exercises them. Helm's journey runs retention through the CLI against
   separate daemon and worker processes.
