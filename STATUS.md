@@ -26,6 +26,26 @@ Work since 2026-12-16, each with an ADR and local stock-client evidence:
 - Migration from Harbor 2.16.0.
 - Formats: Hex (mix), Eclipse p2 (Tycho), Bower (ADR 0151) and VCS release
   tags with stock git (ADR 0152).
+- Retention (ADR 0155) now covers most formats, not just OCI:
+  - **Units.** Each format says what one version of a package is. A version
+    that spans several files retires as a whole: a Python version's
+    distributions, a Go module's zip, go.mod and info, a CRAN source with
+    its binaries, and a Conan version's revisions.
+  - **Tags.** npm dist-tags count as tags, so a policy that protects tags
+    keeps every tagged version.
+  - **Stock clients.** These could not get retired versions until restore:
+    dart, gem, ansible-galaxy, bower, git, OpenTofu, npm, pip, go,
+    luarocks, SwiftPM, conan, hf, composer, helm and curl.
+  - **Over HTTP only.** CRAN and NuGet were checked over HTTP, without
+    their stock clients.
+  - **Schedules.** Approved schedules retired Composer and CRAN versions
+    without a reviewed run.
+  - **Holds.** A held Helm chart survived retention and refused deletion.
+  - **Not covered.** Git LFS gets no units, because cratectl cannot see
+    which objects the Git repository still references. Maven, Cargo, Conda
+    and the OS formats remain without units.
+- Verified reads (ADR 0154) skip re-hashing unchanged local objects, and
+  schema fingerprints moved to PL/pgSQL.
 
 A 24-hour soak is running at `8cb9ac7`. A first attempt ran 9.2 hours with
 no errors before it was interrupted.
