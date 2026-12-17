@@ -1,0 +1,32 @@
+{
+ "candidate": "41b11107ded3d196a49e252170adcce8cc39d9eb",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "Against a real cratectld process with stock gem 4.1.0 (ruby 4.0.10): words 1.0.0 was built and pushed; a push of 1.1.0 cut off midway left no gem at its path and stock gem could not install it; after a full push of 1.1.0 the daemon was killed and restarted, stock gem installed 1.0.0 and 1.1.0 from the restarted daemon, the stored gem equalled the pushed bytes, and a repeated push of 1.1.0 with other bytes was refused.",
+ "observed": [
+  "Against a real cratectld process with stock gem 4.1.0 (ruby 4.0.10): words 1.0.0 was built and pushed; a push of 1.1.0 cut off midway left no gem at its path and stock gem could not install it; after a full push of 1.1.0 the daemon was killed and restarted, stock gem installed 1.0.0 and 1.1.0 from the restarted daemon, the stored gem equalled the pushed bytes, and a repeated push of 1.1.0 with other bytes was refused."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate binary serving 127.0.0.1:38443",
+  "clients": "stock gem 4.1.0, ruby 4.0.10"
+ },
+ "passes": [
+  {
+   "gate": "RubyGems restart journey",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-_c1ncf6b/integration.log",
+   "raw_sha256": "f51d449ff357e348133e8233817e34290dd2e64e7f6e39141cf09c19c30f6210"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Bundler was not part of the restart journey.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
