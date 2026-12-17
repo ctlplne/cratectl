@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -342,6 +343,41 @@ func TestPubWithStockDartAcrossPolicyLifecycleAndTenants(t *testing.T) {
 	if got, _ := versions(reader, reviewRepo, "greeter"); names(got) != "1.1.0" {
 		t.Fatal("approved version", got)
 	}
+
+	// Retention keeps each package's newest version (ADR 0155): older
+	// versions are retired from the listing and from stock dart's
+	// resolution, until restored.
+	const retainedRepo = "dart-retained"
+	mavenRepositories(t, s, admin, store.Repository{Name: retainedRepo, Format: store.PubFormat, Mode: "hosted", Access: "tenant"})
+	for _, version := range []string{"1.0.0", "1.1.0", "2.0.0"} {
+		if w := upload(owner, retainedRepo, tarball("name: keeper\nversion: "+version+"\nenvironment:\n  sdk: ^3.0.0\npublish_to: "+server.URL+"/pub/"+retainedRepo+"\n")); w.Code != 204 {
+			t.Fatal("publish keeper", version, w.Code, w.Body.String())
+		}
+	}
+	items, progress := retainNewest(t, s, database.OwnerDSN, owner, admin, retainedRepo, 1)
+	if progress["retired"] != int64(2) || items[pubpkg.ArchivePath("keeper", "2.0.0")].Status != "newest" {
+		t.Fatal("package retention", progress, items)
+	}
+	if got, _ := versions(reader, retainedRepo, "keeper"); names(got) != "2.0.0" {
+		t.Fatal("listing after retention", got)
+	}
+	original := hosted
+	hosted = server.URL + "/pub/" + retainedRepo
+	must(owner, private, "pub", "token", "add", hosted, "--env-var", "CRATECTL_PUB_TOKEN")
+	keeperApps := 0
+	keeperApp := func(constraint string) string {
+		keeperApps++
+		dir := filepath.Join(private, "keeper-"+strconv.Itoa(keeperApps))
+		write(dir, map[string]string{"pubspec.yaml": "name: app\npublish_to: none\nenvironment:\n  sdk: ^3.0.0\ndependencies:\n  keeper: " + constraint + "\n"})
+		return dir
+	}
+	must(reader, keeperApp("^2.0.0"), "pub", "get")
+	if out, err := run(reader, keeperApp("'>=1.1.0 <2.0.0'"), "pub", "get"); err == nil || !strings.Contains(out, "version solving failed") {
+		t.Fatal("stock dart resolved a retired version", out)
+	}
+	restoreRetired(t, s, owner, retainedRepo, items[pubpkg.ArchivePath("keeper", "1.1.0")])
+	must(reader, keeperApp("'>=1.1.0 <2.0.0'"), "pub", "get")
+	hosted = original
 
 	// Another tenant's equal package name is its own package.
 	other, err := crypt.Token()

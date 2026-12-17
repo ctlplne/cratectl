@@ -200,7 +200,7 @@ func respondErr(w http.ResponseWriter, e error) {
 	case errors.Is(e, store.ErrRetentionScheduleChanged):
 		fail(w, 409, "retention_schedule_changed", "Read the current schedule revision and inspect earlier outcomes. A paused or replaced schedule stops its remaining targets; retrying an old job cannot replace that approval.")
 	case errors.Is(e, store.ErrRetentionInput):
-		fail(w, 400, "invalid_retention", "Supply a complete OCI retention policy or an exact approved preview, current expected_revision and nonempty bounded reason.")
+		fail(w, 400, "invalid_retention", "Supply a complete retention policy for an OCI repository or a hosted repository of a format with retention units (ADR 0155), or an exact approved preview, current expected_revision and nonempty bounded reason.")
 	case errors.Is(e, store.ErrRetentionChanged):
 		fail(w, 409, "retention_changed", "Read current policy and preview again. Apply its exact digest and evaluation time within five minutes; changed policy, membership or source needs a new preview.")
 	case errors.Is(e, store.ErrRetentionBudget):

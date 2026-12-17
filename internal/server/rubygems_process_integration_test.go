@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -399,6 +400,40 @@ end
 	decide(reviewRepo, "gems/words-1.0.0.gem", crypt.Digest(words10), "allowed")
 	if got := info(reader, reviewRepo, "words"); !strings.Contains(got, "1.0.0 |checksum:"+crypt.Digest(words10)+",ruby:>= 2.3\n") {
 		t.Fatal("approved gem", got)
+	}
+
+	// Retention keeps each gem's newest version (ADR 0155): stock gem cannot
+	// install a retired version until it is restored.
+	const retainedRepo = "gems-retained"
+	mavenRepositories(t, s, admin, store.Repository{Name: retainedRepo, Format: store.RubyGemsFormat, Mode: "hosted", Access: "tenant"})
+	for _, version := range []string{"1.0.0", "1.1.0", "2.0.0"} {
+		if out, err := push("admin", retainedRepo, build("words", version, " "+version)); err != nil || !strings.Contains(out, "Successfully registered gem") {
+			t.Fatal("gem push", version, err, out)
+		}
+	}
+	items, progress := retainNewest(t, s, database.OwnerDSN, owner, admin, retainedRepo, 1)
+	if progress["retired"] != int64(2) || items["gems/words-2.0.0.gem"].Status != "newest" {
+		t.Fatal("gem retention", progress, items)
+	}
+	retainedInstalls := 0
+	installVersion := func(version string) (string, error) {
+		t.Helper()
+		retainedInstalls++
+		user := "retained-" + strconv.Itoa(retainedInstalls)
+		if err := os.MkdirAll(filepath.Join(private, "home", user, ".gem"), 0700); err != nil {
+			t.Fatal(err)
+		}
+		return run(user, consumer, gemTool, nil, "install", "words", "-v", version, "--remote", "--clear-sources", "--source", source(retainedRepo, reader), "--no-document")
+	}
+	if out, err := installVersion("2.0.0"); err != nil {
+		t.Fatal("the newest gem after retention", err, out)
+	}
+	if out, err := installVersion("1.1.0"); err == nil {
+		t.Fatal("stock gem installed a retired version", out)
+	}
+	restoreRetired(t, s, owner, retainedRepo, items["gems/words-1.1.0.gem"])
+	if out, err := installVersion("1.1.0"); err != nil {
+		t.Fatal("a restored gem", err, out)
 	}
 
 	// Another tenant's equal name is its own gem.

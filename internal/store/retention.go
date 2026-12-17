@@ -62,10 +62,81 @@ func retentionRepositoryRecord(ctx context.Context, tx pgx.Tx, i Identity, repo 
 	if e != nil {
 		return r, e
 	}
-	if r.Format != "oci" || r.Mode == "group" {
+	if _, ok := retentionUnitsByFormat[r.Format]; !ok || r.Mode == "group" || (r.Format != "oci" && r.Mode != "hosted") {
 		return r, ErrRetentionInput
 	}
 	return r, nil
+}
+
+// retentionUnits describes what one version of a package is in a format
+// (ADR 0155): the artifacts that are versions, the package each belongs to
+// and whether it was validated at publication. Retention keeps the newest
+// versions of each package and retires older ones through the lifecycle,
+// which every native view already honors. The expressions are constants
+// over the artifacts alias a.
+type retentionUnits struct {
+	where, key, validated string
+}
+
+var retentionUnitsByFormat = map[string]retentionUnits{
+	"oci": {
+		where:     `right(a.path,length('/manifests/sha256:')+64)='/manifests/sha256:'||a.digest AND length(a.path)>length('/manifests/sha256:')+64`,
+		key:       `left(a.path,length(a.path)-length('/manifests/sha256:')-64)`,
+		validated: `COALESCE((a.metadata->>'oci_validated')='true',false)`,
+	},
+	PubFormat: {
+		where:     `a.media_type='` + PubArchiveMedia + `' AND a.metadata->>'name' IS NOT NULL AND a.metadata->>'version' IS NOT NULL`,
+		key:       `a.metadata->>'name'`,
+		validated: `COALESCE((a.metadata->>'archive_validated')='true',false)`,
+	},
+	HelmFormat: {
+		where:     `a.media_type='` + HelmMedia + `' AND right(a.path,4)='.tgz' AND a.metadata->'chart'->>'name' IS NOT NULL`,
+		key:       `a.metadata->'chart'->>'name'`,
+		validated: `COALESCE((a.metadata->>'archive_validated')='true',false)`,
+	},
+	RubyGemsFormat: {
+		where:     `a.media_type='` + RubyGemsMedia + `' AND a.metadata->'spec'->>'name' IS NOT NULL`,
+		key:       `(a.metadata->'spec'->>'name')||' '||COALESCE(a.metadata->'spec'->>'platform','ruby')`,
+		validated: `COALESCE((a.metadata->>'archive_validated')='true',false)`,
+	},
+	AnsibleFormat: {
+		where:     `a.media_type='` + AnsibleCollectionMedia + `' AND a.metadata->>'namespace' IS NOT NULL AND a.metadata->>'name' IS NOT NULL`,
+		key:       `(a.metadata->>'namespace')||'.'||(a.metadata->>'name')`,
+		validated: `COALESCE((a.metadata->>'validated')='true',false)`,
+	},
+	TerraformFormat: {
+		where:     `a.media_type='` + TerraformModuleMedia + `' AND a.metadata->>'system' IS NOT NULL AND a.metadata->>'name' IS NOT NULL`,
+		key:       `(a.metadata->>'namespace')||'/'||(a.metadata->>'name')||'/'||(a.metadata->>'system')`,
+		validated: `COALESCE((a.metadata->>'archive_validated')='true',false)`,
+	},
+	HexFormat: {
+		where:     `a.metadata->>'hex_kind'='tarball' AND a.metadata->>'name' IS NOT NULL`,
+		key:       `a.metadata->>'name'`,
+		validated: `COALESCE((a.metadata->>'hex_validated')='true',false)`,
+	},
+	BowerFormat: {
+		where:     `a.media_type='` + BowerPackageMedia + `' AND a.metadata->>'bower_kind'='package'`,
+		key:       `a.metadata->>'name'`,
+		validated: `COALESCE((a.metadata->>'bower_validated')='true',false)`,
+	},
+	VCSFormat: {
+		where:     `a.media_type='` + VCSRefMedia + `' AND a.metadata->>'vcs_kind'='tag'`,
+		key:       `a.metadata->>'git_repository'`,
+		validated: `COALESCE((a.metadata->>'vcs_validated')='true',false)`,
+	},
+}
+
+// retentionUnitsFor reads a repository's format inside the transaction.
+func retentionUnitsFor(ctx context.Context, tx pgx.Tx, repo string) (retentionUnits, string, error) {
+	var format string
+	if e := tx.QueryRow(ctx, `SELECT format FROM cratectl.repositories WHERE name=$1`, repo).Scan(&format); e != nil {
+		return retentionUnits{}, "", e
+	}
+	units, ok := retentionUnitsByFormat[format]
+	if !ok {
+		return retentionUnits{}, format, ErrRetentionInput
+	}
+	return units, format, nil
 }
 func retentionPolicy(ctx context.Context, tx pgx.Tx, repo, name string) (RetentionPolicy, error) {
 	var out RetentionPolicy
@@ -219,7 +290,8 @@ func retentionPreview(ctx context.Context, tx pgx.Tx, i Identity, repo, name str
 	if out.EvaluatedAt.After(now) || !out.ExpiresAt.After(now) {
 		return out, ErrRetentionChanged
 	}
-	rows, e := tx.Query(ctx, `SELECT a.path,a.digest,a.size,a.created_at,COALESCE((a.metadata->>'oci_validated')='true',false),row_number() OVER(PARTITION BY left(a.path,length(a.path)-length('/manifests/sha256:')-64) ORDER BY a.created_at DESC,a.path DESC) FROM cratectl.artifacts a WHERE a.repository=$1 AND right(a.path,length('/manifests/sha256:')+64)='/manifests/sha256:'||a.digest AND length(a.path)>length('/manifests/sha256:')+64 AND NOT EXISTS(SELECT 1 FROM cratectl.artifact_lifecycle l WHERE(l.tenant,l.repository,l.path)=(a.tenant,a.repository,a.path)AND l.deleted) ORDER BY a.path LIMIT $2`, repo, budget+1)
+	units := retentionUnitsByFormat[record.Format]
+	rows, e := tx.Query(ctx, `SELECT a.path,a.digest,a.size,a.created_at,`+units.validated+`,row_number() OVER(PARTITION BY `+units.key+` ORDER BY a.created_at DESC,a.path DESC) FROM cratectl.artifacts a WHERE a.repository=$1 AND `+units.where+` AND NOT EXISTS(SELECT 1 FROM cratectl.artifact_lifecycle l WHERE(l.tenant,l.repository,l.path)=(a.tenant,a.repository,a.path)AND l.deleted) ORDER BY a.path LIMIT $2`, repo, budget+1)
 	if e != nil {
 		return out, e
 	}

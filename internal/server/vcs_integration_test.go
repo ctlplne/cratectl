@@ -182,6 +182,25 @@ func TestVCSRepositoriesWithStockGit(t *testing.T) {
 	if w := mavenHTTP(t, p.s, p.replicaAdmin, "GET", "/vcs/vcs-proxy/upstream/lib.git/info/refs?service=git-receive-pack", ""); w.Code != http.StatusForbidden {
 		t.Fatal("a proxy offered pushes", w.Code)
 	}
+	// Retention keeps each git repository's newest release tag (ADR 0155):
+	// older tags are retired and leave the refs, until restored.
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "vcs-retained", Format: store.VCSFormat, Mode: "hosted", Access: "tenant"})
+	retainedRemote := p.base + "/vcs/vcs-retained/team/tool.git"
+	for _, tag := range []string{"v1.0.0", "v1.1.0", "v2.0.0"} {
+		run(writer, work, true, "push", retainedRemote, tag)
+	}
+	items, progress := retainNewest(t, p.s, p.ownerDSN, p.sourceOwner, p.source, "vcs-retained", 1)
+	if progress["retired"] != int64(2) || items[vcs.TagPath("team/tool", "v2.0.0")].Status != "newest" || items[vcs.TagPath("team/tool", "v1.0.0")].Status != "eligible" {
+		t.Fatal("tag retention", progress, items)
+	}
+	if out := run(reader, t.TempDir(), true, "ls-remote", "--tags", retainedRemote); strings.Contains(out, "v1.0.0") || strings.Contains(out, "v1.1.0") || !strings.Contains(out, "refs/tags/v2.0.0") {
+		t.Fatal("refs after retention", out)
+	}
+	run(reader, t.TempDir(), false, "clone", "-q", "--branch", "v1.1.0", retainedRemote, filepath.Join(t.TempDir(), "retired"))
+	restoreRetired(t, p.s, p.sourceOwner, "vcs-retained", items[vcs.TagPath("team/tool", "v1.1.0")])
+	if out := run(reader, t.TempDir(), true, "ls-remote", "--tags", retainedRemote); !strings.Contains(out, "refs/tags/v1.1.0") || strings.Contains(out, "v1.0.0") {
+		t.Fatal("refs after restore", out)
+	}
 	// Replication carries the tags and their objects.
 	if got := p.replicate("vcs-a"); got["copied"] < 3 {
 		t.Fatal("replication", got)

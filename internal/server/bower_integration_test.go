@@ -149,6 +149,28 @@ func TestBowerRepositoriesWithStockBower(t *testing.T) {
 	if got := install(true, reader, "bower-a", "^1.0.0"); got != "module.exports = 'greet 1.1.0'\n" {
 		t.Fatal("the restored version was not resolved", got)
 	}
+	// Retention keeps each package's newest version (ADR 0155): older
+	// versions are retired and leave the tags, until restored.
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "bower-retained", Format: store.BowerFormat, Mode: "hosted", Access: "tenant"})
+	v200 := version("2.0.0", "module.exports = 'greet 2.0.0'\n")
+	for _, v := range []struct {
+		path string
+		body []byte
+	}{{"greet/1.0.0.tar.gz", v100}, {"greet/1.1.0.tar.gz", v110}, {"greet/2.0.0.tar.gz", v200}} {
+		put(201, "bower-retained", v.path, v.body)
+	}
+	items, progress := retainNewest(t, p.s, p.ownerDSN, p.sourceOwner, p.source, "bower-retained", 1)
+	if progress["retired"] != int64(2) || items["greet/2.0.0.tar.gz"].Status != "newest" {
+		t.Fatal("package retention", progress, items)
+	}
+	if got := install(true, reader, "bower-retained", "*"); got != "module.exports = 'greet 2.0.0'\n" {
+		t.Fatal("the newest version after retention", got)
+	}
+	install(false, reader, "bower-retained", "~1.1.0")
+	restoreRetired(t, p.s, p.sourceOwner, "bower-retained", items["greet/1.1.0.tar.gz"])
+	if got := install(true, reader, "bower-retained", "~1.1.0"); got != "module.exports = 'greet 1.1.0'\n" {
+		t.Fatal("a restored version", got)
+	}
 	// A group resolves each package from the first member holding it.
 	mavenRepositories(t, p.s, p.source, store.Repository{Name: "bower-empty", Format: store.BowerFormat, Mode: "hosted", Access: "tenant"},
 		store.Repository{Name: "bower-all", Format: store.BowerFormat, Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{"bower-empty", "bower-a"}}})

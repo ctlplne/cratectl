@@ -68,7 +68,12 @@ func retentionCurrent(ctx context.Context, tx pgx.Tx, i Identity, p RetentionPla
 	return nil
 }
 func retentionTargetStatus(ctx context.Context, tx pgx.Tx, i Identity, p RetentionPlan, item RetentionItem) (string, int64, error) {
-	if item.Ordinal < 1 || item.Ordinal > int64(p.Targets) || (IntegrityTarget{Repository: p.Policy.Repository, Path: item.Path, Digest: item.Digest, Size: item.Size}).Validate() != nil || !strings.HasSuffix(item.Path, "/manifests/sha256:"+item.Digest) || item.LifecycleRevision < 0 {
+	units, format, e := retentionUnitsFor(ctx, tx, p.Policy.Repository)
+	if e != nil {
+		return "", 0, e
+	}
+	if item.Ordinal < 1 || item.Ordinal > int64(p.Targets) || (IntegrityTarget{Repository: p.Policy.Repository, Path: item.Path, Digest: item.Digest, Size: item.Size}).Validate() != nil ||
+		format == "oci" && !strings.HasSuffix(item.Path, "/manifests/sha256:"+item.Digest) || item.LifecycleRevision < 0 {
 		return "", 0, ErrRetentionInput
 	}
 	switch item.Status {
@@ -95,7 +100,10 @@ func retentionTargetStatus(ctx context.Context, tx pgx.Tx, i Identity, p Retenti
 	var size int64
 	var created time.Time
 	var validated bool
-	e = tx.QueryRow(ctx, `SELECT digest,size,created_at,COALESCE((metadata->>'oci_validated')='true',false) FROM cratectl.artifacts WHERE repository=$1 AND path=$2`, p.Policy.Repository, item.Path).Scan(&digest, &size, &created, &validated)
+	// The target must still be a version of its format; a changed artifact
+	// is reported, never retired.
+	var key string
+	e = tx.QueryRow(ctx, `SELECT a.digest,a.size,a.created_at,`+units.validated+`,`+units.key+` FROM cratectl.artifacts a WHERE a.repository=$1 AND a.path=$2 AND `+units.where, p.Policy.Repository, item.Path).Scan(&digest, &size, &created, &validated, &key)
 	if errors.Is(e, pgx.ErrNoRows) {
 		return "changed", state.Revision, nil
 	}
@@ -113,9 +121,8 @@ func retentionTargetStatus(ctx context.Context, tx pgx.Tx, i Identity, p Retenti
 	if !p.Policy.ProtectTagged && !slices.Equal(item.Tags, preview.Tags) {
 		return "changed", state.Revision, nil
 	}
-	image := strings.TrimSuffix(item.Path, "/manifests/sha256:"+item.Digest)
 	var rank int64
-	e = tx.QueryRow(ctx, `SELECT 1+count(*) FROM cratectl.artifacts a WHERE a.repository=$1 AND starts_with(a.path,$2||'/manifests/sha256:') AND a.path=$2||'/manifests/sha256:'||a.digest AND (a.created_at,a.path)>($3,$4) AND NOT EXISTS(SELECT 1 FROM cratectl.artifact_lifecycle l WHERE(l.tenant,l.repository,l.path)=(a.tenant,a.repository,a.path)AND l.deleted)`, p.Policy.Repository, image, created, item.Path).Scan(&rank)
+	e = tx.QueryRow(ctx, `SELECT 1+count(*) FROM cratectl.artifacts a WHERE a.repository=$1 AND `+units.where+` AND `+units.key+`=$2 AND (a.created_at,a.path)>($3,$4) AND NOT EXISTS(SELECT 1 FROM cratectl.artifact_lifecycle l WHERE(l.tenant,l.repository,l.path)=(a.tenant,a.repository,a.path)AND l.deleted)`, p.Policy.Repository, key, created, item.Path).Scan(&rank)
 	if e != nil {
 		return "", 0, e
 	}

@@ -37,7 +37,7 @@ export function Retention(p:Common){
       <input id={id} required maxLength={63} pattern="[a-z][a-z0-9-]*" value={draft} onChange={e=>setDraft(e.target.value)}/>
       <button type="submit">Load retention policies</button>
     </form>
-    {repository?<PolicyList key={repository} {...p} repository={repository}/>:<Empty title="Choose an OCI repository">Enter a hosted or proxy OCI repository name to inspect its retention policies. Group endpoints do not own these references.</Empty>}
+    {repository?<PolicyList key={repository} {...p} repository={repository}/>:<Empty title="Choose a repository">Enter an OCI repository, or a hosted Pub, Helm, RubyGems, Ansible, Terraform, Hex, Bower or VCS repository, to inspect its retention policies. Group endpoints do not own these references.</Empty>}
   </>;
 }
 

@@ -353,6 +353,41 @@ func TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants(t *testing.
 		t.Fatal("approved collection", err, out)
 	}
 
+	// Retention keeps each collection's newest version (ADR 0155): stock
+	// ansible-galaxy cannot install a retired version until it is restored.
+	const retainedRepo = "galaxy-retained"
+	mavenRepositories(t, s, admin, store.Repository{Name: retainedRepo, Format: store.AnsibleFormat, Mode: "hosted", Access: "tenant"})
+	keepers := map[string]string{}
+	for _, version := range []string{"1.0.0", "1.1.0", "2.0.0"} {
+		keepers[version] = collection("keeper", version, "{}", map[string]string{"files/keeper.txt": version + "\n"}, nil)
+		if out, err := publish(retainedRepo, owner, keepers[version]); err != nil {
+			t.Fatal("publish keeper", version, err, out)
+		}
+	}
+	items, progress := retainNewest(t, s, database.OwnerDSN, owner, admin, retainedRepo, 1)
+	retiredPath := func(version string) store.RetentionItem {
+		for path, item := range items {
+			if strings.HasSuffix(path, galaxy.FileName("demo", "keeper", version)) {
+				return item
+			}
+		}
+		t.Fatal("no retention item for keeper", version, items)
+		return store.RetentionItem{}
+	}
+	if progress["retired"] != int64(2) || retiredPath("2.0.0").Status != "newest" {
+		t.Fatal("collection retention", progress, items)
+	}
+	if out, root, err := install(retainedRepo, reader, "demo.keeper:==2.0.0"); err != nil || installedVersion(root, "keeper") != "2.0.0" {
+		t.Fatal("the newest collection after retention", err, out)
+	}
+	if out, _, err := install(retainedRepo, reader, "demo.keeper:==1.1.0"); err == nil {
+		t.Fatal("stock ansible-galaxy installed a retired version", out)
+	}
+	restoreRetired(t, s, owner, retainedRepo, retiredPath("1.1.0"))
+	if out, root, err := install(retainedRepo, reader, "demo.keeper:==1.1.0"); err != nil || installedVersion(root, "keeper") != "1.1.0" {
+		t.Fatal("a restored collection", err, out)
+	}
+
 	// Another tenant's equal repository is its own.
 	other, err := crypt.Token()
 	if err != nil {
