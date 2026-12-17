@@ -1,0 +1,34 @@
+{
+ "candidate": "2e5e5dbe839ae38a7671b1b6d8a1073999348067",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "With push replication the source pushed its feed to a push replica in another tenant; stock dart consumed the replica's packages with the source's exact bytes, the replica refused uploads, and a source denial withdrew the artifact on the next push. The pull journey passed unchanged in the same run.",
+ "observed": [
+  "With push replication the source pushed its feed to a push replica in another tenant; stock dart consumed the replica's packages with the source's exact bytes, the replica refused uploads, and a source denial withdrew the artifact on the next push. The pull journey passed unchanged in the same run.",
+  "TestReplicationPullsPubPackagesWithStockDart",
+  "TestReplicationPushesPubPackagesWithStockDart"
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock dart",
+  "transport": "loopback HTTP(S)"
+ },
+ "passes": [
+  {
+   "gate": "pull and push replication journeys",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-fks3qgll/integration.log",
+   "raw_sha256": "c8336a163c344bab43fde5ba227f9fb56f68c93bfae0fadc216cc9898af36bbe"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Source and replica are two tenants of one installation; two installations remain.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
