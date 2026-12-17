@@ -165,6 +165,11 @@ func materializedLifecycleReference(r Repository, a Artifact) bool {
 			return ValidateVagrantProxyArtifact(a) == nil
 		}
 		return ValidateVagrantArtifact(a) == nil
+	case BowerFormat:
+		if r.Mode == "proxy" {
+			return ValidateBowerProxyArtifact(a) == nil
+		}
+		return ValidateBowerArtifact(a) == nil
 	case P2Format:
 		if r.Mode == "proxy" {
 			return ValidateP2ProxyArtifact(a) == nil

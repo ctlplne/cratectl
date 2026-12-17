@@ -486,6 +486,9 @@ func (s *Server) replicationDerive(ctx context.Context, i store.Identity, repo s
 	if repo.Format == store.P2Format {
 		return s.replicationDeriveP2(ctx, i, e, object)
 	}
+	if repo.Format == store.BowerFormat {
+		return s.replicationDeriveBower(ctx, i, e, object)
+	}
 	image, manifest := store.OCIManifestImage(e.Path)
 	if repo.Format != "oci" || !manifest {
 		return ""

@@ -204,6 +204,7 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 		!(r.Format == OPKGFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
 		!(r.Format == HexFormat && (r.Mode == "proxy" || r.Mode == "group")) &&
 		!(r.Format == P2Format && (r.Mode == "group" || r.Mode == "proxy")) &&
+		!(r.Format == BowerFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
 		!(r.Format == VagrantFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
 		!(r.Format == NixFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
 		!(r.Format == "go" && (r.Mode == "group" || r.Mode == "proxy" && retainedGoProxy)) {

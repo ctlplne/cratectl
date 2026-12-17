@@ -666,6 +666,9 @@ func (s *Server) fillProxyOnce(parent context.Context, i store.Identity, repo st
 	if repo.Format == store.P2Format {
 		return s.fillP2Proxy(parent, i, repo, lease)
 	}
+	if repo.Format == store.BowerFormat {
+		return s.fillBowerProxy(parent, i, repo, lease)
+	}
 	if repo.Format == store.OPKGFormat {
 		return s.fillOPKGProxy(parent, i, repo, lease)
 	}
