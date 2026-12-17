@@ -106,8 +106,28 @@ and verified against its LFS SHA-256 or git blob ID. A newer upstream commit
 appears after the catalog's fresh window. Downloads by commit ID keep working
 for commits the upstream still serves. Uploads, repository creation and
 listings are refused. `allow_no_store` is needed when the upstream marks its
-responses `no-store`, as cratectl's hosted Hub API does. Proxying the public
-Hub and Xet transfers are not qualified.
+responses `no-store`, as cratectl's hosted Hub API does.
+
+The public Hub answers a file download with a redirect: small files to its
+own resolve cache with a query, large ones to signed storage on its CDN or
+Xet bridge. The proxy follows a redirect only to a configured download
+source, so list those hosts with `allow_signed_query`:
+
+```json
+{"name": "hub-public", "format": "huggingface", "mode": "proxy",
+ "settings": {"upstream": {"url": "https://huggingface.co/", "networks": ["0.0.0.0/0", "::/0"]},
+              "download_sources": [
+                {"url": "https://huggingface.co/api/resolve-cache/", "networks": ["0.0.0.0/0", "::/0"], "allow_signed_query": true},
+                {"url": "https://us.aws.cdn.hf.co/", "networks": ["0.0.0.0/0", "::/0"], "allow_signed_query": true},
+                {"url": "https://eu.aws.cdn.hf.co/", "networks": ["0.0.0.0/0", "::/0"], "allow_signed_query": true},
+                {"url": "https://cas-bridge.xethub.hf.co/", "networks": ["0.0.0.0/0", "::/0"], "allow_signed_query": true},
+                {"url": "https://cdn-lfs.hf.co/", "networks": ["0.0.0.0/0", "::/0"], "allow_signed_query": true}],
+              "cache": {"fresh_seconds": 3600, "stale_seconds": 86400, "negative_seconds": 60, "allow_no_store": true}}}
+```
+
+Clients download with `HF_HUB_DISABLE_XET=1`; the proxy does not speak the
+Xet protocol itself, and fetches Xet-backed files through the bridge's
+ordinary downloads.
 
 ## Groups
 

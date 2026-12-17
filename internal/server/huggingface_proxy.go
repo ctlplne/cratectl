@@ -258,10 +258,19 @@ func (s *Server) fetchHFProxy(ctx context.Context, i store.Identity, repo store.
 	if kind == "dataset" {
 		resolvePath = "datasets/" + resolvePath
 	}
-	response, err := endpoint.Get(ctx, resolvePath, nil)
+	// The Hub answers resolve for large files with a redirect to signed
+	// storage (its LFS CDN or Xet bridge); it is followed only to a
+	// configured download source, with that source's own credential.
+	base, err := url.Parse(strings.TrimRight(repo.Settings.Upstream.URL, "/") + "/")
+	if err != nil {
+		return store.RetrievalResult{Failure: "upstream_authority_failure"}
+	}
+	target := base.JoinPath(strings.Split(resolvePath, "/")...)
+	response, release, err := s.getDelivery(ctx, i, repo, target.String(), nil)
 	if err != nil {
 		return store.RetrievalResult{Failure: cargoTransportFailure(err)}
 	}
+	defer release()
 	defer response.Body.Close()
 	result := store.RetrievalResult{Status: response.StatusCode}
 	switch {

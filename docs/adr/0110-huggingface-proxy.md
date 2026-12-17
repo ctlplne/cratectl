@@ -57,10 +57,15 @@ files.
 
 ## Consequences
 
-- Proxying the public Hub is not qualified; tests use a cratectl hosted
-  Hugging Face repository as the upstream.
-- Xet transfers, gated repositories and branches other than those the
-  upstream resolves are not supported.
+- Stock hf downloads a public model from `https://huggingface.co/` through
+  the proxy. The Hub redirects each file download, small files to its own
+  resolve cache with a query and large ones to signed CDN or Xet-bridge
+  storage; the proxy follows a redirect only to a configured download
+  source, with that source's credential and, for a query, only where the
+  source allows signed queries.
+- Clients use ordinary downloads (`HF_HUB_DISABLE_XET=1`): the Xet protocol,
+  gated repositories and branches other than those the upstream resolves
+  are not supported.
 - An upstream 401 is a failure, never a cached absence.
-- Groups (FMT.HUGGINGFACE.GROUP), an outage replay of stale service and Linux
-  replay remain planned.
+- Groups are ADR 0111; an upstream outage is served stale within the stale
+  window. Linux replay remains planned.

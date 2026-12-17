@@ -6,6 +6,7 @@ package server
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"net/http"
 	"os"
 	"os/exec"
@@ -255,5 +256,117 @@ func expireProxyCache(t *testing.T, p *replicationPair, repo string) {
 		return err
 	}); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Stock hf downloads a public model from the Hugging Face Hub
+// (https://huggingface.co) through a cratectl proxy. The Hub answers resolve
+// for large files with redirects to signed storage (its CDN and Xet bridge),
+// which the proxy follows only to configured download sources. Every file's
+// size and every LFS file's SHA-256 match the Hub's own tree, and a local
+// denial of a cached object stops a fresh download until it is lifted.
+func TestHuggingFaceProxyOfThePublicHubWithStockHF(t *testing.T) {
+	hfCLI, err := exec.LookPath("hf")
+	if err != nil {
+		t.Fatal("stock hf (huggingface_hub) is required; integration never silently skips", err)
+	}
+	p, done := newReplicationPair(t, "hf-public-site")
+	defer done()
+	ctx := context.Background()
+	const model, proxy = "hf-internal-testing/tiny-random-BertModel", "hub-public"
+	public := []string{"0.0.0.0/0", "::/0"}
+	// Small files redirect to the Hub's own resolve cache with a query, and
+	// large ones to signed storage on its CDN or Xet bridge.
+	sources := []upstream.Config{{URL: "https://huggingface.co/api/resolve-cache/", Networks: public, AllowSignedQuery: true}}
+	for _, host := range []string{"us.aws.cdn.hf.co", "eu.aws.cdn.hf.co", "cas-bridge.xethub.hf.co", "cdn-lfs.hf.co", "cdn-lfs-us-1.hf.co", "cdn-lfs-eu-1.hf.co", "cdn-lfs.huggingface.co"} {
+		sources = append(sources, upstream.Config{URL: "https://" + host + "/", Networks: public, AllowSignedQuery: true})
+	}
+	mavenRepositories(t, p.s, p.replica, store.Repository{Name: proxy, Format: store.HuggingFaceFormat, Mode: "proxy", Access: "tenant",
+		Settings: store.RepositorySettings{Upstream: &upstream.Config{URL: "https://huggingface.co/", Networks: public}, DownloadSources: sources,
+			Cache: store.CacheSettings{FreshSeconds: 3600, StaleSeconds: 86400, NegativeSeconds: 60, AllowNoStore: true}}})
+	private := t.TempDir()
+	runs := 0
+	download := func() (string, string, error) {
+		t.Helper()
+		runs++
+		home := filepath.Join(private, "home", strconv.Itoa(runs))
+		dir := filepath.Join(private, "download", strconv.Itoa(runs))
+		var out bytes.Buffer
+		cmd := exec.Command(hfCLI, "download", model, "--local-dir", dir)
+		cmd.Dir, cmd.Stdout, cmd.Stderr = private, &out, &out
+		cmd.Env = []string{"PATH=" + filepath.Dir(hfCLI) + ":/usr/bin:/bin", "HOME=" + home, "HF_HOME=" + filepath.Join(home, "hf"),
+			"HF_ENDPOINT=" + p.base + "/huggingface/" + proxy, "HF_HUB_DISABLE_XET=1", "HF_HUB_DISABLE_TELEMETRY=1", "DO_NOT_TRACK=1",
+			"HF_HUB_DISABLE_UPDATE_CHECK=1", "HF_HUB_DISABLE_PROGRESS_BARS=1", "NO_PROXY=*", "no_proxy=*", "LC_ALL=C.UTF-8", "HF_TOKEN=" + p.replicaReader}
+		err := cmd.Run()
+		return dir, out.String(), err
+	}
+	dir, out, err := download()
+	if err != nil {
+		t.Fatal("download a public model through the proxy", err, out)
+	}
+	// The Hub's own tree is the reference for sizes and LFS digests.
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://huggingface.co/api/models/"+model+"/tree/main?recursive=true", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal("the Hub's tree", err)
+	}
+	var tree []struct {
+		Type string `json:"type"`
+		Path string `json:"path"`
+		Size int64  `json:"size"`
+		LFS  *struct {
+			OID string `json:"oid"`
+		} `json:"lfs"`
+	}
+	err = json.NewDecoder(response.Body).Decode(&tree)
+	response.Body.Close()
+	if err != nil || len(tree) == 0 {
+		t.Fatal("the Hub's tree", err)
+	}
+	lfsObjects := 0
+	var denied string
+	for _, entry := range tree {
+		if entry.Type != "file" {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(dir, entry.Path))
+		if err != nil || int64(len(data)) != entry.Size {
+			t.Fatal("downloaded file size differs from the Hub's", entry.Path, len(data), entry.Size, err)
+		}
+		if entry.LFS != nil {
+			lfsObjects++
+			if crypt.Digest(data) != entry.LFS.OID {
+				t.Fatal("downloaded LFS file differs from the Hub's digest", entry.Path)
+			}
+			denied = entry.LFS.OID
+		}
+	}
+	if lfsObjects == 0 {
+		t.Fatal("the model has no LFS file, so no redirect was exercised")
+	}
+	objectPath := store.HFProxyObjectPath("model", model, hfhub.File{LFS: true, SHA256: denied})
+	cached, err := p.s.DB.ArtifactForPublication(ctx, p.replica, proxy, objectPath)
+	if err != nil || cached.Digest != denied {
+		t.Fatal("the proxy did not cache the LFS object at its digest", objectPath, err)
+	}
+	decide := func(decision string) {
+		t.Helper()
+		if err := p.s.DB.Tx(ctx, p.replica, true, func(tx pgx.Tx) error {
+			_, err := store.Decide(ctx, tx, p.replica, proxy, objectPath, denied, decision)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	decide("denied")
+	if _, out, err := download(); err == nil {
+		t.Fatal("downloaded a denied object through the proxy", out)
+	}
+	decide("allowed")
+	if _, out, err := download(); err != nil {
+		t.Fatal("download after the denial was lifted", err, out)
 	}
 }
