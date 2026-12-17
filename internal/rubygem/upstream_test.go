@@ -137,3 +137,28 @@ func TestArchiveCandidatesAndPinnedPaths(t *testing.T) {
 		}
 	}
 }
+
+func TestFilterVersionsIndexKeepsAcceptedNamesWithBoundedLines(t *testing.T) {
+	index := "created_at: 2026-12-04T00:00:00Z\n---\ngreeter 1.0.0 0123456789abcdef0123456789abcdef\n" +
+		"words 1.0.0 0123456789abcdef0123456789abcdef\ngreeter 1.1.0 fedcba9876543210fedcba9876543210\n"
+	keep := func(name string) bool { return name == "greeter" }
+	var out strings.Builder
+	if err := FilterVersionsIndex(strings.NewReader(index), &out, true, keep); err != nil {
+		t.Fatal(err)
+	}
+	want := "created_at: 2026-12-04T00:00:00Z\n---\ngreeter 1.0.0 0123456789abcdef0123456789abcdef\ngreeter 1.1.0 fedcba9876543210fedcba9876543210\n"
+	if out.String() != want {
+		t.Fatalf("filtered with header %q", out.String())
+	}
+	out.Reset()
+	if err := FilterVersionsIndex(strings.NewReader(index), &out, false, keep); err != nil || strings.HasPrefix(out.String(), "created_at") || !strings.HasPrefix(out.String(), "greeter 1.0.0") {
+		t.Fatalf("filtered without header %q %v", out.String(), err)
+	}
+	if err := FilterVersionsIndex(strings.NewReader("greeter 1.0.0 x\n"), &out, false, keep); err != ErrPackage {
+		t.Fatal("an index without its separator was accepted", err)
+	}
+	long := "---\n" + strings.Repeat("a", maxVersionsLineBytes+1) + "\n"
+	if err := FilterVersionsIndex(strings.NewReader(long), &out, false, keep); err != ErrPackage {
+		t.Fatal("an over-long line was accepted", err)
+	}
+}

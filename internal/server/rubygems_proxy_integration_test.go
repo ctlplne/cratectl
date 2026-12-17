@@ -323,15 +323,15 @@ end
 
 	// Stock Bundler resolves through the passed-through versions index and
 	// the rebuilt info files, with a fresh compact index cache each time.
-	bundled := func(label, gemfile string) (string, string, error) {
+	bundledFrom := func(from, label, gemfile string) (string, string, error) {
 		t.Helper()
 		home := filepath.Join(private, "home", "bundle-"+label)
 		app := filepath.Join(private, "app-"+label)
-		if err := os.MkdirAll(app, 0700); err != nil || os.WriteFile(filepath.Join(app, "Gemfile"), []byte("source \""+host(repo)+"/\"\n"+gemfile), 0600) != nil {
+		if err := os.MkdirAll(app, 0700); err != nil || os.WriteFile(filepath.Join(app, "Gemfile"), []byte("source \""+host(from)+"/\"\n"+gemfile), 0600) != nil {
 			t.Fatal("Gemfile", err)
 		}
 		extra := []string{"BUNDLE_PATH=" + filepath.Join(app, "vendor"), "BUNDLE_GEMFILE=" + filepath.Join(app, "Gemfile"), "BUNDLE_USER_HOME=" + filepath.Join(home, "bundle")}
-		must(home, app, bundle, extra, "config", host(repo)+"/", "reader:"+reader)
+		must(home, app, bundle, extra, "config", host(from)+"/", "reader:"+reader)
 		out, err := run(home, app, bundle, extra, "install")
 		if err != nil {
 			return out, "", err
@@ -340,12 +340,13 @@ end
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !strings.Contains(string(lock), "remote: "+host(repo)+"/") || strings.Contains(string(lock), reader) {
+		if !strings.Contains(string(lock), "remote: "+host(from)+"/") || strings.Contains(string(lock), reader) {
 			t.Fatal("Gemfile.lock source", string(lock))
 		}
 		ran := must(home, app, bundle, extra, "exec", "ruby", "-e", `require "greeter"; puts Greeter.greet("bundle")`)
 		return string(lock), strings.TrimSpace(ran), nil
 	}
+	bundled := func(label, gemfile string) (string, string, error) { return bundledFrom(repo, label, gemfile) }
 	lock, ran, err := bundled("first", "gem \"greeter\", \"~> 1.0\"\n")
 	if err != nil || !strings.Contains(lock, "words (1.1.0)") || !strings.Contains(lock, "greeter (1.0.0)") || ran != "Hello, bundle!" {
 		t.Fatal("bundle install through the proxy", err, lock, ran)
@@ -421,6 +422,76 @@ end
 	}
 	if got := listed(reader, reviewRepo, "greeter"); got != "1.0.0" {
 		t.Fatal("review proxy info after approval", got)
+	}
+
+	// A group may list the proxy (ADR 0098). words, which a hosted member
+	// holds, comes only from it although the proxy is listed first; greeter,
+	// which no hosted member holds, comes through the proxy member. The
+	// group's versions index merges the proxy's lines for greeter with the
+	// hosted words, so stock Bundler resolves through it, and the group
+	// answers the source probe so stock gem reads its compact index.
+	const local, mix, pinnedMix, reviewedMix = "cratectl-gems-local", "cratectl-gems-mix", "cratectl-gems-pinned", "cratectl-gems-reviewed"
+	mavenRepositories(t, s, admin, store.Repository{Name: local, Format: store.RubyGemsFormat, Mode: "hosted", Access: "tenant"})
+	mavenRepositories(t, s, admin,
+		store.Repository{Name: mix, Format: store.RubyGemsFormat, Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{repo, local}}},
+		store.Repository{Name: pinnedMix, Format: store.RubyGemsFormat, Mode: "group", Access: "tenant",
+			Settings: store.RepositorySettings{Members: []string{repo, local}, NamespaceOwners: map[string]string{"greeter/": local}}},
+		store.Repository{Name: reviewedMix, Format: store.RubyGemsFormat, Mode: "group", Access: "tenant", RequireReview: true,
+			Settings: store.RepositorySettings{Members: []string{repo, local}}})
+	if w := nugetHTTP(t, s, owner, http.MethodPost, "/rubygems/"+local+"/api/v1/gems", build("words", "1.2.0", " local"), "application/octet-stream"); w.Code != 200 && w.Code != 201 {
+		t.Fatal("push words to the hosted member", w.Code, w.Body.String())
+	}
+	if merged := get(reader, mix, "versions", 200).Body.String(); !strings.HasPrefix(merged, "created_at: 2026-12-04T00:00:00Z\n---\ngreeter 1.0.0 ") ||
+		!strings.Contains(merged, "\nwords 1.2.0 ") || strings.Contains(merged, "words 0.9.0") {
+		t.Fatalf("merged versions index %q", merged)
+	}
+	if w := nugetHTTP(t, s, reader, http.MethodHead, "/rubygems/"+mix+"/", nil, ""); w.Code != 200 {
+		t.Fatal("HEAD on the group source root", w.Code)
+	}
+	if got := listed(reader, mix, "words") + "|" + listed(reader, mix, "greeter"); got != "1.2.0|1.0.0" {
+		t.Fatal("info files through the mixed group", got)
+	}
+	get(reader, mix, "gems/words-1.1.0.gem", 404)
+	if !bytes.Equal(get(reader, mix, "gems/greeter-1.0.0.gem", 200).Body.Bytes(), archives["greeter-1.0.0"]) {
+		t.Fatal("greeter through the mixed group")
+	}
+	lock, ran, err = bundledFrom(mix, "mixed", "gem \"greeter\", \"~> 1.0\"\n")
+	if err != nil || !strings.Contains(lock, "words (1.2.0)") || !strings.Contains(lock, "greeter (1.0.0)") || ran != "Hello local, bundle!" {
+		t.Fatal("bundle install through the mixed group", err, lock, ran)
+	}
+	mixHome := filepath.Join(private, "home", "gem-mix")
+	if out := must(mixHome, consumer, gemTool, nil, "install", "greeter", "--remote", "--clear-sources", "--source", source(mix, reader), "--no-document"); !strings.Contains(out, "greeter-1.0.0") || !strings.Contains(out, "words-1.2.0") {
+		t.Fatal("gem install through the mixed group", out)
+	}
+	if out := must(mixHome, private, ruby, nil, "-e", `require "greeter"; puts Greeter.greet("gem")`); strings.TrimSpace(out) != "Hello local, gem!" {
+		t.Fatal("gem installed through the mixed group", out)
+	}
+	if err := json.Unmarshal(get(reader, mix, "api/v1/dependencies.json?gems=greeter,words", 200).Body.Bytes(), &dependencies); err != nil || len(dependencies) != 2 ||
+		dependencies[0].Name != "greeter" || dependencies[1].Name != "words" || dependencies[1].Number != "1.2.0" {
+		t.Fatal("dependency API through the mixed group", dependencies, err)
+	}
+	// A namespace owner pinning greeter to the hosted member confines it
+	// there: the group never falls through to the proxy for it.
+	if got := listed(reader, pinnedMix, "greeter"); got != "" {
+		t.Fatal("a gem pinned to the hosted member came through the proxy", got)
+	}
+	if strings.Contains(get(reader, pinnedMix, "versions", 200).Body.String(), "greeter") {
+		t.Fatal("the pinned group's index listed the proxy's greeter")
+	}
+	get(reader, pinnedMix, "gems/greeter-1.0.0.gem", 404)
+	// A reviewed group lists and serves only what is allowed in the proxy.
+	if got := listed(reader, reviewedMix, "greeter"); got != "" {
+		t.Fatal("a reviewed group listed an unassessed proxy release", got)
+	}
+	if w := nugetHTTP(t, s, reader, http.MethodGet, "/rubygems/"+reviewedMix+"/gems/greeter-1.0.0.gem", nil, ""); w.Code == 200 {
+		t.Fatal("a reviewed group served an unassessed proxy release")
+	}
+	decide(repo, pinned("greeter-1.0.0"), digest("greeter-1.0.0"), "allowed")
+	if got := listed(reader, reviewedMix, "greeter"); got != "1.0.0" {
+		t.Fatal("a reviewed group after approval in the proxy", got)
+	}
+	if !bytes.Equal(get(reader, reviewedMix, "gems/greeter-1.0.0.gem", 200).Body.Bytes(), archives["greeter-1.0.0"]) {
+		t.Fatal("a reviewed group after approval changed bytes")
 	}
 
 	// When the upstream info line for a cached digest changes what it

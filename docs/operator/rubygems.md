@@ -103,7 +103,7 @@ Bundler.
 
 ## Group
 
-A group gives clients one source over hosted RubyGems repositories in order
+A group gives clients one source over RubyGems repositories in order
 (ADR 0098):
 
 ```json
@@ -120,9 +120,16 @@ A group gives clients one source over hosted RubyGems repositories in order
   group's and the owner's review policy apply, and readers need access to
   the group and the owning member.
 - Push and yank answer `405`; publish to a hosted member.
+- Members may also be proxies. A proxy member serves only gem names that no
+  hosted member holds, whatever the order, so a public source cannot shadow
+  a private gem; a name pinned to a hosted member with `namespace_owners`
+  never comes from a proxy. The group's `versions` index then merges the
+  proxy's upstream index with the hosted gems, so Bundler resolves either,
+  and `gem` reads the compact index. `gem search` lists hosted gems only.
 
 ## Limits
 
-Groups take hosted members only; replication is not implemented. The registry stores gem
+A group's merged `versions` index is rebuilt on each request and sent
+whole. The registry stores gem
 signatures but does not verify them. A proxy's `gem search` reads the
 unfiltered upstream index.

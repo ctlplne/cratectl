@@ -4,6 +4,7 @@ package store
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"ctlplne.dev/cratectl/internal/rubygem"
@@ -42,12 +43,17 @@ WHERE a.tenant=$1 AND a.repository=$2 AND a.media_type=$3 AND starts_with(a.path
 	return names, rows.Err()
 }
 
-// rubyGemsGroupOwner returns the member that owns a gem name in a RubyGems
-// group: its explicit namespace owner, or else the first member retaining
-// any archive of it. A denied, unreviewed or deleted release still retains
-// the name, so a lower member never substitutes different bytes (ADR 0098).
-func rubyGemsGroupOwner(ctx context.Context, tx pgx.Tx, i Identity, group Repository, name string) (string, error) {
+// rubyGemsGroupOwner returns the hosted member that owns a gem name in a
+// RubyGems group: its explicit namespace owner, or else the first hosted
+// member retaining any archive of it. A denied, unreviewed or deleted release
+// still retains the name, so a lower member never substitutes different
+// bytes (ADR 0098). Proxy members are consulted by the server only for names
+// no hosted member owns, so a remote never shadows a private gem.
+func rubyGemsGroupOwner(ctx context.Context, tx pgx.Tx, i Identity, group Repository, sources map[string]Repository, name string) (string, error) {
 	for _, member := range MembersForPath(group, name+"/") {
+		if sources[member].Mode != "hosted" {
+			continue
+		}
 		names, err := rubyGemsRetainedNames(ctx, tx, i, member, name, 1)
 		if err != nil {
 			return "", err
@@ -73,12 +79,12 @@ func (s *Store) RubyGemsGroup(ctx context.Context, i Identity, repo, name string
 	var entries []RubyGemEntry
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
 		entries = nil
-		group, sources, err := hostedGroupInTx(ctx, tx, i, repo, RubyGemsFormat, revision)
+		group, sources, err := groupInTx(ctx, tx, i, repo, RubyGemsFormat, revision, true)
 		if err != nil {
 			return err
 		}
 		if name != "" {
-			owner, err := rubyGemsGroupOwner(ctx, tx, i, group, name)
+			owner, err := rubyGemsGroupOwner(ctx, tx, i, group, sources, name)
 			if errors.Is(err, ErrNotFound) {
 				return nil
 			}
@@ -90,6 +96,9 @@ func (s *Store) RubyGemsGroup(ctx context.Context, i Identity, repo, name string
 		}
 		retained := make(map[string]map[string]bool, len(group.Settings.Members))
 		for _, member := range group.Settings.Members {
+			if sources[member].Mode != "hosted" {
+				continue
+			}
 			if retained[member], err = rubyGemsRetainedNames(ctx, tx, i, member, "", limit); err != nil {
 				return err
 			}
@@ -109,6 +118,9 @@ func (s *Store) RubyGemsGroup(ctx context.Context, i Identity, repo, name string
 			return ""
 		}
 		for _, member := range group.Settings.Members {
+			if sources[member].Mode != "hosted" {
+				continue
+			}
 			listed, err := rubyGemsInTx(ctx, tx, member, group.RequireReview || sources[member].RequireReview, "", limit-len(entries))
 			if err != nil {
 				return err
@@ -138,12 +150,12 @@ func (s *Store) RubyGemsGroupArtifact(ctx context.Context, i Identity, repo, pat
 	var selected Repository
 	var gem RubyGem
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
-		group, sources, err := hostedGroupInTx(ctx, tx, i, repo, RubyGemsFormat, revision)
+		group, sources, err := groupInTx(ctx, tx, i, repo, RubyGemsFormat, revision, true)
 		if err != nil {
 			return err
 		}
 		for _, candidate := range candidates {
-			owner, err := rubyGemsGroupOwner(ctx, tx, i, group, candidate.Name)
+			owner, err := rubyGemsGroupOwner(ctx, tx, i, group, sources, candidate.Name)
 			if errors.Is(err, ErrNotFound) {
 				continue
 			}
@@ -171,4 +183,96 @@ func (s *Store) RubyGemsGroupArtifact(ctx context.Context, i Identity, repo, pat
 		return ErrNotFound
 	})
 	return a, selected, gem, err
+}
+
+// RubyGemsGroupRoute reports whether a hosted member of a RubyGems group owns
+// a gem name, and lists the proxy members its namespace owner allows, in
+// member order, each read under the requester's own grant. With no name it
+// lists every proxy member.
+func (s *Store) RubyGemsGroupRoute(ctx context.Context, i Identity, repo, name string, revision int64) (bool, []Repository, error) {
+	if name != "" && !rubygem.ValidName(name) {
+		return false, nil, ErrNotFound
+	}
+	owned := false
+	var proxies []Repository
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		owned, proxies = false, nil
+		group, sources, err := groupInTx(ctx, tx, i, repo, RubyGemsFormat, revision, true)
+		if err != nil {
+			return err
+		}
+		members := group.Settings.Members
+		if name != "" {
+			if _, err := rubyGemsGroupOwner(ctx, tx, i, group, sources, name); err == nil {
+				owned = true
+				return nil
+			} else if !errors.Is(err, ErrNotFound) {
+				return err
+			}
+			members = MembersForPath(group, name+"/")
+		}
+		for _, member := range members {
+			if sources[member].Mode == "proxy" {
+				proxies = append(proxies, sources[member])
+			}
+		}
+		return nil
+	})
+	return owned, proxies, err
+}
+
+// RubyGemsGroupNames is what a RubyGems group's merged versions index needs:
+// the group as read, its proxy members in member order, and the names each
+// hosted member retains, so proxy lines for names a hosted member owns can
+// be left out.
+type RubyGemsGroupNames struct {
+	Group    Repository
+	Proxies  []Repository
+	Retained map[string]map[string]bool
+	Hosted   map[string]bool
+}
+
+// RubyGemsGroupIndex reads a RubyGems group's members for its merged index,
+// bounded by limit names per hosted member.
+func (s *Store) RubyGemsGroupIndex(ctx context.Context, i Identity, repo string, revision int64, limit int) (RubyGemsGroupNames, error) {
+	var out RubyGemsGroupNames
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		group, sources, err := groupInTx(ctx, tx, i, repo, RubyGemsFormat, revision, true)
+		if err != nil {
+			return err
+		}
+		out = RubyGemsGroupNames{Group: group, Retained: map[string]map[string]bool{}, Hosted: map[string]bool{}}
+		for _, member := range group.Settings.Members {
+			switch sources[member].Mode {
+			case "proxy":
+				out.Proxies = append(out.Proxies, sources[member])
+			case "hosted":
+				out.Hosted[member] = true
+				if out.Retained[member], err = rubyGemsRetainedNames(ctx, tx, i, member, "", limit); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
+	return out, err
+}
+
+// OwnedByHosted reports whether a hosted member owns name in the group.
+func (n RubyGemsGroupNames) OwnedByHosted(name string) bool {
+	for _, member := range MembersForPath(n.Group, name+"/") {
+		if n.Hosted[member] && n.Retained[member][name] {
+			return true
+		}
+	}
+	return false
+}
+
+// ProxyMayServe reports whether proxy may answer for name: no hosted member
+// owns it and its namespace owner, if any, is that proxy.
+func (n RubyGemsGroupNames) ProxyMayServe(proxy, name string) bool {
+	if n.OwnedByHosted(name) {
+		return false
+	}
+	return slices.Contains(MembersForPath(n.Group, name+"/"), proxy)
 }

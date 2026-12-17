@@ -943,7 +943,12 @@ func (s *Server) guardResolved(ctx context.Context, i store.Identity, a resolved
 		return s.DB.PubProxyArtifact(ctx, i, a.source, a.artifact.Path, a.pubProxy.CatalogDigest, a.admissions)
 	}
 	if a.rubyGemsProxy != nil {
-		return s.DB.RubyGemsProxyArtifact(ctx, i, a.source, a.artifact.Path, a.rubyGemsProxy.CatalogDigest, a.admissions)
+		current, err := s.DB.RubyGemsProxyArtifact(ctx, i, a.source, a.artifact.Path, a.rubyGemsProxy.CatalogDigest, a.admissions)
+		if err != nil {
+			return current, err
+		}
+		// Served through a group, the group's review applies too.
+		return current, s.guardGroupReview(ctx, i, a.groups, current)
 	}
 	if a.ansibleProxy != nil {
 		return s.DB.AnsibleProxyArtifact(ctx, i, a.source, a.artifact.Path, a.ansibleProxy, a.admissions)
@@ -1050,16 +1055,22 @@ func (s *Server) guardResolved(ctx context.Context, i store.Identity, a resolved
 			return current, errUpstream
 		}
 	}
-	for _, name := range a.groups {
-		group, e := s.DB.Repository(ctx, i, name)
-		if e != nil {
-			return current, e
+	return current, s.guardGroupReview(ctx, i, a.groups, current)
+}
+
+// guardGroupReview refuses an artifact served through a group that requires
+// review unless the artifact is allowed.
+func (s *Server) guardGroupReview(ctx context.Context, i store.Identity, groups []string, current store.Artifact) error {
+	for _, name := range groups {
+		group, err := s.DB.Repository(ctx, i, name)
+		if err != nil {
+			return err
 		}
 		if group.RequireReview && current.Decision != "allowed" {
-			return current, store.ErrDenied
+			return store.ErrDenied
 		}
 	}
-	return current, nil
+	return nil
 }
 
 func forceRefresh(r *http.Request) bool {

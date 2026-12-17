@@ -42,6 +42,9 @@ func (s *Server) rubyGems(w http.ResponseWriter, r *http.Request, i store.Identi
 			fail(w, 405, "method_not_allowed", "A RubyGems group is read-only; push to a hosted member.")
 			return
 		}
+		if s.rubyGemsGroupFromProxy(w, r, i, repo, request) {
+			return
+		}
 	} else if repo.Mode != "hosted" {
 		respondErr(w, store.ErrNotFound)
 		return
@@ -147,6 +150,14 @@ func (s *Server) rubyGemsVersions(w http.ResponseWriter, r *http.Request, i stor
 		respondErr(w, err)
 		return
 	}
+	lines, created := rubyGemsVersionLines(entries)
+	s.serveRubyGemsText(w, r, "versions", "created_at: "+created.Format(time.RFC3339)+"\n---\n"+lines)
+}
+
+// rubyGemsVersionLines renders the versions index lines of sorted entries,
+// one per gem name with the MD5 of its info file, and the newest creation
+// time among them.
+func rubyGemsVersionLines(entries []store.RubyGemEntry) (string, time.Time) {
 	created := time.Unix(0, 0).UTC()
 	var lines strings.Builder
 	for start := 0; start < len(entries); {
@@ -170,7 +181,7 @@ func (s *Server) rubyGemsVersions(w http.ResponseWriter, r *http.Request, i stor
 		lines.WriteString(entries[start].Spec.Name + " " + strings.Join(versions, ",") + " " + hex.EncodeToString(sum.Sum(nil)) + "\n")
 		start = end
 	}
-	s.serveRubyGemsText(w, r, "versions", "created_at: "+created.Format(time.RFC3339)+"\n---\n"+lines.String())
+	return lines.String(), created
 }
 
 func (s *Server) rubyGemsNames(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository) {
@@ -204,17 +215,8 @@ func (s *Server) rubyGemsInfo(w http.ResponseWriter, r *http.Request, i store.Id
 // rubyGemsDependencies answers the legacy dependency API. Without a gems
 // parameter it confirms the API exists, which RubyGems probes before use.
 func (s *Server) rubyGemsDependencies(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, asJSON bool) {
-	query := r.URL.Query()["gems"]
-	var names []string
-	for _, value := range query {
-		for name := range strings.SplitSeq(value, ",") {
-			if name != "" && !slices.Contains(names, name) {
-				names = append(names, name)
-			}
-		}
-	}
-	if len(names) > rubyGemsDependencyNames {
-		fail(w, 422, "rubygems_dependency_budget", "Request at most 200 gems at once.")
+	names, ok := rubyGemsDependencyQuery(w, r)
+	if !ok {
 		return
 	}
 	var specs []rubygem.Spec
@@ -231,6 +233,30 @@ func (s *Server) rubyGemsDependencies(w http.ResponseWriter, r *http.Request, i 
 			specs = append(specs, entry.Spec)
 		}
 	}
+	s.writeRubyGemsDependencies(w, r, specs, asJSON)
+}
+
+// rubyGemsDependencyQuery reads the distinct names of a dependency API
+// request, refusing more than the budget.
+func rubyGemsDependencyQuery(w http.ResponseWriter, r *http.Request) ([]string, bool) {
+	var names []string
+	for _, value := range r.URL.Query()["gems"] {
+		for name := range strings.SplitSeq(value, ",") {
+			if name != "" && !slices.Contains(names, name) {
+				names = append(names, name)
+			}
+		}
+	}
+	if len(names) > rubyGemsDependencyNames {
+		fail(w, 422, "rubygems_dependency_budget", "Request at most 200 gems at once.")
+		return nil, false
+	}
+	return names, true
+}
+
+// writeRubyGemsDependencies answers the dependency API with specs, as JSON or
+// as the Marshal list older RubyGems reads.
+func (s *Server) writeRubyGemsDependencies(w http.ResponseWriter, r *http.Request, specs []rubygem.Spec, asJSON bool) {
 	if asJSON {
 		out := make([]map[string]any, 0, len(specs))
 		for _, spec := range specs {
@@ -293,6 +319,11 @@ func (s *Server) rubyGem(ctx context.Context, i store.Identity, repo store.Repos
 		// The owner's archive is admitted again with the group's revision,
 		// so group and member policy and grants are rechecked on download.
 		artifact, source, gem, err := s.DB.RubyGemsGroupArtifact(ctx, i, repo.Name, path, repo.SourceRevision)
+		if errors.Is(err, store.ErrNotFound) {
+			if resolved, gem, ok, err := s.rubyGemsGroupProxyArchive(ctx, i, repo, path); ok || err != nil {
+				return resolved, gem, err
+			}
+		}
 		return resolvedArtifact{artifact: artifact, source: source, groups: []string{repo.Name},
 			groupRevisions: map[string]int64{repo.Name: repo.SourceRevision}}, gem, err
 	}

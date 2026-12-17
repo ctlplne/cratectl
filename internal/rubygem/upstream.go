@@ -252,6 +252,47 @@ func CheckVersionsIndex(r io.Reader) (int, error) {
 	return count, nil
 }
 
+// FilterVersionsIndex copies the lines of a checked versions index whose gem
+// name keep accepts to out, and with header also the lines up to and
+// including its "---" separator. It reads one bounded line at a time.
+func FilterVersionsIndex(r io.Reader, out io.Writer, header bool, keep func(name string) bool) error {
+	scanner := bufio.NewScanner(io.LimitReader(r, MaxVersionsBytes+1))
+	scanner.Buffer(make([]byte, 0, 64<<10), maxVersionsLineBytes)
+	scanner.Split(func(data []byte, atEOF bool) (int, []byte, error) {
+		if index := bytes.IndexByte(data, '\n'); index >= 0 {
+			return index + 1, data[:index], nil
+		}
+		if atEOF && len(data) > 0 {
+			return len(data), data, nil
+		}
+		return 0, nil, nil
+	})
+	body := false
+	for scanner.Scan() {
+		line := scanner.Bytes()
+		if !body {
+			body = string(line) == "---"
+			if header {
+				if _, err := out.Write(append(line, '\n')); err != nil {
+					return err
+				}
+			}
+			continue
+		}
+		name, _, ok := bytes.Cut(line, []byte{' '})
+		if !ok || !keep(string(name)) {
+			continue
+		}
+		if _, err := out.Write(append(line, '\n')); err != nil {
+			return err
+		}
+	}
+	if err := scanner.Err(); err != nil || !body {
+		return ErrPackage
+	}
+	return nil
+}
+
 // ArchiveCandidates reads a .gem file name the way RubyGems builds it,
 // NAME-VERSION or NAME-VERSION-PLATFORM. Names may contain '-', so every
 // split whose remainder starts with a valid version is a candidate.

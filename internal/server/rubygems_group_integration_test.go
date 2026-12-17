@@ -22,7 +22,6 @@ import (
 	"ctlplne.dev/cratectl/internal/rubygem"
 	"ctlplne.dev/cratectl/internal/store"
 	"ctlplne.dev/cratectl/internal/testnet"
-	"ctlplne.dev/cratectl/internal/upstream"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -61,9 +60,10 @@ func TestRubyGemsGroupWithStockGemAndBundlerOwnsNamesAcrossPolicyAndTenants(t *t
 			Settings: store.RepositorySettings{Members: members, NamespaceOwners: map[string]string{"words/": shared}}},
 		store.Repository{Name: review, Format: store.RubyGemsFormat, Mode: "group", Access: "tenant", RequireReview: true, Settings: store.RepositorySettings{Members: members}},
 		store.Repository{Name: guarded, Format: store.RubyGemsFormat, Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{secret}}})
-	mavenRepositories(t, s, admin, store.Repository{Name: "cratectl-gems-upstream", Format: store.RubyGemsFormat, Mode: "proxy", Access: "tenant",
-		Settings: store.RepositorySettings{Upstream: &upstream.Config{URL: "https://gems.invalid/", Networks: []string{"203.0.113.0/24"}}}})
-	for label, refused := range map[string]string{"a group of groups": all, "a proxy member": "cratectl-gems-upstream"} {
+	// Proxies may be members (the proxy journey); groups and other formats
+	// may not.
+	mavenRepositories(t, s, admin, store.Repository{Name: "cratectl-gems-conan", Format: store.ConanFormat, Mode: "hosted", Access: "tenant"})
+	for label, refused := range map[string]string{"a group of groups": all, "a member of another format": "cratectl-gems-conan"} {
 		if err := s.DB.Tx(ctx, admin, true, func(tx pgx.Tx) error {
 			return store.CreateRepository(ctx, tx, admin, store.Repository{Name: "cratectl-gems-invalid", Format: store.RubyGemsFormat, Mode: "group",
 				Access: "tenant", Settings: store.RepositorySettings{Members: []string{team, refused}}})

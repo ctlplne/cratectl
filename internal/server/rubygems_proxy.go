@@ -11,7 +11,6 @@ import (
 	"errors"
 	"io"
 	"net/http"
-	"slices"
 	"strings"
 	"time"
 
@@ -84,6 +83,7 @@ func (s *Server) rubyGemsProxy(w http.ResponseWriter, r *http.Request, i store.I
 			respondErr(w, err)
 			return
 		}
+		rubyGemsThroughGroup(ctx, &resolved)
 		// The gemspec is generated from the stored archive's checked
 		// specification, so policy is checked again as for a download.
 		current, err := s.guardResolved(ctx, i, resolved)
@@ -112,6 +112,7 @@ func (s *Server) rubyGemsProxy(w http.ResponseWriter, r *http.Request, i store.I
 			respondErr(w, err)
 			return
 		}
+		rubyGemsThroughGroup(ctx, &resolved)
 		tuple, _, _ := rubygem.ParsePinnedPath(resolved.artifact.Path)
 		w.Header().Set("Content-Disposition", `attachment; filename="`+tuple.FullName()+`.gem"`)
 		s.serveResolvedArtifact(w, r, i, resolved)
@@ -130,7 +131,9 @@ func (s *Server) rubyGemsProxyReleases(ctx context.Context, i store.Identity, re
 	if err != nil {
 		return nil, catalog, err
 	}
-	listed, err := s.DB.RubyGemsProxyReleases(ctx, i, repo, name, catalog.artifact.Digest, s.NativeVersionLimit, catalog.admissions)
+	// Through a reviewed group, only allowed releases are listed.
+	via, _ := ctx.Value(rubyGemsGroupVia{}).(store.Repository)
+	listed, err := s.DB.RubyGemsProxyReleases(ctx, i, repo, name, catalog.artifact.Digest, s.NativeVersionLimit, catalog.admissions, via.RequireReview)
 	return listed, catalog, err
 }
 
@@ -140,51 +143,53 @@ func (s *Server) rubyGemsProxyReleases(ctx context.Context, i store.Identity, re
 // first candidate whose info file lists the release wins.
 func (s *Server) rubyGemsProxyArchive(ctx context.Context, i store.Identity, repo store.Repository, file string, force bool) (resolvedArtifact, error) {
 	for _, tuple := range rubygem.ArchiveCandidates(file) {
-		catalog, err := s.resolveProxy(ctx, i, repo, store.RubyGemsProxyCatalogPath(tuple.Name), force)
-		if errors.Is(err, store.ErrNotFound) {
-			continue
-		}
-		if err != nil {
-			return resolvedArtifact{}, err
-		}
-		entries, err := store.DecodeRubyGemsProxyCatalog(catalog.artifact, s.NativeVersionLimit)
-		if err != nil {
-			return resolvedArtifact{}, err
-		}
-		entry, ok := entries[store.RubyGemsReleaseKey(tuple)]
-		if !ok {
-			continue
-		}
-		p := rubygem.PinnedPath(tuple, entry.Checksum)
-		plan := &store.RubyGemsProxyAdmission{CatalogDigest: catalog.artifact.Digest, Generations: catalog.admissions}
-		if _, err := s.DB.RubyGemsProxyBinding(ctx, i, repo, p, plan.CatalogDigest, plan.Generations); err != nil {
-			return resolvedArtifact{}, err
-		}
-		resolved, err := s.resolveProxy(context.WithValue(ctx, rubyGemsProxyContextKey{}, plan), i, repo, p, force)
-		if err != nil {
+		resolved, found, err := s.rubyGemsProxyRelease(ctx, i, repo, tuple, force)
+		if found || err != nil {
 			return resolved, err
 		}
-		resolved.rubyGemsProxy = plan
-		resolved.admissions = append(resolved.admissions, plan.Generations...)
-		return resolved, nil
 	}
 	return resolvedArtifact{}, store.ErrNotFound
+}
+
+// rubyGemsProxyRelease resolves one release, read as tuple, from the info
+// file the proxy admitted for its name; found is false when that file does
+// not list it.
+func (s *Server) rubyGemsProxyRelease(ctx context.Context, i store.Identity, repo store.Repository, tuple rubygem.NameTuple, force bool) (resolvedArtifact, bool, error) {
+	catalog, err := s.resolveProxy(ctx, i, repo, store.RubyGemsProxyCatalogPath(tuple.Name), force)
+	if errors.Is(err, store.ErrNotFound) {
+		return resolvedArtifact{}, false, nil
+	}
+	if err != nil {
+		return resolvedArtifact{}, false, err
+	}
+	entries, err := store.DecodeRubyGemsProxyCatalog(catalog.artifact, s.NativeVersionLimit)
+	if err != nil {
+		return resolvedArtifact{}, false, err
+	}
+	entry, ok := entries[store.RubyGemsReleaseKey(tuple)]
+	if !ok {
+		return resolvedArtifact{}, false, nil
+	}
+	p := rubygem.PinnedPath(tuple, entry.Checksum)
+	plan := &store.RubyGemsProxyAdmission{CatalogDigest: catalog.artifact.Digest, Generations: catalog.admissions}
+	if _, err := s.DB.RubyGemsProxyBinding(ctx, i, repo, p, plan.CatalogDigest, plan.Generations); err != nil {
+		return resolvedArtifact{}, false, err
+	}
+	resolved, err := s.resolveProxy(context.WithValue(ctx, rubyGemsProxyContextKey{}, plan), i, repo, p, force)
+	if err != nil {
+		return resolved, false, err
+	}
+	resolved.rubyGemsProxy = plan
+	resolved.admissions = append(resolved.admissions, plan.Generations...)
+	return resolved, true, nil
 }
 
 // rubyGemsProxyDependencies answers the legacy dependency API from admitted
 // info files, so RubyGems releases that predate the compact index resolve
 // through the proxy too.
 func (s *Server) rubyGemsProxyDependencies(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, asJSON, force bool) {
-	var names []string
-	for _, value := range r.URL.Query()["gems"] {
-		for name := range strings.SplitSeq(value, ",") {
-			if name != "" && !slices.Contains(names, name) {
-				names = append(names, name)
-			}
-		}
-	}
-	if len(names) > rubyGemsDependencyNames {
-		fail(w, 422, "rubygems_dependency_budget", "Request at most 200 gems at once.")
+	names, ok := rubyGemsDependencyQuery(w, r)
+	if !ok {
 		return
 	}
 	var specs []rubygem.Spec
@@ -204,24 +209,7 @@ func (s *Server) rubyGemsProxyDependencies(w http.ResponseWriter, r *http.Reques
 			specs = append(specs, release.Entry.Spec(name))
 		}
 	}
-	if asJSON {
-		out := make([]map[string]any, 0, len(specs))
-		for _, spec := range specs {
-			dependencies := [][2]string{}
-			for _, dependency := range spec.RuntimeDependencies() {
-				dependencies = append(dependencies, [2]string{dependency.Name, dependency.Requirement.String()})
-			}
-			out = append(out, map[string]any{"name": spec.Name, "number": spec.Version, "platform": spec.PlatformName(), "dependencies": dependencies})
-		}
-		body, err := json.Marshal(out)
-		if err != nil {
-			respondErr(w, err)
-			return
-		}
-		s.serveRubyGemsBinary(w, r, "dependencies.json", "application/json", body)
-		return
-	}
-	s.serveRubyGemsBinary(w, r, "dependencies", "application/octet-stream", rubygem.DependencyList(specs))
+	s.writeRubyGemsDependencies(w, r, specs, asJSON)
 }
 
 func (s *Server) fillRubyGemsProxy(parent context.Context, i store.Identity, repo store.Repository, lease store.Retrieval) error {
@@ -408,4 +396,16 @@ func (s *Server) stageRubyGemsProxyArchive(ctx context.Context, i store.Identity
 	}
 	result.Object, result.MediaType, result.Metadata = &object, store.RubyGemsMedia, encoded
 	return ""
+}
+
+// rubyGemsThroughGroup records the group a proxy member serves a release
+// through, so the group's policy applies as well as the proxy's.
+func rubyGemsThroughGroup(ctx context.Context, resolved *resolvedArtifact) {
+	if via, ok := ctx.Value(rubyGemsGroupVia{}).(store.Repository); ok {
+		resolved.groups = append(resolved.groups, via.Name)
+		if resolved.groupRevisions == nil {
+			resolved.groupRevisions = map[string]int64{}
+		}
+		resolved.groupRevisions[via.Name] = via.SourceRevision
+	}
 }

@@ -90,6 +90,7 @@ name missing from `versions` is never fetched. Stock `gem install` probes
   release is absent from `info/NAME` and fails closed on download.
 - `gem search` and `gem list -r` read the passed-through index and are not
   filtered; they are not qualified as search.
-- RubyGems proxies cannot be group members, and replication is planned.
+- A proxy may be a group member, consulted only for names no hosted member
+  owns (ADR 0098); replication is ADR 0109.
 - Proxying rubygems.org is bounded by the 64 MiB versions limit and is not
   qualified. Signed gems are stored but their signatures are not verified.

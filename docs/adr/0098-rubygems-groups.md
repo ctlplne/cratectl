@@ -16,11 +16,12 @@ not widen anyone's access.
 ## Decision
 
 1. **Members.** A RubyGems group's members are 1–32 hosted RubyGems
-   repositories, read in order. Groups, proxies and other formats are refused
-   as members. Each member is read with the requester's own grant, so a
-   restricted member stays restricted through the group.
+   repositories or RubyGems proxies (ADR 0097), read in order. Groups and
+   other formats are refused as members. Each member is read with the
+   requester's own grant, so a restricted member stays restricted through
+   the group.
 2. **Ownership.** A gem name belongs to its explicit namespace owner
-   (`NAME/`), or else to the first member that holds any archive of it,
+   (`NAME/`), or else to the first hosted member that holds any archive of it,
    whatever its state. A denied, unreviewed or deleted release still holds
    the name, so the group never falls through to a lower member's different
    bytes.
@@ -39,13 +40,30 @@ not widen anyone's access.
    and member review, decisions and grants are checked on every read.
 5. **Read-only.** A group refuses `gem push` and `gem yank` with `405`;
    push to a hosted member.
+6. **Proxy members.** A proxy member answers for a gem name only when no
+   hosted member owns it and its namespace owner, if any, is that proxy, so
+   a remote never shadows a private gem whatever the member order. Its info
+   file, dependency API entries, gemspecs and downloads come from the first
+   proxy member whose upstream lists the name, under the group's review as
+   well as the proxy's policy. A group with any proxy member answers its
+   source root, so RubyGems reads the compact index. Its `versions` index
+   is the first proxy member's upstream index, then each later proxy
+   member's lines, keeping only names that proxy may answer and no earlier
+   proxy listed, then the hosted members' lines: Bundler 2.4 fetches info
+   files only for names `versions` lists. The index is generated twice per
+   request, once for its length and MD5 ETag and once to send, so an upstream
+   index of up to 64 MiB never sits in memory; it is always sent whole.
 
 ## Consequences
 
-- RubyGems proxies cannot be group members yet.
 - Ownership is by whole gem name, so two members cannot contribute different
   releases of one gem.
-- Like a hosted repository, a group does not answer its source root, so
-  RubyGems 3.4 resolves through the Marshal specs indexes, which a group
-  serves.
-- Replication remains planned.
+- Like a hosted repository, a group of hosted members does not answer its
+  source root, so RubyGems 3.4 resolves through the Marshal specs indexes,
+  which a group serves. Those indexes and `names` list only gems the hosted
+  members hold.
+- A proxy member's `versions` lines advertise upstream releases that policy
+  may withhold; such a release is absent from `info/NAME` and fails closed
+  on download.
+- Clients download a group's merged index whole on every refresh.
+- Replication is ADR 0109.

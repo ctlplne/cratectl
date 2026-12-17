@@ -120,7 +120,10 @@ func rubyGemsProxyCatalog(ctx context.Context, tx pgx.Tx, repo Repository, name,
 // review to one catalog admitted by the caller, in RubyGems version order.
 // Under review only allowed, cached archives are listed; a failed or negative
 // fill hides its release until the retry window ends.
-func (s *Store) RubyGemsProxyReleases(ctx context.Context, i Identity, repo Repository, name, expected string, limit int, admissions []NativeAdmission) ([]RubyGemsProxyListed, error) {
+//
+// With review set only allowed cached releases are listed whatever the
+// proxy's own policy, as a reviewed group reading a proxy member does.
+func (s *Store) RubyGemsProxyReleases(ctx context.Context, i Identity, repo Repository, name, expected string, limit int, admissions []NativeAdmission, review bool) ([]RubyGemsProxyListed, error) {
 	var listed []RubyGemsProxyListed
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
 		listed = listed[:0]
@@ -160,7 +163,7 @@ WHERE NOT COALESCE(l.deleted,false) AND COALESCE(d.decision,a.decision,'unassess
  AND NOT COALESCE(cached.state IN ('negative','failed') AND cached.fresh_until>clock_timestamp(),false)
  AND (a.path IS NULL OR (a.digest=requested.digest AND a.metadata->>'archive_validated'='true'))
  AND (NOT $6::boolean OR (COALESCE(d.decision,a.decision)='allowed' AND a.path IS NOT NULL AND cached.state='ready'))
-ORDER BY requested.position`, paths, digests, i.Tenant, current.Name, current.SourceRevision, current.RequireReview)
+ORDER BY requested.position`, paths, digests, i.Tenant, current.Name, current.SourceRevision, current.RequireReview || review)
 		if err != nil {
 			return err
 		}

@@ -22,8 +22,9 @@ import (
 
 // Stock gem against a real cratectld process: a push cut off midway leaves
 // no gem; a full push then installs; after the daemon is killed and
-// restarted, stock gem installs both versions with the same bytes and the
-// repeated push of a published version is still refused.
+// restarted, stock gem installs both versions with the same bytes, directly
+// and through a group over the repository, and the repeated push of a
+// published version is still refused.
 func TestRubyGemsSurviveDaemonRestartAndInterruptedPush(t *testing.T) {
 	gemTool, err := exec.LookPath("gem")
 	if err != nil {
@@ -38,6 +39,10 @@ func TestRubyGemsSurviveDaemonRestartAndInterruptedPush(t *testing.T) {
 	serve := f.serve("cratectld-gems")
 	if code, out := f.request("POST", "/api/v1/repositories", "gems-process-repository", map[string]any{"name": "gems", "format": "rubygems", "mode": "hosted"}); code != 0 {
 		t.Fatal("create the RubyGems repository", string(out))
+	}
+	if code, out := f.request("POST", "/api/v1/repositories", "gems-process-group", map[string]any{"name": "gems-all", "format": "rubygems", "mode": "group",
+		"settings": map[string]any{"members": []string{"gems"}}}); code != 0 {
+		t.Fatal("create the RubyGems group", string(out))
 	}
 	reader, err := crypt.Token()
 	if err != nil {
@@ -88,11 +93,12 @@ end
 		}
 		return filepath.Join(dir, "words-"+version+".gem")
 	}
-	source := func() string {
-		u, _ := url.Parse(host + "/")
+	sourceOf := func(repo string) string {
+		u, _ := url.Parse(reclaimPublicURL + "/rubygems/" + repo + "/")
 		u.User = url.UserPassword("reader", reader)
 		return u.String()
 	}
+	source := func() string { return sourceOf("gems") }
 	install := func(version string) (string, error) {
 		return run(private, "install", "words", "-v", version, "--remote", "--clear-sources", "--source", source(), "--no-document")
 	}
@@ -135,6 +141,12 @@ end
 	}
 	if code, after := f.hosted("GET", "/rubygems/gems/gems/words-1.1.0.gem", nil); code != 200 || !bytes.Equal(after, before) || !bytes.Equal(after, data) {
 		t.Fatal("the restarted daemon changed the gem's bytes", code)
+	}
+	if out, err := run(private, "install", "words", "-v", "1.1.0", "--remote", "--clear-sources", "--source", sourceOf("gems-all"), "--no-document"); err != nil || !strings.Contains(out, "words-1.1.0") {
+		t.Fatal("gem install through the group after restart", err, out)
+	}
+	if code, after := f.hosted("GET", "/rubygems/gems-all/gems/words-1.1.0.gem", nil); code != 200 || !bytes.Equal(after, data) {
+		t.Fatal("the group after restart served other bytes", code)
 	}
 	if out, err := run(private, "push", build("1.1.0", "Replaced"), "--host", host); err == nil {
 		t.Fatal("a published version was replaced after restart", out)
