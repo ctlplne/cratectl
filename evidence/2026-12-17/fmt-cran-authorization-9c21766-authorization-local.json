@@ -1,0 +1,25 @@
+{
+ "candidate": "9c21766fbc89e0f116cb73918df9a1146e3786ec",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "A reader credential issued through credential administration let stock R list a hosted repository over HTTPS; after revocation the next listing failed.",
+ "observed": [
+  "A reader credential issued through credential administration let stock R list a hosted repository over HTTPS; after revocation the next listing failed."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock R 4.6.2"
+ },
+ "passes": [
+  {
+   "gate": "authorization journeys",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-opxrlxrh/integration.log",
+   "raw_sha256": "32c0efbd7e7c6b17ddda1617dd14af4b19161ae2ccf62f291a54293c205f68b7"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

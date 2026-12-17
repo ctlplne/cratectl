@@ -1,0 +1,25 @@
+{
+ "candidate": "9c21766fbc89e0f116cb73918df9a1146e3786ec",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "A reader credential issued through credential administration and granted on the restricted repository installed with stock composer and was refused on the next install once revoked; a Composer group over the restricted repository served its packages to the granted reader and not to an ungranted one.",
+ "observed": [
+  "A reader credential issued through credential administration and granted on the restricted repository installed with stock composer and was refused on the next install once revoked; a Composer group over the restricted repository served its packages to the granted reader and not to an ungranted one."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock composer with PHP"
+ },
+ "passes": [
+  {
+   "gate": "authorization journeys",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-opxrlxrh/integration.log",
+   "raw_sha256": "32c0efbd7e7c6b17ddda1617dd14af4b19161ae2ccf62f291a54293c205f68b7"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

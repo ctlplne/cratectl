@@ -1,0 +1,25 @@
+{
+ "candidate": "9c21766fbc89e0f116cb73918df9a1146e3786ec",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "A reader credential issued through credential administration let stock micromamba search a hosted channel; after revocation the next search, from a fresh root and cache, did not find the package.",
+ "observed": [
+  "A reader credential issued through credential administration let stock micromamba search a hosted channel; after revocation the next search, from a fresh root and cache, did not find the package."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "the pinned stock micromamba 2.9.0"
+ },
+ "passes": [
+  {
+   "gate": "authorization journeys",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-opxrlxrh/integration.log",
+   "raw_sha256": "32c0efbd7e7c6b17ddda1617dd14af4b19161ae2ccf62f291a54293c205f68b7"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

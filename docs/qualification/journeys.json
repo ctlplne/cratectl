@@ -2692,7 +2692,8 @@
       "candidate": "b05a7b362a2f9209e01732a228557560783971c6",
       "evidence": [
         "evidence/2026-12-03/helm-http-b05a7b3-stock-helm-local.json",
-        "evidence/2026-12-03/console-de848ce0f7.json"
+        "evidence/2026-12-03/console-de848ce0f7.json",
+        "evidence/2026-12-17/fmt-helm-http-authorization-9c21766-authorization-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -2700,8 +2701,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Reader publication denial, revoked credential refusal for index and archive, Basic and bearer credentials, required review and tenant isolation of equal coordinates verified with stock Helm and curl at b05a7b3 on macOS ARM64. Restricted grants and Linux replay remain.",
-      "next_action": "Exercise restricted repository grants with stock Helm and replay on both native Linux architectures."
+      "limits": "Reader publication denial, revoked credential refusal for index and archive, Basic and bearer credentials, required review and tenant isolation of equal coordinates verified with stock Helm and curl at b05a7b3 on macOS ARM64. Restricted grants and Linux replay remain. Authorization at 9c21766: Through separate daemon processes, stock helm could not add a restricted repository without a grant; once the reader was granted it listed and pulled the exact chart; after the grant was revoked helm could not refresh the index and the chart download was refused.",
+      "next_action": "Replay on both native Linux architectures."
     },
     {
       "id": "J.HELM-HTTP.LIFECYCLE",
@@ -2953,7 +2954,8 @@
       "state": "implementing",
       "candidate": "887dc43f61813e646f34ae13b530c18392af87fd",
       "evidence": [
-        "evidence/2026-12-15/composer-authorization-887dc43-stock-composer-local.json"
+        "evidence/2026-12-15/composer-authorization-887dc43-stock-composer-local.json",
+        "evidence/2026-12-17/fmt-composer-authorization-9c21766-authorization-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -2961,8 +2963,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock Composer 2.11.4 on PHP 8.6.0 installed a dependency graph from a restricted hosted repository over HTTPS with a reader granted on it, and was refused with no credential, an ungranted reader and an unknown token. The granted reader could not upload (403). After its grant was revoked the next install failed, and after the grant was restored it succeeded; after the library's digest was denied the next install failed. Another tenant's repository with the same name and package names served only that tenant's bytes. At 887dc43 on macOS ARM64 with PostgreSQL 16. Credential revocation, group member grants and Linux replay remain.",
-      "next_action": "Cover credential revocation and group member grants, then replay on Linux."
+      "limits": "Stock Composer 2.11.4 on PHP 8.6.0 installed a dependency graph from a restricted hosted repository over HTTPS with a reader granted on it, and was refused with no credential, an ungranted reader and an unknown token. The granted reader could not upload (403). After its grant was revoked the next install failed, and after the grant was restored it succeeded; after the library's digest was denied the next install failed. Another tenant's repository with the same name and package names served only that tenant's bytes. At 887dc43 on macOS ARM64 with PostgreSQL 16. Credential revocation, group member grants and Linux replay remain. Authorization at 9c21766: A reader credential issued through credential administration and granted on the restricted repository installed with stock composer and was refused on the next install once revoked; a Composer group over the restricted repository served its packages to the granted reader and not to an ungranted one.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.COMPOSER.LIFECYCLE",
@@ -3257,7 +3259,8 @@
         "evidence/2026-11-19/conda-85fcca5-hosted-micromamba-native.json",
         "evidence/2026-11-19/github-85fcca5-conda-hosted-micromamba-native.json",
         "evidence/2026-12-03/conda-2faf0c1-proxy-group-local.json",
-        "evidence/2026-12-03/conda-eb1dce1-daemon-crash-mid-fill-local.json"
+        "evidence/2026-12-03/conda-eb1dce1-daemon-crash-mid-fill-local.json",
+        "evidence/2026-12-17/fmt-conda-authorization-9c21766-authorization-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3265,8 +3268,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "The exact hosted macOS ARM64 replay used a channel-scoped Basic login over trusted TLS. Stock micromamba refused the graph once both compatible digests were denied. The exact PostgreSQL test also checked restricted grants, a reader denied on publish, and isolated tenant bytes. Exact eb1dce1 local macOS ARM64 normal/race tests with PostgreSQL 16.16 used a reader token granted on a group and both its hosted and proxy members. Stock micromamba 2.9.0 consumed the mixed graph with that token. After the reader's proxy-member grant was revoked, platform snapshot discovery and an existing pinned group index both returned 403. Revocation observed through a stock native client and native Linux replay remain open.",
-      "next_action": "Qualify revocation observed by stock native clients, native Linux replay of group and proxy grants, and additional environments."
+      "limits": "The exact hosted macOS ARM64 replay used a channel-scoped Basic login over trusted TLS. Stock micromamba refused the graph once both compatible digests were denied. The exact PostgreSQL test also checked restricted grants, a reader denied on publish, and isolated tenant bytes. Exact eb1dce1 local macOS ARM64 normal/race tests with PostgreSQL 16.16 used a reader token granted on a group and both its hosted and proxy members. Stock micromamba 2.9.0 consumed the mixed graph with that token. After the reader's proxy-member grant was revoked, platform snapshot discovery and an existing pinned group index both returned 403. Revocation observed through a stock native client and native Linux replay remain open. Authorization at 9c21766: A reader credential issued through credential administration let stock micromamba search a hosted channel; after revocation the next search, from a fresh root and cache, did not find the package.",
+      "next_action": "Qualify native Linux replay of group and proxy grants, and additional environments."
     },
     {
       "id": "J.CONDA.LIFECYCLE",
@@ -3396,7 +3399,8 @@
         "evidence/2026-11-19/cran-d25394c-hosted-postgres.json",
         "evidence/2026-11-19/cran-530472a-hosted-stock-r-native.json",
         "evidence/2026-11-19/github-d36a76f-cran-hosted-stock-r-native.json",
-        "evidence/2026-11-19/cran-c4570e8-platform-binary-native.json"
+        "evidence/2026-11-19/cran-c4570e8-platform-binary-native.json",
+        "evidence/2026-12-17/fmt-cran-authorization-9c21766-authorization-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3404,8 +3408,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "The stock R reader used a private bearer file and the registry CA. It downloaded the approved source graph and refused the original latest archive after denial. PostgreSQL confirmed restricted role grants, blocked publication by a reader and separated identical source coordinates between tenants. Binary channel checks covered separate source and platform coordinates, immutability, discovery and exact bytes under current digest review.",
-      "next_action": "Qualify stock credential revocation, proxy and group source grants and additional native environments."
+      "limits": "The stock R reader used a private bearer file and the registry CA. It downloaded the approved source graph and refused the original latest archive after denial. PostgreSQL confirmed restricted role grants, blocked publication by a reader and separated identical source coordinates between tenants. Binary channel checks covered separate source and platform coordinates, immutability, discovery and exact bytes under current digest review. Authorization at 9c21766: A reader credential issued through credential administration let stock R list a hosted repository over HTTPS; after revocation the next listing failed.",
+      "next_action": "Qualify proxy and group source grants and additional native environments."
     },
     {
       "id": "J.CRAN.LIFECYCLE",
