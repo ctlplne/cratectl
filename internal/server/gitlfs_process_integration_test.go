@@ -424,3 +424,150 @@ func TestGitLFSWithStockGitLFSAcrossPolicyLifecycleAndTenants(t *testing.T) {
 		t.Fatal("another tenant saw this tenant's object", got)
 	}
 }
+
+// Stock git-lfs locks a file in a hosted repository: another writer's push
+// that changes it is refused until the owner unlocks it; the other writer
+// cannot release it, even with force; a reader lists locks but cannot take
+// one; an administrator force-releases another writer's lock.
+func TestGitLFSLocksWithStockGitLFS(t *testing.T) {
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal("stock git is required; integration never silently skips", err)
+	}
+	lfs, err := exec.LookPath("git-lfs")
+	if err != nil {
+		t.Fatal("stock git-lfs is required; integration never silently skips", err)
+	}
+	s, database, owner, admin := schemaServer(t)
+	ctx := context.Background()
+	const repo = "locked-assets"
+	provision := func(actor, role string) string {
+		t.Helper()
+		token, err := crypt.Token()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := store.Provision(ctx, database.OwnerDSN, admin.Tenant, actor, role, token, time.Now().Add(time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+		return token
+	}
+	second, reader := provision("lfs-second", "writer"), provision("lfs-lock-reader", "reader")
+	mavenRepositories(t, s, admin, store.Repository{Name: repo, Format: store.GitLFSFormat, Mode: "hosted", Access: "tenant"})
+	listener, err := testnet.ListenOwned()
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: s}}
+	server.Start()
+	defer server.Close()
+	s.PublicURL = server.URL
+	endpoint := server.URL + "/lfs/" + repo
+
+	private := t.TempDir()
+	pathEnv := "PATH=" + filepath.Dir(git) + ":" + filepath.Dir(lfs) + ":/usr/bin:/bin"
+	configs := map[string]string{}
+	for actor, token := range map[string]string{"admin": owner, "second": second, "reader": reader} {
+		config := filepath.Join(private, actor+".gitconfig")
+		body := "[user]\n\tname = cratectl " + actor + "\n\temail = " + actor + "@example.test\n[init]\n\tdefaultBranch = main\n" +
+			"[filter \"lfs\"]\n\tclean = git-lfs clean -- %f\n\tsmudge = git-lfs smudge -- %f\n\tprocess = git-lfs filter-process\n\trequired = true\n" +
+			"[lfs \"" + endpoint + "\"]\n\tlocksverify = true\n" + gitLFSFixtureHelper(t, config, token)
+		if err := os.WriteFile(config, []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+		configs[actor] = config
+	}
+	run := func(actor, dir string, args ...string) (string, error) {
+		t.Helper()
+		var out bytes.Buffer
+		cmd := exec.Command(git, args...)
+		cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &out
+		cmd.Env = []string{pathEnv, "HOME=" + private, "TMPDIR=" + private, "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=" + configs[actor],
+			"GIT_TERMINAL_PROMPT=0", "NO_PROXY=*", "no_proxy=*"}
+		err := cmd.Run()
+		return out.String(), err
+	}
+	must := func(actor, dir string, args ...string) string {
+		t.Helper()
+		out, err := run(actor, dir, args...)
+		if err != nil {
+			t.Fatal("git", actor, args, err, out)
+		}
+		return out
+	}
+	remote := filepath.Join(private, "remote.git")
+	must("admin", private, "init", "--bare", "--quiet", remote)
+	work := filepath.Join(private, "work")
+	must("admin", private, "init", "--quiet", work)
+	must("admin", work, "lfs", "install", "--local")
+	must("admin", work, "lfs", "track", "*.bin")
+	write := func(dir, name, body string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(strings.Repeat(body, 4096)), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(work, ".lfsconfig"), []byte("[lfs]\n\turl = "+endpoint+"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	write(work, "model.bin", "model v1\n")
+	write(work, "texture.bin", "texture v1\n")
+	must("admin", work, "add", ".gitattributes", ".lfsconfig", "model.bin", "texture.bin")
+	must("admin", work, "commit", "--quiet", "-m", "assets")
+	must("admin", work, "remote", "add", "origin", remote)
+	must("admin", work, "push", "--quiet", "origin", "main")
+
+	// The administrator locks model.bin; locking it again is refused.
+	if out := must("admin", work, "lfs", "lock", "model.bin"); !strings.Contains(out, "Locked model.bin") {
+		t.Fatal("git lfs lock", out)
+	}
+	if out, err := run("admin", work, "lfs", "lock", "model.bin"); err == nil {
+		t.Fatal("locked an already locked file", out)
+	}
+	// A reader lists the lock but cannot take one.
+	clone := filepath.Join(private, "reader-clone")
+	must("reader", private, "clone", "--quiet", remote, clone)
+	if out := must("reader", clone, "lfs", "locks"); !strings.Contains(out, "model.bin") {
+		t.Fatal("git lfs locks as a reader", out)
+	}
+	if out, err := run("reader", clone, "lfs", "lock", "texture.bin"); err == nil {
+		t.Fatal("a reader took a lock", out)
+	}
+
+	// The second writer's push changing the locked file is refused.
+	other := filepath.Join(private, "second-clone")
+	must("second", private, "clone", "--quiet", remote, other)
+	write(other, "model.bin", "model v2 from the second writer\n")
+	must("second", other, "commit", "--quiet", "-am", "change the locked model")
+	if out, err := run("second", other, "push", "origin", "main"); err == nil || !strings.Contains(out, "model.bin") {
+		t.Fatal("a push changing another writer's locked file was not refused", err, out)
+	}
+	// The second writer cannot release it, even with force.
+	for _, args := range [][]string{{"lfs", "unlock", "model.bin"}, {"lfs", "unlock", "--force", "model.bin"}} {
+		if out, err := run("second", other, args...); err == nil {
+			t.Fatal("the second writer released another writer's lock", args, out)
+		}
+	}
+	// The owner unlocks; the second writer's push then succeeds.
+	if out := must("admin", work, "lfs", "unlock", "model.bin"); !strings.Contains(out, "Unlocked model.bin") {
+		t.Fatal("git lfs unlock", out)
+	}
+	must("second", other, "push", "--quiet", "origin", "main")
+	if out := must("reader", clone, "lfs", "locks"); strings.Contains(out, "model.bin") {
+		t.Fatal("a released lock was still listed", out)
+	}
+
+	// An administrator force-releases another writer's lock.
+	if out := must("second", other, "lfs", "lock", "texture.bin"); !strings.Contains(out, "Locked texture.bin") {
+		t.Fatal("second writer's lock", out)
+	}
+	if out, err := run("admin", work, "lfs", "unlock", "texture.bin"); err == nil {
+		t.Fatal("the administrator released another writer's lock without force", out)
+	}
+	if out := must("admin", work, "lfs", "unlock", "--force", "texture.bin"); !strings.Contains(out, "Unlocked texture.bin") {
+		t.Fatal("administrator force unlock", out)
+	}
+	if locks, _, err := s.DB.GitLFSLocks(ctx, admin, repo, "", "", "", 10); err != nil || len(locks) != 0 {
+		t.Fatal("locks after release", locks, err)
+	}
+}

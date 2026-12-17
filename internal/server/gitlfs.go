@@ -65,6 +65,10 @@ func (s *Server) gitLFS(w http.ResponseWriter, r *http.Request, i store.Identity
 		respondErr(w, store.ErrNotFound)
 		return
 	}
+	if p == "locks" || strings.HasPrefix(p, "locks/") {
+		s.gitLFSLocks(w, r, i, repo, p)
+		return
+	}
 	switch p {
 	case "objects/batch":
 		if r.Method != http.MethodPost {

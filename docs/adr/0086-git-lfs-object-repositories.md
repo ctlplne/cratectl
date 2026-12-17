@@ -2,8 +2,8 @@
 
 Status: accepted. Hosted objects through the batch API and basic transfers.
 Local macOS ARM64 evidence with stock Git and git-lfs; Linux and CI replay
-pending. Proxies are ADR 0107. The file-locking API, groups and replication
-are not implemented yet.
+pending. Proxies are ADR 0107, groups ADR 0108 and replication ADR 0109.
+Hosted repositories serve the file-locking API.
 
 ## Problem
 
@@ -54,12 +54,24 @@ The Git repository itself can live anywhere.
    errors are Git LFS JSON (`{"message": ...}`), and 401 responses carry
    `WWW-Authenticate: Basic` so Git's credential helper supplies the token.
 
+6. **Locks.** A hosted repository serves the Git LFS locking API under
+   `locks`: create (`POST locks`), list (`GET locks`, by path or ID, in
+   pages), verify (`POST locks/verify`, which splits locks into the caller's
+   own and others') and unlock (`POST locks/ID/unlock`). Creating, verifying
+   and unlocking need write access; listing needs read access. Only a lock's
+   owner may release it, or an administrator with `force`. A path holds one
+   lock; a repository holds at most 10,000. Each lock and release is a
+   journaled mutation of `cratectl.git_lfs_locks` under forced RLS in
+   migration 22. Stock git-lfs verifies locks before a push and refuses to
+   push a file another writer has locked.
+
 ## Consequences
 
 - Deny, delete and restore an object through the shared decision and
   lifecycle APIs. A clone then fails to check out a denied file rather than
   receive its bytes.
-- The locking API (`/locks`) answers 404. Stock git-lfs treats this as an
-  unsupported server and warns on push. Locking, SSH transfer
-  (`git-lfs-transfer`), other transfer adapters and replication remain.
-  See ADR 0107 for proxies and ADR 0108 for groups.
+- Groups and proxies answer the locking API with 404, which stock git-lfs
+  treats as an unsupported server. SSH transfer (`git-lfs-transfer`) and
+  other transfer adapters remain. See ADR 0107 for proxies and ADR 0108 for
+  groups.
+- Locks are not scoped by ref: one lock on a path covers every branch.

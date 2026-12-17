@@ -34,9 +34,14 @@ or a writer token for pushes. Keep tokens in the credential store, never in
   of those files fails. Approve, deny, delete and restore objects with the
   usual decision and lifecycle APIs; their paths are
   `objects/OID[0:2]/OID[2:4]/OID`.
-- File locking is not implemented. `git push` prints a warning that the
-  server does not support the locking API. Set
-  `git config lfs.https://cratectl.example.test/lfs/assets.locksverify false`
+- Writers lock files with `git lfs lock PATH` and release them with
+  `git lfs unlock PATH`; `git lfs locks` lists them for any reader. Before a
+  push, git-lfs asks cratectl which locks belong to others and refuses to
+  push a file someone else has locked. Only a lock's owner may release it;
+  an administrator may release any lock with `git lfs unlock --force PATH`.
+  Locks cover every branch. Groups and proxies do not offer locking, so
+  git-lfs warns there; set
+  `git config lfs.https://cratectl.example.test/lfs/GROUP.locksverify false`
   to silence it.
 
 ## Proxy a remote LFS server
