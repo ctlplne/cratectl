@@ -6154,7 +6154,8 @@
       "state": "implementing",
       "candidate": "318a21c45ca753569ff7b2e67407704a7e180839",
       "evidence": [
-        "evidence/2026-12-17/fmt-skills-hosted-318a21c-skills-local.json"
+        "evidence/2026-12-17/fmt-skills-hosted-318a21c-skills-local.json",
+        "evidence/2026-12-17/fmt-skills-hosted-d0a5ec5-skills-replay-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -6162,21 +6163,25 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: a publisher's weather skill (SKILL.md frontmatter, a script and two references) was published as 1.0.0 and 1.1.0 through sealed upload tickets and committed as one deterministic ZIP per version; a consumer installed 1.0.0 and clawhub update moved it to 1.1.0, which the client accepts only because cratectl's fingerprint of the installed files matched its own; the stored ZIP held exactly the four published files with the declared frontmatter and was byte-identical across downloads; republishing 1.1.0 with other files was refused. Limits: Daemon restart and interrupted upload are not exercised. macOS ARM64 local evidence; Linux CI replay pending.",
+      "limits": "With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: a publisher's weather skill (SKILL.md frontmatter, a script and two references) was published as 1.0.0 and 1.1.0 through sealed upload tickets and committed as one deterministic ZIP per version; a consumer installed 1.0.0 and clawhub update moved it to 1.1.0, which the client accepts only because cratectl's fingerprint of the installed files matched its own; the stored ZIP held exactly the four published files with the declared frontmatter and was byte-identical across downloads; republishing 1.1.0 with other files was refused. Limits: Daemon restart and interrupted upload are not exercised. macOS ARM64 local evidence; Linux CI replay pending. Replay at d0a5ec5: With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: After the proxy and its shared registry handlers were added, the hosted, group, lifecycle, authorization, search and pull, push and two-installation replication journeys passed unchanged at the candidate.",
       "next_action": "Add daemon-restart and interrupted-upload cases, then replay on Linux."
     },
     {
       "id": "J.SKILLS.PROXY",
       "capability": "FMT.SKILLS.PROXY",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "d0a5ec530969b91f3f48ff456bee66c55825042c",
+      "evidence": [
+        "evidence/2026-12-17/fmt-skills-proxy-d0a5ec5-skills-proxy-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: a Skills proxy in another tenant served a hosted Skills repository through its ClawHub API with a credential scoped to it: the proxy admitted the remote catalog, fetched each version's ZIP through the bounded download query, inspected it and matched the fingerprint the remote states; stock clawhub installed 1.0.0, updated to 1.1.0 (fingerprint-matched), inspected both versions and found the skill in search; the proxy's ZIP equalled the remote's bytes; after the remote published 1.2.0 and the catalog refreshed, latest installed 1.2.0; a local denial of the cached 1.2.0 refused that version while latest fell back to 1.1.0; publication to the proxy was refused. Limits: Only another cratectl Skills repository was proxied; the public clawhub.ai registry and remotes that redirect archive downloads are not exercised. macOS ARM64 local evidence; Linux CI replay pending.",
+      "next_action": "Qualify a public ClawHub registry and remotes that redirect archive downloads, then replay on Linux."
     },
     {
       "id": "J.SKILLS.GROUP",
@@ -6184,7 +6189,8 @@
       "state": "implementing",
       "candidate": "318a21c45ca753569ff7b2e67407704a7e180839",
       "evidence": [
-        "evidence/2026-12-17/fmt-skills-group-318a21c-skills-local.json"
+        "evidence/2026-12-17/fmt-skills-group-318a21c-skills-local.json",
+        "evidence/2026-12-17/fmt-skills-group-d0a5ec5-skills-replay-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -6192,7 +6198,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: a group of two hosted members served weather from the first member holding it while the second member's 9.0.0 of the same slug stayed hidden, served currents from the second member, found both in search, and refused publication. Limits: Group members are hosted repositories; proxies are not implemented. macOS ARM64 local evidence; Linux CI replay pending.",
+      "limits": "With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: a group of two hosted members served weather from the first member holding it while the second member's 9.0.0 of the same slug stayed hidden, served currents from the second member, found both in search, and refused publication. Limits: Group members are hosted repositories; proxies are not implemented. macOS ARM64 local evidence; Linux CI replay pending. Replay at d0a5ec5: With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: After the proxy and its shared registry handlers were added, the hosted, group, lifecycle, authorization, search and pull, push and two-installation replication journeys passed unchanged at the candidate.",
       "next_action": "Admit proxy members once Skills proxies exist, then replay on Linux."
     },
     {
@@ -6201,7 +6207,8 @@
       "state": "implementing",
       "candidate": "318a21c45ca753569ff7b2e67407704a7e180839",
       "evidence": [
-        "evidence/2026-12-17/fmt-skills-replication-318a21c-skills-local.json"
+        "evidence/2026-12-17/fmt-skills-replication-318a21c-skills-local.json",
+        "evidence/2026-12-17/fmt-skills-replication-d0a5ec5-skills-replay-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -6209,7 +6216,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: on one installation, across two installations (the replica with its own server, database, object store and address) and with push replication, the replica copied both versions, recomputing files and fingerprints from each ZIP; stock clawhub installed 1.0.0, updated to 1.1.0, inspected the versions and searched against the replica; the replica refused publication; a source denial of 1.1.0 withdrew it, so latest fell back to 1.0.0. Limits: macOS ARM64 local evidence; Linux CI replay pending.",
+      "limits": "With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: on one installation, across two installations (the replica with its own server, database, object store and address) and with push replication, the replica copied both versions, recomputing files and fingerprints from each ZIP; stock clawhub installed 1.0.0, updated to 1.1.0, inspected the versions and searched against the replica; the replica refused publication; a source denial of 1.1.0 withdrew it, so latest fell back to 1.0.0. Limits: macOS ARM64 local evidence; Linux CI replay pending. Replay at d0a5ec5: With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: After the proxy and its shared registry handlers were added, the hosted, group, lifecycle, authorization, search and pull, push and two-installation replication journeys passed unchanged at the candidate.",
       "next_action": "Replay on Linux."
     },
     {
@@ -6218,7 +6225,8 @@
       "state": "implementing",
       "candidate": "318a21c45ca753569ff7b2e67407704a7e180839",
       "evidence": [
-        "evidence/2026-12-17/fmt-skills-search-318a21c-skills-local.json"
+        "evidence/2026-12-17/fmt-skills-search-318a21c-skills-local.json",
+        "evidence/2026-12-17/fmt-skills-search-d0a5ec5-skills-replay-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -6226,7 +6234,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: clawhub search found weather by a partial query and, through the group, both weather and currents; clawhub inspect --versions listed 1.1.0 and 1.0.0; the replica answered the same search. Limits: macOS ARM64 local evidence; Linux CI replay pending.",
+      "limits": "With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: clawhub search found weather by a partial query and, through the group, both weather and currents; clawhub inspect --versions listed 1.1.0 and 1.0.0; the replica answered the same search. Limits: macOS ARM64 local evidence; Linux CI replay pending. Replay at d0a5ec5: With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: After the proxy and its shared registry handlers were added, the hosted, group, lifecycle, authorization, search and pull, push and two-installation replication journeys passed unchanged at the candidate.",
       "next_action": "Replay on Linux."
     },
     {
@@ -6235,7 +6243,8 @@
       "state": "implementing",
       "candidate": "318a21c45ca753569ff7b2e67407704a7e180839",
       "evidence": [
-        "evidence/2026-12-17/fmt-skills-authorization-318a21c-skills-local.json"
+        "evidence/2026-12-17/fmt-skills-authorization-318a21c-skills-local.json",
+        "evidence/2026-12-17/fmt-skills-authorization-d0a5ec5-skills-replay-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -6243,7 +6252,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: another writer was refused publishing the owner's slug; an ungranted reader could neither sign in to nor download from a restricted repository until an administrator granted read, after which it installed; a revoked credential stopped installing at once; the same repository and slug in another tenant held different bytes; a replica and a group refused publication. Limits: macOS ARM64 local evidence; Linux CI replay pending.",
+      "limits": "With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: another writer was refused publishing the owner's slug; an ungranted reader could neither sign in to nor download from a restricted repository until an administrator granted read, after which it installed; a revoked credential stopped installing at once; the same repository and slug in another tenant held different bytes; a replica and a group refused publication. Limits: macOS ARM64 local evidence; Linux CI replay pending. Replay at d0a5ec5: With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: After the proxy and its shared registry handlers were added, the hosted, group, lifecycle, authorization, search and pull, push and two-installation replication journeys passed unchanged at the candidate.",
       "next_action": "Replay on Linux."
     },
     {
@@ -6252,7 +6261,8 @@
       "state": "implementing",
       "candidate": "318a21c45ca753569ff7b2e67407704a7e180839",
       "evidence": [
-        "evidence/2026-12-17/fmt-skills-lifecycle-318a21c-skills-local.json"
+        "evidence/2026-12-17/fmt-skills-lifecycle-318a21c-skills-local.json",
+        "evidence/2026-12-17/fmt-skills-lifecycle-d0a5ec5-skills-replay-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -6260,7 +6270,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: clawhub delete of 1.0.0 refused its install until clawhub undelete restored it; deleting the whole skill refused installs until undelete; a policy denial of 1.1.0 refused that version while latest fell back to 1.0.0; retention kept the newest of three almanac versions, refused a retired version and restored it. Limits: macOS ARM64 local evidence; Linux CI replay pending.",
+      "limits": "With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: clawhub delete of 1.0.0 refused its install until clawhub undelete restored it; deleting the whole skill refused installs until undelete; a policy denial of 1.1.0 refused that version while latest fell back to 1.0.0; retention kept the newest of three almanac versions, refused a retired version and restored it. Limits: macOS ARM64 local evidence; Linux CI replay pending. Replay at d0a5ec5: With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: After the proxy and its shared registry handlers were added, the hosted, group, lifecycle, authorization, search and pull, push and two-installation replication journeys passed unchanged at the candidate.",
       "next_action": "Replay on Linux."
     },
     {

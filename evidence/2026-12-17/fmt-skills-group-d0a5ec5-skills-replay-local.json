@@ -1,0 +1,30 @@
+{
+ "candidate": "d0a5ec530969b91f3f48ff456bee66c55825042c",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: After the proxy and its shared registry handlers were added, the hosted, group, lifecycle, authorization, search and pull, push and two-installation replication journeys passed unchanged at the candidate.",
+ "observed": [
+  "With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: After the proxy and its shared registry handlers were added, the hosted, group, lifecycle, authorization, search and pull, push and two-installation replication journeys passed unchanged at the candidate."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock clawhub 0.28.0 (npm, integrity sha512-of1IHTV2...), Node.js 26.0.0"
+ },
+ "passes": [
+  {
+   "gate": "Skills journeys (5 tests)",
+   "result": "pass: 5 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-iydzp13f/integration.log",
+   "raw_sha256": "c393afce3a5d87c7ee541e1ac1920723d12038a323a4f1bf76854c467a0e6127"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
