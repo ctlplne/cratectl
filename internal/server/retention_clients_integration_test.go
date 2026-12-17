@@ -4,6 +4,8 @@
 package server
 
 import (
+	"archive/tar"
+	"archive/zip"
 	"bytes"
 	"encoding/json"
 	"net/url"
@@ -14,8 +16,11 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
+	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
+	"github.com/klauspost/compress/zstd"
 )
 
 // Retention keeps each npm package's newest version and, under a policy
@@ -423,5 +428,183 @@ func TestRetentionWithStockCurlKeepsNewestFilesPerDirectory(t *testing.T) {
 	restoreRetired(t, p.s, p.sourceOwner, repo, items["releases/app/app-1.1.tgz"])
 	if code, got := transfer(reader, "GET", "releases/app/app-1.1.tgz", nil); code != "200" || !bytes.Equal(got, files["releases/app/app-1.1.tgz"]) {
 		t.Fatal("curl after restore", code)
+	}
+}
+
+// condaModernFixture builds a modern .conda package: stored ZIP members
+// holding its metadata, a Zstandard info tar with index.json and
+// paths.json, and a Zstandard payload tar with one file.
+func condaModernFixture(t *testing.T, subdir, name, version, build string, number int64, payload string) (string, []byte) {
+	t.Helper()
+	stem := name + "-" + version + "-" + build
+	index := map[string]any{"name": name, "version": version, "build": build, "build_number": number, "subdir": subdir, "depends": []string{}, "license": "MIT"}
+	if subdir == "noarch" {
+		index["noarch"] = "generic"
+	}
+	file := "share/" + name + "/version.txt"
+	paths := map[string]any{"paths_version": 1, "paths": []map[string]any{{"_path": file, "path_type": "hardlink", "sha256": crypt.Digest([]byte(payload)), "size_in_bytes": len(payload)}}}
+	compressed := func(files [][2]string) []byte {
+		t.Helper()
+		var raw bytes.Buffer
+		archive := tar.NewWriter(&raw)
+		for _, f := range files {
+			if err := archive.WriteHeader(&tar.Header{Name: f[0], Mode: 0o644, Size: int64(len(f[1])), Typeflag: tar.TypeReg, ModTime: time.Unix(1700000000, 0)}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := archive.Write([]byte(f[1])); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := archive.Close(); err != nil {
+			t.Fatal(err)
+		}
+		encoder, err := zstd.NewWriter(nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer encoder.Close()
+		return encoder.EncodeAll(raw.Bytes(), nil)
+	}
+	indexJSON, _ := json.Marshal(index)
+	pathsJSON, _ := json.Marshal(paths)
+	var out bytes.Buffer
+	archive := zip.NewWriter(&out)
+	for _, member := range []struct {
+		name string
+		data []byte
+	}{{"metadata.json", []byte(`{"conda_pkg_format_version": 2}`)},
+		{"info-" + stem + ".tar.zst", compressed([][2]string{{"info/index.json", string(indexJSON)}, {"info/paths.json", string(pathsJSON)}})},
+		{"pkg-" + stem + ".tar.zst", compressed([][2]string{{file, payload}})}} {
+		w, err := archive.CreateHeader(&zip.FileHeader{Name: member.name, Method: zip.Store})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write(member.data); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := archive.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return subdir + "/" + stem + ".conda", out.Bytes()
+}
+
+// Retention retires every build of an older conda version together (ADR
+// 0155), by an approved run and then by an approved schedule: the pinned
+// stock micromamba no longer finds or solves for a retired version until
+// its builds are restored.
+func TestRetentionWithStockMicromambaRetiresWholeVersions(t *testing.T) {
+	client := os.Getenv("CRATECTL_CONDA_MICROMAMBA")
+	if client == "" {
+		t.Fatal("CRATECTL_CONDA_MICROMAMBA must name the pinned stock micromamba; integration never silently skips")
+	}
+	p, done := newReplicationPair(t, "conda-retention-unused")
+	defer done()
+	const repo = "conda-retained"
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: "conda", Mode: "hosted", Access: "tenant"})
+	reader := provisionReader(t, p, "conda-retention-consumer")
+	publish := func(version string) []string {
+		t.Helper()
+		var paths []string
+		for n, build := range []string{"h0_0", "h1_1"} {
+			path, data := condaModernFixture(t, "noarch", "cratectl-kept", version, build, int64(n), "kept "+version+" "+build+"\n")
+			if w := nugetHTTP(t, p.s, p.sourceOwner, "PUT", "/conda/"+repo+"/"+path, data, ""); w.Code != 201 {
+				t.Fatal("publish", path, w.Code, w.Body.String())
+			}
+			paths = append(paths, path)
+		}
+		return paths
+	}
+	builds := map[string][]string{}
+	for _, version := range []string{"1.0.0", "1.1.0", "2.0.0"} {
+		builds[version] = publish(version)
+	}
+	channel := p.base + "/conda/" + repo
+	root := t.TempDir()
+	env := []string{"PATH=/usr/bin:/bin", "HOME=" + root, "MAMBA_ROOT_PREFIX=" + root + "/root", "XDG_CONFIG_HOME=" + root + "/config", "XDG_CACHE_HOME=" + root + "/cache", "LC_ALL=C"}
+	micromamba := func(stdin string, args ...string) (string, error) {
+		t.Helper()
+		var out bytes.Buffer
+		cmd := exec.Command(client, append([]string{"--no-rc"}, args...)...)
+		cmd.Env, cmd.Dir, cmd.Stdout, cmd.Stderr, cmd.Stdin = env, root, &out, &out, strings.NewReader(stdin)
+		err := cmd.Run()
+		return out.String(), err
+	}
+	if out, err := micromamba(reader+"\n", "auth", "login", channel, "--username", "token", "--password-stdin"); err != nil {
+		t.Fatal("micromamba auth login", err, out)
+	}
+	found := func() string {
+		t.Helper()
+		out, err := micromamba("", "search", "--override-channels", "--channel", channel, "--platform", "linux-64", "--repodata-ttl", "0", "--json", "cratectl-kept")
+		var result struct {
+			Result struct {
+				Pkgs []struct {
+					Version string `json:"version"`
+					Build   string `json:"build"`
+				} `json:"pkgs"`
+			} `json:"result"`
+		}
+		if err != nil || json.Unmarshal([]byte(out), &result) != nil {
+			t.Fatal("micromamba search", err, out)
+		}
+		var got []string
+		for _, pkg := range result.Result.Pkgs {
+			got = append(got, pkg.Version+"-"+pkg.Build)
+		}
+		slices.Sort(got)
+		return strings.Join(got, ",")
+	}
+	solves := 0
+	solve := func(spec string) (string, error) {
+		t.Helper()
+		solves++
+		return micromamba("", "create", "--dry-run", "--json", "--yes", "--prefix", root+"/env-"+strconv.Itoa(solves), "--override-channels", "--channel", channel,
+			"--platform", "linux-64", "--repodata-ttl", "0", spec)
+	}
+	items, progress := retainNewest(t, p.s, p.ownerDSN, p.sourceOwner, p.source, repo, 1)
+	for version, paths := range builds {
+		want := "eligible"
+		if version == "2.0.0" {
+			want = "newest"
+		}
+		for _, path := range paths {
+			if items[path].Status != want {
+				t.Fatal("conda retention plan", path, items)
+			}
+		}
+	}
+	if progress["retired"] != int64(4) {
+		t.Fatal("conda retention", progress)
+	}
+	if got := found(); got != "2.0.0-h0_0,2.0.0-h1_1" {
+		t.Fatal("micromamba search after retention", got)
+	}
+	if out, err := solve("cratectl-kept==1.1.0"); err == nil {
+		t.Fatal("stock micromamba solved for a retired version", out)
+	}
+	if out, err := solve("cratectl-kept"); err != nil || !strings.Contains(out, `"version": "2.0.0"`) && !strings.Contains(out, `"version":"2.0.0"`) {
+		t.Fatal("stock micromamba did not solve for the newest version", err, out)
+	}
+	for _, path := range builds["1.1.0"] {
+		restoreRetired(t, p.s, p.sourceOwner, repo, items[path])
+	}
+	if got := found(); got != "1.1.0-h0_0,1.1.0-h1_1,2.0.0-h0_0,2.0.0-h1_1" {
+		t.Fatal("micromamba search after restore", got)
+	}
+	if out, err := solve("cratectl-kept==1.1.0"); err != nil {
+		t.Fatal("stock micromamba did not solve for a restored version", err, out)
+	}
+
+	// An approved schedule retires the superseded versions whole once 3.0.0
+	// is published: both builds of 2.0.0 and of the restored 1.1.0.
+	builds["3.0.0"] = publish("3.0.0")
+	if detail := retainOnSchedule(t, p.s, p.ownerDSN, p.sourceOwner, p.source, repo, 1); detail["retired"] != int64(4) {
+		t.Fatal("scheduled conda retention", detail)
+	}
+	if got := found(); got != "3.0.0-h0_0,3.0.0-h1_1" {
+		t.Fatal("micromamba search after scheduled retention", got)
+	}
+	if out, err := solve("cratectl-kept==2.0.0"); err == nil {
+		t.Fatal("stock micromamba solved for a version the schedule retired", out)
 	}
 }

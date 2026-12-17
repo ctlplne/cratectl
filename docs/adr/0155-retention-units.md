@@ -39,6 +39,7 @@ already hides retired artifacts.
    | CRAN | source package and every binary | package |
    | Conan | every recipe and package revision of a version | name, user and channel |
    | Hugging Face | commit | repository and branch |
+   | Conda | every build in every subdir | name |
    | Generic | file | its directory |
 
 2. **Versions that span several files.** A version is ordered among its
@@ -63,16 +64,17 @@ already hides retired artifacts.
 - **Proven with stock clients.** Retired versions became unavailable to
   stock dart, gem, ansible-galaxy, bower, git, OpenTofu, npm, pip, go,
   luarocks, SwiftPM, conan, hf, composer and helm, and became available
-  again once restored. Approved schedules retired Composer and CRAN
-  versions without a reviewed run.
+  again once restored. The pinned micromamba saw the same for Conda.
+  Approved schedules retired Composer, CRAN and Conda versions without a
+  reviewed run.
 - **Proven over HTTP only.** CRAN and NuGet were checked through their
   native indexes over HTTP, without stock R or dotnet.
 - **Hub objects stay current.** Hugging Face objects are shared between
   commits, so they are not retention units. Retiring a commit removes that
   revision, while the branch keeps serving its newest commit.
 - **Bytes are kept.** Retirement is logical, as before.
-- **Not covered yet.** Maven, Cargo, Conda and the OS package formats need
-  their own units.
+- **Not covered yet.** Maven, Cargo and the OS package formats need their
+  own units.
 - **Git LFS has no safe units.** LFS objects have no versions. The Git
   repository that knows which objects its current commits still reference
   is not hosted by cratectl. Retiring objects by age or count would break

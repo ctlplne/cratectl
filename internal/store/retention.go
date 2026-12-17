@@ -199,6 +199,13 @@ var retentionUnitsByFormat = map[string]retentionUnits{
 		version:   `split_part(a.path,'/',3)`,
 		validated: `COALESCE((a.metadata->>'validated')='true',false)`,
 	},
+	// A conda version is every build of it in every subdir.
+	"conda": {
+		where:     `a.media_type IN('application/x-bzip2','application/zip') AND a.metadata->'package'->>'name' IS NOT NULL AND a.metadata->'package'->>'version' IS NOT NULL`,
+		key:       `a.metadata->'package'->>'name'`,
+		version:   `a.metadata->'package'->>'version'`,
+		validated: `COALESCE((a.metadata->>'archive_validated')='true',false)`,
+	},
 	// Generic files have no package identity: each directory's files are
 	// the versions of one package, newest first.
 	"generic": {
