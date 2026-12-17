@@ -159,30 +159,31 @@ func (s *Server) fetchBazelProxy(ctx context.Context, i store.Identity, repo sto
 	}
 	config := *repo.Settings.Upstream
 	plan, _ := ctx.Value(bazelProxyContextKey{}).(*bazelProxyPlan)
-	if kind == "archive" || kind == "patch" || kind == "overlay" {
-		if plan == nil {
-			return store.RetrievalResult{Failure: "upstream_bazel_binding_changed"}
-		}
-		if kind == "archive" {
-			var err error
-			if config, err = downloadSource(repo, plan.url); err != nil {
-				return store.RetrievalResult{Failure: "upstream_authority_failure"}
-			}
-		}
+	if (kind == "archive" || kind == "patch" || kind == "overlay") && plan == nil {
+		return store.RetrievalResult{Failure: "upstream_bazel_binding_changed"}
 	}
-	credential, err := s.credential(i.Tenant, config)
-	if err != nil {
-		return store.RetrievalResult{Failure: "upstream_credential_authority"}
-	}
-	endpoint, err := upstream.New(config, credential, s.PrivateUpstreamNetworks...)
-	if err != nil {
-		return store.RetrievalResult{Failure: "upstream_authority_failure"}
-	}
-	defer endpoint.Close()
 	var response *http.Response
+	var err error
 	if kind == "archive" {
-		response, err = endpoint.GetURL(ctx, plan.url, nil)
+		// The archive URL comes from the module's admitted source.json and
+		// may redirect, as GitHub release downloads do, to another
+		// configured download source.
+		if _, err = downloadSource(repo, plan.url); err != nil {
+			return store.RetrievalResult{Failure: "upstream_authority_failure"}
+		}
+		var release func()
+		response, release, err = s.getDelivery(ctx, i, repo, plan.url, nil)
+		defer release()
 	} else {
+		credential, credentialErr := s.credential(i.Tenant, config)
+		if credentialErr != nil {
+			return store.RetrievalResult{Failure: "upstream_credential_authority"}
+		}
+		endpoint, endpointErr := upstream.New(config, credential, s.PrivateUpstreamNetworks...)
+		if endpointErr != nil {
+			return store.RetrievalResult{Failure: "upstream_authority_failure"}
+		}
+		defer endpoint.Close()
 		response, err = endpoint.Get(ctx, p, nil)
 	}
 	if err != nil {

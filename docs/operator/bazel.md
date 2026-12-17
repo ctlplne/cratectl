@@ -96,6 +96,9 @@ A `proxy` serves another registry read-only (ADR 0114):
 The proxy validates each registry file before caching it and rewrites
 `source.json` to its own archive locator pinned by SHA-256. Archive, patch and
 overlay bytes must match their integrity. Archives hosted outside the upstream
-need a matching download source. Only `sha256-` integrities and archive
-sources are accepted. Bazel keeps verified archives in its repository cache,
+need a matching download source. An archive URL may redirect, as GitHub
+release downloads do, to another configured download source; a redirect to a
+signed URL with a query is followed only to a source with
+`"allow_signed_query": true`, and each hop carries only that source's own
+credential. Only `sha256-` integrities and archive sources are accepted. Bazel keeps verified archives in its repository cache,
 so a denial reaches a client only when that cache lacks the archive.

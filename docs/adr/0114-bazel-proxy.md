@@ -31,14 +31,19 @@ it.
    patch or overlay request is admitted only when the current `source.json`
    names that digest, and the fill streams the bytes under it: different
    bytes fail with `upstream_integrity_failure`. Archives are fetched with
-   the matching download source's own credential.
+   the matching download source's own credential. An archive URL may
+   redirect, as GitHub release downloads do: the proxy follows at most five
+   redirects, each to a URL inside a configured download source, the most
+   specific by path, with that source's credential and no other; a signed
+   URL with a query is followed only to a source that allows signed queries.
 4. **Policy.** Current decisions, review and lifecycle apply to every proxied
    file and archive. The proxy is read-only.
 
 ## Consequences
 
-- Patches and overlays are implemented but not exercised by a stock-client
-  journey; the hosted upstream used in tests has none.
+- A stock Bazel journey builds a module through a proxy whose registry names
+  a patch and an overlay and whose archive URL redirects to a signed URL on
+  another download source.
 - Proxying the public Bazel Central Registry is not qualified.
 - Bazel keeps archives it verified in its repository cache, so a denial
   stops a client only once that cache lacks the archive.

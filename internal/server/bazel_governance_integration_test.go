@@ -6,13 +6,17 @@ package server
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
+	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"ctlplne.dev/cratectl/internal/bazelreg"
@@ -501,5 +505,110 @@ func TestBazelGroupWithProxyMemberWithStockBazel(t *testing.T) {
 	}
 	if code, _ := group.request(p.replicaReader, "GET", group.registry+locator, nil); code == "200" {
 		t.Fatal("the group served an archive its proxy member denied", code)
+	}
+}
+
+// A Bazel proxy of a registry whose source.json names patches, an overlay
+// and an archive URL that redirects, as GitHub release downloads do, to a
+// signed URL on another host: the proxy verifies and serves the patch and
+// overlay, follows the redirect only to a configured download source that
+// allows signed queries, and stock Bazel builds the patched, overlaid
+// module. Without that permission the archive is never fetched.
+func TestBazelProxyAppliesPatchesAndOverlaysFromARedirectingRegistry(t *testing.T) {
+	p, done := newReplicationPair(t, "bazel-patch-site")
+	defer done()
+	fixture := newBazelFixture(t, p, "bzlsrc-patch", "tenant")
+	integrity := func(data []byte) string {
+		sum, err := hex.DecodeString(crypt.Digest(data))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return "sha256-" + base64.StdEncoding.EncodeToString(sum)
+	}
+	module := []byte("module(name = \"greet\", version = \"2.0.0\")\n")
+	archive := bazelModuleArchive(t, "greet-2.0.0", map[string]string{"MODULE.bazel": string(module), "greeting.txt": "Hello from upstream\n"})
+	patch := []byte("--- a/greeting.txt\n+++ b/greeting.txt\n@@ -1 +1 @@\n-Hello from upstream\n+Hello, patched and overlaid\n")
+	overlay := []byte("exports_files([\"greeting.txt\"])\n")
+	source, err := json.Marshal(map[string]any{"url": p.base + "/archive-host/greet-2.0.0.tar.gz", "integrity": integrity(archive), "strip_prefix": "greet-2.0.0",
+		"patches": map[string]string{"greeting.patch": integrity(patch)}, "patch_strip": 1, "overlay": map[string]string{"BUILD.bazel": integrity(overlay)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	registry := map[string][]byte{
+		"bazel_registry.json":                        []byte("{}\n"),
+		"modules/greet/metadata.json":                []byte(`{"homepage":"","maintainers":[],"versions":["2.0.0"],"yanked_versions":{}}` + "\n"),
+		"modules/greet/2.0.0/MODULE.bazel":           module,
+		"modules/greet/2.0.0/source.json":            source,
+		"modules/greet/2.0.0/patches/greeting.patch": patch,
+		"modules/greet/2.0.0/overlay/BUILD.bazel":    overlay,
+	}
+	var redirected, signed atomic.Int64
+	intercept := func(w http.ResponseWriter, r *http.Request) bool {
+		switch {
+		case strings.HasPrefix(r.URL.Path, "/bcr/"):
+			body, ok := registry[strings.TrimPrefix(r.URL.Path, "/bcr/")]
+			if !ok {
+				w.WriteHeader(http.StatusNotFound)
+				return true
+			}
+			w.Header().Set("Cache-Control", "max-age=60")
+			_, _ = w.Write(body)
+		case r.URL.Path == "/archive-host/greet-2.0.0.tar.gz":
+			redirected.Add(1)
+			http.Redirect(w, r, p.base+"/signed-host/greet-2.0.0.tar.gz?X-Signature=cratectl-test&X-Expires=60", http.StatusFound)
+		case r.URL.Path == "/signed-host/greet-2.0.0.tar.gz":
+			if r.URL.RawQuery != "X-Signature=cratectl-test&X-Expires=60" {
+				w.WriteHeader(http.StatusForbidden)
+				return true
+			}
+			signed.Add(1)
+			_, _ = w.Write(archive)
+		default:
+			return false
+		}
+		return true
+	}
+	p.intercept.Store(&intercept)
+	defer p.intercept.Store(nil)
+	proxy := func(name string, allowSigned bool) {
+		mavenRepositories(t, p.s, p.replica, store.Repository{Name: name, Format: store.BazelFormat, Mode: "proxy", Access: "tenant",
+			Settings: store.RepositorySettings{Upstream: &upstream.Config{URL: p.base + "/bcr/", Networks: p.s.PrivateUpstreamNetworks},
+				DownloadSources: []upstream.Config{{URL: p.base + "/archive-host/", Networks: p.s.PrivateUpstreamNetworks},
+					{URL: p.base + "/signed-host/", Networks: p.s.PrivateUpstreamNetworks, AllowSignedQuery: allowSigned}},
+				Cache: store.CacheSettings{FreshSeconds: 300, StaleSeconds: 3600, NegativeSeconds: 1}}})
+	}
+	proxy("bzl-patched", true)
+	proxy("bzl-unsigned", false)
+	build := func(name string) (string, error) {
+		consumer := *fixture
+		consumer.registry = p.base + "/bazel/" + name + "/"
+		consumer.module, consumer.version, consumer.file = "greet", "2.0.0", "greeting.txt"
+		consumer.repositoryCache = filepath.Join(fixture.private, name+"-repository-cache")
+		return consumer.build(p.replicaReader)
+	}
+	if got, err := build("bzl-patched"); err != nil || got != "Hello, patched and overlaid\n" {
+		t.Fatal("build through the proxy with a patch and an overlay", err, got)
+	}
+	if redirected.Load() == 0 || signed.Load() != 1 {
+		t.Fatal("the proxy did not follow the archive redirect to the signed source once", redirected.Load(), signed.Load())
+	}
+	code, body := fixture.request(p.replicaReader, "GET", p.base+"/bazel/bzl-patched/modules/greet/2.0.0/source.json", nil)
+	var served bazelreg.Source
+	if code != "200" || json.Unmarshal([]byte(body), &served) != nil || served.Patches["greeting.patch"] != integrity(patch) ||
+		served.Overlay["BUILD.bazel"] != integrity(overlay) || strings.Contains(served.URL, "archive-host") {
+		t.Fatal("the proxy's source.json", code, body)
+	}
+	for _, file := range []string{"modules/greet/2.0.0/patches/greeting.patch", "modules/greet/2.0.0/overlay/BUILD.bazel"} {
+		if code, got := fixture.request(p.replicaReader, "GET", p.base+"/bazel/bzl-patched/"+file, nil); code != "200" || got != string(registry[file]) {
+			t.Fatal("the proxy served other bytes for", file, code)
+		}
+	}
+	// A download source that does not allow signed queries never fetches the
+	// redirected archive.
+	if out, err := build("bzl-unsigned"); err == nil {
+		t.Fatal("built through a redirect to a source that refuses signed queries", out)
+	}
+	if signed.Load() != 1 {
+		t.Fatal("the unsigned proxy fetched the signed URL", signed.Load())
 	}
 }
