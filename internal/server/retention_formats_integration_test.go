@@ -69,6 +69,29 @@ func TestRetentionRetiresCRANSourceAndBinariesTogether(t *testing.T) {
 			t.Fatal("restored file", path, code)
 		}
 	}
+
+	// An approved schedule retires superseded versions whole: once 3.0-1 is
+	// published, its run retires the files of 2.0-1 and the restored 1.1-1.
+	newest := map[string][]byte{"src/contrib/CratectlBinary_3.0-1.tar.gz": cranSourceFixture(t, "CratectlBinary", "3.0-1", "Description: retained source\n", "source 3.0-1"),
+		mac + "CratectlBinary_3.0-1.tgz": cranBinaryVersionFixture(t, "3.0-1", built, "binary 3.0-1", false)}
+	for path, data := range newest {
+		if code, body := call("PUT", path, data); code != 201 {
+			t.Fatal("publish", path, code, string(body))
+		}
+	}
+	if detail := retainOnSchedule(t, s, d.OwnerDSN, owner, admin, repo, 1); detail["retired"] != int64(4) {
+		t.Fatal("scheduled CRAN retention", detail)
+	}
+	for path, data := range newest {
+		if code, body := call("GET", path, nil); code != 200 || !bytes.Equal(body, data) {
+			t.Fatal("newest file after scheduled retention", path, code)
+		}
+	}
+	for path := range files {
+		if code, _ := call("GET", path, nil); code == 200 {
+			t.Fatal("served a file the schedule retired", path)
+		}
+	}
 }
 
 // Retention keeps each NuGet package's newest version (ADR 0155): the

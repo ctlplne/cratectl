@@ -115,3 +115,72 @@ func mustIdentity(t *testing.T, s *Server, token string) store.Identity {
 	}
 	return i
 }
+
+// retainOnSchedule retires superseded versions without a reviewed run: it
+// makes every artifact an hour older, configures a policy keeping the
+// newest keep versions and an approved schedule that runs at once, runs a
+// worker until the scheduled run succeeds and returns the run's progress.
+func retainOnSchedule(t *testing.T, s *Server, ownerDSN, adminToken string, admin store.Identity, repo string, keep int) map[string]any {
+	t.Helper()
+	ctx := context.Background()
+	owner, err := pgx.Connect(ctx, ownerDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer owner.Close(ctx)
+	if _, err := owner.Exec(ctx, `UPDATE cratectl.artifacts SET created_at=created_at-interval '1 hour' WHERE tenant=$1 AND repository=$2`, admin.Tenant, repo); err != nil {
+		t.Fatal(err)
+	}
+	api := lifecycleHTTP(t, s, adminToken)
+	policy := "/api/v1/repositories/" + repo + "/retention-policies/scheduled"
+	settings := store.RetentionSettings{MinAgeSeconds: 60, KeepLast: keep, Enabled: true, Reason: "Keep the newest versions on a schedule"}
+	if w := api("PUT", policy, store.RetentionPolicyRequest{RetentionSettings: settings}, "scheduled-policy-"+repo); w.Code != 200 {
+		t.Fatal("scheduled retention policy", repo, w.Code, w.Body.String())
+	}
+	schedule := store.RetentionScheduleRequest{RetentionScheduleSettings: store.RetentionScheduleSettings{IntervalSeconds: 3600, MaxTargets: 100, Enabled: true,
+		Reason: "Approve future retirement of superseded versions"}, ExpectedPolicyRevision: 1, AuthorizeFutureRetirements: true, RunImmediately: true, DryRun: true}
+	if w := api("PUT", policy+"/schedule", schedule, ""); w.Code != 200 {
+		t.Fatal("schedule preview", repo, w.Code, w.Body.String())
+	}
+	schedule.DryRun = false
+	if w := api("PUT", policy+"/schedule", schedule, "scheduled-approval-"+repo); w.Code != 201 {
+		t.Fatal("schedule approval", repo, w.Code, w.Body.String())
+	}
+	workerToken, err := crypt.Token()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Provision(ctx, ownerDSN, admin.Tenant, "scheduled-worker-"+repo, "worker", workerToken, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	identity, err := s.DB.AuthenticateWorker(ctx, workerToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	work, cancel := context.WithCancel(ctx)
+	defer cancel()
+	options := worker.Options{Name: "scheduled-" + repo, Identities: []store.WorkerIdentity{identity}, EventConcurrency: 1, IntegrityConcurrency: 1, MaintenanceConcurrency: 1,
+		Lease: 3 * time.Second, Poll: 10 * time.Millisecond, Timeout: 5 * time.Second, MaxObjectBytes: 1 << 20, MaxEventBytes: 1 << 20}
+	options.Notice = func(n worker.Notice) {
+		if n.Queue == "maintenance" && (n.State == "succeeded" || n.State == "failed") {
+			cancel()
+		}
+	}
+	stop := time.AfterFunc(30*time.Second, cancel)
+	defer stop.Stop()
+	if err := worker.Run(work, s.DB, s.Blobs, options); err != nil {
+		t.Fatal(err)
+	}
+	current, err := s.DB.RetentionSchedule(ctx, admin, repo, "scheduled")
+	if err != nil || current.LastJob == "" {
+		t.Fatal("the worker admitted no scheduled run", repo, err)
+	}
+	detail, err := s.DB.RetentionRun(ctx, admin, current.LastJob)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if job, _ := detail["job"].(store.Job); job.State != "succeeded" || detail["plan"].(store.RetentionPlan).Schedule == nil || detail["all_targets_processed"] != true {
+		t.Fatal("scheduled retention run", repo, detail)
+	}
+	return detail
+}

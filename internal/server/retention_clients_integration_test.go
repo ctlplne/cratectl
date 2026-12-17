@@ -340,4 +340,22 @@ func TestRetentionWithStockComposerRetiresOlderVersions(t *testing.T) {
 	if got, err := install("1.1.0"); err != nil || got != "Kept 1.1.0.\n" {
 		t.Fatal("a restored version", err, got)
 	}
+
+	// An approved schedule retires superseded versions without a reviewed
+	// run: once 3.0.0 is published, its run retires 2.0.0 and the restored
+	// 1.1.0.
+	if w := nugetHTTP(t, p.s, p.sourceOwner, "PUT", "/composer/"+repo+"/dist/cratectl/kept/3.0.0.zip", composerArchive(t, "cratectl/kept", "3.0.0", "", "Kept 3.0.0.\n"), "application/zip"); w.Code != 201 {
+		t.Fatal("upload 3.0.0", w.Code, w.Body.String())
+	}
+	if detail := retainOnSchedule(t, p.s, p.ownerDSN, p.sourceOwner, p.source, repo, 1); detail["retired"] != int64(2) {
+		t.Fatal("scheduled composer retention", detail)
+	}
+	if got, err := install("^3.0"); err != nil || got != "Kept 3.0.0.\n" {
+		t.Fatal("the newest version after scheduled retention", err, got)
+	}
+	for _, constraint := range []string{"^2.0", "1.1.0"} {
+		if out, err := install(constraint); err == nil {
+			t.Fatal("stock composer installed a version the schedule retired", constraint, out)
+		}
+	}
 }
