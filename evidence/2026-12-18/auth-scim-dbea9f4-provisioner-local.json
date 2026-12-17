@@ -1,0 +1,35 @@
+{
+ "candidate": "dbea9f4fa85ed8311463a674f421b7c1e6d3e7d9",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "An administrator issued a provisioning credential (role provisioner) through the credentials API; with it stock scim2-cli created a user and a group and read them back, while the same credential was refused (401) at the repository list, a registry path, the SCIM role mappings (read and write), credential issuance, the session and search; another tenant saw none of the provisioned accounts; revoking the credential ended its SCIM access. The SCIM conformance journey and credential administration passed in the same run, and the store integration package passed with migration 22's provisioner role, authenticate, authenticate_provisioner and scim_revoke_actor changes.",
+ "observed": [
+  "An administrator issued a provisioning credential (role provisioner) through the credentials API; with it stock scim2-cli created a user and a group and read them back, while the same credential was refused (401) at the repository list, a registry path, the SCIM role mappings (read and write), credential issuance, the session and search; another tenant saw none of the provisioned accounts; revoking the credential ended its SCIM access. The SCIM conformance journey and credential administration passed in the same run, and the store integration package passed with migration 22's provisioner role, authenticate, authenticate_provisioner and scim_revoke_actor changes."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock scim2-cli and curl; real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "SCIM journeys and credential administration",
+   "result": "pass: 3 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-k9l6g87v/integration.log",
+   "raw_sha256": "61cbe8e103ed024b99335e6403b3d6cc1efacd77303b3fc40ea638ed7e630472"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  },
+  {
+   "gate": "store integration package",
+   "result": "pass",
+   "scope": "migration 22 with the provisioner role"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

@@ -6936,7 +6936,8 @@
       "state": "implementing",
       "candidate": "5a9b4c66d57d1a0709d493bdae2342c7eaaa2cfc",
       "evidence": [
-        "evidence/2026-12-16/auth-scim-5a9b4c6-scim2-local.json"
+        "evidence/2026-12-16/auth-scim-5a9b4c6-scim2-local.json",
+        "evidence/2026-12-18/auth-scim-dbea9f4-provisioner-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -6946,8 +6947,8 @@
       ],
       "scope_boundary": "Receive provisioning/deprovisioning for cratectl accounts and groups; no enterprise identity-provider or lifecycle broker.",
       "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04",
-      "limits": "The stock scim2-cli 0.8.0 conformance check (scim2-tester 0.6.6, status-code and content-type checks on) passed all 103 checks against /scim/v2: discovery, Users and Groups CRUD, attribute selection, root and per-type .search, and PATCH add, replace and remove. With stock scim2-cli and curl: an account in a group mapped to writer was refused an admin credential and issued a writer credential that uploaded; deactivating the account revoked it at once and refused new issuance; after reactivation, removing it from its group revoked a reader credential; lowering the group's mapping to reader revoked a writer credential; another tenant saw no accounts; a reader could not list accounts; deleting the account revoked its credentials and removed it from its group. At 5a9b4c6. Narrower provisioning credentials, an identity-provider product run and Linux replay remain.",
-      "next_action": "Add a provisioning-only credential scope and replay on Linux."
+      "limits": "The stock scim2-cli 0.8.0 conformance check (scim2-tester 0.6.6, status-code and content-type checks on) passed all 103 checks against /scim/v2: discovery, Users and Groups CRUD, attribute selection, root and per-type .search, and PATCH add, replace and remove. With stock scim2-cli and curl: an account in a group mapped to writer was refused an admin credential and issued a writer credential that uploaded; deactivating the account revoked it at once and refused new issuance; after reactivation, removing it from its group revoked a reader credential; lowering the group's mapping to reader revoked a writer credential; another tenant saw no accounts; a reader could not list accounts; deleting the account revoked its credentials and removed it from its group. At 5a9b4c6. Narrower provisioning credentials, an identity-provider product run and Linux replay remain. Provisioning credential at dbea9f4: An administrator issued a provisioning credential (role provisioner) through the credentials API; with it stock scim2-cli created a user and a group and read them back, while the same credential was refused (401) at the repository list, a registry path, the SCIM role mappings (read and write), credential issuance, the session and search; another tenant saw none of the provisioned accounts; revoking the credential ended its SCIM access. The SCIM conformance journey and credential administration passed in the same run, and the store integration package passed with migration 22's provisioner role, authenticate, authenticate_provisioner and scim_revoke_actor changes.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.AUTH.EMERGENCY-ACCESS",
