@@ -1,0 +1,33 @@
+{
+ "candidate": "5496c62975ca295f48ac4aadc83d24526920040d",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "A Bower group over an empty hosted member and the hosted repository resolved ~1.0.0 to 1.0.0 through stock bower from the member holding the package, and refused a publication (405).",
+ "observed": [
+  "A Bower group over an empty hosted member and the hosted repository resolved ~1.0.0 to 1.0.0 through stock bower from the member holding the package, and refused a publication (405)."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock bower 1.8.14 (npm, scripts disabled), stock git 2.54.0, Node.js v26",
+  "transport": "loopback HTTP"
+ },
+ "passes": [
+  {
+   "gate": "Bower journey",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-lg57mnc2/integration.log",
+   "raw_sha256": "1b5bc9e387d16893cfc68170754922bb286d6609b3c6097f8fab974c7be6e206"
+  },
+  {
+   "gate": "make build test lint console-check",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Proxies need upstreams serving git's dumb HTTP protocol; GitHub-hosted packages (the public bower registry) cannot be proxied.",
+  "Loopback HTTP.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

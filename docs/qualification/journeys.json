@@ -4508,93 +4508,121 @@
     {
       "id": "J.BOWER.HOSTED",
       "capability": "FMT.BOWER.HOSTED",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "5496c62975ca295f48ac4aadc83d24526920040d",
+      "evidence": [
+        "evidence/2026-12-17/fmt-bower-hosted-5496c62-bower-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Versions 1.0.0 and 1.1.0 of greet were published as tarballs to a hosted Bower repository; stock bower 1.8.14 with stock git resolved ~1.0.0 to 1.0.0 and ^1.0.0 to 1.1.0 through the registry endpoint and git's dumb HTTP protocol. A tarball naming another package and a non-tarball were refused (400) and a changed republish of 1.1.0 was refused (409). Stock git fsck --strict and clone accept the generated objects (unit test). At 5496c62. Linux replay remains.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.BOWER.PROXY",
       "capability": "FMT.BOWER.PROXY",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "5496c62975ca295f48ac4aadc83d24526920040d",
+      "evidence": [
+        "evidence/2026-12-17/fmt-bower-proxy-5496c62-bower-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "A Bower proxy in another tenant, upstream the hosted repository, rewrote the lookup to itself and admitted loose objects only when their content matched their SHA-1 names; stock bower resolved ^1.0.0 to 1.1.0 through it, and the proxy refused a publication. At 5496c62. Linux replay remains.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.BOWER.GROUP",
       "capability": "FMT.BOWER.GROUP",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "5496c62975ca295f48ac4aadc83d24526920040d",
+      "evidence": [
+        "evidence/2026-12-17/fmt-bower-group-5496c62-bower-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "A Bower group over an empty hosted member and the hosted repository resolved ~1.0.0 to 1.0.0 through stock bower from the member holding the package, and refused a publication (405). At 5496c62. Linux replay remains.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.BOWER.REPLICATION",
       "capability": "FMT.BOWER.REPLICATION",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "5496c62975ca295f48ac4aadc83d24526920040d",
+      "evidence": [
+        "evidence/2026-12-17/fmt-bower-replication-5496c62-bower-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Replication copied the packages and their git objects to the replica tenant, where stock bower resolved ^1.0.0 to 1.1.0. At 5496c62. Linux replay remains.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.BOWER.SEARCH",
       "capability": "FMT.BOWER.SEARCH",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "5496c62975ca295f48ac4aadc83d24526920040d",
+      "evidence": [
+        "evidence/2026-12-17/fmt-bower-search-5496c62-bower-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "GET /api/v1/search?q=greet returned greet/1.1.0.tar.gz for its reader. At 5496c62. Linux replay remains.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.BOWER.AUTHORIZATION",
       "capability": "FMT.BOWER.AUTHORIZATION",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "5496c62975ca295f48ac4aadc83d24526920040d",
+      "evidence": [
+        "evidence/2026-12-17/fmt-bower-authorization-5496c62-bower-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "bower sent the reader token in the registry URL and git from .netrc; a wrong token made bower install fail, and a reader without a grant could not look up a package in a restricted Bower repository. At 5496c62. Linux replay remains.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.BOWER.LIFECYCLE",
       "capability": "FMT.BOWER.LIFECYCLE",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "5496c62975ca295f48ac4aadc83d24526920040d",
+      "evidence": [
+        "evidence/2026-12-17/fmt-bower-lifecycle-5496c62-bower-local.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Retiring greet/1.1.0.tar.gz through the lifecycle API withdrew its tag so stock bower resolved ^1.0.0 to 1.0.0; restoring it brought 1.1.0 back. At 5496c62. Linux replay remains.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.HEX.HOSTED",
