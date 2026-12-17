@@ -1,0 +1,31 @@
+{
+ "candidate": "014917a5add12db0514e81cc3e836085c845ee91",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "With stock Bazel 9.3.3 (bazelisk) against the candidate: after greet 1.0.0 was published and built, a writer set the bazel.yanked property on its archive through the properties API; metadata.json listed 1.0.0 under yanked_versions with the reason; a stock build of the yanked version was refused with a yanked-version error, a build passing --allow_yanked_versions=greet@1.0.0 succeeded with the module's file, and lifting the yank restored ordinary builds; the existing denial steps passed unchanged.",
+ "observed": [
+  "With stock Bazel 9.3.3 (bazelisk) against the candidate: after greet 1.0.0 was published and built, a writer set the bazel.yanked property on its archive through the properties API; metadata.json listed 1.0.0 under yanked_versions with the reason; a stock build of the yanked version was refused with a yanked-version error, a build passing --allow_yanked_versions=greet@1.0.0 succeeded with the module's file, and lifting the yank restored ordinary builds; the existing denial steps passed unchanged."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate binary serving 127.0.0.1:38443",
+  "clients": "stock Bazel 9.3.3 through bazelisk"
+ },
+ "passes": [
+  {
+   "gate": "TestBazelRegistryWithStockBazel",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-zzzey0wl/integration.log",
+   "raw_sha256": "fe09dfdeefc4a2ab217da8a1acb3a82b713b7e556c222faa776870939fc21f34"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
