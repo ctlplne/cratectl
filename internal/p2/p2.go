@@ -107,6 +107,10 @@ func ParseArtifacts(raw []byte) ([]Artifact, error) {
 	if err != nil {
 		return nil, err
 	}
+	return parseArtifactsXML(data)
+}
+
+func parseArtifactsXML(data []byte) ([]Artifact, error) {
 	var doc struct {
 		XMLName   xml.Name `xml:"repository"`
 		Artifacts []struct {
@@ -162,6 +166,10 @@ func CheckContent(raw []byte) error {
 	if err != nil {
 		return err
 	}
+	return checkContentXML(data)
+}
+
+func checkContentXML(data []byte) error {
 	var doc struct {
 		XMLName xml.Name `xml:"repository"`
 		Units   []struct {

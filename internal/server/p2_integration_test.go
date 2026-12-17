@@ -4,15 +4,20 @@
 package server
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
+	"encoding/json"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"ctlplne.dev/cratectl/internal/blob"
 	crypt "ctlplne.dev/cratectl/internal/crypto"
+	"ctlplne.dev/cratectl/internal/p2"
 	"ctlplne.dev/cratectl/internal/store"
 	"ctlplne.dev/cratectl/internal/upstream"
 )
@@ -205,4 +210,135 @@ func TestP2RepositoriesWithStockTycho(t *testing.T) {
 		t.Fatal("replication", got)
 	}
 	consume(true, p.replicaReader)
+}
+
+// Stock Tycho 5.0.4 resolves and compiles a bundle against
+// org.eclipse.equinox.common from Eclipse's public 4.38 update site through
+// a cratectl p2 proxy. The proxy follows the update site's composite to its
+// child, reads the child's xz indexes and serves its artifact index without
+// the upstream mirror list, so every download is made through cratectl; a
+// denial of the cached bundle stops the build until it is lifted.
+func TestP2ProxyOfTheEclipseUpdateSiteWithStockTycho(t *testing.T) {
+	root, _ := filepath.Abs("../..")
+	mvn := filepath.Join(root, ".cache/apache-maven-3.10.0/bin/mvn")
+	java := filepath.Join(root, ".cache/jdk-21.0.13+9/Contents/Home")
+	if _, err := os.Stat(filepath.Join(java, "bin/java")); err != nil {
+		java = javaHome(t, root)
+	}
+	if _, err := os.Stat(mvn); err != nil {
+		t.Fatal("pinned stock Maven 3.10.0 is required; integration never silently skips", err)
+	}
+	local := filepath.Join(root, ".cache/cratectl-p2-m2")
+	p, done := newReplicationPairWith(t, "p2-public-other", false)
+	defer done()
+	// Eclipse's bundles exceed the harness's 1 MiB object limit.
+	blobs, err := blob.New(t.TempDir(), 256<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.s.Blobs = blobs
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "eclipse-438", Format: store.P2Format, Mode: "proxy", Access: "tenant", Settings: store.RepositorySettings{
+		Upstream: &upstream.Config{URL: "https://download.eclipse.org/eclipse/updates/4.38/", Networks: []string{"0.0.0.0/0", "::/0"}},
+		Cache:    store.CacheSettings{FreshSeconds: 3600, StaleSeconds: 86400, NegativeSeconds: 60}}})
+	reader := provisionReader(t, p, "p2-eclipse-consumer")
+	repository := "eclipse-438"
+	build := func() (string, error) {
+		os.RemoveAll(filepath.Join(local, "p2"))
+		os.RemoveAll(filepath.Join(local, ".cache", "tycho"))
+		consumer := t.TempDir()
+		writeFiles(t, consumer, bundleFiles("consumer", "app", "cratectl.p2.eclipse.app", "Require-Bundle: org.eclipse.equinox.common\n", "cratectl/p2/eclipse/app/App.java",
+			"package cratectl.p2.eclipse.app;\npublic final class App { public static boolean run() { return new org.eclipse.core.runtime.NullProgressMonitor().isCanceled(); } }\n"))
+		writeFiles(t, consumer, map[string]string{
+			"pom.xml": strings.NewReplacer("PARENT", "consumer", "MODULES", "<module>app</module>",
+				"REPOSITORIES", "<repositories><repository><id>cratectl</id><layout>p2</layout><url>"+p.base+"/p2/"+repository+"</url></repository></repositories>").Replace(tychoParent),
+			"settings.xml": "<settings><servers><server><id>cratectl</id><username>p2-eclipse-consumer</username><password>" + reader + "</password></server></servers></settings>",
+		})
+		var out bytes.Buffer
+		cmd := exec.Command(mvn, "-B", "-Dmaven.repo.local="+local, "-s", filepath.Join(consumer, "settings.xml"), "verify")
+		cmd.Dir, cmd.Env, cmd.Stdout, cmd.Stderr = consumer, []string{"PATH=/usr/bin:/bin", "HOME=" + t.TempDir(), "JAVA_HOME=" + java}, &out, &out
+		err := cmd.Run()
+		if err == nil {
+			_, err = os.Stat(filepath.Join(consumer, "app/target/classes/cratectl/p2/eclipse/app/App.class"))
+		}
+		var notes []string
+		for _, line := range strings.Split(out.String(), "\n") {
+			if strings.Contains(line, "[WARNING]") || strings.Contains(line, "[ERROR]") {
+				notes = append(notes, line)
+			}
+		}
+		return strings.Join(notes[:min(len(notes), 60)], "\n"), err
+	}
+	if out, err := build(); err != nil {
+		t.Fatal("Tycho through the proxy of Eclipse's update site", err, out)
+	}
+	w := mavenHTTP(t, p.s, p.sourceOwner, "GET", "/api/v1/repositories/eclipse-438/artifacts?limit=500&metadata=omit", "")
+	var listing struct {
+		Items []struct{ Path, Digest string }
+	}
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &listing) != nil {
+		t.Fatal("proxy listing", w.Code, w.Body.String())
+	}
+	cached := map[string]string{}
+	var child, common string
+	var plugins []string
+	for _, item := range listing.Items {
+		cached[item.Path] = item.Digest
+		if location, kind, id, _, ok := p2.ProxyKind(item.Path); ok && kind == "plugin" {
+			plugins = append(plugins, item.Path)
+			if id == "org.eclipse.equinox.common" {
+				child, common = location, item.Path
+			}
+		}
+	}
+	if common == "" || !strings.HasPrefix(child, "R-4.38-") {
+		t.Fatal("the proxy did not cache org.eclipse.equinox.common from the composite's child", listing.Items)
+	}
+	for _, file := range []string{"p2.index", "compositeContent.jar", "compositeArtifacts.jar", child + "/p2.index", child + "/content.xml.xz", child + "/artifacts.xml.xz"} {
+		if cached[file] == "" {
+			t.Fatal("the proxy did not cache", file, listing.Items)
+		}
+	}
+	t.Log("cached", len(listing.Items), "files; composite child", child, "; bundles", plugins)
+	// The composite names the proxied child; the artifact index names no
+	// mirror list.
+	if w := mavenHTTP(t, p.s, reader, "GET", "/p2/eclipse-438/compositeArtifacts.jar", ""); w.Code != 200 {
+		t.Fatal("composite", w.Code)
+	} else if _, children, err := p2.ParseComposite("compositeArtifacts.jar", w.Body.Bytes()); err != nil || strings.Join(children, ",") != child {
+		t.Fatal("composite children", children, err)
+	}
+	w = mavenHTTP(t, p.s, reader, "GET", "/p2/eclipse-438/"+child+"/artifacts.jar", "")
+	jar, err := zip.NewReader(bytes.NewReader(w.Body.Bytes()), int64(w.Body.Len()))
+	if w.Code != 200 || err != nil || len(jar.File) != 1 {
+		t.Fatal("governed artifact index", w.Code, err)
+	}
+	member, err := jar.File[0].Open()
+	if err != nil {
+		t.Fatal(err)
+	}
+	index, _ := io.ReadAll(member)
+	member.Close()
+	if bytes.Contains(index, []byte("name='p2.mirrorsURL'")) || !bytes.Contains(index, []byte("cratectl.upstream.p2.mirrorsURL")) || !bytes.Contains(index, []byte("id='org.eclipse.equinox.common'")) {
+		t.Fatal("the served artifact index still names the upstream mirror list")
+	}
+	api := lifecycleHTTP(t, p.s, p.sourceOwner)
+	decide := func(decision, key string) {
+		t.Helper()
+		if w := api("PUT", "/api/v1/repositories/eclipse-438/decisions", map[string]any{"path": common, "digest": cached[common], "decision": decision}, key); w.Code != 200 {
+			t.Fatal("decision", decision, w.Code, w.Body.String())
+		}
+	}
+	decide("denied", "p2-eclipse-deny")
+	if out, err := build(); err == nil {
+		t.Fatal("Tycho resolved a denied cached bundle", out)
+	}
+	decide("allowed", "p2-eclipse-allow")
+	if out, err := build(); err != nil {
+		t.Fatal("Tycho after the denial was lifted", err, out)
+	}
+	// A group with the proxy as its member resolves through it.
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "eclipse-group", Format: store.P2Format, Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{"eclipse-438"}}})
+	repository = "eclipse-group"
+	if out, err := build(); err != nil {
+		t.Fatal("Tycho through a group with the proxy as its member", err, out)
+	}
 }
