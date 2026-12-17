@@ -181,6 +181,43 @@ func TestCRANProxyChecksCatalogArchiveAndReviewAgainstPostgreSQL(t *testing.T) {
 		t.Fatal("digest denial was not current at both native endpoints")
 	}
 	decide("allowed")
+
+	// A group may list the proxy. Cratectl.Data, which a hosted member
+	// holds, comes from it; CratectlStats, which no hosted member holds,
+	// comes through the proxy member with its pinned locator served through
+	// the group. A group pinning CratectlStats to the hosted member never
+	// falls through to the proxy for it.
+	const local, mix, pinnedMix = "cratectl-cran-local", "cratectl-cran-mix", "cratectl-cran-pinned"
+	mavenRepositories(t, s, admin, store.Repository{Name: local, Format: "cran", Mode: "hosted", Access: "tenant"})
+	mavenRepositories(t, s, admin,
+		store.Repository{Name: mix, Format: "cran", Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{repo, local}}},
+		store.Repository{Name: pinnedMix, Format: "cran", Mode: "group", Access: "tenant",
+			Settings: store.RepositorySettings{Members: []string{repo, local}, NamespaceOwners: map[string]string{coordinate.Name + "/": local}}})
+	data := cranSourceFixture(t, "Cratectl.Data", "2.2-0", "", "owned local data bytes\n")
+	if w := nugetHTTP(t, s, owner, "PUT", "/cran/"+local+"/"+cran.SourceDirectory+"Cratectl.Data_2.2-0.tar.gz", data, "application/gzip"); w.Code != 201 {
+		t.Fatal("publish Cratectl.Data to the hosted member", w.Code, w.Body.String())
+	}
+	group := func(name, target string, status int) *httptest.ResponseRecorder {
+		t.Helper()
+		w := nugetHTTP(t, s, reader, "GET", "/cran/"+name+"/"+target, nil, "")
+		if w.Code != status {
+			t.Fatalf("CRAN group %s %s returned %d, expected %d: %.300s", name, target, w.Code, status, w.Body.String())
+		}
+		return w
+	}
+	merged := group(mix, index, 200).Body.String()
+	if !strings.Contains(merged, "Package: Cratectl.Data\n") || !strings.Contains(merged, "Package: "+coordinate.Name+"\n") ||
+		!strings.Contains(merged, "Path: sha256/"+digest) || strings.Contains(merged, origin.URL) {
+		t.Fatal("mixed group index", merged)
+	}
+	if !bytes.Equal(group(mix, path, 200).Body.Bytes(), archive) {
+		t.Fatal("the group served other bytes for the proxy's archive")
+	}
+	if pinned := group(pinnedMix, index, 200).Body.String(); strings.Contains(pinned, coordinate.Name) || !strings.Contains(pinned, "Package: Cratectl.Data\n") {
+		t.Fatal("a package pinned to the hosted member came through the proxy", pinned)
+	}
+	group(pinnedMix, path, 404)
+
 	mode.Store(wrongRequirements)
 	if w := get(s, index, 200, "Cache-Control", "no-cache"); w.Body.Len() != 0 {
 		t.Fatal("metadata disagreement advertised the cached archive")

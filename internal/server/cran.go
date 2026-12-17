@@ -77,12 +77,92 @@ func (s *Server) serveCRANGroupPackage(w http.ResponseWriter, r *http.Request, i
 		return
 	}
 	artifact, source, err := s.DB.CRANGroupArtifact(r.Context(), i, group.Name, coordinate.Path(), digest, group.SourceRevision)
+	if errors.Is(err, store.ErrNotFound) {
+		if resolved, ok, err := s.cranGroupProxyArchive(r, i, group, coordinate.Name, request); ok || err != nil {
+			if err != nil {
+				respondErr(w, err)
+				return
+			}
+			s.serveResolvedArtifact(w, r, i, resolved)
+			return
+		}
+	}
 	if err != nil {
 		respondErr(w, err)
 		return
 	}
 	s.serveResolvedArtifact(w, r, i, resolvedArtifact{artifact: artifact, source: source,
 		groups: []string{group.Name}, groupRevisions: map[string]int64{group.Name: group.SourceRevision}})
+}
+
+// cranGroupProxyIndex appends to a group's index the entries its proxy
+// members offer of packages that no hosted member owns and the namespace
+// owners leave to that proxy, each package from the first proxy member listing
+// it. A reviewed group lists only versions allowed in the proxy. Their pinned
+// locators resolve through the group.
+func (s *Server) cranGroupProxyIndex(r *http.Request, i store.Identity, group store.Repository, index string) (string, error) {
+	ctx := r.Context()
+	names, err := s.DB.CRANGroupNames(ctx, i, group.Name, group.SourceRevision, s.NativeVersionLimit)
+	if err != nil || len(names.Proxies) == 0 {
+		return index, err
+	}
+	out := index
+	claimed := map[string]string{}
+	for _, proxy := range names.Proxies {
+		catalog, err := s.resolveProxy(ctx, i, proxy, store.CRANProxyCatalogPath, forceRefresh(r))
+		if err != nil {
+			return "", err
+		}
+		budget := s.NativeMetadataBytes - int64(len(out))
+		if budget < 1 {
+			return "", store.ErrMetadataLimit
+		}
+		name := proxy.Name
+		entries, err := s.DB.CRANProxyIndexFor(ctx, i, proxy, catalog.artifact.Digest, s.NativeVersionLimit, budget, catalog.admissions, group.RequireReview,
+			func(pkg string) bool {
+				if holder, ok := claimed[pkg]; ok && holder != name || !names.ProxyMayServe(name, pkg) {
+					return false
+				}
+				claimed[pkg] = name
+				return true
+			})
+		if err != nil {
+			return "", err
+		}
+		out += entries
+	}
+	return out, nil
+}
+
+// cranGroupProxyArchive serves a pinned source locator of a package that no
+// hosted member of a group owns from the first proxy member whose catalog
+// binds it, under the group's policy as well as the proxy's. ok is false
+// when no proxy member serves it.
+func (s *Server) cranGroupProxyArchive(r *http.Request, i store.Identity, group store.Repository, name, request string) (resolvedArtifact, bool, error) {
+	ctx := r.Context()
+	names, err := s.DB.CRANGroupNames(ctx, i, group.Name, group.SourceRevision, s.NativeVersionLimit)
+	if err != nil {
+		return resolvedArtifact{}, true, err
+	}
+	for _, proxy := range names.Proxies {
+		if !names.ProxyMayServe(proxy.Name, name) {
+			continue
+		}
+		resolved, err := s.cranProxyArchive(ctx, i, proxy, request, forceRefresh(r))
+		if errors.Is(err, store.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return resolved, true, err
+		}
+		resolved.groups = append(resolved.groups, group.Name)
+		if resolved.groupRevisions == nil {
+			resolved.groupRevisions = map[string]int64{}
+		}
+		resolved.groupRevisions[group.Name] = group.SourceRevision
+		return resolved, true, nil
+	}
+	return resolvedArtifact{}, false, nil
 }
 
 func (s *Server) serveCRANPackage(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, path string) {
@@ -156,6 +236,9 @@ func (s *Server) serveCRANIndex(w http.ResponseWriter, r *http.Request, i store.
 		index, err = s.DB.CRANBinaryIndex(r.Context(), i, repo.Name, channel, s.NativeVersionLimit, s.NativeMetadataBytes)
 	} else if repo.Mode == "group" {
 		index, err = s.DB.CRANGroupIndex(r.Context(), i, repo.Name, repo.SourceRevision, s.NativeVersionLimit, s.NativeMetadataBytes)
+		if err == nil {
+			index, err = s.cranGroupProxyIndex(r, i, repo, index)
+		}
 	} else if repo.Mode == "proxy" {
 		index, err = s.cranProxyIndex(r, i, repo)
 	} else {

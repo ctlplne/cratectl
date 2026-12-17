@@ -29,31 +29,35 @@ func (s *Server) cranProxyIndex(r *http.Request, i store.Identity, repo store.Re
 }
 
 func (s *Server) serveCRANProxyPackage(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, path string) {
-	if _, _, valid := cran.ParsePinnedSourcePath(path); !valid {
-		respondErr(w, store.ErrNotFound)
-		return
-	}
-	ctx := r.Context()
-	force := forceRefresh(r)
-	catalog, err := s.resolveProxy(ctx, i, repo, store.CRANProxyCatalogPath, force)
+	resolved, err := s.cranProxyArchive(r.Context(), i, repo, path, forceRefresh(r))
 	if err != nil {
 		respondErr(w, err)
 		return
+	}
+	s.serveResolvedArtifact(w, r, i, resolved)
+}
+
+// cranProxyArchive resolves a pinned source locator the proxy's admitted
+// catalog binds to the upstream archive and digest.
+func (s *Server) cranProxyArchive(ctx context.Context, i store.Identity, repo store.Repository, path string, force bool) (resolvedArtifact, error) {
+	if _, _, valid := cran.ParsePinnedSourcePath(path); !valid {
+		return resolvedArtifact{}, store.ErrNotFound
+	}
+	catalog, err := s.resolveProxy(ctx, i, repo, store.CRANProxyCatalogPath, force)
+	if err != nil {
+		return resolvedArtifact{}, err
 	}
 	plan := &store.CRANProxyAdmission{CatalogDigest: catalog.artifact.Digest, Generations: catalog.admissions}
 	if _, err := s.DB.CRANProxyBinding(ctx, i, repo, path, plan.CatalogDigest, plan.Generations); err != nil {
-		respondErr(w, err)
-		return
+		return resolvedArtifact{}, err
 	}
-	ctx = context.WithValue(ctx, cranProxyContextKey{}, plan)
-	resolved, err := s.resolveProxy(ctx, i, repo, path, force)
+	resolved, err := s.resolveProxy(context.WithValue(ctx, cranProxyContextKey{}, plan), i, repo, path, force)
 	if err != nil {
-		respondErr(w, err)
-		return
+		return resolved, err
 	}
 	resolved.cranProxy = plan
 	resolved.admissions = append(resolved.admissions, plan.Generations...)
-	s.serveResolvedArtifact(w, r, i, resolved)
+	return resolved, nil
 }
 
 func (s *Server) fillCRANProxy(parent context.Context, i store.Identity, repo store.Repository, lease store.Retrieval) error {

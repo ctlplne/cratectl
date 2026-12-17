@@ -939,7 +939,12 @@ func (s *Server) guardResolved(ctx context.Context, i store.Identity, a resolved
 		return current, s.guardGroupReview(ctx, i, a.groups, current)
 	}
 	if a.cranProxy != nil {
-		return s.DB.CRANProxyArtifact(ctx, i, a.source, a.artifact.Path, a.cranProxy.CatalogDigest, a.admissions)
+		current, err := s.DB.CRANProxyArtifact(ctx, i, a.source, a.artifact.Path, a.cranProxy.CatalogDigest, a.admissions)
+		if err != nil {
+			return current, err
+		}
+		// Served through a group, the group's review applies too.
+		return current, s.guardGroupReview(ctx, i, a.groups, current)
 	}
 	if a.helmProxy != nil {
 		current, err := s.DB.HelmProxyArtifact(ctx, i, a.source, a.artifact.Path, a.helmProxy.CatalogDigest, a.admissions)

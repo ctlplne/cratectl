@@ -19,7 +19,7 @@ func (s *Store) CRANGroupIndex(ctx context.Context, i Identity, repo string, rev
 	limit, byteLimit = min(limit, 10000), min(byteLimit, 8<<20)
 	var body strings.Builder
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
-		group, sources, err := hostedGroupInTx(ctx, tx, i, repo, "cran", revision)
+		group, sources, err := groupInTx(ctx, tx, i, repo, "cran", revision, true)
 		if err != nil {
 			return err
 		}
@@ -29,7 +29,7 @@ COALESCE(d.decision,a.decision),COALESCE(nl.deleted,false)
 FROM unnest($1::text[]) WITH ORDINALITY AS m(name,position)
 JOIN cratectl.artifacts a ON a.tenant=$2 AND a.repository=m.name `+decisionJoin+nativeLifecycleJoin+`
 WHERE starts_with(a.path,$3) AND a.media_type=$4
-ORDER BY m.position,a.path COLLATE "C" LIMIT $5`, group.Settings.Members, i.Tenant,
+ORDER BY m.position,a.path COLLATE "C" LIMIT $5`, hostedMembers(group.Settings.Members, sources), i.Tenant,
 			cran.SourceDirectory, CRANMedia, limit+1, cranMetadataLimit)
 		if err != nil {
 			return err
@@ -86,12 +86,15 @@ func (s *Store) CRANGroupArtifact(ctx context.Context, i Identity, repo, path, d
 	var file Artifact
 	var selected Repository
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
-		group, sources, err := hostedGroupInTx(ctx, tx, i, repo, "cran", revision)
+		group, sources, err := groupInTx(ctx, tx, i, repo, "cran", revision, true)
 		if err != nil {
 			return err
 		}
 		for _, member := range MembersForPath(group, coordinate.Name+"/") {
 			source := sources[member]
+			if source.Mode != "hosted" {
+				continue
+			}
 			var retains bool
 			if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM cratectl.artifacts
 WHERE tenant=$1 AND repository=$2 AND starts_with(path,$3) AND media_type=$4)`,
@@ -117,4 +120,61 @@ WHERE tenant=$1 AND repository=$2 AND starts_with(path,$3) AND media_type=$4)`,
 		return ErrNotFound
 	})
 	return file, selected, err
+}
+
+// CRANGroupNames reads a CRAN group's members for its merged index: its proxy
+// members and the package names each hosted member retains, whatever their
+// state, bounded by limit names per member. Proxy members are consulted only
+// for names no hosted member owns, so a remote never shadows a private
+// package.
+func (s *Store) CRANGroupNames(ctx context.Context, i Identity, repo string, revision int64, limit int) (GroupNames, error) {
+	var out GroupNames
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		group, sources, err := groupInTx(ctx, tx, i, repo, "cran", revision, true)
+		if err != nil {
+			return err
+		}
+		out = GroupNames{Group: group, Retained: map[string]map[string]bool{}, Hosted: map[string]bool{}}
+		for _, member := range group.Settings.Members {
+			switch sources[member].Mode {
+			case "proxy":
+				out.Proxies = append(out.Proxies, sources[member])
+			case "hosted":
+				out.Hosted[member] = true
+				names, err := cranRetainedNames(ctx, tx, i, member, limit)
+				if err != nil {
+					return err
+				}
+				out.Retained[member] = names
+			}
+		}
+		return nil
+	})
+	return out, err
+}
+
+// cranRetainedNames returns the package names a hosted member holds any
+// source archive of, whatever its state, bounded by limit.
+func cranRetainedNames(ctx context.Context, tx pgx.Tx, i Identity, member string, limit int) (map[string]bool, error) {
+	rows, err := tx.Query(ctx, `SELECT DISTINCT left(metadata->'description'->>'Package',200) FROM cratectl.artifacts
+WHERE tenant=$1 AND repository=$2 AND starts_with(path,$3) AND media_type=$4 LIMIT $5`, i.Tenant, member, cran.SourceDirectory, CRANMedia, limit+1)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	names := map[string]bool{}
+	for rows.Next() {
+		var name *string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		if name == nil {
+			return nil, ErrConflict
+		}
+		names[*name] = true
+	}
+	if len(names) > limit {
+		return nil, ErrMetadataLimit
+	}
+	return names, rows.Err()
 }

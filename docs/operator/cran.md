@@ -53,9 +53,9 @@ remains eligible, including if review changes which version is newest.
 
 ## Read an ordered group
 
-Create a `cran` group with an ordered list of hosted CRAN members. Consumers
-need read access to the group and every member. The first member retaining
-any version of a package owns all its versions in the group. A denied or
+Create a `cran` group with an ordered list of hosted or proxy CRAN members.
+Consumers need read access to the group and every member. The first hosted
+member retaining any version of a package owns all its versions in the group. A denied or
 retired version still reserves its package name. You can assign an exact
 case-sensitive package name to a specific member through `namespace_owners`.
 
@@ -64,6 +64,13 @@ adds a digest-bound `Path` field that native R uses for the source URL. At
 download time cratectl checks the current owner, both review policies and
 the exact SHA-256. Publish and restore source archives in the hosted members.
 Historical directories are available on the hosted members.
+
+A proxy member supplies only packages that no hosted member holds, whatever
+the order, so a public repository cannot shadow a private package; a
+package pinned to a hosted member with `namespace_owners` never comes from a
+proxy. The group index adds the proxy's entries for such packages, with
+their pinned `Path`, and serves their archives under the group's review as
+well as the proxy's policy.
 
 ## Publish and consume hosted binaries
 
@@ -109,8 +116,8 @@ Reads recheck the current catalog, source configuration and review, so a
 replaced catalog entry or denied archive stops an old download URL.
 
 Run the same stock R source commands with the proxy root as `repo`. Binaries,
-historical archive listings and groups containing proxy members need
-separate qualification.
+historical archive listings and stock R through groups containing proxy
+members need separate qualification.
 
 [Writing R Extensions](https://cran.r-project.org/doc/manuals/R-exts.html)
 [R Installation and Administration](https://cran.r-project.org/doc/manuals/r-release/R-admin.html)

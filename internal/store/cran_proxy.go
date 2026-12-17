@@ -68,6 +68,15 @@ func checkCRANProxyGeneration(ctx context.Context, tx pgx.Tx, repo Repository, p
 // CRANProxyIndex applies current digest decisions to one catalog admitted by
 // the caller. It advertises only exact digest-bound archive locators.
 func (s *Store) CRANProxyIndex(ctx context.Context, i Identity, repo Repository, expected string, limit int, byteLimit int64, admissions []NativeAdmission) (string, error) {
+	return s.CRANProxyIndexFor(ctx, i, repo, expected, limit, byteLimit, admissions, false, nil)
+}
+
+// CRANProxyIndexFor renders the proxy's index as CRANProxyIndex does, keeping
+// only packages keep accepts when it is set; with review set it lists only
+// allowed cached versions whatever the proxy's own policy, as a reviewed group
+// reading a proxy member does.
+func (s *Store) CRANProxyIndexFor(ctx context.Context, i Identity, repo Repository, expected string, limit int, byteLimit int64, admissions []NativeAdmission,
+	review bool, keep func(name string) bool) (string, error) {
 	byteLimit = min(byteLimit, cran.MaxCatalogBytes)
 	var output strings.Builder
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
@@ -120,7 +129,7 @@ WHERE NOT COALESCE(l.deleted,false) AND COALESCE(d.decision,a.decision,'unassess
    AND ((a.metadata->'description')-'Title'::text-'Description'::text)=(requested.description::jsonb-'Title'::text-'Description'::text)))
  AND (NOT $8::boolean OR (COALESCE(d.decision,a.decision)='allowed' AND a.path IS NOT NULL AND
    cached.state='ready' AND cached.fresh_until>clock_timestamp()))
-ORDER BY requested.position`, paths, digests, requirements, md5s, i.Tenant, current.Name, current.SourceRevision, current.RequireReview)
+ORDER BY requested.position`, paths, digests, requirements, md5s, i.Tenant, current.Name, current.SourceRevision, current.RequireReview || review)
 		if err != nil {
 			return err
 		}
@@ -134,6 +143,9 @@ ORDER BY requested.position`, paths, digests, requirements, md5s, i.Tenant, curr
 				return ErrConflict
 			}
 			entry := catalog[files[position-1]]
+			if keep != nil && !keep(entry.Description["Package"]) {
+				continue
+			}
 			line := entry.Description.IndexEntry(entry.MD5, entry.SHA256)
 			if int64(output.Len()+len(line)) > byteLimit {
 				return ErrMetadataLimit
