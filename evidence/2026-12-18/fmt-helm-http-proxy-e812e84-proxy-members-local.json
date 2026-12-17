@@ -1,0 +1,30 @@
+{
+ "candidate": "e812e846bce1a0c4aefccaf3896ae3f28b69ffcf",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A Helm proxy now serves as a group member, only for chart names no hosted member owns: through a group, stock Helm pulled the remote's web chart from it with exact bytes, under the group's review and namespace owners.",
+ "observed": [
+  "A Helm proxy now serves as a group member, only for chart names no hosted member owns: through a group, stock Helm pulled the remote's web chart from it with exact bytes, under the group's review and namespace owners."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock Helm v4.2.2"
+ },
+ "passes": [
+  {
+   "gate": "Helm journeys (hosted and groups, proxy with mixed groups and restart, replication pull, push and across installations)",
+   "result": "pass: 5 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-ii8wrx0g/integration.log",
+   "raw_sha256": "486fd44b18b666315976801074c45ad9fe90077c7b1dd0a374947d4a1ce823db"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

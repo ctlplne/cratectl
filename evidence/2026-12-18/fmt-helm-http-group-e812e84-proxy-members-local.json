@@ -1,0 +1,30 @@
+{
+ "candidate": "e812e846bce1a0c4aefccaf3896ae3f28b69ffcf",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A Helm group listing a proxy before a hosted member: its index listed lib only at the hosted member's 0.2.0 and web at the proxy's two versions, the group answered 404 for the proxy's lib locator, and stock Helm pulled web 1.1.0 and lib 0.2.0 through the group with exact bytes. A group pinning web to the hosted member listed and served nothing of it from the proxy, and a reviewed group listed and served only web 1.0.0, the version allowed in the proxy; both review checks failed with their rule removed. The hosted group journey and replication passed in the same run.",
+ "observed": [
+  "A Helm group listing a proxy before a hosted member: its index listed lib only at the hosted member's 0.2.0 and web at the proxy's two versions, the group answered 404 for the proxy's lib locator, and stock Helm pulled web 1.1.0 and lib 0.2.0 through the group with exact bytes. A group pinning web to the hosted member listed and served nothing of it from the proxy, and a reviewed group listed and served only web 1.0.0, the version allowed in the proxy; both review checks failed with their rule removed. The hosted group journey and replication passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock Helm v4.2.2"
+ },
+ "passes": [
+  {
+   "gate": "Helm journeys (hosted and groups, proxy with mixed groups and restart, replication pull, push and across installations)",
+   "result": "pass: 5 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-ii8wrx0g/integration.log",
+   "raw_sha256": "486fd44b18b666315976801074c45ad9fe90077c7b1dd0a374947d4a1ce823db"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

@@ -7283,10 +7283,11 @@
       "candidate": "63ee8dced7c847d8a268e902a7f2b9e2d1b0fd50",
       "evidence": [
         "evidence/2026-12-03/helm-http-proxy-63ee8dc-stock-helm-local.json",
-        "evidence/2026-12-03/console-566c89e181.json"
+        "evidence/2026-12-03/console-566c89e181.json",
+        "evidence/2026-12-18/fmt-helm-http-proxy-e812e84-proxy-members-local.json"
       ],
-      "limits": "Stock Helm v4.2.2 on macOS ARM64 with PostgreSQL 16 at 63ee8dc: stock-Helm-generated upstream index, sha256-pinned locators, exact cached pulls, refused changed origin bytes, denial, review, tenant isolation, offline origin and restart. Archives outside the configured source, proxy group members, Linux replay and replication remain.",
-      "next_action": "Replay the stock Helm proxy journey on both native Linux architectures and admit proxies as Helm group members."
+      "limits": "Stock Helm v4.2.2 on macOS ARM64 with PostgreSQL 16 at 63ee8dc: stock-Helm-generated upstream index, sha256-pinned locators, exact cached pulls, refused changed origin bytes, denial, review, tenant isolation, offline origin and restart. Archives outside the configured source, proxy group members, Linux replay and replication remain. Proxy members at e812e84: A Helm proxy now serves as a group member, only for chart names no hosted member owns: through a group, stock Helm pulled the remote's web chart from it with exact bytes, under the group's review and namespace owners.",
+      "next_action": "Replay the stock Helm proxy journey on both native Linux architectures."
     },
     {
       "id": "FMT.HELM-HTTP.GROUP",
@@ -7360,10 +7361,11 @@
       "candidate": "cc645358764736d3992f7b3c5e56e4c16dfffbfa",
       "evidence": [
         "evidence/2026-12-03/helm-http-group-cc64535-stock-helm-local.json",
-        "evidence/2026-12-03/console-c0dc6057c4.json"
+        "evidence/2026-12-03/console-c0dc6057c4.json",
+        "evidence/2026-12-18/fmt-helm-http-group-e812e84-proxy-members-local.json"
       ],
-      "limits": "Stock Helm v4.2.2 against a real cratectld on macOS ARM64 with PostgreSQL 16 at cc64535: ordered hosted members, first-holder name ownership, explicit namespace owners, sha256-pinned locators, owner denial without fall-through, read-only refusal, per-member access and dependency resolution through the group. Proxy members, Linux replay and replication remain.",
-      "next_action": "Replay the stock Helm group journey on both native Linux architectures and admit proxy members once Helm proxies are qualified."
+      "limits": "Stock Helm v4.2.2 against a real cratectld on macOS ARM64 with PostgreSQL 16 at cc64535: ordered hosted members, first-holder name ownership, explicit namespace owners, sha256-pinned locators, owner denial without fall-through, read-only refusal, per-member access and dependency resolution through the group. Proxy members, Linux replay and replication remain. Proxy members at e812e84: A Helm group listing a proxy before a hosted member: its index listed lib only at the hosted member's 0.2.0 and web at the proxy's two versions, the group answered 404 for the proxy's lib locator, and stock Helm pulled web 1.1.0 and lib 0.2.0 through the group with exact bytes. A group pinning web to the hosted member listed and served nothing of it from the proxy, and a reviewed group listed and served only web 1.0.0, the version allowed in the proxy; both review checks failed with their rule removed. The hosted group journey and replication passed in the same run.",
+      "next_action": "Replay the stock Helm group journey on both native Linux architectures."
     },
     {
       "id": "FMT.HELM-HTTP.REPLICATION",
