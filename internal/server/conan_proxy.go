@@ -13,7 +13,6 @@ import (
 
 	"ctlplne.dev/cratectl/internal/blob"
 	"ctlplne.dev/cratectl/internal/conanpkg"
-	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
 	"ctlplne.dev/cratectl/internal/upstream"
 )
@@ -451,7 +450,7 @@ func (s *Server) stageConanProxyFile(ctx context.Context, i store.Identity, repo
 		if err != nil {
 			return "upstream_transfer_failure"
 		}
-		if !conanpkg.ValidText(body) || l.File == conanpkg.InfoFile && crypt.SHA1(body) != l.PackageID {
+		if !conanpkg.ValidText(body) || l.File == conanpkg.InfoFile && !conanpkg.InfoMatchesPackageID(body, l.PackageID) {
 			return "upstream_metadata_invalid"
 		}
 		if l.File == conanpkg.ManifestFile {

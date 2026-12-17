@@ -71,9 +71,10 @@ func (s *Server) conan(w http.ResponseWriter, r *http.Request, i store.Identity,
 			w.WriteHeader(http.StatusOK)
 		}
 		return
-	case "v2/users/authenticate":
+	case "v1/users/authenticate", "v2/users/authenticate":
 		// The client exchanges its Basic credential for a bearer token; the
-		// tenant service token already is one.
+		// tenant service token already is one. Conan 1 logs in through v1
+		// even when it then uses the revision (v2) API.
 		if token, err := requestCredential(r); conanRead(w, r) && err == nil {
 			conanText(w, r, token)
 		}
@@ -578,7 +579,7 @@ func (s *Server) conanUpload(w http.ResponseWriter, r *http.Request, i store.Ide
 			respondErr(w, err)
 			return
 		}
-		if !conanpkg.ValidText(body) || l.File == conanpkg.InfoFile && crypt.SHA1(body) != l.PackageID {
+		if !conanpkg.ValidText(body) || l.File == conanpkg.InfoFile && !conanpkg.InfoMatchesPackageID(body, l.PackageID) {
 			fail(w, 422, "invalid_conan_file", "Upload the UTF-8 text the client wrote; conaninfo.txt must hash to its package ID.")
 			return
 		}

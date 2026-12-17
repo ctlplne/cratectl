@@ -32,6 +32,8 @@ Recipes are Python programs. The client runs them; cratectl must not.
    tenant token itself as the bearer token: it mints no credentials of its
    own. `v1/ping` needs a credential too; the client authenticates and pings
    again, and the answer carries `X-Conan-Server-Capabilities: revisions`.
+   Conan 1 with revisions enabled logs in through `v1/users/authenticate`,
+   which answers the same way, and uses the same revision API after that.
 3. **Storage.** Files are stored at
    `conan/NAME/VERSION/USER/CHANNEL/RREV/export/FILE` and
    `.../RREV/package/PKGID/PREV/FILE`, with `_` for an absent user or channel.
@@ -41,7 +43,16 @@ Recipes are Python programs. The client runs them; cratectl must not.
    512 MiB for archives) and checked against `X-Checksum-Sha1` when sent.
    - Archives must be gzip tar files of regular files, directories and
      contained relative symlinks, within member and expansion limits.
-   - Text files must be UTF-8. `conaninfo.txt` must hash to its package ID.
+   - Text files must be UTF-8. `conaninfo.txt` must match its package ID.
+     Conan 2 hashes the file itself. Conan 1 writes extra sections and
+     hashes only part of the file, the way `ConanInfo.package_id` does:
+     - `[settings]` without `None` values;
+     - its own true-valued `[options]`, plus one entry per dependency named
+       in `[requires]` or `[options]`;
+     - `[requires]` as `name/version/user/channel/id` and revisions.
+
+     A Conan 1 file whose ID also covers `python_requires` or `conf`, which
+     it does not write, cannot be checked and is refused.
    - A manifest must be canonical, hash to the revision in its URL and list
      exactly the stored `conanfile.py` and archive members, or
      `conaninfo.txt` and package archive members. Symlinks hash their

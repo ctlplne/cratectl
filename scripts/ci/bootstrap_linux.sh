@@ -154,6 +154,9 @@ if test "$client_set" = all; then
   bash scripts/ci/install_maven.sh
 
   python -m pip install --disable-pip-version-check twine==7.0.0 build==1.3.0 conan==2.35.0 ansible-core==2.22.1 huggingface_hub==2.5.0 hf-xet==1.8.0
+  # Stock Conan 1.66.0, apart from Conan 2, for the Conan 1 journey.
+  python -m venv "$root/.cache/cratectl-conan1-venv"
+  "$root/.cache/cratectl-conan1-venv/bin/python" -m pip install --disable-pip-version-check --quiet conan==1.66.0
   # Vagrant box journeys install stock Vagrant (amd64 only) into a client
   # container from HashiCorp's published package.
   mkdir -p .cache/cratectl-vagrant-2.4.9

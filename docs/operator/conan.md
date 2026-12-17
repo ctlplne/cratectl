@@ -1,7 +1,8 @@
 # Conan repositories
 
-A hosted repository with `format: conan` serves Conan 2 recipes and binaries
-to the stock `conan` client at `/conan/REPOSITORY`.
+A hosted repository with `format: conan` serves Conan recipes and binaries
+to the stock `conan` client at `/conan/REPOSITORY`. Conan 2 and Conan 1.x
+with revisions enabled both work.
 
 ```json
 {"name": "cpp", "format": "conan", "mode": "hosted", "require_review": false}
@@ -17,6 +18,22 @@ export CONAN_LOGIN_USERNAME_CPP=cratectl CONAN_PASSWORD_CPP="$CRATECTL_TOKEN"
 Conan sends the token when the server first asks for credentials and keeps
 it as its bearer token. The username is not checked. Keep the token in
 private configuration.
+
+### Conan 1
+
+Enable revisions and log in once per remote:
+
+```bash
+export CONAN_REVISIONS_ENABLED=1
+conan remote add cpp https://cratectl.example.test/conan/cpp
+conan user cratectl -r cpp -p "$CRATECTL_TOKEN"
+conan create . demo/stable
+conan upload 'words/1.0@demo/stable' -r cpp --all --confirm
+```
+
+cratectl recomputes Conan 1 package IDs from `conaninfo.txt`, so a binary
+cannot be stored under another package's ID. Packages that use
+`python_requires` cannot be checked that way and are refused.
 
 ## Publish
 

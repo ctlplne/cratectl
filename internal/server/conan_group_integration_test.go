@@ -498,3 +498,140 @@ class Recipe(ConanFile):
 		}
 	}
 }
+
+// conanOneTool finds stock Conan 1.66.0, installed apart from Conan 2.
+func conanOneTool(t *testing.T) string {
+	t.Helper()
+	if found := os.Getenv("CRATECTL_CONAN1"); found != "" {
+		return found
+	}
+	root, _ := filepath.Abs("../..")
+	local := filepath.Join(root, ".cache/cratectl-conan1-venv/bin/conan")
+	if _, err := os.Stat(local); err != nil {
+		t.Fatal("stock Conan 1.66.0 is required (.cache/cratectl-conan1-venv); integration never silently skips", err)
+	}
+	return local
+}
+
+// Stock Conan 1.66.0 with revisions enabled publishes and consumes through
+// the same revision API as Conan 2: a writer logs in, creates and uploads a
+// recipe with user and channel and one without, and a reader in a fresh
+// cache installs them with their dependency from the hosted repository and
+// through a group. A reader's upload and a wrong password are refused.
+func TestConanOneWithStockClient(t *testing.T) {
+	conan := conanOneTool(t)
+	s, database, owner, admin := schemaServer(t)
+	ctx := context.Background()
+	mavenRepositories(t, s, admin,
+		store.Repository{Name: "conan-one", Format: store.ConanFormat, Mode: "hosted", Access: "tenant"},
+		store.Repository{Name: "conan-one-all", Format: store.ConanFormat, Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{"conan-one"}}})
+	reader, err := crypt.Token()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Provision(ctx, database.OwnerDSN, admin.Tenant, "conan-one-reader", "reader", reader, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	listener, err := testnet.ListenOwned()
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: s}}
+	server.Start()
+	defer server.Close()
+	s.PublicURL = server.URL
+	private := t.TempDir()
+	write := func(path, body string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil || os.WriteFile(path, []byte(body), 0600) != nil {
+			t.Fatal("write", path, err)
+		}
+	}
+	run := func(home, dir string, args ...string) (string, error) {
+		t.Helper()
+		var out bytes.Buffer
+		cmd := exec.Command(conan, args...)
+		cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &out
+		cmd.Env = []string{"PATH=" + filepath.Dir(conan) + ":/usr/bin:/bin", "HOME=" + private, "CONAN_USER_HOME=" + home, "CONAN_REVISIONS_ENABLED=1",
+			"CONAN_NON_INTERACTIVE=1", "NO_PROXY=*", "no_proxy=*", "NO_COLOR=1"}
+		err := cmd.Run()
+		return out.String(), err
+	}
+	must := func(home, dir string, args ...string) string {
+		t.Helper()
+		out, err := run(home, dir, args...)
+		if err != nil {
+			t.Fatal("conan", args, err, out)
+		}
+		return out
+	}
+	// A cache with one fixed profile and only cratectl's remotes.
+	cache := func(name, token string) string {
+		t.Helper()
+		home := filepath.Join(private, name)
+		write(filepath.Join(home, ".conan", "profiles", "default"), "[settings]\nos=Linux\narch=x86_64\n[options]\n[build_requires]\n[env]\n")
+		must(home, private, "config", "init")
+		must(home, private, "remote", "clean")
+		for _, repo := range []string{"conan-one", "conan-one-all"} {
+			must(home, private, "remote", "add", repo, server.URL+"/conan/"+repo)
+			must(home, private, "user", "cratectl", "-r", repo, "-p", token)
+		}
+		return home
+	}
+	writer := cache("writer", owner)
+	t.Log("stock", strings.TrimSpace(must(writer, private, "--version")))
+	recipe := func(name, body string, requires ...string) string {
+		dir := filepath.Join(private, "recipes", name)
+		req := ""
+		if len(requires) > 0 {
+			req = "    requires = \"" + strings.Join(requires, "\", \"") + "\"\n"
+		}
+		write(filepath.Join(dir, "conanfile.py"), `from conan import ConanFile
+from conan.tools.files import save
+import os
+
+class Recipe(ConanFile):
+    name = "`+name+`"
+    version = "1.0"
+`+req+`
+    def package(self):
+        save(self, os.path.join(self.package_folder, "share", "`+name+`.txt"), "`+body+`\n")
+`)
+		return dir
+	}
+	must(writer, recipe("words", "conan one words"), "create", ".", "demo/stable")
+	must(writer, recipe("greeter", "Hello from Conan 1", "words/1.0@demo/stable"), "create", ".", "greeter/1.0@")
+	for _, ref := range []string{"words/1.0@demo/stable", "greeter/1.0@"} {
+		must(writer, private, "upload", ref, "-r", "conan-one", "--all", "--confirm")
+	}
+	consumer := cache("reader", reader)
+	install := func(remote string) {
+		t.Helper()
+		dir := filepath.Join(private, "consumer-"+remote)
+		write(filepath.Join(dir, "conanfile.txt"), "[requires]\ngreeter/1.0@\n")
+		must(consumer, private, "remove", "*", "-f")
+		out := must(consumer, dir, "install", ".", "-r", remote)
+		for _, want := range []string{"greeter/1.0", "words/1.0@demo/stable"} {
+			if !strings.Contains(out, want) {
+				t.Fatal("install through", remote, "missed", want, out)
+			}
+		}
+		paths, _ := filepath.Glob(filepath.Join(consumer, ".conan", "data", "words", "1.0", "demo", "stable", "package", "*", "share", "words.txt"))
+		if len(paths) != 1 {
+			t.Fatal("the words package was not installed through", remote, paths)
+		}
+		if data, err := os.ReadFile(paths[0]); err != nil || string(data) != "conan one words\n" {
+			t.Fatal("installed bytes", remote, string(data), err)
+		}
+	}
+	install("conan-one")
+	install("conan-one-all")
+	// A reader cannot publish a new recipe; a wrong password cannot log in.
+	must(consumer, recipe("intruder", "not allowed"), "create", ".", "intruder/1.0@")
+	if out, err := run(consumer, private, "upload", "intruder/1.0@", "-r", "conan-one", "--all", "--confirm"); err == nil || !strings.Contains(out, "Permission denied") {
+		t.Fatal("a reader uploaded", err, out)
+	}
+	if out, err := run(consumer, private, "user", "cratectl", "-r", "conan-one", "-p", "not-a-valid-token-for-this-registry-0000"); err == nil {
+		t.Fatal("a wrong password logged in", out)
+	}
+}
