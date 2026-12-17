@@ -5114,7 +5114,8 @@
       "candidate": "08db55a74847a2d9e003e9d3e0d9fe15f6a12495",
       "evidence": [
         "evidence/2026-12-15/huggingface-proxy-08db55a-stock-hf-local.json",
-        "evidence/2026-12-18/fmt-huggingface-proxy-e8139fa-group-proxy-local.json"
+        "evidence/2026-12-18/fmt-huggingface-proxy-e8139fa-group-proxy-local.json",
+        "evidence/2026-12-18/fmt-huggingface-proxy-14ac05a-outage-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -5122,8 +5123,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock hf 2.5.0 (huggingface_hub) uploaded a model with inline and LFS files to a hosted Hub repository in a source tenant. A Hugging Face proxy in another tenant resolved main to the upstream commit, recorded its tree, and stock hf downloaded every file through the proxy with exact bytes. After a second upstream commit and catalog expiry, hf downloaded the new files, and the earlier commit stayed downloadable by its ID with its original bytes. A denial of the cached new weights refused the download, uploads to the proxy were refused, and once the upstream rejected the proxy's revoked credential an expired catalog was not served. At 08db55a on macOS ARM64 with PostgreSQL 16. Public Hub, Xet, outage replay and Linux replay remain. Group proxy members at e8139fa: The Hugging Face proxy now serves as a group member: through a group that lists it before a hosted repository, stock hf downloaded only repositories no hosted member holds from it, under the group's review as well as the proxy's; a repository pinned to the hosted member by a namespace owner never came through it.",
-      "next_action": "Replay an upstream outage and on Linux; qualify the public Hub."
+      "limits": "Stock hf 2.5.0 (huggingface_hub) uploaded a model with inline and LFS files to a hosted Hub repository in a source tenant. A Hugging Face proxy in another tenant resolved main to the upstream commit, recorded its tree, and stock hf downloaded every file through the proxy with exact bytes. After a second upstream commit and catalog expiry, hf downloaded the new files, and the earlier commit stayed downloadable by its ID with its original bytes. A denial of the cached new weights refused the download, uploads to the proxy were refused, and once the upstream rejected the proxy's revoked credential an expired catalog was not served. At 08db55a on macOS ARM64 with PostgreSQL 16. Public Hub, Xet, outage replay and Linux replay remain. Group proxy members at e8139fa: The Hugging Face proxy now serves as a group member: through a group that lists it before a hosted repository, stock hf downloaded only repositories no hosted member holds from it, under the group's review as well as the proxy's; a repository pinned to the hosted member by a namespace owner never came through it. Outage at 14ac05a: Upstream outage: a Hugging Face proxy whose remote, behind a relay, answered 503 served a cached repository's expired catalog and objects stale to stock hf with exact bytes after asking the remote, and refused a repository it never cached; once the remote was back the journey continued, and an expired catalog was still refused after the upstream revoked the proxy's credential.",
+      "next_action": "Qualify the public Hub; replay on Linux."
     },
     {
       "id": "J.HUGGINGFACE.GROUP",

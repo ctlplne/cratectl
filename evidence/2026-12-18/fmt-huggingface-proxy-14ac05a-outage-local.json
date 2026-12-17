@@ -1,0 +1,30 @@
+{
+ "candidate": "14ac05ae8cff251ace39cba022a36f3da54eee99",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Upstream outage: a Hugging Face proxy whose remote, behind a relay, answered 503 served a cached repository's expired catalog and objects stale to stock hf with exact bytes after asking the remote, and refused a repository it never cached; once the remote was back the journey continued, and an expired catalog was still refused after the upstream revoked the proxy's credential.",
+ "observed": [
+  "Upstream outage: a Hugging Face proxy whose remote, behind a relay, answered 503 served a cached repository's expired catalog and objects stale to stock hf with exact bytes after asking the remote, and refused a repository it never cached; once the remote was back the journey continued, and an expired catalog was still refused after the upstream revoked the proxy's credential."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock huggingface_hub hf CLI"
+ },
+ "passes": [
+  {
+   "gate": "Hugging Face journeys (hosted, group, proxy with outage, restart, replication pull and across installations) and the TLS pair Skills group journey",
+   "result": "pass: 8 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-2j_glrtl/integration.log",
+   "raw_sha256": "3c536e29d656bf2917ddef54918e0f2f87045e9ee866f40e319c21fba92e8677"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
