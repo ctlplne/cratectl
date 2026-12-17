@@ -25,7 +25,70 @@ func ListenOwned() (net.Listener, error) {
 	if err != nil {
 		return nil, fmt.Errorf("owned native listener: %w; TCP state counts: %s", err, ownedTCPStates())
 	}
-	return listener, nil
+	return withBridgeRelay(listener), nil
+}
+
+// withBridgeRelay serves containers on Linux. Docker Desktop's host-gateway
+// reaches the host's loopback, but on Linux it is the docker0 bridge's host
+// address, which the loopback listener cannot receive. There the same port
+// on that address relays each connection, byte for byte, to the listener;
+// the address is reachable only from the host and its containers.
+func withBridgeRelay(listener net.Listener) net.Listener {
+	if runtime.GOOS != "linux" {
+		return listener
+	}
+	bridge, err := net.InterfaceByName("docker0")
+	if err != nil {
+		return listener
+	}
+	addrs, err := bridge.Addrs()
+	if err != nil {
+		return listener
+	}
+	for _, addr := range addrs {
+		ip, _, err := net.ParseCIDR(addr.String())
+		if err != nil || ip.To4() == nil {
+			continue
+		}
+		relay, err := net.Listen("tcp4", net.JoinHostPort(ip.String(), "38443"))
+		if err != nil {
+			return listener
+		}
+		target := listener.Addr().String()
+		go func() {
+			for {
+				in, err := relay.Accept()
+				if err != nil {
+					return
+				}
+				go func() {
+					defer in.Close()
+					out, err := net.Dial("tcp4", target)
+					if err != nil {
+						return
+					}
+					defer out.Close()
+					done := make(chan struct{}, 2)
+					go func() { io.Copy(out, in); out.(*net.TCPConn).CloseWrite(); done <- struct{}{} }()
+					go func() { io.Copy(in, out); in.(*net.TCPConn).CloseWrite(); done <- struct{}{} }()
+					<-done
+					<-done
+				}()
+			}
+		}()
+		return &relayedListener{Listener: listener, relay: relay}
+	}
+	return listener
+}
+
+type relayedListener struct {
+	net.Listener
+	relay net.Listener
+}
+
+func (l *relayedListener) Close() error {
+	l.relay.Close()
+	return l.Listener.Close()
 }
 
 func countTCPStates(input io.Reader) (tcpStates, error) {
