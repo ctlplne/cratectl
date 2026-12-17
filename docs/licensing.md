@@ -36,7 +36,7 @@ dependencies `github.com/aquasecurity/go-version` v0.0.1 (Apache-2.0) and
 
 SAML sign-in (ADR 0144) adds `github.com/russellhaering/gosaml2` v0.12.0 and
 `github.com/russellhaering/goxmldsig` v1.6.1 (Apache-2.0), with runtime
-dependencies `github.com/beevik/etree` v1.7.0 (BSD-2-Clause),
+dependencies `github.com/beevik/etree` v1.8.1 (BSD-2-Clause),
 `github.com/jonboulle/clockwork` v0.5.0 (Apache-2.0) and
 `github.com/mattermost/xml-roundtrip-validator` v0.1.0 (Apache-2.0). Their
 license texts are retained under `third_party/licenses/`.
