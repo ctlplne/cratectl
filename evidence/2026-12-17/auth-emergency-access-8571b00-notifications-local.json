@@ -1,0 +1,35 @@
+{
+ "candidate": "8571b00e4262a53dc2385d85817ae698cf9ccdee",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "With real PostgreSQL and the candidate cratectld (ADR 0159): a tenant administrator configured a webhook endpoint with an Idempotency-Key (a reader, an unknown event and plain non-loopback HTTP were refused); the owner's emergency-access grant recorded, in the same transaction, a notification.deliver job for the endpoint; a worker with delivery posted the grant's JSON (credential id, operator oncall, reason with INC-5150, never the token) with the delivery key TENANT:SEQUENCE:ENDPOINT as Idempotency-Key, retried after the receiver's first 503 and succeeded on the second attempt; the administrators saw the delivery as succeeded with two attempts while a reader was refused; another tenant's endpoint received nothing.",
+ "observed": [
+  "With real PostgreSQL and the candidate cratectld (ADR 0159): a tenant administrator configured a webhook endpoint with an Idempotency-Key (a reader, an unknown event and plain non-loopback HTTP were refused); the owner's emergency-access grant recorded, in the same transaction, a notification.deliver job for the endpoint; a worker with delivery posted the grant's JSON (credential id, operator oncall, reason with INC-5150, never the token) with the delivery key TENANT:SEQUENCE:ENDPOINT as Idempotency-Key, retried after the receiver's first 503 and succeeded on the second attempt; the administrators saw the delivery as succeeded with two attempts while a reader was refused; another tenant's endpoint received nothing."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "candidate cratectld and real PostgreSQL 16; an HTTP receiver"
+ },
+ "passes": [
+  {
+   "gate": "TestEmergencyAccessNotifiesTenantEndpoints and TestEmergencyAccessWithCratectld",
+   "result": "pass: 2 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-xygbfpf3/integration.log",
+   "raw_sha256": "d6dc6334bdbfc8274dcc9499c46c921039c4ad46aa68a07b63d0147f09f63d53"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  },
+  {
+   "gate": "store integration package",
+   "result": "pass",
+   "scope": "migration 22 with cratectl.notification_endpoints"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
