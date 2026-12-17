@@ -22,6 +22,16 @@ from go_common_export_portability_evidence import safe_go_common_export_portabil
 from go_requirement_export_portability_evidence import safe_go_requirement_export_portability_contract
 
 
+def not_native_journeys(pattern):
+    """Names the journeys an anchored ^(A|B)$ skip pattern excludes."""
+    if not pattern:
+        return []
+    match = re.fullmatch(r'\^\(((?:Test[A-Za-z0-9_]+\|)*Test[A-Za-z0-9_]+)\)\$', pattern)
+    if match is None:
+        raise SystemExit('Integration exclusions must be an anchored list of exact test names')
+    return match.group(1).split('|')
+
+
 def summarize(root, environment):
     paths = subprocess.check_output(['git', 'ls-files', '--others', '--modified', '--exclude-standard', '-z', '--', 'evidence'], cwd=root).split(b'\0')
     if len(paths) > 201:
@@ -52,6 +62,10 @@ def summarize(root, environment):
             'This summary establishes only the named CI job stages, not release or product readiness.',
         ],
     }
+    not_native = not_native_journeys(environment.get('CRATECTL_INTEGRATION_NOT_NATIVE', ''))
+    if not_native:
+        summary['not_run'] = not_native
+        summary['limits'].append('Not run on ' + native_arch + ', because their stock tools have no native build for it: ' + ', '.join(not_native) + '.')
     for raw_path in paths:
         if not raw_path:
             continue

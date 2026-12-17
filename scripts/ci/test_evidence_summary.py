@@ -133,6 +133,18 @@ class EvidenceSummary(unittest.TestCase):
         self.assertEqual(nuget['browser'], {'expected': 1, 'unexpected': 0, 'skipped': 0, 'flaky': 0})
         self.assertNotIn('private-synthetic-value', json.dumps(nuget))
 
+    def test_journeys_not_native_to_the_architecture_are_recorded_as_not_run(self):
+        self.write('native.json', {'candidate': 'a' * 40, 'status': 'passed'})
+        environment = dict(self.environment, RUNNER_ARCH='ARM64',
+                           CRATECTL_INTEGRATION_NOT_NATIVE='^(TestNexusMigrationWithRealNexus|TestVagrantBoxesWithStockVagrant)$')
+        report = summarize(self.root, environment)
+        self.assertEqual(report['not_run'], ['TestNexusMigrationWithRealNexus', 'TestVagrantBoxesWithStockVagrant'])
+        self.assertIn('Not run on arm64, because their stock tools have no native build for it: TestNexusMigrationWithRealNexus, TestVagrantBoxesWithStockVagrant.', report['limits'])
+        self.assertNotIn('not_run', summarize(self.root, self.environment))
+        for pattern in ('Test.*', '^(TestA|.*)$', 'TestA|TestB', '^(TestA)$x'):
+            with self.assertRaises(SystemExit):
+                summarize(self.root, dict(environment, CRATECTL_INTEGRATION_NOT_NATIVE=pattern))
+
     def test_stale_candidate_and_external_symlink_do_not_become_evidence(self):
         path = self.write('stale.json', {'candidate': 'b' * 40})
         with self.assertRaises(SystemExit):

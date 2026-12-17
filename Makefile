@@ -90,13 +90,17 @@ console:
 	python3 scripts/build_console.py
 console-check:
 	python3 scripts/build_console.py --check
+# INTEGRATION_SKIP names journeys a platform cannot run natively; CI records
+# them as not run there (scripts/ci/evidence_summary.py). Empty runs all.
+INTEGRATION_SKIP ?=
+integration_skip = $(if $(value INTEGRATION_SKIP),-skip '$(value INTEGRATION_SKIP)')
 integration: build
 	# Package suites share the owned loopback ports; never run their listeners concurrently.
 	# The server package exceeds go test's default 10-minute timeout on CI runners.
-	$(GO) test -p=1 -count=1 -timeout=45m -tags=integration ./internal/store ./internal/server ./internal/conformance ./internal/observability
+	$(GO) test -p=1 -count=1 -timeout=45m -tags=integration $(integration_skip) ./internal/store ./internal/server ./internal/conformance ./internal/observability
 	python3 scripts/test_sql_timing.py
 integration-race:
-	$(GO) test -p=1 -race -count=1 -timeout=45m -tags=integration ./internal/store ./internal/server ./internal/conformance ./internal/observability
+	$(GO) test -p=1 -race -count=1 -timeout=45m -tags=integration $(integration_skip) ./internal/store ./internal/server ./internal/conformance ./internal/observability
 conformance: build
 	python3 scripts/conformance.py all
 security:

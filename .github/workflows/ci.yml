@@ -195,11 +195,17 @@ jobs:
         include:
           - arch: amd64
             runner: ubuntu-24.04
+            not_native: ''
+          # Nexus 3.70.4 (the last EPL-licensed release) and Vagrant ship
+          # amd64 Linux only, and both crash under the runner's QEMU; their
+          # journeys run natively on amd64 and are recorded as not run here.
           - arch: arm64
             runner: ubuntu-24.04-arm
+            not_native: '^(TestNexusMigrationWithRealNexus|TestVagrantBoxesWithStockVagrant|TestVagrantProxyWithStockVagrant)$'
     permissions:
       contents: read
     env:
+      CRATECTL_INTEGRATION_NOT_NATIVE: ${{ matrix.not_native }}
       CRATECTL_CONFORMANCE_DATABASE_FILE: .private/ci-db.json
       CRATECTL_DEV_DATABASE: native
       CRATECTL_QUALIFICATION_BIN_DIR: .cache/ci-build
@@ -263,11 +269,11 @@ jobs:
       - name: Real PostgreSQL integration and timing
         env:
           CRATECTL_CONDA_MICROMAMBA: ${{ github.workspace }}/.cache/cratectl-conda-tools/micromamba
-        run: make integration BINDIR=.cache/ci-build
+        run: make integration BINDIR=.cache/ci-build INTEGRATION_SKIP="$CRATECTL_INTEGRATION_NOT_NATIVE"
       - name: Real PostgreSQL integration with Go race detector
         env:
           CRATECTL_CONDA_MICROMAMBA: ${{ github.workspace }}/.cache/cratectl-conda-tools/micromamba
-        run: make integration-race
+        run: make integration-race INTEGRATION_SKIP="$CRATECTL_INTEGRATION_NOT_NATIVE"
       - name: Stock client compatibility on real registry
         run: python scripts/conformance.py all --require-clean-build
       - name: Native lifecycle with curl, npm, pip, twine and Maven

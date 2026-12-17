@@ -230,12 +230,9 @@ if test "$client_set" = all; then
   # Stock Berkshelf for the Chef journeys (ADR 0118).
   GEM_HOME="$root/.cache/cratectl-berkshelf-gems" GEM_PATH="$root/.cache/cratectl-berkshelf-gems" \
     gem install --no-document --quiet berkshelf:8.1.31 ostruct
-  if test "$architecture" = arm64; then
-    # Nexus 3.70.4 (the last EPL-licensed release) and Vagrant publish
-    # amd64 Linux images and builds only; arm64 runs them emulated, as
-    # Docker Desktop does.
-    sudo DEBIAN_FRONTEND=noninteractive apt-get install --yes --quiet qemu-user-static
-  fi
+  # Nexus 3.70.4 (the last EPL-licensed release) and Vagrant publish amd64
+  # Linux builds only and crash under the arm64 runner's QEMU, so the arm64
+  # job records their journeys as not run (CRATECTL_INTEGRATION_NOT_NATIVE).
   # Stock CocoaPods 1.17.0 for the CocoaPods journeys, behind the same
   # GEM_HOME wrapper Homebrew's pod uses, from which the tests find its Ruby
   # and gem home.
