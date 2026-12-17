@@ -12655,10 +12655,11 @@
       "candidate": "8b234388cb36b8290de843a009149f0305c3d12b",
       "evidence": [
         "evidence/2026-12-04/ansible-8b23438-stock-galaxy-local.json",
-        "evidence/2026-12-04/ansible-ed5634f-linux-ci.json"
+        "evidence/2026-12-04/ansible-ed5634f-linux-ci.json",
+        "evidence/2026-12-17/fmt-ansible-hosted-08c74bc-restart-local.json"
       ],
-      "limits": "Stock ansible-core 2.22.1 on macOS ARM64 with PostgreSQL 16 at 8b23438: ansible-galaxy collection publish published demo.words 1.0.0, 1.1.0 and 1.2.0 (a file and a relative symlink) and demo.greeter depending on demo.words, and the stored bytes equal the built artifacts; a reader's collection install resolved the dependency to the newest version, a pin and a range, with exact files and the symlink, and collection download returned identical bytes. Identical bytes were idempotent; changed bytes for a published version were refused (409); a wrong sha256 field (400), an unlisted member and a non-archive (422) never committed, and the refused import task reported failed. Roles, signatures, daemon restart and interrupted upload remain. Linux replay: CI run 47254198670 at ed5634f passed the journey on Ubuntu amd64 and arm64, plain and under the race detector.",
-      "next_action": "Add roles, daemon restart and interrupted upload."
+      "limits": "Stock ansible-core 2.22.1 on macOS ARM64 with PostgreSQL 16 at 8b23438: ansible-galaxy collection publish published demo.words 1.0.0, 1.1.0 and 1.2.0 (a file and a relative symlink) and demo.greeter depending on demo.words, and the stored bytes equal the built artifacts; a reader's collection install resolved the dependency to the newest version, a pin and a range, with exact files and the symlink, and collection download returned identical bytes. Identical bytes were idempotent; changed bytes for a published version were refused (409); a wrong sha256 field (400), an unlisted member and a non-archive (422) never committed, and the refused import task reported failed. Roles, signatures, daemon restart and interrupted upload remain. Linux replay: CI run 47254198670 at ed5634f passed the journey on Ubuntu amd64 and arm64, plain and under the race detector. Restart at 08c74bc: Against a real cratectld process with stock ansible-galaxy [core 2.22.1]: demo.words 1.0.0 was built and published; an upload of 1.1.0 cut off midway left no artifact at its path; after a full publication of 1.1.0 the daemon was killed and restarted, stock ansible-galaxy installed 1.0.0 and 1.1.0 with their files and manifests, and republishing 1.1.0 with other content was refused.",
+      "next_action": "Add roles."
     },
     {
       "id": "FMT.ANSIBLE.PROXY",

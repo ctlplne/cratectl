@@ -1,0 +1,31 @@
+{
+ "candidate": "08c74bc88bf6d8a8431593fbdd49b3ef85a831f1",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "Against a real cratectld process with stock ansible-galaxy [core 2.22.1]: demo.words 1.0.0 was built and published; an upload of 1.1.0 cut off midway left no artifact at its path; after a full publication of 1.1.0 the daemon was killed and restarted, stock ansible-galaxy installed 1.0.0 and 1.1.0 with their files and manifests, and republishing 1.1.0 with other content was refused.",
+ "observed": [
+  "Against a real cratectld process with stock ansible-galaxy [core 2.22.1]: demo.words 1.0.0 was built and published; an upload of 1.1.0 cut off midway left no artifact at its path; after a full publication of 1.1.0 the daemon was killed and restarted, stock ansible-galaxy installed 1.0.0 and 1.1.0 with their files and manifests, and republishing 1.1.0 with other content was refused."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate binary serving 127.0.0.1:38443",
+  "clients": "stock ansible-galaxy [core 2.22.1]"
+ },
+ "passes": [
+  {
+   "gate": "TestAnsibleSurviveDaemonRestartAndInterruptedUpload",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-ga0v3bb4/integration.log",
+   "raw_sha256": "c58fa9e758a931e1ca9aebd57b72791bdda4228c6b0addbde6d949a8c24b777a"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
