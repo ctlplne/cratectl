@@ -3130,7 +3130,8 @@
         "evidence/2026-11-19/conda-85fcca5-hosted-micromamba-native.json",
         "evidence/2026-11-19/github-85fcca5-conda-hosted-micromamba-native.json",
         "evidence/2026-12-01/conda-6f81eb3-zstd-stock-trace-local.json",
-        "evidence/2026-12-01/github-bc22bce-conda-zstandard-native.json"
+        "evidence/2026-12-01/github-bc22bce-conda-zstandard-native.json",
+        "evidence/2026-12-17/fmt-conda-hosted-06c4dfb-restart-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3138,8 +3139,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Exact bc22bce passed 59 scoped stock micromamba 2.9.0 and declarative checks on both original Linux architectures with PostgreSQL 16.16; each structured report matched 44 exact source files. A clean macOS ARM64 replay observed HTTP 200 for native and noarch Zstandard indexes, selected and installed the exact hosted graph after restart, and enforced current review. The original Linux reports assert those compressed-index responses, but raw job logs were not independently reviewed for this checkpoint. The full journey still lacks additional native clients, interrupted/concurrent transfer, broader graph and lifecycle cases, and production workloads.",
-      "next_action": "Qualify additional native clients, interrupted and concurrent transfer, broader dependency graphs, retained lifecycle and production workloads."
+      "limits": "Exact bc22bce passed 59 scoped stock micromamba 2.9.0 and declarative checks on both original Linux architectures with PostgreSQL 16.16; each structured report matched 44 exact source files. A clean macOS ARM64 replay observed HTTP 200 for native and noarch Zstandard indexes, selected and installed the exact hosted graph after restart, and enforced current review. The original Linux reports assert those compressed-index responses, but raw job logs were not independently reviewed for this checkpoint. The full journey still lacks additional native clients, interrupted/concurrent transfer, broader graph and lifecycle cases, and production workloads. Restart at 06c4dfb: Against a real cratectld process with stock micromamba 2.9.0: a noarch package 1.0.0 was published; an upload of 1.1.0 cut off midway stored nothing; six concurrent uploads of different 1.1.0 packages to one filename had exactly one winner (201) and five refusals (409); after the daemon was killed and restarted it served the winner's bytes, and stock micromamba installed 1.0.0 and 1.1.0 into new environments with the expected file contents.",
+      "next_action": "Qualify additional native clients, broader dependency graphs, retained lifecycle and production workloads."
     },
     {
       "id": "J.CONDA.PROXY",
