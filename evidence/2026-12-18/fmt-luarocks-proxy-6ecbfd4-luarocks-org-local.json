@@ -1,0 +1,31 @@
+{
+ "candidate": "6ecbfd482e77e20eefc6f45d210eef52e13ae05f",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "luarocks.org: stock LuaRocks 3.13.0 with Lua 5.5 installed argparse 0.7.2-1 from https://luarocks.org through the proxy, which read the public manifest (about 4.7 MB of Lua) with its literal-only parser and verified the rockspec and the source rock carrying it; both cached files equalled luarocks.org's own, a rockspec whose package and version are computed (luassert 1.9.0-1) was refused, and a local denial of the source rock stopped a fresh install until it was lifted. The local proxy (with outage), hosted, group, restart and replication LuaRocks journeys passed in the same run.",
+ "observed": [
+  "luarocks.org: stock LuaRocks 3.13.0 with Lua 5.5 installed argparse 0.7.2-1 from https://luarocks.org through the proxy, which read the public manifest (about 4.7 MB of Lua) with its literal-only parser and verified the rockspec and the source rock carrying it; both cached files equalled luarocks.org's own, a rockspec whose package and version are computed (luassert 1.9.0-1) was refused, and a local denial of the source rock stopped a fresh install until it was lifted. The local proxy (with outage), hosted, group, restart and replication LuaRocks journeys passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock LuaRocks 3.13.0 with Lua 5.5; public luarocks.org"
+ },
+ "passes": [
+  {
+   "gate": "LuaRocks journeys (luarocks.org proxy, proxy with outage, hosted, group, restart, unit, replication pull, push and across installations)",
+   "result": "pass: 11 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-y1ndbq__/integration.log",
+   "raw_sha256": "63d71616ff4d19387f1ee22748c549372ae2cf906995117c11f6f02336af84b2"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Depends on the public luarocks.org at run time; installs argparse 0.7.2-1. Rockspecs that compute their package or version are refused, which withdraws many popular rocks from a luarocks.org proxy.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
