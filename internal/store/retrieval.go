@@ -223,6 +223,7 @@ type RetrievalResult struct {
 	GoCatalog                  *GoModuleCatalog
 	GoLatest                   *GoModuleLatest
 	GoChecksumFailure          *GoChecksumFailure
+	VCS                        *VCSMirror
 }
 
 func (s *Store) CompleteRetrieval(ctx context.Context, i Identity, lease Retrieval, result RetrievalResult) error {
@@ -470,6 +471,11 @@ func (s *Store) CompleteRetrieval(ctx context.Context, i Identity, lease Retriev
 			}
 			if result.GoModule != nil {
 				if e = completeGoModulePublication(ctx, tx, i, repo, lease, result, sequence); e != nil {
+					return e
+				}
+			}
+			if result.VCS != nil {
+				if e = completeVCSMirror(ctx, tx, i, repo, lease, result, sequence); e != nil {
 					return e
 				}
 			}

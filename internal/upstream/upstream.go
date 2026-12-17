@@ -3,6 +3,7 @@
 package upstream
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"net"
@@ -314,6 +315,41 @@ func (e *Endpoint) authorize(r *http.Request) error {
 		r.Header.Set("Authorization", "Bearer "+e.credential)
 	}
 	return nil
+}
+
+// GitRefs reads a git repository's smart HTTP fetch advertisement
+// (protocol v0) at REPO/info/refs?service=git-upload-pack.
+func (e *Endpoint) GitRefs(ctx context.Context, repo string) (*http.Response, error) {
+	if !SafePath(repo) {
+		return nil, ErrPath
+	}
+	u := *e.base
+	u.Path += repo + "/info/refs"
+	u.RawQuery = "service=git-upload-pack"
+	return e.get(ctx, &u, nil)
+}
+
+// GitUploadPack posts one stateless smart HTTP fetch request to
+// REPO/git-upload-pack. Redirects are refused.
+func (e *Endpoint) GitUploadPack(ctx context.Context, repo string, body []byte) (*http.Response, error) {
+	if !SafePath(repo) || len(body) > 1<<20 {
+		return nil, ErrPath
+	}
+	u := *e.base
+	u.Path += repo + "/git-upload-pack"
+	r, err := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), bytes.NewReader(body))
+	if err != nil {
+		return nil, ErrPath
+	}
+	r.Header.Set("Content-Type", "application/x-git-upload-pack-request")
+	r.Header.Set("Accept", "application/x-git-upload-pack-result")
+	r.Header.Set("Accept-Encoding", "identity")
+	if err := e.authorize(r); err != nil {
+		return nil, err
+	}
+	client := *e.client
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return ErrRedirect }
+	return client.Do(r)
 }
 
 // PostFormBasic posts a URL-encoded form to a permitted URL with HTTP Basic

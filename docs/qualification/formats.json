@@ -946,15 +946,17 @@
       "clients": [
         "git"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "git": "2.54.0"
+      },
       "source_ids": [
         "jfrog-formats",
         "owner"
       ],
       "nexus_modes": null,
-      "jfrog_modes": "per-format documentation review required",
-      "native_limitations": "Mode-specific limits must be established before claiming coverage.",
-      "state": "planned"
+      "jfrog_modes": "remote (VCS: GitHub/Bitbucket download proxy); cratectl adds hosted release tags and groups",
+      "native_limitations": "Hosted repositories accept release tags only (immutable); reads use the dumb HTTP protocol (one request per object, no shallow clone); proxies need smart-HTTP upstreams.",
+      "state": "implementing"
     },
     {
       "id": "skills",
