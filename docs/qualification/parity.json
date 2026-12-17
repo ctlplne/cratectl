@@ -6306,10 +6306,11 @@
       "state": "implementing",
       "candidate": "818a52a1e934387996d2d77c50af5d99fae4b892",
       "evidence": [
-        "evidence/2026-12-16/fmt-apk-proxy-818a52a-apk-local.json"
+        "evidence/2026-12-16/fmt-apk-proxy-818a52a-apk-local.json",
+        "evidence/2026-12-17/fmt-apk-proxy-76d7ede-public-local.json"
       ],
-      "limits": "Stock apk-tools 3.0.9 (Alpine 3.23) verified the upstream's own index signature and installed cratectl-apk-hello and its dependency through an Alpine proxy of another tenant's hosted repository, requesting the noarch packages under noarch/; the proxy cached the index and both packages, admitted each only with the control checksum its index lists, refused publication (405) and a package its index does not list (404), and a denial in the proxy's tenant refused the download until it was lifted. The hosted, group and replica journey passed again in the same run. At 818a52a. A public mirror and Linux replay remain.",
-      "next_action": "Proxy a public Alpine mirror and replay on Linux CI."
+      "limits": "Stock apk-tools 3.0.9 (Alpine 3.23) verified the upstream's own index signature and installed cratectl-apk-hello and its dependency through an Alpine proxy of another tenant's hosted repository, requesting the noarch packages under noarch/; the proxy cached the index and both packages, admitted each only with the control checksum its index lists, refused publication (405) and a package its index does not list (404), and a denial in the proxy's tenant refused the download until it was lifted. The hosted, group and replica journey passed again in the same run. At 818a52a. A public mirror and Linux replay remain. Public mirror at 76d7ede: Stock apk (apk-tools 3.0.9 in docker.io/library/alpine 3.23.8, aarch64) installed jq and its dependency from the public Alpine main repository (https://dl-cdn.alpinelinux.org/alpine/v3.23/main) through a cratectl APK proxy over TLS, verifying Alpine's own APKINDEX signature with the image's keys; the proxy cached the index and the packages; a denial of the cached jq package refused its installation until the denial was lifted, after which it installed again. The hosted-upstream proxy journey passed again in the same run.",
+      "next_action": "Replay on Linux CI."
     },
     {
       "id": "FMT.APK.GROUP",
