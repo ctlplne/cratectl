@@ -6,6 +6,7 @@ package server
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"net/url"
 	"os"
 	"os/exec"
@@ -397,5 +398,77 @@ func TestAPKProxyWithStockApk(t *testing.T) {
 	}
 	if out, err := c.install(p.replicaReader, "cratectl-apk-hello", "apk-proxy"); err != nil || !strings.Contains(out, "Hello from a governed APK repository") {
 		t.Fatal("apk add after the denial was lifted", err, out)
+	}
+}
+
+// Stock apk installs jq and its dependency from the public Alpine main
+// repository through a cratectl proxy, verifying Alpine's own index
+// signature with the image's keys; the proxy caches the index and the
+// packages, and a denial of the cached jq package refuses it until the
+// denial is lifted.
+func TestAPKProxyOfThePublicAlpineMirrorWithStockApk(t *testing.T) {
+	docker, err := exec.LookPath("docker")
+	if err != nil {
+		t.Fatal("stock docker is required to run apk; integration never silently skips", err)
+	}
+	p, done := newReplicationPairWith(t, "apk-public-other", true)
+	defer done()
+	ctx := context.Background()
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "alpine-main", Format: store.APKFormat, Mode: "proxy", Access: "tenant",
+		Settings: store.RepositorySettings{Upstream: &upstream.Config{URL: "https://dl-cdn.alpinelinux.org/alpine/v3.23/main/", Networks: []string{"0.0.0.0/0", "::/0"}},
+			Cache: store.CacheSettings{FreshSeconds: 3600, StaleSeconds: 86400, NegativeSeconds: 60}}})
+	c, _ := startAPKClient(t, docker, p)
+	local := filepath.Join(c.private, "public-repositories")
+	if err := os.WriteFile(local, []byte(c.scheme+"://token:"+url.PathEscape(p.sourceOwner)+"@"+c.host+"/apk/alpine-main\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c.docker2(true, "cp", local, c.name+":/etc/apk/public-repositories")
+	install := func() (string, error) {
+		var out string
+		var err error
+		for attempt := 0; attempt < 3; attempt++ {
+			out, err = c.exec("apk del -q jq >/dev/null 2>&1; rm -rf /var/cache/apk/*; apk add --no-cache --repositories-file /etc/apk/public-repositories jq 2>&1 && jq --version")
+			if err == nil || strings.Contains(out, "denied") || strings.Contains(out, "403") {
+				break
+			}
+		}
+		return out, err
+	}
+	if out, err := install(); err != nil || !strings.Contains(out, "jq-") {
+		t.Fatal("apk add jq through the public proxy", err, out)
+	}
+	if _, err := p.s.DB.ArtifactState(ctx, p.source, "alpine-main", store.APKIndexPath(c.arch)); err != nil {
+		t.Fatal("the proxy did not cache the public index", err)
+	}
+	w := mavenHTTP(t, p.s, p.sourceOwner, "GET", "/api/v1/repositories/alpine-main/artifacts?limit=200&metadata=omit", "")
+	var listing struct {
+		Items []struct{ Path, Digest string }
+	}
+	jq := struct{ Path, Digest string }{}
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &listing) != nil {
+		t.Fatal("proxy listing", w.Code, w.Body.String())
+	}
+	for _, item := range listing.Items {
+		if strings.HasPrefix(item.Path, c.arch+"/jq-") && strings.HasSuffix(item.Path, ".apk") {
+			jq = item
+		}
+	}
+	if jq.Path == "" || len(listing.Items) < 3 {
+		t.Fatal("the proxy did not cache jq and its dependency", listing.Items)
+	}
+	api := lifecycleHTTP(t, p.s, p.sourceOwner)
+	decide := func(decision, key string) {
+		t.Helper()
+		if w := api("PUT", "/api/v1/repositories/alpine-main/decisions", map[string]any{"path": jq.Path, "digest": jq.Digest, "decision": decision}, key); w.Code != 200 {
+			t.Fatal("decision", decision, w.Code, w.Body.String())
+		}
+	}
+	decide("denied", "apk-public-deny")
+	if out, err := install(); err == nil {
+		t.Fatal("apk installed a denied cached package", out)
+	}
+	decide("allowed", "apk-public-allow")
+	if out, err := install(); err != nil || !strings.Contains(out, "jq-") {
+		t.Fatal("apk add jq after the denial was lifted", err, out)
 	}
 }
