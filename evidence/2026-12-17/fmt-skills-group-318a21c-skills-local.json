@@ -1,0 +1,31 @@
+{
+ "candidate": "318a21c45ca753569ff7b2e67407704a7e180839",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: a group of two hosted members served weather from the first member holding it while the second member's 9.0.0 of the same slug stayed hidden, served currents from the second member, found both in search, and refused publication.",
+ "observed": [
+  "With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: a group of two hosted members served weather from the first member holding it while the second member's 9.0.0 of the same slug stayed hidden, served currents from the second member, found both in search, and refused publication."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock clawhub 0.28.0 (npm, integrity sha512-of1IHTV2...), Node.js 26.0.0"
+ },
+ "passes": [
+  {
+   "gate": "Skills journeys (4 tests)",
+   "result": "pass: 4 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-bqvo0bzx/integration.log",
+   "raw_sha256": "f78686082e1e900407e0af9d5e03e43be38a096ca32986fa4df05574428e4593"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Group members are hosted repositories; proxies are not implemented.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

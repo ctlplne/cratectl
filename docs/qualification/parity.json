@@ -21680,11 +21680,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Skills repositories served as a ClawHub-compatible registry with one deterministic ZIP per version (internal/skills, internal/store/skills.go, internal/server/skills.go, ADR 0158).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/skills/{repo}/api/v1/{whoami,search,skills,skills/SLUG[/versions[/VERSION]],resolve,download}; POST /skills/{repo}/api/v1/skills/-/upload-url, its upload URL and /skills/{repo}/api/v1/skills; DELETE and undelete of a skill or version",
+        "cli": "clawhub login|skill publish|install|update|search|inspect|delete|undelete",
+        "ui": "console repository snippet"
       },
       "core": true,
       "dependencies": [
@@ -21694,9 +21694,12 @@
       ],
       "acceptance_journey": "J.SKILLS.HOSTED",
       "clients": [
-        "documented skill clients"
+        "clawhub"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "clawhub": "0.28.0",
+        "node": "26.0.0"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -21712,11 +21715,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement skills hosted and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "318a21c45ca753569ff7b2e67407704a7e180839",
+      "evidence": [
+        "evidence/2026-12-17/fmt-skills-hosted-318a21c-skills-local.json"
+      ],
+      "limits": "With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: a publisher's weather skill (SKILL.md frontmatter, a script and two references) was published as 1.0.0 and 1.1.0 through sealed upload tickets and committed as one deterministic ZIP per version; a consumer installed 1.0.0 and clawhub update moved it to 1.1.0, which the client accepts only because cratectl's fingerprint of the installed files matched its own; the stored ZIP held exactly the four published files with the declared frontmatter and was byte-identical across downloads; republishing 1.1.0 with other files was refused. Limits: Daemon restart and interrupted upload are not exercised. macOS ARM64 local evidence; Linux CI replay pending.",
+      "next_action": "Add daemon-restart and interrupted-upload cases, then replay on Linux."
     },
     {
       "id": "FMT.SKILLS.PROXY",
@@ -21806,11 +21811,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Skills repositories served as a ClawHub-compatible registry with one deterministic ZIP per version (internal/skills, internal/store/skills.go, internal/server/skills.go, ADR 0158).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/skills/{repo}/api/v1/{whoami,search,skills,skills/SLUG[/versions[/VERSION]],resolve,download}; POST /skills/{repo}/api/v1/skills/-/upload-url, its upload URL and /skills/{repo}/api/v1/skills; DELETE and undelete of a skill or version",
+        "cli": "clawhub login|skill publish|install|update|search|inspect|delete|undelete",
+        "ui": "console repository snippet"
       },
       "core": true,
       "dependencies": [
@@ -21820,9 +21825,12 @@
       ],
       "acceptance_journey": "J.SKILLS.GROUP",
       "clients": [
-        "documented skill clients"
+        "clawhub"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "clawhub": "0.28.0",
+        "node": "26.0.0"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -21838,11 +21846,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement skills group and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "318a21c45ca753569ff7b2e67407704a7e180839",
+      "evidence": [
+        "evidence/2026-12-17/fmt-skills-group-318a21c-skills-local.json"
+      ],
+      "limits": "With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: a group of two hosted members served weather from the first member holding it while the second member's 9.0.0 of the same slug stayed hidden, served currents from the second member, found both in search, and refused publication. Limits: Group members are hosted repositories; proxies are not implemented. macOS ARM64 local evidence; Linux CI replay pending.",
+      "next_action": "Admit proxy members once Skills proxies exist, then replay on Linux."
     },
     {
       "id": "FMT.SKILLS.REPLICATION",
@@ -21869,11 +21879,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Skills repositories served as a ClawHub-compatible registry with one deterministic ZIP per version (internal/skills, internal/store/skills.go, internal/server/skills.go, ADR 0158).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/skills/{repo}/api/v1/{whoami,search,skills,skills/SLUG[/versions[/VERSION]],resolve,download}; POST /skills/{repo}/api/v1/skills/-/upload-url, its upload URL and /skills/{repo}/api/v1/skills; DELETE and undelete of a skill or version",
+        "cli": "clawhub login|skill publish|install|update|search|inspect|delete|undelete",
+        "ui": "console repository snippet"
       },
       "core": true,
       "dependencies": [
@@ -21883,9 +21893,12 @@
       ],
       "acceptance_journey": "J.SKILLS.REPLICATION",
       "clients": [
-        "documented skill clients"
+        "clawhub"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "clawhub": "0.28.0",
+        "node": "26.0.0"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -21901,11 +21914,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement skills replication and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "318a21c45ca753569ff7b2e67407704a7e180839",
+      "evidence": [
+        "evidence/2026-12-17/fmt-skills-replication-318a21c-skills-local.json"
+      ],
+      "limits": "With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: on one installation, across two installations (the replica with its own server, database, object store and address) and with push replication, the replica copied both versions, recomputing files and fingerprints from each ZIP; stock clawhub installed 1.0.0, updated to 1.1.0, inspected the versions and searched against the replica; the replica refused publication; a source denial of 1.1.0 withdrew it, so latest fell back to 1.0.0. Limits: macOS ARM64 local evidence; Linux CI replay pending.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "FMT.SKILLS.SEARCH",
@@ -21932,11 +21947,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Skills repositories served as a ClawHub-compatible registry with one deterministic ZIP per version (internal/skills, internal/store/skills.go, internal/server/skills.go, ADR 0158).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/skills/{repo}/api/v1/{whoami,search,skills,skills/SLUG[/versions[/VERSION]],resolve,download}; POST /skills/{repo}/api/v1/skills/-/upload-url, its upload URL and /skills/{repo}/api/v1/skills; DELETE and undelete of a skill or version",
+        "cli": "clawhub login|skill publish|install|update|search|inspect|delete|undelete",
+        "ui": "console repository snippet"
       },
       "core": true,
       "dependencies": [
@@ -21946,9 +21961,12 @@
       ],
       "acceptance_journey": "J.SKILLS.SEARCH",
       "clients": [
-        "documented skill clients"
+        "clawhub"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "clawhub": "0.28.0",
+        "node": "26.0.0"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -21964,11 +21982,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement skills search and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "318a21c45ca753569ff7b2e67407704a7e180839",
+      "evidence": [
+        "evidence/2026-12-17/fmt-skills-search-318a21c-skills-local.json"
+      ],
+      "limits": "With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: clawhub search found weather by a partial query and, through the group, both weather and currents; clawhub inspect --versions listed 1.1.0 and 1.0.0; the replica answered the same search. Limits: macOS ARM64 local evidence; Linux CI replay pending.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "FMT.SKILLS.AUTHORIZATION",
@@ -21995,11 +22015,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Skills repositories served as a ClawHub-compatible registry with one deterministic ZIP per version (internal/skills, internal/store/skills.go, internal/server/skills.go, ADR 0158).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/skills/{repo}/api/v1/{whoami,search,skills,skills/SLUG[/versions[/VERSION]],resolve,download}; POST /skills/{repo}/api/v1/skills/-/upload-url, its upload URL and /skills/{repo}/api/v1/skills; DELETE and undelete of a skill or version",
+        "cli": "clawhub login|skill publish|install|update|search|inspect|delete|undelete",
+        "ui": "console repository snippet"
       },
       "core": true,
       "dependencies": [
@@ -22009,9 +22029,12 @@
       ],
       "acceptance_journey": "J.SKILLS.AUTHORIZATION",
       "clients": [
-        "documented skill clients"
+        "clawhub"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "clawhub": "0.28.0",
+        "node": "26.0.0"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -22027,11 +22050,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement skills authorization and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "318a21c45ca753569ff7b2e67407704a7e180839",
+      "evidence": [
+        "evidence/2026-12-17/fmt-skills-authorization-318a21c-skills-local.json"
+      ],
+      "limits": "With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: another writer was refused publishing the owner's slug; an ungranted reader could neither sign in to nor download from a restricted repository until an administrator granted read, after which it installed; a revoked credential stopped installing at once; the same repository and slug in another tenant held different bytes; a replica and a group refused publication. Limits: macOS ARM64 local evidence; Linux CI replay pending.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "FMT.SKILLS.LIFECYCLE",
@@ -22058,11 +22083,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Skills repositories served as a ClawHub-compatible registry with one deterministic ZIP per version (internal/skills, internal/store/skills.go, internal/server/skills.go, ADR 0158).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/skills/{repo}/api/v1/{whoami,search,skills,skills/SLUG[/versions[/VERSION]],resolve,download}; POST /skills/{repo}/api/v1/skills/-/upload-url, its upload URL and /skills/{repo}/api/v1/skills; DELETE and undelete of a skill or version",
+        "cli": "clawhub login|skill publish|install|update|search|inspect|delete|undelete",
+        "ui": "console repository snippet"
       },
       "core": true,
       "dependencies": [
@@ -22072,9 +22097,12 @@
       ],
       "acceptance_journey": "J.SKILLS.LIFECYCLE",
       "clients": [
-        "documented skill clients"
+        "clawhub"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "clawhub": "0.28.0",
+        "node": "26.0.0"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -22090,11 +22118,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement skills lifecycle and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "318a21c45ca753569ff7b2e67407704a7e180839",
+      "evidence": [
+        "evidence/2026-12-17/fmt-skills-lifecycle-318a21c-skills-local.json"
+      ],
+      "limits": "With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: clawhub delete of 1.0.0 refused its install until clawhub undelete restored it; deleting the whole skill refused installs until undelete; a policy denial of 1.1.0 refused that version while latest fell back to 1.0.0; retention kept the newest of three almanac versions, refused a retired version and restored it. Limits: macOS ARM64 local evidence; Linux CI replay pending.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "REPO.TEMPLATES",
