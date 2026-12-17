@@ -17,6 +17,24 @@ import (
 // URL, is admitted only by a source that allows signed queries. The returned
 // release closes every source's connections.
 func (s *Server) getDelivery(ctx context.Context, i store.Identity, repo store.Repository, raw string, validators http.Header) (*http.Response, func(), error) {
+	endpoints, release, err := s.deliverySources(i, repo)
+	if err != nil {
+		return nil, func() {}, err
+	}
+	response, err := deliveryFetch(ctx, endpoints, raw, validators)
+	if err == nil {
+		response, err = s.followDelivery(ctx, endpoints, response, validators)
+	}
+	if err != nil {
+		release()
+		return nil, func() {}, err
+	}
+	return response, release, nil
+}
+
+// deliverySources opens the repository's configured upstream and download
+// sources, each with its own credential.
+func (s *Server) deliverySources(i store.Identity, repo store.Repository) ([]*upstream.Endpoint, func(), error) {
 	if repo.Settings.Upstream == nil {
 		return nil, func() {}, upstream.ErrDestination
 	}
@@ -39,32 +57,37 @@ func (s *Server) getDelivery(ctx context.Context, i store.Identity, repo store.R
 		}
 		endpoints = append(endpoints, endpoint)
 	}
-	fetch := func(raw string) (*http.Response, error) {
-		var selected *upstream.Endpoint
-		priority := 0
-		for _, endpoint := range endpoints {
-			if n := endpoint.RegistryDeliveryPriority(raw); n > priority {
-				selected, priority = endpoint, n
-			}
+	return endpoints, release, nil
+}
+
+// deliveryFetch reads raw from the most specific source admitting it.
+func deliveryFetch(ctx context.Context, endpoints []*upstream.Endpoint, raw string, validators http.Header) (*http.Response, error) {
+	var selected *upstream.Endpoint
+	priority := 0
+	for _, endpoint := range endpoints {
+		if n := endpoint.RegistryDeliveryPriority(raw); n > priority {
+			selected, priority = endpoint, n
 		}
-		if selected == nil {
-			return nil, upstream.ErrDestination
-		}
-		return selected.GetRegistryDelivery(ctx, raw, validators)
 	}
-	response, err := fetch(raw)
-	for redirects := 0; err == nil && ociDeliveryRedirect(response.StatusCode); redirects++ {
+	if selected == nil {
+		return nil, upstream.ErrDestination
+	}
+	return selected.GetRegistryDelivery(ctx, raw, validators)
+}
+
+// followDelivery follows a redirect response through the configured sources,
+// at most s.OCIDeliveryRedirects hops, closing each redirect's body.
+func (s *Server) followDelivery(ctx context.Context, endpoints []*upstream.Endpoint, response *http.Response, validators http.Header) (*http.Response, error) {
+	var err error
+	for redirects := 0; ociDeliveryRedirect(response.StatusCode); redirects++ {
 		next, locationErr := ociDeliveryLocation(response, redirects, s.OCIDeliveryRedirects, s.OCIDeliveryLimits.URLBytes)
 		response.Body.Close()
 		if locationErr != nil {
-			release()
-			return nil, func() {}, locationErr
+			return nil, locationErr
 		}
-		response, err = fetch(next)
+		if response, err = deliveryFetch(ctx, endpoints, next, validators); err != nil {
+			return nil, err
+		}
 	}
-	if err != nil {
-		release()
-		return nil, func() {}, err
-	}
-	return response, release, nil
+	return response, nil
 }

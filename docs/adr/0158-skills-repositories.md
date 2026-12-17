@@ -86,7 +86,11 @@ can be a registry of its own.
      page by page.
    - A version's ZIP is fetched from `api/v1/download?slug=...&version=...`.
      It goes through the upstream transport's bounded query, which admits
-     only the `slug`, `version` and `cursor` keys and refuses redirects.
+     only the `slug`, `version` and `cursor` keys. A redirect, for example
+     to signed object storage, is followed at most five times and only to
+     a configured download source: the most specific by path, with its own
+     credential and no other, and with a query only if that source allows
+     signed queries.
    - The ZIP is inspected like a published one. Where the remote states
      the version's fingerprint or file digests, the ZIP must match them.
      clawhub.ai adds its own `_meta.json` (owner, slug, version, publication
@@ -110,4 +114,5 @@ can be a registry of its own.
   skills.sh catalog, GitHub-backed installs, scans, and owner migration
   (refused).
 - Install telemetry is not accepted; the client treats it as best effort.
-- A remote that redirects archive downloads is not followed.
+- A remote that redirects archive downloads needs its storage host as a
+  download source, with `allow_signed_query` for signed URLs.

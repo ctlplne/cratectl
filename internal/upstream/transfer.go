@@ -156,6 +156,28 @@ func (e *Endpoint) GetQuery(ctx context.Context, p string, query url.Values) (*h
 	return response, sanitizeRegistryError(ctx, err)
 }
 
+// GetQueryUnfollowed reads p under the base with a bounded query, as
+// GetQuery does, but returns a redirect response, with its Location, to the
+// caller instead of refusing it: the caller decides whether a configured
+// download source admits the next hop. The credential never follows.
+func (e *Endpoint) GetQueryUnfollowed(ctx context.Context, p string, query url.Values) (*http.Response, error) {
+	if !SafePath(p) || len(query) > len(replicationQueryKeys) {
+		return nil, ErrPath
+	}
+	for key, values := range query {
+		if !replicationQueryKeys[key] || len(values) != 1 || len(values[0]) > 2048 || strings.IndexFunc(values[0], unicode.IsControl) >= 0 {
+			return nil, ErrPath
+		}
+	}
+	u := *e.base
+	u.Path += p
+	u.RawQuery = query.Encode()
+	client := *e.client
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	response, err := e.getUsing(ctx, &u, nil, &client)
+	return response, sanitizeRegistryError(ctx, err)
+}
+
 // PutQuery sends exactly size bytes to p under the base with a bounded query
 // (the replication keys) and this endpoint's credential. Redirects are
 // refused, so the body and credential never reach another resource.

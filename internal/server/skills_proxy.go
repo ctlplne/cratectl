@@ -332,7 +332,7 @@ func (t skillsRemote) archive(ctx context.Context, lease store.Retrieval, slug, 
 	if !listed {
 		return store.RetrievalResult{Failure: "upstream_skills_version_unlisted"}
 	}
-	response, failure := t.query(ctx, "api/v1/download", url.Values{"slug": {slug}, "version": {version}})
+	response, failure := t.download(ctx, slug, version)
 	if failure != "" {
 		return store.RetrievalResult{Failure: failure}
 	}
@@ -444,4 +444,52 @@ func (t skillsRemote) matchStated(ctx context.Context, slug, version, fingerprin
 		return "upstream_skills_fingerprint_mismatch"
 	}
 	return ""
+}
+
+// download asks the remote for one version's archive. A remote may redirect
+// the download, for example to a signed storage URL: the redirect is followed
+// only to a configured download source that admits it, with that source's
+// own credential, and a signed URL only to one that allows signed queries.
+func (t skillsRemote) download(ctx context.Context, slug, version string) (*http.Response, string) {
+	response, err := t.endpoint.GetQueryUnfollowed(ctx, "api/v1/download", url.Values{"slug": {slug}, "version": {version}})
+	if err != nil {
+		return nil, cargoTransportFailure(err)
+	}
+	if ociDeliveryRedirect(response.StatusCode) {
+		endpoints, release, err := t.s.deliverySources(t.i, t.repo)
+		if err != nil {
+			response.Body.Close()
+			return nil, "upstream_authority_failure"
+		}
+		if response, err = t.s.followDelivery(ctx, endpoints, response, nil); err != nil {
+			release()
+			return nil, cargoTransportFailure(err)
+		}
+		// The sources close once the caller has read the archive.
+		response.Body = releasingBody{ReadCloser: response.Body, release: release}
+	}
+	switch {
+	case response.StatusCode == http.StatusOK && !cargoIdentityEncoding(response):
+		response.Body.Close()
+		return nil, "unexpected_upstream_encoding"
+	case response.StatusCode == http.StatusOK || response.StatusCode == http.StatusNotFound:
+		return response, ""
+	}
+	response.Body.Close()
+	if response.StatusCode >= 500 {
+		return nil, "transient_upstream_failure"
+	}
+	return nil, "upstream_rejected_request"
+}
+
+// releasingBody closes the delivery sources once its body is closed.
+type releasingBody struct {
+	io.ReadCloser
+	release func()
+}
+
+func (b releasingBody) Close() error {
+	err := b.ReadCloser.Close()
+	b.release()
+	return err
 }

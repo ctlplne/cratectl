@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -411,6 +412,67 @@ func TestSkillsProxyWithStockClawHub(t *testing.T) {
 	}
 	if u := proxied(); u.must("install", "weather") == "" || u.installed("weather", "scripts/forecast.sh") != "#!/bin/sh\necho 'rain'\n" {
 		t.Fatal("latest did not fall back past the denied version")
+	}
+
+	// A remote whose download redirects to a signed storage URL, as hosted
+	// registries backed by object storage do: the proxy follows the redirect
+	// only to a configured download source that allows signed queries, and
+	// sends that source no credential of the remote's.
+	var stored, leaked atomic.Int64
+	intercept := func(w http.ResponseWriter, r *http.Request) bool {
+		if rest, ok := strings.CutPrefix(r.URL.Path, "/redirect-skills/"); ok {
+			if rest == "api/v1/download" {
+				query := r.URL.Query()
+				http.Redirect(w, r, p.base+"/signed-store/"+query.Get("slug")+"-"+query.Get("version")+".zip?token=cratectl-signed", http.StatusFound)
+				return true
+			}
+			forwarded := r.Clone(r.Context())
+			forwarded.URL.Path, forwarded.URL.RawPath, forwarded.RequestURI = "/skills/skills-up/"+rest, "", ""
+			p.s.ServeHTTP(w, forwarded)
+			return true
+		}
+		if rest, ok := strings.CutPrefix(r.URL.Path, "/signed-store/"); ok {
+			if r.Header.Get("Authorization") != "" {
+				leaked.Add(1)
+			}
+			name, okName := strings.CutSuffix(rest, ".zip")
+			slug, version, okVersion := strings.Cut(name, "-")
+			if !okName || !okVersion || r.URL.RawQuery != "token=cratectl-signed" {
+				w.WriteHeader(http.StatusForbidden)
+				return true
+			}
+			stored.Add(1)
+			archive := mavenHTTP(t, p.s, feed, "GET", "/skills/skills-up/api/v1/download?slug="+slug+"&version="+version, "")
+			w.Header().Set("Content-Type", "application/zip")
+			w.WriteHeader(archive.Code)
+			_, _ = w.Write(archive.Body.Bytes())
+			return true
+		}
+		return false
+	}
+	p.intercept.Store(&intercept)
+	defer p.intercept.Store(nil)
+	p.rs.UpstreamCredentials[p.replica.Tenant+"/redirect-skills"] = UpstreamCredential{Value: feed, AllowedURL: p.base + "/redirect-skills/"}
+	for name, signed := range map[string]bool{"skills-redirect": true, "skills-redirect-unsigned": false} {
+		mavenRepositories(t, p.rs, p.replica, store.Repository{Name: name, Format: store.SkillsFormat, Mode: "proxy", Access: "tenant", Settings: store.RepositorySettings{
+			Upstream:        &upstream.Config{URL: p.base + "/redirect-skills/", Networks: p.rs.PrivateUpstreamNetworks, CredentialRef: "redirect-skills"},
+			DownloadSources: []upstream.Config{{URL: p.base + "/signed-store/", Networks: p.rs.PrivateUpstreamNetworks, AllowSignedQuery: signed}},
+			Cache:           store.CacheSettings{FreshSeconds: 1, StaleSeconds: 3600, NegativeSeconds: 1, AllowNoStore: true}}})
+	}
+	redirected := clawHub{t: t, node: claw.node, cli: claw.cli, base: p.rbase, ca: p.caFile}.user(p.replicaReader, "skills-redirect")
+	redirected.must("install", "weather", "--version", "1.1.0")
+	if got := redirected.installed("weather", "scripts/forecast.sh"); got != "#!/bin/sh\necho 'rain'\n" {
+		t.Fatal("install through a redirecting remote", got)
+	}
+	if stored.Load() != 1 || leaked.Load() != 0 {
+		t.Fatal("the signed store was read", stored.Load(), "times with", leaked.Load(), "credentials")
+	}
+	unsigned := clawHub{t: t, node: claw.node, cli: claw.cli, base: p.rbase, ca: p.caFile}.user(p.replicaReader, "skills-redirect-unsigned")
+	if out, err := unsigned.run("install", "weather", "--version", "1.1.0"); err == nil {
+		t.Fatal("installed through a redirect to a source that refuses signed queries", out)
+	}
+	if stored.Load() != 1 {
+		t.Fatal("the unsigned proxy read the signed store", stored.Load())
 	}
 }
 

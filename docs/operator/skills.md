@@ -60,6 +60,15 @@ downloads, set `"allow_no_store": true` in the proxy's cache settings.
 Otherwise the proxy refuses to store them. Some public slugs are shared by
 several publishers, and clawhub.ai refuses those without an owner handle.
 
+A remote may redirect version downloads, for example to signed object
+storage. Add that host as a download source, with `"allow_signed_query":
+true` for signed URLs; the proxy follows the redirect only there and sends it
+no credential of the remote's:
+
+```json
+"download_sources": [{"url": "https://storage.example.test/", "networks": ["0.0.0.0/0", "::/0"], "allow_signed_query": true}]
+```
+
 - Each skill's catalog follows the cache policy, and `latest` follows the
   remote.
 - Each version's ZIP is fetched once, inspected, and checked against the
