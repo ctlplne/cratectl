@@ -81,6 +81,12 @@ func TestBowerRepositoriesWithStockBower(t *testing.T) {
 	put(201, "bower-a", "greet/1.1.0.tar.gz", v110)
 	put(409, "bower-a", "greet/1.1.0.tar.gz", version("1.1.0", "module.exports = 'changed'\n"))
 	put(201, "bower-private", "greet/1.0.0.tar.gz", v100)
+	// A name with an underscore lists only its own versions: "g_eet" is not
+	// a pattern that matches greet.
+	put(201, "bower-a", "g_eet/9.9.9.tar.gz", bowerTarball(t, map[string]string{"bower.json": `{"name":"g_eet"}`, "x.js": "x\n"}))
+	if w := mavenHTTP(t, p.s, p.sourceOwner, "GET", "/bower/bower-a/g_eet.git/info/refs", ""); w.Code != 200 || strings.Contains(w.Body.String(), "v1.") || !strings.Contains(w.Body.String(), "refs/tags/v9.9.9") {
+		t.Fatal("g_eet refs", w.Code, w.Body.String())
+	}
 
 	host := strings.TrimPrefix(p.base, "http://")
 	install := func(want bool, token, repo, constraint string) string {

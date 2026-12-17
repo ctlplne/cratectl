@@ -84,7 +84,7 @@ func (s *Store) BowerVersions(ctx context.Context, i Identity, repo, name string
 		if r.Format != BowerFormat {
 			return ErrConflict
 		}
-		rows, err := tx.Query(ctx, `SELECT path FROM cratectl.artifacts WHERE repository=$1 AND path LIKE $2 AND media_type=$3 ORDER BY path LIMIT 10000`, repo, name+"/%", BowerPackageMedia)
+		rows, err := tx.Query(ctx, `SELECT path FROM cratectl.artifacts WHERE repository=$1 AND starts_with(path,$2) AND media_type=$3 ORDER BY path LIMIT 10000`, repo, name+"/", BowerPackageMedia)
 		if err != nil {
 			return err
 		}
@@ -104,7 +104,7 @@ func (s *Store) BowerVersions(ctx context.Context, i Identity, repo, name string
 				return err
 			}
 			var m BowerResource
-			if ValidateBowerArtifact(a) == nil && json.Unmarshal(a.Metadata, &m) == nil {
+			if ValidateBowerArtifact(a) == nil && json.Unmarshal(a.Metadata, &m) == nil && m.Name == name {
 				out[m.Version] = m.Commit
 			}
 		}
