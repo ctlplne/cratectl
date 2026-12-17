@@ -543,6 +543,9 @@ func (s *Server) replicationDerive(ctx context.Context, i store.Identity, repo s
 	if repo.Format == store.BowerFormat {
 		return s.replicationDeriveBower(ctx, i, e, object)
 	}
+	if repo.Format == store.SkillsFormat {
+		return s.replicationDeriveSkills(ctx, i, e, object)
+	}
 	if repo.Format == store.VCSFormat {
 		return s.replicationDeriveVCS(ctx, i, e, object)
 	}

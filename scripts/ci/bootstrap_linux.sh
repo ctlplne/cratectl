@@ -243,6 +243,10 @@ if test "$client_set" = all; then
   # Stock bower 1.8.14 for the Bower journeys (ADR 0151), with package
   # scripts disabled, where the tests look for it.
   npm install --prefix .cache/cratectl-bower-1.8.14 --ignore-scripts --no-audit --no-fund --silent bower@1.8.14
+  # Stock clawhub 0.28.0 for the Skills journeys (ADR 0158), with package
+  # scripts disabled and the published tarball's integrity checked.
+  npm install --prefix .cache/cratectl-clawhub-0.28.0 --ignore-scripts --no-audit --no-fund --silent clawhub@0.28.0
+  grep -q '"integrity": "sha512-of1IHTV2ZLDJkwsnnhRvfpvoTv4uUqbCQZMkLZCKDcoOByLx5GY8vhr9rsGkQT6GQKzfU/NDeOUNOIz83ZtJaQ=="' .cache/cratectl-clawhub-0.28.0/package-lock.json
   # The Harbor 2.16.0 online installer for the Harbor migration journey
   # (ADR 0150); its images are pulled by digest during the test.
   case "$architecture" in

@@ -134,6 +134,12 @@ var retentionUnitsByFormat = map[string]retentionUnits{
 		key:       `a.metadata->>'name'`,
 		validated: `COALESCE((a.metadata->>'bower_validated')='true',false)`,
 	},
+	// A skill version is one ZIP.
+	SkillsFormat: {
+		where:     `a.media_type='` + SkillsPackageMedia + `' AND a.metadata->>'slug' IS NOT NULL AND a.metadata->>'version' IS NOT NULL`,
+		key:       `a.metadata->>'slug'`,
+		validated: `COALESCE((a.metadata->>'skills_validated')='true',false)`,
+	},
 	VCSFormat: {
 		where:     `a.media_type='` + VCSRefMedia + `' AND a.metadata->>'vcs_kind'='tag'`,
 		key:       `a.metadata->>'git_repository'`,

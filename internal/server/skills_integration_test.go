@@ -1,0 +1,329 @@
+//go:build integration
+
+// SPDX-License-Identifier: BUSL-1.1
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	crypt "ctlplne.dev/cratectl/internal/crypto"
+	"ctlplne.dev/cratectl/internal/skills"
+	"ctlplne.dev/cratectl/internal/store"
+)
+
+// clawHub runs the pinned stock ClawHub CLI against cratectl Skills
+// repositories, each user with a private home and configuration.
+type clawHub struct {
+	t         *testing.T
+	node, cli string
+	base, ca  string
+}
+
+func newClawHub(t *testing.T, base, ca string) clawHub {
+	t.Helper()
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Fatal("stock Node.js is required to run clawhub; integration never silently skips", err)
+	}
+	root, _ := filepath.Abs("../..")
+	cli := filepath.Join(root, ".cache/cratectl-clawhub-0.28.0/node_modules/clawhub/bin/clawdhub.js")
+	if _, err := os.Stat(cli); err != nil {
+		t.Fatal("stock clawhub 0.28.0 is required at", cli, err)
+	}
+	return clawHub{t: t, node: node, cli: cli, base: base, ca: ca}
+}
+
+// user signs one actor in to one repository with a cratectl token.
+type clawUser struct {
+	c              clawHub
+	home, registry string
+}
+
+func (c clawHub) user(token, repo string) clawUser {
+	c.t.Helper()
+	u := clawUser{c: c, home: c.t.TempDir(), registry: c.base + "/skills/" + repo}
+	if err := os.MkdirAll(filepath.Join(u.home, "work"), 0o700); err != nil {
+		c.t.Fatal(err)
+	}
+	if out, err := u.run("login", "--token", token, "--no-browser"); err != nil {
+		c.t.Fatal("clawhub login", err, out)
+	}
+	return u
+}
+
+func (u clawUser) run(args ...string) (string, error) {
+	cmd := exec.Command(u.c.node, append([]string{u.c.cli, "--no-input", "--registry", u.registry, "--workdir", filepath.Join(u.home, "work")}, args...)...)
+	cmd.Env = []string{"PATH=" + filepath.Dir(u.c.node) + ":/usr/bin:/bin", "HOME=" + u.home, "XDG_CONFIG_HOME=" + filepath.Join(u.home, ".config"),
+		"CLAWHUB_CONFIG_PATH=" + filepath.Join(u.home, "clawhub.json"), "CLAWHUB_DISABLE_TELEMETRY=1", "NODE_EXTRA_CA_CERTS=" + u.c.ca,
+		"NO_COLOR=1", "NO_PROXY=*", "no_proxy=*"}
+	cmd.Dir = u.home
+	out, err := cmd.CombinedOutput()
+	return string(out), err
+}
+
+func (u clawUser) must(args ...string) string {
+	u.c.t.Helper()
+	out, err := u.run(args...)
+	if err != nil {
+		u.c.t.Fatal("clawhub", args, err, out)
+	}
+	return out
+}
+
+func (u clawUser) installed(slug, file string) string {
+	u.c.t.Helper()
+	data, err := os.ReadFile(filepath.Join(u.home, "work", "skills", slug, file))
+	if err != nil {
+		u.c.t.Fatal(err)
+	}
+	return string(data)
+}
+
+// skillFolder writes a skill whose script prints body; cratectl stores the
+// script and never runs it.
+func skillFolder(t *testing.T, name, version, body string) string {
+	t.Helper()
+	folder := filepath.Join(t.TempDir(), name)
+	for path, content := range map[string]string{
+		"SKILL.md":             "---\nname: " + name + "\ndescription: Forecasts for " + name + ".\nversion: " + version + "\n---\n# " + name + "\n\nRun scripts/forecast.sh CITY.\n",
+		"scripts/forecast.sh":  "#!/bin/sh\necho '" + body + "'\n",
+		"references/Units.md":  "Celsius\n",
+		"references/api-v2.md": "GET /forecast\n",
+	} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(folder, path)), 0o755); err != nil || os.WriteFile(filepath.Join(folder, path), []byte(content), 0o644) != nil {
+			t.Fatal("skill fixture", err)
+		}
+	}
+	return folder
+}
+
+// Hosted Skills repositories with the stock ClawHub CLI 0.28.0 over TLS: a
+// publisher's skill is assembled from its uploaded files into one
+// deterministic ZIP; a consumer installs it and updates it to a new version,
+// which ClawHub accepts only because cratectl's fingerprint of the
+// installed files matches the client's; search and inspect find it; another
+// writer cannot publish the owner's slug and a version cannot be replaced;
+// an ungranted reader of a restricted repository is refused until granted;
+// delete and undelete of one version and of the whole skill change what
+// installs; a denied version is refused; and a group serves each slug from
+// the member that owns it.
+func TestSkillsRepositoriesWithStockClawHub(t *testing.T) {
+	p, done := newReplicationPairWith(t, "skills-other", true)
+	defer done()
+	mavenRepositories(t, p.s, p.source,
+		store.Repository{Name: "skills-a", Format: store.SkillsFormat, Mode: "hosted", Access: "tenant"},
+		store.Repository{Name: "skills-b", Format: store.SkillsFormat, Mode: "hosted", Access: "tenant"},
+		store.Repository{Name: "skills-private", Format: store.SkillsFormat, Mode: "hosted", Access: "restricted"})
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "skills-all", Format: store.SkillsFormat, Mode: "group", Access: "tenant",
+		Settings: store.RepositorySettings{Members: []string{"skills-a", "skills-b"}}})
+	provision := func(actor, role string) string {
+		t.Helper()
+		token, err := crypt.Token()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := store.Provision(context.Background(), p.ownerDSN, p.source.Tenant, actor, role, token, time.Now().Add(time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+		return token
+	}
+	claw := newClawHub(t, p.base, p.caFile)
+	publisherToken, intruderToken, consumerToken := provision("skill-publisher", "writer"), provision("skill-intruder", "writer"), provision("skill-consumer", "reader")
+	publisher, consumer := claw.user(publisherToken, "skills-a"), claw.user(consumerToken, "skills-a")
+	if out := publisher.must("whoami"); !strings.Contains(out, "skill-publisher") {
+		t.Fatal("whoami", out)
+	}
+
+	// Publish, install, then update to a new version.
+	publish := func(u clawUser, folder, version string, extra ...string) (string, error) {
+		return u.run(append([]string{"skill", "publish", folder, "--slug", "weather", "--name", "Weather", "--version", version, "--changelog", "Forecast " + version}, extra...)...)
+	}
+	if out, err := publish(publisher, skillFolder(t, "weather", "1.0.0", "sunny"), "1.0.0"); err != nil {
+		t.Fatal("publish 1.0.0", err, out)
+	}
+	consumer.must("install", "weather")
+	if got := consumer.installed("weather", "scripts/forecast.sh"); got != "#!/bin/sh\necho 'sunny'\n" {
+		t.Fatal("installed 1.0.0", got)
+	}
+	if out, err := publish(publisher, skillFolder(t, "weather", "1.1.0", "rain"), "1.1.0"); err != nil {
+		t.Fatal("publish 1.1.0", err, out)
+	}
+	consumer.must("update", "weather")
+	if got := consumer.installed("weather", "scripts/forecast.sh"); got != "#!/bin/sh\necho 'rain'\n" {
+		t.Fatal("updated to 1.1.0", got)
+	}
+	var lock struct {
+		Skills map[string]struct{ Version string } `json:"skills"`
+	}
+	raw, _ := os.ReadFile(filepath.Join(consumer.home, "work", ".clawhub", "lock.json"))
+	if json.Unmarshal(raw, &lock) != nil || lock.Skills["weather"].Version != "1.1.0" {
+		t.Fatal("lockfile", string(raw))
+	}
+
+	// The stored version is one deterministic ZIP of exactly the published files.
+	api := lifecycleHTTP(t, p.s, p.sourceOwner)
+	w := mavenHTTP(t, p.s, consumerToken, "GET", "/skills/skills-a/api/v1/download?slug=weather&version=1.0.0", "")
+	files, front, err := skills.Inspect(context.Background(), strings.NewReader(w.Body.String()), int64(w.Body.Len()))
+	if w.Code != 200 || err != nil || len(files) != 4 || front.Name != "weather" || front.Version != "1.0.0" {
+		t.Fatal("stored archive", w.Code, err, files, front)
+	}
+	if again := mavenHTTP(t, p.s, consumerToken, "GET", "/skills/skills-a/api/v1/download?slug=weather&version=1.0.0", ""); again.Body.String() != w.Body.String() {
+		t.Fatal("download bytes changed")
+	}
+
+	// Search and inspect.
+	if out := consumer.must("search", "weath"); !strings.Contains(out, "weather") {
+		t.Fatal("search", out)
+	}
+	if out := consumer.must("inspect", "weather", "--versions"); !strings.Contains(out, "1.1.0") || !strings.Contains(out, "1.0.0") {
+		t.Fatal("inspect", out)
+	}
+
+	// Ownership and immutability.
+	intruder := claw.user(intruderToken, "skills-a")
+	if out, err := publish(intruder, skillFolder(t, "weather", "1.2.0", "hail"), "1.2.0"); err == nil || !strings.Contains(out, "owner") {
+		t.Fatal("another writer published the owner's slug", err, out)
+	}
+	if out, err := publish(publisher, skillFolder(t, "weather", "1.1.0", "fog"), "1.1.0"); err == nil {
+		t.Fatal("a published version was replaced", out)
+	}
+
+	// A restricted repository refuses an ungranted reader until granted.
+	admin := claw.user(p.sourceOwner, "skills-private")
+	if out, err := admin.run("skill", "publish", skillFolder(t, "tides", "1.0.0", "high tide"), "--slug", "tides", "--name", "Tides", "--version", "1.0.0"); err != nil {
+		t.Fatal("publish to the restricted repository", err, out)
+	}
+	private := clawUser{c: claw, home: t.TempDir(), registry: claw.base + "/skills/skills-private"}
+	os.MkdirAll(filepath.Join(private.home, "work"), 0o700)
+	if out, err := private.run("login", "--token", consumerToken, "--no-browser"); err == nil {
+		t.Fatal("an ungranted reader signed in to a restricted repository", out)
+	}
+	if w := mavenHTTP(t, p.s, consumerToken, "GET", "/skills/skills-private/api/v1/download?slug=tides&version=1.0.0", ""); w.Code == 200 {
+		t.Fatal("an ungranted reader downloaded from a restricted repository")
+	}
+	if w := api("PUT", "/api/v1/repositories/skills-private/grants", map[string]any{"actor": "skill-consumer", "read": true, "write": false}, "skills-grant"); w.Code != 200 {
+		t.Fatal("grant", w.Code, w.Body.String())
+	}
+	private.must("login", "--token", consumerToken, "--no-browser")
+	private.must("install", "tides")
+	if got := private.installed("tides", "scripts/forecast.sh"); got != "#!/bin/sh\necho 'high tide'\n" {
+		t.Fatal("granted install", got)
+	}
+
+	// Delete and undelete one version, then the whole skill.
+	fresh := func() clawUser {
+		u := claw.user(consumerToken, "skills-a")
+		return u
+	}
+	publisher.must("delete", "weather", "--version", "1.0.0", "--yes")
+	if out, err := fresh().run("install", "weather", "--version", "1.0.0"); err == nil {
+		t.Fatal("installed a deleted version", out)
+	}
+	publisher.must("undelete", "weather", "--version", "1.0.0", "--yes")
+	if u := fresh(); u.must("install", "weather", "--version", "1.0.0") == "" || u.installed("weather", "scripts/forecast.sh") != "#!/bin/sh\necho 'sunny'\n" {
+		t.Fatal("restored version")
+	}
+	publisher.must("delete", "weather", "--yes")
+	if out, err := fresh().run("install", "weather"); err == nil {
+		t.Fatal("installed a deleted skill", out)
+	}
+	publisher.must("undelete", "weather", "--yes")
+	fresh().must("install", "weather")
+
+	// A denied version is refused while the others still install.
+	digest := ""
+	for _, entry := range []string{skills.PackagePath("weather", "1.1.0")} {
+		state := api("GET", "/api/v1/repositories/skills-a/artifacts/lifecycle?path="+url.QueryEscape(entry), nil, "")
+		var current struct {
+			Digest string `json:"digest"`
+		}
+		if json.Unmarshal(state.Body.Bytes(), &current) != nil || current.Digest == "" {
+			t.Fatal("state", state.Code, state.Body.String())
+		}
+		digest = current.Digest
+	}
+	if w := api("PUT", "/api/v1/repositories/skills-a/decisions", map[string]any{"path": skills.PackagePath("weather", "1.1.0"), "digest": digest, "decision": "denied"}, "skills-deny"); w.Code != 200 {
+		t.Fatal("deny", w.Code, w.Body.String())
+	}
+	if out, err := fresh().run("install", "weather", "--version", "1.1.0"); err == nil {
+		t.Fatal("installed a denied version", out)
+	}
+	if u := fresh(); u.must("install", "weather") == "" || u.installed("weather", "scripts/forecast.sh") != "#!/bin/sh\necho 'sunny'\n" {
+		t.Fatal("latest did not fall back past the denied version")
+	}
+
+	// Retention keeps each skill's newest version; a retired version can be
+	// restored.
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "skills-retained", Format: store.SkillsFormat, Mode: "hosted", Access: "tenant"})
+	keeper := claw.user(p.sourceOwner, "skills-retained")
+	for _, v := range [][2]string{{"1.0.0", "one"}, {"1.1.0", "two"}, {"2.0.0", "three"}} {
+		if out, err := keeper.run("skill", "publish", skillFolder(t, "almanac", v[0], v[1]), "--slug", "almanac", "--name", "Almanac", "--version", v[0]); err != nil {
+			t.Fatal("publish almanac", v[0], err, out)
+		}
+	}
+	items, progress := retainNewest(t, p.s, p.ownerDSN, p.sourceOwner, p.source, "skills-retained", 1)
+	if progress["retired"] != int64(2) || items[skills.PackagePath("almanac", "2.0.0")].Status != "newest" {
+		t.Fatal("skill retention", progress, items)
+	}
+	retained := func() clawUser { return claw.user(consumerToken, "skills-retained") }
+	if u := retained(); u.must("install", "almanac") == "" || u.installed("almanac", "scripts/forecast.sh") != "#!/bin/sh\necho 'three'\n" {
+		t.Fatal("the newest version after retention")
+	}
+	if out, err := retained().run("install", "almanac", "--version", "1.1.0"); err == nil {
+		t.Fatal("installed a retired version", out)
+	}
+	restoreRetired(t, p.s, p.sourceOwner, "skills-retained", items[skills.PackagePath("almanac", "1.1.0")])
+	if u := retained(); u.must("install", "almanac", "--version", "1.1.0") == "" || u.installed("almanac", "scripts/forecast.sh") != "#!/bin/sh\necho 'two'\n" {
+		t.Fatal("a restored version")
+	}
+
+	// A revoked credential stops working at once.
+	revocable, revoke := issuedReader(t, p.s, p.sourceOwner, "skills-revocable")
+	holder := claw.user(revocable, "skills-a")
+	holder.must("install", "weather")
+	revoke()
+	if out, err := holder.run("install", "weather", "--force"); err == nil {
+		t.Fatal("a revoked credential installed a skill", out)
+	}
+
+	// The same repository and slug in another tenant are separate.
+	mavenRepositories(t, p.rs, p.replica, store.Repository{Name: "skills-a", Format: store.SkillsFormat, Mode: "hosted", Access: "tenant"})
+	neighbour := clawHub{t: t, node: claw.node, cli: claw.cli, base: p.rbase, ca: p.caFile}.user(p.replicaAdmin, "skills-a")
+	if out, err := neighbour.run("skill", "publish", skillFolder(t, "weather", "1.0.0", "other tenant"), "--slug", "weather", "--name", "Weather", "--version", "1.0.0"); err != nil {
+		t.Fatal("publish in the other tenant", err, out)
+	}
+	neighbour.must("install", "weather", "--version", "1.0.0")
+	if u := fresh(); neighbour.installed("weather", "scripts/forecast.sh") != "#!/bin/sh\necho 'other tenant'\n" ||
+		u.must("install", "weather", "--version", "1.0.0") == "" || u.installed("weather", "scripts/forecast.sh") != "#!/bin/sh\necho 'sunny'\n" {
+		t.Fatal("tenants share a skill")
+	}
+
+	// A group serves each slug from the member that owns it.
+	other := claw.user(publisherToken, "skills-b")
+	if out, err := other.run("skill", "publish", skillFolder(t, "weather", "9.0.0", "from b"), "--slug", "weather", "--name", "Weather", "--version", "9.0.0"); err != nil {
+		t.Fatal("publish to the second member", err, out)
+	}
+	if out, err := other.run("skill", "publish", skillFolder(t, "currents", "1.0.0", "currents"), "--slug", "currents", "--name", "Currents", "--version", "1.0.0"); err != nil {
+		t.Fatal("publish currents", err, out)
+	}
+	grouped := claw.user(consumerToken, "skills-all")
+	grouped.must("install", "weather")
+	grouped.must("install", "currents")
+	if grouped.installed("weather", "scripts/forecast.sh") != "#!/bin/sh\necho 'sunny'\n" || grouped.installed("currents", "scripts/forecast.sh") != "#!/bin/sh\necho 'currents'\n" {
+		t.Fatal("group resolution")
+	}
+	if out := grouped.must("search", "e"); !strings.Contains(out, "weather") || !strings.Contains(out, "currents") {
+		t.Fatal("group search", out)
+	}
+	if out, err := grouped.run("skill", "publish", skillFolder(t, "gusts", "1.0.0", "gusts"), "--slug", "gusts", "--name", "Gusts", "--version", "1.0.0"); err == nil {
+		t.Fatal("published through a group", out)
+	}
+}

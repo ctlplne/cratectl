@@ -235,6 +235,7 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 		!(r.Format == HexFormat && (r.Mode == "proxy" || r.Mode == "group")) &&
 		!(r.Format == P2Format && (r.Mode == "group" || r.Mode == "proxy")) &&
 		!(r.Format == BowerFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
+		!(r.Format == SkillsFormat && r.Mode == "group") &&
 		!(r.Format == VCSFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
 		!(r.Format == VagrantFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
 		!(r.Format == NixFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
@@ -410,7 +411,7 @@ func validGroupMember(group, member Repository) bool {
 	}
 	// Conda proxy members are admitted only through a pinned platform channel,
 	// which decides package ownership over that platform and noarch together.
-	return member.Mode == "hosted" || (group.Format != "composer" && group.Format != "cran" && group.Format != HelmFormat && group.Format != PubFormat && group.Format != AnsibleFormat && group.Format != RubyGemsFormat && group.Format != ConanFormat && group.Format != TerraformFormat && group.Format != SwiftFormat && group.Format != LuaRocksFormat)
+	return member.Mode == "hosted" || (group.Format != "composer" && group.Format != "cran" && group.Format != HelmFormat && group.Format != PubFormat && group.Format != AnsibleFormat && group.Format != RubyGemsFormat && group.Format != ConanFormat && group.Format != TerraformFormat && group.Format != SwiftFormat && group.Format != LuaRocksFormat && group.Format != SkillsFormat)
 }
 
 func CreateRepository(ctx context.Context, tx pgx.Tx, i Identity, r Repository) error {

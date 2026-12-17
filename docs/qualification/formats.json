@@ -961,17 +961,20 @@
     {
       "id": "skills",
       "clients": [
-        "documented skill clients"
+        "clawhub"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "clawhub": "0.28.0",
+        "node": "26.0.0"
+      },
       "source_ids": [
         "jfrog-formats",
         "owner"
       ],
       "nexus_modes": null,
-      "jfrog_modes": "per-format documentation review required",
-      "native_limitations": "Mode-specific limits must be established before claiming coverage.",
-      "state": "planned"
+      "jfrog_modes": "local only (JFrog Skills repositories, ClawHub-compatible protocol, docs updated 2026-11-23); cratectl adds groups of hosted repositories and replication",
+      "native_limitations": "Proxy repositories are not implemented yet. ClawHub features without a repository meaning (stars, moderation reports, publisher organizations, the skills.sh catalog, GitHub-backed installs, scans, owner migration) are not served.",
+      "state": "implementing"
     }
   ],
   "provenance_reset": {
