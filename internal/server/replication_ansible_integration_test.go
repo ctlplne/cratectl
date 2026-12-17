@@ -23,14 +23,25 @@ import (
 // the replica. The replica refuses publication, and a source denial of the
 // dependency makes a fresh install fail.
 func TestReplicationPullsAnsibleCollectionsWithStockGalaxy(t *testing.T) {
+	replicationAnsibleCollectionsJourney(t, false)
+}
+
+// The same journey with push replication: the source pushes its feed to a
+// push replica in the other tenant.
+func TestReplicationPushesAnsibleCollectionsWithStockGalaxy(t *testing.T) {
+	replicationAnsibleCollectionsJourney(t, true)
+}
+
+func replicationAnsibleCollectionsJourney(t *testing.T, push bool) {
 	galaxyCLI, err := exec.LookPath("ansible-galaxy")
 	if err != nil {
 		t.Fatal("stock ansible-galaxy is required; integration never silently skips", err)
 	}
 	p, done := newReplicationPair(t, "galaxy-replica")
 	defer done()
+	p.pushMode = push
 	const repo = "collections"
-	p.repositories(repo, store.AnsibleFormat)
+	p.replicaRepositories(repo, store.AnsibleFormat)
 	private := t.TempDir()
 	write := func(path, body string) {
 		t.Helper()
@@ -79,7 +90,7 @@ func TestReplicationPullsAnsibleCollectionsWithStockGalaxy(t *testing.T) {
 	}
 	collection("words", "{}", "files/words.txt", "hello from a replica\n")
 	collection("greeter", "{demo.words: '>=1.0.0'}", "files/greeting.txt", "greetings\n")
-	if got := p.replicate(repo); got["copied"] != 2 {
+	if got := p.sync(repo); got["copied"] != 2 {
 		t.Fatal("first pass", got)
 	}
 	installs := 0
@@ -103,7 +114,7 @@ func TestReplicationPullsAnsibleCollectionsWithStockGalaxy(t *testing.T) {
 	// A source denial of the dependency withdraws it from the replica.
 	words := galaxy.Directory + galaxy.FileName("demo", "words", "1.0.0")
 	p.deny(repo, words, crypt.Digest(artifacts["words"]))
-	if got := p.replicate(repo); got["withdrawn"] != 1 {
+	if got := p.sync(repo); got["withdrawn"] != 1 {
 		t.Fatal("denial pass", got)
 	}
 	if out, _, err := install(); err == nil {

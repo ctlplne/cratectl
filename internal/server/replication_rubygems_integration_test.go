@@ -21,7 +21,13 @@ import (
 // dependent gem with its dependency from the replica and runs it. The
 // replica refuses pushes, and a source denial of the library makes a fresh
 // install fail.
-func TestReplicationPullsRubyGemsWithStockGem(t *testing.T) {
+func TestReplicationPullsRubyGemsWithStockGem(t *testing.T) { replicationRubyGemsJourney(t, false) }
+
+// The same journey with push replication: the source pushes its feed to a
+// push replica in the other tenant.
+func TestReplicationPushesRubyGemsWithStockGem(t *testing.T) { replicationRubyGemsJourney(t, true) }
+
+func replicationRubyGemsJourney(t *testing.T, push bool) {
 	ruby, err := exec.LookPath("ruby")
 	if err != nil {
 		t.Fatal("stock ruby is required; integration never silently skips", err)
@@ -32,8 +38,9 @@ func TestReplicationPullsRubyGemsWithStockGem(t *testing.T) {
 	}
 	p, done := newReplicationPair(t, "gems-replica")
 	defer done()
+	p.pushMode = push
 	const repo = "gems"
-	p.repositories(repo, store.RubyGemsFormat)
+	p.replicaRepositories(repo, store.RubyGemsFormat)
 	host := p.base + "/rubygems/" + repo
 	source := func(token string) string {
 		u, err := url.Parse(host + "/")
@@ -100,7 +107,7 @@ end
   s.add_runtime_dependency "words", "~> 1.0"
 end
 `)
-	if got := p.replicate(repo); got["copied"] != 2 {
+	if got := p.sync(repo); got["copied"] != 2 {
 		t.Fatal("first pass", got)
 	}
 	installs := 0
@@ -140,7 +147,7 @@ end
 		t.Fatal("source does not hold the pushed words gem")
 	}
 	p.deny(repo, path, crypt.Digest(gems["words"]))
-	if got := p.replicate(repo); got["withdrawn"] != 1 {
+	if got := p.sync(repo); got["withdrawn"] != 1 {
 		t.Fatal("denial pass", got)
 	}
 	if out, err := install(); err == nil {

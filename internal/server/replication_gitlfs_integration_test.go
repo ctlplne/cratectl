@@ -28,6 +28,16 @@ import (
 // replica with the source's exact bytes. The replica refuses uploads, and a
 // denial at the source withdraws the object so a clone fails.
 func TestReplicationPullsGitLFSObjectsWithStockGitLFS(t *testing.T) {
+	replicationGitLFSJourney(t, false)
+}
+
+// The same journey with push replication: the source pushes its feed to a
+// push replica in the other tenant.
+func TestReplicationPushesGitLFSObjectsWithStockGitLFS(t *testing.T) {
+	replicationGitLFSJourney(t, true)
+}
+
+func replicationGitLFSJourney(t *testing.T, push bool) {
 	git, err := exec.LookPath("git")
 	if err != nil {
 		t.Fatal("stock git is required; integration never silently skips", err)
@@ -68,10 +78,20 @@ func TestReplicationPullsGitLFSObjectsWithStockGitLFS(t *testing.T) {
 	server.Start()
 	defer server.Close()
 	const repo = "assets"
-	mavenRepositories(t, s, admin, store.Repository{Name: repo, Format: store.GitLFSFormat, Mode: "hosted", Access: "tenant"})
-	mavenRepositories(t, s, replicaIdentity, store.Repository{Name: repo, Format: store.GitLFSFormat, Mode: "hosted", Access: "tenant",
-		Settings: store.RepositorySettings{Replication: &store.ReplicationSettings{IntervalSeconds: 300, Deletion: "mirror",
-			Source: upstream.Config{URL: base + "/api/v1/repositories/" + repo + "/replication/", Networks: s.PrivateUpstreamNetworks, CredentialRef: "assets-feed"}}}})
+	if push {
+		// The source pushes to a push replica with the replica's administrator.
+		s.UpstreamCredentials[admin.Tenant+"/push-target"] = UpstreamCredential{Value: replicaAdmin, AllowedURL: base + "/api/v1/repositories/"}
+		mavenRepositories(t, s, replicaIdentity, store.Repository{Name: repo, Format: store.GitLFSFormat, Mode: "hosted", Access: "tenant",
+			Settings: store.RepositorySettings{Replication: &store.ReplicationSettings{Mode: "push", IntervalSeconds: 300, Deletion: "mirror"}}})
+		mavenRepositories(t, s, admin, store.Repository{Name: repo, Format: store.GitLFSFormat, Mode: "hosted", Access: "tenant",
+			Settings: store.RepositorySettings{ReplicationPush: &store.ReplicationPush{IntervalSeconds: 300,
+				Target: upstream.Config{URL: base + "/api/v1/repositories/" + repo + "/replication/", Networks: s.PrivateUpstreamNetworks, CredentialRef: "push-target"}}}})
+	} else {
+		mavenRepositories(t, s, admin, store.Repository{Name: repo, Format: store.GitLFSFormat, Mode: "hosted", Access: "tenant"})
+		mavenRepositories(t, s, replicaIdentity, store.Repository{Name: repo, Format: store.GitLFSFormat, Mode: "hosted", Access: "tenant",
+			Settings: store.RepositorySettings{Replication: &store.ReplicationSettings{IntervalSeconds: 300, Deletion: "mirror",
+				Source: upstream.Config{URL: base + "/api/v1/repositories/" + repo + "/replication/", Networks: s.PrivateUpstreamNetworks, CredentialRef: "assets-feed"}}}})
+	}
 
 	private := t.TempDir()
 	pathEnv := "PATH=" + filepath.Dir(git) + ":" + filepath.Dir(lfs) + ":/usr/bin:/bin"
@@ -128,6 +148,9 @@ func TestReplicationPullsGitLFSObjectsWithStockGitLFS(t *testing.T) {
 	replicate := func() map[string]any {
 		t.Helper()
 		w := mavenHTTP(t, s, replicaAdmin, "POST", "/api/v1/repositories/"+repo+"/replication/run", "")
+		if push {
+			w = mavenHTTP(t, s, owner, "POST", "/api/v1/repositories/"+repo+"/replication/push", "")
+		}
 		var out map[string]any
 		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &out) != nil || out["complete"] != true || out["failure"] != nil {
 			t.Fatal("replication run", w.Code, w.Body.String())

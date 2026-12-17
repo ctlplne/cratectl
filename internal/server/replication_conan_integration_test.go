@@ -20,14 +20,25 @@ import (
 // replica. The replica refuses uploads, and a source denial of the
 // dependency makes a fresh install fail.
 func TestReplicationPullsConanPackagesWithStockConan(t *testing.T) {
+	replicationConanPackagesJourney(t, false)
+}
+
+// The same journey with push replication: the source pushes its feed to a
+// push replica in the other tenant.
+func TestReplicationPushesConanPackagesWithStockConan(t *testing.T) {
+	replicationConanPackagesJourney(t, true)
+}
+
+func replicationConanPackagesJourney(t *testing.T, push bool) {
 	conan, err := exec.LookPath("conan")
 	if err != nil {
 		t.Fatal("stock conan is required; integration never silently skips", err)
 	}
 	p, done := newReplicationPair(t, "conan-replica")
 	defer done()
+	p.pushMode = push
 	const repo = "recipes"
-	p.repositories(repo, store.ConanFormat)
+	p.replicaRepositories(repo, store.ConanFormat)
 	private := t.TempDir()
 	write := func(path, body string) {
 		t.Helper()
@@ -96,7 +107,7 @@ class Greeter(ConanFile):
 	must(publisher, recipes, "create", "words")
 	must(publisher, recipes, "create", "greeter")
 	must(publisher, private, "upload", "*", "-r", repo, "--confirm")
-	if got := p.replicate(repo); got["copied"] < 6 {
+	if got := p.sync(repo); got["copied"] < 6 {
 		t.Fatal("first pass", got)
 	}
 	deploys := 0
@@ -129,7 +140,7 @@ class Greeter(ConanFile):
 	if denied == 0 {
 		t.Fatal("source holds no words files", p.artifacts(repo))
 	}
-	if got := p.replicate(repo); int(got["withdrawn"]) != denied {
+	if got := p.sync(repo); int(got["withdrawn"]) != denied {
 		t.Fatal("denial pass", got, denied)
 	}
 	if out, _, err := install(); err == nil {

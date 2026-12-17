@@ -33,6 +33,9 @@ type replicationPair struct {
 	ownerDSN                                 string
 	// caFile holds the test server's CA in PEM when the pair serves HTTPS.
 	caFile string
+	// pushMode runs a journey with push replication: the source pushes its
+	// feed to a push replica instead of the replica pulling it.
+	pushMode bool
 }
 
 func newReplicationPair(t *testing.T, replicaTenant string) (*replicationPair, func()) {
@@ -148,6 +151,26 @@ func (p *replicationPair) push(name string) map[string]float64 {
 		p.t.Fatal("replication push", name, w.Code, w.Body.String())
 	}
 	return out.Outcomes
+}
+
+// replicaRepositories creates the source repository and its replica for
+// the pair's replication mode.
+func (p *replicationPair) replicaRepositories(name, format string) {
+	p.t.Helper()
+	if p.pushMode {
+		p.pushRepositories(name, format)
+		return
+	}
+	p.repositories(name, format)
+}
+
+// sync runs one complete pass in the pair's replication mode.
+func (p *replicationPair) sync(name string) map[string]float64 {
+	p.t.Helper()
+	if p.pushMode {
+		return p.push(name)
+	}
+	return p.replicate(name)
 }
 
 // replicate runs one complete pass and returns its outcome counts.

@@ -20,14 +20,25 @@ import (
 // application against the replica. The replica refuses publication, and a
 // source denial of the dependency makes a fresh resolution fail.
 func TestReplicationPullsPubPackagesWithStockDart(t *testing.T) {
+	replicationPubPackagesJourney(t, false)
+}
+
+// The same journey with push replication: the source pushes its feed to a
+// push replica in the other tenant.
+func TestReplicationPushesPubPackagesWithStockDart(t *testing.T) {
+	replicationPubPackagesJourney(t, true)
+}
+
+func replicationPubPackagesJourney(t *testing.T, push bool) {
 	dart, err := exec.LookPath("dart")
 	if err != nil {
 		t.Fatal("stock dart is required; integration never silently skips", err)
 	}
 	p, done := newReplicationPair(t, "pub-replica")
 	defer done()
+	p.pushMode = push
 	const repo = "dartpkgs"
-	p.repositories(repo, store.PubFormat)
+	p.replicaRepositories(repo, store.PubFormat)
 	hosted := p.base + "/pub/" + repo
 	private := t.TempDir()
 	caches := 0
@@ -83,7 +94,7 @@ func TestReplicationPullsPubPackagesWithStockDart(t *testing.T) {
 			t.Fatal("publish", dir, out)
 		}
 	}
-	if got := p.replicate(repo); got["copied"] != 2 {
+	if got := p.sync(repo); got["copied"] != 2 {
 		t.Fatal("first pass", got)
 	}
 	app := filepath.Join(private, "app")
@@ -116,7 +127,7 @@ func TestReplicationPullsPubPackagesWithStockDart(t *testing.T) {
 	if !denied {
 		t.Fatal("source holds no words archive", p.artifacts(repo))
 	}
-	if got := p.replicate(repo); got["withdrawn"] != 1 {
+	if got := p.sync(repo); got["withdrawn"] != 1 {
 		t.Fatal("denial pass", got)
 	}
 	if out, err := resolve(); err == nil {

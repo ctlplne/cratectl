@@ -23,6 +23,16 @@ import (
 // nested module graph from the replica. The replica refuses publication, and
 // a source denial of the inner module makes a fresh init fail.
 func TestReplicationPullsTerraformModulesWithStockTofu(t *testing.T) {
+	replicationTerraformModulesJourney(t, false)
+}
+
+// The same journey with push replication: the source pushes its feed to a
+// push replica in the other tenant.
+func TestReplicationPushesTerraformModulesWithStockTofu(t *testing.T) {
+	replicationTerraformModulesJourney(t, true)
+}
+
+func replicationTerraformModulesJourney(t *testing.T, push bool) {
 	tofu, err := exec.LookPath("tofu")
 	if err != nil {
 		if tofu, err = exec.LookPath("terraform"); err != nil {
@@ -31,8 +41,9 @@ func TestReplicationPullsTerraformModulesWithStockTofu(t *testing.T) {
 	}
 	p, done := newReplicationPair(t, "tf-replica")
 	defer done()
+	p.pushMode = push
 	const repo = "modules"
-	p.repositories(repo, store.TerraformFormat)
+	p.replicaRepositories(repo, store.TerraformFormat)
 	host := strings.TrimPrefix(p.base, "http://")
 	module := func(files map[string]string) []byte {
 		t.Helper()
@@ -64,7 +75,7 @@ func TestReplicationPullsTerraformModulesWithStockTofu(t *testing.T) {
 			t.Fatal("publish", address, w.Code, w.Body.String())
 		}
 	}
-	if got := p.replicate(repo); got["copied"] != 2 {
+	if got := p.sync(repo); got["copied"] != 2 {
 		t.Fatal("first pass", got)
 	}
 	private := t.TempDir()
@@ -115,7 +126,7 @@ func TestReplicationPullsTerraformModulesWithStockTofu(t *testing.T) {
 	if !denied {
 		t.Fatal("source holds no words module", p.artifacts(repo))
 	}
-	if got := p.replicate(repo); got["withdrawn"] != 1 {
+	if got := p.sync(repo); got["withdrawn"] != 1 {
 		t.Fatal("denial pass", got)
 	}
 	if _, out, err := init(); err == nil {

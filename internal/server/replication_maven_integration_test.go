@@ -29,6 +29,16 @@ import (
 // checksums. A denied library at the source is withdrawn from the replica,
 // so a fresh resolution fails until it is allowed again.
 func TestReplicationPullsMavenRepositoriesWithStockMaven(t *testing.T) {
+	replicationMavenJourney(t, false)
+}
+
+// The same journey with push replication: the source pushes its feed to a
+// push replica in the other tenant.
+func TestReplicationPushesMavenRepositoriesWithStockMaven(t *testing.T) {
+	replicationMavenJourney(t, true)
+}
+
+func replicationMavenJourney(t *testing.T, push bool) {
 	root, err := filepath.Abs("../..")
 	if err != nil {
 		t.Fatal(err)
@@ -75,10 +85,20 @@ func TestReplicationPullsMavenRepositoriesWithStockMaven(t *testing.T) {
 	server.Start()
 	defer server.Close()
 	const repo = "libs"
-	mavenRepositories(t, s, admin, store.Repository{Name: repo, Format: "maven", Mode: "hosted", Access: "tenant"})
-	mavenRepositories(t, s, replicaIdentity, store.Repository{Name: repo, Format: "maven", Mode: "hosted", Access: "tenant",
-		Settings: store.RepositorySettings{Replication: &store.ReplicationSettings{IntervalSeconds: 300, Deletion: "mirror",
-			Source: upstream.Config{URL: base + "/api/v1/repositories/" + repo + "/replication/", Networks: s.PrivateUpstreamNetworks, CredentialRef: "libs-feed"}}}})
+	if push {
+		// The source pushes to a push replica with the replica's administrator.
+		s.UpstreamCredentials[admin.Tenant+"/push-target"] = UpstreamCredential{Value: replicaAdmin, AllowedURL: base + "/api/v1/repositories/"}
+		mavenRepositories(t, s, replicaIdentity, store.Repository{Name: repo, Format: "maven", Mode: "hosted", Access: "tenant",
+			Settings: store.RepositorySettings{Replication: &store.ReplicationSettings{Mode: "push", IntervalSeconds: 300, Deletion: "mirror"}}})
+		mavenRepositories(t, s, admin, store.Repository{Name: repo, Format: "maven", Mode: "hosted", Access: "tenant",
+			Settings: store.RepositorySettings{ReplicationPush: &store.ReplicationPush{IntervalSeconds: 300,
+				Target: upstream.Config{URL: base + "/api/v1/repositories/" + repo + "/replication/", Networks: s.PrivateUpstreamNetworks, CredentialRef: "push-target"}}}})
+	} else {
+		mavenRepositories(t, s, admin, store.Repository{Name: repo, Format: "maven", Mode: "hosted", Access: "tenant"})
+		mavenRepositories(t, s, replicaIdentity, store.Repository{Name: repo, Format: "maven", Mode: "hosted", Access: "tenant",
+			Settings: store.RepositorySettings{Replication: &store.ReplicationSettings{IntervalSeconds: 300, Deletion: "mirror",
+				Source: upstream.Config{URL: base + "/api/v1/repositories/" + repo + "/replication/", Networks: s.PrivateUpstreamNetworks, CredentialRef: "libs-feed"}}}})
+	}
 
 	work := t.TempDir()
 	settings := func(name, token string) string {
@@ -131,6 +151,9 @@ func TestReplicationPullsMavenRepositoriesWithStockMaven(t *testing.T) {
 	replicate := func() map[string]any {
 		t.Helper()
 		w := mavenHTTP(t, s, replicaAdmin, "POST", "/api/v1/repositories/"+repo+"/replication/run", "")
+		if push {
+			w = mavenHTTP(t, s, owner, "POST", "/api/v1/repositories/"+repo+"/replication/push", "")
+		}
 		var out map[string]any
 		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &out) != nil || out["complete"] != true || out["failure"] != nil {
 			t.Fatal("replication run", w.Code, w.Body.String())

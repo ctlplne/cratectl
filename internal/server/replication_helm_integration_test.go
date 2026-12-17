@@ -21,14 +21,25 @@ import (
 // replica refuses uploads, and a source denial removes the chart from the
 // replica's index.
 func TestReplicationPullsHelmChartsWithStockHelm(t *testing.T) {
+	replicationHelmChartsJourney(t, false)
+}
+
+// The same journey with push replication: the source pushes its feed to a
+// push replica in the other tenant.
+func TestReplicationPushesHelmChartsWithStockHelm(t *testing.T) {
+	replicationHelmChartsJourney(t, true)
+}
+
+func replicationHelmChartsJourney(t *testing.T, push bool) {
 	helm, err := exec.LookPath("helm")
 	if err != nil {
 		t.Fatal("stock helm is required; integration never silently skips", err)
 	}
 	p, done := newReplicationPair(t, "helm-replica")
 	defer done()
+	p.pushMode = push
 	const repo = "charts"
-	p.repositories(repo, store.HelmFormat)
+	p.replicaRepositories(repo, store.HelmFormat)
 	private := t.TempDir()
 	run := func(stdin string, args ...string) (string, error) {
 		t.Helper()
@@ -75,7 +86,7 @@ func TestReplicationPullsHelmChartsWithStockHelm(t *testing.T) {
 		}
 		charts[path] = raw
 	}
-	if got := p.replicate(repo); got["copied"] != 3 {
+	if got := p.sync(repo); got["copied"] != 3 {
 		t.Fatal("first pass", got)
 	}
 	if out, err := run(p.replicaReader, "repo", "add", "replica", p.base+"/helm/"+repo, "--username", "token", "--password-stdin"); err != nil {
@@ -105,7 +116,7 @@ func TestReplicationPullsHelmChartsWithStockHelm(t *testing.T) {
 
 	// A source denial removes the chart from the replica's index.
 	p.deny(repo, "charts/web-2.0.0.tgz", crypt.Digest(charts["charts/web-2.0.0.tgz"]))
-	if got := p.replicate(repo); got["withdrawn"] != 1 {
+	if got := p.sync(repo); got["withdrawn"] != 1 {
 		t.Fatal("denial pass", got)
 	}
 	must("repo", "update", "replica")

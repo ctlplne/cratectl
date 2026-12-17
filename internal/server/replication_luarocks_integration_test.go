@@ -24,6 +24,16 @@ import (
 // from the replica. The replica refuses uploads, and a source denial of the
 // dependency's source rock makes a fresh install fail.
 func TestReplicationPullsLuaRocksWithStockLuaRocks(t *testing.T) {
+	replicationLuaRocksJourney(t, false)
+}
+
+// The same journey with push replication: the source pushes its feed to a
+// push replica in the other tenant.
+func TestReplicationPushesLuaRocksWithStockLuaRocks(t *testing.T) {
+	replicationLuaRocksJourney(t, true)
+}
+
+func replicationLuaRocksJourney(t *testing.T, push bool) {
 	luarocks, err := exec.LookPath("luarocks")
 	if err != nil {
 		t.Fatal("stock luarocks is required; integration never silently skips", err)
@@ -34,8 +44,9 @@ func TestReplicationPullsLuaRocksWithStockLuaRocks(t *testing.T) {
 	}
 	p, done := newReplicationPair(t, "rocks-replica")
 	defer done()
+	p.pushMode = push
 	const repo = "rocks"
-	p.repositories(repo, store.LuaRocksFormat)
+	p.replicaRepositories(repo, store.LuaRocksFormat)
 	endpoint := func(token string) string {
 		u, err := url.Parse(p.base + "/luarocks/" + repo)
 		if err != nil {
@@ -117,7 +128,7 @@ func TestReplicationPullsLuaRocksWithStockLuaRocks(t *testing.T) {
 			t.Fatal("upload", filepath.Base(spec), err, out)
 		}
 	}
-	if got := p.replicate(repo); got["copied"] != 4 {
+	if got := p.sync(repo); got["copied"] != 4 {
 		t.Fatal("first pass", got)
 	}
 	installs := 0
@@ -147,7 +158,7 @@ func TestReplicationPullsLuaRocksWithStockLuaRocks(t *testing.T) {
 		t.Fatal("source does not hold the uploaded source rock", words, digest)
 	}
 	p.deny(repo, words, digest)
-	if got := p.replicate(repo); got["withdrawn"] != 1 {
+	if got := p.sync(repo); got["withdrawn"] != 1 {
 		t.Fatal("denial pass", got)
 	}
 	if _, out, err := install(); err == nil {
