@@ -1,8 +1,8 @@
 # Migrating from Nexus Repository
 
-`cratectl migrate-nexus` moves hosted raw, Maven, npm and PyPI repositories
-from Nexus Repository into existing cratectl hosted repositories through
-Nexus's public REST API (ADR 0157). Create the target repositories first, then map each source to its
+`cratectl migrate-nexus` moves hosted raw, Maven, npm, PyPI and Docker
+repositories from Nexus Repository into existing cratectl hosted
+repositories through Nexus's public REST API (ADR 0157). Create the target repositories first, then map each source to its
 target with `--map SOURCE=TARGET`. Every command takes:
 
 ```sh
@@ -35,7 +35,7 @@ checkpoint and reports.
 
 The source is changed only by `cutover` and `rollback`. Proxy and group
 repositories are recreated in cratectl, not copied. Formats other than raw,
-Maven, npm and PyPI are reported as unsupported.
+Maven, npm, PyPI and Docker are reported as unsupported.
 
 ### npm and PyPI
 
@@ -47,6 +47,20 @@ APIs, so cratectl inspects and verifies them like any publication.
 - Nexus package documents and index pages are counted as `derived` and
   not copied; cratectl builds its own.
 - A later `sync` copies only new versions and moves `latest` with them.
+
+### Docker
+
+Map a Docker repository to a cratectl OCI repository. The importer reads
+through the registry API Nexus serves under `/repository/NAME/v2/`, so no
+connector port is needed.
+
+- Every manifest, by tag or by digest, is copied with its children and
+  blobs, and every digest is checked. Plans count blobs as `referenced`.
+- A tag that cratectl already points elsewhere is a conflict and is left
+  unchanged. A tag that this migration set and the source has moved since
+  is moved by the next `sync`, so `latest` can keep up before cutover.
+- `cutover` sets the repository's write policy to DENY, so pushes are
+  refused.
 
 ### Roles
 
@@ -74,8 +88,8 @@ on a `restricted` cratectl repository is what admits the actor.
 
 ### Scale
 
-One thousand 4 KiB raw assets took 3.7 s to plan, 35.6 s to sync (28
-assets/s) and 2.0 s to verify. Nexus ran under emulation, which bounds
+One thousand 4 KiB raw assets took about 3.7 s to plan, 36 to 44 s to sync
+(23 to 28 assets/s) and 2 s to verify. Nexus ran under emulation, which bounds
 this rate. For larger repositories, sync in passes with `--max-assets`;
 the checkpoint resumes where each pass stopped.
 

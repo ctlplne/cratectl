@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"ctlplne.dev/cratectl/internal/blob"
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
 )
@@ -388,4 +389,157 @@ func TestNexusMigrationAtScaleIsMeasured(t *testing.T) {
 	t.Logf("migration scale: %d assets, %d bytes; plan %s; sync %s (%.1f assets/s, %.2f MiB/s); verify %s",
 		assets, report.CopiedBytes, planned.Round(time.Millisecond), synced.Round(time.Millisecond), float64(assets)/synced.Seconds(),
 		float64(report.CopiedBytes)/(1<<20)/synced.Seconds(), verified.Round(time.Millisecond))
+}
+
+// The Nexus importer copies a Docker repository into a cratectl OCI
+// repository through the registry API Nexus serves under the repository's
+// path: a multi-platform image index with its children, attestations and
+// blobs, and a file artifact with two tags. Stock ORAS reads the same
+// digests and bytes from cratectl. A later sync moves a tag the migration
+// set when the source moves it; cutover makes the source refuse pushes and
+// rollback restores them; a tag someone re-pointed in cratectl is reported
+// as a conflict and left alone.
+func TestNexusMigrationOfDockerWithStockORAS(t *testing.T) {
+	root, _ := filepath.Abs("../..")
+	oras := filepath.Join(root, ".cache/bin/oras")
+	if _, err := os.Stat(oras); err != nil {
+		t.Fatal("stock oras is required at", oras, err)
+	}
+	p, done := newReplicationPairWith(t, "migrate-docker-other", true)
+	defer done()
+	// The migration client reaches cratectl as example.com, so upload
+	// Locations name it; host clients resolve it to loopback.
+	public := strings.Replace(p.base, "127.0.0.1", "example.com", 1)
+	p.s.PublicURL = public
+	// Image layers exceed the harness's 1 MiB object limit.
+	blobs, err := blob.New(t.TempDir(), 64<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.s.Blobs = blobs
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "oci-apps", Format: "oci", Mode: "hosted", Access: "tenant"})
+	f := startNexus(t, p)
+	// The connector port is reachable only inside the container's network
+	// namespace; the importer itself reads through the main port.
+	f.exec(true, `curl -sf -u "$A" -X POST -H 'Content-Type: application/json' $B/service/rest/v1/repositories/docker/hosted -d '{"name":"docker-src","online":true,`+
+		`"storage":{"blobStoreName":"default","strictContentTypeValidation":true,"writePolicy":"ALLOW"},"docker":{"v1Enabled":false,"forceBasicAuth":true,"httpPort":8082}}'`)
+	password := strings.TrimSpace(f.exec(true, "cat /nexus-data/admin.password"))
+	fixtures := filepath.Join(f.private, "fixtures")
+	if err := os.MkdirAll(fixtures, 0755); err != nil {
+		t.Fatal(err)
+	}
+	notes := func(text string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(fixtures, "notes.txt"), []byte(text), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	push := func(want bool, tags string) string {
+		t.Helper()
+		return f.run(want, "run", "--rm", "--network", "container:"+f.name, "-v", fixtures+":/work", "-w", "/work", harborOrasImage,
+			"push", "--plain-http", "-u", "admin", "-p", password, "127.0.0.1:8082/apps/notes:"+tags, "notes.txt:text/plain")
+	}
+	notes("notes held in Nexus 1\n")
+	push(true, "1.0,latest")
+	for attempt := 0; ; attempt++ {
+		var out bytes.Buffer
+		cmd := exec.Command(f.docker, "run", "--rm", "--network", "container:"+f.name, harborOrasImage, "cp", "--to-plain-http", "--to-username", "admin", "--to-password", password,
+			"-r", harborFixtureIndex, "127.0.0.1:8082/apps/busybox:1.37.0")
+		cmd.Stdout, cmd.Stderr = &out, &out
+		if cmd.Run() == nil {
+			break
+		}
+		if attempt == 2 {
+			t.Fatal("copy the fixture image into Nexus", out.String())
+		}
+		time.Sleep(10 * time.Second)
+	}
+	mapping := []string{"--map", "docker-src=oci-apps"}
+	out := f.migrate(true, "plan", mapping...)
+	var plan struct {
+		Mappings []struct {
+			Supported              bool
+			Copy, Referenced, Skip int
+		} `json:"mappings"`
+		Unsupported []string `json:"unsupported"`
+	}
+	if json.Unmarshal([]byte(out), &plan) != nil || len(plan.Mappings) != 1 || !plan.Mappings[0].Supported || plan.Mappings[0].Copy < 4 || plan.Mappings[0].Referenced < 4 ||
+		strings.Contains(strings.Join(plan.Unsupported, ";"), "docker-src/") {
+		t.Fatal("plan", out)
+	}
+	out = f.migrate(true, "sync", mapping...)
+	if !strings.Contains(out, `"copied":`+strconv.Itoa(plan.Mappings[0].Copy)+`,`) {
+		t.Fatal("sync", plan.Mappings[0].Copy, out)
+	}
+	if out = f.migrate(true, "verify", mapping...); !strings.Contains(out, `"complete":true`) {
+		t.Fatal("verify", out)
+	}
+	if out = f.migrate(true, "sync", mapping...); !strings.Contains(out, `"copied":0,`) {
+		t.Fatal("a repeated sync copied again", out)
+	}
+
+	// Stock ORAS reads the migrated digests and bytes from cratectl.
+	host := strings.TrimPrefix(public, "https://")
+	orasHost := func(dir string, args ...string) string {
+		t.Helper()
+		var buf bytes.Buffer
+		cmd := exec.Command(oras, append(args, "--resolve", host+":127.0.0.1", "--ca-file", p.caFile, "--username", "token", "--password", p.sourceOwner)...)
+		cmd.Dir, cmd.Env, cmd.Stdout, cmd.Stderr = dir, []string{"PATH=/usr/bin:/bin", "HOME=" + t.TempDir()}, &buf, &buf
+		if err := cmd.Run(); err != nil {
+			t.Fatal("oras", args, err, buf.String())
+		}
+		return buf.String()
+	}
+	if out := orasHost("", "manifest", "fetch", "--descriptor", host+"/oci-apps/apps/busybox:1.37.0"); !strings.Contains(out, "sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028") {
+		t.Fatal("the migrated index differs", out)
+	}
+	pulled := func(tag string) string {
+		t.Helper()
+		dir := t.TempDir()
+		orasHost("", "pull", "--output", dir, host+"/oci-apps/apps/notes:"+tag)
+		got, err := os.ReadFile(filepath.Join(dir, "notes.txt"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(got)
+	}
+	if got := pulled("1.0"); got != "notes held in Nexus 1\n" || pulled("latest") != got {
+		t.Fatal("the migrated artifact differs", got)
+	}
+
+	// A later sync follows latest, which the migration set, to the source's
+	// new version.
+	notes("notes held in Nexus 2\n")
+	push(true, "1.1,latest")
+	if out = f.migrate(true, "sync", mapping...); strings.Contains(out, `"copied":0,`) || pulled("latest") != "notes held in Nexus 2\n" || pulled("1.0") != "notes held in Nexus 1\n" {
+		t.Fatal("incremental sync", out)
+	}
+	if out = f.migrate(true, "verify", mapping...); !strings.Contains(out, `"complete":true`) {
+		t.Fatal("verify after the incremental sync", out)
+	}
+
+	// Cutover makes the Docker repository refuse pushes; rollback reverses it.
+	out = f.migrate(true, "cutover", append(mapping, "--authorize-source-change")...)
+	var cutover struct {
+		Cutover map[string]string `json:"cutover"`
+	}
+	if json.Unmarshal([]byte(out), &cutover) != nil || cutover.Cutover["docker-src"] != "ALLOW -> DENY" {
+		t.Fatal("cutover", out)
+	}
+	notes("notes held in Nexus 3\n")
+	push(false, "1.2,latest")
+	f.migrate(true, "rollback", append(mapping, "--authorize-source-change")...)
+	push(true, "1.2,latest")
+
+	// Someone re-points latest in cratectl; the source's move is now a
+	// conflict, which sync reports and never overwrites.
+	local := t.TempDir()
+	if err := os.WriteFile(filepath.Join(local, "notes.txt"), []byte("changed in cratectl\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	orasHost(local, "push", host+"/oci-apps/apps/notes:latest", "notes.txt:text/plain")
+	out = f.migrate(false, "sync", mapping...)
+	if !strings.Contains(out, `"conflicts":["docker-src/v2/apps/notes/manifests/latest"]`) || pulled("latest") != "changed in cratectl\n" || pulled("1.2") != "notes held in Nexus 3\n" {
+		t.Fatal("a re-pointed tag was not reported as a conflict", out)
+	}
 }

@@ -201,7 +201,7 @@ jobs:
           # journeys run natively on amd64 and are recorded as not run here.
           - arch: arm64
             runner: ubuntu-24.04-arm
-            not_native: '^(TestNexusMigrationWithRealNexus|TestVagrantBoxesWithStockVagrant|TestVagrantProxyWithStockVagrant)$'
+            not_native: '^(TestNexusMigrationWithRealNexus|TestNexusMigrationOfNPMAndPyPIWithStockClients|TestNexusMigrationOfDockerWithStockORAS|TestNexusMigrationAtScaleIsMeasured|TestVagrantBoxesWithStockVagrant|TestVagrantProxyWithStockVagrant)$'
     permissions:
       contents: read
     env:

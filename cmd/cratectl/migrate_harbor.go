@@ -235,9 +235,15 @@ func (t harborTarget) putBlob(ctx context.Context, repo, image, digest string, s
 	return nil
 }
 
+// manifestSource reads manifests and blobs from a source registry: Harbor's,
+// or the registry API Nexus serves for a Docker repository.
+type manifestSource interface {
+	registry(ctx context.Context, repository, kind, ref string) (*http.Response, error)
+}
+
 // copyManifest copies one manifest, its children and blobs, verifying each
 // digest, and returns the manifest's media type and bytes.
-func copyManifest(ctx context.Context, h *harborSource, t harborTarget, a harborArtifact, digest string, depth int) (string, []byte, error) {
+func copyManifest(ctx context.Context, h manifestSource, t harborTarget, a harborArtifact, digest string, depth int) (string, []byte, error) {
 	if depth > 4 {
 		return "", nil, errors.New("manifest nesting is too deep")
 	}

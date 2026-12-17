@@ -110,6 +110,9 @@ type migrationMapping struct {
 	// Derived counts source metadata cratectl rebuilds from the files, such
 	// as npm package documents and Python index pages.
 	Derived int `json:"derived"`
+	// Referenced counts Docker blobs, which are copied with the manifests
+	// that name them.
+	Referenced int `json:"referenced"`
 }
 
 type migrationAction struct {
@@ -123,6 +126,11 @@ type migrationAction struct {
 	// the file, which differs from Path for npm and Python.
 	Format     string `json:"format,omitempty"`
 	TargetPath string `json:"target_path,omitempty"`
+	// Image and Tag name a Docker manifest; Present is the digest a target
+	// tag points at when it differs from the source.
+	Image   string `json:"image,omitempty"`
+	Tag     string `json:"tag,omitempty"`
+	Present string `json:"present,omitempty"`
 }
 
 type migrationPlan struct {
@@ -147,11 +155,11 @@ type migrationPlan struct {
 	InventoryTook          string           `json:"inventory_duration"`
 }
 
-var nexusFormats = map[string]string{"raw": "generic", "maven2": "maven", "generic": "generic", "maven": "maven", "file": "generic", "npm": "npm", "pypi": "pypi"}
+var nexusFormats = map[string]string{"raw": "generic", "maven2": "maven", "generic": "generic", "maven": "maven", "file": "generic", "npm": "npm", "pypi": "pypi", "docker": "oci"}
 
 // nexusOnlyFormats publish through native APIs that this importer reads
 // from Nexus Repository's layout only.
-var nexusOnlyFormats = map[string]bool{"npm": true, "pypi": true}
+var nexusOnlyFormats = map[string]bool{"npm": true, "pypi": true, "docker": true}
 
 func runMigrateNexus(args []string, out io.Writer) error { return runMigrate("nexus", args, out) }
 
@@ -482,9 +490,30 @@ func buildMigrationPlan(ctx context.Context, n nexusSource, target agentClient, 
 		if err != nil {
 			return plan, err
 		}
+		var blobBytes int64
 		for _, a := range assets {
 			m.Assets++
 			m.Bytes += a.Size
+			if m.SourceFormat == "docker" {
+				action := migrationAction{Source: pair[0], Target: pair[1], Path: a.Path, Size: a.Size, SHA256: a.SHA256, Format: m.SourceFormat}
+				action.Action = dockerAction(ctx, target, &action, existing)
+				switch action.Action {
+				case "referenced":
+					m.Referenced++
+					blobBytes += a.Size
+				case "unsupported":
+					plan.Unsupported = append(plan.Unsupported, pair[0]+"/"+a.Path+": not a Docker manifest or blob this importer recognizes")
+				case "skip":
+					m.Skip++
+				case "conflict":
+					m.Conflicts++
+				default:
+					m.Copy++
+					plan.CopyBytes += a.Size
+				}
+				plan.Actions = append(plan.Actions, action)
+				continue
+			}
 			targetPath, derived := migrationTarget(m.SourceFormat, a.Path)
 			action := migrationAction{Source: pair[0], Target: pair[1], Path: a.Path, Size: a.Size, SHA256: a.SHA256, Format: m.SourceFormat, TargetPath: targetPath}
 			digest, present := existing[targetPath]
@@ -507,6 +536,11 @@ func buildMigrationPlan(ctx context.Context, n nexusSource, target agentClient, 
 				plan.CopyBytes += a.Size
 			}
 			plan.Actions = append(plan.Actions, action)
+		}
+		if m.Copy > 0 {
+			// At most every blob is new; blobs already in cratectl are not
+			// copied again.
+			plan.CopyBytes += blobBytes
 		}
 		plan.Mappings = append(plan.Mappings, m)
 	}
@@ -566,9 +600,14 @@ func syncMigration(ctx context.Context, n nexusSource, target agentClient, pairs
 			}
 			continue
 		case "conflict":
+			if a.Tag != "" && a.Present != "" && checkpoint.Completed[key] == a.Present {
+				// This migration set the tag, and the source has moved it
+				// since: follow the source.
+				break
+			}
 			conflicts = append(conflicts, a.Source+"/"+a.Path)
 			continue
-		case "unsupported", "derived":
+		case "unsupported", "derived", "referenced":
 			continue
 		}
 		if checkpoint.Completed[key] == a.SHA256 {
@@ -614,6 +653,9 @@ func syncMigration(ctx context.Context, n nexusSource, target agentClient, pairs
 func copyAsset(ctx context.Context, n nexusSource, target agentClient, a migrationAction) error {
 	if path.Clean(a.Path) != a.Path || strings.HasPrefix(a.Path, "/") || strings.HasPrefix(a.Path, "../") {
 		return errors.New("unsafe asset path")
+	}
+	if a.Format == "docker" {
+		return copyDockerAsset(ctx, n, target, a)
 	}
 	escaped := (&url.URL{Path: a.Path}).EscapedPath()
 	download := n.base + "/repository/" + url.PathEscape(a.Source) + "/" + escaped
@@ -684,6 +726,19 @@ func verifyMigration(ctx context.Context, n nexusSource, target agentClient, pai
 			}
 		}
 		for _, a := range assets {
+			if format == "docker" {
+				action := migrationAction{Source: pair[0], Target: pair[1], Path: a.Path, Size: a.Size, SHA256: a.SHA256, Format: format}
+				switch dockerAction(ctx, target, &action, existing) {
+				case "referenced":
+				case "skip":
+					verified++
+				case "conflict":
+					different = append(different, pair[0]+"/"+a.Path)
+				default:
+					missing = append(missing, pair[0]+"/"+a.Path)
+				}
+				continue
+			}
 			targetPath, derived := migrationTarget(format, a.Path)
 			if derived {
 				continue
@@ -736,7 +791,7 @@ func switchSource(ctx context.Context, n nexusSource, target agentClient, pairs 
 		format := ""
 		for _, r := range repos {
 			if r.Name == pair[0] && r.Type == "hosted" {
-				format = map[string]string{"raw": "raw", "maven2": "maven", "npm": "npm", "pypi": "pypi"}[r.Format]
+				format = map[string]string{"raw": "raw", "maven2": "maven", "npm": "npm", "pypi": "pypi", "docker": "docker"}[r.Format]
 			}
 		}
 		if format == "" {

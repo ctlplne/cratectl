@@ -1,4 +1,4 @@
-# 0157: Migrate npm and PyPI from Nexus, and translate roles explicitly
+# 0157: Migrate npm, PyPI and Docker from Nexus, and translate roles explicitly
 
 Status: accepted. Local macOS ARM64 evidence against Nexus Repository OSS
 3.70.4 (linux/amd64 under emulation); no Linux replay yet.
@@ -43,11 +43,26 @@ verifies and indexes the package like any other.
      translated. The plan lists each one under `untranslated_privileges`.
    `sync` applies the translated grants with one idempotency key per
    grant. Users and passwords are never migrated.
-4. **Scale is measured and resumable.** One thousand 4 KiB assets
-   planned in 3.7 s, synced in 35.6 s (28 assets/s) and verified in
-   2.0 s. A repeated sync copied nothing. Nexus ran under amd64
-   emulation on an ARM64 host, which bounds this rate. The checkpoint
-   lets a larger migration resume where it stopped.
+4. **Docker repositories become OCI repositories.** Nexus serves each
+   Docker repository's registry API under `/repository/NAME/v2/`, so the
+   importer needs no connector port.
+   - Each manifest asset, by tag or by digest, is one action. Its children
+     and blobs are copied with it, and every digest is checked, by the
+     manifest copy that Harbor migration uses (ADR 0150).
+   - Blobs (`v2/-/blobs/...`) are counted as `referenced`; a blob that
+     no manifest names is not copied.
+   - A target tag that points elsewhere is a conflict and is never
+     overwritten, with one exception: if this migration set the tag (the
+     checkpoint records the digest) and the source has moved it since,
+     sync follows the source. This lets `latest` move during an
+     incremental migration.
+   - Cutover sets the Docker repository's write policy like the others.
+5. **Scale is measured and resumable.** One thousand 4 KiB assets
+   planned in 3.6 to 3.7 s, synced in 35.6 to 43.6 s (23 to 28 assets/s)
+   and verified in about 2 s, in two runs. A repeated sync copied
+   nothing. Nexus ran under amd64 emulation on an ARM64 host, which
+   bounds this rate. The checkpoint lets a larger migration resume where
+   it stopped.
 
 ## Consequences
 
@@ -56,5 +71,6 @@ verifies and indexes the package like any other.
 - A later sync copies only new versions and moves `latest` with them.
 - Access never widens: anything not translated is listed for the
   operator to decide.
-- Docker repositories remain unsupported in the Nexus importer; Harbor
-  migration (ADR 0150) covers OCI images.
+- Docker images, multi-platform indexes and attestations keep their
+  digests, and stock ORAS reads them from cratectl.
+- Users, cleanup policies, proxies and groups are not migrated.
