@@ -114,12 +114,6 @@ func TestConanProxyWithStockClientFillsVerifiedRevisionsAcrossPolicyAndOutage(t 
 		store.Repository{Name: origin, Format: store.ConanFormat, Mode: "hosted", Access: "tenant"},
 		store.Repository{Name: proxy, Format: store.ConanFormat, Mode: "proxy", Access: "tenant", Settings: store.RepositorySettings{Upstream: &config, Cache: cache}},
 		store.Repository{Name: review, Format: store.ConanFormat, Mode: "proxy", Access: "tenant", RequireReview: true, Settings: store.RepositorySettings{Upstream: &config, Cache: cache}})
-	if err := s.DB.Tx(ctx, admin, true, func(tx pgx.Tx) error {
-		return store.CreateRepository(ctx, tx, admin, store.Repository{Name: "cratectl-conan-proxy-group", Format: store.ConanFormat, Mode: "group", Access: "tenant",
-			Settings: store.RepositorySettings{Members: []string{proxy}}})
-	}); err == nil {
-		t.Fatal("a Conan proxy was accepted as a group member")
-	}
 
 	private := t.TempDir()
 	write := func(path, body string) {
@@ -527,6 +521,33 @@ class Recipe(ConanFile):
 	}
 	if files, err := s.DB.ConanFiles(ctx, admin, proxy, conanpkg.Directory+"unpublished/", 10); err != nil || len(files) != 0 {
 		t.Fatal("an upload to the proxy stored a file", err, len(files))
+	}
+	// A group may list the proxy (ADR 0099): a hosted member owns the names
+	// it holds although the proxy is listed first, and the proxy serves the
+	// rest through the group, under the group's policy too.
+	const local, mix = "cratectl-conan-local", "cratectl-conan-mix"
+	mavenRepositories(t, s, admin, store.Repository{Name: local, Format: store.ConanFormat, Mode: "hosted", Access: "tenant"})
+	mavenRepositories(t, s, admin, store.Repository{Name: mix, Format: store.ConanFormat, Mode: "group", Access: "tenant",
+		Settings: store.RepositorySettings{Members: []string{proxy, local}}})
+	localPublisher := newClient("local-publisher", owner)
+	remote(localPublisher, local)
+	recipe("words", "local words")
+	must(localPublisher, recipes, "create", "words")
+	if out, err := run(localPublisher, private, "upload", "words/1.0", "-r", local, "--confirm"); err != nil {
+		t.Fatal("upload local words", err, out)
+	}
+	must(consumer, private, "remote", "add", mix, server.URL+"/conan/"+mix)
+	if got := installedWords(mix); got != "local words" {
+		t.Fatal("the group did not take words from the hosted member", got)
+	}
+	// greeter, which no hosted member holds, came through the proxy member;
+	// its own files are the remote's.
+	viaGroup, root, err := install(mix, "greeter/1.0")
+	if err != nil {
+		t.Fatal("greeter through the group", err, viaGroup)
+	}
+	if greeting, err := os.ReadFile(filepath.Join(root, "greeter", "1.0", "share", "greeter.txt")); err != nil || string(greeting) != "Hello, proxy\n" {
+		t.Fatal("greeter through the group", string(greeting), err)
 	}
 	stranger, err := crypt.Token()
 	if err != nil {

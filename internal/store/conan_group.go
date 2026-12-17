@@ -47,8 +47,15 @@ WHERE tenant=$1 AND repository=$2 AND media_type=ANY($3) AND starts_with(path,$4
 // file of it. A denied, unreviewed, deleted or incomplete revision still
 // retains the name, so a lower member never substitutes other revisions
 // (ADR 0099).
-func conanGroupOwner(ctx context.Context, tx pgx.Tx, i Identity, group Repository, name string) (string, error) {
+//
+// Only hosted members own names here: a proxy member is consulted, by the
+// server, only for recipes no hosted member holds, so a remote never shadows
+// a private recipe.
+func conanGroupOwner(ctx context.Context, tx pgx.Tx, i Identity, group Repository, sources map[string]Repository, name string) (string, error) {
 	for _, member := range MembersForPath(group, ConanGroupKey(name)) {
+		if sources[member].Mode != "hosted" {
+			continue
+		}
 		names, err := conanRetainedNames(ctx, tx, i, member, name, 1)
 		if err != nil {
 			return "", err
@@ -86,12 +93,12 @@ func (s *Store) ConanGroupFiles(ctx context.Context, i Identity, repo, prefix st
 	var entries []ConanEntry
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
 		entries = nil
-		group, sources, err := hostedGroupInTx(ctx, tx, i, repo, ConanFormat, revision)
+		group, sources, err := groupInTx(ctx, tx, i, repo, ConanFormat, revision, true)
 		if err != nil {
 			return err
 		}
 		if name != "" {
-			owner, err := conanGroupOwner(ctx, tx, i, group, name)
+			owner, err := conanGroupOwner(ctx, tx, i, group, sources, name)
 			if errors.Is(err, ErrNotFound) {
 				return nil
 			}
@@ -103,6 +110,9 @@ func (s *Store) ConanGroupFiles(ctx context.Context, i Identity, repo, prefix st
 		}
 		retained := make(map[string]map[string]bool, len(group.Settings.Members))
 		for _, member := range group.Settings.Members {
+			if sources[member].Mode != "hosted" {
+				continue
+			}
 			if retained[member], err = conanRetainedNames(ctx, tx, i, member, "", limit); err != nil {
 				return err
 			}
@@ -122,6 +132,9 @@ func (s *Store) ConanGroupFiles(ctx context.Context, i Identity, repo, prefix st
 			return owners[recipe]
 		}
 		for _, member := range group.Settings.Members {
+			if sources[member].Mode != "hosted" {
+				continue
+			}
 			listed, err := conanFilesInTx(ctx, tx, member, group.RequireReview || sources[member].RequireReview, prefix, limit-len(entries))
 			if err != nil {
 				return err
@@ -147,11 +160,11 @@ func (s *Store) ConanGroupArtifact(ctx context.Context, i Identity, repo, path s
 	var a Artifact
 	var selected Repository
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
-		group, sources, err := hostedGroupInTx(ctx, tx, i, repo, ConanFormat, revision)
+		group, sources, err := groupInTx(ctx, tx, i, repo, ConanFormat, revision, true)
 		if err != nil {
 			return err
 		}
-		owner, err := conanGroupOwner(ctx, tx, i, group, l.Reference.Name)
+		owner, err := conanGroupOwner(ctx, tx, i, group, sources, l.Reference.Name)
 		if err != nil {
 			return err
 		}
@@ -165,4 +178,30 @@ func (s *Store) ConanGroupArtifact(ctx context.Context, i Identity, repo, path s
 		return err
 	})
 	return a, selected, err
+}
+
+// ConanGroupRoute reports whether a hosted member of a Conan group owns a
+// recipe name, and lists the group's proxy members in member order, each
+// read under the requester's own grant.
+func (s *Store) ConanGroupRoute(ctx context.Context, i Identity, repo, name string, revision int64) (bool, []Repository, error) {
+	owned := false
+	var proxies []Repository
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		group, sources, err := groupInTx(ctx, tx, i, repo, ConanFormat, revision, true)
+		if err != nil {
+			return err
+		}
+		if _, err := conanGroupOwner(ctx, tx, i, group, sources, name); err == nil {
+			owned = true
+		} else if !errors.Is(err, ErrNotFound) {
+			return err
+		}
+		for _, member := range group.Settings.Members {
+			if sources[member].Mode == "proxy" {
+				proxies = append(proxies, sources[member])
+			}
+		}
+		return nil
+	})
+	return owned, proxies, err
 }

@@ -106,6 +106,9 @@ func (s *Server) conan(w http.ResponseWriter, r *http.Request, i store.Identity,
 		s.conanProxy(w, r, i, repo, ref, route)
 		return
 	}
+	if repo.Mode == "group" && (r.Method == http.MethodGet || r.Method == http.MethodHead) && s.conanGroupFromProxy(w, r, i, repo, ref, route) {
+		return
+	}
 	if l, ok := conanFileRoute(ref, route); ok {
 		switch r.Method {
 		case http.MethodPut:
@@ -371,10 +374,47 @@ func (s *Server) conanFile(w http.ResponseWriter, r *http.Request, i store.Ident
 	s.serveResolvedArtifact(w, r, i, resolved)
 }
 
+// conanGroupVia carries the group a proxy member serves a request through.
+type conanGroupVia struct{}
+
+// conanGroupFromProxy answers a group's request for a recipe that no hosted
+// member holds from the first proxy member whose remote lists it, through
+// the group. It reports whether it answered.
+func (s *Server) conanGroupFromProxy(w http.ResponseWriter, r *http.Request, i store.Identity, group store.Repository, ref conanpkg.Reference, route []string) bool {
+	ctx := r.Context()
+	owned, proxies, err := s.DB.ConanGroupRoute(ctx, i, group.Name, ref.Name, group.SourceRevision)
+	if err != nil {
+		respondErr(w, err)
+		return true
+	}
+	if owned {
+		return false
+	}
+	for _, proxy := range proxies {
+		_, err := s.resolveProxy(ctx, i, proxy, store.ConanProxyCatalogPath(conanpkg.Location{Reference: ref}), forceRefresh(r))
+		if errors.Is(err, store.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			respondErr(w, err)
+			return true
+		}
+		s.conanProxy(w, r.WithContext(context.WithValue(ctx, conanGroupVia{}, group)), i, proxy, ref, route)
+		return true
+	}
+	return false
+}
+
 // conanResolve resolves one stored revision file for download. In a group
 // the owner's file is admitted again with the group's revision, so group and
-// member policy and grants are rechecked on download.
+// member policy and grants are rechecked on download; a proxy member serving
+// through a group adds the group's policy the same way.
 func (s *Server) conanResolve(ctx context.Context, i store.Identity, repo store.Repository, path string) (resolvedArtifact, error) {
+	if via, ok := ctx.Value(conanGroupVia{}).(store.Repository); ok && repo.Mode == "proxy" {
+		resolved, err := s.resolve(ctx, i, repo, path, false)
+		resolved.groups, resolved.groupRevisions = []string{via.Name}, map[string]int64{via.Name: via.SourceRevision}
+		return resolved, err
+	}
 	if repo.Mode == "group" {
 		artifact, source, err := s.DB.ConanGroupArtifact(ctx, i, repo.Name, path, repo.SourceRevision)
 		return resolvedArtifact{artifact: artifact, source: source, groups: []string{repo.Name},

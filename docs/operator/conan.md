@@ -73,7 +73,7 @@ conan search 'wor*' -r cpp
 
 ## Group
 
-A group gives `conan` one remote over hosted Conan repositories in order
+A group gives `conan` one remote over Conan repositories in order
 (ADR 0099):
 
 ```json
@@ -98,6 +98,9 @@ conan install --requires=greeter/1.0 -r cpp-all
   The group's and the owner's review policy apply, and readers need access
   to the group and the owning member.
 - `conan upload` to a group answers `405`; upload to a hosted member.
+- Members may also be Conan proxies. A proxy member serves only recipes that
+  no hosted member holds, whatever the order, so a public remote cannot
+  shadow a private recipe.
 
 ## Proxy
 

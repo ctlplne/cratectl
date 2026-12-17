@@ -15,10 +15,10 @@ would take it as the latest. A group also must not widen anyone's access.
 
 ## Decision
 
-1. **Members.** A Conan group's members are 1–32 hosted Conan repositories,
-   read in order. Groups, Conan proxies (ADR 0101) and other formats are
-   refused as members. Each member is read with the requester's own
-   grant, so a restricted member stays restricted through the group.
+1. **Members.** A Conan group's members are 1–32 hosted Conan repositories
+   or Conan proxies (ADR 0101), read in order. Groups and other formats are
+   refused as members. Each member is read with the requester's own grant,
+   so a restricted member stays restricted through the group.
 2. **Ownership.** A recipe name belongs to its explicit namespace owner
    (`NAME/`), or else to the first member that holds any file of it, whatever
    its state. A denied, unreviewed, deleted or incomplete revision still holds
@@ -34,6 +34,12 @@ would take it as the latest. A group also must not widen anyone's access.
 5. **Read-only.** A group refuses uploads with `405`, so `conan upload`
    fails; upload to a hosted member. `conan remove` is refused as for a
    hosted repository.
+6. **Proxy members.** Ownership is decided among hosted members only. A
+   proxy member serves a recipe only when no hosted member holds its name,
+   so a remote never shadows a private recipe, whatever the member order.
+   The first proxy member whose remote lists the recipe answers all of its
+   routes through the group. Its files are served under the group's policy
+   as well as the proxy's.
 
 ## Consequences
 
@@ -44,4 +50,5 @@ would take it as the latest. A group also must not widen anyone's access.
   explicit namespace owner.
 - Reference search reads every member's files under the narrowest name
   prefix its pattern allows, within the native version limit per member.
-- Proxy members and replication remain planned; proxies are ADR 0101.
+- Reference search covers hosted members only, not what proxy members
+  could fill.

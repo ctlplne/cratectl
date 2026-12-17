@@ -24,6 +24,7 @@ import (
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
 	"ctlplne.dev/cratectl/internal/testnet"
+	"ctlplne.dev/cratectl/internal/upstream"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -540,6 +541,12 @@ func TestConanOneWithStockClient(t *testing.T) {
 	server.Start()
 	defer server.Close()
 	s.PublicURL = server.URL
+	// A proxy of the hosted repository; cratectl's own API is no-store.
+	s.PrivateUpstreamNetworks = []string{"127.0.0.1/32"}
+	origin := upstream.Config{URL: server.URL + "/conan/conan-one/", Networks: s.PrivateUpstreamNetworks, CredentialRef: "conan-one-origin"}
+	s.UpstreamCredentials[admin.Tenant+"/conan-one-origin"] = UpstreamCredential{Value: reader, AllowedURL: origin.URL}
+	mavenRepositories(t, s, admin, store.Repository{Name: "conan-one-proxy", Format: store.ConanFormat, Mode: "proxy", Access: "tenant",
+		Settings: store.RepositorySettings{Upstream: &origin, Cache: store.CacheSettings{FreshSeconds: 1, StaleSeconds: 600, NegativeSeconds: 1, AllowNoStore: true}}})
 	private := t.TempDir()
 	write := func(path, body string) {
 		t.Helper()
@@ -572,7 +579,7 @@ func TestConanOneWithStockClient(t *testing.T) {
 		write(filepath.Join(home, ".conan", "profiles", "default"), "[settings]\nos=Linux\narch=x86_64\n[options]\n[build_requires]\n[env]\n")
 		must(home, private, "config", "init")
 		must(home, private, "remote", "clean")
-		for _, repo := range []string{"conan-one", "conan-one-all"} {
+		for _, repo := range []string{"conan-one", "conan-one-all", "conan-one-proxy"} {
 			must(home, private, "remote", "add", repo, server.URL+"/conan/"+repo)
 			must(home, private, "user", "cratectl", "-r", repo, "-p", token)
 		}
@@ -626,6 +633,7 @@ class Recipe(ConanFile):
 	}
 	install("conan-one")
 	install("conan-one-all")
+	install("conan-one-proxy")
 	// A reader cannot publish a new recipe; a wrong password cannot log in.
 	must(consumer, recipe("intruder", "not allowed"), "create", ".", "intruder/1.0@")
 	if out, err := run(consumer, private, "upload", "intruder/1.0@", "-r", "conan-one", "--all", "--confirm"); err == nil || !strings.Contains(out, "Permission denied") {
