@@ -1,0 +1,26 @@
+{
+ "candidate": "094e824550106a623415293640377c0ddd79ec79",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "Stock ORAS 1.3.6 pushed two versions, an image index naming both and an SBOM referrer attached to 1.0 at the source; on one installation and across two (the replica with its own server, database, object store and address) the replica copied every entry and all four tags, served the index byte for byte, listed the referrer to oras discover from its subject and pulled its exact bytes, and refused a push; a source denial of 1.0's manifest withdrew it at the replica although the index still names it. A regression test with an index whose digest sorts before both children replicated it by pull and by push, applied an index uploaded before its children when the push page advanced, and withdrew a denied child under a live index; on the previous code the pull pass failed with replication_store_failure and the push was refused.",
+ "observed": [
+  "Stock ORAS 1.3.6 pushed two versions, an image index naming both and an SBOM referrer attached to 1.0 at the source; on one installation and across two (the replica with its own server, database, object store and address) the replica copied every entry and all four tags, served the index byte for byte, listed the referrer to oras discover from its subject and pulled its exact bytes, and refused a push; a source denial of 1.0's manifest withdrew it at the replica although the index still names it. A regression test with an index whose digest sorts before both children replicated it by pull and by push, applied an index uploaded before its children when the push page advanced, and withdrew a denied child under a live index; on the previous code the pull pass failed with replication_store_failure and the push was refused."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock ORAS 1.3.6"
+ },
+ "passes": [
+  {
+   "gate": "replication journeys",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-canrb6df/integration.log",
+   "raw_sha256": "deb208099c6dd12ce5544826140a452d0a2219c78ebfc9a04dcdfc48b8a3a09b"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Both installations ran on one host over loopback.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

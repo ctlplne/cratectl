@@ -1,0 +1,26 @@
+{
+ "candidate": "094e824550106a623415293640377c0ddd79ec79",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "Beside the source packages, the source published a macOS (sonoma-arm64) and a Windows binary of the application for the stock R's own series; on one installation and across two the replica copied all four, and stock R 4.6.2 listed each binary channel and downloaded both binaries with the source's exact bytes, after listing and downloading the source graph.",
+ "observed": [
+  "Beside the source packages, the source published a macOS (sonoma-arm64) and a Windows binary of the application for the stock R's own series; on one installation and across two the replica copied all four, and stock R 4.6.2 listed each binary channel and downloaded both binaries with the source's exact bytes, after listing and downloading the source graph."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock R 4.6.2 and curl"
+ },
+ "passes": [
+  {
+   "gate": "replication journeys",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-canrb6df/integration.log",
+   "raw_sha256": "deb208099c6dd12ce5544826140a452d0a2219c78ebfc9a04dcdfc48b8a3a09b"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Both installations ran on one host over loopback.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

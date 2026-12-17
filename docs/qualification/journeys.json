@@ -184,7 +184,8 @@
       "candidate": "bf290c829abd4c10ac49d2fb26f28995ae585874",
       "evidence": [
         "evidence/2026-12-15/replication-oci-2a18729-stock-oras-local.json",
-        "evidence/2026-12-15/replication-push-tags-bf290c8-stock-npm-oras-local.json"
+        "evidence/2026-12-15/replication-push-tags-bf290c8-stock-npm-oras-local.json",
+        "evidence/2026-12-17/fmt-oci-replication-094e824-replication-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -192,8 +193,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock ORAS 1.3.6 pushed and tagged an artifact at a source tenant; a read-only replica in another tenant copied its blobs, published its manifest from descriptors derived by parsing the staged bytes, and carried both tags, and stock ORAS pulled the artifact by either tag with exact bytes. The replica refused pushes, and a source denial of the manifest failed a fresh pull. At 2a18729 on macOS ARM64 with PostgreSQL 16. Indexes and referrers, two-installation and Linux replay remain. At bf290c8: Stock ORAS 1.3.6 pushed and tagged an artifact at a source that pushed to a push replica in another tenant; the push carried its blobs, manifest and both tags, stock ORAS pulled by either tag with exact bytes, and after the source tag was deleted the next push removed it while the other tag still resolved.",
-      "next_action": "Exercise indexes and referrers, then replay across two installations and on Linux."
+      "limits": "Stock ORAS 1.3.6 pushed and tagged an artifact at a source tenant; a read-only replica in another tenant copied its blobs, published its manifest from descriptors derived by parsing the staged bytes, and carried both tags, and stock ORAS pulled the artifact by either tag with exact bytes. The replica refused pushes, and a source denial of the manifest failed a fresh pull. At 2a18729 on macOS ARM64 with PostgreSQL 16. Indexes and referrers, two-installation and Linux replay remain. At bf290c8: Stock ORAS 1.3.6 pushed and tagged an artifact at a source that pushed to a push replica in another tenant; the push carried its blobs, manifest and both tags, stock ORAS pulled by either tag with exact bytes, and after the source tag was deleted the next push removed it while the other tag still resolved. Replication at 094e824: Stock ORAS 1.3.6 pushed two versions, an image index naming both and an SBOM referrer attached to 1.0 at the source; on one installation and across two (the replica with its own server, database, object store and address) the replica copied every entry and all four tags, served the index byte for byte, listed the referrer to oras discover from its subject and pulled its exact bytes, and refused a push; a source denial of 1.0's manifest withdrew it at the replica although the index still names it. A regression test with an index whose digest sorts before both children replicated it by pull and by push, applied an index uploaded before its children when the push page advanced, and withdrew a denied child under a live index; on the previous code the pull pass failed with replication_store_failure and the push was refused.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.OCI.SEARCH",
@@ -520,7 +521,8 @@
       "candidate": "84730539ee37aeb15b0b4d522884e9f89e7893de",
       "evidence": [
         "evidence/2026-12-15/replication-maven-8473053-stock-maven-local.json",
-        "evidence/2026-12-17/fmt-maven-replication-2e5e5db-push-local.json"
+        "evidence/2026-12-17/fmt-maven-replication-2e5e5db-push-local.json",
+        "evidence/2026-12-17/fmt-maven-replication-094e824-replication-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -528,8 +530,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Maven pull replication at 8473053 on macOS ARM64 with PostgreSQL 16 and stock Maven 3.10.0, both tenants on one installation: deploy-file to the source, transitive strict-checksum resolution from the read-only replica with exact bytes, and a source denial that fails a fresh resolution. Scheduled passes, push, two-installation and Linux replay remain. Push replication proven at 2e5e5db: With push replication the source pushed its feed to a push replica in another tenant; stock Maven 3.10.0 consumed the replica's artifacts with the source's exact bytes, the replica refused uploads, and a source denial withdrew the artifact on the next push. The pull journey passed unchanged in the same run.",
-      "next_action": "Add scheduled passes, then replay across two installations and on Linux."
+      "limits": "Maven pull replication at 8473053 on macOS ARM64 with PostgreSQL 16 and stock Maven 3.10.0, both tenants on one installation: deploy-file to the source, transitive strict-checksum resolution from the read-only replica with exact bytes, and a source denial that fails a fresh resolution. Scheduled passes, push, two-installation and Linux replay remain. Push replication proven at 2e5e5db: With push replication the source pushed its feed to a push replica in another tenant; stock Maven 3.10.0 consumed the replica's artifacts with the source's exact bytes, the replica refused uploads, and a source denial withdrew the artifact on the next push. The pull journey passed unchanged in the same run. Replication at 094e824: On one installation and across two, the replica's administrator enabled the replica's schedule and a worker of the replica's installation ran the due pass on its own, bringing an artifact deployed after the first pass; stock Maven 3.10.0 then resolved that artifact from the replica with the source's exact bytes. The push variant passed as before.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.MAVEN.SEARCH",
@@ -3354,7 +3356,8 @@
       "state": "implementing",
       "candidate": "1d8ef4a84d38f7feca2df0610f73f68c5a4cdaca",
       "evidence": [
-        "evidence/2026-12-15/replication-cran-1d8ef4a-stock-r-local.json"
+        "evidence/2026-12-15/replication-cran-1d8ef4a-stock-r-local.json",
+        "evidence/2026-12-17/fmt-cran-replication-094e824-replication-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3362,8 +3365,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "A source package and its dependency uploaded with stock curl to a source tenant were replicated over HTTPS with a private CA, with the replica inspecting each archive and recomputing its metadata, and the pinned stock R 4.6.2 listed the replica and downloaded the recursive graph with exact bytes, installing nothing. The replica refused an upload (405) and an archive whose DESCRIPTION names another package, and a source denial of the dependency made a fresh download fail. At 1d8ef4a on macOS ARM64 with PostgreSQL 16. Binary channels, two-installation and Linux replay remain.",
-      "next_action": "Prove binary channels and replay across two installations and on Linux."
+      "limits": "A source package and its dependency uploaded with stock curl to a source tenant were replicated over HTTPS with a private CA, with the replica inspecting each archive and recomputing its metadata, and the pinned stock R 4.6.2 listed the replica and downloaded the recursive graph with exact bytes, installing nothing. The replica refused an upload (405) and an archive whose DESCRIPTION names another package, and a source denial of the dependency made a fresh download fail. At 1d8ef4a on macOS ARM64 with PostgreSQL 16. Binary channels, two-installation and Linux replay remain. Replication at 094e824: Beside the source packages, the source published a macOS (sonoma-arm64) and a Windows binary of the application for the stock R's own series; on one installation and across two the replica copied all four, and stock R 4.6.2 listed each binary channel and downloaded both binaries with the source's exact bytes, after listing and downloading the source graph.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.CRAN.SEARCH",
@@ -8377,7 +8380,8 @@
       "candidate": "9cfe1b4a12034f3959d7e08ff6ab319b8cbef995",
       "evidence": [
         "evidence/2026-12-15/replication-push-9cfe1b4-local.json",
-        "evidence/2026-12-17/ops-replication-push-87be384-installations-local.json"
+        "evidence/2026-12-17/ops-replication-push-87be384-installations-local.json",
+        "evidence/2026-12-17/ops-replication-push-094e824-replication-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -8385,7 +8389,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Push replication at 9cfe1b4 on macOS ARM64 with PostgreSQL 16 and stock curl 8.7.1, both tenants on one installation: verified page-by-page ingest with needed-bytes uploads, atomic cursor advance, pushed withdrawals, lease exclusion, admin-only ingest, and refusal between pull and push modes. Two-installation and Linux replay remain. Two installations proven at 87be384: Two installations (separate PostgreSQL databases, object stores and addresses, the same tenant name): A pushed a repository to a push replica on B with B's administrator credential, and stock curl read the pushed file from B with A's exact bytes.",
+      "limits": "Push replication at 9cfe1b4 on macOS ARM64 with PostgreSQL 16 and stock curl 8.7.1, both tenants on one installation: verified page-by-page ingest with needed-bytes uploads, atomic cursor advance, pushed withdrawals, lease exclusion, admin-only ingest, and refusal between pull and push modes. Two-installation and Linux replay remain. Two installations proven at 87be384: Two installations (separate PostgreSQL databases, object stores and addresses, the same tenant name): A pushed a repository to a push replica on B with B's administrator credential, and stock curl read the pushed file from B with A's exact bytes. Replication at 094e824: Stock ORAS 1.3.6 pushed two versions, an image index naming both and an SBOM referrer attached to 1.0 at the source; on one installation and across two (the replica with its own server, database, object store and address) the replica copied every entry and all four tags, served the index byte for byte, listed the referrer to oras discover from its subject and pulled its exact bytes, and refused a push; a source denial of 1.0's manifest withdrew it at the replica although the index still names it. A regression test with an index whose digest sorts before both children replicated it by pull and by push, applied an index uploaded before its children when the push page advanced, and withdrew a denied child under a live index; on the previous code the pull pass failed with replication_store_failure and the push was refused.",
       "next_action": "Replay on Linux."
     },
     {
@@ -8396,7 +8400,8 @@
       "evidence": [
         "evidence/2026-12-15/replication-gitlfs-schedules-9891215-local.json",
         "evidence/2026-12-15/replication-pull-7aa047d-stock-curl-local.json",
-        "evidence/2026-12-17/ops-replication-pull-87be384-installations-local.json"
+        "evidence/2026-12-17/ops-replication-pull-87be384-installations-local.json",
+        "evidence/2026-12-17/ops-replication-pull-094e824-replication-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -8404,7 +8409,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Generic pull replication at 7aa047d on macOS ARM64 with PostgreSQL 16 and stock curl 8.7.1, both tenants on one installation: policy-filtered source feed, read-only replicas, administrator-run bounded passes that resume from committed cursors, digest- and size-verified copies, mirror and retain deletion with denial always withdrawn, recorded conflicts, opaque-identity loop refusal, rate limits, lease exclusion and admin-only runs. Sixteen mutations were killed with no survivors. Scheduled passes, push, two-installation and Linux replay, Maven and other formats remain. Two installations proven at 87be384: Two installations (separate PostgreSQL databases, object stores and addresses, the same tenant name): B pulled A's generic and npm repositories over HTTP with a reader credential of A's; A's credentials were refused by B and B's by A; a denial at A withdrew the file at B. Push replication is proven separately (OPS.REPLICATION-PUSH).",
+      "limits": "Generic pull replication at 7aa047d on macOS ARM64 with PostgreSQL 16 and stock curl 8.7.1, both tenants on one installation: policy-filtered source feed, read-only replicas, administrator-run bounded passes that resume from committed cursors, digest- and size-verified copies, mirror and retain deletion with denial always withdrawn, recorded conflicts, opaque-identity loop refusal, rate limits, lease exclusion and admin-only runs. Sixteen mutations were killed with no survivors. Scheduled passes, push, two-installation and Linux replay, Maven and other formats remain. Two installations proven at 87be384: Two installations (separate PostgreSQL databases, object stores and addresses, the same tenant name): B pulled A's generic and npm repositories over HTTP with a reader credential of A's; A's credentials were refused by B and B's by A; a denial at A withdrew the file at B. Push replication is proven separately (OPS.REPLICATION-PUSH). Replication at 094e824: Stock ORAS 1.3.6 pushed two versions, an image index naming both and an SBOM referrer attached to 1.0 at the source; on one installation and across two (the replica with its own server, database, object store and address) the replica copied every entry and all four tags, served the index byte for byte, listed the referrer to oras discover from its subject and pulled its exact bytes, and refused a push; a source denial of 1.0's manifest withdrew it at the replica although the index still names it. A regression test with an index whose digest sorts before both children replicated it by pull and by push, applied an index uploaded before its children when the push page advanced, and withdrew a denied child under a live index; on the previous code the pull pass failed with replication_store_failure and the push was refused.",
       "next_action": "Replay on Linux."
     },
     {

@@ -1,0 +1,26 @@
+{
+ "candidate": "094e824550106a623415293640377c0ddd79ec79",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "On one installation and across two, the replica's administrator enabled the replica's schedule and a worker of the replica's installation ran the due pass on its own, bringing an artifact deployed after the first pass; stock Maven 3.10.0 then resolved that artifact from the replica with the source's exact bytes. The push variant passed as before.",
+ "observed": [
+  "On one installation and across two, the replica's administrator enabled the replica's schedule and a worker of the replica's installation ran the due pass on its own, bringing an artifact deployed after the first pass; stock Maven 3.10.0 then resolved that artifact from the replica with the source's exact bytes. The push variant passed as before."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock Apache Maven 3.10.0 with JDK 21"
+ },
+ "passes": [
+  {
+   "gate": "replication journeys",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-canrb6df/integration.log",
+   "raw_sha256": "deb208099c6dd12ce5544826140a452d0a2219c78ebfc9a04dcdfc48b8a3a09b"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Both installations ran on one host over loopback.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
