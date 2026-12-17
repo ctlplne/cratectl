@@ -561,16 +561,61 @@ func TestHelmHTTPRepositoryAndGroupsWithStockHelmAcrossPolicyLifecycleAndTenants
 			t.Fatal("publish keeper", version, code)
 		}
 	}
+	// A hold on 1.0.0 protects it from retention and from deletion until it
+	// is released.
+	keeperState := func(path string) store.ArtifactState {
+		t.Helper()
+		code, out := cli("admin", "--method", "GET", "--path", "/api/v1/repositories/retained/artifacts/lifecycle?path="+path)
+		var state store.ArtifactState
+		if code != 200 || json.Unmarshal(out, &state) != nil {
+			t.Fatal("lifecycle state", path, code, string(out))
+		}
+		return state
+	}
+	keeperLifecycle := func(version, action string) int {
+		t.Helper()
+		path := "charts/keeper-" + version + ".tgz"
+		body := filepath.Join(f.private, "keeper-lifecycle.json")
+		raw, _ := json.Marshal(store.ArtifactStateRequest{Path: path, Digest: digest(keepers[version]), Action: action, ExpectedRevision: keeperState(path).Revision, Reason: "Helm chart " + action})
+		if err := os.WriteFile(body, raw, 0600); err != nil {
+			t.Fatal(err)
+		}
+		code, _ := cli("admin", "--method", "PUT", "--path", "/api/v1/repositories/retained/artifacts/lifecycle", "--body-file", body, "--idempotency-key", "keeper-"+version+"-"+action)
+		return code
+	}
+	if code := keeperLifecycle("1.0.0", "hold"); code != 200 || !keeperState("charts/keeper-1.0.0.tgz").Held {
+		t.Fatal("hold keeper 1.0.0", code)
+	}
 	items, progress := retainNewestThroughProcesses(f, tenant, "retained", 1)
-	if progress["retired"] != float64(2) || items["charts/keeper-2.0.0.tgz"].Status != "newest" || items["charts/keeper-1.1.0.tgz"].Status != "eligible" {
-		t.Fatal("chart retention", progress, items)
+	for version, status := range map[string]string{"1.0.0": "held", "1.1.0": "eligible", "2.0.0": "newest"} {
+		if items["charts/keeper-"+version+".tgz"].Status != status {
+			t.Fatal("chart retention plan", version, items)
+		}
+	}
+	if progress["retired"] != float64(1) {
+		t.Fatal("chart retention", progress)
 	}
 	addRepo("reader", "reader", "retained")
-	if got := versions("reader", "keeper"); !slices.Equal(got, []string{"2.0.0"}) {
+	if got := versions("reader", "keeper"); !slices.Equal(got, []string{"2.0.0", "1.0.0"}) {
 		t.Fatal("index after retention", got)
 	}
 	if out, err := pull("reader", "keeper", "1.1.0"); err == nil {
 		t.Fatal("stock helm pulled a retired chart", out)
+	}
+	if file, err := pull("reader", "keeper", "1.0.0"); err != nil || digest(file) != digest(keepers["1.0.0"]) {
+		t.Fatal("a held chart", err)
+	}
+	if code := keeperLifecycle("1.0.0", "delete"); code != 409 || keeperState("charts/keeper-1.0.0.tgz").Deleted {
+		t.Fatal("a held chart was deleted", code)
+	}
+	if code := keeperLifecycle("1.0.0", "release_hold"); code != 200 || keeperState("charts/keeper-1.0.0.tgz").Held {
+		t.Fatal("release the hold on keeper 1.0.0", code)
+	}
+	if code := keeperLifecycle("1.0.0", "delete"); code != 200 {
+		t.Fatal("delete keeper 1.0.0 after its hold was released", code)
+	}
+	if got := versions("reader", "keeper"); !slices.Equal(got, []string{"2.0.0"}) {
+		t.Fatal("index after deleting the released chart", got)
 	}
 	restoreThroughProcesses(f, "retained", items["charts/keeper-1.1.0.tgz"])
 	if got := versions("reader", "keeper"); !slices.Equal(got, []string{"2.0.0", "1.1.0"}) {
