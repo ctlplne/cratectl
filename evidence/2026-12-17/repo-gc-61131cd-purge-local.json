@@ -1,0 +1,38 @@
+{
+ "candidate": "61131cd72bdeaf0c58864907857f7d1772c412ca",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "Physical collection of retired content (ADR 0156): four generic files were retired and one held; after their retirement aged past an hour, a purge preview listed the two unheld ones in path order and counted one held and one recent retirement as skipped; invalid, OCI and reader requests were refused and a stale preview digest got 409; the apply marked both purged in one journaled transaction and replayed under its Idempotency-Key; restore then answered 410 and republication of the purged path was refused. After an inventory, CAS reclamation listed and removed only the purged file whose bytes nothing else named; the purged file whose bytes another repository's live file names, the held and the recent retirements kept their bytes, and stock curl downloaded the other repository's copy with exact bytes. A replica's purged copy stayed retired when its source presented the path again, and the pass completed.",
+ "observed": [
+  "Physical collection of retired content (ADR 0156): four generic files were retired and one held; after their retirement aged past an hour, a purge preview listed the two unheld ones in path order and counted one held and one recent retirement as skipped; invalid, OCI and reader requests were refused and a stale preview digest got 409; the apply marked both purged in one journaled transaction and replayed under its Idempotency-Key; restore then answered 410 and republication of the purged path was refused. After an inventory, CAS reclamation listed and removed only the purged file whose bytes nothing else named; the purged file whose bytes another repository's live file names, the held and the recent retirements kept their bytes, and stock curl downloaded the other repository's copy with exact bytes. A replica's purged copy stayed retired when its source presented the path again, and the pass completed."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock curl",
+  "worker": "in-process cratectl integrity worker running the inventory and CAS reclamation"
+ },
+ "passes": [
+  {
+   "gate": "purge and reclamation journeys",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-zf7ws02g/integration.log",
+   "raw_sha256": "5eb188e4eb7b5aee1d8769b2bb3ae3b02bbd8428085c3a1f99c779f2023df199"
+  },
+  {
+   "gate": "full store integration suite",
+   "result": "pass: 290 tests, 0 failures, 0 skips",
+   "scope": "before commit, same source"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "OCI repositories are not purged; OCI bytes need reachability collection.",
+  "Purge and reclamation are operator-run; neither is scheduled yet.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
