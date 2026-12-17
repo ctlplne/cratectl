@@ -3486,7 +3486,8 @@
       "candidate": "f3ea5ebad68289a10566118377c24faa9b24a774",
       "evidence": [
         "evidence/2026-12-16/fmt-cocoapods-proxy-f3ea5eb-pod-local.json",
-        "evidence/2026-12-17/fmt-cocoapods-00d2924-macos-ci.json"
+        "evidence/2026-12-17/fmt-cocoapods-00d2924-macos-ci.json",
+        "evidence/2026-12-18/fmt-cocoapods-proxy-9cc5740-public-cdn-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3494,8 +3495,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock CocoaPods 1.17.0 installed AcmeKit 1.0.0 and its dependency AcmeCore 1.0.0 through a cocoapods proxy in another tenant whose upstream was a hosted CDN source; the proxy served podspecs whose sources named its own cached archive URLs (not the upstream's), the archives and podspecs were cached as proxy artifacts, a second install succeeded from the cache, a missing pod was 404 and publication to the proxy was refused (405). At f3ea5eb. Git-source caching, a public-CDN run and macOS CI replay remain. macOS CI at 00d2924 (run 50108079254): the hosted, group, replica, governance and proxy journeys passed natively on a GitHub-hosted macOS 15.8.3 arm64 runner with stock CocoaPods 1.17.0 (Ruby 3.3.14), Homebrew PostgreSQL 16.16 and the nonsuperuser, non-BYPASSRLS runtime role; 3 tests, 0 failures, 0 skips.",
-      "next_action": "Cache git sources through archive endpoints, run against the public CDN and record the Linux CI replay."
+      "limits": "Stock CocoaPods 1.17.0 installed AcmeKit 1.0.0 and its dependency AcmeCore 1.0.0 through a cocoapods proxy in another tenant whose upstream was a hosted CDN source; the proxy served podspecs whose sources named its own cached archive URLs (not the upstream's), the archives and podspecs were cached as proxy artifacts, a second install succeeded from the cache, a missing pod was 404 and publication to the proxy was refused (405). At f3ea5eb. Git-source caching, a public-CDN run and macOS CI replay remain. macOS CI at 00d2924 (run 50108079254): the hosted, group, replica, governance and proxy journeys passed natively on a GitHub-hosted macOS 15.8.3 arm64 runner with stock CocoaPods 1.17.0 (Ruby 3.3.14), Homebrew PostgreSQL 16.16 and the nonsuperuser, non-BYPASSRLS runtime role; 3 tests, 0 failures, 0 skips. Public CDN at 9cc5740: Public CDN with git sources cached as archives: stock CocoaPods installed Moya 15.0.0 and the Alamofire version its Core subspec selected from https://cdn.cocoapods.org through the proxy, which followed the CDN's podspec redirects to jsDelivr and cached both pods' GitHub tag archives (redirected to codeload) through pod_git_archives; both cached archives equalled GitHub's own tag archives, an unselected Alamofire version's archive was not fetched (podspecs are served without fetching archives), a proxy without pod_git_archives served the git source unchanged, and a local denial stopped a fresh install until it was lifted. The local hosted, group, replica, governance and proxy CocoaPods journeys passed in the same run.",
+      "next_action": "Record the Linux CI replay."
     },
     {
       "id": "J.COCOAPODS.GROUP",

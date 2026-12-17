@@ -1,0 +1,31 @@
+{
+ "candidate": "9cc5740d69ecf330c01bbaba1be721c6fb12848e",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Public CDN with git sources cached as archives: stock CocoaPods installed Moya 15.0.0 and the Alamofire version its Core subspec selected from https://cdn.cocoapods.org through the proxy, which followed the CDN's podspec redirects to jsDelivr and cached both pods' GitHub tag archives (redirected to codeload) through pod_git_archives; both cached archives equalled GitHub's own tag archives, an unselected Alamofire version's archive was not fetched (podspecs are served without fetching archives), a proxy without pod_git_archives served the git source unchanged, and a local denial stopped a fresh install until it was lifted. The local hosted, group, replica, governance and proxy CocoaPods journeys passed in the same run.",
+ "observed": [
+  "Public CDN with git sources cached as archives: stock CocoaPods installed Moya 15.0.0 and the Alamofire version its Core subspec selected from https://cdn.cocoapods.org through the proxy, which followed the CDN's podspec redirects to jsDelivr and cached both pods' GitHub tag archives (redirected to codeload) through pod_git_archives; both cached archives equalled GitHub's own tag archives, an unselected Alamofire version's archive was not fetched (podspecs are served without fetching archives), a proxy without pod_git_archives served the git source unchanged, and a local denial stopped a fresh install until it was lifted. The local hosted, group, replica, governance and proxy CocoaPods journeys passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock CocoaPods 1.17.0; public cdn.cocoapods.org, cdn.jsdelivr.net, github.com and codeload.github.com"
+ },
+ "passes": [
+  {
+   "gate": "CocoaPods journeys (public CDN proxy, proxy, hosted, group, replica, governance)",
+   "result": "pass: 4 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-8fo6_e_z/integration.log",
+   "raw_sha256": "d727bfd90fdf4e42289d6fea2d60da13501133c0cc6a75027b211e16282eeae0"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Depends on the public cdn.cocoapods.org, cdn.jsdelivr.net and GitHub at run time; installs Moya 15.0.0 and the newest Alamofire 5.x. The server ran with 256 admitted requests, 16 proxy retrievals and 64 per tenant, sized for CocoaPods podspec bursts as the operator guide describes; the default 16 admitted requests refused the burst.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
