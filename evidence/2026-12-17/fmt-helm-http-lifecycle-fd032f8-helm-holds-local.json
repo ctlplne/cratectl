@@ -1,0 +1,27 @@
+{
+ "candidate": "fd032f84538548a78b580c3a02b704b01b5b745d",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "Through the stock cratectl CLI against separate daemon and worker processes: a hold on keeper 1.0.0 made a keep-one retention run report it held and keep it while retiring 1.1.0; stock helm still listed and pulled the exact held chart; a lifecycle delete of the held chart was refused with HTTP 409 artifact_held; after release_hold the delete removed it from stock helm's index; restoring 1.1.0 returned it.",
+ "observed": [
+  "Through the stock cratectl CLI against separate daemon and worker processes: a hold on keeper 1.0.0 made a keep-one retention run report it held and keep it while retiring 1.1.0; stock helm still listed and pulled the exact held chart; a lifecycle delete of the held chart was refused with HTTP 409 artifact_held; after release_hold the delete removed it from stock helm's index; restoring 1.1.0 returned it."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock helm and the stock cratectl CLI",
+  "processes": "separate cratectld serve and cratectld worker processes built from the candidate"
+ },
+ "passes": [
+  {
+   "gate": "Helm journey with holds and retention",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-781jsrl9/integration.log",
+   "raw_sha256": "cc5227557a925a39e187da8d47a56ec777606e1a3c0aa5f879f1744074ada895"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Timed holds (hold_until) and legal matters are not exercised on Helm charts.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

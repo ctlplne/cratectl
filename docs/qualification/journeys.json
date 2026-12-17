@@ -2704,7 +2704,8 @@
       "evidence": [
         "evidence/2026-12-03/helm-http-b05a7b3-stock-helm-local.json",
         "evidence/2026-12-03/console-de848ce0f7.json",
-        "evidence/2026-12-17/fmt-helm-http-lifecycle-c7c784c-retention-local.json"
+        "evidence/2026-12-17/fmt-helm-http-lifecycle-c7c784c-retention-local.json",
+        "evidence/2026-12-17/fmt-helm-http-lifecycle-fd032f8-helm-holds-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -2712,8 +2713,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Digest denial and approval, delete and restore through the API and console, refusal to republish a deleted coordinate, and restart verified with stock Helm, curl and Chromium at b05a7b3 on macOS ARM64. Holds, retention and Linux replay remain. Retention at c7c784c: A keep-one retention policy applied through the stock cratectl CLI against a separate cratectld daemon, with a separate worker process executing the approved run, retired keeper 1.0.0 and 1.1.0 and kept 2.0.0: stock helm's index listed only 2.0.0 and helm pull of 1.1.0 failed; after restore the index listed 2.0.0 and 1.1.0 and helm pulled the exact 1.1.0 chart.",
-      "next_action": "Exercise holds on Helm charts and replay on both native Linux architectures."
+      "limits": "Digest denial and approval, delete and restore through the API and console, refusal to republish a deleted coordinate, and restart verified with stock Helm, curl and Chromium at b05a7b3 on macOS ARM64. Holds, retention and Linux replay remain. Retention at c7c784c: A keep-one retention policy applied through the stock cratectl CLI against a separate cratectld daemon, with a separate worker process executing the approved run, retired keeper 1.0.0 and 1.1.0 and kept 2.0.0: stock helm's index listed only 2.0.0 and helm pull of 1.1.0 failed; after restore the index listed 2.0.0 and 1.1.0 and helm pulled the exact 1.1.0 chart. Helm holds at fd032f8: Through the stock cratectl CLI against separate daemon and worker processes: a hold on keeper 1.0.0 made a keep-one retention run report it held and keep it while retiring 1.1.0; stock helm still listed and pulled the exact held chart; a lifecycle delete of the held chart was refused with HTTP 409 artifact_held; after release_hold the delete removed it from stock helm's index; restoring 1.1.0 returned it.",
+      "next_action": "Replay on both native Linux architectures."
     },
     {
       "id": "J.CONAN.HOSTED",
@@ -6484,7 +6485,8 @@
         "evidence/2026-10-31/matter-full-checkpoint.json",
         "evidence/2026-10-31/native-lifecycle-development-checkpoint.json",
         "evidence/2026-10-31/native-lifecycle-clean-checkpoint.json",
-        "evidence/2026-10-31/native-lifecycle-catalog-checkpoint.json"
+        "evidence/2026-10-31/native-lifecycle-catalog-checkpoint.json",
+        "evidence/2026-12-17/repo-holds-fd032f8-helm-holds-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -6492,7 +6494,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Named clean isolated canonical OCI matters, independent/legacy protection, complete manifest admission, independent current release approval, partial cancellation/retry, actual process/lease/revocation/fresh-authority recovery and retained native/schema/browser regressions pass. Primary10/activeed9 remain unchanged pending explicit owner authority for durable migration. Other formats/bulk operations, broader legal policy, release/replica/restore protections, physical GC, providers/platforms/clock/fault/scale and full production recovery remain required. No full capability or legal-compliance verdict.",
+      "limits": "Named clean isolated canonical OCI matters, independent/legacy protection, complete manifest admission, independent current release approval, partial cancellation/retry, actual process/lease/revocation/fresh-authority recovery and retained native/schema/browser regressions pass. Primary10/activeed9 remain unchanged pending explicit owner authority for durable migration. Other formats/bulk operations, broader legal policy, release/replica/restore protections, physical GC, providers/platforms/clock/fault/scale and full production recovery remain required. No full capability or legal-compliance verdict. Helm holds at fd032f8: Through the stock cratectl CLI against separate daemon and worker processes: a hold on keeper 1.0.0 made a keep-one retention run report it held and keep it while retiring 1.1.0; stock helm still listed and pulled the exact held chart; a lifecycle delete of the held chart was refused with HTTP 409 artifact_held; after release_hold the delete removed it from stock helm's index; restoring 1.1.0 returned it.",
       "next_action": "Qualify exact clean source bytes with stock package-client lifecycle and browser journeys, then complete package-wide/legal/retention/GC and all remaining original requirements; preserve primary10 pending explicit maintenance authority.",
       "development": {
         "source_parent": "4d213aca140b4098bf7e9e3c78d74174664bba13",
