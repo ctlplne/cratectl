@@ -2896,7 +2896,8 @@
       "candidate": "55ccc7c1146309003c9254d7db6de9465dabc525",
       "evidence": [
         "evidence/2026-11-19/composer-60cd693-checksum-proxy-postgres.json",
-        "evidence/2026-11-19/github-55ccc7c-composer-checksum-proxy-native.json"
+        "evidence/2026-11-19/github-55ccc7c-composer-checksum-proxy-native.json",
+        "evidence/2026-12-18/fmt-composer-proxy-a8ee825-proxy-members-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -2904,7 +2905,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Both original 55ccc7c Linux jobs passed 12 stock Composer 2.11.2 checksum-proxy checks within a 73-check combined profile and matched 33 source hashes each. The fixture used PHP 8.3.6, real PostgreSQL 16.15, separately scoped catalog and archive credentials and an upstream SHA-256 extension. Stock Composer preserved the exact lock after restart with the origin offline and zero new origin requests, then refused the revoked digest. Local PostgreSQL 16.16 also checked no-cache behavior, bad bytes and package metadata mismatch.",
+      "limits": "Both original 55ccc7c Linux jobs passed 12 stock Composer 2.11.2 checksum-proxy checks within a 73-check combined profile and matched 33 source hashes each. The fixture used PHP 8.3.6, real PostgreSQL 16.15, separately scoped catalog and archive credentials and an upstream SHA-256 extension. Stock Composer preserved the exact lock after restart with the origin offline and zero new origin requests, then refused the revoked digest. Local PostgreSQL 16.16 also checked no-cache behavior, bad bytes and package metadata mismatch. Proxy members at a8ee825: A Composer proxy now serves as a group member, only for packages no hosted member owns: through a group, stock Composer 2.11.4 installed the remote's composer-app from it with the strong-digest download pinned through the group.",
       "next_action": "Qualify public origins without this SHA-256 extension, larger dependency graphs and additional runtime environments."
     },
     {
@@ -2915,7 +2916,8 @@
       "evidence": [
         "evidence/2026-11-19/composer-ff0f805-ordered-group-postgres.json",
         "evidence/2026-11-19/github-ff0f805-composer-ordered-group-native.json",
-        "evidence/2026-11-19/github-ab8e5cf-composer-development-versions-native.json"
+        "evidence/2026-11-19/github-ab8e5cf-composer-development-versions-native.json",
+        "evidence/2026-12-18/fmt-composer-group-a8ee825-proxy-members-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -2923,8 +2925,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Both original ff0f805 Linux jobs passed 17 ordered-group, 15 hosted and 19 declarative checks under stock Composer 2.11.2 and PostgreSQL 16.15. Both ab8e5cf jobs also passed the group profile. The stock dependency graph used two members, retained exact locks and denied a preferred digest without exposing a lower collision. Local PostgreSQL 16.16 also checked explicit ownership and superseded URL fencing.",
-      "next_action": "Qualify groups with proxy members and more native client and source precedence cases."
+      "limits": "Both original ff0f805 Linux jobs passed 17 ordered-group, 15 hosted and 19 declarative checks under stock Composer 2.11.2 and PostgreSQL 16.15. Both ab8e5cf jobs also passed the group profile. The stock dependency graph used two members, retained exact locks and denied a preferred digest without exposing a lower collision. Local PostgreSQL 16.16 also checked explicit ownership and superseded URL fencing. Proxy members at a8ee825: A Composer group listing a proxy before a hosted member: stock Composer 2.11.4 installed cratectl/composer-app 1.2.3 through the proxy member, with its download URL pinned through the group and the remote's exact archive, and cratectl/composer-lib 2.4.0 from the hosted member; the group's metadata named only group URLs. A group pinning composer-app to the hosted member answered 404 for its metadata and download. Hosted group ownership, authorization, lifecycle, search and replication journeys passed in the same run.",
+      "next_action": "Qualify more native client and source precedence cases; replay on Linux."
     },
     {
       "id": "J.COMPOSER.REPLICATION",

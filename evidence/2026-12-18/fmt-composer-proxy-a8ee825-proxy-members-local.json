@@ -1,0 +1,30 @@
+{
+ "candidate": "a8ee825dc0625053c83be05592b500bf22e3df5f",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A Composer proxy now serves as a group member, only for packages no hosted member owns: through a group, stock Composer 2.11.4 installed the remote's composer-app from it with the strong-digest download pinned through the group.",
+ "observed": [
+  "A Composer proxy now serves as a group member, only for packages no hosted member owns: through a group, stock Composer 2.11.4 installed the remote's composer-app from it with the strong-digest download pinned through the group."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock Composer 2.11.4 with PHP"
+ },
+ "passes": [
+  {
+   "gate": "Composer journeys (authorization with stock Composer, hosted, group, lifecycle, search, proxy with a mixed group and stock Composer, replication pull and across installations)",
+   "result": "pass: 9 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-6svwesku/integration.log",
+   "raw_sha256": "ebfa16323dc94ae918d8d3720c0c7f037dd552a141d96940b3f397bb485e273d"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

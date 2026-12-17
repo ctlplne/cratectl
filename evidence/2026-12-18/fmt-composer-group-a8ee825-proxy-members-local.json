@@ -1,0 +1,30 @@
+{
+ "candidate": "a8ee825dc0625053c83be05592b500bf22e3df5f",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A Composer group listing a proxy before a hosted member: stock Composer 2.11.4 installed cratectl/composer-app 1.2.3 through the proxy member, with its download URL pinned through the group and the remote's exact archive, and cratectl/composer-lib 2.4.0 from the hosted member; the group's metadata named only group URLs. A group pinning composer-app to the hosted member answered 404 for its metadata and download. Hosted group ownership, authorization, lifecycle, search and replication journeys passed in the same run.",
+ "observed": [
+  "A Composer group listing a proxy before a hosted member: stock Composer 2.11.4 installed cratectl/composer-app 1.2.3 through the proxy member, with its download URL pinned through the group and the remote's exact archive, and cratectl/composer-lib 2.4.0 from the hosted member; the group's metadata named only group URLs. A group pinning composer-app to the hosted member answered 404 for its metadata and download. Hosted group ownership, authorization, lifecycle, search and replication journeys passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock Composer 2.11.4 with PHP"
+ },
+ "passes": [
+  {
+   "gate": "Composer journeys (authorization with stock Composer, hosted, group, lifecycle, search, proxy with a mixed group and stock Composer, replication pull and across installations)",
+   "result": "pass: 9 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-6svwesku/integration.log",
+   "raw_sha256": "ebfa16323dc94ae918d8d3720c0c7f037dd552a141d96940b3f397bb485e273d"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
