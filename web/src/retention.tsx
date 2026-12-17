@@ -31,7 +31,7 @@ export function Retention(p:Common){
   const id=useId(),[draft,setDraft]=useState(''),[repository,setRepository]=useState('');
   function choose(e:FormEvent){e.preventDefault();setRepository(draft)}
   return <>
-    <p className="muted">Retire old OCI manifests through an approved policy. Bytes and history remain retained; no disk space is reclaimed.</p>
+    <p className="muted">Retire older versions of each package through an approved policy: OCI manifests per image, and package versions in hosted repositories of formats with retention units. Bytes and history remain retained; no disk space is reclaimed.</p>
     <form onSubmit={choose} className="view-toolbar">
       <label htmlFor={id}>OCI repository</label>
       <input id={id} required maxLength={63} pattern="[a-z][a-z0-9-]*" value={draft} onChange={e=>setDraft(e.target.value)}/>
@@ -57,11 +57,11 @@ function PolicyList({repository,...p}:Common&{repository:string}){
         <tbody>{data.data.items.map(row=><tr key={row.name}>
           <td><strong>{row.name}</strong><span className="small muted block">{repository}</span></td>
           <td><Badge value={row.enabled?'enabled':'disabled'}/></td>
-          <td>{row.min_age_seconds} seconds old; keep {row.keep_last} newest per image<span className="small muted block">{row.protect_tagged?'Tagged manifests protected':'Reviewed tagged targets may be retired'}</span></td>
+          <td>{row.min_age_seconds} seconds old; keep {row.keep_last} newest per package<span className="small muted block">{row.protect_tagged?'Tagged versions protected':'Reviewed tagged targets may be retired'}</span></td>
           <td>{exactRevision(row.revision)}</td>
           <td><button onClick={()=>p.open('Retention policy · '+row.name,<PolicyDetail {...p} repository={repository} name={row.name}/>)}>Inspect retention policy</button></td>
         </tr>)}</tbody>
-      </table></div>:<Empty title="No retention policies on this page">Create a policy, review its exact manifest selection, then approve a run. A worker must be running to execute admitted work.</Empty>)}
+      </table></div>:<Empty title="No retention policies on this page">Create a policy, review its exact selection, then approve a run. A worker must be running to execute admitted work.</Empty>)}
     </Panel>
     <CursorPages after={after} more={data.data?.more} last={data.data?.items.at(-1)?.name??''} setAfter={setAfter} label="Retention policy pages"/>
   </>;
@@ -83,13 +83,13 @@ function PolicyEditor({repository,current,...p}:Common&{repository:string;curren
     }catch(e){if(live.current&&!p.client.closed)setError(e as ApiError)}finally{if(live.current&&!p.client.closed)setBusy(false)}
   }
   return <>
-    <p>Repository: <strong>{repository}</strong>. Policies select canonical OCI manifests by their creation age. This is not time since a download or tag update.</p>
+    <p>Repository: <strong>{repository}</strong>. Policies select canonical OCI manifests, or each format's package versions, by their creation age; a version with several files is ordered by its first file and stays young while any of its files is. This is not time since a download or tag update.</p>
     {!snapshot?<form onSubmit={e=>void preview(e)}><fieldset disabled={busy}>
       <label htmlFor={id+'-name'}>Retention policy name</label><input id={id+'-name'} required pattern="[a-z][a-z0-9-]*" maxLength={63} readOnly={!!current} value={name} onChange={e=>setName(e.target.value)}/>
       <label htmlFor={id+'-age'}>Minimum age in seconds</label><input id={id+'-age'} required type="number" min={60} max={315360000} step={1} value={age} onChange={e=>setAge(Number(e.target.value))}/>
-      <label htmlFor={id+'-keep'}>Newest manifests to keep per image</label><input id={id+'-keep'} required type="number" min={0} max={1000000} step={1} value={keep} onChange={e=>setKeep(Number(e.target.value))}/>
+      <label htmlFor={id+'-keep'}>Newest versions to keep per package</label><input id={id+'-keep'} required type="number" min={0} max={1000000} step={1} value={keep} onChange={e=>setKeep(Number(e.target.value))}/>
       <p className="small muted">Zero disables the newest-version protection. Active holds and incoming manifest references always protect content.</p>
-      <label className="check"><input type="checkbox" checked={tagged} onChange={e=>setTagged(e.target.checked)}/>Protect tagged manifests</label>
+      <label className="check"><input type="checkbox" checked={tagged} onChange={e=>setTagged(e.target.checked)}/>Protect tagged versions (OCI tags and npm dist-tags)</label>
       <label className="check"><input type="checkbox" checked={enabled} onChange={e=>setEnabled(e.target.checked)}/>Allow retirement runs</label>
       <label htmlFor={id+'-reason'}>Retention policy change reason</label><input id={id+'-reason'} required maxLength={1024} value={reason} onChange={e=>setReason(e.target.value)}/>
       <button className="primary" type="submit">{busy?'Reading policy impact…':'Preview retention policy'}</button>
@@ -136,7 +136,7 @@ function PolicyDetail({repository,name,...p}:Common&{repository:string;name:stri
 
 function TargetTable({items,outcomes,onInspect}:{items:(Target|Outcome)[];outcomes?:boolean;onInspect?:(row:Target)=>void}){
   return <div className="table-wrap" role="region" aria-label={outcomes?'Retirement outcomes':'Approved retirement targets'} tabIndex={0}><table>
-    <thead><tr><th>Manifest / digest</th><th>Size</th><th>Preview selection</th>{outcomes&&<th>Committed outcome</th>}<th>Aliases and protections</th>{onInspect&&<th><span className="sr-only">Actions</span></th>}</tr></thead>
+    <thead><tr><th>Version file / digest</th><th>Size</th><th>Preview selection</th>{outcomes&&<th>Committed outcome</th>}<th>Aliases and protections</th>{onInspect&&<th><span className="sr-only">Actions</span></th>}</tr></thead>
     <tbody>{items.map(row=><tr key={row.ordinal}>
       <td><strong className="break">{row.path}</strong><code className="digest">sha256:{row.digest}</code></td><td>{bytes(row.size)}</td><td><Badge value={row.status}/></td>
       {outcomes&&<td><Badge value={(row as Outcome).outcome}/>{(row as Outcome).observed_at&&<time className="small muted block" dateTime={(row as Outcome).observed_at}>{new Date((row as Outcome).observed_at!).toLocaleString()}</time>}</td>}
@@ -160,13 +160,13 @@ function RunPreview({policy,...p}:Common&{policy:Policy}){
     }catch(e){if(live.current&&!p.client.closed){const error=e as ApiError;setError(error.code==='response_limit'?new ApiError(error.status,error.code,'This complete preview exceeds the console response budget. Review it with cratectl --response-limit 16777216; no retirement run was admitted.'):error)}}finally{if(live.current&&!p.client.closed)setBusy(false)}
   }
   return <>
-    <p><strong>{policy.repository} / {policy.name}</strong>. Review all selected manifests, their aliases and protections before approving retirement.</p>
+    <p><strong>{policy.repository} / {policy.name}</strong>. Review all selected versions, their aliases and protections before approving retirement.</p>
     {!plan?<form onSubmit={e=>void preview(e)}><fieldset disabled={busy}>
       <label htmlFor={id}>Retirement run reason</label><input id={id} required maxLength={1024} value={reason} onChange={e=>setReason(e.target.value)}/>
       <button className="primary" type="submit">{busy?'Reading complete selection…':'Preview retirement targets'}</button>
     </fieldset></form>:<>
       <div className="message" role="status"><p>Retirement preview: <strong>{plan.eligible} eligible</strong> out of {plan.targets} approved targets. Other targets remain protected or ineligible.</p><p>Approval expires at <time dateTime={plan.expires_at}>{new Date(plan.expires_at).toLocaleString()}</time>. Current holds, tags, references and authority are checked again during execution.</p><p>Bytes reclaimed: 0. Existing content security decisions remain unchanged.</p></div>
-      {plan.targets?<LocalPages items={plan.items??[]} label="Retirement preview target pages">{rows=><TargetTable items={rows}/>}</LocalPages>:<Empty title="No manifests in this preview">A recorded empty run retires no content and verifies no bytes.</Empty>}
+      {plan.targets?<LocalPages items={plan.items??[]} label="Retirement preview target pages">{rows=><TargetTable items={rows}/>}</LocalPages>:<Empty title="No versions in this preview">A recorded empty run retires no content and verifies no bytes.</Empty>}
       <Details title="Approved retention plan identity" value={{policy:plan.policy,evaluated_at:plan.evaluated_at,preview_digest:plan.preview_digest,source_revision:plan.source_revision}}/>
       <RunApproval {...p} plan={plan} repreview={()=>{setPlan(undefined);setError(undefined)}}/>
     </>}
@@ -187,7 +187,7 @@ function RunApproval({plan,repreview,...p}:Common&{plan:Plan;repreview:()=>void}
     catch(e){if(live.current&&!p.client.closed)setError(e as ApiError)}finally{sending.current=false;if(live.current&&!p.client.closed)setBusy(false)}
   }
   return <form onSubmit={e=>void apply(e)}>
-    <fieldset disabled={busy||!!snapshot}><label className="check"><input type="checkbox" required/>I reviewed all {plan.targets} targets and their aliases</label><p>Approval admits a durable job. Inspect its committed outcomes to confirm which manifests were retired. If you close while waiting, inspect policy runs before creating another run.</p></fieldset>
+    <fieldset disabled={busy||!!snapshot}><label className="check"><input type="checkbox" required/>I reviewed all {plan.targets} targets and their aliases</label><p>Approval admits a durable job. Inspect its committed outcomes to confirm which files were retired. If you close while waiting, inspect policy runs before creating another run.</p></fieldset>
     {error&&<div className="message error" role="alert"><strong>{uncertain?'Retirement admission not confirmed':'Retirement request rejected'}</strong><p>{error.message}</p><code>{error.code}</code><p>{uncertain?'Retry the same request to confirm its outcome. Keep its original approval and request identity.':'Obtain a new preview when the approved selection or policy changed.'}</p></div>}
     {snapshot&&<Details title="Retirement request identity" value={snapshot}/>}
     <div className="modal-actions"><button className="primary" disabled={busy} type="submit">{busy?'Waiting for admission…':snapshot?'Retry same retirement request':'Approve retirement run'}</button><button type="button" disabled={busy||uncertain} onClick={repreview}>Review a new retirement preview</button></div>
@@ -207,14 +207,14 @@ export function RetentionRun({id,...p}:Common&{id:string}){
     {detail?.plan.schedule&&<><ScheduleProvenance receipt={detail.plan.schedule}/>{policy&&<button onClick={()=>p.open('Automatic retirement · '+policy.name,<RetentionScheduleView {...p} repository={policy.repository} name={policy.name} openRun={run=>p.open('Retirement run',<RetentionRun {...p} id={run}/>)}/>)}>Review current retirement schedule</button>}</>}
     {data.error&&<ErrorBox error={data.error} retry={data.refresh} stale={!!detail}/>}
     {data.loading&&!detail&&<p role="status">Loading retirement outcomes…</p>}
-    {detail&&<><dl className="facts"><div><dt>{detail.plan.schedule?'Captured targets':'Approved targets'}</dt><dd>{detail.plan.targets}</dd></div><div><dt>Processed targets</dt><dd>{detail.processed}</dd></div><div><dt>Retired manifests</dt><dd>{detail.retired}</dd></div><div><dt>Skipped targets</dt><dd>{detail.skipped}</dd></div></dl><p>{detail.all_targets_processed?(detail.plan.schedule?'All captured targets have committed outcomes.':'All approved targets have committed outcomes.'):'Remaining targets are not confirmed complete.'} Bytes reclaimed: 0. Bytes, history and security decisions remain retained.</p></>}
+    {detail&&<><dl className="facts"><div><dt>{detail.plan.schedule?'Captured targets':'Approved targets'}</dt><dd>{detail.plan.targets}</dd></div><div><dt>Processed targets</dt><dd>{detail.processed}</dd></div><div><dt>Retired files</dt><dd>{detail.retired}</dd></div><div><dt>Skipped targets</dt><dd>{detail.skipped}</dd></div></dl><p>{detail.all_targets_processed?(detail.plan.schedule?'All captured targets have committed outcomes.':'All approved targets have committed outcomes.'):'Remaining targets are not confirmed complete.'} Bytes reclaimed: 0. Bytes, history and security decisions remain retained.</p></>}
     {needsNewApproval&&<p className="message warning" role="status">{j?.last_error==='retention_schedule_changed'?'The schedule was paused or replaced. Inspect earlier outcomes and the current schedule before approving further retirement.':detail?.plan.schedule?'The scheduled run’s policy, source or requesting credential changed. Inspect earlier outcomes and explicitly review a new schedule revision.':'The policy, source or requesting credential changed. Inspect earlier outcomes, then review the current policy and approve a new run.'} Retrying this job does not replace its original authority.</p>}
     {j&&<div className="inline">
       <button disabled={!!data.error||data.loading||['succeeded','failed','cancelled','uncertain'].includes(j.state)} onClick={()=>p.run('Cancel retirement run','Stop remaining retirement after the worker confirms cancellation. Earlier outcomes and tombstones stay retained.',{method:'POST',path:'/api/v1/jobs/'+id+'/cancel',body:{}})}>Cancel retirement run</button>
       <button disabled={!!data.error||data.loading||!!needsNewApproval||['pending','running','retry','cancel_requested'].includes(j.state)} onClick={()=>p.run('Retry retirement run','Resume only unprocessed approved targets with the original authority. Already committed targets do not repeat.',{method:'POST',path:'/api/v1/jobs/'+id+'/retry',body:{acknowledge_unknown:true}})}>Retry retirement run</button>
     </div>}
     <Freshness at={rows.at} loading={rows.loading}/>{rows.error&&<ErrorBox error={rows.error} retry={rows.refresh} stale={!!rows.data}/>}
-    {rows.data&&<TargetTable items={rows.data.items} outcomes onInspect={policy?row=>p.open('Retained manifest lifecycle',<Lifecycle {...p} repository={policy.repository} path={row.path}/>):undefined}/>}
+    {rows.data&&<TargetTable items={rows.data.items} outcomes onInspect={policy?row=>p.open('Retained version lifecycle',<Lifecycle {...p} repository={policy.repository} path={row.path}/>):undefined}/>}
     {rows.data&&!rows.data.items.length&&<p className="muted">No targets on this approved page. An empty run retires no content.</p>}
     <CursorPages after={after} more={rows.data?.more} last={String(rows.data?.items.at(-1)?.ordinal??'')} setAfter={setAfter} label="Retirement outcome pages"/>
     {detail&&<Details title={detail.plan.schedule?'Immutable scheduled capture':'Immutable approved retention plan'} value={detail.plan}/>}{j&&<Details title="Recorded job projection" value={j}/>}

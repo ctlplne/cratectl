@@ -13,6 +13,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -355,6 +357,62 @@ func TestSwiftRegistryWithStockSwiftPMAcrossPolicyLifecycleAndTenants(t *testing
 	decide(reviewRepo, "allowed", crypt.Digest(words))
 	if got := releases(reader, reviewRepo, "example.words"); len(got) != 1 || !bytes.Equal(get(reader, reviewRepo, "example/words/1.0.0.zip", 200).Body.Bytes(), words) {
 		t.Fatal("approved release", got)
+	}
+
+	// Retention keeps each package's newest release (ADR 0155): stock
+	// SwiftPM cannot resolve a retired release until it is restored.
+	const retainedRepo = "swift-retained"
+	mavenRepositories(t, s, admin, store.Repository{Name: retainedRepo, Format: store.SwiftFormat, Mode: "hosted", Access: "tenant"})
+	tokens["retention-admin"] = owner
+	login("retention-admin", retainedRepo)
+	for _, release := range [][2]string{{"1.0.0", "Hello"}, {"1.1.0", "Hello again"}, {"2.0.0", "Hello there"}} {
+		if out, err := publish("retention-admin", retainedRepo, "example.words", release[0], source("Words", release[0], release[1])); err != nil {
+			t.Fatal("publish", release[0], err, out)
+		}
+	}
+	items, progress := retainNewest(t, s, database.OwnerDSN, owner, admin, retainedRepo, 1)
+	release := func(version string) store.RetentionItem { return items["packages/example/words/"+version+".zip"] }
+	if progress["retired"] != int64(2) || release("2.0.0").Status != "newest" || release("1.1.0").Status != "eligible" || release("1.0.0").Status != "eligible" {
+		t.Fatal("release retention", progress, items)
+	}
+	if got := releases(reader, retainedRepo, "example.words"); !slices.Equal(got, []string{"2.0.0"}) {
+		t.Fatal("releases after retention", got)
+	}
+	consumers := 0
+	resolveExact := func(version string) (string, error) {
+		t.Helper()
+		consumers++
+		user := "retention-consumer-" + strconv.Itoa(consumers)
+		tokens[user] = reader
+		if err := os.MkdirAll(filepath.Join(private, "home", user), 0700); err != nil {
+			t.Fatal(err)
+		}
+		login(user, retainedRepo)
+		dir := filepath.Join(private, "source", "Consumer-"+user)
+		write(dir, map[string]string{
+			"Package.swift": "// swift-tools-version:5.9\nimport PackageDescription\nlet package = Package(name: \"Consumer\",\n  dependencies: [.package(id: \"example.words\", exact: \"" + version +
+				"\")],\n  targets: [.executableTarget(name: \"Consumer\", dependencies: [.product(name: \"Words\", package: \"example.words\")])])\n",
+			"Sources/Consumer/main.swift": "import Words\nprint(salutation)\n",
+		})
+		out, err := runSwift(user, dir, append(append([]string{"package"}, global(user)...), "resolve")...)
+		if err != nil {
+			return out, err
+		}
+		resolved, err := os.ReadFile(filepath.Join(dir, "Package.resolved"))
+		if err != nil || !bytes.Contains(resolved, []byte(`"version" : "`+version+`"`)) {
+			t.Fatal("Package.resolved", version, err, string(resolved))
+		}
+		return out, nil
+	}
+	if out, err := resolveExact("2.0.0"); err != nil {
+		t.Fatal("the newest release after retention", err, out)
+	}
+	if out, err := resolveExact("1.1.0"); err == nil {
+		t.Fatal("stock SwiftPM resolved a retired release", out)
+	}
+	restoreRetired(t, s, owner, retainedRepo, release("1.1.0"))
+	if out, err := resolveExact("1.1.0"); err != nil {
+		t.Fatal("a restored release", err, out)
 	}
 
 	// Another tenant's equal identifier is its own package.

@@ -15,32 +15,52 @@ already hides retired artifacts.
 
 1. **Retention units.** A format's retention units say what one version of a
    package is. Each unit is a fixed SQL condition selecting the version
-   artifacts, a package key, and the format's validation flag:
-   - **OCI:** manifests by image, unchanged.
-   - **Pub:** archives by name.
-   - **Helm:** `.tgz` charts by chart name.
-   - **RubyGems:** gems by name and platform.
-   - **Ansible:** collections by namespace and name.
-   - **Terraform:** modules by namespace, name and system.
-   - **Hex:** tarballs by name.
-   - **Bower:** packages by name.
-   - **VCS:** release tags by git repository.
-2. **Planning and execution.** The preview ranks each package's versions
-   newest first. The worker re-reads each target and re-ranks it within its
-   package before retiring it. A target that is no longer a version of its
-   format is reported as changed, never retired. Statuses (held, newest,
-   young, unvalidated, eligible) are unchanged.
-3. **Scope.** OCI keeps hosted and proxy retention. The other formats are
+   files, a package key, an optional version key and the format's
+   validation flag:
+
+   | Format | Version | Package |
+   |---|---|---|
+   | OCI | manifest | image (unchanged) |
+   | Pub | archive | name |
+   | Helm | `.tgz` chart | chart name |
+   | RubyGems | gem | name and platform |
+   | Ansible | collection | namespace and name |
+   | Terraform | module | namespace, name and system |
+   | Hex | tarball | name |
+   | Bower | package | name |
+   | VCS | release tag | git repository |
+   | npm | tarball | name |
+   | Swift | source archive | identifier, case-insensitive |
+   | PyPI | all of its distributions | normalized name |
+   | Go | zip, `go.mod` and info | module path |
+   | LuaRocks | rockspec and rocks | package |
+
+2. **Versions that span several files.** A version is ordered among its
+   package's versions by its first file's publication, counting retired
+   files. Retiring part of a version therefore never makes it newer. Only
+   versions with a current file count. A version is young while any of its
+   files is, and every eligible file of it is retired.
+3. **Planning and execution.** The preview ranks each package's versions
+   newest first. The worker re-reads each target and re-ranks its version
+   before retiring the file. A target that is no longer a version of its
+   format is reported as changed, never retired. Statuses (held, tagged,
+   newest, young, unvalidated, eligible) are unchanged.
+4. **Tags.** An npm version's dist-tags are its tags: lifecycle previews
+   list them, and a policy that protects tagged versions keeps every version
+   a dist-tag names.
+5. **Scope.** OCI keeps hosted and proxy retention. The other formats are
    retained in hosted repositories only, because a proxy's cache is
    governed by its freshness policy.
 
 ## Consequences
 
-- **Proven with stock clients.** Retired versions disappear for stock dart,
-  gem, ansible-galaxy, bower and git, until restored.
+- **Proven with stock clients.** Retired versions became unavailable to
+  stock dart, gem, ansible-galaxy, bower, git, OpenTofu, npm, pip, go,
+  luarocks and SwiftPM, and became available again once restored.
 - **Bytes are kept.** Retirement is logical, as before.
-- **Not covered yet.** Formats whose versions span several artifacts
-  (Maven, PyPI, npm tarballs with their packuments, Conan, LuaRocks, Swift,
-  Hugging Face) need their own units.
-- **Helm and Terraform.** These have units but no stock-client retention
-  journey yet.
+- **Not covered yet.** Formats whose versions are graphs or revisions
+  (Maven, Conan, Hugging Face, Cargo, NuGet, Conda, CRAN, Composer and the
+  OS package formats) need their own units. Git LFS objects have no
+  versions.
+- **No stock-client retention journey yet.** Helm and Hex have units, but
+  no journey exercises them.

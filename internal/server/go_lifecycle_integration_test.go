@@ -56,6 +56,7 @@ func TestGoModuleHostedLifecycleWithStockGo(t *testing.T) {
 		t.Fatal(err)
 	}
 	runs := 0
+	proxied := repo
 	run := func(args ...string) (string, error) {
 		runs++
 		dir := filepath.Join(private, "run-"+strconv.Itoa(runs))
@@ -66,7 +67,7 @@ func TestGoModuleHostedLifecycleWithStockGo(t *testing.T) {
 		cmd := exec.Command(goCLI, args...)
 		cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &diagnostics
 		cmd.Env = []string{"PATH=" + filepath.Dir(goCLI) + ":/usr/bin:/bin", "HOME=" + private, "GOENV=off", "GOWORK=off", "GOFLAGS=-mod=mod", "GOTOOLCHAIN=local", "GOTELEMETRY=off",
-			"GOPROXY=" + p.base + "/go/" + repo, "GONOPROXY=none", "GOPRIVATE=", "GOSUMDB=off", "GOVCS=*:off", "GOAUTH=netrc", "NETRC=" + netrc, "SSL_CERT_FILE=" + p.caFile,
+			"GOPROXY=" + p.base + "/go/" + proxied, "GONOPROXY=none", "GOPRIVATE=", "GOSUMDB=off", "GOVCS=*:off", "GOAUTH=netrc", "NETRC=" + netrc, "SSL_CERT_FILE=" + p.caFile,
 			"GOMODCACHE=" + filepath.Join(dir, "modcache"), "GOPATH=" + filepath.Join(dir, "gopath"), "GOCACHE=" + filepath.Join(private, "buildcache"), "CGO_ENABLED=0"}
 		err := cmd.Run()
 		_ = filepath.WalkDir(filepath.Join(dir, "modcache"), func(path string, entry os.DirEntry, walkErr error) error {
@@ -184,5 +185,45 @@ func TestGoModuleHostedLifecycleWithStockGo(t *testing.T) {
 	}
 	if got, err := download("v1.1.0"); err != nil || !bytes.Equal(got, archives["v1.1.0"]) {
 		t.Fatal("restored version bytes", err)
+	}
+
+	// Retention keeps each module's newest version (ADR 0155) and retires
+	// older versions whole: zip, go.mod and info together.
+	const retainedRepo = "golife-retained"
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: retainedRepo, Format: "go", Mode: "hosted", Access: "tenant"})
+	for _, version := range []string{"v1.0.0", "v1.1.0", "v1.2.0"} {
+		archive := archives[version]
+		if archive == nil {
+			archive = goModuleZip(t, module, version, "module "+module+"\n\ngo 1.21\n", "lib.go", "package lib\n\n// Version is retained.\nconst Version = \""+version+"\"\n")
+			archives[version] = archive
+		}
+		if w := goHTTP(t, p.s, p.sourceOwner, "PUT", "/go/"+retainedRepo+"/"+module+"/@v/"+version+".zip", archive, "X-Cratectl-Module-Time", "2026-12-15T10:00:00Z"); w.Code != 201 {
+			t.Fatal("publish", version, w.Code, w.Body.String())
+		}
+	}
+	items, progress := retainNewest(t, p.s, p.ownerDSN, p.sourceOwner, p.source, retainedRepo, 1)
+	for _, kind := range []string{"zip", "mod", "info"} {
+		if items[module+"/@v/v1.2.0."+kind].Status != "newest" || items[module+"/@v/v1.1.0."+kind].Status != "eligible" || items[module+"/@v/v1.0.0."+kind].Status != "eligible" {
+			t.Fatal("module retention plan", kind, items)
+		}
+	}
+	if progress["retired"] != int64(6) {
+		t.Fatal("module retention", progress)
+	}
+	proxied = retainedRepo
+	if got := versions(); got != module+" v1.2.0" {
+		t.Fatal("versions after retention", got)
+	}
+	if _, err := download("v1.1.0"); err == nil {
+		t.Fatal("stock go downloaded a retired version")
+	}
+	for _, kind := range []string{"zip", "mod", "info"} {
+		restoreRetired(t, p.s, p.sourceOwner, retainedRepo, items[module+"/@v/v1.1.0."+kind])
+	}
+	if got := versions(); got != module+" v1.1.0 v1.2.0" {
+		t.Fatal("versions after restoring a retained version", got)
+	}
+	if got, err := download("v1.1.0"); err != nil || !bytes.Equal(got, archives["v1.1.0"]) {
+		t.Fatal("restored retained version bytes", err)
 	}
 }

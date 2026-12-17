@@ -22,6 +22,12 @@ import (
 // pythonWheel builds a minimal installable wheel with a correct RECORD.
 func pythonWheel(t *testing.T, name, version, requires, module string) (string, []byte) {
 	t.Helper()
+	return pythonWheelTagged(t, name, version, requires, module, "py3")
+}
+
+// pythonWheelTagged builds the wheel for one Python tag.
+func pythonWheelTagged(t *testing.T, name, version, requires, module, python string) (string, []byte) {
+	t.Helper()
 	info := name + "-" + version + ".dist-info/"
 	metadata := "Metadata-Version: 2.1\nName: " + name + "\nVersion: " + version + "\n"
 	if requires != "" {
@@ -31,7 +37,7 @@ func pythonWheel(t *testing.T, name, version, requires, module string) (string, 
 	files := [][2]string{
 		{name + "/__init__.py", module},
 		{info + "METADATA", metadata},
-		{info + "WHEEL", "Wheel-Version: 1.0\nGenerator: cratectl-fixture\nRoot-Is-Purelib: true\nTag: py3-none-any\n"},
+		{info + "WHEEL", "Wheel-Version: 1.0\nGenerator: cratectl-fixture\nRoot-Is-Purelib: true\nTag: " + python + "-none-any\n"},
 	}
 	var record strings.Builder
 	var out bytes.Buffer
@@ -54,7 +60,7 @@ func pythonWheel(t *testing.T, name, version, requires, module string) (string, 
 	if err := writer.Close(); err != nil {
 		t.Fatal(err)
 	}
-	return name + "-" + version + "-py3-none-any.whl", out.Bytes()
+	return name + "-" + version + "-" + python + "-none-any.whl", out.Bytes()
 }
 
 // Stock twine uploads wheels to a source tenant; a replica in another tenant

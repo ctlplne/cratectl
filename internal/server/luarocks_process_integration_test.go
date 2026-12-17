@@ -513,6 +513,60 @@ func TestLuaRocksWithStockLuaRocksAcrossPolicyLifecycleAndTenants(t *testing.T) 
 		t.Fatal("approved rock", err, out)
 	}
 
+	// Retention keeps each rock's newest version (ADR 0155) and retires an
+	// older version's rockspec and source rock together.
+	const retainedRepo = "rocks-retained"
+	mavenRepositories(t, s, admin, store.Repository{Name: retainedRepo, Format: store.LuaRocksFormat, Mode: "hosted", Access: "tenant"})
+	words20 := rock("words", "2.0-1", "return { punct = \"!!!\" }\n", "")
+	for _, spec := range []string{words10, words11, words20} {
+		if out, err := upload(work, retainedRepo, owner, spec); err != nil || !strings.Contains(out, "Done: "+endpoint(retainedRepo)+"/") {
+			t.Fatal("upload", filepath.Base(spec), err, out)
+		}
+	}
+	items, progress := retainNewest(t, s, database.OwnerDSN, owner, admin, retainedRepo, 1)
+	for _, version := range []string{"1.0-1", "1.1-1", "2.0-1"} {
+		want := "eligible"
+		if version == "2.0-1" {
+			want = "newest"
+		}
+		for _, suffix := range []string{".rockspec", ".src.rock"} {
+			if items["words-"+version+suffix].Status != want {
+				t.Fatal("rock retention plan", version, suffix, items)
+			}
+		}
+	}
+	if progress["retired"] != int64(4) {
+		t.Fatal("rock retention", progress)
+	}
+	installed := func(tree string) string {
+		t.Helper()
+		raw, err := os.ReadFile(filepath.Join(tree, "share", "lua", luaVersion, "words.lua"))
+		if err != nil {
+			t.Fatal("installed words", err)
+		}
+		return string(raw)
+	}
+	newest := tree()
+	if out, err := install(retainedRepo, reader, newest, "words"); err != nil {
+		t.Fatal("the newest rock after retention", err, out)
+	}
+	if got := installed(newest); !strings.Contains(got, `"!!!"`) {
+		t.Fatal("installed newest rock", got)
+	}
+	if out, err := install(retainedRepo, reader, tree(), "words", "1.1-1"); err == nil {
+		t.Fatal("stock luarocks installed a retired version", out)
+	}
+	for _, suffix := range []string{".rockspec", ".src.rock"} {
+		restoreRetired(t, s, owner, retainedRepo, items["words-1.1-1"+suffix])
+	}
+	restoredTree := tree()
+	if out, err := install(retainedRepo, reader, restoredTree, "words", "1.1-1"); err != nil {
+		t.Fatal("a restored rock", err, out)
+	}
+	if got := installed(restoredTree); !strings.Contains(got, `"!!"`) {
+		t.Fatal("installed restored rock", got)
+	}
+
 	// Another tenant's equal repository is its own.
 	other, err := crypt.Token()
 	if err != nil {

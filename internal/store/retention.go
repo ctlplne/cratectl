@@ -69,14 +69,29 @@ func retentionRepositoryRecord(ctx context.Context, tx pgx.Tx, i Identity, repo 
 }
 
 // retentionUnits describes what one version of a package is in a format
-// (ADR 0155): the artifacts that are versions, the package each belongs to
-// and whether it was validated at publication. Retention keeps the newest
-// versions of each package and retires older ones through the lifecycle,
-// which every native view already honors. The expressions are constants
-// over the artifacts alias a.
+// (ADR 0155): the artifacts that belong to versions, the package each
+// belongs to, the version it is part of and whether it was validated at
+// publication. Retention keeps the newest versions of each package and
+// retires older ones through the lifecycle, which every native view already
+// honors. A version that spans several files (a wheel and its sdist, a Go
+// module's zip, go.mod and info) is ranked by its first publication, is
+// young while any of its files is, and retires as a whole. The expressions
+// are constants over the artifacts alias a; an empty version makes every
+// artifact a version of its own.
 type retentionUnits struct {
-	where, key, validated string
+	where, key, version, validated string
 }
+
+// versionOf names an artifact's version within its package.
+func (u retentionUnits) versionOf() string {
+	if u.version == "" {
+		return "a.path"
+	}
+	return u.version
+}
+
+// retentionRetired is true for an artifact the lifecycle has retired.
+const retentionRetired = `EXISTS(SELECT 1 FROM cratectl.artifact_lifecycle l WHERE(l.tenant,l.repository,l.path)=(a.tenant,a.repository,a.path)AND l.deleted)`
 
 var retentionUnitsByFormat = map[string]retentionUnits{
 	"oci": {
@@ -123,6 +138,41 @@ var retentionUnitsByFormat = map[string]retentionUnits{
 		where:     `a.media_type='` + VCSRefMedia + `' AND a.metadata->>'vcs_kind'='tag'`,
 		key:       `a.metadata->>'git_repository'`,
 		validated: `COALESCE((a.metadata->>'vcs_validated')='true',false)`,
+	},
+	// npm versions are tarballs; their dist-tags are tags, which a policy
+	// that protects tagged versions keeps.
+	"npm": {
+		where:     `starts_with(a.path,(a.metadata->>'name')||'/-/') AND right(a.path,4)='.tgz' AND a.metadata->>'version' IS NOT NULL`,
+		key:       `a.metadata->>'name'`,
+		validated: `a.metadata ? 'package'`,
+	},
+	// A Python version is every distribution of a normalized name and
+	// version.
+	"pypi": {
+		where:     `a.media_type<>'` + PythonCatalogMedia + `' AND a.metadata->>'filename'=a.path AND a.metadata->>'name' IS NOT NULL AND a.metadata->>'version' IS NOT NULL`,
+		key:       `lower(regexp_replace(a.metadata->>'name','[-_.]+','-','g'))`,
+		version:   `a.metadata->>'version'`,
+		validated: `COALESCE((a.metadata->>'archive_validated')='true',false)`,
+	},
+	// A Go module version is its zip, go.mod and info, validated together
+	// at publication.
+	"go": {
+		where:     `a.metadata->>'go_module_profile'='` + GoModuleProfile + `' AND a.metadata->>'module' IS NOT NULL AND a.metadata->>'version' IS NOT NULL`,
+		key:       `a.metadata->>'module'`,
+		version:   `a.metadata->>'version'`,
+		validated: `true`,
+	},
+	// A LuaRocks version is its rockspec and rocks.
+	LuaRocksFormat: {
+		where:     `a.media_type IN('` + LuaRockspecMedia + `','` + LuaSourceRockMedia + `') AND a.metadata->>'package' IS NOT NULL AND a.metadata->>'version' IS NOT NULL`,
+		key:       `a.metadata->>'package'`,
+		version:   `a.metadata->>'version'`,
+		validated: `COALESCE((a.metadata->>'validated')='true',false)`,
+	},
+	SwiftFormat: {
+		where:     `a.media_type='` + SwiftMedia + `' AND a.metadata->>'id' IS NOT NULL AND a.metadata->>'version' IS NOT NULL`,
+		key:       `lower(a.metadata->>'id')`,
+		validated: `COALESCE((a.metadata->>'archive_validated')='true',false)`,
 	},
 }
 
@@ -291,19 +341,23 @@ func retentionPreview(ctx context.Context, tx pgx.Tx, i Identity, repo, name str
 		return out, ErrRetentionChanged
 	}
 	units := retentionUnitsByFormat[record.Format]
-	rows, e := tx.Query(ctx, `SELECT a.path,a.digest,a.size,a.created_at,`+units.validated+`,row_number() OVER(PARTITION BY `+units.key+` ORDER BY a.created_at DESC,a.path DESC) FROM cratectl.artifacts a WHERE a.repository=$1 AND `+units.where+` AND NOT EXISTS(SELECT 1 FROM cratectl.artifact_lifecycle l WHERE(l.tenant,l.repository,l.path)=(a.tenant,a.repository,a.path)AND l.deleted) ORDER BY a.path LIMIT $2`, repo, budget+1)
+	// A version's first publication orders it among its package's versions,
+	// counting retired files so that retiring part of a version never makes
+	// it newer; only versions with a current file count.
+	rows, e := tx.Query(ctx, `SELECT path,digest,size,created_at,validated,version_last,dense_rank() OVER(PARTITION BY unit_key ORDER BY version_first DESC,unit_version DESC) FROM (SELECT a.path,a.digest,a.size,a.created_at,`+units.validated+` AS validated,`+units.key+` AS unit_key,`+units.versionOf()+` AS unit_version,min(a.created_at) OVER versions AS version_first,max(a.created_at) OVER versions AS version_last,`+retentionRetired+` AS retired FROM cratectl.artifacts a WHERE a.repository=$1 AND `+units.where+` WINDOW versions AS(PARTITION BY `+units.key+`,`+units.versionOf()+`)) v WHERE NOT retired ORDER BY path LIMIT $2`, repo, budget+1)
 	if e != nil {
 		return out, e
 	}
 	type candidate struct {
 		item      RetentionItem
 		validated bool
+		last      time.Time
 		rank      int64
 	}
 	candidates := []candidate{}
 	for rows.Next() {
 		var c candidate
-		if e = rows.Scan(&c.item.Path, &c.item.Digest, &c.item.Size, &c.item.CreatedAt, &c.validated, &c.rank); e != nil {
+		if e = rows.Scan(&c.item.Path, &c.item.Digest, &c.item.Size, &c.item.CreatedAt, &c.validated, &c.last, &c.rank); e != nil {
 			rows.Close()
 			return out, e
 		}
@@ -334,7 +388,7 @@ func retentionPreview(ctx context.Context, tx pgx.Tx, i Identity, repo, name str
 		item.LifecycleRevision = state.Revision
 		item.Tags = preview.Tags
 		item.StrongParents = preview.StrongParents
-		item.Status = retentionStatus(out.Policy, preview, item.CreatedAt, c.rank, c.validated, out.EvaluatedAt)
+		item.Status = retentionStatus(out.Policy, preview, c.last, c.rank, c.validated, out.EvaluatedAt)
 		raw, e := json.Marshal(item)
 		if e != nil {
 			return out, e

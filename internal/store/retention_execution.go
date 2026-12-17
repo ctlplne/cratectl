@@ -102,8 +102,8 @@ func retentionTargetStatus(ctx context.Context, tx pgx.Tx, i Identity, p Retenti
 	var validated bool
 	// The target must still be a version of its format; a changed artifact
 	// is reported, never retired.
-	var key string
-	e = tx.QueryRow(ctx, `SELECT a.digest,a.size,a.created_at,`+units.validated+`,`+units.key+` FROM cratectl.artifacts a WHERE a.repository=$1 AND a.path=$2 AND `+units.where, p.Policy.Repository, item.Path).Scan(&digest, &size, &created, &validated, &key)
+	var key, version string
+	e = tx.QueryRow(ctx, `SELECT a.digest,a.size,a.created_at,`+units.validated+`,`+units.key+`,`+units.versionOf()+` FROM cratectl.artifacts a WHERE a.repository=$1 AND a.path=$2 AND `+units.where, p.Policy.Repository, item.Path).Scan(&digest, &size, &created, &validated, &key, &version)
 	if errors.Is(e, pgx.ErrNoRows) {
 		return "changed", state.Revision, nil
 	}
@@ -121,12 +121,16 @@ func retentionTargetStatus(ctx context.Context, tx pgx.Tx, i Identity, p Retenti
 	if !p.Policy.ProtectTagged && !slices.Equal(item.Tags, preview.Tags) {
 		return "changed", state.Revision, nil
 	}
+	// The target's version is re-ranked among its package's versions with
+	// a current file, ordered by first publication as in the preview, and
+	// is young while any of its files is.
 	var rank int64
-	e = tx.QueryRow(ctx, `SELECT 1+count(*) FROM cratectl.artifacts a WHERE a.repository=$1 AND `+units.where+` AND `+units.key+`=$2 AND (a.created_at,a.path)>($3,$4) AND NOT EXISTS(SELECT 1 FROM cratectl.artifact_lifecycle l WHERE(l.tenant,l.repository,l.path)=(a.tenant,a.repository,a.path)AND l.deleted)`, p.Policy.Repository, key, created, item.Path).Scan(&rank)
+	var last time.Time
+	e = tx.QueryRow(ctx, `WITH versions AS(SELECT `+units.versionOf()+` AS unit_version,min(a.created_at) AS version_first,max(a.created_at) AS version_last,bool_or(NOT `+retentionRetired+`) AS visible FROM cratectl.artifacts a WHERE a.repository=$1 AND `+units.where+` AND `+units.key+`=$2 GROUP BY 1) SELECT 1+(SELECT count(*) FROM versions w WHERE w.visible AND (w.version_first,w.unit_version)>(v.version_first,v.unit_version)),v.version_last FROM versions v WHERE v.unit_version=$3`, p.Policy.Repository, key, version).Scan(&rank, &last)
 	if e != nil {
 		return "", 0, e
 	}
-	status := retentionStatus(p.Policy, preview, created, rank, validated, p.EvaluatedAt)
+	status := retentionStatus(p.Policy, preview, last, rank, validated, p.EvaluatedAt)
 	if status != "eligible" {
 		return status, state.Revision, nil
 	}

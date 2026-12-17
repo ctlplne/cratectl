@@ -358,6 +358,18 @@ func artifactStatePreview(ctx context.Context, tx pgx.Tx, i Identity, repo strin
 			return out, e
 		}
 	}
+	// An npm version's dist-tags are its tags.
+	if r.Format == "npm" {
+		var version struct {
+			Name    string `json:"name"`
+			Version string `json:"version"`
+		}
+		if json.Unmarshal(a.Metadata, &version) == nil && version.Name != "" && version.Version != "" {
+			if out.Tags, e = query(`SELECT tag FROM cratectl.npm_tags WHERE repository=$1 AND package=$2 AND version=$3 AND NOT deleted ORDER BY tag LIMIT $4`, repo, version.Name, version.Version, budget+1); e != nil {
+				return out, e
+			}
+		}
+	}
 	paths, e := query(`SELECT path FROM cratectl.retrievals WHERE repository=$1 AND path=$2 AND state='fetching' AND lease_until>clock_timestamp() ORDER BY path LIMIT $3`, repo, input.Path, budget+1)
 	out.ActiveRetrievals = len(paths)
 	return out, e

@@ -1,0 +1,262 @@
+//go:build integration
+
+// SPDX-License-Identifier: BUSL-1.1
+package server
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+
+	"ctlplne.dev/cratectl/internal/store"
+)
+
+// Retention keeps each npm package's newest version and, under a policy
+// that protects tagged versions, every version a dist-tag names (ADR 0155):
+// stock npm can no longer install the one untagged older version, still
+// resolves latest and the other tags, and installs the version again once
+// it is restored.
+func TestRetentionWithStockNPMKeepsDistTaggedVersions(t *testing.T) {
+	npm, err := exec.LookPath("npm")
+	if err != nil {
+		t.Fatal("stock npm is required; integration never silently skips", err)
+	}
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Fatal("stock node is required; integration never silently skips", err)
+	}
+	p, done := newReplicationPair(t, "npm-retention-unused")
+	defer done()
+	const repo = "npm-retained"
+	const name = "retained-words"
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: "npm", Mode: "hosted", Access: "tenant"})
+	reader := provisionReader(t, p, "npm-retention-consumer")
+	registry := p.base + "/npm/" + repo + "/"
+	private := t.TempDir()
+	runs := 0
+	run := func(token, dir string, args ...string) (string, error) {
+		t.Helper()
+		runs++
+		home := filepath.Join(private, "home", strconv.Itoa(runs))
+		if err := os.MkdirAll(home, 0700); err != nil {
+			t.Fatal(err)
+		}
+		rc := filepath.Join(home, ".npmrc")
+		if err := os.WriteFile(rc, []byte("registry="+registry+"\n"+strings.TrimPrefix(registry, "http:")+":_authToken="+token+"\nfund=false\naudit=false\nupdate-notifier=false\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		var out bytes.Buffer
+		cmd := exec.Command(npm, append(args, "--userconfig", rc, "--cache", filepath.Join(home, "cache"))...)
+		cmd.Env = []string{"PATH=" + filepath.Dir(npm) + ":" + filepath.Dir(node) + ":/usr/bin:/bin", "HOME=" + home, "NO_PROXY=*", "no_proxy=*", "NPM_CONFIG_UPDATE_NOTIFIER=false"}
+		cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &out
+		err := cmd.Run()
+		return out.String(), err
+	}
+	version, _ := run(reader, private, "--version")
+	t.Logf("stock npm %s", strings.TrimSpace(version))
+	for _, release := range [][2]string{{"1.0.0", ""}, {"1.1.0", ""}, {"2.0.0", ""}, {"3.0.0-beta.1", "next"}} {
+		dir := filepath.Join(private, "src", release[0])
+		manifest, _ := json.Marshal(map[string]any{"name": name, "version": release[0], "main": "index.js", "license": "MIT", "description": "cratectl retention fixture"})
+		if err := os.MkdirAll(dir, 0700); err != nil || os.WriteFile(filepath.Join(dir, "package.json"), manifest, 0600) != nil ||
+			os.WriteFile(filepath.Join(dir, "index.js"), []byte("module.exports = '"+release[0]+"';\n"), 0600) != nil {
+			t.Fatal("package source", release[0], err)
+		}
+		args := []string{"publish"}
+		if release[1] != "" {
+			args = append(args, "--tag", release[1])
+		}
+		if out, err := run(p.sourceOwner, dir, args...); err != nil {
+			t.Fatal("npm publish", release[0], err, out)
+		}
+	}
+	if out, err := run(p.sourceOwner, private, "dist-tag", "add", name+"@1.0.0", "lts"); err != nil {
+		t.Fatal("npm dist-tag add", err, out)
+	}
+
+	path := func(version string) string { return store.NPMPath(name, version) }
+	items, progress := retainWith(t, p.s, p.ownerDSN, p.sourceOwner, p.source, repo,
+		store.RetentionSettings{MinAgeSeconds: 60, KeepLast: 1, ProtectTagged: true, Enabled: true, Reason: "Keep the newest and every tagged version"})
+	// Tag protection is reported before rank: the prerelease is both the
+	// newest and tagged next.
+	for version, status := range map[string]string{"3.0.0-beta.1": "tagged", "2.0.0": "tagged", "1.1.0": "eligible", "1.0.0": "tagged"} {
+		if items[path(version)].Status != status {
+			t.Fatal("npm retention plan", version, items)
+		}
+	}
+	if !slices.Equal(items[path("3.0.0-beta.1")].Tags, []string{"next"}) || !slices.Equal(items[path("2.0.0")].Tags, []string{"latest"}) || !slices.Equal(items[path("1.0.0")].Tags, []string{"lts"}) {
+		t.Fatal("dist-tags in the plan", items)
+	}
+	if progress["retired"] != int64(1) {
+		t.Fatal("npm retention", progress)
+	}
+
+	var listed []string
+	if out, err := run(reader, private, "view", name, "versions", "--json"); err != nil || json.Unmarshal([]byte(out), &listed) != nil ||
+		!slices.Equal(listed, []string{"1.0.0", "2.0.0", "3.0.0-beta.1"}) {
+		t.Fatal("npm view after retention", err, out)
+	}
+	installs := 0
+	install := func(spec string) (string, error) {
+		t.Helper()
+		installs++
+		app := filepath.Join(private, "app", strconv.Itoa(installs))
+		if err := os.MkdirAll(app, 0700); err != nil || os.WriteFile(filepath.Join(app, "package.json"), []byte(`{"name":"app","version":"1.0.0","private":true}`), 0600) != nil {
+			t.Fatal("app", err)
+		}
+		if out, err := run(reader, app, "install", name+"@"+spec); err != nil {
+			return out, err
+		}
+		cmd := exec.Command(node, "-e", "process.stdout.write(require('"+name+"'))")
+		cmd.Dir = app
+		said, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatal("installed package", err, string(said))
+		}
+		return string(said), nil
+	}
+	for spec, want := range map[string]string{"latest": "2.0.0", "lts": "1.0.0", "next": "3.0.0-beta.1"} {
+		if got, err := install(spec); err != nil || got != want {
+			t.Fatal("npm install", spec, err, got)
+		}
+	}
+	if out, err := install("1.1.0"); err == nil || !strings.Contains(out, "ETARGET") {
+		t.Fatal("stock npm installed a retired version", out)
+	}
+	restoreRetired(t, p.s, p.sourceOwner, repo, items[path("1.1.0")])
+	if got, err := install("1.1.0"); err != nil || got != "1.1.0" {
+		t.Fatal("npm install after restore", err, got)
+	}
+}
+
+// Retention retires every distribution of an older Python version together
+// (ADR 0155): stock pip no longer finds either wheel of a retired version,
+// still resolves the newest, and finds the version again once its
+// distributions are restored.
+func TestRetentionWithStockPipRetiresWholeVersions(t *testing.T) {
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	venv := filepath.Join(root, ".cache/cratectl-clients-venv/bin")
+	tool := func(name string) string {
+		if found, err := exec.LookPath(name); err == nil {
+			return found
+		}
+		local := filepath.Join(venv, name)
+		if _, err := os.Stat(local); err != nil {
+			t.Fatal("stock "+name+" is required; integration never silently skips", err)
+		}
+		return local
+	}
+	twine := tool("twine")
+	venv = filepath.Dir(twine)
+	pip := filepath.Join(venv, "pip")
+	if _, err := os.Stat(pip); err != nil {
+		t.Fatal("stock pip beside twine is required; integration never silently skips", err)
+	}
+	p, done := newReplicationPair(t, "pypi-retention-unused")
+	defer done()
+	const repo = "pypi-retained"
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: "pypi", Mode: "hosted", Access: "tenant"})
+	reader := provisionReader(t, p, "pypi-retention-consumer")
+	private := t.TempDir()
+	env := []string{"PATH=" + venv + ":/usr/bin:/bin", "HOME=" + private, "NO_PROXY=*", "no_proxy=*", "PIP_DISABLE_PIP_VERSION_CHECK=1", "TWINE_NON_INTERACTIVE=1"}
+	run := func(program string, args ...string) (string, error) {
+		t.Helper()
+		var out bytes.Buffer
+		cmd := exec.Command(program, args...)
+		cmd.Env, cmd.Dir, cmd.Stdout, cmd.Stderr = env, private, &out, &out
+		err := cmd.Run()
+		return out.String(), err
+	}
+	version, _ := run(pip, "--version")
+	t.Logf("stock %s", strings.SplitN(version, "\n", 2)[0])
+	// Each version has two distributions: a wheel stock pip installs and
+	// one for another Python tag.
+	files := map[string][]byte{}
+	for _, v := range []string{"1.0", "1.1", "2.0"} {
+		for _, python := range []string{"py3", "py2"} {
+			filename, raw := pythonWheelTagged(t, "retained_words", v, "", "salutation = 'Hello "+v+"'\n", python)
+			file := filepath.Join(private, filename)
+			if err := os.WriteFile(file, raw, 0600); err != nil {
+				t.Fatal(err)
+			}
+			if out, err := run(twine, "upload", "--repository-url", p.base+"/pypi/"+repo+"/", "-u", "token", "-p", p.sourceOwner, file); err != nil {
+				t.Fatal("twine upload", filename, err, out)
+			}
+			files[filename] = raw
+		}
+	}
+	items, progress := retainNewest(t, p.s, p.ownerDSN, p.sourceOwner, p.source, repo, 1)
+	for filename := range files {
+		want := "eligible"
+		if strings.Contains(filename, "-2.0-") {
+			want = "newest"
+		}
+		if items[filename].Status != want {
+			t.Fatal("python retention plan", filename, items)
+		}
+	}
+	if progress["retired"] != int64(4) {
+		t.Fatal("python retention", progress)
+	}
+	index := func() string {
+		u, _ := url.Parse(p.base + "/pypi/" + repo + "/simple/")
+		u.User = url.UserPassword("token", reader)
+		return u.String()
+	}
+	downloads := 0
+	download := func(spec string) (string, error) {
+		t.Helper()
+		downloads++
+		dest := filepath.Join(private, "download", strconv.Itoa(downloads))
+		out, err := run(pip, "download", "--no-cache-dir", "--no-deps", "--only-binary", ":all:", "--dest", dest, "--index-url", index(), spec)
+		if err != nil {
+			return out, err
+		}
+		entries, err := os.ReadDir(dest)
+		if err != nil || len(entries) != 1 {
+			t.Fatal("downloaded distributions", entries, err)
+		}
+		return entries[0].Name(), nil
+	}
+	versions := func() string {
+		t.Helper()
+		out, err := run(pip, "index", "versions", "--no-cache-dir", "--index-url", index(), "retained-words")
+		if err != nil {
+			t.Fatal("pip index versions", err, out)
+		}
+		for _, line := range strings.Split(out, "\n") {
+			if after, ok := strings.CutPrefix(line, "Available versions: "); ok {
+				return after
+			}
+		}
+		t.Fatal("pip index versions output", out)
+		return ""
+	}
+	if got := versions(); got != "2.0" {
+		t.Fatal("versions after retention", got)
+	}
+	if got, err := download("retained-words"); err != nil || got != "retained_words-2.0-py3-none-any.whl" {
+		t.Fatal("pip download of the newest version", err, got)
+	}
+	if out, err := download("retained-words==1.1"); err == nil || !strings.Contains(out, "No matching distribution") {
+		t.Fatal("stock pip downloaded a retired version", out)
+	}
+	for _, python := range []string{"py3", "py2"} {
+		restoreRetired(t, p.s, p.sourceOwner, repo, items["retained_words-1.1-"+python+"-none-any.whl"])
+	}
+	if got := versions(); got != "2.0, 1.1" {
+		t.Fatal("versions after restore", got)
+	}
+	if got, err := download("retained-words==1.1"); err != nil || got != "retained_words-1.1-py3-none-any.whl" {
+		t.Fatal("pip download after restore", err, got)
+	}
+}

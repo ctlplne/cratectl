@@ -23,6 +23,12 @@ import (
 // items by path and the run's progress.
 func retainNewest(t *testing.T, s *Server, ownerDSN, adminToken string, admin store.Identity, repo string, keep int) (map[string]store.RetentionItem, map[string]any) {
 	t.Helper()
+	return retainWith(t, s, ownerDSN, adminToken, admin, repo, store.RetentionSettings{MinAgeSeconds: 60, KeepLast: keep, Enabled: true, Reason: "Keep the newest versions of each package"})
+}
+
+// retainWith applies retention with the given policy settings.
+func retainWith(t *testing.T, s *Server, ownerDSN, adminToken string, admin store.Identity, repo string, settings store.RetentionSettings) (map[string]store.RetentionItem, map[string]any) {
+	t.Helper()
 	ctx := context.Background()
 	owner, err := pgx.Connect(ctx, ownerDSN)
 	if err != nil {
@@ -34,7 +40,7 @@ func retainNewest(t *testing.T, s *Server, ownerDSN, adminToken string, admin st
 	}
 	api := lifecycleHTTP(t, s, adminToken)
 	policy := "/api/v1/repositories/" + repo + "/retention-policies/newest"
-	input := store.RetentionPolicyRequest{RetentionSettings: store.RetentionSettings{MinAgeSeconds: 60, KeepLast: keep, Enabled: true, Reason: "Keep the newest versions of each package"}}
+	input := store.RetentionPolicyRequest{RetentionSettings: settings}
 	if w := api("PUT", policy, input, "retention-policy-"+repo); w.Code != 200 {
 		t.Fatal("retention policy", repo, w.Code, w.Body.String())
 	}
