@@ -46,6 +46,26 @@ Work since 2026-12-16, each with an ADR and local stock-client evidence:
     and the OS formats remain without units.
 - Verified reads (ADR 0154) skip re-hashing unchanged local objects, and
   schema fingerprints moved to PL/pgSQL.
+- Two installations: the replication harness can put the replica on a
+  second installation, with its own server, database, object store and
+  address. Twenty format journeys and the federation-conflict journey pass
+  that way with their stock clients. Release distribution and edge sync
+  pass with the destination as a separate installation.
+- Replication fixes found by those journeys (ADR 0109 item 9):
+  - An OCI index whose digest sorts before its children no longer fails
+    the pass.
+  - A replicated withdrawal of a child that a live index names no longer
+    fails the pass.
+- More replication coverage: a scheduled Maven pass consumed by stock
+  Maven, CRAN binary channels downloaded by stock R, and OCI referrers
+  found with oras discover.
+- Authorization: credential revocation seen by stock composer, micromamba
+  and R; restricted grants with stock helm; Composer group member grants.
+- Linux CI (amd64, 7a51587) reached integration with four failures, now
+  repaired: LDAP tool paths, a LuaRocks repack timing check, Harbor env file
+  permissions and a Terraform proxy freshness window.
+  - The arm64 job now records the Nexus and Vagrant journeys as not run.
+    Neither vendor ships for arm64 Linux, and both crash under QEMU.
 
 A 24-hour soak is running at `8cb9ac7`. A first attempt ran 9.2 hours with
 no errors before it was interrupted.
