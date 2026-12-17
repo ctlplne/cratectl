@@ -6,12 +6,14 @@ package server
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"ctlplne.dev/cratectl/internal/blob"
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
 	"ctlplne.dev/cratectl/internal/upstream"
@@ -397,5 +399,92 @@ func TestRPMProxyWithStockDNF(t *testing.T) {
 	}
 	if out, err := c.install(p.replicaReader, "cratectl-hello", "rpm-proxy"); err != nil || !strings.Contains(out, "Hello from a governed RPM repository") {
 		t.Fatal("dnf install after the denial was lifted", err, out)
+	}
+}
+
+// Stock dnf installs jq and its dependency from the public Fedora 43
+// Everything repository through a cratectl RPM proxy, verifying each
+// package's signature with the image's Fedora key; the proxy caches
+// repomd.xml, the data files it names and the packages, and a denial of the
+// cached jq package refuses it until the denial is lifted.
+func TestRPMProxyOfThePublicFedoraMirrorWithStockDNF(t *testing.T) {
+	docker, err := exec.LookPath("docker")
+	if err != nil {
+		t.Fatal("stock docker is required to run dnf; integration never silently skips", err)
+	}
+	p, done := newReplicationPairWith(t, "rpm-public-other", true)
+	defer done()
+	// Fedora's repository metadata exceeds the harness's 1 MiB object limit.
+	blobs, err := blob.New(t.TempDir(), 512<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.s.Blobs = blobs
+	c, _ := startRPMClient(t, docker, p)
+	arch, err := c.exec("uname -m")
+	if err != nil {
+		t.Fatal("client architecture", err, arch)
+	}
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "fedora-everything", Format: store.RPMFormat, Mode: "proxy", Access: "tenant",
+		Settings: store.RepositorySettings{Upstream: &upstream.Config{URL: "https://dl.fedoraproject.org/pub/fedora/linux/releases/43/Everything/" + strings.TrimSpace(arch) + "/os/",
+			Networks: []string{"0.0.0.0/0", "::/0"}}, Cache: store.CacheSettings{FreshSeconds: 3600, StaleSeconds: 86400, NegativeSeconds: 60}}})
+	config := "[cratectl-fedora]\nname=cratectl fedora\nbaseurl=" + c.baseURL + "/rpm/fedora-everything/\nsslcacert=/opt/ca.pem\nusername=token\npassword=" + p.sourceOwner +
+		"\ngpgcheck=1\ngpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-43-" + strings.TrimSpace(arch) + "\nrepo_gpgcheck=0\nenabled=1\nmetadata_expire=0\nskip_if_unavailable=False\n"
+	file := filepath.Join(c.private, "fedora.repo")
+	if err := os.WriteFile(file, []byte(config), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c.run(true, "cp", file, c.name+":/etc/yum.repos.d/cratectl-fedora.repo")
+	install := func() (string, error) {
+		var out string
+		var err error
+		for attempt := 0; attempt < 3; attempt++ {
+			out, err = c.exec(`rpm -q jq >/dev/null && rpm -e --nodeps jq; dnf -q clean all >/dev/null 2>&1;
+dnf -y --disablerepo='*' --enablerepo='cratectl-fedora' --setopt=install_weak_deps=False install jq 2>&1 && jq --version`)
+			if err == nil || strings.Contains(out, "403") {
+				break
+			}
+		}
+		return out, err
+	}
+	out, err := install()
+	if err != nil || !strings.Contains(out, "jq-") {
+		t.Fatal("dnf install jq through the public proxy", err, out)
+	}
+	t.Log(out)
+	w := mavenHTTP(t, p.s, p.sourceOwner, "GET", "/api/v1/repositories/fedora-everything/artifacts?limit=200&metadata=omit", "")
+	var listing struct {
+		Items []struct{ Path, Digest string }
+	}
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &listing) != nil {
+		t.Fatal("proxy listing", w.Code, w.Body.String())
+	}
+	var jq struct{ Path, Digest string }
+	repomd := false
+	for _, item := range listing.Items {
+		switch {
+		case item.Path == "repodata/repomd.xml":
+			repomd = true
+		case strings.HasPrefix(item.Path, "Packages/j/jq-") && strings.HasSuffix(item.Path, ".rpm"):
+			jq = item
+		}
+	}
+	if !repomd || jq.Path == "" {
+		t.Fatal("the proxy did not cache repomd.xml and jq", listing.Items)
+	}
+	api := lifecycleHTTP(t, p.s, p.sourceOwner)
+	decide := func(decision, key string) {
+		t.Helper()
+		if w := api("PUT", "/api/v1/repositories/fedora-everything/decisions", map[string]any{"path": jq.Path, "digest": jq.Digest, "decision": decision}, key); w.Code != 200 {
+			t.Fatal("decision", decision, w.Code, w.Body.String())
+		}
+	}
+	decide("denied", "rpm-public-deny")
+	if out, err := install(); err == nil {
+		t.Fatal("dnf installed a denied cached package", out)
+	}
+	decide("allowed", "rpm-public-allow")
+	if out, err := install(); err != nil || !strings.Contains(out, "jq-") {
+		t.Fatal("dnf install jq after the denial was lifted", err, out)
 	}
 }

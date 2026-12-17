@@ -46,3 +46,9 @@ metadata. Repositories commonly rely on publisher-signed packages.
 Stock dnf installs from hosted, group and replica repositories with
 per-repository grants, decisions and lifecycle. `repo_gpgcheck` needs signed
 repository metadata, which remains future work.
+
+Against the public Fedora 43 Everything repository
+(`https://dl.fedoraproject.org/pub/fedora/linux/releases/43/Everything/ARCH/os/`),
+stock dnf5 installed jq and its dependency through a proxy, checking each
+package's signature with the image's Fedora 43 key. The proxy admitted
+Fedora's repodata under the SHA-256 values its `repomd.xml` names.
