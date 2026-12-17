@@ -1,0 +1,31 @@
+{
+ "candidate": "677df50e5f4c7152435505561949ca075c6b5203",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Public Hub: stock hf downloaded hf-internal-testing/tiny-random-BertModel from https://huggingface.co through the proxy, which followed the Hub's redirects (small files to its resolve cache with a query, LFS files to signed Xet-bridge CDN storage) only to configured download sources; every file's size and every LFS file's SHA-256 matched the Hub's own tree, and a local denial of a cached LFS object stopped a fresh download until it was lifted. The local proxy journey with its outage replay, groups and replication passed in the same run.",
+ "observed": [
+  "Public Hub: stock hf downloaded hf-internal-testing/tiny-random-BertModel from https://huggingface.co through the proxy, which followed the Hub's redirects (small files to its resolve cache with a query, LFS files to signed Xet-bridge CDN storage) only to configured download sources; every file's size and every LFS file's SHA-256 matched the Hub's own tree, and a local denial of a cached LFS object stopped a fresh download until it was lifted. The local proxy journey with its outage replay, groups and replication passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock huggingface_hub hf CLI 2.5.0; public huggingface.co and its CDN"
+ },
+ "passes": [
+  {
+   "gate": "Hugging Face journeys (public Hub proxy, proxy with outage, hosted, groups, restart, next-link unit, replication pull and across installations)",
+   "result": "pass: 8 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-q81ake3j/integration.log",
+   "raw_sha256": "d9c823f9f54045ffbc2ba8c164b546902f7fe4c31341fe503ea47883f43562e5"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Depends on the public huggingface.co and its CDN at run time; the model is hf-internal-testing/tiny-random-BertModel at main.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
