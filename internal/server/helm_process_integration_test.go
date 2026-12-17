@@ -543,6 +543,52 @@ func TestHelmHTTPRepositoryAndGroupsWithStockHelmAcrossPolicyLifecycleAndTenants
 		t.Fatal("granted restricted member", got)
 	}
 
+	// A restricted repository serves stock helm only once the reader holds a
+	// grant on it, and stops when the grant is revoked.
+	restrictedBody := filepath.Join(f.private, "restricted.json")
+	restrictedRaw, _ := json.Marshal(map[string]any{"name": "charts-restricted", "format": "helm-http", "mode": "hosted", "access": "restricted"})
+	if err := os.WriteFile(restrictedBody, restrictedRaw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if code, out := cli("admin", "--method", "POST", "--path", "/api/v1/repositories", "--body-file", restrictedBody, "--idempotency-key", "helm-restricted"); code != 200 {
+		t.Fatal("create restricted Helm repository", code, string(out))
+	}
+	private := pack("admin", "private", "1.0.0", "Restricted chart", "")
+	if code := publish("admin", "charts-restricted", private, ""); code != 201 {
+		t.Fatal("publish restricted chart", code)
+	}
+	grantReader := func(read bool, key string) {
+		t.Helper()
+		body := filepath.Join(f.private, "grant.json")
+		raw, _ := json.Marshal(map[string]any{"actor": "reader", "read": read})
+		if err := os.WriteFile(body, raw, 0600); err != nil {
+			t.Fatal(err)
+		}
+		if code, out := cli("admin", "--method", "PUT", "--path", "/api/v1/repositories/charts-restricted/grants", "--body-file", body, "--idempotency-key", key); code != 200 {
+			t.Fatal("grant", read, code, string(out))
+		}
+	}
+	if out, err := runHelm("reader", tokens["reader"], "repo", "add", "cratectl", repoURL("charts-restricted"), "--force-update", "--username", "token", "--password-stdin"); err == nil {
+		t.Fatal("stock helm added a restricted repository without a grant", out)
+	}
+	grantReader(true, "helm-grant-read")
+	addRepo("reader", "reader", "charts-restricted")
+	if got := versions("reader", "private"); !slices.Equal(got, []string{"1.0.0"}) {
+		t.Fatal("granted index", got)
+	}
+	if file, err := pull("reader", "private", "1.0.0"); err != nil || digest(file) != digest(private) {
+		t.Fatal("granted pull", err)
+	}
+	grantReader(false, "helm-grant-revoke")
+	if out, err := runHelm("reader", "", "repo", "update", "cratectl"); err == nil &&
+		(!strings.Contains(out, "403") || strings.Contains(out, `Successfully got an update from the "cratectl"`)) {
+		t.Fatal("a revoked grant refreshed the index", out)
+	}
+	if code := native("reader", "GET", "/helm/charts-restricted/charts/private-1.0.0.tgz", ""); code == 200 {
+		t.Fatal("a revoked grant downloaded a chart", code)
+	}
+	addRepo("reader", "reader", "charts")
+
 	// Retention keeps each chart's newest version (ADR 0155): a separate
 	// worker process executes the approved run, and stock helm neither lists
 	// nor pulls a retired version until it is restored.

@@ -99,11 +99,11 @@ func TestComposerAuthorizationWithStockComposer(t *testing.T) {
 	}
 	host := strings.TrimPrefix(p.base, "https://")
 	installs := 0
-	install := func(token string) (string, string, error) {
+	installFrom := func(repository, token string) (string, string, error) {
 		installs++
 		dir := filepath.Join(private, "consumer-"+strconv.Itoa(installs))
 		project, _ := json.Marshal(map[string]any{"name": "cratectl/private-consumer", "require": map[string]string{"cratectl/private-app": "^1.4"},
-			"repositories": []any{map[string]string{"type": "composer", "url": p.base + "/composer/" + repo + "/"}, map[string]bool{"packagist.org": false}},
+			"repositories": []any{map[string]string{"type": "composer", "url": p.base + "/composer/" + repository + "/"}, map[string]bool{"packagist.org": false}},
 			"config":       map[string]any{"preferred-install": "dist", "allow-plugins": false}})
 		home := filepath.Join(dir, "home")
 		if err := os.MkdirAll(home, 0700); err != nil || os.WriteFile(filepath.Join(dir, "composer.json"), project, 0600) != nil {
@@ -122,6 +122,7 @@ func TestComposerAuthorizationWithStockComposer(t *testing.T) {
 		payload, _ := os.ReadFile(filepath.Join(dir, "vendor", "cratectl", "private-lib", "src", "owned.txt"))
 		return string(payload), out.String(), err
 	}
+	install := func(token string) (string, string, error) { return installFrom(repo, token) }
 	if payload, out, err := install(granted); err != nil || payload != "Owned private library.\n" {
 		t.Fatal("granted reader install", err, payload, out)
 	}
@@ -146,6 +147,30 @@ func TestComposerAuthorizationWithStockComposer(t *testing.T) {
 	grant(true, "composer-grant-restore")
 	if payload, out, err := install(granted); err != nil || payload != "Owned private library.\n" {
 		t.Fatal("install after the grant was restored", err, payload, out)
+	}
+	// A reader credential issued through credential administration and
+	// granted on the repository installs, and is refused at once when
+	// revoked.
+	revocable, revoke := issuedReader(t, p.s, p.sourceOwner, "composer-revocable")
+	if w := lifecycleHTTP(t, p.s, p.sourceOwner)("PUT", "/api/v1/repositories/"+repo+"/grants", map[string]any{"actor": "composer-revocable", "read": true}, "composer-grant-revocable"); w.Code != 200 {
+		t.Fatal("grant the revocable reader", w.Code, w.Body.String())
+	}
+	if payload, out, err := install(revocable); err != nil || payload != "Owned private library.\n" {
+		t.Fatal("issued reader install", err, payload, out)
+	}
+	revoke()
+	if _, out, err := install(revocable); err == nil {
+		t.Fatal("install with a revoked credential", out)
+	}
+	// A group over the restricted repository serves its packages only to a
+	// caller granted on that member.
+	const group = "composer-private-group"
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: group, Format: "composer", Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{repo}}})
+	if payload, out, err := installFrom(group, granted); err != nil || payload != "Owned private library.\n" {
+		t.Fatal("granted reader install through the group", err, payload, out)
+	}
+	if _, out, err := installFrom(group, ungranted); err == nil {
+		t.Fatal("an ungranted reader installed a restricted member's packages through the group", out)
 	}
 	// A digest denial of the library refuses the next install.
 	if err := p.s.DB.Tx(ctx, p.source, true, func(tx pgx.Tx) error {
