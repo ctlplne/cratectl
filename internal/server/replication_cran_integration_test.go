@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -65,6 +66,21 @@ func stockRHome(t *testing.T) string {
 	return ""
 }
 
+// stockRSeries reports the stock R's major.minor series, which names its
+// binary channels' contrib directories.
+func stockRSeries(t *testing.T, rHome string) string {
+	t.Helper()
+	cmd := exec.Command(filepath.Join(rHome, "bin/exec/R"), "--vanilla", "--slave", "-e", `cat(R.version$major, strsplit(R.version$minor, ".", fixed = TRUE)[[1L]][1L], sep = ".")`)
+	cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + t.TempDir(), "LC_ALL=C", "R_HOME=" + rHome, "R_SHARE_DIR=" + filepath.Join(rHome, "share"),
+		"R_INCLUDE_DIR=" + filepath.Join(rHome, "include"), "R_DOC_DIR=" + filepath.Join(rHome, "doc"), "LD_LIBRARY_PATH=" + filepath.Join(rHome, "lib"),
+		"DYLD_LIBRARY_PATH=" + filepath.Join(rHome, "lib"), "R_DEFAULT_PACKAGES=utils"}
+	out, err := cmd.Output()
+	if err != nil || !regexp.MustCompile(`^[1-9][0-9]?\.(0|[1-9][0-9]?)$`).Match(out) {
+		t.Fatal("stock R series", err, string(out))
+	}
+	return string(out)
+}
+
 // cranReplicationClient lists the replica with stock R and downloads the
 // application's recursive dependency graph without installing anything.
 const cranReplicationClient = `
@@ -79,6 +95,14 @@ stopifnot(identical(deps, "Cratectl.ReplicaData"))
 out <- utils::download.packages(c(app, deps), destdir = Sys.getenv("CRATECTL_CRAN_DOWNLOADS"), available = index, repos = repo,
                                 type = "source", method = "libcurl", headers = hdr, quiet = TRUE)
 stopifnot(nrow(out) == 2L)
+for (kind in c("mac.binary.sonoma-arm64", "win.binary")) {
+  binaries <- utils::available.packages(repos = repo, type = kind, method = "libcurl", headers = hdr)
+  stopifnot(app %in% rownames(binaries))
+  destination <- file.path(Sys.getenv("CRATECTL_CRAN_DOWNLOADS"), kind)
+  dir.create(destination)
+  got <- utils::download.packages(app, destdir = destination, available = binaries, repos = repo, type = kind, method = "libcurl", headers = hdr, quiet = TRUE)
+  stopifnot(nrow(got) == 1L)
+}
 cat("cratectl-downloaded\n")
 `
 
@@ -88,14 +112,22 @@ cat("cratectl-downloaded\n")
 // the replica with exact bytes. The replica refuses uploads and an archive
 // whose DESCRIPTION names another package, and a source denial of the
 // dependency makes a fresh download fail.
-func TestReplicationPullsCRANPackagesWithStockR(t *testing.T) {
+func TestReplicationPullsCRANPackagesWithStockR(t *testing.T) { replicationCRANJourney(t, false) }
+
+// The same journey across two installations: the replica has its own
+// server, database, object store and address.
+func TestReplicationAcrossInstallationsCRANPackagesWithStockR(t *testing.T) {
+	replicationCRANJourney(t, true)
+}
+
+func replicationCRANJourney(t *testing.T, installations bool) {
 	curl, err := exec.LookPath("curl")
 	if err != nil {
 		t.Fatal("stock curl is required; integration never silently skips", err)
 	}
 	rHome := stockRHome(t)
 	rBinary := filepath.Join(rHome, "bin/exec/R")
-	p, done := newReplicationPairWith(t, "cran-replica", true)
+	p, done := newReplicationPairOn(t, "cran-replica", true, installations)
 	defer done()
 	const repo = "rpkgs"
 	p.repositories(repo, "cran")
@@ -107,15 +139,22 @@ func TestReplicationPullsCRANPackagesWithStockR(t *testing.T) {
 		}
 		return path
 	}
-	upload := func(token, file string, data []byte) string {
+	// target is a path in the repository: src/contrib/FILE or a binary
+	// channel's bin/.../FILE. The replica's administrator addresses the
+	// replica's installation.
+	upload := func(token, target string, data []byte) string {
 		t.Helper()
-		path := filepath.Join(private, file)
+		path := filepath.Join(private, filepath.Base(target))
 		if err := os.WriteFile(path, data, 0600); err != nil {
 			t.Fatal(err)
 		}
+		base := p.base
+		if token == p.replicaAdmin {
+			base = p.rbase
+		}
 		var out bytes.Buffer
 		cmd := exec.Command(curl, "--silent", "--noproxy", "*", "--cacert", p.caFile, "--output", "/dev/null", "--write-out", "%{http_code}",
-			"--header", "@"+header(token), "--upload-file", path, p.base+"/cran/"+repo+"/src/contrib/"+file)
+			"--header", "@"+header(token), "--upload-file", path, base+"/cran/"+repo+"/"+target)
 		cmd.Env, cmd.Stdout = []string{"PATH=/usr/bin:/bin"}, &out
 		if err := cmd.Run(); err != nil {
 			t.Fatal("curl", err)
@@ -127,11 +166,25 @@ func TestReplicationPullsCRANPackagesWithStockR(t *testing.T) {
 		"CratectlReplica_1.0.0.tar.gz":      cranSource(t, "CratectlReplica", "1.0.0", "Cratectl.ReplicaData (>= 2.2-0)", "Owned replicated application.\n"),
 	}
 	for file, data := range archives {
-		if code := upload(p.sourceOwner, file, data); code != "201" {
+		if code := upload(p.sourceOwner, "src/contrib/"+file, data); code != "201" {
 			t.Fatal("source upload", file, code)
 		}
 	}
-	if got := p.replicate(repo); got["copied"] != 2 {
+	// Binary channels for the R series the stock client runs: a macOS
+	// (sonoma-arm64) and a Windows build of the application.
+	series := stockRSeries(t, rHome)
+	binaries := map[string][]byte{
+		"bin/macosx/sonoma-arm64/contrib/" + series + "/CratectlReplica_1.0.0.tgz": cranBinaryPackageFixture(t, "CratectlReplica", "1.0.0",
+			"R "+series+".0; aarch64-apple-darwin23; 2026-11-19; unix", "Owned macOS binary.\n", false),
+		"bin/windows/contrib/" + series + "/CratectlReplica_1.0.0.zip": cranBinaryPackageFixture(t, "CratectlReplica", "1.0.0",
+			"R "+series+".0; ; 2026-11-19; windows", "Owned Windows binary.\n", true),
+	}
+	for target, data := range binaries {
+		if code := upload(p.sourceOwner, target, data); code != "201" {
+			t.Fatal("source binary upload", target, code)
+		}
+	}
+	if got := p.replicate(repo); got["copied"] != 4 {
 		t.Fatal("first pass", got)
 	}
 
@@ -157,7 +210,7 @@ func TestReplicationPullsCRANPackagesWithStockR(t *testing.T) {
 		cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + home, "TMPDIR=" + home, "LC_ALL=C", "R_HOME=" + rHome, "R_SHARE_DIR=" + filepath.Join(rHome, "share"),
 			"R_INCLUDE_DIR=" + filepath.Join(rHome, "include"), "R_DOC_DIR=" + filepath.Join(rHome, "doc"), "LD_LIBRARY_PATH=" + filepath.Join(rHome, "lib"),
 			"DYLD_LIBRARY_PATH=" + filepath.Join(rHome, "lib"), "CURL_CA_BUNDLE=" + p.caFile, "SSL_CERT_FILE=" + p.caFile, "R_DEFAULT_PACKAGES=utils,tools",
-			"R_LIBS_USER=" + filepath.Join(home, "library"), "CRATECTL_CRAN_REPOSITORY=" + p.base + "/cran/" + repo, "CRATECTL_CRAN_READER=" + reader, "CRATECTL_CRAN_DOWNLOADS=" + dir}
+			"R_LIBS_USER=" + filepath.Join(home, "library"), "CRATECTL_CRAN_REPOSITORY=" + p.rbase + "/cran/" + repo, "CRATECTL_CRAN_READER=" + reader, "CRATECTL_CRAN_DOWNLOADS=" + dir}
 		err := cmd.Run()
 		if err == nil {
 			for file, data := range archives {
@@ -166,25 +219,35 @@ func TestReplicationPullsCRANPackagesWithStockR(t *testing.T) {
 					t.Fatal("downloaded archive bytes", file, readErr)
 				}
 			}
+			for target, data := range binaries {
+				kind := "mac.binary.sonoma-arm64"
+				if strings.HasPrefix(target, "bin/windows/") {
+					kind = "win.binary"
+				}
+				got, readErr := os.ReadFile(filepath.Join(dir, kind, filepath.Base(target)))
+				if readErr != nil || !bytes.Equal(got, data) {
+					t.Fatal("downloaded binary bytes", target, readErr)
+				}
+			}
 		}
 		return out.String(), err
 	}
 	if out, err := download(); err != nil || !strings.Contains(out, "cratectl-downloaded") {
 		t.Fatal("stock R download from the replica", err, out)
 	}
-	if code := upload(p.replicaAdmin, "CratectlReplica_1.1.0.tar.gz", cranSource(t, "CratectlReplica", "1.1.0", "", "Rejected.\n")); code != "405" {
+	if code := upload(p.replicaAdmin, "src/contrib/CratectlReplica_1.1.0.tar.gz", cranSource(t, "CratectlReplica", "1.1.0", "", "Rejected.\n")); code != "405" {
 		t.Fatal("replica accepted an upload", code)
 	}
 
 	// The replica inspects archives itself.
 	ctx := context.Background()
 	other := cranSource(t, "CratectlOther", "1.0.0", "", "Mismatched.\n")
-	object, err := p.s.Blobs.Put(ctx, p.replica.Tenant, bytes.NewReader(other), "", int64(len(other)))
+	object, err := p.rs.Blobs.Put(ctx, p.replica.Tenant, bytes.NewReader(other), "", int64(len(other)))
 	if err != nil {
 		t.Fatal(err)
 	}
 	entry := store.ReplicationEntry{Path: "src/contrib/CratectlReplica_1.0.0.tar.gz", Digest: object.Digest, Size: object.Size, MediaType: store.CRANMedia, Metadata: []byte(`{}`)}
-	if failure := p.s.replicationDerive(ctx, p.replica, store.Repository{Name: repo, Format: "cran"}, &entry, object); failure != "upstream_archive_invalid" {
+	if failure := p.rs.replicationDerive(ctx, p.replica, store.Repository{Name: repo, Format: "cran"}, &entry, object); failure != "upstream_archive_invalid" {
 		t.Fatal("an archive naming another package was accepted", failure)
 	}
 

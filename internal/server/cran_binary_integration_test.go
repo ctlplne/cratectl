@@ -27,13 +27,19 @@ func cranBinaryFixture(t *testing.T, built, payload string, windows bool) []byte
 // cranBinaryVersionFixture builds the CratectlBinary binary of one version.
 func cranBinaryVersionFixture(t *testing.T, version, built, payload string, windows bool) []byte {
 	t.Helper()
+	return cranBinaryPackageFixture(t, "CratectlBinary", version, built, payload, windows)
+}
+
+// cranBinaryPackageFixture builds a binary package of any name and version.
+func cranBinaryPackageFixture(t *testing.T, name, version, built, payload string, windows bool) []byte {
+	t.Helper()
 	var buffer bytes.Buffer
 	files := [][2]string{
-		{"DESCRIPTION", "Package: CratectlBinary\nVersion: " + version + "\nLicense: MIT\nNeedsCompilation: no\nBuilt: " + built + "\n"},
+		{"DESCRIPTION", "Package: " + name + "\nVersion: " + version + "\nLicense: MIT\nNeedsCompilation: no\nBuilt: " + built + "\n"},
 		{"Meta/package.rds", "opaque inspection fixture\n"},
 		{"extdata/owned.txt", payload},
 	}
-	const directory = "CratectlBinary/"
+	directory := name + "/"
 	if windows {
 		archive := zip.NewWriter(&buffer)
 		for _, file := range files {
