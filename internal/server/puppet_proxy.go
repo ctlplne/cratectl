@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -173,19 +174,21 @@ func (s *Server) fetchPuppetProxy(ctx context.Context, i store.Identity, repo st
 	releases := []store.PuppetProxyRelease{}
 	seen := map[string]bool{}
 	var first *http.Response
-	next := ""
+	pageSize := s.PuppetProxyPageSize
+	if pageSize <= 0 {
+		pageSize = 100
+	}
+	offset := 0
 	for page := 0; ; page++ {
 		if page == puppetProxyPages {
 			return store.RetrievalResult{Failure: "upstream_metadata_budget"}
 		}
-		var response *http.Response
-		if page == 0 {
-			response, err = endpoint.GetQuery(ctx, "v3/releases", url.Values{"module": {owner + "-" + name}})
-		} else if endpoint.AllowsURL(next) {
-			response, err = endpoint.GetURL(ctx, next, nil)
-		} else {
-			return store.RetrievalResult{Failure: "upstream_authority_failure"}
-		}
+		// The proxy chooses each page's limit and offset and never follows
+		// the source's own pagination links. Release documents it does not
+		// keep (readme, changelog, license, reference) are excluded: on the
+		// public Forge they are most of each page.
+		response, err := endpoint.GetQuery(ctx, "v3/releases", url.Values{"module": {owner + "-" + name}, "limit": {strconv.Itoa(pageSize)},
+			"offset": {strconv.Itoa(offset)}, "exclude_fields": {"readme changelog license reference"}})
 		if err != nil {
 			return store.RetrievalResult{Failure: cargoTransportFailure(err)}
 		}
@@ -234,14 +237,10 @@ func (s *Server) fetchPuppetProxy(ctx context.Context, i store.Identity, repo st
 				return store.RetrievalResult{Failure: "upstream_metadata_budget"}
 			}
 		}
-		if listing.Pagination.Next == nil || *listing.Pagination.Next == "" {
+		if listing.Pagination.Next == nil || *listing.Pagination.Next == "" || len(listing.Results) == 0 {
 			break
 		}
-		next = *listing.Pagination.Next
-		if strings.HasPrefix(next, "/") {
-			origin, _ := url.Parse(config.URL)
-			next = origin.Scheme + "://" + origin.Host + next
-		}
+		offset += len(listing.Results)
 	}
 	slices.SortFunc(releases, func(a, b store.PuppetProxyRelease) int {
 		left, _ := semver.StrictNewVersion(a.Version)

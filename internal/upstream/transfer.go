@@ -132,11 +132,11 @@ func validHeaderName(name string) bool {
 // replicationQueryKeys are the only query parameters a replication or
 // registry request carries; slug, version and cursor address ClawHub skills,
 // whose archives are served only at download?slug=...&version=... (ADR 0158).
-var replicationQueryKeys = map[string]bool{"after": true, "limit": true, "path": true, "token": true, "recursive": true, "module": true,
-	"slug": true, "version": true, "cursor": true}
+var replicationQueryKeys = map[string]bool{"after": true, "limit": true, "offset": true, "path": true, "token": true, "recursive": true, "module": true,
+	"slug": true, "version": true, "cursor": true, "exclude_fields": true}
 
 // GetQuery reads p under the base with a small query this package bounds:
-// each key one of after, limit or path, with one value of at most 2 KiB and
+// each key one of replicationQueryKeys, with one value of at most 2 KiB and
 // no control characters. Redirects are refused.
 func (e *Endpoint) GetQuery(ctx context.Context, p string, query url.Values) (*http.Response, error) {
 	if !SafePath(p) || len(query) > len(replicationQueryKeys) {

@@ -41,3 +41,16 @@ the Forge's repository URL with a reader credential; releases are listed with
 SHA-256 pinned locators in the proxy, and each archive's bytes and
 `metadata.json` must match the admitted release. Set `allow_no_store` when the
 upstream marks responses `no-store`, as cratectl's hosted repositories do.
+
+The public Forge needs no credential or download source; its archives are
+served from the API host:
+
+```json
+{"name": "forge", "format": "puppet", "mode": "proxy",
+ "settings": {"upstream": {"url": "https://forgeapi.puppet.com/", "networks": ["0.0.0.0/0", "::/0"]},
+              "cache": {"fresh_seconds": 3600, "stale_seconds": 86400, "negative_seconds": 60}}}
+```
+
+Clients use `puppet module install OWNER-NAME --module_repository
+https://cratectl.example.test/puppet/forge`. The proxy pages release listings
+with its own `limit` and `offset`, 100 releases a page.

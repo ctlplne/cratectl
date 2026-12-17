@@ -50,13 +50,16 @@ type Server struct {
 	directoryOnce        sync.Once
 	directoryState       *directoryState
 	// OSVScanner is the pinned osv-scanner binary scans run, or empty.
-	OSVScanner                   string
-	PublicURL                    string
-	UpstreamCredentials          map[string]UpstreamCredential
-	PrivateUpstreamNetworks      []string
-	TenantProxyLimit             int
-	ProxyLease                   time.Duration
-	NativeVersionLimit           int
+	OSVScanner              string
+	PublicURL               string
+	UpstreamCredentials     map[string]UpstreamCredential
+	PrivateUpstreamNetworks []string
+	TenantProxyLimit        int
+	ProxyLease              time.Duration
+	NativeVersionLimit      int
+	// PuppetProxyPageSize is the number of releases a Puppet proxy asks an
+	// upstream Forge for per page; zero means 100, the public Forge's most.
+	PuppetProxyPageSize          int
 	NativeTagLimit               int
 	NativeMetadataBytes          int64
 	NPMPublishBytes              int64

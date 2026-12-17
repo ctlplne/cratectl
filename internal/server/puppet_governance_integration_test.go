@@ -7,6 +7,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
@@ -15,6 +17,7 @@ import (
 	"strings"
 	"testing"
 
+	"ctlplne.dev/cratectl/internal/blob"
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/puppetmod"
 	"ctlplne.dev/cratectl/internal/store"
@@ -355,5 +358,147 @@ func TestPuppetProxyServesVerifiedUpstreamReleasesWithStockPuppet(t *testing.T) 
 	}
 	if out, err := source.install(p.replicaReader, proxy); err == nil {
 		t.Fatal("installed a denied proxied release", out)
+	}
+}
+
+// Stock puppet installs a public module and its dependency from the Puppet
+// Forge (https://forgeapi.puppet.com) through a cratectl proxy. The proxy
+// pages the Forge's release listings with its own limit and offset (20 here,
+// so both modules span several pages), never following the Forge's links,
+// and pins each archive to the Forge's SHA-256. A local denial stops a fresh
+// install until it is lifted.
+func TestPuppetProxyOfThePublicForgeWithStockPuppet(t *testing.T) {
+	p, done := newReplicationPair(t, "puppet-public-site")
+	defer done()
+	ctx := context.Background()
+	var err error
+	if p.s.Blobs, err = blob.New(t.TempDir(), 64<<20); err != nil {
+		t.Fatal(err)
+	}
+	p.s.PuppetProxyPageSize = 20
+	puppet, env := puppetClient(t)
+	const proxy = "forge-public"
+	public := []string{"0.0.0.0/0", "::/0"}
+	mavenRepositories(t, p.s, p.replica, store.Repository{Name: proxy, Format: store.PuppetFormat, Mode: "proxy", Access: "tenant",
+		Settings: store.RepositorySettings{Upstream: &upstream.Config{URL: "https://forgeapi.puppet.com/", Networks: public},
+			Cache: store.CacheSettings{FreshSeconds: 3600, StaleSeconds: 86400, NegativeSeconds: 60}}})
+	private := t.TempDir()
+	installs := 0
+	type installed struct{ Name, Version string }
+	install := func() (map[string]string, string, error) {
+		t.Helper()
+		installs++
+		dir := filepath.Join(private, "install-"+strconv.Itoa(installs))
+		target := filepath.Join(dir, "modules")
+		var out bytes.Buffer
+		cmd := exec.Command(puppet, "module", "install", "puppetlabs-concat", "--version", "10.1.0", "--module_repository", p.base+"/puppet/"+proxy,
+			"--target-dir", target, "--confdir", filepath.Join(dir, "conf"), "--vardir", filepath.Join(dir, "var"), "--codedir", filepath.Join(dir, "code"),
+			"--logdir", filepath.Join(dir, "log"), "--rundir", filepath.Join(dir, "run"), "--forge_authorization", "Bearer "+p.replicaReader)
+		cmd.Dir, cmd.Stdout, cmd.Stderr = private, &out, &out
+		cmd.Env = append([]string{"HOME=" + dir, "TMPDIR=" + private, "NO_PROXY=*", "no_proxy=*", "LC_ALL=C"}, env...)
+		if err := cmd.Run(); err != nil {
+			return nil, out.String(), err
+		}
+		versions := map[string]string{}
+		for _, module := range []string{"concat", "stdlib"} {
+			var metadata installed
+			data, err := os.ReadFile(filepath.Join(target, module, "metadata.json"))
+			if err == nil {
+				err = json.Unmarshal(data, &metadata)
+			}
+			if err != nil || metadata.Name != "puppetlabs-"+module {
+				return nil, out.String(), errors.New("module " + module + " is not installed")
+			}
+			versions[module] = metadata.Version
+		}
+		return versions, out.String(), nil
+	}
+	versions, out, err := install()
+	if err != nil || versions["concat"] != "10.1.0" {
+		t.Fatal("puppet module install of a public module through the proxy", err, versions, out)
+	}
+	// The Forge's own record of each installed release is the reference.
+	locators := map[string]string{}
+	for module, version := range versions {
+		request, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://forgeapi.puppet.com/v3/releases/puppetlabs-"+module+"-"+version, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			t.Fatal("the Forge's release", module, err)
+		}
+		var release struct {
+			SHA256 string `json:"file_sha256"`
+		}
+		err = json.NewDecoder(response.Body).Decode(&release)
+		response.Body.Close()
+		if err != nil || len(release.SHA256) != 64 {
+			t.Fatal("the Forge's release", module, version, err)
+		}
+		locator := store.PuppetProxyFilePath(puppetmod.Coordinate{Owner: "puppetlabs", Name: module, Version: version}, release.SHA256)
+		cached, err := p.s.DB.ArtifactForPublication(ctx, p.replica, proxy, locator)
+		if err != nil || cached.Digest != release.SHA256 {
+			t.Fatal("the proxy did not cache the Forge's archive at its SHA-256", locator, err)
+		}
+		locators[module] = locator
+	}
+	// The proxy's own listing holds every release the Forge lists, across
+	// the Forge's pages.
+	for _, module := range []string{"concat", "stdlib"} {
+		request, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://forgeapi.puppet.com/v3/releases?"+url.Values{"module": {"puppetlabs-" + module}, "limit": {"1"}}.Encode(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var upstreamTotal struct {
+			Pagination struct {
+				Total int `json:"total"`
+			} `json:"pagination"`
+		}
+		err = json.NewDecoder(response.Body).Decode(&upstreamTotal)
+		response.Body.Close()
+		if err != nil || upstreamTotal.Pagination.Total <= 20 {
+			t.Fatal("the Forge's listing does not span pages", module, upstreamTotal.Pagination.Total, err)
+		}
+		request, err = http.NewRequestWithContext(ctx, http.MethodGet, p.base+"/puppet/"+proxy+"/v3/releases?module=puppetlabs-"+module, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		request.Header.Set("Authorization", "Bearer "+p.replicaReader)
+		response, err = http.DefaultClient.Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var listing struct {
+			Results []json.RawMessage `json:"results"`
+		}
+		err = json.NewDecoder(response.Body).Decode(&listing)
+		response.Body.Close()
+		if err != nil || response.StatusCode != http.StatusOK || len(listing.Results) != upstreamTotal.Pagination.Total {
+			t.Fatal("the proxy's listing differs from the Forge's", module, response.StatusCode, len(listing.Results), upstreamTotal.Pagination.Total, err)
+		}
+	}
+	decide := func(decision string) {
+		t.Helper()
+		if err := p.s.DB.Tx(ctx, p.replica, true, func(tx pgx.Tx) error {
+			locator := locators["concat"]
+			_, digest, _ := store.ParsePuppetProxyFilePath(locator)
+			_, err := store.Decide(ctx, tx, p.replica, proxy, locator, digest, decision)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	decide("denied")
+	if _, out, err := install(); err == nil {
+		t.Fatal("installed a denied public release", out)
+	}
+	decide("allowed")
+	if _, out, err := install(); err != nil {
+		t.Fatal("install after the denial was lifted", err, out)
 	}
 }
