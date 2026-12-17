@@ -28,7 +28,19 @@ the archive's key.
    download. The upstream index still lists a denied package, but apt cannot
    fetch it.
 
+5. **Control members.** Packages may compress their control member with
+   gzip, xz (dpkg's default) or zstd, and their data member with any
+   compression dpkg writes. The control member is read within 4 MiB, so an
+   expansion past that bound is refused. Only the control member is
+   decompressed.
+
 ## Consequences
 
 Proxies of public archives keep the archive's signature chain. A denial
 shows to apt as a failed download rather than a missing package.
+
+Against the public Debian trixie archive (`https://deb.debian.org/debian/`),
+stock apt 3.0.4 installed jq and its dependencies through a proxy. It
+verified the archive's own InRelease signature, the proxy admitted the 9.6 MB
+arm64 package index under the digest that InRelease names, and Debian's
+xz-compressed control members were read.

@@ -41,6 +41,10 @@ dependencies `github.com/beevik/etree` v1.8.1 (BSD-2-Clause),
 `github.com/mattermost/xml-roundtrip-validator` v0.1.0 (Apache-2.0). Their
 license texts are retained under `third_party/licenses/`.
 
+Debian package inspection adds `github.com/ulikunitz/xz` v0.5.18
+(BSD-3-Clause) for xz-compressed control members, dpkg's default. Its license
+text is retained at `third_party/licenses/ulikunitz-xz-LICENSE.txt`.
+
 Directory (LDAP) authentication adds `github.com/go-ldap/ldap/v3` v3.4.15 (MIT)
 with its runtime dependencies `github.com/go-asn1-ber/asn1-ber` v1.5.8 (MIT),
 `github.com/Azure/go-ntlmssp` v0.1.1 (MIT), `github.com/google/uuid` v1.6.0

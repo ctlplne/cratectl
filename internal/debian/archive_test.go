@@ -10,6 +10,9 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/klauspost/compress/zstd"
+	"github.com/ulikunitz/xz"
 )
 
 const exampleControl = `Package: cratectl-example
@@ -25,6 +28,17 @@ Description: Owned package fixture
 `
 
 func debFixture(t *testing.T, stanza string, compressed bool) []byte {
+	t.Helper()
+	if compressed {
+		return debFixtureWith(t, stanza, "gz", nil)
+	}
+	return debFixtureWith(t, stanza, "", nil)
+}
+
+// debFixtureWith builds a package whose control member uses compression
+// ("", gz, xz or zst); extra, when set, replaces the control tar bytes
+// before compression.
+func debFixtureWith(t *testing.T, stanza, compression string, extra []byte) []byte {
 	t.Helper()
 	var inner bytes.Buffer
 	archive := tar.NewWriter(&inner)
@@ -43,17 +57,36 @@ func debFixture(t *testing.T, stanza string, compressed bool) []byte {
 		t.Fatal(err)
 	}
 	control := inner.Bytes()
+	if extra != nil {
+		control = extra
+	}
 	name := "control.tar"
-	if compressed {
-		var buffer bytes.Buffer
+	var buffer bytes.Buffer
+	switch compression {
+	case "gz":
 		zip := gzip.NewWriter(&buffer)
-		if _, err := zip.Write(control); err != nil {
+		if _, err := zip.Write(control); err != nil || zip.Close() != nil {
+			t.Fatal("gzip", err)
+		}
+	case "xz":
+		w, err := xz.NewWriter(&buffer)
+		if err != nil {
 			t.Fatal(err)
 		}
-		if err := zip.Close(); err != nil {
+		if _, err := w.Write(control); err != nil || w.Close() != nil {
+			t.Fatal("xz", err)
+		}
+	case "zst":
+		w, err := zstd.NewWriter(&buffer)
+		if err != nil {
 			t.Fatal(err)
 		}
-		control, name = buffer.Bytes(), "control.tar.gz"
+		if _, err := w.Write(control); err != nil || w.Close() != nil {
+			t.Fatal("zstd", err)
+		}
+	}
+	if compression != "" {
+		control, name = buffer.Bytes(), "control.tar."+compression
 	}
 	var raw bytes.Buffer
 	raw.WriteString("!<arch>\n")
@@ -97,6 +130,25 @@ func TestControlRejectsAmbiguousIdentityAndIndexFields(t *testing.T) {
 	for _, version := range []string{"1.0/2", "not-a-version", "1.0-", "v:2.0", "1.0:2", "1:2-3_4", strings.Repeat("1", 257)} {
 		if ValidVersion(version) {
 			t.Fatal("accepted an invalid Debian version", version)
+		}
+	}
+}
+
+// dpkg's current default compresses the control member with xz, and zstd is
+// common too: both are read within the control member's bounds, and an
+// oversized expansion is refused.
+func TestInspectReadsXZAndZstdControlMembers(t *testing.T) {
+	for _, compression := range []string{"", "gz", "xz", "zst"} {
+		archive := debFixtureWith(t, exampleControl, compression, nil)
+		control, err := Inspect(context.Background(), bytes.NewReader(archive), int64(len(archive)))
+		if err != nil || control.Package != "cratectl-example" || control.Stanza != exampleControl {
+			t.Fatal("control member", compression, control, err)
+		}
+		bomb := debFixtureWith(t, exampleControl, compression, make([]byte, maxControlTarBytes+512))
+		if compression != "" {
+			if _, err := Inspect(context.Background(), bytes.NewReader(bomb), int64(len(bomb))); !errors.Is(err, ErrArchive) {
+				t.Fatal("accepted a control member expanding past its bound", compression, err)
+			}
 		}
 	}
 }

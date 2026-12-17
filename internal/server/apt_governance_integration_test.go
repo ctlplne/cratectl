@@ -6,6 +6,7 @@ package server
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"net/url"
 	"os"
 	"os/exec"
@@ -15,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"ctlplne.dev/cratectl/internal/blob"
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
 	"ctlplne.dev/cratectl/internal/upstream"
@@ -22,7 +24,9 @@ import (
 )
 
 // aptClientImage is Debian 13 (multi-architecture index), whose stock
-// dpkg-deb, gpg and apt build, sign and install the fixtures.
+// dpkg-deb, gpg and apt build, sign and install the fixtures. The base
+// package's members are xz-compressed (dpkg's default) and the hello
+// package's zstd-compressed.
 const aptClientImage = "docker.io/library/debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0"
 
 const aptFixtures = `set -e
@@ -45,8 +49,8 @@ Description: Hello fixture for cratectl APT repositories
 C
 printf '#!/bin/sh\necho Hello from a governed APT repository\n' > /fx/hello/usr/bin/cratectl-apt-hello
 chmod 755 /fx/hello/usr/bin/cratectl-apt-hello
-dpkg-deb --root-owner-group -Zgzip --build /fx/base /fx/cratectl-apt-base.deb >/dev/null
-dpkg-deb --root-owner-group -Zgzip --build /fx/hello /fx/cratectl-apt-hello.deb >/dev/null
+dpkg-deb --root-owner-group -Zxz --build /fx/base /fx/cratectl-apt-base.deb >/dev/null
+dpkg-deb --root-owner-group -Zzstd --build /fx/hello /fx/cratectl-apt-hello.deb >/dev/null
 for name in signer other; do
 cat > /tmp/$name.batch <<KEY
 %no-protection
@@ -207,6 +211,10 @@ func TestAPTGovernanceWithStockAPT(t *testing.T) {
 	}
 	base, hello := read("cratectl-apt-base.deb"), read("cratectl-apt-hello.deb")
 	basePath, helloPath := "pool/cratectl-apt-base/1.0-1/all/cratectl-apt-base.deb", "pool/cratectl-apt-hello/2.0-1/all/cratectl-apt-hello.deb"
+	// Stock dpkg-deb wrote xz and zstd control members.
+	if !bytes.Contains(base, []byte("control.tar.xz")) || !bytes.Contains(hello, []byte("control.tar.zst")) {
+		t.Fatal("the fixtures do not carry xz and zstd control members")
+	}
 	for _, f := range []struct {
 		repo, path string
 		body       []byte
@@ -405,5 +413,98 @@ func TestAPTProxyWithStockAPT(t *testing.T) {
 	}
 	if out, err := c.install(p.replicaReader, "cratectl-apt-hello", "apt-proxy"); err != nil || !strings.Contains(out, "Hello from a governed APT repository") {
 		t.Fatal("apt install after the denial was lifted", err, out)
+	}
+}
+
+// Stock apt installs jq and its dependency from the public Debian trixie
+// main archive through a cratectl APT proxy, verifying the archive's own
+// InRelease signature with the image's Debian keyring; the proxy admits the
+// package index only with the digest that InRelease names, caches the
+// release, the index and the packages, and a denial of the cached jq
+// package refuses it until the denial is lifted.
+func TestAPTProxyOfThePublicDebianArchiveWithStockAPT(t *testing.T) {
+	docker, err := exec.LookPath("docker")
+	if err != nil {
+		t.Fatal("stock docker is required to run apt; integration never silently skips", err)
+	}
+	p, done := newReplicationPairWith(t, "apt-public-other", true)
+	defer done()
+	// Debian's package indexes exceed the harness's 1 MiB object limit.
+	blobs, err := blob.New(t.TempDir(), 256<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.s.Blobs = blobs
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "debian-main", Format: "apt", Mode: "proxy", Access: "tenant",
+		Settings: store.RepositorySettings{Upstream: &upstream.Config{URL: "https://deb.debian.org/debian/", Networks: []string{"0.0.0.0/0", "::/0"}},
+			Cache: store.CacheSettings{FreshSeconds: 3600, StaleSeconds: 86400, NegativeSeconds: 60}}})
+	c, _ := startAPTClient(t, docker, p)
+	u, err := url.Parse(c.baseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := map[string]string{
+		"/etc/apt/sources.list.d/cratectl.list": "deb [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] " + c.baseURL + "/apt/debian-main trixie main\n",
+		"/etc/apt/auth.conf.d/cratectl.conf":    "machine " + u.Host + " login token password " + p.sourceOwner + "\n",
+		"/etc/apt/apt.conf.d/99cratectl":        "Acquire::https::CaInfo \"/opt/ca.pem\";\n",
+	}
+	for target, content := range files {
+		local := filepath.Join(c.private, "public-"+filepath.Base(target))
+		if err := os.WriteFile(local, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		c.docker2(true, "cp", local, c.name+":"+target)
+	}
+	install := func() (string, error) {
+		var out string
+		var err error
+		for attempt := 0; attempt < 3; attempt++ {
+			out, err = c.exec(`chmod 600 /etc/apt/auth.conf.d/cratectl.conf; chmod 644 /opt/ca.pem; dpkg --purge jq libjq1 libonig5 >/dev/null 2>&1;
+rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb; apt-get -q update 2>&1 && apt-get -y -q install --no-install-recommends jq 2>&1 && jq --version`)
+			if err == nil || strings.Contains(out, "403") {
+				break
+			}
+		}
+		return out, err
+	}
+	if out, err := install(); err != nil || !strings.Contains(out, "jq-") {
+		t.Fatal("apt install jq through the public proxy", err, out)
+	}
+	w := mavenHTTP(t, p.s, p.sourceOwner, "GET", "/api/v1/repositories/debian-main/artifacts?limit=200&metadata=omit", "")
+	var listing struct {
+		Items []struct{ Path, Digest string }
+	}
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &listing) != nil {
+		t.Fatal("proxy listing", w.Code, w.Body.String())
+	}
+	var jq struct{ Path, Digest string }
+	release, index := false, false
+	for _, item := range listing.Items {
+		switch {
+		case item.Path == "dists/trixie/InRelease":
+			release = true
+		case strings.HasPrefix(item.Path, "dists/trixie/main/binary-"):
+			index = true
+		case strings.HasPrefix(item.Path, "pool/main/j/jq/jq_") && strings.HasSuffix(item.Path, ".deb"):
+			jq = item
+		}
+	}
+	if !release || !index || jq.Path == "" {
+		t.Fatal("the proxy did not cache the release, the index and jq", listing.Items)
+	}
+	api := lifecycleHTTP(t, p.s, p.sourceOwner)
+	decide := func(decision, key string) {
+		t.Helper()
+		if w := api("PUT", "/api/v1/repositories/debian-main/decisions", map[string]any{"path": jq.Path, "digest": jq.Digest, "decision": decision}, key); w.Code != 200 {
+			t.Fatal("decision", decision, w.Code, w.Body.String())
+		}
+	}
+	decide("denied", "apt-public-deny")
+	if out, err := install(); err == nil {
+		t.Fatal("apt installed a denied cached package", out)
+	}
+	decide("allowed", "apt-public-allow")
+	if out, err := install(); err != nil || !strings.Contains(out, "jq-") {
+		t.Fatal("apt install jq after the denial was lifted", err, out)
 	}
 }

@@ -10,6 +10,9 @@ import (
 	"io"
 	"strconv"
 	"strings"
+
+	"github.com/klauspost/compress/zstd"
+	"github.com/ulikunitz/xz"
 )
 
 const MaxArchiveBytes int64 = 512 << 20
@@ -55,10 +58,11 @@ func Inspect(ctx context.Context, source io.ReaderAt, size int64) (Control, erro
 				return Control{}, ErrArchive
 			}
 		case 1:
-			if name != "control.tar" && name != "control.tar.gz" {
+			compression, ok := strings.CutPrefix(name, "control.tar")
+			if !ok || compression != "" && compression != ".gz" && compression != ".xz" && compression != ".zst" {
 				return Control{}, ErrArchive
 			}
-			control, err = inspectControlTar(data, name == "control.tar.gz")
+			control, err = inspectControlTar(data, strings.TrimPrefix(compression, "."))
 			if err != nil {
 				return Control{}, err
 			}
@@ -116,7 +120,9 @@ func arMember(source io.ReaderAt, offset, size int64) (string, *io.SectionReader
 	return name, io.NewSectionReader(source, offset, n), end, nil
 }
 
-func inspectControlTar(section *io.SectionReader, compressed bool) (Control, error) {
+// inspectControlTar reads the control member, decompressing gzip, xz or
+// zstd (dpkg's current default is xz) within maxControlTarBytes.
+func inspectControlTar(section *io.SectionReader, compression string) (Control, error) {
 	if section.Size() > maxControlTarBytes {
 		return Control{}, ErrArchive
 	}
@@ -124,16 +130,9 @@ func inspectControlTar(section *io.SectionReader, compressed bool) (Control, err
 	if err != nil {
 		return Control{}, ErrArchive
 	}
-	if compressed {
-		input := bytes.NewReader(raw)
-		gz, err := gzip.NewReader(input)
+	if compression != "" {
+		raw, err = decompressControl(raw, compression)
 		if err != nil {
-			return Control{}, ErrArchive
-		}
-		gz.Multistream(false)
-		raw, err = io.ReadAll(io.LimitReader(gz, maxControlTarBytes+1))
-		closeErr := gz.Close()
-		if err != nil || closeErr != nil || len(raw) > maxControlTarBytes || input.Len() != 0 {
 			return Control{}, ErrArchive
 		}
 	}
@@ -174,4 +173,44 @@ func inspectControlTar(section *io.SectionReader, compressed bool) (Control, err
 		}
 	}
 	return ParseControl(control)
+}
+
+// decompressControl expands one compressed control member, refusing trailing
+// data and anything larger than maxControlTarBytes.
+func decompressControl(raw []byte, compression string) ([]byte, error) {
+	input := bytes.NewReader(raw)
+	var out []byte
+	var err error
+	switch compression {
+	case "gz":
+		gz, e := gzip.NewReader(input)
+		if e != nil {
+			return nil, ErrArchive
+		}
+		gz.Multistream(false)
+		out, err = io.ReadAll(io.LimitReader(gz, maxControlTarBytes+1))
+		if closeErr := gz.Close(); err == nil {
+			err = closeErr
+		}
+	case "xz":
+		config := xz.ReaderConfig{SingleStream: true}
+		reader, e := config.NewReader(input)
+		if e != nil {
+			return nil, ErrArchive
+		}
+		out, err = io.ReadAll(io.LimitReader(reader, maxControlTarBytes+1))
+	case "zst":
+		decoder, e := zstd.NewReader(input, zstd.WithDecoderMaxMemory(maxControlTarBytes), zstd.WithDecoderConcurrency(1))
+		if e != nil {
+			return nil, ErrArchive
+		}
+		defer decoder.Close()
+		out, err = io.ReadAll(io.LimitReader(decoder, maxControlTarBytes+1))
+	default:
+		return nil, ErrArchive
+	}
+	if err != nil || len(out) > maxControlTarBytes || compression != "zst" && input.Len() != 0 {
+		return nil, ErrArchive
+	}
+	return out, nil
 }
