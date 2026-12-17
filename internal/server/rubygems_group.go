@@ -85,7 +85,7 @@ func (s *Server) rubyGemsGroupFromProxy(w http.ResponseWriter, r *http.Request, 
 // for its length and MD5 ETag and once to send, so an upstream index of up to
 // 64 MiB never sits in memory; ranges are not offered, so a client that asks
 // for one receives the whole index.
-func (s *Server) rubyGemsGroupVersions(w http.ResponseWriter, r *http.Request, i store.Identity, group store.Repository, names store.RubyGemsGroupNames) {
+func (s *Server) rubyGemsGroupVersions(w http.ResponseWriter, r *http.Request, i store.Identity, group store.Repository, names store.GroupNames) {
 	ctx := r.Context()
 	entries, err := s.rubyGemsEntries(ctx, i, group, "")
 	if err != nil {
@@ -178,7 +178,7 @@ func (c *rubyGemsCounter) Write(p []byte) (int, error) {
 // rubyGemsGroupDependencies answers the legacy dependency API of a group with
 // proxy members: each name from its hosted owner, or else from the first proxy
 // member that may serve it and lists releases of it.
-func (s *Server) rubyGemsGroupDependencies(w http.ResponseWriter, r *http.Request, i store.Identity, group store.Repository, names store.RubyGemsGroupNames, asJSON bool) {
+func (s *Server) rubyGemsGroupDependencies(w http.ResponseWriter, r *http.Request, i store.Identity, group store.Repository, names store.GroupNames, asJSON bool) {
 	query, ok := rubyGemsDependencyQuery(w, r)
 	if !ok {
 		return

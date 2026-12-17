@@ -98,6 +98,11 @@ func (s *Server) luaRocks(w http.ResponseWriter, r *http.Request, i store.Identi
 		case "group":
 			resolved.artifact, resolved.source, err = s.DB.LuaRocksGroupArtifact(r.Context(), i, repo.Name, p, repo.SourceRevision)
 			resolved.groups, resolved.groupRevisions = []string{repo.Name}, map[string]int64{repo.Name: repo.SourceRevision}
+			if errors.Is(err, store.ErrNotFound) {
+				if fromProxy, ok, proxyErr := s.luaRocksGroupProxyFile(r.Context(), i, repo, p, forceRefresh(r)); ok || proxyErr != nil {
+					resolved, err = fromProxy, proxyErr
+				}
+			}
 		case "proxy":
 			resolved, err = s.luaRocksProxyFile(r.Context(), i, repo, p, forceRefresh(r))
 		default:
@@ -144,6 +149,9 @@ func (s *Server) luaRocksManifest(w http.ResponseWriter, r *http.Request, i stor
 		var err error
 		if repo.Mode == "group" {
 			entries, err = s.DB.LuaRocksGroup(r.Context(), i, repo.Name, repo.SourceRevision, s.NativeVersionLimit)
+			if err == nil {
+				err = s.luaRocksGroupProxyRocks(r, i, repo, add)
+			}
 		} else {
 			entries, err = s.DB.LuaRocks(r.Context(), i, repo.Name, s.NativeVersionLimit)
 		}
@@ -401,4 +409,76 @@ func (s *Server) luaRocksPublish(w http.ResponseWriter, r *http.Request, i store
 		return false
 	}
 	return true
+}
+
+// luaRocksGroupVia carries the group a proxy member answers a request
+// through, so the group's review applies to what the proxy lists.
+type luaRocksGroupVia struct{}
+
+// luaRocksGroupProxyRocks adds to a group's manifest the versions its proxy
+// members offer of names that no hosted member owns and the namespace owners
+// leave to that proxy, each name from the first proxy member listing it
+// (ADR 0105). luarocks reads only names the manifest lists.
+func (s *Server) luaRocksGroupProxyRocks(r *http.Request, i store.Identity, group store.Repository, add func(name, version string)) error {
+	ctx := r.Context()
+	names, err := s.DB.LuaRocksGroupIndex(ctx, i, group.Name, group.SourceRevision, s.NativeVersionLimit)
+	if err != nil || len(names.Proxies) == 0 {
+		return err
+	}
+	via := context.WithValue(ctx, luaRocksGroupVia{}, group)
+	claimed := map[string]bool{}
+	for _, proxy := range names.Proxies {
+		visible, err := s.luaRocksProxyRocks(via, i, proxy, forceRefresh(r))
+		if err != nil {
+			return err
+		}
+		taken := map[string]bool{}
+		for name, versions := range visible {
+			if claimed[name] || !names.ProxyMayServe(proxy.Name, name) {
+				continue
+			}
+			taken[name] = true
+			for _, version := range versions {
+				add(name, version)
+			}
+		}
+		for name := range taken {
+			claimed[name] = true
+		}
+	}
+	return nil
+}
+
+// luaRocksGroupProxyFile reads a rockspec or source rock of a group whose
+// rock name no hosted member owns from the first proxy member that serves
+// it, under the group's policy as well as the proxy's. ok is false when no
+// proxy member serves it.
+func (s *Server) luaRocksGroupProxyFile(ctx context.Context, i store.Identity, group store.Repository, p string, force bool) (resolvedArtifact, bool, error) {
+	name, _, _, ok := luarock.ParseFileName(p)
+	if !ok {
+		return resolvedArtifact{}, false, nil
+	}
+	owned, proxies, err := s.DB.LuaRocksGroupRoute(ctx, i, group.Name, name, group.SourceRevision)
+	if errors.Is(err, store.ErrNotFound) || err == nil && owned {
+		return resolvedArtifact{}, false, nil
+	}
+	if err != nil {
+		return resolvedArtifact{}, true, err
+	}
+	for _, proxy := range proxies {
+		resolved, err := s.luaRocksProxyFile(ctx, i, proxy, p, force)
+		if errors.Is(err, store.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return resolved, true, err
+		}
+		resolved.groups = append(resolved.groups, group.Name)
+		if resolved.groupRevisions == nil {
+			resolved.groupRevisions = map[string]int64{}
+		}
+		resolved.groupRevisions[group.Name] = group.SourceRevision
+		return resolved, true, nil
+	}
+	return resolvedArtifact{}, false, nil
 }

@@ -54,8 +54,9 @@ rockspecs are Lua programs, which cratectl must not execute (ADR 0088).
    source-rock read fills the rockspec first; the rockspec's own decision
    governs only its own reads, as for hosted rocks. Cached files are read
    through the shared resolution path with review, denial and lifecycle.
-6. **Read-only.** A proxy refuses the upload API with `405`, and a LuaRocks
-   proxy cannot be a group member.
+6. **Read-only.** A proxy refuses the upload API with `405`. A LuaRocks
+   proxy may be a group member, consulted only for rock names no hosted
+   member owns (ADR 0105).
 
 ## Consequences
 
@@ -64,5 +65,5 @@ rockspecs are Lua programs, which cratectl must not execute (ADR 0088).
   cached as it served them; review is the control for that.
 - luarocks.org serves rocks under `manifests/USER/` and redirects root
   downloads; that layout and redirects are not exercised yet.
-- Binary rocks, `.all.rock`, signature files, proxy group members,
-  replication and a daemon restart remain planned.
+- Binary rocks, `.all.rock` and signature files remain planned; replication
+  is ADR 0109.

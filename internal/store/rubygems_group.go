@@ -4,7 +4,6 @@ package store
 import (
 	"context"
 	"errors"
-	"slices"
 	"strings"
 
 	"ctlplne.dev/cratectl/internal/rubygem"
@@ -221,27 +220,16 @@ func (s *Store) RubyGemsGroupRoute(ctx context.Context, i Identity, repo, name s
 	return owned, proxies, err
 }
 
-// RubyGemsGroupNames is what a RubyGems group's merged versions index needs:
-// the group as read, its proxy members in member order, and the names each
-// hosted member retains, so proxy lines for names a hosted member owns can
-// be left out.
-type RubyGemsGroupNames struct {
-	Group    Repository
-	Proxies  []Repository
-	Retained map[string]map[string]bool
-	Hosted   map[string]bool
-}
-
 // RubyGemsGroupIndex reads a RubyGems group's members for its merged index,
 // bounded by limit names per hosted member.
-func (s *Store) RubyGemsGroupIndex(ctx context.Context, i Identity, repo string, revision int64, limit int) (RubyGemsGroupNames, error) {
-	var out RubyGemsGroupNames
+func (s *Store) RubyGemsGroupIndex(ctx context.Context, i Identity, repo string, revision int64, limit int) (GroupNames, error) {
+	var out GroupNames
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
 		group, sources, err := groupInTx(ctx, tx, i, repo, RubyGemsFormat, revision, true)
 		if err != nil {
 			return err
 		}
-		out = RubyGemsGroupNames{Group: group, Retained: map[string]map[string]bool{}, Hosted: map[string]bool{}}
+		out = GroupNames{Group: group, Retained: map[string]map[string]bool{}, Hosted: map[string]bool{}}
 		for _, member := range group.Settings.Members {
 			switch sources[member].Mode {
 			case "proxy":
@@ -256,23 +244,4 @@ func (s *Store) RubyGemsGroupIndex(ctx context.Context, i Identity, repo string,
 		return nil
 	})
 	return out, err
-}
-
-// OwnedByHosted reports whether a hosted member owns name in the group.
-func (n RubyGemsGroupNames) OwnedByHosted(name string) bool {
-	for _, member := range MembersForPath(n.Group, name+"/") {
-		if n.Hosted[member] && n.Retained[member][name] {
-			return true
-		}
-	}
-	return false
-}
-
-// ProxyMayServe reports whether proxy may answer for name: no hosted member
-// owns it and its namespace owner, if any, is that proxy.
-func (n RubyGemsGroupNames) ProxyMayServe(proxy, name string) bool {
-	if n.OwnedByHosted(name) {
-		return false
-	}
-	return slices.Contains(MembersForPath(n.Group, name+"/"), proxy)
 }

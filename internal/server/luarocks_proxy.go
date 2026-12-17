@@ -39,9 +39,11 @@ func (s *Server) luaRocksProxyRocks(ctx context.Context, i store.Identity, repo 
 	if err != nil {
 		return nil, err
 	}
+	// Through a reviewed group, only versions allowed in the proxy are listed.
+	via, _ := ctx.Value(luaRocksGroupVia{}).(store.Repository)
 	var allowed map[[2]string]bool
-	if repo.RequireReview || catalog.cache == "stale" {
-		entries, err := s.DB.LuaRocks(ctx, i, repo.Name, luaRocksProxyListLimit)
+	if repo.RequireReview || via.RequireReview || catalog.cache == "stale" {
+		entries, err := s.DB.LuaRocksReviewed(ctx, i, repo.Name, via.RequireReview, luaRocksProxyListLimit)
 		if err != nil {
 			return nil, err
 		}

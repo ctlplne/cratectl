@@ -121,12 +121,6 @@ func TestLuaRocksProxyWithStockLuaRocksVerifiesRocksAcrossPolicyAndOutage(t *tes
 		store.Repository{Name: proxy, Format: store.LuaRocksFormat, Mode: "proxy", Access: "tenant", Settings: store.RepositorySettings{Upstream: &config, Cache: cache}},
 		store.Repository{Name: review, Format: store.LuaRocksFormat, Mode: "proxy", Access: "tenant", RequireReview: true,
 			Settings: store.RepositorySettings{Upstream: &config, Cache: cache}})
-	if err := s.DB.Tx(ctx, admin, true, func(tx pgx.Tx) error {
-		return store.CreateRepository(ctx, tx, admin, store.Repository{Name: "cratectl-rocks-proxy-group", Format: store.LuaRocksFormat, Mode: "group", Access: "tenant",
-			Settings: store.RepositorySettings{Members: []string{proxy}}})
-	}); err == nil {
-		t.Fatal("a LuaRocks proxy was accepted as a group member")
-	}
 	endpoint := func(name string) string { return server.URL + "/luarocks/" + name }
 	withToken := func(name, token string) string {
 		u, err := url.Parse(endpoint(name))
@@ -461,6 +455,53 @@ func TestLuaRocksProxyWithStockLuaRocksVerifiesRocksAcrossPolicyAndOutage(t *tes
 	}
 	expect(review, "words", "1.3-1")
 	installGreeter(review, "Hello, registry!!!")
+
+	// A group may list the proxy (ADR 0105). words, which a hosted member
+	// holds, comes only from it although the proxy is listed first; greeter,
+	// which no hosted member holds, comes through the proxy member. The
+	// group's manifest lists both, so stock luarocks installs the graph.
+	const local, mix, pinnedMix, reviewedMix = "cratectl-rocks-local", "cratectl-rocks-mix", "cratectl-rocks-pinned", "cratectl-rocks-mix-review"
+	mavenRepositories(t, s, admin, store.Repository{Name: local, Format: store.LuaRocksFormat, Mode: "hosted", Access: "tenant"})
+	mavenRepositories(t, s, admin,
+		store.Repository{Name: mix, Format: store.LuaRocksFormat, Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{proxy, local}}},
+		store.Repository{Name: pinnedMix, Format: store.LuaRocksFormat, Mode: "group", Access: "tenant",
+			Settings: store.RepositorySettings{Members: []string{proxy, local}, NamespaceOwners: map[string]string{"greeter/": local}}},
+		store.Repository{Name: reviewedMix, Format: store.LuaRocksFormat, Mode: "group", Access: "tenant", RequireReview: true,
+			Settings: store.RepositorySettings{Members: []string{proxy, local}}})
+	if out, err := run(work, "upload", "--server="+endpoint(local), "--temp-key="+owner, rock("words", "2.0-1", "return { punct = \"?\" }\n", "")); err != nil {
+		t.Fatal("upload words to the hosted member", err, out)
+	}
+	expect(mix, "words", "2.0-1")
+	expect(mix, "greeter", "1.0-1")
+	installGreeter(mix, "Hello, registry?")
+	if w := call("GET", "/luarocks/"+mix+"/words-1.1-1.rockspec", reader); w.Code != 404 {
+		t.Fatal("the group served the proxy's words, which a hosted member holds", w.Code)
+	}
+	if w := call("GET", "/luarocks/"+mix+"/greeter-1.0-1.src.rock", reader); w.Code != 200 || !bytes.Equal(w.Body.Bytes(), bytesOf("greeter-1.0-1.src.rock")) {
+		t.Fatal("greeter through the mixed group", w.Code)
+	}
+	// A namespace owner pinning greeter to the hosted member confines it
+	// there: the group never falls through to the proxy for it.
+	if got := listed(pinnedMix, "greeter"); got != nil {
+		t.Fatal("a rock pinned to the hosted member came through the proxy", got)
+	}
+	if w := call("GET", "/luarocks/"+pinnedMix+"/greeter-1.0-1.rockspec", reader); w.Code == 200 {
+		t.Fatal("the pinned group served the proxy's greeter")
+	}
+	// A reviewed group lists and serves only what is allowed in the proxy.
+	if got := listed(reviewedMix, "greeter"); got != nil {
+		t.Fatal("a reviewed group listed an unassessed proxy rock", got)
+	}
+	if w := call("GET", "/luarocks/"+reviewedMix+"/greeter-1.0-1.rockspec", reader); w.Code == 200 {
+		t.Fatal("a reviewed group served an unassessed proxy rock")
+	}
+	for _, file := range []string{"greeter-1.0-1.rockspec", "greeter-1.0-1.src.rock"} {
+		decide(proxy, file, "allowed")
+	}
+	expect(reviewedMix, "greeter", "1.0-1")
+	if w := call("GET", "/luarocks/"+reviewedMix+"/greeter-1.0-1.rockspec", reader); w.Code != 200 {
+		t.Fatal("a reviewed group after approval in the proxy", w.Code)
+	}
 
 	// The remote now offers words 0.9-1, which nobody has read. With the
 	// remote down, the stale catalog lists only cached versions and installs

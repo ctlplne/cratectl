@@ -47,10 +47,10 @@ Keep that URL in private configuration on trusted machines only.
   `NAME-VERSION.src.rock`.
 - Binary rocks are not implemented.
 
-## Group hosted repositories
+## Group repositories
 
 A repository with `mode: group` gives `luarocks` one server URL over ordered
-hosted LuaRocks repositories:
+LuaRocks repositories:
 
 ```json
 {"name": "rocks-all", "format": "luarocks", "mode": "group",
@@ -71,6 +71,12 @@ disappears from the group instead of coming from another member.
 Readers need access to the group and to the owning member. Review on the
 group or on the owner applies. Uploading to a group answers `405`; upload to
 a hosted member. See ADR 0105.
+
+Members may also be proxies. A proxy member serves only rock names that no
+hosted member holds, whatever the order, so a public server cannot shadow a
+private rock; a name pinned to a hosted member with `namespace_owners` never
+comes from a proxy. The group's manifest lists the proxy's versions of such
+names, and under review only those allowed in the proxy.
 
 ## Proxy a remote LuaRocks server
 
@@ -96,6 +102,6 @@ a durable cache. It is read-only.
   deleted, failed to fill recently, or never verified.
 - With the remote down, the manifest lists only versions whose files are
   cached, and those install as usual.
-- Uploads to a proxy answer `405`. A proxy cannot be a group member.
+- Uploads to a proxy answer `405`. A proxy may be a group member.
 
 See ADR 0106.

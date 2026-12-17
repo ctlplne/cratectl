@@ -94,6 +94,13 @@ func (s *Store) PublishLuaRock(ctx context.Context, i Identity, repo string, a A
 // denied, deleted and unapproved bytes are omitted. For a proxy these are
 // the cached files.
 func (s *Store) LuaRocks(ctx context.Context, i Identity, repo string, limit int) ([]LuaRockEntry, error) {
+	return s.LuaRocksReviewed(ctx, i, repo, false, limit)
+}
+
+// LuaRocksReviewed lists files as LuaRocks does; with review set it lists
+// only allowed files whatever the repository's own policy, as a reviewed
+// group reading a proxy member does.
+func (s *Store) LuaRocksReviewed(ctx context.Context, i Identity, repo string, review bool, limit int) ([]LuaRockEntry, error) {
 	if limit < 1 {
 		return nil, ErrMetadataLimit
 	}
@@ -113,7 +120,7 @@ CASE WHEN octet_length(a.metadata::text)<=$5 THEN a.metadata ELSE NULL END
 FROM cratectl.artifacts a `+decisionJoin+nativeLifecycleJoin+`
 WHERE a.repository=$1 AND a.media_type=ANY($2) AND NOT COALESCE(nl.deleted,false)
  AND COALESCE(d.decision,a.decision)<>'denied' AND (NOT $3::boolean OR COALESCE(d.decision,a.decision)='allowed')
- ORDER BY a.path COLLATE "C" LIMIT $4`, repo, []string{LuaRockspecMedia, LuaSourceRockMedia}, r.RequireReview, limit+1, luaRocksMetadataLimit)
+ ORDER BY a.path COLLATE "C" LIMIT $4`, repo, []string{LuaRockspecMedia, LuaSourceRockMedia}, r.RequireReview || review, limit+1, luaRocksMetadataLimit)
 		if err != nil {
 			return err
 		}

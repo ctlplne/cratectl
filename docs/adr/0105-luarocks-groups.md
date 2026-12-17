@@ -15,11 +15,11 @@ resolver would pick it. A group also must not widen anyone's access.
 ## Decision
 
 1. **Members.** A LuaRocks group's members are 1–32 hosted LuaRocks
-   repositories, read in order. Groups, proxies (ADR 0106) and other formats
-   are refused. Each member is read with the requester's own grant, so a
-   restricted member stays restricted through the group.
+   repositories or LuaRocks proxies (ADR 0106), read in order. Groups and
+   other formats are refused. Each member is read with the requester's own
+   grant, so a restricted member stays restricted through the group.
 2. **Ownership.** A rock name belongs to its explicit namespace owner, or
-   else to the first member that holds any rockspec or source rock of it,
+   else to the first hosted member that holds any rockspec or source rock of it,
    whatever its state. Owner prefixes are an exact lowercase rock name and a
    slash (`words/`). A name that extends another (`words-extra`) is its own
    rock. A denied, unreviewed or deleted file still holds the name, so the
@@ -36,6 +36,14 @@ resolver would pick it. A group also must not widen anyone's access.
 5. **Read-only.** A group refuses the upload API with `405`, whatever the
    key; upload to a hosted member. The unauthenticated `api/tool_version`
    probe still answers, because it reveals nothing.
+6. **Proxy members.** A proxy member answers for a rock name only when no
+   hosted member owns it and its namespace owner, if any, is that proxy, so
+   a remote never shadows a private rock whatever the member order. The
+   manifest adds, for each such name, the versions the first proxy member
+   listing it offers under its own policy and, for a reviewed group, only
+   those allowed in the proxy; luarocks reads only names its manifest lists.
+   Files of such a name come from that proxy, admitted under the group's
+   policy as well as the proxy's.
 
 ## Consequences
 
@@ -44,5 +52,4 @@ resolver would pick it. A group also must not widen anyone's access.
 - Moving a rock to another member changes the group's answer only when the
   first member no longer holds any file of it, or when an operator sets an
   explicit owner.
-- LuaRocks proxies are ADR 0106 and cannot be members. Binary rocks and
-  replication remain planned.
+- Binary rocks remain planned; replication is ADR 0109.
