@@ -1,0 +1,52 @@
+name: Native CocoaPods on macOS
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/cocoapods-macos.yml'
+      - 'scripts/ci/bootstrap_macos.sh'
+      - 'scripts/ci/go_test_outcomes.py'
+      - 'internal/cocoapods/**'
+      - 'internal/server/cocoapods*.go'
+      - 'internal/store/cocoapods*.go'
+      - 'internal/store/migrations/**'
+
+permissions:
+  contents: read
+
+jobs:
+  cocoapods-macos:
+    if: github.ref == 'refs/heads/main' && github.repository == 'ctlplne/cratectl'
+    name: Stock CocoaPods and real PostgreSQL (darwin-arm64)
+    runs-on: macos-15
+    timeout-minutes: 30
+    concurrency:
+      group: cratectl-cocoapods-macos-${{ github.ref }}-${{ github.sha }}
+      cancel-in-progress: false
+    env:
+      GOENV: 'off'
+      GOTOOLCHAIN: local
+      LANG: en_US.UTF-8
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - name: Prepare PostgreSQL, the candidate and stock CocoaPods
+        run: bash scripts/ci/bootstrap_macos.sh
+      - name: CocoaPods hosted, group, replica, governance and proxy journeys
+        # Only per-test outcomes, and the output of tests that did not pass,
+        # reach the log.
+        run: |
+          status=0
+          go test -p=1 -count=1 -timeout=25m -tags=integration -run '^TestCocoaPods' -json ./internal/server > .private/cocoapods-tests.json || status=$?
+          python3 scripts/ci/go_test_outcomes.py .private/cocoapods-tests.json TestCocoaPods
+          exit "$status"

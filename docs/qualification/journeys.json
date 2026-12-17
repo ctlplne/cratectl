@@ -3457,7 +3457,7 @@
         "failure/recovery"
       ],
       "limits": "Stock CocoaPods 1.17.0 at c966778: TestCocoaPodsHostedGroupAndReplicaWithStockPod: curl-published archives and JSON podspecs (a podspec before its archive was refused 409, a mismatched podspec 400, an unsafe archive 400) were installed by pod install with .netrc credentials, resolving AcmeKit 1.0.0 and its dependency AcmeCore 1.0.0 from served podspecs whose sources pointed at the stored archives. Trunk-style publication, the CDN proxy and native macOS CI replay remain.",
-      "next_action": "Add the CocoaPods CDN proxy and run the journeys on a macOS CI runner."
+      "next_action": "Run the journeys on the macOS CI runner (cocoapods-macos.yml) and record the Linux CI replay."
     },
     {
       "id": "J.COCOAPODS.PROXY",
@@ -3491,7 +3491,7 @@
         "failure/recovery"
       ],
       "limits": "Stock CocoaPods 1.17.0 at c966778: TestCocoaPodsHostedGroupAndReplicaWithStockPod: pod install through a group resolved AcmeKit and AcmeCore from one member and AcmeExtras from another, the owning member's AcmeKit hid another member's 9.9.9 (install of 9.9.9 failed), and bad credentials failed. Trunk-style publication, the CDN proxy and native macOS CI replay remain.",
-      "next_action": "Add the CocoaPods CDN proxy and run the journeys on a macOS CI runner."
+      "next_action": "Run the journeys on the macOS CI runner (cocoapods-macos.yml) and record the Linux CI replay."
     },
     {
       "id": "J.COCOAPODS.REPLICATION",
@@ -3508,7 +3508,7 @@
         "failure/recovery"
       ],
       "limits": "Stock CocoaPods 1.17.0 at c966778: TestCocoaPodsHostedGroupAndReplicaWithStockPod: a replica in another tenant copied the four pod files, re-checking each, and pod install resolved AcmeKit and AcmeCore from it with the replica tenant's reader; the replica refused publication. Trunk-style publication, the CDN proxy and native macOS CI replay remain.",
-      "next_action": "Add the CocoaPods CDN proxy and run the journeys on a macOS CI runner."
+      "next_action": "Run the journeys on the macOS CI runner (cocoapods-macos.yml) and record the Linux CI replay."
     },
     {
       "id": "J.COCOAPODS.SEARCH",
@@ -3525,7 +3525,7 @@
         "failure/recovery"
       ],
       "limits": "Stock CocoaPods 1.17.0 at c966778: TestCocoaPodsGovernanceWithStockPod: tenant search found a pod's podspec for a reader while a denied pod was hidden from both search and all_pods.txt. Trunk-style publication, the CDN proxy and native macOS CI replay remain.",
-      "next_action": "Add the CocoaPods CDN proxy and run the journeys on a macOS CI runner."
+      "next_action": "Run the journeys on the macOS CI runner (cocoapods-macos.yml) and record the Linux CI replay."
     },
     {
       "id": "J.COCOAPODS.AUTHORIZATION",
@@ -3542,7 +3542,7 @@
         "failure/recovery"
       ],
       "limits": "Stock CocoaPods 1.17.0 at c966778: TestCocoaPodsGovernanceWithStockPod: on a restricted repository pod install failed for an ungranted reader, succeeded after a read grant, the reader could not publish (403), install failed after revocation, and another tenant could not read the repository. Trunk-style publication, the CDN proxy and native macOS CI replay remain.",
-      "next_action": "Add the CocoaPods CDN proxy and run the journeys on a macOS CI runner."
+      "next_action": "Run the journeys on the macOS CI runner (cocoapods-macos.yml) and record the Linux CI replay."
     },
     {
       "id": "J.COCOAPODS.LIFECYCLE",
@@ -3559,7 +3559,7 @@
         "failure/recovery"
       ],
       "limits": "Stock CocoaPods 1.17.0 at c966778: TestCocoaPodsGovernanceWithStockPod: retiring a podspec through the lifecycle API removed the version from the shard index, pod install failed and republication was refused; restoring it made pod install succeed again. Trunk-style publication, the CDN proxy and native macOS CI replay remain.",
-      "next_action": "Add the CocoaPods CDN proxy and run the journeys on a macOS CI runner."
+      "next_action": "Run the journeys on the macOS CI runner (cocoapods-macos.yml) and record the Linux CI replay."
     },
     {
       "id": "J.SWIFT.HOSTED",
