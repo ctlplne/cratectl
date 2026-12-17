@@ -1,0 +1,32 @@
+{
+ "candidate": "95e8d6525833d27179a9118268c875253cc30bf6",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64 (sources under linux/amd64 emulation)",
+ "result": "After the shared copy path moved into publishMigrated, the Artifactory OSS (artifactory-oss@sha256:d103c046...), Pulp (pulpcore 3.126.0) and Harbor 2.16.0 migration journeys passed unchanged at the candidate.",
+ "observed": [
+  "After the shared copy path moved into publishMigrated, the Artifactory OSS (artifactory-oss@sha256:d103c046...), Pulp (pulpcore 3.126.0) and Harbor 2.16.0 migration journeys passed unchanged at the candidate."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "source": "Artifactory OSS, Pulp and Harbor containers (no published ports)",
+  "cratectl": "candidate CLI built for linux/amd64",
+  "clients": "stock clients of each journey"
+ },
+ "passes": [
+  {
+   "gate": "migration journeys (6 tests)",
+   "result": "pass: 6 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-a8nmw9ni/integration.log",
+   "raw_sha256": "e68bc576a432268eb07034a4a1120068e4751d8dbd4bb2b530b16efda916fce1"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

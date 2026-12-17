@@ -1,0 +1,37 @@
+{
+ "candidate": "95e8d6525833d27179a9118268c875253cc30bf6",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64 (sources under linux/amd64 emulation)",
+ "result": "Against a real Nexus Repository OSS 3.70.4 (sonatype/nexus3@sha256:21e3ecb4f2287e2939be6b6bdbfb8676c764a17b15df44be1ceb31f18de63bb3, linux/amd64 under emulation, no published port), with the candidate CLI running inside the container and reaching cratectl over TLS: npm and PyPI hosted repositories filled through Nexus's component upload API (two npm versions and a wheel) were planned, synced and verified into cratectl npm and PyPI repositories through cratectl's own publication APIs; Nexus package documents and index pages were counted as derived and not copied; the cratectl dist-tags matched Nexus's; stock npm 11.16.0 (Node.js 26.0.0) installed the latest migrated version and stock pip 26.1.2 downloaded the exact wheel from cratectl; a later sync copied only a new npm version, which moved latest to match the source; cutover made both sources refuse uploads and rollback restored them. Two source roles named with --grant were translated: the consumer role (read and browse on npm-src plus a read privilege for every repository) became a read grant on the restricted npm repository and the plan listed the all-repository privilege as untranslated; the publisher role (add, edit, read) became read and write. Before sync the consumer was refused; after sync it installed with stock npm while an ungranted actor was refused. Unit tests cover nested roles, unmapped repositories, delete, application privileges and write without read. A measured run migrated 1000 assets (4096000 bytes) of 4 KiB from a raw repository: plan 3.623s, sync 43.572s (23.0 assets/s, 0.09 MiB/s), verify 2.152s; a repeated sync copied nothing. An earlier run of the same code measured sync 35.6 s (28 assets/s). The raw and Maven journey TestNexusMigrationWithRealNexus passed unchanged.",
+ "observed": [
+  "Against a real Nexus Repository OSS 3.70.4 (sonatype/nexus3@sha256:21e3ecb4f2287e2939be6b6bdbfb8676c764a17b15df44be1ceb31f18de63bb3, linux/amd64 under emulation, no published port), with the candidate CLI running inside the container and reaching cratectl over TLS: npm and PyPI hosted repositories filled through Nexus's component upload API (two npm versions and a wheel) were planned, synced and verified into cratectl npm and PyPI repositories through cratectl's own publication APIs; Nexus package documents and index pages were counted as derived and not copied; the cratectl dist-tags matched Nexus's; stock npm 11.16.0 (Node.js 26.0.0) installed the latest migrated version and stock pip 26.1.2 downloaded the exact wheel from cratectl; a later sync copied only a new npm version, which moved latest to match the source; cutover made both sources refuse uploads and rollback restored them.",
+  "Two source roles named with --grant were translated: the consumer role (read and browse on npm-src plus a read privilege for every repository) became a read grant on the restricted npm repository and the plan listed the all-repository privilege as untranslated; the publisher role (add, edit, read) became read and write. Before sync the consumer was refused; after sync it installed with stock npm while an ungranted actor was refused. Unit tests cover nested roles, unmapped repositories, delete, application privileges and write without read.",
+  "A measured run migrated 1000 assets (4096000 bytes) of 4 KiB from a raw repository: plan 3.623s, sync 43.572s (23.0 assets/s, 0.09 MiB/s), verify 2.152s; a repeated sync copied nothing. An earlier run of the same code measured sync 35.6 s (28 assets/s).",
+  "The raw and Maven journey TestNexusMigrationWithRealNexus passed unchanged."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "source": "Nexus Repository OSS 3.70.4 (sonatype/nexus3@sha256:21e3ecb4f2287e2939be6b6bdbfb8676c764a17b15df44be1ceb31f18de63bb3, linux/amd64 under emulation, no published port)",
+  "cratectl": "candidate CLI built for linux/amd64",
+  "clients": "stock npm 11.16.0 with Node.js 26.0.0, stock pip 26.1.2"
+ },
+ "passes": [
+  {
+   "gate": "migration journeys (6 tests)",
+   "result": "pass: 6 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-a8nmw9ni/integration.log",
+   "raw_sha256": "e68bc576a432268eb07034a4a1120068e4751d8dbd4bb2b530b16efda916fce1"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Docker repositories are not migrated by the Nexus importer yet; users and passwords are never migrated.",
+  "Nexus ran under linux/amd64 emulation on an ARM64 host, which bounds the measured rate; the scale run used 1000 small assets.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
