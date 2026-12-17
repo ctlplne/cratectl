@@ -38,6 +38,8 @@ policy and audit.
 
 ## Consequences
 
-Supermarket publishes no archive checksums, so the first verified fetch is
-what the proxy keeps. Later upstream changes to that version are not
-admitted.
+Supermarket publishes no archive checksums, so an archive is checked only
+against its `metadata.json`. Archives are cached under the cache policy:
+after the fresh window the next download refetches the archive, and a
+changed upstream archive replaces the cached one as a new digest with its
+own decisions, journaled as a reference replacement.
