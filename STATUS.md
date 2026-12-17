@@ -45,6 +45,40 @@ implemented. None is verified until Linux CI replays the local evidence.
   The proxy serves cached content stale through an upstream outage. The
   pair harness gained a request intercept for this, so a relay shares the
   owned port.
+- **Signed RPM metadata.** An administrator publishes a repository's
+  OpenPGP key and a detached signature of its current `repomd.xml`; cratectl
+  verifies the signature and serves it only while it matches the live
+  metadata. dnf5 with `repo_gpgcheck` installed through it.
+- **Git LFS locking.** Stock git-lfs creates, lists, verifies and releases
+  file locks against a hosted repository (a new tenant table under forced
+  RLS; migration 22 now holds 93 tables).
+- **Redirected downloads.** A shared delivery helper follows an upstream's
+  redirects, at most five hops, only to the upstream or a configured
+  download source, with that source's credential and a query only where it
+  allows signed queries. Bazel, Skills, Hugging Face, Chef and CocoaPods
+  proxies now use it.
+- **Public origins.** Proxies are now qualified against the public
+  services, each with its stock client and a local denial check:
+  - the Bazel Central Registry (Bazel 9.3.3);
+  - the Hugging Face Hub (hf), following its resolve-cache and Xet-bridge
+    redirects;
+  - Chef's Supermarket (Berkshelf), following its object-storage redirects
+    and revalidating its 8 MB universe with its ETag;
+  - the Puppet Forge (OpenVox), with the proxy choosing each page's limit
+    and offset instead of following the Forge's links;
+  - the CocoaPods CDN (CocoaPods), caching GitHub git sources as tag
+    archives (`pod_git_archives`) and serving podspecs without fetching
+    archives;
+  - luarocks.org (luarocks). Many popular rockspecs there compute their
+    version, and cratectl never evaluates Lua, so those versions are refused.
+- **LuaRocks binary rocks.** Hosted repositories, proxies and groups serve
+  `NAME-VERSION.ARCH.rock`. Without a compiler, stock luarocks installed a
+  packed C module rock from each, and search listed its arch.
+- **Linux CI at `c74ca7c`.** On amd64, 500 server integration tests passed.
+  Five failed because Maven Central answered HTTP 429 to the shared runner
+  while their stock Maven and Tycho fetched plugins. The store,
+  conformance and observability packages passed. Because that step failed,
+  the race step did not run. arm64 was still running.
 
 ## 2026-12-16 to 2026-12-17 progress
 
