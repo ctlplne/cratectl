@@ -122,6 +122,36 @@ func (s *Store) Repository(ctx context.Context, i Identity, name string) (Reposi
 	e := s.Tx(ctx, i, false, func(tx pgx.Tx) error { var e error; r, e = repositoryInTx(ctx, tx, i, name, "read"); return e })
 	return r, e
 }
+
+// AuthenticateRepository authenticates a token and reads the repository a
+// request names in one transaction: the credential's tenant scopes the read,
+// as a separate Authenticate and Repository would. repoErr reports a
+// repository that cannot be read after the credential was accepted; err
+// reports the credential or the database.
+func (s *Store) AuthenticateRepository(ctx context.Context, token, path, name string) (i Identity, r Repository, repoErr error, err error) {
+	if len(token) < 32 || len(token) > 256 {
+		return i, r, nil, ErrNotFound
+	}
+	i.CredentialHash = crypt.Digest([]byte(token))
+	tx, release, err := s.schemaTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return i, r, nil, err
+	}
+	defer release()
+	defer tx.Rollback(ctx)
+	if err = tx.QueryRow(ctx, `SELECT tenant,actor,role FROM cratectl.authenticate($1)`, i.CredentialHash).Scan(&i.Tenant, &i.Actor, &i.Role); err != nil {
+		return Identity{}, r, nil, err
+	}
+	i.Path = path
+	if _, err = tx.Exec(ctx, `SELECT set_config('cratectl.tenant',$1,true),set_config('lock_timeout','5s',true),set_config('statement_timeout','30s',true)`, i.Tenant); err != nil {
+		return Identity{}, r, nil, err
+	}
+	r, repoErr = repositoryInTx(ctx, tx, i, name, "read")
+	if err = tx.Commit(ctx); err != nil {
+		return Identity{}, Repository{}, nil, err
+	}
+	return i, r, repoErr, nil
+}
 func (s *Store) AuthorizeWrite(ctx context.Context, i Identity, name string) error {
 	return s.Tx(ctx, i, false, func(tx pgx.Tx) error { _, e := repositoryInTx(ctx, tx, i, name, "write"); return e })
 }

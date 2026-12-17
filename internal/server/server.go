@@ -482,10 +482,19 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	token, e := requestCredential(r)
 	var i store.Identity
+	// A repository request authenticates and reads its repository in one
+	// transaction; a credential failure still answers first.
+	parts, repositoryRequest := repositoryRoute(r.URL.Path)
+	var combined bool
+	var repo store.Repository
+	var repoErr error
 	if user, tenant, password, ok := directoryUser(r); ok {
 		// USER@TENANT Basic credentials sign in through the tenant's
 		// directory instead of a cratectl token.
 		i, e = s.directoryLogin(r.Context(), user, tenant, password)
+	} else if e == nil && repositoryRequest {
+		i, repo, repoErr, e = s.DB.AuthenticateRepository(r.Context(), token, repositoryPath(parts), parts[1])
+		combined = e == nil
 	} else if e == nil {
 		i, e = s.DB.Authenticate(r.Context(), token)
 	}
@@ -515,22 +524,16 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.management(w, r, i)
 		return
 	}
-	parts := strings.SplitN(strings.TrimPrefix(r.URL.Path, "/"), "/", 3)
-	if len(parts) == 3 && parts[0] == "terraform" && parts[1] == "_" {
-		if repo, rest, ok := terraformAddressed(parts[2]); ok {
-			parts[1], parts[2] = repo, rest
-		}
-	}
-	if len(parts) < 2 || !store.Name.MatchString(parts[1]) {
+	if !repositoryRequest {
 		fail(w, 404, "not_found", "Use the repository client configuration.")
 		return
 	}
-	// Path-addressed requests carry their path so that path-selector grants
-	// can admit them; every other route leaves it empty.
-	if parts[0] == "r" && len(parts) == 3 && ValidPath(parts[2]) {
-		i.Path = parts[2]
+	i.Path = repositoryPath(parts)
+	if combined {
+		e = repoErr
+	} else {
+		repo, e = s.DB.Repository(r.Context(), i, parts[1])
 	}
-	repo, e := s.DB.Repository(r.Context(), i, parts[1])
 	if e != nil {
 		respondErr(w, e)
 		return
@@ -583,6 +586,37 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	a.Serve(w, r, i, repo, p)
+}
+
+// repositoryRoute splits a repository request's path into its endpoint
+// prefix, repository name and remaining path. Management, SCIM and OCI
+// discovery routes are not repository requests.
+func repositoryRoute(urlPath string) ([]string, bool) {
+	if rest, ok := strings.CutPrefix(urlPath, "/scim/v2"); ok && (rest == "" || strings.HasPrefix(rest, "/")) {
+		return nil, false
+	}
+	if urlPath == "/v2/" || urlPath == "/v2/_catalog" || strings.HasPrefix(urlPath, "/api/v1/") {
+		return nil, false
+	}
+	parts := strings.SplitN(strings.TrimPrefix(urlPath, "/"), "/", 3)
+	if len(parts) == 3 && parts[0] == "terraform" && parts[1] == "_" {
+		if repo, rest, ok := terraformAddressed(parts[2]); ok {
+			parts[1], parts[2] = repo, rest
+		}
+	}
+	if len(parts) < 2 || !store.Name.MatchString(parts[1]) {
+		return parts, false
+	}
+	return parts, true
+}
+
+// repositoryPath is the path a path-addressed request carries so that
+// path-selector grants can admit it; every other route carries none.
+func repositoryPath(parts []string) string {
+	if parts[0] == "r" && len(parts) == 3 && ValidPath(parts[2]) {
+		return parts[2]
+	}
+	return ""
 }
 
 func (s *Server) TransferAdmission() (inUse, capacity int, rejected uint64) {
