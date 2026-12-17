@@ -14560,10 +14560,11 @@
       "state": "implementing",
       "candidate": "b041eb5b18c2f1ef5a7babe0ee1fdd73a577d86b",
       "evidence": [
-        "evidence/2026-12-16/fmt-p2-hosted-b041eb5-tycho-local.json"
+        "evidence/2026-12-16/fmt-p2-hosted-b041eb5-tycho-local.json",
+        "evidence/2026-12-17/fmt-p2-hosted-22ac4f9-proxy-shapes-local.json"
       ],
-      "limits": "A stock Tycho 5.0.4 build (Maven 3.10.0, JDK 21) produced a p2 repository without xz; its bundle, artifacts.jar and content.jar were published to a hosted p2 repository, and a stock Tycho consumer bundle importing the published package resolved and compiled through cratectl. Publishing artifacts.jar before its bundle (409), a p2.index naming xz files (400) and a bundle under another name (400) were refused. At b041eb5. Linux replay remains.",
-      "next_action": "Replay on Linux; add proxy and group support."
+      "limits": "A stock Tycho 5.0.4 build (Maven 3.10.0, JDK 21) produced a p2 repository without xz; its bundle, artifacts.jar and content.jar were published to a hosted p2 repository, and a stock Tycho consumer bundle importing the published package resolved and compiled through cratectl. Publishing artifacts.jar before its bundle (409), a p2.index naming xz files (400) and a bundle under another name (400) were refused. At b041eb5. Linux replay remains. Proxy shapes at 22ac4f9: The hosted journey (ordered publication checked against the artifacts index, consumption with settings.xml credentials, refusals, retirement and restoration, group, proxy of the hosted repository through the new location-aware proxy with its governed artifacts.jar, and replication) passed unchanged; p2 proxies now also serve composite and xz upstreams and groups accept proxy members.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "FMT.P2.PROXY",
@@ -14633,10 +14634,11 @@
       "state": "implementing",
       "candidate": "81aad489ab11b9d15fb96d3ebac4faf68432acc0",
       "evidence": [
-        "evidence/2026-12-16/fmt-p2-proxy-81aad48-tycho-local.json"
+        "evidence/2026-12-16/fmt-p2-proxy-81aad48-tycho-local.json",
+        "evidence/2026-12-17/fmt-p2-proxy-22ac4f9-eclipse-local.json"
       ],
-      "limits": "A p2 proxy in the replica tenant, upstream the source tenant's hosted p2 repository, served its own jar-only p2.index, cached the upstream artifacts.jar and content.jar, and admitted the bundle only with the SHA-256 the upstream artifacts.jar lists; a stock Tycho 5.0.4 consumer resolved and compiled through it. The proxy refused a publication and an artifact its upstream index does not list (404). At 81aad48. Composite/xz upstreams and Linux replay remain.",
-      "next_action": "Support composite and xz upstreams (download.eclipse.org) and replay on Linux."
+      "limits": "A p2 proxy in the replica tenant, upstream the source tenant's hosted p2 repository, served its own jar-only p2.index, cached the upstream artifacts.jar and content.jar, and admitted the bundle only with the SHA-256 the upstream artifacts.jar lists; a stock Tycho 5.0.4 consumer resolved and compiled through it. The proxy refused a publication and an artifact its upstream index does not list (404). At 81aad48. Composite/xz upstreams and Linux replay remain. Eclipse update site at 22ac4f9: Stock Maven 3.10.0 and Tycho 5.0.4 resolved and compiled a bundle requiring org.eclipse.equinox.common from Eclipse's public 4.38 update site (https://download.eclipse.org/eclipse/updates/4.38/) through a cratectl p2 proxy: the proxy read the site's composite p2.index, served its compositeContent.jar and compositeArtifacts.jar with the in-repository child R-4.38-202512010920, read that child's xz indexes (content.xml.xz served unchanged, artifacts.xml.xz decoded and served as a cratectl-written artifacts.jar with p2.mirrorsURL renamed so no download bypasses cratectl), and cached six bundles (org.eclipse.equinox.common, org.eclipse.osgi, org.eclipse.osgi.compatibility.state, org.eclipse.equinox.region, org.eclipse.equinox.transforms.hook, org.eclipse.equinox.weaving.hook) under the SHA-256 that index lists; a denial of the cached org.eclipse.equinox.common stopped the build until it was lifted.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "FMT.P2.GROUP",
@@ -14706,10 +14708,11 @@
       "state": "implementing",
       "candidate": "5f4c00d0773b23cfade6a083a90f62740fe78c2b",
       "evidence": [
-        "evidence/2026-12-16/fmt-p2-group-5f4c00d-tycho-local.json"
+        "evidence/2026-12-16/fmt-p2-group-5f4c00d-tycho-local.json",
+        "evidence/2026-12-17/fmt-p2-group-22ac4f9-proxy-member-local.json"
       ],
-      "limits": "A p2 group over hosted p2-b (holding no repository indexes) and p2-a served a generated composite naming both members; a stock Tycho 5.0.4 consumer bundle resolved and compiled through the group URL, the unreadable member skipped and the bundle read from p2-a under its own grants; the group refused a publication. At 5f4c00d. Linux replay remains.",
-      "next_action": "Replay on Linux; allow proxy members once p2 proxies exist."
+      "limits": "A p2 group over hosted p2-b (holding no repository indexes) and p2-a served a generated composite naming both members; a stock Tycho 5.0.4 consumer bundle resolved and compiled through the group URL, the unreadable member skipped and the bundle read from p2-a under its own grants; the group refused a publication. At 5f4c00d. Linux replay remains. Proxy member at 22ac4f9: A p2 group whose only member is the proxy of Eclipse's public 4.38 update site served a composite naming that proxy, and stock Tycho 5.0.4 resolved and compiled the bundle requiring org.eclipse.equinox.common through the group; the hosted-member group journey passed in the same run.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "FMT.P2.REPLICATION",

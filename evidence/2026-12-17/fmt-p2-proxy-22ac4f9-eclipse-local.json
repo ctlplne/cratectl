@@ -1,0 +1,31 @@
+{
+ "candidate": "22ac4f9a3f29095199f506afa3c703a24fdaea88",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "Stock Maven 3.10.0 and Tycho 5.0.4 resolved and compiled a bundle requiring org.eclipse.equinox.common from Eclipse's public 4.38 update site (https://download.eclipse.org/eclipse/updates/4.38/) through a cratectl p2 proxy: the proxy read the site's composite p2.index, served its compositeContent.jar and compositeArtifacts.jar with the in-repository child R-4.38-202512010920, read that child's xz indexes (content.xml.xz served unchanged, artifacts.xml.xz decoded and served as a cratectl-written artifacts.jar with p2.mirrorsURL renamed so no download bypasses cratectl), and cached six bundles (org.eclipse.equinox.common, org.eclipse.osgi, org.eclipse.osgi.compatibility.state, org.eclipse.equinox.region, org.eclipse.equinox.transforms.hook, org.eclipse.equinox.weaving.hook) under the SHA-256 that index lists; a denial of the cached org.eclipse.equinox.common stopped the build until it was lifted.",
+ "observed": [
+  "Stock Maven 3.10.0 and Tycho 5.0.4 resolved and compiled a bundle requiring org.eclipse.equinox.common from Eclipse's public 4.38 update site (https://download.eclipse.org/eclipse/updates/4.38/) through a cratectl p2 proxy: the proxy read the site's composite p2.index, served its compositeContent.jar and compositeArtifacts.jar with the in-repository child R-4.38-202512010920, read that child's xz indexes (content.xml.xz served unchanged, artifacts.xml.xz decoded and served as a cratectl-written artifacts.jar with p2.mirrorsURL renamed so no download bypasses cratectl), and cached six bundles (org.eclipse.equinox.common, org.eclipse.osgi, org.eclipse.osgi.compatibility.state, org.eclipse.equinox.region, org.eclipse.equinox.transforms.hook, org.eclipse.equinox.weaving.hook) under the SHA-256 that index lists; a denial of the cached org.eclipse.equinox.common stopped the build until it was lifted."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock Maven 3.10.0 and Tycho 5.0.4"
+ },
+ "passes": [
+  {
+   "gate": "p2 journeys (hosted with group, proxy, replica and lifecycle; proxy and group of Eclipse public update site)",
+   "result": "pass: 2 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-7v6wpfr_/integration.log",
+   "raw_sha256": "4b19d4a519be3e37a4ce54f6667553435a4b86eabdf1a62b153701a1918c7abb"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Depends on download.eclipse.org being reachable.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
