@@ -12547,10 +12547,11 @@
         "evidence/2026-12-04/terraform-modules-832b056-stock-opentofu-local.json",
         "evidence/2026-12-03/console-8becb64108.json",
         "evidence/2026-12-04/terraform-providers-81deca6-stock-opentofu-local.json",
-        "evidence/2026-12-03/console-2756414482.json"
+        "evidence/2026-12-03/console-2756414482.json",
+        "evidence/2026-12-17/fmt-terraform-lifecycle-ca8e59e-retention-local.json"
       ],
-      "limits": "Stock OpenTofu 1.12.6 on macOS ARM64 with PostgreSQL 16 (modules at 832b056, providers at 81deca6): denying the newest module or the newest provider version's SHA256SUMS made tofu init -upgrade select the previous version; allow restored it; lifecycle delete removed versions from lists and grants and refused republication until restore. Retention, HashiCorp Terraform and native Linux replay remain.",
-      "next_action": "Replay denial, delete and restore for modules and providers with Terraform and OpenTofu on native Linux and add retention."
+      "limits": "Stock OpenTofu 1.12.6 on macOS ARM64 with PostgreSQL 16 (modules at 832b056, providers at 81deca6): denying the newest module or the newest provider version's SHA256SUMS made tofu init -upgrade select the previous version; allow restored it; lifecycle delete removed versions from lists and grants and refused republication until restore. Retention, HashiCorp Terraform and native Linux replay remain. Retention at ca8e59e: A retention policy keeping one version retired example/words/null 1.0.0 and 1.1.0 of three published versions (ADR 0155): stock OpenTofu init installed 2.0.0, failed for ~> 1.0, and installed the restored 1.1.0 again.",
+      "next_action": "Replay denial, delete and restore for modules and providers with Terraform and OpenTofu on native Linux."
     },
     {
       "id": "FMT.ANSIBLE.HOSTED",

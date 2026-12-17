@@ -1,0 +1,27 @@
+{
+ "candidate": "ca8e59efa6ee7bf99acd921f6c89259701ef6b19",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "A retention policy keeping one version retired example/words/null 1.0.0 and 1.1.0 of three published versions (ADR 0155): stock OpenTofu init installed 2.0.0, failed for ~> 1.0, and installed the restored 1.1.0 again.",
+ "observed": [
+  "A retention policy keeping one version retired example/words/null 1.0.0 and 1.1.0 of three published versions (ADR 0155): stock OpenTofu init installed 2.0.0, failed for ~> 1.0, and installed the restored 1.1.0 again."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock OpenTofu",
+  "worker": "in-process cratectl worker executing the approved retention run"
+ },
+ "passes": [
+  {
+   "gate": "Terraform journey with retention",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-0l3bfdfn/integration.log",
+   "raw_sha256": "4cf1e5f9004ba526361bec2539dad98b80482c67fb0a7bf72d26109a2d94d636"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Providers are not retained yet; modules only.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
