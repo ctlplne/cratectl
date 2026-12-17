@@ -1,0 +1,27 @@
+{
+ "candidate": "995ffabfb2f9e7841ae42449e74bff7478398f24",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "The format's replication journey ran across two installations: the replica tenant had its own server, database, object store and address and reached the source only over the network with a source-issued feed credential; the pinned stock micromamba 2.9.0 consumed the replica at its own address with the replica installation's reader credential and got the source's exact content, the replica refused publication, and a source denial withdrew the content on the next pass.",
+ "observed": [
+  "The format's replication journey ran across two installations: the replica tenant had its own server, database, object store and address and reached the source only over the network with a source-issued feed credential; the pinned stock micromamba 2.9.0 consumed the replica at its own address with the replica installation's reader credential and got the source's exact content, the replica refused publication, and a source denial withdrew the content on the next pass."
+ ],
+ "runtime": {
+  "postgresql": "two isolated databases in the project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "the pinned stock micromamba 2.9.0",
+  "installations": "two in-process cratectl servers with separate databases, object stores and loopback addresses (127.0.0.1:38443 and an ephemeral port)"
+ },
+ "passes": [
+  {
+   "gate": "TestReplicationAcrossInstallationsCondaPackagesWithStockMicromamba",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-ffud5l39/integration.log",
+   "raw_sha256": "f29e2b0c604f6dbe70fc202f478d3a1984bf3b659d209ac8c2c5d8f4fac9ebe0"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Both installations ran on one host against one PostgreSQL server with separate databases.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

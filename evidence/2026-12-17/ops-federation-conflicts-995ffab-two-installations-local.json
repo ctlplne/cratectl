@@ -1,0 +1,27 @@
+{
+ "candidate": "995ffabfb2f9e7841ae42449e74bff7478398f24",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "Across two installations (separate servers, databases, object stores and addresses, sharing nothing but the network), a replica re-homed from one source repository to another that holds other bytes at the same path recorded a conflict and kept serving its copy; keep, reopen and adopt decisions by the replica installation's administrator were applied, stale and reader decisions refused, adoption fetched and served the source bytes, and two sources pushing the same path to a push replica resolved the same way; stock curl read the replica.",
+ "observed": [
+  "Across two installations (separate servers, databases, object stores and addresses, sharing nothing but the network), a replica re-homed from one source repository to another that holds other bytes at the same path recorded a conflict and kept serving its copy; keep, reopen and adopt decisions by the replica installation's administrator were applied, stale and reader decisions refused, adoption fetched and served the source bytes, and two sources pushing the same path to a push replica resolved the same way; stock curl read the replica."
+ ],
+ "runtime": {
+  "postgresql": "two isolated databases in the project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock curl",
+  "installations": "two in-process cratectl servers with separate databases, object stores and loopback addresses (127.0.0.1:38443 and an ephemeral port)"
+ },
+ "passes": [
+  {
+   "gate": "TestReplicationAcrossInstallationsConflictsNeedAnAdministratorsDecision",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-ffud5l39/integration.log",
+   "raw_sha256": "f29e2b0c604f6dbe70fc202f478d3a1984bf3b659d209ac8c2c5d8f4fac9ebe0"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Both installations ran on one host against one PostgreSQL server with separate databases.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

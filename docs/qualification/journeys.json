@@ -904,7 +904,8 @@
       "state": "implementing",
       "candidate": "6939b28f242e29ac25d0bc5714cd30cfad592ab8",
       "evidence": [
-        "evidence/2026-12-15/replication-pypi-6939b28-stock-pip-local.json"
+        "evidence/2026-12-15/replication-pypi-6939b28-stock-pip-local.json",
+        "evidence/2026-12-17/fmt-pypi-replication-995ffab-two-installations-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -912,8 +913,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock twine 7.0.0 uploaded wheels to a source tenant; stock pip installed and imported the dependent package from a read-only replica in another tenant, honouring a yank made at the source. Unyanking reached the replica, the replica refused uploads, and with the dependency yanked and denied at the source a fresh install failed. At 6939b28 on macOS ARM64 with PostgreSQL 16. Two-installation and Linux replay remain.",
-      "next_action": "Replay across two installations and on Linux."
+      "limits": "Stock twine 7.0.0 uploaded wheels to a source tenant; stock pip installed and imported the dependent package from a read-only replica in another tenant, honouring a yank made at the source. Unyanking reached the replica, the replica refused uploads, and with the dependency yanked and denied at the source a fresh install failed. At 6939b28 on macOS ARM64 with PostgreSQL 16. Two-installation and Linux replay remain. Two installations at 995ffab: The format's replication journey ran across two installations: the replica tenant had its own server, database, object store and address and reached the source only over the network with a source-issued feed credential; stock twine and pip consumed the replica at its own address with the replica installation's reader credential and got the source's exact content, the replica refused publication, and a source denial withdrew the content on the next pass.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.PYPI.SEARCH",
@@ -1183,7 +1184,8 @@
       "state": "implementing",
       "candidate": "481ed2d9b7eb94b521c01feb10111d76a53157f3",
       "evidence": [
-        "evidence/2026-12-15/replication-nuget-481ed2d-stock-dotnet-local.json"
+        "evidence/2026-12-15/replication-nuget-481ed2d-stock-dotnet-local.json",
+        "evidence/2026-12-17/fmt-nuget-replication-995ffab-two-installations-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -1191,8 +1193,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "A package and its dependency pushed with stock dotnet 10.0.403 to a source tenant were replicated, with the replica inspecting each package and rebuilding its catalog, and restored by stock dotnet from a read-only replica in another tenant with exact bytes. An unlisting with stock dotnet at the source reached the replica on its next pass while an exact restore still succeeded; the replica refused stock dotnet push and unlisting and a package whose nuspec names another identity; and a source denial of the dependency made a fresh restore fail. At 481ed2d on macOS ARM64 with PostgreSQL 16. Two-installation, HTTPS and Linux replay remain.",
-      "next_action": "Replay across two installations, over HTTPS and on Linux."
+      "limits": "A package and its dependency pushed with stock dotnet 10.0.403 to a source tenant were replicated, with the replica inspecting each package and rebuilding its catalog, and restored by stock dotnet from a read-only replica in another tenant with exact bytes. An unlisting with stock dotnet at the source reached the replica on its next pass while an exact restore still succeeded; the replica refused stock dotnet push and unlisting and a package whose nuspec names another identity; and a source denial of the dependency made a fresh restore fail. At 481ed2d on macOS ARM64 with PostgreSQL 16. Two-installation, HTTPS and Linux replay remain. Two installations at 995ffab: The format's replication journey ran across two installations: the replica tenant had its own server, database, object store and address and reached the source only over the network with a source-issued feed credential; stock dotnet SDK 10.0.403 consumed the replica at its own address with the replica installation's reader credential and got the source's exact content, the replica refused publication, and a source denial withdrew the content on the next pass.",
+      "next_action": "Replay over HTTPS and on Linux."
     },
     {
       "id": "J.NUGET.SEARCH",
@@ -1793,7 +1795,8 @@
       "state": "implementing",
       "candidate": "d3955e1321e16cee97d9ee2cee1767b5371424c9",
       "evidence": [
-        "evidence/2026-12-15/replication-go-d3955e1-stock-go-local.json"
+        "evidence/2026-12-15/replication-go-d3955e1-stock-go-local.json",
+        "evidence/2026-12-17/fmt-go-replication-995ffab-two-installations-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -1801,8 +1804,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "next_action": "Replay across two installations and on Linux.",
-      "limits": "Two modules uploaded with stock curl to a source tenant were replicated as three-representation bundles over HTTPS with a private CA, and the stock go command (go1.27.5) built and ran a program through the replica as its GOPROXY. The replica refused an upload (405), a ZIP whose root go.mod differs from the bundle's go.mod, and a non-canonical info; after a source denial of the library ZIP, a fresh build failed, and the replica refused the version's ZIP, go.mod and info and omitted it from its list. At d3955e1 on macOS ARM64 with PostgreSQL 16. Two-installation and Linux replay and offline export provenance for replicated modules remain."
+      "next_action": "Replay on Linux.",
+      "limits": "Two modules uploaded with stock curl to a source tenant were replicated as three-representation bundles over HTTPS with a private CA, and the stock go command (go1.27.5) built and ran a program through the replica as its GOPROXY. The replica refused an upload (405), a ZIP whose root go.mod differs from the bundle's go.mod, and a non-canonical info; after a source denial of the library ZIP, a fresh build failed, and the replica refused the version's ZIP, go.mod and info and omitted it from its list. At d3955e1 on macOS ARM64 with PostgreSQL 16. Two-installation and Linux replay and offline export provenance for replicated modules remain. Two installations at 995ffab: The format's replication journey ran across two installations: the replica tenant had its own server, database, object store and address and reached the source only over the network with a source-issued feed credential; the project's stock go command over HTTPS consumed the replica at its own address with the replica installation's reader credential and got the source's exact content, the replica refused publication, and a source denial withdrew the content on the next pass."
     },
     {
       "id": "J.GO.SEARCH",
@@ -2035,7 +2038,8 @@
       "state": "implementing",
       "candidate": "9b1af0808472101abb6fb2d73ac89ac31a66439f",
       "evidence": [
-        "evidence/2026-12-15/replication-cargo-9b1af08-stock-cargo-local.json"
+        "evidence/2026-12-15/replication-cargo-9b1af08-stock-cargo-local.json",
+        "evidence/2026-12-17/fmt-cargo-replication-995ffab-two-installations-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -2043,8 +2047,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock cargo 1.100.0 published a crate and a dependent one over HTTPS to a source tenant and fetched the graph from a read-only replica in another tenant with exact crate bytes; the replica read its feed over HTTPS, trusting the source private CA through the upstream CA bundle, refused publication, and a source denial of the dependency failed a fresh fetch. At 9b1af08 on macOS ARM64 with PostgreSQL 16. Two-installation and Linux replay remain.",
-      "next_action": "Replay across two installations and on Linux."
+      "limits": "Stock cargo 1.100.0 published a crate and a dependent one over HTTPS to a source tenant and fetched the graph from a read-only replica in another tenant with exact crate bytes; the replica read its feed over HTTPS, trusting the source private CA through the upstream CA bundle, refused publication, and a source denial of the dependency failed a fresh fetch. At 9b1af08 on macOS ARM64 with PostgreSQL 16. Two-installation and Linux replay remain. Two installations at 995ffab: The format's replication journey ran across two installations: the replica tenant had its own server, database, object store and address and reached the source only over the network with a source-issued feed credential; stock cargo 1.100.0 over HTTPS consumed the replica at its own address with the replica installation's reader credential and got the source's exact content, the replica refused publication, and a source denial withdrew the content on the next pass.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.CARGO.SEARCH",
@@ -2649,7 +2653,8 @@
       "candidate": "b741ca93ffdc9fe476413b3de46386db5e8c80f7",
       "evidence": [
         "evidence/2026-12-15/replication-formats-b741ca9-local.json",
-        "evidence/2026-12-17/fmt-helm-http-replication-2e5e5db-push-local.json"
+        "evidence/2026-12-17/fmt-helm-http-replication-2e5e5db-push-local.json",
+        "evidence/2026-12-17/fmt-helm-http-replication-995ffab-two-installations-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -2657,8 +2662,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Charts packaged with stock Helm v4.2.2 were pulled with stock Helm from a read-only replica with exact bytes; the replica refused uploads, and a source denial removed the chart from the replica index at b741ca9 on macOS ARM64 with PostgreSQL 16, both tenants on one installation. Push, two-installation and Linux replay remain. Push replication proven at 2e5e5db: With push replication the source pushed its feed to a push replica in another tenant; stock helm consumed the replica's charts with the source's exact bytes, the replica refused uploads, and a source denial withdrew the artifact on the next push. The pull journey passed unchanged in the same run.",
-      "next_action": "Replay across two installations and on Linux."
+      "limits": "Charts packaged with stock Helm v4.2.2 were pulled with stock Helm from a read-only replica with exact bytes; the replica refused uploads, and a source denial removed the chart from the replica index at b741ca9 on macOS ARM64 with PostgreSQL 16, both tenants on one installation. Push, two-installation and Linux replay remain. Push replication proven at 2e5e5db: With push replication the source pushed its feed to a push replica in another tenant; stock helm consumed the replica's charts with the source's exact bytes, the replica refused uploads, and a source denial withdrew the artifact on the next push. The pull journey passed unchanged in the same run. Two installations at 995ffab: The format's replication journey ran across two installations: the replica tenant had its own server, database, object store and address and reached the source only over the network with a source-issued feed credential; stock helm consumed the replica at its own address with the replica installation's reader credential and got the source's exact content, the replica refused publication, and a source denial withdrew the content on the next pass.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.HELM-HTTP.SEARCH",
@@ -2779,7 +2784,8 @@
       "candidate": "99cd1b037b0f435611675aba8d29aef0ce37dd26",
       "evidence": [
         "evidence/2026-12-15/replication-conan-99cd1b0-stock-conan-local.json",
-        "evidence/2026-12-17/fmt-conan-replication-2e5e5db-push-local.json"
+        "evidence/2026-12-17/fmt-conan-replication-2e5e5db-push-local.json",
+        "evidence/2026-12-17/fmt-conan-replication-995ffab-two-installations-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -2787,8 +2793,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock Conan 2.35.0 created and uploaded a recipe and a dependent one with their packages to a source tenant, and installed and deployed the graph from a read-only replica in another tenant; the replica refused uploads, and a source denial of the dependency files failed a fresh install. At 99cd1b0 on macOS ARM64 with PostgreSQL 16, both tenants on one installation. Push, two-installation and Linux replay remain. Push replication proven at 2e5e5db: With push replication the source pushed its feed to a push replica in another tenant; stock conan consumed the replica's packages with the source's exact bytes, the replica refused uploads, and a source denial withdrew the artifact on the next push. The pull journey passed unchanged in the same run.",
-      "next_action": "Replay across two installations and on Linux."
+      "limits": "Stock Conan 2.35.0 created and uploaded a recipe and a dependent one with their packages to a source tenant, and installed and deployed the graph from a read-only replica in another tenant; the replica refused uploads, and a source denial of the dependency files failed a fresh install. At 99cd1b0 on macOS ARM64 with PostgreSQL 16, both tenants on one installation. Push, two-installation and Linux replay remain. Push replication proven at 2e5e5db: With push replication the source pushed its feed to a push replica in another tenant; stock conan consumed the replica's packages with the source's exact bytes, the replica refused uploads, and a source denial withdrew the artifact on the next push. The pull journey passed unchanged in the same run. Two installations at 995ffab: The format's replication journey ran across two installations: the replica tenant had its own server, database, object store and address and reached the source only over the network with a source-issued feed credential; stock conan consumed the replica at its own address with the replica installation's reader credential and got the source's exact content, the replica refused publication, and a source denial withdrew the content on the next pass.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.CONAN.SEARCH",
@@ -2909,7 +2915,8 @@
       "state": "implementing",
       "candidate": "d13f3eb2e1e085f819a6e696e62d95cc984d8956",
       "evidence": [
-        "evidence/2026-12-15/replication-composer-d13f3eb-stock-composer-local.json"
+        "evidence/2026-12-15/replication-composer-d13f3eb-stock-composer-local.json",
+        "evidence/2026-12-17/fmt-composer-replication-995ffab-two-installations-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -2917,8 +2924,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "A library and a dependent package uploaded with stock curl to a source tenant were replicated over HTTPS with a private CA and installed as an exact dependency graph by stock Composer 2.11.4 on PHP 8.6.0 from a read-only replica in another tenant. The replica's Composer metadata, rebuilt from the verified archives, equalled the source's; the replica refused an upload (405) and an archive whose composer.json names another package; and a source denial of the library made a fresh install fail. At d13f3eb on macOS ARM64 with PostgreSQL 16. Two-installation and Linux replay remain.",
-      "next_action": "Replay across two installations and on Linux."
+      "limits": "A library and a dependent package uploaded with stock curl to a source tenant were replicated over HTTPS with a private CA and installed as an exact dependency graph by stock Composer 2.11.4 on PHP 8.6.0 from a read-only replica in another tenant. The replica's Composer metadata, rebuilt from the verified archives, equalled the source's; the replica refused an upload (405) and an archive whose composer.json names another package; and a source denial of the library made a fresh install fail. At d13f3eb on macOS ARM64 with PostgreSQL 16. Two-installation and Linux replay remain. Two installations at 995ffab: The format's replication journey ran across two installations: the replica tenant had its own server, database, object store and address and reached the source only over the network with a source-issued feed credential; stock composer with PHP over HTTPS consumed the replica at its own address with the replica installation's reader credential and got the source's exact content, the replica refused publication, and a source denial withdrew the content on the next pass.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.COMPOSER.SEARCH",
@@ -3039,7 +3046,8 @@
       "candidate": "b741ca93ffdc9fe476413b3de46386db5e8c80f7",
       "evidence": [
         "evidence/2026-12-15/replication-formats-b741ca9-local.json",
-        "evidence/2026-12-17/fmt-rubygems-replication-2e5e5db-push-local.json"
+        "evidence/2026-12-17/fmt-rubygems-replication-2e5e5db-push-local.json",
+        "evidence/2026-12-17/fmt-rubygems-replication-995ffab-two-installations-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3047,8 +3055,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock gem 4.1.0 pushed a library and a dependent gem to the source, installed and ran the dependent gem with its dependency from a read-only replica, and could not push to the replica; a source denial of the library failed a fresh install at b741ca9 on macOS ARM64 with PostgreSQL 16, both tenants on one installation. Push, two-installation and Linux replay remain. Push replication proven at 2e5e5db: With push replication the source pushed its feed to a push replica in another tenant; stock gem consumed the replica's gems with the source's exact bytes, the replica refused uploads, and a source denial withdrew the artifact on the next push. The pull journey passed unchanged in the same run.",
-      "next_action": "Replay across two installations and on Linux."
+      "limits": "Stock gem 4.1.0 pushed a library and a dependent gem to the source, installed and ran the dependent gem with its dependency from a read-only replica, and could not push to the replica; a source denial of the library failed a fresh install at b741ca9 on macOS ARM64 with PostgreSQL 16, both tenants on one installation. Push, two-installation and Linux replay remain. Push replication proven at 2e5e5db: With push replication the source pushed its feed to a push replica in another tenant; stock gem consumed the replica's gems with the source's exact bytes, the replica refused uploads, and a source denial withdrew the artifact on the next push. The pull journey passed unchanged in the same run. Two installations at 995ffab: The format's replication journey ran across two installations: the replica tenant had its own server, database, object store and address and reached the source only over the network with a source-issued feed credential; stock gem consumed the replica at its own address with the replica installation's reader credential and got the source's exact content, the replica refused publication, and a source denial withdrew the content on the next pass.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.RUBYGEMS.SEARCH",
@@ -3205,7 +3213,8 @@
       "state": "implementing",
       "candidate": "690fd7ba0ea0abce17dd845f6dde3f70a8c13b2b",
       "evidence": [
-        "evidence/2026-12-15/replication-conda-690fd7b-stock-micromamba-local.json"
+        "evidence/2026-12-15/replication-conda-690fd7b-stock-micromamba-local.json",
+        "evidence/2026-12-17/fmt-conda-replication-995ffab-two-installations-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3213,8 +3222,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "A noarch application and its linux-64 dependency published to a source tenant channel were searched and downloaded as an exact graph by the pinned stock micromamba 2.9.0 from a read-only replica in another tenant; the replica refused publication, and a source denial removed the dependency from the replica index. At 690fd7b on macOS ARM64 with PostgreSQL 16. Two-installation and Linux replay remain.",
-      "next_action": "Replay across two installations and on Linux."
+      "limits": "A noarch application and its linux-64 dependency published to a source tenant channel were searched and downloaded as an exact graph by the pinned stock micromamba 2.9.0 from a read-only replica in another tenant; the replica refused publication, and a source denial removed the dependency from the replica index. At 690fd7b on macOS ARM64 with PostgreSQL 16. Two-installation and Linux replay remain. Two installations at 995ffab: The format's replication journey ran across two installations: the replica tenant had its own server, database, object store and address and reached the source only over the network with a source-issued feed credential; the pinned stock micromamba 2.9.0 consumed the replica at its own address with the replica installation's reader credential and got the source's exact content, the replica refused publication, and a source denial withdrew the content on the next pass.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.CONDA.SEARCH",
@@ -3598,7 +3607,8 @@
       "state": "implementing",
       "candidate": "74c5b2bc5b930a981d2cccba8f05d7fd2945ff2d",
       "evidence": [
-        "evidence/2026-12-15/replication-swift-74c5b2b-stock-swiftpm-local.json"
+        "evidence/2026-12-15/replication-swift-74c5b2b-stock-swiftpm-local.json",
+        "evidence/2026-12-17/fmt-swift-replication-995ffab-two-installations-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3606,8 +3616,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock SwiftPM (Swift 6.4) published a package and a dependent one to a source tenant registry, resolved, built and ran an application against a read-only replica in another tenant, and could not publish to the replica; a source denial of the dependency failed a fresh resolution. At 74c5b2b on macOS ARM64 with PostgreSQL 16. Two-installation and Linux replay remain.",
-      "next_action": "Replay across two installations and on Linux."
+      "limits": "Stock SwiftPM (Swift 6.4) published a package and a dependent one to a source tenant registry, resolved, built and ran an application against a read-only replica in another tenant, and could not publish to the replica; a source denial of the dependency failed a fresh resolution. At 74c5b2b on macOS ARM64 with PostgreSQL 16. Two-installation and Linux replay remain. Two installations at 995ffab: The format's replication journey ran across two installations: the replica tenant had its own server, database, object store and address and reached the source only over the network with a source-issued feed credential; stock SwiftPM consumed the replica at its own address with the replica installation's reader credential and got the source's exact content, the replica refused publication, and a source denial withdrew the content on the next pass.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.SWIFT.SEARCH",
@@ -3726,7 +3736,8 @@
       "candidate": "5137c87198d628af61f339f1f10d9cd9b8b87742",
       "evidence": [
         "evidence/2026-12-15/replication-formats-5137c87-local.json",
-        "evidence/2026-12-17/fmt-pub-replication-2e5e5db-push-local.json"
+        "evidence/2026-12-17/fmt-pub-replication-2e5e5db-push-local.json",
+        "evidence/2026-12-17/fmt-pub-replication-995ffab-two-installations-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3734,8 +3745,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock Dart 3.14.2 published a package and a dependent one to the source, resolved and ran an application against a read-only replica, and could not publish to the replica; a source denial of the dependency failed a fresh resolution. At 5137c87 on macOS ARM64 with PostgreSQL 16, both tenants on one installation. Push, two-installation and Linux replay remain. Push replication proven at 2e5e5db: With push replication the source pushed its feed to a push replica in another tenant; stock dart consumed the replica's packages with the source's exact bytes, the replica refused uploads, and a source denial withdrew the artifact on the next push. The pull journey passed unchanged in the same run.",
-      "next_action": "Replay across two installations and on Linux."
+      "limits": "Stock Dart 3.14.2 published a package and a dependent one to the source, resolved and ran an application against a read-only replica, and could not publish to the replica; a source denial of the dependency failed a fresh resolution. At 5137c87 on macOS ARM64 with PostgreSQL 16, both tenants on one installation. Push, two-installation and Linux replay remain. Push replication proven at 2e5e5db: With push replication the source pushed its feed to a push replica in another tenant; stock dart consumed the replica's packages with the source's exact bytes, the replica refused uploads, and a source denial withdrew the artifact on the next push. The pull journey passed unchanged in the same run. Two installations at 995ffab: The format's replication journey ran across two installations: the replica tenant had its own server, database, object store and address and reached the source only over the network with a source-issued feed credential; stock dart consumed the replica at its own address with the replica installation's reader credential and got the source's exact content, the replica refused publication, and a source denial withdrew the content on the next pass.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.PUB.SEARCH",
@@ -3857,7 +3868,8 @@
       "candidate": "5137c87198d628af61f339f1f10d9cd9b8b87742",
       "evidence": [
         "evidence/2026-12-15/replication-formats-5137c87-local.json",
-        "evidence/2026-12-17/fmt-terraform-replication-2e5e5db-push-local.json"
+        "evidence/2026-12-17/fmt-terraform-replication-2e5e5db-push-local.json",
+        "evidence/2026-12-17/fmt-terraform-replication-995ffab-two-installations-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3865,8 +3877,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock OpenTofu 1.12.6 resolved, downloaded and applied a nested module graph from a read-only replica; the replica refused publication, and a source denial of the inner module failed a fresh init. Provider replication is not proven with a stock client yet. At 5137c87 on macOS ARM64 with PostgreSQL 16, both tenants on one installation. Push, two-installation and Linux replay remain. Push replication proven at 2e5e5db: With push replication the source pushed its feed to a push replica in another tenant; stock tofu consumed the replica's modules with the source's exact bytes, the replica refused uploads, and a source denial withdrew the artifact on the next push. The pull journey passed unchanged in the same run.",
-      "next_action": "Replay across two installations and on Linux."
+      "limits": "Stock OpenTofu 1.12.6 resolved, downloaded and applied a nested module graph from a read-only replica; the replica refused publication, and a source denial of the inner module failed a fresh init. Provider replication is not proven with a stock client yet. At 5137c87 on macOS ARM64 with PostgreSQL 16, both tenants on one installation. Push, two-installation and Linux replay remain. Push replication proven at 2e5e5db: With push replication the source pushed its feed to a push replica in another tenant; stock tofu consumed the replica's modules with the source's exact bytes, the replica refused uploads, and a source denial withdrew the artifact on the next push. The pull journey passed unchanged in the same run. Two installations at 995ffab: The format's replication journey ran across two installations: the replica tenant had its own server, database, object store and address and reached the source only over the network with a source-issued feed credential; stock OpenTofu consumed the replica at its own address with the replica installation's reader credential and got the source's exact content, the replica refused publication, and a source denial withdrew the content on the next pass.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.TERRAFORM.SEARCH",
@@ -3990,7 +4002,8 @@
       "candidate": "5137c87198d628af61f339f1f10d9cd9b8b87742",
       "evidence": [
         "evidence/2026-12-15/replication-formats-5137c87-local.json",
-        "evidence/2026-12-17/fmt-ansible-replication-2e5e5db-push-local.json"
+        "evidence/2026-12-17/fmt-ansible-replication-2e5e5db-push-local.json",
+        "evidence/2026-12-17/fmt-ansible-replication-995ffab-two-installations-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3998,8 +4011,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock ansible-galaxy published a collection and a dependent one to the source, installed the dependent collection with its dependency from a read-only replica, and could not publish to the replica; a source denial of the dependency failed a fresh install. At 5137c87 on macOS ARM64 with PostgreSQL 16, both tenants on one installation. Push, two-installation and Linux replay remain. Push replication proven at 2e5e5db: With push replication the source pushed its feed to a push replica in another tenant; stock ansible-galaxy consumed the replica's collections with the source's exact bytes, the replica refused uploads, and a source denial withdrew the artifact on the next push. The pull journey passed unchanged in the same run.",
-      "next_action": "Replay across two installations and on Linux."
+      "limits": "Stock ansible-galaxy published a collection and a dependent one to the source, installed the dependent collection with its dependency from a read-only replica, and could not publish to the replica; a source denial of the dependency failed a fresh install. At 5137c87 on macOS ARM64 with PostgreSQL 16, both tenants on one installation. Push, two-installation and Linux replay remain. Push replication proven at 2e5e5db: With push replication the source pushed its feed to a push replica in another tenant; stock ansible-galaxy consumed the replica's collections with the source's exact bytes, the replica refused uploads, and a source denial withdrew the artifact on the next push. The pull journey passed unchanged in the same run. Two installations at 995ffab: The format's replication journey ran across two installations: the replica tenant had its own server, database, object store and address and reached the source only over the network with a source-issued feed credential; stock ansible-galaxy consumed the replica at its own address with the replica installation's reader credential and got the source's exact content, the replica refused publication, and a source denial withdrew the content on the next pass.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.ANSIBLE.SEARCH",
@@ -4831,7 +4844,8 @@
       "candidate": "0c46c03dc380a100538d1b80466a87548620ecae",
       "evidence": [
         "evidence/2026-12-15/replication-bazel-0c46c03-stock-bazel-local.json",
-        "evidence/2026-12-15/bazel-fresh-cache-replay-0653b92-local.json"
+        "evidence/2026-12-15/bazel-fresh-cache-replay-0653b92-local.json",
+        "evidence/2026-12-17/fmt-bazel-replication-995ffab-two-installations-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -4839,8 +4853,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "A module archive published to a source tenant's hosted Bazel registry was replicated, the replica re-inspecting it and deriving its MODULE.bazel, and stock Bazel 9.3.3 built against the read-only replica in another tenant with the module's exact file. The replica refused publication (405), and a source denial withdrew the version so a fresh build failed. At 0c46c03 on macOS ARM64 with PostgreSQL 16. Two-installation and Linux replay remain. Replayed at 0653b92 with an empty repository cache per test.",
-      "next_action": "Replay across two installations and on Linux."
+      "limits": "A module archive published to a source tenant's hosted Bazel registry was replicated, the replica re-inspecting it and deriving its MODULE.bazel, and stock Bazel 9.3.3 built against the read-only replica in another tenant with the module's exact file. The replica refused publication (405), and a source denial withdrew the version so a fresh build failed. At 0c46c03 on macOS ARM64 with PostgreSQL 16. Two-installation and Linux replay remain. Replayed at 0653b92 with an empty repository cache per test. Two installations at 995ffab: The format's replication journey ran across two installations: the replica tenant had its own server, database, object store and address and reached the source only over the network with a source-issued feed credential; stock bazel through bazelisk consumed the replica at its own address with the replica installation's reader credential and got the source's exact content, the replica refused publication, and a source denial withdrew the content on the next pass.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.BAZEL.SEARCH",
@@ -4959,7 +4973,8 @@
       "candidate": "9891215e328b9a2344546b063e938c7bba006158",
       "evidence": [
         "evidence/2026-12-15/replication-gitlfs-schedules-9891215-local.json",
-        "evidence/2026-12-17/fmt-git-lfs-replication-2e5e5db-push-local.json"
+        "evidence/2026-12-17/fmt-git-lfs-replication-2e5e5db-push-local.json",
+        "evidence/2026-12-17/fmt-git-lfs-replication-995ffab-two-installations-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -4967,8 +4982,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Git LFS pull replication at 9891215 on macOS ARM64 with PostgreSQL 16, stock git 2.54.0 and git-lfs 3.8.1, both tenants on one installation: exact objects cloned through a read-only replica that refuses uploads, entries checked against Git LFS rules before bytes are fetched, and a source denial that fails a later clone. Push, two-installation and Linux replay remain. Push replication proven at 2e5e5db: With push replication the source pushed its feed to a push replica in another tenant; stock git and git-lfs consumed the replica's objects with the source's exact bytes, the replica refused uploads, and a source denial withdrew the artifact on the next push. The pull journey passed unchanged in the same run.",
-      "next_action": "Replay across two installations and on Linux."
+      "limits": "Git LFS pull replication at 9891215 on macOS ARM64 with PostgreSQL 16, stock git 2.54.0 and git-lfs 3.8.1, both tenants on one installation: exact objects cloned through a read-only replica that refuses uploads, entries checked against Git LFS rules before bytes are fetched, and a source denial that fails a later clone. Push, two-installation and Linux replay remain. Push replication proven at 2e5e5db: With push replication the source pushed its feed to a push replica in another tenant; stock git and git-lfs consumed the replica's objects with the source's exact bytes, the replica refused uploads, and a source denial withdrew the artifact on the next push. The pull journey passed unchanged in the same run. Two installations at 995ffab: The format's replication journey ran across two installations: the replica tenant had its own server, database, object store and address and reached the source only over the network with a source-issued feed credential; stock git and git-lfs consumed the replica at its own address with the replica installation's reader credential and got the source's exact content, the replica refused publication, and a source denial withdrew the content on the next pass.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.GIT-LFS.SEARCH",
@@ -5079,7 +5094,8 @@
       "state": "implementing",
       "candidate": "fd866cee48ad76e465370e254c8b2bfd9407415d",
       "evidence": [
-        "evidence/2026-12-15/replication-huggingface-fd866ce-stock-hf-local.json"
+        "evidence/2026-12-15/replication-huggingface-fd866ce-stock-hf-local.json",
+        "evidence/2026-12-17/fmt-huggingface-replication-995ffab-two-installations-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -5087,8 +5103,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock hf 2.5.0 created a model repository and uploaded inline and LFS files to a source tenant, and downloaded every file from a read-only replica in another tenant with exact bytes; the replica refused uploads, and a source denial of the weights moved the replica branch back so a fresh download omitted them. Replicas keep source publication times, which Hugging Face branch resolution depends on. At fd866ce on macOS ARM64 with PostgreSQL 16. Two-installation and Linux replay remain.",
-      "next_action": "Replay across two installations and on Linux."
+      "limits": "Stock hf 2.5.0 created a model repository and uploaded inline and LFS files to a source tenant, and downloaded every file from a read-only replica in another tenant with exact bytes; the replica refused uploads, and a source denial of the weights moved the replica branch back so a fresh download omitted them. Replicas keep source publication times, which Hugging Face branch resolution depends on. At fd866ce on macOS ARM64 with PostgreSQL 16. Two-installation and Linux replay remain. Two installations at 995ffab: The format's replication journey ran across two installations: the replica tenant had its own server, database, object store and address and reached the source only over the network with a source-issued feed credential; stock huggingface_hub hf CLI consumed the replica at its own address with the replica installation's reader credential and got the source's exact content, the replica refused publication, and a source denial withdrew the content on the next pass.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.HUGGINGFACE.SEARCH",
@@ -5636,7 +5652,8 @@
       "candidate": "b741ca93ffdc9fe476413b3de46386db5e8c80f7",
       "evidence": [
         "evidence/2026-12-15/replication-formats-b741ca9-local.json",
-        "evidence/2026-12-17/fmt-luarocks-replication-2e5e5db-push-local.json"
+        "evidence/2026-12-17/fmt-luarocks-replication-2e5e5db-push-local.json",
+        "evidence/2026-12-17/fmt-luarocks-replication-995ffab-two-installations-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -5644,8 +5661,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock LuaRocks 3.13.0 uploaded a two-rock graph to a source tenant and installed and ran it from a read-only replica in another tenant; the replica refused uploads, and a source denial of the dependency source rock failed a fresh install at b741ca9 on macOS ARM64 with PostgreSQL 16, both tenants on one installation. Push, two-installation and Linux replay remain. Push replication proven at 2e5e5db: With push replication the source pushed its feed to a push replica in another tenant; stock luarocks consumed the replica's rocks with the source's exact bytes, the replica refused uploads, and a source denial withdrew the artifact on the next push. The pull journey passed unchanged in the same run.",
-      "next_action": "Replay across two installations and on Linux."
+      "limits": "Stock LuaRocks 3.13.0 uploaded a two-rock graph to a source tenant and installed and ran it from a read-only replica in another tenant; the replica refused uploads, and a source denial of the dependency source rock failed a fresh install at b741ca9 on macOS ARM64 with PostgreSQL 16, both tenants on one installation. Push, two-installation and Linux replay remain. Push replication proven at 2e5e5db: With push replication the source pushed its feed to a push replica in another tenant; stock luarocks consumed the replica's rocks with the source's exact bytes, the replica refused uploads, and a source denial withdrew the artifact on the next push. The pull journey passed unchanged in the same run. Two installations at 995ffab: The format's replication journey ran across two installations: the replica tenant had its own server, database, object store and address and reached the source only over the network with a source-issued feed credential; stock luarocks consumed the replica at its own address with the replica installation's reader credential and got the source's exact content, the replica refused publication, and a source denial withdrew the content on the next pass.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.LUAROCKS.SEARCH",
@@ -8388,7 +8405,8 @@
       "state": "implementing",
       "candidate": "76a1104c16ce146e250f2f42feb7588b52c52215",
       "evidence": [
-        "evidence/2026-12-15/replication-conflicts-76a1104-local.json"
+        "evidence/2026-12-15/replication-conflicts-76a1104-local.json",
+        "evidence/2026-12-17/ops-federation-conflicts-995ffab-two-installations-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -8396,8 +8414,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Two sites published the same path with different bytes. A replica re-homed from site A to site B recorded a conflict and kept serving site A's bytes (read with stock curl); its status counted one open conflict with both digests. Decisions naming other digests (409), from a reader (403) or with an unknown resolution (409) were refused. keep stopped the conflict being counted, listed its author and time, and the next pass reported kept while the copy stayed; reopening counted it again; adopt changed nothing until the next pass, which fetched, verified and served site B's bytes and cleared the conflict. Two sources pushing the same path to a push replica produced a conflict the second push did not overwrite, and after adopt the next push replaced the copy (outcome adopted). At 76a1104 on macOS ARM64 with PostgreSQL 16. Two-installation federation, Linux replay and schema 22 acceptance remain.",
-      "next_action": "Replay across two installations and on Linux, and accept schema 22."
+      "limits": "Two sites published the same path with different bytes. A replica re-homed from site A to site B recorded a conflict and kept serving site A's bytes (read with stock curl); its status counted one open conflict with both digests. Decisions naming other digests (409), from a reader (403) or with an unknown resolution (409) were refused. keep stopped the conflict being counted, listed its author and time, and the next pass reported kept while the copy stayed; reopening counted it again; adopt changed nothing until the next pass, which fetched, verified and served site B's bytes and cleared the conflict. Two sources pushing the same path to a push replica produced a conflict the second push did not overwrite, and after adopt the next push replaced the copy (outcome adopted). At 76a1104 on macOS ARM64 with PostgreSQL 16. Two-installation federation, Linux replay and schema 22 acceptance remain. Two installations at 995ffab: Across two installations (separate servers, databases, object stores and addresses, sharing nothing but the network), a replica re-homed from one source repository to another that holds other bytes at the same path recorded a conflict and kept serving its copy; keep, reopen and adopt decisions by the replica installation's administrator were applied, stale and reader decisions refused, adoption fetched and served the source bytes, and two sources pushing the same path to a push replica resolved the same way; stock curl read the replica.",
+      "next_action": "Replay on Linux and accept schema 22."
     },
     {
       "id": "J.OPS.LOOP-PROTECTION",
