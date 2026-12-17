@@ -704,6 +704,9 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request, i store.Iden
 	if s.emergencyManagement(w, r, i, p) {
 		return
 	}
+	if s.notificationManagement(w, r, i, p) {
+		return
+	}
 	if s.projectionManagement(w, r, i, p) {
 		return
 	}

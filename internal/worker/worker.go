@@ -3,6 +3,7 @@ package worker
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"sync"
 	"time"
@@ -29,6 +30,10 @@ type Options struct {
 	// Replicate runs one scheduled replication pass as the given identity
 	// and returns its outcome (ADR 0109). Nil disables scheduled passes.
 	Replicate func(ctx context.Context, i store.Identity, repo string) (string, error)
+	// Deliver makes one notification delivery attempt (ADR 0159) and
+	// returns succeeded, retry or failed with a code. Nil leaves
+	// notification jobs to retry.
+	Deliver func(ctx context.Context, tenant string, payload json.RawMessage) (string, string)
 }
 
 func (o Options) Validate() error {
@@ -157,6 +162,9 @@ func release(parent context.Context, db *store.Store, i store.WorkerIdentity, j 
 	return "abandoned"
 }
 func execute(parent context.Context, db *store.Store, objects *blob.Local, o Options, i store.WorkerIdentity, j store.Job) string {
+	if j.Kind == store.NotificationKind {
+		return executeNotification(parent, db, o, i, j)
+	}
 	if j.Kind == "hold.matter.operation" {
 		return executeHoldMatter(parent, db, o, i, j)
 	}

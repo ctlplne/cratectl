@@ -266,6 +266,9 @@ func scanJob(row pgx.Row, j *Job) error {
 		if j.Queue == "maintenance" && j.Kind == "repository.retention" {
 			j.Handler = "repository.retention"
 		}
+		if j.Queue == "events" && j.Kind == NotificationKind {
+			j.Handler = NotificationKind
+		}
 		if j.Queue == "maintenance" && j.Kind == "hold.matter.operation" {
 			j.Handler = "hold.matter.operation"
 		}

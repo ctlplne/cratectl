@@ -58,6 +58,31 @@ func (e *Endpoint) PostJSON(ctx context.Context, p string, body []byte, media st
 	return response, sanitizeRegistryError(ctx, err)
 }
 
+// PostExactJSON sends a bounded JSON body to the configured URL itself, with
+// this endpoint's credential and an Idempotency-Key the receiver can use to
+// discard repeated deliveries. Redirects are refused.
+func (e *Endpoint) PostExactJSON(ctx context.Context, body []byte, key string) (*http.Response, error) {
+	if len(body) > MaxPostBytes || key == "" || len(key) > 128 || strings.IndexFunc(key, func(r rune) bool { return r <= ' ' || r > '~' }) >= 0 {
+		return nil, ErrPath
+	}
+	u := *e.base
+	u.Path = e.exactPath
+	r, err := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), bytes.NewReader(body))
+	if err != nil {
+		return nil, ErrPath
+	}
+	r.Header.Set("Content-Type", "application/json")
+	r.Header.Set("Idempotency-Key", key)
+	if err := e.authorize(r); err != nil {
+		return nil, err
+	}
+	r.Header.Set("Accept-Encoding", "identity")
+	client := *e.client
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return ErrRedirect }
+	response, err := client.Do(r)
+	return response, sanitizeRegistryError(ctx, err)
+}
+
 // GetAction reads a transfer action: a complete URL inside this endpoint's
 // authority and path, with a signed query only when the endpoint allows one,
 // sent with the action's own bounded headers. An action's Authorization

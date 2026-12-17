@@ -308,6 +308,15 @@ CREATE TABLE cratectl.emergency_access (
  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  PRIMARY KEY (tenant, credential_id)
 );
+CREATE TABLE cratectl.notification_endpoints (
+ tenant text NOT NULL,
+ name text NOT NULL CHECK (name ~ '^[a-z][a-z0-9-]{0,62}$'),
+ config jsonb NOT NULL CHECK (octet_length(config::text) <= 16384),
+ revision bigint NOT NULL CHECK (revision > 0),
+ updated_by text NOT NULL,
+ updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY (tenant, name)
+);
 CREATE TABLE cratectl.release_bundle_signatures (
  tenant text NOT NULL, name text NOT NULL, version text NOT NULL,
  envelope jsonb NOT NULL CHECK (octet_length(envelope::text) <= 65536),
@@ -522,7 +531,7 @@ func replicationGrants() string {
 	}
 	// A resolved conflict is removed, and label and property sets are
 	// replaced whole; no other replication row is deleted.
-	b.WriteString(`GRANT DELETE ON cratectl.replication_conflicts,cratectl.repository_labels,cratectl.artifact_properties,cratectl.repository_owners,cratectl.repository_path_grants,cratectl.repository_templates,cratectl.vulnerability_waivers,cratectl.scim_resources,cratectl.scim_role_mappings,cratectl.passkeys TO cratectl_app;`)
+	b.WriteString(`GRANT DELETE ON cratectl.replication_conflicts,cratectl.repository_labels,cratectl.artifact_properties,cratectl.repository_owners,cratectl.repository_path_grants,cratectl.repository_templates,cratectl.vulnerability_waivers,cratectl.scim_resources,cratectl.scim_role_mappings,cratectl.passkeys,cratectl.notification_endpoints TO cratectl_app;`)
 	b.WriteString(`REVOKE ALL ON FUNCTION cratectl.cas_release_fence() FROM PUBLIC; GRANT EXECUTE ON FUNCTION cratectl.cas_release_fence() TO cratectl_app;`)
 	for _, f := range []string{exchangeFunction, scimRevokeFunction, oidcIssueFunction, passkeyIssueFunction, samlIssueFunction, challengeFunction, fingerprintFunction} {
 		b.WriteString(`REVOKE ALL ON FUNCTION ` + f + ` FROM PUBLIC; GRANT EXECUTE ON FUNCTION ` + f + ` TO cratectl_app;`)

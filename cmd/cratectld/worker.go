@@ -61,7 +61,8 @@ func runWorker() error {
 	rate := f.Int64("verify-bytes-per-second", 16<<20, "I/O pacing per integrity slot; zero disables pacing")
 	budget := f.Int64("identity-config-bytes", 1<<20, "maximum private identity configuration bytes")
 	replication := f.Bool("replication", false, "run scheduled replication passes (ADR 0109)")
-	credentials := f.String("upstream-credentials", "", "private JSON map of named upstream tokens for replication sources")
+	notifications := f.Bool("notifications", false, "deliver tenants' notification jobs to their endpoints (ADR 0159)")
+	credentials := f.String("upstream-credentials", "", "private JSON map of named upstream tokens for replication sources and notification endpoints")
 	privateNetworks := f.String("allow-private-upstreams", "", "operator-authorized private upstream CIDRs, comma separated")
 	public := f.String("public-url", "", "public URL of this installation; replication loop identities use it")
 	upstreamCA := f.String("upstream-ca-file", "", "PEM bundle of private CAs that replication sources and targets present")
@@ -120,7 +121,7 @@ func runWorker() error {
 	if e != nil {
 		return e
 	}
-	if *replication {
+	if *replication || *notifications {
 		if err := trustUpstreamCA(*upstreamCA); err != nil {
 			return err
 		}
@@ -144,7 +145,12 @@ func runWorker() error {
 				h.PrivateUpstreamNetworks = append(h.PrivateUpstreamNetworks, cidr)
 			}
 		}
-		opts.Replicate = h.RunScheduledReplication
+		if *replication {
+			opts.Replicate = h.RunScheduledReplication
+		}
+		if *notifications {
+			opts.Deliver = h.DeliverNotification
+		}
 	}
 	encoder := json.NewEncoder(os.Stdout)
 	opts.Notice = func(n worker.Notice) { encoder.Encode(n) }

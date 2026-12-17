@@ -74,8 +74,13 @@ func ProvisionEmergency(ctx context.Context, dsn, tenant, operator, reason, toke
 		tenant, grant.CredentialID, operator, grant.Actor, reason, expires); err != nil {
 		return grant, err
 	}
-	if err = appendEventIntent(ctx, tx, Identity{Tenant: tenant, Actor: "emergency:" + operator, Role: "admin"}, "identity.emergency_access",
-		map[string]any{"credential_id": grant.CredentialID, "operator": operator, "actor": grant.Actor, "reason": reason, "expires_at": grant.ExpiresAt}, false); err != nil {
+	event := map[string]any{"credential_id": grant.CredentialID, "operator": operator, "actor": grant.Actor, "reason": reason, "expires_at": grant.ExpiresAt}
+	if err = appendEventIntent(ctx, tx, Identity{Tenant: tenant, Actor: "emergency:" + operator, Role: "admin"}, "identity.emergency_access", event, false); err != nil {
+		return grant, err
+	}
+	// The tenant's notification endpoints are told in the same transaction
+	// (ADR 0159); access is never granted without that intent recorded.
+	if err = enqueueNotifications(ctx, tx, tenant, "identity.emergency_access", event); err != nil {
 		return grant, err
 	}
 	return grant, tx.Commit(ctx)
