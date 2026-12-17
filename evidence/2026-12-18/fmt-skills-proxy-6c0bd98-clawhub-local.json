@@ -1,0 +1,31 @@
+{
+ "candidate": "6c0bd98340ddb914ce09990feb25e5e6fe80100a",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Stock clawhub 0.28.0 installed okdata-account-videos-to-text 0.2.1, a current unambiguous skill chosen at run time from the public ClawHub registry, through a cratectl Skills proxy of https://clawhub.ai over TLS: the proxy admitted the remote catalog, fetched the version's ZIP (which clawhub.ai marks private, no-store; the proxy allows storing it), accepted the registry's unlisted _meta.json only because it named that slug and version, verified SKILL.md against the digest clawhub.ai states, and served the registry's exact archive bytes; a local denial of the cached version stopped the install until it was lifted. The hosted, hosted-upstream proxy, restart and three replication Skills journeys passed in the same run. The public registry served downloads directly, so redirecting remotes remain unexercised.",
+ "observed": [
+  "Stock clawhub 0.28.0 installed okdata-account-videos-to-text 0.2.1, a current unambiguous skill chosen at run time from the public ClawHub registry, through a cratectl Skills proxy of https://clawhub.ai over TLS: the proxy admitted the remote catalog, fetched the version's ZIP (which clawhub.ai marks private, no-store; the proxy allows storing it), accepted the registry's unlisted _meta.json only because it named that slug and version, verified SKILL.md against the digest clawhub.ai states, and served the registry's exact archive bytes; a local denial of the cached version stopped the install until it was lifted. The hosted, hosted-upstream proxy, restart and three replication Skills journeys passed in the same run. The public registry served downloads directly, so redirecting remotes remain unexercised."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock clawhub 0.28.0 (Node.js)"
+ },
+ "passes": [
+  {
+   "gate": "Skills journeys (hosted, proxy of a hosted registry, proxy of clawhub.ai, restart, replication pull, push and across installations)",
+   "result": "pass: 7 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-hdjoxjgi/integration.log",
+   "raw_sha256": "0c4634e89aab03d9786be66c1151493918c980dd2ceca330661878962baa29bd"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Depends on clawhub.ai being reachable; the skill installed varies with the public catalog.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
