@@ -3563,7 +3563,8 @@
       "candidate": "f13d489f48f212b469d65cbafc1e67b228e7f6b3",
       "evidence": [
         "evidence/2026-12-03/swift-f13d489-stock-swiftpm-local.json",
-        "evidence/2026-12-03/console-e69408ff8d.json"
+        "evidence/2026-12-03/console-e69408ff8d.json",
+        "evidence/2026-12-17/fmt-swift-hosted-e7df811-restart-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3571,8 +3572,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock SwiftPM (Apple Swift 6.4) on macOS ARM64 with PostgreSQL 16 at f13d489: stock publish of three releases with metadata, exact archives with Digest headers, manifests served without evaluation, a two-level registry dependency graph resolved, built and run, same-bytes idempotency and changed-bytes refusal. Signed releases are refused, not verified. Linux replay, Xcode, daemon restart and interrupted transfer remain.",
-      "next_action": "Replay the stock SwiftPM journey on native Linux, add daemon restart and interrupted-publish cases, and verify signed releases."
+      "limits": "Stock SwiftPM (Apple Swift 6.4) on macOS ARM64 with PostgreSQL 16 at f13d489: stock publish of three releases with metadata, exact archives with Digest headers, manifests served without evaluation, a two-level registry dependency graph resolved, built and run, same-bytes idempotency and changed-bytes refusal. Signed releases are refused, not verified. Linux replay, Xcode, daemon restart and interrupted transfer remain. Restart at e7df811: Against a real cratectld process with stock SwiftPM (swift-driver version: 1.168.6 Apple Swift version 6.4 (swiftlang-6.4.0): example.words 1.0.0 was published; a release publication cut off midway listed no release; after a full publication of 1.1.0 the daemon was killed and restarted, stock SwiftPM resolved from: 1.0.0 to 1.1.0, built and ran an application printing its salutation, and republishing 1.1.0 with other content was refused.",
+      "next_action": "Replay the stock SwiftPM journey on native Linux and verify signed releases."
     },
     {
       "id": "J.SWIFT.PROXY",

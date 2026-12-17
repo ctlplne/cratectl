@@ -1,0 +1,31 @@
+{
+ "candidate": "e7df811acc2e1e5aae1c396dd3f7b5e5f357501f",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "Against a real cratectld process with stock SwiftPM (swift-driver version: 1.168.6 Apple Swift version 6.4 (swiftlang-6.4.0): example.words 1.0.0 was published; a release publication cut off midway listed no release; after a full publication of 1.1.0 the daemon was killed and restarted, stock SwiftPM resolved from: 1.0.0 to 1.1.0, built and ran an application printing its salutation, and republishing 1.1.0 with other content was refused.",
+ "observed": [
+  "Against a real cratectld process with stock SwiftPM (swift-driver version: 1.168.6 Apple Swift version 6.4 (swiftlang-6.4.0): example.words 1.0.0 was published; a release publication cut off midway listed no release; after a full publication of 1.1.0 the daemon was killed and restarted, stock SwiftPM resolved from: 1.0.0 to 1.1.0, built and ran an application printing its salutation, and republishing 1.1.0 with other content was refused."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate binary serving 127.0.0.1:38443",
+  "clients": "stock SwiftPM (swift-driver version: 1.168.6 Apple Swift version 6.4 (swiftlang-6.4.0)"
+ },
+ "passes": [
+  {
+   "gate": "TestSwiftSurviveDaemonRestartAndInterruptedPublication",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-elnaqukx/integration.log",
+   "raw_sha256": "10fe51420e5eda8e50f4df6d8201bbec8e79272d77c6fe99915ce1da440fd9cb"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
