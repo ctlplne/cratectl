@@ -1,0 +1,32 @@
+{
+ "candidate": "a0389bb4e4f591dfdcd12a76a6c91fa7c5c87172",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "Against Harbor 2.16.0 with the candidate CLI in a container on Harbor's network: two Harbor users were made members of the apps project, a developer and a guest; migrate-harbor --grant alice-dev=harbor-dev --grant bob-guest=harbor-guest planned a read-write grant for harbor-dev and a read grant for harbor-guest on the restricted harbor-apps repository and listed the unnamed admin project administrator as untranslated; sync copied the image index and file artifact and applied the grants; stock ORAS 1.3.6 then fetched the migrated index as harbor-guest but could not push, pushed as harbor-dev, and an unnamed reader was refused; verify, cutover and rollback behaved as before.",
+ "observed": [
+  "Against Harbor 2.16.0 with the candidate CLI in a container on Harbor's network: two Harbor users were made members of the apps project, a developer and a guest; migrate-harbor --grant alice-dev=harbor-dev --grant bob-guest=harbor-guest planned a read-write grant for harbor-dev and a read grant for harbor-guest on the restricted harbor-apps repository and listed the unnamed admin project administrator as untranslated; sync copied the image index and file artifact and applied the grants; stock ORAS 1.3.6 then fetched the migrated index as harbor-guest but could not push, pushed as harbor-dev, and an unnamed reader was refused; verify, cutover and rollback behaved as before."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "harbor": "2.16.0",
+  "clients": "stock ORAS 1.3.6 on the host, ORAS 1.4.0 image beside Harbor"
+ },
+ "passes": [
+  {
+   "gate": "Harbor migration journey",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-58jmpkch/integration.log",
+   "raw_sha256": "7f6a6e208a3cef2f065f8cca3d1b233a4da090247268e7c6854e999aa366da86"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Robot accounts, replication rules and scan results are not migrated.",
+  "macOS ARM64 local evidence; Linux CI replay pending (the runner fix for the client's file owner is pushed)."
+ ]
+}
