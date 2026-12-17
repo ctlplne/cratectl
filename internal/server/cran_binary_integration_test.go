@@ -21,9 +21,15 @@ import (
 
 func cranBinaryFixture(t *testing.T, built, payload string, windows bool) []byte {
 	t.Helper()
+	return cranBinaryVersionFixture(t, "1.2-3", built, payload, windows)
+}
+
+// cranBinaryVersionFixture builds the CratectlBinary binary of one version.
+func cranBinaryVersionFixture(t *testing.T, version, built, payload string, windows bool) []byte {
+	t.Helper()
 	var buffer bytes.Buffer
 	files := [][2]string{
-		{"DESCRIPTION", "Package: CratectlBinary\nVersion: 1.2-3\nLicense: MIT\nNeedsCompilation: no\nBuilt: " + built + "\n"},
+		{"DESCRIPTION", "Package: CratectlBinary\nVersion: " + version + "\nLicense: MIT\nNeedsCompilation: no\nBuilt: " + built + "\n"},
 		{"Meta/package.rds", "opaque inspection fixture\n"},
 		{"extdata/owned.txt", payload},
 	}

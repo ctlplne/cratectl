@@ -174,6 +174,38 @@ var retentionUnitsByFormat = map[string]retentionUnits{
 		key:       `lower(a.metadata->>'id')`,
 		validated: `COALESCE((a.metadata->>'archive_validated')='true',false)`,
 	},
+	"composer": {
+		where:     `a.media_type='` + ComposerMedia + `' AND starts_with(a.path,'dist/') AND a.metadata->'package'->>'name' IS NOT NULL AND a.metadata->'package'->>'version' IS NOT NULL`,
+		key:       `a.metadata->'package'->>'name'`,
+		validated: `COALESCE((a.metadata->>'archive_validated')='true',false)`,
+	},
+	"nuget": {
+		where:     `starts_with(a.path,'nuget-packages/') AND right(a.path,6)='.nupkg' AND a.metadata->>'id_key' IS NOT NULL AND a.metadata->>'version_key' IS NOT NULL`,
+		key:       `a.metadata->>'id_key'`,
+		validated: `COALESCE((a.metadata->>'archive_validated')='true',false)`,
+	},
+	// A CRAN version is its source package and every binary built from it.
+	"cran": {
+		where:     `a.metadata->'description'->>'Package' IS NOT NULL AND a.metadata->'description'->>'Version' IS NOT NULL AND a.metadata ? 'md5'`,
+		key:       `a.metadata->'description'->>'Package'`,
+		version:   `a.metadata->'description'->>'Version'`,
+		validated: `COALESCE((a.metadata->>'archive_validated')='true',false)`,
+	},
+	// A Conan version is every recipe and package revision of a reference's
+	// version.
+	ConanFormat: {
+		where:     `starts_with(a.path,'conan/') AND a.metadata ? 'validated'`,
+		key:       `split_part(a.path,'/',2)||'@'||split_part(a.path,'/',4)||'/'||split_part(a.path,'/',5)`,
+		version:   `split_part(a.path,'/',3)`,
+		validated: `COALESCE((a.metadata->>'validated')='true',false)`,
+	},
+	// A Hub commit is a version of its branch; the objects it names are
+	// shared with other commits and stay.
+	HuggingFaceFormat: {
+		where:     `a.media_type='` + HFCommitMedia + `' AND a.metadata->>'repo' IS NOT NULL AND a.metadata->>'branch' IS NOT NULL`,
+		key:       `(a.metadata->>'type')||'/'||(a.metadata->>'repo')||'@'||(a.metadata->>'branch')`,
+		validated: `true`,
+	},
 }
 
 // retentionUnitsFor reads a repository's format inside the transaction.

@@ -34,6 +34,11 @@ already hides retired artifacts.
    | PyPI | all of its distributions | normalized name |
    | Go | zip, `go.mod` and info | module path |
    | LuaRocks | rockspec and rocks | package |
+   | Composer | dist archive | package name |
+   | NuGet | nupkg | normalized ID |
+   | CRAN | source package and every binary | package |
+   | Conan | every recipe and package revision of a version | name, user and channel |
+   | Hugging Face | commit | repository and branch |
 
 2. **Versions that span several files.** A version is ordered among its
    package's versions by its first file's publication, counting retired
@@ -56,11 +61,15 @@ already hides retired artifacts.
 
 - **Proven with stock clients.** Retired versions became unavailable to
   stock dart, gem, ansible-galaxy, bower, git, OpenTofu, npm, pip, go,
-  luarocks and SwiftPM, and became available again once restored.
+  luarocks, SwiftPM, conan, hf and composer, and became available again
+  once restored.
+- **Proven over HTTP only.** CRAN and NuGet were checked through their
+  native indexes over HTTP, without stock R or dotnet.
+- **Hub objects stay current.** Hugging Face objects are shared between
+  commits, so they are not retention units. Retiring a commit removes that
+  revision, while the branch keeps serving its newest commit.
 - **Bytes are kept.** Retirement is logical, as before.
-- **Not covered yet.** Formats whose versions are graphs or revisions
-  (Maven, Conan, Hugging Face, Cargo, NuGet, Conda, CRAN, Composer and the
-  OS package formats) need their own units. Git LFS objects have no
-  versions.
+- **Not covered yet.** Maven, Cargo, Conda and the OS package formats need
+  their own units. Git LFS objects have no versions.
 - **No stock-client retention journey yet.** Helm and Hex have units, but
   no journey exercises them.

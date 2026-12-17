@@ -260,3 +260,84 @@ func TestRetentionWithStockPipRetiresWholeVersions(t *testing.T) {
 		t.Fatal("pip download after restore", err, got)
 	}
 }
+
+// Retention keeps each Composer package's newest version (ADR 0155): stock
+// composer cannot install a retired version until it is restored.
+func TestRetentionWithStockComposerRetiresOlderVersions(t *testing.T) {
+	composerCLI, err := exec.LookPath("composer")
+	if err != nil {
+		t.Fatal("stock composer is required; integration never silently skips", err)
+	}
+	php, err := exec.LookPath("php")
+	if err != nil {
+		t.Fatal("stock php is required; integration never silently skips", err)
+	}
+	p, done := newReplicationPairWith(t, "composer-retention-unused", true)
+	defer done()
+	const repo = "php-retained"
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: "composer", Mode: "hosted", Access: "tenant"})
+	reader := provisionReader(t, p, "composer-retention-consumer")
+	for _, version := range []string{"1.0.0", "1.1.0", "2.0.0"} {
+		archive := composerArchive(t, "cratectl/kept", version, "", "Kept "+version+".\n")
+		if w := nugetHTTP(t, p.s, p.sourceOwner, "PUT", "/composer/"+repo+"/dist/cratectl/kept/"+version+".zip", archive, "application/zip"); w.Code != 201 {
+			t.Fatal("upload", version, w.Code, w.Body.String())
+		}
+	}
+	items, progress := retainNewest(t, p.s, p.ownerDSN, p.sourceOwner, p.source, repo, 1)
+	for version, status := range map[string]string{"1.0.0": "eligible", "1.1.0": "eligible", "2.0.0": "newest"} {
+		if items["dist/cratectl/kept/"+version+".zip"].Status != status {
+			t.Fatal("composer retention plan", version, items)
+		}
+	}
+	if progress["retired"] != int64(2) {
+		t.Fatal("composer retention", progress)
+	}
+	private := t.TempDir()
+	home := filepath.Join(private, "composer-home")
+	if err := os.MkdirAll(home, 0700); err != nil {
+		t.Fatal(err)
+	}
+	host := strings.TrimPrefix(p.base, "https://")
+	auth, err := json.Marshal(map[string]any{"http-basic": map[string]any{host: map[string]string{"username": "token", "password": reader}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	installs := 0
+	install := func(constraint string) (string, error) {
+		t.Helper()
+		installs++
+		dir := filepath.Join(private, "consumer-"+strconv.Itoa(installs))
+		project, err := json.Marshal(map[string]any{"name": "cratectl/retention-consumer", "require": map[string]string{"cratectl/kept": constraint},
+			"repositories": []any{map[string]string{"type": "composer", "url": p.base + "/composer/" + repo + "/"}, map[string]bool{"packagist.org": false}},
+			"config":       map[string]any{"preferred-install": "dist", "allow-plugins": false}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(dir, 0700); err != nil || os.WriteFile(filepath.Join(dir, "composer.json"), project, 0600) != nil {
+			t.Fatal("consumer", err)
+		}
+		var out bytes.Buffer
+		cmd := exec.Command(php, composerCLI, "--no-interaction", "--no-ansi", "--no-scripts", "--no-plugins", "update", "--prefer-dist", "--no-progress", "--no-autoloader")
+		cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &out
+		cmd.Env = []string{"PATH=" + filepath.Dir(php) + ":/usr/bin:/bin", "HOME=" + private, "COMPOSER_HOME=" + home, "COMPOSER_CACHE_DIR=" + filepath.Join(dir, "cache"),
+			"COMPOSER_CAFILE=" + p.caFile, "COMPOSER_AUTH=" + string(auth), "COMPOSER_NO_INTERACTION=1", "NO_PROXY=*", "no_proxy=*"}
+		if err := cmd.Run(); err != nil {
+			return out.String(), err
+		}
+		got, err := os.ReadFile(filepath.Join(dir, "vendor", "cratectl", "kept", "src", "owned.txt"))
+		if err != nil {
+			t.Fatal("installed package", err)
+		}
+		return string(got), nil
+	}
+	if got, err := install("^2.0"); err != nil || got != "Kept 2.0.0.\n" {
+		t.Fatal("the newest version after retention", err, got)
+	}
+	if out, err := install("1.1.0"); err == nil {
+		t.Fatal("stock composer installed a retired version", out)
+	}
+	restoreRetired(t, p.s, p.sourceOwner, repo, items["dist/cratectl/kept/1.1.0.zip"])
+	if got, err := install("1.1.0"); err != nil || got != "Kept 1.1.0.\n" {
+		t.Fatal("a restored version", err, got)
+	}
+}

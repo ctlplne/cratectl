@@ -548,6 +548,41 @@ else:
 		t.Fatal("a reviewed repository was not searchable", got)
 	}
 
+	// Retention keeps each branch's newest commit (ADR 0155): an older
+	// commit is no longer a revision stock hf can download until it is
+	// restored, while the branch keeps serving its newest commit.
+	const retainedRepo = "hub-retained"
+	mavenRepositories(t, s, admin, store.Repository{Name: retainedRepo, Format: store.HuggingFaceFormat, Mode: "hosted", Access: "tenant"})
+	if out, err := hf(retainedRepo, owner, "repos", "create", "demo/kept", "--repo-type", "model"); err != nil {
+		t.Fatal("repos create", err, out)
+	}
+	if out, err := hf(retainedRepo, owner, "upload", "demo/kept", filepath.Join(private, "v1"), ".", "--commit-message", "first kept weights"); err != nil {
+		t.Fatal("upload v1", err, out)
+	}
+	kept1 := head(retainedRepo, "model", "demo/kept", reader)
+	if out, err := hf(retainedRepo, owner, "upload", "demo/kept", filepath.Join(private, "v2"), ".", "--delete", "README.md", "--commit-message", "second kept weights"); err != nil {
+		t.Fatal("upload v2", err, out)
+	}
+	kept2 := head(retainedRepo, "model", "demo/kept", reader)
+	keptPrefix, _ := store.HFPrefix("model", "demo/kept")
+	items, progress := retainNewest(t, s, database.OwnerDSN, owner, admin, retainedRepo, 1)
+	if progress["retired"] != int64(2) || items[store.HFCommitPath(keptPrefix, kept2)].Status != "newest" || items[store.HFCommitPath(keptPrefix, kept1)].Status != "eligible" {
+		t.Fatal("commit retention", progress, items)
+	}
+	if got := head(retainedRepo, "model", "demo/kept", reader); got != kept2 {
+		t.Fatal("branch after retention", got)
+	}
+	if out, dir, err := download(retainedRepo, reader, "demo/kept"); err != nil || !exact(dir, v2) {
+		t.Fatal("download of the newest commit after retention", err, out)
+	}
+	if out, _, err := download(retainedRepo, reader, "demo/kept", "--revision", kept1); err == nil {
+		t.Fatal("stock hf downloaded a retired commit", out)
+	}
+	restoreRetired(t, s, owner, retainedRepo, items[store.HFCommitPath(keptPrefix, kept1)])
+	if out, dir, err := download(retainedRepo, reader, "demo/kept", "--revision", kept1); err != nil || !exact(dir, v1) {
+		t.Fatal("download of a restored commit", err, out)
+	}
+
 	// Another tenant's equal repository is its own.
 	other, err := crypt.Token()
 	if err != nil {

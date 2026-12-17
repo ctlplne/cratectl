@@ -16,6 +16,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -556,6 +557,79 @@ class Greeter(ConanFile):
 	}
 	if out := must(consumer, private, "list", "words/1.0:*", "-r", reviewRepo); !strings.Contains(out, words.pkg) {
 		t.Fatal("approved package", out)
+	}
+
+	// Retention keeps each reference's newest version (ADR 0155) and
+	// retires every recipe and package revision of older versions together.
+	const retainedRepo = "conan-retained"
+	mavenRepositories(t, s, admin, store.Repository{Name: retainedRepo, Format: store.ConanFormat, Mode: "hosted", Access: "tenant"})
+	for _, c := range []client{publisher, consumer} {
+		must(c, private, "remote", "add", retainedRepo, server.URL+"/conan/"+retainedRepo)
+	}
+	write(filepath.Join(recipes, "keeper", "conanfile.py"), `from conan import ConanFile
+from conan.tools.files import save
+import os
+
+class Keeper(ConanFile):
+    name = "keeper"
+
+    def package(self):
+        save(self, os.path.join(self.package_folder, "share", "version.txt"), self.version + "\n")
+`)
+	for _, version := range []string{"1.0", "1.1", "2.0"} {
+		must(publisher, recipes, "create", "keeper", "--version="+version)
+	}
+	if out, err := run(publisher, private, "upload", "keeper/*", "-r", retainedRepo, "--confirm"); err != nil || !strings.Contains(out, "Uploading recipe 'keeper/2.0") {
+		t.Fatal("upload keeper", err, out)
+	}
+	items, progress := retainNewest(t, s, database.OwnerDSN, owner, admin, retainedRepo, 1)
+	eligible := 0
+	for path, item := range items {
+		want := "eligible"
+		if strings.HasPrefix(path, "conan/keeper/2.0/") {
+			want = "newest"
+		}
+		if item.Status != want {
+			t.Fatal("conan retention plan", path, items)
+		}
+		if want == "eligible" {
+			eligible++
+		}
+	}
+	if eligible < 6 || progress["retired"] != int64(eligible) {
+		t.Fatal("conan retention", eligible, progress)
+	}
+	retainedDeploys := 0
+	installVersion := func(version string) (string, error) {
+		t.Helper()
+		retainedDeploys++
+		folder := filepath.Join(private, "deploy-retained", strconv.Itoa(retainedDeploys))
+		must(consumer, private, "remove", "*", "--confirm")
+		out, err := run(consumer, private, "install", "--requires=keeper/"+version, "-r", retainedRepo, "--deployer=full_deploy", "--deployer-folder="+folder)
+		if err != nil {
+			return out, err
+		}
+		if got := string(bytesOf(filepath.Join(folder, "full_deploy", "host", "keeper", version, "share", "version.txt"))); got != version+"\n" {
+			t.Fatal("deployed keeper", version, got)
+		}
+		return out, nil
+	}
+	if listed := must(consumer, private, "list", "keeper/*", "-r", retainedRepo); !strings.Contains(listed, "keeper/2.0") || strings.Contains(listed, "keeper/1.") {
+		t.Fatal("conan list after retention", listed)
+	}
+	if out, err := installVersion("2.0"); err != nil {
+		t.Fatal("the newest version after retention", err, out)
+	}
+	if out, err := installVersion("1.1"); err == nil {
+		t.Fatal("stock conan installed a retired version", out)
+	}
+	for path, item := range items {
+		if strings.HasPrefix(path, "conan/keeper/1.1/") {
+			restoreRetired(t, s, owner, retainedRepo, item)
+		}
+	}
+	if out, err := installVersion("1.1"); err != nil {
+		t.Fatal("a restored version", err, out)
 	}
 
 	// Another tenant's equal repository is its own.
