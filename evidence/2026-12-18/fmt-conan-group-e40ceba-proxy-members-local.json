@@ -1,0 +1,30 @@
+{
+ "candidate": "e40ceba239f1f5215fac2bbab25497b24cbb4851",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A Conan group listing the proxy first and a hosted member second: stock Conan 2 installed greeter with words, taking words from the hosted member (its local revision) although the proxy is listed first, and greeter, which only the proxy's remote holds, through the proxy member with the remote's files; the group served each proxy file under its own policy as well as the proxy's. Stock Conan 1.66.0 also installed through the hosted repository, a hosted group and a proxy. All nine Conan journeys passed at the commit.",
+ "observed": [
+  "A Conan group listing the proxy first and a hosted member second: stock Conan 2 installed greeter with words, taking words from the hosted member (its local revision) although the proxy is listed first, and greeter, which only the proxy's remote holds, through the proxy member with the remote's files; the group served each proxy file under its own policy as well as the proxy's. Stock Conan 1.66.0 also installed through the hosted repository, a hosted group and a proxy. All nine Conan journeys passed at the commit."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock Conan 2 and Conan 1.66.0"
+ },
+ "passes": [
+  {
+   "gate": "Conan journeys (Conan 1 hosted, group and proxy; hosted; group; proxy with a mixed group; restart; search; replication pull, push and across installations)",
+   "result": "pass: 9 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-rx_4wocw/integration.log",
+   "raw_sha256": "74f5ea9dd8be4ca6bc00bc28a54f4885c6232e69e35d8035efbe0692c7f36fdc"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
