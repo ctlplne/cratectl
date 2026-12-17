@@ -36,6 +36,13 @@ func TestReplicationPullsCargoCratesWithStockCargo(t *testing.T) {
 		}
 		toolchain = filepath.Dir(cargo)
 	}
+	rustup := os.Getenv("RUSTUP_HOME")
+	if home, err := os.UserHomeDir(); rustup == "" && err == nil {
+		rustup = filepath.Join(home, ".rustup")
+	}
+	if _, err := os.Stat(rustup); err != nil {
+		rustup = ""
+	}
 	p, done := newReplicationPairWith(t, "cargo-replica", true)
 	defer done()
 	const repo = "crates"
@@ -53,8 +60,14 @@ func TestReplicationPullsCargoCratesWithStockCargo(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(dir, "config.toml"), []byte("[registry]\nglobal-credential-providers = [\"cargo:token\"]\n[registries.cratectl]\nindex = "+string(index)+"\n"), 0600); err != nil {
 			t.Fatal(err)
 		}
-		return []string{"PATH=" + toolchain + ":/usr/bin:/bin", "HOME=" + private, "CARGO_HOME=" + dir, "CARGO_REGISTRIES_CRATECTL_TOKEN=" + token,
+		env := []string{"PATH=" + toolchain + ":/usr/bin:/bin", "HOME=" + private, "CARGO_HOME=" + dir, "CARGO_REGISTRIES_CRATECTL_TOKEN=" + token,
 			"CARGO_HTTP_CAINFO=" + p.caFile, "CARGO_TERM_COLOR=never", "NO_PROXY=*", "no_proxy=*"}
+		// The runner's cargo is rustup's proxy, which finds its toolchains
+		// under the original home rather than this private one.
+		if rustup != "" {
+			env = append(env, "RUSTUP_HOME="+rustup)
+		}
+		return env
 	}
 	run := func(env []string, dir string, args ...string) (string, error) {
 		t.Helper()

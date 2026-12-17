@@ -45,6 +45,17 @@ func slapd(t *testing.T, ldif string) string {
 	modules := ""
 	if strings.HasPrefix(server, "/usr/sbin") {
 		modules = "modulepath /usr/lib/ldap\nmoduleload back_mdb\n"
+		// Ubuntu's AppArmor profile confines /usr/sbin/slapd to its own
+		// configuration paths; a private copy runs the same stock binary
+		// with this test's configuration.
+		stock, err := os.ReadFile(server)
+		if err != nil {
+			t.Fatal("stock slapd", err)
+		}
+		server = filepath.Join(dir, "slapd")
+		if err := os.WriteFile(server, stock, 0700); err != nil {
+			t.Fatal(err)
+		}
 	}
 	config := modules + "include " + schema + "/core.schema\ninclude " + schema + "/cosine.schema\ninclude " + schema + "/inetorgperson.schema\n" +
 		"pidfile " + dir + "/slapd.pid\ndatabase mdb\nmaxsize 10485760\nsuffix \"dc=acme,dc=test\"\nrootdn \"cn=admin,dc=acme,dc=test\"\nrootpw admin-secret\ndirectory " + dir + "/data\n"

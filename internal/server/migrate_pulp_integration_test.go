@@ -63,6 +63,11 @@ func TestPulpMigrationWithRealPulp(t *testing.T) {
 	}
 	run(true, "run", "--detach", "--rm", "--name", name, "--add-host", "example.com:host-gateway", "-v", settings+":/etc/pulp", pulpImage)
 	t.Cleanup(func() { exec.Command(docker, "stop", "--time", "2", name).Run() })
+	// On Linux the container's root owns what it writes into the mounted
+	// settings; hand it back before the test's temporary directory is removed.
+	t.Cleanup(func() {
+		exec.Command(docker, "exec", "-u", "0", name, "chown", "-R", strconv.Itoa(os.Getuid())+":"+strconv.Itoa(os.Getgid()), "/etc/pulp").Run()
+	})
 	inside := func(want bool, script string) string {
 		t.Helper()
 		return run(want, "exec", "-u", "0", name, "sh", "-c", script)

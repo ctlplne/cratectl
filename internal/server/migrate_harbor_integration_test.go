@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -107,6 +108,9 @@ func TestMigrateHarborWithStockHarbor(t *testing.T) {
 	run(true, "compose", "-p", project, "-f", composeFile, "up", "-d")
 	t.Cleanup(func() {
 		exec.Command(docker, "compose", "-p", project, "-f", composeFile, "down", "-v", "--remove-orphans").Run()
+		// On Linux Harbor's containers own what they wrote into the mounted
+		// directories; hand it back before the temporary directory is removed.
+		exec.Command(docker, "run", "--rm", "-u", "0", "--entrypoint", "chown", "-v", work+":/work", harborCurlImage, "-R", strconv.Itoa(os.Getuid())+":"+strconv.Itoa(os.Getgid()), "/work").Run()
 	})
 	for deadline := time.Now().Add(5 * time.Minute); ; time.Sleep(3 * time.Second) {
 		status := strings.TrimSpace(run(true, "inspect", "-f", "{{.State.Health.Status}}", project+"-core"))

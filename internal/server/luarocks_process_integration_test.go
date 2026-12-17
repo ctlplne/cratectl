@@ -293,9 +293,15 @@ func TestLuaRocksWithStockLuaRocksAcrossPolicyLifecycleAndTenants(t *testing.T) 
 	out, err := upload(work, repo, owner, words10, "words-1.0-1.src.rock", "--force")
 	if strings.Contains(out, "Packing words") {
 		// LuaRocks without the optional source rock argument (Ubuntu's 3.8.0)
-		// packs again instead; those new bytes for a published version must
-		// conflict, and the identical rock goes through the stock calls.
-		if err == nil || !strings.Contains(out, "Use a new coordinate or idempotency key for different content") {
+		// packs again instead. Packed within the same two-second zip
+		// timestamp, the bytes are identical and accepted again; new bytes
+		// for a published version must conflict. Either way the identical
+		// rock then goes through the stock calls.
+		if repacked := bytesOf(publishedRock); bytes.Equal(repacked, published) {
+			if err != nil {
+				t.Fatal("an identical repacked rock was refused", err, out)
+			}
+		} else if err == nil || !strings.Contains(out, "Use a new coordinate or idempotency key for different content") {
 			t.Fatal("a repacked re-upload replaced the published rock", err, out)
 		}
 		if err := os.WriteFile(publishedRock, published, 0600); err != nil {
