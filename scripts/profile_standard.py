@@ -206,11 +206,21 @@ FROM generate_series(0,{VERSIONS - 1}) g; COMMIT;""")
             path.unlink()
             stored = objects / 'tenant-000' / 'sha256' / digest[:2] / digest
             through, direct = [], []
+            # The first read fully verifies the stored object; later reads of
+            # the unchanged file are the cache-hit path GOAL section 17
+            # measures (ADR 0154). Both are reported; the ratio uses the
+            # warm reads. Wait out the read cache's racy window first.
+            time.sleep(2.5)
             with Peak(server.pid) as peak:
-                for _ in range(3):
+                cold = None
+                for n in range(4):
                     t0 = time.time()
                     subprocess.run(['curl', '--silent', '--fail', '--noproxy', '*', '--header', 'Authorization: Bearer ' + tokens[0], '--output', '/dev/null', f'{base}/r/pkgs/large/{gib}.bin'], check=True)
-                    through.append((gib << 30) / (time.time() - t0))
+                    rate = (gib << 30) / (time.time() - t0)
+                    if n == 0:
+                        cold = rate
+                    else:
+                        through.append(rate)
             # The equivalent direct path: stock Python http.server serving the
             # same stored file over loopback HTTP to the same curl.
             port = free_port()
@@ -236,7 +246,7 @@ FROM generate_series(0,{VERSIONS - 1}) g; COMMIT;""")
                     while f.read(8 << 20):
                         pass
                 raw.append((gib << 30) / (time.time() - t0))
-            return {'gib': gib, 'publish_seconds': round(publish, 1), 'through_cratectl_mib_s': [round(x / (1 << 20)) for x in through],
+            return {'gib': gib, 'publish_seconds': round(publish, 1), 'through_cratectl_cold_mib_s': round(cold / (1 << 20)), 'through_cratectl_mib_s': [round(x / (1 << 20)) for x in through],
                     'direct_http_mib_s': [round(x / (1 << 20)) for x in direct], 'raw_file_read_mib_s': [round(x / (1 << 20)) for x in raw], 'ratio_median': round(sorted(through)[1] / sorted(direct)[1], 3), 'peak_rss_bytes': peak.peak}
         if args.skip_large:
             report['passed'] = False
