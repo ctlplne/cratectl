@@ -1,8 +1,8 @@
 # 0106: Proxy remote LuaRocks servers by verified rock
 
 Status: accepted. Local macOS ARM64 evidence with stock LuaRocks 3.13.0 and
-Lua 5.5 against a cratectl hosted repository as the remote; no Linux replay
-and no luarocks.org replay yet.
+Lua 5.5 against a cratectl hosted repository and against luarocks.org as the
+remote; no Linux replay yet.
 
 ## Problem
 
@@ -63,7 +63,12 @@ rockspecs are Lua programs, which cratectl must not execute (ADR 0088).
 - Integrity is trust on first verified fill. A remote that serves
   consistent but malicious rockspec and source rock bytes the first time is
   cached as it served them; review is the control for that.
-- luarocks.org serves rocks under `manifests/USER/` and redirects root
-  downloads; that layout and redirects are not exercised yet.
+- Against luarocks.org, the proxy reads the public manifest (about 4.7 MB of
+  Lua) and serves rocks downloaded from its root. Many popular rockspecs
+  there compute their package or version from local variables (the
+  lunarmodules family: busted, luassert, say); cratectl cannot check those
+  without evaluating Lua, so their fills fail and the versions are withdrawn
+  from the manifest. Only versions whose rockspecs declare both literally
+  install through the proxy.
 - Binary rocks, `.all.rock` and signature files remain planned; replication
   is ADR 0109.

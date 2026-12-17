@@ -89,12 +89,19 @@ a durable cache. It is read-only.
                            "networks": ["203.0.113.0/24"]}}}
 ```
 
+For luarocks.org, use `{"url": "https://luarocks.org/", "networks":
+["0.0.0.0/0", "::/0"]}`. Its manifest is about 4.7 MB, so the blob store's
+object limit must admit it.
+
 - The upstream URL is the remote root that serves `manifest`. cratectl
   reads that Lua manifest without running it; a manifest that computes
   anything is refused.
 - A rockspec is cached only when it declares the package and version its
-  file name gives. A source rock is cached only when it carries exactly the
-  cached rockspec of its version.
+  file name gives, as literal strings. A source rock is cached only when it
+  carries exactly the cached rockspec of its version. On luarocks.org, many
+  rockspecs compute their version from local variables (busted, luassert,
+  say and others in their family); those versions are refused and withdrawn
+  from the proxy's manifest.
 - LuaRocks servers publish no checksums, so the first bytes that verify are
   kept and never fetched again. Use review on the proxy to approve rocks
   before anyone installs them.

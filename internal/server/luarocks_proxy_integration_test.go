@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -22,6 +23,7 @@ import (
 	"testing"
 	"time"
 
+	"ctlplne.dev/cratectl/internal/blob"
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/luarock"
 	"ctlplne.dev/cratectl/internal/store"
@@ -562,5 +564,155 @@ func TestLuaRocksProxyWithStockLuaRocksVerifiesRocksAcrossPolicyAndOutage(t *tes
 	}
 	if n := foreignAuth.Load(); n != 0 {
 		t.Fatal("the remote saw requests without the configured credential", n)
+	}
+}
+
+// Stock LuaRocks installs argparse 0.7.2-1 from https://luarocks.org through
+// a cratectl proxy of the public server: the proxy reads luarocks.org's
+// manifest (several MB of Lua) with its literal-only parser, verifies the
+// rockspec and the source rock carrying it, and the cached files equal
+// luarocks.org's own. A rockspec whose package and version are computed
+// (luassert 1.9.0-1) cannot be checked without evaluating Lua and is
+// refused. A local denial of the source rock stops a fresh install until it
+// is lifted.
+func TestLuaRocksProxyOfLuaRocksOrgWithStockLuaRocks(t *testing.T) {
+	luarocks, err := exec.LookPath("luarocks")
+	if err != nil {
+		t.Fatal("stock luarocks is required; integration never silently skips", err)
+	}
+	curl, err := exec.LookPath("curl")
+	if err != nil {
+		t.Fatal("curl is required by stock luarocks; integration never silently skips", err)
+	}
+	s, database, _, admin := schemaServer(t)
+	ctx := context.Background()
+	// The public manifest is several MB; the shared fixture keeps at most 1 MiB.
+	if s.Blobs, err = blob.New(t.TempDir(), 64<<20); err != nil {
+		t.Fatal(err)
+	}
+	reader, err := crypt.Token()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Provision(ctx, database.OwnerDSN, admin.Tenant, "rocks-public-reader", "reader", reader, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	listener, err := testnet.ListenOwned()
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: s}}
+	server.Start()
+	defer server.Close()
+	s.PublicURL = server.URL
+	const proxy = "cratectl-rocks-public"
+	public := []string{"0.0.0.0/0", "::/0"}
+	mavenRepositories(t, s, admin, store.Repository{Name: proxy, Format: store.LuaRocksFormat, Mode: "proxy", Access: "tenant",
+		Settings: store.RepositorySettings{Upstream: &upstream.Config{URL: "https://luarocks.org/", Networks: public},
+			Cache: store.CacheSettings{FreshSeconds: 3600, StaleSeconds: 86400, NegativeSeconds: 60}}})
+	source, err := url.Parse(server.URL + "/luarocks/" + proxy)
+	if err != nil {
+		t.Fatal(err)
+	}
+	source.User = url.UserPassword("rocks", reader)
+
+	private := t.TempDir()
+	home := filepath.Join(private, "home")
+	if err := os.MkdirAll(filepath.Join(home, ".luarocks"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	configured := func(key string) string {
+		cmd := exec.Command(luarocks, "config", key)
+		cmd.Env = []string{"PATH=" + filepath.Dir(luarocks) + ":/usr/bin:/bin", "HOME=" + home}
+		out, err := cmd.Output()
+		if err != nil {
+			return ""
+		}
+		return strings.TrimSpace(string(out))
+	}
+	luaVersion := configured("lua_version")
+	lua := configured("variables.LUA")
+	if lua == "" {
+		lua = filepath.Join(configured("variables.LUA_BINDIR"), configured("lua_interpreter"))
+	}
+	if !regexp.MustCompile(`^5\.[1-9]$`).MatchString(luaVersion) || !filepath.IsAbs(lua) {
+		t.Fatal("stock luarocks names no Lua interpreter; integration never silently skips", luaVersion, lua)
+	}
+	pathEnv := "PATH=" + strings.Join([]string{filepath.Dir(luarocks), filepath.Dir(lua), filepath.Dir(curl), "/usr/bin", "/bin"}, ":")
+	runs := 0
+	install := func() (string, string, error) {
+		t.Helper()
+		runs++
+		cache := filepath.Join(private, "cache", strconv.Itoa(runs))
+		tree := filepath.Join(private, "tree", strconv.Itoa(runs))
+		config := "variables = { WGET = " + luaString(filepath.Join(private, "no-wget")) + ", CURL = " + luaString(curl) + " }\nlocal_cache = " + luaString(cache) + "\n"
+		if err := os.WriteFile(filepath.Join(home, ".luarocks", "config-"+luaVersion+".lua"), []byte(config), 0600); err != nil {
+			t.Fatal(err)
+		}
+		var out bytes.Buffer
+		cmd := exec.Command(luarocks, "--tree="+tree, "install", "--only-server="+source.String(), "argparse", "0.7.2-1")
+		cmd.Dir, cmd.Stdout, cmd.Stderr = private, &out, &out
+		cmd.Env = []string{pathEnv, "HOME=" + home, "TMPDIR=" + private, "XDG_CACHE_HOME=" + cache, "NO_PROXY=*", "no_proxy=*"}
+		err := cmd.Run()
+		return tree, out.String(), err
+	}
+	tree, out, err := install()
+	if err != nil {
+		t.Fatal("luarocks install of a public rock through the proxy", err, out)
+	}
+	check := exec.Command(lua, "-e", `local tree, v = os.getenv("CRATECTL_ROCK_TREE"), os.getenv("CRATECTL_LUA_VERSION")
+package.path = tree .. "/share/lua/" .. v .. "/?.lua;" .. tree .. "/share/lua/" .. v .. "/?/init.lua"
+io.write(type(require("argparse")))`)
+	check.Env = []string{pathEnv, "HOME=" + home, "CRATECTL_ROCK_TREE=" + tree, "CRATECTL_LUA_VERSION=" + luaVersion, "LUA_PATH=", "LUA_CPATH="}
+	if got, err := check.CombinedOutput(); err != nil || string(got) != "table" {
+		t.Fatal("the installed rock does not load", err, string(got))
+	}
+	digests := map[string]string{}
+	for _, file := range []string{"argparse-0.7.2-1.rockspec", "argparse-0.7.2-1.src.rock"} {
+		request, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://luarocks.org/"+file, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			t.Fatal("luarocks.org", file, err)
+		}
+		data, err := io.ReadAll(io.LimitReader(response.Body, 16<<20))
+		response.Body.Close()
+		if err != nil || response.StatusCode != http.StatusOK {
+			t.Fatal("luarocks.org", file, response.StatusCode, err)
+		}
+		cached, err := s.DB.ArtifactForPublication(ctx, admin, proxy, file)
+		if err != nil || cached.Digest != crypt.Digest(data) {
+			t.Fatal("the proxy's file differs from luarocks.org's", file, err)
+		}
+		digests[file] = cached.Digest
+	}
+	computed, err := http.NewRequestWithContext(ctx, http.MethodGet, source.String()+"/luassert-1.9.0-1.rockspec", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if response, err := http.DefaultClient.Do(computed); err != nil || response.StatusCode == http.StatusOK {
+		t.Fatal("the proxy served a rockspec it cannot read literally", err)
+	} else {
+		response.Body.Close()
+	}
+	decide := func(decision string) {
+		t.Helper()
+		file := "argparse-0.7.2-1.src.rock"
+		if err := s.DB.Tx(ctx, admin, true, func(tx pgx.Tx) error {
+			_, err := store.Decide(ctx, tx, admin, proxy, file, digests[file], decision)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	decide("denied")
+	if _, out, err := install(); err == nil {
+		t.Fatal("installed a denied public rock", out)
+	}
+	decide("allowed")
+	if _, out, err := install(); err != nil {
+		t.Fatal("install after the denial was lifted", err, out)
 	}
 }
