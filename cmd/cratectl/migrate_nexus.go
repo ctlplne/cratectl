@@ -105,6 +105,9 @@ type migrationMapping struct {
 	Copy         int    `json:"copy"`
 	Skip         int    `json:"skip"`
 	Conflicts    int    `json:"conflicts"`
+	// Derived counts source metadata cratectl rebuilds from the files, such
+	// as npm package documents and Python index pages.
+	Derived int `json:"derived"`
 }
 
 type migrationAction struct {
@@ -114,6 +117,10 @@ type migrationAction struct {
 	Size   int64  `json:"size"`
 	SHA256 string `json:"sha256"`
 	Action string `json:"action"`
+	// Format is the source format; TargetPath is where cratectl publishes
+	// the file, which differs from Path for npm and Python.
+	Format     string `json:"format,omitempty"`
+	TargetPath string `json:"target_path,omitempty"`
 }
 
 type migrationPlan struct {
@@ -133,7 +140,11 @@ type migrationPlan struct {
 	InventoryTook string             `json:"inventory_duration"`
 }
 
-var nexusFormats = map[string]string{"raw": "generic", "maven2": "maven", "generic": "generic", "maven": "maven", "file": "generic"}
+var nexusFormats = map[string]string{"raw": "generic", "maven2": "maven", "generic": "generic", "maven": "maven", "file": "generic", "npm": "npm", "pypi": "pypi"}
+
+// nexusOnlyFormats publish through native APIs that this importer reads
+// from Nexus Repository's layout only.
+var nexusOnlyFormats = map[string]bool{"npm": true, "pypi": true}
 
 func runMigrateNexus(args []string, out io.Writer) error { return runMigrate("nexus", args, out) }
 
@@ -438,7 +449,7 @@ func buildMigrationPlan(ctx context.Context, n nexusSource, target agentClient, 
 			m.Reason = "the source repository does not exist"
 		case m.SourceType != "hosted":
 			m.Reason = "only hosted source repositories are migrated; recreate " + m.SourceType + " repositories in cratectl"
-		case nexusFormats[m.SourceFormat] == "":
+		case nexusFormats[m.SourceFormat] == "" || nexusOnlyFormats[m.SourceFormat] && n.kind != "nexus":
 			m.Reason = "the " + m.SourceFormat + " format is not yet supported by this importer"
 		case nexusFormats[m.SourceFormat] != format:
 			m.Reason = "target format " + format + " does not match source format " + m.SourceFormat
@@ -457,9 +468,13 @@ func buildMigrationPlan(ctx context.Context, n nexusSource, target agentClient, 
 		for _, a := range assets {
 			m.Assets++
 			m.Bytes += a.Size
-			action := migrationAction{Source: pair[0], Target: pair[1], Path: a.Path, Size: a.Size, SHA256: a.SHA256}
-			digest, present := existing[a.Path]
+			targetPath, derived := migrationTarget(m.SourceFormat, a.Path)
+			action := migrationAction{Source: pair[0], Target: pair[1], Path: a.Path, Size: a.Size, SHA256: a.SHA256, Format: m.SourceFormat, TargetPath: targetPath}
+			digest, present := existing[targetPath]
 			switch {
+			case derived:
+				action.Action = "derived"
+				m.Derived++
 			case len(a.SHA256) != 64 || a.Size < 0 || a.Size > maxAssetBytes:
 				action.Action = "unsupported"
 				plan.Unsupported = append(plan.Unsupported, pair[0]+"/"+a.Path+": no SHA-256 or too large")
@@ -532,7 +547,7 @@ func syncMigration(ctx context.Context, n nexusSource, target agentClient, pairs
 		case "conflict":
 			conflicts = append(conflicts, a.Source+"/"+a.Path)
 			continue
-		case "unsupported":
+		case "unsupported", "derived":
 			continue
 		}
 		if checkpoint.Completed[key] == a.SHA256 {
@@ -617,23 +632,10 @@ func copyAsset(ctx context.Context, n nexusSource, target agentClient, a migrati
 	if _, err := file.Seek(0, io.SeekStart); err != nil {
 		return err
 	}
-	put, err := http.NewRequestWithContext(ctx, "PUT", target.base+"/r/"+a.Target+"/"+escaped, file)
-	if err != nil {
-		return err
+	if a.TargetPath == "" {
+		a.TargetPath = a.Path
 	}
-	put.ContentLength = size
-	put.Header.Set("Authorization", "Bearer "+target.token)
-	put.Header.Set("X-Checksum-Sha256", a.SHA256)
-	result, err := target.client.Do(put)
-	if err != nil {
-		return err
-	}
-	body, _ := io.ReadAll(io.LimitReader(result.Body, 4096))
-	result.Body.Close()
-	if result.StatusCode != 201 && result.StatusCode != 200 {
-		return fmt.Errorf("cratectl answered HTTP %d: %s", result.StatusCode, bytes.TrimSpace(body))
-	}
-	return nil
+	return publishMigrated(ctx, n, target, a, file)
 }
 
 func verifyMigration(ctx context.Context, n nexusSource, target agentClient, pairs [][2]string) (map[string]any, error) {
@@ -648,8 +650,20 @@ func verifyMigration(ctx context.Context, n nexusSource, target agentClient, pai
 		if err != nil {
 			return nil, err
 		}
+		format := ""
+		if repos, _, err := sourceRepositories(ctx, n); err == nil {
+			for _, r := range repos {
+				if r.Name == pair[0] {
+					format = r.Format
+				}
+			}
+		}
 		for _, a := range assets {
-			digest, ok := existing[a.Path]
+			targetPath, derived := migrationTarget(format, a.Path)
+			if derived {
+				continue
+			}
+			digest, ok := existing[targetPath]
 			switch {
 			case !ok:
 				missing = append(missing, pair[0]+"/"+a.Path)
@@ -697,7 +711,7 @@ func switchSource(ctx context.Context, n nexusSource, target agentClient, pairs 
 		format := ""
 		for _, r := range repos {
 			if r.Name == pair[0] && r.Type == "hosted" {
-				format = map[string]string{"raw": "raw", "maven2": "maven"}[r.Format]
+				format = map[string]string{"raw": "raw", "maven2": "maven", "npm": "npm", "pypi": "pypi"}[r.Format]
 			}
 		}
 		if format == "" {

@@ -1,0 +1,309 @@
+//go:build integration
+
+// SPDX-License-Identifier: BUSL-1.1
+package server
+
+import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
+	"encoding/json"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"ctlplne.dev/cratectl/internal/store"
+)
+
+// nexusFixture is a running Nexus Repository OSS container with the
+// candidate cratectl CLI and its owner-private configuration inside it.
+type nexusFixture struct {
+	t                     *testing.T
+	docker, name, private string
+}
+
+// startNexus starts the pinned Nexus image without publishing a port and
+// installs a Linux build of the candidate CLI configured for the pair's
+// source tenant over TLS.
+func startNexus(t *testing.T, p *replicationPair) *nexusFixture {
+	t.Helper()
+	docker, err := exec.LookPath("docker")
+	if err != nil {
+		t.Fatal("stock docker is required to run Nexus Repository; integration never silently skips", err)
+	}
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := &nexusFixture{t: t, docker: docker, name: "cratectl-nexus-" + strconv.FormatInt(time.Now().UnixNano(), 36), private: t.TempDir()}
+	binary := filepath.Join(f.private, "bin", "cratectl")
+	build := exec.Command(filepath.Join(root, ".cache/go/bin/go"), "build", "-trimpath", "-o", binary, "./cmd/cratectl")
+	build.Dir = root
+	build.Env = append(os.Environ(), "GOOS=linux", "GOARCH=amd64", "CGO_ENABLED=0", "GOTOOLCHAIN=local")
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatal("linux CLI build", err, string(out))
+	}
+	if strings.TrimSpace(f.run(true, "images", "-q", nexusImage)) == "" {
+		f.run(true, "pull", "--platform", "linux/amd64", nexusImage)
+	}
+	f.run(true, "run", "--detach", "--rm", "--platform", "linux/amd64", "--name", f.name, "--add-host", "example.com:host-gateway",
+		"-e", "INSTALL4J_ADD_VM_PARAMS=-Xms1g -Xmx1g -XX:MaxDirectMemorySize=1g -Djava.util.prefs.userRoot=/nexus-data/javaprefs", nexusImage)
+	t.Cleanup(func() { exec.Command(docker, "stop", f.name).Run() })
+	ready := false
+	for attempt := 0; attempt < 120 && !ready; attempt++ {
+		out, _ := exec2(docker, "exec", f.name, "curl", "-s", "-o", "/dev/null", "-w", "%{http_code}", "http://127.0.0.1:8081/service/rest/v1/status/writable")
+		ready = strings.TrimSpace(out) == "200"
+		if !ready {
+			time.Sleep(5 * time.Second)
+		}
+	}
+	if !ready {
+		t.Fatal("Nexus did not become writable", f.run(false, "logs", "--tail", "40", f.name))
+	}
+	token := filepath.Join(f.private, "admin.token")
+	config, _ := json.Marshal(map[string]any{"version": 1, "url": strings.Replace(p.base, "127.0.0.1", "example.com", 1), "token_file": "/opt/migrate/admin.token", "ca_file": "/opt/migrate/ca.pem"})
+	if os.WriteFile(token, []byte(p.sourceOwner), 0600) != nil || os.WriteFile(filepath.Join(f.private, "client.json"), config, 0600) != nil {
+		t.Fatal("migration configuration")
+	}
+	f.exec(true, "mkdir -m 700 -p /opt/migrate/state && cp /nexus-data/admin.password /opt/migrate/source.password && chmod 600 /opt/migrate/source.password")
+	for _, c := range [][2]string{{binary, "/opt/migrate/cratectl"}, {token, "/opt/migrate/admin.token"}, {filepath.Join(f.private, "client.json"), "/opt/migrate/client.json"}, {p.caFile, "/opt/migrate/ca.pem"}} {
+		f.run(true, "cp", c[0], f.name+":"+c[1])
+	}
+	f.exec(true, "chmod 600 /opt/migrate/admin.token /opt/migrate/client.json && chmod 755 /opt/migrate/cratectl")
+	return f
+}
+
+func (f *nexusFixture) run(want bool, args ...string) string {
+	f.t.Helper()
+	var out bytes.Buffer
+	cmd := exec.Command(f.docker, args...)
+	cmd.Stdout, cmd.Stderr = &out, &out
+	if err := cmd.Run(); (err == nil) != want {
+		f.t.Fatal("docker", args, err, out.String())
+	}
+	return out.String()
+}
+
+// exec runs a shell script as root inside the container, with $A holding the
+// Nexus administrator's credentials and $B its local address.
+func (f *nexusFixture) exec(want bool, script string) string {
+	f.t.Helper()
+	return f.run(want, "exec", "-u", "0", f.name, "sh", "-c", `A="admin:$(cat /nexus-data/admin.password)"; B=http://127.0.0.1:8081; `+script)
+}
+
+func (f *nexusFixture) hosted(format, repo string) {
+	f.t.Helper()
+	f.exec(true, `curl -sf -u "$A" -X POST -H 'Content-Type: application/json' $B/service/rest/v1/repositories/`+format+`/hosted -d '{"name":"`+repo+
+		`","online":true,"storage":{"blobStoreName":"default","strictContentTypeValidation":true,"writePolicy":"ALLOW"}}'`)
+}
+
+// component uploads one file through Nexus's component upload API.
+func (f *nexusFixture) component(repo, field, file string, data []byte) string {
+	f.t.Helper()
+	local := filepath.Join(f.private, file)
+	if err := os.WriteFile(local, data, 0644); err != nil {
+		f.t.Fatal(err)
+	}
+	f.run(true, "cp", local, f.name+":/tmp/"+file)
+	return strings.TrimSpace(f.exec(true, `curl -s -o /dev/null -w '%{http_code}' -u "$A" -F '`+field+`=@/tmp/`+file+`' "$B/service/rest/v1/components?repository=`+repo+`"`))
+}
+
+func (f *nexusFixture) migrate(want bool, command string, extra ...string) string {
+	f.t.Helper()
+	args := append([]string{"exec", "-u", "0", f.name, "/opt/migrate/cratectl", "migrate-nexus", command, "--source", "http://127.0.0.1:8081", "--source-user", "admin",
+		"--source-password-file", "/opt/migrate/source.password", "--config", "/opt/migrate/client.json", "--state", "/opt/migrate/state"}, extra...)
+	return f.run(want, args...)
+}
+
+// npmTarball builds an npm package tarball with a package.json and a module.
+func npmTarball(t *testing.T, name, version, module string) []byte {
+	t.Helper()
+	manifest, _ := json.Marshal(map[string]any{"name": name, "version": version, "main": "index.js", "license": "MIT", "description": "cratectl migration fixture"})
+	var out bytes.Buffer
+	z := gzip.NewWriter(&out)
+	w := tar.NewWriter(z)
+	for _, f := range [][2]string{{"package/package.json", string(manifest)}, {"package/index.js", module}} {
+		if err := w.WriteHeader(&tar.Header{Name: f[0], Mode: 0o644, Size: int64(len(f[1])), Typeflag: tar.TypeReg, ModTime: time.Unix(1700000000, 0)}); err != nil {
+			t.Fatal(err)
+		}
+		w.Write([]byte(f[1]))
+	}
+	if w.Close() != nil || z.Close() != nil {
+		t.Fatal("tarball")
+	}
+	return out.Bytes()
+}
+
+// The migration tool moves hosted npm and PyPI repositories from a real
+// Nexus Repository into cratectl through cratectl's own publication APIs:
+// tarballs become npm versions with the dist-tags that name them, and
+// wheels become Python distributions, while Nexus's package documents and
+// index pages are counted as derived and not copied. Stock npm installs the
+// latest version and stock pip downloads a pinned wheel from cratectl with
+// exact bytes; a later sync copies only a new version, which moves latest;
+// cutover makes both source repositories read-only and rollback reverses it.
+func TestNexusMigrationOfNPMAndPyPIWithStockClients(t *testing.T) {
+	npm, err := exec.LookPath("npm")
+	if err != nil {
+		t.Fatal("stock npm is required; integration never silently skips", err)
+	}
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Fatal("stock node is required; integration never silently skips", err)
+	}
+	root, _ := filepath.Abs("../..")
+	pip := filepath.Join(root, ".cache/cratectl-clients-venv/bin/pip")
+	if found, err := exec.LookPath("pip"); err == nil {
+		pip = found
+	}
+	if _, err := os.Stat(pip); err != nil {
+		t.Fatal("stock pip is required; integration never silently skips", err)
+	}
+	p, done := newReplicationPairWith(t, "migrate-formats-other", true)
+	defer done()
+	mavenRepositories(t, p.s, p.source,
+		store.Repository{Name: "npm-libs", Format: "npm", Mode: "hosted", Access: "tenant"},
+		store.Repository{Name: "pypi-libs", Format: "pypi", Mode: "hosted", Access: "tenant"})
+	f := startNexus(t, p)
+	f.hosted("npm", "npm-src")
+	f.hosted("pypi", "pypi-src")
+	tarballs := map[string][]byte{}
+	for _, version := range []string{"1.0.0", "1.1.0"} {
+		tarballs[version] = npmTarball(t, "migrated-words", version, "module.exports = 'Hello from "+version+"';\n")
+		if code := f.component("npm-src", "npm.asset", "migrated-words-"+version+".tgz", tarballs[version]); code != "204" {
+			t.Fatal("npm upload to Nexus", version, code)
+		}
+	}
+	wheelName, wheel := pythonWheel(t, "migrated_words", "1.0", "", "salutation = 'Hello from Nexus'\n")
+	if code := f.component("pypi-src", "pypi.asset", wheelName, wheel); code != "204" {
+		t.Fatal("pypi upload to Nexus", code)
+	}
+	mapping := []string{"--map", "npm-src=npm-libs", "--map", "pypi-src=pypi-libs"}
+	out := f.migrate(true, "plan", mapping...)
+	var plan struct {
+		Mappings []struct {
+			Source        string
+			Supported     bool
+			Copy, Derived int
+			TargetFormat  string `json:"target_format"`
+			Reason        string
+		} `json:"mappings"`
+		Changed bool `json:"changed"`
+	}
+	if json.Unmarshal([]byte(out), &plan) != nil || len(plan.Mappings) != 2 || !plan.Mappings[0].Supported || plan.Mappings[0].Copy != 2 || plan.Mappings[0].Derived < 1 ||
+		!plan.Mappings[1].Supported || plan.Mappings[1].Copy != 1 {
+		t.Fatal("plan", out)
+	}
+	out = f.migrate(true, "sync", mapping...)
+	if !strings.Contains(out, `"copied":3,`) {
+		t.Fatal("sync", out)
+	}
+	if out = f.migrate(true, "verify", mapping...); !strings.Contains(out, `"complete":true`) {
+		t.Fatal("verify", out)
+	}
+	sourceTags := func() map[string]string {
+		t.Helper()
+		var document struct {
+			Tags map[string]string `json:"dist-tags"`
+		}
+		raw := f.exec(true, `curl -sf -u "$A" $B/repository/npm-src/migrated-words`)
+		if json.Unmarshal([]byte(raw), &document) != nil {
+			t.Fatal("Nexus package document", raw)
+		}
+		return document.Tags
+	}
+	targetTags := func() map[string]string {
+		t.Helper()
+		var document struct {
+			Tags map[string]string `json:"dist-tags"`
+		}
+		w := mavenHTTP(t, p.s, p.sourceOwner, "GET", "/npm/npm-libs/migrated-words", "")
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &document) != nil {
+			t.Fatal("cratectl package document", w.Code, w.Body.String())
+		}
+		return document.Tags
+	}
+	if source, target := sourceTags(), targetTags(); source["latest"] == "" || target["latest"] != source["latest"] {
+		t.Fatal("dist-tags", source, target)
+	}
+
+	// Stock clients consume the migrated packages from cratectl.
+	private := t.TempDir()
+	registry := p.base + "/npm/npm-libs/"
+	installs := 0
+	install := func(spec string) (string, error) {
+		t.Helper()
+		installs++
+		home := filepath.Join(private, "npm-"+strconv.Itoa(installs))
+		app := filepath.Join(home, "app")
+		if err := os.MkdirAll(app, 0700); err != nil || os.WriteFile(filepath.Join(app, "package.json"), []byte(`{"name":"app","version":"1.0.0","private":true}`), 0600) != nil {
+			t.Fatal(err)
+		}
+		rc := filepath.Join(home, ".npmrc")
+		if err := os.WriteFile(rc, []byte("registry="+registry+"\n"+strings.TrimPrefix(registry, "https:")+":_authToken="+p.sourceOwner+"\ncafile="+p.caFile+"\nfund=false\naudit=false\nupdate-notifier=false\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		var buf bytes.Buffer
+		cmd := exec.Command(npm, "install", spec, "--userconfig", rc, "--cache", filepath.Join(home, "cache"))
+		cmd.Env = []string{"PATH=" + filepath.Dir(npm) + ":" + filepath.Dir(node) + ":/usr/bin:/bin", "HOME=" + home, "NO_PROXY=*", "no_proxy=*", "NPM_CONFIG_UPDATE_NOTIFIER=false"}
+		cmd.Dir, cmd.Stdout, cmd.Stderr = app, &buf, &buf
+		if err := cmd.Run(); err != nil {
+			return buf.String(), err
+		}
+		said, err := exec.Command(node, "-e", "process.chdir(process.argv[1]); process.stdout.write(require(process.argv[1] + '/node_modules/migrated-words'))", app).CombinedOutput()
+		return string(said), err
+	}
+	if got, err := install("migrated-words"); err != nil || got != "Hello from "+sourceTags()["latest"] {
+		t.Fatal("stock npm install of the latest migrated version", err, got)
+	}
+	index := func() string {
+		u, _ := url.Parse(p.base + "/pypi/pypi-libs/simple/")
+		u.User = url.UserPassword("token", p.sourceOwner)
+		return u.String()
+	}
+	dest := filepath.Join(private, "pip")
+	var pipOut bytes.Buffer
+	cmd := exec.Command(pip, "download", "--no-cache-dir", "--no-deps", "--dest", dest, "--cert", p.caFile, "--index-url", index(), "migrated-words==1.0")
+	cmd.Env = []string{"PATH=" + filepath.Dir(pip) + ":/usr/bin:/bin", "HOME=" + private, "NO_PROXY=*", "no_proxy=*", "PIP_DISABLE_PIP_VERSION_CHECK=1"}
+	cmd.Stdout, cmd.Stderr = &pipOut, &pipOut
+	if err := cmd.Run(); err != nil {
+		t.Fatal("stock pip download of the migrated wheel", err, pipOut.String())
+	}
+	if got, err := os.ReadFile(filepath.Join(dest, wheelName)); err != nil || !bytes.Equal(got, wheel) {
+		t.Fatal("migrated wheel bytes", err)
+	}
+
+	// A later sync copies only the new version, which carries latest.
+	tarballs["1.2.0"] = npmTarball(t, "migrated-words", "1.2.0", "module.exports = 'Hello from 1.2.0';\n")
+	if code := f.component("npm-src", "npm.asset", "migrated-words-1.2.0.tgz", tarballs["1.2.0"]); code != "204" {
+		t.Fatal("npm upload of 1.2.0", code)
+	}
+	if out = f.migrate(true, "sync", mapping...); !strings.Contains(out, `"copied":1,`) {
+		t.Fatal("incremental sync", out)
+	}
+	if source, target := sourceTags(), targetTags(); target["latest"] != source["latest"] {
+		t.Fatal("dist-tags after the incremental sync", source, target)
+	}
+
+	// Cutover makes both sources read-only; rollback reverses it.
+	out = f.migrate(true, "cutover", append(mapping, "--authorize-source-change")...)
+	var cutover struct {
+		Cutover map[string]string `json:"cutover"`
+	}
+	if json.Unmarshal([]byte(out), &cutover) != nil || !strings.HasSuffix(cutover.Cutover["npm-src"], "-> DENY") || !strings.HasSuffix(cutover.Cutover["pypi-src"], "-> DENY") {
+		t.Fatal("cutover", out)
+	}
+	late := npmTarball(t, "migrated-words", "1.3.0", "module.exports = 'too late';\n")
+	if code := f.component("npm-src", "npm.asset", "migrated-words-1.3.0.tgz", late); code == "204" {
+		t.Fatal("the source accepted an npm upload after cutover")
+	}
+	f.migrate(true, "rollback", append(mapping, "--authorize-source-change")...)
+	if code := f.component("npm-src", "npm.asset", "migrated-words-1.3.0.tgz", late); code != "204" {
+		t.Fatal("the source stayed read-only after rollback", code)
+	}
+}
