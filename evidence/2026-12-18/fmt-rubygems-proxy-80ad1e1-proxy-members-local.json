@@ -1,0 +1,36 @@
+{
+ "candidate": "80ad1e10b6b8d8f5c0953e979cac246976163d9b",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A RubyGems proxy now serves as a group member, only for gem names no hosted member owns: through a group, stock Bundler 4.1.0 and 2.4.20 and stock gem installed the remote's greeter from it under the group's review and namespace owners, and the whole proxy journey passed with Bundler 2.4.20 as well as 4.1.0.",
+ "observed": [
+  "A RubyGems proxy now serves as a group member, only for gem names no hosted member owns: through a group, stock Bundler 4.1.0 and 2.4.20 and stock gem installed the remote's greeter from it under the group's review and namespace owners, and the whole proxy journey passed with Bundler 2.4.20 as well as 4.1.0."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock gem 4.1.0 with Bundler 4.1.0, and pinned Bundler 2.4.20 (Ubuntu 24.04's ruby-bundler release)"
+ },
+ "passes": [
+  {
+   "gate": "RubyGems journeys with Bundler 4.1.0 (hosted, group, proxy with mixed groups, restart with a group, replication pull, push and across installations)",
+   "result": "pass: 7 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-vxyzbhoy/integration.log",
+   "raw_sha256": "75bd363c23a71994de409d07567f2cbefb54dfb807c65df7278e3ff5201abb6f"
+  },
+  {
+   "gate": "The same RubyGems journeys with pinned Bundler 2.4.20 (gem sha256 744b2b1951da613af2af6854f7c1f9e16dd90b4b66cd9af1a27a9f448c761bee) under Ruby 4.0.10 with warnings silenced",
+   "result": "pass: 7 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-37b9r1r1/integration.log",
+   "raw_sha256": "51c300d52c2854d13c00935123f7012dd9f24e208307d9dae4a06e6c58e612bd"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

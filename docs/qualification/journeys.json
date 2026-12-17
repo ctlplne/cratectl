@@ -3026,7 +3026,8 @@
         "evidence/2026-12-04/rubygems-proxy-9601b37-stock-gem-bundler-local.json",
         "evidence/2026-12-04/rubygems-proxy-9601b37-linux-ci.json",
         "evidence/2026-12-04/console-2f61085b11.json",
-        "evidence/2026-12-04/github-9601b37-exact-local-accepted.json"
+        "evidence/2026-12-04/github-9601b37-exact-local-accepted.json",
+        "evidence/2026-12-18/fmt-rubygems-proxy-80ad1e1-proxy-members-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3034,8 +3035,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock RubyGems 4.1.0/Bundler 4.1.0 and RubyGems 3.0.3/Bundler 1.17.2 on macOS ARM64, and Ubuntu RubyGems 3.4.20/Bundler 2.4.19 on Linux amd64 and arm64 in CI (package-level results), with PostgreSQL 16 at 9601b37: owned compact-index origin, versions passed through with a whole-index Repr-Digest, info files rebuilt under current policy with a cratectl preamble, archives stored at the advertised SHA-256, gem install and bundle install of a two-gem graph, exact cached bytes, refused changed origin bytes (502) and a changed specification (409), a cached archive refused when the refreshed info line no longer binds it, denial, review, tenant isolation, offline origin and restart. The first Linux run at a3bff97 failed because RubyGems 3.4 probes the source root; 9601b37 answers it. Console proxy creation and read-only client configuration passed (180 assertions). Proxying rubygems.org (64 MiB versions bound), filtered search, proxy group members, signature verification and replication remain.",
-      "next_action": "Qualify proxying a large public compact index source and add RubyGems proxy group members."
+      "limits": "Stock RubyGems 4.1.0/Bundler 4.1.0 and RubyGems 3.0.3/Bundler 1.17.2 on macOS ARM64, and Ubuntu RubyGems 3.4.20/Bundler 2.4.19 on Linux amd64 and arm64 in CI (package-level results), with PostgreSQL 16 at 9601b37: owned compact-index origin, versions passed through with a whole-index Repr-Digest, info files rebuilt under current policy with a cratectl preamble, archives stored at the advertised SHA-256, gem install and bundle install of a two-gem graph, exact cached bytes, refused changed origin bytes (502) and a changed specification (409), a cached archive refused when the refreshed info line no longer binds it, denial, review, tenant isolation, offline origin and restart. The first Linux run at a3bff97 failed because RubyGems 3.4 probes the source root; 9601b37 answers it. Console proxy creation and read-only client configuration passed (180 assertions). Proxying rubygems.org (64 MiB versions bound), filtered search, proxy group members, signature verification and replication remain. Proxy members at 80ad1e1: A RubyGems proxy now serves as a group member, only for gem names no hosted member owns: through a group, stock Bundler 4.1.0 and 2.4.20 and stock gem installed the remote's greeter from it under the group's review and namespace owners, and the whole proxy journey passed with Bundler 2.4.20 as well as 4.1.0.",
+      "next_action": "Qualify proxying a large public compact index source; replay on native Linux."
     },
     {
       "id": "J.RUBYGEMS.GROUP",
@@ -3045,7 +3046,8 @@
       "evidence": [
         "evidence/2026-12-04/rubygems-group-4de36f9-stock-gem-bundler-local.json",
         "evidence/2026-12-04/rubygems-group-4de36f9-linux-ci.json",
-        "evidence/2026-12-04/console-53afc01458.json"
+        "evidence/2026-12-04/console-53afc01458.json",
+        "evidence/2026-12-18/fmt-rubygems-group-80ad1e1-proxy-members-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3053,8 +3055,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock RubyGems 4.1.0/Bundler 4.1.0 and RubyGems 3.0.3/Bundler 1.17.2 on macOS ARM64, and Ubuntu RubyGems 3.4.20/Bundler 2.4.20 on Linux amd64 and arm64 in CI (package-level results), with PostgreSQL 16 at 4de36f9: ordered groups of hosted members where the first member holding a gem name, or its explicit namespace owner, owns every release; compact index, names, versions (MD5 of the group's own info file), dependency API, Marshal specs, gemspecs and downloads come only from the owner; gem install and bundle install of a two-gem graph through two member orders; a denied owner release withdraws the name instead of falling through to a lower member's bytes; group review; an archive file name readable as two gems served from the owner of the gem it names; a restricted member is not widened; another tenant and publication (405) fail closed; proxy members and nested groups are refused. Console group creation with ownership guidance passed (180 assertions). Nine mutations were killed; two survivors are layered behind download admission and the shared read-only router. Proxy members, search, replication and a daemon restart remain.",
-      "next_action": "Admit RubyGems proxies as group members and add a daemon-restart case."
+      "limits": "Stock RubyGems 4.1.0/Bundler 4.1.0 and RubyGems 3.0.3/Bundler 1.17.2 on macOS ARM64, and Ubuntu RubyGems 3.4.20/Bundler 2.4.20 on Linux amd64 and arm64 in CI (package-level results), with PostgreSQL 16 at 4de36f9: ordered groups of hosted members where the first member holding a gem name, or its explicit namespace owner, owns every release; compact index, names, versions (MD5 of the group's own info file), dependency API, Marshal specs, gemspecs and downloads come only from the owner; gem install and bundle install of a two-gem graph through two member orders; a denied owner release withdraws the name instead of falling through to a lower member's bytes; group review; an archive file name readable as two gems served from the owner of the gem it names; a restricted member is not widened; another tenant and publication (405) fail closed; proxy members and nested groups are refused. Console group creation with ownership guidance passed (180 assertions). Nine mutations were killed; two survivors are layered behind download admission and the shared read-only router. Proxy members, search, replication and a daemon restart remain. Proxy members at 80ad1e1: A RubyGems group listing a proxy before a hosted member: stock Bundler 4.1.0 and 2.4.20 installed greeter through the proxy member with words 1.2.0 from the hosted member (Hello local), and stock gem installed both through the compact index the group then answers; the group's versions index merged the upstream greeter line with the hosted words line and left out the upstream words releases. With a hosted-only index Bundler 2.4.20 could not find greeter. A group pinning greeter to the hosted member listed and served nothing of it from the proxy, and a reviewed group served greeter only once allowed in the proxy. After a daemon restart, stock gem installed words through a group over the restarted hosted repository with the same bytes.",
+      "next_action": "Replay on native Linux."
     },
     {
       "id": "J.RUBYGEMS.REPLICATION",
