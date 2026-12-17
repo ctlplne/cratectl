@@ -1,0 +1,31 @@
+{
+ "candidate": "ca386ade0ca53a3ad954c5a26ede44997e1868a4",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "Against a real cratectld process with stock hf (version=2.5.0 ): demo/tiny was created and its first revision uploaded with an LFS weights file; an LFS upload of the next weights cut off midway was not downloadable, and a commit request cut off midway left the branch at the first commit; after a full upload of the second revision the daemon was killed and restarted, and stock hf downloaded the branch and the first commit with exact bytes.",
+ "observed": [
+  "Against a real cratectld process with stock hf (version=2.5.0 ): demo/tiny was created and its first revision uploaded with an LFS weights file; an LFS upload of the next weights cut off midway was not downloadable, and a commit request cut off midway left the branch at the first commit; after a full upload of the second revision the daemon was killed and restarted, and stock hf downloaded the branch and the first commit with exact bytes."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate binary serving 127.0.0.1:38443",
+  "clients": "stock hf (version=2.5.0 )"
+ },
+ "passes": [
+  {
+   "gate": "TestHuggingFaceSurviveDaemonRestartAndInterruptedUpload",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-giyknfl5/integration.log",
+   "raw_sha256": "8df9c9b9ff7df4fe93ab0b2e0a83220cdb2f1fbded8f2c538998d137eaa6652c"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
