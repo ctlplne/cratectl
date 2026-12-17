@@ -1,0 +1,32 @@
+{
+ "candidate": "7dbaa02aa315be2c1426cc8da638e1d30f3c281c",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "Against a real cratectld process with stock OpenTofu v1.12.6: example/words/null 1.0.0 was published; a publication of 1.1.0 cut off midway listed no version; after a full publication the daemon was killed and restarted, stock tofu resolved ~> 1.0 to 1.1.0, downloaded and applied it with the expected output, and a different archive for 1.1.0 was refused.",
+ "observed": [
+  "Against a real cratectld process with stock OpenTofu v1.12.6: example/words/null 1.0.0 was published; a publication of 1.1.0 cut off midway listed no version; after a full publication the daemon was killed and restarted, stock tofu resolved ~> 1.0 to 1.1.0, downloaded and applied it with the expected output, and a different archive for 1.1.0 was refused."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate binary serving 127.0.0.1:38443",
+  "clients": "stock OpenTofu v1.12.6"
+ },
+ "passes": [
+  {
+   "gate": "TestTerraformSurviveDaemonRestartAndInterruptedPublication",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-3jg3ojj0/integration.log",
+   "raw_sha256": "8ea68db1b4e7dc3c81c0d074476ba852b827548fb6f2b1d9e680243474fa7f53"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Providers and HashiCorp Terraform were not part of the restart journey.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

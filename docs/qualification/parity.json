@@ -12110,10 +12110,11 @@
         "evidence/2026-12-04/terraform-modules-832b056-stock-opentofu-local.json",
         "evidence/2026-12-03/console-8becb64108.json",
         "evidence/2026-12-04/terraform-providers-81deca6-stock-opentofu-local.json",
-        "evidence/2026-12-03/console-2756414482.json"
+        "evidence/2026-12-03/console-2756414482.json",
+        "evidence/2026-12-17/fmt-terraform-hosted-7dbaa02-restart-local.json"
       ],
-      "limits": "Stock OpenTofu 1.12.6 on macOS ARM64 with PostgreSQL 16 (modules at 832b056, providers at 81deca6): modules publish with idempotency, changed-bytes refusal and inert inspection, and tofu init/apply resolved a nested module graph; providers publish as signed release bundles (RSA primary and Ed25519 subkey signatures), refusing wrong-key, unsigned and changed-after-signing bundles, linked zip members and foreign namespaces, and tofu init verified the publisher signature, recorded zh: hashes and loaded the provider schema. Provider proxies and network mirrors, HashiCorp Terraform, native Linux, daemon restart and interrupted publication remain; one provider namespace per repository.",
-      "next_action": "Replay modules and providers with HashiCorp Terraform and OpenTofu on native Linux, then add daemon restart and interrupted publication."
+      "limits": "Stock OpenTofu 1.12.6 on macOS ARM64 with PostgreSQL 16 (modules at 832b056, providers at 81deca6): modules publish with idempotency, changed-bytes refusal and inert inspection, and tofu init/apply resolved a nested module graph; providers publish as signed release bundles (RSA primary and Ed25519 subkey signatures), refusing wrong-key, unsigned and changed-after-signing bundles, linked zip members and foreign namespaces, and tofu init verified the publisher signature, recorded zh: hashes and loaded the provider schema. Provider proxies and network mirrors, HashiCorp Terraform, native Linux, daemon restart and interrupted publication remain; one provider namespace per repository. Restart at 7dbaa02: Against a real cratectld process with stock OpenTofu v1.12.6: example/words/null 1.0.0 was published; a publication of 1.1.0 cut off midway listed no version; after a full publication the daemon was killed and restarted, stock tofu resolved ~> 1.0 to 1.1.0, downloaded and applied it with the expected output, and a different archive for 1.1.0 was refused.",
+      "next_action": "Replay modules and providers with HashiCorp Terraform and OpenTofu on native Linux."
     },
     {
       "id": "FMT.TERRAFORM.PROXY",
