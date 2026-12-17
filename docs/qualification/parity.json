@@ -16141,10 +16141,11 @@
       "state": "implementing",
       "candidate": "0653b92b5be25d76e00c9470a99300c28a9c395c",
       "evidence": [
-        "evidence/2026-12-15/bazel-proxy-0653b92-stock-bazel-local.json"
+        "evidence/2026-12-15/bazel-proxy-0653b92-stock-bazel-local.json",
+        "evidence/2026-12-18/fmt-bazel-proxy-8e25629-patches-redirects-local.json"
       ],
-      "limits": "A Bazel proxy in another tenant served a hosted registry: stock Bazel 9.3.3 with an empty repository cache resolved greet@1.0.0 through the proxy, which validated the upstream registry files and served a source.json pinned to its own archive locator with the upstream file name, and built the module's exact file. A locator naming another digest was refused, publication to the proxy was refused (405), and after the proxied archive's digest was denied the proxy refused the archive and a build with a fresh repository cache failed. At 0653b92 on macOS ARM64 with PostgreSQL 16. Patches and overlays end to end, the public registry and Linux replay remain.",
-      "next_action": "Exercise patches and overlays, qualify the public registry and replay on Linux."
+      "limits": "A Bazel proxy in another tenant served a hosted registry: stock Bazel 9.3.3 with an empty repository cache resolved greet@1.0.0 through the proxy, which validated the upstream registry files and served a source.json pinned to its own archive locator with the upstream file name, and built the module's exact file. A locator naming another digest was refused, publication to the proxy was refused (405), and after the proxied archive's digest was denied the proxy refused the archive and a build with a fresh repository cache failed. At 0653b92 on macOS ARM64 with PostgreSQL 16. Patches and overlays end to end, the public registry and Linux replay remain. Patches and redirects at 8e25629: Patches, overlays and redirecting archives: stock Bazel 9.3.3 built greet 2.0.0 through a proxy whose upstream source.json names a patch, an overlay and an archive URL that redirects (302) to a signed URL on a second download source; the build printed the patched greeting, the proxy served the registry's exact patch and overlay and pinned the archive to its own locator, and fetched the signed archive once. A proxy whose second source does not allow signed queries never fetched it and the build failed. The existing proxy and group-member journeys passed in the same run.",
+      "next_action": "Qualify the public Bazel Central Registry and replay on Linux."
     },
     {
       "id": "FMT.BAZEL.GROUP",

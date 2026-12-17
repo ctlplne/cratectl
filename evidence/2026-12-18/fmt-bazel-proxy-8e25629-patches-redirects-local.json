@@ -1,0 +1,30 @@
+{
+ "candidate": "8e25629ae8bbb06099cd5e068bfc97a23e9fe102",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Patches, overlays and redirecting archives: stock Bazel 9.3.3 built greet 2.0.0 through a proxy whose upstream source.json names a patch, an overlay and an archive URL that redirects (302) to a signed URL on a second download source; the build printed the patched greeting, the proxy served the registry's exact patch and overlay and pinned the archive to its own locator, and fetched the signed archive once. A proxy whose second source does not allow signed queries never fetched it and the build failed. The existing proxy and group-member journeys passed in the same run.",
+ "observed": [
+  "Patches, overlays and redirecting archives: stock Bazel 9.3.3 built greet 2.0.0 through a proxy whose upstream source.json names a patch, an overlay and an archive URL that redirects (302) to a signed URL on a second download source; the build printed the patched greeting, the proxy served the registry's exact patch and overlay and pinned the archive to its own locator, and fetched the signed archive once. A proxy whose second source does not allow signed queries never fetched it and the build failed. The existing proxy and group-member journeys passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock Bazel 9.3.3 through bazelisk, and curl"
+ },
+ "passes": [
+  {
+   "gate": "Bazel proxy journeys (verified upstream modules, patches and overlays from a redirecting registry, group with a proxy member)",
+   "result": "pass: 3 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-4yoaut2u/integration.log",
+   "raw_sha256": "c0ccd20a6b6387032c575390961c162915018ef686aeb276bf89d42bd2fdaab8"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
