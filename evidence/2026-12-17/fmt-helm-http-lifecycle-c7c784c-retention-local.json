@@ -1,0 +1,27 @@
+{
+ "candidate": "c7c784c690970cd254e41fd8a699672a0998c406",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "A keep-one retention policy applied through the stock cratectl CLI against a separate cratectld daemon, with a separate worker process executing the approved run, retired keeper 1.0.0 and 1.1.0 and kept 2.0.0: stock helm's index listed only 2.0.0 and helm pull of 1.1.0 failed; after restore the index listed 2.0.0 and 1.1.0 and helm pulled the exact 1.1.0 chart.",
+ "observed": [
+  "A keep-one retention policy applied through the stock cratectl CLI against a separate cratectld daemon, with a separate worker process executing the approved run, retired keeper 1.0.0 and 1.1.0 and kept 2.0.0: stock helm's index listed only 2.0.0 and helm pull of 1.1.0 failed; after restore the index listed 2.0.0 and 1.1.0 and helm pulled the exact 1.1.0 chart."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock helm and the stock cratectl CLI",
+  "processes": "separate cratectld serve and cratectld worker processes built from the candidate"
+ },
+ "passes": [
+  {
+   "gate": "Helm journey with retention",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-hv9igmc0/integration.log",
+   "raw_sha256": "97300fd23d1d289063478920c265f591ba84ae8a76d9359c9045a9a8b1bedb35"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Holds on Helm charts are not exercised by this journey.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

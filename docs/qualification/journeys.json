@@ -2703,7 +2703,8 @@
       "candidate": "b05a7b362a2f9209e01732a228557560783971c6",
       "evidence": [
         "evidence/2026-12-03/helm-http-b05a7b3-stock-helm-local.json",
-        "evidence/2026-12-03/console-de848ce0f7.json"
+        "evidence/2026-12-03/console-de848ce0f7.json",
+        "evidence/2026-12-17/fmt-helm-http-lifecycle-c7c784c-retention-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -2711,8 +2712,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Digest denial and approval, delete and restore through the API and console, refusal to republish a deleted coordinate, and restart verified with stock Helm, curl and Chromium at b05a7b3 on macOS ARM64. Holds, retention and Linux replay remain.",
-      "next_action": "Exercise holds and retention on Helm charts and replay on both native Linux architectures."
+      "limits": "Digest denial and approval, delete and restore through the API and console, refusal to republish a deleted coordinate, and restart verified with stock Helm, curl and Chromium at b05a7b3 on macOS ARM64. Holds, retention and Linux replay remain. Retention at c7c784c: A keep-one retention policy applied through the stock cratectl CLI against a separate cratectld daemon, with a separate worker process executing the approved run, retired keeper 1.0.0 and 1.1.0 and kept 2.0.0: stock helm's index listed only 2.0.0 and helm pull of 1.1.0 failed; after restore the index listed 2.0.0 and 1.1.0 and helm pulled the exact 1.1.0 chart.",
+      "next_action": "Exercise holds on Helm charts and replay on both native Linux architectures."
     },
     {
       "id": "J.CONAN.HOSTED",
