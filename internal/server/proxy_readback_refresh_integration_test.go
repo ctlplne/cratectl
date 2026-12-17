@@ -17,6 +17,11 @@ import (
 // A reader that observed a ready cache entry can find a sibling refresh
 // started before its readback transaction runs. It must join that fill like a
 // contender on a live lease, not fail the request as busy.
+//
+// The test holds the reader inside its observation: that transaction's
+// snapshot is taken by its first statement (the schema gate), so it still
+// sees the entry ready, while the sibling's lease commits before the
+// readback transaction, and its snapshot, begins.
 func TestProxyReadbackJoinsRefreshStartedAfterReadyObservation(t *testing.T) {
 	s, d, _, i := schemaServer(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
@@ -49,13 +54,13 @@ func TestProxyReadbackJoinsRefreshStartedAfterReadyObservation(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer sibling.Close(context.Background())
-	// Hold the reader between its ready observation and its artifact readback.
+	// Hold the reader in its observation of the cache entry.
 	lock, err := owner.Begin(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer lock.Rollback(context.Background())
-	if _, err = lock.Exec(ctx, `LOCK TABLE cratectl.artifacts IN ACCESS EXCLUSIVE MODE`); err != nil {
+	if _, err = lock.Exec(ctx, `LOCK TABLE cratectl.retrievals IN ACCESS EXCLUSIVE MODE`); err != nil {
 		t.Fatal(err)
 	}
 	type outcome struct {
@@ -69,7 +74,7 @@ func TestProxyReadbackJoinsRefreshStartedAfterReadyObservation(t *testing.T) {
 	}()
 	for {
 		var waiting bool
-		if err = sibling.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_locks WHERE relation='cratectl.artifacts'::regclass AND NOT granted)`).Scan(&waiting); err != nil {
+		if err = sibling.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pg_locks WHERE relation='cratectl.retrievals'::regclass AND NOT granted)`).Scan(&waiting); err != nil {
 			t.Fatal(err)
 		}
 		if waiting {
@@ -81,12 +86,13 @@ func TestProxyReadbackJoinsRefreshStartedAfterReadyObservation(t *testing.T) {
 		case <-time.After(20 * time.Millisecond):
 		}
 	}
-	// A sibling takes a live refresh lease while the reader waits.
-	tag, err := sibling.Exec(ctx, `UPDATE cratectl.retrievals SET state='fetching',generation=generation+1,lease_token='sibling',lease_until=clock_timestamp()+interval '30 seconds' WHERE tenant=$1 AND repository='source' AND path=$2 AND state='ready'`, i.Tenant, p)
+	// A sibling takes a live refresh lease while the reader waits; it
+	// commits before the reader's readback begins.
+	tag, err := lock.Exec(ctx, `UPDATE cratectl.retrievals SET state='fetching',generation=generation+1,lease_token='sibling',lease_until=clock_timestamp()+interval '30 seconds' WHERE tenant=$1 AND repository='source' AND path=$2 AND state='ready'`, i.Tenant, p)
 	if err != nil || tag.RowsAffected() != 1 {
 		t.Fatal("sibling refresh lease", err)
 	}
-	if err = lock.Rollback(ctx); err != nil {
+	if err = lock.Commit(ctx); err != nil {
 		t.Fatal(err)
 	}
 	select {
