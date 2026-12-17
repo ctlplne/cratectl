@@ -1,0 +1,63 @@
+{
+ "observed_on": "2026-12-17",
+ "basis": "GitHub Actions push run of .github/workflows/cocoapods-macos.yml on a GitHub-hosted macos-15 runner (macOS 15.8.3, build 24H241, darwin arm64, image 20261207.0585.1). scripts/ci/bootstrap_macos.sh started a disposable Homebrew PostgreSQL 16.16 cluster on 127.0.0.1:35432 with the nonsuperuser, non-BYPASSRLS runtime role, migrated it with the candidate cratectld, and installed stock CocoaPods 1.17.0 with Ruby 3.3.14; Go 1.27.5 ran go test -json, and scripts/ci/go_test_outcomes.py printed each test outcome from it, failing on any skip.",
+ "observations": [
+  {
+   "candidate": "00d29246db13c641450708728bd0b66539737a66",
+   "scope": "CocoaPods hosted, group, replica, governance and proxy journeys natively on macOS",
+   "run_id": 50108079254,
+   "url": "https://github.com/ctlplne/cratectl/actions/runs/50108079254",
+   "jobs": [
+    {
+     "job": "Stock CocoaPods and real PostgreSQL (darwin-arm64)",
+     "id": 154497376649,
+     "conclusion": "success",
+     "steps": [
+      [
+       "Run actions/checkout@v7",
+       "success"
+      ],
+      [
+       "Run actions/setup-go@v7",
+       "success"
+      ],
+      [
+       "Run actions/setup-python@v7",
+       "success"
+      ],
+      [
+       "Prepare PostgreSQL, the candidate and stock CocoaPods",
+       "success"
+      ],
+      [
+       "CocoaPods hosted, group, replica, governance and proxy journeys",
+       "success"
+      ]
+     ]
+    }
+   ],
+   "tests": [
+    [
+     "TestCocoaPodsHostedGroupAndReplicaWithStockPod",
+     "pass",
+     7.59
+    ],
+    [
+     "TestCocoaPodsGovernanceWithStockPod",
+     "pass",
+     5.47
+    ],
+    [
+     "TestCocoaPodsProxyWithStockPod",
+     "pass",
+     3.83
+    ]
+   ],
+   "result": "pass: 3 tests, 0 failures, 0 skips"
+  }
+ ],
+ "notes": [
+  "Per-test outcomes were read from the job log, as go_test_outcomes.py printed them; the test output of passing tests was not printed.",
+  "Linux CI runs the same journeys in its integration job with CocoaPods 1.17.0; that replay is recorded separately."
+ ]
+}

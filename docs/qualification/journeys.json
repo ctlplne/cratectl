@@ -3448,7 +3448,8 @@
       "state": "implementing",
       "candidate": "c9667786f8a9268d85cb9c60a18bcd3620adc504",
       "evidence": [
-        "evidence/2026-12-16/fmt-cocoapods-hosted-c966778-pod-local.json"
+        "evidence/2026-12-16/fmt-cocoapods-hosted-c966778-pod-local.json",
+        "evidence/2026-12-17/fmt-cocoapods-00d2924-macos-ci.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3456,8 +3457,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock CocoaPods 1.17.0 at c966778: TestCocoaPodsHostedGroupAndReplicaWithStockPod: curl-published archives and JSON podspecs (a podspec before its archive was refused 409, a mismatched podspec 400, an unsafe archive 400) were installed by pod install with .netrc credentials, resolving AcmeKit 1.0.0 and its dependency AcmeCore 1.0.0 from served podspecs whose sources pointed at the stored archives. Trunk-style publication, the CDN proxy and native macOS CI replay remain.",
-      "next_action": "Run the journeys on the macOS CI runner (cocoapods-macos.yml) and record the Linux CI replay."
+      "limits": "Stock CocoaPods 1.17.0 at c966778: TestCocoaPodsHostedGroupAndReplicaWithStockPod: curl-published archives and JSON podspecs (a podspec before its archive was refused 409, a mismatched podspec 400, an unsafe archive 400) were installed by pod install with .netrc credentials, resolving AcmeKit 1.0.0 and its dependency AcmeCore 1.0.0 from served podspecs whose sources pointed at the stored archives. Trunk-style publication, the CDN proxy and native macOS CI replay remain. macOS CI at 00d2924 (run 50108079254): the hosted, group, replica, governance and proxy journeys passed natively on a GitHub-hosted macOS 15.8.3 arm64 runner with stock CocoaPods 1.17.0 (Ruby 3.3.14), Homebrew PostgreSQL 16.16 and the nonsuperuser, non-BYPASSRLS runtime role; 3 tests, 0 failures, 0 skips.",
+      "next_action": "Record the Linux CI replay."
     },
     {
       "id": "J.COCOAPODS.PROXY",
@@ -3465,7 +3466,8 @@
       "state": "implementing",
       "candidate": "f3ea5ebad68289a10566118377c24faa9b24a774",
       "evidence": [
-        "evidence/2026-12-16/fmt-cocoapods-proxy-f3ea5eb-pod-local.json"
+        "evidence/2026-12-16/fmt-cocoapods-proxy-f3ea5eb-pod-local.json",
+        "evidence/2026-12-17/fmt-cocoapods-00d2924-macos-ci.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3473,8 +3475,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock CocoaPods 1.17.0 installed AcmeKit 1.0.0 and its dependency AcmeCore 1.0.0 through a cocoapods proxy in another tenant whose upstream was a hosted CDN source; the proxy served podspecs whose sources named its own cached archive URLs (not the upstream's), the archives and podspecs were cached as proxy artifacts, a second install succeeded from the cache, a missing pod was 404 and publication to the proxy was refused (405). At f3ea5eb. Git-source caching, a public-CDN run and macOS CI replay remain.",
-      "next_action": "Cache git sources through archive endpoints, run against the public CDN and replay on macOS CI."
+      "limits": "Stock CocoaPods 1.17.0 installed AcmeKit 1.0.0 and its dependency AcmeCore 1.0.0 through a cocoapods proxy in another tenant whose upstream was a hosted CDN source; the proxy served podspecs whose sources named its own cached archive URLs (not the upstream's), the archives and podspecs were cached as proxy artifacts, a second install succeeded from the cache, a missing pod was 404 and publication to the proxy was refused (405). At f3ea5eb. Git-source caching, a public-CDN run and macOS CI replay remain. macOS CI at 00d2924 (run 50108079254): the hosted, group, replica, governance and proxy journeys passed natively on a GitHub-hosted macOS 15.8.3 arm64 runner with stock CocoaPods 1.17.0 (Ruby 3.3.14), Homebrew PostgreSQL 16.16 and the nonsuperuser, non-BYPASSRLS runtime role; 3 tests, 0 failures, 0 skips.",
+      "next_action": "Cache git sources through archive endpoints, run against the public CDN and record the Linux CI replay."
     },
     {
       "id": "J.COCOAPODS.GROUP",
@@ -3482,7 +3484,8 @@
       "state": "implementing",
       "candidate": "c9667786f8a9268d85cb9c60a18bcd3620adc504",
       "evidence": [
-        "evidence/2026-12-16/fmt-cocoapods-group-c966778-pod-local.json"
+        "evidence/2026-12-16/fmt-cocoapods-group-c966778-pod-local.json",
+        "evidence/2026-12-17/fmt-cocoapods-00d2924-macos-ci.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3490,8 +3493,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock CocoaPods 1.17.0 at c966778: TestCocoaPodsHostedGroupAndReplicaWithStockPod: pod install through a group resolved AcmeKit and AcmeCore from one member and AcmeExtras from another, the owning member's AcmeKit hid another member's 9.9.9 (install of 9.9.9 failed), and bad credentials failed. Trunk-style publication, the CDN proxy and native macOS CI replay remain.",
-      "next_action": "Run the journeys on the macOS CI runner (cocoapods-macos.yml) and record the Linux CI replay."
+      "limits": "Stock CocoaPods 1.17.0 at c966778: TestCocoaPodsHostedGroupAndReplicaWithStockPod: pod install through a group resolved AcmeKit and AcmeCore from one member and AcmeExtras from another, the owning member's AcmeKit hid another member's 9.9.9 (install of 9.9.9 failed), and bad credentials failed. Trunk-style publication, the CDN proxy and native macOS CI replay remain. macOS CI at 00d2924 (run 50108079254): the hosted, group, replica, governance and proxy journeys passed natively on a GitHub-hosted macOS 15.8.3 arm64 runner with stock CocoaPods 1.17.0 (Ruby 3.3.14), Homebrew PostgreSQL 16.16 and the nonsuperuser, non-BYPASSRLS runtime role; 3 tests, 0 failures, 0 skips.",
+      "next_action": "Record the Linux CI replay."
     },
     {
       "id": "J.COCOAPODS.REPLICATION",
@@ -3499,7 +3502,8 @@
       "state": "implementing",
       "candidate": "c9667786f8a9268d85cb9c60a18bcd3620adc504",
       "evidence": [
-        "evidence/2026-12-16/fmt-cocoapods-replication-c966778-pod-local.json"
+        "evidence/2026-12-16/fmt-cocoapods-replication-c966778-pod-local.json",
+        "evidence/2026-12-17/fmt-cocoapods-00d2924-macos-ci.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3507,8 +3511,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock CocoaPods 1.17.0 at c966778: TestCocoaPodsHostedGroupAndReplicaWithStockPod: a replica in another tenant copied the four pod files, re-checking each, and pod install resolved AcmeKit and AcmeCore from it with the replica tenant's reader; the replica refused publication. Trunk-style publication, the CDN proxy and native macOS CI replay remain.",
-      "next_action": "Run the journeys on the macOS CI runner (cocoapods-macos.yml) and record the Linux CI replay."
+      "limits": "Stock CocoaPods 1.17.0 at c966778: TestCocoaPodsHostedGroupAndReplicaWithStockPod: a replica in another tenant copied the four pod files, re-checking each, and pod install resolved AcmeKit and AcmeCore from it with the replica tenant's reader; the replica refused publication. Trunk-style publication, the CDN proxy and native macOS CI replay remain. macOS CI at 00d2924 (run 50108079254): the hosted, group, replica, governance and proxy journeys passed natively on a GitHub-hosted macOS 15.8.3 arm64 runner with stock CocoaPods 1.17.0 (Ruby 3.3.14), Homebrew PostgreSQL 16.16 and the nonsuperuser, non-BYPASSRLS runtime role; 3 tests, 0 failures, 0 skips.",
+      "next_action": "Record the Linux CI replay."
     },
     {
       "id": "J.COCOAPODS.SEARCH",
@@ -3516,7 +3520,8 @@
       "state": "implementing",
       "candidate": "c9667786f8a9268d85cb9c60a18bcd3620adc504",
       "evidence": [
-        "evidence/2026-12-16/fmt-cocoapods-search-c966778-pod-local.json"
+        "evidence/2026-12-16/fmt-cocoapods-search-c966778-pod-local.json",
+        "evidence/2026-12-17/fmt-cocoapods-00d2924-macos-ci.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3524,8 +3529,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock CocoaPods 1.17.0 at c966778: TestCocoaPodsGovernanceWithStockPod: tenant search found a pod's podspec for a reader while a denied pod was hidden from both search and all_pods.txt. Trunk-style publication, the CDN proxy and native macOS CI replay remain.",
-      "next_action": "Run the journeys on the macOS CI runner (cocoapods-macos.yml) and record the Linux CI replay."
+      "limits": "Stock CocoaPods 1.17.0 at c966778: TestCocoaPodsGovernanceWithStockPod: tenant search found a pod's podspec for a reader while a denied pod was hidden from both search and all_pods.txt. Trunk-style publication, the CDN proxy and native macOS CI replay remain. macOS CI at 00d2924 (run 50108079254): the hosted, group, replica, governance and proxy journeys passed natively on a GitHub-hosted macOS 15.8.3 arm64 runner with stock CocoaPods 1.17.0 (Ruby 3.3.14), Homebrew PostgreSQL 16.16 and the nonsuperuser, non-BYPASSRLS runtime role; 3 tests, 0 failures, 0 skips.",
+      "next_action": "Record the Linux CI replay."
     },
     {
       "id": "J.COCOAPODS.AUTHORIZATION",
@@ -3533,7 +3538,8 @@
       "state": "implementing",
       "candidate": "c9667786f8a9268d85cb9c60a18bcd3620adc504",
       "evidence": [
-        "evidence/2026-12-16/fmt-cocoapods-authorization-c966778-pod-local.json"
+        "evidence/2026-12-16/fmt-cocoapods-authorization-c966778-pod-local.json",
+        "evidence/2026-12-17/fmt-cocoapods-00d2924-macos-ci.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3541,8 +3547,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock CocoaPods 1.17.0 at c966778: TestCocoaPodsGovernanceWithStockPod: on a restricted repository pod install failed for an ungranted reader, succeeded after a read grant, the reader could not publish (403), install failed after revocation, and another tenant could not read the repository. Trunk-style publication, the CDN proxy and native macOS CI replay remain.",
-      "next_action": "Run the journeys on the macOS CI runner (cocoapods-macos.yml) and record the Linux CI replay."
+      "limits": "Stock CocoaPods 1.17.0 at c966778: TestCocoaPodsGovernanceWithStockPod: on a restricted repository pod install failed for an ungranted reader, succeeded after a read grant, the reader could not publish (403), install failed after revocation, and another tenant could not read the repository. Trunk-style publication, the CDN proxy and native macOS CI replay remain. macOS CI at 00d2924 (run 50108079254): the hosted, group, replica, governance and proxy journeys passed natively on a GitHub-hosted macOS 15.8.3 arm64 runner with stock CocoaPods 1.17.0 (Ruby 3.3.14), Homebrew PostgreSQL 16.16 and the nonsuperuser, non-BYPASSRLS runtime role; 3 tests, 0 failures, 0 skips.",
+      "next_action": "Record the Linux CI replay."
     },
     {
       "id": "J.COCOAPODS.LIFECYCLE",
@@ -3550,7 +3556,8 @@
       "state": "implementing",
       "candidate": "c9667786f8a9268d85cb9c60a18bcd3620adc504",
       "evidence": [
-        "evidence/2026-12-16/fmt-cocoapods-lifecycle-c966778-pod-local.json"
+        "evidence/2026-12-16/fmt-cocoapods-lifecycle-c966778-pod-local.json",
+        "evidence/2026-12-17/fmt-cocoapods-00d2924-macos-ci.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3558,8 +3565,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock CocoaPods 1.17.0 at c966778: TestCocoaPodsGovernanceWithStockPod: retiring a podspec through the lifecycle API removed the version from the shard index, pod install failed and republication was refused; restoring it made pod install succeed again. Trunk-style publication, the CDN proxy and native macOS CI replay remain.",
-      "next_action": "Run the journeys on the macOS CI runner (cocoapods-macos.yml) and record the Linux CI replay."
+      "limits": "Stock CocoaPods 1.17.0 at c966778: TestCocoaPodsGovernanceWithStockPod: retiring a podspec through the lifecycle API removed the version from the shard index, pod install failed and republication was refused; restoring it made pod install succeed again. Trunk-style publication, the CDN proxy and native macOS CI replay remain. macOS CI at 00d2924 (run 50108079254): the hosted, group, replica, governance and proxy journeys passed natively on a GitHub-hosted macOS 15.8.3 arm64 runner with stock CocoaPods 1.17.0 (Ruby 3.3.14), Homebrew PostgreSQL 16.16 and the nonsuperuser, non-BYPASSRLS runtime role; 3 tests, 0 failures, 0 skips.",
+      "next_action": "Record the Linux CI replay."
     },
     {
       "id": "J.SWIFT.HOSTED",
