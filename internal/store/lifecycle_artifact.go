@@ -171,6 +171,12 @@ func materializedLifecycleReference(r Repository, a Artifact) bool {
 		}
 		return ValidateBowerArtifact(a) == nil
 	case SkillsFormat:
+		if r.Mode == "proxy" {
+			if _, ok := ParseSkillsProxyCatalogPath(a.Path); ok {
+				_, err := DecodeSkillsProxyCatalog(a)
+				return err == nil
+			}
+		}
 		_, err := ValidateSkillsArtifact(a)
 		return err == nil
 	case VCSFormat:

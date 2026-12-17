@@ -17,6 +17,7 @@ import (
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/skills"
 	"ctlplne.dev/cratectl/internal/store"
+	"ctlplne.dev/cratectl/internal/upstream"
 )
 
 // clawHub runs the pinned stock ClawHub CLI against cratectl Skills
@@ -325,5 +326,83 @@ func TestSkillsRepositoriesWithStockClawHub(t *testing.T) {
 	}
 	if out, err := grouped.run("skill", "publish", skillFolder(t, "gusts", "1.0.0", "gusts"), "--slug", "gusts", "--name", "Gusts", "--version", "1.0.0"); err == nil {
 		t.Fatal("published through a group", out)
+	}
+}
+
+// A Skills proxy in another tenant serves a hosted repository with stock
+// clawhub 0.28.0: each version's ZIP is fetched once, inspected and checked
+// against the fingerprint the remote states; latest follows the remote; a
+// local denial withdraws a cached version; and the proxy refuses
+// publication.
+func TestSkillsProxyWithStockClawHub(t *testing.T) {
+	p, done := newReplicationPairWith(t, "skills-proxy-other", true)
+	defer done()
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "skills-up", Format: store.SkillsFormat, Mode: "hosted", Access: "tenant"})
+	feed := provisionReader(t, p, "skills-feed")
+	p.rs.UpstreamCredentials[p.replica.Tenant+"/source-skills"] = UpstreamCredential{Value: feed, AllowedURL: p.base + "/skills/"}
+	mavenRepositories(t, p.rs, p.replica, store.Repository{Name: "skills-proxy", Format: store.SkillsFormat, Mode: "proxy", Access: "tenant", Settings: store.RepositorySettings{
+		Upstream: &upstream.Config{URL: p.base + "/skills/skills-up/", Networks: p.rs.PrivateUpstreamNetworks, CredentialRef: "source-skills"},
+		Cache:    store.CacheSettings{FreshSeconds: 1, StaleSeconds: 3600, NegativeSeconds: 1, AllowNoStore: true}}})
+	claw := newClawHub(t, p.base, p.caFile)
+	source := claw.user(p.sourceOwner, "skills-up")
+	publish := func(version, body string) {
+		t.Helper()
+		if out, err := source.run("skill", "publish", skillFolder(t, "weather", version, body), "--slug", "weather", "--name", "Weather", "--version", version); err != nil {
+			t.Fatal("publish upstream", version, err, out)
+		}
+	}
+	publish("1.0.0", "sunny")
+	publish("1.1.0", "rain")
+	proxied := func() clawUser {
+		return clawHub{t: t, node: claw.node, cli: claw.cli, base: p.rbase, ca: p.caFile}.user(p.replicaReader, "skills-proxy")
+	}
+	reader := proxied()
+	reader.must("install", "weather", "--version", "1.0.0")
+	reader.must("update", "weather")
+	if got := reader.installed("weather", "scripts/forecast.sh"); got != "#!/bin/sh\necho 'rain'\n" {
+		t.Fatal("update through the proxy", got)
+	}
+	if out := reader.must("inspect", "weather", "--versions"); !strings.Contains(out, "1.0.0") || !strings.Contains(out, "1.1.0") {
+		t.Fatal("inspect through the proxy", out)
+	}
+	if out := reader.must("search", "weath"); !strings.Contains(out, "weather") {
+		t.Fatal("search the proxy's catalogs", out)
+	}
+	upstreamZip := mavenHTTP(t, p.s, feed, "GET", "/skills/skills-up/api/v1/download?slug=weather&version=1.1.0", "")
+	proxyZip := mavenHTTP(t, p.rs, p.replicaReader, "GET", "/skills/skills-proxy/api/v1/download?slug=weather&version=1.1.0", "")
+	if upstreamZip.Code != 200 || proxyZip.Code != 200 || proxyZip.Body.String() != upstreamZip.Body.String() {
+		t.Fatal("the proxy changed the archive", upstreamZip.Code, proxyZip.Code)
+	}
+	admin := clawHub{t: t, node: claw.node, cli: claw.cli, base: p.rbase, ca: p.caFile}.user(p.replicaAdmin, "skills-proxy")
+	if out, err := admin.run("skill", "publish", skillFolder(t, "weather", "9.0.0", "local"), "--slug", "weather", "--name", "Weather", "--version", "9.0.0"); err == nil {
+		t.Fatal("published to a proxy", out)
+	}
+
+	// latest follows the remote once the catalog refreshes.
+	publish("1.2.0", "hail")
+	time.Sleep(1500 * time.Millisecond)
+	if u := proxied(); u.must("install", "weather") == "" || u.installed("weather", "scripts/forecast.sh") != "#!/bin/sh\necho 'hail'\n" {
+		t.Fatal("the proxy did not follow latest")
+	}
+
+	// A local denial withdraws the cached version; latest falls back.
+	api := lifecycleHTTP(t, p.rs, p.replicaAdmin)
+	digest := ""
+	state := api("GET", "/api/v1/repositories/skills-proxy/artifacts/lifecycle?path="+url.QueryEscape(skills.PackagePath("weather", "1.2.0")), nil, "")
+	var current struct {
+		Digest string `json:"digest"`
+	}
+	if json.Unmarshal(state.Body.Bytes(), &current) != nil || current.Digest == "" {
+		t.Fatal("cached state", state.Code, state.Body.String())
+	}
+	digest = current.Digest
+	if w := api("PUT", "/api/v1/repositories/skills-proxy/decisions", map[string]any{"path": skills.PackagePath("weather", "1.2.0"), "digest": digest, "decision": "denied"}, "skills-proxy-deny"); w.Code != 200 {
+		t.Fatal("deny", w.Code, w.Body.String())
+	}
+	if out, err := proxied().run("install", "weather", "--version", "1.2.0"); err == nil {
+		t.Fatal("installed a denied cached version", out)
+	}
+	if u := proxied(); u.must("install", "weather") == "" || u.installed("weather", "scripts/forecast.sh") != "#!/bin/sh\necho 'rain'\n" {
+		t.Fatal("latest did not fall back past the denied version")
 	}
 }

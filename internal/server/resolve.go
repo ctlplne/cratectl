@@ -517,6 +517,12 @@ func (s *Server) proxyArtifact(ctx context.Context, i store.Identity, repo store
 		}
 		return s.DB.Artifact(ctx, i, repo.Name, p)
 	}
+	if repo.Format == store.SkillsFormat {
+		if slug, ok := store.ParseSkillsProxyCatalogPath(p); ok {
+			return s.DB.NativeCatalogArtifact(ctx, i, repo.Name, slug, store.SkillsFormat, store.SkillsProxyCatalogMedia)
+		}
+		return s.DB.Artifact(ctx, i, repo.Name, p)
+	}
 	if repo.Format == store.PubFormat {
 		if name, ok := strings.CutPrefix(p, store.PubFormat+"-catalog/"); ok {
 			return s.DB.NativeCatalogArtifact(ctx, i, repo.Name, name, store.PubFormat, store.PubProxyCatalogMedia)
@@ -638,6 +644,9 @@ func (s *Server) fillProxyOnce(parent context.Context, i store.Identity, repo st
 	}
 	if repo.Format == store.PubFormat {
 		return s.fillPubProxy(parent, i, repo, lease)
+	}
+	if repo.Format == store.SkillsFormat {
+		return s.fillSkillsProxy(parent, i, repo, lease)
 	}
 	if repo.Format == store.HuggingFaceFormat {
 		return s.fillHFProxy(parent, i, repo, lease)

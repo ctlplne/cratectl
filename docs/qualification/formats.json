@@ -972,8 +972,8 @@
         "owner"
       ],
       "nexus_modes": null,
-      "jfrog_modes": "local only (JFrog Skills repositories, ClawHub-compatible protocol, docs updated 2026-11-23); cratectl adds groups of hosted repositories and replication",
-      "native_limitations": "Proxy repositories are not implemented yet. ClawHub features without a repository meaning (stars, moderation reports, publisher organizations, the skills.sh catalog, GitHub-backed installs, scans, owner migration) are not served.",
+      "jfrog_modes": "local only (JFrog Skills repositories, ClawHub-compatible protocol, docs updated 2026-11-23); cratectl adds proxies of ClawHub-compatible registries, groups of hosted repositories and replication",
+      "native_limitations": "Groups admit hosted members only; a remote that redirects archive downloads is not followed. ClawHub features without a repository meaning (stars, moderation reports, publisher organizations, the skills.sh catalog, GitHub-backed installs, scans, owner migration) are not served.",
       "state": "implementing"
     }
   ],

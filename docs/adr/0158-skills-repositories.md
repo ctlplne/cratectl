@@ -1,7 +1,7 @@
 # 0158: Skills repositories with a ClawHub-compatible registry API
 
 Status: accepted. Local macOS ARM64 evidence with stock clawhub 0.28.0; no
-Linux replay yet. Proxy repositories are not implemented yet.
+Linux replay yet.
 
 ## Problem
 
@@ -74,6 +74,21 @@ can be a registry of its own.
 8. **Replication.** Replicas recompute each version's files, fingerprint
    and `SKILL.md` metadata from the ZIP. Display name, changelog, tags,
    owner and publication time come from the source.
+9. **Proxies of a remote ClawHub registry.**
+   - The proxy admits one catalog per slug at `skills-catalog/SLUG`: the
+     remote skill's display name, owner and tags, and its versions, read
+     page by page.
+   - A version's ZIP is fetched from `api/v1/download?slug=...&version=...`.
+     It goes through the upstream transport's bounded query, which admits
+     only the `slug`, `version` and `cursor` keys and refuses redirects.
+   - The ZIP is inspected like a published one. Where the remote states
+     the version's fingerprint or file digests, the ZIP must match them.
+   - Once cached, a ZIP never changes.
+   - Versions withdrawn by a local denial or deletion, or by a failed or
+     empty fill within the retry window, are not offered. Under review, or
+     while the catalog is served stale, only cached and consumable versions
+     are offered.
+   - Search and browsing cover the catalogs the proxy already holds.
 
 ## Consequences
 
@@ -84,4 +99,5 @@ can be a registry of its own.
   skills.sh catalog, GitHub-backed installs, scans, and owner migration
   (refused).
 - Install telemetry is not accepted; the client treats it as best effort.
-- Proxy repositories of an upstream ClawHub registry remain to be built.
+- A remote that redirects archive downloads is not followed. Groups admit
+  only hosted members.

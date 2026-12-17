@@ -48,7 +48,7 @@ type skillsView struct {
 // ClawHub registry: stock clawhub searches, inspects, installs and publishes
 // with --registry naming this URL. Nothing a skill contains is executed.
 func (s *Server) skillsRegistry(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, p string) {
-	if repo.Mode != "hosted" && repo.Mode != "group" {
+	if repo.Mode != "hosted" && repo.Mode != "group" && repo.Mode != "proxy" {
 		respondErr(w, store.ErrNotFound)
 		return
 	}
@@ -56,7 +56,7 @@ func (s *Server) skillsRegistry(w http.ResponseWriter, r *http.Request, i store.
 	write := r.Method != http.MethodGet && r.Method != http.MethodHead
 	if write && repo.Mode != "hosted" {
 		w.Header().Set("Allow", "GET, HEAD")
-		fail(w, 405, "method_not_allowed", "A Skills group is read-only; publish to a hosted member.")
+		fail(w, 405, "method_not_allowed", "A Skills "+repo.Mode+" is read-only; publish to a hosted repository.")
 		return
 	}
 	switch {
@@ -147,9 +147,23 @@ func skillsMethod(w http.ResponseWriter, r *http.Request, allowed ...string) boo
 	return false
 }
 
-// skillsView reads the consumable versions of one slug, or of every slug.
-func (s *Server) skillsView(ctx context.Context, i store.Identity, repo store.Repository, slug string) (skillsView, error) {
+// skillsView reads the consumable versions of one slug, or of every slug. A
+// proxy answers one slug from its admitted upstream catalog and every slug
+// from the catalogs it holds.
+func (s *Server) skillsView(ctx context.Context, i store.Identity, repo store.Repository, slug string, force bool) (skillsView, error) {
 	view := skillsView{holder: map[string]string{}}
+	if repo.Mode == "proxy" {
+		var err error
+		if slug == "" {
+			view.entries, err = s.skillsProxyCatalogEntries(ctx, i, repo)
+		} else {
+			view.entries, err = s.skillsProxyEntries(ctx, i, repo, slug, force)
+		}
+		for _, e := range view.entries {
+			view.holder[e.Version.Slug] = repo.Name
+		}
+		return view, err
+	}
 	if repo.Mode == "group" {
 		byMember, err := s.DB.SkillsGroupVersions(ctx, i, repo.Name, slug, repo.SourceRevision, s.NativeVersionLimit)
 		if err != nil {
@@ -262,8 +276,8 @@ func (sum skillSummary) skillJSON() map[string]any {
 
 // skillsFind reads one slug's summary; ownerHandle, when given, must name
 // its owner.
-func (s *Server) skillsFind(ctx context.Context, i store.Identity, repo store.Repository, slug, ownerHandle string) (skillSummary, skillsView, error) {
-	view, err := s.skillsView(ctx, i, repo, slug)
+func (s *Server) skillsFind(ctx context.Context, i store.Identity, repo store.Repository, slug, ownerHandle string, force bool) (skillSummary, skillsView, error) {
+	view, err := s.skillsView(ctx, i, repo, slug, force)
 	if err != nil {
 		return skillSummary{}, view, err
 	}
@@ -275,7 +289,7 @@ func (s *Server) skillsFind(ctx context.Context, i store.Identity, repo store.Re
 }
 
 func (s *Server) skillsDetail(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, slug string) {
-	sum, _, err := s.skillsFind(r.Context(), i, repo, slug, r.URL.Query().Get("ownerHandle"))
+	sum, _, err := s.skillsFind(r.Context(), i, repo, slug, r.URL.Query().Get("ownerHandle"), forceRefresh(r))
 	if err != nil {
 		respondErr(w, err)
 		return
@@ -288,7 +302,7 @@ func (s *Server) skillsDetail(w http.ResponseWriter, r *http.Request, i store.Id
 // pages of at most 200; the cursor is the last version of the page.
 func (s *Server) skillsVersions(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, slug string) {
 	q := r.URL.Query()
-	sum, _, err := s.skillsFind(r.Context(), i, repo, slug, q.Get("ownerHandle"))
+	sum, _, err := s.skillsFind(r.Context(), i, repo, slug, q.Get("ownerHandle"), forceRefresh(r))
 	if err != nil {
 		respondErr(w, err)
 		return
@@ -320,7 +334,7 @@ func (s *Server) skillsVersions(w http.ResponseWriter, r *http.Request, i store.
 }
 
 func (s *Server) skillsVersion(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, slug, version string) {
-	sum, _, err := s.skillsFind(r.Context(), i, repo, slug, r.URL.Query().Get("ownerHandle"))
+	sum, _, err := s.skillsFind(r.Context(), i, repo, slug, r.URL.Query().Get("ownerHandle"), forceRefresh(r))
 	if err != nil {
 		respondErr(w, err)
 		return
@@ -356,7 +370,7 @@ func (s *Server) skillsSearch(w http.ResponseWriter, r *http.Request, i store.Id
 		fail(w, 400, "invalid_search", "Search with q of 1 to 256 characters and a limit of 1 to 200.")
 		return
 	}
-	view, err := s.skillsView(r.Context(), i, repo, "")
+	view, err := s.skillsView(r.Context(), i, repo, "", false)
 	if err != nil {
 		respondErr(w, err)
 		return
@@ -402,7 +416,7 @@ func (s *Server) skillsList(w http.ResponseWriter, r *http.Request, i store.Iden
 		fail(w, 400, "invalid_limit", "Ask for 1 to 200 items.")
 		return
 	}
-	view, err := s.skillsView(r.Context(), i, repo, "")
+	view, err := s.skillsView(r.Context(), i, repo, "", false)
 	if err != nil {
 		respondErr(w, err)
 		return
@@ -446,7 +460,7 @@ func (s *Server) skillsList(w http.ResponseWriter, r *http.Request, i store.Iden
 // client can tell an installed skill from a locally changed one.
 func (s *Server) skillsResolve(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository) {
 	q := r.URL.Query()
-	sum, _, err := s.skillsFind(r.Context(), i, repo, q.Get("slug"), q.Get("ownerHandle"))
+	sum, _, err := s.skillsFind(r.Context(), i, repo, q.Get("slug"), q.Get("ownerHandle"), forceRefresh(r))
 	if err != nil {
 		respondErr(w, err)
 		return
@@ -471,7 +485,7 @@ func (s *Server) skillsDownload(w http.ResponseWriter, r *http.Request, i store.
 		return
 	}
 	if version == "" || q.Get("ownerHandle") != "" || q.Get("tag") != "" {
-		sum, _, err := s.skillsFind(r.Context(), i, repo, slug, q.Get("ownerHandle"))
+		sum, _, err := s.skillsFind(r.Context(), i, repo, slug, q.Get("ownerHandle"), forceRefresh(r))
 		if err != nil {
 			respondErr(w, err)
 			return
@@ -487,6 +501,19 @@ func (s *Server) skillsDownload(w http.ResponseWriter, r *http.Request, i store.
 		}
 	}
 	path := skills.PackagePath(slug, version)
+	if repo.Mode == "proxy" {
+		resolved, err := s.skillsProxyFile(r.Context(), i, repo, slug, version, forceRefresh(r))
+		if err == nil {
+			_, err = store.ValidateSkillsArtifact(resolved.artifact)
+		}
+		if err != nil {
+			respondErr(w, err)
+			return
+		}
+		w.Header().Set("Content-Disposition", `attachment; filename="`+slug+"-"+version+`.zip"`)
+		s.serveResolvedArtifact(w, r, i, resolved)
+		return
+	}
 	if repo.Mode == "group" {
 		artifact, source, err := s.DB.SkillsGroupArtifact(r.Context(), i, repo.Name, slug, version, repo.SourceRevision)
 		if err != nil {

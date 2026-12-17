@@ -211,3 +211,42 @@ func TestPageQueryIsChosenByTheEndpoint(t *testing.T) {
 		}
 	}
 }
+
+// A skills query reaches only the configured source with allowed keys and
+// the configured credential; other keys are refused before a request is
+// sent, and a redirect is not followed.
+func TestSkillsQueryStaysWithTheSource(t *testing.T) {
+	var seen []string
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen = append(seen, r.RequestURI+" "+r.Header.Get("Authorization"))
+		if r.URL.Query().Get("slug") == "moved" {
+			http.Redirect(w, r, "/base/api/v1/download?slug=other", http.StatusFound)
+			return
+		}
+		io.WriteString(w, "zip")
+	}))
+	defer origin.Close()
+	e, err := New(Config{URL: origin.URL + "/base/", Networks: []string{"127.0.0.1/32"}}, "configured-private-token", "127.0.0.1/32")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer e.Close()
+	response, err := e.GetQuery(context.Background(), "api/v1/download", url.Values{"slug": {"weather"}, "version": {"1.2.0-beta.1+build"}})
+	if err != nil || response.StatusCode != 200 {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if len(seen) != 1 || seen[0] != "/base/api/v1/download?slug=weather&version=1.2.0-beta.1%2Bbuild Bearer configured-private-token" {
+		t.Fatal(seen)
+	}
+	if _, err := e.GetQuery(context.Background(), "api/v1/download", url.Values{"owner": {"x"}}); err == nil {
+		t.Error("sent an unlisted query key")
+	}
+	if response, err := e.GetQuery(context.Background(), "api/v1/download", url.Values{"slug": {"moved"}}); err == nil {
+		response.Body.Close()
+		t.Error("followed a redirect")
+	}
+	if len(seen) != 2 {
+		t.Fatal("a refused query reached the source", seen)
+	}
+}

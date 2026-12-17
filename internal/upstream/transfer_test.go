@@ -157,7 +157,7 @@ func TestGetQueryBoundsReplicationRequests(t *testing.T) {
 	if _, err := e.GetQuery(ctx, "moved", nil); err == nil {
 		t.Fatal("followed a redirect")
 	}
-	for _, q := range []url.Values{{"cursor": {"x"}}, {"after": {"a", "b"}}, {"path": {"a\nb"}}, {"path": {strings.Repeat("a", 2049)}}} {
+	for _, q := range []url.Values{{"owner": {"x"}}, {"after": {"a", "b"}}, {"path": {"a\nb"}}, {"path": {strings.Repeat("a", 2049)}}} {
 		if _, err := e.GetQuery(ctx, "entries", q); err != ErrPath {
 			t.Fatal("accepted query", q, err)
 		}
