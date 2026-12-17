@@ -82,6 +82,14 @@ func TestOCIGraphPolicy(t *testing.T) {
 	}
 	defer s.Pool.Close()
 	i := Identity{Tenant: "test-a", Actor: "operator", Role: "admin"}
+	// The repository may already exist from another test; this one does not
+	// depend on that order.
+	if e = s.Tx(ctx, i, true, func(tx pgx.Tx) error {
+		_, e := tx.Exec(ctx, `INSERT INTO cratectl.repositories(tenant,name,format) VALUES($1,'same','generic') ON CONFLICT DO NOTHING`, i.Tenant)
+		return e
+	}); e != nil {
+		t.Fatal(e)
+	}
 	image := fmt.Sprintf("graph-%d", time.Now().UnixNano())
 	child := image + "/blobs/sha256:" + strings.Repeat("a", 64)
 	parent := image + "/manifests/sha256:" + strings.Repeat("b", 64)
