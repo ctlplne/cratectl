@@ -166,7 +166,7 @@ func (s *Server) skillsView(ctx context.Context, i store.Identity, repo store.Re
 	}
 	if repo.Mode == "group" {
 		byMember, err := s.DB.SkillsGroupVersions(ctx, i, repo.Name, slug, repo.SourceRevision, s.NativeVersionLimit)
-		if err != nil {
+		if err != nil && !(errors.Is(err, store.ErrNotFound) && slug != "") {
 			return view, err
 		}
 		for member, entries := range byMember {
@@ -174,6 +174,45 @@ func (s *Server) skillsView(ctx context.Context, i store.Identity, repo store.Re
 				view.entries = append(view.entries, e)
 				view.holder[e.Version.Slug] = member
 			}
+		}
+		// Proxy members, in member order, answer only for slugs no hosted
+		// member holds.
+		proxies, err := s.DB.SkillsGroupProxies(ctx, i, repo.Name, repo.SourceRevision)
+		if err != nil {
+			return view, err
+		}
+		for _, proxy := range proxies {
+			if slug != "" {
+				if len(view.entries) > 0 {
+					break
+				}
+				entries, err := s.skillsProxyEntries(ctx, i, proxy, slug, force)
+				if errors.Is(err, store.ErrNotFound) {
+					continue
+				}
+				if err != nil {
+					return view, err
+				}
+				for _, e := range entries {
+					view.entries = append(view.entries, e)
+					view.holder[e.Version.Slug] = proxy.Name
+				}
+				continue
+			}
+			entries, err := s.skillsProxyCatalogEntries(ctx, i, proxy)
+			if err != nil {
+				return view, err
+			}
+			for _, e := range entries {
+				if _, held := view.holder[e.Version.Slug]; held && view.holder[e.Version.Slug] != proxy.Name {
+					continue
+				}
+				view.entries = append(view.entries, e)
+				view.holder[e.Version.Slug] = proxy.Name
+			}
+		}
+		if slug != "" && len(view.entries) == 0 {
+			return view, store.ErrNotFound
 		}
 		return view, nil
 	}
@@ -516,6 +555,19 @@ func (s *Server) skillsDownload(w http.ResponseWriter, r *http.Request, i store.
 	}
 	if repo.Mode == "group" {
 		artifact, source, err := s.DB.SkillsGroupArtifact(r.Context(), i, repo.Name, slug, version, repo.SourceRevision)
+		if errors.Is(err, store.ErrNotFound) {
+			// No hosted member holds the slug: the first proxy member that
+			// offers it serves the version, under the group's policy too.
+			if resolved, ok, perr := s.skillsGroupProxyFile(r, i, repo, slug, version); ok || perr != nil {
+				if perr != nil {
+					respondErr(w, perr)
+					return
+				}
+				w.Header().Set("Content-Disposition", `attachment; filename="`+slug+"-"+version+`.zip"`)
+				s.serveResolvedArtifact(w, r, i, resolved)
+				return
+			}
+		}
 		if err != nil {
 			respondErr(w, err)
 			return
@@ -535,6 +587,34 @@ func (s *Server) skillsDownload(w http.ResponseWriter, r *http.Request, i store.
 	}
 	w.Header().Set("Content-Disposition", `attachment; filename="`+slug+"-"+version+`.zip"`)
 	s.serveResolvedArtifact(w, r, i, resolved)
+}
+
+// skillsGroupProxyFile resolves a version through the group's first proxy
+// member whose catalog offers the slug; ok is false when none does.
+func (s *Server) skillsGroupProxyFile(r *http.Request, i store.Identity, group store.Repository, slug, version string) (resolvedArtifact, bool, error) {
+	proxies, err := s.DB.SkillsGroupProxies(r.Context(), i, group.Name, group.SourceRevision)
+	if err != nil {
+		return resolvedArtifact{}, false, err
+	}
+	for _, proxy := range proxies {
+		entries, err := s.skillsProxyEntries(r.Context(), i, proxy, slug, forceRefresh(r))
+		if errors.Is(err, store.ErrNotFound) || err == nil && len(entries) == 0 {
+			continue
+		}
+		if err != nil {
+			return resolvedArtifact{}, false, err
+		}
+		resolved, err := s.skillsProxyFile(r.Context(), i, proxy, slug, version, forceRefresh(r))
+		if err == nil {
+			_, err = store.ValidateSkillsArtifact(resolved.artifact)
+		}
+		if err != nil {
+			return resolvedArtifact{}, false, err
+		}
+		resolved.groups, resolved.groupRevisions = []string{group.Name}, map[string]int64{group.Name: group.SourceRevision}
+		return resolved, true, nil
+	}
+	return resolvedArtifact{}, false, nil
 }
 
 func (s *Server) writeSkillsJSON(w http.ResponseWriter, r *http.Request, value any) {

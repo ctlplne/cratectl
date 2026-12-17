@@ -209,8 +209,14 @@ ORDER BY path COLLATE "C" LIMIT 10001`, repo, slug+"/", SkillsPackageMedia)
 // explicit namespace owner, or else the first member retaining any version
 // of it. A denied or deleted version still retains the slug, so a lower
 // member never substitutes different bytes (ADR 0094).
-func skillsGroupOwner(ctx context.Context, tx pgx.Tx, i Identity, group Repository, slug string) (string, error) {
+// Only hosted members own slugs here: a proxy member is consulted, by the
+// server, only for slugs no hosted member holds, so a remote registry never
+// shadows a private skill.
+func skillsGroupOwner(ctx context.Context, tx pgx.Tx, i Identity, group Repository, sources map[string]Repository, slug string) (string, error) {
 	for _, member := range MembersForPath(group, slug+"/") {
+		if sources[member].Mode != "hosted" {
+			continue
+		}
 		var retains bool
 		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM cratectl.artifacts
 WHERE tenant=$1 AND repository=$2 AND starts_with(path,$3) AND media_type=$4)`, i.Tenant, member, slug+"/", SkillsPackageMedia).Scan(&retains); err != nil {
@@ -236,12 +242,12 @@ func (s *Store) SkillsGroupVersions(ctx context.Context, i Identity, repo, slug 
 	limit = min(limit, 50000)
 	out := map[string][]SkillsEntry{}
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
-		group, sources, err := hostedGroupInTx(ctx, tx, i, repo, SkillsFormat, revision)
+		group, sources, err := groupInTx(ctx, tx, i, repo, SkillsFormat, revision, true)
 		if err != nil {
 			return err
 		}
 		if slug != "" {
-			owner, err := skillsGroupOwner(ctx, tx, i, group, slug)
+			owner, err := skillsGroupOwner(ctx, tx, i, group, sources, slug)
 			if err != nil {
 				return err
 			}
@@ -252,6 +258,9 @@ func (s *Store) SkillsGroupVersions(ctx context.Context, i Identity, repo, slug 
 		owners := map[string]string{}
 		seen := 0
 		for _, member := range group.Settings.Members {
+			if sources[member].Mode != "hosted" {
+				continue
+			}
 			entries, err := skillsVersionsInTx(ctx, tx, member, group.RequireReview || sources[member].RequireReview, "", limit-seen)
 			if err != nil {
 				return err
@@ -260,7 +269,7 @@ func (s *Store) SkillsGroupVersions(ctx context.Context, i Identity, repo, slug 
 			for _, e := range entries {
 				name := e.Version.Slug
 				if _, decided := owners[name]; !decided {
-					owner, err := skillsGroupOwner(ctx, tx, i, group, name)
+					owner, err := skillsGroupOwner(ctx, tx, i, group, sources, name)
 					if err != nil {
 						return err
 					}
@@ -288,11 +297,11 @@ func (s *Store) SkillsGroupArtifact(ctx context.Context, i Identity, repo, slug,
 	var file Artifact
 	var selected Repository
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
-		group, sources, err := hostedGroupInTx(ctx, tx, i, repo, SkillsFormat, revision)
+		group, sources, err := groupInTx(ctx, tx, i, repo, SkillsFormat, revision, true)
 		if err != nil {
 			return err
 		}
-		owner, err := skillsGroupOwner(ctx, tx, i, group, slug)
+		owner, err := skillsGroupOwner(ctx, tx, i, group, sources, slug)
 		if err != nil {
 			return err
 		}
@@ -307,6 +316,25 @@ func (s *Store) SkillsGroupArtifact(ctx context.Context, i Identity, repo, slug,
 		return err
 	})
 	return file, selected, err
+}
+
+// SkillsGroupProxies lists a Skills group's proxy members in member order,
+// each read under the requester's own grant.
+func (s *Store) SkillsGroupProxies(ctx context.Context, i Identity, repo string, revision int64) ([]Repository, error) {
+	var out []Repository
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		group, sources, err := groupInTx(ctx, tx, i, repo, SkillsFormat, revision, true)
+		if err != nil {
+			return err
+		}
+		for _, member := range group.Settings.Members {
+			if sources[member].Mode == "proxy" {
+				out = append(out, sources[member])
+			}
+		}
+		return nil
+	})
+	return out, err
 }
 
 // SkillsSlugMatches reports whether a skill version matches a search query

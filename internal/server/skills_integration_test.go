@@ -501,3 +501,67 @@ func TestSkillsProxyOfClawHubWithStockClawHub(t *testing.T) {
 		t.Fatal("install after the denial was lifted", err, out)
 	}
 }
+
+// A Skills group may list proxy members. Hosted members own the slugs they
+// hold whatever the member order, so a remote never shadows a private
+// skill; a proxy member answers, in member order, only for slugs no hosted
+// member holds, and its local denials apply through the group.
+func TestSkillsGroupWithProxyMembersWithStockClawHub(t *testing.T) {
+	p, done := newReplicationPairWith(t, "skills-mixed-other", true)
+	defer done()
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "skills-up", Format: store.SkillsFormat, Mode: "hosted", Access: "tenant"})
+	feed := provisionReader(t, p, "skills-feed")
+	p.rs.UpstreamCredentials[p.replica.Tenant+"/source-skills"] = UpstreamCredential{Value: feed, AllowedURL: p.base + "/skills/"}
+	mavenRepositories(t, p.rs, p.replica,
+		store.Repository{Name: "skills-proxy", Format: store.SkillsFormat, Mode: "proxy", Access: "tenant", Settings: store.RepositorySettings{
+			Upstream: &upstream.Config{URL: p.base + "/skills/skills-up/", Networks: p.rs.PrivateUpstreamNetworks, CredentialRef: "source-skills"},
+			Cache:    store.CacheSettings{FreshSeconds: 1, StaleSeconds: 3600, NegativeSeconds: 1, AllowNoStore: true}}},
+		store.Repository{Name: "skills-local", Format: store.SkillsFormat, Mode: "hosted", Access: "tenant"})
+	mavenRepositories(t, p.rs, p.replica, store.Repository{Name: "skills-mix", Format: store.SkillsFormat, Mode: "group", Access: "tenant",
+		Settings: store.RepositorySettings{Members: []string{"skills-proxy", "skills-local"}}})
+	claw := newClawHub(t, p.base, p.caFile)
+	upstreamUser := claw.user(p.sourceOwner, "skills-up")
+	for _, s := range [][3]string{{"weather", "1.0.0", "remote weather"}, {"forecast", "2.0.0", "remote forecast"}} {
+		if out, err := upstreamUser.run("skill", "publish", skillFolder(t, s[0], s[1], s[2]), "--slug", s[0], "--name", s[0], "--version", s[1]); err != nil {
+			t.Fatal("publish upstream", s, err, out)
+		}
+	}
+	replica := clawHub{t: t, node: claw.node, cli: claw.cli, base: p.rbase, ca: p.caFile}
+	local := replica.user(p.replicaAdmin, "skills-local")
+	if out, err := local.run("skill", "publish", skillFolder(t, "weather", "5.0.0", "local weather"), "--slug", "weather", "--name", "Weather", "--version", "5.0.0"); err != nil {
+		t.Fatal("publish locally", err, out)
+	}
+	reader := replica.user(p.replicaReader, "skills-mix")
+	// The hosted member owns weather although the proxy is listed first.
+	reader.must("install", "weather")
+	if got := reader.installed("weather", "scripts/forecast.sh"); got != "#!/bin/sh\necho 'local weather'\n" {
+		t.Fatal("the group did not serve the hosted member's weather", got)
+	}
+	if out, err := replica.user(p.replicaReader, "skills-mix").run("install", "weather", "--version", "1.0.0"); err == nil {
+		t.Fatal("the group served the remote version of a slug a hosted member owns", out)
+	}
+	// forecast, which no hosted member holds, comes through the proxy.
+	fresh := replica.user(p.replicaReader, "skills-mix")
+	fresh.must("install", "forecast", "--version", "2.0.0")
+	if got := fresh.installed("forecast", "scripts/forecast.sh"); got != "#!/bin/sh\necho 'remote forecast'\n" {
+		t.Fatal("the group did not serve the proxy member's forecast", got)
+	}
+	if out := fresh.must("inspect", "forecast"); !strings.Contains(out, "2.0.0") {
+		t.Fatal("inspect through the group", out)
+	}
+	// A denial of the proxy's cached version applies through the group.
+	api := lifecycleHTTP(t, p.rs, p.replicaAdmin)
+	state := api("GET", "/api/v1/repositories/skills-proxy/artifacts/lifecycle?path="+url.QueryEscape(skills.PackagePath("forecast", "2.0.0")), nil, "")
+	var current struct {
+		Digest string `json:"digest"`
+	}
+	if json.Unmarshal(state.Body.Bytes(), &current) != nil || current.Digest == "" {
+		t.Fatal("cached state", state.Code, state.Body.String())
+	}
+	if w := api("PUT", "/api/v1/repositories/skills-proxy/decisions", map[string]any{"path": skills.PackagePath("forecast", "2.0.0"), "digest": current.Digest, "decision": "denied"}, "skills-mix-deny"); w.Code != 200 {
+		t.Fatal("deny", w.Code, w.Body.String())
+	}
+	if out, err := replica.user(p.replicaReader, "skills-mix").run("install", "forecast", "--version", "2.0.0"); err == nil {
+		t.Fatal("the group served a version its proxy member denied", out)
+	}
+}

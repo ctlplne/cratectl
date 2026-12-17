@@ -71,8 +71,10 @@ several publishers, and clawhub.ai refuses those without an owner handle.
 
 ## Groups and replication
 
-- A group lists hosted members. Each slug comes from the first member that
-  holds any version of it, so a later member never replaces it. Groups are
-  read-only.
+- A group lists hosted members and, optionally, proxy members. Each slug
+  comes from the first hosted member that holds any version of it, so a
+  later member never replaces it. Proxy members answer, in member order,
+  only for slugs that no hosted member holds, so a public registry cannot
+  shadow a private skill. Groups are read-only.
 - Replication copies versions to replicas, which recompute each version's
   file list and fingerprint from the ZIP.

@@ -69,8 +69,12 @@ can be a registry of its own.
    - Only the owner or an administrator may delete or restore.
    - Retention treats each version as one unit per slug.
 7. **Groups** serve each slug from the member that owns it: the first
-   member retaining any version, deleted or denied ones included. A lower
-   member never substitutes different bytes. Groups are read-only.
+   hosted member retaining any version, deleted or denied ones included,
+   so a lower member never substitutes different bytes. A group may also list proxy members. In
+   member order, they answer only for slugs that no hosted member holds, so
+   a remote never shadows a private skill, whatever the member order. A
+   proxy member's local denials apply through the group. Groups are
+   read-only.
 8. **Replication.** Replicas recompute each version's files, fingerprint
    and `SKILL.md` metadata from the ZIP. Display name, changelog, tags,
    owner and publication time come from the source.
@@ -104,5 +108,4 @@ can be a registry of its own.
   skills.sh catalog, GitHub-backed installs, scans, and owner migration
   (refused).
 - Install telemetry is not accepted; the client treats it as best effort.
-- A remote that redirects archive downloads is not followed. Groups admit
-  only hosted members.
+- A remote that redirects archive downloads is not followed.
