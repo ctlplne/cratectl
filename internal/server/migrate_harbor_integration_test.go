@@ -76,6 +76,16 @@ func TestMigrateHarborWithStockHarbor(t *testing.T) {
 	config := regexp.MustCompile(`(?m)^https:\n(  .*\n)+`).ReplaceAllString(string(tmpl), "")
 	config = strings.NewReplacer("hostname: reg.mydomain.com", "hostname: proxy", "harbor_admin_password: Harbor12345", "harbor_admin_password: "+password, "data_volume: /data", "data_volume: "+data).Replace(config)
 	os.WriteFile(filepath.Join(work, "input", "harbor.yml"), []byte(config), 0600)
+	// On Linux Harbor's containers own what they write into the mounted
+	// directories; hand it back before the temporary directory is removed,
+	// whether or not Harbor started.
+	composeFile := filepath.Join(work, "docker-compose.cratectl.yml")
+	t.Cleanup(func() {
+		if _, err := os.Stat(composeFile); err == nil {
+			exec.Command(docker, "compose", "-p", project, "-f", composeFile, "down", "-v", "--remove-orphans").Run()
+		}
+		exec.Command(docker, "run", "--rm", "-u", "0", "--entrypoint", "chown", "-v", work+":/work", harborCurlImage, "-R", strconv.Itoa(os.Getuid())+":"+strconv.Itoa(os.Getgid()), "/work").Run()
+	})
 	run(true, "run", "--rm", "--name", project+"-prepare", "-v", filepath.Join(work, "input")+":/input", "-v", data+":/data", "-v", work+":/compose_location", "-v", filepath.Join(work, "common", "config")+":/config", harborPrepareImage, "prepare")
 	raw, err := os.ReadFile(filepath.Join(work, "docker-compose.yml"))
 	if err != nil {
@@ -103,15 +113,11 @@ func TestMigrateHarborWithStockHarbor(t *testing.T) {
 		}
 	}
 	rewritten, _ := yaml.Marshal(compose)
-	composeFile := filepath.Join(work, "docker-compose.cratectl.yml")
 	os.WriteFile(composeFile, rewritten, 0600)
+	// Compose reads the env files prepare wrote as root on Linux; let this
+	// user read them without changing the owners Harbor's containers need.
+	run(true, "run", "--rm", "-u", "0", "--entrypoint", "chmod", "-v", work+":/work", harborCurlImage, "-R", "a+rX", "/work/common")
 	run(true, "compose", "-p", project, "-f", composeFile, "up", "-d")
-	t.Cleanup(func() {
-		exec.Command(docker, "compose", "-p", project, "-f", composeFile, "down", "-v", "--remove-orphans").Run()
-		// On Linux Harbor's containers own what they wrote into the mounted
-		// directories; hand it back before the temporary directory is removed.
-		exec.Command(docker, "run", "--rm", "-u", "0", "--entrypoint", "chown", "-v", work+":/work", harborCurlImage, "-R", strconv.Itoa(os.Getuid())+":"+strconv.Itoa(os.Getgid()), "/work").Run()
-	})
 	for deadline := time.Now().Add(5 * time.Minute); ; time.Sleep(3 * time.Second) {
 		status := strings.TrimSpace(run(true, "inspect", "-f", "{{.State.Health.Status}}", project+"-core"))
 		if status == "healthy" {

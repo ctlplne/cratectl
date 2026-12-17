@@ -543,7 +543,10 @@ func TestTerraformProxyWithStockOpenTofuVerifiesModulesAndProvidersAcrossPolicyA
 		},
 	})
 	// Each install meets one of them: the module, then provider 1.2.0, then
-	// 1.1.0; the fourth installs what verified.
+	// 1.1.0; the fourth installs what verified. The proxy's cached version
+	// lists must first go stale, or a fast first install still resolves the
+	// module from a list without 1.2.0.
+	time.Sleep(time.Duration(cache.FreshSeconds)*time.Second + 500*time.Millisecond)
 	retried := application(proxy, "")
 	var failures []string
 	for attempt := 0; attempt < 5; attempt++ {

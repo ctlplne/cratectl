@@ -354,7 +354,15 @@ func TestLuaRocksWithStockLuaRocksAcrossPolicyLifecycleAndTenants(t *testing.T) 
 	if err := os.MkdirAll(repack, 0700); err != nil || os.WriteFile(filepath.Join(repack, filepath.Base(words10)), bytesOf(words10), 0600) != nil {
 		t.Fatal("repack", err)
 	}
-	if out, err := upload(repack, repo, owner, filepath.Join(repack, filepath.Base(words10)), "--force"); err == nil {
+	// A repack within the published rock's two-second zip timestamp yields
+	// identical bytes, which are accepted again; different bytes must
+	// conflict. The altered rockspec below always conflicts.
+	out, err = upload(repack, repo, owner, filepath.Join(repack, filepath.Base(words10)), "--force")
+	if repacked := bytesOf(filepath.Join(repack, "words-1.0-1.src.rock")); bytes.Equal(repacked, published) {
+		if err != nil {
+			t.Fatal("an identical repacked rock was refused", err, out)
+		}
+	} else if err == nil {
 		t.Fatal("a repacked source rock with different bytes replaced the published one", out)
 	}
 	changed := filepath.Join(private, "changed")

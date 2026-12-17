@@ -23,14 +23,19 @@ import (
 // port, loaded with test users and groups.
 func slapd(t *testing.T, ldif string) string {
 	t.Helper()
+	// Homebrew keeps slapd out of PATH; Debian and Ubuntu install it in
+	// /usr/sbin, which may be on PATH. The client tools and schema follow
+	// the slapd that was found.
 	server, err := exec.LookPath("slapd")
 	if err != nil {
 		server = "/opt/homebrew/opt/openldap/libexec/slapd"
+		if _, statErr := os.Stat(server); statErr != nil {
+			server = "/usr/sbin/slapd"
+		}
 	}
-	tools := "/opt/homebrew/opt/openldap/bin"
-	schema := "/opt/homebrew/etc/openldap/schema"
-	if _, err := os.Stat(server); err != nil {
-		server, tools, schema = "/usr/sbin/slapd", "/usr/bin", "/etc/ldap/schema"
+	tools, schema := "/opt/homebrew/opt/openldap/bin", "/opt/homebrew/etc/openldap/schema"
+	if !strings.HasPrefix(server, "/opt/homebrew/") {
+		tools, schema = "/usr/bin", "/etc/ldap/schema"
 	}
 	if _, err := os.Stat(server); err != nil {
 		t.Fatal("stock OpenLDAP slapd is required; integration never silently skips", err)
