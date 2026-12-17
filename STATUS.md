@@ -6,6 +6,51 @@ environments and every later stage. Both commit identities must be
 imfeelingtheagi on main. The owner authorized GitHub CI for this work.
 Broad readiness, security and packaging remain unqualified.
 
+## 2026-12-16 to 2026-12-17 progress
+
+The ledger stands at 402 capabilities implementing, 45 planned and 3
+implemented. None is verified, and all of this evidence is local (macOS
+ARM64) until Linux CI replays it.
+
+Work since 2026-12-16, each with an ADR and local stock-client evidence:
+
+- Sign-in: OIDC (Dex), SAML 2.0 (Keycloak) and passkeys with MFA
+  (Chromium's virtual authenticator).
+- Security analysis: govulncheck reachability, a 122-case scanner corpus
+  (recall 1.0, precision 0.968), Bandit code analysis and Trivy image scans.
+- Operations: a two-node cluster with failover and partitions (RPO 0),
+  edge distribution sync and a schema-fingerprint fast path.
+- Capacity profiles were measured, and their targets were missed: 68-280
+  rps at one million records, and 186 rps at ten million records across
+  1,000 tenants.
+- Migration from Harbor 2.16.0.
+- Formats: Hex (mix), Eclipse p2 (Tycho), Bower (ADR 0151) and VCS release
+  tags with stock git (ADR 0152).
+
+A 24-hour soak is running at `8cb9ac7`. A first attempt ran 9.2 hours with
+no errors before it was interrupted.
+
+The 45 planned capabilities wait on owner inputs recorded in
+`docs/qualification/remaining.json`:
+
+- an access decision for editor-extension and JetBrains feeds;
+- definitions of the skills, agent-plugin, NVIDIA and ML formats;
+- the Additional Use Grant wording;
+- licensed comparator systems;
+- Windows hosts.
+
+Linux CI had not reached its integration step since Berkshelf joined the
+bootstrap (`e2a2924`). The following fixes are pushed, and their CI runs
+are pending:
+
+- The bootstrap uses absolute gem homes.
+- The pinned Harbor installer, stock bower and Playwright's Chromium are
+  installed before integration.
+- etree was upgraded past GO-2026-6817.
+- An exact allowlist entry covers a prose false positive in the secret scan.
+- The sbt bootstrap falls back to Central's verbatim mirror after repeated
+  HTTP 429s.
+
 ## Git LFS downloads and recovery
 
 At `0f0836c`, stock Git and Git LFS cloned through an ordered group with
