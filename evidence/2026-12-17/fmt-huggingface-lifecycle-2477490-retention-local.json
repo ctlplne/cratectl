@@ -1,0 +1,32 @@
+{
+ "candidate": "247749041a97f717398bde421e761ef0de64a33e",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "A retention policy keeping one commit per branch retired the initial and first commits of demo/kept and kept the newest: main still resolved to the newest commit and stock hf downloaded its exact files, hf download of the retired first commit failed, and after restore it downloaded the first commit's exact files.",
+ "observed": [
+  "A retention policy keeping one commit per branch retired the initial and first commits of demo/kept and kept the newest: main still resolved to the newest commit and stock hf downloaded its exact files, hf download of the retired first commit failed, and after restore it downloaded the first commit's exact files."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock huggingface_hub hf CLI",
+  "worker": "in-process cratectl worker executing the approved retention run"
+ },
+ "passes": [
+  {
+   "gate": "retention journeys",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-qievh_nu/integration.log",
+   "raw_sha256": "64c51f773edfe8fbcc554a5508c8bf6046f91cfca64dcfcede51956ae445b078"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux replay pending.",
+  "Scheduled retention for these formats is not exercised."
+ ]
+}

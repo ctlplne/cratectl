@@ -8198,10 +8198,11 @@
       "candidate": "933812b075fe7974e380f21c7fa48474e2ca0f1b",
       "evidence": [
         "evidence/2026-12-04/conan-933812b-stock-conan-local.json",
-        "evidence/2026-12-04/conan-bbd9d8d-linux-ci.json"
+        "evidence/2026-12-04/conan-bbd9d8d-linux-ci.json",
+        "evidence/2026-12-17/fmt-conan-lifecycle-2477490-retention-local.json"
       ],
-      "limits": "Stock Conan 2.35.0 on macOS ARM64 with PostgreSQL 16 at 933812b (session test expectation repaired at bbd9d8d): denying a recipe file withdrew the revision and its packages so conan install failed, allowing restored it; deleting the package archive made conan install report the missing binary and restore made it install the exact files again; a newer recipe revision became latest while the earlier one stayed listed. Retention remains. Linux replay: CI run 47247898076 at bbd9d8d passed the journey on Ubuntu amd64 and arm64, plain and under the race detector.",
-      "next_action": "Add retention."
+      "limits": "Stock Conan 2.35.0 on macOS ARM64 with PostgreSQL 16 at 933812b (session test expectation repaired at bbd9d8d): denying a recipe file withdrew the revision and its packages so conan install failed, allowing restored it; deleting the package archive made conan install report the missing binary and restore made it install the exact files again; a newer recipe revision became latest while the earlier one stayed listed. Retention remains. Linux replay: CI run 47247898076 at bbd9d8d passed the journey on Ubuntu amd64 and arm64, plain and under the race detector. Retention at 2477490: A retention policy keeping one version retired every recipe and package revision file of keeper/1.0 and keeper/1.1 and kept keeper/2.0: stock conan list showed only keeper/2.0, conan install of keeper/1.1 failed and of keeper/2.0 deployed exact files, and keeper/1.1 installed again after its files were restored.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "FMT.COMPOSER.HOSTED",
@@ -8723,9 +8724,10 @@
       "candidate": "08ab66c11d0980abe07dcf638d40f4a91b87a9b2",
       "evidence": [
         "evidence/2026-11-19/composer-60cd693-checksum-proxy-postgres.json",
-        "evidence/2026-11-19/github-08ab66c-composer-retained-lifecycle-native.json"
+        "evidence/2026-11-19/github-08ab66c-composer-retained-lifecycle-native.json",
+        "evidence/2026-12-17/fmt-composer-lifecycle-2477490-retention-local.json"
       ],
-      "limits": "Both original 08ab66c Linux architectures passed 85 scoped checks per job and matched 40 source files, including six native lifecycle checks with stock Composer 2.11.2 and PostgreSQL 16.15. Preview kept the reviewed ZIP available. Retirement hid it from discovery and made the original lock fail. Verified restore and restart recovered the exact archive under the unchanged lockfile.",
+      "limits": "Both original 08ab66c Linux architectures passed 85 scoped checks per job and matched 40 source files, including six native lifecycle checks with stock Composer 2.11.2 and PostgreSQL 16.15. Preview kept the reviewed ZIP available. Retirement hid it from discovery and made the original lock fail. Verified restore and restart recovered the exact archive under the unchanged lockfile. Retention at 2477490: A retention policy keeping one version retired cratectl/kept 1.0.0 and 1.1.0 and kept 2.0.0: stock composer installed ^2.0, could not install 1.1.0, and installed it again after restore.",
       "next_action": "Qualify retained group precedence, scheduled retention, physical collection and additional production graphs."
     },
     {
@@ -17444,10 +17446,11 @@
       "candidate": "5df2c70b0679b2d3fa43e44bc7e2729d10a1f410",
       "evidence": [
         "evidence/2026-12-04/huggingface-5df2c70-stock-hub-local.json",
-        "evidence/2026-12-04/huggingface-5df2c70-linux-ci.json"
+        "evidence/2026-12-04/huggingface-5df2c70-linux-ci.json",
+        "evidence/2026-12-17/fmt-huggingface-lifecycle-2477490-retention-local.json"
       ],
-      "limits": "Stock huggingface_hub 2.5.0 on macOS ARM64 with PostgreSQL 16 at 5df2c70: denying the second revision's new weights moved main back to the first commit, downloads returned the first revision and the second commit ID got 404 RevisionNotFound; allowing it moved main forward; deleting the second commit document through the lifecycle API moved main back and restore returned the second revision. Retention remains. Linux replay: main CI run 47269234500 at 5df2c70 passed the stock huggingface_hub journey on Ubuntu amd64 and arm64, plain and race.",
-      "next_action": "Add retention."
+      "limits": "Stock huggingface_hub 2.5.0 on macOS ARM64 with PostgreSQL 16 at 5df2c70: denying the second revision's new weights moved main back to the first commit, downloads returned the first revision and the second commit ID got 404 RevisionNotFound; allowing it moved main forward; deleting the second commit document through the lifecycle API moved main back and restore returned the second revision. Retention remains. Linux replay: main CI run 47269234500 at 5df2c70 passed the stock huggingface_hub journey on Ubuntu amd64 and arm64, plain and race. Retention at 2477490: A retention policy keeping one commit per branch retired the initial and first commits of demo/kept and kept the newest: main still resolved to the newest commit and stock hf downloaded its exact files, hf download of the retired first commit failed, and after restore it downloaded the first commit's exact files.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "FMT.GENERIC.HOSTED",
@@ -22732,9 +22735,10 @@
         "evidence/2026-10-31/hold-clean-postgres-race.txt",
         "evidence/2026-12-17/repo-retention-b900ec4-retention-local.json",
         "evidence/2026-12-17/repo-retention-38f2bdc-retention-local.json",
-        "evidence/2026-12-17/console-b792e1e4e0.json"
+        "evidence/2026-12-17/console-b792e1e4e0.json",
+        "evidence/2026-12-17/repo-retention-2477490-retention-local.json"
       ],
-      "limits": "Scoped clean OCI one-time and explicitly authorized automatic retirement pass through API, CLI, Chromium and stock ORAS. Exact policy/source/actor bindings, complete bounded captures, real due-slot coalescing, cancellation/pause/expiry/revocation fences, proxy/group/hosted restore, process restart and partial-effect SIGKILL recovery are observed. Logical tombstones retain all bytes and reclaim zero storage. Other rules/formats/calendar schedules, legal-hold administration, physical GC, release/replica/restore protections, providers/platforms, clock/fault/scale, production recovery and full product readiness remain required. Retention at b900ec4: Retention policies now apply to Pub, Helm, RubyGems, Ansible, Terraform, Hex, Bower and VCS hosted repositories as well as OCI (ADR 0155); journeys with stock dart, gem, ansible-galaxy, bower and git retired the older versions of each package through preview, approved run and worker, and restored one; the existing OCI retention suites pass unchanged. Retention at 38f2bdc: Retention units now cover npm, Swift, PyPI, Go and LuaRocks, and versions spanning several files are ordered by their first file, stay young while any file is, and retire whole (ADR 0155); npm dist-tags are lifecycle tags that a tag-protecting policy keeps. Journeys with stock npm, pip, go, luarocks and SwiftPM retired and restored versions, the store and server retention and lifecycle suites pass, and the console retention browser workflow passed 12 assertions with format-neutral wording.",
+      "limits": "Scoped clean OCI one-time and explicitly authorized automatic retirement pass through API, CLI, Chromium and stock ORAS. Exact policy/source/actor bindings, complete bounded captures, real due-slot coalescing, cancellation/pause/expiry/revocation fences, proxy/group/hosted restore, process restart and partial-effect SIGKILL recovery are observed. Logical tombstones retain all bytes and reclaim zero storage. Other rules/formats/calendar schedules, legal-hold administration, physical GC, release/replica/restore protections, providers/platforms, clock/fault/scale, production recovery and full product readiness remain required. Retention at b900ec4: Retention policies now apply to Pub, Helm, RubyGems, Ansible, Terraform, Hex, Bower and VCS hosted repositories as well as OCI (ADR 0155); journeys with stock dart, gem, ansible-galaxy, bower and git retired the older versions of each package through preview, approved run and worker, and restored one; the existing OCI retention suites pass unchanged. Retention at 38f2bdc: Retention units now cover npm, Swift, PyPI, Go and LuaRocks, and versions spanning several files are ordered by their first file, stay young while any file is, and retire whole (ADR 0155); npm dist-tags are lifecycle tags that a tag-protecting policy keeps. Journeys with stock npm, pip, go, luarocks and SwiftPM retired and restored versions, the store and server retention and lifecycle suites pass, and the console retention browser workflow passed 12 assertions with format-neutral wording. Retention at 2477490: Retention units now also cover Composer, NuGet, CRAN (a version is its source package and every binary), Conan (every recipe and package revision of a version) and Hugging Face commits per branch (ADR 0155). Stock conan, hf and composer could not get retired versions until restored; over HTTP, CRAN retired 1.0-1 and 1.1-1 source and binary files together while both channel indexes kept 2.0-1, and the NuGet flat container listed only 2.0.0 until 1.1.0 was restored.",
       "next_action": "Complete remaining retention rules/formats/calendar schedules, legal-hold administration and safe physical GC with release/replica/restore/concurrent-publication protection. Preserve every later-stage requirement.",
       "scoped_hold_regression": {
         "candidate": "ab28ee966077f7e96a9d96a8898eb389200e30e4",
