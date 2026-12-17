@@ -75,6 +75,9 @@ Work since 2026-12-16, each with an ADR and local stock-client evidence:
   - Restarted daemons served the published bytes to the stock clients.
   - The process harness can now serve HTTPS with a loopback-issued
     certificate, for clients that refuse plain HTTP.
+- Bazel module versions can be yanked through the journaled `bazel.yanked`
+  archive property (ADR 0112). Stock Bazel 9.3.3 refused a yanked version
+  unless the build allowed it with `--allow_yanked_versions`.
 - Harbor migration translates named project members into grants
   (`--grant`): guests read; developers, maintainers and project
   administrators read and write.
