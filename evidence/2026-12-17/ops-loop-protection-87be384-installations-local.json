@@ -1,0 +1,32 @@
+{
+ "candidate": "87be38464917aa39804e460d79a42df5c85fadb5",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "Two installations (separate PostgreSQL databases, object stores and addresses, the same tenant name): A mirrored B's replica, and pointing B's replica at that mirror closed a cycle across the installations; B's pass was refused as replication_loop, applied nothing, and stock curl still read B's copy.",
+ "observed": [
+  "Two installations (separate PostgreSQL databases, object stores and addresses, the same tenant name): A mirrored B's replica, and pointing B's replica at that mirror closed a cycle across the installations; B's pass was refused as replication_loop, applied nothing, and stock curl still read B's copy."
+ ],
+ "runtime": {
+  "postgresql": "two isolated databases in project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "installations": "two in-process cratectl servers on 127.0.0.1:38443 and an ephemeral loopback port",
+  "clients": "stock curl, npm and node"
+ },
+ "passes": [
+  {
+   "gate": "two-installation replication journey",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-vf04nfxp/integration.log",
+   "raw_sha256": "48c839f249a2747a34a54e6f104cb1a3004cf2241d88dd7f395d6bba76ac744f"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Both installations run in one test process on one host; separate hosts and Linux replay remain.",
+  "Loopback HTTP between the installations."
+ ]
+}
