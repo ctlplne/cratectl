@@ -1,0 +1,30 @@
+{
+ "candidate": "e19132bc124899958607097951b6e86bef8db3d8",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Stock HashiCorp Terraform v1.17.2 passed the group journey as OpenTofu v1.13.9 does: init and apply of a nested module graph and a signed provider through two member orders, owner denial without fall-through, group review, restricted members not widened, and fail-closed publication and tenants.",
+ "observed": [
+  "Stock HashiCorp Terraform v1.17.2 passed the group journey as OpenTofu v1.13.9 does: init and apply of a nested module graph and a signed provider through two member orders, owner denial without fall-through, group review, restricted members not widened, and fail-closed publication and tenants."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock HashiCorp Terraform v1.17.2 and OpenTofu v1.13.9"
+ },
+ "passes": [
+  {
+   "gate": "Terraform registry journeys (module, provider, group, proxy and daemon restart), each with OpenTofu and HashiCorp Terraform subtests",
+   "result": "pass: 5 tests and 10 client subtests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-rdr8aak5/integration.log",
+   "raw_sha256": "e6a2ffdf3ab757b8fab642086dd68f07f93aee4ccfa4f17e35cbd5d3ef66a19e"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

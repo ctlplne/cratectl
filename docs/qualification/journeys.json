@@ -3843,7 +3843,8 @@
         "evidence/2026-12-03/console-8becb64108.json",
         "evidence/2026-12-04/terraform-providers-81deca6-stock-opentofu-local.json",
         "evidence/2026-12-03/console-2756414482.json",
-        "evidence/2026-12-17/fmt-terraform-hosted-7dbaa02-restart-local.json"
+        "evidence/2026-12-17/fmt-terraform-hosted-7dbaa02-restart-local.json",
+        "evidence/2026-12-18/fmt-terraform-hosted-e19132b-terraform-cli-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3851,7 +3852,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock OpenTofu 1.12.6 on macOS ARM64 with PostgreSQL 16 (modules at 832b056, providers at 81deca6): modules publish with idempotency, changed-bytes refusal and inert inspection, and tofu init/apply resolved a nested module graph; providers publish as signed release bundles (RSA primary and Ed25519 subkey signatures), refusing wrong-key, unsigned and changed-after-signing bundles, linked zip members and foreign namespaces, and tofu init verified the publisher signature, recorded zh: hashes and loaded the provider schema. Provider proxies and network mirrors, HashiCorp Terraform, native Linux, daemon restart and interrupted publication remain; one provider namespace per repository. Restart at 7dbaa02: Against a real cratectld process with stock OpenTofu v1.12.6: example/words/null 1.0.0 was published; a publication of 1.1.0 cut off midway listed no version; after a full publication the daemon was killed and restarted, stock tofu resolved ~> 1.0 to 1.1.0, downloaded and applied it with the expected output, and a different archive for 1.1.0 was refused.",
+      "limits": "Stock OpenTofu 1.12.6 on macOS ARM64 with PostgreSQL 16 (modules at 832b056, providers at 81deca6): modules publish with idempotency, changed-bytes refusal and inert inspection, and tofu init/apply resolved a nested module graph; providers publish as signed release bundles (RSA primary and Ed25519 subkey signatures), refusing wrong-key, unsigned and changed-after-signing bundles, linked zip members and foreign namespaces, and tofu init verified the publisher signature, recorded zh: hashes and loaded the provider schema. Provider proxies and network mirrors, HashiCorp Terraform, native Linux, daemon restart and interrupted publication remain; one provider namespace per repository. Restart at 7dbaa02: Against a real cratectld process with stock OpenTofu v1.12.6: example/words/null 1.0.0 was published; a publication of 1.1.0 cut off midway listed no version; after a full publication the daemon was killed and restarted, stock tofu resolved ~> 1.0 to 1.1.0, downloaded and applied it with the expected output, and a different archive for 1.1.0 was refused. HashiCorp Terraform at e19132b: Stock HashiCorp Terraform v1.17.2 passed the hosted module and provider journeys that OpenTofu v1.13.9 passes, as subtests of each: nested REPOSITORY__NAMESPACE module graphs and signed providers resolved, downloaded through short-lived grants and applied; reader publication, changed bytes, unsafe archives, tampered and revoked grants, denial after a grant, delete and restore, review and another tenant failed closed; the daemon-restart journey passed with both clients.",
       "next_action": "Replay modules and providers with HashiCorp Terraform and OpenTofu on native Linux."
     },
     {
@@ -3862,7 +3863,8 @@
       "evidence": [
         "evidence/2026-12-04/terraform-proxy-1fb8b21-stock-opentofu-local.json",
         "evidence/2026-12-04/console-b21507a4b4.json",
-        "evidence/2026-12-04/terraform-proxy-1fb8b21-linux-ci.json"
+        "evidence/2026-12-04/terraform-proxy-1fb8b21-linux-ci.json",
+        "evidence/2026-12-18/fmt-terraform-proxy-e19132b-terraform-cli-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3870,8 +3872,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock OpenTofu 1.12.6 on macOS ARM64, and OpenTofu 1.13.9 on Linux amd64 and arm64 in CI (package-level results), with PostgreSQL 16 at 1fb8b21: read-only Terraform proxies of one remote registry upstream; service discovery and version lists cached under the shared lease and cache policy; module archives filled only from plain .tar.gz locations inside the upstream and inspected as on publication; provider versions filled only when SHA256SUMS verifies with a key the remote serves and each zip has the listed digest; cached version files never refetched or replaced; versions that do not verify stay unlisted until a later fill succeeds; denial, lifecycle and review withdraw versions; install from cache with the remote down; writes (405) and another tenant fail closed; a proxy is refused as a group member. Console proxy creation with verification guidance passed (182 assertions). Fourteen mutations were killed; four survivors are layered. Per-test Linux evidence, HashiCorp Terraform, VCS module locations, provider downloads on other hosts, network mirrors, replication, proxy group members and a daemon restart remain.",
-      "next_action": "Replay with HashiCorp Terraform, then add provider network mirrors and proxy group members."
+      "limits": "Stock OpenTofu 1.12.6 on macOS ARM64, and OpenTofu 1.13.9 on Linux amd64 and arm64 in CI (package-level results), with PostgreSQL 16 at 1fb8b21: read-only Terraform proxies of one remote registry upstream; service discovery and version lists cached under the shared lease and cache policy; module archives filled only from plain .tar.gz locations inside the upstream and inspected as on publication; provider versions filled only when SHA256SUMS verifies with a key the remote serves and each zip has the listed digest; cached version files never refetched or replaced; versions that do not verify stay unlisted until a later fill succeeds; denial, lifecycle and review withdraw versions; install from cache with the remote down; writes (405) and another tenant fail closed; a proxy is refused as a group member. Console proxy creation with verification guidance passed (182 assertions). Fourteen mutations were killed; four survivors are layered. Per-test Linux evidence, HashiCorp Terraform, VCS module locations, provider downloads on other hosts, network mirrors, replication, proxy group members and a daemon restart remain. HashiCorp Terraform at e19132b: Stock HashiCorp Terraform v1.17.2 passed the proxy journey as OpenTofu v1.13.9 does: verified module and provider fills, unlisted unverifiable versions, denial, lifecycle and review withdrawal, install from cache with the remote down, and fail-closed writes and tenants.",
+      "next_action": "Add provider network mirrors and proxy group members; replay with HashiCorp Terraform and OpenTofu on native Linux."
     },
     {
       "id": "J.TERRAFORM.GROUP",
@@ -3881,7 +3883,8 @@
       "evidence": [
         "evidence/2026-12-04/terraform-group-3ea1c69-stock-opentofu-local.json",
         "evidence/2026-12-04/terraform-group-3ea1c69-linux-ci.json",
-        "evidence/2026-12-04/console-65a928d506.json"
+        "evidence/2026-12-04/console-65a928d506.json",
+        "evidence/2026-12-18/fmt-terraform-group-e19132b-terraform-cli-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3889,8 +3892,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock OpenTofu 1.12.6 on macOS ARM64, and OpenTofu 1.13.9 on Linux amd64 and arm64 in CI (package-level results), with PostgreSQL 16 at 3ea1c69: ordered groups of hosted members where each module, and each provider type, is owned by its explicit namespace owner or the first member holding any file of it; module versions, search, download descriptions, grants and provider version lists and signed download descriptions come only from the owner, in the owner's provider namespace; tofu init and apply of a nested module graph and a signed provider through two member orders; a denied owner version withdraws the module or provider instead of falling through, including grants issued before the denial; group review; a restricted member is not widened; another tenant and publication (405) fail closed; nested groups and other formats are refused. Console group creation with ownership guidance passed (182 assertions). Nine mutations were killed; two survivors are equivalent or layered. HashiCorp Terraform, proxies, proxy members, replication and a daemon restart remain.",
-      "next_action": "Add HashiCorp Terraform client evidence, then Terraform proxies and proxy group members."
+      "limits": "Stock OpenTofu 1.12.6 on macOS ARM64, and OpenTofu 1.13.9 on Linux amd64 and arm64 in CI (package-level results), with PostgreSQL 16 at 3ea1c69: ordered groups of hosted members where each module, and each provider type, is owned by its explicit namespace owner or the first member holding any file of it; module versions, search, download descriptions, grants and provider version lists and signed download descriptions come only from the owner, in the owner's provider namespace; tofu init and apply of a nested module graph and a signed provider through two member orders; a denied owner version withdraws the module or provider instead of falling through, including grants issued before the denial; group review; a restricted member is not widened; another tenant and publication (405) fail closed; nested groups and other formats are refused. Console group creation with ownership guidance passed (182 assertions). Nine mutations were killed; two survivors are equivalent or layered. HashiCorp Terraform, proxies, proxy members, replication and a daemon restart remain. HashiCorp Terraform at e19132b: Stock HashiCorp Terraform v1.17.2 passed the group journey as OpenTofu v1.13.9 does: init and apply of a nested module graph and a signed provider through two member orders, owner denial without fall-through, group review, restricted members not widened, and fail-closed publication and tenants.",
+      "next_action": "Add Terraform proxy group members; replay with HashiCorp Terraform and OpenTofu on native Linux."
     },
     {
       "id": "J.TERRAFORM.REPLICATION",
@@ -3920,7 +3923,8 @@
         "evidence/2026-12-04/terraform-modules-832b056-stock-opentofu-local.json",
         "evidence/2026-12-03/console-8becb64108.json",
         "evidence/2026-12-04/terraform-providers-81deca6-stock-opentofu-local.json",
-        "evidence/2026-12-03/console-2756414482.json"
+        "evidence/2026-12-03/console-2756414482.json",
+        "evidence/2026-12-18/fmt-terraform-search-e19132b-terraform-cli-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3928,7 +3932,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock OpenTofu 1.12.6 on macOS ARM64 with PostgreSQL 16 (modules at 832b056, providers at 81deca6): v1/modules/search returns the newest current version of each matching module; module and provider version lists are filtered by review, current denial and lifecycle, and a provider version is listed only while all of its files are current. Provider search is not part of the protocol; HashiCorp Terraform and native Linux replay remain.",
+      "limits": "Stock OpenTofu 1.12.6 on macOS ARM64 with PostgreSQL 16 (modules at 832b056, providers at 81deca6): v1/modules/search returns the newest current version of each matching module; module and provider version lists are filtered by review, current denial and lifecycle, and a provider version is listed only while all of its files are current. Provider search is not part of the protocol; HashiCorp Terraform and native Linux replay remain. HashiCorp Terraform at e19132b: Stock HashiCorp Terraform v1.17.2 resolved module and provider version lists filtered by review, denial and lifecycle, as OpenTofu v1.13.9 does; v1/modules/search answered in the same journeys.",
       "next_action": "Replay module search and module and provider version listing with Terraform and OpenTofu on native Linux."
     },
     {
@@ -3940,7 +3944,8 @@
         "evidence/2026-12-04/terraform-modules-832b056-stock-opentofu-local.json",
         "evidence/2026-12-03/console-8becb64108.json",
         "evidence/2026-12-04/terraform-providers-81deca6-stock-opentofu-local.json",
-        "evidence/2026-12-03/console-2756414482.json"
+        "evidence/2026-12-03/console-2756414482.json",
+        "evidence/2026-12-18/fmt-terraform-authorization-e19132b-terraform-cli-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3948,7 +3953,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock OpenTofu 1.12.6 on macOS ARM64 with PostgreSQL 16 (modules at 832b056, providers at 81deca6): Bearer credentials from the CLI configuration, writer-only publication (reader 403), uncredentialed archive, SHA256SUMS and signature fetches through short-lived grants bound to the issuing credential digest, tampered grants 404, a revoked credential's grant 401, a grant issued before a denial 403, review-gated reads and cross-tenant 404 for identical module and provider addresses. Native Linux replay remains.",
+      "limits": "Stock OpenTofu 1.12.6 on macOS ARM64 with PostgreSQL 16 (modules at 832b056, providers at 81deca6): Bearer credentials from the CLI configuration, writer-only publication (reader 403), uncredentialed archive, SHA256SUMS and signature fetches through short-lived grants bound to the issuing credential digest, tampered grants 404, a revoked credential's grant 401, a grant issued before a denial 403, review-gated reads and cross-tenant 404 for identical module and provider addresses. Native Linux replay remains. HashiCorp Terraform at e19132b: Stock HashiCorp Terraform v1.17.2 used CLI-configuration bearer credentials and uncredentialed grant downloads of archives, SHA256SUMS and signatures, and was refused tampered and revoked grants, review-gated reads and another tenant's addresses, as OpenTofu v1.13.9 is.",
       "next_action": "Replay grant issuance and revocation for modules and providers with Terraform and OpenTofu on native Linux."
     },
     {
@@ -3961,7 +3966,8 @@
         "evidence/2026-12-03/console-8becb64108.json",
         "evidence/2026-12-04/terraform-providers-81deca6-stock-opentofu-local.json",
         "evidence/2026-12-03/console-2756414482.json",
-        "evidence/2026-12-17/fmt-terraform-lifecycle-ca8e59e-retention-local.json"
+        "evidence/2026-12-17/fmt-terraform-lifecycle-ca8e59e-retention-local.json",
+        "evidence/2026-12-18/fmt-terraform-lifecycle-e19132b-terraform-cli-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3969,7 +3975,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock OpenTofu 1.12.6 on macOS ARM64 with PostgreSQL 16 (modules at 832b056, providers at 81deca6): denying the newest module or the newest provider version's SHA256SUMS made tofu init -upgrade select the previous version; allow restored it; lifecycle delete removed versions from lists and grants and refused republication until restore. Retention, HashiCorp Terraform and native Linux replay remain. Retention at ca8e59e: A retention policy keeping one version retired example/words/null 1.0.0 and 1.1.0 of three published versions (ADR 0155): stock OpenTofu init installed 2.0.0, failed for ~> 1.0, and installed the restored 1.1.0 again.",
+      "limits": "Stock OpenTofu 1.12.6 on macOS ARM64 with PostgreSQL 16 (modules at 832b056, providers at 81deca6): denying the newest module or the newest provider version's SHA256SUMS made tofu init -upgrade select the previous version; allow restored it; lifecycle delete removed versions from lists and grants and refused republication until restore. Retention, HashiCorp Terraform and native Linux replay remain. Retention at ca8e59e: A retention policy keeping one version retired example/words/null 1.0.0 and 1.1.0 of three published versions (ADR 0155): stock OpenTofu init installed 2.0.0, failed for ~> 1.0, and installed the restored 1.1.0 again. HashiCorp Terraform at e19132b: Stock HashiCorp Terraform v1.17.2 selected the previous module and provider versions after a denial of the newest and returned to it after allow; delete removed versions until restore, as with OpenTofu v1.13.9.",
       "next_action": "Replay denial, delete and restore for modules and providers with Terraform and OpenTofu on native Linux."
     },
     {
