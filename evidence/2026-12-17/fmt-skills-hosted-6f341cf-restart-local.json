@@ -1,0 +1,31 @@
+{
+ "candidate": "6f341cfffb1ee61bd9e26525644a591b0cb97930",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "Against a real cratectld process with stock clawhub 0.28.0: an upload cut off midway yielded no storage ID and left no version; with every file uploaded in full, a publication request cut off midway committed nothing; the daemon was killed and restarted between upload and publication, and the files uploaded before the restart published after it (tickets sealed with the shared pagination key, bytes durable); the restarted daemon served 1.0.0's exact bytes and clawhub update moved an installed 1.0.0 to 1.1.0. The hosted journey passed unchanged.",
+ "observed": [
+  "Against a real cratectld process with stock clawhub 0.28.0: an upload cut off midway yielded no storage ID and left no version; with every file uploaded in full, a publication request cut off midway committed nothing; the daemon was killed and restarted between upload and publication, and the files uploaded before the restart published after it (tickets sealed with the shared pagination key, bytes durable); the restarted daemon served 1.0.0's exact bytes and clawhub update moved an installed 1.0.0 to 1.1.0. The hosted journey passed unchanged."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate binary serving 127.0.0.1:38443",
+  "clients": "stock clawhub 0.28.0, Node.js 26.0.0"
+ },
+ "passes": [
+  {
+   "gate": "Skills process and hosted journeys (2 tests)",
+   "result": "pass: 2 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-ksmaxjj9/integration.log",
+   "raw_sha256": "7ec0b361ec3de416333133968058a28b48a3de23ff62ad0bcf117cef4da64075"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

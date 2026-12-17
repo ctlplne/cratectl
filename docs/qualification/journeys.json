@@ -6155,7 +6155,8 @@
       "candidate": "318a21c45ca753569ff7b2e67407704a7e180839",
       "evidence": [
         "evidence/2026-12-17/fmt-skills-hosted-318a21c-skills-local.json",
-        "evidence/2026-12-17/fmt-skills-hosted-d0a5ec5-skills-replay-local.json"
+        "evidence/2026-12-17/fmt-skills-hosted-d0a5ec5-skills-replay-local.json",
+        "evidence/2026-12-17/fmt-skills-hosted-6f341cf-restart-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -6163,8 +6164,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: a publisher's weather skill (SKILL.md frontmatter, a script and two references) was published as 1.0.0 and 1.1.0 through sealed upload tickets and committed as one deterministic ZIP per version; a consumer installed 1.0.0 and clawhub update moved it to 1.1.0, which the client accepts only because cratectl's fingerprint of the installed files matched its own; the stored ZIP held exactly the four published files with the declared frontmatter and was byte-identical across downloads; republishing 1.1.0 with other files was refused. Limits: Daemon restart and interrupted upload are not exercised. macOS ARM64 local evidence; Linux CI replay pending. Replay at d0a5ec5: With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: After the proxy and its shared registry handlers were added, the hosted, group, lifecycle, authorization, search and pull, push and two-installation replication journeys passed unchanged at the candidate.",
-      "next_action": "Add daemon-restart and interrupted-upload cases, then replay on Linux."
+      "limits": "With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: a publisher's weather skill (SKILL.md frontmatter, a script and two references) was published as 1.0.0 and 1.1.0 through sealed upload tickets and committed as one deterministic ZIP per version; a consumer installed 1.0.0 and clawhub update moved it to 1.1.0, which the client accepts only because cratectl's fingerprint of the installed files matched its own; the stored ZIP held exactly the four published files with the declared frontmatter and was byte-identical across downloads; republishing 1.1.0 with other files was refused. Limits: Daemon restart and interrupted upload are not exercised. macOS ARM64 local evidence; Linux CI replay pending. Replay at d0a5ec5: With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: After the proxy and its shared registry handlers were added, the hosted, group, lifecycle, authorization, search and pull, push and two-installation replication journeys passed unchanged at the candidate. Restart at 6f341cf: Against a real cratectld process with stock clawhub 0.28.0: an upload cut off midway yielded no storage ID and left no version; with every file uploaded in full, a publication request cut off midway committed nothing; the daemon was killed and restarted between upload and publication, and the files uploaded before the restart published after it (tickets sealed with the shared pagination key, bytes durable); the restarted daemon served 1.0.0's exact bytes and clawhub update moved an installed 1.0.0 to 1.1.0. The hosted journey passed unchanged.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.SKILLS.PROXY",
