@@ -188,7 +188,9 @@ func TestMigrateHarborWithStockHarbor(t *testing.T) {
 	os.WriteFile(filepath.Join(clientDir, "client.json"), clientConfig, 0644)
 	migrate := func(want bool, args ...string) string {
 		t.Helper()
-		full := append([]string{"run", "--rm", "--network", network, "--add-host", "example.com:host-gateway", "-v", clientDir + ":/client", "--entrypoint", "/client/cratectl", harborCurlImage, "migrate-harbor"}, args...)
+		// The client runs as the owner of its private files, as an operator would.
+		full := append([]string{"run", "--rm", "--network", network, "--add-host", "example.com:host-gateway", "-u", strconv.Itoa(os.Getuid()) + ":" + strconv.Itoa(os.Getgid()),
+			"-v", clientDir + ":/client", "--entrypoint", "/client/cratectl", harborCurlImage, "migrate-harbor"}, args...)
 		full = append(full, "--source", "http://proxy:8080", "--password-file", "/client/harbor.pw", "--config", "/client/client.json", "--state", "/client/state", "--map", "apps=harbor-apps")
 		return run(want, full...)
 	}

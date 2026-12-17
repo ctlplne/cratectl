@@ -82,7 +82,10 @@ func replicationNuGetJourney(t *testing.T, installations bool) {
 	private := t.TempDir()
 	env := []string{"PATH=" + filepath.Dir(dotnet) + ":/usr/bin:/bin", "HOME=" + private, "TMPDIR=" + private, "DOTNET_CLI_HOME=" + filepath.Join(private, "home"),
 		"DOTNET_CLI_TELEMETRY_OPTOUT=1", "DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1", "DOTNET_NOLOGO=1", "NUGET_PACKAGES=" + filepath.Join(private, "packages"),
-		"NUGET_HTTP_CACHE_PATH=" + filepath.Join(private, "http-cache"), "NUGET_AUDIT_MODE=direct", "NO_PROXY=*", "no_proxy=*"}
+		"NUGET_HTTP_CACHE_PATH=" + filepath.Join(private, "http-cache"), "NUGET_AUDIT_MODE=direct", "NO_PROXY=*", "no_proxy=*",
+		// Each journey starts its own MSBuild processes rather than reusing
+		// nodes whose home and temporary directories an earlier test removed.
+		"MSBUILDDISABLENODEREUSE=1", "DOTNET_CLI_USE_MSBUILD_SERVER=0"}
 	run := func(dir string, extra []string, args ...string) (string, error) {
 		var out bytes.Buffer
 		cmd := exec.Command(dotnet, args...)
@@ -167,7 +170,13 @@ func replicationNuGetJourney(t *testing.T, installations bool) {
 		return out, nil
 	}
 	if out, err := restore(); err != nil {
-		t.Fatal("dotnet restore from the replica", err, out)
+		// Repeat with detailed output so a failure on a runner says why.
+		detail, _ := run(private, nil, "restore", filepath.Join(private, "consumer-1", "Owned.csproj"), "--configfile", config,
+			"--packages", filepath.Join(private, "consumer-1", "packages"), "--no-http-cache", "--force", "--verbosity", "detailed")
+		if len(detail) > 6000 {
+			detail = detail[len(detail)-6000:]
+		}
+		t.Fatal("dotnet restore from the replica", err, out, detail)
 	}
 
 	// An unlisting at the source reaches the replica on its next pass.
