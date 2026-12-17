@@ -22,11 +22,21 @@ import (
 // the replica with the source's exact bytes. The replica refuses uploads,
 // and a source denial of the weights moves the replica's branch back.
 func TestReplicationPullsHuggingFaceModelsWithStockHF(t *testing.T) {
+	replicationHuggingFaceJourney(t, false)
+}
+
+// The same journey across two installations: the replica has its own
+// server, database, object store and address.
+func TestReplicationAcrossInstallationsHuggingFaceModelsWithStockHF(t *testing.T) {
+	replicationHuggingFaceJourney(t, true)
+}
+
+func replicationHuggingFaceJourney(t *testing.T, installations bool) {
 	hfCLI, err := exec.LookPath("hf")
 	if err != nil {
 		t.Fatal("stock hf (huggingface_hub) is required; integration never silently skips", err)
 	}
-	p, done := newReplicationPair(t, "hf-replica")
+	p, done := newReplicationPairOn(t, "hf-replica", false, installations)
 	defer done()
 	const repo = "models"
 	p.repositories(repo, store.HuggingFaceFormat)
@@ -36,11 +46,15 @@ func TestReplicationPullsHuggingFaceModelsWithStockHF(t *testing.T) {
 		t.Helper()
 		runs++
 		home := filepath.Join(private, "home", strconv.Itoa(runs))
+		endpoint := p.base
+		if token == p.replicaReader || token == p.replicaAdmin {
+			endpoint = p.rbase
+		}
 		var out bytes.Buffer
 		cmd := exec.Command(hfCLI, args...)
 		cmd.Dir, cmd.Stdout, cmd.Stderr = private, &out, &out
 		cmd.Env = []string{"PATH=" + filepath.Dir(hfCLI) + ":/usr/bin:/bin", "HOME=" + home, "HF_HOME=" + filepath.Join(home, "hf"),
-			"HF_ENDPOINT=" + p.base + "/huggingface/" + repo, "HF_HUB_DISABLE_XET=1", "HF_HUB_DISABLE_TELEMETRY=1", "DO_NOT_TRACK=1",
+			"HF_ENDPOINT=" + endpoint + "/huggingface/" + repo, "HF_HUB_DISABLE_XET=1", "HF_HUB_DISABLE_TELEMETRY=1", "DO_NOT_TRACK=1",
 			"HF_HUB_DISABLE_UPDATE_CHECK=1", "HF_HUB_DISABLE_PROGRESS_BARS=1", "NO_PROXY=*", "no_proxy=*", "LC_ALL=C.UTF-8", "HF_TOKEN=" + token}
 		err := cmd.Run()
 		return out.String(), err

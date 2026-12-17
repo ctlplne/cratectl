@@ -20,26 +20,32 @@ import (
 // application against the replica. The replica refuses publication, and a
 // source denial of the dependency makes a fresh resolution fail.
 func TestReplicationPullsPubPackagesWithStockDart(t *testing.T) {
-	replicationPubPackagesJourney(t, false)
+	replicationPubPackagesJourney(t, false, false)
+}
+
+// The same journey across two installations: the replica has its own
+// server, database, object store and address.
+func TestReplicationAcrossInstallationsPubPackagesWithStockDart(t *testing.T) {
+	replicationPubPackagesJourney(t, false, true)
 }
 
 // The same journey with push replication: the source pushes its feed to a
 // push replica in the other tenant.
 func TestReplicationPushesPubPackagesWithStockDart(t *testing.T) {
-	replicationPubPackagesJourney(t, true)
+	replicationPubPackagesJourney(t, true, false)
 }
 
-func replicationPubPackagesJourney(t *testing.T, push bool) {
+func replicationPubPackagesJourney(t *testing.T, push, installations bool) {
 	dart, err := exec.LookPath("dart")
 	if err != nil {
 		t.Fatal("stock dart is required; integration never silently skips", err)
 	}
-	p, done := newReplicationPair(t, "pub-replica")
+	p, done := newReplicationPairOn(t, "pub-replica", false, installations)
 	defer done()
 	p.pushMode = push
 	const repo = "dartpkgs"
 	p.replicaRepositories(repo, store.PubFormat)
-	hosted := p.base + "/pub/" + repo
+	hosted, replicaHosted := p.base+"/pub/"+repo, p.rbase+"/pub/"+repo
 	private := t.TempDir()
 	caches := 0
 	run := func(token, dir string, fresh bool, args ...string) (string, error) {
@@ -49,11 +55,15 @@ func replicationPubPackagesJourney(t *testing.T, push bool) {
 			caches++
 			cache += "-" + strconv.Itoa(caches)
 		}
+		url := hosted
+		if token == p.replicaReader || token == p.replicaAdmin {
+			url = replicaHosted
+		}
 		var out bytes.Buffer
 		cmd := exec.Command(dart, append([]string{"--suppress-analytics"}, args...)...)
 		cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &out
 		cmd.Env = []string{"PATH=" + filepath.Dir(dart) + ":/usr/bin:/bin", "HOME=" + private, "TMPDIR=" + private, "PUB_CACHE=" + cache,
-			"PUB_HOSTED_URL=" + hosted, "CRATECTL_PUB_TOKEN=" + token, "NO_PROXY=*", "no_proxy=*", "DART_SUPPRESS_ANALYTICS=true", "CI=true"}
+			"PUB_HOSTED_URL=" + url, "CRATECTL_PUB_TOKEN=" + token, "NO_PROXY=*", "no_proxy=*", "DART_SUPPRESS_ANALYTICS=true", "CI=true"}
 		err := cmd.Run()
 		return out.String(), err
 	}
@@ -67,6 +77,9 @@ func replicationPubPackagesJourney(t *testing.T, push bool) {
 	}
 	t.Logf("stock %s", strings.TrimSpace(must(p.sourceOwner, private, "--version")))
 	must(p.sourceOwner, private, "pub", "token", "add", hosted, "--env-var", "CRATECTL_PUB_TOKEN")
+	if replicaHosted != hosted {
+		must(p.sourceOwner, private, "pub", "token", "add", replicaHosted, "--env-var", "CRATECTL_PUB_TOKEN")
+	}
 	write := func(dir string, files map[string]string) {
 		t.Helper()
 		for name, body := range files {
@@ -112,7 +125,10 @@ func replicationPubPackagesJourney(t *testing.T, push bool) {
 	if out, err := run(p.replicaReader, app, false, "run", "bin/app.dart"); err != nil || strings.TrimSpace(out) != "Hello from a replica" {
 		t.Fatal("run against the replica", err, out)
 	}
-	if out, err := run(p.replicaAdmin, words, true, "pub", "publish", "--force"); err == nil || strings.Contains(out, "Published") {
+	replicaWords := filepath.Join(private, "replica-src", "words")
+	write(replicaWords, map[string]string{"pubspec.yaml": strings.Replace(string(mustRead(t, filepath.Join(words, "pubspec.yaml"))), "publish_to: "+hosted, "publish_to: "+replicaHosted, 1),
+		"LICENSE": "Owned test fixture; no rights are granted.\n", "README.md": "# words\n", "CHANGELOG.md": "## 1.0.0\n", "lib/words.dart": "String salutation() => 'Rejected';\n"})
+	if out, err := run(p.replicaAdmin, replicaWords, true, "pub", "publish", "--force"); err == nil || strings.Contains(out, "Published") {
 		t.Fatal("publish to a replica accepted", out)
 	}
 

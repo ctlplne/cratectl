@@ -27,21 +27,31 @@ import (
 // decisions are refused. A push replica that two sources push the same path
 // to resolves the same way through its ingest API.
 func TestReplicationConflictsNeedAnAdministratorsDecision(t *testing.T) {
+	replicationConflictsJourney(t, false)
+}
+
+// The same journey across two installations: the replica has its own
+// server, database, object store and address.
+func TestReplicationAcrossInstallationsConflictsNeedAnAdministratorsDecision(t *testing.T) {
+	replicationConflictsJourney(t, true)
+}
+
+func replicationConflictsJourney(t *testing.T, installations bool) {
 	curl, err := exec.LookPath("curl")
 	if err != nil {
 		t.Fatal("stock curl is required; integration never silently skips", err)
 	}
-	p, done := newReplicationPair(t, "conflict-site")
+	p, done := newReplicationPairOn(t, "conflict-site", false, installations)
 	defer done()
 	ctx := context.Background()
 	const siteA, siteB, replica = "site-a", "site-b", "federated"
 	feed := func(name string) upstream.Config {
-		return upstream.Config{URL: p.base + "/api/v1/repositories/" + name + "/replication/", Networks: p.s.PrivateUpstreamNetworks, CredentialRef: "source-feed"}
+		return upstream.Config{URL: p.base + "/api/v1/repositories/" + name + "/replication/", Networks: p.rs.PrivateUpstreamNetworks, CredentialRef: "source-feed"}
 	}
 	mavenRepositories(t, p.s, p.source,
 		store.Repository{Name: siteA, Format: "generic", Mode: "hosted", Access: "tenant"},
 		store.Repository{Name: siteB, Format: "generic", Mode: "hosted", Access: "tenant"})
-	mavenRepositories(t, p.s, p.replica, store.Repository{Name: replica, Format: "generic", Mode: "hosted", Access: "tenant",
+	mavenRepositories(t, p.rs, p.replica, store.Repository{Name: replica, Format: "generic", Mode: "hosted", Access: "tenant",
 		Settings: store.RepositorySettings{Replication: &store.ReplicationSettings{Source: feed(siteA), IntervalSeconds: 300, Deletion: "retain"}}})
 	const path = "release/app.txt"
 	bodyA, bodyB := "built at site A\n", "built at site B\n"
@@ -56,7 +66,7 @@ func TestReplicationConflictsNeedAnAdministratorsDecision(t *testing.T) {
 	read := func(repo string) string {
 		t.Helper()
 		var out bytes.Buffer
-		cmd := exec.Command(curl, "--silent", "--fail", "--noproxy", "*", "--header", "@"+header, p.base+"/r/"+repo+"/"+path)
+		cmd := exec.Command(curl, "--silent", "--fail", "--noproxy", "*", "--header", "@"+header, p.rbase+"/r/"+repo+"/"+path)
 		cmd.Env, cmd.Stdout = []string{"PATH=/usr/bin:/bin"}, &out
 		if err := cmd.Run(); err != nil {
 			t.Fatal("curl", repo, err)
@@ -70,7 +80,7 @@ func TestReplicationConflictsNeedAnAdministratorsDecision(t *testing.T) {
 	}
 	replicate := func() map[string]int {
 		t.Helper()
-		w := mavenHTTP(t, p.s, p.replicaAdmin, http.MethodPost, "/api/v1/repositories/"+replica+"/replication/run", "")
+		w := mavenHTTP(t, p.rs, p.replicaAdmin, http.MethodPost, "/api/v1/repositories/"+replica+"/replication/run", "")
 		var out outcome
 		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &out) != nil || !out.Complete {
 			t.Fatal("run", w.Code, w.Body.String())
@@ -83,7 +93,7 @@ func TestReplicationConflictsNeedAnAdministratorsDecision(t *testing.T) {
 	}
 	status := func(repo string) state {
 		t.Helper()
-		w := mavenHTTP(t, p.s, p.replicaAdmin, http.MethodGet, "/api/v1/repositories/"+repo+"/replication/status", "")
+		w := mavenHTTP(t, p.rs, p.replicaAdmin, http.MethodGet, "/api/v1/repositories/"+repo+"/replication/status", "")
 		var out state
 		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &out) != nil {
 			t.Fatal("status", w.Code, w.Body.String())
@@ -92,7 +102,7 @@ func TestReplicationConflictsNeedAnAdministratorsDecision(t *testing.T) {
 	}
 	resolve := func(token, repo, resolution, local, source string) int {
 		body, _ := json.Marshal(store.ReplicationConflictResolution{Path: path, LocalDigest: local, SourceDigest: source, Resolution: resolution, Reason: "Federation review " + resolution})
-		return mavenHTTP(t, p.s, token, http.MethodPut, "/api/v1/repositories/"+repo+"/replication/conflicts", string(body)).Code
+		return mavenHTTP(t, p.rs, token, http.MethodPut, "/api/v1/repositories/"+repo+"/replication/conflicts", string(body)).Code
 	}
 	if got := replicate(); got["copied"] != 1 {
 		t.Fatal("first pass", got)
@@ -101,7 +111,7 @@ func TestReplicationConflictsNeedAnAdministratorsDecision(t *testing.T) {
 	// Re-home the replica to site B, as a restored or migrated configuration
 	// would: the path holds other bytes there.
 	settings, _ := json.Marshal(store.RepositorySettings{Replication: &store.ReplicationSettings{Source: feed(siteB), IntervalSeconds: 300, Deletion: "retain"}})
-	if err := p.s.DB.Tx(ctx, p.replica, true, func(tx pgx.Tx) error {
+	if err := p.rs.DB.Tx(ctx, p.replica, true, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `UPDATE cratectl.repositories SET settings=$2 WHERE name=$1`, replica, settings)
 		return err
 	}); err != nil {
@@ -176,9 +186,9 @@ func TestReplicationConflictsNeedAnAdministratorsDecision(t *testing.T) {
 
 	// Two sources push the same path to one push replica.
 	const inbound = "federated-push"
-	mavenRepositories(t, p.s, p.replica, store.Repository{Name: inbound, Format: "generic", Mode: "hosted", Access: "tenant",
+	mavenRepositories(t, p.rs, p.replica, store.Repository{Name: inbound, Format: "generic", Mode: "hosted", Access: "tenant",
 		Settings: store.RepositorySettings{Replication: &store.ReplicationSettings{Mode: "push", IntervalSeconds: 300, Deletion: "retain"}}})
-	target := upstream.Config{URL: p.base + "/api/v1/repositories/" + inbound + "/replication/", Networks: p.s.PrivateUpstreamNetworks, CredentialRef: "push-target"}
+	target := upstream.Config{URL: p.rbase + "/api/v1/repositories/" + inbound + "/replication/", Networks: p.s.PrivateUpstreamNetworks, CredentialRef: "push-target"}
 	for name, body := range map[string]string{"push-a": bodyA, "push-b": bodyB} {
 		mavenRepositories(t, p.s, p.source, store.Repository{Name: name, Format: "generic", Mode: "hosted", Access: "tenant",
 			Settings: store.RepositorySettings{ReplicationPush: &store.ReplicationPush{Target: target, IntervalSeconds: 300}}})

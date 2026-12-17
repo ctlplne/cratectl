@@ -23,21 +23,27 @@ import (
 // the replica. The replica refuses publication, and a source denial of the
 // dependency makes a fresh install fail.
 func TestReplicationPullsAnsibleCollectionsWithStockGalaxy(t *testing.T) {
-	replicationAnsibleCollectionsJourney(t, false)
+	replicationAnsibleCollectionsJourney(t, false, false)
+}
+
+// The same journey across two installations: the replica has its own
+// server, database, object store and address.
+func TestReplicationAcrossInstallationsAnsibleCollectionsWithStockGalaxy(t *testing.T) {
+	replicationAnsibleCollectionsJourney(t, false, true)
 }
 
 // The same journey with push replication: the source pushes its feed to a
 // push replica in the other tenant.
 func TestReplicationPushesAnsibleCollectionsWithStockGalaxy(t *testing.T) {
-	replicationAnsibleCollectionsJourney(t, true)
+	replicationAnsibleCollectionsJourney(t, true, false)
 }
 
-func replicationAnsibleCollectionsJourney(t *testing.T, push bool) {
+func replicationAnsibleCollectionsJourney(t *testing.T, push, installations bool) {
 	galaxyCLI, err := exec.LookPath("ansible-galaxy")
 	if err != nil {
 		t.Fatal("stock ansible-galaxy is required; integration never silently skips", err)
 	}
-	p, done := newReplicationPair(t, "galaxy-replica")
+	p, done := newReplicationPairOn(t, "galaxy-replica", false, installations)
 	defer done()
 	p.pushMode = push
 	const repo = "collections"
@@ -54,7 +60,11 @@ func replicationAnsibleCollectionsJourney(t *testing.T, push bool) {
 		t.Helper()
 		runs++
 		config := filepath.Join(private, "config", strconv.Itoa(runs)+".cfg")
-		write(config, "[galaxy]\nserver_list = cratectl\n\n[galaxy_server.cratectl]\nurl = "+p.base+"/ansible/"+repo+"/\ntoken = "+token+"\n")
+		base := p.base
+		if token == p.replicaReader || token == p.replicaAdmin {
+			base = p.rbase
+		}
+		write(config, "[galaxy]\nserver_list = cratectl\n\n[galaxy_server.cratectl]\nurl = "+base+"/ansible/"+repo+"/\ntoken = "+token+"\n")
 		var out bytes.Buffer
 		cmd := exec.Command(galaxyCLI, args...)
 		cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &out

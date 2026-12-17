@@ -23,23 +23,29 @@ import (
 // nested module graph from the replica. The replica refuses publication, and
 // a source denial of the inner module makes a fresh init fail.
 func TestReplicationPullsTerraformModulesWithStockTofu(t *testing.T) {
-	replicationTerraformModulesJourney(t, false)
+	replicationTerraformModulesJourney(t, false, false)
+}
+
+// The same journey across two installations: the replica has its own
+// server, database, object store and address.
+func TestReplicationAcrossInstallationsTerraformModulesWithStockTofu(t *testing.T) {
+	replicationTerraformModulesJourney(t, false, true)
 }
 
 // The same journey with push replication: the source pushes its feed to a
 // push replica in the other tenant.
 func TestReplicationPushesTerraformModulesWithStockTofu(t *testing.T) {
-	replicationTerraformModulesJourney(t, true)
+	replicationTerraformModulesJourney(t, true, false)
 }
 
-func replicationTerraformModulesJourney(t *testing.T, push bool) {
+func replicationTerraformModulesJourney(t *testing.T, push, installations bool) {
 	tofu, err := exec.LookPath("tofu")
 	if err != nil {
 		if tofu, err = exec.LookPath("terraform"); err != nil {
 			t.Fatal("stock tofu or terraform is required; integration never silently skips", err)
 		}
 	}
-	p, done := newReplicationPair(t, "tf-replica")
+	p, done := newReplicationPairOn(t, "tf-replica", false, installations)
 	defer done()
 	p.pushMode = push
 	const repo = "modules"
@@ -80,7 +86,9 @@ func replicationTerraformModulesJourney(t *testing.T, push bool) {
 	}
 	private := t.TempDir()
 	config := filepath.Join(private, "tofurc")
-	if err := os.WriteFile(config, []byte("host \""+host+"\" {\n  services = {\n    \"modules.v1\" = \""+p.base+"/terraform/_/modules/\"\n  }\n}\n"+
+	// Module sources name the source's host; the consumer's configuration
+	// maps that host to the replica's registry, as for any registry mirror.
+	if err := os.WriteFile(config, []byte("host \""+host+"\" {\n  services = {\n    \"modules.v1\" = \""+p.rbase+"/terraform/_/modules/\"\n  }\n}\n"+
 		"credentials \""+host+"\" {\n  token = \""+p.replicaReader+"\"\n}\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +119,7 @@ func replicationTerraformModulesJourney(t *testing.T, push bool) {
 	if applied, err := apply.CombinedOutput(); err != nil || !strings.Contains(string(applied), `greeting = "Hello from a replica"`) {
 		t.Fatal("tofu apply from the replica", err, string(applied))
 	}
-	if w := nugetHTTP(t, p.s, p.replicaAdmin, http.MethodPut, "/terraform/"+repo+"/v1/modules/example/extra/null/1.0.0", words, "application/gzip"); w.Code != 405 {
+	if w := nugetHTTP(t, p.rs, p.replicaAdmin, http.MethodPut, "/terraform/"+repo+"/v1/modules/example/extra/null/1.0.0", words, "application/gzip"); w.Code != 405 {
 		t.Fatal("publish to a replica", w.Code, w.Body.String())
 	}
 

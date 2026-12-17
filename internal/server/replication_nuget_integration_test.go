@@ -53,6 +53,16 @@ func nugetPackage(t *testing.T, id, version, dependency, payload string) []byte 
 // nuspec names another identity is refused, and a source denial of the
 // dependency makes a fresh restore fail.
 func TestReplicationPullsNuGetPackagesWithStockDotnet(t *testing.T) {
+	replicationNuGetJourney(t, false)
+}
+
+// The same journey across two installations: the replica has its own
+// server, database, object store and address.
+func TestReplicationAcrossInstallationsNuGetPackagesWithStockDotnet(t *testing.T) {
+	replicationNuGetJourney(t, true)
+}
+
+func replicationNuGetJourney(t *testing.T, installations bool) {
 	root, err := filepath.Abs("../..")
 	if err != nil {
 		t.Fatal(err)
@@ -64,7 +74,7 @@ func TestReplicationPullsNuGetPackagesWithStockDotnet(t *testing.T) {
 			t.Fatal("stock dotnet is required; integration never silently skips", err)
 		}
 	}
-	p, done := newReplicationPair(t, "nuget-replica")
+	p, done := newReplicationPairOn(t, "nuget-replica", false, installations)
 	defer done()
 	const repo = "dotnetpkgs"
 	const app, dependency = "Cratectl.Replica.Application", "Cratectl.Replica.Dependency"
@@ -80,10 +90,11 @@ func TestReplicationPullsNuGetPackagesWithStockDotnet(t *testing.T) {
 		err := cmd.Run()
 		return out.String(), err
 	}
-	source := p.base + "/nuget/" + repo + "/index.json"
+	source, replicaSource := p.base+"/nuget/"+repo+"/index.json", p.rbase+"/nuget/"+repo+"/index.json"
 	// Each credential gets its own NuGet.Config, in its own directory for
 	// commands that only read the working directory's configuration: one URL
-	// serves both tenants.
+	// serves both tenants on one installation, and the replica's credentials
+	// address the replica's installation.
 	configs := map[string]string{}
 	configFor := func(token string) string {
 		if path, ok := configs[token]; ok {
@@ -94,7 +105,11 @@ func TestReplicationPullsNuGetPackagesWithStockDotnet(t *testing.T) {
 		if err := os.MkdirAll(dir, 0700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(path, []byte(`<?xml version="1.0" encoding="utf-8"?><configuration><packageSources><clear /><add key="cratectl" value="`+source+
+		url := source
+		if token == p.replicaReader || token == p.replicaAdmin {
+			url = replicaSource
+		}
+		if err := os.WriteFile(path, []byte(`<?xml version="1.0" encoding="utf-8"?><configuration><packageSources><clear /><add key="cratectl" value="`+url+
 			`" allowInsecureConnections="true" /></packageSources><packageSourceCredentials><cratectl><add key="Username" value="token" /><add key="ClearTextPassword" value="`+
 			token+`" /></cratectl></packageSourceCredentials></configuration>`), 0600); err != nil {
 			t.Fatal(err)
@@ -158,7 +173,7 @@ func TestReplicationPullsNuGetPackagesWithStockDotnet(t *testing.T) {
 	// An unlisting at the source reaches the replica on its next pass.
 	listed := func() bool {
 		t.Helper()
-		w := mavenHTTP(t, p.s, p.replicaReader, "GET", "/api/v1/repositories/"+repo+"/artifacts/reference?path="+url.QueryEscape(store.NuGetPath(strings.ToLower(app), "1.0.0")), "")
+		w := mavenHTTP(t, p.rs, p.replicaReader, "GET", "/api/v1/repositories/"+repo+"/artifacts/reference?path="+url.QueryEscape(store.NuGetPath(strings.ToLower(app), "1.0.0")), "")
 		var item struct {
 			Metadata struct {
 				Listed *bool `json:"listed"`
@@ -202,12 +217,12 @@ func TestReplicationPullsNuGetPackagesWithStockDotnet(t *testing.T) {
 	// The replica inspects packages itself.
 	ctx := context.Background()
 	other := nugetPackage(t, "Cratectl.Replica.Other", "1.0.0", "", "Mismatched.\n")
-	object, err := p.s.Blobs.Put(ctx, p.replica.Tenant, bytes.NewReader(other), "", int64(len(other)))
+	object, err := p.rs.Blobs.Put(ctx, p.replica.Tenant, bytes.NewReader(other), "", int64(len(other)))
 	if err != nil {
 		t.Fatal(err)
 	}
 	entry := store.ReplicationEntry{Path: store.NuGetPath(strings.ToLower(dependency), "1.0.0"), Digest: object.Digest, Size: object.Size, MediaType: "application/octet-stream", Metadata: []byte(`{}`)}
-	if failure := p.s.replicationDerive(ctx, p.replica, store.Repository{Name: repo, Format: "nuget"}, &entry, object); failure != "upstream_metadata_invalid" {
+	if failure := p.rs.replicationDerive(ctx, p.replica, store.Repository{Name: repo, Format: "nuget"}, &entry, object); failure != "upstream_metadata_invalid" {
 		t.Fatal("a package naming another identity was accepted", failure)
 	}
 

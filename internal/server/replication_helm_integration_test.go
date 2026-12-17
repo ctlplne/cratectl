@@ -21,21 +21,27 @@ import (
 // replica refuses uploads, and a source denial removes the chart from the
 // replica's index.
 func TestReplicationPullsHelmChartsWithStockHelm(t *testing.T) {
-	replicationHelmChartsJourney(t, false)
+	replicationHelmChartsJourney(t, false, false)
+}
+
+// The same journey across two installations: the replica has its own
+// server, database, object store and address.
+func TestReplicationAcrossInstallationsHelmChartsWithStockHelm(t *testing.T) {
+	replicationHelmChartsJourney(t, false, true)
 }
 
 // The same journey with push replication: the source pushes its feed to a
 // push replica in the other tenant.
 func TestReplicationPushesHelmChartsWithStockHelm(t *testing.T) {
-	replicationHelmChartsJourney(t, true)
+	replicationHelmChartsJourney(t, true, false)
 }
 
-func replicationHelmChartsJourney(t *testing.T, push bool) {
+func replicationHelmChartsJourney(t *testing.T, push, installations bool) {
 	helm, err := exec.LookPath("helm")
 	if err != nil {
 		t.Fatal("stock helm is required; integration never silently skips", err)
 	}
-	p, done := newReplicationPair(t, "helm-replica")
+	p, done := newReplicationPairOn(t, "helm-replica", false, installations)
 	defer done()
 	p.pushMode = push
 	const repo = "charts"
@@ -89,7 +95,7 @@ func replicationHelmChartsJourney(t *testing.T, push bool) {
 	if got := p.sync(repo); got["copied"] != 3 {
 		t.Fatal("first pass", got)
 	}
-	if out, err := run(p.replicaReader, "repo", "add", "replica", p.base+"/helm/"+repo, "--username", "token", "--password-stdin"); err != nil {
+	if out, err := run(p.replicaReader, "repo", "add", "replica", p.rbase+"/helm/"+repo, "--username", "token", "--password-stdin"); err != nil {
 		t.Fatal("helm repo add", err, out)
 	}
 	pull := func(chart, version string) (string, error) {
@@ -110,7 +116,7 @@ func replicationHelmChartsJourney(t *testing.T, push bool) {
 			t.Fatal("pulled chart differs", path, err, pulled)
 		}
 	}
-	if w := nugetHTTP(t, p.s, p.replicaAdmin, "PUT", "/helm/"+repo+"/charts/extra-1.0.0.tgz", charts["charts/cache-0.1.0.tgz"], "application/gzip"); w.Code != 405 {
+	if w := nugetHTTP(t, p.rs, p.replicaAdmin, "PUT", "/helm/"+repo+"/charts/extra-1.0.0.tgz", charts["charts/cache-0.1.0.tgz"], "application/gzip"); w.Code != 405 {
 		t.Fatal("upload to a replica", w.Code, w.Body.String())
 	}
 

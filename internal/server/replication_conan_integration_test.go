@@ -20,21 +20,27 @@ import (
 // replica. The replica refuses uploads, and a source denial of the
 // dependency makes a fresh install fail.
 func TestReplicationPullsConanPackagesWithStockConan(t *testing.T) {
-	replicationConanPackagesJourney(t, false)
+	replicationConanPackagesJourney(t, false, false)
+}
+
+// The same journey across two installations: the replica has its own
+// server, database, object store and address.
+func TestReplicationAcrossInstallationsConanPackagesWithStockConan(t *testing.T) {
+	replicationConanPackagesJourney(t, false, true)
 }
 
 // The same journey with push replication: the source pushes its feed to a
 // push replica in the other tenant.
 func TestReplicationPushesConanPackagesWithStockConan(t *testing.T) {
-	replicationConanPackagesJourney(t, true)
+	replicationConanPackagesJourney(t, true, false)
 }
 
-func replicationConanPackagesJourney(t *testing.T, push bool) {
+func replicationConanPackagesJourney(t *testing.T, push, installations bool) {
 	conan, err := exec.LookPath("conan")
 	if err != nil {
 		t.Fatal("stock conan is required; integration never silently skips", err)
 	}
-	p, done := newReplicationPair(t, "conan-replica")
+	p, done := newReplicationPairOn(t, "conan-replica", false, installations)
 	defer done()
 	p.pushMode = push
 	const repo = "recipes"
@@ -70,7 +76,11 @@ func replicationConanPackagesJourney(t *testing.T, push bool) {
 		c := conanClient{home: filepath.Join(private, name), token: token}
 		write(filepath.Join(c.home, "profiles", "default"), "[settings]\nos=Linux\narch=x86_64\n")
 		write(filepath.Join(c.home, "global.conf"), "core:non_interactive=True\n")
-		must(c, private, "remote", "add", repo, p.base+"/conan/"+repo)
+		base := p.base
+		if token == p.replicaReader || token == p.replicaAdmin {
+			base = p.rbase
+		}
+		must(c, private, "remote", "add", repo, base+"/conan/"+repo)
 		if out, err := run(c, private, "remote", "remove", "conancenter"); err != nil && !strings.Contains(out, "not found") {
 			t.Fatal("remove default remote", err, out)
 		}

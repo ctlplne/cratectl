@@ -300,8 +300,16 @@ func TestBazelRegistryLifecycleWithStockBazel(t *testing.T) {
 // A replica in another tenant pulls a module's archive, inspecting it
 // itself, and stock Bazel builds against the replica; a source denial
 // withdraws the version so a fresh build fails.
-func TestReplicationPullsBazelModulesWithStockBazel(t *testing.T) {
-	p, done := newReplicationPair(t, "bazel-replica")
+func TestReplicationPullsBazelModulesWithStockBazel(t *testing.T) { replicationBazelJourney(t, false) }
+
+// The same journey across two installations: the replica has its own
+// server, database, object store and address.
+func TestReplicationAcrossInstallationsBazelModulesWithStockBazel(t *testing.T) {
+	replicationBazelJourney(t, true)
+}
+
+func replicationBazelJourney(t *testing.T, installations bool) {
+	p, done := newReplicationPairOn(t, "bazel-replica", false, installations)
 	defer done()
 	const repo = "bzlrepl"
 	p.repositories(repo, store.BazelFormat)
@@ -310,10 +318,11 @@ func TestReplicationPullsBazelModulesWithStockBazel(t *testing.T) {
 		t.Fatal("first pass", got)
 	}
 	replica := *source
+	replica.registry = p.rbase + "/bazel/" + repo + "/"
 	if got, err := replica.build(p.replicaReader); err != nil || got != bazelGreeting {
 		t.Fatal("build against the replica", err, got)
 	}
-	if code, _ := source.request(p.replicaAdmin, "PUT", source.registry+"archives/greet/1.1.0/greet-1.1.0.tar.gz", source.greet); code != "405" {
+	if code, _ := replica.request(p.replicaAdmin, "PUT", replica.registry+"archives/greet/1.1.0/greet-1.1.0.tar.gz", source.greet); code != "405" {
 		t.Fatal("the replica accepted a publication", code)
 	}
 	p.deny(repo, source.archive, crypt.Digest(source.greet))

@@ -45,7 +45,15 @@ func goModuleZip(t *testing.T, module, version, goMod, file, source string) []by
 // GOPROXY. The replica refuses uploads, refuses a ZIP whose go.mod is not the
 // bundle's and a non-canonical info, and a source denial of the library
 // makes a fresh resolution fail.
-func TestReplicationPullsGoModulesWithStockGo(t *testing.T) {
+func TestReplicationPullsGoModulesWithStockGo(t *testing.T) { replicationGoJourney(t, false) }
+
+// The same journey across two installations: the replica has its own
+// server, database, object store and address.
+func TestReplicationAcrossInstallationsGoModulesWithStockGo(t *testing.T) {
+	replicationGoJourney(t, true)
+}
+
+func replicationGoJourney(t *testing.T, installations bool) {
 	curl, err := exec.LookPath("curl")
 	if err != nil {
 		t.Fatal("stock curl is required; integration never silently skips", err)
@@ -58,7 +66,7 @@ func TestReplicationPullsGoModulesWithStockGo(t *testing.T) {
 	if _, err := os.Stat(goCLI); err != nil {
 		t.Fatal("the project's stock go command is required; integration never silently skips", err)
 	}
-	p, done := newReplicationPairWith(t, "go-replica", true)
+	p, done := newReplicationPairOn(t, "go-replica", true, installations)
 	defer done()
 	const repo = "gomods"
 	p.repositories(repo, "go")
@@ -76,10 +84,14 @@ func TestReplicationPullsGoModulesWithStockGo(t *testing.T) {
 		if err := os.WriteFile(file, data, 0600); err != nil {
 			t.Fatal(err)
 		}
+		base := p.base
+		if token == p.replicaAdmin {
+			base = p.rbase
+		}
 		var out bytes.Buffer
 		cmd := exec.Command(curl, "--silent", "--noproxy", "*", "--cacert", p.caFile, "--output", "/dev/null", "--write-out", "%{http_code}",
 			"--header", "@"+header(token), "--header", "X-Cratectl-Module-Time: 2026-12-15T10:00:00Z", "--upload-file", file,
-			p.base+"/go/"+repo+"/"+module+"/@v/"+version+".zip")
+			base+"/go/"+repo+"/"+module+"/@v/"+version+".zip")
 		cmd.Env, cmd.Stdout = []string{"PATH=/usr/bin:/bin"}, &out
 		if err := cmd.Run(); err != nil {
 			t.Fatal("curl", err)
@@ -100,7 +112,7 @@ func TestReplicationPullsGoModulesWithStockGo(t *testing.T) {
 	}
 
 	// The stock go command resolves and runs a program through the replica.
-	host := strings.TrimPrefix(p.base, "https://")
+	host := strings.TrimPrefix(p.rbase, "https://")
 	netrc := filepath.Join(private, "netrc")
 	hostname, _, _ := strings.Cut(host, ":")
 	if err := os.WriteFile(netrc, []byte("machine "+host+" login token password "+p.replicaReader+"\nmachine "+hostname+" login token password "+p.replicaReader+"\n"), 0600); err != nil {
@@ -125,7 +137,7 @@ func TestReplicationPullsGoModulesWithStockGo(t *testing.T) {
 		cmd := exec.Command(goCLI, "run", "-mod=mod", ".")
 		cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &diagnostics
 		cmd.Env = []string{"PATH=" + filepath.Dir(goCLI) + ":/usr/bin:/bin", "HOME=" + private, "GOENV=off", "GOWORK=off", "GOFLAGS=", "GOTOOLCHAIN=local", "GOTELEMETRY=off",
-			"GOPROXY=" + p.base + "/go/" + repo, "GONOPROXY=none", "GOPRIVATE=", "GOSUMDB=off", "GOVCS=*:off", "GOAUTH=netrc", "NETRC=" + netrc, "SSL_CERT_FILE=" + p.caFile,
+			"GOPROXY=" + p.rbase + "/go/" + repo, "GONOPROXY=none", "GOPRIVATE=", "GOSUMDB=off", "GOVCS=*:off", "GOAUTH=netrc", "NETRC=" + netrc, "SSL_CERT_FILE=" + p.caFile,
 			"GOMODCACHE=" + filepath.Join(dir, "modcache"), "GOPATH=" + filepath.Join(dir, "gopath"), "GOCACHE=" + filepath.Join(private, "buildcache"), "CGO_ENABLED=0"}
 		err := cmd.Run()
 		// The module cache is read-only by design; let TempDir remove it.
@@ -167,11 +179,11 @@ func TestReplicationPullsGoModulesWithStockGo(t *testing.T) {
 	}
 	replicaRepo := store.Repository{Name: repo, Format: "go"}
 	derive := func(e store.ReplicationEntry, data []byte) string {
-		object, err := p.s.Blobs.Put(ctx, p.replica.Tenant, bytes.NewReader(data), "", int64(len(data)))
+		object, err := p.rs.Blobs.Put(ctx, p.replica.Tenant, bytes.NewReader(data), "", int64(len(data)))
 		if err != nil {
 			t.Fatal(err)
 		}
-		return p.s.replicationDerive(ctx, p.replica, replicaRepo, &e, object)
+		return p.rs.replicationDerive(ctx, p.replica, replicaRepo, &e, object)
 	}
 	if failure := derive(zipEntry, libZip); failure != "" {
 		t.Fatal("valid ZIP refused", failure)
@@ -208,11 +220,11 @@ func TestReplicationPullsGoModulesWithStockGo(t *testing.T) {
 		t.Fatal("resolved a module denied at the source", out)
 	}
 	for _, kind := range []string{"mod", "info", "zip"} {
-		if w := mavenHTTP(t, p.s, p.replicaReader, "GET", "/go/"+repo+"/"+lib+"/@v/v1.0.0."+kind, ""); w.Code == 200 {
+		if w := mavenHTTP(t, p.rs, p.replicaReader, "GET", "/go/"+repo+"/"+lib+"/@v/v1.0.0."+kind, ""); w.Code == 200 {
 			t.Fatal("the replica served a representation of a withdrawn version", kind)
 		}
 	}
-	if w := mavenHTTP(t, p.s, p.replicaReader, "GET", "/go/"+repo+"/"+lib+"/@v/list", ""); strings.Contains(w.Body.String(), "v1.0.0") {
+	if w := mavenHTTP(t, p.rs, p.replicaReader, "GET", "/go/"+repo+"/"+lib+"/@v/list", ""); strings.Contains(w.Body.String(), "v1.0.0") {
 		t.Fatal("the replica listed a withdrawn version", w.Code, w.Body.String())
 	}
 }

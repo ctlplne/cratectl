@@ -21,15 +21,31 @@ import (
 // refuses publication, and a source denial of the dependency makes a fresh
 // resolution fail.
 func TestReplicationPullsSwiftPackagesWithStockSwiftPM(t *testing.T) {
+	replicationSwiftJourney(t, false)
+}
+
+// The same journey across two installations: the replica has its own
+// server, database, object store and address.
+func TestReplicationAcrossInstallationsSwiftPackagesWithStockSwiftPM(t *testing.T) {
+	replicationSwiftJourney(t, true)
+}
+
+func replicationSwiftJourney(t *testing.T, installations bool) {
 	swift, err := exec.LookPath("swift")
 	if err != nil {
 		t.Fatal("stock swift is required; integration never silently skips", err)
 	}
-	p, done := newReplicationPair(t, "swift-replica")
+	p, done := newReplicationPairOn(t, "swift-replica", false, installations)
 	defer done()
 	const repo = "swiftpkgs"
 	p.repositories(repo, store.SwiftFormat)
-	registry := p.base + "/swift/" + repo
+	// The replica's users address the replica's installation.
+	registryOf := func(user string) string {
+		if user == "publisher" {
+			return p.base + "/swift/" + repo
+		}
+		return p.rbase + "/swift/" + repo
+	}
 	private := t.TempDir()
 	tokens := map[string]string{"publisher": p.sourceOwner, "consumer": p.replicaReader, "replica-admin": p.replicaAdmin}
 	home := func(user string) string { return filepath.Join(private, "home", user) }
@@ -62,7 +78,7 @@ func TestReplicationPullsSwiftPackagesWithStockSwiftPM(t *testing.T) {
 	// records for a token credential.
 	for user, token := range tokens {
 		config, err := json.Marshal(map[string]any{"version": 1,
-			"registries":     map[string]any{"[default]": map[string]any{"url": registry, "supportsAvailability": false}},
+			"registries":     map[string]any{"[default]": map[string]any{"url": registryOf(user), "supportsAvailability": false}},
 			"authentication": map[string]any{"127.0.0.1": map[string]any{"type": "token"}}})
 		if err != nil {
 			t.Fatal(err)
@@ -87,7 +103,7 @@ func TestReplicationPullsSwiftPackagesWithStockSwiftPM(t *testing.T) {
 		if err := os.MkdirAll(scratch, 0700); err != nil {
 			t.Fatal(err)
 		}
-		args := append(append([]string{"package-registry"}, global(user)...), "publish", id, "1.0.0", "--url", registry, "--scratch-directory", scratch, "--allow-insecure-http")
+		args := append(append([]string{"package-registry"}, global(user)...), "publish", id, "1.0.0", "--url", registryOf(user), "--scratch-directory", scratch, "--allow-insecure-http")
 		return run(user, dir, args...)
 	}
 	words := source("Words", "public let salutation = \"Hello from a replica\"\n", "")

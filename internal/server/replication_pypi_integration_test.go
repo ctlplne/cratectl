@@ -69,6 +69,16 @@ func pythonWheelTagged(t *testing.T, name, version, requires, module, python str
 // replica, which pip then honours; the replica refuses uploads, and a source
 // denial of the only installable dependency makes a fresh install fail.
 func TestReplicationPullsPyPIDistributionsAndYanksWithStockPip(t *testing.T) {
+	replicationPyPIJourney(t, false)
+}
+
+// The same journey across two installations: the replica has its own
+// server, database, object store and address.
+func TestReplicationAcrossInstallationsPyPIDistributionsAndYanksWithStockPip(t *testing.T) {
+	replicationPyPIJourney(t, true)
+}
+
+func replicationPyPIJourney(t *testing.T, installations bool) {
 	root, err := filepath.Abs("../..")
 	if err != nil {
 		t.Fatal(err)
@@ -93,7 +103,7 @@ func TestReplicationPullsPyPIDistributionsAndYanksWithStockPip(t *testing.T) {
 			t.Fatal("stock pip and python beside twine are required; integration never silently skips", err)
 		}
 	}
-	p, done := newReplicationPair(t, "pypi-replica")
+	p, done := newReplicationPairOn(t, "pypi-replica", false, installations)
 	defer done()
 	const repo = "pythonpkgs"
 	p.repositories(repo, "pypi")
@@ -134,7 +144,7 @@ func TestReplicationPullsPyPIDistributionsAndYanksWithStockPip(t *testing.T) {
 		t.Fatal("first pass", got)
 	}
 	index := func() string {
-		u, _ := url.Parse(p.base + "/pypi/" + repo + "/simple/")
+		u, _ := url.Parse(p.rbase + "/pypi/" + repo + "/simple/")
 		u.User = url.UserPassword("token", p.replicaReader)
 		return u.String()
 	}
@@ -153,7 +163,7 @@ func TestReplicationPullsPyPIDistributionsAndYanksWithStockPip(t *testing.T) {
 	if said, err := check.CombinedOutput(); err != nil || string(said) != "Hello from a replica" {
 		t.Fatal("pip honoured the replicated yank and installed words 1.0", err, string(said))
 	}
-	if out, err := run(twine, "upload", "--repository-url", p.base+"/pypi/"+repo+"/", "-u", "token", "-p", p.replicaAdmin, filepath.Join(private, "replicated_words-1.0-py3-none-any.whl")); err == nil {
+	if out, err := run(twine, "upload", "--repository-url", p.rbase+"/pypi/"+repo+"/", "-u", "token", "-p", p.replicaAdmin, filepath.Join(private, "replicated_words-1.0-py3-none-any.whl")); err == nil {
 		t.Fatal("upload to a replica accepted", out)
 	}
 

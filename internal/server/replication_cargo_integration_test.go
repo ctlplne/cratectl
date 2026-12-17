@@ -22,7 +22,15 @@ import (
 // dependent project's graph from the replica with the source's exact crate
 // bytes. The replica refuses publication, and a source denial of the
 // dependency makes a fresh fetch fail.
-func TestReplicationPullsCargoCratesWithStockCargo(t *testing.T) {
+func TestReplicationPullsCargoCratesWithStockCargo(t *testing.T) { replicationCargoJourney(t, false) }
+
+// The same journey across two installations: the replica has its own
+// server, database, object store and address.
+func TestReplicationAcrossInstallationsCargoCratesWithStockCargo(t *testing.T) {
+	replicationCargoJourney(t, true)
+}
+
+func replicationCargoJourney(t *testing.T, installations bool) {
 	root, err := filepath.Abs("../..")
 	if err != nil {
 		t.Fatal(err)
@@ -43,7 +51,7 @@ func TestReplicationPullsCargoCratesWithStockCargo(t *testing.T) {
 	if _, err := os.Stat(rustup); err != nil {
 		rustup = ""
 	}
-	p, done := newReplicationPairWith(t, "cargo-replica", true)
+	p, done := newReplicationPairOn(t, "cargo-replica", true, installations)
 	defer done()
 	const repo = "crates"
 	p.repositories(repo, "cargo")
@@ -56,7 +64,11 @@ func TestReplicationPullsCargoCratesWithStockCargo(t *testing.T) {
 		if err := os.MkdirAll(dir, 0700); err != nil {
 			t.Fatal(err)
 		}
-		index, _ := json.Marshal("sparse+" + p.base + "/cargo/" + repo + "/index/")
+		base := p.base
+		if token == p.replicaReader || token == p.replicaAdmin {
+			base = p.rbase
+		}
+		index, _ := json.Marshal("sparse+" + base + "/cargo/" + repo + "/index/")
 		if err := os.WriteFile(filepath.Join(dir, "config.toml"), []byte("[registry]\nglobal-credential-providers = [\"cargo:token\"]\n[registries.cratectl]\nindex = "+string(index)+"\n"), 0600); err != nil {
 			t.Fatal(err)
 		}

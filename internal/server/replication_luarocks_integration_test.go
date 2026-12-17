@@ -24,16 +24,22 @@ import (
 // from the replica. The replica refuses uploads, and a source denial of the
 // dependency's source rock makes a fresh install fail.
 func TestReplicationPullsLuaRocksWithStockLuaRocks(t *testing.T) {
-	replicationLuaRocksJourney(t, false)
+	replicationLuaRocksJourney(t, false, false)
+}
+
+// The same journey across two installations: the replica has its own
+// server, database, object store and address.
+func TestReplicationAcrossInstallationsLuaRocksWithStockLuaRocks(t *testing.T) {
+	replicationLuaRocksJourney(t, false, true)
 }
 
 // The same journey with push replication: the source pushes its feed to a
 // push replica in the other tenant.
 func TestReplicationPushesLuaRocksWithStockLuaRocks(t *testing.T) {
-	replicationLuaRocksJourney(t, true)
+	replicationLuaRocksJourney(t, true, false)
 }
 
-func replicationLuaRocksJourney(t *testing.T, push bool) {
+func replicationLuaRocksJourney(t *testing.T, push, installations bool) {
 	luarocks, err := exec.LookPath("luarocks")
 	if err != nil {
 		t.Fatal("stock luarocks is required; integration never silently skips", err)
@@ -42,13 +48,14 @@ func replicationLuaRocksJourney(t *testing.T, push bool) {
 	if err != nil {
 		t.Fatal("curl is required by stock luarocks; integration never silently skips", err)
 	}
-	p, done := newReplicationPair(t, "rocks-replica")
+	p, done := newReplicationPairOn(t, "rocks-replica", false, installations)
 	defer done()
 	p.pushMode = push
 	const repo = "rocks"
 	p.replicaRepositories(repo, store.LuaRocksFormat)
-	endpoint := func(token string) string {
-		u, err := url.Parse(p.base + "/luarocks/" + repo)
+	// The replica's credentials address the replica's installation.
+	endpointOn := func(base, token string) string {
+		u, err := url.Parse(base + "/luarocks/" + repo)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -56,6 +63,12 @@ func replicationLuaRocksJourney(t *testing.T, push bool) {
 			u.User = url.UserPassword("rocks", token)
 		}
 		return u.String()
+	}
+	endpoint := func(token string) string {
+		if token == p.replicaReader || token == p.replicaAdmin {
+			return endpointOn(p.rbase, token)
+		}
+		return endpointOn(p.base, token)
 	}
 
 	private := t.TempDir()
@@ -147,7 +160,7 @@ func replicationLuaRocksJourney(t *testing.T, push bool) {
 	if greeting, err := cmd.CombinedOutput(); err != nil || string(greeting) != "Hello, replica!" {
 		t.Fatal("installed graph from the replica", err, string(greeting))
 	}
-	if out, err := run(work, "upload", "--server="+endpoint(""), "--temp-key="+p.replicaAdmin, filepath.Join(work, "words-1.0-1.rockspec")); err == nil {
+	if out, err := run(work, "upload", "--server="+endpointOn(p.rbase, ""), "--temp-key="+p.replicaAdmin, filepath.Join(work, "words-1.0-1.rockspec")); err == nil {
 		t.Fatal("upload to a replica accepted", out)
 	}
 

@@ -21,13 +21,23 @@ import (
 // dependent gem with its dependency from the replica and runs it. The
 // replica refuses pushes, and a source denial of the library makes a fresh
 // install fail.
-func TestReplicationPullsRubyGemsWithStockGem(t *testing.T) { replicationRubyGemsJourney(t, false) }
+func TestReplicationPullsRubyGemsWithStockGem(t *testing.T) {
+	replicationRubyGemsJourney(t, false, false)
+}
+
+// The same journey across two installations: the replica has its own
+// server, database, object store and address.
+func TestReplicationAcrossInstallationsRubyGemsWithStockGem(t *testing.T) {
+	replicationRubyGemsJourney(t, false, true)
+}
 
 // The same journey with push replication: the source pushes its feed to a
 // push replica in the other tenant.
-func TestReplicationPushesRubyGemsWithStockGem(t *testing.T) { replicationRubyGemsJourney(t, true) }
+func TestReplicationPushesRubyGemsWithStockGem(t *testing.T) {
+	replicationRubyGemsJourney(t, true, false)
+}
 
-func replicationRubyGemsJourney(t *testing.T, push bool) {
+func replicationRubyGemsJourney(t *testing.T, push, installations bool) {
 	ruby, err := exec.LookPath("ruby")
 	if err != nil {
 		t.Fatal("stock ruby is required; integration never silently skips", err)
@@ -36,14 +46,14 @@ func replicationRubyGemsJourney(t *testing.T, push bool) {
 	if err != nil {
 		t.Fatal("stock gem is required; integration never silently skips", err)
 	}
-	p, done := newReplicationPair(t, "gems-replica")
+	p, done := newReplicationPairOn(t, "gems-replica", false, installations)
 	defer done()
 	p.pushMode = push
 	const repo = "gems"
 	p.replicaRepositories(repo, store.RubyGemsFormat)
-	host := p.base + "/rubygems/" + repo
+	host, replicaHost := p.base+"/rubygems/"+repo, p.rbase+"/rubygems/"+repo
 	source := func(token string) string {
-		u, err := url.Parse(host + "/")
+		u, err := url.Parse(replicaHost + "/")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -132,7 +142,7 @@ end
 	if out, err := install(); err != nil {
 		t.Fatal("gem install from the replica", err, out)
 	}
-	if out, err := run("replica", private, "push", filepath.Join(private, "source", "words", "words-1.0.0.gem"), "--host", host); err == nil {
+	if out, err := run("replica", private, "push", filepath.Join(private, "source", "words", "words-1.0.0.gem"), "--host", replicaHost); err == nil {
 		t.Fatal("push to a replica accepted", out)
 	}
 

@@ -52,6 +52,16 @@ func composerArchive(t *testing.T, name, version, require, payload string) []byt
 // composer.json contradicts its path is refused, and a source denial of the
 // library makes a fresh install fail.
 func TestReplicationPullsComposerPackagesWithStockComposer(t *testing.T) {
+	replicationComposerJourney(t, false)
+}
+
+// The same journey across two installations: the replica has its own
+// server, database, object store and address.
+func TestReplicationAcrossInstallationsComposerPackagesWithStockComposer(t *testing.T) {
+	replicationComposerJourney(t, true)
+}
+
+func replicationComposerJourney(t *testing.T, installations bool) {
 	curl, err := exec.LookPath("curl")
 	if err != nil {
 		t.Fatal("stock curl is required; integration never silently skips", err)
@@ -64,7 +74,7 @@ func TestReplicationPullsComposerPackagesWithStockComposer(t *testing.T) {
 	if err != nil {
 		t.Fatal("stock php is required; integration never silently skips", err)
 	}
-	p, done := newReplicationPairWith(t, "composer-replica", true)
+	p, done := newReplicationPairOn(t, "composer-replica", true, installations)
 	defer done()
 	const repo = "phppkgs"
 	p.repositories(repo, "composer")
@@ -78,13 +88,17 @@ func TestReplicationPullsComposerPackagesWithStockComposer(t *testing.T) {
 	}
 	upload := func(token, path string, data []byte) string {
 		t.Helper()
+		base := p.base
+		if token == p.replicaAdmin {
+			base = p.rbase
+		}
 		file := filepath.Join(private, "upload.zip")
 		if err := os.WriteFile(file, data, 0600); err != nil {
 			t.Fatal(err)
 		}
 		var out bytes.Buffer
 		cmd := exec.Command(curl, "--silent", "--noproxy", "*", "--cacert", p.caFile, "--output", "/dev/null", "--write-out", "%{http_code}",
-			"--header", "@"+header(token), "--header", "Content-Type: application/zip", "--upload-file", file, p.base+"/composer/"+repo+"/"+path)
+			"--header", "@"+header(token), "--header", "Content-Type: application/zip", "--upload-file", file, base+"/composer/"+repo+"/"+path)
 		cmd.Env, cmd.Stdout = []string{"PATH=/usr/bin:/bin"}, &out
 		if err := cmd.Run(); err != nil {
 			t.Fatal("curl", err)
@@ -108,7 +122,7 @@ func TestReplicationPullsComposerPackagesWithStockComposer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	replicaRows, _, err := p.s.DB.ReplicationEntries(ctx, p.replica, repo, "", store.ReplicationPageLimit)
+	replicaRows, _, err := p.rs.DB.ReplicationEntries(ctx, p.replica, repo, "", store.ReplicationPageLimit)
 	if err != nil || len(replicaRows) != 2 || len(sourceRows) != 2 {
 		t.Fatal("entries", err, len(sourceRows), len(replicaRows))
 	}
@@ -123,7 +137,7 @@ func TestReplicationPullsComposerPackagesWithStockComposer(t *testing.T) {
 	if err := os.MkdirAll(home, 0700); err != nil {
 		t.Fatal(err)
 	}
-	host := strings.TrimPrefix(p.base, "https://")
+	host := strings.TrimPrefix(p.rbase, "https://")
 	auth, err := json.Marshal(map[string]any{"http-basic": map[string]any{host: map[string]string{"username": "token", "password": p.replicaReader}}})
 	if err != nil {
 		t.Fatal(err)
@@ -133,7 +147,7 @@ func TestReplicationPullsComposerPackagesWithStockComposer(t *testing.T) {
 		installs++
 		dir := filepath.Join(private, "consumer-"+string(rune('a'+installs)))
 		project, err := json.Marshal(map[string]any{"name": "cratectl/replica-consumer", "require": map[string]string{"cratectl/replica-app": "^1.4"},
-			"repositories": []any{map[string]string{"type": "composer", "url": p.base + "/composer/" + repo + "/"}, map[string]bool{"packagist.org": false}},
+			"repositories": []any{map[string]string{"type": "composer", "url": p.rbase + "/composer/" + repo + "/"}, map[string]bool{"packagist.org": false}},
 			"config":       map[string]any{"preferred-install": "dist", "allow-plugins": false}})
 		if err != nil {
 			t.Fatal(err)
@@ -167,12 +181,12 @@ func TestReplicationPullsComposerPackagesWithStockComposer(t *testing.T) {
 	// The replica inspects archives itself: a composer.json that names
 	// another package than the path is refused.
 	mismatch := composerArchive(t, "cratectl/other-lib", "3.0.0", "", "Mismatched.\n")
-	object, err := p.s.Blobs.Put(ctx, p.replica.Tenant, bytes.NewReader(mismatch), "", int64(len(mismatch)))
+	object, err := p.rs.Blobs.Put(ctx, p.replica.Tenant, bytes.NewReader(mismatch), "", int64(len(mismatch)))
 	if err != nil {
 		t.Fatal(err)
 	}
 	entry := store.ReplicationEntry{Path: "dist/cratectl/replica-lib/3.0.0.zip", Digest: object.Digest, Size: object.Size, MediaType: store.ComposerMedia}
-	if failure := p.s.replicationDerive(ctx, p.replica, store.Repository{Name: repo, Format: "composer"}, &entry, object); failure != "upstream_archive_invalid" {
+	if failure := p.rs.replicationDerive(ctx, p.replica, store.Repository{Name: repo, Format: "composer"}, &entry, object); failure != "upstream_archive_invalid" {
 		t.Fatal("mismatched archive", failure)
 	}
 

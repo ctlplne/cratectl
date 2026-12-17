@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"encoding/pem"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -21,12 +22,18 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// replicationPair is a source tenant and a replica tenant on one in-process
-// server, for format replication journeys (ADR 0109).
+// replicationPair is a source tenant and a replica tenant, for format
+// replication journeys (ADR 0109). By default both are on one in-process
+// server; across installations the replica tenant has a second server with
+// its own database, object store and address.
 type replicationPair struct {
-	t                                        *testing.T
-	s                                        *Server
-	base                                     string
+	t    *testing.T
+	s    *Server
+	base string
+	// rs and rbase are the replica tenant's server and address: the
+	// source's own on one installation.
+	rs                                       *Server
+	rbase                                    string
 	source                                   store.Identity
 	sourceOwner, replicaAdmin, replicaReader string
 	replica                                  store.Identity
@@ -47,26 +54,41 @@ func newReplicationPair(t *testing.T, replicaTenant string) (*replicationPair, f
 // test CA through caFile, and the replica trusts it as a private upstream CA.
 func newReplicationPairWith(t *testing.T, replicaTenant string, secure bool) (*replicationPair, func()) {
 	t.Helper()
+	return newReplicationPairOn(t, replicaTenant, secure, false)
+}
+
+// newReplicationPairOn puts the replica tenant on a second installation
+// when installations is set: its own server, database, object store and
+// address, reaching the source only over the network with the source's
+// credentials.
+func newReplicationPairOn(t *testing.T, replicaTenant string, secure, installations bool) (*replicationPair, func()) {
+	t.Helper()
 	s, database, owner, admin := schemaServer(t)
 	ctx := context.Background()
 	s.PrivateUpstreamNetworks = []string{"127.0.0.1/32"}
-	provision := func(tenant, actor, role string) string {
+	provision := func(dsn, tenant, actor, role string) string {
 		t.Helper()
 		token, err := crypt.Token()
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := store.Provision(ctx, database.OwnerDSN, tenant, actor, role, token, time.Now().Add(time.Hour)); err != nil {
+		if err := store.Provision(ctx, dsn, tenant, actor, role, token, time.Now().Add(time.Hour)); err != nil {
 			t.Fatal(err)
 		}
 		return token
 	}
-	p := &replicationPair{t: t, s: s, source: admin, sourceOwner: owner, ownerDSN: database.OwnerDSN}
-	feedReader := provision(admin.Tenant, "replication-feed-reader", "reader")
-	p.replicaAdmin = provision(replicaTenant, "operator", "admin")
-	p.replicaReader = provision(replicaTenant, "replica-consumer", "reader")
+	p := &replicationPair{t: t, s: s, rs: s, source: admin, sourceOwner: owner, ownerDSN: database.OwnerDSN}
+	replicaDSN := database.OwnerDSN
+	if installations {
+		rs, replicaDatabase, _, _ := schemaServer(t)
+		rs.PrivateUpstreamNetworks = []string{"127.0.0.1/32"}
+		p.rs, replicaDSN = rs, replicaDatabase.OwnerDSN
+	}
+	feedReader := provision(database.OwnerDSN, admin.Tenant, "replication-feed-reader", "reader")
+	p.replicaAdmin = provision(replicaDSN, replicaTenant, "operator", "admin")
+	p.replicaReader = provision(replicaDSN, replicaTenant, "replica-consumer", "reader")
 	var err error
-	if p.replica, err = s.DB.Authenticate(ctx, p.replicaAdmin); err != nil {
+	if p.replica, err = p.rs.DB.Authenticate(ctx, p.replicaAdmin); err != nil {
 		t.Fatal(err)
 	}
 	listener, err := testnet.ListenOwned()
@@ -79,34 +101,57 @@ func newReplicationPairWith(t *testing.T, replicaTenant string, secure bool) (*r
 	}
 	p.base = scheme + listener.Addr().String()
 	s.PublicURL = p.base
-	s.UpstreamCredentials[replicaTenant+"/source-feed"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/api/v1/repositories/"}
-	// A proxy in the replica tenant may read the source tenant's hosted Hub.
-	s.UpstreamCredentials[replicaTenant+"/source-hub"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/huggingface/"}
-	// A Bazel proxy in the replica tenant may read the source's registries.
-	s.UpstreamCredentials[replicaTenant+"/source-bazel"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/bazel/"}
-	s.UpstreamCredentials[replicaTenant+"/source-forge"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/puppet/"}
-	s.UpstreamCredentials[replicaTenant+"/source-pods"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/cocoapods/"}
-	s.UpstreamCredentials[replicaTenant+"/source-rpm"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/rpm/"}
-	s.UpstreamCredentials[replicaTenant+"/source-apt"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/apt/"}
-	s.UpstreamCredentials[replicaTenant+"/source-apk"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/apk/"}
-	s.UpstreamCredentials[replicaTenant+"/source-opkg"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/opkg/"}
-	s.UpstreamCredentials[replicaTenant+"/source-hex"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/hex/"}
-	s.UpstreamCredentials[replicaTenant+"/source-p2"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/p2/"}
-	s.UpstreamCredentials[replicaTenant+"/source-bower"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/bower/"}
-	s.UpstreamCredentials[replicaTenant+"/source-vagrant"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/vagrant/"}
-	s.UpstreamCredentials[replicaTenant+"/source-nix"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/nix/"}
-	s.UpstreamCredentials[replicaTenant+"/source-chef"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/chef/"}
-	// A replica may read another replica of its own tenant.
-	s.UpstreamCredentials[replicaTenant+"/replica-feed"] = UpstreamCredential{Value: p.replicaReader, AllowedURL: p.base + "/api/v1/repositories/"}
-	// A source pushes to the replica tenant with its administrator.
-	s.UpstreamCredentials[admin.Tenant+"/push-target"] = UpstreamCredential{Value: p.replicaAdmin, AllowedURL: p.base + "/api/v1/repositories/"}
-	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: s}}
-	if !secure {
-		server.Start()
-		return p, server.Close
+	p.rbase = p.base
+	var replicaListener net.Listener
+	if installations {
+		if replicaListener, err = net.Listen("tcp4", "127.0.0.1:0"); err != nil {
+			t.Fatal(err)
+		}
+		p.rbase = scheme + replicaListener.Addr().String()
+		p.rs.PublicURL = p.rbase
 	}
-	server.StartTLS()
-	bundle := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw})
+	p.rs.UpstreamCredentials[replicaTenant+"/source-feed"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/api/v1/repositories/"}
+	// A proxy in the replica tenant may read the source tenant's hosted Hub.
+	p.rs.UpstreamCredentials[replicaTenant+"/source-hub"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/huggingface/"}
+	// A Bazel proxy in the replica tenant may read the source's registries.
+	p.rs.UpstreamCredentials[replicaTenant+"/source-bazel"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/bazel/"}
+	p.rs.UpstreamCredentials[replicaTenant+"/source-forge"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/puppet/"}
+	p.rs.UpstreamCredentials[replicaTenant+"/source-pods"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/cocoapods/"}
+	p.rs.UpstreamCredentials[replicaTenant+"/source-rpm"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/rpm/"}
+	p.rs.UpstreamCredentials[replicaTenant+"/source-apt"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/apt/"}
+	p.rs.UpstreamCredentials[replicaTenant+"/source-apk"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/apk/"}
+	p.rs.UpstreamCredentials[replicaTenant+"/source-opkg"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/opkg/"}
+	p.rs.UpstreamCredentials[replicaTenant+"/source-hex"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/hex/"}
+	p.rs.UpstreamCredentials[replicaTenant+"/source-p2"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/p2/"}
+	p.rs.UpstreamCredentials[replicaTenant+"/source-bower"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/bower/"}
+	p.rs.UpstreamCredentials[replicaTenant+"/source-vagrant"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/vagrant/"}
+	p.rs.UpstreamCredentials[replicaTenant+"/source-nix"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/nix/"}
+	p.rs.UpstreamCredentials[replicaTenant+"/source-chef"] = UpstreamCredential{Value: feedReader, AllowedURL: p.base + "/chef/"}
+	// A replica may read another replica of its own tenant.
+	p.rs.UpstreamCredentials[replicaTenant+"/replica-feed"] = UpstreamCredential{Value: p.replicaReader, AllowedURL: p.rbase + "/api/v1/repositories/"}
+	// A source pushes to the replica tenant with its administrator.
+	s.UpstreamCredentials[admin.Tenant+"/push-target"] = UpstreamCredential{Value: p.replicaAdmin, AllowedURL: p.rbase + "/api/v1/repositories/"}
+	servers := []*httptest.Server{{Listener: listener, Config: &http.Server{Handler: s}}}
+	if installations {
+		servers = append(servers, &httptest.Server{Listener: replicaListener, Config: &http.Server{Handler: p.rs}})
+	}
+	closeAll := func() {
+		for _, server := range servers {
+			server.Close()
+		}
+	}
+	if !secure {
+		for _, server := range servers {
+			server.Start()
+		}
+		return p, closeAll
+	}
+	// Every httptest server presents the same test certificate, so one
+	// trusted bundle serves both installations.
+	for _, server := range servers {
+		server.StartTLS()
+	}
+	bundle := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: servers[0].Certificate().Raw})
 	p.caFile = filepath.Join(t.TempDir(), "ca.pem")
 	if err := os.WriteFile(p.caFile, bundle, 0600); err != nil {
 		t.Fatal(err)
@@ -114,7 +159,7 @@ func newReplicationPairWith(t *testing.T, replicaTenant string, secure bool) (*r
 	if err := upstream.SetTrustRoots(bundle); err != nil {
 		t.Fatal(err)
 	}
-	return p, func() { _ = upstream.SetTrustRoots(nil); server.Close() }
+	return p, func() { _ = upstream.SetTrustRoots(nil); closeAll() }
 }
 
 // repositories creates a hosted source repository and a replica of it with
@@ -122,20 +167,20 @@ func newReplicationPairWith(t *testing.T, replicaTenant string, secure bool) (*r
 func (p *replicationPair) repositories(name, format string) {
 	p.t.Helper()
 	mavenRepositories(p.t, p.s, p.source, store.Repository{Name: name, Format: format, Mode: "hosted", Access: "tenant"})
-	mavenRepositories(p.t, p.s, p.replica, store.Repository{Name: name, Format: format, Mode: "hosted", Access: "tenant",
+	mavenRepositories(p.t, p.rs, p.replica, store.Repository{Name: name, Format: format, Mode: "hosted", Access: "tenant",
 		Settings: store.RepositorySettings{Replication: &store.ReplicationSettings{IntervalSeconds: 300, Deletion: "mirror",
-			Source: upstream.Config{URL: p.base + "/api/v1/repositories/" + name + "/replication/", Networks: p.s.PrivateUpstreamNetworks, CredentialRef: "source-feed"}}}})
+			Source: upstream.Config{URL: p.base + "/api/v1/repositories/" + name + "/replication/", Networks: p.rs.PrivateUpstreamNetworks, CredentialRef: "source-feed"}}}})
 }
 
 // pushRepositories creates a hosted source repository that pushes to a push
 // replica with the same name in the replica tenant.
 func (p *replicationPair) pushRepositories(name, format string) {
 	p.t.Helper()
-	mavenRepositories(p.t, p.s, p.replica, store.Repository{Name: name, Format: format, Mode: "hosted", Access: "tenant",
+	mavenRepositories(p.t, p.rs, p.replica, store.Repository{Name: name, Format: format, Mode: "hosted", Access: "tenant",
 		Settings: store.RepositorySettings{Replication: &store.ReplicationSettings{Mode: "push", IntervalSeconds: 300, Deletion: "mirror"}}})
 	mavenRepositories(p.t, p.s, p.source, store.Repository{Name: name, Format: format, Mode: "hosted", Access: "tenant",
 		Settings: store.RepositorySettings{ReplicationPush: &store.ReplicationPush{IntervalSeconds: 300,
-			Target: upstream.Config{URL: p.base + "/api/v1/repositories/" + name + "/replication/", Networks: p.s.PrivateUpstreamNetworks, CredentialRef: "push-target"}}}})
+			Target: upstream.Config{URL: p.rbase + "/api/v1/repositories/" + name + "/replication/", Networks: p.s.PrivateUpstreamNetworks, CredentialRef: "push-target"}}}})
 }
 
 // push runs one complete push from the source and returns its outcomes.
@@ -176,7 +221,7 @@ func (p *replicationPair) sync(name string) map[string]float64 {
 // replicate runs one complete pass and returns its outcome counts.
 func (p *replicationPair) replicate(name string) map[string]float64 {
 	p.t.Helper()
-	w := mavenHTTP(p.t, p.s, p.replicaAdmin, "POST", "/api/v1/repositories/"+name+"/replication/run", "")
+	w := mavenHTTP(p.t, p.rs, p.replicaAdmin, "POST", "/api/v1/repositories/"+name+"/replication/run", "")
 	var out struct {
 		Complete bool               `json:"complete"`
 		Failure  string             `json:"failure"`
