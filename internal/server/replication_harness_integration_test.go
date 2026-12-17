@@ -38,6 +38,8 @@ type replicationPair struct {
 	sourceOwner, replicaAdmin, replicaReader string
 	replica                                  store.Identity
 	ownerDSN                                 string
+	// replicaDSN owns the replica tenant's database.
+	replicaDSN string
 	// caFile holds the test server's CA in PEM when the pair serves HTTPS.
 	caFile string
 	// pushMode runs a journey with push replication: the source pushes its
@@ -77,12 +79,13 @@ func newReplicationPairOn(t *testing.T, replicaTenant string, secure, installati
 		}
 		return token
 	}
-	p := &replicationPair{t: t, s: s, rs: s, source: admin, sourceOwner: owner, ownerDSN: database.OwnerDSN}
+	p := &replicationPair{t: t, s: s, rs: s, source: admin, sourceOwner: owner, ownerDSN: database.OwnerDSN, replicaDSN: database.OwnerDSN}
 	replicaDSN := database.OwnerDSN
 	if installations {
 		rs, replicaDatabase, _, _ := schemaServer(t)
 		rs.PrivateUpstreamNetworks = []string{"127.0.0.1/32"}
 		p.rs, replicaDSN = rs, replicaDatabase.OwnerDSN
+		p.replicaDSN = replicaDSN
 	}
 	feedReader := provision(database.OwnerDSN, admin.Tenant, "replication-feed-reader", "reader")
 	p.replicaAdmin = provision(replicaDSN, replicaTenant, "operator", "admin")

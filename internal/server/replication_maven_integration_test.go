@@ -6,9 +6,7 @@ package server
 import (
 	"bytes"
 	"context"
-	"encoding/json"
-	"net/http"
-	"net/http/httptest"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -18,9 +16,7 @@ import (
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
-	"ctlplne.dev/cratectl/internal/testnet"
-	"ctlplne.dev/cratectl/internal/upstream"
-	"github.com/jackc/pgx/v5"
+	"ctlplne.dev/cratectl/internal/worker"
 )
 
 // Stock Maven deploys a library and an application that depends on it to a
@@ -29,16 +25,22 @@ import (
 // checksums. A denied library at the source is withdrawn from the replica,
 // so a fresh resolution fails until it is allowed again.
 func TestReplicationPullsMavenRepositoriesWithStockMaven(t *testing.T) {
-	replicationMavenJourney(t, false)
+	replicationMavenJourney(t, false, false)
+}
+
+// The same journey across two installations: the replica has its own
+// server, database, object store and address.
+func TestReplicationAcrossInstallationsMavenRepositoriesWithStockMaven(t *testing.T) {
+	replicationMavenJourney(t, false, true)
 }
 
 // The same journey with push replication: the source pushes its feed to a
 // push replica in the other tenant.
 func TestReplicationPushesMavenRepositoriesWithStockMaven(t *testing.T) {
-	replicationMavenJourney(t, true)
+	replicationMavenJourney(t, true, false)
 }
 
-func replicationMavenJourney(t *testing.T, push bool) {
+func replicationMavenJourney(t *testing.T, push, installations bool) {
 	root, err := filepath.Abs("../..")
 	if err != nil {
 		t.Fatal(err)
@@ -53,52 +55,13 @@ func replicationMavenJourney(t *testing.T, push bool) {
 	}
 	// Maven's own plugins persist in a project-owned repository between runs.
 	plugins := filepath.Join(root, ".cache/cratectl-maven-replication-m2")
-	s, database, owner, admin := schemaServer(t)
+	p, done := newReplicationPairOn(t, "maven-replica", false, installations)
+	defer done()
+	p.pushMode = push
 	ctx := context.Background()
-	s.PrivateUpstreamNetworks = []string{"127.0.0.1/32"}
-	provision := func(tenant, actor, role string) string {
-		t.Helper()
-		token, err := crypt.Token()
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := store.Provision(ctx, database.OwnerDSN, tenant, actor, role, token, time.Now().Add(time.Hour)); err != nil {
-			t.Fatal(err)
-		}
-		return token
-	}
-	feedReader := provision(admin.Tenant, "maven-replication-reader", "reader")
-	replicaAdmin := provision("maven-replica", "operator", "admin")
-	replicaReader := provision("maven-replica", "maven-consumer", "reader")
-	replicaIdentity, err := s.DB.Authenticate(ctx, replicaAdmin)
-	if err != nil {
-		t.Fatal(err)
-	}
-	listener, err := testnet.ListenOwned()
-	if err != nil {
-		t.Fatal(err)
-	}
-	base := "http://" + listener.Addr().String()
-	s.PublicURL = base
-	s.UpstreamCredentials["maven-replica/libs-feed"] = UpstreamCredential{Value: feedReader, AllowedURL: base + "/api/v1/repositories/"}
-	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: s}}
-	server.Start()
-	defer server.Close()
 	const repo = "libs"
-	if push {
-		// The source pushes to a push replica with the replica's administrator.
-		s.UpstreamCredentials[admin.Tenant+"/push-target"] = UpstreamCredential{Value: replicaAdmin, AllowedURL: base + "/api/v1/repositories/"}
-		mavenRepositories(t, s, replicaIdentity, store.Repository{Name: repo, Format: "maven", Mode: "hosted", Access: "tenant",
-			Settings: store.RepositorySettings{Replication: &store.ReplicationSettings{Mode: "push", IntervalSeconds: 300, Deletion: "mirror"}}})
-		mavenRepositories(t, s, admin, store.Repository{Name: repo, Format: "maven", Mode: "hosted", Access: "tenant",
-			Settings: store.RepositorySettings{ReplicationPush: &store.ReplicationPush{IntervalSeconds: 300,
-				Target: upstream.Config{URL: base + "/api/v1/repositories/" + repo + "/replication/", Networks: s.PrivateUpstreamNetworks, CredentialRef: "push-target"}}}})
-	} else {
-		mavenRepositories(t, s, admin, store.Repository{Name: repo, Format: "maven", Mode: "hosted", Access: "tenant"})
-		mavenRepositories(t, s, replicaIdentity, store.Repository{Name: repo, Format: "maven", Mode: "hosted", Access: "tenant",
-			Settings: store.RepositorySettings{Replication: &store.ReplicationSettings{IntervalSeconds: 300, Deletion: "mirror",
-				Source: upstream.Config{URL: base + "/api/v1/repositories/" + repo + "/replication/", Networks: s.PrivateUpstreamNetworks, CredentialRef: "libs-feed"}}}})
-	}
+	p.replicaRepositories(repo, "maven")
+	owner, replicaAdmin, replicaReader, base := p.sourceOwner, p.replicaAdmin, p.replicaReader, p.base
 
 	work := t.TempDir()
 	settings := func(name, token string) string {
@@ -148,25 +111,12 @@ func replicationMavenJourney(t *testing.T, push bool) {
 	deploy("proof-dep", "")
 	deploy("proof-app", "proof-dep")
 
-	replicate := func() map[string]any {
-		t.Helper()
-		w := mavenHTTP(t, s, replicaAdmin, "POST", "/api/v1/repositories/"+repo+"/replication/run", "")
-		if push {
-			w = mavenHTTP(t, s, owner, "POST", "/api/v1/repositories/"+repo+"/replication/push", "")
-		}
-		var out map[string]any
-		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &out) != nil || out["complete"] != true || out["failure"] != nil {
-			t.Fatal("replication run", w.Code, w.Body.String())
-		}
-		return out
-	}
-	first := replicate()
-	if copied := first["outcomes"].(map[string]any)["copied"]; copied == nil || copied.(float64) < 4 {
+	if first := p.sync(repo); first["copied"] < 4 {
 		t.Fatal("replica copied too little", first)
 	}
 	resolve := func(local string) (string, error) {
 		return run(settings("replica", replicaReader), local, "org.apache.maven.plugins:maven-dependency-plugin:3.8.1:get",
-			"-Dartifact=dev.cratectl.replica:proof-app:1.0.0", "-DremoteRepositories=cratectl::default::"+base+"/r/"+repo+"/", "-Dtransitive=true")
+			"-Dartifact=dev.cratectl.replica:proof-app:1.0.0", "-DremoteRepositories=cratectl::default::"+p.rbase+"/r/"+repo+"/", "-Dtransitive=true")
 	}
 	// Plugins come from the shared repository; artifacts land in a fresh one.
 	consumer := filepath.Join(work, "consumer")
@@ -185,14 +135,62 @@ func replicationMavenJourney(t *testing.T, push bool) {
 		}
 	}
 
-	// A source denial reaches the replica: a fresh resolution fails.
-	if err := s.DB.Tx(ctx, admin, true, func(tx pgx.Tx) error {
-		_, err := store.Decide(ctx, tx, admin, repo, "dev/cratectl/replica/proof-dep/1.0.0/proof-dep-1.0.0.jar", crypt.Digest(files["proof-dep.jar"]), "denied")
-		return err
-	}); err != nil {
-		t.Fatal(err)
+	// A scheduled pass, run by a worker of the replica's installation once
+	// the replica's administrator enables the schedule, brings a newly
+	// deployed artifact, which stock Maven then resolves from the replica.
+	if !push {
+		deploy("proof-extra", "")
+		if w := mavenHTTP(t, p.rs, replicaAdmin, "PUT", "/api/v1/repositories/"+repo+"/replication/schedule", `{"enabled":true}`); w.Code != 200 {
+			t.Fatal("enable the replication schedule", w.Code, w.Body.String())
+		}
+		workerToken, err := crypt.Token()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := store.Provision(ctx, p.replicaDSN, p.replica.Tenant, "replication-worker", "worker", workerToken, time.Now().Add(time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+		workerIdentity, err := p.rs.DB.AuthenticateWorker(ctx, workerToken)
+		if err != nil {
+			t.Fatal(err)
+		}
+		running, stop := context.WithCancel(ctx)
+		done := make(chan error, 1)
+		go func() {
+			done <- worker.Run(running, p.rs.DB, p.rs.Blobs, worker.Options{Name: "cratectl-maven-replication-worker", Identities: []store.WorkerIdentity{workerIdentity},
+				EventConcurrency: 1, IntegrityConcurrency: 1, MaintenanceConcurrency: 1, Lease: 30 * time.Second, Poll: 100 * time.Millisecond, Timeout: time.Minute,
+				MaxObjectBytes: 1 << 30, MaxEventBytes: 1 << 20, Replicate: p.rs.RunScheduledReplication})
+		}()
+		extra := "/r/" + repo + "/dev/cratectl/replica/proof-extra/1.0.0/proof-extra-1.0.0.jar"
+		for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(200 * time.Millisecond) {
+			if w := mavenHTTP(t, p.rs, replicaReader, "GET", extra, ""); w.Code == 200 && bytes.Equal(w.Body.Bytes(), files["proof-extra.jar"]) {
+				break
+			}
+			if time.Now().After(deadline) {
+				stop()
+				t.Fatal("the replica's worker did not run the scheduled pass")
+			}
+		}
+		stop()
+		if err := <-done; err != nil && !errors.Is(err, context.Canceled) {
+			t.Fatal("worker", err)
+		}
+		scheduled := filepath.Join(work, "consumer-scheduled")
+		if err := os.CopyFS(scheduled, os.DirFS(plugins)); err != nil {
+			t.Fatal(err)
+		}
+		if out, err := run(settings("replica", replicaReader), scheduled, "org.apache.maven.plugins:maven-dependency-plugin:3.8.1:get",
+			"-Dartifact=dev.cratectl.replica:proof-extra:1.0.0", "-DremoteRepositories=cratectl::default::"+p.rbase+"/r/"+repo+"/"); err != nil {
+			t.Fatal("stock Maven resolution of a scheduled pass's artifact", err, out)
+		}
+		if got, err := os.ReadFile(filepath.Join(scheduled, "dev/cratectl/replica/proof-extra/1.0.0/proof-extra-1.0.0.jar")); err != nil || !bytes.Equal(got, files["proof-extra.jar"]) {
+			t.Fatal("scheduled pass bytes differ", err)
+		}
 	}
-	if pass := replicate(); pass["outcomes"].(map[string]any)["withdrawn"] == nil {
+
+	// A source denial reaches the replica: a fresh resolution fails.
+	p.deny(repo, "dev/cratectl/replica/proof-dep/1.0.0/proof-dep-1.0.0.jar", crypt.Digest(files["proof-dep.jar"]))
+	if pass := p.sync(repo); pass["withdrawn"] == 0 {
 		t.Fatal("denial did not reach the replica", pass)
 	}
 	denied := filepath.Join(work, "consumer-denied")
