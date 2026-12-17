@@ -5,7 +5,14 @@ cratectl accepts SCIM 2.0 provisioning of its own accounts (ADR 0123).
 ## Connect an identity provider
 
 - **SCIM base URL:** `https://REGISTRY/scim/v2`
-- **Authentication:** bearer token. Use an administrator service credential of the tenant, issued for the provisioning connector.
+- **Authentication:** bearer token. Issue a provisioning credential for the connector. It works at `/scim/v2` only:
+
+  ```sh
+  curl -X POST https://REGISTRY/api/v1/credentials -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Idempotency-Key: scim-connector-1' \
+    -H 'Content-Type: application/json' -d '{"actor":"idp-scim","role":"provisioner","expires_at":"2027-12-01T00:00:00Z","description":"identity provider provisioning"}'
+  ```
+
+  The credential cannot read repositories, change role mappings, or issue credentials. Rotate and revoke it with the credentials API.
 - **Supported:** Users and Groups, PATCH, filters on one attribute, and `attributes`/`excludedAttributes`. Bulk, sort and ETags are not supported.
 
 ## Map groups to roles

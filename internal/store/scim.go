@@ -238,7 +238,7 @@ func scimWriteErr(err error) error {
 func (s *Store) SCIMCreate(ctx context.Context, i Identity, kind string, d scim.Document) (SCIMResource, error) {
 	var out SCIMResource
 	k, err := scimKind(kind)
-	if err != nil || i.Role != "admin" {
+	if err != nil || !scimProvisioning(i) {
 		return out, ErrDenied
 	}
 	id, err := newSCIMID()
@@ -280,7 +280,7 @@ func (s *Store) SCIMCreate(ctx context.Context, i Identity, kind string, d scim.
 // SCIMGet reads one resource; administrators only.
 func (s *Store) SCIMGet(ctx context.Context, i Identity, kind, id string) (SCIMResource, error) {
 	var out SCIMResource
-	if _, err := scimKind(kind); err != nil || i.Role != "admin" {
+	if _, err := scimKind(kind); err != nil || !scimProvisioning(i) {
 		return out, ErrDenied
 	}
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
@@ -302,7 +302,7 @@ func (s *Store) SCIMGet(ctx context.Context, i Identity, kind, id string) (SCIMR
 // index, other filters evaluate at most SCIMMaxScan resources.
 func (s *Store) SCIMList(ctx context.Context, i Identity, kind string, nameEquals *string) ([]SCIMResource, error) {
 	out := []SCIMResource{}
-	if _, err := scimKind(kind); err != nil || i.Role != "admin" {
+	if _, err := scimKind(kind); err != nil || !scimProvisioning(i) {
 		return out, ErrDenied
 	}
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
@@ -346,7 +346,7 @@ func (s *Store) SCIMList(ctx context.Context, i Identity, kind string, nameEqual
 func (s *Store) SCIMUpdate(ctx context.Context, i Identity, kind, id string, change func(scim.Document) (scim.Document, error)) (SCIMResource, error) {
 	var out SCIMResource
 	k, err := scimKind(kind)
-	if err != nil || i.Role != "admin" {
+	if err != nil || !scimProvisioning(i) {
 		return out, ErrDenied
 	}
 	_, err = s.mutateIntent(ctx, i, "", "", "scim."+strings.ToLower(kind)+".updated", false, func(tx pgx.Tx) (any, int, error) {
@@ -402,7 +402,7 @@ func (s *Store) SCIMUpdate(ctx context.Context, i Identity, kind, id string, cha
 // SCIMDelete deprovisions a resource; administrators only. Deleting an
 // account removes it from every group and revokes its credentials.
 func (s *Store) SCIMDelete(ctx context.Context, i Identity, kind, id string) error {
-	if _, err := scimKind(kind); err != nil || i.Role != "admin" {
+	if _, err := scimKind(kind); err != nil || !scimProvisioning(i) {
 		return ErrDenied
 	}
 	_, err := s.mutateIntent(ctx, i, "", "", "scim."+strings.ToLower(kind)+".deleted", false, func(tx pgx.Tx) (any, int, error) {
@@ -545,4 +545,10 @@ func (s *Store) SetSCIMRoleMappings(ctx context.Context, i Identity, key, finger
 		}
 		return map[string]any{"mappings": clean}, 200, nil
 	})
+}
+
+// scimProvisioning reports whether i may provision SCIM accounts and groups:
+// an administrator or a provisioning credential, which reaches nothing else.
+func scimProvisioning(i Identity) bool {
+	return i.Role == "admin" || i.Role == "provisioner"
 }

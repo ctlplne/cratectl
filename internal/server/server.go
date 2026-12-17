@@ -514,6 +514,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		combined = e == nil
 	} else if e == nil {
 		i, e = s.DB.Authenticate(r.Context(), token)
+		if rest, scim := strings.CutPrefix(r.URL.Path, "/scim/v2"); scim && (rest == "" || strings.HasPrefix(rest, "/")) &&
+			(errors.Is(e, pgx.ErrNoRows) || errors.Is(e, store.ErrNotFound)) {
+			// A provisioning credential authenticates for SCIM alone.
+			i, e = s.DB.AuthenticateProvisioner(r.Context(), token)
+		}
 	}
 	if e != nil {
 		if !errors.Is(e, pgx.ErrNoRows) && !errors.Is(e, store.ErrNotFound) && !errors.Is(e, store.ErrUnauthenticated) {

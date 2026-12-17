@@ -6,6 +6,7 @@ package server
 import (
 	"bytes"
 	"encoding/json"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -203,4 +204,66 @@ func scimID(t *testing.T, out string) string {
 		t.Fatal("no resource id in scim2 output", out)
 	}
 	return v.ID
+}
+
+// A provisioning credential (ADR 0123) lets an identity provider manage
+// accounts and groups with SCIM and reaches nothing else: no repository, no
+// management API (role mappings and credentials included), and no registry
+// path. An administrator issues and revokes it like any credential.
+func TestSCIMProvisioningCredentialReachesOnlySCIM(t *testing.T) {
+	cli := scimClient(t)
+	p, done := newReplicationPair(t, "scim-provisioner-other")
+	defer done()
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "files", Format: "generic", Mode: "hosted", Access: "tenant"})
+	if w := mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/r/files/readme.txt", "hello"); w.Code != 201 {
+		t.Fatal("seed", w.Code, w.Body.String())
+	}
+	home := t.TempDir()
+	expires := time.Now().Add(time.Hour).UTC().Format(time.RFC3339)
+	w := mavenHTTP(t, p.s, p.sourceOwner, "POST", "/api/v1/credentials", `{"actor":"idp-scim","role":"provisioner","expires_at":"`+expires+`","description":"identity provider provisioning"}`,
+		"Idempotency-Key", "scim-provisioner-issue", "Content-Type", "application/json")
+	var issued struct {
+		ID, Token, Role string
+	}
+	if w.Code != 201 && w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &issued) != nil || issued.Token == "" || issued.Role != "provisioner" {
+		t.Fatal("issue a provisioning credential", w.Code, w.Body.String())
+	}
+	scim := func(token string, args ...string) (string, error) {
+		t.Helper()
+		var out bytes.Buffer
+		cmd := exec.Command(cli, append([]string{"--url", p.base + "/scim/v2"}, args...)...)
+		cmd.Stdout, cmd.Stderr = &out, &out
+		cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + home, "NO_PROXY=*", "no_proxy=*", "SCIM_CLI_HEADERS=Authorization: Bearer " + token}
+		err := cmd.Run()
+		return out.String(), err
+	}
+	created, err := scim(issued.Token, "create", "user", "--user-name", "bob", "--display-name", "Bob Example", "--active", "true")
+	if err != nil {
+		t.Fatal("create user with the provisioning credential", err, created)
+	}
+	bob := scimID(t, created)
+	group, err := scim(issued.Token, "create", "group", "--display-name", "Operations", "--members", `[{"value":"`+bob+`"}]`)
+	if err != nil {
+		t.Fatal("create group with the provisioning credential", err, group)
+	}
+	if out, err := scim(issued.Token, "query", "user", bob); err != nil || !strings.Contains(out, scimID(t, group)) {
+		t.Fatal("query with the provisioning credential", err, out)
+	}
+	// Nothing outside SCIM accepts it.
+	for _, request := range [][2]string{{"GET", "/api/v1/repositories"}, {"GET", "/r/files/readme.txt"}, {"GET", "/api/v1/scim/roles"},
+		{"PUT", "/api/v1/scim/roles"}, {"POST", "/api/v1/credentials"}, {"GET", "/api/v1/session"}, {"GET", "/api/v1/search?q=readme"}} {
+		if w := mavenHTTP(t, p.s, issued.Token, request[0], request[1], `{"mappings":{"Operations":"admin"}}`, "Idempotency-Key", "scim-provisioner-refused", "Content-Type", "application/json"); w.Code != 401 {
+			t.Fatal("a provisioning credential reached", request, w.Code, w.Body.String())
+		}
+	}
+	// It cannot be used against another tenant, and revocation ends it.
+	if w := mavenHTTP(t, p.s, p.replicaAdmin, "GET", "/scim/v2/Users?filter="+url.QueryEscape(`userName eq "bob"`), ""); w.Code != 200 || strings.Contains(w.Body.String(), bob) {
+		t.Fatal("another tenant saw the provisioned account", w.Code, w.Body.String())
+	}
+	if w := mavenHTTP(t, p.s, p.sourceOwner, "POST", "/api/v1/credentials/"+issued.ID+"/revoke", `{"grace_seconds": 0}`, "Idempotency-Key", "scim-provisioner-revoke", "Content-Type", "application/json"); w.Code != 200 {
+		t.Fatal("revoke", w.Code, w.Body.String())
+	}
+	if out, err := scim(issued.Token, "query", "user", bob); err == nil {
+		t.Fatal("a revoked provisioning credential still provisioned", out)
+	}
 }

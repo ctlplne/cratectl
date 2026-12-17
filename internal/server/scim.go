@@ -108,10 +108,10 @@ func scimList(resources []any) map[string]any {
 }
 
 // serveSCIM implements SCIM 2.0 provisioning of cratectl accounts and groups
-// (ADR 0123) for an administrator credential of the tenant.
+// (ADR 0123) for an administrator or provisioning credential of the tenant.
 func (s *Server) serveSCIM(w http.ResponseWriter, r *http.Request, i store.Identity, rest string) {
-	if i.Role != "admin" {
-		scimFail(w, 403, "", "SCIM provisioning requires an administrator credential.")
+	if i.Role != "admin" && i.Role != "provisioner" {
+		scimFail(w, 403, "", "SCIM provisioning requires an administrator or provisioning credential.")
 		return
 	}
 	base := scimBase(r)

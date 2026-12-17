@@ -37,9 +37,24 @@ provider and does not manage external credentials (GOAL 4.1).
    issues no external credentials. Sign-in remains through cratectl service
    tokens or the tenant directory.
 
+6. **Provisioning credentials.** An administrator can issue a credential
+   with role `provisioner` (`POST /api/v1/credentials`) for an identity
+   provider's connector. It authenticates at `/scim/v2` alone:
+   - `cratectl.authenticate` refuses it everywhere else, so it cannot reach
+     repositories, management APIs (role mappings and credentials
+     included) or registry protocols;
+   - only `cratectl.authenticate_provisioner` accepts it, both when a SCIM
+     request arrives and inside every transaction;
+   - deprovisioning (`scim_revoke_actor`) accepts it, and never revokes the
+     provisioning credential itself.
+
+   Accounts that SCIM manages are never issued provisioning credentials.
+   Rotation and revocation work as for any credential.
+
 ## Consequences
 
 An identity provider can deprovision a person's cratectl access in one
 request. A cratectl credential for an actor that SCIM does not manage keeps
-its current behavior. Narrower provisioning credentials than tenant
-administrators remain future work.
+its current behavior. The connector holds a provisioning credential, not a
+tenant administrator's: it can change accounts and groups but not what
+roles groups map to.

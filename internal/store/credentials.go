@@ -58,7 +58,7 @@ type CredentialRequest struct {
 // Validate checks a request against the database's own limits so callers
 // get a precise error before a transaction.
 func (r CredentialRequest) Validate(now time.Time) error {
-	if !Name.MatchString(r.Actor) || r.Role != "reader" && r.Role != "writer" && r.Role != "admin" ||
+	if !Name.MatchString(r.Actor) || r.Role != "reader" && r.Role != "writer" && r.Role != "admin" && r.Role != "provisioner" ||
 		!r.Expires.After(now) || r.Expires.After(now.Add(CredentialMaxLifetime)) || !credentialText(r.Description) {
 		return ErrCredentialInput
 	}
@@ -160,7 +160,7 @@ func (s *Store) IssueCredential(ctx context.Context, i Identity, key, fingerprin
 		var created time.Time
 		if granted, e := scimAccountRole(ctx, tx, r.Actor); e != nil {
 			return nil, 0, e
-		} else if granted != "" && (r.Role == "worker" || scimRanks[r.Role] > scimRanks[granted]) {
+		} else if granted != "" && (r.Role == "worker" || r.Role == "provisioner" || scimRanks[r.Role] > scimRanks[granted]) {
 			return nil, 0, ErrCredentialAccount
 		}
 		if e := tx.QueryRow(ctx, `SELECT id,created_at FROM cratectl.credential_issue($1,$2,$3,$4,$5,$6)`,

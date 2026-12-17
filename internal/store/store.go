@@ -158,7 +158,7 @@ func legacySchemaSQL() string {
 	return strings.Join(parts, "\n")
 }
 func Provision(ctx context.Context, dsn, tenant, actor, role, token string, expires time.Time) error {
-	if !Name.MatchString(tenant) || !Name.MatchString(actor) || (role != "admin" && role != "writer" && role != "reader" && role != "worker") {
+	if !Name.MatchString(tenant) || !Name.MatchString(actor) || (role != "admin" && role != "writer" && role != "reader" && role != "worker" && role != "provisioner") {
 		return errors.New("invalid tenant, actor or credential role")
 	}
 	c, e := pgx.Connect(ctx, dsn)
@@ -206,6 +206,28 @@ func (s *Store) Authenticate(ctx context.Context, token string) (Identity, error
 	}
 	return i, e
 }
+
+// AuthenticateProvisioner accepts a provisioning credential, which reaches
+// SCIM alone (ADR 0123); Authenticate refuses it.
+func (s *Store) AuthenticateProvisioner(ctx context.Context, token string) (Identity, error) {
+	var i Identity
+	if len(token) < 32 || len(token) > 256 {
+		return i, ErrNotFound
+	}
+	i.CredentialHash = crypt.Digest([]byte(token))
+	tx, release, e := s.schemaTx(ctx, pgx.TxOptions{AccessMode: pgx.ReadOnly})
+	if e != nil {
+		return i, e
+	}
+	defer release()
+	defer tx.Rollback(ctx)
+	e = tx.QueryRow(ctx, `SELECT tenant,actor FROM cratectl.authenticate_provisioner($1)`, i.CredentialHash).Scan(&i.Tenant, &i.Actor)
+	if e == nil {
+		i.Role = "provisioner"
+		e = tx.Commit(ctx)
+	}
+	return i, e
+}
 func (s *Store) Tx(ctx context.Context, i Identity, write bool, fn func(pgx.Tx) error) error {
 	options := pgx.TxOptions{}
 	if !write {
@@ -244,7 +266,14 @@ func (s *Store) Tx(ctx context.Context, i Identity, write bool, fn func(pgx.Tx) 
 func checkIdentity(ctx context.Context, tx pgx.Tx, i Identity) error {
 	if i.CredentialHash != "" {
 		var tenant, actor, role string
-		e := tx.QueryRow(ctx, `SELECT tenant,actor,role FROM cratectl.authenticate($1)`, i.CredentialHash).Scan(&tenant, &actor, &role)
+		var e error
+		if i.Role == "provisioner" {
+			// A provisioning credential is checked only by its own function.
+			role = "provisioner"
+			e = tx.QueryRow(ctx, `SELECT tenant,actor FROM cratectl.authenticate_provisioner($1)`, i.CredentialHash).Scan(&tenant, &actor)
+		} else {
+			e = tx.QueryRow(ctx, `SELECT tenant,actor,role FROM cratectl.authenticate($1)`, i.CredentialHash).Scan(&tenant, &actor, &role)
+		}
 		if errors.Is(e, pgx.ErrNoRows) {
 			return ErrUnauthenticated
 		}

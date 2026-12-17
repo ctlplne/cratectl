@@ -501,9 +501,13 @@ DECLARE admin record; ranks text[] := ARRAY['none','reader','writer','admin']; n
 BEGIN
  -- SCIM deprovisioning: revoke the account's credentials above the role its
  -- groups still grant. The provisioning credential itself is never revoked.
- SELECT * INTO admin FROM cratectl_private.credential_admin(caller);
+ -- The caller is an administrator or a provisioning credential of the
+ -- tenant in scope.
+ SELECT k.tenant,k.actor INTO admin FROM cratectl_private.tokens k
+  WHERE k.hash=caller AND k.role IN ('admin','provisioner') AND NOT k.revoked AND k.expires_at>clock_timestamp()
+   AND k.tenant=current_setting('cratectl.tenant',true);
  IF NOT FOUND THEN
-  RAISE EXCEPTION 'SCIM provisioning requires an active admin credential' USING ERRCODE='42501';
+  RAISE EXCEPTION 'SCIM provisioning requires an active admin or provisioning credential' USING ERRCODE='42501';
  END IF;
  IF target_actor !~ '^[a-z][a-z0-9-]{0,62}$' OR NOT max_role = ANY(ranks) THEN
   RAISE EXCEPTION 'invalid deprovisioning request' USING ERRCODE='22023';
@@ -519,6 +523,40 @@ END $$;
 -- is purged, and purged content is never restored.
 ALTER TABLE cratectl.artifact_lifecycle ADD COLUMN purged_at timestamptz;
 ALTER TABLE cratectl.artifact_lifecycle ADD CONSTRAINT artifact_lifecycle_purged_retired CHECK (purged_at IS NULL OR deleted);
+-- A provisioning credential reaches SCIM alone (ADR 0123): ordinary
+-- authentication refuses it, and only authenticate_provisioner accepts it.
+ALTER TABLE cratectl_private.tokens DROP CONSTRAINT token_roles_v2;
+ALTER TABLE cratectl_private.tokens ADD CONSTRAINT token_roles_v3 CHECK (role IN ('admin','writer','reader','worker','provisioner'));
+CREATE OR REPLACE FUNCTION cratectl.authenticate(token_hash text)
+ RETURNS TABLE(tenant text, actor text, role text)
+ LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog AS $$
+ SELECT t.tenant,t.actor,t.role FROM cratectl_private.tokens t
+ WHERE t.hash=token_hash AND t.role NOT IN ('worker','provisioner') AND NOT t.revoked AND t.expires_at>clock_timestamp()
+$$;
+CREATE FUNCTION cratectl.authenticate_provisioner(token_hash text)
+ RETURNS TABLE(tenant text, actor text)
+ LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog AS $$
+ SELECT t.tenant,t.actor FROM cratectl_private.tokens t
+ WHERE t.hash=token_hash AND t.role='provisioner' AND NOT t.revoked AND t.expires_at>clock_timestamp()
+$$;
+CREATE OR REPLACE FUNCTION cratectl.credential_issue(caller text, token_hash text, new_actor text, new_role text,
+ new_expires timestamptz, new_description text)
+ RETURNS TABLE(id text, created_at timestamptz)
+ LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+#variable_conflict use_column
+DECLARE admin record;
+BEGIN
+ SELECT * INTO admin FROM cratectl_private.credential_admin(caller);
+ IF NOT FOUND THEN
+  RAISE EXCEPTION 'credential administration requires an active admin credential' USING ERRCODE='42501';
+ END IF;
+ IF token_hash !~ '^[a-f0-9]{64}$' OR new_actor !~ '^[a-z][a-z0-9-]{0,62}$' OR new_role NOT IN ('reader','writer','admin','provisioner')
+  OR new_expires<=clock_timestamp() OR new_expires>clock_timestamp()+interval '400 days' OR octet_length(new_description)>256 THEN
+  RAISE EXCEPTION 'invalid credential request' USING ERRCODE='22023';
+ END IF;
+ RETURN QUERY INSERT INTO cratectl_private.tokens AS k(hash,tenant,actor,role,expires_at,created_by,description)
+  VALUES(token_hash,admin.tenant,new_actor,new_role,new_expires,admin.actor,new_description) RETURNING k.id,k.created_at;
+END $$;
 `
 
 var replicationTables = schemaTablesV22[len(schemaTablesV20):]
@@ -533,7 +571,7 @@ func replicationGrants() string {
 	// replaced whole; no other replication row is deleted.
 	b.WriteString(`GRANT DELETE ON cratectl.replication_conflicts,cratectl.repository_labels,cratectl.artifact_properties,cratectl.repository_owners,cratectl.repository_path_grants,cratectl.repository_templates,cratectl.vulnerability_waivers,cratectl.scim_resources,cratectl.scim_role_mappings,cratectl.passkeys,cratectl.notification_endpoints TO cratectl_app;`)
 	b.WriteString(`REVOKE ALL ON FUNCTION cratectl.cas_release_fence() FROM PUBLIC; GRANT EXECUTE ON FUNCTION cratectl.cas_release_fence() TO cratectl_app;`)
-	for _, f := range []string{exchangeFunction, scimRevokeFunction, oidcIssueFunction, passkeyIssueFunction, samlIssueFunction, challengeFunction, fingerprintFunction} {
+	for _, f := range []string{exchangeFunction, scimRevokeFunction, oidcIssueFunction, passkeyIssueFunction, samlIssueFunction, challengeFunction, fingerprintFunction, provisionerFunction} {
 		b.WriteString(`REVOKE ALL ON FUNCTION ` + f + ` FROM PUBLIC; GRANT EXECUTE ON FUNCTION ` + f + ` TO cratectl_app;`)
 	}
 	return b.String()
@@ -552,6 +590,8 @@ const samlIssueFunction = "cratectl.saml_session_issue(text,text,text,text,times
 const challengeFunction = "cratectl.spend_sign_in_challenge(text,text,timestamp with time zone)"
 
 const fingerprintFunction = "cratectl.schema_fingerprint()"
+
+const provisionerFunction = "cratectl.authenticate_provisioner(text)"
 
 // schemaFingerprintQuery is the query schema_fingerprint returns.
 const schemaFingerprintQuery = `SELECT concat_ws('|',
@@ -590,5 +630,6 @@ func replicationSafetySQL() string {
  has_function_privilege('cratectl_app','` + samlIssueFunction + `','EXECUTE') AND EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid='` + samlIssueFunction + `'::regprocedure AND p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog']) AND
  has_function_privilege('cratectl_app','` + challengeFunction + `','EXECUTE') AND EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid='` + challengeFunction + `'::regprocedure AND p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog']) AND
  has_function_privilege('cratectl_app','` + fingerprintFunction + `','EXECUTE') AND EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid='` + fingerprintFunction + `'::regprocedure AND p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog']) AND
+ has_function_privilege('cratectl_app','` + provisionerFunction + `','EXECUTE') AND EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid='` + provisionerFunction + `'::regprocedure AND p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog']) AND
  ` + strings.Join(checks, " AND\n ")
 }
