@@ -1,0 +1,38 @@
+{
+ "candidate": "38f2bdcba2b5a112b70bc23cb9088f744cfde69a",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "A retention policy keeping one version retired the zip, go.mod and info of v1.0.0 and v1.1.0 together (six files) and kept v1.2.0; stock go list -m -versions listed only v1.2.0 and go mod download of v1.1.0 failed; after the three files were restored go listed v1.1.0 v1.2.0 and downloaded the exact v1.1.0 archive.",
+ "observed": [
+  "A retention policy keeping one version retired the zip, go.mod and info of v1.0.0 and v1.1.0 together (six files) and kept v1.2.0; stock go list -m -versions listed only v1.2.0 and go mod download of v1.1.0 failed; after the three files were restored go listed v1.1.0 v1.2.0 and downloaded the exact v1.1.0 archive."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "the project's stock go command",
+  "worker": "in-process cratectl worker executing the approved retention run"
+ },
+ "passes": [
+  {
+   "gate": "stock-client retention journeys",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-vbk9wcfe/integration.log",
+   "raw_sha256": "5289848f219d549b83dd89ad4fb5c7dec5b891af320c8e8550de0ef5687e9165"
+  },
+  {
+   "gate": "store and server retention and lifecycle suites",
+   "result": "pass",
+   "scope": "38 store and 16 server tests on the uncommitted tree before commit"
+  },
+  {
+   "gate": "make build test lint console-check",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Formats whose versions are graphs or revisions (Maven, Conan, Hugging Face, Cargo, NuGet, Conda, CRAN, Composer, OS package formats) have no retention units yet.",
+  "Scheduled retention for non-OCI formats is not exercised by these journeys.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

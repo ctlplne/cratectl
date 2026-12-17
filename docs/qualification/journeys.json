@@ -806,7 +806,8 @@
         "evidence/2026-10-31/native-lifecycle-catalog-checkpoint.json",
         "evidence/2026-10-31/native-lifecycle-clients-checkpoint.json",
         "evidence/2026-10-31/native-lifecycle-clients-runtime.json",
-        "evidence/2026-10-31/native-lifecycle-primary-schema11.json"
+        "evidence/2026-10-31/native-lifecycle-primary-schema11.json",
+        "evidence/2026-12-17/fmt-npm-lifecycle-38f2bdc-retention-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -814,7 +815,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required.",
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. Retention at 38f2bdc: A retention policy keeping one version and protecting tagged versions retired only 1.1.0 of retained-words 1.0.0 (dist-tag lts), 1.1.0, 2.0.0 (latest) and 3.0.0-beta.1 (next); the plan listed each version's dist-tags; stock npm view listed 1.0.0, 2.0.0 and 3.0.0-beta.1, installed latest, lts and next, failed ETARGET for 1.1.0, and installed 1.1.0 again after restore.",
       "next_action": "Continue whole-package and remaining-format lifecycle, non-OCI cases/matters/legal/bulk approvals, retention and safe physical GC plus all original requirements when owner resumes the paused goal.",
       "materialized_native_development": {
         "record": "evidence/2026-10-31/native-lifecycle-development-checkpoint.json",
@@ -966,7 +967,8 @@
         "evidence/2026-10-31/native-lifecycle-catalog-checkpoint.json",
         "evidence/2026-10-31/native-lifecycle-clients-checkpoint.json",
         "evidence/2026-10-31/native-lifecycle-clients-runtime.json",
-        "evidence/2026-10-31/native-lifecycle-primary-schema11.json"
+        "evidence/2026-10-31/native-lifecycle-primary-schema11.json",
+        "evidence/2026-12-17/fmt-pypi-lifecycle-38f2bdc-retention-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -974,7 +976,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required.",
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. Retention at 38f2bdc: A retention policy keeping one version retired both wheels (py3 and py2) of 1.0 and 1.1 of retained-words and kept both of 2.0; stock pip index versions listed only 2.0, pip download fetched the 2.0 wheel and found no matching distribution for ==1.1, and after both 1.1 wheels were restored pip listed 2.0 and 1.1 and downloaded 1.1.",
       "next_action": "Continue whole-package and remaining-format lifecycle, non-OCI cases/matters/legal/bulk approvals, retention and safe physical GC plus all original requirements when owner resumes the paused goal.",
       "materialized_native_development": {
         "record": "evidence/2026-10-31/native-lifecycle-development-checkpoint.json",
@@ -1941,7 +1943,8 @@
       "state": "implementing",
       "candidate": "de51d3f68c50db83bfc38dc421ac9dad81c2a183",
       "evidence": [
-        "evidence/2026-12-15/go-lifecycle-de51d3f-stock-go-local.json"
+        "evidence/2026-12-15/go-lifecycle-de51d3f-stock-go-local.json",
+        "evidence/2026-12-17/fmt-go-lifecycle-38f2bdc-retention-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -1952,8 +1955,8 @@
       "latest_native_replay": "evidence/2026-11-07/github-5816b27-checkpoint.json",
       "native_checkpoint": "evidence/2026-11-07/go-module-5816b27-native-checkpoint.json",
       "legacy_development": "evidence/2026-11-07/go-checksum-legacy-development.json",
-      "limits": "The stock go command (go1.27.5) listed two hosted versions over HTTPS; a previewed then idempotent retirement of v1.1.0's ZIP removed the version from go list -m -versions and made go mod download, its go.mod and its info fail, a republication (including a replay of the original upload) was refused, and the other version still downloaded with exact bytes. Restoration failed with 503 while the retained bytes were unavailable, then succeeded, and the go command listed and downloaded v1.1.0 with identical bytes. At de51d3f on macOS ARM64 with PostgreSQL 16. Retention, GC, offline export of retired versions and Linux replay remain.",
-      "next_action": "Replay on Linux and add retention.",
+      "limits": "The stock go command (go1.27.5) listed two hosted versions over HTTPS; a previewed then idempotent retirement of v1.1.0's ZIP removed the version from go list -m -versions and made go mod download, its go.mod and its info fail, a republication (including a replay of the original upload) was refused, and the other version still downloaded with exact bytes. Restoration failed with 503 while the retained bytes were unavailable, then succeeded, and the go command listed and downloaded v1.1.0 with identical bytes. At de51d3f on macOS ARM64 with PostgreSQL 16. Retention, GC, offline export of retired versions and Linux replay remain. Retention at 38f2bdc: A retention policy keeping one version retired the zip, go.mod and info of v1.0.0 and v1.1.0 together (six files) and kept v1.2.0; stock go list -m -versions listed only v1.2.0 and go mod download of v1.1.0 failed; after the three files were restored go listed v1.1.0 v1.2.0 and downloaded the exact v1.1.0 archive.",
+      "next_action": "Replay on Linux.",
       "checksum_client_investigation": "evidence/2026-11-07/go-checksum-client-negative-control-first.json"
     },
     {
@@ -3644,7 +3647,8 @@
       "candidate": "f13d489f48f212b469d65cbafc1e67b228e7f6b3",
       "evidence": [
         "evidence/2026-12-03/swift-f13d489-stock-swiftpm-local.json",
-        "evidence/2026-12-03/console-e69408ff8d.json"
+        "evidence/2026-12-03/console-e69408ff8d.json",
+        "evidence/2026-12-17/fmt-swift-lifecycle-38f2bdc-retention-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3652,8 +3656,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock SwiftPM (Apple Swift 6.4) on macOS ARM64 with PostgreSQL 16 at f13d489: lifecycle delete removes a release from every registry endpoint and refuses republication; restore returns it; deny and allow act on the exact digest. Retention and Linux replay remain.",
-      "next_action": "Add Swift retention coverage and replay on native Linux."
+      "limits": "Stock SwiftPM (Apple Swift 6.4) on macOS ARM64 with PostgreSQL 16 at f13d489: lifecycle delete removes a release from every registry endpoint and refuses republication; restore returns it; deny and allow act on the exact digest. Retention and Linux replay remain. Retention at 38f2bdc: A retention policy keeping one release retired example.words 1.0.0 and 1.1.0 and kept 2.0.0: the release list showed only 2.0.0, stock SwiftPM resolved exact 2.0.0, failed to resolve exact 1.1.0, and resolved it again after restore.",
+      "next_action": "Replay on native Linux."
     },
     {
       "id": "J.PUB.HOSTED",
@@ -5679,7 +5683,8 @@
       "candidate": "fd5934ac3ca2a339fa325fe780ef9f38c4d30562",
       "evidence": [
         "evidence/2026-12-04/luarocks-fd5934a-stock-luarocks-local.json",
-        "evidence/2026-12-04/luarocks-pub-025d11c-linux-ci.json"
+        "evidence/2026-12-04/luarocks-pub-025d11c-linux-ci.json",
+        "evidence/2026-12-17/fmt-luarocks-lifecycle-38f2bdc-retention-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -5687,8 +5692,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock LuaRocks 3.13.0 with Lua 5.5.1 on macOS ARM64 with PostgreSQL 16 at fd5934a: denying a source rock removed its version from the manifest, made the file 403 and made install resolve the previous version; delete left no installable version and restore with allow made it installable again. Retention remains. Main CI at 025d11c replayed the journey on native Linux amd64 and arm64, plain and with the race detector, with Ubuntu's LuaRocks 3.8.0 and Lua 5.1 (which repacks on re-upload; the refusal is asserted and identical re-upload goes through the stock upload calls).",
-      "next_action": "Add retention."
+      "limits": "Stock LuaRocks 3.13.0 with Lua 5.5.1 on macOS ARM64 with PostgreSQL 16 at fd5934a: denying a source rock removed its version from the manifest, made the file 403 and made install resolve the previous version; delete left no installable version and restore with allow made it installable again. Retention remains. Main CI at 025d11c replayed the journey on native Linux amd64 and arm64, plain and with the race detector, with Ubuntu's LuaRocks 3.8.0 and Lua 5.1 (which repacks on re-upload; the refusal is asserted and identical re-upload goes through the stock upload calls). Retention at 38f2bdc: A retention policy keeping one version retired the rockspec and source rock of words 1.0-1 and 1.1-1 together and kept 2.0-1; stock luarocks installed 2.0-1, could not install 1.1-1, and installed it again after both files were restored.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.NIX.HOSTED",
@@ -6437,7 +6442,9 @@
         "evidence/2026-10-31/retention-schedule-clean-postgres-race.txt",
         "evidence/2026-10-31/hold-checkpoint.json",
         "evidence/2026-10-31/hold-clean-postgres-race.txt",
-        "evidence/2026-12-17/repo-retention-b900ec4-retention-local.json"
+        "evidence/2026-12-17/repo-retention-b900ec4-retention-local.json",
+        "evidence/2026-12-17/repo-retention-38f2bdc-retention-local.json",
+        "evidence/2026-12-17/console-b792e1e4e0.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -6445,7 +6452,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Scoped clean OCI one-time and explicitly authorized automatic retirement pass through API, CLI, Chromium and stock ORAS. Exact policy/source/actor bindings, complete bounded captures, real due-slot coalescing, cancellation/pause/expiry/revocation fences, proxy/group/hosted restore, process restart and partial-effect SIGKILL recovery are observed. Logical tombstones retain all bytes and reclaim zero storage. Other rules/formats/calendar schedules, legal-hold administration, physical GC, release/replica/restore protections, providers/platforms, clock/fault/scale, production recovery and full product readiness remain required. Retention at b900ec4: Retention policies now apply to Pub, Helm, RubyGems, Ansible, Terraform, Hex, Bower and VCS hosted repositories as well as OCI (ADR 0155); journeys with stock dart, gem, ansible-galaxy, bower and git retired the older versions of each package through preview, approved run and worker, and restored one; the existing OCI retention suites pass unchanged.",
+      "limits": "Scoped clean OCI one-time and explicitly authorized automatic retirement pass through API, CLI, Chromium and stock ORAS. Exact policy/source/actor bindings, complete bounded captures, real due-slot coalescing, cancellation/pause/expiry/revocation fences, proxy/group/hosted restore, process restart and partial-effect SIGKILL recovery are observed. Logical tombstones retain all bytes and reclaim zero storage. Other rules/formats/calendar schedules, legal-hold administration, physical GC, release/replica/restore protections, providers/platforms, clock/fault/scale, production recovery and full product readiness remain required. Retention at b900ec4: Retention policies now apply to Pub, Helm, RubyGems, Ansible, Terraform, Hex, Bower and VCS hosted repositories as well as OCI (ADR 0155); journeys with stock dart, gem, ansible-galaxy, bower and git retired the older versions of each package through preview, approved run and worker, and restored one; the existing OCI retention suites pass unchanged. Retention at 38f2bdc: Retention units now cover npm, Swift, PyPI, Go and LuaRocks, and versions spanning several files are ordered by their first file, stay young while any file is, and retire whole (ADR 0155); npm dist-tags are lifecycle tags that a tag-protecting policy keeps. Journeys with stock npm, pip, go, luarocks and SwiftPM retired and restored versions, the store and server retention and lifecycle suites pass, and the console retention browser workflow passed 12 assertions with format-neutral wording.",
       "next_action": "Complete remaining retention rules/formats/calendar schedules, legal-hold administration and safe physical GC with release/replica/restore/concurrent-publication protection. Preserve every later-stage requirement.",
       "scoped_hold_regression": {
         "candidate": "ab28ee966077f7e96a9d96a8898eb389200e30e4",

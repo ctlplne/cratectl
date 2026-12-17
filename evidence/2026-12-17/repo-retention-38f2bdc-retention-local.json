@@ -1,0 +1,43 @@
+{
+ "candidate": "38f2bdcba2b5a112b70bc23cb9088f744cfde69a",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "Retention units now cover npm, Swift, PyPI, Go and LuaRocks, and versions spanning several files are ordered by their first file, stay young while any file is, and retire whole (ADR 0155); npm dist-tags are lifecycle tags that a tag-protecting policy keeps. Journeys with stock npm, pip, go, luarocks and SwiftPM retired and restored versions, the store and server retention and lifecycle suites pass, and the console retention browser workflow passed 12 assertions with format-neutral wording.",
+ "observed": [
+  "Retention units now cover npm, Swift, PyPI, Go and LuaRocks, and versions spanning several files are ordered by their first file, stay young while any file is, and retire whole (ADR 0155); npm dist-tags are lifecycle tags that a tag-protecting policy keeps. Journeys with stock npm, pip, go, luarocks and SwiftPM retired and restored versions, the store and server retention and lifecycle suites pass, and the console retention browser workflow passed 12 assertions with format-neutral wording."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock npm, pip, go, luarocks and SwiftPM, and Chromium for the console",
+  "worker": "in-process cratectl worker executing the approved retention run"
+ },
+ "passes": [
+  {
+   "gate": "stock-client retention journeys",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-vbk9wcfe/integration.log",
+   "raw_sha256": "5289848f219d549b83dd89ad4fb5c7dec5b891af320c8e8550de0ef5687e9165"
+  },
+  {
+   "gate": "store and server retention and lifecycle suites",
+   "result": "pass",
+   "scope": "38 store and 16 server tests on the uncommitted tree before commit"
+  },
+  {
+   "gate": "make build test lint console-check",
+   "result": "pass",
+   "scope": "candidate tree"
+  },
+  {
+   "gate": "console retention browser workflow",
+   "result": "pass: 12 assertions",
+   "record": "evidence/2026-12-17/console-b792e1e4e0.json"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Formats whose versions are graphs or revisions (Maven, Conan, Hugging Face, Cargo, NuGet, Conda, CRAN, Composer, OS package formats) have no retention units yet.",
+  "Scheduled retention for non-OCI formats is not exercised by these journeys.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
