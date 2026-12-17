@@ -221,11 +221,14 @@ if test "$client_set" = all; then
   # each of them.
   sudo DEBIAN_FRONTEND=noninteractive apt-get install --yes --quiet postgresql-client-16 ruby ruby-bundler git-lfs luarocks lua-cjson zip unzip php-cli php-zip composer r-base-core slapd ldap-utils
   # Stock OpenVox (the community continuation of Puppet) for the Puppet
-  # journeys (ADR 0115), in the gem directory the tests look for.
-  GEM_HOME=.cache/cratectl-openvox-gems GEM_PATH=.cache/cratectl-openvox-gems \
+  # journeys (ADR 0115), in the gem directory the tests look for. Gem homes
+  # are absolute: RubyGems builds native extensions from each gem's own
+  # directory, where a relative home would hide build-time gems such as
+  # ffi-yajl's libyajl2.
+  GEM_HOME="$root/.cache/cratectl-openvox-gems" GEM_PATH="$root/.cache/cratectl-openvox-gems" \
     gem install --no-document --quiet openvox:9.5.0 ostruct
   # Stock Berkshelf for the Chef journeys (ADR 0118).
-  GEM_HOME=.cache/cratectl-berkshelf-gems GEM_PATH=.cache/cratectl-berkshelf-gems \
+  GEM_HOME="$root/.cache/cratectl-berkshelf-gems" GEM_PATH="$root/.cache/cratectl-berkshelf-gems" \
     gem install --no-document --quiet berkshelf:8.1.31 ostruct
   # The stock Dart SDK, pinned to the reviewed release archive's SHA-256.
   case "$architecture" in
