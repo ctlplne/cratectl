@@ -5,21 +5,26 @@ package server
 
 import (
 	"archive/tar"
+	"archive/zip"
 	"bytes"
 	"compress/gzip"
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"io"
 	"math/rand"
 	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"ctlplne.dev/cratectl/internal/blob"
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
 )
@@ -223,5 +228,286 @@ func TestSecretAndMaliciousPackagePolicyWithStockScanners(t *testing.T) {
 		if (code == 200) != (pkg.want == "allowed") {
 			t.Fatal("served", path, code)
 		}
+	}
+}
+
+// maliciousSample is one OpenSSF malicious-package record sampled from the
+// OSV PyPI database, pinned at a version it marks as malicious.
+type maliciousSample struct{ id, name, version string }
+
+// sampleMaliciousPackages reads the MAL- records (the OpenSSF Malicious
+// Packages project's, as OSV publishes them) of an OSV ecosystem's all.zip
+// and returns their count and an evenly spaced, deterministic sample of n
+// with a package name the ecosystem's lockfiles accept and a version each
+// record marks as malicious.
+func sampleMaliciousPackages(t *testing.T, archive []byte, ecosystem string, valid *regexp.Regexp, n int) (int, []maliciousSample) {
+	t.Helper()
+	z, err := zip.NewReader(bytes.NewReader(archive), int64(len(archive)))
+	if err != nil {
+		t.Fatal("the OSV archive is not a zip", err)
+	}
+	var names []string
+	files := map[string]*zip.File{}
+	for _, f := range z.File {
+		if strings.HasPrefix(f.Name, "MAL-") && strings.HasSuffix(f.Name, ".json") {
+			names = append(names, f.Name)
+			files[f.Name] = f
+		}
+	}
+	sort.Strings(names)
+	seen := map[string]bool{}
+	var samples []maliciousSample
+	for start := 0; start < len(names) && len(samples) < n; start++ {
+		// Even spacing, moving on to the next record when one is unusable.
+		name := names[(start*len(names)/n+start/n)%len(names)]
+		if seen[name] {
+			continue
+		}
+		seen[name] = true
+		r, err := files[name].Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, _ := io.ReadAll(io.LimitReader(r, 1<<20))
+		r.Close()
+		var record struct {
+			ID       string
+			Affected []struct {
+				Package  struct{ Name, Ecosystem string }
+				Versions []string
+				Ranges   []struct {
+					Events []map[string]string
+				}
+			}
+		}
+		if json.Unmarshal(raw, &record) != nil || len(record.Affected) == 0 || record.Affected[0].Package.Ecosystem != ecosystem || !valid.MatchString(record.Affected[0].Package.Name) {
+			continue
+		}
+		affected := record.Affected[0]
+		version := ""
+		if len(affected.Versions) > 0 {
+			version = affected.Versions[0]
+		} else if len(affected.Ranges) > 0 && len(affected.Ranges[0].Events) > 0 {
+			if introduced := affected.Ranges[0].Events[0]["introduced"]; introduced == "0" {
+				version = "1.0.0"
+			} else {
+				version = introduced
+			}
+		}
+		if version == "" || strings.ContainsAny(version, " ;=<>!~") {
+			continue
+		}
+		samples = append(samples, maliciousSample{record.ID, affected.Package.Name, version})
+	}
+	return len(names), samples
+}
+
+// Detection of the OpenSSF malicious-packages feed, measured through
+// cratectl's pipeline for PyPI and npm. Each ecosystem's current OSV
+// database, which carries the project's MAL- records, is imported as a
+// signed intelligence snapshot; one hundred evenly sampled records are
+// pinned in lockfiles (names and versions only: no package is downloaded or
+// run), catalogued by stock syft and scanned by the scan agent's stock
+// osv-scanner. Every sampled record must deny its package and be named in
+// the reasons, and packages that depend only on well-known releases must be
+// allowed.
+func TestMaliciousPackageFeedDetectionWithStockScanners(t *testing.T) {
+	for _, ecosystem := range []maliciousEcosystem{
+		{name: "PyPI", valid: regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$`), project: func(t *testing.T, dir string, pins map[string]string) {
+			var lines []string
+			for name, version := range pins {
+				lines = append(lines, name+"=="+version)
+			}
+			sort.Strings(lines)
+			os.MkdirAll(dir, 0o700)
+			os.WriteFile(filepath.Join(dir, "requirements.txt"), []byte(strings.Join(lines, "\n")+"\n"), 0o600)
+		}, controls: []map[string]string{
+			{"requests": "2.32.3", "urllib3": "2.2.3", "idna": "3.10", "certifi": "2024.8.30", "charset-normalizer": "3.4.0"},
+			{"flask": "3.0.3", "werkzeug": "3.0.6", "jinja2": "3.1.5", "markupsafe": "3.0.2", "click": "8.1.8"},
+			{"numpy": "2.1.3", "packaging": "24.2", "six": "1.17.0", "attrs": "24.3.0", "pyyaml": "6.0.2"},
+		}},
+		{name: "npm", valid: regexp.MustCompile(`^(@[a-z0-9][a-z0-9._~-]*/)?[a-z0-9][a-z0-9._~-]*$`), project: func(t *testing.T, dir string, pins map[string]string) {
+			npmProject(t, dir, pins)
+		}, controls: []map[string]string{
+			{"react": "18.3.1", "react-dom": "18.3.1", "scheduler": "0.23.2", "loose-envify": "1.4.0", "js-tokens": "4.0.0"},
+			{"lodash": "4.17.21", "ms": "2.1.3", "commander": "12.1.0", "semver": "7.6.3", "uuid": "10.0.0"},
+			{"express": "4.21.2", "debug": "2.6.9", "cookie": "0.7.1", "mime": "1.6.0", "vary": "1.1.2"},
+		}},
+	} {
+		t.Run(ecosystem.name, func(t *testing.T) { measureMaliciousFeed(t, ecosystem) })
+	}
+}
+
+// maliciousEcosystem is an OSV ecosystem and how a project pins its
+// packages.
+type maliciousEcosystem struct {
+	name     string
+	valid    *regexp.Regexp
+	project  func(t *testing.T, dir string, pins map[string]string)
+	controls []map[string]string
+}
+
+func measureMaliciousFeed(t *testing.T, ecosystem maliciousEcosystem) {
+	curl, err := exec.LookPath("curl")
+	if err != nil {
+		t.Fatal("stock curl is required; integration never silently skips", err)
+	}
+	openssl, err := exec.LookPath("openssl")
+	if err != nil {
+		t.Fatal("stock OpenSSL is required; integration never silently skips", err)
+	}
+	syft, scanner := syftTool(t), osvScannerTool(t)
+	root, _ := filepath.Abs("../..")
+	binaries := os.Getenv("CRATECTL_QUALIFICATION_BIN_DIR")
+	if binaries == "" {
+		t.Fatal("actual candidate CLI directory required")
+	}
+	if !filepath.IsAbs(binaries) {
+		binaries = filepath.Join(root, binaries)
+	}
+	cli := filepath.Join(binaries, "cratectl")
+	private := t.TempDir()
+	run := func(want bool, program string, args ...string) string {
+		t.Helper()
+		var out bytes.Buffer
+		cmd := exec.Command(program, args...)
+		cmd.Env, cmd.Stdout, cmd.Stderr = []string{"PATH=/usr/bin:/bin", "HOME=" + private, "SYFT_CHECK_FOR_APP_UPDATE=false"}, &out, &out
+		err := cmd.Run()
+		if (err == nil) != want {
+			t.Fatal(program, args, err, out.String())
+		}
+		return out.String()
+	}
+	// The current feed, fetched with stock curl and bounded; its digest is
+	// what the snapshot signs.
+	feedFile := filepath.Join(private, "all.zip")
+	run(true, curl, "--silent", "--show-error", "--fail", "--location", "--proto", "=https", "--max-time", "900", "--max-filesize", "536870912",
+		"--output", feedFile, "https://osv-vulnerabilities.storage.googleapis.com/"+ecosystem.name+"/all.zip")
+	archive, err := os.ReadFile(feedFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	total, samples := sampleMaliciousPackages(t, archive, ecosystem.name, ecosystem.valid, 100)
+	if total < 1000 || len(samples) != 100 {
+		t.Fatal("the OSV database lacks the OpenSSF malicious-package records", ecosystem.name, total, len(samples))
+	}
+	t.Log("OSV", ecosystem.name, "all.zip", len(archive), "bytes, sha256", crypt.Digest(archive), ";", total, "MAL records; sampled", len(samples))
+
+	p, done := newReplicationPair(t, "malicious-"+strings.ToLower(ecosystem.name))
+	defer done()
+	blobs, err := blob.New(t.TempDir(), 512<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.s.Blobs = blobs
+	mavenRepositories(t, p.s, p.source,
+		store.Repository{Name: "intel", Format: "generic", Mode: "hosted", Access: "tenant"},
+		store.Repository{Name: "pkgs", Format: "generic", Mode: "hosted", Access: "tenant", RequireReview: true})
+	reader := provisionReader(t, p, "pkg-consumer")
+	scanToken, _ := crypt.Token()
+	if err := store.Provision(context.Background(), p.ownerDSN, p.source.Tenant, "scan-bot", "writer", scanToken, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	expect := func(want int, token, method, target string, body []byte) string {
+		t.Helper()
+		headers := []string{"Idempotency-Key", "malicious-" + strconv.FormatInt(time.Now().UnixNano(), 36)}
+		if !strings.HasPrefix(target, "/r/") && body != nil {
+			headers = append(headers, "Content-Type", "application/json")
+		}
+		w := mavenHTTP(t, p.s, token, method, target, string(body), headers...)
+		if w.Code != want {
+			t.Fatal(method, target, w.Code, want, w.Body.String())
+		}
+		return w.Body.String()
+	}
+	key, public := filepath.Join(private, "feed.pem"), filepath.Join(private, "feed.pub")
+	run(true, openssl, "genpkey", "-algorithm", "ED25519", "-out", key)
+	run(true, openssl, "pkey", "-in", key, "-pubout", "-out", public)
+	publicPEM, _ := os.ReadFile(public)
+	expect(201, p.sourceOwner, "PUT", "/r/intel/osv/v1/"+ecosystem.name+"/all.zip", archive)
+	feed, _ := json.Marshal(map[string]any{"public_keys": []string{string(publicPEM)}, "repository": "intel", "max_age_seconds": 86400})
+	expect(200, p.sourceOwner, "PUT", "/api/v1/intelligence/feeds/osv", feed)
+	payload, _ := json.Marshal(map[string]any{"feed": "osv", "version": 1, "published_at": time.Now().UTC().Add(-time.Minute).Format(time.RFC3339), "archives": map[string]any{ecosystem.name: map[string]string{"path": "osv/v1/" + ecosystem.name + "/all.zip", "sha256": crypt.Digest(archive)}}})
+	payloadType := store.IntelligenceManifestType
+	pae := filepath.Join(private, "pae")
+	os.WriteFile(pae, []byte("DSSEv1 "+strconv.Itoa(len(payloadType))+" "+payloadType+" "+strconv.Itoa(len(payload))+" "+string(payload)), 0600)
+	signature := run(true, openssl, "pkeyutl", "-sign", "-rawin", "-inkey", key, "-in", pae)
+	envelope, _ := json.Marshal(map[string]any{"payload": base64.StdEncoding.EncodeToString(payload), "payloadType": payloadType, "signatures": []map[string]string{{"sig": base64.StdEncoding.EncodeToString([]byte(signature))}}})
+	expect(201, p.sourceOwner, "POST", "/api/v1/intelligence/feeds/osv/snapshots", envelope)
+
+	// Ten packages each depend on ten sampled records; three depend only on
+	// well-known releases.
+	fixtures := map[string]map[string]string{}
+	expected := map[string][]maliciousSample{}
+	for n, sample := range samples {
+		path := "mal-" + strconv.Itoa(n/10) + "/1.0/mal.tgz"
+		if fixtures[path] == nil {
+			fixtures[path] = map[string]string{}
+		}
+		if _, taken := fixtures[path][sample.name]; taken {
+			// One pin per name in a lockfile: the next fixture takes it.
+			path = "mal-extra-" + strconv.Itoa(n) + "/1.0/mal.tgz"
+			fixtures[path] = map[string]string{}
+		}
+		fixtures[path][sample.name] = sample.version
+		expected[path] = append(expected[path], sample)
+	}
+	controls := map[string]bool{}
+	for n, pins := range ecosystem.controls {
+		path := "control-" + strconv.Itoa(n) + "/1.0/control.tgz"
+		fixtures[path], controls[path] = pins, true
+	}
+	for path, pins := range fixtures {
+		expect(201, p.sourceOwner, "PUT", "/r/pkgs/"+path, secretFixtureArchive(t, map[string]string{"package/index.js": "module.exports = 1\n"}))
+		dir := filepath.Join(private, strings.ReplaceAll(path, "/", "-"))
+		ecosystem.project(t, dir, pins)
+		sbom := dir + ".cdx.json"
+		run(true, syft, "scan", "dir:"+dir, "-o", "cyclonedx-json="+sbom)
+		raw, _ := os.ReadFile(sbom)
+		expect(201, p.sourceOwner, "PUT", "/api/v1/repositories/pkgs/sbom?path="+url.QueryEscape(path), raw)
+	}
+	policy, _ := json.Marshal(map[string]any{"policy": map[string]any{"feed": "osv", "max_cvss": 10.0, "deny_malicious": true, "scanner_actors": []string{"scan-bot"}}})
+	expect(200, p.sourceOwner, "PUT", "/api/v1/repositories/pkgs/vulnerability-policy", policy)
+	for path := range fixtures {
+		body, _ := json.Marshal(map[string]string{"path": path})
+		expect(202, p.sourceOwner, "POST", "/api/v1/repositories/pkgs/scans", body)
+	}
+	tokenFile := filepath.Join(private, "scan-bot.token")
+	os.WriteFile(tokenFile, []byte(scanToken), 0600)
+	config, _ := json.Marshal(map[string]any{"version": 1, "url": p.base, "token_file": tokenFile})
+	configFile := filepath.Join(private, "scan-bot.json")
+	os.WriteFile(configFile, config, 0600)
+	scannerRaw, _ := os.ReadFile(scanner)
+	started := time.Now()
+	run(true, cli, "scan-agent", "--config", configFile, "--repository", "pkgs", "--osv-scanner", scanner, "--osv-scanner-sha256", crypt.Digest(scannerRaw))
+	scanned := time.Since(started)
+	detected, missed := 0, []string{}
+	for path := range fixtures {
+		raw := expect(200, reader, "GET", "/api/v1/repositories/pkgs/scans?path="+url.QueryEscape(path), nil)
+		var s store.Scan
+		if json.Unmarshal([]byte(raw), &s) != nil {
+			t.Fatal("scan", path, raw)
+		}
+		reasons := strings.Join(s.Reasons, ";")
+		if _, control := controls[path]; control {
+			if s.Decision != "allowed" || strings.Contains(reasons, "MAL-") {
+				t.Fatal("a control package was not allowed", path, s.Decision, s.Reasons)
+			}
+			continue
+		}
+		if s.Decision != "denied" {
+			t.Fatal("a package depending on malicious releases was not denied", path, s.Decision, s.Status, s.Error)
+		}
+		for _, sample := range expected[path] {
+			if strings.Contains(reasons, sample.id+" marks ") {
+				detected++
+			} else {
+				missed = append(missed, sample.id+" "+sample.name+"=="+sample.version)
+			}
+		}
+	}
+	t.Log("detected", detected, "of", len(samples), "sampled records; controls allowed", len(controls), "; agent", scanned.Round(time.Second))
+	if detected != len(samples) {
+		t.Fatal("sampled malicious-package records were not detected", missed)
 	}
 }

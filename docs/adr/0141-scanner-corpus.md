@@ -37,12 +37,25 @@ behaviour was only shown on hand-made fixtures.
    archive's advisory count and newest modification time give the feed's
    age. Every miss and false positive is listed by case.
 
+4. **Malicious packages.** The OpenSSF Malicious Packages project's
+   records reach osv.dev's archives as `MAL-` advisories. A journey imports
+   the current PyPI and npm archives as signed intelligence snapshots and
+   samples 100 evenly spaced records per ecosystem, each with a version it
+   marks as malicious. The records are pinned in lockfiles, by name and
+   version only, and no package is downloaded or run. Stock syft catalogues
+   them, and the scan agent's stock osv-scanner scans them under
+   `deny_malicious`. Each sampled record must deny its package and be named
+   in the reasons. Packages that depend only on well-known releases must be
+   allowed.
+
 ## Consequences
 
 Accuracy claims cite a reproducible measurement. A disagreement between
 curations, such as the Go vulnerability database marking every version of
 an unversioned major-version module path affected when GitHub names a fix,
 shows as a false positive against these labels and is reported as found.
-The corpus measures matching of known advisories. It does not measure
-detection of undisclosed or malicious code, for which no labeled feed is
-used.
+The corpus measures matching of known advisories. Known malicious packages
+are measured against the OpenSSF feed. On 2026-12-17, PyPI had 12,193
+records and npm 226,181. All 100 sampled records per ecosystem were detected,
+and the six control packages were allowed. That measures matching of
+published reports, not detection of undisclosed malicious code.
