@@ -1,8 +1,8 @@
 # Migrating from Nexus Repository
 
-`cratectl migrate-nexus` moves hosted raw and Maven repositories from Nexus
-Repository into existing cratectl hosted repositories through Nexus's public
-REST API. Create the target repositories first, then map each source to its
+`cratectl migrate-nexus` moves hosted raw, Maven, npm and PyPI repositories
+from Nexus Repository into existing cratectl hosted repositories through
+Nexus's public REST API (ADR 0157). Create the target repositories first, then map each source to its
 target with `--map SOURCE=TARGET`. Every command takes:
 
 ```sh
@@ -33,10 +33,51 @@ checkpoint and reports.
 5. `rollback --authorize-source-change` restores the recorded write policies.
    The cratectl copies remain.
 
-The source is changed only by `cutover` and `rollback`. Roles and users are
-inventoried, not migrated: translate them into cratectl grants explicitly and
-never more broadly. Proxy and group repositories are recreated in cratectl,
-not copied, and formats other than raw and Maven are reported as unsupported.
+The source is changed only by `cutover` and `rollback`. Proxy and group
+repositories are recreated in cratectl, not copied. Formats other than raw,
+Maven, npm and PyPI are reported as unsupported.
+
+### npm and PyPI
+
+npm tarballs and Python distributions are published through cratectl's own
+APIs, so cratectl inspects and verifies them like any publication.
+
+- Each npm version keeps the source dist-tags that name it.
+- Python files keep their name, version and SHA-256.
+- Nexus package documents and index pages are counted as `derived` and
+  not copied; cratectl builds its own.
+- A later `sync` copies only new versions and moves `latest` with them.
+
+### Roles
+
+Users are never migrated. To carry access over, name each source role and
+the cratectl actor that should hold it:
+
+```sh
+cratectl migrate-nexus plan ... --map npm-src=npm-libs \
+  --grant npm-consumers=npm-consumer --grant npm-publishers=npm-publisher
+```
+
+The plan follows nested roles and translates only repository-view
+privileges on mapped repositories: `read` and `browse` become read, and
+`add` and `edit` become write (which cratectl grants only with read). Every
+other privilege is listed under `untranslated_privileges` for you to decide:
+
+- privileges for all repositories;
+- unmapped repositories;
+- `delete`;
+- application privileges;
+- write without read.
+
+`sync` applies the listed grants; review them in the plan first. A grant
+on a `restricted` cratectl repository is what admits the actor.
+
+### Scale
+
+One thousand 4 KiB raw assets took 3.7 s to plan, 35.6 s to sync (28
+assets/s) and 2.0 s to verify. Nexus ran under emulation, which bounds
+this rate. For larger repositories, sync in passes with `--max-assets`;
+the checkpoint resumes where each pass stopped.
 
 ## Artifactory
 

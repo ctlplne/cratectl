@@ -7,6 +7,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"context"
 	"encoding/json"
 	"net/url"
 	"os"
@@ -17,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
 )
 
@@ -96,10 +98,13 @@ func (f *nexusFixture) exec(want bool, script string) string {
 	return f.run(want, "exec", "-u", "0", f.name, "sh", "-c", `A="admin:$(cat /nexus-data/admin.password)"; B=http://127.0.0.1:8081; `+script)
 }
 
+// hosted creates a hosted source repository. Raw repositories hold
+// arbitrary bytes, so they skip Nexus's content-type validation.
 func (f *nexusFixture) hosted(format, repo string) {
 	f.t.Helper()
+	strict := strconv.FormatBool(format != "raw")
 	f.exec(true, `curl -sf -u "$A" -X POST -H 'Content-Type: application/json' $B/service/rest/v1/repositories/`+format+`/hosted -d '{"name":"`+repo+
-		`","online":true,"storage":{"blobStoreName":"default","strictContentTypeValidation":true,"writePolicy":"ALLOW"}}'`)
+		`","online":true,"storage":{"blobStoreName":"default","strictContentTypeValidation":`+strict+`,"writePolicy":"ALLOW"}}'`)
 }
 
 // component uploads one file through Nexus's component upload API.
@@ -167,11 +172,30 @@ func TestNexusMigrationOfNPMAndPyPIWithStockClients(t *testing.T) {
 	p, done := newReplicationPairWith(t, "migrate-formats-other", true)
 	defer done()
 	mavenRepositories(t, p.s, p.source,
-		store.Repository{Name: "npm-libs", Format: "npm", Mode: "hosted", Access: "tenant"},
+		store.Repository{Name: "npm-libs", Format: "npm", Mode: "hosted", Access: "restricted"},
 		store.Repository{Name: "pypi-libs", Format: "pypi", Mode: "hosted", Access: "tenant"})
+	provision := func(actor string) string {
+		t.Helper()
+		token, err := crypt.Token()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := store.Provision(context.Background(), p.ownerDSN, p.source.Tenant, actor, "reader", token, time.Now().Add(time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+		return token
+	}
+	consumer, stranger := provision("npm-consumer"), provision("npm-stranger")
 	f := startNexus(t, p)
 	f.hosted("npm", "npm-src")
 	f.hosted("pypi", "pypi-src")
+	// Source roles the operator translates explicitly; Nexus created the
+	// repository-view privileges with the repositories.
+	for _, role := range [][2]string{{"npm-consumers", `"nx-repository-view-npm-npm-src-read","nx-repository-view-npm-npm-src-browse","nx-repository-view-*-*-read"`},
+		{"npm-publishers", `"nx-repository-view-npm-npm-src-add","nx-repository-view-npm-npm-src-edit","nx-repository-view-npm-npm-src-read"`}} {
+		f.exec(true, `curl -sf -u "$A" -X POST -H 'Content-Type: application/json' $B/service/rest/v1/security/roles -d '{"id":"`+role[0]+`","name":"`+role[0]+
+			`","description":"cratectl migration fixture","privileges":[`+role[1]+`],"roles":[]}'`)
+	}
 	tarballs := map[string][]byte{}
 	for _, version := range []string{"1.0.0", "1.1.0"} {
 		tarballs[version] = npmTarball(t, "migrated-words", version, "module.exports = 'Hello from "+version+"';\n")
@@ -183,10 +207,15 @@ func TestNexusMigrationOfNPMAndPyPIWithStockClients(t *testing.T) {
 	if code := f.component("pypi-src", "pypi.asset", wheelName, wheel); code != "204" {
 		t.Fatal("pypi upload to Nexus", code)
 	}
-	mapping := []string{"--map", "npm-src=npm-libs", "--map", "pypi-src=pypi-libs"}
+	mapping := []string{"--map", "npm-src=npm-libs", "--map", "pypi-src=pypi-libs", "--grant", "npm-consumers=npm-consumer", "--grant", "npm-publishers=npm-publisher"}
 	out := f.migrate(true, "plan", mapping...)
 	var plan struct {
-		Mappings []struct {
+		Grants []struct {
+			Role, Actor, Target string
+			Read, Write         bool
+		} `json:"grants"`
+		Untranslated []string `json:"untranslated_privileges"`
+		Mappings     []struct {
 			Source        string
 			Supported     bool
 			Copy, Derived int
@@ -196,11 +225,17 @@ func TestNexusMigrationOfNPMAndPyPIWithStockClients(t *testing.T) {
 		Changed bool `json:"changed"`
 	}
 	if json.Unmarshal([]byte(out), &plan) != nil || len(plan.Mappings) != 2 || !plan.Mappings[0].Supported || plan.Mappings[0].Copy != 2 || plan.Mappings[0].Derived < 1 ||
-		!plan.Mappings[1].Supported || plan.Mappings[1].Copy != 1 {
+		!plan.Mappings[1].Supported || plan.Mappings[1].Copy != 1 || len(plan.Grants) != 2 ||
+		plan.Grants[0].Actor != "npm-consumer" || !plan.Grants[0].Read || plan.Grants[0].Write || plan.Grants[0].Target != "npm-libs" ||
+		plan.Grants[1].Actor != "npm-publisher" || !plan.Grants[1].Read || !plan.Grants[1].Write ||
+		!strings.Contains(strings.Join(plan.Untranslated, ";"), "nx-repository-view-*-*-read covers every repository") {
 		t.Fatal("plan", out)
 	}
+	if w := mavenHTTP(t, p.s, consumer, "GET", "/npm/npm-libs/migrated-words", ""); w.Code == 200 {
+		t.Fatal("the consumer read the restricted repository before the grants were applied")
+	}
 	out = f.migrate(true, "sync", mapping...)
-	if !strings.Contains(out, `"copied":3,`) {
+	if !strings.Contains(out, `"copied":3,`) || !strings.Contains(out, `"grants":2`) {
 		t.Fatal("sync", out)
 	}
 	if out = f.migrate(true, "verify", mapping...); !strings.Contains(out, `"complete":true`) {
@@ -236,7 +271,7 @@ func TestNexusMigrationOfNPMAndPyPIWithStockClients(t *testing.T) {
 	private := t.TempDir()
 	registry := p.base + "/npm/npm-libs/"
 	installs := 0
-	install := func(spec string) (string, error) {
+	install := func(token, spec string) (string, error) {
 		t.Helper()
 		installs++
 		home := filepath.Join(private, "npm-"+strconv.Itoa(installs))
@@ -245,7 +280,7 @@ func TestNexusMigrationOfNPMAndPyPIWithStockClients(t *testing.T) {
 			t.Fatal(err)
 		}
 		rc := filepath.Join(home, ".npmrc")
-		if err := os.WriteFile(rc, []byte("registry="+registry+"\n"+strings.TrimPrefix(registry, "https:")+":_authToken="+p.sourceOwner+"\ncafile="+p.caFile+"\nfund=false\naudit=false\nupdate-notifier=false\n"), 0600); err != nil {
+		if err := os.WriteFile(rc, []byte("registry="+registry+"\n"+strings.TrimPrefix(registry, "https:")+":_authToken="+token+"\ncafile="+p.caFile+"\nfund=false\naudit=false\nupdate-notifier=false\n"), 0600); err != nil {
 			t.Fatal(err)
 		}
 		var buf bytes.Buffer
@@ -258,8 +293,11 @@ func TestNexusMigrationOfNPMAndPyPIWithStockClients(t *testing.T) {
 		said, err := exec.Command(node, "-e", "process.chdir(process.argv[1]); process.stdout.write(require(process.argv[1] + '/node_modules/migrated-words'))", app).CombinedOutput()
 		return string(said), err
 	}
-	if got, err := install("migrated-words"); err != nil || got != "Hello from "+sourceTags()["latest"] {
-		t.Fatal("stock npm install of the latest migrated version", err, got)
+	if got, err := install(consumer, "migrated-words"); err != nil || got != "Hello from "+sourceTags()["latest"] {
+		t.Fatal("stock npm install of the latest migrated version by the translated grant", err, got)
+	}
+	if got, err := install(stranger, "migrated-words"); err == nil {
+		t.Fatal("stock npm installed from a restricted repository without a grant", got)
 	}
 	index := func() string {
 		u, _ := url.Parse(p.base + "/pypi/pypi-libs/simple/")
@@ -306,4 +344,48 @@ func TestNexusMigrationOfNPMAndPyPIWithStockClients(t *testing.T) {
 	if code := f.component("npm-src", "npm.asset", "migrated-words-1.3.0.tgz", late); code != "204" {
 		t.Fatal("the source stayed read-only after rollback", code)
 	}
+}
+
+// A measured migration of one thousand assets from a real Nexus Repository:
+// the plan, the sync and the verification each complete, every asset is
+// copied once, a repeated sync copies nothing, and the durations and
+// throughput are logged for the evidence record.
+func TestNexusMigrationAtScaleIsMeasured(t *testing.T) {
+	p, done := newReplicationPairWith(t, "migrate-scale-other", true)
+	defer done()
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "bulk-files", Format: "generic", Mode: "hosted", Access: "tenant"})
+	f := startNexus(t, p)
+	f.hosted("raw", "bulk-src")
+	const assets = 1000
+	started := time.Now()
+	f.exec(true, `i=0; while [ $i -lt `+strconv.Itoa(assets)+` ]; do head -c 4096 /dev/urandom > /tmp/bulk; curl -sf -u "$A" --upload-file /tmp/bulk "$B/repository/bulk-src/batch-$((i % 20))/file-$i.bin" || exit 1; i=$((i + 1)); done`)
+	t.Logf("filled the source with %d assets in %s", assets, time.Since(started).Round(time.Millisecond))
+	mapping := []string{"--map", "bulk-src=bulk-files"}
+	started = time.Now()
+	out := f.migrate(true, "plan", mapping...)
+	planned := time.Since(started)
+	if !strings.Contains(out, `"copy":`+strconv.Itoa(assets)) {
+		t.Fatal("plan", out)
+	}
+	started = time.Now()
+	out = f.migrate(true, "sync", mapping...)
+	synced := time.Since(started)
+	var report struct {
+		Copied      int   `json:"copied"`
+		CopiedBytes int64 `json:"copied_bytes"`
+	}
+	if json.Unmarshal([]byte(out), &report) != nil || report.Copied != assets || report.CopiedBytes != assets*4096 {
+		t.Fatal("sync", out)
+	}
+	started = time.Now()
+	if out = f.migrate(true, "verify", mapping...); !strings.Contains(out, `"complete":true`) || !strings.Contains(out, `"verified":`+strconv.Itoa(assets)) {
+		t.Fatal("verify", out)
+	}
+	verified := time.Since(started)
+	if out = f.migrate(true, "sync", mapping...); !strings.Contains(out, `"copied":0,`) {
+		t.Fatal("a repeated sync copied again", out)
+	}
+	t.Logf("migration scale: %d assets, %d bytes; plan %s; sync %s (%.1f assets/s, %.2f MiB/s); verify %s",
+		assets, report.CopiedBytes, planned.Round(time.Millisecond), synced.Round(time.Millisecond), float64(assets)/synced.Seconds(),
+		float64(report.CopiedBytes)/(1<<20)/synced.Seconds(), verified.Round(time.Millisecond))
 }

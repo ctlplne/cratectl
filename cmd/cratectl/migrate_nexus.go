@@ -49,6 +49,8 @@ const (
 )
 
 type nexusSource struct {
+	// roles maps operator-named source roles to cratectl actors (--grant).
+	roles    map[string]string
 	client   *http.Client
 	base     string
 	user     string
@@ -124,20 +126,25 @@ type migrationAction struct {
 }
 
 type migrationPlan struct {
-	Format        string             `json:"format"`
-	GeneratedAt   time.Time          `json:"generated_at"`
-	SourceURL     string             `json:"source_url"`
-	SourceServer  string             `json:"source_server"`
-	Repositories  []nexusRepository  `json:"source_repositories"`
-	Roles         []string           `json:"source_roles"`
-	Users         int                `json:"source_users"`
-	Mappings      []migrationMapping `json:"mappings"`
-	CopyBytes     int64              `json:"capacity_bytes"`
-	Unsupported   []string           `json:"unsupported"`
-	Actions       []migrationAction  `json:"actions"`
-	Cutover       string             `json:"cutover_procedure"`
-	Recovery      string             `json:"recovery_procedure"`
-	InventoryTook string             `json:"inventory_duration"`
+	Format       string             `json:"format"`
+	GeneratedAt  time.Time          `json:"generated_at"`
+	SourceURL    string             `json:"source_url"`
+	SourceServer string             `json:"source_server"`
+	Repositories []nexusRepository  `json:"source_repositories"`
+	Roles        []string           `json:"source_roles"`
+	Users        int                `json:"source_users"`
+	Mappings     []migrationMapping `json:"mappings"`
+	CopyBytes    int64              `json:"capacity_bytes"`
+	Unsupported  []string           `json:"unsupported"`
+	Actions      []migrationAction  `json:"actions"`
+	// Grants are translated from the roles the operator named with --grant;
+	// UntranslatedPrivileges lists every privilege of those roles that was
+	// not translated.
+	Grants                 []migrationGrant `json:"grants"`
+	UntranslatedPrivileges []string         `json:"untranslated_privileges"`
+	Cutover                string           `json:"cutover_procedure"`
+	Recovery               string           `json:"recovery_procedure"`
+	InventoryTook          string           `json:"inventory_duration"`
 }
 
 var nexusFormats = map[string]string{"raw": "generic", "maven2": "maven", "generic": "generic", "maven": "maven", "file": "generic", "npm": "npm", "pypi": "pypi"}
@@ -171,6 +178,15 @@ func runMigrate(kind string, args []string, out io.Writer) error {
 	state := f.String("state", "", "owner-private directory for the plan, checkpoint and reports")
 	maxAssets := f.Int("max-assets", 0, "sync: stop after copying this many assets (0 copies all); the checkpoint resumes")
 	authorize := f.Bool("authorize-source-change", false, "cutover and rollback: authorize changing the source repositories' write policy")
+	roles := map[string]string{}
+	f.Func("grant", "ROLE=ACTOR: translate a Nexus role's repository privileges on mapped repositories into grants for a cratectl actor; repeat per role", func(v string) error {
+		role, actor, ok := strings.Cut(v, "=")
+		if !ok || role == "" || strings.ContainsAny(role, "/?#") || !store.Name.MatchString(actor) || roles[role] != "" {
+			return fmt.Errorf("invalid or repeated grant %q; use ROLE=ACTOR once per role", v)
+		}
+		roles[role] = actor
+		return nil
+	})
 	timeout := f.Duration("timeout", 2*time.Hour, "total time, at most 72h")
 	var mappings []string
 	f.Func("map", "SOURCE=TARGET repository mapping; repeat for each repository", func(v string) error {
@@ -211,7 +227,7 @@ func runMigrate(kind string, args []string, out io.Writer) error {
 	transport.Proxy = nil
 	defer transport.CloseIdleConnections()
 	nexus := nexusSource{client: &http.Client{Transport: transport, Timeout: 30 * time.Minute, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }},
-		base: strings.TrimRight(*source, "/"), user: *user, password: strings.TrimSpace(string(password)), kind: kind, frozen: *frozen && (kind == "artifactory" || kind == "pulp")}
+		base: strings.TrimRight(*source, "/"), user: *user, password: strings.TrimSpace(string(password)), kind: kind, frozen: *frozen && (kind == "artifactory" || kind == "pulp"), roles: roles}
 	target, closeTarget, err := openAgentClient(*configuration)
 	if err != nil {
 		return err
@@ -228,7 +244,8 @@ func runMigrate(kind string, args []string, out io.Writer) error {
 		if err := writeState(*state, "plan.json", plan); err != nil {
 			return err
 		}
-		return json.NewEncoder(out).Encode(map[string]any{"plan": filepath.Join(*state, "plan.json"), "mappings": plan.Mappings, "capacity_bytes": plan.CopyBytes, "unsupported": plan.Unsupported, "changed": false})
+		return json.NewEncoder(out).Encode(map[string]any{"plan": filepath.Join(*state, "plan.json"), "mappings": plan.Mappings, "capacity_bytes": plan.CopyBytes, "unsupported": plan.Unsupported,
+			"grants": plan.Grants, "untranslated_privileges": plan.UntranslatedPrivileges, "changed": false})
 	case "sync":
 		return syncMigration(ctx, nexus, target, pairs, *state, *maxAssets, out)
 	case "verify":
@@ -498,6 +515,10 @@ func buildMigrationPlan(ctx context.Context, n nexusSource, target agentClient, 
 			plan.Unsupported = append(plan.Unsupported, r.Name+": not mapped ("+r.Format+" "+r.Type+")")
 		}
 	}
+	plan.Grants, plan.UntranslatedPrivileges, err = translateRoles(ctx, n, pairs, n.roles)
+	if err != nil {
+		return plan, err
+	}
 	if len(plan.Roles) > 0 || plan.Users > 0 {
 		plan.Unsupported = append(plan.Unsupported, fmt.Sprintf("security: %d roles and %d users are inventoried, not migrated; translate them to cratectl grants explicitly, never broader", len(plan.Roles), plan.Users))
 	}
@@ -569,7 +590,11 @@ func syncMigration(ctx context.Context, n nexusSource, target agentClient, pairs
 		copied++
 		copiedBytes += a.Size
 	}
-	report := map[string]any{"copied": copied, "copied_bytes": copiedBytes, "already_present": skipped, "resumed_from_checkpoint": resumed, "conflicts": conflicts,
+	granted, err := applyGrants(ctx, target, plan.Grants)
+	if err != nil {
+		return err
+	}
+	report := map[string]any{"copied": copied, "copied_bytes": copiedBytes, "already_present": skipped, "resumed_from_checkpoint": resumed, "conflicts": conflicts, "grants": granted,
 		"unsupported": plan.Unsupported, "duration": time.Since(started).Round(time.Millisecond).String()}
 	if err := writeState(state, "sync.json", report); err != nil {
 		return err
