@@ -75,6 +75,11 @@ def main():
     parser.add_argument('--key', type=Path, help='cosign private key; an ephemeral key is generated when omitted')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
+    # The tools run in a private working directory, so every path they are
+    # given must be absolute.
+    for name in ('candidate_dir', 'syft', 'osv_scanner', 'osv_go_db', 'cosign', 'key', 'output'):
+        if getattr(args, name) is not None:
+            setattr(args, name, getattr(args, name).absolute())
     archives = sorted(args.candidate_dir.glob('cratectl-linux-*.tar.gz'))
     if not archives or not zipfile.is_zipfile(args.osv_go_db):
         parser.error('no candidate archives or no OSV Go database')
