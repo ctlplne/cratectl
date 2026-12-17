@@ -30336,10 +30336,11 @@
       "state": "implementing",
       "candidate": "bd81213005a73a014b6ac093af54e401000d59ba",
       "evidence": [
-        "evidence/2026-12-16/candidate-scan-provenance-bd81213-local.json"
+        "evidence/2026-12-16/candidate-scan-provenance-bd81213-local.json",
+        "evidence/2026-12-18/qual-provenance-e6ab856-linux-ci.json"
       ],
-      "limits": "cosign 3.1.6 attested a SLSA v1 provenance predicate binding each archive digest to source commit 4bc7afe under an ephemeral key with no transparency services, verified it, and refused verification for a tampered archive. Local evidence at bd81213; Linux runner replay pending.",
-      "next_action": "Run the candidate-assurance workflow on Linux runners."
+      "limits": "cosign 3.1.6 attested a SLSA v1 provenance predicate binding each archive digest to source commit 4bc7afe under an ephemeral key with no transparency services, verified it, and refused verification for a tampered archive. Local evidence at bd81213; Linux runner replay pending. Linux CI at e6ab856 (run 50120477138): on GitHub-hosted ubuntu-24.04 and ubuntu-24.04-arm runners, digest-pinned cosign 3.1.6, osv-scanner 2.7.1 and syft 1.57.2 scanned both candidate archives with 0 findings against a positive control of 108, attested and verified SLSA v1 provenance per archive and refused tampered copies; both runners built byte-identical archives for both architectures. The key is ephemeral and no transparency log is used.",
+      "next_action": "Attest with a customer-controlled key through the external signer and include the provenance in the release envelope."
     },
     {
       "id": "QUAL.PACKAGING",

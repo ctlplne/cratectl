@@ -1,0 +1,148 @@
+{
+ "observed_on": "2026-12-18",
+ "basis": "GitHub Actions push run of .github/workflows/candidate-assurance.yml on GitHub-hosted ubuntu-24.04 (x64) and ubuntu-24.04-arm runners, and the ci-candidate-assurance.json report each job uploaded. scripts/ci/candidate_assurance.sh fetched digest-pinned cosign 3.1.6, osv-scanner 2.7.1 and syft 1.57.2, built both Linux candidate archives, scanned them offline against the day's OSV Go database with a positive control, and attested and verified SLSA v1 provenance per archive.",
+ "observations": [
+  {
+   "candidate": "e6ab8568f0d37cc0474d466542dff4a45fdb785f",
+   "scope": "Linux candidate vulnerability scan and provenance",
+   "run_id": 50120477138,
+   "url": "https://github.com/ctlplne/cratectl/actions/runs/50120477138",
+   "jobs": [
+    {
+     "job": "Scan and attest Linux candidates (ubuntu-24.04-arm)",
+     "id": 154541029880,
+     "conclusion": "success",
+     "steps": [
+      [
+       "Run actions/checkout@v7",
+       "success"
+      ],
+      [
+       "Run actions/setup-go@v7",
+       "success"
+      ],
+      [
+       "Run actions/setup-python@v7",
+       "success"
+      ],
+      [
+       "Download modules",
+       "success"
+      ],
+      [
+       "Build, scan and attest both Linux candidates",
+       "success"
+      ],
+      [
+       "Run actions/upload-artifact@v7",
+       "success"
+      ]
+     ]
+    },
+    {
+     "job": "Scan and attest Linux candidates (ubuntu-24.04)",
+     "id": 154541030327,
+     "conclusion": "success",
+     "steps": [
+      [
+       "Run actions/checkout@v7",
+       "success"
+      ],
+      [
+       "Run actions/setup-go@v7",
+       "success"
+      ],
+      [
+       "Run actions/setup-python@v7",
+       "success"
+      ],
+      [
+       "Download modules",
+       "success"
+      ],
+      [
+       "Build, scan and attest both Linux candidates",
+       "success"
+      ],
+      [
+       "Run actions/upload-artifact@v7",
+       "success"
+      ]
+     ]
+    }
+   ],
+   "reports": {
+    "ubuntu-24.04": {
+     "tools": {
+      "syft": "1.57.2",
+      "osv-scanner": "2.7.1",
+      "cosign": "v3.1.6"
+     },
+     "osv_go_db_sha256": "8a9849b6a9f2f4a6ee4e7a9bf9a28f349db2678bd782865107eafd0d6bdf2142",
+     "positive_control_findings": 108,
+     "ephemeral_key": true,
+     "archives": [
+      {
+       "archive": "cratectl-linux-amd64.tar.gz",
+       "sha256": "9c85f98ef2f14609afb693f0df53b3f1f199d377f3721ec8f5299ee08f9c739f",
+       "sbom_components": 54,
+       "go_modules": 52,
+       "provenance_verified": true,
+       "tampered_archive_refused": true,
+       "provenance_bundle_sha256": "2c7f9838470e6521ffa8999d4b28df5c0d92ddd4af4be13e4be78e7838232575",
+       "findings": 0
+      },
+      {
+       "archive": "cratectl-linux-arm64.tar.gz",
+       "sha256": "d284a706f894f65746a7db6f091546956096c2fac9d521a7770b43e56a0fa37a",
+       "sbom_components": 54,
+       "go_modules": 52,
+       "provenance_verified": true,
+       "tampered_archive_refused": true,
+       "provenance_bundle_sha256": "bcb85fdc8f5804295fe8ddc3ab2d120bfb3465b7e1217c2eb7dc6e095dbb9b02",
+       "findings": 0
+      }
+     ]
+    },
+    "ubuntu-24.04-arm": {
+     "tools": {
+      "syft": "1.57.2",
+      "osv-scanner": "2.7.1",
+      "cosign": "v3.1.6"
+     },
+     "osv_go_db_sha256": "8a9849b6a9f2f4a6ee4e7a9bf9a28f349db2678bd782865107eafd0d6bdf2142",
+     "positive_control_findings": 108,
+     "ephemeral_key": true,
+     "archives": [
+      {
+       "archive": "cratectl-linux-amd64.tar.gz",
+       "sha256": "9c85f98ef2f14609afb693f0df53b3f1f199d377f3721ec8f5299ee08f9c739f",
+       "sbom_components": 54,
+       "go_modules": 52,
+       "provenance_verified": true,
+       "tampered_archive_refused": true,
+       "provenance_bundle_sha256": "3da05027d29303ca1bd00302bb2a7e530c1768ec3b3352fb3a8792ecfbb8e252",
+       "findings": 0
+      },
+      {
+       "archive": "cratectl-linux-arm64.tar.gz",
+       "sha256": "d284a706f894f65746a7db6f091546956096c2fac9d521a7770b43e56a0fa37a",
+       "sbom_components": 54,
+       "go_modules": 52,
+       "provenance_verified": true,
+       "tampered_archive_refused": true,
+       "provenance_bundle_sha256": "776e362601becbb27a772bdbd1affea58394b51c724307ca6096d90144a4a0fe",
+       "findings": 0
+      }
+     ]
+    }
+   }
+  }
+ ],
+ "notes": [
+  "Both runners built byte-identical archives for both architectures (cratectl-linux-amd64.tar.gz and cratectl-linux-arm64.tar.gz share their SHA-256 across runners).",
+  "The outdated-stdlib positive control yielded 108 findings and both archives 0 findings; provenance verified for each archive and a tampered copy was refused.",
+  "The key is ephemeral and no transparency log is used; customer-controlled custody through the external signer remains.",
+  "The workflow had failed from bd81213 to ffac8fb because cosign was given a relative archive path; 96fc620 made every path absolute and the run at 96fc620 passed too."
+ ]
+}
