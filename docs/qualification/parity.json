@@ -7743,10 +7743,11 @@
       "candidate": "933812b075fe7974e380f21c7fa48474e2ca0f1b",
       "evidence": [
         "evidence/2026-12-04/conan-933812b-stock-conan-local.json",
-        "evidence/2026-12-04/conan-bbd9d8d-linux-ci.json"
+        "evidence/2026-12-04/conan-bbd9d8d-linux-ci.json",
+        "evidence/2026-12-17/fmt-conan-hosted-495cfe2-restart-local.json"
       ],
-      "limits": "Stock Conan 2.35.0 on macOS ARM64 with PostgreSQL 16 at 933812b (session test expectation repaired at bbd9d8d): conan upload published recipe and package revisions of words/1.0 (exports, sources, a file and a symlink) and greeter/1.0 requiring it; a reader's conan install deployed the exact files; identical bytes were idempotent and changed bytes conflicted (409); manifests that do not verify, unsafe archives and conaninfo.txt under a foreign package ID never completed a revision (422/409). Conan 1, metadata and signature files, daemon restart, interrupted upload and concurrent uploads of one revision remain. Linux replay: CI run 47247898076 at bbd9d8d passed the journey on Ubuntu amd64 and arm64, plain and under the race detector.",
-      "next_action": "Add Conan 1, daemon restart and interrupted upload."
+      "limits": "Stock Conan 2.35.0 on macOS ARM64 with PostgreSQL 16 at 933812b (session test expectation repaired at bbd9d8d): conan upload published recipe and package revisions of words/1.0 (exports, sources, a file and a symlink) and greeter/1.0 requiring it; a reader's conan install deployed the exact files; identical bytes were idempotent and changed bytes conflicted (409); manifests that do not verify, unsafe archives and conaninfo.txt under a foreign package ID never completed a revision (422/409). Conan 1, metadata and signature files, daemon restart, interrupted upload and concurrent uploads of one revision remain. Linux replay: CI run 47247898076 at bbd9d8d passed the journey on Ubuntu amd64 and arm64, plain and under the race detector. Restart at 495cfe2: Against a real cratectld process with stock Conan version 2.35.0: words/1.0 was created and uploaded; a recipe file upload for words/1.1 cut off midway left no listed revision of 1.1; after a full upload of 1.1 the daemon was killed and restarted, and stock conan installed words/1.0 and words/1.1 from the restarted daemon with each package's file intact.",
+      "next_action": "Add Conan 1."
     },
     {
       "id": "FMT.CONAN.PROXY",

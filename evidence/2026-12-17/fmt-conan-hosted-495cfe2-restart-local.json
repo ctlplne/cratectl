@@ -1,0 +1,31 @@
+{
+ "candidate": "495cfe2331b54e06282ca93bc29171bff9d2777d",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "Against a real cratectld process with stock Conan version 2.35.0: words/1.0 was created and uploaded; a recipe file upload for words/1.1 cut off midway left no listed revision of 1.1; after a full upload of 1.1 the daemon was killed and restarted, and stock conan installed words/1.0 and words/1.1 from the restarted daemon with each package's file intact.",
+ "observed": [
+  "Against a real cratectld process with stock Conan version 2.35.0: words/1.0 was created and uploaded; a recipe file upload for words/1.1 cut off midway left no listed revision of 1.1; after a full upload of 1.1 the daemon was killed and restarted, and stock conan installed words/1.0 and words/1.1 from the restarted daemon with each package's file intact."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate binary serving 127.0.0.1:38443",
+  "clients": "stock Conan version 2.35.0"
+ },
+ "passes": [
+  {
+   "gate": "TestConanSurviveDaemonRestartAndInterruptedUpload",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-pdzzrvf3/integration.log",
+   "raw_sha256": "ade9b52ed778593ff4bd822f82b6ca74be92f32b65f4bba099b6f12ef8396ea8"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
