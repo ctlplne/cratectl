@@ -14,6 +14,17 @@ regexTarget = "line"
 paths = ['''(^|/)internal/store/native_lifecycle_selection\.go$''']
 regexes = ['''^\s*if len\(key\) != 64 \|\| strings\.Trim\(key, "0123456789abcdef"\) != "" \{\s*$''']
 
+# One retained evidence record ends a sentence with "network access." and
+# starts the next string with the package path internal/crypto; together
+# they read as a keyword, a separator and a value. Permit only that exact
+# match, in that one file.
+[[rules.allowlists]]
+description = "Prose across two strings of one retained cosign evidence record"
+condition = "AND"
+regexTarget = "match"
+paths = ['''(^|/)evidence/2026-12-16/release-offline-verify-4891460-cosign-local\.json$''']
+regexes = ['''^access\.",\n  "internal/crypto $''']
+
 # Gitleaks 8.30.1 labels public 40-hex commit URLs in govulncheck's OSV
 # records as Sourcegraph tokens. Match only that rule, those two evidence
 # filenames, and a complete URL field without userinfo, query or fragment.
