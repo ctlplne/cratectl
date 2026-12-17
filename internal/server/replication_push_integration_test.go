@@ -79,9 +79,10 @@ func TestReplicationPushesGenericRepositoriesToAPushReplica(t *testing.T) {
 		store.Repository{Name: "misdirected", Format: "generic", Mode: "hosted", Access: "tenant",
 			Settings: store.RepositorySettings{ReplicationPush: &store.ReplicationPush{Target: target("pulled"), IntervalSeconds: 300}}})
 	for name, repo := range map[string]store.Repository{
-		"push with source":  {Name: "bad-push", Format: "generic", Settings: store.RepositorySettings{Replication: &store.ReplicationSettings{Mode: "push", IntervalSeconds: 300, Deletion: "mirror", Source: target("x")}}},
-		"replica pushing":   {Name: "bad-both", Format: "generic", Settings: store.RepositorySettings{Replication: &store.ReplicationSettings{Mode: "push", IntervalSeconds: 300, Deletion: "mirror"}, ReplicationPush: &store.ReplicationPush{Target: target("inbound"), IntervalSeconds: 300}}},
-		"unreplicable push": {Name: "bad-bower", Format: "bower", Settings: store.RepositorySettings{ReplicationPush: &store.ReplicationPush{Target: target("inbound"), IntervalSeconds: 300}}},
+		"push with source": {Name: "bad-push", Format: "generic", Settings: store.RepositorySettings{Replication: &store.ReplicationSettings{Mode: "push", IntervalSeconds: 300, Deletion: "mirror", Source: target("x")}}},
+		"replica pushing":  {Name: "bad-both", Format: "generic", Settings: store.RepositorySettings{Replication: &store.ReplicationSettings{Mode: "push", IntervalSeconds: 300, Deletion: "mirror"}, ReplicationPush: &store.ReplicationPush{Target: target("inbound"), IntervalSeconds: 300}}},
+		// Every implemented format is replicable; an unimplemented one is not.
+		"unreplicable push": {Name: "bad-jetbrains", Format: "jetbrains", Settings: store.RepositorySettings{ReplicationPush: &store.ReplicationPush{Target: target("inbound"), IntervalSeconds: 300}}},
 		"unknown mode":      {Name: "bad-mode", Format: "generic", Settings: store.RepositorySettings{Replication: &store.ReplicationSettings{Mode: "sync", IntervalSeconds: 300, Deletion: "mirror", Source: target("x")}}},
 	} {
 		if err := s.DB.Tx(ctx, admin, true, func(tx pgx.Tx) error { return store.CreateRepository(ctx, tx, admin, repo) }); err == nil {
