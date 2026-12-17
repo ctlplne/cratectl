@@ -47,5 +47,49 @@ class OutcomesTest(unittest.TestCase):
         self.assertEqual(self.run_main(events({'Action': 'pass', 'Test': 'TestOther', 'Elapsed': 1}))[0], 1)
 
 
+class PackagesTest(unittest.TestCase):
+    def run_packages(self, text):
+        with tempfile.NamedTemporaryFile('w', delete=False, suffix='.json') as f:
+            f.write(text)
+        self.addCleanup(os.unlink, f.name)
+        printed = io.StringIO()
+        with redirect_stdout(printed):
+            code = outcomes.main(['go_test_outcomes.py', '--packages', f.name])
+        return code, printed.getvalue()
+
+    def test_a_passing_run_lists_tests_and_packages_without_their_logs(self):
+        code, printed = self.run_packages(events(
+            {'Action': 'output', 'Package': 'p/server', 'Test': 'TestA', 'Output': 'token=secret\n'},
+            {'Action': 'pass', 'Package': 'p/server', 'Test': 'TestA', 'Elapsed': 1.5},
+            {'Action': 'pass', 'Package': 'p/server', 'Test': 'TestA/sub', 'Elapsed': 0.5},
+            {'Action': 'skip', 'Package': 'p/server', 'Test': 'TestB', 'Elapsed': 0},
+            {'Action': 'pass', 'Package': 'p/server', 'Elapsed': 2},
+            {'Action': 'pass', 'Package': 'p/store', 'Test': 'TestC', 'Elapsed': 1},
+            {'Action': 'pass', 'Package': 'p/store', 'Elapsed': 1}))
+        self.assertEqual(code, 0)
+        self.assertNotIn('secret', printed)
+        self.assertNotIn('TestA/sub', printed)
+        self.assertIn('--- PASS: TestA (1.50s) [p/server]', printed)
+        self.assertIn('--- SKIP: TestB (0.00s) [p/server]', printed)
+        self.assertIn('PASS p/server (2.00s): 1 passed, 0 failed, 1 skipped', printed)
+        self.assertIn('PASS p/store (1.00s): 1 passed, 0 failed, 0 skipped', printed)
+
+    def test_failures_panics_and_empty_runs_fail(self):
+        code, printed = self.run_packages(events(
+            {'Action': 'output', 'Package': 'p/server', 'Test': 'TestA', 'Output': 'mix failed\n'},
+            {'Action': 'fail', 'Package': 'p/server', 'Test': 'TestA', 'Elapsed': 3},
+            {'Action': 'fail', 'Package': 'p/server', 'Elapsed': 3}))
+        self.assertEqual(code, 1)
+        self.assertIn('mix failed', printed)
+        code, printed = self.run_packages(events(
+            {'Action': 'output', 'Package': 'p/server', 'Test': 'TestB', 'Output': 'panic: test timed out\n'},
+            {'Action': 'output', 'Package': 'p/server', 'Output': 'FAIL\tp/server\t2700s\n'},
+            {'Action': 'fail', 'Package': 'p/server', 'Elapsed': 2700}))
+        self.assertEqual(code, 1)
+        self.assertIn('--- UNFINISHED: TestB [p/server]', printed)
+        self.assertIn('panic: test timed out', printed)
+        self.assertEqual(self.run_packages('')[0], 1)
+
+
 if __name__ == '__main__':
     unittest.main()
