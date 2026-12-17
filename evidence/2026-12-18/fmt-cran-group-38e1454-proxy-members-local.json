@@ -1,0 +1,30 @@
+{
+ "candidate": "38e14543c0c2982af014656a29b965386a33869d",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A CRAN group listing a proxy before a hosted member: its PACKAGES index listed the hosted Cratectl.Data and the proxy's CratectlStats with its digest-pinned Path and no origin URL, and the group served the proxy's exact archive at that path. A group pinning CratectlStats to the hosted member listed only Cratectl.Data and answered 404 for the pinned path; that check failed with the name filter removed. Group review applies to proxy archive reads through the shared guard. Hosted group, binary, credential revocation and replication journeys passed in the same run; stock R through a mixed group is not yet exercised.",
+ "observed": [
+  "A CRAN group listing a proxy before a hosted member: its PACKAGES index listed the hosted Cratectl.Data and the proxy's CratectlStats with its digest-pinned Path and no origin URL, and the group served the proxy's exact archive at that path. A group pinning CratectlStats to the hosted member listed only Cratectl.Data and answered 404 for the pinned path; that check failed with the name filter removed. Group review applies to proxy archive reads through the shared guard. Hosted group, binary, credential revocation and replication journeys passed in the same run; stock R through a mixed group is not yet exercised."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "HTTP requests in the integration harness; stock R replication journeys in the same run"
+ },
+ "passes": [
+  {
+   "gate": "CRAN journeys (hosted, binary channels, ordered groups, proxy with mixed groups, credential revocation, replication pull and across installations)",
+   "result": "pass: 7 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-azizs2t4/integration.log",
+   "raw_sha256": "2e19f3afbaf92cd495b511ba97bcb471d462a1905c374d41e9da71ac500edc73"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

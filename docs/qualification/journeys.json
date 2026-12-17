@@ -3343,7 +3343,8 @@
       "evidence": [
         "evidence/2026-11-19/cran-41e9110-checksum-proxy-native.json",
         "evidence/2026-11-19/cran-b355818-proxy-superseded-fixture-first-failure.json",
-        "evidence/2026-11-19/github-8a56a19-cran-hosted-stock-r-native.json"
+        "evidence/2026-11-19/github-8a56a19-cran-hosted-stock-r-native.json",
+        "evidence/2026-12-18/fmt-cran-proxy-38e1454-proxy-members-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3351,7 +3352,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Exact 41e9110 passed 12 stock R checksum-proxy checks within a 69-check macOS ARM64 profile on PostgreSQL 16.16. The configured mirror supplied SHA-256 and MD5 for each archive. Stock R obtained the exact app and dependency after restart with the origin offline and zero new origin requests. Current denial and catalog replacement fenced prior pinned URLs, and a concurrent PostgreSQL regression confirmed that a superseded download released its lease with a durable refusal. Both original 8a56a19 Linux x64 and ARM64 jobs passed 57 checks and matched 39 source files with R 4.3.3 and PostgreSQL 16.16.",
+      "limits": "Exact 41e9110 passed 12 stock R checksum-proxy checks within a 69-check macOS ARM64 profile on PostgreSQL 16.16. The configured mirror supplied SHA-256 and MD5 for each archive. Stock R obtained the exact app and dependency after restart with the origin offline and zero new origin requests. Current denial and catalog replacement fenced prior pinned URLs, and a concurrent PostgreSQL regression confirmed that a superseded download released its lease with a durable refusal. Both original 8a56a19 Linux x64 and ARM64 jobs passed 57 checks and matched 39 source files with R 4.3.3 and PostgreSQL 16.16. Proxy members at 38e1454: A CRAN proxy now serves as a group member, only for packages no hosted member owns: through a group, its catalog entries are listed with their pinned Path and its exact archives served under the group's review and namespace owners.",
       "next_action": "Qualify ordinary mirrors with an independent strong-checksum authority, binary and historical proxy, mixed groups and broader production workloads."
     },
     {
@@ -3362,7 +3363,8 @@
       "evidence": [
         "evidence/2026-11-19/cran-3b2c2a3-ordered-group-postgres.json",
         "evidence/2026-11-19/cran-fc54a58-ordered-group-stock-r-native.json",
-        "evidence/2026-11-19/github-fc54a58-cran-hosted-stock-r-native.json"
+        "evidence/2026-11-19/github-fc54a58-cran-hosted-stock-r-native.json",
+        "evidence/2026-12-18/fmt-cran-group-38e1454-proxy-members-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3370,8 +3372,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Exact fc54a58 stock R 4.6.2 on macOS ARM64 and stock R 4.3.3 on both original Linux architectures passed nine ordered-group checks within a 45-check profile. After restart R fetched exact app and dependency bytes from separate hosted sources. Denying the owning archive kept the lower collision hidden, and revoking a source grant stopped the corresponding reads.",
-      "next_action": "Qualify proxy members, binary groups, retained group lifecycles with stock clients and broader workloads."
+      "limits": "Exact fc54a58 stock R 4.6.2 on macOS ARM64 and stock R 4.3.3 on both original Linux architectures passed nine ordered-group checks within a 45-check profile. After restart R fetched exact app and dependency bytes from separate hosted sources. Denying the owning archive kept the lower collision hidden, and revoking a source grant stopped the corresponding reads. Proxy members at 38e1454: A CRAN group listing a proxy before a hosted member: its PACKAGES index listed the hosted Cratectl.Data and the proxy's CratectlStats with its digest-pinned Path and no origin URL, and the group served the proxy's exact archive at that path. A group pinning CratectlStats to the hosted member listed only Cratectl.Data and answered 404 for the pinned path; that check failed with the name filter removed. Group review applies to proxy archive reads through the shared guard. Hosted group, binary, credential revocation and replication journeys passed in the same run; stock R through a mixed group is not yet exercised.",
+      "next_action": "Qualify stock R through mixed groups, binary groups, retained group lifecycles with stock clients and broader workloads."
     },
     {
       "id": "J.CRAN.REPLICATION",
