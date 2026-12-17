@@ -52,13 +52,12 @@ type terraformOriginEdits struct {
 // follow current policy and review, and the cache serves while the remote is
 // down. Writes and another tenant fail closed.
 func TestTerraformProxyWithStockOpenTofuVerifiesModulesAndProvidersAcrossPolicyAndOutage(t *testing.T) {
-	tofu, err := exec.LookPath("tofu")
-	if err != nil {
-		tofu, err = exec.LookPath("terraform")
+	for _, client := range iacClients(t) {
+		t.Run(client.name, func(t *testing.T) { terraformProxyJourney(t, client.path) })
 	}
-	if err != nil {
-		t.Fatal("stock tofu or terraform is required; integration never silently skips", err)
-	}
+}
+
+func terraformProxyJourney(t *testing.T, tofu string) {
 	goTool := filepath.Join(runtime.GOROOT(), "bin", "go")
 	if _, err := os.Stat(goTool); err != nil {
 		if goTool, err = exec.LookPath("go"); err != nil {

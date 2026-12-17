@@ -37,13 +37,12 @@ import (
 // inconsistent and unsafe bundles, reader publication and changed bytes are
 // refused; denial, delete and restore, review and another tenant fail closed.
 func TestTerraformProviderRegistryWithStockOpenTofuSignaturesPolicyAndTenants(t *testing.T) {
-	tofu, err := exec.LookPath("tofu")
-	if err != nil {
-		tofu, err = exec.LookPath("terraform")
+	for _, client := range iacClients(t) {
+		t.Run(client.name, func(t *testing.T) { terraformProviderRegistryJourney(t, client.path) })
 	}
-	if err != nil {
-		t.Fatal("stock tofu or terraform is required; integration never silently skips", err)
-	}
+}
+
+func terraformProviderRegistryJourney(t *testing.T, tofu string) {
 	goTool := filepath.Join(runtime.GOROOT(), "bin", "go")
 	if _, err := os.Stat(goTool); err != nil {
 		if goTool, err = exec.LookPath("go"); err != nil {

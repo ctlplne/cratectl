@@ -34,13 +34,12 @@ import (
 // grant was issued, delete and restore, review and another tenant's equal
 // address all fail closed.
 func TestTerraformModuleRegistryWithStockOpenTofuAcrossPolicyLifecycleAndTenants(t *testing.T) {
-	tofu, err := exec.LookPath("tofu")
-	if err != nil {
-		tofu, err = exec.LookPath("terraform")
+	for _, client := range iacClients(t) {
+		t.Run(client.name, func(t *testing.T) { terraformModuleRegistryJourney(t, client.path) })
 	}
-	if err != nil {
-		t.Fatal("stock tofu or terraform is required; integration never silently skips", err)
-	}
+}
+
+func terraformModuleRegistryJourney(t *testing.T, tofu string) {
 	s, database, owner, admin := schemaServer(t)
 	ctx := context.Background()
 	const repo, reviewRepo = "infra", "infra-review"
@@ -423,4 +422,24 @@ func TestTerraformModuleRegistryWithStockOpenTofuAcrossPolicyLifecycleAndTenants
 		t.Fatal("another tenant saw this tenant's module", got)
 	}
 	location(other, repo, "example/greeter/null", "1.1.0", 404)
+}
+
+// iacClient is a stock client of the Terraform registry protocols.
+type iacClient struct{ name, path string }
+
+// iacClients finds stock OpenTofu and HashiCorp Terraform on PATH. A journey
+// runs with each one found and fails when neither is installed; a missing
+// client is not a skip and is never reported as a pass.
+func iacClients(t *testing.T) []iacClient {
+	t.Helper()
+	var out []iacClient
+	for _, name := range []string{"tofu", "terraform"} {
+		if path, err := exec.LookPath(name); err == nil {
+			out = append(out, iacClient{name, path})
+		}
+	}
+	if len(out) == 0 {
+		t.Fatal("stock tofu or terraform is required; integration never silently skips")
+	}
+	return out
 }

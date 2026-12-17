@@ -28,10 +28,12 @@ import (
 // it and applies it, while a different archive for a published version is
 // refused.
 func TestTerraformSurviveDaemonRestartAndInterruptedPublication(t *testing.T) {
-	tofu, err := exec.LookPath("tofu")
-	if err != nil {
-		t.Fatal("stock tofu is required; integration never silently skips", err)
+	for _, client := range iacClients(t) {
+		t.Run(client.name, func(t *testing.T) { terraformRestartJourney(t, client.path) })
 	}
+}
+
+func terraformRestartJourney(t *testing.T, tofu string) {
 	const tenant, repo = "tf-process", "modules"
 	f := newReclaimProcesses(t, tenant)
 	serve := f.serve("cratectld-tofu")
