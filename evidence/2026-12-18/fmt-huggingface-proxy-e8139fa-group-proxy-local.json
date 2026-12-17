@@ -1,0 +1,30 @@
+{
+ "candidate": "e8139faea2da3aca349b5f6c878bb80ac7d72284",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "The Hugging Face proxy now serves as a group member: through a group that lists it before a hosted repository, stock hf downloaded only repositories no hosted member holds from it, under the group's review as well as the proxy's; a repository pinned to the hosted member by a namespace owner never came through it.",
+ "observed": [
+  "The Hugging Face proxy now serves as a group member: through a group that lists it before a hosted repository, stock hf downloaded only repositories no hosted member holds from it, under the group's review as well as the proxy's; a repository pinned to the hosted member by a namespace owner never came through it."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock huggingface_hub hf CLI"
+ },
+ "passes": [
+  {
+   "gate": "Hugging Face, Conan, Skills and Bazel group journeys at the candidate (hosted, group, proxy, restart, search, replication pull, push and across installations)",
+   "result": "pass: 26 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-3_jq49jg/integration.log",
+   "raw_sha256": "d157f0afa0313a6a2694dea7883548fda25c24603910d26dd44200643d8f8e67"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

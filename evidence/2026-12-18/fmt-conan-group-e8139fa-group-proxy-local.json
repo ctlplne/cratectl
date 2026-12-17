@@ -1,0 +1,30 @@
+{
+ "candidate": "e8139faea2da3aca349b5f6c878bb80ac7d72284",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A Conan group listing the proxy and a hosted member with namespace owner greeter/ pinned to the hosted member refused greeter, which only the proxy's remote holds, to stock Conan 2; the same check fails with the namespace confinement removed.",
+ "observed": [
+  "A Conan group listing the proxy and a hosted member with namespace owner greeter/ pinned to the hosted member refused greeter, which only the proxy's remote holds, to stock Conan 2; the same check fails with the namespace confinement removed."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock Conan 2"
+ },
+ "passes": [
+  {
+   "gate": "Hugging Face, Conan, Skills and Bazel group journeys at the candidate (hosted, group, proxy, restart, search, replication pull, push and across installations)",
+   "result": "pass: 26 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-3_jq49jg/integration.log",
+   "raw_sha256": "d157f0afa0313a6a2694dea7883548fda25c24603910d26dd44200643d8f8e67"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
