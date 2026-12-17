@@ -112,7 +112,7 @@ func (s *Server) goModule(w http.ResponseWriter, r *http.Request, i store.Identi
 		}
 		return
 	}
-	s.serveArtifact(w, r, i, repo.Name, p)
+	s.serveArtifact(w, r, i, repo, p)
 }
 
 func (s *Server) publishGoModule(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, c gomodule.Coordinate) {

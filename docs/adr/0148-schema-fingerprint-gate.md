@@ -45,3 +45,25 @@ An unchanged schema costs one aggregate catalog query per transaction
 metadata resolution rose from about 40 to about 280 requests a second at
 100 % success. The standard-profile target still needs a dedicated, sized
 host and further per-request work.
+
+## Amendment (2026-12-17)
+
+A `LANGUAGE sql` function is planned again on every call. With the gate on
+every transaction, that planning cost about half of the fingerprint's
+time.
+
+- **PL/pgSQL body.** `schema_fingerprint()` keeps the same query but runs
+  it from PL/pgSQL, which keeps the plan for the session. Its output is
+  identical.
+- **Measured cost.** Measured interleaved on the shared workstation, a call
+  fell from 1.13 ms to 0.65 ms (median).
+- **Throughput.** Warm authorized HEADs at 200 records and 8 clients rose
+  from about 390–660 to about 640–720 requests a second.
+- **Gate check.** The gate now also requires the function's language to be
+  plpgsql, alongside its exact body, owner and settings.
+- **Contract unchanged.** Drift still fails the very next transaction.
+
+Generic, Maven, npm, Go, Composer, Bazel, Puppet, Chef and CocoaPods reads
+no longer look the repository up a second time. They serve from the request's
+own read, and the response guard still binds the source revision. A warm
+read now takes four gated transactions instead of five.

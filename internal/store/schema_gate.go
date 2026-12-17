@@ -95,7 +95,7 @@ func (s *Store) schemaTx(ctx context.Context, options pgx.TxOptions) (pgx.Tx, fu
 func schemaFingerprintKey(ctx context.Context, tx pgx.Tx) (string, error) {
 	var fingerprint, version string
 	var exact bool
-	err := tx.QueryRow(ctx, `SELECT cratectl.schema_fingerprint(), p.xmin::text, p.prosrc=$1 AND p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog']::text[]
+	err := tx.QueryRow(ctx, `SELECT cratectl.schema_fingerprint(), p.xmin::text, p.prosrc=$1 AND p.prolang=(SELECT oid FROM pg_language WHERE lanname='plpgsql') AND p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog']::text[]
  AND p.proowner<>(SELECT oid FROM pg_roles WHERE rolname=current_user)
  FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='cratectl' AND p.proname='schema_fingerprint' AND p.pronargs=0`, SchemaFingerprintBody).Scan(&fingerprint, &version, &exact)
 	if err != nil || !exact {

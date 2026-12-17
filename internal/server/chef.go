@@ -99,7 +99,7 @@ func (s *Server) chef(w http.ResponseWriter, r *http.Request, i store.Identity, 
 				groups: []string{repo.Name}, groupRevisions: map[string]int64{repo.Name: repo.SourceRevision}})
 			return
 		}
-		s.serveArtifact(w, r, i, repo.Name, archive.Path)
+		s.serveArtifact(w, r, i, repo, archive.Path)
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"version": c.Version, "cookbook": "cookbooks/" + c.Name,

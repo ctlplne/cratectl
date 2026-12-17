@@ -133,7 +133,7 @@ func (s *Server) cocoapods(w http.ResponseWriter, r *http.Request, i store.Ident
 			s.serveResolvedArtifact(w, r, i, resolvedArtifact{artifact: file, source: owner, groups: []string{repo.Name}, groupRevisions: map[string]int64{repo.Name: repo.SourceRevision}})
 			return
 		}
-		s.serveArtifact(w, r, i, repo.Name, file.Path)
+		s.serveArtifact(w, r, i, repo, file.Path)
 		return
 	}
 	var stored store.PodArtifact

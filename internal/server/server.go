@@ -988,12 +988,10 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request, i store.Iden
 	w.WriteHeader(result.Status)
 	w.Write(result.Body)
 }
-func (s *Server) serveArtifact(w http.ResponseWriter, r *http.Request, i store.Identity, repo, p string) {
-	repository, e := s.DB.Repository(r.Context(), i, repo)
-	if e != nil {
-		respondErr(w, e)
-		return
-	}
+
+// serveArtifact serves a path of the repository this request already read;
+// the response guard re-checks it is still that source revision.
+func (s *Server) serveArtifact(w http.ResponseWriter, r *http.Request, i store.Identity, repository store.Repository, p string) {
 	resolved, e := s.resolve(r.Context(), i, repository, p, forceRefresh(r))
 	if e != nil {
 		respondErr(w, e)
@@ -1154,7 +1152,7 @@ func (s *Server) raw(w http.ResponseWriter, r *http.Request, i store.Identity, r
 	}
 
 	if r.Method == "GET" || r.Method == "HEAD" {
-		s.serveArtifact(w, r, i, repo.Name, p)
+		s.serveArtifact(w, r, i, repo, p)
 		return
 	}
 	if r.Method != "PUT" {

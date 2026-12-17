@@ -50,7 +50,7 @@ func (s *Server) composer(w http.ResponseWriter, r *http.Request, i store.Identi
 				s.serveComposerProxy(w, r, i, repo, coordinate)
 				return
 			}
-			s.serveArtifact(w, r, i, repo.Name, coordinate.Path())
+			s.serveArtifact(w, r, i, repo, coordinate.Path())
 			return
 		}
 		w.Header().Set("Allow", "GET, HEAD, PUT")

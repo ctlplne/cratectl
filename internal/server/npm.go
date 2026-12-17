@@ -58,7 +58,7 @@ func (s *Server) npm(w http.ResponseWriter, r *http.Request, i store.Identity, r
 			fail(w, 400, "invalid_path", "Use a valid package path.")
 			return
 		}
-		s.serveArtifact(w, r, i, repo.Name, p)
+		s.serveArtifact(w, r, i, repo, p)
 		return
 	}
 	name, selector, ok := npmCoordinate(p)

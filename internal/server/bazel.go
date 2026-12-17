@@ -43,7 +43,7 @@ func (s *Server) bazel(w http.ResponseWriter, r *http.Request, i store.Identity,
 		case http.MethodPut:
 			s.publishBazelModule(w, r, i, repo, c, p)
 		case http.MethodGet, http.MethodHead:
-			s.serveArtifact(w, r, i, repo.Name, p)
+			s.serveArtifact(w, r, i, repo, p)
 		default:
 			w.Header().Set("Allow", "GET, HEAD, PUT")
 			fail(w, 405, "method_not_allowed", "Download archives with GET; publish one with PUT.")

@@ -381,9 +381,10 @@ END $$;
 -- The schema fingerprint (ADR 0148) is each covered catalog's and the
 -- ledger's row count and sum of row versions: any insert, update or delete
 -- changes it, so a runtime transaction repeats the full check whenever
--- anything it covers has changed.
+-- anything it covers has changed. PL/pgSQL keeps the query's plan for the
+-- session instead of planning it on every call.
 CREATE FUNCTION cratectl.schema_fingerprint() RETURNS text
- LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$SELECT concat_ws('|',
+ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$BEGIN RETURN (SELECT concat_ws('|',
  (SELECT count(*)::text||':'||COALESCE(sum(c.xmin::text::bigint),0)::text FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('cratectl','cratectl_private')),
  (SELECT count(*)::text||':'||COALESCE(sum(p.xmin::text::bigint),0)::text FROM pg_policy p JOIN pg_class c ON c.oid=p.polrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('cratectl','cratectl_private')),
  (SELECT count(*)::text||':'||COALESCE(sum(f.xmin::text::bigint),0)::text FROM pg_proc f JOIN pg_namespace n ON n.oid=f.pronamespace WHERE n.nspname IN ('cratectl','cratectl_private')),
@@ -391,7 +392,7 @@ CREATE FUNCTION cratectl.schema_fingerprint() RETURNS text
  (SELECT count(*)::text||':'||COALESCE(sum(n.xmin::text::bigint),0)::text FROM pg_namespace n WHERE n.nspname IN ('cratectl','cratectl_private')),
  (SELECT count(*)::text||':'||COALESCE(sum(m.xmin::text::bigint),0)::text FROM cratectl_private.schema_migrations m),
  (SELECT r.rolsuper::text||r.rolbypassrls::text||r.rolinherit::text||r.rolcreaterole::text FROM pg_roles r WHERE r.rolname=session_user),
- (SELECT count(*)::text||':'||COALESCE(sum(a.xmin::text::bigint),0)::text FROM pg_auth_members a JOIN pg_roles r ON r.oid=a.member WHERE r.rolname=session_user))$$;
+ (SELECT count(*)::text||':'||COALESCE(sum(a.xmin::text::bigint),0)::text FROM pg_auth_members a JOIN pg_roles r ON r.oid=a.member WHERE r.rolname=session_user))); END$$;
 CREATE TABLE cratectl_private.sign_in_challenges (
  tenant text NOT NULL,
  challenge text NOT NULL CHECK (challenge ~ '^[a-f0-9]{64}$'),
@@ -538,9 +539,8 @@ const challengeFunction = "cratectl.spend_sign_in_challenge(text,text,timestamp 
 
 const fingerprintFunction = "cratectl.schema_fingerprint()"
 
-// SchemaFingerprintBody is schema_fingerprint's exact body, which every
-// full schema check verifies.
-const SchemaFingerprintBody = `SELECT concat_ws('|',
+// schemaFingerprintQuery is the query schema_fingerprint returns.
+const schemaFingerprintQuery = `SELECT concat_ws('|',
  (SELECT count(*)::text||':'||COALESCE(sum(c.xmin::text::bigint),0)::text FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('cratectl','cratectl_private')),
  (SELECT count(*)::text||':'||COALESCE(sum(p.xmin::text::bigint),0)::text FROM pg_policy p JOIN pg_class c ON c.oid=p.polrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname IN ('cratectl','cratectl_private')),
  (SELECT count(*)::text||':'||COALESCE(sum(f.xmin::text::bigint),0)::text FROM pg_proc f JOIN pg_namespace n ON n.oid=f.pronamespace WHERE n.nspname IN ('cratectl','cratectl_private')),
@@ -549,6 +549,10 @@ const SchemaFingerprintBody = `SELECT concat_ws('|',
  (SELECT count(*)::text||':'||COALESCE(sum(m.xmin::text::bigint),0)::text FROM cratectl_private.schema_migrations m),
  (SELECT r.rolsuper::text||r.rolbypassrls::text||r.rolinherit::text||r.rolcreaterole::text FROM pg_roles r WHERE r.rolname=session_user),
  (SELECT count(*)::text||':'||COALESCE(sum(a.xmin::text::bigint),0)::text FROM pg_auth_members a JOIN pg_roles r ON r.oid=a.member WHERE r.rolname=session_user))`
+
+// SchemaFingerprintBody is schema_fingerprint's exact PL/pgSQL body, which
+// every full schema check and every transaction's gate verifies.
+const SchemaFingerprintBody = "BEGIN RETURN (" + schemaFingerprintQuery + "); END"
 
 var replicationSchemaStateBody = strings.Replace(frozenSchemaStateBody, migrationSafetySQL(), replicationSafetySQL(), 1)
 
