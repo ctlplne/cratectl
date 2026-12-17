@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/url"
 	"strings"
 
 	"ctlplne.dev/cratectl/internal/cargo"
@@ -50,6 +51,10 @@ type RepositorySettings struct {
 	// HexPublicKey is a Hex proxy's upstream registry key (PEM RSA); the
 	// proxy admits only resources it signed (ADR 0145).
 	HexPublicKey string `json:"hex_public_key,omitempty"`
+	// PodGitArchives are URL prefixes of git hosts with GitHub's archive
+	// layout. A CocoaPods proxy caches a pod whose source is a git tag or
+	// commit under one of them through the host's archive of it (ADR 0121).
+	PodGitArchives []string `json:"pod_git_archives,omitempty"`
 }
 type Repository struct {
 	SourceRevision int64              `json:"source_revision"`
@@ -178,6 +183,9 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 	if r.Settings.PythonIndexFormat != "" && (r.Format != "pypi" || r.Mode != "proxy" || (r.Settings.PythonIndexFormat != "auto" && r.Settings.PythonIndexFormat != "html" && r.Settings.PythonIndexFormat != "json")) {
 		return errors.New("Python index format requires a PyPI proxy and auto, html or json")
 	}
+	if len(r.Settings.PodGitArchives) > 0 && (r.Format != CocoaPodsFormat || r.Mode != "proxy" || len(r.Settings.PodGitArchives) > 16) {
+		return errors.New("pod git archives require a CocoaPods proxy and at most 16 hosts")
+	}
 	if r.Settings.NuGetServiceIndex && (r.Format != "nuget" || r.Mode != "proxy" || len(r.Settings.DownloadSources) != 1) {
 		return errors.New("NuGet service index discovery requires a NuGet proxy and one explicit package base address")
 	}
@@ -301,8 +309,8 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 			return e
 		}
 		endpoint.Close()
-		if len(r.Settings.DownloadSources) > 16 || (len(r.Settings.DownloadSources) > 0 && r.Format != "npm" && r.Format != "pypi" && r.Format != "oci" && r.Format != "cargo" && r.Format != "composer" && r.Format != GitLFSFormat && r.Format != BazelFormat && r.Format != SkillsFormat && r.Format != HuggingFaceFormat && r.Format != ChefFormat && !r.Settings.NuGetServiceIndex) {
-			return errors.New("download sources require npm, PyPI, OCI, Cargo, Composer, Git LFS, Bazel, Skills, Hugging Face, Chef or NuGet service index discovery and at most 16 explicit authorities")
+		if len(r.Settings.DownloadSources) > 16 || (len(r.Settings.DownloadSources) > 0 && r.Format != "npm" && r.Format != "pypi" && r.Format != "oci" && r.Format != "cargo" && r.Format != "composer" && r.Format != GitLFSFormat && r.Format != BazelFormat && r.Format != SkillsFormat && r.Format != HuggingFaceFormat && r.Format != ChefFormat && r.Format != CocoaPodsFormat && !r.Settings.NuGetServiceIndex) {
+			return errors.New("download sources require npm, PyPI, OCI, Cargo, Composer, Git LFS, Bazel, Skills, Hugging Face, Chef, CocoaPods or NuGet service index discovery and at most 16 explicit authorities")
 		}
 		authorities := map[string]bool{strings.TrimRight(r.Settings.Upstream.URL, "/") + "/": true}
 		for _, source := range r.Settings.DownloadSources {
@@ -328,6 +336,22 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 				return e2
 			}
 			e.Close()
+		}
+		// Each git archive host is fetched from: a configured source must
+		// cover it, so its networks and credential apply.
+		for _, prefix := range r.Settings.PodGitArchives {
+			u, e := url.Parse(prefix)
+			if e != nil || len(prefix) > 2048 || u.Scheme != "https" || u.Host == "" || u.Host != strings.ToLower(u.Host) || u.User != nil || u.RawQuery != "" || u.ForceQuery ||
+				u.Fragment != "" || u.Opaque != "" || u.RawPath != "" || !strings.HasSuffix(u.Path, "/") || (u.Path != "/" && !upstream.SafePath(strings.Trim(u.Path, "/"))) {
+				return errors.New("a pod git archive host must be a lowercase https URL prefix ending in /")
+			}
+			covered := false
+			for authority := range authorities {
+				covered = covered || strings.HasPrefix(prefix, authority)
+			}
+			if !covered {
+				return errors.New("a pod git archive host must lie inside the upstream or a download source")
+			}
 		}
 		c := r.Settings.Cache
 		if c.FreshSeconds < 0 || c.FreshSeconds > 86400 || c.NegativeSeconds < 0 || c.NegativeSeconds > 3600 || c.StaleSeconds < 0 || c.StaleSeconds > 604800 {

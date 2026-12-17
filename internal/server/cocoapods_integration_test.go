@@ -9,6 +9,8 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/json"
+	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -17,10 +19,12 @@ import (
 	"testing"
 	"time"
 
+	"ctlplne.dev/cratectl/internal/blob"
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/podspec"
 	"ctlplne.dev/cratectl/internal/store"
 	"ctlplne.dev/cratectl/internal/upstream"
+	"github.com/jackc/pgx/v5"
 )
 
 // podTool finds stock CocoaPods and the Ruby and gem home it runs with, so
@@ -332,5 +336,111 @@ func TestCocoaPodsProxyWithStockPod(t *testing.T) {
 	lock, err = e.install(p.base+"/cocoapods/pods-proxy/", p.replicaReader, map[string]string{"AcmeKit": "~> 1.0"})
 	if err != nil || !strings.Contains(lock, "AcmeKit (1.0.0)") {
 		t.Fatal("second install", err, lock)
+	}
+}
+
+// Stock CocoaPods installs public pods from the CocoaPods CDN
+// (https://cdn.cocoapods.org) through a cratectl proxy: Moya 15.0.0 and the
+// Alamofire version its Core subspec selects. The CDN redirects podspecs to
+// jsDelivr, and both pods' sources are git tags on GitHub, which the proxy
+// caches through GitHub's tag archives (redirected to codeload) and serves
+// from its own URLs. Only the selected versions' archives are fetched, a
+// proxy without pod_git_archives serves the git source unchanged, and a
+// local denial of a cached archive stops a fresh install until it is lifted.
+func TestCocoaPodsProxyOfThePublicCDNWithStockPod(t *testing.T) {
+	pod, ruby, gemHome := podTool(t)
+	p, done := newReplicationPair(t, "cocoapods-public-site")
+	defer done()
+	ctx := context.Background()
+	var err error
+	// Alamofire's archive is about 3 MB; the harness's store keeps at most 1 MiB.
+	if p.s.Blobs, err = blob.New(t.TempDir(), 64<<20); err != nil {
+		t.Fatal(err)
+	}
+	// CocoaPods reads the podspec of every version of each pod it resolves,
+	// up to 200 requests at once: the server is sized for that burst as the
+	// operator guide describes.
+	if err := p.s.ConfigureConcurrency(256, 16, 64); err != nil {
+		t.Fatal(err)
+	}
+	public := []string{"0.0.0.0/0", "::/0"}
+	const proxy = "cdn-public"
+	settings := func(archives ...string) store.RepositorySettings {
+		return store.RepositorySettings{Upstream: &upstream.Config{URL: "https://cdn.cocoapods.org/", Networks: public},
+			DownloadSources: []upstream.Config{{URL: "https://cdn.jsdelivr.net/cocoa/", Networks: public}, {URL: "https://github.com/", Networks: public},
+				{URL: "https://codeload.github.com/", Networks: public}},
+			PodGitArchives: archives, Cache: store.CacheSettings{FreshSeconds: 3600, StaleSeconds: 86400, NegativeSeconds: 60}}
+	}
+	mavenRepositories(t, p.s, p.replica,
+		store.Repository{Name: proxy, Format: store.CocoaPodsFormat, Mode: "proxy", Access: "tenant", Settings: settings("https://github.com/")},
+		store.Repository{Name: "cdn-public-git", Format: store.CocoaPodsFormat, Mode: "proxy", Access: "tenant", Settings: settings()})
+	e := &podEnvironment{t: t, pod: pod, ruby: ruby, gemHome: gemHome, private: t.TempDir(), base: p.base}
+	source := p.base + "/cocoapods/" + proxy + "/"
+	lock, err := e.install(source, p.replicaReader, map[string]string{"Moya": "15.0.0"})
+	alamofire := regexp.MustCompile(`(?m)^  - Alamofire \(([0-9.]+)\)`).FindStringSubmatch(lock)
+	if err != nil || !strings.Contains(lock, "  - Moya (15.0.0)") || alamofire == nil {
+		t.Fatal("pod install of public pods through the proxy", err, lock)
+	}
+	specPath := func(name, version string) string {
+		return "/Specs/" + strings.Join(podspec.Shard(name), "/") + "/" + name + "/" + version + "/" + name + ".podspec.json"
+	}
+	w := mavenHTTP(t, p.s, p.replicaReader, "GET", "/cocoapods/"+proxy+specPath("Moya", "15.0.0"), "")
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"source":{"http":"`+source+`pods/Moya/15.0.0/Moya-15.0.0.tar.gz","type":"tgz"}`) || strings.Contains(w.Body.String(), `"git":`) {
+		t.Fatal("the proxied podspec does not name the proxy's archive", w.Code, w.Body.String())
+	}
+	unchanged := mavenHTTP(t, p.s, p.replicaReader, "GET", "/cocoapods/cdn-public-git"+specPath("Moya", "15.0.0"), "")
+	var kept struct {
+		Source map[string]string `json:"source"`
+	}
+	if unchanged.Code != 200 || json.Unmarshal(unchanged.Body.Bytes(), &kept) != nil || kept.Source["git"] != "https://github.com/Moya/Moya.git" || kept.Source["tag"] != "15.0.0" || len(kept.Source) != 2 {
+		t.Fatal("a proxy without git archives changed the git source", unchanged.Code, kept.Source)
+	}
+	// Each cached archive is GitHub's own tag archive.
+	archives := map[string]string{"Moya": "https://github.com/Moya/Moya/archive/refs/tags/15.0.0.tar.gz",
+		"Alamofire": "https://github.com/Alamofire/Alamofire/archive/refs/tags/" + alamofire[1] + ".tar.gz"}
+	versions := map[string]string{"Moya": "15.0.0", "Alamofire": alamofire[1]}
+	digests := map[string]string{}
+	for name, target := range archives {
+		request, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			t.Fatal("GitHub's archive", name, err)
+		}
+		data, err := io.ReadAll(io.LimitReader(response.Body, 64<<20))
+		response.Body.Close()
+		if err != nil || response.StatusCode != http.StatusOK {
+			t.Fatal("GitHub's archive", name, response.StatusCode, err)
+		}
+		path := podspec.Coordinate{Name: name, Version: versions[name]}.ArchivePath()
+		cached, err := p.s.DB.Artifact(ctx, p.replica, proxy, path)
+		if err != nil || cached.Digest != crypt.Digest(data) {
+			t.Fatal("the proxy's archive differs from GitHub's", path, err)
+		}
+		digests[name] = cached.Digest
+	}
+	// Podspecs name archives without fetching them: an older Alamofire the
+	// requirement admitted was not downloaded.
+	if _, err := p.s.DB.Artifact(ctx, p.replica, proxy, podspec.Coordinate{Name: "Alamofire", Version: "5.0.0"}.ArchivePath()); err == nil {
+		t.Fatal("the proxy fetched an archive no install selected")
+	}
+	decide := func(decision string) {
+		t.Helper()
+		if err := p.s.DB.Tx(ctx, p.replica, true, func(tx pgx.Tx) error {
+			_, err := store.Decide(ctx, tx, p.replica, proxy, "pods/Moya/15.0.0/Moya-15.0.0.tar.gz", digests["Moya"], decision)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	decide("denied")
+	if lock, err := e.install(source, p.replicaReader, map[string]string{"Moya": "15.0.0"}); err == nil {
+		t.Fatal("pod installed a denied public archive", lock)
+	}
+	decide("allowed")
+	if lock, err := e.install(source, p.replicaReader, map[string]string{"Moya": "15.0.0"}); err != nil || !strings.Contains(lock, "  - Moya (15.0.0)") {
+		t.Fatal("pod install after the denial was lifted", err, lock)
 	}
 }

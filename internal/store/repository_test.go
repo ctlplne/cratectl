@@ -30,3 +30,44 @@ func TestSignedDeliveryPermissionIsOCIOnly(t *testing.T) {
 		}
 	}
 }
+
+func TestPodGitArchivesRequireACoveredLowercaseHTTPSPrefixOnACocoaPodsProxy(t *testing.T) {
+	public := []string{"0.0.0.0/0"}
+	repo := func(format, mode string, archives ...string) Repository {
+		r := Repository{Name: "pods", Format: format, Mode: mode, Settings: RepositorySettings{PodGitArchives: archives,
+			Cache: CacheSettings{FreshSeconds: 60, StaleSeconds: 60, NegativeSeconds: 60}}}
+		if mode == "proxy" {
+			r.Settings.Upstream = &upstream.Config{URL: "https://cdn.example.test/", Networks: public}
+			if format == CocoaPodsFormat {
+				r.Settings.DownloadSources = []upstream.Config{{URL: "https://github.example.test/", Networks: public}, {URL: "https://git.example.test/mobile/", Networks: public}}
+			}
+		}
+		return r
+	}
+	for _, c := range []struct {
+		r  Repository
+		ok bool
+	}{
+		{repo(CocoaPodsFormat, "proxy", "https://github.example.test/"), true},
+		{repo(CocoaPodsFormat, "proxy", "https://github.example.test/Alamofire/"), true},
+		{repo(CocoaPodsFormat, "proxy", "https://git.example.test/mobile/"), true},
+		{repo(CocoaPodsFormat, "proxy"), true},
+		// Outside every configured source, a narrower source than the prefix,
+		// uppercase hosts, http, queries, no trailing slash, unsafe paths.
+		{repo(CocoaPodsFormat, "proxy", "https://gitlab.example.test/"), false},
+		{repo(CocoaPodsFormat, "proxy", "https://git.example.test/"), false},
+		{repo(CocoaPodsFormat, "proxy", "https://GitHub.example.test/"), false},
+		{repo(CocoaPodsFormat, "proxy", "http://github.example.test/"), false},
+		{repo(CocoaPodsFormat, "proxy", "https://github.example.test/?x=1"), false},
+		{repo(CocoaPodsFormat, "proxy", "https://github.example.test/owner"), false},
+		{repo(CocoaPodsFormat, "proxy", "https://github.example.test/../"), false},
+		// Only CocoaPods proxies archive git sources.
+		{repo(CocoaPodsFormat, "hosted", "https://github.example.test/"), false},
+		{repo("npm", "proxy", "https://cdn.example.test/"), false},
+	} {
+		err := validateRepository(&c.r, false)
+		if (err == nil) != c.ok {
+			t.Fatal(c.r.Format, c.r.Mode, c.r.Settings.PodGitArchives, err)
+		}
+	}
+}

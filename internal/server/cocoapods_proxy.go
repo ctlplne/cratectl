@@ -14,7 +14,6 @@ import (
 	"ctlplne.dev/cratectl/internal/blob"
 	"ctlplne.dev/cratectl/internal/podspec"
 	"ctlplne.dev/cratectl/internal/store"
-	"ctlplne.dev/cratectl/internal/upstream"
 )
 
 type podProxyContextKey struct{}
@@ -86,11 +85,15 @@ func (s *Server) cocoapodsProxy(w http.ResponseWriter, r *http.Request, i store.
 		respondErr(w, store.ErrConflict)
 		return
 	}
-	source, _ := spec["source"].(map[string]any)
-	httpURL, _ := source["http"].(string)
-	declared, _ := source["sha256"].(string)
-	if httpURL == "" {
-		// A git or other source is not cached: CocoaPods fetches it itself.
+	source, keep, err := podProxySourceFor(repo, spec)
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	if keep {
+		// A source the proxy does not cache (git outside pod_git_archives,
+		// submodules, branches, other schemes) is served unchanged:
+		// CocoaPods fetches it itself.
 		if archive {
 			respondErr(w, store.ErrNotFound)
 			return
@@ -99,30 +102,52 @@ func (s *Server) cocoapodsProxy(w http.ResponseWriter, r *http.Request, i store.
 		w.Write(raw)
 		return
 	}
-	if _, err := downloadSource(repo, httpURL); err != nil {
-		respondErr(w, store.ErrNotFound)
+	if !archive {
+		// The podspec names the proxy's archive URL without fetching it:
+		// CocoaPods reads the podspec of every version a requirement admits,
+		// and only the selected version's archive is downloaded. A declared
+		// SHA-256 is kept; otherwise the archive is pinned when first fetched.
+		served, err := podspec.Serve(raw, c, s.url("/cocoapods/"+repo.Name+"/"+c.ArchivePath()), source.SHA256)
+		if err != nil {
+			respondErr(w, store.ErrConflict)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Write(served)
 		return
 	}
-	resolved, err := s.resolveProxy(context.WithValue(ctx, podProxyContextKey{}, &podProxySource{URL: httpURL, SHA256: declared}), i, repo, c.ArchivePath(), force)
-	if err == nil && declared != "" && resolved.artifact.Digest != declared {
+	resolved, err := s.resolveProxy(context.WithValue(ctx, podProxyContextKey{}, &source), i, repo, c.ArchivePath(), force)
+	if err == nil && source.SHA256 != "" && resolved.artifact.Digest != source.SHA256 {
 		err = store.ErrConflict
 	}
 	if err != nil {
 		respondErr(w, err)
 		return
 	}
-	if archive {
-		resolved.admissions = append(resolved.admissions, specResolved.admissions...)
-		s.serveResolvedArtifact(w, r, i, resolved)
-		return
+	resolved.admissions = append(resolved.admissions, specResolved.admissions...)
+	s.serveResolvedArtifact(w, r, i, resolved)
+}
+
+// podProxySourceFor is the archive a proxy caches for a podspec's source: its
+// HTTP archive, or for a git tag or commit under one of the repository's
+// pod_git_archives prefixes, that host's archive of it. keep reports a source
+// served unchanged. The archive must lie inside the upstream or a download
+// source.
+func podProxySourceFor(repo store.Repository, spec map[string]any) (podProxySource, bool, error) {
+	declared, _ := spec["source"].(map[string]any)
+	source := podProxySource{}
+	if httpURL, _ := declared["http"].(string); httpURL != "" {
+		source.URL = httpURL
+		source.SHA256, _ = declared["sha256"].(string)
+	} else if archive, ok := podspec.GitArchiveURL(repo.Settings.PodGitArchives, declared); ok {
+		source.URL = archive
+	} else {
+		return source, true, nil
 	}
-	served, err := podspec.Serve(raw, c, s.url("/cocoapods/"+repo.Name+"/"+c.ArchivePath()), resolved.artifact.Digest)
-	if err != nil {
-		respondErr(w, store.ErrConflict)
-		return
+	if _, err := downloadSource(repo, source.URL); err != nil {
+		return source, false, store.ErrNotFound
 	}
-	w.Header().Set("Content-Type", "application/json")
-	w.Write(served)
+	return source, false, nil
 }
 
 func (s *Server) fillCocoaPodsProxy(parent context.Context, i store.Identity, repo store.Repository, lease store.Retrieval) error {
@@ -145,38 +170,31 @@ func (s *Server) fetchCocoaPodsProxy(ctx context.Context, i store.Identity, repo
 	if !ok {
 		return store.RetrievalResult{Failure: "upstream_metadata_invalid"}
 	}
-	config := *repo.Settings.Upstream
 	source, _ := ctx.Value(podProxyContextKey{}).(*podProxySource)
-	if kind == "archive" {
+	// The public CDN redirects podspecs to jsDelivr and GitHub redirects
+	// archives to codeload: redirects are followed only to the upstream and
+	// configured download sources.
+	base := strings.TrimRight(repo.Settings.Upstream.URL, "/") + "/"
+	var target string
+	switch kind {
+	case "index":
+		target = base + file
+	case "spec":
+		target = base + "Specs/" + strings.Join(podspec.Shard(c.Name), "/") + "/" + c.Name + "/" + c.Version + "/" + c.Name + ".podspec.json"
+	default:
 		if source == nil {
 			return store.RetrievalResult{Failure: "upstream_pod_binding_changed"}
 		}
-		var err error
-		if config, err = downloadSource(repo, source.URL); err != nil {
+		if _, err := downloadSource(repo, source.URL); err != nil {
 			return store.RetrievalResult{Failure: "upstream_authority_failure"}
 		}
+		target = source.URL
 	}
-	credential, err := s.credential(i.Tenant, config)
-	if err != nil {
-		return store.RetrievalResult{Failure: "upstream_credential_authority"}
-	}
-	endpoint, err := upstream.New(config, credential, s.PrivateUpstreamNetworks...)
-	if err != nil {
-		return store.RetrievalResult{Failure: "upstream_authority_failure"}
-	}
-	defer endpoint.Close()
-	var response *http.Response
-	switch kind {
-	case "index":
-		response, err = endpoint.Get(ctx, file, nil)
-	case "spec":
-		response, err = endpoint.Get(ctx, "Specs/"+strings.Join(podspec.Shard(c.Name), "/")+"/"+c.Name+"/"+c.Version+"/"+c.Name+".podspec.json", nil)
-	default:
-		response, err = endpoint.GetURL(ctx, source.URL, nil)
-	}
+	response, release, err := s.getDelivery(ctx, i, repo, target, nil)
 	if err != nil {
 		return store.RetrievalResult{Failure: cargoTransportFailure(err)}
 	}
+	defer release()
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
 		return puppetRetrievalStatus(response, repo, lease)
