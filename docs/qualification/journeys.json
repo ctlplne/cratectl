@@ -1975,7 +1975,8 @@
         "evidence/2026-11-19/github-51b0953-cargo-expanded-native.json",
         "evidence/2026-11-19/cargo-fa6b4f7-ownership-native.json",
         "evidence/2026-11-18/cargo-a39c952-native.json",
-        "evidence/2026-11-18/github-61b2e8a-cargo-and-provider-native.json"
+        "evidence/2026-11-18/github-61b2e8a-cargo-and-provider-native.json",
+        "evidence/2026-12-17/fmt-cargo-hosted-ca65789-restart-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -1983,8 +1984,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Scoped stock Cargo 1.100.0 schema 19 ownership evidence on macOS ARM64 with PostgreSQL 16.16. Repository grants apply on every mutation and the last owner remains protected. Both native Linux architectures also passed the 32 current schema 19 Cargo checks in the original d2ee434 campaign.",
-      "next_action": "Finish remaining environments, legacy Git discovery, interrupted transfers and representative concurrency."
+      "limits": "Scoped stock Cargo 1.100.0 schema 19 ownership evidence on macOS ARM64 with PostgreSQL 16.16. Repository grants apply on every mutation and the last owner remains protected. Both native Linux architectures also passed the 32 current schema 19 Cargo checks in the original d2ee434 campaign. Restart at ca65789: Against a real cratectld process serving HTTPS with a loopback-issued certificate, with stock cargo 1.100.0 (3acc79c0c 2026-11-05) over a sparse index: restart-words 1.0.0 was published; a publication request cut off midway left the index at 1.0.0; four concurrent cargo publish runs of 1.1.0 with different sources had exactly one winner; after the daemon was killed and restarted, stock cargo fetched 1.0.0 and 1.1.0 and each cached crate equalled the published package.",
+      "next_action": "Finish remaining environments and legacy Git discovery."
     },
     {
       "id": "J.CARGO.PROXY",

@@ -1,0 +1,31 @@
+{
+ "candidate": "ca657890691ad68bf4e70b5b4e9c81d4eec15888",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "Against a real cratectld process serving HTTPS with a loopback-issued certificate, with stock cargo 1.100.0 (3acc79c0c 2026-11-05) over a sparse index: restart-words 1.0.0 was published; a publication request cut off midway left the index at 1.0.0; four concurrent cargo publish runs of 1.1.0 with different sources had exactly one winner; after the daemon was killed and restarted, stock cargo fetched 1.0.0 and 1.1.0 and each cached crate equalled the published package.",
+ "observed": [
+  "Against a real cratectld process serving HTTPS with a loopback-issued certificate, with stock cargo 1.100.0 (3acc79c0c 2026-11-05) over a sparse index: restart-words 1.0.0 was published; a publication request cut off midway left the index at 1.0.0; four concurrent cargo publish runs of 1.1.0 with different sources had exactly one winner; after the daemon was killed and restarted, stock cargo fetched 1.0.0 and 1.1.0 and each cached crate equalled the published package."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate binary serving 127.0.0.1:38443",
+  "clients": "stock cargo 1.100.0 (3acc79c0c 2026-11-05)"
+ },
+ "passes": [
+  {
+   "gate": "TestCargoSurviveDaemonRestartInterruptedAndConcurrentPublish",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-dsm7ga67/integration.log",
+   "raw_sha256": "4129b7cec019abe6f47155d6e990119b874e3b00662321958c24b806f16e54aa"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
