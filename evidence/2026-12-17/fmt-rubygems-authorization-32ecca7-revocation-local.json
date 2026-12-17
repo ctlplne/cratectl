@@ -1,0 +1,32 @@
+{
+ "candidate": "32ecca7cab8ed88dd42f9f514b8dae3e0cd4cdcd",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "A credential issued through tenant credential administration and then revoked there: gem install --remote from an empty gem home succeeded with the issued reader credential and failed once it was revoked.",
+ "observed": [
+  "A credential issued through tenant credential administration and then revoked there: gem install --remote from an empty gem home succeeded with the issued reader credential and failed once it was revoked.",
+  "TestRubyGemsWithStockGemAndBundlerAcrossPolicyLifecycleAndTenants"
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock gem",
+  "transport": "loopback HTTP"
+ },
+ "passes": [
+  {
+   "gate": "format journey with credential revocation",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-_den_9nd/integration.log",
+   "raw_sha256": "88f4947eee7af623f2e653ed7a4ecebb5d7bc3ab137a8114f83de36e1f601135"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

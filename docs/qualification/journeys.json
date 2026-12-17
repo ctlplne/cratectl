@@ -2810,7 +2810,8 @@
       "candidate": "933812b075fe7974e380f21c7fa48474e2ca0f1b",
       "evidence": [
         "evidence/2026-12-04/conan-933812b-stock-conan-local.json",
-        "evidence/2026-12-04/conan-bbd9d8d-linux-ci.json"
+        "evidence/2026-12-04/conan-bbd9d8d-linux-ci.json",
+        "evidence/2026-12-17/fmt-conan-authorization-32ecca7-revocation-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -2818,8 +2819,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock Conan 2.35.0 on macOS ARM64 with PostgreSQL 16 at 933812b (session test expectation repaired at bbd9d8d): tokens through CONAN_LOGIN_USERNAME/CONAN_PASSWORD after a 401, anonymous ping and reads 401, a reader's conan upload refused, conan remove refused (405), review-gated revisions hidden until every file was allowed and cross-tenant 404 and install failure for an identical repository. Revoked-token cases remain. Linux replay: CI run 47247898076 at bbd9d8d passed the journey on Ubuntu amd64 and arm64, plain and under the race detector.",
-      "next_action": "Add revoked-token cases."
+      "limits": "Stock Conan 2.35.0 on macOS ARM64 with PostgreSQL 16 at 933812b (session test expectation repaired at bbd9d8d): tokens through CONAN_LOGIN_USERNAME/CONAN_PASSWORD after a 401, anonymous ping and reads 401, a reader's conan upload refused, conan remove refused (405), review-gated revisions hidden until every file was allowed and cross-tenant 404 and install failure for an identical repository. Revoked-token cases remain. Linux replay: CI run 47247898076 at bbd9d8d passed the journey on Ubuntu amd64 and arm64, plain and under the race detector. Revocation proven at 32ecca7: A credential issued through tenant credential administration and then revoked there: conan install from an empty cache succeeded with the issued reader credential and failed once it was revoked.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.CONAN.LIFECYCLE",
@@ -3066,7 +3067,8 @@
       "candidate": "623190cc696e29e77b4112fb5506316584caf835",
       "evidence": [
         "evidence/2026-12-04/rubygems-623190c-stock-gem-bundler-local.json",
-        "evidence/2026-12-03/console-09f32ac526.json"
+        "evidence/2026-12-03/console-09f32ac526.json",
+        "evidence/2026-12-17/fmt-rubygems-authorization-32ecca7-revocation-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3074,8 +3076,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock RubyGems 3.0.3 and Bundler 1.17.2 on macOS ARM64 with PostgreSQL 16 at 623190c: raw API-key push with ~/.gem/credentials, Basic reads from the source URL and Bundler configuration, reader push and yank refused, review-gated reads and cross-tenant 404 for identical names. Token revocation for RubyGems and Linux replay remain.",
-      "next_action": "Add RubyGems token revocation and replay on native Linux."
+      "limits": "Stock RubyGems 3.0.3 and Bundler 1.17.2 on macOS ARM64 with PostgreSQL 16 at 623190c: raw API-key push with ~/.gem/credentials, Basic reads from the source URL and Bundler configuration, reader push and yank refused, review-gated reads and cross-tenant 404 for identical names. Token revocation for RubyGems and Linux replay remain. Revocation proven at 32ecca7: A credential issued through tenant credential administration and then revoked there: gem install --remote from an empty gem home succeeded with the issued reader credential and failed once it was revoked.",
+      "next_action": "Replay on native Linux."
     },
     {
       "id": "J.RUBYGEMS.LIFECYCLE",
@@ -3622,7 +3624,8 @@
       "candidate": "f13d489f48f212b469d65cbafc1e67b228e7f6b3",
       "evidence": [
         "evidence/2026-12-03/swift-f13d489-stock-swiftpm-local.json",
-        "evidence/2026-12-03/console-e69408ff8d.json"
+        "evidence/2026-12-03/console-e69408ff8d.json",
+        "evidence/2026-12-17/fmt-swift-authorization-32ecca7-revocation-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3630,8 +3633,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock SwiftPM (Apple Swift 6.4) on macOS ARM64 with PostgreSQL 16 at f13d489: bearer token login through stock netrc, reader publish refused, review-gated reads and cross-tenant 404 for identical coordinates. Token revocation for Swift and Linux replay remain.",
-      "next_action": "Add Swift token revocation and replay on native Linux."
+      "limits": "Stock SwiftPM (Apple Swift 6.4) on macOS ARM64 with PostgreSQL 16 at f13d489: bearer token login through stock netrc, reader publish refused, review-gated reads and cross-tenant 404 for identical coordinates. Token revocation for Swift and Linux replay remain. Revocation proven at 32ecca7: A credential issued through tenant credential administration and then revoked there: swift package resolve from an empty cache succeeded with the issued reader credential and failed once it was revoked.",
+      "next_action": "Replay on native Linux."
     },
     {
       "id": "J.SWIFT.LIFECYCLE",
@@ -3747,7 +3750,8 @@
       "candidate": "fd5934ac3ca2a339fa325fe780ef9f38c4d30562",
       "evidence": [
         "evidence/2026-12-04/pub-fd5934a-stock-dart-local.json",
-        "evidence/2026-12-04/luarocks-pub-025d11c-linux-ci.json"
+        "evidence/2026-12-04/luarocks-pub-025d11c-linux-ci.json",
+        "evidence/2026-12-17/fmt-pub-authorization-32ecca7-revocation-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3755,8 +3759,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock Dart 3.14.2 on macOS ARM64 with PostgreSQL 16 at fd5934a: Bearer tokens through dart pub token add, anonymous listing 401, reader upload URL and upload refused (403), review-gated versions hidden until allowed and cross-tenant 404 for an identical repository and package. Revoked tokens remain. Main CI at 025d11c replayed the journey on native Linux amd64 and arm64, plain and with the race detector, with the pinned Dart SDK 3.14.2.",
-      "next_action": "Add revoked-token cases."
+      "limits": "Stock Dart 3.14.2 on macOS ARM64 with PostgreSQL 16 at fd5934a: Bearer tokens through dart pub token add, anonymous listing 401, reader upload URL and upload refused (403), review-gated versions hidden until allowed and cross-tenant 404 for an identical repository and package. Revoked tokens remain. Main CI at 025d11c replayed the journey on native Linux amd64 and arm64, plain and with the race detector, with the pinned Dart SDK 3.14.2. Revocation proven at 32ecca7: A credential issued through tenant credential administration and then revoked there: dart pub get resolved with the issued reader credential and failed once it was revoked (dart then drops the refused hosted token, which the journey registers again).",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.PUB.LIFECYCLE",
@@ -4008,7 +4012,8 @@
       "candidate": "8b234388cb36b8290de843a009149f0305c3d12b",
       "evidence": [
         "evidence/2026-12-04/ansible-8b23438-stock-galaxy-local.json",
-        "evidence/2026-12-04/ansible-ed5634f-linux-ci.json"
+        "evidence/2026-12-04/ansible-ed5634f-linux-ci.json",
+        "evidence/2026-12-17/fmt-ansible-authorization-32ecca7-revocation-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -4016,8 +4021,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock ansible-core 2.22.1 on macOS ARM64 with PostgreSQL 16 at 8b23438: Token credentials from a private ansible.cfg, anonymous discovery 401, a reader's publish refused, review hiding a version from install until it was allowed and another tenant's equal repository returning 404 and failing install. Revoked-token cases remain. Linux replay: CI run 47254198670 at ed5634f passed the journey on Ubuntu amd64 and arm64, plain and under the race detector.",
-      "next_action": "Add revoked-token cases."
+      "limits": "Stock ansible-core 2.22.1 on macOS ARM64 with PostgreSQL 16 at 8b23438: Token credentials from a private ansible.cfg, anonymous discovery 401, a reader's publish refused, review hiding a version from install until it was allowed and another tenant's equal repository returning 404 and failing install. Revoked-token cases remain. Linux replay: CI run 47254198670 at ed5634f passed the journey on Ubuntu amd64 and arm64, plain and under the race detector. Revocation proven at 32ecca7: A credential issued through tenant credential administration and then revoked there: ansible-galaxy collection install succeeded with the issued reader credential and failed once it was revoked.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.ANSIBLE.LIFECYCLE",
@@ -5094,7 +5099,8 @@
       "candidate": "5df2c70b0679b2d3fa43e44bc7e2729d10a1f410",
       "evidence": [
         "evidence/2026-12-04/huggingface-5df2c70-stock-hub-local.json",
-        "evidence/2026-12-04/huggingface-5df2c70-linux-ci.json"
+        "evidence/2026-12-04/huggingface-5df2c70-linux-ci.json",
+        "evidence/2026-12-17/fmt-huggingface-authorization-32ecca7-revocation-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -5102,8 +5108,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock huggingface_hub 2.5.0 on macOS ARM64 with PostgreSQL 16 at 5df2c70: Bearer tenant tokens from the client's environment, anonymous model info 401, a reader's upload, create and LFS batch refused (403), a grant sealed for a reader refused on redemption, review hiding revisions, trees and files until the commit and objects were allowed while the writer kept committing, and another tenant's equal repository returning 404 and failing download. Revoked-token cases remain. Linux replay: main CI run 47269234500 at 5df2c70 passed the stock huggingface_hub journey on Ubuntu amd64 and arm64, plain and race.",
-      "next_action": "Add revoked-token cases through tenant credential administration."
+      "limits": "Stock huggingface_hub 2.5.0 on macOS ARM64 with PostgreSQL 16 at 5df2c70: Bearer tenant tokens from the client's environment, anonymous model info 401, a reader's upload, create and LFS batch refused (403), a grant sealed for a reader refused on redemption, review hiding revisions, trees and files until the commit and objects were allowed while the writer kept committing, and another tenant's equal repository returning 404 and failing download. Revoked-token cases remain. Linux replay: main CI run 47269234500 at 5df2c70 passed the stock huggingface_hub journey on Ubuntu amd64 and arm64, plain and race. Revocation proven at 32ecca7: A credential issued through tenant credential administration and then revoked there: hf download returned the exact revision with the issued reader credential and failed once it was revoked.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.HUGGINGFACE.LIFECYCLE",
@@ -5649,7 +5655,8 @@
       "candidate": "fd5934ac3ca2a339fa325fe780ef9f38c4d30562",
       "evidence": [
         "evidence/2026-12-04/luarocks-fd5934a-stock-luarocks-local.json",
-        "evidence/2026-12-04/luarocks-pub-025d11c-linux-ci.json"
+        "evidence/2026-12-04/luarocks-pub-025d11c-linux-ci.json",
+        "evidence/2026-12-17/fmt-luarocks-authorization-32ecca7-revocation-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -5657,8 +5664,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock LuaRocks 3.13.0 with Lua 5.5.1 on macOS ARM64 with PostgreSQL 16 at fd5934a: upload API keys in the request path, anonymous manifest 401, reader keys refused for status and check_rockspec (403) and reader uploads failed, malformed key 401, review hiding versions until both files were allowed and cross-tenant 404. Revoked keys remain. Main CI at 025d11c replayed the journey on native Linux amd64 and arm64, plain and with the race detector, with Ubuntu's LuaRocks 3.8.0 and Lua 5.1 (which repacks on re-upload; the refusal is asserted and identical re-upload goes through the stock upload calls).",
-      "next_action": "Add revoked-key cases."
+      "limits": "Stock LuaRocks 3.13.0 with Lua 5.5.1 on macOS ARM64 with PostgreSQL 16 at fd5934a: upload API keys in the request path, anonymous manifest 401, reader keys refused for status and check_rockspec (403) and reader uploads failed, malformed key 401, review hiding versions until both files were allowed and cross-tenant 404. Revoked keys remain. Main CI at 025d11c replayed the journey on native Linux amd64 and arm64, plain and with the race detector, with Ubuntu's LuaRocks 3.8.0 and Lua 5.1 (which repacks on re-upload; the refusal is asserted and identical re-upload goes through the stock upload calls). Revocation proven at 32ecca7: A credential issued through tenant credential administration and then revoked there: luarocks install succeeded with the issued reader credential and failed once it was revoked; a writer upload key accepted by the upload API was refused to luarocks upload once revoked.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.LUAROCKS.LIFECYCLE",
