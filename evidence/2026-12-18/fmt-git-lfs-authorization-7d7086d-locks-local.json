@@ -1,0 +1,30 @@
+{
+ "candidate": "7d7086d81d7c0c2822b176c75996265351b2ee96",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Lock authorization with stock git-lfs: a reader could list locks but not create one (write access required); only a lock's owner could release it, a writer's --force was refused, and only an administrator's --force released another writer's lock.",
+ "observed": [
+  "Lock authorization with stock git-lfs: a reader could list locks but not create one (write access required); only a lock's owner could release it, a writer's --force was refused, and only an administrator's --force released another writer's lock."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock git 2.54.0 with git-lfs/3.8.1"
+ },
+ "passes": [
+  {
+   "gate": "Git LFS journeys (hosted, locks, proxy with outage, group recovery across restarts, daemon restart, replication pull, push and across installations)",
+   "result": "pass: 8 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-ms2p8skj/integration.log",
+   "raw_sha256": "f666e04e5226a8ffc530bef1e4ddb4802f7543725d222ce6fe9f0626138677a6"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

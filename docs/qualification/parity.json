@@ -16549,10 +16549,11 @@
       "candidate": "34023b5b7c9cef915c633dd57ad3808cfbdc06dd",
       "evidence": [
         "evidence/2026-12-04/git-lfs-34023b5-stock-git-lfs-local.json",
-        "evidence/2026-12-17/fmt-git-lfs-hosted-048b697-restart-local.json"
+        "evidence/2026-12-17/fmt-git-lfs-hosted-048b697-restart-local.json",
+        "evidence/2026-12-18/fmt-git-lfs-hosted-7d7086d-locks-local.json"
       ],
-      "limits": "Stock git 2.54.0 with git-lfs 3.8.1 on macOS ARM64 with PostgreSQL 16 at 34023b5: push uploaded tracked objects through sealed upload grants and verify, a reader clone and pull smudged exact bytes and git lfs fsck passed, held objects are not offered for upload again, and bytes that do not hash to the object ID or are short never commit (422). The locking API (404; git-lfs warns), SSH transfer and other adapters, native Linux, daemon restart and interrupted transfer remain. Restart at 048b697: Against a real cratectld process with stock git version 2.54.0 (Apple Git-157), git-lfs/3.8.1: a model object was pushed; an upload of a texture object cut off midway left no downloadable object (the batch download answered an object error); after a full push the daemon was killed and restarted, and a reader's clone smudged both objects with exact bytes.",
-      "next_action": "Replay with stock git and git-lfs on native Linux and add the locking API with its migration and upgrade baseline."
+      "limits": "Stock git 2.54.0 with git-lfs 3.8.1 on macOS ARM64 with PostgreSQL 16 at 34023b5: push uploaded tracked objects through sealed upload grants and verify, a reader clone and pull smudged exact bytes and git lfs fsck passed, held objects are not offered for upload again, and bytes that do not hash to the object ID or are short never commit (422). The locking API (404; git-lfs warns), SSH transfer and other adapters, native Linux, daemon restart and interrupted transfer remain. Restart at 048b697: Against a real cratectld process with stock git version 2.54.0 (Apple Git-157), git-lfs/3.8.1: a model object was pushed; an upload of a texture object cut off midway left no downloadable object (the batch download answered an object error); after a full push the daemon was killed and restarted, and a reader's clone smudged both objects with exact bytes. Locks at 7d7086d: Locking API: with stock git-lfs, the administrator locked model.bin and a second lock of it was refused; a reader listed the lock with git lfs locks but could not take one; the second writer's push changing model.bin was refused by git-lfs's lock verification, and that writer could not unlock it, even with --force; after the owner unlocked it the push succeeded and the lock was no longer listed; the administrator could not release the second writer's lock without --force and released it with --force. Locks live in cratectl.git_lfs_locks under forced RLS in migration 22 (93 tenant tables); the store schema, drift, runtime-role and interrupted-DDL tests passed with the new table.",
+      "next_action": "Replay with stock git and git-lfs on native Linux, and in the controlled upgrade qualification with the locks table."
     },
     {
       "id": "FMT.GIT-LFS.PROXY",
@@ -16933,9 +16934,10 @@
       "state": "implementing",
       "candidate": "34023b5b7c9cef915c633dd57ad3808cfbdc06dd",
       "evidence": [
-        "evidence/2026-12-04/git-lfs-34023b5-stock-git-lfs-local.json"
+        "evidence/2026-12-04/git-lfs-34023b5-stock-git-lfs-local.json",
+        "evidence/2026-12-18/fmt-git-lfs-authorization-7d7086d-locks-local.json"
       ],
-      "limits": "Stock git 2.54.0 with git-lfs 3.8.1 on macOS ARM64 with PostgreSQL 16 at 34023b5: Git credential-helper Basic credentials, reader upload batches refused (403) and reader pushes stored nothing, transfer actions never carry the token, grants are sealed to operation and object (tampered, wrong-method and download-to-upload rewrites 404), a revoked credential's issued grant 401, review-gated objects and cross-tenant 404 for an identical repository and object ID. Native Linux replay remains.",
+      "limits": "Stock git 2.54.0 with git-lfs 3.8.1 on macOS ARM64 with PostgreSQL 16 at 34023b5: Git credential-helper Basic credentials, reader upload batches refused (403) and reader pushes stored nothing, transfer actions never carry the token, grants are sealed to operation and object (tampered, wrong-method and download-to-upload rewrites 404), a revoked credential's issued grant 401, review-gated objects and cross-tenant 404 for an identical repository and object ID. Native Linux replay remains. Locks at 7d7086d: Lock authorization with stock git-lfs: a reader could list locks but not create one (write access required); only a lock's owner could release it, a writer's --force was refused, and only an administrator's --force released another writer's lock.",
       "next_action": "Replay grant issuance, writer authorization and revocation with stock git-lfs on native Linux."
     },
     {

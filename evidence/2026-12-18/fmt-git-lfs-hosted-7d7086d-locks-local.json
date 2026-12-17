@@ -1,0 +1,30 @@
+{
+ "candidate": "7d7086d81d7c0c2822b176c75996265351b2ee96",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Locking API: with stock git-lfs, the administrator locked model.bin and a second lock of it was refused; a reader listed the lock with git lfs locks but could not take one; the second writer's push changing model.bin was refused by git-lfs's lock verification, and that writer could not unlock it, even with --force; after the owner unlocked it the push succeeded and the lock was no longer listed; the administrator could not release the second writer's lock without --force and released it with --force. Locks live in cratectl.git_lfs_locks under forced RLS in migration 22 (93 tenant tables); the store schema, drift, runtime-role and interrupted-DDL tests passed with the new table.",
+ "observed": [
+  "Locking API: with stock git-lfs, the administrator locked model.bin and a second lock of it was refused; a reader listed the lock with git lfs locks but could not take one; the second writer's push changing model.bin was refused by git-lfs's lock verification, and that writer could not unlock it, even with --force; after the owner unlocked it the push succeeded and the lock was no longer listed; the administrator could not release the second writer's lock without --force and released it with --force. Locks live in cratectl.git_lfs_locks under forced RLS in migration 22 (93 tenant tables); the store schema, drift, runtime-role and interrupted-DDL tests passed with the new table."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock git 2.54.0 with git-lfs/3.8.1"
+ },
+ "passes": [
+  {
+   "gate": "Git LFS journeys (hosted, locks, proxy with outage, group recovery across restarts, daemon restart, replication pull, push and across installations)",
+   "result": "pass: 8 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-ms2p8skj/integration.log",
+   "raw_sha256": "f666e04e5226a8ffc530bef1e4ddb4802f7543725d222ce6fe9f0626138677a6"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
