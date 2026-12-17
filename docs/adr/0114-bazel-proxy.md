@@ -44,6 +44,10 @@ it.
 - A stock Bazel journey builds a module through a proxy whose registry names
   a patch and an overlay and whose archive URL redirects to a signed URL on
   another download source.
-- Proxying the public Bazel Central Registry is not qualified.
+- Stock Bazel 9.3.3 resolves its module graph through a proxy of the public
+  Bazel Central Registry (`https://bcr.bazel.build/`) whose download sources
+  are GitHub's (`github.com`, `codeload.github.com`, and the signed-query hosts
+  `release-assets.githubusercontent.com` and `objects.githubusercontent.com`),
+  and a local denial of a cached archive stops a build until it is lifted.
 - Bazel keeps archives it verified in its repository cache, so a denial
   stops a client only once that cache lacks the archive.

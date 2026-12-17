@@ -612,3 +612,74 @@ func TestBazelProxyAppliesPatchesAndOverlaysFromARedirectingRegistry(t *testing.
 		t.Fatal("the unsigned proxy fetched the signed URL", signed.Load())
 	}
 }
+
+// A Bazel proxy of the public Bazel Central Registry: stock Bazel resolves
+// its whole module graph through the proxy and builds with bazel_skylib, whose
+// archive is a GitHub release download that redirects to a signed URL on
+// another GitHub host, a configured download source. The proxy pins the
+// archive at the registry's SHA-256, and a local denial of it stops a build
+// with a fresh repository cache until it is lifted.
+func TestBazelProxyOfTheBazelCentralRegistryWithStockBazel(t *testing.T) {
+	p, done := newReplicationPair(t, "bazel-bcr-site")
+	defer done()
+	fixture := newBazelFixture(t, p, "bzlsrc-bcr", "tenant")
+	public := []string{"0.0.0.0/0", "::/0"}
+	mavenRepositories(t, p.s, p.replica, store.Repository{Name: "bcr", Format: store.BazelFormat, Mode: "proxy", Access: "tenant",
+		Settings: store.RepositorySettings{Upstream: &upstream.Config{URL: "https://bcr.bazel.build/", Networks: public},
+			DownloadSources: []upstream.Config{{URL: "https://github.com/", Networks: public}, {URL: "https://codeload.github.com/", Networks: public},
+				{URL: "https://release-assets.githubusercontent.com/", Networks: public, AllowSignedQuery: true},
+				{URL: "https://objects.githubusercontent.com/", Networks: public, AllowSignedQuery: true}},
+			Cache: store.CacheSettings{FreshSeconds: 3600, StaleSeconds: 86400, NegativeSeconds: 60}}})
+	consumer := *fixture
+	consumer.registry = p.base + "/bazel/bcr/"
+	// Bazel 9.3.3's own module graph selects bazel_skylib 1.8.2, so depend on
+	// exactly that version.
+	consumer.module, consumer.version, consumer.file = "bazel_skylib", "1.8.2", "LICENSE"
+	consumer.repositoryCache = filepath.Join(fixture.private, "bcr-repository-cache")
+	got, err := consumer.build(p.replicaReader)
+	if err != nil || !strings.Contains(got, "Apache License") {
+		t.Fatal("build through a proxy of the Bazel Central Registry", err, got)
+	}
+	code, body := fixture.request(p.replicaReader, "GET", consumer.registry+"modules/bazel_skylib/1.8.2/source.json", nil)
+	var served bazelreg.Source
+	if code != "200" || json.Unmarshal([]byte(body), &served) != nil || !strings.HasPrefix(served.URL, consumer.registry+"archives/bazel_skylib/1.8.2/sha256/") {
+		t.Fatal("the proxy's source.json for bazel_skylib", code, body)
+	}
+	sum, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(served.Integrity, "sha256-"))
+	if err != nil || len(sum) != 32 {
+		t.Fatal("integrity", served.Integrity, err)
+	}
+	digest := hex.EncodeToString(sum)
+	locator := strings.TrimPrefix(served.URL, consumer.registry)
+	if want := store.BazelProxyArchivePath(bazelreg.Coordinate{Name: "bazel_skylib", Version: "1.8.2"}, digest, "bazel-skylib-1.8.2.tar.gz"); locator != want {
+		t.Fatal("the proxy's locator does not pin the registry's digest", locator, want)
+	}
+	ctx := context.Background()
+	if cached, err := p.s.DB.ArtifactForPublication(ctx, p.replica, "bcr", store.BazelProxyPrefix+locator); err != nil || cached.Digest != digest {
+		artifacts, _ := p.s.DB.Artifacts(ctx, p.replica, "bcr", store.BazelProxyPrefix+"archives/", true)
+		var held []string
+		for _, a := range artifacts {
+			held = append(held, a.Path)
+		}
+		t.Fatal("the proxy did not cache the release archive at the registry's digest", locator, err, held)
+	}
+	decide := func(decision string) {
+		t.Helper()
+		if err := p.s.DB.Tx(ctx, p.replica, true, func(tx pgx.Tx) error {
+			_, err := store.Decide(ctx, tx, p.replica, "bcr", store.BazelProxyPrefix+locator, digest, decision)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	decide("denied")
+	consumer.repositoryCache = filepath.Join(fixture.private, "bcr-denied-repository-cache")
+	if out, err := consumer.build(p.replicaReader); err == nil {
+		t.Fatal("built with a denied archive", out)
+	}
+	decide("allowed")
+	consumer.repositoryCache = filepath.Join(fixture.private, "bcr-allowed-repository-cache")
+	if got, err := consumer.build(p.replicaReader); err != nil || !strings.Contains(got, "Apache License") {
+		t.Fatal("build after the denial was lifted", err, got)
+	}
+}

@@ -100,5 +100,22 @@ need a matching download source. An archive URL may redirect, as GitHub
 release downloads do, to another configured download source; a redirect to a
 signed URL with a query is followed only to a source with
 `"allow_signed_query": true`, and each hop carries only that source's own
-credential. Only `sha256-` integrities and archive sources are accepted. Bazel keeps verified archives in its repository cache,
+credential. Only `sha256-` integrities and archive sources are accepted.
+
+To proxy the public Bazel Central Registry, whose archives are GitHub release
+downloads and source archives:
+
+```json
+{"name": "bcr", "format": "bazel", "mode": "proxy",
+ "settings": {"upstream": {"url": "https://bcr.bazel.build/", "networks": ["0.0.0.0/0", "::/0"]},
+              "download_sources": [
+                {"url": "https://github.com/", "networks": ["0.0.0.0/0", "::/0"]},
+                {"url": "https://codeload.github.com/", "networks": ["0.0.0.0/0", "::/0"]},
+                {"url": "https://release-assets.githubusercontent.com/", "networks": ["0.0.0.0/0", "::/0"], "allow_signed_query": true},
+                {"url": "https://objects.githubusercontent.com/", "networks": ["0.0.0.0/0", "::/0"], "allow_signed_query": true}],
+              "cache": {"fresh_seconds": 3600, "stale_seconds": 86400, "negative_seconds": 60}}}
+```
+
+A module whose archive lives on another host needs that host as a download
+source too; its fill fails with `upstream_authority_failure` until then. Bazel keeps verified archives in its repository cache,
 so a denial reaches a client only when that cache lacks the archive.
