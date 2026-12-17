@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -150,5 +151,42 @@ func TestInspectReadsXZAndZstdControlMembers(t *testing.T) {
 				t.Fatal("accepted a control member expanding past its bound", compression, err)
 			}
 		}
+	}
+}
+
+// An xz control member's declared dictionary costs memory only as output is
+// produced, and one declaring more than 128 MiB is refused: a small member
+// cannot make inspection allocate its header's dictionary size.
+func TestXZControlDictionaryIsBoundedByOutput(t *testing.T) {
+	var inner bytes.Buffer
+	archive := tar.NewWriter(&inner)
+	archive.WriteHeader(&tar.Header{Name: "./control", Mode: 0o644, Size: int64(len(exampleControl))})
+	archive.Write([]byte(exampleControl))
+	archive.Close()
+	compress := func(dictionary int) []byte {
+		var buffer bytes.Buffer
+		w, err := xz.WriterConfig{DictCap: dictionary}.NewWriter(&buffer)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write(inner.Bytes()); err != nil || w.Close() != nil {
+			t.Fatal("xz", err)
+		}
+		return buffer.Bytes()
+	}
+	member := compress(128 << 20)
+	var before, after runtime.MemStats
+	runtime.GC()
+	runtime.ReadMemStats(&before)
+	out, err := decompressControl(member, "xz")
+	runtime.ReadMemStats(&after)
+	if err != nil || !bytes.Equal(out, inner.Bytes()) {
+		t.Fatal("a 128 MiB dictionary member", err)
+	}
+	if grew := after.TotalAlloc - before.TotalAlloc; grew > 16<<20 {
+		t.Fatal("decoding allocated the declared dictionary", grew)
+	}
+	if _, err := decompressControl(compress(256<<20), "xz"); !errors.Is(err, ErrArchive) {
+		t.Fatal("accepted a member declaring a 256 MiB dictionary", err)
 	}
 }
