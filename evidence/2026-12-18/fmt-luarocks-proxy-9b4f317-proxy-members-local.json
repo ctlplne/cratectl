@@ -1,0 +1,30 @@
+{
+ "candidate": "9b4f3179da94b83a7c14d48e2868b97ea8af0f0e",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A LuaRocks proxy now serves as a group member, only for rock names no hosted member owns: through a group, stock luarocks installed the remote's greeter from it under the group's review and namespace owners.",
+ "observed": [
+  "A LuaRocks proxy now serves as a group member, only for rock names no hosted member owns: through a group, stock luarocks installed the remote's greeter from it under the group's review and namespace owners."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock LuaRocks 3.13.0 with Lua 5.5"
+ },
+ "passes": [
+  {
+   "gate": "LuaRocks journeys (hosted, group, proxy with mixed groups, restart, unit, replication pull, push and across installations) and the RubyGems proxy journey sharing the group name view",
+   "result": "pass: 11 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-5wlkwcdb/integration.log",
+   "raw_sha256": "4445d3a97aac45a3215c555c4e0ddccb423f5de284865a17e3c60614813ac87e"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

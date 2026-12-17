@@ -1,0 +1,30 @@
+{
+ "candidate": "9b4f3179da94b83a7c14d48e2868b97ea8af0f0e",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A LuaRocks group listing a proxy before a hosted member: its manifest listed words only at the hosted member's 2.0-1 and greeter at the proxy's 1.0-1, stock luarocks installed greeter through the proxy member with the hosted words (Hello, registry?), and the group answered 404 for the proxy's words files. A group pinning greeter to the hosted member listed and served nothing of it from the proxy, and a reviewed group listed and served greeter only once its files were allowed in the proxy; the pinned and reviewed checks each failed with their rule removed. Hosted groups, replication and restart journeys passed in the same run.",
+ "observed": [
+  "A LuaRocks group listing a proxy before a hosted member: its manifest listed words only at the hosted member's 2.0-1 and greeter at the proxy's 1.0-1, stock luarocks installed greeter through the proxy member with the hosted words (Hello, registry?), and the group answered 404 for the proxy's words files. A group pinning greeter to the hosted member listed and served nothing of it from the proxy, and a reviewed group listed and served greeter only once its files were allowed in the proxy; the pinned and reviewed checks each failed with their rule removed. Hosted groups, replication and restart journeys passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock LuaRocks 3.13.0 with Lua 5.5"
+ },
+ "passes": [
+  {
+   "gate": "LuaRocks journeys (hosted, group, proxy with mixed groups, restart, unit, replication pull, push and across installations) and the RubyGems proxy journey sharing the group name view",
+   "result": "pass: 11 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-5wlkwcdb/integration.log",
+   "raw_sha256": "4445d3a97aac45a3215c555c4e0ddccb423f5de284865a17e3c60614813ac87e"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
