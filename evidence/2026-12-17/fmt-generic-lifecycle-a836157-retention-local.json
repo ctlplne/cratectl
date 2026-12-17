@@ -1,0 +1,32 @@
+{
+ "candidate": "a83615760c197a0f557d9dced450f342f09942cd",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "A keep-one retention policy on a hosted generic repository retired releases/app/app-1.0.tgz and app-1.1.tgz and kept app-2.0.tgz and docs/readme.txt, the only file of its directory (ADR 0155); stock curl downloaded only the kept files with exact bytes, and after app-1.1.tgz was restored curl downloaded its exact bytes.",
+ "observed": [
+  "A keep-one retention policy on a hosted generic repository retired releases/app/app-1.0.tgz and app-1.1.tgz and kept app-2.0.tgz and docs/readme.txt, the only file of its directory (ADR 0155); stock curl downloaded only the kept files with exact bytes, and after app-1.1.tgz was restored curl downloaded its exact bytes."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock curl",
+  "worker": "in-process cratectl worker executing the approved retention run"
+ },
+ "passes": [
+  {
+   "gate": "generic retention journey",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-m86kwa3g/integration.log",
+   "raw_sha256": "528b36bb6ac970f6a1abc9d79138dceea87d9550053007f3ee7c3fb55c6b60b7"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Generic retention is per directory; unrelated files sharing a directory compete.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

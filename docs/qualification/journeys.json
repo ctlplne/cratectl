@@ -5017,8 +5017,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock git 2.54.0 with git-lfs 3.8.1 on macOS ARM64 with PostgreSQL 16 at 34023b5: denying an object made an already issued download grant 403, the batch returned a per-object 403 and a clone failed to check out the file; allow restored it. Lifecycle delete returned per-object 410 for download and upload batches and restore let a fresh clone check out every file. Retention and native Linux replay remain.",
-      "next_action": "Replay denial, delete and restore with stock git-lfs on native Linux and add retention."
+      "limits": "Stock git 2.54.0 with git-lfs 3.8.1 on macOS ARM64 with PostgreSQL 16 at 34023b5: denying an object made an already issued download grant 403, the batch returned a per-object 403 and a clone failed to check out the file; allow restored it. Lifecycle delete returned per-object 410 for download and upload batches and restore let a fresh clone check out every file. Retention and native Linux replay remain. Retention design at a836157 (ADR 0155): Git LFS gets no retention units, because the store cannot see which objects the Git repository's current commits reference; retiring LFS objects by age or count would break checkouts of unchanged current files. LFS retention needs object reachability from the Git repository.",
+      "next_action": "Replay denial, delete and restore with stock git-lfs on native Linux; add retention once object reachability from the Git repository is available (ADR 0155)."
     },
     {
       "id": "J.HUGGINGFACE.HOSTED",
@@ -5265,7 +5265,8 @@
         "evidence/2026-10-31/native-lifecycle-catalog-checkpoint.json",
         "evidence/2026-10-31/native-lifecycle-clients-checkpoint.json",
         "evidence/2026-10-31/native-lifecycle-clients-runtime.json",
-        "evidence/2026-10-31/native-lifecycle-primary-schema11.json"
+        "evidence/2026-10-31/native-lifecycle-primary-schema11.json",
+        "evidence/2026-12-17/fmt-generic-lifecycle-a836157-retention-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -5273,7 +5274,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Named clean recurring referenced-byte rotation, immutable run receipts, authorization/capacity/nonoverlap/rollback fences, real 60-second cadence, original findings after supported exact-byte repair, stock ORAS/CLI and Chromium workflows pass. Corrupted progress cannot replace admission identity or produce worker observations. Full-volume/unreferenced/randomized/calendar/provider/platform scheduling, alerts, global fairness, metadata repair, retention/GC, scale and production recovery remain required.",
+      "limits": "Named clean recurring referenced-byte rotation, immutable run receipts, authorization/capacity/nonoverlap/rollback fences, real 60-second cadence, original findings after supported exact-byte repair, stock ORAS/CLI and Chromium workflows pass. Corrupted progress cannot replace admission identity or produce worker observations. Full-volume/unreferenced/randomized/calendar/provider/platform scheduling, alerts, global fairness, metadata repair, retention/GC, scale and production recovery remain required. Retention at a836157: A keep-one retention policy on a hosted generic repository retired releases/app/app-1.0.tgz and app-1.1.tgz and kept app-2.0.tgz and docs/readme.txt, the only file of its directory (ADR 0155); stock curl downloaded only the kept files with exact bytes, and after app-1.1.tgz was restored curl downloaded its exact bytes.",
       "next_action": "Continue whole-package and remaining-format lifecycle, non-OCI cases/matters/legal/bulk approvals, retention and safe physical GC plus all original requirements when owner resumes the paused goal.",
       "materialized_native_development": {
         "record": "evidence/2026-10-31/native-lifecycle-development-checkpoint.json",
