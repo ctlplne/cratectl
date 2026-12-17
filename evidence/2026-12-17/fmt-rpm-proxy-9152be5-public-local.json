@@ -1,0 +1,31 @@
+{
+ "candidate": "9152be510dbb3ae65737d9ad8e8941c6b4129c03",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "Stock dnf5 5.2.18 in the pinned Fedora 43 image (arm64) installed jq 1.7.1-12.fc43 and its dependency oniguruma from the public Fedora 43 Everything repository (https://dl.fedoraproject.org/pub/fedora/linux/releases/43/Everything/aarch64/os/) through a cratectl RPM proxy over TLS, with gpgcheck on against the image's Fedora 43 key: the proxy cached repomd.xml, admitted 34.2 MiB of Fedora repodata only under the SHA-256 values repomd.xml names, and cached the packages; a denial of the cached jq package refused its installation until the denial was lifted. The hosted-upstream proxy journey and the hosted, group and replica journey passed in the same run.",
+ "observed": [
+  "Stock dnf5 5.2.18 in the pinned Fedora 43 image (arm64) installed jq 1.7.1-12.fc43 and its dependency oniguruma from the public Fedora 43 Everything repository (https://dl.fedoraproject.org/pub/fedora/linux/releases/43/Everything/aarch64/os/) through a cratectl RPM proxy over TLS, with gpgcheck on against the image's Fedora 43 key: the proxy cached repomd.xml, admitted 34.2 MiB of Fedora repodata only under the SHA-256 values repomd.xml names, and cached the packages; a denial of the cached jq package refused its installation until the denial was lifted. The hosted-upstream proxy journey and the hosted, group and replica journey passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock dnf5 5.2.18 (Fedora 43 image)"
+ },
+ "passes": [
+  {
+   "gate": "RPM journeys (hosted with group and replica, proxy of a hosted upstream, proxy of the public Fedora mirror)",
+   "result": "pass: 3 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-0o3gv3h1/integration.log",
+   "raw_sha256": "eebce9ff5ed9e3202041d55fa445b6af21427ef151c492bbe8661ba324cb8bdd"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Depends on dl.fedoraproject.org being reachable.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
