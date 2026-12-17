@@ -1,0 +1,33 @@
+{
+ "candidate": "3b82b2a2fa411729f7b430e0f5a847572c584eec",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "With two noarch builds per version of cratectl-kept, a keep-one retention run retired both builds of 1.0.0 and 1.1.0 and kept both of 2.0.0 (ADR 0155): the pinned stock micromamba 2.9.0 search listed only the 2.0.0 builds, a dry-run solve for ==1.1.0 failed and a solve for the package chose 2.0.0; after both 1.1.0 builds were restored micromamba listed and solved 1.1.0 again; once 3.0.0 was published an approved schedule retired both builds of 2.0.0 and of the restored 1.1.0, and micromamba listed only 3.0.0 and could not solve ==2.0.0.",
+ "observed": [
+  "With two noarch builds per version of cratectl-kept, a keep-one retention run retired both builds of 1.0.0 and 1.1.0 and kept both of 2.0.0 (ADR 0155): the pinned stock micromamba 2.9.0 search listed only the 2.0.0 builds, a dry-run solve for ==1.1.0 failed and a solve for the package chose 2.0.0; after both 1.1.0 builds were restored micromamba listed and solved 1.1.0 again; once 3.0.0 was published an approved schedule retired both builds of 2.0.0 and of the restored 1.1.0, and micromamba listed only 3.0.0 and could not solve ==2.0.0."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "pinned stock micromamba 2.9.0 (darwin/arm64 release digest checked by the conda journeys)",
+  "worker": "in-process cratectl worker executing the approved and scheduled runs"
+ },
+ "passes": [
+  {
+   "gate": "conda retention journey",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-xy8lpvtw/integration.log",
+   "raw_sha256": "f14a4450cc238f38aea69dc2fef98aa8af0c6595f9d3d678ec2ce9e075d80afe"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Packages are generated modern .conda fixtures, not third-party builds.",
+  "Physical collection of retired bytes is not part of retention.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

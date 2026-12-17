@@ -3265,7 +3265,8 @@
       "evidence": [
         "evidence/2026-11-19/conda-5b86b01-hosted-postgres.json",
         "evidence/2026-11-19/conda-85fcca5-hosted-micromamba-native.json",
-        "evidence/2026-11-19/github-85fcca5-conda-hosted-micromamba-native.json"
+        "evidence/2026-11-19/github-85fcca5-conda-hosted-micromamba-native.json",
+        "evidence/2026-12-17/fmt-conda-lifecycle-3b82b2a-retention-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3273,8 +3274,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "The exact PostgreSQL 16.16 hosted test removed a retired archive from current indexes and bytes, then restored the exact retained reference. Stock micromamba linked the same approved archives after a registry restart and refused them after current digest denial.",
-      "next_action": "Qualify stock-client retained delete and restore, scheduled retention and physical collection."
+      "limits": "The exact PostgreSQL 16.16 hosted test removed a retired archive from current indexes and bytes, then restored the exact retained reference. Stock micromamba linked the same approved archives after a registry restart and refused them after current digest denial. Retention at 3b82b2a: With two noarch builds per version of cratectl-kept, a keep-one retention run retired both builds of 1.0.0 and 1.1.0 and kept both of 2.0.0 (ADR 0155): the pinned stock micromamba 2.9.0 search listed only the 2.0.0 builds, a dry-run solve for ==1.1.0 failed and a solve for the package chose 2.0.0; after both 1.1.0 builds were restored micromamba listed and solved 1.1.0 again; once 3.0.0 was published an approved schedule retired both builds of 2.0.0 and of the restored 1.1.0, and micromamba listed only 3.0.0 and could not solve ==2.0.0.",
+      "next_action": "Qualify physical collection and replay on Linux."
     },
     {
       "id": "J.CRAN.HOSTED",
