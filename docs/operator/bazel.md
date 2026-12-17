@@ -63,7 +63,7 @@ key lifts the yank.
 
 ## Groups
 
-A `group` serves several hosted registries under one `--registry` URL
+A `group` serves several registries under one `--registry` URL
 (ADR 0113):
 
 ```json
@@ -74,6 +74,11 @@ A `group` serves several hosted registries under one `--registry` URL
 Each module comes whole from the member that owns its name: its namespace
 owner, or else the first member holding any archive of it. A denied or
 deleted version never falls through to another member. Publish to a member.
+
+Members may also be proxies. A proxy member serves only modules that no
+hosted member holds, whatever the order, so a public registry cannot shadow
+a private module. Its modules are served through the group, with
+`source.json` naming the group's locators.
 
 ## Proxies
 

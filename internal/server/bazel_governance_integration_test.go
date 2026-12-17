@@ -433,3 +433,64 @@ func TestBazelProxyServesVerifiedUpstreamModulesWithStockBazel(t *testing.T) {
 		t.Fatal("built a denied proxied archive", out)
 	}
 }
+
+// A Bazel group may list proxy members. A module no hosted member holds is
+// served through the group from the first proxy member offering it:
+// source.json names the group's digest-pinned locator, stock Bazel builds
+// with it, and the proxy's denial applies through the group. A module a
+// hosted member holds is served from that member whatever the order.
+func TestBazelGroupWithProxyMemberWithStockBazel(t *testing.T) {
+	p, done := newReplicationPair(t, "bazel-mixed-site")
+	defer done()
+	source := newBazelFixture(t, p, "bzlsrc-mix", "tenant")
+	mavenRepositories(t, p.s, p.replica,
+		store.Repository{Name: "bzl-proxy", Format: store.BazelFormat, Mode: "proxy", Access: "tenant",
+			Settings: store.RepositorySettings{Upstream: &upstream.Config{URL: source.registry, Networks: p.s.PrivateUpstreamNetworks, CredentialRef: "source-bazel"},
+				Cache: store.CacheSettings{FreshSeconds: 300, StaleSeconds: 3600, NegativeSeconds: 1}}},
+		store.Repository{Name: "bzl-local", Format: store.BazelFormat, Mode: "hosted", Access: "tenant"})
+	mavenRepositories(t, p.s, p.replica, store.Repository{Name: "bzl-mix", Format: store.BazelFormat, Mode: "group", Access: "tenant",
+		Settings: store.RepositorySettings{Members: []string{"bzl-proxy", "bzl-local"}}})
+	group := *source
+	group.registry = p.base + "/bazel/bzl-mix/"
+	group.repositoryCache = filepath.Join(group.private, "mixed-repository-cache")
+	// greet is held only upstream: it comes through the proxy member.
+	if got, err := group.build(p.replicaReader); err != nil || got != bazelGreeting {
+		t.Fatal("greet through the group's proxy member", err, got)
+	}
+	code, body := group.request(p.replicaReader, "GET", group.registry+"modules/greet/1.0.0/source.json", nil)
+	var served bazelreg.Source
+	digest := crypt.Digest(source.greet)
+	locator := store.BazelProxyArchivePath(bazelreg.Coordinate{Name: "greet", Version: "1.0.0"}, digest, "greet-1.0.0.tar.gz")
+	if code != "200" || json.Unmarshal([]byte(body), &served) != nil || served.URL != group.registry+locator {
+		t.Fatal("source.json through the group is not pinned to the group", code, body)
+	}
+	// A module a hosted member holds comes from it, although the proxy is
+	// listed first.
+	owned := bazelModuleArchive(t, "rules_local-3.0.0", map[string]string{
+		"MODULE.bazel": "module(name = \"rules_local\", version = \"3.0.0\")\n",
+		"BUILD.bazel":  "exports_files([\"local.txt\"])\n",
+		"local.txt":    "Held by the hosted member\n",
+	})
+	if code, _ := group.request(p.replicaAdmin, "PUT", p.base+"/bazel/bzl-local/archives/rules_local/3.0.0/rules_local-3.0.0.tar.gz", owned); code != "201" {
+		t.Fatal("publish rules_local", code)
+	}
+	local := group
+	local.module, local.version, local.file = "rules_local", "3.0.0", "local.txt"
+	if got, err := local.build(p.replicaReader); err != nil || got != "Held by the hosted member\n" {
+		t.Fatal("rules_local through the group", err, got)
+	}
+	if code, body := group.request(p.replicaReader, "GET", group.registry+"modules/rules_local/3.0.0/source.json", nil); code != "200" || !strings.Contains(body, "archives/rules_local/3.0.0/rules_local-3.0.0.tar.gz") {
+		t.Fatal("the hosted module's source.json", code, body)
+	}
+	// The proxy member's denial applies through the group.
+	ctx := context.Background()
+	if err := p.s.DB.Tx(ctx, p.replica, true, func(tx pgx.Tx) error {
+		_, err := store.Decide(ctx, tx, p.replica, "bzl-proxy", store.BazelProxyPrefix+locator, digest, "denied")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if code, _ := group.request(p.replicaReader, "GET", group.registry+locator, nil); code == "200" {
+		t.Fatal("the group served an archive its proxy member denied", code)
+	}
+}

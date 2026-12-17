@@ -28,6 +28,9 @@ func (s *Server) bazel(w http.ResponseWriter, r *http.Request, i store.Identity,
 		return
 	}
 	group := repo.Mode == "group"
+	if group && (r.Method == http.MethodGet || r.Method == http.MethodHead) && s.bazelGroupFromProxy(w, r, i, repo, p) {
+		return
+	}
 	if c, ok := bazelreg.ParseArchivePath(p); ok {
 		if group && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
 			archive, _, owner, err := s.DB.BazelGroupArchive(r.Context(), i, repo.Name, c, repo.SourceRevision)
@@ -135,6 +138,47 @@ func (s *Server) bazel(w http.ResponseWriter, r *http.Request, i store.Identity,
 	default:
 		respondErr(w, store.ErrNotFound)
 	}
+}
+
+// bazelGroupFromProxy serves a group's request for a module that no hosted
+// member holds from the first proxy member offering it (its upstream
+// metadata.json resolves), through the group. It reports whether it
+// answered.
+func (s *Server) bazelGroupFromProxy(w http.ResponseWriter, r *http.Request, i store.Identity, group store.Repository, p string) bool {
+	if _, hosted := bazelreg.ParseArchivePath(p); hosted {
+		return false
+	}
+	_, c, _, ok := store.ParseBazelProxyPath(p)
+	if !ok {
+		return false
+	}
+	ctx := r.Context()
+	versions, err := s.DB.BazelGroupVersions(ctx, i, group.Name, c.Name, group.SourceRevision, s.NativeVersionLimit)
+	if err == nil && len(versions) > 0 {
+		return false
+	}
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		respondErr(w, err)
+		return true
+	}
+	proxies, err := s.DB.BazelGroupProxies(ctx, i, group.Name, group.SourceRevision)
+	if err != nil {
+		respondErr(w, err)
+		return true
+	}
+	for _, proxy := range proxies {
+		_, err := s.resolveProxy(ctx, i, proxy, store.BazelProxyPrefix+"modules/"+c.Name+"/metadata.json", forceRefresh(r))
+		if errors.Is(err, store.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			respondErr(w, err)
+			return true
+		}
+		s.bazelProxyAs(w, r, i, proxy, p, &group)
+		return true
+	}
+	return false
 }
 
 func (s *Server) writeBazelFile(w http.ResponseWriter, r *http.Request, media string, body []byte) {

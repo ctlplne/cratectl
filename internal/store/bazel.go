@@ -149,9 +149,15 @@ func (s *Store) BazelModuleArchive(ctx context.Context, i Identity, repo string,
 // bazelGroupOwner returns the member that owns a module name in a group: its
 // explicit namespace owner, or else the first member holding any archive of
 // it, whatever that archive's state (ADR 0113).
-func bazelGroupOwner(ctx context.Context, tx pgx.Tx, i Identity, group Repository, name string) (string, error) {
+// bazelGroupOwner names the first hosted member holding a module. Proxy
+// members are consulted by the server only for modules no hosted member
+// holds, so a remote never shadows a private module.
+func bazelGroupOwner(ctx context.Context, tx pgx.Tx, i Identity, group Repository, sources map[string]Repository, name string) (string, error) {
 	prefix := "archives/" + name + "/"
 	for _, member := range MembersForPath(group, prefix) {
+		if sources[member].Mode != "hosted" {
+			continue
+		}
 		var holds bool
 		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM cratectl.artifacts WHERE tenant=$1 AND repository=$2 AND starts_with(path,$3) AND media_type=$4)`,
 			i.Tenant, member, prefix, BazelArchiveMedia).Scan(&holds); err != nil {
@@ -172,11 +178,11 @@ func (s *Store) BazelGroupVersions(ctx context.Context, i Identity, group, name 
 	}
 	versions := []string{}
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
-		g, sources, err := hostedGroupInTx(ctx, tx, i, group, BazelFormat, groupRevision)
+		g, sources, err := groupInTx(ctx, tx, i, group, BazelFormat, groupRevision, true)
 		if err != nil {
 			return err
 		}
-		owner, err := bazelGroupOwner(ctx, tx, i, g, name)
+		owner, err := bazelGroupOwner(ctx, tx, i, g, sources, name)
 		if err != nil {
 			return err
 		}
@@ -211,11 +217,11 @@ func (s *Store) BazelGroupArchive(ctx context.Context, i Identity, group string,
 	var m BazelModule
 	var owner Repository
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
-		g, sources, err := hostedGroupInTx(ctx, tx, i, group, BazelFormat, groupRevision)
+		g, sources, err := groupInTx(ctx, tx, i, group, BazelFormat, groupRevision, true)
 		if err != nil {
 			return err
 		}
-		name, err := bazelGroupOwner(ctx, tx, i, g, c.Name)
+		name, err := bazelGroupOwner(ctx, tx, i, g, sources, c.Name)
 		if err != nil {
 			return err
 		}
@@ -286,11 +292,11 @@ func (s *Store) BazelYanked(ctx context.Context, i Identity, repo, name string) 
 func (s *Store) BazelGroupYanked(ctx context.Context, i Identity, group, name string, groupRevision int64) (map[string]string, error) {
 	var yanked map[string]string
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
-		g, _, err := hostedGroupInTx(ctx, tx, i, group, BazelFormat, groupRevision)
+		g, sources, err := groupInTx(ctx, tx, i, group, BazelFormat, groupRevision, true)
 		if err != nil {
 			return err
 		}
-		owner, err := bazelGroupOwner(ctx, tx, i, g, name)
+		owner, err := bazelGroupOwner(ctx, tx, i, g, sources, name)
 		if err != nil {
 			return err
 		}
@@ -298,4 +304,23 @@ func (s *Store) BazelGroupYanked(ctx context.Context, i Identity, group, name st
 		return err
 	})
 	return yanked, err
+}
+
+// BazelGroupProxies lists a Bazel group's proxy members in member order,
+// each read under the requester's own grant.
+func (s *Store) BazelGroupProxies(ctx context.Context, i Identity, group string, groupRevision int64) ([]Repository, error) {
+	var out []Repository
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		g, sources, err := groupInTx(ctx, tx, i, group, BazelFormat, groupRevision, true)
+		if err != nil {
+			return err
+		}
+		for _, member := range g.Settings.Members {
+			if sources[member].Mode == "proxy" {
+				out = append(out, sources[member])
+			}
+		}
+		return nil
+	})
+	return out, err
 }

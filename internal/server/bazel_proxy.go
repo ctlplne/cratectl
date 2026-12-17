@@ -28,6 +28,24 @@ type bazelProxyContextKey struct{}
 // validated before they are cached, source.json names this proxy's pinned
 // locators, and archives, patches and overlays must match their integrity.
 func (s *Server) bazelProxy(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, p string) {
+	s.bazelProxyAs(w, r, i, repo, p, nil)
+}
+
+// bazelProxyAs serves a proxy's file, through a group when via names one:
+// source.json then names the group's locators, and every file is served
+// under the group's policy too.
+func (s *Server) bazelProxyAs(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, p string, via *store.Repository) {
+	served := repo.Name
+	serve := func(resolved resolvedArtifact) {
+		if via != nil {
+			served = via.Name
+			resolved.groups, resolved.groupRevisions = []string{via.Name}, map[string]int64{via.Name: via.SourceRevision}
+		}
+		s.serveResolvedArtifact(w, r, i, resolved)
+	}
+	if via != nil {
+		served = via.Name
+	}
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.Header().Set("Allow", "GET, HEAD")
 		fail(w, 405, "method_not_allowed", "A Bazel proxy is read-only; publish to a hosted registry.")
@@ -51,7 +69,7 @@ func (s *Server) bazelProxy(w http.ResponseWriter, r *http.Request, i store.Iden
 			respondErr(w, err)
 			return
 		}
-		s.serveResolvedArtifact(w, r, i, resolved)
+		serve(resolved)
 		return
 	}
 	source, sourceResolved, err := s.bazelProxySource(ctx, i, repo, c, force)
@@ -62,7 +80,7 @@ func (s *Server) bazelProxy(w http.ResponseWriter, r *http.Request, i store.Iden
 	if kind == "source" {
 		digest, _ := bazelreg.IntegrityDigest(source.Integrity)
 		file, _ := store.BazelArchiveFileName(source.URL)
-		source.URL = s.url("/bazel/" + repo.Name + "/" + store.BazelProxyArchivePath(c, digest, file))
+		source.URL = s.url("/bazel/" + served + "/" + store.BazelProxyArchivePath(c, digest, file))
 		body, err := json.Marshal(source)
 		if err != nil {
 			respondErr(w, err)
@@ -96,7 +114,7 @@ func (s *Server) bazelProxy(w http.ResponseWriter, r *http.Request, i store.Iden
 		return
 	}
 	resolved.admissions = append(resolved.admissions, sourceResolved.admissions...)
-	s.serveResolvedArtifact(w, r, i, resolved)
+	serve(resolved)
 }
 
 // bazelProxySource admits a version's validated source.json.
