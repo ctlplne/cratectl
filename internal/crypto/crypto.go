@@ -36,11 +36,19 @@ func Integrity(b []byte) string {
 }
 func Token() (string, error) {
 	b := make([]byte, 32)
-	if _, e := rand.Read(b); e != nil {
-		return "", e
-	}
 	defer clear(b)
-	return base64.RawURLEncoding.EncodeToString(b), nil
+	// A token never starts with "-", so command-line clients that take it
+	// as a separate argument cannot read it as an option. The first
+	// character encodes the first byte's top six bits, and 62 is "-"; a draw
+	// that would start with it is drawn again, which costs under 0.03 bits.
+	for {
+		if _, e := rand.Read(b); e != nil {
+			return "", e
+		}
+		if b[0]>>2 != 62 {
+			return base64.RawURLEncoding.EncodeToString(b), nil
+		}
+	}
 }
 
 // CompatibilityHash supports the checksums ordinary Maven clients request.

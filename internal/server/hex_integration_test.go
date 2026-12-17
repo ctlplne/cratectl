@@ -58,7 +58,7 @@ func (c *hexClient) getDeps(token, repo, key, deps string, packages ...string) (
 rm -rf /work/app /root/.hex/cache* /root/.hex/packages /root/.cache && mkdir -p /work/app && cd /work/app
 printf 'defmodule App.MixProject do\n  use Mix.Project\n  def project, do: [app: :app, version: "0.1.0", deps: [`+deps+`]]\nend\n' > mix.exs
 mix hex.repo remove acme >/dev/null 2>&1 || true
-mix hex.repo add acme `+c.host+`/hex/`+repo+` --public-key `+key+` --auth-key '`+token+`'
+mix hex.repo add acme `+c.host+`/hex/`+repo+` --public-key `+key+` --auth-key='`+token+`'
 mix deps.get 2>&1
 true`+check+` && echo GREETER_FETCHED`)
 	cmd.Stdout, cmd.Stderr = &out, &out
