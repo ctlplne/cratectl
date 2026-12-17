@@ -1,0 +1,40 @@
+{
+ "candidate": "e9293132cf8017dab821eedd389ea0e9fdb517d5",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "GET /api/v1/search?q=tool returned team/tool.git/refs/tags/v1.1.0.",
+ "observed": [
+  "GET /api/v1/search?q=tool returned team/tool.git/refs/tags/v1.1.0."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock git 2.54.0 (Apple Git-157); upstream stock git http-backend over net/http/cgi on an ephemeral loopback port",
+  "transport": "loopback HTTP"
+ },
+ "passes": [
+  {
+   "gate": "VCS journey",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-zu8sjlo9/integration.log",
+   "raw_sha256": "dcb0d10dbbe02fb37d98033b99c6bb6f5f88d1c3653b5567bc5d83d17c0851ef"
+  },
+  {
+   "gate": "go test ./internal/vcs",
+   "result": "pass",
+   "scope": "stock git packs, thin packs, damage refusal"
+  },
+  {
+   "gate": "make build test lint console-check",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Reads use git's dumb HTTP protocol: one request per object, no shallow clones.",
+  "Hosted repositories accept release tags only; branches are refused.",
+  "Proxies need smart-HTTP upstreams; the upstream here is local stock git http-backend, not a public host.",
+  "SHA-1 object names without collision detection; integrity uses SHA-256.",
+  "Loopback HTTP; macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

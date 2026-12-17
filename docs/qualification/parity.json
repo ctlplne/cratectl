@@ -21164,11 +21164,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "VCS repositories: pushed immutable release tags over smart HTTP, dumb-HTTP reads, smart-HTTP upstream mirroring (internal/vcs, internal/server/vcs.go, ADR 0152).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/vcs/{repo}/NAME.git/info/refs, HEAD, objects/..; POST /vcs/{repo}/NAME.git/git-receive-pack",
+        "cli": "git push; git clone; git ls-remote",
+        "ui": "console repository snippet"
       },
       "core": true,
       "dependencies": [
@@ -21196,11 +21196,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement vcs hosted and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "e9293132cf8017dab821eedd389ea0e9fdb517d5",
+      "evidence": [
+        "evidence/2026-12-17/fmt-vcs-hosted-e929313-git-local.json"
+      ],
+      "limits": "Stock git 2.54.0 pushed annotated tag v1.0.0 and lightweight tag v1.1.0 of team/tool over smart HTTP (the second push thin against the first); stock git cloned v1.0.0 and, through main at the newest release, v1.1.0 over the dumb HTTP protocol, and git fsck --strict accepted each clone. A branch push, a moved tag and an atomic push containing a branch were refused, the atomic one recording nothing. internal/vcs's tests read stock git packs with delta chains and thin packs and refused damaged ones. At e929313. Linux replay remains.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "FMT.VCS.PROXY",
@@ -21227,11 +21229,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "VCS repositories: pushed immutable release tags over smart HTTP, dumb-HTTP reads, smart-HTTP upstream mirroring (internal/vcs, internal/server/vcs.go, ADR 0152).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/vcs/{repo}/NAME.git/info/refs, HEAD, objects/..; POST /vcs/{repo}/NAME.git/git-receive-pack",
+        "cli": "git push; git clone; git ls-remote",
+        "ui": "console repository snippet"
       },
       "core": true,
       "dependencies": [
@@ -21259,11 +21261,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement vcs proxy and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "e9293132cf8017dab821eedd389ea0e9fdb517d5",
+      "evidence": [
+        "evidence/2026-12-17/fmt-vcs-proxy-e929313-git-local.json"
+      ],
+      "limits": "A VCS proxy in another tenant, upstream a stock git http-backend, mirrored upstream/lib: stock git cloned tag v1 through it, then, after the upstream pushed v2 and moved main, a fresh clone checked out the new release (fetched incrementally with the held tips as haves). The proxy refused the push advertisement (403). At e929313. Linux replay remains.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "FMT.VCS.GROUP",
@@ -21290,11 +21294,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "VCS repositories: pushed immutable release tags over smart HTTP, dumb-HTTP reads, smart-HTTP upstream mirroring (internal/vcs, internal/server/vcs.go, ADR 0152).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/vcs/{repo}/NAME.git/info/refs, HEAD, objects/..; POST /vcs/{repo}/NAME.git/git-receive-pack",
+        "cli": "git push; git clone; git ls-remote",
+        "ui": "console repository snippet"
       },
       "core": true,
       "dependencies": [
@@ -21322,11 +21326,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement vcs group and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "e9293132cf8017dab821eedd389ea0e9fdb517d5",
+      "evidence": [
+        "evidence/2026-12-17/fmt-vcs-group-e929313-git-local.json"
+      ],
+      "limits": "A VCS group over an empty hosted member and the hosted repository resolved team/tool from the member holding it; stock git cloned v1.0.0 through the group, and a push to the group was refused. At e929313. Linux replay remains.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "FMT.VCS.REPLICATION",
@@ -21353,11 +21359,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "VCS repositories: pushed immutable release tags over smart HTTP, dumb-HTTP reads, smart-HTTP upstream mirroring (internal/vcs, internal/server/vcs.go, ADR 0152).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/vcs/{repo}/NAME.git/info/refs, HEAD, objects/..; POST /vcs/{repo}/NAME.git/git-receive-pack",
+        "cli": "git push; git clone; git ls-remote",
+        "ui": "console repository snippet"
       },
       "core": true,
       "dependencies": [
@@ -21385,11 +21391,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement vcs replication and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "e9293132cf8017dab821eedd389ea0e9fdb517d5",
+      "evidence": [
+        "evidence/2026-12-17/fmt-vcs-replication-e929313-git-local.json"
+      ],
+      "limits": "Replication copied team/tool's objects and tags to the replica tenant, where stock git cloned v1.1.0 and fsck --strict accepted it. At e929313. Linux replay remains.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "FMT.VCS.SEARCH",
@@ -21416,11 +21424,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "VCS repositories: pushed immutable release tags over smart HTTP, dumb-HTTP reads, smart-HTTP upstream mirroring (internal/vcs, internal/server/vcs.go, ADR 0152).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/vcs/{repo}/NAME.git/info/refs, HEAD, objects/..; POST /vcs/{repo}/NAME.git/git-receive-pack",
+        "cli": "git push; git clone; git ls-remote",
+        "ui": "console repository snippet"
       },
       "core": true,
       "dependencies": [
@@ -21448,11 +21456,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement vcs search and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "e9293132cf8017dab821eedd389ea0e9fdb517d5",
+      "evidence": [
+        "evidence/2026-12-17/fmt-vcs-search-e929313-git-local.json"
+      ],
+      "limits": "GET /api/v1/search?q=tool returned team/tool.git/refs/tags/v1.1.0. At e929313. Linux replay remains.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "FMT.VCS.AUTHORIZATION",
@@ -21479,11 +21489,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "VCS repositories: pushed immutable release tags over smart HTTP, dumb-HTTP reads, smart-HTTP upstream mirroring (internal/vcs, internal/server/vcs.go, ADR 0152).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/vcs/{repo}/NAME.git/info/refs, HEAD, objects/..; POST /vcs/{repo}/NAME.git/git-receive-pack",
+        "cli": "git push; git clone; git ls-remote",
+        "ui": "console repository snippet"
       },
       "core": true,
       "dependencies": [
@@ -21511,11 +21521,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement vcs authorization and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "e9293132cf8017dab821eedd389ea0e9fdb517d5",
+      "evidence": [
+        "evidence/2026-12-17/fmt-vcs-authorization-e929313-git-local.json"
+      ],
+      "limits": "git read the token from .netrc; a wrong token made git ls-remote fail, a reader's push was refused at the push advertisement, and a reader without a grant could not list a restricted VCS repository's refs. At e929313. Linux replay remains.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "FMT.VCS.LIFECYCLE",
@@ -21542,11 +21554,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "VCS repositories: pushed immutable release tags over smart HTTP, dumb-HTTP reads, smart-HTTP upstream mirroring (internal/vcs, internal/server/vcs.go, ADR 0152).",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/vcs/{repo}/NAME.git/info/refs, HEAD, objects/..; POST /vcs/{repo}/NAME.git/git-receive-pack",
+        "cli": "git push; git clone; git ls-remote",
+        "ui": "console repository snippet"
       },
       "core": true,
       "dependencies": [
@@ -21574,11 +21586,13 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement vcs lifecycle and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "e9293132cf8017dab821eedd389ea0e9fdb517d5",
+      "evidence": [
+        "evidence/2026-12-17/fmt-vcs-lifecycle-e929313-git-local.json"
+      ],
+      "limits": "Retiring team/tool.git/refs/tags/v1.1.0 through the lifecycle API removed it from git ls-remote and moved main back to v1.0.0's commit for a fresh clone; restoring it made git clone --branch v1.1.0 work again. At e929313. Linux replay remains.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "FMT.SKILLS.HOSTED",
