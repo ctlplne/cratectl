@@ -291,6 +291,59 @@ func TestHelmHTTPProxyWithStockHelmPinsUpstreamDigestsAcrossPolicyAndRestart(t *
 		t.Fatal("review proxy index after approval", got)
 	}
 
+	// A group may list the proxy (ADR 0080). lib, which a hosted member
+	// holds, comes only from it although the proxy is listed first; web,
+	// which no hosted member holds, comes through the proxy member, and stock
+	// Helm pulls it through the group with the remote's bytes.
+	const local, mix, pinnedMix, reviewedMix = "cratectl-helm-local", "cratectl-helm-mix", "cratectl-helm-pinned", "cratectl-helm-mix-review"
+	mavenRepositories(t, s, admin, store.Repository{Name: local, Format: store.HelmFormat, Mode: "hosted", Access: "tenant"})
+	mavenRepositories(t, s, admin,
+		store.Repository{Name: mix, Format: store.HelmFormat, Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{repo, local}}},
+		store.Repository{Name: pinnedMix, Format: store.HelmFormat, Mode: "group", Access: "tenant",
+			Settings: store.RepositorySettings{Members: []string{repo, local}, NamespaceOwners: map[string]string{"web/": local}}},
+		store.Repository{Name: reviewedMix, Format: store.HelmFormat, Mode: "group", Access: "tenant", RequireReview: true,
+			Settings: store.RepositorySettings{Members: []string{repo, local}}})
+	localLib := pack(filepath.Join(private, "local"), "lib", "0.2.0", "library")
+	if code := nugetHTTP(t, s, owner, http.MethodPut, "/helm/"+local+"/charts/lib-0.2.0.tgz", localLib, "application/gzip").Code; code != 201 {
+		t.Fatal("publish lib to the hosted member", code)
+	}
+	merged := readIndex(mix).Entries
+	if len(merged["lib"]) != 1 || merged["lib"][0].Version != "0.2.0" || len(merged["web"]) != 2 {
+		t.Fatalf("mixed group index %#v", merged)
+	}
+	get(mix, pinned("lib", "0.1.0", lib), 404)
+	if out, err := runHelm("repo", "add", "mixed", server.URL+"/helm/"+mix, "--username", "token", "--password-stdin"); err != nil {
+		t.Fatal("helm repo add the group", err, out)
+	}
+	mixed := filepath.Join(private, "mixed-pulls")
+	if err := os.MkdirAll(mixed, 0700); err != nil {
+		t.Fatal(err)
+	}
+	for chart, want := range map[string][]byte{"web-1.1.0.tgz": web2, "lib-0.2.0.tgz": localLib} {
+		name, version, _ := strings.Cut(strings.TrimSuffix(chart, ".tgz"), "-")
+		mustHelm("pull", "mixed/"+name, "--version", version, "--destination", mixed)
+		if raw, err := os.ReadFile(filepath.Join(mixed, chart)); err != nil || !bytes.Equal(raw, want) {
+			t.Fatal("stock helm pulled other bytes through the mixed group", chart, err)
+		}
+	}
+	// A namespace owner pinning web to the hosted member confines it there:
+	// the group never falls through to the proxy for it.
+	if got := readIndex(pinnedMix).Entries["web"]; got != nil {
+		t.Fatal("a chart pinned to the hosted member came through the proxy", got)
+	}
+	get(pinnedMix, pinned("web", "1.1.0", web2), 404)
+	// A reviewed group lists and serves only what is allowed in the proxy:
+	// web 1.0.0 was allowed there, 1.1.0 was not.
+	if got := readIndex(reviewedMix).Entries["web"]; len(got) != 1 || got[0].Version != "1.0.0" {
+		t.Fatal("a reviewed group's index of the proxy's web", got)
+	}
+	if w := nugetHTTP(t, s, owner, http.MethodGet, "/helm/"+reviewedMix+"/"+pinned("web", "1.1.0", web2), nil, ""); w.Code == 200 {
+		t.Fatal("a reviewed group served an unassessed proxy chart")
+	}
+	if !bytes.Equal(get(reviewedMix, pinned("web", "1.0.0", web1), 200).Body.Bytes(), web1) {
+		t.Fatal("a reviewed group changed allowed bytes")
+	}
+
 	// Another tenant cannot see this tenant's proxy or its cached bytes.
 	otherToken, err := crypt.Token()
 	if err != nil {

@@ -52,5 +52,6 @@ must keep serving admitted bytes when the source is down.
 
 - Proxies whose archives are hosted on another host are not usable until a
   separately authorized archive source is designed.
-- Proxies cannot be group members yet; groups still take hosted members only.
-- Provenance files, Linux replay and replication remain planned.
+- A proxy may be a group member, consulted only for chart names no hosted
+  member owns (ADR 0080).
+- Provenance files and Linux replay remain planned; replication is ADR 0109.

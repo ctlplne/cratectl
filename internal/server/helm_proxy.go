@@ -30,33 +30,50 @@ func (s *Server) helmProxy(w http.ResponseWriter, r *http.Request, i store.Ident
 	}
 	ctx := r.Context()
 	force := forceRefresh(r)
-	catalog, err := s.resolveProxy(ctx, i, repo, store.HelmProxyCatalogPath, force)
-	if err != nil {
-		respondErr(w, err)
-		return
-	}
 	if request == helmchart.IndexFile {
-		entries, err := s.DB.HelmProxyIndex(ctx, i, repo, catalog.artifact.Digest, s.NativeVersionLimit, catalog.admissions)
+		entries, err := s.helmProxyEntries(ctx, i, repo, force, false)
 		s.writeHelmIndex(w, r, entries, err)
 		return
 	}
-	if _, _, valid := helmchart.ParsePinnedPath(request); !valid {
-		respondErr(w, store.ErrNotFound)
-		return
-	}
-	plan := &store.HelmProxyAdmission{CatalogDigest: catalog.artifact.Digest, Generations: catalog.admissions}
-	if _, err := s.DB.HelmProxyBinding(ctx, i, repo, request, plan.CatalogDigest, plan.Generations); err != nil {
-		respondErr(w, err)
-		return
-	}
-	resolved, err := s.resolveProxy(context.WithValue(ctx, helmProxyContextKey{}, plan), i, repo, request, force)
+	resolved, err := s.helmProxyArchive(ctx, i, repo, request, force)
 	if err != nil {
 		respondErr(w, err)
 		return
 	}
+	s.serveResolvedArtifact(w, r, i, resolved)
+}
+
+// helmProxyEntries lists the versions a proxy's admitted index offers under
+// current policy; with review, only those allowed, as a reviewed group needs.
+func (s *Server) helmProxyEntries(ctx context.Context, i store.Identity, repo store.Repository, force, review bool) ([]store.HelmIndexEntry, error) {
+	catalog, err := s.resolveProxy(ctx, i, repo, store.HelmProxyCatalogPath, force)
+	if err != nil {
+		return nil, err
+	}
+	return s.DB.HelmProxyIndex(ctx, i, repo, catalog.artifact.Digest, s.NativeVersionLimit, catalog.admissions, review)
+}
+
+// helmProxyArchive resolves a pinned chart locator the proxy's admitted index
+// binds to an upstream URL and digest.
+func (s *Server) helmProxyArchive(ctx context.Context, i store.Identity, repo store.Repository, request string, force bool) (resolvedArtifact, error) {
+	if _, _, valid := helmchart.ParsePinnedPath(request); !valid {
+		return resolvedArtifact{}, store.ErrNotFound
+	}
+	catalog, err := s.resolveProxy(ctx, i, repo, store.HelmProxyCatalogPath, force)
+	if err != nil {
+		return resolvedArtifact{}, err
+	}
+	plan := &store.HelmProxyAdmission{CatalogDigest: catalog.artifact.Digest, Generations: catalog.admissions}
+	if _, err := s.DB.HelmProxyBinding(ctx, i, repo, request, plan.CatalogDigest, plan.Generations); err != nil {
+		return resolvedArtifact{}, err
+	}
+	resolved, err := s.resolveProxy(context.WithValue(ctx, helmProxyContextKey{}, plan), i, repo, request, force)
+	if err != nil {
+		return resolved, err
+	}
 	resolved.helmProxy = plan
 	resolved.admissions = append(resolved.admissions, plan.Generations...)
-	s.serveResolvedArtifact(w, r, i, resolved)
+	return resolved, nil
 }
 
 func (s *Server) fillHelmProxy(parent context.Context, i store.Identity, repo store.Repository, lease store.Retrieval) error {

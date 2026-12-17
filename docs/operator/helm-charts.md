@@ -53,10 +53,10 @@ with `PUT /api/v1/repositories/REPOSITORY/artifacts/lifecycle`
 ([Native lifecycle](native-lifecycle.md)). A deleted coordinate cannot be
 republished until it is restored.
 
-## Group hosted chart repositories
+## Group chart repositories
 
-A group (`mode: group`) serves one `index.yaml` over ordered hosted members of
-format `helm-http`. The first member that holds any version of a chart name
+A group (`mode: group`) serves one `index.yaml` over ordered members of
+format `helm-http`. The first hosted member that holds any version of a chart name
 owns that name: the group lists only the owner's current, permitted versions
 and never fills gaps from a lower member. A denied or deleted release in the
 owner keeps the name owned. Set `namespace_owners` (for example
@@ -73,6 +73,13 @@ it returns `409` and the client should refresh the index. Groups are
 read-only: publish to a hosted member. Readers need read access to the group
 and to every member it consults, so a group never widens access to a
 restricted member. Add the group with `helm repo add` like any repository.
+
+Members may also be proxies. A proxy member serves only chart names that no
+hosted member holds, whatever the order, so a public repository cannot
+shadow a private chart; a name pinned to a hosted member with
+`namespace_owners` never comes from a proxy. The group's index lists the
+proxy's versions of such names, and under review only those allowed in the
+proxy.
 
 ## Proxy an upstream chart repository
 
@@ -100,7 +107,6 @@ repository; it refuses publication.
 
 ## Limits
 
-Proxies take archives only from the configured source and cannot be group
-members yet. Search uses
+Proxies take archives only from the configured source. Search uses
 `helm search repo` over the index or the management listing API. There is no
-replication, ChartMuseum API or `helm push` plugin endpoint.
+ChartMuseum API or `helm push` plugin endpoint; replication is ADR 0109.

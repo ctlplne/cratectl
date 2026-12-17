@@ -411,7 +411,7 @@ func validGroupMember(group, member Repository) bool {
 	}
 	// Conda proxy members are admitted only through a pinned platform channel,
 	// which decides package ownership over that platform and noarch together.
-	return member.Mode == "hosted" || (group.Format != "composer" && group.Format != "cran" && group.Format != HelmFormat && group.Format != PubFormat && group.Format != AnsibleFormat && group.Format != SwiftFormat)
+	return member.Mode == "hosted" || (group.Format != "composer" && group.Format != "cran" && group.Format != PubFormat && group.Format != AnsibleFormat && group.Format != SwiftFormat)
 }
 
 func CreateRepository(ctx context.Context, tx pgx.Tx, i Identity, r Repository) error {

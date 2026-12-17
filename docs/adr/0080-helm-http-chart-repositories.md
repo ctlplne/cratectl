@@ -48,13 +48,22 @@ Artifactory accept an HTTP upload of the packaged archive.
    Downloads go through the shared resolution path, so decisions, lifecycle
    state and repository grants apply as they do for other formats.
 
-7. **Groups.** A group's members are hosted Helm HTTP repositories, read in
-   order with the requester's own grant for each. Each chart name belongs to
-   its explicit namespace owner or else the first member holding any version
-   of it; a denied or deleted release in the owner keeps the name owned, so a
-   lower member never substitutes different bytes. Index entries use
-   `sha256/DIGEST/NAME-VERSION.tgz`, and a download is served only when the
-   current owner holds exactly that digest under current policy.
+7. **Groups.** A group's members are hosted Helm HTTP repositories or Helm
+   HTTP proxies (ADR 0081), read in order with the requester's own grant for
+   each. Each chart name belongs to its explicit namespace owner or else the
+   first hosted member holding any version of it; a denied or deleted release
+   in the owner keeps the name owned, so a lower member never substitutes
+   different bytes. Index entries use `sha256/DIGEST/NAME-VERSION.tgz`, and a
+   download is served only when the current owner holds exactly that digest
+   under current policy.
+8. **Proxy members.** A proxy member answers for a chart name only when no
+   hosted member owns it and its namespace owner, if any, is that proxy, so a
+   remote never shadows a private chart whatever the member order. The
+   group's index adds the pinned entries the first proxy member listing such
+   a name offers, under its own policy and, for a reviewed group, only those
+   allowed in the proxy. A pinned locator of such a name is served by the
+   proxy whose admitted index binds it, under the group's policy as well as
+   the proxy's.
 
 ## Consequences
 
