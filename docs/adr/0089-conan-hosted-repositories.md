@@ -72,8 +72,13 @@ Recipes are Python programs. The client runs them; cratectl must not.
   until the client uploads again. If its archives are rebuilt with different
   bytes, the stored partial files conflict; withdraw them through the
   lifecycle API or create a new revision.
-- One reference's listing reads at most the native version limit of files,
-  and search reads at most that many files under the narrowest name prefix
-  its pattern allows. Larger listings fail rather than truncate.
+- One reference's listing reads at most the native version limit of files.
+  Larger listings fail rather than truncate.
+- Search in hosted and proxy repositories pages through recipe files in path
+  order, under the narrowest name prefix its pattern allows. It reads at most
+  the native version limit per page and leaves package files out. A
+  reference whose files continue on the next page is held back until all its
+  files are read, so a repository of any size is searched completely.
+- Group search still reads one bounded listing per member (ADR 0099).
 - Proxies, `conan remove`, metadata and signature files, `checksum_deploy`
   deduplication and replication remain. Groups are ADR 0099.

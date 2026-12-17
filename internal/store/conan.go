@@ -31,6 +31,7 @@ type ConanEntry struct {
 	Digest   string
 	Size     int64
 	Created  time.Time
+	Path     string
 }
 
 // ConanMedia is the stored media type of a revision file.
@@ -153,7 +154,59 @@ WHERE a.repository=$1 AND a.media_type=ANY($2) AND NOT COALESCE(nl.deleted,false
 		if err != nil {
 			return nil, err
 		}
-		entries = append(entries, ConanEntry{Location: l, File: f, Digest: a.Digest, Size: a.Size, Created: created})
+		entries = append(entries, ConanEntry{Location: l, File: f, Digest: a.Digest, Size: a.Size, Created: created, Path: a.Path})
 	}
 	return entries, rows.Err()
+}
+
+// ConanRecipePage lists, in path order after `after`, a hosted or proxy
+// repository's consumable recipe files under prefix; package files are left
+// out. It returns at most limit files and whether more remain, so search
+// pages through a repository instead of failing past one bounded listing.
+func (s *Store) ConanRecipePage(ctx context.Context, i Identity, repo, prefix, after string, limit int) ([]ConanEntry, bool, error) {
+	if limit < 1 || len(prefix) < len(conanpkg.Directory) || prefix[:len(conanpkg.Directory)] != conanpkg.Directory {
+		return nil, false, ErrMetadataLimit
+	}
+	limit = min(limit, 50000)
+	var entries []ConanEntry
+	more := false
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		r, err := repositoryInTx(ctx, tx, i, repo, "read")
+		if err != nil {
+			return err
+		}
+		if r.Format != ConanFormat || r.Mode != "hosted" && r.Mode != "proxy" {
+			return ErrConflict
+		}
+		rows, err := tx.Query(ctx, `SELECT left(a.path,600),left(a.digest,65),a.size,left(a.media_type,100),a.created_at,
+CASE WHEN octet_length(a.metadata::text)<=$6 THEN a.metadata ELSE NULL END
+FROM cratectl.artifacts a `+decisionJoin+nativeLifecycleJoin+`
+WHERE a.repository=$1 AND a.media_type=ANY($2) AND NOT COALESCE(nl.deleted,false)
+ AND COALESCE(d.decision,a.decision)<>'denied' AND (NOT $3::boolean OR COALESCE(d.decision,a.decision)='allowed')
+ AND starts_with(a.path,$4) AND a.path COLLATE "C">$7 AND strpos(a.path,'/packages/')=0
+ ORDER BY a.path COLLATE "C" LIMIT $5`, repo, []string{ConanTextMedia, ConanArchiveMedia}, r.RequireReview, prefix, limit+1, conanMetadataLimit, after)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		entries = entries[:0]
+		for rows.Next() {
+			if len(entries) == limit {
+				more = true
+				break
+			}
+			var a Artifact
+			var created time.Time
+			if err := rows.Scan(&a.Path, &a.Digest, &a.Size, &a.MediaType, &created, &a.Metadata); err != nil {
+				return err
+			}
+			l, f, err := ValidateConanArtifact(a)
+			if err != nil {
+				return err
+			}
+			entries = append(entries, ConanEntry{Location: l, File: f, Digest: a.Digest, Size: a.Size, Created: created, Path: a.Path})
+		}
+		return rows.Err()
+	})
+	return entries, more, err
 }

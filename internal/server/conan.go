@@ -424,27 +424,71 @@ func (s *Server) conanSearch(w http.ResponseWriter, r *http.Request, i store.Ide
 			prefix = conanpkg.Directory + ref.Name + "/"
 		}
 	}
-	entries, err := s.conanEntries(r.Context(), i, repo, prefix)
-	if err != nil {
-		respondErr(w, err)
-		return
-	}
 	results := []string{}
-	for ref := range conanIndex(entries) {
-		short := ref.Name + "/" + ref.Version
-		full := short
-		if ref.User != "_" || ref.Channel != "_" {
-			full += "@" + ref.User + "/" + ref.Channel
-		}
-		for _, candidate := range []string{ref.Name, short, full} {
-			if conanGlob(pattern, candidate, ignoreCase) {
-				results = append(results, ref.String())
-				break
+	match := func(entries []store.ConanEntry) {
+		for ref := range conanIndex(entries) {
+			short := ref.Name + "/" + ref.Version
+			full := short
+			if ref.User != "_" || ref.Channel != "_" {
+				full += "@" + ref.User + "/" + ref.Channel
+			}
+			for _, candidate := range []string{ref.Name, short, full} {
+				if conanGlob(pattern, candidate, ignoreCase) {
+					results = append(results, ref.String())
+					break
+				}
 			}
 		}
 	}
+	if repo.Mode == "group" {
+		entries, err := s.conanEntries(r.Context(), i, repo, prefix)
+		if err != nil {
+			respondErr(w, err)
+			return
+		}
+		match(entries)
+	} else if err := s.conanSearchPages(r.Context(), i, repo, prefix, match); err != nil {
+		respondErr(w, err)
+		return
+	}
 	slices.Sort(results)
 	writeJSON(w, http.StatusOK, map[string]any{"results": results})
+}
+
+// conanSearchPages feeds match every reference's recipe files in path order,
+// one page at a time, so search covers a repository with more files than one
+// native listing allows. A reference whose files continue on the next page is
+// held back until they are all read.
+func (s *Server) conanSearchPages(ctx context.Context, i store.Identity, repo store.Repository, prefix string, match func([]store.ConanEntry)) error {
+	after := ""
+	var pending []store.ConanEntry
+	for pages := 0; ; pages++ {
+		if pages > 10000 {
+			return store.ErrMetadataLimit
+		}
+		page, more, err := s.DB.ConanRecipePage(ctx, i, repo.Name, prefix, after, s.NativeVersionLimit)
+		if err != nil {
+			return err
+		}
+		entries := append(pending, page...)
+		pending = nil
+		if more && len(page) > 0 {
+			last := page[len(page)-1].Location.Reference
+			split := len(entries)
+			for split > 0 && entries[split-1].Location.Reference == last {
+				split--
+			}
+			entries, pending = entries[:split], append([]store.ConanEntry(nil), entries[split:]...)
+			if len(pending) > 50000 {
+				return store.ErrMetadataLimit
+			}
+			after = page[len(page)-1].Path
+		}
+		match(entries)
+		if !more {
+			return nil
+		}
+	}
 }
 
 // conanGlob matches fnmatch-style patterns: * matches any run, ? any one
