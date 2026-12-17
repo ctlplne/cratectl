@@ -221,8 +221,25 @@ func (e *Endpoint) GetExact(ctx context.Context) (*http.Response, error) {
 	return e.getUsing(ctx, &u, nil, &client)
 }
 
+// sameAuthority reports whether u names this endpoint's scheme and host. An
+// explicit default port (443 for https, 80 for http) is the same origin as
+// none, as registries such as Chef's Supermarket write it in their URLs.
+func (e *Endpoint) sameAuthority(u *url.URL) bool {
+	return u.Scheme == e.base.Scheme && defaultPortless(u.Scheme, u.Host) == defaultPortless(e.base.Scheme, e.base.Host)
+}
+
+func defaultPortless(scheme, host string) string {
+	switch scheme {
+	case "https":
+		return strings.TrimSuffix(host, ":443")
+	case "http":
+		return strings.TrimSuffix(host, ":80")
+	}
+	return host
+}
+
 func (e *Endpoint) permitted(u *url.URL) bool {
-	return u.Scheme == e.base.Scheme && u.Host == e.base.Host && u.User == nil && u.Opaque == "" && u.RawQuery == "" && !u.ForceQuery && u.Fragment == "" && strings.HasPrefix(u.Path, e.base.Path) && SafePath(strings.TrimSuffix(strings.TrimPrefix(u.Path, e.base.Path), "/"))
+	return e.sameAuthority(u) && u.User == nil && u.Opaque == "" && u.RawQuery == "" && !u.ForceQuery && u.Fragment == "" && strings.HasPrefix(u.Path, e.base.Path) && SafePath(strings.TrimSuffix(strings.TrimPrefix(u.Path, e.base.Path), "/"))
 }
 
 // AllowsURL checks a complete download URL before it can become a durable source

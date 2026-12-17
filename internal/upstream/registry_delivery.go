@@ -41,7 +41,7 @@ func (e *Endpoint) RegistryDeliveryScope(raw string) int {
 		return 0
 	}
 	u, err := url.Parse(raw)
-	if err != nil || u.Fragment != "" || u.User != nil || u.Opaque != "" || u.Scheme != e.base.Scheme || u.Host != e.base.Host {
+	if err != nil || u.Fragment != "" || u.User != nil || u.Opaque != "" || !e.sameAuthority(u) {
 		return 0
 	}
 	if u.Path != e.exactPath && (!strings.HasPrefix(u.Path, e.base.Path) || !SafePath(strings.TrimSuffix(strings.TrimPrefix(u.Path, e.base.Path), "/"))) {
@@ -105,7 +105,7 @@ func (e *Endpoint) GetRegistryDelivery(ctx context.Context, raw string, validato
 // the endpoint's explicit signed-query permission.
 func (e *Endpoint) RegistryPagePath(p, raw string) bool {
 	u, err := url.Parse(raw)
-	return SafePath(p) && err == nil && u.Scheme == e.base.Scheme && u.Host == e.base.Host && u.User == nil && u.Fragment == "" && u.Opaque == "" && u.Path == e.base.Path+p
+	return SafePath(p) && err == nil && e.sameAuthority(u) && u.User == nil && u.Fragment == "" && u.Opaque == "" && u.Path == e.base.Path+p
 }
 func (e *Endpoint) GetRegistryPage(ctx context.Context, p, raw string, validators http.Header, bearer ...string) (*http.Response, error) {
 	if !e.RegistryPagePath(p, raw) || e.registryDeliveryPriority(raw, true) == 0 {

@@ -126,44 +126,61 @@ func (s *Server) fetchChefProxy(ctx context.Context, i store.Identity, repo stor
 	c, archive := chefcb.ParseArchivePath(lease.Path)
 	source, _ := ctx.Value(chefProxyContextKey{}).(string)
 	if archive {
-		var err error
 		if source == "" {
 			return store.RetrievalResult{Failure: "upstream_universe_binding_changed"}
 		}
-		if config, err = downloadSource(repo, source); err != nil {
+		if _, err := downloadSource(repo, source); err != nil {
 			return store.RetrievalResult{Failure: "upstream_authority_failure"}
 		}
 	} else if lease.Path != store.ChefUniversePath {
 		return store.RetrievalResult{Failure: "upstream_metadata_invalid"}
 	}
-	credential, err := s.credential(i.Tenant, config)
-	if err != nil {
-		return store.RetrievalResult{Failure: "upstream_credential_authority"}
-	}
-	endpoint, err := upstream.New(config, credential, s.PrivateUpstreamNetworks...)
-	if err != nil {
-		return store.RetrievalResult{Failure: "upstream_authority_failure"}
-	}
-	defer endpoint.Close()
 	var response *http.Response
+	var err error
 	if archive {
-		response, err = endpoint.GetURL(ctx, source, nil)
+		// A Supermarket download redirects to object storage; it is followed
+		// only to a configured download source.
+		var release func()
+		response, release, err = s.getDelivery(ctx, i, repo, source, nil)
+		defer release()
 	} else {
-		response, err = endpoint.Get(ctx, "universe", http.Header{"Accept": {"application/json"}})
+		credential, credentialErr := s.credential(i.Tenant, config)
+		if credentialErr != nil {
+			return store.RetrievalResult{Failure: "upstream_credential_authority"}
+		}
+		endpoint, endpointErr := upstream.New(config, credential, s.PrivateUpstreamNetworks...)
+		if endpointErr != nil {
+			return store.RetrievalResult{Failure: "upstream_authority_failure"}
+		}
+		defer endpoint.Close()
+		// The public Supermarket marks its universe max-age=0; revalidating
+		// with its validators avoids refetching megabytes on each request.
+		response, err = endpoint.Get(ctx, "universe", http.Header{"Accept": {"application/json"}, "If-None-Match": {lease.ETag}, "If-Modified-Since": {lease.Modified}})
 	}
 	if err != nil {
 		return store.RetrievalResult{Failure: cargoTransportFailure(err)}
 	}
 	defer response.Body.Close()
-	if response.StatusCode != http.StatusOK {
+	revalidated := !archive && response.StatusCode == http.StatusNotModified
+	if response.StatusCode != http.StatusOK && !revalidated {
 		return puppetRetrievalStatus(response, repo, lease)
 	}
-	result := store.RetrievalResult{Status: http.StatusOK, StaleSeconds: repo.Settings.Cache.StaleSeconds}
-	if result.FreshSeconds, _, err = cachePolicy(response.Header, repo, lease, http.StatusOK); err != nil {
+	result := store.RetrievalResult{Status: response.StatusCode, StaleSeconds: repo.Settings.Cache.StaleSeconds}
+	if result.FreshSeconds, _, err = cachePolicy(response.Header, repo, lease, response.StatusCode); err != nil {
 		return store.RetrievalResult{Failure: "upstream_cache_policy_failure"}
 	}
 	if !cargoIdentityEncoding(response) {
 		result.Failure = "unexpected_upstream_encoding"
+		return result
+	}
+	if !archive {
+		result.ETag, result.Modified = response.Header.Get("ETag"), response.Header.Get("Last-Modified")
+		if len(result.ETag) > 1024 || len(result.Modified) > 128 {
+			result.Failure = "upstream_header_limit"
+			return result
+		}
+	}
+	if revalidated {
 		return result
 	}
 	limit, media := int64(store.MaxChefUniverseBytes), store.ChefUniverseMedia

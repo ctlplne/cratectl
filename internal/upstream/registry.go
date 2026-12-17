@@ -62,7 +62,7 @@ func (e *Endpoint) getRegistry(ctx context.Context, p string, query url.Values, 
 
 func (e *Endpoint) RegistryRealm(raw string) bool {
 	u, err := url.Parse(raw)
-	return err == nil && len(raw) <= 2048 && u.Scheme == e.base.Scheme && u.Host == e.base.Host && u.Path == e.exactPath && u.RawPath == "" && u.RawQuery == "" && !u.ForceQuery && u.User == nil && u.Fragment == "" && u.Opaque == ""
+	return err == nil && len(raw) <= 2048 && e.sameAuthority(u) && u.Path == e.exactPath && u.RawPath == "" && u.RawQuery == "" && !u.ForceQuery && u.User == nil && u.Fragment == "" && u.Opaque == ""
 }
 func (e *Endpoint) GetRegistryToken(ctx context.Context, service, scope string) (*http.Response, error) {
 	if service == "" || len(service) > 255 || strings.ContainsAny(service+scope, "\r\n\x00") || !strings.HasPrefix(scope, "repository:") || !strings.HasSuffix(scope, ":pull") {

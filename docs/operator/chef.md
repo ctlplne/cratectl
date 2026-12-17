@@ -37,3 +37,15 @@ cookbook. Search through `GET /api/v1/repositories/{repo}/artifacts?q=`.
 ## Proxy
 
 A proxy repository names an upstream Supermarket in `settings.upstream`, for example `https://supermarket.chef.io/` (ADR 0131). Berkshelf uses the proxy's URL as its `source`. The universe is cached under the cache policy. Cookbook archives are cached on first download, and only when their `metadata.json` matches the requested version. Add any separate download host to `settings.download_sources`.
+
+The public Supermarket redirects each cookbook download to its object storage with a query, so a proxy of it needs that storage as a download source that allows signed queries:
+
+```json
+{"name": "supermarket", "format": "chef", "mode": "proxy",
+ "settings": {"upstream": {"url": "https://supermarket.chef.io/", "networks": ["0.0.0.0/0", "::/0"]},
+              "download_sources": [{"url": "https://supermarket-production-cookbooks.s3.amazonaws.com/cookbook_versions/tarballs/",
+                                    "networks": ["0.0.0.0/0", "::/0"], "allow_signed_query": true}],
+              "cache": {"fresh_seconds": 3600, "stale_seconds": 86400, "negative_seconds": 60}}}
+```
+
+Its universe is about 8 MB and marked `max-age=0`: the proxy revalidates it on each request with its ETag, so the blob store's object limit must admit it.

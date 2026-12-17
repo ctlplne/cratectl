@@ -250,3 +250,31 @@ func TestSkillsQueryStaysWithTheSource(t *testing.T) {
 		t.Fatal("a refused query reached the source", seen)
 	}
 }
+
+func TestAnExplicitDefaultPortIsTheSameAuthority(t *testing.T) {
+	for _, c := range []struct {
+		base, raw string
+		want      bool
+	}{
+		{"https://supermarket.example.test/", "https://supermarket.example.test:443/api/v1/cookbooks/apt/download", true},
+		{"https://supermarket.example.test:443/", "https://supermarket.example.test/api/v1/cookbooks/apt/download", true},
+		{"http://127.0.0.1/", "http://127.0.0.1:80/files/a.tgz", true},
+		{"http://127.0.0.1/", "http://127.0.0.1:8080/files/a.tgz", false},
+		{"https://supermarket.example.test/", "https://supermarket.example.test:4430/api/v1/cookbooks/apt/download", false},
+		{"https://supermarket.example.test/", "https://supermarket.example.test:8443/api/v1/cookbooks/apt/download", false},
+		{"https://supermarket.example.test/", "http://supermarket.example.test:443/api/v1/cookbooks/apt/download", false},
+		{"https://supermarket.example.test/", "https://other.example.test:443/api/v1/cookbooks/apt/download", false},
+	} {
+		e, err := New(Config{URL: c.base, Networks: []string{"0.0.0.0/0"}}, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := e.AllowsURL(c.raw); got != c.want {
+			t.Fatal("AllowsURL", c.base, c.raw, got)
+		}
+		if got := e.RegistryDeliveryPriority(c.raw) > 0; got != c.want {
+			t.Fatal("RegistryDeliveryPriority", c.base, c.raw, got)
+		}
+		e.Close()
+	}
+}
