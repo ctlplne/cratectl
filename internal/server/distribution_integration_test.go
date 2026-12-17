@@ -113,7 +113,7 @@ func releaseDistributionJourney(t *testing.T, installations bool) {
 	distribute("site-a", 1, 201)
 	distribute("site-b", 2, 409)
 	// A resumable download under the bandwidth limit.
-	p.s.BundleBytesPerSecond = 64 << 10
+	p.s.BundleBytesPerSecond.Store(64 << 10)
 	bundleURL := api + "bundle?destination=site-a"
 	run(true, curl, "--silent", "--fail", "--header", "@"+header(p.sourceOwner), "--range", "0-9999", "--output", path("partial.tar"), bundleURL)
 	if info, _ := os.Stat(path("partial.tar")); info.Size() != 10000 {
@@ -131,7 +131,7 @@ func releaseDistributionJourney(t *testing.T, installations bool) {
 	if elapsed < time.Second {
 		t.Fatal("the bandwidth limit did not apply", elapsed)
 	}
-	p.s.BundleBytesPerSecond = 0
+	p.s.BundleBytesPerSecond.Store(0)
 	// Import at the destination.
 	os.WriteFile(path("site.token"), []byte(p.replicaAdmin), 0600)
 	config, _ := json.Marshal(map[string]any{"version": 1, "url": p.rbase, "token_file": path("site.token")})

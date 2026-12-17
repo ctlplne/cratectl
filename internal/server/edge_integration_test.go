@@ -119,7 +119,7 @@ func edgeSyncJourney(t *testing.T, installations bool) {
 			"--state", state, "--map", "builds=edge-apps", "--timeout", timeout)
 	}
 	// An interrupted pass leaves a partial bundle that the next pass resumes.
-	p.s.BundleBytesPerSecond = 64 << 10
+	p.s.BundleBytesPerSecond.Store(64 << 10)
 	sync(false, "signer.pub", "1500ms")
 	partial, _ := filepath.Glob(filepath.Join(state, "*.tar"))
 	if len(partial) != 1 {
@@ -128,7 +128,7 @@ func edgeSyncJourney(t *testing.T, installations bool) {
 	if info, err := os.Stat(partial[0]); err != nil || info.Size() == 0 || info.Size() >= int64(len(payload)) {
 		t.Fatal("partial bundle size", info, err)
 	}
-	p.s.BundleBytesPerSecond = 0
+	p.s.BundleBytesPerSecond.Store(0)
 	if out := sync(true, "signer.pub", "2m"); !strings.Contains(out, `"acknowledged":["app@1.0"]`) {
 		t.Fatal("edge-sync", out)
 	}

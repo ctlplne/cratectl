@@ -153,8 +153,8 @@ func (s *Server) distribution(w http.ResponseWriter, r *http.Request, i store.Id
 		w.Header().Set("ETag", `"`+hex.EncodeToString(digest.Sum(nil))+`"`)
 		w.Header().Set("Content-Type", "application/x-tar")
 		out := http.ResponseWriter(w)
-		if s.BundleBytesPerSecond > 0 {
-			out = &throttledWriter{ResponseWriter: w, rate: s.BundleBytesPerSecond, start: time.Now()}
+		if rate := s.BundleBytesPerSecond.Load(); rate > 0 {
+			out = &throttledWriter{ResponseWriter: w, rate: rate, start: time.Now()}
 		}
 		http.ServeContent(out, r, name+"-"+version+".tar", time.Unix(0, 0), file)
 	case rest[0] == "distributions" && len(rest) == 1 && r.Method == http.MethodGet:

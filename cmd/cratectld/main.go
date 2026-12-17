@@ -351,7 +351,7 @@ func run() error {
 		if *bundleRate < 0 {
 			return errors.New("bundle-bytes-per-second must not be negative")
 		}
-		h.BundleBytesPerSecond = *bundleRate
+		h.BundleBytesPerSecond.Store(*bundleRate)
 		if *managementBytes < 1024 || *managementBytes > 64<<20 {
 			return errors.New("management-metadata-bytes must be 1024–67108864")
 		}

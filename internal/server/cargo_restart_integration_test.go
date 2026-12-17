@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -75,11 +76,11 @@ func TestCargoSurviveDaemonRestartInterruptedAndConcurrentPublish(t *testing.T) 
 		t.Fatal(err)
 	}
 	private := t.TempDir()
-	homes := 0
+	// Concurrent publications each take their own home.
+	var homes atomic.Int64
 	home := func(token string) []string {
 		t.Helper()
-		homes++
-		dir := filepath.Join(private, "cargo-home", strconv.Itoa(homes))
+		dir := filepath.Join(private, "cargo-home", strconv.FormatInt(homes.Add(1), 10))
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			t.Fatal(err)
 		}
