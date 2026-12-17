@@ -1,0 +1,31 @@
+{
+ "candidate": "2ab015b48a7c2ade04e1027acbd69bd02b760385",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Public Forge: stock OpenVox puppet installed puppetlabs-concat 10.1.0 and its puppetlabs-stdlib dependency from https://forgeapi.puppet.com through the proxy, which paged the Forge's release listings 20 at a time with its own limit and offset (never following the Forge's links) and excluded release documents; each archive was cached at the Forge's own file_sha256, the proxy's listings held every release the Forge counted (55 and 95, several pages each), and a local denial stopped a fresh install until it was lifted. The local proxy, hosted, group, authorization, search, lifecycle and replication Puppet journeys passed in the same run.",
+ "observed": [
+  "Public Forge: stock OpenVox puppet installed puppetlabs-concat 10.1.0 and its puppetlabs-stdlib dependency from https://forgeapi.puppet.com through the proxy, which paged the Forge's release listings 20 at a time with its own limit and offset (never following the Forge's links) and excluded release documents; each archive was cached at the Forge's own file_sha256, the proxy's listings held every release the Forge counted (55 and 95, several pages each), and a local denial stopped a fresh install until it was lifted. The local proxy, hosted, group, authorization, search, lifecycle and replication Puppet journeys passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock OpenVox puppet 9.5.0; public forgeapi.puppet.com"
+ },
+ "passes": [
+  {
+   "gate": "Puppet journeys (public Forge proxy, proxy, hosted, groups, authorization, search, lifecycle, replication)",
+   "result": "pass: 8 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-d59tad6a/integration.log",
+   "raw_sha256": "1247b92bcf84e9f97e0877237d7293f6bf7ab883089d4802fc8e0f6aa0b450e2"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Depends on the public forgeapi.puppet.com at run time; installs puppetlabs-concat 10.1.0 and the newest puppetlabs-stdlib it accepts.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

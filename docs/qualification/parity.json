@@ -13742,10 +13742,11 @@
       "state": "implementing",
       "candidate": "c64588ed6c3e956ce7ae67e1cecf5187e76ff20a",
       "evidence": [
-        "evidence/2026-12-15/puppet-proxy-c64588e-stock-openvox-local.json"
+        "evidence/2026-12-15/puppet-proxy-c64588e-stock-openvox-local.json",
+        "evidence/2026-12-18/fmt-puppet-proxy-2ab015b-public-forge-local.json"
       ],
-      "limits": "A Puppet proxy in another tenant admitted a hosted repository's releases and served a listing pinned to its own SHA-256 locators; stock OpenVox 9.5.0 installed acme-motd and its dependency through the proxy with exact files, both catalogs and both archives being filled through it. A locator naming another digest was refused, publication to the proxy was refused (405), and after the proxied motd archive was denied a fresh install failed. At c64588e on macOS ARM64 with PostgreSQL 16. The public Forge, multi-page listings and Linux replay remain.",
-      "next_action": "Qualify the public Forge and replay on Linux."
+      "limits": "A Puppet proxy in another tenant admitted a hosted repository's releases and served a listing pinned to its own SHA-256 locators; stock OpenVox 9.5.0 installed acme-motd and its dependency through the proxy with exact files, both catalogs and both archives being filled through it. A locator naming another digest was refused, publication to the proxy was refused (405), and after the proxied motd archive was denied a fresh install failed. At c64588e on macOS ARM64 with PostgreSQL 16. The public Forge, multi-page listings and Linux replay remain. Public Forge at 2ab015b: Public Forge: stock OpenVox puppet installed puppetlabs-concat 10.1.0 and its puppetlabs-stdlib dependency from https://forgeapi.puppet.com through the proxy, which paged the Forge's release listings 20 at a time with its own limit and offset (never following the Forge's links) and excluded release documents; each archive was cached at the Forge's own file_sha256, the proxy's listings held every release the Forge counted (55 and 95, several pages each), and a local denial stopped a fresh install until it was lifted. The local proxy, hosted, group, authorization, search, lifecycle and replication Puppet journeys passed in the same run.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "FMT.PUPPET.GROUP",
