@@ -1,0 +1,31 @@
+{
+ "candidate": "b79760589b98bea289c4dae3c8afc4020c5ebbb8",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "Against a real cratectld process with stock /opt/homebrew/bin/luarocks 3.13.0: words 1.0-1 was uploaded; an upload of 1.1-1 cut off midway left no rockspec at its path; after a full upload of 1.1-1 the daemon was killed and restarted, stock luarocks installed 1.0-1 and 1.1-1 from the restarted daemon and stock Lua ran each, the stored source rock equalled the client's packed rock, and a replacement upload of 1.1-1 was refused.",
+ "observed": [
+  "Against a real cratectld process with stock /opt/homebrew/bin/luarocks 3.13.0: words 1.0-1 was uploaded; an upload of 1.1-1 cut off midway left no rockspec at its path; after a full upload of 1.1-1 the daemon was killed and restarted, stock luarocks installed 1.0-1 and 1.1-1 from the restarted daemon and stock Lua ran each, the stored source rock equalled the client's packed rock, and a replacement upload of 1.1-1 was refused."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate binary serving 127.0.0.1:38443",
+  "clients": "stock /opt/homebrew/bin/luarocks 3.13.0 with curl"
+ },
+ "passes": [
+  {
+   "gate": "TestLuaRocksSurviveDaemonRestartAndInterruptedUpload",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-k6anu9be/integration.log",
+   "raw_sha256": "91f5ef30b208981ea10121ed9799584dcb8601ab15202bc2ee59056bbe090c6a"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

@@ -19442,10 +19442,11 @@
       "candidate": "fd5934ac3ca2a339fa325fe780ef9f38c4d30562",
       "evidence": [
         "evidence/2026-12-04/luarocks-fd5934a-stock-luarocks-local.json",
-        "evidence/2026-12-04/luarocks-pub-025d11c-linux-ci.json"
+        "evidence/2026-12-04/luarocks-pub-025d11c-linux-ci.json",
+        "evidence/2026-12-17/fmt-luarocks-hosted-b797605-restart-local.json"
       ],
-      "limits": "Stock LuaRocks 3.13.0 with Lua 5.5.1 on macOS ARM64 with PostgreSQL 16 at fd5934a: luarocks upload published rockspecs and the source rocks the client packed, luarocks install resolved a dependency from the generated manifest and Lua ran it, identical bytes were idempotent, changed or repacked bytes were refused and rockspecs with computed identity or source rocks with tampered or mismatched rockspecs never committed (422). Binary rocks, signatures, daemon restart and interrupted upload remain. Main CI at 025d11c replayed the journey on native Linux amd64 and arm64, plain and with the race detector, with Ubuntu's LuaRocks 3.8.0 and Lua 5.1 (which repacks on re-upload; the refusal is asserted and identical re-upload goes through the stock upload calls).",
-      "next_action": "Add binary rocks, daemon restart and interrupted upload."
+      "limits": "Stock LuaRocks 3.13.0 with Lua 5.5.1 on macOS ARM64 with PostgreSQL 16 at fd5934a: luarocks upload published rockspecs and the source rocks the client packed, luarocks install resolved a dependency from the generated manifest and Lua ran it, identical bytes were idempotent, changed or repacked bytes were refused and rockspecs with computed identity or source rocks with tampered or mismatched rockspecs never committed (422). Binary rocks, signatures, daemon restart and interrupted upload remain. Main CI at 025d11c replayed the journey on native Linux amd64 and arm64, plain and with the race detector, with Ubuntu's LuaRocks 3.8.0 and Lua 5.1 (which repacks on re-upload; the refusal is asserted and identical re-upload goes through the stock upload calls). Restart at b797605: Against a real cratectld process with stock /opt/homebrew/bin/luarocks 3.13.0: words 1.0-1 was uploaded; an upload of 1.1-1 cut off midway left no rockspec at its path; after a full upload of 1.1-1 the daemon was killed and restarted, stock luarocks installed 1.0-1 and 1.1-1 from the restarted daemon and stock Lua ran each, the stored source rock equalled the client's packed rock, and a replacement upload of 1.1-1 was refused.",
+      "next_action": "Add binary rocks."
     },
     {
       "id": "FMT.LUAROCKS.PROXY",
