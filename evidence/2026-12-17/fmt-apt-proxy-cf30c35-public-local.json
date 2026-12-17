@@ -1,0 +1,31 @@
+{
+ "candidate": "cf30c35645473da7e21faa6afe08389909695a54",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "Stock apt 3.0.4 in docker.io/library/debian 13.8 (arm64) installed jq and its dependencies libjq1 and libonig5 from the public Debian trixie main archive (https://deb.debian.org/debian/) through a cratectl APT proxy over TLS: apt verified the archive's own InRelease signature with the image's Debian keyring, the proxy admitted the 9.6 MB arm64 Packages index only under the SHA-256 that InRelease names, cached the release, the index and the packages, and read their xz-compressed control members; a denial of the cached jq package refused its installation until the denial was lifted. The hosted-upstream proxy journey passed with xz and zstd fixtures in the same run.",
+ "observed": [
+  "Stock apt 3.0.4 in docker.io/library/debian 13.8 (arm64) installed jq and its dependencies libjq1 and libonig5 from the public Debian trixie main archive (https://deb.debian.org/debian/) through a cratectl APT proxy over TLS: apt verified the archive's own InRelease signature with the image's Debian keyring, the proxy admitted the 9.6 MB arm64 Packages index only under the SHA-256 that InRelease names, cached the release, the index and the packages, and read their xz-compressed control members; a denial of the cached jq package refused its installation until the denial was lifted. The hosted-upstream proxy journey passed with xz and zstd fixtures in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock apt 3.0.4 (Debian 13.8 image)"
+ },
+ "passes": [
+  {
+   "gate": "APT journeys (hosted with group and replica, proxy of a hosted upstream, proxy of the public Debian archive)",
+   "result": "pass: 3 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-5knxrnkd/integration.log",
+   "raw_sha256": "36e5495241e2dc73dec33c4190b28f0618e6e9ed19c9935635a0c1361c72b42f"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Depends on deb.debian.org being reachable.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

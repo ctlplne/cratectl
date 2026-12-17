@@ -2125,7 +2125,8 @@
         "evidence/2026-11-19/debian-8cf32b9-release-binding-native.json",
         "evidence/2026-11-19/github-c62c1bf-debian-flat-native.json",
         "evidence/2026-11-19/debian-37b2105-named-suite-postgres.json",
-        "evidence/2026-11-19/github-420fb31-debian-flat-and-suites-native.json"
+        "evidence/2026-11-19/github-420fb31-debian-flat-and-suites-native.json",
+        "evidence/2026-12-17/fmt-apt-hosted-cf30c35-members-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -2133,8 +2134,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock APT 2.8.4 authenticated externally signed metadata and downloaded exact dependencies on original Linux x64 and ARM64 with PostgreSQL 16.15. Both c62c1bf jobs passed 36 flat-layout and declarative checks. Both 420fb31 jobs passed 55 combined checks and matched 24 source hashes per job. The named suite exposed separate amd64 and arm64 indexes with a common dependency, and stock APT selected the native archive after restart and enforced current review. Real PostgreSQL 16.16 regressions covered tenant separation, immutable pool paths and older Release refusal.",
-      "next_action": "Qualify xz and zstd control members, additional APT clients, concurrent publication and lifecycle cases."
+      "limits": "Stock APT 2.8.4 authenticated externally signed metadata and downloaded exact dependencies on original Linux x64 and ARM64 with PostgreSQL 16.15. Both c62c1bf jobs passed 36 flat-layout and declarative checks. Both 420fb31 jobs passed 55 combined checks and matched 24 source hashes per job. The named suite exposed separate amd64 and arm64 indexes with a common dependency, and stock APT selected the native archive after restart and enforced current review. Real PostgreSQL 16.16 regressions covered tenant separation, immutable pool paths and older Release refusal. Control members at cf30c35: Stock dpkg-deb 1.22.22 built the base package with xz-compressed members (-Zxz, dpkg's default) and the hello package with zstd-compressed members (-Zzstd); cratectl accepted both into hosted APT repositories, reading each control member within its 4 MiB bound, and stock apt 3.0.4 installed hello and its dependency through the hosted repositories, the group and the replicas, with the existing signing, denial, restore and search steps passing unchanged. Unit tests refuse control members expanding past the bound.",
+      "next_action": "Qualify additional APT clients, concurrent publication and lifecycle cases."
     },
     {
       "id": "J.APT.PROXY",
@@ -2142,7 +2143,8 @@
       "state": "implementing",
       "candidate": "825b6a33ba9ef206887256ef7050963cb457dcf4",
       "evidence": [
-        "evidence/2026-12-16/fmt-apt-proxy-825b6a3-apt-local.json"
+        "evidence/2026-12-16/fmt-apt-proxy-825b6a3-apt-local.json",
+        "evidence/2026-12-17/fmt-apt-proxy-cf30c35-public-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -2150,8 +2152,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock apt 3.0.4 (Debian 13) verified the upstream's own signature and installed cratectl-apt-hello and its dependency through an APT proxy of another tenant's hosted repository; the proxy cached InRelease and both packages, refused publication (405) and an index its cached InRelease does not name (404), and a denial in the proxy's tenant refused the download until it was lifted. The group, replica and restricted-repository APT journey passed again in the same run. At 825b6a3. A public mirror and Linux replay remain.",
-      "next_action": "Proxy a public Debian mirror and replay on Linux CI."
+      "limits": "Stock apt 3.0.4 (Debian 13) verified the upstream's own signature and installed cratectl-apt-hello and its dependency through an APT proxy of another tenant's hosted repository; the proxy cached InRelease and both packages, refused publication (405) and an index its cached InRelease does not name (404), and a denial in the proxy's tenant refused the download until it was lifted. The group, replica and restricted-repository APT journey passed again in the same run. At 825b6a3. A public mirror and Linux replay remain. Public archive at cf30c35: Stock apt 3.0.4 in docker.io/library/debian 13.8 (arm64) installed jq and its dependencies libjq1 and libonig5 from the public Debian trixie main archive (https://deb.debian.org/debian/) through a cratectl APT proxy over TLS: apt verified the archive's own InRelease signature with the image's Debian keyring, the proxy admitted the 9.6 MB arm64 Packages index only under the SHA-256 that InRelease names, cached the release, the index and the packages, and read their xz-compressed control members; a denial of the cached jq package refused its installation until the denial was lifted. The hosted-upstream proxy journey passed with xz and zstd fixtures in the same run.",
+      "next_action": "Replay on Linux CI."
     },
     {
       "id": "J.APT.GROUP",

@@ -1,0 +1,30 @@
+{
+ "candidate": "cf30c35645473da7e21faa6afe08389909695a54",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "Stock dpkg-deb 1.22.22 built the base package with xz-compressed members (-Zxz, dpkg's default) and the hello package with zstd-compressed members (-Zzstd); cratectl accepted both into hosted APT repositories, reading each control member within its 4 MiB bound, and stock apt 3.0.4 installed hello and its dependency through the hosted repositories, the group and the replicas, with the existing signing, denial, restore and search steps passing unchanged. Unit tests refuse control members expanding past the bound.",
+ "observed": [
+  "Stock dpkg-deb 1.22.22 built the base package with xz-compressed members (-Zxz, dpkg's default) and the hello package with zstd-compressed members (-Zzstd); cratectl accepted both into hosted APT repositories, reading each control member within its 4 MiB bound, and stock apt 3.0.4 installed hello and its dependency through the hosted repositories, the group and the replicas, with the existing signing, denial, restore and search steps passing unchanged. Unit tests refuse control members expanding past the bound."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock dpkg-deb 1.22.22 and apt 3.0.4 (Debian 13.8 image)"
+ },
+ "passes": [
+  {
+   "gate": "APT journeys (hosted with group and replica, proxy of a hosted upstream, proxy of the public Debian archive)",
+   "result": "pass: 3 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-5knxrnkd/integration.log",
+   "raw_sha256": "36e5495241e2dc73dec33c4190b28f0618e6e9ed19c9935635a0c1361c72b42f"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
