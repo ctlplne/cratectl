@@ -119,8 +119,8 @@
     },
     {
       "id": "FMT.SKILLS",
-      "input": "Owner definition of the skills, agent-plugin, NVIDIA and ML-repository formats (protocols and stock clients); the baseline names only 'documented clients'",
-      "blocks": "FMT.SKILLS, FMT.AGENT-PLUGINS, FMT.NVIDIA, FMT.ML-REPOSITORY"
+      "input": "Owner confirmation, or redefinition, of the formats JFrog now documents (pages updated 2026-11-05 to 2026-11-24): Skills (local, ClawHub-compatible; implemented provisionally on that definition with stock clawhub 0.28.0, ADR 0158), Agent Plugins (local, marketplace JSON over plugin ZIPs; its stock client Claude Code refuses agent-driven plugin installs, so only CI can drive it), NVIDIA NIM (remote of api.ngc.nvidia.com and nvcr.io; needs an NVIDIA Personal Key and NIM containers) and Machine Learning (local; its only documented client, FrogML, targets the Artifactory REST API).",
+      "blocks": "FMT.AGENT-PLUGINS, FMT.NVIDIA, FMT.ML-REPOSITORY; FMT.SKILLS proceeds on the documented definition until the owner says otherwise"
     }
   ],
   "unfinished_capabilities": [

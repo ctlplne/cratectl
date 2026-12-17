@@ -8,7 +8,7 @@ Broad readiness, security and packaging remain unqualified.
 
 ## 2026-12-16 to 2026-12-17 progress
 
-The ledger stands at 402 capabilities implementing, 45 planned and 3
+The ledger stands at 409 capabilities implementing, 38 planned and 3
 implemented. None is verified, and all of this evidence is local (macOS
 ARM64) until Linux CI replays it.
 
@@ -44,6 +44,27 @@ Work since 2026-12-16, each with an ADR and local stock-client evidence:
   - **Not covered.** Git LFS gets no units, because cratectl cannot see
     which objects the Git repository still references. Maven, Cargo, Conda
     and the OS formats remain without units.
+- Purge (ADR 0156): an administrator previews and purges content retired
+  at least an hour ago. The purged content keeps its tombstone and answers
+  410, and CAS reclamation then removes its bytes. OCI is excluded.
+- Nexus migration now copies npm, PyPI and Docker repositories:
+  - npm and PyPI through cratectl's own publication APIs, with npm
+    dist-tags;
+  - Docker images, indexes and attestations into OCI repositories, through
+    the registry API Nexus serves under each repository.
+  - `--grant ROLE=ACTOR` translates named Nexus roles into repository
+    grants, never more broadly, and lists every privilege left
+    untranslated.
+  - One thousand assets were planned, synced and verified, at 23-28
+    assets/s under emulation.
+  - Real Nexus 3.70.4 with stock npm, pip and ORAS (ADR 0157).
+- Skills repositories (ADR 0158) serve a ClawHub-compatible registry, so
+  stock clawhub 0.28.0 publishes, installs, updates, searches, inspects,
+  deletes and restores skills. Each version is one deterministic ZIP whose
+  `SKILL.md` is read as data and never executed. Hosted, proxy, group,
+  replication (pull, push and two installations), retention, grants,
+  revocation and tenant isolation pass with that client. The seven Skills
+  rows moved from planned to implementing.
 - Verified reads (ADR 0154) skip re-hashing unchanged local objects, and
   schema fingerprints moved to PL/pgSQL.
 - Two installations: the replication harness can put the replica on a
@@ -70,13 +91,22 @@ Work since 2026-12-16, each with an ADR and local stock-client evidence:
 A 24-hour soak is running at `8cb9ac7`. A first attempt ran 9.2 hours with
 no errors before it was interrupted.
 
-The 45 planned capabilities wait on owner inputs recorded in
+The 38 planned capabilities wait on owner inputs recorded in
 `docs/qualification/remaining.json`:
 
-- an access decision for editor-extension and JetBrains feeds;
-- definitions of the skills, agent-plugin, NVIDIA and ML formats;
-- the Additional Use Grant wording;
-- licensed comparator systems;
+- **Editor extensions and JetBrains plugins.** These galleries send no
+  credentials, and cratectl authenticates every read. They wait on a
+  decision about anonymous or proxy-injected read access.
+- **Agent plugins, NVIDIA NIM and ML repositories.** JFrog's current pages
+  now document these formats. Each waits on owner confirmation because of
+  its client:
+  - Claude Code refuses agent-driven plugin installs;
+  - NIM needs an NVIDIA Personal Key;
+  - FrogML targets the Artifactory API.
+- **Skills** proceeds on JFrog's documented ClawHub-compatible definition
+  unless the owner says otherwise.
+- The Additional Use Grant wording.
+- Licensed comparator systems.
 - Windows hosts.
 
 Linux CI had not reached its integration step since Berkshelf joined the
