@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -45,6 +46,9 @@ type replicationPair struct {
 	// pushMode runs a journey with push replication: the source pushes its
 	// feed to a push replica instead of the replica pulling it.
 	pushMode bool
+	// intercept, when set, sees each request to the source address first and
+	// reports whether it answered, as a relay or a failing remote would.
+	intercept atomic.Pointer[func(http.ResponseWriter, *http.Request) bool]
 }
 
 func newReplicationPair(t *testing.T, replicaTenant string) (*replicationPair, func()) {
@@ -148,7 +152,12 @@ func newReplicationPairTLS(t *testing.T, replicaTenant string, secure, installat
 	p.rs.UpstreamCredentials[replicaTenant+"/replica-feed"] = UpstreamCredential{Value: p.replicaReader, AllowedURL: p.rbase + "/api/v1/repositories/"}
 	// A source pushes to the replica tenant with its administrator.
 	s.UpstreamCredentials[admin.Tenant+"/push-target"] = UpstreamCredential{Value: p.replicaAdmin, AllowedURL: p.rbase + "/api/v1/repositories/"}
-	servers := []*httptest.Server{{Listener: listener, Config: &http.Server{Handler: s}}}
+	servers := []*httptest.Server{{Listener: listener, Config: &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if intercept := p.intercept.Load(); intercept != nil && (*intercept)(w, r) {
+			return
+		}
+		s.ServeHTTP(w, r)
+	})}}}
 	if installations {
 		servers = append(servers, &httptest.Server{Listener: replicaListener, Config: &http.Server{Handler: p.rs}})
 	}

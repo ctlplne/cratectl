@@ -6,10 +6,13 @@ package server
 import (
 	"bytes"
 	"context"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
+	"sync/atomic"
 	"testing"
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
@@ -24,8 +27,9 @@ import (
 // records its tree, and stock hf downloads every inline and LFS file through
 // the proxy with exact bytes. A new upstream commit is served after the
 // catalog refreshes, the pinned earlier commit stays downloadable, a denial
-// of a cached object refuses it, uploads are refused, and an expired catalog
-// is not served once the upstream rejects the proxy's credential.
+// of a cached object refuses it, uploads are refused, an expired catalog is
+// served stale through an outage, and it is not served once the upstream
+// rejects the proxy's credential.
 func TestHuggingFaceProxyServesVerifiedUpstreamRevisionsWithStockHF(t *testing.T) {
 	hfCLI, err := exec.LookPath("hf")
 	if err != nil {
@@ -174,6 +178,61 @@ func TestHuggingFaceProxyServesVerifiedUpstreamRevisionsWithStockHF(t *testing.T
 	if out, err := hf("hub-mix-reviewed", p.replicaReader, "download", "demo/remote", "--local-dir", filepath.Join(private, "reviewed")); err == nil {
 		t.Fatal("a reviewed group served unreviewed proxy files", out)
 	}
+
+	// An outage: through a relay that can go offline, an expired catalog and
+	// its cached objects are served stale, after the proxy asked the remote;
+	// a repository never cached is unavailable.
+	var offline atomic.Bool
+	var calls atomic.Int64
+	relay := func(w http.ResponseWriter, r *http.Request) bool {
+		rest, ok := strings.CutPrefix(r.URL.Path, "/relay/")
+		if !ok {
+			return false
+		}
+		calls.Add(1)
+		if offline.Load() {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return true
+		}
+		forwarded := r.Clone(r.Context())
+		forwarded.URL.Path, forwarded.URL.RawPath, forwarded.RequestURI = "/"+rest, "", ""
+		p.s.ServeHTTP(w, forwarded)
+		return true
+	}
+	p.intercept.Store(&relay)
+	defer p.intercept.Store(nil)
+	p.s.UpstreamCredentials[p.replica.Tenant+"/relay-hub"] = UpstreamCredential{Value: p.s.UpstreamCredentials[p.replica.Tenant+"/source-hub"].Value,
+		AllowedURL: p.base + "/relay/huggingface/"}
+	const relayed = "hub-relay"
+	mavenRepositories(t, p.s, p.replica, store.Repository{Name: relayed, Format: store.HuggingFaceFormat, Mode: "proxy", Access: "tenant",
+		Settings: store.RepositorySettings{Upstream: &upstream.Config{URL: p.base + "/relay/huggingface/" + hosted + "/", Networks: p.s.PrivateUpstreamNetworks, CredentialRef: "relay-hub"},
+			Cache: store.CacheSettings{FreshSeconds: 60, StaleSeconds: 3600, NegativeSeconds: 1, AllowNoStore: true}}})
+	viaRelay := func(repoID string) (string, string, error) {
+		downloads++
+		dir := filepath.Join(private, "download", strconv.Itoa(downloads))
+		out, err := hf(relayed, p.replicaReader, "download", repoID, "--local-dir", dir)
+		return dir, out, err
+	}
+	dir, out, err = viaRelay("demo/remote")
+	if err != nil {
+		t.Fatal("download through the relayed proxy", err, out)
+	}
+	same(dir, remoteFiles)
+	expireProxyCache(t, p, relayed)
+	offline.Store(true)
+	before := calls.Load()
+	dir, out, err = viaRelay("demo/remote")
+	if err != nil {
+		t.Fatal("download a cached repository while the remote is down", err, out)
+	}
+	same(dir, remoteFiles)
+	if calls.Load() == before {
+		t.Fatal("the outage was not exercised: the proxy never asked the remote")
+	}
+	if _, out, err := viaRelay("demo/never"); err == nil {
+		t.Fatal("downloaded an uncached repository while the remote is down", out)
+	}
+	offline.Store(false)
 
 	// A rejected source is not an outage: once the catalog expires, the
 	// proxy refuses rather than serving stale content (only transient
