@@ -549,6 +549,21 @@ func TestSkillsGroupWithProxyMembersWithStockClawHub(t *testing.T) {
 	if out := fresh.must("inspect", "forecast"); !strings.Contains(out, "2.0.0") {
 		t.Fatal("inspect through the group", out)
 	}
+	// A namespace owner pinning a slug to the hosted member confines it
+	// there: the group never falls through to the proxy for it, nor lists
+	// the proxy's copy.
+	mavenRepositories(t, p.rs, p.replica, store.Repository{Name: "skills-pinned", Format: store.SkillsFormat, Mode: "group", Access: "tenant",
+		Settings: store.RepositorySettings{Members: []string{"skills-proxy", "skills-local"}, NamespaceOwners: map[string]string{"forecast/": "skills-local"}}})
+	pinned := replica.user(p.replicaReader, "skills-pinned")
+	if out, err := pinned.run("install", "forecast", "--version", "2.0.0"); err == nil {
+		t.Fatal("a slug pinned to the hosted member came through the proxy", out)
+	}
+	if out := pinned.must("search", "e"); !strings.Contains(out, "weather") || strings.Contains(out, "forecast") {
+		t.Fatal("search through the pinned group", out)
+	}
+	if out := fresh.must("search", "e"); !strings.Contains(out, "weather") || !strings.Contains(out, "forecast") {
+		t.Fatal("search through the group", out)
+	}
 	// A denial of the proxy's cached version applies through the group.
 	api := lifecycleHTTP(t, p.rs, p.replicaAdmin)
 	state := api("GET", "/api/v1/repositories/skills-proxy/artifacts/lifecycle?path="+url.QueryEscape(skills.PackagePath("forecast", "2.0.0")), nil, "")

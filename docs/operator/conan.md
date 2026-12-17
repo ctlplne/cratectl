@@ -100,7 +100,8 @@ conan install --requires=greeter/1.0 -r cpp-all
 - `conan upload` to a group answers `405`; upload to a hosted member.
 - Members may also be Conan proxies. A proxy member serves only recipes that
   no hosted member holds, whatever the order, so a public remote cannot
-  shadow a private recipe.
+  shadow a private recipe. A name pinned to a hosted member with
+  `namespace_owners` never comes from a proxy.
 
 ## Proxy
 

@@ -39,7 +39,8 @@ would take it as the latest. A group also must not widen anyone's access.
    so a remote never shadows a private recipe, whatever the member order.
    The first proxy member whose remote lists the recipe answers all of its
    routes through the group. Its files are served under the group's policy
-   as well as the proxy's.
+   as well as the proxy's. A namespace owner confines a name to its member:
+   a name pinned to a hosted member never falls through to a proxy.
 
 ## Consequences
 

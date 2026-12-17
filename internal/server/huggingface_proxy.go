@@ -206,6 +206,10 @@ func (s *Server) hfProxyResolve(w http.ResponseWriter, r *http.Request, i store.
 		return
 	}
 	resolved.admissions = append(resolved.admissions, catalogResolved.admissions...)
+	if via, ok := r.Context().Value(hfGroupVia{}).(store.Repository); ok {
+		// Served through a group: the group's policy applies too.
+		resolved.groups, resolved.groupRevisions = []string{via.Name}, map[string]int64{via.Name: via.SourceRevision}
+	}
 	s.serveResolvedArtifact(w, r, i, resolved)
 }
 

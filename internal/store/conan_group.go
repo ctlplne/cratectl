@@ -196,7 +196,9 @@ func (s *Store) ConanGroupRoute(ctx context.Context, i Identity, repo, name stri
 		} else if !errors.Is(err, ErrNotFound) {
 			return err
 		}
-		for _, member := range group.Settings.Members {
+		// A namespace owner confines the name to one member, so a name
+		// pinned to a hosted member never falls through to a proxy.
+		for _, member := range MembersForPath(group, ConanGroupKey(name)) {
 			if sources[member].Mode == "proxy" {
 				proxies = append(proxies, sources[member])
 			}

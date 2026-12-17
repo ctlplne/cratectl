@@ -29,4 +29,6 @@ members would let a lower member add or replace versions another team owns.
    module's `metadata.json` serves its registry files through the group.
    `source.json` names the group's digest-pinned locator. Archives, patches
    and overlays are served under the group's policy and the proxy's: a
-   denial in the proxy applies through the group.
+   denial in the proxy applies through the group. A namespace owner confines
+   a module to its member: a module pinned to a hosted member never falls
+   through to a proxy.

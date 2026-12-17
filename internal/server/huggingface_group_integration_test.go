@@ -9,7 +9,9 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -76,12 +78,13 @@ func TestHuggingFaceGroupServesEachRepositoryFromItsOwnerWithStockHF(t *testing.
 	publish(second, "demo/tiny", tinyB)
 	publish(second, "demo/other", other)
 	downloads := 0
-	download := func(token, id string) (string, string, error) {
+	downloadVia := func(endpoint, token, id string) (string, string, error) {
 		downloads++
 		dir := filepath.Join(private, "download", strconv.Itoa(downloads))
-		out, err := hf(group, token, "download", id, "--local-dir", dir)
+		out, err := hf(endpoint, token, "download", id, "--local-dir", dir)
 		return dir, out, err
 	}
+	download := func(token, id string) (string, string, error) { return downloadVia(group, token, id) }
 	same := func(dir string, files map[string][]byte) {
 		t.Helper()
 		for name, body := range files {
@@ -107,6 +110,47 @@ func TestHuggingFaceGroupServesEachRepositoryFromItsOwnerWithStockHF(t *testing.
 	if _, out, err := download(reader, "demo/tiny"); err == nil {
 		t.Fatal("a reader without a member grant downloaded through the group", out)
 	}
+
+	// A namespace owner pins a Hub repository to one member: the shared
+	// repository then comes from the second member, although the first
+	// member also holds it.
+	const pinned, reviewed = "hub-pinned", "hub-reviewed"
+	tinyPrefix, _ := store.HFPrefix("model", "demo/tiny")
+	otherPrefix, _ := store.HFPrefix("model", "demo/other")
+	mavenRepositories(t, p.s, p.source,
+		store.Repository{Name: pinned, Format: store.HuggingFaceFormat, Mode: "group", Access: "tenant",
+			Settings: store.RepositorySettings{Members: []string{first, second}, NamespaceOwners: map[string]string{tinyPrefix: second}}},
+		store.Repository{Name: reviewed, Format: store.HuggingFaceFormat, Mode: "group", Access: "tenant", RequireReview: true,
+			Settings: store.RepositorySettings{Members: []string{first, second}}})
+	dir, out, err = downloadVia(pinned, p.sourceOwner, "demo/tiny")
+	if err != nil {
+		t.Fatal("download through the pinned group", err, out)
+	}
+	same(dir, tinyB)
+	// A group's review applies although its members do not require review:
+	// nothing is served through it until the owner's commit and objects are
+	// allowed.
+	if _, out, err := downloadVia(reviewed, p.sourceOwner, "demo/other"); err == nil {
+		t.Fatal("an unreviewed revision downloaded through a reviewed group", out)
+	}
+	artifacts, err := p.s.DB.Artifacts(ctx, p.source, second, otherPrefix, true)
+	if err != nil || len(artifacts) == 0 {
+		t.Fatal("artifacts to review", len(artifacts), err)
+	}
+	slices.SortFunc(artifacts, func(a, b store.Artifact) int { return strings.Compare(a.Path, b.Path) })
+	for _, a := range artifacts {
+		if err := p.s.DB.Tx(ctx, p.source, true, func(tx pgx.Tx) error {
+			_, err := store.Decide(ctx, tx, p.source, second, a.Path, a.Digest, "allowed")
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dir, out, err = downloadVia(reviewed, p.sourceOwner, "demo/other")
+	if err != nil {
+		t.Fatal("download through the reviewed group after review", err, out)
+	}
+	same(dir, other)
 
 	// Denying the owning member's weights moves its main back; the group
 	// never substitutes the lower member's weights or config.

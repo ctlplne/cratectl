@@ -129,6 +129,52 @@ func TestHuggingFaceProxyServesVerifiedUpstreamRevisionsWithStockHF(t *testing.T
 		t.Fatal("downloaded denied weights through the proxy", out)
 	}
 
+	// A group may list the proxy (ADR 0111): a hosted member owns the
+	// repositories it holds although the proxy is listed first, and the proxy
+	// serves the rest through the group.
+	const local, mix = "hub-local", "hub-mix"
+	mavenRepositories(t, p.s, p.replica, store.Repository{Name: local, Format: store.HuggingFaceFormat, Mode: "hosted", Access: "tenant"})
+	mavenRepositories(t, p.s, p.replica, store.Repository{Name: mix, Format: store.HuggingFaceFormat, Mode: "group", Access: "tenant",
+		Settings: store.RepositorySettings{Members: []string{proxy, local}}})
+	localFiles := map[string][]byte{"config.json": []byte(`{"layers": 9}` + "\n"), "README.md": []byte("# local demo/tiny\n")}
+	remoteFiles := map[string][]byte{"config.json": []byte(`{"layers": 4}` + "\n"), "README.md": []byte("# demo/remote\n")}
+	for _, step := range []struct {
+		endpoint, token, repo string
+		files                 map[string][]byte
+	}{{local, p.replicaAdmin, "demo/tiny", localFiles}, {hosted, p.sourceOwner, "demo/remote", remoteFiles}} {
+		if out, err := hf(step.endpoint, step.token, "repos", "create", step.repo, "--repo-type", "model"); err != nil {
+			t.Fatal("repos create", step.repo, err, out)
+		}
+		if out, err := hf(step.endpoint, step.token, "upload", step.repo, write(step.files), ".", "--commit-message", "group fixture"); err != nil {
+			t.Fatal("upload", step.repo, err, out)
+		}
+	}
+	viaGroup := func(repoID string) string {
+		t.Helper()
+		downloads++
+		dir := filepath.Join(private, "download", strconv.Itoa(downloads))
+		if out, err := hf(mix, p.replicaReader, "download", repoID, "--local-dir", dir); err != nil {
+			t.Fatal("download through the group", repoID, err, out)
+		}
+		return dir
+	}
+	same(viaGroup("demo/tiny"), localFiles)
+	same(viaGroup("demo/remote"), remoteFiles)
+	// A namespace owner pinning a repository to the hosted member confines
+	// it there: the group never falls through to the proxy for it.
+	remotePrefix, _ := store.HFPrefix("model", "demo/remote")
+	mavenRepositories(t, p.s, p.replica, store.Repository{Name: "hub-pinned", Format: store.HuggingFaceFormat, Mode: "group", Access: "tenant",
+		Settings: store.RepositorySettings{Members: []string{proxy, local}, NamespaceOwners: map[string]string{remotePrefix: local}}})
+	if out, err := hf("hub-pinned", p.replicaReader, "download", "demo/remote", "--local-dir", filepath.Join(private, "pinned")); err == nil {
+		t.Fatal("a repository pinned to the hosted member came through the proxy", out)
+	}
+	// A reviewed group's review applies to what its proxy member serves.
+	mavenRepositories(t, p.s, p.replica, store.Repository{Name: "hub-mix-reviewed", Format: store.HuggingFaceFormat, Mode: "group", Access: "tenant", RequireReview: true,
+		Settings: store.RepositorySettings{Members: []string{proxy, local}}})
+	if out, err := hf("hub-mix-reviewed", p.replicaReader, "download", "demo/remote", "--local-dir", filepath.Join(private, "reviewed")); err == nil {
+		t.Fatal("a reviewed group served unreviewed proxy files", out)
+	}
+
 	// A rejected source is not an outage: once the catalog expires, the
 	// proxy refuses rather than serving stale content (only transient
 	// failures are served stale).

@@ -161,7 +161,7 @@ func (s *Server) bazelGroupFromProxy(w http.ResponseWriter, r *http.Request, i s
 		respondErr(w, err)
 		return true
 	}
-	proxies, err := s.DB.BazelGroupProxies(ctx, i, group.Name, group.SourceRevision)
+	proxies, err := s.DB.BazelGroupProxies(ctx, i, group.Name, c.Name, group.SourceRevision)
 	if err != nil {
 		respondErr(w, err)
 		return true

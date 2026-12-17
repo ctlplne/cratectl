@@ -549,6 +549,15 @@ class Recipe(ConanFile):
 	if greeting, err := os.ReadFile(filepath.Join(root, "greeter", "1.0", "share", "greeter.txt")); err != nil || string(greeting) != "Hello, proxy\n" {
 		t.Fatal("greeter through the group", string(greeting), err)
 	}
+	// A namespace owner pinning a name to the hosted member confines it
+	// there: the group never falls through to the proxy for it.
+	const pinned = "cratectl-conan-pinned"
+	mavenRepositories(t, s, admin, store.Repository{Name: pinned, Format: store.ConanFormat, Mode: "group", Access: "tenant",
+		Settings: store.RepositorySettings{Members: []string{proxy, local}, NamespaceOwners: map[string]string{store.ConanGroupKey("greeter"): local}}})
+	must(consumer, private, "remote", "add", pinned, server.URL+"/conan/"+pinned)
+	if out, _, err := install(pinned, "greeter/1.0"); err == nil {
+		t.Fatal("a name pinned to the hosted member came through the proxy", out)
+	}
 	stranger, err := crypt.Token()
 	if err != nil {
 		t.Fatal(err)

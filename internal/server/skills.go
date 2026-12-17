@@ -177,7 +177,7 @@ func (s *Server) skillsView(ctx context.Context, i store.Identity, repo store.Re
 		}
 		// Proxy members, in member order, answer only for slugs no hosted
 		// member holds.
-		proxies, err := s.DB.SkillsGroupProxies(ctx, i, repo.Name, repo.SourceRevision)
+		proxies, err := s.DB.SkillsGroupProxies(ctx, i, repo.Name, slug, repo.SourceRevision)
 		if err != nil {
 			return view, err
 		}
@@ -205,6 +205,10 @@ func (s *Server) skillsView(ctx context.Context, i store.Identity, repo store.Re
 			}
 			for _, e := range entries {
 				if _, held := view.holder[e.Version.Slug]; held && view.holder[e.Version.Slug] != proxy.Name {
+					continue
+				}
+				// A namespace owner confines a slug to its member.
+				if !slices.Contains(store.MembersForPath(repo, e.Version.Slug+"/"), proxy.Name) {
 					continue
 				}
 				view.entries = append(view.entries, e)
@@ -592,7 +596,7 @@ func (s *Server) skillsDownload(w http.ResponseWriter, r *http.Request, i store.
 // skillsGroupProxyFile resolves a version through the group's first proxy
 // member whose catalog offers the slug; ok is false when none does.
 func (s *Server) skillsGroupProxyFile(r *http.Request, i store.Identity, group store.Repository, slug, version string) (resolvedArtifact, bool, error) {
-	proxies, err := s.DB.SkillsGroupProxies(r.Context(), i, group.Name, group.SourceRevision)
+	proxies, err := s.DB.SkillsGroupProxies(r.Context(), i, group.Name, slug, group.SourceRevision)
 	if err != nil {
 		return resolvedArtifact{}, false, err
 	}

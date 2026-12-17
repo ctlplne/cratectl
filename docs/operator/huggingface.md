@@ -111,8 +111,8 @@ Hub and Xet transfers are not qualified.
 
 ## Groups
 
-A `group` repository serves several hosted Hugging Face repositories under
-one `HF_ENDPOINT` (ADR 0111):
+A `group` repository serves several Hugging Face repositories under one
+`HF_ENDPOINT` (ADR 0111):
 
 ```json
 {"name": "hub-group", "format": "huggingface", "mode": "group",
@@ -124,3 +124,11 @@ namespace owner, or else the first member holding any commit of it. A denied
 or deleted commit in the owner moves its `main` back; the group never falls
 through to another member's copy. Readers need grants on every restricted
 member. The group is read-only; publish to a member.
+
+Pin a repository to one member with a namespace owner keyed by its path,
+such as `{"hf/models/demo/tiny/": "team-b"}`. Members may also be Hugging
+Face proxies. A proxy member serves only repositories that no hosted member
+holds, whatever the order, so a public Hub cannot shadow a private model; a
+repository pinned to a hosted member never comes from a proxy. With
+`require_review`, the group serves only allowed commits and files, from
+hosted and proxy members alike.

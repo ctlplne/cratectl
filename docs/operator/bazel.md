@@ -78,7 +78,9 @@ deleted version never falls through to another member. Publish to a member.
 Members may also be proxies. A proxy member serves only modules that no
 hosted member holds, whatever the order, so a public registry cannot shadow
 a private module. Its modules are served through the group, with
-`source.json` naming the group's locators.
+`source.json` naming the group's locators. A module pinned to a hosted
+member with a namespace owner such as `{"archives/rules_x/": "bzl-a"}` never
+comes from a proxy.
 
 ## Proxies
 

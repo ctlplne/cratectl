@@ -318,16 +318,22 @@ func (s *Store) SkillsGroupArtifact(ctx context.Context, i Identity, repo, slug,
 	return file, selected, err
 }
 
-// SkillsGroupProxies lists a Skills group's proxy members in member order,
-// each read under the requester's own grant.
-func (s *Store) SkillsGroupProxies(ctx context.Context, i Identity, repo string, revision int64) ([]Repository, error) {
+// SkillsGroupProxies lists the proxy members a Skills group may consult, in
+// member order, each read under the requester's own grant: for one slug,
+// only those its namespace owner allows, so a slug pinned to a hosted member
+// never falls through to a proxy; for listings, every proxy member.
+func (s *Store) SkillsGroupProxies(ctx context.Context, i Identity, repo, slug string, revision int64) ([]Repository, error) {
 	var out []Repository
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
 		group, sources, err := groupInTx(ctx, tx, i, repo, SkillsFormat, revision, true)
 		if err != nil {
 			return err
 		}
-		for _, member := range group.Settings.Members {
+		members := group.Settings.Members
+		if slug != "" {
+			members = MembersForPath(group, slug+"/")
+		}
+		for _, member := range members {
 			if sources[member].Mode == "proxy" {
 				out = append(out, sources[member])
 			}

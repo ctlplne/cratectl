@@ -75,6 +75,9 @@ several publishers, and clawhub.ai refuses those without an owner handle.
   comes from the first hosted member that holds any version of it, so a
   later member never replaces it. Proxy members answer, in member order,
   only for slugs that no hosted member holds, so a public registry cannot
-  shadow a private skill. Groups are read-only.
+  shadow a private skill. A slug pinned to a member with a namespace owner
+  such as `{"weather/": "skills-local"}` comes only from that member, and a
+  slug pinned to a hosted member is never served or listed from a proxy.
+  Groups are read-only.
 - Replication copies versions to replicas, which recompute each version's
   file list and fingerprint from the ZIP.

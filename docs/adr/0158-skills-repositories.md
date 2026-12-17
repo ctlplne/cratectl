@@ -73,8 +73,10 @@ can be a registry of its own.
    so a lower member never substitutes different bytes. A group may also list proxy members. In
    member order, they answer only for slugs that no hosted member holds, so
    a remote never shadows a private skill, whatever the member order. A
-   proxy member's local denials apply through the group. Groups are
-   read-only.
+   proxy member's local denials apply through the group. A namespace owner
+   (`SLUG/`) confines a slug to its member: a slug pinned to a hosted member
+   never falls through to a proxy, and the proxy's copy is not listed.
+   Groups are read-only.
 8. **Replication.** Replicas recompute each version's files, fingerprint
    and `SKILL.md` metadata from the ZIP. Display name, changelog, tags,
    owner and publication time come from the source.

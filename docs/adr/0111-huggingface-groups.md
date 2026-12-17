@@ -13,12 +13,13 @@ another team owns. A group must not widen anyone's access.
 
 ## Decision
 
-1. **Members.** A group's members are 1–32 hosted Hugging Face repositories,
-   read in order. Proxies, groups and other formats are refused as members.
-   Each member is read with the requester's own grant, so a restricted member
-   stays restricted through the group.
+1. **Members.** A group's members are 1–32 hosted Hugging Face repositories
+   or Hugging Face proxies (ADR 0110), read in order. Groups and other
+   formats are refused as members. Each member is read with the requester's
+   own grant, so a restricted member stays restricted through the group.
 2. **Ownership.** A Hub repository (model or dataset `NAMESPACE/NAME`)
-   belongs to its explicit namespace owner, or else to the first member that
+   belongs to its explicit namespace owner (`hf/models/NAMESPACE/NAME/` or
+   `hf/datasets/NAMESPACE/NAME/`), or else to the first hosted member that
    holds any commit of it, whatever that commit's state. A denied or deleted
    commit still holds the repository, so the group never falls through to a
    lower member's content.
@@ -31,10 +32,19 @@ another team owns. A group must not widen anyone's access.
    or datasets is not offered by a group.
 4. **Read-only.** Creation, preupload, LFS batch and commit answer `405`;
    publish to a hosted member.
+5. **Proxy members.** A proxy member serves a Hub repository only when no
+   hosted member holds it, so a remote never shadows a private repository,
+   whatever the member order. The first proxy member whose upstream has the
+   repository's `main` answers all of its routes through the group. Files
+   are served under the group's policy as well as the proxy's, so a reviewed
+   group serves nothing its proxy member has not had allowed. A namespace
+   owner confines a repository to its member: one pinned to a hosted member
+   never falls through to a proxy.
 
 ## Consequences
 
-- Hugging Face proxies cannot be group members yet.
+- A reviewed group serves a proxy member's repository info and trees, but
+  refuses its files until they are allowed in the proxy.
 - Ownership is by whole Hub repository, so two members cannot contribute
   revisions of one repository.
 - Linux replay remains planned.

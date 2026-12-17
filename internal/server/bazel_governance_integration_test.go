@@ -482,6 +482,15 @@ func TestBazelGroupWithProxyMemberWithStockBazel(t *testing.T) {
 	if code, body := group.request(p.replicaReader, "GET", group.registry+"modules/rules_local/3.0.0/source.json", nil); code != "200" || !strings.Contains(body, "archives/rules_local/3.0.0/rules_local-3.0.0.tar.gz") {
 		t.Fatal("the hosted module's source.json", code, body)
 	}
+	// A namespace owner pinning a module to the hosted member confines it
+	// there: the group never falls through to the proxy for it.
+	mavenRepositories(t, p.s, p.replica, store.Repository{Name: "bzl-pinned", Format: store.BazelFormat, Mode: "group", Access: "tenant",
+		Settings: store.RepositorySettings{Members: []string{"bzl-proxy", "bzl-local"}, NamespaceOwners: map[string]string{"archives/greet/": "bzl-local"}}})
+	for _, route := range []string{"modules/greet/metadata.json", "modules/greet/1.0.0/source.json", locator} {
+		if code, body := group.request(p.replicaReader, "GET", p.base+"/bazel/bzl-pinned/"+route, nil); code == "200" {
+			t.Fatal("a module pinned to the hosted member came through the proxy", route, code, body)
+		}
+	}
 	// The proxy member's denial applies through the group.
 	ctx := context.Background()
 	if err := p.s.DB.Tx(ctx, p.replica, true, func(tx pgx.Tx) error {

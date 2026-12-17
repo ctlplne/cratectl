@@ -2,6 +2,7 @@
 package server
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"path"
@@ -19,6 +20,9 @@ func (s *Server) hfGroup(w http.ResponseWriter, r *http.Request, i store.Identit
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.Header().Set("Allow", "GET, HEAD")
 		hfFail(w, 405, "method_not_allowed", "", "A Hugging Face group is read-only; publish to a hosted member.")
+		return
+	}
+	if s.hfGroupFromProxy(w, r, i, repo, p) {
 		return
 	}
 	parts := strings.Split(p, "/")
@@ -123,4 +127,59 @@ func (s *Server) hfGroupResolve(w http.ResponseWriter, r *http.Request, i store.
 	w.Header().Set("Content-Disposition", `attachment; filename="`+strings.ReplaceAll(path.Base(file), `"`, "")+`"`)
 	s.serveResolvedArtifact(w, r, i, resolvedArtifact{artifact: object, source: owner,
 		groups: []string{group.Name}, groupRevisions: map[string]int64{group.Name: group.SourceRevision}})
+}
+
+// hfGroupVia carries the group a proxy member serves a request through.
+type hfGroupVia struct{}
+
+// hfGroupTarget names the Hub repository a group request is about.
+func hfGroupTarget(p string) (hfTarget, bool) {
+	parts := strings.Split(p, "/")
+	if len(parts) >= 4 && parts[0] == "api" && (parts[1] == "models" || parts[1] == "datasets") {
+		return hfRepoTarget(parts[1], parts[2], parts[3])
+	}
+	plural := "models"
+	if len(parts) > 0 && parts[0] == "datasets" {
+		plural, parts = "datasets", parts[1:]
+	}
+	if len(parts) >= 5 && parts[2] == "resolve" {
+		return hfRepoTarget(plural, parts[0], parts[1])
+	}
+	return hfTarget{}, false
+}
+
+// hfGroupFromProxy answers a group's request about a Hub repository that no
+// hosted member holds from the first proxy member whose upstream has it,
+// through the group. It reports whether it answered.
+func (s *Server) hfGroupFromProxy(w http.ResponseWriter, r *http.Request, i store.Identity, group store.Repository, p string) bool {
+	target, ok := hfGroupTarget(p)
+	if !ok {
+		return false
+	}
+	ctx := r.Context()
+	owned, proxies, err := s.DB.HFGroupRoute(ctx, i, group.Name, target.kind, target.id, group.SourceRevision)
+	if err != nil {
+		respondErr(w, err)
+		return true
+	}
+	if owned {
+		return false
+	}
+	for _, proxy := range proxies {
+		catalogPath, ok := store.HFProxyRevisionPath(target.kind, target.id, hfhub.Branch)
+		if !ok {
+			return false
+		}
+		_, err := s.resolveProxy(ctx, i, proxy, catalogPath, forceRefresh(r))
+		if errors.Is(err, store.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			respondErr(w, err)
+			return true
+		}
+		s.hfProxy(w, r.WithContext(context.WithValue(ctx, hfGroupVia{}, group)), i, proxy, p)
+		return true
+	}
+	return false
 }

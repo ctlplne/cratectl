@@ -147,11 +147,10 @@ func (s *Store) BazelModuleArchive(ctx context.Context, i Identity, repo string,
 }
 
 // bazelGroupOwner returns the member that owns a module name in a group: its
-// explicit namespace owner, or else the first member holding any archive of
-// it, whatever that archive's state (ADR 0113).
-// bazelGroupOwner names the first hosted member holding a module. Proxy
-// members are consulted by the server only for modules no hosted member
-// holds, so a remote never shadows a private module.
+// explicit namespace owner, or else the first hosted member holding any
+// archive of it, whatever that archive's state (ADR 0113). Proxy members are
+// consulted by the server only for modules no hosted member holds, so a
+// remote never shadows a private module.
 func bazelGroupOwner(ctx context.Context, tx pgx.Tx, i Identity, group Repository, sources map[string]Repository, name string) (string, error) {
 	prefix := "archives/" + name + "/"
 	for _, member := range MembersForPath(group, prefix) {
@@ -306,16 +305,18 @@ func (s *Store) BazelGroupYanked(ctx context.Context, i Identity, group, name st
 	return yanked, err
 }
 
-// BazelGroupProxies lists a Bazel group's proxy members in member order,
-// each read under the requester's own grant.
-func (s *Store) BazelGroupProxies(ctx context.Context, i Identity, group string, groupRevision int64) ([]Repository, error) {
+// BazelGroupProxies lists the proxy members a Bazel group may consult for a
+// module, in member order, each read under the requester's own grant. A
+// namespace owner confines the module to one member, so a name pinned to a
+// hosted member never falls through to a proxy.
+func (s *Store) BazelGroupProxies(ctx context.Context, i Identity, group, name string, groupRevision int64) ([]Repository, error) {
 	var out []Repository
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
 		g, sources, err := groupInTx(ctx, tx, i, group, BazelFormat, groupRevision, true)
 		if err != nil {
 			return err
 		}
-		for _, member := range g.Settings.Members {
+		for _, member := range MembersForPath(g, "archives/"+name+"/") {
 			if sources[member].Mode == "proxy" {
 				out = append(out, sources[member])
 			}
