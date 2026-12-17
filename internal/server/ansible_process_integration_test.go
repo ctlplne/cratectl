@@ -178,6 +178,16 @@ func TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants(t *testing.
 	if out, root, err := install(repo, reader, "demo.words:==1.0.0"); err != nil || installedVersion(root, "words") != "1.0.0" {
 		t.Fatal("pinned install", err, out)
 	}
+	// A reader credential revoked through credential administration stops
+	// stock ansible-galaxy's next install at once.
+	revocable, revoke := issuedReader(t, s, owner, "galaxy-revoked")
+	if out, _, err := install(repo, revocable, "demo.greeter"); err != nil {
+		t.Fatal("install with an issued reader credential", err, out)
+	}
+	revoke()
+	if out, _, err := install(repo, revocable, "demo.greeter"); err == nil {
+		t.Fatal("stock ansible-galaxy installed with a revoked credential", out)
+	}
 	downloads := filepath.Join(private, "downloads")
 	if out, err := run(private, repo, reader, "collection", "download", "--no-cache", "-p", downloads, "demo.words:1.0.0"); err != nil ||
 		!bytes.Equal(bytesOf(filepath.Join(downloads, filepath.Base(words10))), bytesOf(words10)) {

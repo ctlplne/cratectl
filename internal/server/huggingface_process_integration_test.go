@@ -231,6 +231,16 @@ func TestHuggingFaceWithStockClientAcrossRevisionsPolicyAndTenants(t *testing.T)
 	if out, dir, err := download(repo, reader, "demo/tiny"); err != nil || !exact(dir, v2) {
 		t.Fatal("download main", err, out)
 	}
+	// A reader credential revoked through tenant credential administration
+	// stops the stock hf client's next download at once.
+	revocable, revoke := issuedReader(t, s, owner, "hf-revoked")
+	if out, dir, err := download(repo, revocable, "demo/tiny"); err != nil || !exact(dir, v2) {
+		t.Fatal("download with an issued reader credential", err, out)
+	}
+	revoke()
+	if out, _, err := download(repo, revocable, "demo/tiny"); err == nil {
+		t.Fatal("stock hf downloaded with a revoked credential", out)
+	}
 	if out, dir, err := download(repo, reader, "demo/tiny", "--revision", commit1); err != nil || !exact(dir, v1) {
 		t.Fatal("download the first commit", err, out)
 	}

@@ -204,6 +204,18 @@ func TestPubWithStockDartAcrossPolicyLifecycleAndTenants(t *testing.T) {
 	if out := strings.TrimSpace(must(reader, app, "run", "bin/app.dart")); out != "Hello, registry!!" {
 		t.Fatal("run", out)
 	}
+	// A reader credential revoked through credential administration stops
+	// stock dart's next resolution at once.
+	revocable, revoke := issuedReader(t, s, owner, "pub-revoked")
+	os.Remove(filepath.Join(app, "pubspec.lock"))
+	must(revocable, app, "pub", "get")
+	revoke()
+	os.Remove(filepath.Join(app, "pubspec.lock"))
+	if out, err := run(revocable, app, "pub", "get"); err == nil {
+		t.Fatal("stock dart resolved with a revoked credential", out)
+	}
+	// dart drops a hosted token that was refused; register it again.
+	must(owner, private, "pub", "token", "add", hosted, "--env-var", "CRATECTL_PUB_TOKEN")
 
 	// Publication failures.
 	upload := func(token, name string, data []byte) *httptest.ResponseRecorder {

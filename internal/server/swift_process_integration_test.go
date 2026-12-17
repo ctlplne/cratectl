@@ -234,10 +234,11 @@ func TestSwiftRegistryWithStockSwiftPMAcrossPolicyLifecycleAndTenants(t *testing
 
 	// Stock consumption: resolve, build and run an application.
 	app := filepath.Join(private, "source", "App")
-	write(app, map[string]string{
+	appFiles := map[string]string{
 		"Package.swift":          "// swift-tools-version:5.9\nimport PackageDescription\nlet package = Package(name: \"App\",\n  dependencies: [.package(id: \"example.greeter\", from: \"1.0.0\")],\n  targets: [.executableTarget(name: \"App\", dependencies: [.product(name: \"Greeter\", package: \"example.greeter\")])])\n",
 		"Sources/App/main.swift": "import Greeter\nprint(greet(\"registry\"))\n",
-	})
+	}
+	write(app, appFiles)
 	login("reader", repo)
 	consumer := append([]string{"package"}, global("reader")...)
 	mustSwift("reader", app, append(consumer, "resolve")...)
@@ -248,6 +249,28 @@ func TestSwiftRegistryWithStockSwiftPMAcrossPolicyLifecycleAndTenants(t *testing
 	}
 	if out := mustSwift("reader", app, append([]string{"run"}, append(global("reader"), "App")...)...); !strings.Contains(out, "Hello, registry!!") {
 		t.Fatal("built application output", out)
+	}
+	// A reader credential revoked through credential administration stops
+	// stock SwiftPM's next resolution at once; each attempt starts from an
+	// empty cache and package directory.
+	revocable, revoke := issuedReader(t, s, owner, "swift-revoked")
+	resolveAs := func(user string) (string, error) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Join(private, "home", user), 0700); err != nil {
+			t.Fatal(err)
+		}
+		tokens[user] = revocable
+		login(user, repo)
+		dir := filepath.Join(private, "source", "App-"+user)
+		write(dir, appFiles)
+		return runSwift(user, dir, append(append([]string{"package"}, global(user)...), "resolve")...)
+	}
+	if out, err := resolveAs("revoked-before"); err != nil {
+		t.Fatal("resolve with an issued reader credential", err, out)
+	}
+	revoke()
+	if out, err := resolveAs("revoked-after"); err == nil {
+		t.Fatal("stock SwiftPM resolved with a revoked credential", out)
 	}
 
 	// Publication failures.

@@ -215,6 +215,16 @@ func TestLuaRocksWithStockLuaRocksAcrossPolicyLifecycleAndTenants(t *testing.T) 
 	if got := greet(first); got != "Hello, registry!!" {
 		t.Fatal("installed greeter", got)
 	}
+	// A reader credential revoked through credential administration stops
+	// stock luarocks' next install at once.
+	revocableReader, revokeReader := issuedReader(t, s, owner, "luarocks-revoked-reader")
+	if out, err := install(repo, revocableReader, tree(), "greeter"); err != nil {
+		t.Fatal("install with an issued reader credential", err, out)
+	}
+	revokeReader()
+	if out, err := install(repo, revocableReader, tree(), "greeter"); err == nil {
+		t.Fatal("stock luarocks installed with a revoked credential", out)
+	}
 	if out := must(private, "search", "--only-server="+withToken(repo, reader), "words"); !strings.Contains(out, "1.1-1") || !strings.Contains(out, "1.0-1") {
 		t.Fatal("search", out)
 	}
@@ -261,6 +271,16 @@ func TestLuaRocksWithStockLuaRocksAcrossPolicyLifecycleAndTenants(t *testing.T) 
 	}
 	if out, err := upload(work, repo, reader, words10, "--force"); err == nil {
 		t.Fatal("reader uploaded", out)
+	}
+	// A writer's upload key revoked through credential administration is
+	// refused to stock luarocks at once.
+	revocableKey, revokeKey := issuedCredential(t, s, owner, "luarocks-revoked-writer", "writer")
+	if w := call("GET", "/luarocks/"+repo+"/api/1/"+revocableKey+"/check_rockspec?package=words&version=1.0-1", "", nil, ""); w.Code != 200 {
+		t.Fatal("an issued writer key", w.Code, w.Body.String())
+	}
+	revokeKey()
+	if out, err := upload(work, repo, revocableKey, words10, "--force"); err == nil {
+		t.Fatal("stock luarocks uploaded with a revoked key", out)
 	}
 	if w := call("GET", "/luarocks/"+repo+"/api/1/"+owner+"/check_rockspec?package=words&version=1.0-1", "", nil, ""); w.Code != 200 ||
 		!strings.Contains(w.Body.String(), `"version"`) {

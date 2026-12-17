@@ -252,6 +252,18 @@ class Greeter(ConanFile):
 		t.Fatal("install", err, out)
 	}
 	deployed(root)
+	// A reader credential revoked through credential administration stops
+	// stock conan's next install at once.
+	revocable, revoke := issuedReader(t, s, owner, "conan-revoked")
+	revokedClient := newClient("revoked", revocable)
+	remotes(revokedClient)
+	if out, _, err := install(revokedClient, repo); err != nil {
+		t.Fatal("install with an issued reader credential", err, out)
+	}
+	revoke()
+	if out, _, err := install(revokedClient, repo); err == nil {
+		t.Fatal("stock conan installed with a revoked credential", out)
+	}
 	if out := must(consumer, private, "list", "*", "-r", repo); !strings.Contains(out, "words/1.0") || !strings.Contains(out, "greeter/1.0") {
 		t.Fatal("list", out)
 	}

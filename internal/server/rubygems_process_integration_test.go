@@ -219,6 +219,24 @@ end
 	if out := must("reader", private, ruby, nil, "-e", `require "greeter"; puts Greeter.greet("registry")`); strings.TrimSpace(out) != "Hello, registry!!" {
 		t.Fatal("installed gem output", out)
 	}
+	// A reader credential revoked through credential administration stops
+	// stock gem's next remote install at once; each attempt has its own gem
+	// home, so nothing is served from a local cache.
+	revocable, revoke := issuedReader(t, s, owner, "gem-revoked")
+	installAs := func(user string) (string, error) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Join(private, "home", user, ".gem"), 0700); err != nil {
+			t.Fatal(err)
+		}
+		return run(user, consumer, gemTool, nil, "install", "greeter", "--remote", "--clear-sources", "--source", source(repo, revocable), "--no-document")
+	}
+	if out, err := installAs("revoked-before"); err != nil {
+		t.Fatal("gem install with an issued reader credential", err, out)
+	}
+	revoke()
+	if out, err := installAs("revoked-after"); err == nil {
+		t.Fatal("stock gem installed with a revoked credential", out)
+	}
 	if out := must("reader", consumer, gemTool, nil, "search", "-r", "greet", "--clear-sources", "--source", source(repo, reader)); !strings.Contains(out, "greeter (1.1.0)") ||
 		strings.Contains(out, "words") {
 		t.Fatal("gem search", out)
