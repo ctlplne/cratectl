@@ -1,0 +1,30 @@
+{
+ "candidate": "34a4a3465187018562ac938995ca338d09866a68",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "Stock mix (Elixir 1.19.7, Erlang/OTP 28, Hex 2.8.0) ran the journey over TLS: the server presented a certificate for 127.0.0.1 issued by a local CA (crypt.LocalIdentity), stock socat relayed the client container's 127.0.0.1 to it, and mix verified the chain through HEX_CACERTS_PATH; with the CA removed mix refused the server. Retiring the tarball stopped mix and restoring it returned it.",
+ "observed": [
+  "Stock mix (Elixir 1.19.7, Erlang/OTP 28, Hex 2.8.0) ran the journey over TLS: the server presented a certificate for 127.0.0.1 issued by a local CA (crypt.LocalIdentity), stock socat relayed the client container's 127.0.0.1 to it, and mix verified the chain through HEX_CACERTS_PATH; with the CA removed mix refused the server. Retiring the tarball stopped mix and restoring it returned it."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock mix (Elixir 1.19.7, OTP 28, Hex 2.8.0)"
+ },
+ "passes": [
+  {
+   "gate": "Hex journeys over TLS (hosted with group, replica, search, grants and lifecycle; proxy of a hosted registry; proxy of repo.hex.pm)",
+   "result": "pass: 3 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-oukqmbs8/integration.log",
+   "raw_sha256": "b69d30a2188fe6ff46a1f7222602368a5e58b84d9b65782edf47865156b09e15"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

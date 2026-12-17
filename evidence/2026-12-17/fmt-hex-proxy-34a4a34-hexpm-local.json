@@ -1,0 +1,32 @@
+{
+ "candidate": "34a4a3465187018562ac938995ca338d09866a68",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "Stock mix (Hex 2.8.0) resolved jason 1.4.5 from the public repo.hex.pm through a cratectl Hex proxy over TLS with a locally issued chain: the hexpm repository was pointed at the proxy with repo.hex.pm's published RSA key pinned and OAuth exchange off, the proxy admitted registry records only under that key and the tarball only with its verified outer checksum, relayed repo.hex.pm's signed x-hex-freshness header (valid syntax, unexpired) and served the key lists keys/intermediate and keys/signing to an authenticated reader while refusing them anonymously; a denial of the cached tarball stopped mix until it was lifted. The hosted-upstream proxy journey also ran over TLS.",
+ "observed": [
+  "Stock mix (Hex 2.8.0) resolved jason 1.4.5 from the public repo.hex.pm through a cratectl Hex proxy over TLS with a locally issued chain: the hexpm repository was pointed at the proxy with repo.hex.pm's published RSA key pinned and OAuth exchange off, the proxy admitted registry records only under that key and the tarball only with its verified outer checksum, relayed repo.hex.pm's signed x-hex-freshness header (valid syntax, unexpired) and served the key lists keys/intermediate and keys/signing to an authenticated reader while refusing them anonymously; a denial of the cached tarball stopped mix until it was lifted. The hosted-upstream proxy journey also ran over TLS."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock mix (Elixir 1.19.7, OTP 28, Hex 2.8.0)"
+ },
+ "passes": [
+  {
+   "gate": "Hex journeys over TLS (hosted with group, replica, search, grants and lifecycle; proxy of a hosted registry; proxy of repo.hex.pm)",
+   "result": "pass: 3 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-oukqmbs8/integration.log",
+   "raw_sha256": "b69d30a2188fe6ff46a1f7222602368a5e58b84d9b65782edf47865156b09e15"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Depends on repo.hex.pm being reachable.",
+  "Hex 2.8 key-list verification through cratectl needs unauthenticated key-list reads, an owner decision; clients pin the published key.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
