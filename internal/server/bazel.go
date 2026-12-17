@@ -74,7 +74,25 @@ func (s *Server) bazel(w http.ResponseWriter, r *http.Request, i store.Identity,
 			respondErr(w, err)
 			return
 		}
-		body, err := json.Marshal(map[string]any{"homepage": "", "maintainers": []any{}, "versions": versions, "yanked_versions": map[string]string{}})
+		// A version is yanked by the store.BazelYankKey property on its
+		// source archive; only listed versions are named.
+		var yanked map[string]string
+		if group {
+			yanked, err = s.DB.BazelGroupYanked(r.Context(), i, repo.Name, parts[1], repo.SourceRevision)
+		} else {
+			yanked, err = s.DB.BazelYanked(r.Context(), i, repo.Name, parts[1])
+		}
+		if err != nil {
+			respondErr(w, err)
+			return
+		}
+		listed := map[string]string{}
+		for _, v := range versions {
+			if reason, ok := yanked[v]; ok {
+				listed[v] = reason
+			}
+		}
+		body, err := json.Marshal(map[string]any{"homepage": "", "maintainers": []any{}, "versions": versions, "yanked_versions": listed})
 		if err != nil {
 			respondErr(w, err)
 			return

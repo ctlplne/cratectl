@@ -42,6 +42,12 @@ must name bytes cratectl verified, never a URL elsewhere.
 ## Consequences
 
 - Replicas (ADR 0109) re-inspect each archive and derive its metadata.
-- Groups follow ADR 0113 and proxies ADR 0114. Hosted yanking, patches and
-  overlays are not implemented yet.
+- Groups follow ADR 0113 and proxies ADR 0114.
+- A version is yanked by the `bazel.yanked` artifact property on its source
+  archive. The property is set through the journaled properties API, and its
+  value is the reason. `metadata.json` lists each listed version that
+  carries it under `yanked_versions`, and a group takes them from the
+  module's owner. Stock Bazel then refuses the version unless
+  `--allow_yanked_versions` allows it.
+- Hosted patches and overlays are not implemented yet.
 - Bazel's own module dependencies still come from another registry.

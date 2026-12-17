@@ -8,6 +8,8 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"encoding/json"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -128,7 +130,7 @@ func TestBazelRegistryWithStockBazel(t *testing.T) {
 	// An empty repository cache makes Bazel fetch the archive from cratectl.
 	cache := filepath.Join(private, "repository-cache")
 	builds := 0
-	build := func() (string, error) {
+	build := func(extra ...string) (string, error) {
 		builds++
 		dir := filepath.Join(private, "consumer-"+strconv.Itoa(builds))
 		if err := os.MkdirAll(dir, 0700); err != nil {
@@ -144,8 +146,9 @@ func TestBazelRegistryWithStockBazel(t *testing.T) {
 		}
 		outputRoot := filepath.Join(private, "bazel-out-"+strconv.Itoa(builds))
 		var out bytes.Buffer
-		cmd := exec.Command(bazel, "--batch", "--output_user_root="+outputRoot, "build", "//:out", "--lockfile_mode=off",
-			"--registry="+registry, "--registry=https://bcr.bazel.build/", "--repository_cache="+cache, "--credential_helper=127.0.0.1="+helper)
+		args := append([]string{"--batch", "--output_user_root=" + outputRoot, "build", "//:out", "--lockfile_mode=off", "--registry=" + registry,
+			"--registry=https://bcr.bazel.build/", "--repository_cache=" + cache, "--credential_helper=127.0.0.1=" + helper}, extra...)
+		cmd := exec.Command(bazel, args...)
 		cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &out
 		cmd.Env = []string{"PATH=" + filepath.Dir(bazel) + ":/usr/bin:/bin", "HOME=" + private, "TMPDIR=" + private,
 			"BAZELISK_HOME=" + filepath.Join(root, ".cache/cratectl-bazelisk"), "USE_BAZEL_VERSION=9.3.3"}
@@ -163,6 +166,45 @@ func TestBazelRegistryWithStockBazel(t *testing.T) {
 	}
 	if got, err := build(); err != nil || got != "Hello from a cratectl Bazel registry\n" {
 		t.Fatal("bazel build against the registry", err, got)
+	}
+
+	// Yanking: the bazel.yanked property on the archive lists the version
+	// under yanked_versions; stock bazel refuses it unless the build allows
+	// it, and lifting the yank restores ordinary builds.
+	yank := func(properties map[string]string) {
+		t.Helper()
+		body, _ := json.Marshal(map[string]any{"path": archivePath, "properties": properties})
+		w := httptest.NewRequest("PUT", "/api/v1/repositories/"+repo+"/properties", bytes.NewReader(body))
+		w.Header.Set("Authorization", "Bearer "+p.sourceOwner)
+		w.Header.Set("Content-Type", "application/json")
+		w.Header.Set("Idempotency-Key", "bazel-yank-"+strconv.Itoa(len(properties)))
+		rec := httptest.NewRecorder()
+		p.s.ServeHTTP(rec, w)
+		if rec.Code != 200 {
+			t.Fatal("set the yank property", rec.Code, rec.Body.String())
+		}
+	}
+	yank(map[string]string{store.BazelYankKey: "Known bad greeting"})
+	var metadata struct {
+		Yanked map[string]string `json:"yanked_versions"`
+	}
+	if raw := httptest.NewRecorder(); true {
+		r := httptest.NewRequest("GET", "/bazel/"+repo+"/modules/greet/metadata.json", nil)
+		r.Header.Set("Authorization", "Bearer "+reader)
+		p.s.ServeHTTP(raw, r)
+		if raw.Code != 200 || json.Unmarshal(raw.Body.Bytes(), &metadata) != nil || metadata.Yanked["1.0.0"] != "Known bad greeting" {
+			t.Fatal("yanked metadata", raw.Code, raw.Body.String())
+		}
+	}
+	if got, err := build(); err == nil || !strings.Contains(strings.ToLower(got), "yanked") {
+		t.Fatal("bazel built a yanked version", err, got)
+	}
+	if got, err := build("--allow_yanked_versions=greet@1.0.0"); err != nil || got != "Hello from a cratectl Bazel registry\n" {
+		t.Fatal("bazel build allowing the yanked version", err, got)
+	}
+	yank(map[string]string{})
+	if got, err := build(); err != nil || got != "Hello from a cratectl Bazel registry\n" {
+		t.Fatal("bazel build after the yank was lifted", err, got)
 	}
 
 	// A denial of the archive removes the version from the registry.

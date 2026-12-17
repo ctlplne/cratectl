@@ -234,3 +234,68 @@ func (s *Store) BazelGroupArchive(ctx context.Context, i Identity, group string,
 	}
 	return a, m, owner, err
 }
+
+// BazelYankKey is the artifact property that yanks a module version: set on
+// its source archive, its value is the reason metadata.json gives under
+// yanked_versions. Bazel then refuses the version unless a build allows it
+// with --allow_yanked_versions.
+const BazelYankKey = "bazel.yanked"
+
+func bazelYankedInTx(ctx context.Context, tx pgx.Tx, repo, name string) (map[string]string, error) {
+	rows, err := tx.Query(ctx, `SELECT left(path,2049),left(value,1024) FROM cratectl.artifact_properties
+WHERE repository=$1 AND starts_with(path,$2) AND key=$3 ORDER BY path LIMIT 10001`, repo, "archives/"+name+"/", BazelYankKey)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	yanked := map[string]string{}
+	for rows.Next() {
+		var p, reason string
+		if err := rows.Scan(&p, &reason); err != nil {
+			return nil, err
+		}
+		if len(yanked) == 10000 {
+			return nil, ErrMetadataLimit
+		}
+		if c, ok := bazelreg.ParseArchivePath(p); ok && c.Name == name {
+			if reason == "" {
+				reason = "yanked"
+			}
+			yanked[c.Version] = reason
+		}
+	}
+	return yanked, rows.Err()
+}
+
+// BazelYanked reads the yanked versions of one module in a hosted registry.
+func (s *Store) BazelYanked(ctx context.Context, i Identity, repo, name string) (map[string]string, error) {
+	var yanked map[string]string
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		if _, err := bazelRepositoryInTx(ctx, tx, i, repo); err != nil {
+			return err
+		}
+		var err error
+		yanked, err = bazelYankedInTx(ctx, tx, repo, name)
+		return err
+	})
+	return yanked, err
+}
+
+// BazelGroupYanked reads the yanked versions the module's owning member
+// records.
+func (s *Store) BazelGroupYanked(ctx context.Context, i Identity, group, name string, groupRevision int64) (map[string]string, error) {
+	var yanked map[string]string
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		g, _, err := hostedGroupInTx(ctx, tx, i, group, BazelFormat, groupRevision)
+		if err != nil {
+			return err
+		}
+		owner, err := bazelGroupOwner(ctx, tx, i, g, name)
+		if err != nil {
+			return err
+		}
+		yanked, err = bazelYankedInTx(ctx, tx, owner, name)
+		return err
+	})
+	return yanked, err
+}

@@ -44,7 +44,22 @@ bazel build //... \
 
 List this registry first. Bazel's own module dependencies still come from
 another registry such as the Bazel Central Registry. Hosted registries do not
-support yanking, patches or overlays yet.
+support patches or overlays yet.
+
+## Yanking a version
+
+A repository writer yanks a version by setting the `bazel.yanked` property,
+with the reason as its value, on the version's source archive:
+
+```sh
+cratectl --method PUT --path /api/v1/repositories/bzl/properties --idempotency-key yank-greet-1.0.0 \
+  --body-file yank.json   # {"path": "archives/greet/1.0.0/greet-1.0.0.tar.gz", "properties": {"bazel.yanked": "Known bad greeting"}}
+```
+
+The registry's `metadata.json` then lists the version under
+`yanked_versions`. Bazel refuses it unless a build passes
+`--allow_yanked_versions=greet@1.0.0`. Replacing the properties without the
+key lifts the yank.
 
 ## Groups
 
