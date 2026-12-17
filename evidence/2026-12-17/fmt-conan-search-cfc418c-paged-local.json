@@ -1,0 +1,30 @@
+{
+ "candidate": "cfc418c76e1b8907fdd307bba3efd5e7d12c66ff",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "With stock Conan version 2.35.0 against the candidate, with the native version limit lowered to eight files: six recipes (paged0..paged5/1.0) were created and uploaded with their packages; conan search paged* and conan list paged* found all six references, because search pages through recipe files in path order and leaves package files out; the same search on the previous code missed them.",
+ "observed": [
+  "With stock Conan version 2.35.0 against the candidate, with the native version limit lowered to eight files: six recipes (paged0..paged5/1.0) were created and uploaded with their packages; conan search paged* and conan list paged* found all six references, because search pages through recipe files in path order and leaves package files out; the same search on the previous code missed them."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock Conan version 2.35.0"
+ },
+ "passes": [
+  {
+   "gate": "TestConanSearchPagesBeyondTheNativeLimit",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-goyw4dzc/integration.log",
+   "raw_sha256": "7930c75a8ad172b38b7ee38ab583bffaabfaa0dd953326e7469fe44911cdfdfa"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

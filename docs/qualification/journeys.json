@@ -2808,7 +2808,8 @@
       "candidate": "933812b075fe7974e380f21c7fa48474e2ca0f1b",
       "evidence": [
         "evidence/2026-12-04/conan-933812b-stock-conan-local.json",
-        "evidence/2026-12-04/conan-bbd9d8d-linux-ci.json"
+        "evidence/2026-12-04/conan-bbd9d8d-linux-ci.json",
+        "evidence/2026-12-17/fmt-conan-search-cfc418c-paged-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -2816,8 +2817,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock Conan 2.35.0 on macOS ARM64 with PostgreSQL 16 at 933812b (session test expectation repaired at bbd9d8d): conan list '*', conan list words/1.0:* (package search returning conaninfo.txt with its words/1.Y.Z requirement) and conan search gree* answered from complete, consumable revisions only; unverified and withdrawn revisions were not listed. Search across more than the native version limit of files remains. Linux replay: CI run 47247898076 at bbd9d8d passed the journey on Ubuntu amd64 and arm64, plain and under the race detector.",
-      "next_action": "Search beyond the native version limit."
+      "limits": "Stock Conan 2.35.0 on macOS ARM64 with PostgreSQL 16 at 933812b (session test expectation repaired at bbd9d8d): conan list '*', conan list words/1.0:* (package search returning conaninfo.txt with its words/1.Y.Z requirement) and conan search gree* answered from complete, consumable revisions only; unverified and withdrawn revisions were not listed. Search across more than the native version limit of files remains. Linux replay: CI run 47247898076 at bbd9d8d passed the journey on Ubuntu amd64 and arm64, plain and under the race detector. Paged search at cfc418c: With stock Conan version 2.35.0 against the candidate, with the native version limit lowered to eight files: six recipes (paged0..paged5/1.0) were created and uploaded with their packages; conan search paged* and conan list paged* found all six references, because search pages through recipe files in path order and leaves package files out; the same search on the previous code missed them.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.CONAN.AUTHORIZATION",
