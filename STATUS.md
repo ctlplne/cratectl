@@ -129,8 +129,27 @@ Work since 2026-12-16, each with an ADR and local stock-client evidence:
   could not open a relatively named archive. Its tools now get absolute
   paths.
 
-A 24-hour soak is running at `8cb9ac7`. A first attempt ran 9.2 hours with
-no errors before it was interrupted.
+- Notifications (ADR 0159): tenant administrators configure webhook
+  endpoints. An emergency access grant records a delivery to each one in
+  the same transaction. A worker posts it with a delivery key and retries
+  failures. The grant is refused if the tenant's queue cannot take the
+  deliveries.
+- SCIM provisioning credentials (ADR 0123) reach `/scim/v2` alone, and
+  every other API and registry path refuses them.
+- Stock Conan 1.66.0, with revisions enabled, publishes and installs.
+  cratectl recomputes Conan 1 package IDs from `conaninfo.txt`.
+- The Skills proxy serves the public clawhub.ai registry.
+- Malicious-package detection was measured against the OpenSSF feed in
+  osv.dev's PyPI and npm archives. All 100 sampled records per ecosystem
+  were detected.
+- The Linux candidate assurance workflow passed on x64 and arm64 runners,
+  with byte-identical archives from both.
+- Integration runs now print each test's outcome, so Linux CI evidence can
+  be recorded per test.
+
+A 24-hour soak is running at `8cb9ac7`. After 11 hours it has taken 662
+samples with no errors. A first attempt ran 9.2 hours with no errors before
+it was interrupted.
 
 The 38 planned capabilities wait on owner inputs recorded in
 `docs/qualification/remaining.json`:
