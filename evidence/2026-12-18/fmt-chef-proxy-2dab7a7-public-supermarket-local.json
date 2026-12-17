@@ -1,0 +1,31 @@
+{
+ "candidate": "2dab7a71e4acc8a7eb9db11fb76caa37dd5b3652",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Public Supermarket: stock Berkshelf installed and vendored ark 6.0.33 and seven_zip 5.0.0 from https://supermarket.chef.io through the proxy, which followed each download's redirect to the Supermarket's object storage (with a query) only to a configured download source and treated the universe's explicit :443 as the same origin; the cached archives were byte-identical to the Supermarket's own downloads, the universe was revalidated with its ETag (304), a proxy without the storage source refused the archive with 502, and a local denial stopped a fresh install until it was lifted. The local proxy, hosted, group, authorization, search, lifecycle and replication Chef journeys passed in the same run.",
+ "observed": [
+  "Public Supermarket: stock Berkshelf installed and vendored ark 6.0.33 and seven_zip 5.0.0 from https://supermarket.chef.io through the proxy, which followed each download's redirect to the Supermarket's object storage (with a query) only to a configured download source and treated the universe's explicit :443 as the same origin; the cached archives were byte-identical to the Supermarket's own downloads, the universe was revalidated with its ETag (304), a proxy without the storage source refused the archive with 502, and a local denial stopped a fresh install until it was lifted. The local proxy, hosted, group, authorization, search, lifecycle and replication Chef journeys passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock Berkshelf 8.1.31; public supermarket.chef.io and its object storage"
+ },
+ "passes": [
+  {
+   "gate": "Chef journeys (public Supermarket proxy, proxy, hosted, groups, authorization, search, lifecycle, replication)",
+   "result": "pass: 8 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-q40rnjnh/integration.log",
+   "raw_sha256": "d9896314d58081317a637015262cbfa639e894cad052e76c7c23152155c986ac"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Depends on the public supermarket.chef.io and its object storage at run time; the cookbooks are ark 6.0.33 and seven_zip 5.0.0.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

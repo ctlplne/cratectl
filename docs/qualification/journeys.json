@@ -4146,7 +4146,8 @@
       "state": "implementing",
       "candidate": "ef757747d0eb9ef14d1bb97e2cfc3b3eea726a0b",
       "evidence": [
-        "evidence/2026-12-16/fmt-chef-proxy-ef75774-berks-local.json"
+        "evidence/2026-12-16/fmt-chef-proxy-ef75774-berks-local.json",
+        "evidence/2026-12-18/fmt-chef-proxy-2dab7a7-public-supermarket-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -4154,8 +4155,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock Berkshelf installed a cookbook and its dependency through a Chef proxy of another tenant's hosted Supermarket; the proxy cached the universe and both archives (each checked against its metadata.json), refused publication (405) and a version the universe does not list (404), and a denial in the proxy's tenant refused the archive until it was lifted. The hosted, group, authorization, search and lifecycle Chef journeys passed in the same run (6 tests). At ef75774. A public Supermarket and Linux replay remain.",
-      "next_action": "Proxy supermarket.chef.io and replay on Linux CI."
+      "limits": "Stock Berkshelf installed a cookbook and its dependency through a Chef proxy of another tenant's hosted Supermarket; the proxy cached the universe and both archives (each checked against its metadata.json), refused publication (405) and a version the universe does not list (404), and a denial in the proxy's tenant refused the archive until it was lifted. The hosted, group, authorization, search and lifecycle Chef journeys passed in the same run (6 tests). At ef75774. A public Supermarket and Linux replay remain. Public Supermarket at 2dab7a7: Public Supermarket: stock Berkshelf installed and vendored ark 6.0.33 and seven_zip 5.0.0 from https://supermarket.chef.io through the proxy, which followed each download's redirect to the Supermarket's object storage (with a query) only to a configured download source and treated the universe's explicit :443 as the same origin; the cached archives were byte-identical to the Supermarket's own downloads, the universe was revalidated with its ETag (304), a proxy without the storage source refused the archive with 502, and a local denial stopped a fresh install until it was lifted. The local proxy, hosted, group, authorization, search, lifecycle and replication Chef journeys passed in the same run.",
+      "next_action": "Replay on Linux CI."
     },
     {
       "id": "J.CHEF.GROUP",
