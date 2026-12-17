@@ -1,0 +1,30 @@
+{
+ "candidate": "3bbf228dcdb39cf94597c411af86792c3131e337",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Redirecting remote: a remote whose version download answered 302 to a signed object-storage URL; stock clawhub 0.28.0 installed weather 1.1.0 with the remote's exact files through a proxy that has the storage host as a download source allowing signed queries; the storage host was read once and never received a credential, and a proxy whose storage source does not allow signed queries could not install. The public clawhub.ai proxy journey, groups with proxy members, replication and restart passed in the same run.",
+ "observed": [
+  "Redirecting remote: a remote whose version download answered 302 to a signed object-storage URL; stock clawhub 0.28.0 installed weather 1.1.0 with the remote's exact files through a proxy that has the storage host as a download source allowing signed queries; the storage host was read once and never received a credential, and a proxy whose storage source does not allow signed queries could not install. The public clawhub.ai proxy journey, groups with proxy members, replication and restart passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock clawhub 0.28.0 under Node.js"
+ },
+ "passes": [
+  {
+   "gate": "Skills journeys (hosted, proxy with a redirecting remote, public clawhub.ai proxy, groups with proxy members, restart, replication pull, push and across installations) and the Bazel proxy journeys sharing the delivery helper",
+   "result": "pass: 11 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-odeoi93v/integration.log",
+   "raw_sha256": "3d4bf342fccdfa140830ad1943190fb3580e244978eb9f9c2fe6c4dda1caff21"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
