@@ -1,0 +1,31 @@
+{
+ "candidate": "048b6973d15cb25a9b4bae6d988e06ccd42f342a",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "Against a real cratectld process with stock git version 2.54.0 (Apple Git-157), git-lfs/3.8.1: a model object was pushed; an upload of a texture object cut off midway left no downloadable object (the batch download answered an object error); after a full push the daemon was killed and restarted, and a reader's clone smudged both objects with exact bytes.",
+ "observed": [
+  "Against a real cratectld process with stock git version 2.54.0 (Apple Git-157), git-lfs/3.8.1: a model object was pushed; an upload of a texture object cut off midway left no downloadable object (the batch download answered an object error); after a full push the daemon was killed and restarted, and a reader's clone smudged both objects with exact bytes."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate binary serving 127.0.0.1:38443",
+  "clients": "stock git version 2.54.0 (Apple Git-157), git-lfs/3.8.1"
+ },
+ "passes": [
+  {
+   "gate": "TestGitLFSSurviveDaemonRestartAndInterruptedTransfer",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-ujwa6fcu/integration.log",
+   "raw_sha256": "b1bf6e568f6b85d409784e6f144f4ec77ea5b117f7627c4cc967ec8aa324f47c"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

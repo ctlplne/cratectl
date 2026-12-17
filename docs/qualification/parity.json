@@ -16493,10 +16493,11 @@
       "state": "implementing",
       "candidate": "34023b5b7c9cef915c633dd57ad3808cfbdc06dd",
       "evidence": [
-        "evidence/2026-12-04/git-lfs-34023b5-stock-git-lfs-local.json"
+        "evidence/2026-12-04/git-lfs-34023b5-stock-git-lfs-local.json",
+        "evidence/2026-12-17/fmt-git-lfs-hosted-048b697-restart-local.json"
       ],
-      "limits": "Stock git 2.54.0 with git-lfs 3.8.1 on macOS ARM64 with PostgreSQL 16 at 34023b5: push uploaded tracked objects through sealed upload grants and verify, a reader clone and pull smudged exact bytes and git lfs fsck passed, held objects are not offered for upload again, and bytes that do not hash to the object ID or are short never commit (422). The locking API (404; git-lfs warns), SSH transfer and other adapters, native Linux, daemon restart and interrupted transfer remain.",
-      "next_action": "Replay with stock git and git-lfs on native Linux, add the locking API with its migration and upgrade baseline, then daemon restart and interrupted transfer."
+      "limits": "Stock git 2.54.0 with git-lfs 3.8.1 on macOS ARM64 with PostgreSQL 16 at 34023b5: push uploaded tracked objects through sealed upload grants and verify, a reader clone and pull smudged exact bytes and git lfs fsck passed, held objects are not offered for upload again, and bytes that do not hash to the object ID or are short never commit (422). The locking API (404; git-lfs warns), SSH transfer and other adapters, native Linux, daemon restart and interrupted transfer remain. Restart at 048b697: Against a real cratectld process with stock git version 2.54.0 (Apple Git-157), git-lfs/3.8.1: a model object was pushed; an upload of a texture object cut off midway left no downloadable object (the batch download answered an object error); after a full push the daemon was killed and restarted, and a reader's clone smudged both objects with exact bytes.",
+      "next_action": "Replay with stock git and git-lfs on native Linux and add the locking API with its migration and upgrade baseline."
     },
     {
       "id": "FMT.GIT-LFS.PROXY",
