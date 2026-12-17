@@ -1002,6 +1002,9 @@ func (lr limitedReader) Read(p []byte) (int, error) {
 // replicationDeriveRPM reads a verified package's header as a hosted upload
 // would and renders its own repodata; the source's metadata is not trusted.
 func (s *Server) replicationDeriveRPM(ctx context.Context, i store.Identity, e *store.ReplicationEntry, object blob.Object) string {
+	if store.IsRPMRepodataFile(e.Path) {
+		return s.replicationDeriveRPMRepodata(ctx, i, e, object)
+	}
 	if !rpm.ValidLocation(e.Path) {
 		return "upstream_metadata_invalid"
 	}
@@ -1184,5 +1187,45 @@ func (s *Server) replicationDeriveNix(ctx context.Context, i store.Identity, e *
 		return "upstream_metadata_invalid"
 	}
 	e.MediaType = store.NixInfoMedia
+	return ""
+}
+
+// replicationDeriveRPMRepodata reads a replicated signing key as a
+// publication would, and keeps a signature's binding to the repomd.xml it
+// signs: the replica renders its own repodata and serves the signature only
+// while its own repomd.xml is that one, so in practice its administrator
+// signs the replica's repodata.
+func (s *Server) replicationDeriveRPMRepodata(ctx context.Context, i store.Identity, e *store.ReplicationEntry, object blob.Object) string {
+	if object.Size > crypt.MaxOpenPGPKeyBytes {
+		return "upstream_metadata_budget"
+	}
+	file, err := s.Blobs.OpenVerified(ctx, i.Tenant, object.Digest, object.Size)
+	if err != nil {
+		return "upstream_integrity_failure"
+	}
+	defer file.Close()
+	raw, err := io.ReadAll(io.LimitReader(file, crypt.MaxOpenPGPKeyBytes+1))
+	if err != nil {
+		return "upstream_integrity_failure"
+	}
+	if e.Path == store.RPMRepomdKeyPath {
+		id, err := crypt.OpenPGPKeyID(raw)
+		if err != nil {
+			return "upstream_metadata_invalid"
+		}
+		if e.Metadata, err = json.Marshal(store.RPMRepomdKey{KeyID: id, Validated: true}); err != nil {
+			return "upstream_metadata_invalid"
+		}
+		e.MediaType = store.RPMKeyMedia
+		return ""
+	}
+	var binding store.RPMRepomdSignature
+	if len(raw) > crypt.MaxOpenPGPSignatureBytes || json.Unmarshal(e.Metadata, &binding) != nil || binding.RepomdSHA256 == "" || binding.KeyID == "" {
+		return "upstream_metadata_invalid"
+	}
+	if e.Metadata, err = json.Marshal(store.RPMRepomdSignature{RepomdSHA256: binding.RepomdSHA256, KeyID: binding.KeyID, Validated: true}); err != nil {
+		return "upstream_metadata_invalid"
+	}
+	e.MediaType = store.RPMSignatureMedia
 	return ""
 }

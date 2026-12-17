@@ -579,13 +579,18 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fail(w, 403, "forbidden", "A repository writer or administrator token is required.")
 		return
 	}
-	// An APT or Alpine group's administrator signs the group's own merged
-	// index.
+	// An APT, Alpine, opkg or RPM group's administrator signs the group's
+	// own merged index.
 	groupRelease := repo.Format == "apt" && repo.Mode == "group" && r.Method == http.MethodPut && strings.TrimPrefix(p, "./") == repo.Settings.DebianDistribution.ReleasePath()
 	if _, index := store.ParseAPKIndexPath(p); repo.Format == store.APKFormat && repo.Mode == "group" && r.Method == http.MethodPut && index {
 		groupRelease = true
 	}
 	if repo.Format == store.OPKGFormat && repo.Mode == "group" && r.Method == http.MethodPut && p == store.OPKGSignaturePath {
+		groupRelease = true
+	}
+	// An RPM group's administrator publishes the group's repodata key and
+	// the signature over its own repomd.xml.
+	if repo.Format == store.RPMFormat && repo.Mode == "group" && r.Method == http.MethodPut && store.IsRPMRepodataFile(p) {
 		groupRelease = true
 	}
 	// A Hex group's administrator publishes the group's own signed index.

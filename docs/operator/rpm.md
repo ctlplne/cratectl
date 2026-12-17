@@ -30,6 +30,31 @@ Repodata reflects current decisions, review and lifecycle. Denied, unreviewed an
 
 A group lists each package location once, from its first member that holds it.
 
+## Signed repository metadata
+
+cratectl never signs. To let dnf check repository metadata with
+`repo_gpgcheck=1`, a repository administrator publishes the customer's public
+key once, then signs the live `repomd.xml` with the customer's own key:
+
+```bash
+curl --header @admin.header --upload-file signing-key.asc https://REGISTRY/rpm/REPOSITORY/repodata/repomd.xml.key
+curl --header @admin.header --output repomd.xml https://REGISTRY/rpm/REPOSITORY/repodata/repomd.xml
+gpg --armor --detach-sign --local-user SIGNER repomd.xml
+curl --header @admin.header --upload-file repomd.xml.asc https://REGISTRY/rpm/REPOSITORY/repodata/repomd.xml.asc
+```
+
+cratectl accepts the signature only if it verifies the live `repomd.xml` with
+the published key, and serves it only while that `repomd.xml` is still live.
+Any publication, decision, review or lifecycle change that alters the
+repodata withdraws the signature, so dnf with `repo_gpgcheck=1` refuses the
+repository until it is signed again. Groups are signed the same way, with
+their own key and signature. Add `repo_gpgcheck=1` and the key to the client:
+
+```ini
+repo_gpgcheck=1
+gpgkey=file:///private/path/package-signing-key.asc file:///private/path/repodata-signing-key.asc
+```
+
 ## Proxy
 
 A proxy repository names an upstream repository base URL in `settings.upstream`, for example a distribution mirror's `.../os/` directory.

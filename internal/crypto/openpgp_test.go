@@ -69,3 +69,26 @@ func TestVerifyOpenPGPDetachedRefusesMismatchesAndMalformedInput(t *testing.T) {
 		}
 	}
 }
+
+func TestOpenPGPKeyIDReadsOneUsableCertificate(t *testing.T) {
+	var ids map[string]string
+	if err := json.Unmarshal(openPGPVector(t, "key-ids.json"), &ids); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"ed25519", "rsa", "subkey"} {
+		if id, err := OpenPGPKeyID(openPGPVector(t, name+"-key.asc")); err != nil || id != ids[name] {
+			t.Fatal(name, id, ids[name], err)
+		}
+	}
+	key := openPGPVector(t, "ed25519-key.asc")
+	for name, input := range map[string][]byte{
+		"not armored":      []byte("not a key"),
+		"a signature":      openPGPVector(t, "rsa.sig.asc"),
+		"oversized":        bytes.Repeat([]byte{'a'}, MaxOpenPGPKeyBytes+1),
+		"two certificates": append(append(bytes.Clone(key), '\n'), key...),
+	} {
+		if _, err := OpenPGPKeyID(input); err == nil {
+			t.Fatal("accepted", name)
+		}
+	}
+}

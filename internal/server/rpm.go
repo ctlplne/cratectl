@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"strings"
 	"time"
@@ -27,6 +28,10 @@ func (s *Server) rpmRepository(w http.ResponseWriter, r *http.Request, i store.I
 		return
 	}
 	group := repo.Mode == "group"
+	if store.IsRPMRepodataFile(p) {
+		s.rpmRepodataSigning(w, r, i, repo, p)
+		return
+	}
 	if strings.HasPrefix(p, "repodata/") {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			w.Header().Set("Allow", "GET, HEAD")
@@ -122,10 +127,36 @@ func (s *Server) publishRPM(w http.ResponseWriter, r *http.Request, i store.Iden
 // serveRPMRepodata assembles repodata from one consistent read and serves
 // repomd.xml or a content-addressed data file it names.
 func (s *Server) serveRPMRepodata(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, name string) {
-	entries, err := s.DB.RPMIndex(r.Context(), i, repo.Name, repo.SourceRevision, s.NativeVersionLimit, s.NativeMetadataBytes)
+	repomd, files, err := s.rpmRepodata(r.Context(), i, repo)
 	if err != nil {
 		respondErr(w, err)
 		return
+	}
+	var body []byte
+	media := "application/gzip"
+	if name == "repomd.xml" {
+		body, media = repomd, "text/xml; charset=utf-8"
+	} else if b, ok := files[name]; ok {
+		body = b
+	} else {
+		// A data file from an older repomd.xml: the client refetches
+		// repomd.xml rather than reading bytes it did not name.
+		respondErr(w, store.ErrNotFound)
+		return
+	}
+	digest := crypt.Digest(body)
+	w.Header().Set("Content-Type", media)
+	w.Header().Set("ETag", `"sha256:`+digest+`"`)
+	w.Header().Set("Cache-Control", "no-cache")
+	http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(body))
+}
+
+// rpmRepodata renders the live repomd.xml and the content-addressed data
+// files it names from one consistent read.
+func (s *Server) rpmRepodata(ctx context.Context, i store.Identity, repo store.Repository) ([]byte, map[string][]byte, error) {
+	entries, err := s.DB.RPMIndex(ctx, i, repo.Name, repo.SourceRevision, s.NativeVersionLimit, s.NativeMetadataBytes)
+	if err != nil {
+		return nil, nil, err
 	}
 	fragments := make([]rpm.Fragments, len(entries))
 	var revision int64
@@ -142,28 +173,106 @@ func (s *Server) serveRPMRepodata(w http.ResponseWriter, r *http.Request, i stor
 	}{{"primary", primary}, {"filelists", filelists}, {"other", other}} {
 		compressed, err := rpm.Gzip(doc.raw)
 		if err != nil {
-			respondErr(w, err)
-			return
+			return nil, nil, err
 		}
 		d := rpm.Data{Type: doc.kind, Checksum: crypt.Digest(compressed), OpenChecksum: crypt.Digest(doc.raw), Size: int64(len(compressed)), OpenSize: int64(len(doc.raw))}
 		data = append(data, d)
 		files[strings.TrimPrefix(d.Href(), "repodata/")] = compressed
 	}
-	var body []byte
-	media := "application/gzip"
-	if name == "repomd.xml" {
-		body, media = rpm.Repomd(revision, data), "text/xml; charset=utf-8"
-	} else if b, ok := files[name]; ok {
-		body = b
-	} else {
-		// A data file from an older repomd.xml: the client refetches
-		// repomd.xml rather than reading bytes it did not name.
-		respondErr(w, store.ErrNotFound)
-		return
+	return rpm.Repomd(revision, data), files, nil
+}
+
+// rpmRepodataSigning accepts and serves a hosted or group repository's
+// repodata signing key and the detached signature over its live repomd.xml
+// (ADR 0124). cratectl never signs: an administrator signs the live
+// repomd.xml with the customer's key. The signature must verify with the
+// published key, and it is served only while it signs the live repomd.xml,
+// so any change to the repository fences it until it is signed again.
+func (s *Server) rpmRepodataSigning(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, path string) {
+	ctx := r.Context()
+	signature := path == store.RPMRepomdSignaturePath
+	switch r.Method {
+	case http.MethodGet, http.MethodHead:
+		a, err := s.DB.RPMRepodataFile(ctx, i, repo.Name, path)
+		if err == nil && signature {
+			var live []byte
+			if live, _, err = s.rpmRepodata(ctx, i, repo); err == nil {
+				var binding store.RPMRepomdSignature
+				if json.Unmarshal(a.Metadata, &binding) != nil || binding.RepomdSHA256 != crypt.Digest(live) {
+					err = store.ErrNotFound
+				}
+			}
+		}
+		if err != nil {
+			respondErr(w, err)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-cache")
+		s.serveResolvedArtifact(w, r, i, resolvedArtifact{artifact: a, source: repo})
+	case http.MethodPut:
+		limit := crypt.MaxOpenPGPKeyBytes
+		if signature {
+			limit = crypt.MaxOpenPGPSignatureBytes
+		}
+		raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, int64(limit)))
+		if err != nil {
+			fail(w, 413, "rpm_repodata_signing_budget", "Supply an ASCII-armored public key or detached signature within the upload limit.")
+			return
+		}
+		var metadata []byte
+		media := store.RPMKeyMedia
+		if !signature {
+			id, err := crypt.OpenPGPKeyID(raw)
+			if err != nil {
+				fail(w, 422, "invalid_rpm_repodata_key", "Publish one ASCII-armored RSA or Ed25519 public key, as gpg --export --armor writes it.")
+				return
+			}
+			metadata, err = json.Marshal(store.RPMRepomdKey{KeyID: id, Validated: true})
+			if err != nil {
+				respondErr(w, err)
+				return
+			}
+		} else {
+			key, err := s.DB.RPMRepodataFile(ctx, i, repo.Name, store.RPMRepomdKeyPath)
+			if errors.Is(err, store.ErrNotFound) {
+				fail(w, 409, "rpm_repodata_key_required", "Publish the repodata signing key at repodata/repomd.xml.key first.")
+				return
+			}
+			var armored, live []byte
+			if err == nil {
+				armored, err = s.readSmallArtifact(ctx, i.Tenant, key, crypt.MaxOpenPGPKeyBytes)
+			}
+			if err == nil {
+				live, _, err = s.rpmRepodata(ctx, i, repo)
+			}
+			if err != nil {
+				respondErr(w, err)
+				return
+			}
+			id, err := crypt.VerifyOpenPGPDetached(armored, raw, live)
+			if err != nil {
+				fail(w, 422, "invalid_rpm_repodata_signature", "Sign the live repodata/repomd.xml with the published key: gpg --armor --detach-sign repomd.xml.")
+				return
+			}
+			media = store.RPMSignatureMedia
+			if metadata, err = json.Marshal(store.RPMRepomdSignature{RepomdSHA256: crypt.Digest(live), KeyID: id, Validated: true}); err != nil {
+				respondErr(w, err)
+				return
+			}
+		}
+		object, err := s.Blobs.Put(ctx, i.Tenant, bytes.NewReader(raw), "", int64(len(raw)))
+		if err != nil {
+			respondErr(w, err)
+			return
+		}
+		if err := s.DB.PublishRPMRepodataFile(ctx, i, repo.Name, store.Artifact{Path: path, Digest: object.Digest, Size: object.Size, MediaType: media, Metadata: metadata}); err != nil {
+			respondErr(w, err)
+			return
+		}
+		w.Header().Set("X-Checksum-Sha256", object.Digest)
+		w.WriteHeader(http.StatusCreated)
+	default:
+		w.Header().Set("Allow", "GET, HEAD, PUT")
+		fail(w, 405, "method_not_allowed", "Publish the repodata key or signature with PUT or read it with GET.")
 	}
-	digest := crypt.Digest(body)
-	w.Header().Set("Content-Type", media)
-	w.Header().Set("ETag", `"sha256:`+digest+`"`)
-	w.Header().Set("Cache-Control", "no-cache")
-	http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(body))
 }

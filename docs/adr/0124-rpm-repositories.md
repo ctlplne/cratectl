@@ -27,8 +27,18 @@ metadata. Repositories commonly rely on publisher-signed packages.
    changed bytes; a stale name is 404 and dnf refetches.
 4. **Signing.** cratectl never signs. Publishers sign packages with their
    own keys (rpmsign), and dnf verifies them with `gpgcheck=1` against the
-   customer's key. Signed repository metadata (`repomd.xml.asc`) is not
-   offered yet.
+   customer's key. For `repo_gpgcheck=1`, a hosted or group repository's
+   administrator publishes the customer's public key at
+   `repodata/repomd.xml.key` and a detached signature over the live
+   `repomd.xml` at `repodata/repomd.xml.asc`, made with the customer's own
+   key. cratectl accepts a signature only if it verifies the live
+   `repomd.xml` with the published key, binds it to that `repomd.xml`'s
+   SHA-256, and serves it only while that is still the live `repomd.xml`:
+   any change to the repodata withdraws it until it is signed again, and
+   restoring exactly the signed state serves it again. A replica keeps the
+   source's binding, so it serves the signature only if its own repodata
+   is byte-identical to the signed repomd.xml; replicas render their own
+   repodata and refuse writes, so in practice a replica withholds it.
 5. **Groups and replicas.** A group serves each location from the first
    member holding it consumably. A replica re-reads every package header and
    renders its own repodata instead of trusting the source's.
@@ -44,8 +54,11 @@ metadata. Repositories commonly rely on publisher-signed packages.
 ## Consequences
 
 Stock dnf installs from hosted, group and replica repositories with
-per-repository grants, decisions and lifecycle. `repo_gpgcheck` needs signed
-repository metadata, which remains future work.
+per-repository grants, decisions and lifecycle. With signed repository
+metadata, dnf's `repo_gpgcheck=1` installs from hosted and group repositories
+and refuses them while the signature is missing or stale. Proxies serve the
+upstream's repodata unchanged and do not relay `repomd.xml.asc`, and
+replicas cannot yet serve signed repository metadata.
 
 Against the public Fedora 43 Everything repository
 (`https://dl.fedoraproject.org/pub/fedora/linux/releases/43/Everything/ARCH/os/`),

@@ -96,6 +96,8 @@ type rpmClient struct {
 	t                *testing.T
 	docker, name     string
 	private, baseURL string
+	// repoGPGCheck makes dnf verify repomd.xml.asc with the fixture key.
+	repoGPGCheck bool
 }
 
 func (c *rpmClient) run(want bool, args ...string) string {
@@ -124,9 +126,10 @@ func (c *rpmClient) exec(script string) (string, error) {
 func (c *rpmClient) install(token, pkg string, repos ...string) (string, error) {
 	c.t.Helper()
 	var config strings.Builder
+	repoGPGCheck := map[bool]string{true: "1", false: "0"}[c.repoGPGCheck]
 	for _, repo := range repos {
 		config.WriteString("[cratectl-" + repo + "]\nname=cratectl " + repo + "\nbaseurl=" + c.baseURL + "/rpm/" + repo + "/\nsslcacert=/opt/ca.pem\n" +
-			"username=token\npassword=" + token + "\ngpgcheck=1\ngpgkey=file:///opt/key.pub\nrepo_gpgcheck=0\nenabled=1\nmetadata_expire=0\nskip_if_unavailable=False\n\n")
+			"username=token\npassword=" + token + "\ngpgcheck=1\ngpgkey=file:///opt/key.pub\nrepo_gpgcheck=" + repoGPGCheck + "\nenabled=1\nmetadata_expire=0\nskip_if_unavailable=False\n\n")
 	}
 	file := filepath.Join(c.private, "cratectl.repo")
 	if err := os.WriteFile(file, []byte(config.String()), 0600); err != nil {
@@ -253,6 +256,82 @@ func TestRPMRepositoriesWithStockDNF(t *testing.T) {
 	}
 	grant(true, "rpm-regrant")
 
+	// Signed repository metadata (ADR 0124). cratectl never signs: an
+	// administrator publishes the customer's key, signs the live repomd.xml
+	// with stock gpg, and dnf with repo_gpgcheck verifies the signature.
+	sign := func(repo, file string) int {
+		t.Helper()
+		w := mavenHTTP(t, p.s, p.sourceOwner, "GET", "/rpm/"+repo+"/repodata/repomd.xml", "")
+		if w.Code != 200 {
+			t.Fatal("repomd.xml to sign", repo, w.Code)
+		}
+		local := filepath.Join(c.private, "repomd.xml")
+		if err := os.WriteFile(local, w.Body.Bytes(), 0600); err != nil {
+			t.Fatal(err)
+		}
+		c.run(true, "cp", local, c.name+":/tmp/repomd.xml")
+		if out, err := c.exec("rm -f /tmp/repomd.xml.asc && gpg --batch --yes --armor --detach-sign --local-user signer@example.com --output /tmp/repomd.xml.asc " + file); err != nil {
+			t.Fatal("gpg", err, out)
+		}
+		c.run(true, "cp", c.name+":/tmp/repomd.xml.asc", local+".asc")
+		signature, err := os.ReadFile(local + ".asc")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/rpm/"+repo+"/repodata/repomd.xml.asc", string(signature)).Code
+	}
+	key, err := c.exec("cat /opt/key.pub")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code := sign("rpm-private", "/tmp/repomd.xml"); code != 409 {
+		t.Fatal("a signature was accepted before the key", code)
+	}
+	if w := mavenHTTP(t, p.s, secure, "PUT", "/rpm/rpm-private/repodata/repomd.xml.key", key); w.Code != 403 {
+		t.Fatal("a reader published the signing key", w.Code)
+	}
+	for _, repo := range []string{"rpm-private", "rpm-all"} {
+		if w := mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/rpm/"+repo+"/repodata/repomd.xml.key", key); w.Code != 201 {
+			t.Fatal("publish the signing key", repo, w.Code, w.Body.String())
+		}
+	}
+	if code := sign("rpm-private", "/etc/hostname"); code != 422 {
+		t.Fatal("a signature over other bytes was accepted", code)
+	}
+	c.repoGPGCheck = true
+	if out, err := c.install(secure, "cratectl-hello", "rpm-private"); err == nil {
+		t.Fatal("dnf accepted unsigned repodata under repo_gpgcheck", out)
+	}
+	for _, repo := range []string{"rpm-private", "rpm-all"} {
+		if code := sign(repo, "/tmp/repomd.xml"); code != 201 {
+			t.Fatal("sign repomd.xml", repo, code)
+		}
+	}
+	if out, err := c.install(secure, "cratectl-hello", "rpm-private"); err != nil || !strings.Contains(out, "Hello from a governed RPM repository") {
+		t.Fatal("dnf install with signed repodata", err, out)
+	}
+	if out, err := c.install(reader, "cratectl-hello", "rpm-all"); err != nil || !strings.Contains(out, "Hello from a governed RPM repository") {
+		t.Fatal("dnf install through a group with signed repodata", err, out)
+	}
+	// A change to the repository fences the signature until it is signed
+	// again.
+	if code := publish("rpm-private", "Packages/c/cratectl-unsigned-1.0-1.noarch.rpm", "cratectl-unsigned-1.0-1.noarch.rpm"); code != "201" {
+		t.Fatal("publish another package", code)
+	}
+	if w := mavenHTTP(t, p.s, secure, "GET", "/rpm/rpm-private/repodata/repomd.xml.asc", ""); w.Code != 404 {
+		t.Fatal("a stale signature was served", w.Code)
+	}
+	if out, err := c.install(secure, "cratectl-hello", "rpm-private"); err == nil {
+		t.Fatal("dnf accepted repodata whose signature is stale", out)
+	}
+	if code := sign("rpm-private", "/tmp/repomd.xml"); code != 201 {
+		t.Fatal("re-sign repomd.xml", code)
+	}
+	if out, err := c.install(secure, "cratectl-hello", "rpm-private"); err != nil || !strings.Contains(out, "Hello from a governed RPM repository") {
+		t.Fatal("dnf install after re-signing", err, out)
+	}
+	c.repoGPGCheck = false
+
 	// A denied package leaves repodata and search.
 	path := "Packages/c/cratectl-hello-2.1-3.noarch.rpm"
 	p.deny("rpm-a", path, crypt.Digest(hello))
@@ -281,6 +360,10 @@ func TestRPMRepositoriesWithStockDNF(t *testing.T) {
 	if out, err := c.install(secure, "cratectl-hello", "rpm-private"); err == nil {
 		t.Fatal("dnf installed a retired package", out)
 	}
+	// Retirement changed the repodata, so its signature is withheld.
+	if w := mavenHTTP(t, p.s, secure, "GET", "/rpm/rpm-private/repodata/repomd.xml.asc", ""); w.Code != 404 {
+		t.Fatal("the signature was served after a retirement", w.Code)
+	}
 	state, err = p.s.DB.ArtifactState(ctx, p.source, "rpm-private", path)
 	if err != nil || !state.Deleted {
 		t.Fatal("retirement state", state, err)
@@ -292,6 +375,16 @@ func TestRPMRepositoriesWithStockDNF(t *testing.T) {
 	if out, err := c.install(secure, "cratectl-hello", "rpm-private"); err != nil || !strings.Contains(out, "Hello from a governed RPM repository") {
 		t.Fatal("install after restore", err, out)
 	}
+	// Restoring exactly the signed state serves the signature again, and dnf
+	// verifies it.
+	if w := mavenHTTP(t, p.s, secure, "GET", "/rpm/rpm-private/repodata/repomd.xml.asc", ""); w.Code != 200 {
+		t.Fatal("the signature was withheld after an exact restore", w.Code)
+	}
+	c.repoGPGCheck = true
+	if out, err := c.install(secure, "cratectl-hello", "rpm-private"); err != nil || !strings.Contains(out, "Hello from a governed RPM repository") {
+		t.Fatal("dnf install with the restored signature", err, out)
+	}
+	c.repoGPGCheck = false
 	if w := mavenHTTP(t, p.s, p.replicaAdmin, "GET", "/rpm/rpm-private/repodata/repomd.xml", ""); w.Code != 404 {
 		t.Fatal("another tenant read the repository", w.Code)
 	}

@@ -139,6 +139,33 @@ func VerifyOpenPGPDetached(armoredKey, signature, message []byte) (string, error
 	return "", ErrOpenPGP
 }
 
+// OpenPGPKeyID returns the primary key ID, in uppercase hexadecimal, of an
+// ASCII-armored public key that VerifyOpenPGPDetached can use: exactly one
+// RSA or Ed25519 certificate.
+func OpenPGPKeyID(armoredKey []byte) (string, error) {
+	if len(armoredKey) > MaxOpenPGPKeyBytes {
+		return "", ErrOpenPGP
+	}
+	keyBytes, err := dearmorOpenPGP(armoredKey, "PGP PUBLIC KEY BLOCK")
+	if err != nil {
+		return "", err
+	}
+	packets, err := readOpenPGPPackets(keyBytes)
+	if err != nil || len(packets) == 0 || packets[0].tag != pgpTagPublicKey {
+		return "", ErrOpenPGP
+	}
+	for _, packet := range packets[1:] {
+		if packet.tag == pgpTagPublicKey {
+			return "", ErrOpenPGP
+		}
+	}
+	primary, err := parseOpenPGPKey(packets[0].body)
+	if err != nil {
+		return "", err
+	}
+	return strings.ToUpper(hex.EncodeToString(primary.id)), nil
+}
+
 func openPGPKeyHashPrefix(body []byte) []byte {
 	return append([]byte{0x99, byte(len(body) >> 8), byte(len(body))}, body...)
 }
