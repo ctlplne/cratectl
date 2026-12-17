@@ -1,0 +1,32 @@
+{
+ "candidate": "3d8f698acf6c1e5a7b94693fb8cb08fbf2128596",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64 (sources under linux/amd64 emulation)",
+ "result": "After the manifest copy became shared with the Nexus Docker importer, the Harbor 2.16.0 migration journey passed unchanged at the candidate.",
+ "observed": [
+  "After the manifest copy became shared with the Nexus Docker importer, the Harbor 2.16.0 migration journey passed unchanged at the candidate."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "source": "Harbor 2.16.0 containers (no published ports)",
+  "cratectl": "candidate CLI built for linux/amd64",
+  "clients": "stock ORAS 1.3.6 on the host and ORAS 1.4.0 (ghcr.io/oras-project/oras@sha256:5fabb4e5...) beside the source"
+ },
+ "passes": [
+  {
+   "gate": "Nexus and Harbor migration journeys (5 tests)",
+   "result": "pass: 5 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-h62lld31/integration.log",
+   "raw_sha256": "59da871b80090ad2ec15ba0de44973c19246cdae0585b321dd9194c634c90f47"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
