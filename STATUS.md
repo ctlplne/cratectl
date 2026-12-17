@@ -65,6 +65,19 @@ Work since 2026-12-16, each with an ADR and local stock-client evidence:
   replication (pull, push and two installations), retention, grants,
   revocation and tenant isolation pass with that client. The seven Skills
   rows moved from planned to implementing.
+- Daemon restarts and interrupted uploads: real cratectld processes were
+  killed and restarted with stock clients for Skills, RubyGems, LuaRocks,
+  Conan, Ansible, Hugging Face, Pub, Conda, Git LFS, Cargo, OpenTofu and
+  SwiftPM.
+  - Uploads cut off midway left nothing visible.
+  - Concurrent publications of one version had exactly one winner (Conda
+    and Cargo).
+  - Restarted daemons served the published bytes to the stock clients.
+  - The process harness can now serve HTTPS with a loopback-issued
+    certificate, for clients that refuse plain HTTP.
+- Harbor migration translates named project members into grants
+  (`--grant`): guests read; developers, maintainers and project
+  administrators read and write.
 - Verified reads (ADR 0154) skip re-hashing unchanged local objects, and
   schema fingerprints moved to PL/pgSQL.
 - Two installations: the replication harness can put the replica on a
