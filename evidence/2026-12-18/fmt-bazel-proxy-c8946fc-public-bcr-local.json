@@ -1,0 +1,31 @@
+{
+ "candidate": "c8946fc1d6b673847f68aa0eac758552c282eec6",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Public registry: stock Bazel 9.3.3 resolved its module graph through a proxy of https://bcr.bazel.build/ whose download sources are GitHub's hosts, and built with bazel_skylib 1.8.2 (the version its graph selects); the proxy followed the GitHub release download's redirect to its signed release-assets URL, cached the archive at the registry's SHA-256 and served source.json pinned to its own locator. A local denial of that archive stopped a build with a fresh repository cache; after allowing it the build passed again. The local patch, overlay and redirect journey and the group-member journey passed in the same run.",
+ "observed": [
+  "Public registry: stock Bazel 9.3.3 resolved its module graph through a proxy of https://bcr.bazel.build/ whose download sources are GitHub's hosts, and built with bazel_skylib 1.8.2 (the version its graph selects); the proxy followed the GitHub release download's redirect to its signed release-assets URL, cached the archive at the registry's SHA-256 and served source.json pinned to its own locator. A local denial of that archive stopped a build with a fresh repository cache; after allowing it the build passed again. The local patch, overlay and redirect journey and the group-member journey passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock Bazel 9.3.3 through bazelisk, and curl; public bcr.bazel.build and GitHub"
+ },
+ "passes": [
+  {
+   "gate": "Bazel proxy journeys (public Bazel Central Registry, verified upstream modules, patches and overlays from a redirecting registry, group with a proxy member)",
+   "result": "pass: 4 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-m5b3190t/integration.log",
+   "raw_sha256": "fbcf400f41c80b582c63a0b01b10de41fabc47b465c8034c89f72eb7aff5ddc9"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Depends on the public bcr.bazel.build and GitHub hosts at run time.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
