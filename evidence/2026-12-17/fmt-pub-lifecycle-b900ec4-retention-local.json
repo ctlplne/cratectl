@@ -1,0 +1,38 @@
+{
+ "candidate": "b900ec4b3994cd001769513f8d2daa19022bf42f",
+ "observed_on": "2026-12-17",
+ "host": "Darwin arm64",
+ "result": "A retention policy keeping one version retired keeper 1.0.0 and 1.1.0 of three published versions: the listing showed only 2.0.0, stock dart resolved ^2.0.0 and failed version solving for >=1.1.0 <2.0.0, and after 1.1.0 was restored stock dart resolved it.",
+ "observed": [
+  "A retention policy keeping one version retired keeper 1.0.0 and 1.1.0 of three published versions: the listing showed only 2.0.0, stock dart resolved ^2.0.0 and failed version solving for >=1.1.0 <2.0.0, and after 1.1.0 was restored stock dart resolved it."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock dart",
+  "worker": "in-process cratectl worker executing the approved retention run"
+ },
+ "passes": [
+  {
+   "gate": "format journeys with retention",
+   "result": "pass",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-7wf0p0lr/integration.log",
+   "raw_sha256": "60006901a9a23117c1d78822e14d7b1ea1e966e74b4358c309eb663e08ee9266"
+  },
+  {
+   "gate": "store and server retention suites",
+   "result": "pass",
+   "scope": "25 store and 6 server tests"
+  },
+  {
+   "gate": "make build test lint console-check",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Retention for formats whose versions span several artifacts (Maven, PyPI, npm, Conan, LuaRocks, Swift, Hugging Face) remains open.",
+  "Helm, Terraform and Hex have retention units without a stock-client retention journey.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

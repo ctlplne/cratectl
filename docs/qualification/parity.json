@@ -9269,10 +9269,11 @@
       "candidate": "623190cc696e29e77b4112fb5506316584caf835",
       "evidence": [
         "evidence/2026-12-04/rubygems-623190c-stock-gem-bundler-local.json",
-        "evidence/2026-12-03/console-09f32ac526.json"
+        "evidence/2026-12-03/console-09f32ac526.json",
+        "evidence/2026-12-17/fmt-rubygems-lifecycle-b900ec4-retention-local.json"
       ],
-      "limits": "Stock RubyGems 3.0.3 and Bundler 1.17.2 on macOS ARM64 with PostgreSQL 16 at 623190c: stock gem yank removes a version from every index and download and refuses republication; lifecycle restore returns the exact bytes; deny and allow act on the exact digest. Retention and Linux replay remain.",
-      "next_action": "Add RubyGems retention coverage and replay on native Linux."
+      "limits": "Stock RubyGems 3.0.3 and Bundler 1.17.2 on macOS ARM64 with PostgreSQL 16 at 623190c: stock gem yank removes a version from every index and download and refuses republication; lifecycle restore returns the exact bytes; deny and allow act on the exact digest. Retention and Linux replay remain. Retention at b900ec4: A retention policy keeping one version retired words 1.0.0 and 1.1.0 of three: stock gem installed 2.0.0, could not install 1.1.0, and installed it again after restore.",
+      "next_action": "Replay on native Linux."
     },
     {
       "id": "FMT.CONDA.HOSTED",
@@ -11996,10 +11997,11 @@
       "candidate": "fd5934ac3ca2a339fa325fe780ef9f38c4d30562",
       "evidence": [
         "evidence/2026-12-04/pub-fd5934a-stock-dart-local.json",
-        "evidence/2026-12-04/luarocks-pub-025d11c-linux-ci.json"
+        "evidence/2026-12-04/luarocks-pub-025d11c-linux-ci.json",
+        "evidence/2026-12-17/fmt-pub-lifecycle-b900ec4-retention-local.json"
       ],
-      "limits": "Stock Dart 3.14.2 on macOS ARM64 with PostgreSQL 16 at fd5934a: denying a version removed it from the listing, made its archive 403 and made dart pub upgrade resolve the previous version; delete removed it and refused republication, and restore let dart pub upgrade return to it. Retention remains. Main CI at 025d11c replayed the journey on native Linux amd64 and arm64, plain and with the race detector, with the pinned Dart SDK 3.14.2.",
-      "next_action": "Add retention."
+      "limits": "Stock Dart 3.14.2 on macOS ARM64 with PostgreSQL 16 at fd5934a: denying a version removed it from the listing, made its archive 403 and made dart pub upgrade resolve the previous version; delete removed it and refused republication, and restore let dart pub upgrade return to it. Retention remains. Main CI at 025d11c replayed the journey on native Linux amd64 and arm64, plain and with the race detector, with the pinned Dart SDK 3.14.2. Retention at b900ec4: A retention policy keeping one version retired keeper 1.0.0 and 1.1.0 of three published versions: the listing showed only 2.0.0, stock dart resolved ^2.0.0 and failed version solving for >=1.1.0 <2.0.0, and after 1.1.0 was restored stock dart resolved it.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "FMT.TERRAFORM.HOSTED",
@@ -13075,10 +13077,11 @@
       "candidate": "8b234388cb36b8290de843a009149f0305c3d12b",
       "evidence": [
         "evidence/2026-12-04/ansible-8b23438-stock-galaxy-local.json",
-        "evidence/2026-12-04/ansible-ed5634f-linux-ci.json"
+        "evidence/2026-12-04/ansible-ed5634f-linux-ci.json",
+        "evidence/2026-12-17/fmt-ansible-lifecycle-b900ec4-retention-local.json"
       ],
-      "limits": "Stock ansible-core 2.22.1 on macOS ARM64 with PostgreSQL 16 at 8b23438: denying a version made its download 403 and install fall back to the previous version; denying an older version refreshed the client's cached version list so a range fell back past it; deleting the remaining version left versions 404 and install failing, and restore with allow made the newest installable again. Retention remains. Linux replay: CI run 47254198670 at ed5634f passed the journey on Ubuntu amd64 and arm64, plain and under the race detector.",
-      "next_action": "Add retention."
+      "limits": "Stock ansible-core 2.22.1 on macOS ARM64 with PostgreSQL 16 at 8b23438: denying a version made its download 403 and install fall back to the previous version; denying an older version refreshed the client's cached version list so a range fell back past it; deleting the remaining version left versions 404 and install failing, and restore with allow made the newest installable again. Retention remains. Linux replay: CI run 47254198670 at ed5634f passed the journey on Ubuntu amd64 and arm64, plain and under the race detector. Retention at b900ec4: A retention policy keeping one version retired demo.keeper 1.0.0 and 1.1.0 of three: stock ansible-galaxy installed ==2.0.0, could not install ==1.1.0, and installed it again after restore.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "FMT.CHEF.HOSTED",
@@ -15462,9 +15465,10 @@
       "state": "implementing",
       "candidate": "5496c62975ca295f48ac4aadc83d24526920040d",
       "evidence": [
-        "evidence/2026-12-17/fmt-bower-lifecycle-5496c62-bower-local.json"
+        "evidence/2026-12-17/fmt-bower-lifecycle-5496c62-bower-local.json",
+        "evidence/2026-12-17/fmt-bower-lifecycle-b900ec4-retention-local.json"
       ],
-      "limits": "Retiring greet/1.1.0.tar.gz through the lifecycle API withdrew its tag so stock bower resolved ^1.0.0 to 1.0.0; restoring it brought 1.1.0 back. At 5496c62. Linux replay remains.",
+      "limits": "Retiring greet/1.1.0.tar.gz through the lifecycle API withdrew its tag so stock bower resolved ^1.0.0 to 1.0.0; restoring it brought 1.1.0 back. At 5496c62. Linux replay remains. Retention at b900ec4: A retention policy keeping one version retired greet 1.0.0 and 1.1.0 of three: stock bower installed 2.0.0, could not resolve ~1.1.0, and installed it again after restore.",
       "next_action": "Replay on Linux."
     },
     {
@@ -21607,9 +21611,10 @@
       "state": "implementing",
       "candidate": "e9293132cf8017dab821eedd389ea0e9fdb517d5",
       "evidence": [
-        "evidence/2026-12-17/fmt-vcs-lifecycle-e929313-git-local.json"
+        "evidence/2026-12-17/fmt-vcs-lifecycle-e929313-git-local.json",
+        "evidence/2026-12-17/fmt-vcs-lifecycle-b900ec4-retention-local.json"
       ],
-      "limits": "Retiring team/tool.git/refs/tags/v1.1.0 through the lifecycle API removed it from git ls-remote and moved main back to v1.0.0's commit for a fresh clone; restoring it made git clone --branch v1.1.0 work again. At e929313. Linux replay remains.",
+      "limits": "Retiring team/tool.git/refs/tags/v1.1.0 through the lifecycle API removed it from git ls-remote and moved main back to v1.0.0's commit for a fresh clone; restoring it made git clone --branch v1.1.0 work again. At e929313. Linux replay remains. Retention at b900ec4: A retention policy keeping one release tag retired v1.0.0 and v1.1.0 of team/tool: git ls-remote listed only v2.0.0, git clone --branch v1.1.0 failed, and v1.1.0 was listed again after restore.",
       "next_action": "Replay on Linux."
     },
     {
@@ -22718,9 +22723,10 @@
         "evidence/2026-10-31/retention-schedule-checkpoint.json",
         "evidence/2026-10-31/retention-schedule-clean-postgres-race.txt",
         "evidence/2026-10-31/hold-checkpoint.json",
-        "evidence/2026-10-31/hold-clean-postgres-race.txt"
+        "evidence/2026-10-31/hold-clean-postgres-race.txt",
+        "evidence/2026-12-17/repo-retention-b900ec4-retention-local.json"
       ],
-      "limits": "Scoped clean OCI one-time and explicitly authorized automatic retirement pass through API, CLI, Chromium and stock ORAS. Exact policy/source/actor bindings, complete bounded captures, real due-slot coalescing, cancellation/pause/expiry/revocation fences, proxy/group/hosted restore, process restart and partial-effect SIGKILL recovery are observed. Logical tombstones retain all bytes and reclaim zero storage. Other rules/formats/calendar schedules, legal-hold administration, physical GC, release/replica/restore protections, providers/platforms, clock/fault/scale, production recovery and full product readiness remain required.",
+      "limits": "Scoped clean OCI one-time and explicitly authorized automatic retirement pass through API, CLI, Chromium and stock ORAS. Exact policy/source/actor bindings, complete bounded captures, real due-slot coalescing, cancellation/pause/expiry/revocation fences, proxy/group/hosted restore, process restart and partial-effect SIGKILL recovery are observed. Logical tombstones retain all bytes and reclaim zero storage. Other rules/formats/calendar schedules, legal-hold administration, physical GC, release/replica/restore protections, providers/platforms, clock/fault/scale, production recovery and full product readiness remain required. Retention at b900ec4: Retention policies now apply to Pub, Helm, RubyGems, Ansible, Terraform, Hex, Bower and VCS hosted repositories as well as OCI (ADR 0155); journeys with stock dart, gem, ansible-galaxy, bower and git retired the older versions of each package through preview, approved run and worker, and restored one; the existing OCI retention suites pass unchanged.",
       "next_action": "Complete remaining retention rules/formats/calendar schedules, legal-hold administration and safe physical GC with release/replica/restore/concurrent-publication protection. Preserve every later-stage requirement.",
       "scoped_hold_regression": {
         "candidate": "ab28ee966077f7e96a9d96a8898eb389200e30e4",
