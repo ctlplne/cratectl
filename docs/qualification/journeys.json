@@ -9560,15 +9560,20 @@
     {
       "id": "J.QUAL.SOAK24H",
       "capability": "QUAL.SOAK24H",
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
+      "state": "implementing",
+      "candidate": "04e648fc1282bc59842a40474ee0bd163db39d61",
+      "evidence": [
+        "evidence/2026-12-16/qual-soak24h-04e648f-partial.json",
+        "evidence/2026-12-16/qual-soak24h-04e648f-report.json"
+      ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Partial soak: the candidate cratectld ran 9.2 h of a planned 24 h under steady load (about 2 publications/s of 4 KiB objects, 8 verified reads/s, a listing page every 5 s) before the harness was stopped when the agent session ended: 66452 publications, 265804 digest-verified reads and 6645 listing pages with 0 errors; resident memory peaked at 32 MiB in the first hour after warm-up and 33 MiB in the final hour; open files 25 then 26. The 24-hour criterion is not yet met.",
+      "next_action": "Run scripts/soak.py for the full 24 hours detached from the agent session, then replay on Linux."
     },
     {
       "id": "J.QUAL.PERFORMANCE-COST",

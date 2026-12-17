@@ -1,0 +1,31 @@
+{
+ "candidate": "04e648fc1282bc59842a40474ee0bd163db39d61",
+ "observed_on": "2026-12-16",
+ "host": "Darwin arm64",
+ "result": "Partial soak: the candidate cratectld ran 9.2 h of a planned 24 h under steady load (about 2 publications/s of 4 KiB objects, 8 verified reads/s, a listing page every 5 s) before the harness was stopped when the agent session ended: 66452 publications, 265804 digest-verified reads and 6645 listing pages with 0 errors; resident memory peaked at 32 MiB in the first hour after warm-up and 33 MiB in the final hour; open files 25 then 26. The 24-hour criterion is not yet met.",
+ "observed": [
+  "Partial soak: the candidate cratectld ran 9.2 h of a planned 24 h under steady load (about 2 publications/s of 4 KiB objects, 8 verified reads/s, a listing page every 5 s) before the harness was stopped when the agent session ended: 66452 publications, 265804 digest-verified reads and 6645 listing pages with 0 errors; resident memory peaked at 32 MiB in the first hour after warm-up and 33 MiB in the final hour; open files 25 then 26. The 24-hour criterion is not yet met."
+ ],
+ "runtime": {
+  "topology": "one candidate cratectld (dev loopback HTTP) and a private PostgreSQL 16, ephemeral loopback ports, one macOS ARM64 host",
+  "load": {
+   "publish_per_second": 2.0,
+   "reads_per_second": 8.0,
+   "object_bytes": 4096,
+   "list_every_seconds": 5
+  },
+  "report": "evidence/2026-12-16/qual-soak24h-04e648f-report.json"
+ },
+ "passes": [],
+ "failures": [
+  {
+   "gate": "24-hour soak",
+   "result": "incomplete: stopped at 9.2 h by session teardown"
+  }
+ ],
+ "limits": [
+  "Incomplete: 9.2 of 24 hours.",
+  "Single node on a shared workstation.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
