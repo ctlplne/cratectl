@@ -120,6 +120,13 @@ func (s *Store) PublishTerraformProvider(ctx context.Context, i Identity, repo s
 // are omitted, so a version is offered only while all of its files are. A
 // proxy lists its cached files.
 func (s *Store) TerraformProviderFiles(ctx context.Context, i Identity, repo string, address tfprovider.Address, limit int) ([]TerraformProviderEntry, error) {
+	return s.TerraformProviderFilesReviewed(ctx, i, repo, address, false, limit)
+}
+
+// TerraformProviderFilesReviewed lists provider files as TerraformProviderFiles
+// does; with review set it lists only allowed files whatever the
+// repository's own policy, as a reviewed group reading a proxy member does.
+func (s *Store) TerraformProviderFilesReviewed(ctx context.Context, i Identity, repo string, address tfprovider.Address, review bool, limit int) ([]TerraformProviderEntry, error) {
 	if limit < 1 {
 		return nil, ErrMetadataLimit
 	}
@@ -133,7 +140,7 @@ func (s *Store) TerraformProviderFiles(ctx context.Context, i Identity, repo str
 		if r.Format != TerraformFormat || r.Mode != "hosted" && r.Mode != "proxy" {
 			return ErrConflict
 		}
-		entries, err = terraformProviderFilesInTx(ctx, tx, repo, r.RequireReview, address, limit)
+		entries, err = terraformProviderFilesInTx(ctx, tx, repo, r.RequireReview || review, address, limit)
 		return err
 	})
 	return entries, err

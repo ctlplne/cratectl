@@ -90,9 +90,11 @@ func (s *Server) terraformProxyModuleVersions(ctx context.Context, i store.Ident
 	if !listing {
 		withdraws = func(p string) bool { return withdrawn.Policy[p] }
 	}
+	// Through a reviewed group, only allowed cached versions are listed.
+	via, _ := ctx.Value(terraformGroupVia{}).(store.Repository)
 	var allowed map[string]bool
-	if listing && repo.RequireReview {
-		entries, err := s.DB.TerraformModules(ctx, i, repo.Name, &address, s.NativeVersionLimit)
+	if listing && (repo.RequireReview || via.RequireReview) {
+		entries, err := s.DB.TerraformModulesReviewed(ctx, i, repo.Name, &address, via.RequireReview, s.NativeVersionLimit)
 		if err != nil {
 			return nil, err
 		}
@@ -173,8 +175,9 @@ func (s *Server) terraformProxyProviderVersions(ctx context.Context, i store.Ide
 	if !listing {
 		withdraws = func(p string) bool { return withdrawn.Policy[p] }
 	}
+	via, _ := ctx.Value(terraformGroupVia{}).(store.Repository)
 	var complete map[string]terraformProviderVersion
-	if listing && repo.RequireReview {
+	if listing && (repo.RequireReview || via.RequireReview) {
 		versions, _, err := s.terraformProviderVersions(ctx, i, repo, address)
 		if err != nil {
 			return nil, err

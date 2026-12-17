@@ -199,12 +199,6 @@ func terraformProxyJourney(t *testing.T, tofu string) {
 		store.Repository{Name: proxy, Format: store.TerraformFormat, Mode: "proxy", Access: "tenant", Settings: store.RepositorySettings{Upstream: &config, Cache: cache}},
 		store.Repository{Name: review, Format: store.TerraformFormat, Mode: "proxy", Access: "tenant", RequireReview: true,
 			Settings: store.RepositorySettings{Upstream: &config, Cache: cache}})
-	if err := s.DB.Tx(ctx, admin, true, func(tx pgx.Tx) error {
-		return store.CreateRepository(ctx, tx, admin, store.Repository{Name: "tf-proxy-group", Format: store.TerraformFormat, Mode: "group", Access: "tenant",
-			Settings: store.RepositorySettings{Members: []string{proxy}}})
-	}); err == nil {
-		t.Fatal("a Terraform proxy was accepted as a group member")
-	}
 	call := func(token, method, path string, body []byte, headers ...string) *httptest.ResponseRecorder {
 		t.Helper()
 		return nugetHTTP(t, s, token, method, path, body, "application/gzip", headers...)
@@ -676,6 +670,63 @@ func terraformProxyJourney(t *testing.T, tofu string) {
 	}
 	if got := strings.Join(providerVersions(reader, review), ","); got != "1.0.0" {
 		t.Fatal("review provider after approval", got)
+	}
+
+	// A group may list the proxy (ADR 0100). A module a hosted member holds
+	// comes from it although the proxy is listed first; the greeter module
+	// and the group's provider type, which no hosted member holds, come
+	// through the proxy member, with grants redeemed through the group.
+	const local, mix, pinned, reviewedMix = "tf-local", "tf-mix", "tf-mix-pinned", "tf-mix-reviewed"
+	greeterAddress, _ := tfmodule.ParseAddress("example", "greeter", "null")
+	mavenRepositories(t, s, admin, store.Repository{Name: local, Format: store.TerraformFormat, Mode: "hosted", Access: "tenant"})
+	mavenRepositories(t, s, admin,
+		store.Repository{Name: mix, Format: store.TerraformFormat, Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{proxy, local}}},
+		store.Repository{Name: pinned, Format: store.TerraformFormat, Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{proxy, local},
+			NamespaceOwners: map[string]string{store.TerraformModuleGroupKey(greeterAddress): local, store.TerraformProviderGroupKey("cratectl"): local}}},
+		store.Repository{Name: reviewedMix, Format: store.TerraformFormat, Mode: "group", Access: "tenant", RequireReview: true,
+			Settings: store.RepositorySettings{Members: []string{proxy, local}}})
+	if w := call(owner, http.MethodPut, "/terraform/"+local+"/v1/modules/example/words/null/5.0.0", words("Local")); w.Code != 201 {
+		t.Fatal("publish the hosted member's words", w.Code, w.Body.String())
+	}
+	greeted := application(mix, "module \"greeter\" {\n  source  = \""+host+"/"+mix+"__example/greeter/null\"\n  version = \"~> 1.0\"\n}\n"+
+		"output \"greeting\" {\n  value = module.greeter.greeting\n}\n")
+	if salutation, lock := installed(greeted); salutation != "Local" || !locked(lock, "1.2.0") {
+		t.Fatal("install through the mixed group", salutation, lock)
+	}
+	if out := strings.TrimSpace(mustTofu(greeted, "output", "-raw", "greeting")); out != "Hola, proxy" {
+		t.Fatal("the remote's greeter through the mixed group", out)
+	}
+	if got := strings.Join(versions(reader, mix, "example/words/null"), ","); got != "5.0.0" {
+		t.Fatal("the group listed the remote's versions of a module a hosted member holds", got)
+	}
+	w = call(reader, http.MethodGet, "/terraform/"+mix+"/v1/modules/example/greeter/null/1.0.0/download", nil)
+	if w.Code != 204 {
+		t.Fatal("greeter download through the group", w.Code, w.Body.String())
+	}
+	if got := redeem(w.Header().Get("X-Terraform-Get")); got.Code != 200 || !bytes.Equal(got.Body.Bytes(), greeter) {
+		t.Fatal("greeter grant through the group", got.Code)
+	}
+	// Namespace owners pinning greeter and the provider type to the hosted
+	// member confine them there: the group never falls through to the proxy.
+	if got := versions(reader, pinned, "example/greeter/null"); got != nil {
+		t.Fatal("a module pinned to the hosted member came through the proxy", got)
+	}
+	if got := providerVersions(reader, pinned); got != nil {
+		t.Fatal("a provider pinned to the hosted member came through the proxy", got)
+	}
+	// A reviewed group lists and grants only what is allowed in the proxy.
+	if got := versions(reader, reviewedMix, "example/greeter/null"); got != nil {
+		t.Fatal("a reviewed group listed an unassessed proxy version", got)
+	}
+	if w := call(reader, http.MethodGet, "/terraform/"+reviewedMix+"/v1/modules/example/greeter/null/1.0.0/download", nil); w.Code == 204 {
+		t.Fatal("a reviewed group granted an unassessed proxy version")
+	}
+	if got := providerVersions(reader, reviewedMix); got != nil {
+		t.Fatal("a reviewed group listed an unassessed proxy provider", got)
+	}
+	decide(proxy, tfmodule.ArchivePath(greeterAddress, "1.0.0"), crypt.Digest(greeter), "allowed")
+	if got := strings.Join(versions(reader, reviewedMix, "example/greeter/null"), ","); got != "1.0.0" {
+		t.Fatal("a reviewed group after approval in the proxy", got)
 	}
 
 	// While the remote is down a fresh client installs from the cache; a

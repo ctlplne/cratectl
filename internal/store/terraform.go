@@ -77,6 +77,13 @@ func (s *Store) PublishTerraformModule(ctx context.Context, i Identity, repo str
 // address restricts the listing to that module. A proxy lists its cached
 // archives.
 func (s *Store) TerraformModules(ctx context.Context, i Identity, repo string, address *tfmodule.Address, limit int) ([]TerraformModuleEntry, error) {
+	return s.TerraformModulesReviewed(ctx, i, repo, address, false, limit)
+}
+
+// TerraformModulesReviewed lists module versions as TerraformModules does;
+// with review set it lists only allowed versions whatever the repository's
+// own policy, as a reviewed group reading a proxy member does.
+func (s *Store) TerraformModulesReviewed(ctx context.Context, i Identity, repo string, address *tfmodule.Address, review bool, limit int) ([]TerraformModuleEntry, error) {
 	if limit < 1 {
 		return nil, ErrMetadataLimit
 	}
@@ -90,7 +97,7 @@ func (s *Store) TerraformModules(ctx context.Context, i Identity, repo string, a
 		if r.Format != TerraformFormat || r.Mode != "hosted" && r.Mode != "proxy" {
 			return ErrConflict
 		}
-		entries, err = terraformModulesInTx(ctx, tx, repo, r.RequireReview, address, limit)
+		entries, err = terraformModulesInTx(ctx, tx, repo, r.RequireReview || review, address, limit)
 		return err
 	})
 	return entries, err

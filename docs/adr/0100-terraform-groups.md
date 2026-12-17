@@ -17,18 +17,18 @@ anyone's access.
 ## Decision
 
 1. **Members.** A Terraform group's members are 1–32 hosted Terraform
-   repositories, read in order. Groups and other formats are refused. Each
-   member is read with the requester's own grant, so a restricted member
-   stays restricted through the group.
+   repositories or Terraform proxies (ADR 0102), read in order. Groups and
+   other formats are refused. Each member is read with the requester's own
+   grant, so a restricted member stays restricted through the group.
 2. **Modules.** A module `NAMESPACE/NAME/SYSTEM` belongs to its explicit
    namespace owner (`modules/NAMESPACE/NAME/SYSTEM/`, or a shorter prefix
-   such as `modules/NAMESPACE/`), or else to the first member that holds any
-   version of it, whatever its state. Module sources are
+   such as `modules/NAMESPACE/`), or else to the first hosted member that
+   holds any version of it, whatever its state. Module sources are
    `HOST/GROUP__NAMESPACE/NAME/SYSTEM`.
 3. **Providers.** A group is its own provider namespace: providers are
    `HOST/GROUP/TYPE`. A type belongs to its explicit owner
-   (`providers/TYPE/`), or else to the first member holding any file of
-   `MEMBER/TYPE`. The group serves the owner's versions, files and signing
+   (`providers/TYPE/`), or else to the first hosted member holding any file
+   of `MEMBER/TYPE`. The group serves the owner's versions, files and signing
    key under its own address.
 4. **Reads.** Version lists, search, download descriptions and direct reads
    come only from the owner, under the group's and the owner's review
@@ -41,6 +41,16 @@ anyone's access.
    grant refuses the grant.
 6. **Read-only.** A group refuses publication with `405`; publish to a hosted
    member.
+7. **Proxy members.** Ownership is decided among hosted members only. A
+   proxy member serves a module or provider type only when no hosted member
+   holds it, so a remote never shadows a private module or provider,
+   whatever the member order. The first proxy member whose remote lists it
+   answers its version list and download descriptions through the group; a
+   provider keeps the proxy's namespace, which is its remote's. Grants name
+   the group, and redemption resolves the proxy's cached file again under
+   the group's policy. A reviewed group lists and grants only versions
+   allowed in the proxy. A namespace owner confines a module or type to its
+   member: one pinned to a hosted member never falls through to a proxy.
 
 ## Consequences
 
@@ -48,5 +58,5 @@ anyone's access.
   contribute different versions of one.
 - A lock file made through a group records the owner's provider hashes; a
   change of owner changes them and clients refuse the mismatch.
-- Proxies are ADR 0102 and cannot be members. Provider network mirrors and
-  replication remain planned.
+- Search through a group covers hosted members only.
+- Provider network mirrors remain planned; replication is ADR 0109.

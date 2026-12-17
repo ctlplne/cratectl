@@ -62,6 +62,9 @@ func (s *Server) terraform(w http.ResponseWriter, r *http.Request, i store.Ident
 		fail(w, 405, "terraform_group_read_only", "A Terraform group is read-only; publish to a hosted member.")
 		return
 	}
+	if repo.Mode == "group" && s.terraformGroupFromProxy(w, r, i, repo, strings.Split(request, "/")) {
+		return
+	}
 	if request == "v1/modules/search" {
 		if terraformRead(w, r) {
 			s.terraformSearch(w, r, i, repo)
@@ -229,6 +232,11 @@ func (s *Server) terraformModule(ctx context.Context, i store.Identity, repo sto
 func (s *Server) terraformResolve(ctx context.Context, i store.Identity, repo store.Repository, path string) (resolvedArtifact, error) {
 	if repo.Mode == "group" {
 		artifact, source, err := s.DB.TerraformGroupArtifact(ctx, i, repo.Name, path, repo.SourceRevision)
+		if errors.Is(err, store.ErrNotFound) {
+			if resolved, ok, err := s.terraformGroupProxyFile(ctx, i, repo, path); ok || err != nil {
+				return resolved, err
+			}
+		}
 		return resolvedArtifact{artifact: artifact, source: source, groups: []string{repo.Name},
 			groupRevisions: map[string]int64{repo.Name: repo.SourceRevision}}, err
 	}
@@ -282,12 +290,18 @@ func (s *Server) terraformDownload(w http.ResponseWriter, r *http.Request, i sto
 		return
 	}
 	path := tfmodule.ArchivePath(address, version)
-	resolved, module, err := s.terraformModule(r.Context(), i, repo, path)
+	// Through a group, the grant names the group, so the group's policy
+	// applies again when it is redeemed.
+	source := repo
+	if via, ok := r.Context().Value(terraformGroupVia{}).(store.Repository); ok {
+		source = via
+	}
+	resolved, module, err := s.terraformModule(r.Context(), i, source, path)
 	if err != nil {
 		respondErr(w, err)
 		return
 	}
-	grant, err := s.PaginationKey.SealGrant(terraformGrantScope, []string{i.Tenant, i.Actor, i.Role, i.CredentialHash, repo.Name, path,
+	grant, err := s.PaginationKey.SealGrant(terraformGrantScope, []string{i.Tenant, i.Actor, i.Role, i.CredentialHash, source.Name, path,
 		resolved.artifact.Digest}, time.Now().Add(terraformGrantLifetime))
 	if err != nil {
 		fail(w, 503, "terraform_grant_unavailable", "Configure the shared pagination key so download grants can be issued.")
@@ -385,4 +399,134 @@ func (s *Server) publishTerraformModule(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{"path": path, "digest": object.Digest, "size": object.Size})
+}
+
+// terraformGroupVia carries the group a proxy member answers a request
+// through.
+type terraformGroupVia struct{}
+
+// terraformGroupFromProxy answers a group's version list or download request
+// for a module or provider that no hosted member owns from the first proxy
+// member whose remote lists it, through the group. A provider keeps the
+// proxy's own namespace, which is its remote's. It reports whether it
+// answered.
+func (s *Server) terraformGroupFromProxy(w http.ResponseWriter, r *http.Request, i store.Identity, group store.Repository, parts []string) bool {
+	var module *tfmodule.Address
+	var kind string
+	switch {
+	case (len(parts) == 6 || len(parts) == 7) && parts[0] == "v1" && parts[1] == "modules":
+		address, ok := tfmodule.ParseAddress(parts[2], parts[3], parts[4])
+		if !ok {
+			return false
+		}
+		module = &address
+	case (len(parts) == 5 || len(parts) == 8) && parts[0] == "v1" && parts[1] == "providers":
+		address, ok := tfprovider.ParseAddress(parts[2], parts[3])
+		if !ok || address.Namespace != group.Name {
+			return false
+		}
+		kind = address.Type
+	default:
+		return false
+	}
+	ctx, force := r.Context(), forceRefresh(r)
+	owned, proxies, err := s.DB.TerraformGroupRoute(ctx, i, group.Name, module, kind, group.SourceRevision)
+	if err != nil {
+		respondErr(w, err)
+		return true
+	}
+	if owned {
+		return false
+	}
+	via := r.WithContext(context.WithValue(ctx, terraformGroupVia{}, group))
+	for _, proxy := range proxies {
+		if module != nil {
+			listed, err := s.terraformProxyModuleVersions(ctx, i, proxy, *module, force, false)
+			if errors.Is(err, store.ErrNotFound) || err == nil && len(listed) == 0 {
+				continue
+			}
+			if err != nil {
+				respondErr(w, err)
+				return true
+			}
+			switch {
+			case len(parts) == 6 && parts[5] == "versions":
+				s.terraformProxyVersions(w, via, i, proxy, *module)
+			case len(parts) == 7 && parts[6] == "download" && tfmodule.ValidVersion(parts[5]):
+				s.terraformProxyDownload(w, via, i, proxy, *module, parts[5])
+			default:
+				return false
+			}
+			return true
+		}
+		remote, ok := tfprovider.ParseAddress(proxy.Name, kind)
+		if !ok {
+			continue
+		}
+		listed, err := s.terraformProxyProviderVersions(ctx, i, proxy, remote, force, false)
+		if errors.Is(err, store.ErrNotFound) || err == nil && len(listed) == 0 {
+			continue
+		}
+		if err != nil {
+			respondErr(w, err)
+			return true
+		}
+		rest := parts[4:]
+		switch {
+		case len(rest) == 1 && rest[0] == "versions":
+			s.terraformProxyProviderVersionList(w, via, i, proxy, remote)
+		case len(rest) == 4 && rest[1] == "download":
+			s.terraformProxyProviderDownload(w, via, i, proxy, remote, rest[0], rest[2], rest[3])
+		default:
+			return false
+		}
+		return true
+	}
+	return false
+}
+
+// terraformGroupProxyFile resolves a module archive or provider file of a
+// group that no hosted member owns from a proxy member, under the group's
+// policy as well as the proxy's. A provider file sits in its proxy's own
+// namespace. ok is false when no proxy member serves it.
+func (s *Server) terraformGroupProxyFile(ctx context.Context, i store.Identity, group store.Repository, path string) (resolvedArtifact, bool, error) {
+	var module *tfmodule.Address
+	var kind, namespace string
+	if address, _, ok := tfmodule.ParseArchivePath(path); ok {
+		module = &address
+	} else if address, _, _, ok := tfprovider.ParseFilePath(path); ok {
+		kind, namespace = address.Type, address.Namespace
+	} else {
+		return resolvedArtifact{}, false, nil
+	}
+	owned, proxies, err := s.DB.TerraformGroupRoute(ctx, i, group.Name, module, kind, group.SourceRevision)
+	if err != nil || owned {
+		return resolvedArtifact{}, false, err
+	}
+	for _, proxy := range proxies {
+		if module == nil && !strings.EqualFold(proxy.Name, namespace) {
+			continue
+		}
+		if _, err := s.terraformProxyDiscover(ctx, i, proxy, false); err != nil {
+			return resolvedArtifact{}, true, err
+		}
+		resolved, err := s.resolve(ctx, i, proxy, path, false)
+		if errors.Is(err, store.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return resolved, true, err
+		}
+		resolved.groups = append(resolved.groups, group.Name)
+		if resolved.groupRevisions == nil {
+			resolved.groupRevisions = map[string]int64{}
+		}
+		resolved.groupRevisions[group.Name] = group.SourceRevision
+		// The group's policy applies at once, as for a hosted owner's file.
+		if _, err := s.guardResolved(ctx, i, resolved); err != nil {
+			return resolved, true, err
+		}
+		return resolved, true, nil
+	}
+	return resolvedArtifact{}, false, nil
 }

@@ -124,8 +124,8 @@ file of a version must be allowed before it is offered.
 
 ## Groups
 
-A group gives clients one registry address over hosted Terraform
-repositories in order (ADR 0100):
+A group gives clients one registry address over Terraform repositories in
+order (ADR 0100):
 
 ```json
 {"name": "infra-all", "format": "terraform", "mode": "group", "access": "tenant",
@@ -145,6 +145,14 @@ repositories in order (ADR 0100):
   grants are checked again against the owner when redeemed.
 - The group's and the owner's review policy apply, and readers need access
   to the group and the owning member. Publication answers `405`.
+- Members may also be proxies. A proxy member serves only modules and
+  provider types that no hosted member holds, whatever the order, so a
+  public registry cannot shadow a private module. A provider through a proxy
+  member keeps the proxy's namespace in its files, and a lock file records
+  the remote's hashes. Under `require_review` the group offers only versions
+  allowed in the proxy. Search covers hosted members only. A module or type
+  pinned to a hosted member with `namespace_owners` never comes from a
+  proxy.
 
 ## Proxies
 
@@ -175,12 +183,11 @@ A proxy serves a remote registry's modules and one remote provider namespace
   a download request fills a version so it can be assessed, and it is listed
   once its files are allowed. Search lists cached modules.
 - Version lists are served from cache within the stale window while the
-  remote is down. Publication answers `405`, and a proxy cannot be a group
-  member.
+  remote is down. Publication answers `405`. A proxy may be a group member.
 
 ## Limits
 
-Hosted modules and providers, groups of hosted members, and proxies of one
-remote registry upstream. Provider network mirrors, VCS module sources,
-replication and proxy group members are not implemented. HashiCorp Terraform
-uses the same protocols but has not been tested against this registry.
+Hosted modules and providers, groups of hosted and proxy members, proxies of
+one remote registry upstream, and replication (ADR 0109). Provider network
+mirrors and VCS module sources are not implemented. Stock OpenTofu 1.13.9
+and HashiCorp Terraform 1.17.2 are tested against this registry.

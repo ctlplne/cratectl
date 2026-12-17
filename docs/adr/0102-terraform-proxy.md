@@ -76,8 +76,8 @@ in scope and signing out of it.
 8. **Offline service.** Catalogs are served within the configured fresh and
    stale windows when the remote fails. Cached version files are always
    served. An uncached version is unavailable.
-9. **Read-only.** Publication answers `405`. A proxy cannot be a group
-   member, as for every Terraform group (ADR 0100).
+9. **Read-only.** Publication answers `405`. A proxy may be a group member;
+   a group consults it only for what no hosted member holds (ADR 0100).
 
 ## Consequences
 
@@ -89,5 +89,4 @@ in scope and signing out of it.
   repository name cannot be proxied.
 - A version yanked by the remote after it was cached stays available until
   an operator denies or deletes it.
-- Provider network mirrors, HashiCorp Terraform evidence, replication and
-  proxy group members are not implemented.
+- Provider network mirrors are not implemented.

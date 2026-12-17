@@ -51,7 +51,9 @@ func (s *Server) terraformProviderVersions(ctx context.Context, i store.Identity
 		entries, owner, err = s.DB.TerraformGroupProviderFiles(ctx, i, repo.Name, address.Type, repo.SourceRevision, s.NativeVersionLimit)
 		stored.Namespace = owner
 	} else {
-		entries, err = s.DB.TerraformProviderFiles(ctx, i, repo.Name, address, s.NativeVersionLimit)
+		// Through a reviewed group, a proxy member offers only allowed files.
+		via, _ := ctx.Value(terraformGroupVia{}).(store.Repository)
+		entries, err = s.DB.TerraformProviderFilesReviewed(ctx, i, repo.Name, address, via.RequireReview, s.NativeVersionLimit)
 	}
 	if err != nil {
 		return nil, stored, err
@@ -132,7 +134,13 @@ func (s *Server) terraformProviderDownload(w http.ResponseWriter, r *http.Reques
 	zip := v.zips[zipIndex]
 	keyEntry := v.files[tfprovider.RoleKey]
 	keyPath := tfprovider.FilePath(stored, version, tfprovider.KeyFile)
-	resolved, _, err := s.terraformFile(ctx, i, repo, keyPath)
+	// Through a group, files resolve and grants are sealed through the group,
+	// so its policy applies when each grant is redeemed.
+	source := repo
+	if via, ok := ctx.Value(terraformGroupVia{}).(store.Repository); ok {
+		source = via
+	}
+	resolved, _, err := s.terraformFile(ctx, i, source, keyPath)
 	if err == nil && resolved.artifact.Digest != keyEntry.Digest {
 		err = store.ErrNotFound
 	}
@@ -146,7 +154,7 @@ func (s *Server) terraformProviderDownload(w http.ResponseWriter, r *http.Reques
 	}
 	grant := func(entry store.TerraformProviderEntry) (string, error) {
 		path := tfprovider.FilePath(stored, version, entry.File.File)
-		token, err := s.PaginationKey.SealGrant(terraformGrantScope, []string{i.Tenant, i.Actor, i.Role, i.CredentialHash, repo.Name, path,
+		token, err := s.PaginationKey.SealGrant(terraformGrantScope, []string{i.Tenant, i.Actor, i.Role, i.CredentialHash, source.Name, path,
 			entry.Digest}, time.Now().Add(terraformGrantLifetime))
 		return s.url("/terraform/_grant/" + token + "/" + entry.File.File), err
 	}

@@ -36,14 +36,19 @@ WHERE tenant=$1 AND repository=$2 AND starts_with(path,$3) AND media_type=ANY($4
 	return retains, err
 }
 
-// terraformGroupOwner returns the member that owns a module or provider type
-// in a Terraform group: its explicit namespace owner, or else the first
-// member retaining any file of it. A denied, unreviewed or deleted version
-// still retains it, so a lower member never substitutes other bytes
-// (ADR 0100). prefix gives a member's stored path prefix for the module or
+// terraformGroupOwner returns the hosted member that owns a module or
+// provider type in a Terraform group: its explicit namespace owner, or else
+// the first hosted member retaining any file of it. A denied, unreviewed or
+// deleted version still retains it, so a lower member never substitutes other
+// bytes (ADR 0100). Proxy members are consulted by the server only for what
+// no hosted member owns, so a remote never shadows a private module or
+// provider. prefix gives a member's stored path prefix for the module or
 // provider.
-func terraformGroupOwner(ctx context.Context, tx pgx.Tx, i Identity, group Repository, key string, prefix func(member string) string) (string, error) {
+func terraformGroupOwner(ctx context.Context, tx pgx.Tx, i Identity, group Repository, sources map[string]Repository, key string, prefix func(member string) string) (string, error) {
 	for _, member := range MembersForPath(group, key) {
+		if sources[member].Mode != "hosted" {
+			continue
+		}
 		retains, err := terraformRetains(ctx, tx, i, member, prefix(member))
 		if err != nil {
 			return "", err
@@ -55,13 +60,13 @@ func terraformGroupOwner(ctx context.Context, tx pgx.Tx, i Identity, group Repos
 	return "", ErrNotFound
 }
 
-func terraformModuleOwner(ctx context.Context, tx pgx.Tx, i Identity, group Repository, address tfmodule.Address) (string, error) {
+func terraformModuleOwner(ctx context.Context, tx pgx.Tx, i Identity, group Repository, sources map[string]Repository, address tfmodule.Address) (string, error) {
 	key := TerraformModuleGroupKey(address)
-	return terraformGroupOwner(ctx, tx, i, group, key, func(string) string { return key })
+	return terraformGroupOwner(ctx, tx, i, group, sources, key, func(string) string { return key })
 }
 
-func terraformProviderOwner(ctx context.Context, tx pgx.Tx, i Identity, group Repository, kind string) (string, error) {
-	return terraformGroupOwner(ctx, tx, i, group, TerraformProviderGroupKey(kind), func(member string) string {
+func terraformProviderOwner(ctx context.Context, tx pgx.Tx, i Identity, group Repository, sources map[string]Repository, kind string) (string, error) {
+	return terraformGroupOwner(ctx, tx, i, group, sources, TerraformProviderGroupKey(kind), func(member string) string {
 		return tfprovider.Directory + member + "/" + strings.ToLower(kind) + "/"
 	})
 }
@@ -78,12 +83,12 @@ func (s *Store) TerraformGroupModules(ctx context.Context, i Identity, repo stri
 	var entries []TerraformModuleEntry
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
 		entries = nil
-		group, sources, err := hostedGroupInTx(ctx, tx, i, repo, TerraformFormat, revision)
+		group, sources, err := groupInTx(ctx, tx, i, repo, TerraformFormat, revision, true)
 		if err != nil {
 			return err
 		}
 		if address != nil {
-			owner, err := terraformModuleOwner(ctx, tx, i, group, *address)
+			owner, err := terraformModuleOwner(ctx, tx, i, group, sources, *address)
 			if errors.Is(err, ErrNotFound) {
 				return nil
 			}
@@ -95,6 +100,9 @@ func (s *Store) TerraformGroupModules(ctx context.Context, i Identity, repo stri
 		}
 		owners := map[string]string{}
 		for _, member := range group.Settings.Members {
+			if sources[member].Mode != "hosted" {
+				continue
+			}
 			listed, err := terraformModulesInTx(ctx, tx, member, group.RequireReview || sources[member].RequireReview, nil, limit-len(entries))
 			if err != nil {
 				return err
@@ -103,7 +111,7 @@ func (s *Store) TerraformGroupModules(ctx context.Context, i Identity, repo stri
 				module := entry.Module.Address()
 				owner, known := owners[module.Key()]
 				if !known {
-					if owner, err = terraformModuleOwner(ctx, tx, i, group, module); err != nil {
+					if owner, err = terraformModuleOwner(ctx, tx, i, group, sources, module); err != nil {
 						return err
 					}
 					owners[module.Key()] = owner
@@ -130,11 +138,11 @@ func (s *Store) TerraformGroupProviderFiles(ctx context.Context, i Identity, rep
 	var owner string
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
 		entries, owner = nil, ""
-		group, sources, err := hostedGroupInTx(ctx, tx, i, repo, TerraformFormat, revision)
+		group, sources, err := groupInTx(ctx, tx, i, repo, TerraformFormat, revision, true)
 		if err != nil {
 			return err
 		}
-		owner, err = terraformProviderOwner(ctx, tx, i, group, kind)
+		owner, err = terraformProviderOwner(ctx, tx, i, group, sources, kind)
 		if errors.Is(err, ErrNotFound) {
 			owner = ""
 			return nil
@@ -159,15 +167,15 @@ func (s *Store) TerraformGroupArtifact(ctx context.Context, i Identity, repo, pa
 	var a Artifact
 	var selected Repository
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
-		group, sources, err := hostedGroupInTx(ctx, tx, i, repo, TerraformFormat, revision)
+		group, sources, err := groupInTx(ctx, tx, i, repo, TerraformFormat, revision, true)
 		if err != nil {
 			return err
 		}
 		var owner string
 		if module, _, ok := tfmodule.ParseArchivePath(path); ok {
-			owner, err = terraformModuleOwner(ctx, tx, i, group, module)
+			owner, err = terraformModuleOwner(ctx, tx, i, group, sources, module)
 		} else if provider, _, _, ok := tfprovider.ParseFilePath(path); ok {
-			owner, err = terraformProviderOwner(ctx, tx, i, group, provider.Type)
+			owner, err = terraformProviderOwner(ctx, tx, i, group, sources, provider.Type)
 			if err == nil && provider.Namespace != owner {
 				err = ErrNotFound
 			}
@@ -184,4 +192,42 @@ func (s *Store) TerraformGroupArtifact(ctx context.Context, i Identity, repo, pa
 		return err
 	})
 	return a, selected, err
+}
+
+// TerraformGroupRoute reports whether a hosted member of a Terraform group
+// owns a module (address set) or a provider type, and lists the proxy
+// members its namespace owner allows, in member order, each read under the
+// requester's own grant.
+func (s *Store) TerraformGroupRoute(ctx context.Context, i Identity, repo string, address *tfmodule.Address, kind string, revision int64) (bool, []Repository, error) {
+	owned := false
+	var proxies []Repository
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		owned, proxies = false, nil
+		group, sources, err := groupInTx(ctx, tx, i, repo, TerraformFormat, revision, true)
+		if err != nil {
+			return err
+		}
+		var key string
+		if address != nil {
+			key = TerraformModuleGroupKey(*address)
+			_, err = terraformModuleOwner(ctx, tx, i, group, sources, *address)
+		} else {
+			key = TerraformProviderGroupKey(kind)
+			_, err = terraformProviderOwner(ctx, tx, i, group, sources, kind)
+		}
+		if err == nil {
+			owned = true
+			return nil
+		}
+		if !errors.Is(err, ErrNotFound) {
+			return err
+		}
+		for _, member := range MembersForPath(group, key) {
+			if sources[member].Mode == "proxy" {
+				proxies = append(proxies, sources[member])
+			}
+		}
+		return nil
+	})
+	return owned, proxies, err
 }
