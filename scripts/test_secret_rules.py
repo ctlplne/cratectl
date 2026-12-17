@@ -72,6 +72,17 @@ generic_cases=[
  ('validation-appended-token',validation_path,validation+' api_key = "'+generic+'"',True),
  ('validation-token-assignment',validation_path,'api_key = "'+generic+'"',True),
 ]
+# The Hex freshness test quotes repo.hex.pm's public header; read it from the
+# source so this driver holds no literal key.
+hex_path='internal/hex/proxy_test.go'
+hex_header=next(line for line in (root/hex_path).read_text().splitlines() if line.strip().startswith('observed := "expires=1797614524;'))
+hex_key=re.search(r'key=([a-f0-9]{64});',hex_header).group(1)
+generic_cases.extend([
+ ('hex-freshness-public-header',hex_path,hex_header,False),
+ ('hex-freshness-other-file','internal/hex/another_test.go',hex_header,True),
+ ('hex-freshness-other-key',hex_path,hex_header.replace(hex_key,(generic+generic)[:64]),True),
+ ('hex-freshness-appended-token',hex_path,hex_header+' // api_key = "'+generic+'"',True),
+])
 cases.extend(generic_cases)
 generic_names={case[0]for case in generic_cases}
 for name,path,text,expected in cases:
