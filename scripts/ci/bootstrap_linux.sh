@@ -92,6 +92,21 @@ if test "$client_set" = all && ! command -v cosign >/dev/null; then
   printf '%s  %s\n' "$cosign_sha" .cache/bin/cosign | sha256sum --check --status
   chmod 755 .cache/bin/cosign
 fi
+if test "$client_set" = all && ! test -x .cache/cratectl-cosign-2.6.6/cosign; then
+  # Legacy tag signature journeys sign with stock cosign 2, which stores
+  # signatures and attestations under sha256-DIGEST.sig and .att tags. It
+  # stays off PATH, beside cosign 3.
+  case "$architecture" in
+    amd64) cosign2_sha=5fa3aa8eb78b8bdb29f129ee080a7581b411fa2240e270174f8b0ce18ef78905 ;;
+    arm64) cosign2_sha=542d347f063b024a68bdf6f84927f5093b9684c843021a04b0ecdf2fef9e39d7 ;;
+  esac
+  mkdir -p .cache/cratectl-cosign-2.6.6
+  curl --disable --fail --silent --show-error --location --max-time 180 --max-filesize 200000000 \
+    --proto '=https' --proto-redir '=https' --output .cache/cratectl-cosign-2.6.6/cosign \
+    "https://github.com/sigstore/cosign/releases/download/v2.6.6/cosign-linux-$architecture"
+  printf '%s  %s\n' "$cosign2_sha" .cache/cratectl-cosign-2.6.6/cosign | sha256sum --check --status
+  chmod 755 .cache/cratectl-cosign-2.6.6/cosign
+fi
 if test "$client_set" = all && ! command -v notation >/dev/null; then
   case "$architecture" in
     amd64) notation_sha=e1a0f060308086bf8020b2d31defb7c5348f133ca0dba6a1a7820ef3cbb6dfe5 ;;

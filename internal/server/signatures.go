@@ -4,6 +4,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"slices"
@@ -15,6 +16,31 @@ import (
 )
 
 const sigstoreBundleType = "application/vnd.dev.sigstore.bundle.v0.3+json"
+
+// cosignSignaturePredicate is the predicate type cosign's image signatures
+// carry; a legacy tag signature counts as one.
+const cosignSignaturePredicate = "https://sigstore.dev/cosign/sign/v1"
+
+// Legacy cosign signature and attestation manifests (cosign 1 and 2) under
+// the sha256-DIGEST.sig and .att tags carry only these layer types and an
+// image configuration.
+var legacySignatureMedia = map[string]bool{"application/vnd.dev.cosign.simplesigning.v1+json": true, "application/vnd.dsse.envelope.v1+json": true}
+var legacySignatureConfigs = map[string]bool{"application/vnd.oci.image.config.v1+json": true, "application/vnd.docker.container.image.v1+json": true}
+
+// legacySignatureManifest reports whether a manifest's children are only
+// legacy cosign signature or attestation layers and a configuration.
+func legacySignatureManifest(descriptors map[string]store.OCIDescriptor) bool {
+	signatures := 0
+	for _, d := range descriptors {
+		switch {
+		case legacySignatureMedia[d.MediaType]:
+			signatures++
+		case !legacySignatureConfigs[d.MediaType]:
+			return false
+		}
+	}
+	return signatures > 0
+}
 
 // SignatureReport lists what verified, offline, for one image manifest under
 // a repository's trusted keys.
@@ -113,6 +139,63 @@ func (s *Server) verifySignatures(ctx context.Context, i store.Identity, repo st
 			report.Rejected++
 		}
 	}
+	// Legacy cosign signatures and attestations, under the sha256-DIGEST.sig
+	// and .att tags, count as bundles do (cosign 1 and 2).
+	signer := crypt.LegacySigner{Keys: policy.PublicKeys, Roots: policy.CertificateRoots, Identities: policy.CertificateIdentities, At: time.Now()}
+	for _, suffix := range []string{".sig", ".att"} {
+		tag := "sha256-" + subject + suffix
+		tagged, _, err := s.DB.OCISelection(ctx, i, repo.Name, image, "manifests", tag)
+		if errors.Is(err, store.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return report, err
+		}
+		raw, err := s.artifactBytes(ctx, i, repo.Name, tagged.Path, 4<<20)
+		var manifest struct {
+			Layers []struct {
+				MediaType   string            `json:"mediaType"`
+				Digest      string            `json:"digest"`
+				Size        int64             `json:"size"`
+				Annotations map[string]string `json:"annotations"`
+			} `json:"layers"`
+		}
+		if err != nil || json.Unmarshal(raw, &manifest) != nil {
+			report.Rejected++
+			continue
+		}
+		verified := false
+		for _, layer := range manifest.Layers {
+			certificate, chain := layer.Annotations["dev.sigstore.cosign/certificate"], layer.Annotations["dev.sigstore.cosign/chain"]
+			switch {
+			case suffix == ".sig" && layer.MediaType == "application/vnd.dev.cosign.simplesigning.v1+json" && layer.Size <= crypt.MaxSimpleSigningBytes:
+				payload, err := s.artifactBytes(ctx, i, repo.Name, image+"/blobs/"+layer.Digest, crypt.MaxSimpleSigningBytes)
+				if err != nil {
+					continue
+				}
+				key, identity, err := crypt.VerifySimpleSigning(payload, layer.Annotations["dev.cosignproject.cosign/signature"], certificate, chain, signer, digest)
+				if err != nil {
+					continue
+				}
+				verified = true
+				report.Verified = append(report.Verified, VerifiedBundle{Referrer: tag, PredicateType: cosignSignaturePredicate, KeyIndex: key, Identity: identity})
+			case suffix == ".att" && layer.MediaType == "application/vnd.dsse.envelope.v1+json" && layer.Size <= crypt.MaxDSSEBytes:
+				envelope, err := s.artifactBytes(ctx, i, repo.Name, image+"/blobs/"+layer.Digest, crypt.MaxDSSEBytes)
+				if err != nil {
+					continue
+				}
+				statement, key, identity, err := crypt.VerifyEnvelopeStatement(envelope, certificate, chain, signer, subject)
+				if err != nil {
+					continue
+				}
+				verified = true
+				report.Verified = append(report.Verified, VerifiedBundle{Referrer: tag, PredicateType: statement.PredicateType, KeyIndex: key, Identity: identity})
+			}
+		}
+		if !verified {
+			report.Rejected++
+		}
+	}
 	if len(policy.NotationCertificates) > 0 {
 		notations, err := s.DB.OCIReferrers(ctx, i, repo.Name, image, digest, store.NotationSignaturePredicate, 64, 1<<20)
 		if err != nil {
@@ -158,14 +241,16 @@ func (s *Server) verifySignatures(ctx context.Context, i store.Identity, repo st
 }
 
 // enforceSignaturePolicy decides whether an image manifest may be served.
-// Referrer artifacts (signatures and attestations themselves) are always
-// served so that clients can verify; image manifests need every required
-// predicate verified.
+// Referrer artifacts and legacy cosign signature and attestation manifests
+// (signatures and attestations themselves) are always served so that
+// clients can verify; image manifests need every required predicate
+// verified.
 func (s *Server) enforceSignaturePolicy(ctx context.Context, i store.Identity, repo store.Repository, image string, a store.Artifact) (SignatureReport, bool, error) {
 	var metadata struct {
-		Subject json.RawMessage `json:"oci_subject"`
+		Subject     json.RawMessage                `json:"oci_subject"`
+		Descriptors map[string]store.OCIDescriptor `json:"oci_descriptors"`
 	}
-	if json.Unmarshal(a.Metadata, &metadata) == nil && len(metadata.Subject) > 0 && string(metadata.Subject) != "null" {
+	if json.Unmarshal(a.Metadata, &metadata) == nil && (len(metadata.Subject) > 0 && string(metadata.Subject) != "null" || legacySignatureManifest(metadata.Descriptors)) {
 		return SignatureReport{}, true, nil
 	}
 	report, err := s.verifySignatures(ctx, i, repo, image, "sha256:"+a.Digest)

@@ -70,28 +70,9 @@ func VerifyBundleCertificate(bundle []byte, roots []string, identities []string,
 		}
 		certificates = append(certificates, certificate)
 	}
-	leaf, intermediates := certificates[0], x509.NewCertPool()
-	for _, c := range certificates[1:] {
-		intermediates.AddCert(c)
-	}
-	if _, err := leaf.Verify(x509.VerifyOptions{Roots: pool, Intermediates: intermediates, CurrentTime: at, KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageCodeSigning}}); err != nil {
-		return statement, "", ErrBundleCertificate
-	}
-	identity := ""
-	if len(identities) > 0 {
-		names := slices.Clone(leaf.EmailAddresses)
-		for _, u := range leaf.URIs {
-			names = append(names, u.String())
-		}
-		for _, name := range names {
-			if slices.Contains(identities, name) {
-				identity = name
-				break
-			}
-		}
-		if identity == "" {
-			return statement, "", ErrBundleCertificate
-		}
+	leaf, identity, err := codeSigningLeaf(certificates, pool, identities, at)
+	if err != nil {
+		return statement, "", err
 	}
 	payload, err := base64.StdEncoding.DecodeString(b.DSSEEnvelope.Payload)
 	if err != nil || b.DSSEEnvelope.PayloadType != "application/vnd.in-toto+json" || len(b.DSSEEnvelope.Signatures) == 0 || len(b.DSSEEnvelope.Signatures) > 16 {
@@ -114,4 +95,33 @@ func VerifyBundleCertificate(bundle []byte, roots []string, identities []string,
 		}
 	}
 	return statement, "", ErrBundleCertificate
+}
+
+// codeSigningLeaf checks that certificates[0] chains to pool for code signing
+// at time at, through the rest, and when identities are named carries one of
+// them as an email or URI subject alternative name, which it returns.
+func codeSigningLeaf(certificates []*x509.Certificate, pool *x509.CertPool, identities []string, at time.Time) (*x509.Certificate, string, error) {
+	if len(certificates) == 0 || len(certificates) > MaxBundleCertificates {
+		return nil, "", ErrBundleCertificate
+	}
+	leaf, intermediates := certificates[0], x509.NewCertPool()
+	for _, c := range certificates[1:] {
+		intermediates.AddCert(c)
+	}
+	if _, err := leaf.Verify(x509.VerifyOptions{Roots: pool, Intermediates: intermediates, CurrentTime: at, KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageCodeSigning}}); err != nil {
+		return nil, "", ErrBundleCertificate
+	}
+	if len(identities) == 0 {
+		return leaf, "", nil
+	}
+	names := slices.Clone(leaf.EmailAddresses)
+	for _, u := range leaf.URIs {
+		names = append(names, u.String())
+	}
+	for _, name := range names {
+		if slices.Contains(identities, name) {
+			return leaf, name, nil
+		}
+	}
+	return nil, "", ErrBundleCertificate
 }

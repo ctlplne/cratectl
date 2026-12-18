@@ -29,7 +29,16 @@ attestation artifacts themselves, and repository writers (who sign) are not
 gated. `GET /api/v1/repositories/images/signatures?image=app&digest=sha256:...`
 reports what verified. Consumers can also check offline with
 `cosign verify --key cosign.pub --insecure-ignore-tlog`. Send `{"policy": null}`
-to remove the policy. Legacy cosign `.sig` tag signatures are not evaluated.
+to remove the policy.
+
+Legacy cosign signatures count too. Cosign 1 and 2 store an image's signature
+under the tag `sha256-DIGEST.sig` and its attestations under
+`sha256-DIGEST.att`. A legacy signature counts as
+`https://sigstore.dev/cosign/sign/v1` when it signs this manifest digest
+under a trusted key, or under a certificate the policy's roots trust (see
+below). A legacy attestation counts toward its in-toto predicate in the same
+way. Legacy signature and attestation manifests are served under the
+policy, as attached bundles are, so clients can verify them.
 
 A group applies the policy of the hosted member that holds the image: a pull
 through the group is refused exactly as a direct pull from that member
