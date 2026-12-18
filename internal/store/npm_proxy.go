@@ -375,7 +375,7 @@ func npmViewInTx(ctx context.Context, tx pgx.Tx, i Identity, repo, name string, 
 			for _, v := range member.Versions {
 				paths = append(paths, v.Path)
 			}
-			failed, e := tx.Query(ctx, `SELECT path FROM cratectl.retrievals WHERE repository=$1 AND path=ANY($2::text[]) AND ((state='negative' AND fresh_until>clock_timestamp()) OR (state='failed' AND last_error IN ('upstream_integrity_failure','upstream_package_metadata_mismatch','upstream_authority_failure'))) LIMIT $3`, r.Name, paths, maxVersions+1)
+			failed, e := tx.Query(ctx, `SELECT path FROM cratectl.retrievals WHERE repository=$1 AND path=ANY($2::text[]) AND ((state='negative' AND fresh_until>clock_timestamp()) OR (state='failed' AND last_error IN ('upstream_integrity_failure','upstream_package_metadata_mismatch','upstream_authority_failure','upstream_provenance_failure'))) LIMIT $3`, r.Name, paths, maxVersions+1)
 			if e != nil {
 				return out, e
 			}

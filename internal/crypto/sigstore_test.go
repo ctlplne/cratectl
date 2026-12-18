@@ -1,0 +1,129 @@
+// SPDX-License-Identifier: BUSL-1.1
+package crypto
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"os"
+	"strings"
+	"testing"
+)
+
+// The fixtures are public: Sigstore's trusted root from sigstore/root-signing
+// and the npm registry's attestations of semver 7.8.6, whose SLSA provenance
+// GitHub Actions signed keylessly and Rekor recorded.
+const (
+	semverWorkflow = "https://github.com/npm/node-semver/.github/workflows/release-integration.yml@refs/heads/main"
+	githubIssuer   = "https://token.actions.githubusercontent.com"
+)
+
+func sigstoreFixture(t *testing.T, name string) []byte {
+	t.Helper()
+	raw, err := os.ReadFile("testdata/sigstore/" + name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
+}
+
+// mutate decodes a bundle, changes it and encodes it again.
+func mutate(t *testing.T, raw []byte, change func(map[string]any)) []byte {
+	t.Helper()
+	var bundle map[string]any
+	if err := json.Unmarshal(raw, &bundle); err != nil {
+		t.Fatal(err)
+	}
+	change(bundle)
+	out, err := json.Marshal(bundle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+func entry(bundle map[string]any) map[string]any {
+	return bundle["verificationMaterial"].(map[string]any)["tlogEntries"].([]any)[0].(map[string]any)
+}
+
+func TestSigstoreBundleVerifiesPublishedProvenance(t *testing.T) {
+	root, err := ParseSigstoreTrustedRoot(sigstoreFixture(t, "trusted_root.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	bundle := sigstoreFixture(t, "semver-7.8.6-provenance.sigstore.json")
+	repository := []SigstoreIdentity{{Issuer: githubIssuer, SubjectPrefix: "https://github.com/npm/node-semver/"}}
+	signature, err := VerifySigstoreBundle(root, bundle, repository)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var statement InTotoStatement
+	if json.Unmarshal(signature.Payload, &statement) != nil || len(statement.Subject) != 1 || statement.Subject[0].Name != "pkg:npm/semver@7.8.6" ||
+		signature.Subject != semverWorkflow || signature.Issuer != githubIssuer || signature.PayloadType != "application/vnd.in-toto+json" ||
+		signature.Integrated.Year() != 2026 || signature.LogIndex <= 0 {
+		t.Fatal("verified signature", signature.Subject, signature.Issuer, signature.Integrated, statement)
+	}
+
+	refused := map[string]struct {
+		root       []byte
+		bundle     []byte
+		identities []SigstoreIdentity
+	}{
+		"another repository": {nil, bundle, []SigstoreIdentity{{Issuer: githubIssuer, SubjectPrefix: "https://github.com/npm/cli/"}}},
+		"another issuer":     {nil, bundle, []SigstoreIdentity{{Issuer: "https://accounts.google.com", SubjectPrefix: "https://github.com/npm/node-semver/"}}},
+		"no identity":        {nil, bundle, nil},
+		"changed payload": {nil, mutate(t, bundle, func(b map[string]any) {
+			envelope := b["dsseEnvelope"].(map[string]any)
+			payload, _ := base64.StdEncoding.DecodeString(envelope["payload"].(string))
+			envelope["payload"] = base64.StdEncoding.EncodeToString([]byte(strings.Replace(string(payload), "semver@7.8.6", "semver@7.8.7", 1)))
+		}), repository},
+		"changed integration time": {nil, mutate(t, bundle, func(b map[string]any) {
+			entry(b)["integratedTime"] = "1793639999"
+		}), repository},
+		"changed entry timestamp signature": {nil, mutate(t, bundle, func(b map[string]any) {
+			promise := entry(b)["inclusionPromise"].(map[string]any)
+			set, _ := base64.StdEncoding.DecodeString(promise["signedEntryTimestamp"].(string))
+			set[len(set)-1] ^= 1
+			promise["signedEntryTimestamp"] = base64.StdEncoding.EncodeToString(set)
+		}), repository},
+		"no entry timestamp": {nil, mutate(t, bundle, func(b map[string]any) {
+			delete(entry(b), "inclusionPromise")
+		}), repository},
+		"changed envelope signature": {nil, mutate(t, bundle, func(b map[string]any) {
+			signature := b["dsseEnvelope"].(map[string]any)["signatures"].([]any)[0].(map[string]any)
+			raw, _ := base64.StdEncoding.DecodeString(signature["sig"].(string))
+			raw[len(raw)-1] ^= 1
+			signature["sig"] = base64.StdEncoding.EncodeToString(raw)
+		}), repository},
+		// npm's publish attestation is signed with the registry's key, not
+		// a certificate: it names no publisher.
+		"registry-key bundle": {nil, sigstoreFixture(t, "semver-7.8.6-publish.sigstore.json"), repository},
+		"untrusted authority": {mutate(t, sigstoreFixture(t, "trusted_root.json"), func(r map[string]any) {
+			authorities := r["certificateAuthorities"].([]any)
+			r["certificateAuthorities"] = authorities[:1]
+		}), bundle, repository},
+		"untrusted log": {mutate(t, sigstoreFixture(t, "trusted_root.json"), func(r map[string]any) {
+			tlogs := r["tlogs"].([]any)
+			r["tlogs"] = tlogs[1:]
+		}), bundle, repository},
+	}
+	for name, c := range refused {
+		trusted := root
+		if c.root != nil {
+			if trusted, err = ParseSigstoreTrustedRoot(c.root); err != nil {
+				t.Fatal(name, err)
+			}
+		}
+		if _, err := VerifySigstoreBundle(trusted, c.bundle, c.identities); !errors.Is(err, ErrSigstoreBundle) {
+			t.Fatal("verified a bundle with", name, err)
+		}
+	}
+	for name, raw := range map[string]string{
+		"not a trusted root": `{"mediaType": "application/json"}`,
+		"no logs":            `{"mediaType": "application/vnd.dev.sigstore.trustedroot+json;version=0.1", "certificateAuthorities": []}`,
+	} {
+		if _, err := ParseSigstoreTrustedRoot([]byte(raw)); !errors.Is(err, ErrSigstoreTrustedRoot) {
+			t.Fatal("accepted a trusted root with", name, err)
+		}
+	}
+}

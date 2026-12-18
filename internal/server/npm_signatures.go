@@ -14,6 +14,7 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -21,11 +22,13 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
+	"ctlplne.dev/cratectl/internal/upstream"
 )
 
 const (
@@ -373,4 +376,68 @@ func npmSignedByPinnedKeys(keys []store.NPMSignatureKey, name, version, integrit
 		}
 	}
 	return verified
+}
+
+// npmProvenancePredicates are the SLSA provenance predicate types a
+// provenance policy reads.
+var npmProvenancePredicates = []string{"https://slsa.dev/provenance/v1", "https://slsa.dev/provenance/v0.2"}
+
+// npmProvenance fetches a version's attestations from its upstream, binds
+// each to the version's package URL and tarball digest, and verifies its
+// SLSA provenance's Sigstore bundle against the policy's trusted root for
+// an accepted publisher (ADR 0175).
+func (s *Server) npmProvenance(ctx context.Context, i store.Identity, repo store.Repository, source store.NPMSource, policy *store.NPMProvenancePolicy) (crypt.SigstoreSignature, error) {
+	var signer crypt.SigstoreSignature
+	root, err := crypt.ParseSigstoreTrustedRoot([]byte(policy.TrustedRoot))
+	if err != nil {
+		return signer, err
+	}
+	link := npmAttestationsLink(source.Package)
+	if link == "" {
+		return signer, errUpstream
+	}
+	config, err := downloadSource(repo, link)
+	if err != nil {
+		return signer, err
+	}
+	credential, err := s.credential(i.Tenant, config)
+	if err != nil {
+		return signer, err
+	}
+	endpoint, err := upstream.New(config, credential, s.PrivateUpstreamNetworks...)
+	if err != nil {
+		return signer, err
+	}
+	defer endpoint.Close()
+	response, err := endpoint.GetURL(ctx, link, http.Header{})
+	if err != nil {
+		return signer, err
+	}
+	defer response.Body.Close()
+	data, err := io.ReadAll(io.LimitReader(response.Body, maxNPMAttestationsBytes+1))
+	if err != nil || response.StatusCode != http.StatusOK || len(data) > maxNPMAttestationsBytes {
+		return signer, errUpstream
+	}
+	bound, err := parseNPMAttestations(data, source.Name, source.Version, source.Integrity)
+	if err != nil {
+		return signer, err
+	}
+	var kept struct {
+		Attestations []struct {
+			PredicateType string          `json:"predicateType"`
+			Bundle        json.RawMessage `json:"bundle"`
+		} `json:"attestations"`
+	}
+	if json.Unmarshal(bound, &kept) != nil {
+		return signer, errUpstream
+	}
+	for _, a := range kept.Attestations {
+		if !slices.Contains(npmProvenancePredicates, a.PredicateType) {
+			continue
+		}
+		if signer, err = crypt.VerifySigstoreBundle(root, a.Bundle, policy.Identities); err == nil {
+			return signer, nil
+		}
+	}
+	return signer, crypt.ErrSigstoreBundle
 }

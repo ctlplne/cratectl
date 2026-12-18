@@ -321,7 +321,18 @@ func (s *Server) fillNPMProxy(parent context.Context, i store.Identity, repo sto
 				dist["integrity"], dist["shasum"] = source.Integrity, crypt.SHA1(data)
 				pkg["dist"] = dist
 				algorithm, _, _ := strings.Cut(pin.Canonical, "-")
-				result.Metadata, _ = json.Marshal(map[string]any{"name": source.Name, "version": source.Version, "package": pkg, "integrity": source.Integrity, "source_key": source.Key, "source_repository": repo.Name, "source_authority": config.URL, "source_url": source.Tarball, "upstream_checksum": algorithm + "_verified"})
+				metadata := map[string]any{"name": source.Name, "version": source.Version, "package": pkg, "integrity": source.Integrity, "source_key": source.Key, "source_repository": repo.Name, "source_authority": config.URL, "source_url": source.Tarball, "upstream_checksum": algorithm + "_verified"}
+				// With a provenance policy, no bytes are kept without
+				// provenance from an accepted publisher (ADR 0175).
+				if policy := repo.Settings.NPMProvenance; policy != nil {
+					signer, err := s.npmProvenance(ctx, i, repo, source, policy)
+					if err != nil {
+						result.Failure = "upstream_provenance_failure"
+						break
+					}
+					metadata["provenance"] = map[string]any{"subject": signer.Subject, "issuer": signer.Issuer, "log_index": signer.LogIndex, "integrated_at": signer.Integrated}
+				}
+				result.Metadata, _ = json.Marshal(metadata)
 				result.Object, result.PublishedAt = &object, source.Published
 			}
 		case 404:

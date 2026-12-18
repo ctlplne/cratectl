@@ -67,6 +67,10 @@ type RepositorySettings struct {
 	// versions with a registry signature by a pinned key, every one of which
 	// verifies (ADR 0163).
 	NPMSignatureKeys []NPMSignatureKey `json:"npm_signature_keys,omitempty"`
+	// NPMProvenance requires each version an npm proxy fetches to carry
+	// SLSA provenance that verifies against a Sigstore trusted root for an
+	// accepted publisher identity (ADR 0175).
+	NPMProvenance *NPMProvenancePolicy `json:"npm_provenance,omitempty"`
 	// MavenSignatureKeys pins the ASCII-armored OpenPGP public keys whose
 	// detached .asc signatures a Maven repository requires: a consumer is
 	// served an artifact file only when its signature verifies under one of
@@ -245,6 +249,19 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 			if _, err := crypt.ParseNPMRegistryKey(key.Key); err != nil {
 				return errors.New("npm signature keys are base64 DER ECDSA P-256 public keys, as the registry lists them")
 			}
+		}
+	}
+	if policy := r.Settings.NPMProvenance; policy != nil {
+		if r.Format != "npm" || r.Mode != "proxy" || len(policy.Identities) == 0 || len(policy.Identities) > 16 {
+			return errors.New("npm provenance requires an npm proxy and one to 16 publisher identities")
+		}
+		for _, identity := range policy.Identities {
+			if !identity.Valid() {
+				return errors.New("name each publisher identity by its OIDC issuer (https) and a subject prefix")
+			}
+		}
+		if _, err := crypt.ParseSigstoreTrustedRoot([]byte(policy.TrustedRoot)); err != nil {
+			return errors.New("npm provenance needs a Sigstore trusted_root.json with its Fulcio authorities and Rekor logs")
 		}
 	}
 	if r.Settings.NuGetServiceIndex && (r.Format != "nuget" || r.Mode != "proxy" || len(r.Settings.DownloadSources) != 1) {
@@ -559,4 +576,12 @@ func (s *Store) MutateRepository(ctx context.Context, i Identity, repo, key, fin
 		}
 		return fn(tx)
 	})
+}
+
+// NPMProvenancePolicy names the Sigstore trusted root (a trusted_root.json,
+// as Sigstore's TUF repository distributes it) and the publisher identities
+// whose SLSA provenance an npm proxy accepts.
+type NPMProvenancePolicy struct {
+	TrustedRoot string                   `json:"trusted_root"`
+	Identities  []crypt.SigstoreIdentity `json:"identities"`
 }

@@ -125,7 +125,48 @@ audits no registry signatures through it. npm 11 warns that it is
 "Fetching verification keys using TUF failed" before reading the
 repository's keys; the warning is expected.
 
+### Required provenance
+
+A proxy can require SLSA provenance from the publishers you trust. Supply
+Sigstore's trusted root and the accepted identities:
+
+```json
+{"settings": {"npm_provenance": {
+  "trusted_root": "<the contents of trusted_root.json>",
+  "identities": [{"issuer": "https://token.actions.githubusercontent.com",
+                  "subject_prefix": "https://github.com/npm/node-semver/"}]},
+  "...": "..."}}
+```
+
+`trusted_root.json` is the file Sigstore distributes through its TUF
+repository (for example `cosign trusted-root create`, or the copy in
+sigstore/root-signing). cratectl verifies offline against it and never
+fetches trust material itself.
+
+When the proxy first fetches a version's tarball, it also fetches the
+version's attestations. Each attestation must name the version's package
+URL and tarball digest. The SLSA provenance's Sigstore bundle must verify,
+as follows:
+
+- the Rekor entry's signed timestamp verifies under a trusted log;
+- the entry records this envelope and certificate;
+- the Fulcio certificate chains to a trusted authority at that time;
+- the certificate's OIDC issuer and subject (the signing workflow) match an
+  accepted identity;
+- the DSSE signature verifies.
+
+If any check fails, nothing is stored and the request fails with
+`upstream_provenance_failure`. The version is then withheld from the
+package's metadata, so npm resolves another. A stored tarball records the
+workflow, issuer and log index that verified it.
+
+A version published before provenance existed carries none, so it is refused.
+A configuration change through `PUT .../configuration` lets refused
+versions be verified again under the new policy. Integrity failures stay
+refused. Inclusion proofs and certificate transparency are not checked:
+the signed entry timestamp is the log's promise of inclusion.
+
 This is early hosted/proxy/group proof. Unpublish, ownership, signature and
-provenance policy, cross-authority redirects, signed-query URLs, full
+provenance policy beyond npm proxies, cross-authority redirects, signed-query URLs, full
 npm/pnpm/Yarn compatibility, lifecycle and the complete fault campaign remain
 required. There is no full format or production-readiness verdict.

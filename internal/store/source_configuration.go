@@ -209,6 +209,12 @@ func (s *Store) ChangeConfiguration(ctx context.Context, i Identity, repo, key, 
 		if _, e = tx.Exec(ctx, `UPDATE cratectl.retrievals SET generation=generation+1,state='failed',lease_until='epoch',fresh_until='epoch',stale_until='epoch',last_error='source_configuration_changed',changed_at=clock_timestamp(),change_sequence=$3 WHERE repository=$1 AND path=ANY($2::text[])`, repo, paths, sequence); e != nil {
 			return nil, 0, e
 		}
+		// A provenance refusal is the old policy's verdict: the new policy
+		// verifies those versions again on their next request (ADR 0175).
+		// Integrity and authority failures stay, whatever the policy.
+		if _, e = tx.Exec(ctx, `UPDATE cratectl.retrievals SET generation=generation+1,fresh_until='epoch',stale_until='epoch',last_error='source_configuration_changed',changed_at=clock_timestamp(),change_sequence=$2 WHERE repository=$1 AND state='failed' AND last_error='upstream_provenance_failure'`, repo, sequence); e != nil {
+			return nil, 0, e
+		}
 		out.Current, e = repositoryRecordInTx(ctx, tx, i, repo, "read")
 		return out, 200, e
 	})
