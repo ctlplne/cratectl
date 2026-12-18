@@ -35,6 +35,37 @@ A group applies the policy of the hosted member that holds the image: a pull
 through the group is refused exactly as a direct pull from that member
 would be, and writers of that member are not gated.
 
+## Certificates from your own PKI
+
+Publishers who sign with a key certified by your own certificate authority
+attach that certificate:
+
+```sh
+cosign sign --key release.key --certificate leaf.pem --certificate-chain root.pem IMAGE@DIGEST
+```
+
+To trust such signatures, name the root certificates and, optionally, the
+identities a signing certificate must carry:
+
+```json
+{"policy": {"public_keys": [],
+ "certificate_roots": ["-----BEGIN CERTIFICATE-----\n..."],
+ "certificate_identities": ["release@acme.example"],
+ "required_predicates": ["https://sigstore.dev/cosign/sign/v1"]}}
+```
+
+A Sigstore bundle then counts when all of these hold:
+- the certificate it carries chains to one of those roots for code
+  signing, through any intermediates in the bundle;
+- if identities are named, the certificate carries one of them as an email
+  or URI subject alternative name;
+- its signature verifies under the certificate's key.
+
+Attestations signed the same way count toward their predicates. Nothing is
+looked up: no transparency log or timestamp authority is consulted, so the
+certificate must be valid when the image is pulled. The verification report
+names the identity that matched. A policy can trust keys and roots together.
+
 ## Notary Project signatures
 
 To require Notation signatures, trust your code-signing root certificates and

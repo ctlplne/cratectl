@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
@@ -28,11 +29,14 @@ type SignatureReport struct {
 	Satisfied  bool             `json:"satisfied"`
 }
 
-// VerifiedBundle is one Sigstore bundle that verified.
+// VerifiedBundle is one Sigstore bundle that verified: under the policy's
+// key at KeyIndex, or (KeyIndex -1) under its certificate roots, with the
+// certificate identity that matched.
 type VerifiedBundle struct {
 	Referrer      string `json:"referrer"`
 	PredicateType string `json:"predicate_type"`
 	KeyIndex      int    `json:"key_index"`
+	Identity      string `json:"identity,omitempty"`
 }
 
 func (s *Server) artifactBytes(ctx context.Context, i store.Identity, repo, path string, limit int64) ([]byte, error) {
@@ -92,11 +96,18 @@ func (s *Server) verifySignatures(ctx context.Context, i store.Identity, repo st
 				continue
 			}
 			statement, key, err := crypt.VerifyBundleStatement(bundle, policy.PublicKeys, subject)
+			identity := ""
+			if err != nil && len(policy.CertificateRoots) > 0 {
+				// Private PKI: the bundle's certificate must chain to a trusted
+				// root now, as no transparency log or timestamp is consulted.
+				statement, identity, err = crypt.VerifyBundleCertificate(bundle, policy.CertificateRoots, policy.CertificateIdentities, subject, time.Now())
+				key = -1
+			}
 			if err != nil {
 				continue
 			}
 			verified = true
-			report.Verified = append(report.Verified, VerifiedBundle{Referrer: referrer.Digest, PredicateType: statement.PredicateType, KeyIndex: key})
+			report.Verified = append(report.Verified, VerifiedBundle{Referrer: referrer.Digest, PredicateType: statement.PredicateType, KeyIndex: key, Identity: identity})
 		}
 		if !verified {
 			report.Rejected++

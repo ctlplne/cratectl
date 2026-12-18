@@ -25,7 +25,14 @@ const CosignSignaturePredicate = "https://sigstore.dev/cosign/sign/v1"
 type SignaturePolicy struct {
 	PublicKeys           []string `json:"public_keys"`
 	NotationCertificates []string `json:"notation_certificates,omitempty"`
-	RequiredPredicates   []string `json:"required_predicates"`
+	// CertificateRoots are PEM root certificates (private PKI) that the
+	// certificate of a Sigstore bundle signed with a certificate must chain
+	// to for code signing; CertificateIdentities, when named, are the email
+	// or URI subject alternative names one of which that certificate must
+	// carry.
+	CertificateRoots      []string `json:"certificate_roots,omitempty"`
+	CertificateIdentities []string `json:"certificate_identities,omitempty"`
+	RequiredPredicates    []string `json:"required_predicates"`
 	// SwiftCertificates are the PEM root certificates that Swift release
 	// signatures (cms-1.0.0) must chain to for code signing; RequireSigned
 	// refuses unsigned Swift releases. They apply only to Swift repositories.
@@ -40,7 +47,7 @@ const NotationSignaturePredicate = "application/vnd.cncf.notary.signature"
 // or Notation roots and required predicates; Swift policies name 1–16 roots.
 func (p SignaturePolicy) validFor(format string) bool {
 	if format == SwiftFormat {
-		if len(p.SwiftCertificates) == 0 || len(p.SwiftCertificates) > 16 || len(p.PublicKeys)+len(p.NotationCertificates)+len(p.RequiredPredicates) > 0 {
+		if len(p.SwiftCertificates) == 0 || len(p.SwiftCertificates) > 16 || len(p.PublicKeys)+len(p.NotationCertificates)+len(p.RequiredPredicates)+len(p.CertificateRoots)+len(p.CertificateIdentities) > 0 {
 			return false
 		}
 		_, err := crypt.ParseTrustedCertificates(p.SwiftCertificates)
@@ -49,8 +56,19 @@ func (p SignaturePolicy) validFor(format string) bool {
 	if format != "oci" || len(p.SwiftCertificates) > 0 || p.RequireSigned {
 		return false
 	}
-	if len(p.PublicKeys)+len(p.NotationCertificates) == 0 || len(p.PublicKeys) > 16 || len(p.NotationCertificates) > 16 || len(p.RequiredPredicates) == 0 || len(p.RequiredPredicates) > 8 {
+	if len(p.PublicKeys)+len(p.NotationCertificates)+len(p.CertificateRoots) == 0 || len(p.PublicKeys) > 16 || len(p.NotationCertificates) > 16 || len(p.CertificateRoots) > 16 ||
+		len(p.RequiredPredicates) == 0 || len(p.RequiredPredicates) > 8 || len(p.CertificateIdentities) > 16 || len(p.CertificateIdentities) > 0 && len(p.CertificateRoots) == 0 {
 		return false
+	}
+	if len(p.CertificateRoots) > 0 {
+		if _, err := crypt.ParseTrustedCertificates(p.CertificateRoots); err != nil {
+			return false
+		}
+	}
+	for n, identity := range p.CertificateIdentities {
+		if !printable(identity, 256) || slices.Contains(p.CertificateIdentities[:n], identity) {
+			return false
+		}
 	}
 	if len(p.NotationCertificates) > 0 {
 		if _, err := crypt.ParseTrustedCertificates(p.NotationCertificates); err != nil {

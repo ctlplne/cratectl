@@ -29,6 +29,12 @@ type CodeSigningFixture struct {
 // NewCodeSigningFixture issues a P-256 root and a code signing leaf named
 // publisher, valid from an hour ago for two days.
 func NewCodeSigningFixture(publisher string) (CodeSigningFixture, error) {
+	return NewCodeSigningFixtureFor(publisher, "")
+}
+
+// NewCodeSigningFixtureFor is NewCodeSigningFixture whose leaf also carries
+// email, when given, as its subject alternative name.
+func NewCodeSigningFixtureFor(publisher, email string) (CodeSigningFixture, error) {
 	issue := func(template, parent *x509.Certificate, key *ecdsa.PrivateKey, signer *ecdsa.PrivateKey) ([]byte, error) {
 		serial, err := rand.Int(rand.Reader, big.NewInt(1<<62))
 		if err != nil {
@@ -60,6 +66,9 @@ func NewCodeSigningFixture(publisher string) (CodeSigningFixture, error) {
 	}
 	leafTemplate := &x509.Certificate{Subject: pkix.Name{CommonName: publisher, Organization: []string{publisher}}, KeyUsage: x509.KeyUsageDigitalSignature,
 		ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageCodeSigning}}
+	if email != "" {
+		leafTemplate.EmailAddresses = []string{email}
+	}
 	leafDER, err := issue(leafTemplate, root, leafKey, rootKey)
 	if err != nil {
 		return CodeSigningFixture{}, err
