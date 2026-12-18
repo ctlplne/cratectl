@@ -41,6 +41,11 @@ implemented. None is verified until Linux CI replays the local evidence.
   22 supplies the numbers, under the schema gate. Against real PostgreSQL,
   the metric equalled both tenants' pending projections before and after a
   worker caught one up.
+- **npm registry signature policy** (`ce21fe5`). An npm proxy can pin the
+  registry's signing keys, and cratectl then serves only versions whose
+  registry signatures verify. With registry.npmjs.org's keys pinned, stock
+  npm installed real signed versions. A version with a forged signature was
+  withheld and could not be installed.
 - **PyPI and npm promotion** (`1cd27d9`, `63d76a1`). Releases now promote
   PyPI distributions, which stock pip then installs from the stage, and npm
   versions. A promoted npm version becomes `latest` at the stage, and a
