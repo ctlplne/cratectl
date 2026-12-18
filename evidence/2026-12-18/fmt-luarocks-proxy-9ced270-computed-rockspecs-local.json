@@ -1,0 +1,31 @@
+{
+ "candidate": "9ced270317381b3900294e2a85b2e618a03376a3",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Computed rockspecs: cratectl now reads a rockspec's package and version as constants without running Lua (literals, constant locals, .., and format with %s/%d). Stock LuaRocks 3.13.0 with Lua 5.5 installed luassert 1.9.0-1 (version from locals and concatenation beside a top-level if) and its say dependency (version from a format call) from https://luarocks.org through the proxy; all four cached files equalled luarocks.org's, and denying luassert's source rock stopped a fresh install until it was lifted. Hosted uploads still refuse an identity that is not constant. All 12 LuaRocks journeys passed in the same run.",
+ "observed": [
+  "Computed rockspecs: cratectl now reads a rockspec's package and version as constants without running Lua (literals, constant locals, .., and format with %s/%d). Stock LuaRocks 3.13.0 with Lua 5.5 installed luassert 1.9.0-1 (version from locals and concatenation beside a top-level if) and its say dependency (version from a format call) from https://luarocks.org through the proxy; all four cached files equalled luarocks.org's, and denying luassert's source rock stopped a fresh install until it was lifted. Hosted uploads still refuse an identity that is not constant. All 12 LuaRocks journeys passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock LuaRocks 3.13.0 with Lua 5.5; public luarocks.org"
+ },
+ "passes": [
+  {
+   "gate": "LuaRocks journeys (luarocks.org proxy with computed rockspecs, binary rocks, proxy with outage, hosted, group, restart, unit, replication)",
+   "result": "pass: 12 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-2jf39o7t/integration.log",
+   "raw_sha256": "24226b69ac8581d83bbba023d0c2b7303a34ed47510f8fd40eb7e467699e0e0a"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Depends on the public luarocks.org at run time; rockspecs whose identity is not constant remain refused.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
