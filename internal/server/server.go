@@ -496,6 +496,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.serveHFGrant(w, r, rest)
 		return
 	}
+	if rest, grant := strings.CutPrefix(r.URL.Path, "/ansible/_grant/"); grant {
+		s.serveAnsibleRoleGrant(w, r, rest)
+		return
+	}
 	if parts := strings.SplitN(strings.TrimPrefix(r.URL.Path, "/"), "/", 3); len(parts) == 3 && parts[0] == "luarocks" &&
 		store.Name.MatchString(parts[1]) && parts[2] == "api/tool_version" && r.Method == http.MethodGet {
 		serveLuaRocksToolVersion(w, r)

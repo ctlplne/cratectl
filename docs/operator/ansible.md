@@ -59,7 +59,43 @@ Dependencies resolve against the same repository.
 - Limits: 128 MiB per artifact, 512 MiB expanded, 20,000 members, 4 MiB
   manifests, 100 dependencies, and the native version limit of versions per
   collection.
-- Roles and deprecation are not implemented.
+- Deprecation is not implemented.
+
+## Roles
+
+Hosted repositories also serve roles to `ansible-galaxy role install`, with
+the same client configuration. Publish a role archive with a writer's token:
+
+```bash
+curl --fail-with-body -X PUT -H "Authorization: Bearer $TOKEN" \
+  --data-binary @base-1.0.0.tar.gz \
+  https://cratectl.example/ansible/playbooks/roles/demo/base/1.0.0.tar.gz
+```
+
+Then install it, or a role that depends on it:
+
+```bash
+ansible-galaxy role install demo.base
+```
+
+```bash
+ansible-galaxy role install demo.base,1.0.0
+```
+
+- The archive is a gzip tar holding `meta/main.yml` at its root or under one
+  top-level directory, as `git archive --prefix` and GitHub produce. Only
+  regular files, directories and relative links inside the role are
+  accepted; other archives are refused (400). A published version never
+  changes (409 for other bytes).
+- The client downloads without its token, so each version's download URL is
+  a grant for the caller that expires after ten minutes. Clustered nodes
+  share it through the same `--pagination-key-file` (see
+  [Clustered serving](cluster.md)).
+- Approve, deny, delete and restore role versions at paths like
+  `roles/demo/base/1.0.0.tar.gz`. Retention keeps each role's newest
+  versions separately from a collection of the same name.
+- Groups and proxies do not serve roles. Role import from GitHub is not
+  offered: cratectl never fetches the repository.
 
 ## Signatures
 

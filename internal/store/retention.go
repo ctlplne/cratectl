@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
+	"ctlplne.dev/cratectl/internal/galaxy"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -115,8 +116,9 @@ var retentionUnitsByFormat = map[string]retentionUnits{
 		validated: `COALESCE((a.metadata->>'archive_validated')='true',false)`,
 	},
 	AnsibleFormat: {
-		where:     `a.media_type='` + AnsibleCollectionMedia + `' AND a.metadata->>'namespace' IS NOT NULL AND a.metadata->>'name' IS NOT NULL`,
-		key:       `(a.metadata->>'namespace')||'.'||(a.metadata->>'name')`,
+		where: `a.media_type='` + AnsibleCollectionMedia + `' AND a.metadata->>'namespace' IS NOT NULL AND a.metadata->>'name' IS NOT NULL`,
+		// A role and a collection may share a name; their versions rank apart.
+		key:       `CASE WHEN starts_with(a.path,'` + galaxy.RoleDirectory + `') THEN 'role ' ELSE '' END||(a.metadata->>'namespace')||'.'||(a.metadata->>'name')`,
 		validated: `COALESCE((a.metadata->>'validated')='true',false)`,
 	},
 	TerraformFormat: {

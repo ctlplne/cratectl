@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"ctlplne.dev/cratectl/internal/cargo"
+	"ctlplne.dev/cratectl/internal/galaxy"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -243,6 +244,10 @@ func materializedLifecycleReference(r Repository, a Artifact) bool {
 		}
 		if IsAnsibleSigningPath(a.Path) {
 			return ValidateAnsibleSigningArtifact(a) == nil
+		}
+		if _, _, _, ok := galaxy.ParseRolePath(a.Path); ok {
+			_, err := ValidateAnsibleRoleArtifact(a)
+			return err == nil
 		}
 		_, err := ValidateAnsibleArtifact(a)
 		return err == nil

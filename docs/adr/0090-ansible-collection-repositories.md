@@ -3,9 +3,10 @@
 Status: accepted. Hosted collections through the Galaxy v3 API subset that
 stock `ansible-galaxy` uses. Local macOS ARM64 evidence with stock
 ansible-core 2.22.1; Linux and CI replay pending. Collection signatures are
-served (Signatures, below). Roles, deprecation and search beyond namespace
-filtering are not implemented; proxies are ADR 0095, groups ADR 0096 and
-replication ADR 0109.
+served (Signatures, below), and hosted roles through Galaxy's v1 role API
+(Roles, below). Deprecation and search beyond namespace filtering are not
+implemented; proxies are ADR 0095, groups ADR 0096 and replication ADR
+0109.
 
 ## Problem
 
@@ -65,7 +66,46 @@ never run them.
   Restoring it lists it again.
 - One collection's versions are read within the native version limit.
   Larger listings fail rather than truncate. Listings are single pages.
-- Roles and deprecation remain.
+- Deprecation remains.
+
+## Roles
+
+`ansible-galaxy role install` reads Galaxy's v1 role API: it looks a role up
+by `owner__username` and `name`, lists its versions, and downloads the chosen
+version from that version's `download_url` without sending its token.
+
+1. **Publication.** A writer uploads a role archive with
+   `PUT roles/NAMESPACE/NAME/VERSION.tar.gz`. Galaxy publishes roles by
+   importing GitHub repositories; cratectl does not fetch them. The
+   namespace follows the collection namespace rule, the name is lowercase
+   letters, digits, `_` and `-`, and the version is SemVer.
+2. **Inspection.** The archive is staged and synced, then read without
+   extraction within the collection limits: a gzip tar of regular files,
+   directories and relative symbolic links that stay inside the role, with
+   clean, distinct names and a regular `meta/main.yml` (or `main.yaml`) at
+   its root or under a single top-level directory, as GitHub archives are.
+   Anything else is refused (400) and never committed. A version never
+   changes: identical bytes are accepted again, different bytes conflict
+   (409).
+3. **Discovery.** The repository root advertises `v1` beside `v3`.
+   `v1/roles/?owner__username=NS&name=NAME` answers the role when it has a
+   consumable version, and `v1/roles/NS.NAME/versions/` lists those versions
+   with no next page. Denied, deleted, retired and, under review,
+   unapproved versions are omitted. Responses name no GitHub repository, so
+   the client cannot fall back to GitHub.
+4. **Download grants.** Each `download_url` is a grant sealed with the shared
+   pagination key for the caller's identity and credential, the repository,
+   the path and the digest, valid for ten minutes, at
+   `/ansible/_grant/GRANT/NS.NAME-VERSION.tar.gz`. Redemption reads the
+   archive again as that identity, so revocation, denial, deletion and
+   grants apply then, and the digest must still match. A tampered or expired
+   grant is 404.
+5. **Lifecycle and retention.** Roles use the decision and lifecycle APIs at
+   their paths, and retention ranks a role's versions apart from a
+   collection's of the same name. Replicas copy roles with collections.
+
+Roles are served by hosted repositories and their replicas. Groups and
+proxies do not serve roles; their discovery advertises only `v3`.
 
 ## Signatures
 

@@ -4,10 +4,14 @@
 package server
 
 import (
+	"archive/tar"
 	"bytes"
+	"compress/gzip"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -130,4 +134,71 @@ func replicationAnsibleCollectionsJourney(t *testing.T, push, installations bool
 	if out, _, err := install(); err == nil {
 		t.Fatal("installed a collection whose dependency was withdrawn at the source", out)
 	}
+
+	// A role published at the source replicates: stock ansible-galaxy
+	// installs it from the replica through a grant the replica issues, the
+	// replica refuses role uploads, and a source denial withdraws it.
+	role := galaxy.RolePath("demo", "base", "1.0.0")
+	archive := ansibleRoleArchive(t, "base", map[string]string{"templates/base.conf": "role from a replica\n"})
+	upload := func(server *Server, token string) int {
+		t.Helper()
+		r := httptest.NewRequest("PUT", "/ansible/"+repo+"/"+role, bytes.NewReader(archive))
+		r.Header.Set("Authorization", "Token "+token)
+		w := httptest.NewRecorder()
+		server.ServeHTTP(w, r)
+		return w.Code
+	}
+	if code := upload(p.s, p.sourceOwner); code != 201 {
+		t.Fatal("publish a role at the source", code)
+	}
+	if got := p.sync(repo); got["copied"] != 1 {
+		t.Fatal("role pass", got)
+	}
+	installRole := func() (string, string, error) {
+		installs++
+		dest := filepath.Join(private, "installed", strconv.Itoa(installs))
+		out, err := run(private, p.replicaReader, "role", "install", "--roles-path", dest, "demo.base")
+		return out, dest, err
+	}
+	out, root, err = installRole()
+	if err != nil || string(mustRead(t, filepath.Join(root, "demo.base", "templates", "base.conf"))) != "role from a replica\n" {
+		t.Fatal("role install from the replica", err, out)
+	}
+	if code := upload(p.rs, p.replicaAdmin); code == 201 {
+		t.Fatal("role upload to a replica accepted")
+	}
+	p.deny(repo, role, crypt.Digest(archive))
+	if got := p.sync(repo); got["withdrawn"] != 1 {
+		t.Fatal("role denial pass", got)
+	}
+	if out, _, err := installRole(); err == nil {
+		t.Fatal("installed a role withdrawn at the source", out)
+	}
+}
+
+// ansibleRoleArchive is a role whose files sit under one top-level
+// directory, as GitHub archives are.
+func ansibleRoleArchive(t *testing.T, name string, files map[string]string) []byte {
+	t.Helper()
+	files["meta/main.yml"] = "galaxy_info:\n  role_name: " + name + "\n  namespace: demo\ndependencies: []\n"
+	names := make([]string, 0, len(files))
+	for file := range files {
+		names = append(names, file)
+	}
+	slices.Sort(names)
+	var b bytes.Buffer
+	z := gzip.NewWriter(&b)
+	w := tar.NewWriter(z)
+	for _, file := range names {
+		if err := w.WriteHeader(&tar.Header{Name: name + "-1.0.0/" + file, Mode: 0o644, Size: int64(len(files[file])), Typeflag: tar.TypeReg}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write([]byte(files[file])); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.Close(); err != nil || z.Close() != nil {
+		t.Fatal("role archive", err)
+	}
+	return b.Bytes()
 }

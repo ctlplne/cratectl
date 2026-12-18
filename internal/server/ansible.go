@@ -64,6 +64,10 @@ func (s *Server) ansible(w http.ResponseWriter, r *http.Request, i store.Identit
 		s.ansibleSigning(w, r, i, repo, p)
 		return
 	}
+	if namespace, name, version, ok := galaxy.ParseRolePath(p); ok && r.Method == http.MethodPut {
+		s.publishAnsibleRole(w, r, i, repo, namespace, name, version)
+		return
+	}
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.Header().Set("Allow", "GET, HEAD")
 		fail(w, 405, "method_not_allowed", "Read the repository with GET; publish with ansible-galaxy collection publish.")
@@ -72,8 +76,12 @@ func (s *Server) ansible(w http.ResponseWriter, r *http.Request, i store.Identit
 	parts := strings.Split(p, "/")
 	switch {
 	case p == "" || p == "api":
-		writeJSON(w, http.StatusOK, map[string]any{"available_versions": map[string]string{"v3": "v3/"}, "current_version": "v3",
-			"description": "cratectl hosted Ansible collections"})
+		writeJSON(w, http.StatusOK, map[string]any{"available_versions": map[string]string{"v1": "v1/", "v3": "v3/"}, "current_version": "v3",
+			"description": "cratectl hosted Ansible collections and roles"})
+	case strings.TrimSuffix(p, "/") == "v1/roles":
+		s.ansibleRoleSearch(w, r, i, repo, base)
+	case (len(parts) == 4 || len(parts) == 5 && parts[4] == "") && parts[0] == "v1" && parts[1] == "roles" && parts[3] == "versions":
+		s.ansibleRoleVersionList(w, r, i, repo, parts[2])
 	case len(parts) == 4 && parts[0] == "v3" && parts[1] == "imports" && parts[2] == "collections":
 		s.ansibleImportTask(w, r, i, repo, parts[3])
 	case p == "v3/collections":
@@ -494,4 +502,165 @@ func (s *Server) ansibleSignatures(ctx context.Context, i store.Identity, repo s
 		return nil, err
 	}
 	return []map[string]any{{"signature": string(armored), "pubkey_fingerprint": key.KeyID, "signing_service": nil}}, nil
+}
+
+// Hosted Ansible roles (ADR 0090): ansible-galaxy role install reads Galaxy's
+// v1 role API and downloads each version from its download_url, without
+// sending its token, so that URL carries a sealed, expiring download grant.
+const (
+	ansibleRoleGrantScope    = "ansible-role-download"
+	ansibleRoleGrantLifetime = 10 * time.Minute
+)
+
+// publishAnsibleRole stores a role archive at roles/NS/NAME/VERSION.tar.gz,
+// inspected as an installable role without extracting it.
+func (s *Server) publishAnsibleRole(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, namespace, name, version string) {
+	if r.ContentLength > galaxy.MaxArchiveBytes {
+		fail(w, 413, "role_budget", "Reduce the role archive within the upload limit.")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Minute)
+	defer cancel()
+	object, err := s.Blobs.Put(ctx, i.Tenant, http.MaxBytesReader(w, r.Body, galaxy.MaxArchiveBytes), "", r.ContentLength)
+	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			fail(w, 413, "role_budget", "Reduce the role archive within the upload limit.")
+			return
+		}
+		respondErr(w, err)
+		return
+	}
+	file, err := s.Blobs.OpenVerified(ctx, i.Tenant, object.Digest, object.Size)
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	err = galaxy.InspectRole(ctx, file, object.Size)
+	file.Close()
+	if errors.Is(err, galaxy.ErrRole) {
+		fail(w, 400, "invalid_role", "Upload a gzip tar of regular files, directories and links inside the role, holding meta/main.yml at its root or under one top-level directory.")
+		return
+	}
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	metadata, _ := json.Marshal(store.AnsibleRole{Namespace: namespace, Name: name, Version: version, Validated: true})
+	if err := s.DB.PublishAnsibleRole(ctx, i, repo.Name, store.Artifact{Path: galaxy.RolePath(namespace, name, version), Digest: object.Digest,
+		Size: object.Size, MediaType: store.AnsibleCollectionMedia, Metadata: metadata}); err != nil {
+		respondErr(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusCreated)
+}
+
+// ansibleRoleVersions lists a role's consumable versions, newest first.
+func (s *Server) ansibleRoleVersions(r *http.Request, i store.Identity, repo store.Repository, namespace, name string) ([]store.AnsibleRoleEntry, error) {
+	entries, err := s.DB.AnsibleRoleVersions(r.Context(), i, repo.Name, namespace, name, s.NativeVersionLimit)
+	if err != nil {
+		return nil, err
+	}
+	slices.SortFunc(entries, func(a, b store.AnsibleRoleEntry) int {
+		left, _ := semver.StrictNewVersion(a.Role.Version)
+		right, _ := semver.StrictNewVersion(b.Role.Version)
+		if left == nil || right == nil {
+			return strings.Compare(b.Role.Version, a.Role.Version)
+		}
+		return right.Compare(left)
+	})
+	return entries, nil
+}
+
+// ansibleRoleSearch answers v1/roles/?owner__username=NS&name=NAME, the
+// lookup ansible-galaxy role install makes.
+func (s *Server) ansibleRoleSearch(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, base string) {
+	// ansible-galaxy joins the query as a path segment, so it ends in "/".
+	namespace, name := r.URL.Query().Get("owner__username"), strings.TrimSuffix(r.URL.Query().Get("name"), "/")
+	results := []map[string]any{}
+	if galaxy.ValidName(namespace) && galaxy.ValidRoleName(name) {
+		entries, err := s.ansibleRoleVersions(r, i, repo, namespace, name)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			respondErr(w, err)
+			return
+		}
+		if len(entries) > 0 {
+			versions := make([]map[string]string, 0, len(entries))
+			for _, e := range entries {
+				versions = append(versions, map[string]string{"name": e.Role.Version, "release_date": e.Created.UTC().Format(ansibleTimeLayout)})
+			}
+			id := namespace + "." + name
+			// No github_user or github_repo: a client given no download_url
+			// must not fall back to GitHub.
+			results = append(results, map[string]any{"id": id, "name": name, "namespace": namespace, "username": namespace, "role_type": "ANS",
+				"summary_fields": map[string]any{"namespace": map[string]string{"name": namespace}, "versions": versions},
+				"related":        map[string]string{"versions": base + "v1/roles/" + id + "/versions/"}})
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"count": len(results), "next": nil, "next_link": nil, "previous": nil, "results": results})
+}
+
+// ansibleRoleVersionList answers v1/roles/NS.NAME/versions/ with each
+// version's download_url: a grant for this caller, redeemed under the
+// repository's policy when the archive is fetched.
+func (s *Server) ansibleRoleVersionList(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, id string) {
+	namespace, name, ok := strings.Cut(id, ".")
+	if !ok || !galaxy.ValidName(namespace) || !galaxy.ValidRoleName(name) {
+		respondErr(w, store.ErrNotFound)
+		return
+	}
+	entries, err := s.ansibleRoleVersions(r, i, repo, namespace, name)
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	results := make([]map[string]any, 0, len(entries))
+	for _, e := range entries {
+		path := galaxy.RolePath(namespace, name, e.Role.Version)
+		grant, err := s.PaginationKey.SealGrant(ansibleRoleGrantScope, []string{i.Tenant, i.Actor, i.Role, i.CredentialHash, repo.Name, path, e.Digest},
+			time.Now().Add(ansibleRoleGrantLifetime))
+		if err != nil {
+			fail(w, 503, "ansible_grant_unavailable", "Configure the shared pagination key so download grants can be issued.")
+			return
+		}
+		results = append(results, map[string]any{"name": e.Role.Version, "version": e.Role.Version, "release_date": e.Created.UTC().Format(ansibleTimeLayout),
+			"download_url": s.url("/ansible/_grant/" + grant + "/" + namespace + "." + name + "-" + e.Role.Version + ".tar.gz")})
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, map[string]any{"count": len(results), "next": nil, "next_link": nil, "previous": nil, "results": results})
+}
+
+// serveAnsibleRoleGrant redeems a role download grant. The sealed identity is
+// checked again by every store read, so revocation, current denial,
+// lifecycle and grants apply at redemption, and the digest must still match.
+func (s *Server) serveAnsibleRoleGrant(w http.ResponseWriter, r *http.Request, rest string) {
+	token, _, ok := strings.Cut(rest, "/")
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		w.Header().Set("Allow", "GET, HEAD")
+		fail(w, 405, "method_not_allowed", "Download the role with GET.")
+		return
+	}
+	fields, err := s.PaginationKey.OpenGrant(ansibleRoleGrantScope, token, time.Now())
+	if !ok || err != nil || len(fields) != 7 {
+		fail(w, 404, "not_found", "Request a new download location from the repository.")
+		return
+	}
+	i := store.Identity{Tenant: fields[0], Actor: fields[1], Role: fields[2], CredentialHash: fields[3]}
+	repo, err := s.DB.Repository(r.Context(), i, fields[4])
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	resolved, err := s.resolve(r.Context(), i, repo, fields[5], false)
+	if err == nil {
+		if _, verr := store.ValidateAnsibleRoleArtifact(resolved.artifact); verr != nil || resolved.artifact.Digest != fields[6] {
+			err = store.ErrNotFound
+		}
+	}
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	s.serveResolvedArtifact(w, r, i, resolved)
 }
