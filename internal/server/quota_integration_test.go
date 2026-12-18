@@ -14,8 +14,10 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"ctlplne.dev/cratectl/internal/store"
+	"ctlplne.dev/cratectl/internal/upstream"
 )
 
 // An administrator's repository quota refuses writes past it with 507 and
@@ -154,5 +156,38 @@ func TestRepositoryQuotasRefuseWritesPastTheLimitWithStockClients(t *testing.T) 
 	}
 	if out, err := publish("quota-pkg"); err != nil {
 		t.Fatal("npm publish after raising the quota", err, out)
+	}
+
+	// A proxy's cache counts against its quota as writes do: past it a fill
+	// answers 507 and caches nothing, and raising the quota admits it.
+	for path, body := range map[string]string{"proxied/one.txt": "first\n", "proxied/two.txt": "second\n"} {
+		if code := put(p.sourceOwner, "files", path, body); code != "201" && code != "200" {
+			t.Fatal("upload for the proxy", path, code)
+		}
+	}
+	p.s.UpstreamCredentials[p.source.Tenant+"/quota-origin"] = UpstreamCredential{Value: p.sourceOwner, AllowedURL: p.base + "/r/files/"}
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "files-cache", Format: "generic", Mode: "proxy", Access: "tenant",
+		Settings: store.RepositorySettings{Upstream: &upstream.Config{URL: p.base + "/r/files/", Networks: p.s.PrivateUpstreamNetworks, CredentialRef: "quota-origin"},
+			Cache: store.CacheSettings{FreshSeconds: 600, AllowNoStore: true}}})
+	if code, _ := quota(p.sourceOwner, "files-cache", store.RepositoryQuota{MaxArtifacts: 1}); code != 200 {
+		t.Fatal("set proxy quota", code)
+	}
+	if w := mavenHTTP(t, p.s, reader, http.MethodGet, "/r/files-cache/proxied/one.txt", ""); w.Code != 200 || w.Body.String() != "first\n" {
+		t.Fatal("proxied read within the quota", w.Code, w.Body.String())
+	}
+	for range 2 {
+		if w := mavenHTTP(t, p.s, reader, http.MethodGet, "/r/files-cache/proxied/two.txt", ""); w.Code != 507 || !strings.Contains(w.Body.String(), "repository_quota_exceeded") {
+			t.Fatal("proxied read past the quota", w.Code, w.Body.String())
+		}
+	}
+	if u := usage("files-cache"); u.Artifacts != 1 || u.Bytes != int64(len("first\n")) {
+		t.Fatal("a refused fill was cached", u)
+	}
+	if code, _ := quota(p.sourceOwner, "files-cache", store.RepositoryQuota{MaxArtifacts: 2}); code != 200 {
+		t.Fatal("raise proxy quota", code)
+	}
+	time.Sleep(2100 * time.Millisecond) // the refused fill's two-second retry window
+	if w := mavenHTTP(t, p.s, reader, http.MethodGet, "/r/files-cache/proxied/two.txt", ""); w.Code != 200 || w.Body.String() != "second\n" {
+		t.Fatal("proxied read after raising the quota", w.Code, w.Body.String())
 	}
 }

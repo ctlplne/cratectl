@@ -242,6 +242,9 @@ func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.
 				if lease.LastError == "upstream_checksum_fork" || lease.LastError == "upstream_checksum_authority_blocked" || lease.LastError == "upstream_checksum_legacy_review" {
 					return result, s.goChecksumFailedState(ctx, i, repo)
 				}
+				if lease.LastError == "repository_quota_exceeded" && !allowStale(lease) {
+					return result, store.ErrQuotaExceeded
+				}
 				if allowStale(lease) {
 					if admitGeneration {
 						result.admissions = []store.OCIAdmission{{Repository: repo.Name, Path: p, Generation: lease.Generation, Stale: true}}

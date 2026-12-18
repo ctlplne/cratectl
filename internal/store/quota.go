@@ -17,8 +17,8 @@ var ErrQuotaExceeded = errors.New("repository quota exceeded")
 // MaxQuotaValue bounds a configured quota.
 const MaxQuotaValue = int64(1) << 60
 
-// RepositoryQuota limits a hosted repository's stored references and bytes.
-// Zero means unlimited.
+// RepositoryQuota limits a hosted repository's stored references and bytes,
+// or a proxy's cached ones. Zero means unlimited.
 type RepositoryQuota struct {
 	MaxBytes     int64 `json:"max_bytes,omitempty"`
 	MaxArtifacts int64 `json:"max_artifacts,omitempty"`
@@ -95,9 +95,9 @@ func (s *Store) RepositoryUsageOf(ctx context.Context, i Identity, repo string) 
 	return u, err
 }
 
-// SetRepositoryQuota records an administrator's quota for a repository,
-// journaled. A zero quota removes the limit. Lowering a quota below current
-// usage refuses further growth and removes nothing.
+// SetRepositoryQuota records an administrator's quota for a hosted repository
+// or a proxy cache, journaled. A zero quota removes the limit. Lowering a
+// quota below current usage refuses further growth and removes nothing.
 func (s *Store) SetRepositoryQuota(ctx context.Context, i Identity, repo string, q RepositoryQuota) (RepositoryUsage, error) {
 	if i.Role != "admin" {
 		return RepositoryUsage{}, ErrDenied
@@ -106,9 +106,21 @@ func (s *Store) SetRepositoryQuota(ctx context.Context, i Identity, repo string,
 		return RepositoryUsage{}, ErrConflict
 	}
 	usage := RepositoryUsage{Repository: repo}
-	_, err := s.MutateRepository(ctx, i, repo, "", "", "repository.quota.changed", func(tx pgx.Tx) (any, int, error) {
-		if _, err := repositoryInTx(ctx, tx, i, repo, "write"); err != nil {
+	_, err := s.Mutate(ctx, i, "", "", "repository.quota.changed", func(tx pgx.Tx) (any, int, error) {
+		r, err := repositoryInTx(ctx, tx, i, repo, "read")
+		if err != nil {
 			return nil, 0, err
+		}
+		// Hosted repositories and proxy caches hold content; a group holds
+		// none. A hosted repository also needs write authority.
+		switch r.Mode {
+		case "hosted":
+			if _, err := repositoryInTx(ctx, tx, i, repo, "write"); err != nil {
+				return nil, 0, err
+			}
+		case "proxy":
+		default:
+			return nil, 0, ErrConflict
 		}
 		value := []byte("null")
 		if q.MaxBytes != 0 || q.MaxArtifacts != 0 {

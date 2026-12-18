@@ -18,5 +18,11 @@ lifecycle-deleted references still occupy storage and count until they are
 purged. Lowering a quota below current usage refuses further growth and
 removes nothing.
 
+A proxy repository's cache takes a quota the same way. A cache fill that
+would exceed it answers `507 repository_quota_exceeded`, caches nothing and
+is retried after its two-second failure window; cached content keeps being
+served. Raise the quota, or retire cached versions with retention, to let
+the cache grow. A group holds no content of its own and takes no quota.
+
 Read usage with `GET /api/v1/repositories/{repo}/usage`. Quota changes are
 journaled as `repository.quota.changed`.

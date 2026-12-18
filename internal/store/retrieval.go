@@ -453,6 +453,17 @@ func (s *Store) CompleteRetrieval(ctx context.Context, i Identity, lease Retriev
 			result.Status = 0
 			failureDigest = digest
 		}
+		// A cache fill counts against the repository's quota as a write does:
+		// past it the fill fails, nothing is cached, and the caller answers as
+		// for a refused write. OCI graphs are checked where they are cached.
+		if result.Status == 200 && result.Failure == "" && result.Object != nil && result.OCI == nil {
+			if e = quotaInTx(ctx, tx, repo.Name, []Artifact{{Path: lease.Path, Size: result.Object.Size}}); errors.Is(e, ErrQuotaExceeded) {
+				result = RetrievalResult{Status: result.Status, Failure: "repository_quota_exceeded"}
+				rejectedPublication = ErrQuotaExceeded
+			} else if e != nil {
+				return e
+			}
+		}
 		state := "ready"
 		var replacement *referenceReplacement
 		fresh := result.FreshSeconds
