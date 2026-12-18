@@ -35,6 +35,14 @@ implemented. None is verified until Linux CI replays the local evidence.
     against its maintainers' published keyring.
   - Chart versions may now carry the leading `v` that Helm accepts, as
     cert-manager's do. Such charts were previously refused.
+- **Composer proxies of packagist.org** (`88c8e93`, ADR 0161). packagist.org
+  lists GitHub archives with no checksum, so a Composer proxy offered
+  nothing from it. With `composer_first_fetch_pins`, a proxy now offers such
+  versions. The first download fixes each archive's bytes; a later refill
+  with other bytes is refused and the cached archive is kept. Stock Composer
+  2.11.4 installed psr/log 3.0.2 from packagist.org through a proxy and a
+  group, following GitHub's redirect to codeload. Proxies without the
+  setting are unchanged.
 - **ChartMuseum uploads** (`1964f26`). Hosted Helm repositories accept
   ChartMuseum's upload API, so the stock `helm cm-push` plugin (0.11.1)
   publishes with the same checks as `PUT`. Groups and proxies refuse it.
