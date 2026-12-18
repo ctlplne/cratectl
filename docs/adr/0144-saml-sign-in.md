@@ -56,6 +56,9 @@ only through SAML.
 
 SAML-only enterprises can sign operators in with role mapping from groups,
 with assertions encrypted to cratectl when the identity provider supports
-RSA-OAEP with SHA-1 (Keycloak does when configured so). Signed AuthnRequests
+RSA-OAEP with SHA-1. Two identity provider products are exercised with
+stock Chromium: Keycloak 26.8.3, and SimpleSAMLphp 2.5.6, whose default
+encryption cratectl admits and whose transient NameIDs need
+`actor_attribute` (`uid`). Signed AuthnRequests
 are not supported yet, one SP encryption key serves every tenant, and the
 replay guard is per process.

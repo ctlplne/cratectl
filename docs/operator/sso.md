@@ -76,7 +76,10 @@ metadata at each sign-in. It refuses a response that:
 - does not answer the sign-in it started;
 - was already used.
 
-The role is the highest one mapped to the account's groups.
+The role is the highest one mapped to the account's groups. An identity
+provider that names subjects with transient NameIDs, as SimpleSAMLphp does by
+default, needs `"actor_attribute"` naming the attribute that holds the account
+name (for example `uid`).
 
 ### Encrypted assertions
 

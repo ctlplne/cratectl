@@ -205,6 +205,15 @@ if test "$client_set" = all; then
   printf '%s  %s\n' 93c1f35fe34d210332c54f16ce7feb6e01b4da456baa5d6700d18125b98e2641 .cache/cratectl-keycloak-dl/keycloak-26.8.3.tar.gz | sha256sum --check --status
   tar -xzf .cache/cratectl-keycloak-dl/keycloak-26.8.3.tar.gz -C .cache/cratectl-keycloak-26.8.3 --strip-components 1
   rm -r .cache/cratectl-keycloak-dl
+  # The second SAML identity provider journey runs stock SimpleSAMLphp 2.5.6
+  # under PHP's built-in server; its checksum is the one the release publishes.
+  mkdir -p .cache/cratectl-simplesamlphp-dl .cache/cratectl-simplesamlphp-2.5.6
+  curl --disable --fail --silent --show-error --location --max-time 600 --max-filesize 100000000 \
+    --proto '=https' --proto-redir '=https' --output .cache/cratectl-simplesamlphp-dl/simplesamlphp-2.5.6-slim.tar.gz \
+    https://github.com/simplesamlphp/simplesamlphp/releases/download/v2.5.6/simplesamlphp-2.5.6-slim.tar.gz
+  printf '%s  %s\n' c367b833ec0a3a50c20e596f23b9a5510f4531c114326c9fa22d6ed44a7d1dae .cache/cratectl-simplesamlphp-dl/simplesamlphp-2.5.6-slim.tar.gz | sha256sum --check --status
+  tar -xzf .cache/cratectl-simplesamlphp-dl/simplesamlphp-2.5.6-slim.tar.gz -C .cache/cratectl-simplesamlphp-2.5.6 --strip-components 1
+  rm -r .cache/cratectl-simplesamlphp-dl
   # Image scanning (scripts/image_scan.py) runs Trivy 0.77.0.
   case "$(uname -m)" in x86_64) trivy_asset=Linux-64bit trivy_sum=c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6 ;;
     aarch64) trivy_asset=Linux-ARM64 trivy_sum=fd74c0251b136a68532f1cdbe38c3a52c2da1b4f11b0b81f643babfbc36ca595 ;; esac
@@ -240,7 +249,7 @@ if test "$client_set" = all; then
   # Composer, and R from Ubuntu's signed archive: the runner images do not all
   # ship them, and the stock-client journeys fail rather than skip without
   # each of them.
-  sudo DEBIAN_FRONTEND=noninteractive apt-get install --yes --quiet postgresql-client-16 ruby ruby-bundler git-lfs luarocks lua-cjson zip unzip php-cli php-zip composer r-base-core slapd ldap-utils
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install --yes --quiet postgresql-client-16 ruby ruby-bundler git-lfs luarocks lua-cjson zip unzip php-cli php-zip php-xml php-mbstring composer r-base-core slapd ldap-utils
   # Stock OpenVox (the community continuation of Puppet) for the Puppet
   # journeys (ADR 0115), in the gem directory the tests look for. Gem homes
   # are absolute: RubyGems builds native extensions from each gem's own
