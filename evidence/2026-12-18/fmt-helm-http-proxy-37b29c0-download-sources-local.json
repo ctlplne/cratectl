@@ -1,0 +1,31 @@
+{
+ "candidate": "37b29c0d7fa92ca50fa57e7c457b2a2a76043d0c",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Download sources and a public repository: stock helm v4.2.2 pulled prometheus-node-exporter from the prometheus-community repository (index on GitHub Pages, archives as GitHub release assets redirecting to signed storage) through a proxy with the release path and that storage as download sources; the chart equalled GitHub's release asset at the index digest, a proxy without the sources omitted that version (older versions on GitHub Pages itself remained), and a local denial stopped a fresh pull until lifted. The owned-origin journey added a chart on separate storage by absolute URL and one redirected there with a signed query: both were withheld or refused (502) without the storage source and pulled with exact bytes through it, with no credential sent to storage. This surfaced and fixed a cache-policy defect: a past Expires had overridden a current max-age, leaving CDN-served indexes stale on arrival; all 72 proxy journeys passed after the fix.",
+ "observed": [
+  "Download sources and a public repository: stock helm v4.2.2 pulled prometheus-node-exporter from the prometheus-community repository (index on GitHub Pages, archives as GitHub release assets redirecting to signed storage) through a proxy with the release path and that storage as download sources; the chart equalled GitHub's release asset at the index digest, a proxy without the sources omitted that version (older versions on GitHub Pages itself remained), and a local denial stopped a fresh pull until lifted. The owned-origin journey added a chart on separate storage by absolute URL and one redirected there with a signed query: both were withheld or refused (502) without the storage source and pulled with exact bytes through it, with no credential sent to storage. This surfaced and fixed a cache-policy defect: a past Expires had overridden a current max-age, leaving CDN-served indexes stale on arrival; all 72 proxy journeys passed after the fix."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock helm v4.2.2; public prometheus-community repository"
+ },
+ "passes": [
+  {
+   "gate": "All proxy journeys (72 tests: every format's owned and public proxies)",
+   "result": "pass: 72 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-t5sjbhf_/integration.log",
+   "raw_sha256": "f219ec03925a7359cd39fd4e782b7a7c66c63a91cddff36d72149ea008e8b315"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS ARM64 run; Linux replay pending. The public journey depends on GitHub Pages and GitHub release storage at run time.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
