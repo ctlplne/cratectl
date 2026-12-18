@@ -10511,7 +10511,8 @@
       "evidence": [
         "evidence/2026-12-16/legal-client-mpl-ddca44d-local.json",
         "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
-        "evidence/2026-12-18/linux-ci-70641e4-integration.json"
+        "evidence/2026-12-18/linux-ci-70641e4-integration.json",
+        "evidence/2026-12-18/legal-client-mpl-cca9faa-mpl-2.0-go-client-sdk-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -10519,8 +10520,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "At ddca44d all nine Go files under integrations/ (Terraform provider and MCP adapter) carry SPDX MPL-2.0, each integration ships the MPL-2.0 text (sha256 3f3d9e0024b1921b067d6f7f88deb4a60cbe7a78e76c64e3f1d7fc3b779b9d04, from mozilla.org), and the architecture check now requires both, with a regression test. Remaining: Publish client SDKs under pkg/ with the same model and include notices in distributions. Linux CI at 4a2e8af (run 50180360869): the 1 journeys behind this row's local evidence (TestCoreRunsWithNoNetwork) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 1 journeys behind this row's local evidence (TestCoreRunsWithNoNetwork) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json.",
-      "next_action": "Publish client SDKs under pkg/ with the same model and include notices in distributions."
+      "limits": "At ddca44d all nine Go files under integrations/ (Terraform provider and MCP adapter) carry SPDX MPL-2.0, each integration ships the MPL-2.0 text (sha256 3f3d9e0024b1921b067d6f7f88deb4a60cbe7a78e76c64e3f1d7fc3b779b9d04, from mozilla.org), and the architecture check now requires both, with a regression test. Remaining: Publish client SDKs under pkg/ with the same model and include notices in distributions. Linux CI at 4a2e8af (run 50180360869): the 1 journeys behind this row's local evidence (TestCoreRunsWithNoNetwork) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 1 journeys behind this row's local evidence (TestCoreRunsWithNoNetwork) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. MPL-2.0 Go client SDK at cca9faa: The MPL-2.0 Go SDK pkg/cratectl (standard library only, its MPL-2.0 text shipped beside it, sha256 3f3d9e0024b1921b067d6f7f88deb4a60cbe7a78e76c64e3f1d7fc3b779b9d04) drove a real registry with PostgreSQL. An administrator created two repositories, and a reader's create was refused with a typed 403. A writer uploaded a file with two properties, which the reader read back, found by property and by path, and downloaded with the exact bytes. The writer created a release with the file's digest, and its own approval was refused (403). Another writer approved it, the writer promoted it, the stage reported it verified, and its evidence bundle exported. The architecture check now refuses pkg/ code without the MPL-2.0 identifier or LICENSE, or importing core packages.",
+      "next_action": "Replay on Linux; publishing the SDK module waits on owner-approved distribution (LEGAL.GRANT)."
     },
     {
       "id": "J.LEGAL.EE-BOUNDARY",

@@ -1,0 +1,31 @@
+{
+ "candidate": "cca9faa5e7a1f865e997fcad5ba1f8070fd5cddf",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "The MPL-2.0 Go SDK pkg/cratectl (standard library only, its MPL-2.0 text shipped beside it, sha256 3f3d9e0024b1921b067d6f7f88deb4a60cbe7a78e76c64e3f1d7fc3b779b9d04) drove a real registry with PostgreSQL. An administrator created two repositories, and a reader's create was refused with a typed 403. A writer uploaded a file with two properties, which the reader read back, found by property and by path, and downloaded with the exact bytes. The writer created a release with the file's digest, and its own approval was refused (403). Another writer approved it, the writer promoted it, the stage reported it verified, and its evidence bundle exported. The architecture check now refuses pkg/ code without the MPL-2.0 identifier or LICENSE, or importing core packages.",
+ "observed": [
+  "The MPL-2.0 Go SDK pkg/cratectl (standard library only, its MPL-2.0 text shipped beside it, sha256 3f3d9e0024b1921b067d6f7f88deb4a60cbe7a78e76c64e3f1d7fc3b779b9d04) drove a real registry with PostgreSQL. An administrator created two repositories, and a reader's create was refused with a typed 403. A writer uploaded a file with two properties, which the reader read back, found by property and by path, and downloaded with the exact bytes. The writer created a release with the file's digest, and its own approval was refused (403). Another writer approved it, the writer promoted it, the stage reported it verified, and its evidence bundle exported. The architecture check now refuses pkg/ code without the MPL-2.0 identifier or LICENSE, or importing core packages."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "cratectl Go SDK (pkg/cratectl) at this candidate"
+ },
+ "passes": [
+  {
+   "gate": "TestClientSDKAgainstARealRegistry",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-953nnump/integration.log",
+   "raw_sha256": "c3fdc53143bf25686bbb30ebe18ea24c9063d9f42a8333bd7b13fc74072157ef"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
