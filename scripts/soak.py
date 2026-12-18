@@ -159,7 +159,8 @@ def main():
     data = private / 'db'
     candidate = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     report = {'candidate': candidate, 'started_at': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), 'planned_seconds': args.duration,
-              'topology': 'one candidate cratectld (dev loopback HTTP) and a private PostgreSQL 16, ephemeral loopback ports, one macOS ARM64 host',
+              'topology': 'one candidate cratectld serve (dev loopback HTTP) and cratectld worker, as the install guide runs them, '
+                          'and a private PostgreSQL 16, ephemeral loopback ports, one macOS ARM64 host',
               'load': {'publish_per_second': args.publish_per_second, 'reads_per_second': args.reads_per_second, 'object_bytes': 4096, 'list_every_seconds': 5},
               'samples': [], 'complete': False}
     report_path = pathlib.Path(args.report)
@@ -174,7 +175,7 @@ def main():
             if subprocess.run(argv, env=environment, input=body, stdout=out, stderr=subprocess.STDOUT, timeout=300).returncode:
                 raise RuntimeError(label + ' failed; see ' + str(private / (label + '.log')))
 
-    server = None
+    server = worker = None
     try:
         pw = private / 'pw'
         pw.write_text(owner_key + '\n')
@@ -186,10 +187,17 @@ def main():
         run('migrate', [bindir / 'cratectld', 'migrate'])
         run('provision', [bindir / 'cratectld', 'provision', '--tenant', 'soak', '--actor', 'operator', '--role', 'admin', '--token-file', private / 'admin.token', '--expires-in', f'{args.duration + 7200}s'])
         admin = (private / 'admin.token').read_text().strip()
+        # The worker drains the events queue every mutation feeds; without it
+        # the queue reaches its capacity and mutations are refused.
+        run('provision-worker', [bindir / 'cratectld', 'provision', '--tenant', 'soak', '--actor', 'soak-worker', '--role', 'worker', '--token-file', private / 'worker.token',
+                                 '--expires-in', f'{args.duration + 7200}s'])
+        (private / 'identities.json').write_text(json.dumps({'token_files': [str(private / 'worker.token')]}) + '\n')
         log = (private / 'cratectld.log').open('xb')
         serve_env = {k: v for k, v in env.items() if k != 'CRATECTL_OWNER_DSN'}
         server = subprocess.Popen([bindir / 'cratectld', 'serve', '--dev-loopback-http', '--listen', f'127.0.0.1:{http_port}', '--public-url', f'http://127.0.0.1:{http_port}',
                                    '--objects', private / 'objects', '--pagination-key-file', private / 'pagination.key'], env=serve_env, stdout=log, stderr=subprocess.STDOUT, cwd=private)
+        worker = subprocess.Popen([bindir / 'cratectld', 'worker', '--identities', private / 'identities.json', '--objects', private / 'objects'],
+                                  env=serve_env, stdout=(private / 'worker.log').open('xb'), stderr=subprocess.STDOUT, cwd=private)
         load = Load(http_port, admin, 1)
         for _ in range(200):
             try:
@@ -222,12 +230,24 @@ def main():
             if server.poll() is not None:
                 load.error(f'cratectld exited with status {server.returncode}')
                 break
+            if worker.poll() is not None:
+                load.error(f'cratectld worker exited with status {worker.returncode}')
+                break
             rss, fds = sample(server.pid)
+            worker_rss, _ = sample(worker.pid)
+            backlog = None
+            try:
+                status, body, _ = load.request('GET', '/api/v1/jobs/queues')
+                if status == 200:
+                    backlog = {q['queue']: q['outstanding'] for q in json.loads(body)['items']}
+            except (OSError, ValueError, KeyError):
+                pass
             with load.lock:
                 lat = sorted(load.latency)
                 load.latency.clear()
                 counts, errors = dict(load.counts), len(load.errors)
-            report['samples'].append({'elapsed_seconds': round(time.monotonic() - began), 'rss_bytes': rss, 'open_files': fds, 'counts': counts, 'errors': errors,
+            report['samples'].append({'elapsed_seconds': round(time.monotonic() - began), 'rss_bytes': rss, 'open_files': fds, 'worker_rss_bytes': worker_rss,
+                                      'queue_outstanding': backlog, 'counts': counts, 'errors': errors,
                                       'p50_ms': round(lat[len(lat) // 2] * 1000, 1) if lat else None, 'p99_ms': round(lat[int(len(lat) * 0.99)] * 1000, 1) if lat else None})
             report['errors'] = load.errors
             checkpoint()
@@ -247,12 +267,23 @@ def main():
             verdict.append('open files grew by more than 64')
         if not samples:
             verdict.append('no samples after the warm-up; run longer')
+        backlogs = [s['queue_outstanding'].get('events', 0) for s in last if s.get('queue_outstanding')]
+        if backlogs and min(backlogs) > 1000:
+            verdict.append('the events backlog stayed above 1000 in the last window: the worker is not keeping up')
+        if first and last and max(s['worker_rss_bytes'] for s in last) > 1.5 * max(s['worker_rss_bytes'] for s in first):
+            verdict.append('worker resident memory grew more than 1.5x between the first and last windows')
         report.update(complete=True, finished_at=time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime()), totals=load.counts,
                       published_objects=len(load.published), failures=verdict, passed=not verdict)
         checkpoint()
         print(json.dumps({'passed': not verdict, 'failures': verdict, 'totals': load.counts, 'samples': len(report['samples'])}))
         return 0 if not verdict else 1
     finally:
+        if worker and worker.poll() is None:
+            worker.terminate()
+            try:
+                worker.wait(30)
+            except subprocess.TimeoutExpired:
+                worker.kill()
         if server and server.poll() is None:
             server.terminate()
             try:
