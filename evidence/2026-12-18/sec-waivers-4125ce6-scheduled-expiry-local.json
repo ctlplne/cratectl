@@ -1,0 +1,31 @@
+{
+ "candidate": "4125ce6d9f35afda9f9186846e68c3508b18c651",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A waiver of CVE-2099-0001 for pkg:npm/lodash@, set to expire six seconds later, together with a second waiver for its other finding, let the artifact be served; when it expired the in-process worker, without any policy change, evaluated the waived scan again within 5.8 seconds and the finding denied it again (readers refused), while a waiver of CVE-2099-0003 for pkg:npm/minimist@ that expires in an hour still applied to the same scan. The worker journaled the expiry as one vulnerability.waiver.expired batch and evaluated each affected scan once.",
+ "observed": [
+  "A waiver of CVE-2099-0001 for pkg:npm/lodash@, set to expire six seconds later, together with a second waiver for its other finding, let the artifact be served; when it expired the in-process worker, without any policy change, evaluated the waived scan again within 5.8 seconds and the finding denied it again (readers refused), while a waiver of CVE-2099-0003 for pkg:npm/minimist@ that expires in an hour still applied to the same scan. The worker journaled the expiry as one vulnerability.waiver.expired batch and evaluated each affected scan once."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock osv-scanner 2.7.1, stock syft 1.57.2, in-process cratectld worker"
+ },
+ "passes": [
+  {
+   "gate": "TestIntakeSecurityWorkflowWithStockScannerAndSigner",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-3wdmfxpv/integration.log",
+   "raw_sha256": "ad343b1c47634ad07e5d7115662be33a910568db2247d9986372623d07c9b474"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
