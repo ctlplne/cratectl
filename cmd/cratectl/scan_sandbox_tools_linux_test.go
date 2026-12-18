@@ -21,9 +21,11 @@ import (
 
 // The agent's stock analyzers run under the sandbox: syft generates SBOMs
 // for an npm tarball, osv-scanner finds the advisory that names it in an
-// offline database, and gitleaks finds a credential planted in it. Run with
-// -tags sandbox_tools and CRATECTL_SANDBOX_TOOLS naming a directory of Linux
-// builds of syft, osv-scanner and gitleaks.
+// offline database, gitleaks finds a credential planted in it, and ESLint on
+// Node.js finds its non-literal exec(). Run with -tags sandbox_tools and
+// CRATECTL_SANDBOX_TOOLS naming a directory of Linux builds of syft,
+// osv-scanner, gitleaks and node, and an eslint directory installed from
+// cmd/cratectl/eslint.
 func TestScannerSandboxRunsStockAnalyzers(t *testing.T) {
 	tools := os.Getenv("CRATECTL_SANDBOX_TOOLS")
 	if tools == "" {
@@ -54,6 +56,7 @@ func TestScannerSandboxRunsStockAnalyzers(t *testing.T) {
 	for name, body := range map[string]string{
 		"package/package.json": `{"name":"evil-widget","version":"1.0.0","license":"MIT"}`,
 		"package/config.js":    "module.exports = { token: '" + token + "' }\n",
+		"package/run.js":       "const { exec } = require('child_process');\nmodule.exports = (command) => exec(command);\n",
 	} {
 		tw.WriteHeader(&tar.Header{Name: name, Mode: 0o644, Size: int64(len(body)), Typeflag: tar.TypeReg})
 		tw.Write([]byte(body))
@@ -85,5 +88,9 @@ func TestScannerSandboxRunsStockAnalyzers(t *testing.T) {
 	if status != "complete" || len(secrets) == 0 || !strings.HasPrefix(secrets[0].ID, "SECRET:") {
 		t.Fatal("sandboxed gitleaks", status, message, secrets)
 	}
-	t.Logf("Landlock ABI %d: syft, osv-scanner and gitleaks ran confined; %d secret finding(s)", abi, len(secrets))
+	code, analyzed, err := analyzeJavaScript(ctx, filepath.Join(tools, "node"), filepath.Join(tools, "eslint"), dir, "widget/evil-widget-1.0.0.tgz", content)
+	if err != nil || !analyzed || len(code) != 1 || code[0].ID != "CODE:eslint-detect-child-process" || code[0].Package != "package/run.js" {
+		t.Fatal("sandboxed eslint", analyzed, err, code)
+	}
+	t.Logf("Landlock ABI %d: syft, osv-scanner, gitleaks and eslint ran confined; %d secret finding(s)", abi, len(secrets))
 }
