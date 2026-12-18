@@ -41,6 +41,11 @@ implemented. None is verified until Linux CI replays the local evidence.
   22 supplies the numbers, under the schema gate. Against real PostgreSQL,
   the metric equalled both tenants' pending projections before and after a
   worker caught one up.
+- **PyPI and npm promotion** (`1cd27d9`, `63d76a1`). Releases now promote
+  PyPI distributions, which stock pip then installs from the stage, and npm
+  versions. A promoted npm version becomes `latest` at the stage, and a
+  rollback moves it back; stock `npm install` followed each promotion and
+  the rollback. OCI and the other index-derived formats remain.
 - **Release evidence gates** (`4d2d024`). A stage can require every artifact
   to be allowed, by review or scan, and to come from a recorded build.
   Promotion stays pending, naming the missing evidence, and a denial of the
