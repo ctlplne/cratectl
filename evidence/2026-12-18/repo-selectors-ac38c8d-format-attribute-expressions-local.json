@@ -1,0 +1,31 @@
+{
+ "candidate": "ac38c8d38aa99d650da6be675a672da41e73595e",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A restricted Maven repository held com.acme:app:1.0 and com.other:lib:1.0. A reader's only selector was the expression csel:format == \"maven\" and coordinate.groupId == \"com.acme\". Stock Maven 3.10.0 (dependency:get) resolved com.acme:app:1.0 through it and could not resolve com.other:lib:1.0. Through curl-equivalent requests, the reader read the app jar and the artifact's maven-metadata.xml (200) and was refused the lib jar (403). A writer whose selector was csel:path =~ \"/com/acme/app/[^/]+/app-[^/]+\\\\.jar\" deployed app-2.0.jar (201) and was refused app-2.0.pom. Selectors with an unknown attribute, unbalanced parentheses or a single = were refused.",
+ "observed": [
+  "A restricted Maven repository held com.acme:app:1.0 and com.other:lib:1.0. A reader's only selector was the expression csel:format == \"maven\" and coordinate.groupId == \"com.acme\". Stock Maven 3.10.0 (dependency:get) resolved com.acme:app:1.0 through it and could not resolve com.other:lib:1.0. Through curl-equivalent requests, the reader read the app jar and the artifact's maven-metadata.xml (200) and was refused the lib jar (403). A writer whose selector was csel:path =~ \"/com/acme/app/[^/]+/app-[^/]+\\\\.jar\" deployed app-2.0.jar (201) and was refused app-2.0.pom. Selectors with an unknown attribute, unbalanced parentheses or a single = were refused."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock Maven 3.10.0, JDK 21, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestExpressionSelectorsScopeMavenCoordinatesWithStockMaven",
+   "result": "pass: the named test passed; the raw log ran 2 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-70f6iu9g/integration.log",
+   "raw_sha256": "5715848f2fc8da38473462783d0c226ea6aa28a89e6a709a4c43ef0893f15372"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
