@@ -5,6 +5,7 @@ package server
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/json"
 	"os"
 	"os/exec"
@@ -112,9 +113,22 @@ func TestWorkloadIdentityExchangeWithALiveGitHubActionsToken(t *testing.T) {
 		}
 		return code, c
 	}
+	// The credential carries the token's own subject. GitHub writes it as
+	// repo:OWNER/NAME:..., or, with immutable subject claims, as
+	// repo:OWNER@OWNER_ID/NAME@REPOSITORY_ID:...
+	var claims struct {
+		Subject string `json:"sub"`
+	}
+	payload, err := base64.RawURLEncoding.DecodeString(strings.Split(issued.Value, ".")[1])
+	if err != nil || json.Unmarshal(payload, &claims) != nil {
+		t.Fatal("the identity token's claims", err)
+	}
+	owner, name, _ := strings.Cut(repository, "/")
 	code, credential := exchange("github")
-	if code != 201 || credential.Actor != "ci-app" || !strings.HasPrefix(credential.Subject, "repo:"+repository+":") {
-		t.Fatal("exchange of the live token", code, credential.Subject)
+	if code != 201 || credential.Actor != "ci-app" || credential.Subject != claims.Subject ||
+		!strings.HasPrefix(claims.Subject, "repo:"+repository+":") && !strings.HasPrefix(claims.Subject, "repo:"+owner+"@") ||
+		!strings.Contains(claims.Subject, "/"+name+":") && !strings.Contains(claims.Subject, "/"+name+"@") {
+		t.Fatal("exchange of the live token", code, credential.Subject, claims.Subject)
 	}
 	if code, _ := exchange("github-other"); code != 401 {
 		t.Fatal("a policy pinning another repository exchanged the token", code)
