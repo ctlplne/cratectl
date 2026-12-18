@@ -663,6 +663,7 @@ func measureMaliciousFeed(t *testing.T, ecosystem maliciousEcosystem) {
 	run(true, cli, "scan-agent", "--config", configFile, "--repository", "pkgs", "--osv-scanner", scanner, "--osv-scanner-sha256", crypt.Digest(scannerRaw))
 	scanned := time.Since(started)
 	detected, missed := 0, []string{}
+	matched := map[string]store.Finding{}
 	for path := range fixtures {
 		raw := expect(200, reader, "GET", "/api/v1/repositories/pkgs/scans?path="+url.QueryEscape(path), nil)
 		var s store.Scan
@@ -675,7 +676,7 @@ func measureMaliciousFeed(t *testing.T, ecosystem maliciousEcosystem) {
 			for _, f := range s.Findings {
 				for _, id := range append([]string{f.ID}, f.Aliases...) {
 					if slices.Contains(ecosystem.advisories, id) && f.CVSS > 0 {
-						found[id] = f.CVSS
+						found[id], matched[id] = f.CVSS, f
 					}
 				}
 			}
@@ -706,4 +707,30 @@ func measureMaliciousFeed(t *testing.T, ecosystem maliciousEcosystem) {
 	if detected != len(samples) {
 		t.Fatal("sampled malicious-package records were not detected", missed)
 	}
+	if ecosystem.vulnerable == nil {
+		return
+	}
+	// A VEX statement and a waiver suppress real advisories from the full
+	// database: the first not_affected for the exact release, the second
+	// waived for the package.
+	vexed, waived := matched[ecosystem.advisories[0]], matched[ecosystem.advisories[1]]
+	vex, _ := json.Marshal(map[string]any{"@context": "https://openvex.dev/ns/v0.2.0", "@id": "https://acme.example.test/vex/full-feed", "author": "acme security",
+		"timestamp": time.Now().UTC().Format(time.RFC3339), "version": 1, "statements": []map[string]any{{"vulnerability": map[string]string{"name": ecosystem.advisories[0]},
+			"products": []map[string]string{{"@id": vexed.PURL}}, "status": "not_affected", "justification": "vulnerable_code_not_in_execute_path"}}})
+	expect(200, p.sourceOwner, "PUT", "/api/v1/repositories/pkgs/vex?path="+url.QueryEscape(vulnerablePath), vex)
+	prefix, _, _ := strings.Cut(waived.PURL, "@")
+	waiver, _ := json.Marshal(map[string]any{"vulnerability": ecosystem.advisories[1], "purl_prefix": prefix + "@", "reason": "compensating control",
+		"expires_at": time.Now().Add(time.Hour).UTC().Format(time.RFC3339)})
+	expect(200, p.sourceOwner, "PUT", "/api/v1/repositories/pkgs/waivers/full-feed", waiver)
+	expect(200, p.sourceOwner, "POST", "/api/v1/repositories/pkgs/scans/evaluate", nil)
+	var s store.Scan
+	if json.Unmarshal([]byte(expect(200, reader, "GET", "/api/v1/repositories/pkgs/scans?path="+url.QueryEscape(vulnerablePath), nil)), &s) != nil {
+		t.Fatal("scan of the known-vulnerable releases")
+	}
+	reasons := strings.Join(s.Reasons, ";")
+	if !strings.Contains(reasons, vexed.ID+" in "+vexed.Package+"@"+vexed.Version+" suppressed by VEX (not_affected)") ||
+		!strings.Contains(reasons, waived.ID+" in "+waived.Package+"@"+waived.Version+" waived by full-feed") {
+		t.Fatal("VEX and a waiver did not suppress the full database's advisories", s.Reasons)
+	}
+	t.Log("suppressed", vexed.ID, "by VEX and", waived.ID, "by a waiver")
 }
