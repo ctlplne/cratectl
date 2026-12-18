@@ -1,0 +1,31 @@
+{
+ "candidate": "7ce1fd5c611c38ae2365e94652022cfcab4d40da",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "An owned crates.io-style sparse origin served matured-words 1.0.0 (pubtime 2020) and 2.0.0 (pubtime a minute ago), both packaged by stock cargo 1.100.0. A review-required cratectl Cargo proxy over TLS with maturity_clock published listed both versions, never fetched, and each first download stored the crate for review and was refused with 403. Stock syft SBOMs of Cargo.lock projects, a signed OSV snapshot naming neither, and stock osv-scanner through the scan agent found both clean. 1.0.0 was allowed at once and stock cargo fetched it through the proxy with exactly the origin's bytes; 2.0.0 was held as published upstream within the 86400-second maturity period, and cargo could not resolve it. On the stored clock the same policy held 1.0.0 and cargo could not resolve it. In a clean clone at this candidate, the repository-manifest conformance passed 19 declarative and 80 stock Cargo checks (.private/cratectl-cargo-conformance-7ce1fd5.log), including that a crate approved under an earlier source revision stays undiscoverable until rebound.",
+ "observed": [
+  "An owned crates.io-style sparse origin served matured-words 1.0.0 (pubtime 2020) and 2.0.0 (pubtime a minute ago), both packaged by stock cargo 1.100.0. A review-required cratectl Cargo proxy over TLS with maturity_clock published listed both versions, never fetched, and each first download stored the crate for review and was refused with 403. Stock syft SBOMs of Cargo.lock projects, a signed OSV snapshot naming neither, and stock osv-scanner through the scan agent found both clean. 1.0.0 was allowed at once and stock cargo fetched it through the proxy with exactly the origin's bytes; 2.0.0 was held as published upstream within the 86400-second maturity period, and cargo could not resolve it. On the stored clock the same policy held 1.0.0 and cargo could not resolve it. In a clean clone at this candidate, the repository-manifest conformance passed 19 declarative and 80 stock Cargo checks (.private/cratectl-cargo-conformance-7ce1fd5.log), including that a crate approved under an earlier source revision stays undiscoverable until rebound."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock cargo 1.100.0, stock syft 1.57.2 and osv-scanner, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestCargoProxyMaturityFromUpstreamPublicationTimesWithStockCargo",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-ufq0e95p/integration.log",
+   "raw_sha256": "8d68f9ddfb1103fd5091db8517d75d724518180c6789501c4399d2c74047dc14"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

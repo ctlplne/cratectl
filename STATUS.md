@@ -11,6 +11,13 @@ Broad readiness, security and packaging remain unqualified.
 The ledger is unchanged at 409 capabilities implementing, 38 planned and 3
 implemented. None is verified until Linux CI replays the local evidence.
 
+- **crates.io publication times** (`7ce1fd5`, ADR 0173). Cargo proxies
+  record each sparse index entry's `pubtime`, so `maturity_clock:
+  "published"` holds crates by when crates.io published them. A
+  review-required Cargo proxy now quarantines on first request: it lists
+  crates never stored and withholds stored ones not yet allowed. Stock
+  cargo fetched the 2020 version and could not resolve the minute-old one.
+  The Cargo conformance (80 checks) still passes.
 - **Generated SBOMs** (`b8f3e1c`, ADR 0180). A vulnerability policy's
   `"generate_sboms": true` makes the scan agent generate SBOMs with a
   pinned syft for content that has none. It unpacks the verified bytes
