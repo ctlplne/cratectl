@@ -75,6 +75,12 @@ protocols keep the repository hidden from a selected actor, so a selected
 actor fetches exact coordinates. Writing also needs a writer credential.
 Repository owners may manage selectors, and an empty list revokes them.
 
+An actor's access is its repository grant together with its selectors.
+Revoking the grant leaves the selectors in force, and an actor with a read
+grant still writes below a writable selector, but nowhere else. In the
+console, a restricted repository's settings show and replace one actor's
+selectors.
+
 ## Templates
 
 Administrators keep repository definitions as templates and create

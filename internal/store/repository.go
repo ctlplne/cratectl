@@ -110,18 +110,18 @@ func repositoryRecordInTx(ctx context.Context, tx pgx.Tx, i Identity, name, acti
 	if i.Role == "admin" || r.Access == "tenant" {
 		return r, nil
 	}
+	// An actor's access is its repository grant together with its path
+	// selectors: a revoked grant (both rights cleared) leaves the selectors in
+	// force, and a read grant still writes below a writable selector.
 	var read, write bool
 	e = tx.QueryRow(ctx, `SELECT can_read,can_write FROM cratectl.repository_grants WHERE repository=$1 AND actor=$2`, name, i.Actor).Scan(&read, &write)
-	if errors.Is(e, pgx.ErrNoRows) {
-		return r, pathGrantInTx(ctx, tx, i, name, action)
-	}
-	if e != nil {
+	if e != nil && !errors.Is(e, pgx.ErrNoRows) {
 		return r, e
 	}
-	if !read || (action == "write" && !write) {
-		return r, ErrDenied
+	if read && (action != "write" || write) {
+		return r, nil
 	}
-	return r, nil
+	return r, pathGrantInTx(ctx, tx, i, name, action)
 }
 func (s *Store) Repository(ctx context.Context, i Identity, name string) (Repository, error) {
 	var r Repository

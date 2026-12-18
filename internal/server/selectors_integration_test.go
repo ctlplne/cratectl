@@ -147,6 +147,34 @@ func TestPathSelectorsScopeRestrictedRepositoryAccessWithCurl(t *testing.T) {
 	if code, _ := call(writer, "PUT", "/r/vault/com/secret/core/2.0/core.jar", "", "nope\n"); code != 403 {
 		t.Fatal("a writer uploaded outside its selectors", code)
 	}
+	// A repository grant and selectors combine: a revoked grant leaves the
+	// selectors in force, and a read grant still writes below a writable
+	// selector but nowhere else.
+	grant := func(actor, rights string) {
+		t.Helper()
+		if code, body := call(p.sourceOwner, "PUT", "/api/v1/repositories/vault/grants", `{"actor": "`+actor+`", `+rights+`}`); code != 200 {
+			t.Fatal("grant", actor, rights, code, body)
+		}
+	}
+	grant("acme-reader", `"read": true, "write": false`)
+	if code, _ := call(reader, "GET", "/r/vault/com/secret/core/1.0/core.jar", ""); code != 200 {
+		t.Fatal("a granted reader could not read", code)
+	}
+	grant("acme-reader", `"read": false, "write": false`)
+	if code, _ := call(reader, "GET", "/r/vault/com/acme/app/1.0/app.jar", ""); code != 200 {
+		t.Fatal("a revoked grant disabled the reader's selectors", code)
+	}
+	if code, _ := call(reader, "GET", "/r/vault/com/secret/core/1.0/core.jar", ""); code != 403 && code != 404 {
+		t.Fatal("a revoked grant still read", code)
+	}
+	grant("acme-writer", `"read": true, "write": false`)
+	if code, _ := call(writer, "PUT", "/r/vault/com/acme/app/3.0/app.jar", "", "writer app 3\n"); code != 201 && code != 200 {
+		t.Fatal("a read grant blocked a writable selector", code)
+	}
+	if code, _ := call(writer, "PUT", "/r/vault/com/secret/core/3.0/core.jar", "", "nope\n"); code != 403 {
+		t.Fatal("a read grant wrote outside its writable selector", code)
+	}
+	grant("acme-writer", `"read": false, "write": false`)
 	// Revocation removes access.
 	if code := setSelectors(p.sourceOwner, "acme-reader", `[]`); code != 200 {
 		t.Fatal("revoke", code)
