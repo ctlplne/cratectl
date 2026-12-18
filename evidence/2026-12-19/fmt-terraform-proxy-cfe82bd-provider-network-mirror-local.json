@@ -1,0 +1,32 @@
+{
+ "candidate": "cfe82bd12cfbee368fe2c4f913e271d97f6179f5",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "A provider release signed with an OpenPGP key (cratectl 1.0.0 for linux_arm64, built from integrations/terraform) was published to a hosted origin repository and proxied by a Terraform proxy over a plain-HTTP origin. The proxy's network mirror, served over TLS on the owned port, listed the version at index.json and, at 1.0.0.json, the platform's archive with the zh: hash from the release's verified SHA256SUMS and a grant location relative to the document. The Linux builds of stock OpenTofu 1.13.9 and Terraform 1.17.2 (checksum-pinned) ran in a container that reached the mirror as example.com and trusted the test CA through SSL_CERT_FILE. Each installed registry.example.test/tf-mirror/cratectl 1.0.0 from the mirror with its source unchanged, and the installed plugin matched the published bytes. OpenTofu's lock file recorded the mirror's zh: hash; Terraform's recorded the h1: hash it computed. After the archive was denied, a grant issued earlier was refused (403), the mirror no longer listed the version (404), and both clients' installs failed. A mirror without a credential (401), for another namespace (404) and for a group (404 terraform_mirror_unavailable) was refused.",
+ "observed": [
+  "A provider release signed with an OpenPGP key (cratectl 1.0.0 for linux_arm64, built from integrations/terraform) was published to a hosted origin repository and proxied by a Terraform proxy over a plain-HTTP origin. The proxy's network mirror, served over TLS on the owned port, listed the version at index.json and, at 1.0.0.json, the platform's archive with the zh: hash from the release's verified SHA256SUMS and a grant location relative to the document. The Linux builds of stock OpenTofu 1.13.9 and Terraform 1.17.2 (checksum-pinned) ran in a container that reached the mirror as example.com and trusted the test CA through SSL_CERT_FILE. Each installed registry.example.test/tf-mirror/cratectl 1.0.0 from the mirror with its source unchanged, and the installed plugin matched the published bytes. OpenTofu's lock file recorded the mirror's zh: hash; Terraform's recorded the h1: hash it computed. After the archive was denied, a grant issued earlier was refused (403), the mirror no longer listed the version (404), and both clients' installs failed. A mirror without a credential (401), for another namespace (404) and for a group (404 terraform_mirror_unavailable) was refused."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "Linux builds of stock OpenTofu 1.13.9 and Terraform 1.17.2 in a Linux container"
+ },
+ "passes": [
+  {
+   "gate": "TestTerraformNetworkMirrorWithStockOpenTofuAndTerraform",
+   "result": "pass: the named test passed; the raw log ran 4 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-tg1yu1j4/integration.log",
+   "raw_sha256": "f3a9a24f858b4abc82d9d9fa1e272ed91040303fe6fec9a969215b809c3124c3"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS host: the clients ran as their Linux builds in a container; native Linux CI runs the same journey with the pinned clients on PATH.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
