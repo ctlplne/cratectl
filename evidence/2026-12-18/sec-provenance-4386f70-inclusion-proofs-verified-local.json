@@ -1,0 +1,31 @@
+{
+ "candidate": "4386f701375f29f364dc24d3316ff7b8eda46b7b",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "With inclusion proofs now verified, an entry's leaf hash along its RFC 6962 audit path to the root of a Rekor-signed checkpoint, the npm (semver 7.8.6 through registry.npmjs.org), PyPI (sampleproject 4.0.0 through pypi.org) and Maven (sigstore-java and protobuf-specs through Maven Central) provenance journeys passed again with stock npm 11.16.0, pip 26.1.2 and Maven 3.10.0. Unit tests refused a changed audit-path hash, a changed checkpoint signature, and a proof for another tree size.",
+ "observed": [
+  "With inclusion proofs now verified, an entry's leaf hash along its RFC 6962 audit path to the root of a Rekor-signed checkpoint, the npm (semver 7.8.6 through registry.npmjs.org), PyPI (sampleproject 4.0.0 through pypi.org) and Maven (sigstore-java and protobuf-specs through Maven Central) provenance journeys passed again with stock npm 11.16.0, pip 26.1.2 and Maven 3.10.0. Unit tests refused a changed audit-path hash, a changed checkpoint signature, and a proof for another tree size."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock npm 11.16.0, pip 26.1.2, Maven 3.10.0, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestNPMProxyRequiresVerifiedProvenanceWithStockNPM",
+   "result": "pass: the named test passed; the raw log ran 3 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-me6yjs2r/integration.log",
+   "raw_sha256": "504a3af04d7908f4c5fbddcc50250e3152497ae770bc3106dd6a19e9dff130d2"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
