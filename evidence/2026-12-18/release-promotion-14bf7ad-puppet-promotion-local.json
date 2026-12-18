@@ -1,0 +1,31 @@
+{
+ "candidate": "14bf7ad70dd4f62af331961cb03a8be72d199273",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Module releases acme-base 1.0.0 and acme-motd 1.2.0, which depends on it, were published to a hosted build Forge. Before promotion, stock OpenVox 9.5.0's puppet module install of acme-motd from production's Forge failed; after the release was approved and promoted, it installed both modules from production and produced the module's file.",
+ "observed": [
+  "Module releases acme-base 1.0.0 and acme-motd 1.2.0, which depends on it, were published to a hosted build Forge. Before promotion, stock OpenVox 9.5.0's puppet module install of acme-motd from production's Forge failed; after the release was approved and promoted, it installed both modules from production and produced the module's file."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock OpenVox 9.5.0 (Puppet), curl 8.7.1, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestReleasesPromotePuppetModulesWithStockPuppet",
+   "result": "pass: the named test passed; the raw log ran 24 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-ivkdtgb_/integration.log",
+   "raw_sha256": "ffa8e4421cbec9a650d30ff4c41116ab6593bbab908f9735cdd852bc422e3c69"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
