@@ -117,12 +117,23 @@ type member struct {
 // other member, and give each file the SHA-256 of its bytes (of its target,
 // for a symlink).
 func Inspect(ctx context.Context, archive io.Reader, size int64) (Collection, error) {
+	c, _, err := inspectArchive(ctx, archive, size)
+	return c, err
+}
+
+// Manifest inspects a collection artifact as Inspect does and returns the
+// exact bytes of its MANIFEST.json, which a collection signature covers.
+func Manifest(ctx context.Context, archive io.Reader, size int64) (Collection, []byte, error) {
+	return inspectArchive(ctx, archive, size)
+}
+
+func inspectArchive(ctx context.Context, archive io.Reader, size int64) (Collection, []byte, error) {
 	if size < 32 || size > MaxArchiveBytes {
-		return Collection{}, ErrCollection
+		return Collection{}, nil, ErrCollection
 	}
 	z, err := gzip.NewReader(io.LimitReader(archive, size))
 	if err != nil {
-		return Collection{}, ErrCollection
+		return Collection{}, nil, ErrCollection
 	}
 	expanded := &boundedReader{reader: z, limit: maxExpandedBytes}
 	reader := tar.NewReader(expanded)
@@ -130,14 +141,14 @@ func Inspect(ctx context.Context, archive io.Reader, size int64) (Collection, er
 	var manifestJSON, filesJSON []byte
 	for count := 0; ; count++ {
 		if err := ctx.Err(); err != nil {
-			return Collection{}, err
+			return Collection{}, nil, err
 		}
 		header, err := reader.Next()
 		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil || count >= maxMembers {
-			return Collection{}, ErrCollection
+			return Collection{}, nil, ErrCollection
 		}
 		name := strings.TrimPrefix(header.Name, "./")
 		if header.Typeflag == tar.TypeDir {
@@ -147,10 +158,10 @@ func Inspect(ctx context.Context, archive io.Reader, size int64) (Collection, er
 			continue
 		}
 		if !memberName(name) {
-			return Collection{}, ErrCollection
+			return Collection{}, nil, ErrCollection
 		}
 		if _, dup := members[name]; dup {
-			return Collection{}, ErrCollection
+			return Collection{}, nil, ErrCollection
 		}
 		switch header.Typeflag {
 		case tar.TypeDir:
@@ -158,7 +169,7 @@ func Inspect(ctx context.Context, archive io.Reader, size int64) (Collection, er
 		case tar.TypeSymlink:
 			target := path.Join(path.Dir(name), header.Linkname)
 			if header.Linkname == "" || path.IsAbs(header.Linkname) || strings.Contains(header.Linkname, "\\") || !memberName(target) {
-				return Collection{}, ErrCollection
+				return Collection{}, nil, ErrCollection
 			}
 			members[name] = member{kind: tar.TypeSymlink, link: target}
 		case tar.TypeReg:
@@ -167,12 +178,12 @@ func Inspect(ctx context.Context, archive io.Reader, size int64) (Collection, er
 			var sink io.Writer = h
 			if name == manifest || name == files {
 				if header.Size < 2 || header.Size > maxManifestBytes {
-					return Collection{}, ErrCollection
+					return Collection{}, nil, ErrCollection
 				}
 				sink = io.MultiWriter(h, &body)
 			}
 			if n, err := io.Copy(sink, reader); err != nil || n != header.Size {
-				return Collection{}, ErrCollection
+				return Collection{}, nil, ErrCollection
 			}
 			switch name {
 			case manifest:
@@ -182,16 +193,20 @@ func Inspect(ctx context.Context, archive io.Reader, size int64) (Collection, er
 			}
 			members[name] = member{kind: tar.TypeReg, sum: hex.EncodeToString(h.Sum(nil))}
 		default:
-			return Collection{}, ErrCollection
+			return Collection{}, nil, ErrCollection
 		}
 	}
 	if _, err := io.Copy(io.Discard, expanded); err != nil {
-		return Collection{}, ErrCollection
+		return Collection{}, nil, ErrCollection
 	}
 	if z.Close() != nil || manifestJSON == nil || filesJSON == nil {
-		return Collection{}, ErrCollection
+		return Collection{}, nil, ErrCollection
 	}
-	return verify(manifestJSON, filesJSON, members)
+	c, err := verify(manifestJSON, filesJSON, members)
+	if err != nil {
+		return Collection{}, nil, err
+	}
+	return c, manifestJSON, nil
 }
 
 func memberName(name string) bool {

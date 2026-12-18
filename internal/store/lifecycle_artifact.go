@@ -241,6 +241,9 @@ func materializedLifecycleReference(r Repository, a Artifact) bool {
 			_, err := validateAnsibleProxyArchive(a)
 			return err == nil
 		}
+		if IsAnsibleSigningPath(a.Path) {
+			return ValidateAnsibleSigningArtifact(a) == nil
+		}
 		_, err := ValidateAnsibleArtifact(a)
 		return err == nil
 	case ConanFormat:

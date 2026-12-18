@@ -59,7 +59,32 @@ Dependencies resolve against the same repository.
 - Limits: 128 MiB per artifact, 512 MiB expanded, 20,000 members, 4 MiB
   manifests, 100 dependencies, and the native version limit of versions per
   collection.
-- Roles, signatures and deprecation are not implemented.
+- Roles and deprecation are not implemented.
+
+## Signatures
+
+Sign each version's `MANIFEST.json` with your own key and publish the key
+and the signatures with an administrator token; cratectl verifies them and
+never signs:
+
+```bash
+tar -xzOf demo-words-1.0.0.tar.gz MANIFEST.json > MANIFEST.json
+gpg --armor --detach-sign --output MANIFEST.json.asc MANIFEST.json
+curl --fail --header @/private/admin.header --upload-file signing-key.asc \
+  https://cratectl.example.test/ansible/playbooks/cratectl/signing-key.asc
+curl --fail --header @/private/admin.header --upload-file MANIFEST.json.asc \
+  https://cratectl.example.test/ansible/playbooks/cratectl/signatures/demo-words-1.0.0.tar.gz.asc
+```
+
+Consumers verify with their own keyring:
+
+```bash
+ansible-galaxy collection install demo.words:==1.0.0 --keyring keyring.kbx --required-valid-signature-count 1
+```
+
+`+1` makes an unsigned version fail instead of installing unverified. A
+signature is listed only while it verifies against the version's current
+archive and the published key; deny or delete it to withdraw it.
 
 ## Proxy a Galaxy v3 source
 

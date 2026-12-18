@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -406,5 +407,233 @@ func TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants(t *testing.
 	}
 	if out, _, err := install(repo, other, "demo.words"); err == nil {
 		t.Fatal("another tenant installed this tenant's collection", out)
+	}
+}
+
+// A customer signs collection versions with their own key and stock gpg;
+// cratectl never signs. An administrator publishes the repository key and
+// each version's detached MANIFEST.json signature, which cratectl verifies
+// against that key before keeping it, and the Galaxy API lists it. Stock
+// ansible-galaxy with the customer's keyring installs the signed version,
+// requiring a valid signature, and refuses an unsigned version or a keyring
+// without the key. A signature before the key, over other bytes, or from a
+// writer is refused, and denying a signature withdraws it.
+func TestAnsibleCollectionSignaturesWithStockGalaxyAndGPG(t *testing.T) {
+	galaxyCLI, err := exec.LookPath("ansible-galaxy")
+	if err != nil {
+		t.Fatal("stock ansible-galaxy is required; integration never silently skips", err)
+	}
+	gpg, err := exec.LookPath("gpg")
+	if err != nil {
+		t.Fatal("stock gpg is required; integration never silently skips", err)
+	}
+	tarCLI, err := exec.LookPath("tar")
+	if err != nil {
+		t.Fatal("stock tar is required", err)
+	}
+	s, database, owner, admin := schemaServer(t)
+	ctx := context.Background()
+	const repo = "signed-playbooks"
+	provision := func(actor, role string) string {
+		t.Helper()
+		token, err := crypt.Token()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := store.Provision(ctx, database.OwnerDSN, admin.Tenant, actor, role, token, time.Now().Add(time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+		return token
+	}
+	reader, writer := provision("signed-reader", "reader"), provision("signed-writer", "writer")
+	mavenRepositories(t, s, admin, store.Repository{Name: repo, Format: store.AnsibleFormat, Mode: "hosted", Access: "tenant"})
+	listener, err := testnet.ListenOwned()
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: s}}
+	server.Start()
+	defer server.Close()
+	s.PublicURL = server.URL
+	endpoint := server.URL + "/ansible/" + repo + "/"
+	private := t.TempDir()
+	write := func(path, body string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil || os.WriteFile(path, []byte(body), 0600) != nil {
+			t.Fatal("write", path, err)
+		}
+	}
+	command := func(dir string, env []string, program string, args ...string) (string, error) {
+		t.Helper()
+		var out bytes.Buffer
+		cmd := exec.Command(program, args...)
+		cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &out
+		cmd.Env = append([]string{"PATH=" + filepath.Dir(galaxyCLI) + ":" + filepath.Dir(gpg) + ":/usr/bin:/bin", "HOME=" + private, "LC_ALL=C.UTF-8",
+			"NO_PROXY=*", "no_proxy=*"}, env...)
+		err := cmd.Run()
+		return out.String(), err
+	}
+	runs := 0
+	galaxyRun := func(token string, args ...string) (string, error) {
+		t.Helper()
+		runs++
+		config := filepath.Join(private, "config", strconv.Itoa(runs)+".cfg")
+		write(config, "[galaxy]\nserver_list = cratectl\n\n[galaxy_server.cratectl]\nurl = "+endpoint+"\ntoken = "+token+"\n")
+		return command(private, []string{"ANSIBLE_CONFIG=" + config, "ANSIBLE_HOME=" + filepath.Join(private, "ansible-home"),
+			"ANSIBLE_LOCAL_TEMP=" + filepath.Join(private, "tmp"), "ANSIBLE_GALAXY_DISPLAY_PROGRESS=false", "ANSIBLE_NOCOLOR=1"}, galaxyCLI, args...)
+	}
+	// The customer's signing key, in its own GnuPG home: a short path, since
+	// gpg-agent's socket lives there, and the agent is stopped afterwards.
+	gnupg, err := os.MkdirTemp("", "gpg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if gpgconf, err := exec.LookPath("gpgconf"); err == nil {
+			_ = exec.Command(gpgconf, "--homedir", gnupg, "--kill", "all").Run()
+		}
+		os.RemoveAll(gnupg)
+	})
+	gpgRun := func(args ...string) string {
+		t.Helper()
+		out, err := command(private, []string{"GNUPGHOME=" + gnupg}, gpg, append([]string{"--batch", "--yes"}, args...)...)
+		if err != nil {
+			t.Fatal("gpg", args, err, out)
+		}
+		return out
+	}
+	write(filepath.Join(private, "key.batch"), "%no-protection\nKey-Type: RSA\nKey-Length: 3072\nKey-Usage: sign\nName-Real: cratectl signer\nName-Email: signer@example.com\nExpire-Date: 0\n%commit\n")
+	gpgRun("--gen-key", filepath.Join(private, "key.batch"))
+	gpgRun("--armor", "--output", filepath.Join(private, "key.asc"), "--export", "signer@example.com")
+	keyring := filepath.Join(private, "keyring.kbx")
+	gpgRun("--no-default-keyring", "--keyring", keyring, "--import", filepath.Join(private, "key.asc"))
+	write(filepath.Join(private, "other.batch"), "%no-protection\nKey-Type: RSA\nKey-Length: 3072\nKey-Usage: sign\nName-Real: other signer\nName-Email: other@example.com\nExpire-Date: 0\n%commit\n")
+	gpgRun("--gen-key", filepath.Join(private, "other.batch"))
+	gpgRun("--armor", "--output", filepath.Join(private, "other.asc"), "--export", "other@example.com")
+	otherKeyring := filepath.Join(private, "other.kbx")
+	gpgRun("--no-default-keyring", "--keyring", otherKeyring, "--import", filepath.Join(private, "other.asc"))
+
+	collection := func(version string) string {
+		t.Helper()
+		dir := filepath.Join(private, "work", "words-"+version)
+		write(filepath.Join(dir, "galaxy.yml"), "namespace: demo\nname: words\nversion: "+version+"\nreadme: README.md\nauthors:\n  - cratectl\nlicense:\n  - MIT\ndescription: cratectl signed proof\ndependencies: {}\n")
+		write(filepath.Join(dir, "README.md"), "# demo.words\n")
+		write(filepath.Join(dir, "meta", "runtime.yml"), "requires_ansible: '>=2.15.0'\n")
+		write(filepath.Join(dir, "files", "words.txt"), "hello "+version+"\n")
+		out := filepath.Join(private, "work", "built")
+		if output, err := command(dir, []string{"ANSIBLE_HOME=" + filepath.Join(private, "ansible-home")}, galaxyCLI, "collection", "build", "--output-path", out); err != nil {
+			t.Fatal("build", version, err, output)
+		}
+		artifact := filepath.Join(out, galaxy.FileName("demo", "words", version))
+		if out, err := galaxyRun(owner, "collection", "publish", artifact); err != nil {
+			t.Fatal("publish", version, err, out)
+		}
+		return artifact
+	}
+	// The detached signature of an artifact's MANIFEST.json, made with gpg.
+	sign := func(artifact, keyEmail string) []byte {
+		t.Helper()
+		manifest, err := command(private, nil, tarCLI, "-xzOf", artifact, "MANIFEST.json")
+		if err != nil {
+			t.Fatal("tar", err, manifest)
+		}
+		file := filepath.Join(private, "MANIFEST-"+filepath.Base(artifact)+".json")
+		write(file, manifest)
+		gpgRun("--armor", "--detach-sign", "--local-user", keyEmail, "--output", file+".asc", file)
+		data, err := os.ReadFile(file + ".asc")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	put := func(token, path string, body []byte) int {
+		t.Helper()
+		request, err := http.NewRequestWithContext(ctx, http.MethodPut, endpoint+path, bytes.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		request.Header.Set("Authorization", "Bearer "+token)
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		response.Body.Close()
+		return response.StatusCode
+	}
+	words10, words11 := collection("1.0.0"), collection("1.1.0")
+	signature := sign(words10, "signer@example.com")
+	key, err := os.ReadFile(filepath.Join(private, "key.asc"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	signatureURL := "cratectl/signatures/" + filepath.Base(words10) + ".asc"
+	if code := put(owner, signatureURL, signature); code != 409 {
+		t.Fatal("a signature was accepted before the key", code)
+	}
+	if code := put(writer, "cratectl/signing-key.asc", key); code != 403 {
+		t.Fatal("a writer published the signing key", code)
+	}
+	if code := put(owner, "cratectl/signing-key.asc", key); code != 201 {
+		t.Fatal("publish the signing key", code)
+	}
+	if code := put(owner, signatureURL, sign(words11, "signer@example.com")); code != 422 {
+		t.Fatal("a signature over another version's manifest was accepted", code)
+	}
+	if code := put(owner, signatureURL, sign(words10, "other@example.com")); code != 422 {
+		t.Fatal("a signature by another key was accepted", code)
+	}
+	if code := put(owner, signatureURL, signature); code != 201 {
+		t.Fatal("publish the signature", code)
+	}
+	detail := func() []any {
+		t.Helper()
+		request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint+"v3/collections/demo/words/versions/1.0.0/", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		request.Header.Set("Authorization", "Bearer "+reader)
+		response, err := http.DefaultClient.Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		var body struct {
+			Signatures []any `json:"signatures"`
+		}
+		if json.NewDecoder(response.Body).Decode(&body) != nil || response.StatusCode != 200 {
+			t.Fatal("version detail", response.StatusCode)
+		}
+		return body.Signatures
+	}
+	if got := detail(); len(got) != 1 || !strings.Contains(fmt.Sprint(got[0]), string(signature)) {
+		t.Fatal("the Galaxy API does not list the signature", got)
+	}
+	installs := 0
+	install := func(version, ring, count string) (string, error) {
+		installs++
+		return galaxyRun(reader, "collection", "install", "demo.words:=="+version, "-p", filepath.Join(private, "installed", strconv.Itoa(installs)),
+			"--keyring", ring, "--required-valid-signature-count", count)
+	}
+	if out, err := install("1.0.0", keyring, "1"); err != nil {
+		t.Fatal("install of a signed version with signature verification", err, out)
+	}
+	if out, err := install("1.1.0", keyring, "+1"); err == nil {
+		t.Fatal("installed an unsigned version while requiring a signature", out)
+	}
+	if out, err := install("1.0.0", otherKeyring, "1"); err == nil {
+		t.Fatal("installed with a keyring lacking the signer's key", out)
+	}
+	// Denying the signature withdraws it from the Galaxy API.
+	if err := s.DB.Tx(ctx, admin, true, func(tx pgx.Tx) error {
+		_, err := store.Decide(ctx, tx, admin, repo, store.AnsibleSignaturePath("demo", "words", "1.0.0"), crypt.Digest(signature), "denied")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := detail(); len(got) != 0 {
+		t.Fatal("a denied signature is still listed", got)
+	}
+	if out, err := install("1.0.0", keyring, "+1"); err == nil {
+		t.Fatal("installed while the only signature is denied", out)
 	}
 }

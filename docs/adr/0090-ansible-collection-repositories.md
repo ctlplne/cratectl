@@ -2,9 +2,10 @@
 
 Status: accepted. Hosted collections through the Galaxy v3 API subset that
 stock `ansible-galaxy` uses. Local macOS ARM64 evidence with stock
-ansible-core 2.22.1; Linux and CI replay pending. Roles, proxies, groups,
-signatures, deprecation, search beyond namespace filtering and replication
-are not implemented yet.
+ansible-core 2.22.1; Linux and CI replay pending. Collection signatures are
+served (Signatures, below). Roles, deprecation and search beyond namespace
+filtering are not implemented; proxies are ADR 0095, groups ADR 0096 and
+replication ADR 0109.
 
 ## Problem
 
@@ -64,5 +65,28 @@ never run them.
   Restoring it lists it again.
 - One collection's versions are read within the native version limit.
   Larger listings fail rather than truncate. Listings are single pages.
-- Roles, proxies of Galaxy or Automation Hub, groups, collection signatures,
-  deprecation and replication remain.
+- Roles and deprecation remain.
+
+## Signatures
+
+A customer signs a collection version with its own key; cratectl never
+signs.
+
+1. **Key.** An administrator publishes the repository's armored OpenPGP
+   public key at `cratectl/signing-key.asc` (PUT); readers can download it
+   there.
+2. **Signatures.** An administrator publishes a detached, armored signature
+   of a version's `MANIFEST.json` at
+   `cratectl/signatures/NAMESPACE-NAME-VERSION.tar.gz.asc` (PUT). cratectl
+   reads the exact `MANIFEST.json` bytes from the version's current archive
+   (inspected as at publication) and keeps the signature only when it
+   verifies with the published key (RSA or Ed25519 with SHA-2), binding it
+   to that archive's SHA-256 and the key ID. Before a key is published a
+   signature answers 409; one over other bytes or by another key, 422.
+   Writers cannot publish either. Both may be replaced, as keys rotate.
+3. **Serving.** A version's Galaxy detail lists its signature in
+   `signatures`, as `ansible-galaxy` reads it, only while the signature is
+   consumable under the repository's policy and still bound to the
+   version's archive and the current key. Clients verify it themselves with
+   `--keyring` and `--required-valid-signature-count`. Denying or deleting
+   the signature withdraws it. Replicas keep the binding.

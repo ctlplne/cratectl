@@ -143,3 +143,14 @@ func TestFileNames(t *testing.T) {
 		}
 	}
 }
+
+func TestManifestReturnsTheInspectedManifestBytes(t *testing.T) {
+	data, err := os.ReadFile("testdata/demo-words-1.0.0.tar.gz")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, manifest, err := Manifest(context.Background(), bytes.NewReader(data), int64(len(data)))
+	if err != nil || c.Name != "words" || !bytes.Contains(manifest, []byte(`"collection_info"`)) {
+		t.Fatal(c, string(manifest), err)
+	}
+}

@@ -2,6 +2,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"encoding/json/v2"
 	"errors"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"ctlplne.dev/cratectl/internal/blob"
+	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/galaxy"
 	"ctlplne.dev/cratectl/internal/store"
 	"github.com/Masterminds/semver/v3"
@@ -58,6 +60,10 @@ func (s *Server) ansible(w http.ResponseWriter, r *http.Request, i store.Identit
 		s.ansiblePublish(w, r, i, repo, base)
 		return
 	}
+	if p == ansibleSigningKeyURL || strings.HasPrefix(p, ansibleSignatureURL) {
+		s.ansibleSigning(w, r, i, repo, p)
+		return
+	}
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.Header().Set("Allow", "GET, HEAD")
 		fail(w, 405, "method_not_allowed", "Read the repository with GET; publish with ansible-galaxy collection publish.")
@@ -96,7 +102,14 @@ func (s *Server) ansible(w http.ResponseWriter, r *http.Request, i store.Identit
 		case len(parts) == 6 && parts[4] == "versions":
 			for _, v := range versions {
 				if v.Collection.Version == parts[5] {
-					writeJSON(w, http.StatusOK, ansibleVersionJSON(base, v))
+					out := ansibleVersionJSON(base, v)
+					signatures, err := s.ansibleSignatures(r.Context(), i, repo, v)
+					if err != nil {
+						respondErr(w, err)
+						return
+					}
+					out["signatures"] = signatures
+					writeJSON(w, http.StatusOK, out)
 					return
 				}
 			}
@@ -343,4 +356,142 @@ func (s *Server) ansiblePublish(w http.ResponseWriter, r *http.Request, i store.
 		return
 	}
 	writeJSON(w, http.StatusAccepted, map[string]string{"task": base + "v3/imports/collections/" + collection.Namespace + "." + collection.Name + "." + collection.Version + "/"})
+}
+
+// The repository key and collection signatures are managed under these
+// paths of a hosted repository (ADR 0090).
+const (
+	ansibleSigningKeyURL = "cratectl/signing-key.asc"
+	ansibleSignatureURL  = "cratectl/signatures/"
+)
+
+// ansibleSigning publishes (PUT, administrators) or reads (GET) the
+// repository's OpenPGP key, and publishes a detached signature of a
+// version's MANIFEST.json at cratectl/signatures/FILE.tar.gz.asc. cratectl
+// never signs: a signature is kept only when it verifies the version's
+// current MANIFEST.json with the published key.
+func (s *Server) ansibleSigning(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, p string) {
+	if p == ansibleSigningKeyURL && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
+		a, err := s.DB.AnsibleSigningFile(r.Context(), i, repo.Name, store.AnsibleSigningKeyPath)
+		if err != nil {
+			respondErr(w, err)
+			return
+		}
+		s.serveResolvedArtifact(w, r, i, resolvedArtifact{artifact: a, source: repo})
+		return
+	}
+	if r.Method != http.MethodPut {
+		w.Header().Set("Allow", "PUT")
+		fail(w, 405, "method_not_allowed", "Publish the repository key or a collection signature with PUT; download the key with GET.")
+		return
+	}
+	limit := int64(crypt.MaxOpenPGPKeyBytes)
+	if p != ansibleSigningKeyURL {
+		limit = crypt.MaxOpenPGPSignatureBytes
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
+	if err != nil {
+		fail(w, 413, "signing_budget", "Send an armored OpenPGP public key or detached signature within the size limit.")
+		return
+	}
+	var a store.Artifact
+	if p == ansibleSigningKeyURL {
+		id, err := crypt.OpenPGPKeyID(body)
+		if err != nil {
+			fail(w, 422, "invalid_signing_key", "Send the repository's armored OpenPGP public key.")
+			return
+		}
+		metadata, _ := json.Marshal(store.AnsibleSigningKey{KeyID: id, Validated: true})
+		a = store.Artifact{Path: store.AnsibleSigningKeyPath, MediaType: store.AnsibleSigningKeyMedia, Metadata: metadata}
+	} else {
+		file, ok := strings.CutSuffix(strings.TrimPrefix(p, ansibleSignatureURL), ".asc")
+		namespace, name, version, parsed := galaxy.ParseFileName(file)
+		if !ok || !parsed {
+			respondErr(w, store.ErrNotFound)
+			return
+		}
+		keyArtifact, err := s.DB.AnsibleSigningFile(r.Context(), i, repo.Name, store.AnsibleSigningKeyPath)
+		if errors.Is(err, store.ErrNotFound) {
+			fail(w, 409, "signing_key_missing", "Publish the repository's signing key before its signatures.")
+			return
+		}
+		var key store.AnsibleSigningKey
+		var armoredKey []byte
+		if err == nil {
+			err = json.Unmarshal(keyArtifact.Metadata, &key)
+		}
+		if err == nil {
+			armoredKey, err = s.readSmallArtifact(r.Context(), i.Tenant, keyArtifact, crypt.MaxOpenPGPKeyBytes)
+		}
+		if err != nil {
+			respondErr(w, err)
+			return
+		}
+		resolved, err := s.resolve(r.Context(), i, repo, galaxy.ArtifactPath(namespace, name, version), false)
+		if err != nil {
+			respondErr(w, err)
+			return
+		}
+		archive, err := s.Blobs.OpenVerified(r.Context(), i.Tenant, resolved.artifact.Digest, resolved.artifact.Size)
+		if err != nil {
+			respondErr(w, err)
+			return
+		}
+		_, manifest, err := galaxy.Manifest(r.Context(), archive, resolved.artifact.Size)
+		archive.Close()
+		if err != nil {
+			respondErr(w, store.ErrConflict)
+			return
+		}
+		signer, err := crypt.VerifyOpenPGPDetached(armoredKey, body, manifest)
+		if err != nil || signer != key.KeyID {
+			fail(w, 422, "invalid_signature", "Sign this version's MANIFEST.json with the repository's published key (gpg --armor --detach-sign).")
+			return
+		}
+		metadata, _ := json.Marshal(store.AnsibleSignature{Collection: resolved.artifact.Digest, Manifest: crypt.Digest(manifest), KeyID: signer, Validated: true})
+		a = store.Artifact{Path: store.AnsibleSignaturePath(namespace, name, version), MediaType: store.AnsibleSignatureMedia, Metadata: metadata}
+	}
+	object, err := s.Blobs.Put(r.Context(), i.Tenant, bytes.NewReader(body), "", int64(len(body)))
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	a.Digest, a.Size = object.Digest, object.Size
+	if err := s.DB.PublishAnsibleSigning(r.Context(), i, repo.Name, a); err != nil {
+		respondErr(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusCreated)
+}
+
+// ansibleSignatures lists a version's signature for the Galaxy API, served
+// only while it is consumable, bound to the version's current archive and
+// verified by the repository's current key.
+func (s *Server) ansibleSignatures(ctx context.Context, i store.Identity, repo store.Repository, v store.AnsibleEntry) ([]map[string]any, error) {
+	none := []map[string]any{}
+	c := v.Collection
+	sigArtifact, err := s.DB.AnsibleSigningFile(ctx, i, repo.Name, store.AnsibleSignaturePath(c.Namespace, c.Name, c.Version))
+	if errors.Is(err, store.ErrNotFound) || errors.Is(err, store.ErrDenied) || errors.Is(err, store.ErrDeleted) {
+		return none, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	keyArtifact, err := s.DB.AnsibleSigningFile(ctx, i, repo.Name, store.AnsibleSigningKeyPath)
+	if errors.Is(err, store.ErrNotFound) || errors.Is(err, store.ErrDenied) || errors.Is(err, store.ErrDeleted) {
+		return none, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var sig store.AnsibleSignature
+	var key store.AnsibleSigningKey
+	if json.Unmarshal(sigArtifact.Metadata, &sig) != nil || json.Unmarshal(keyArtifact.Metadata, &key) != nil || sig.Collection != v.Digest || sig.KeyID != key.KeyID {
+		return none, nil
+	}
+	armored, err := s.readSmallArtifact(ctx, i.Tenant, sigArtifact, crypt.MaxOpenPGPSignatureBytes)
+	if err != nil {
+		return nil, err
+	}
+	return []map[string]any{{"signature": string(armored), "pubkey_fingerprint": key.KeyID, "signing_service": nil}}, nil
 }
