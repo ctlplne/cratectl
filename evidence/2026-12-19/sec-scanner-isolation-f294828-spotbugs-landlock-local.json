@@ -1,0 +1,39 @@
+{
+  "candidate": "f2948289af7a1cd86385f3ed3c6997be60a7ec0f",
+  "observed_on": "2026-12-19",
+  "host": "Darwin arm64 host; tests ran in a Linux arm64 container",
+  "result": "On Linux 7.0.14 (Landlock ABI 8, arm64) in an ubuntu:24.04 container, the scan agent's SpotBugs 4.10.5 with find-sec-bugs 1.14.0 ran on Temurin 21.0.13 confined by the agent's launcher and found the command injection in a jar that the container's javac and jar built (CODE:spotbugs-COMMAND_INJECTION in com/example/Runner.java at line 5). The JVM started and analyzed the jar with reads limited to system directories, its own installation, SpotBugs, the plugin and the staged input, and writes limited to its work directory. In the same run, stock syft, osv-scanner, gitleaks and ESLint ran confined as before, a sandboxed TCP connection was refused, and the launcher refused unclear specifications.",
+  "observed": [
+    "On Linux 7.0.14 (Landlock ABI 8, arm64) in an ubuntu:24.04 container, the scan agent's SpotBugs 4.10.5 with find-sec-bugs 1.14.0 ran on Temurin 21.0.13 confined by the agent's launcher and found the command injection in a jar that the container's javac and jar built (CODE:spotbugs-COMMAND_INJECTION in com/example/Runner.java at line 5). The JVM started and analyzed the jar with reads limited to system directories, its own installation, SpotBugs, the plugin and the staged input, and writes limited to its work directory. In the same run, stock syft, osv-scanner, gitleaks and ESLint ran confined as before, a sandboxed TCP connection was refused, and the launcher refused unclear specifications."
+  ],
+  "runtime": {
+    "kernel": "Linux 7.0.14-linuxkit (Docker Desktop), Landlock ABI 8, no UDP restriction",
+    "container": "ubuntu:24.04 arm64 with libatomic1 installed, tests and tools copied to the container filesystem",
+    "launcher": "the cratectl test binary at the candidate, cross-compiled for linux/arm64 with -tags sandbox_tools, re-executed as the __scan-sandbox launcher",
+    "clients": "Temurin OpenJDK 21.0.13+9 linux-aarch64 (release tarball sha256 e3522e707fc7dbe2a72c30746b1e7068301a0213ecd213d4491f35a14eb55578 from GitHub's release digest; bin/java sha256 2e4c2fdce6f45af4e637564128a66a03ceeb539971df3ffec791a9588552de67), SpotBugs 4.10.5 (release zip sha256 f8eb9cf4ac8e1b29b3e29567541eef3f30b3bf49ff3880670a7963092cd8a859), find-sec-bugs 1.14.0 (jar sha256 6fa340344fa433ff46c2985dab1010e8bc739f9395c983594a5240095e92abc8, SHA-1 matched Maven Central), and the node, ESLint, syft, osv-scanner and gitleaks builds of the earlier run"
+  },
+  "passes": [
+    {
+      "gate": "TestScannerSandboxConfinesFilesAndNetwork",
+      "result": "pass",
+      "raw_log": ".private/sandbox-spotbugs-f294828.log",
+      "raw_sha256": "c27d855237a8a0bfe8d8f0ac6dac8b834c66854ee933c0d951eb79e8092d9242"
+    },
+    {
+      "gate": "TestScannerSandboxLauncherRefusesUnclearSpecifications",
+      "result": "pass",
+      "raw_log": ".private/sandbox-spotbugs-f294828.log",
+      "raw_sha256": "c27d855237a8a0bfe8d8f0ac6dac8b834c66854ee933c0d951eb79e8092d9242"
+    },
+    {
+      "gate": "TestScannerSandboxRunsStockAnalyzers (-tags sandbox_tools)",
+      "result": "pass",
+      "raw_log": ".private/sandbox-spotbugs-f294828.log",
+      "raw_sha256": "c27d855237a8a0bfe8d8f0ac6dac8b834c66854ee933c0d951eb79e8092d9242"
+    }
+  ],
+  "failures": [],
+  "limits": [
+    "A local Linux container on Docker Desktop, not a CI runner; Bandit and govulncheck were not run confined here; the Linux CI unit and journey replay is pending."
+  ]
+}

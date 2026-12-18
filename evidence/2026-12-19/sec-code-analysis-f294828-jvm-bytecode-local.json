@@ -1,0 +1,32 @@
+{
+ "candidate": "f2948289af7a1cd86385f3ed3c6997be60a7ec0f",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "With stock SpotBugs 4.10.5 and the find-sec-bugs 1.14.0 plugin (both checksum-pinned) on Temurin 21.0.13, run by the scan agent under analyze_code with code_languages python and jvm and deny_code_severity high, over packages that the stock JDK's javac and jar built: a jar whose Runtime.exec takes a non-constant command was denied for spotbugs-COMMAND_INJECTION in com/example/runner/Runner.java at line 8 (high severity, medium confidence, CWE-78) and withheld from readers; the same code with @SuppressFBWarnings on its class and method was denied identically, because the agent renamed the suppression type in the staged class files; a war whose bundled WEB-INF/lib jar deserializes with ObjectInputStream.readObject was denied for spotbugs-OBJECT_DESERIALIZATION in com/example/loader/Loader.java at line 11 (high severity, high confidence); an MD5 digest was recorded as spotbugs-WEAK_MESSAGE_DIGEST_MD5 (medium severity, high confidence) below the threshold and served; a jar with an unreadable class file failed the scan as unassessed and was withheld; a javadoc jar without classes had no code findings and was served; and a Python sdist under the same policy was still denied by Bandit (bandit-B602). The agent refused to run without the Java runtime the policy needs and refused a SpotBugs installation other than the pinned release. In a negative control with the suppression renaming disabled, the suppressed jar was allowed with no findings and the journey failed. The Bandit and ESLint journeys passed in the same run.",
+ "observed": [
+  "With stock SpotBugs 4.10.5 and the find-sec-bugs 1.14.0 plugin (both checksum-pinned) on Temurin 21.0.13, run by the scan agent under analyze_code with code_languages python and jvm and deny_code_severity high, over packages that the stock JDK's javac and jar built: a jar whose Runtime.exec takes a non-constant command was denied for spotbugs-COMMAND_INJECTION in com/example/runner/Runner.java at line 8 (high severity, medium confidence, CWE-78) and withheld from readers; the same code with @SuppressFBWarnings on its class and method was denied identically, because the agent renamed the suppression type in the staged class files; a war whose bundled WEB-INF/lib jar deserializes with ObjectInputStream.readObject was denied for spotbugs-OBJECT_DESERIALIZATION in com/example/loader/Loader.java at line 11 (high severity, high confidence); an MD5 digest was recorded as spotbugs-WEAK_MESSAGE_DIGEST_MD5 (medium severity, high confidence) below the threshold and served; a jar with an unreadable class file failed the scan as unassessed and was withheld; a javadoc jar without classes had no code findings and was served; and a Python sdist under the same policy was still denied by Bandit (bandit-B602). The agent refused to run without the Java runtime the policy needs and refused a SpotBugs installation other than the pinned release. In a negative control with the suppression renaming disabled, the suppressed jar was allowed with no findings and the journey failed. The Bandit and ESLint journeys passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "SpotBugs 4.10.5, find-sec-bugs 1.14.0, Temurin JDK 21.0.13 javac and jar, Bandit 1.9.4, syft, osv-scanner, OpenSSL, curl"
+ },
+ "passes": [
+  {
+   "gate": "TestCodeAnalysisOfJVMBytecodeWithStockSpotBugs",
+   "result": "pass: the named test passed; the raw log ran 3 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-5nk47gic/integration.log",
+   "raw_sha256": "eede30055832ffe8527767eeda3b9d5bc92ccd2a66a09e9dd47a55c330bac1a5"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS host; SpotBugs's detectors find risky calls, not proven exploitable flaws; Android archives, ears and archives nested more than one level are not analyzed.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
