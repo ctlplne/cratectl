@@ -41,6 +41,12 @@ implemented. None is verified until Linux CI replays the local evidence.
   22 supplies the numbers, under the schema gate. Against real PostgreSQL,
   the metric equalled both tenants' pending projections before and after a
   worker caught one up.
+- **Cargo, NuGet and Go release promotion** (`f3802ac`, ADR 0172).
+  Releases now promote crates, NuGet packages and Go modules. A Go entry
+  carries its ZIP, go.mod and info together. A crate new to a stage brings
+  its owners, and a crate the stage spells differently is refused with
+  `409 release_conflict`. Stock cargo, dotnet and go resolve promoted
+  packages from the stage and could not before promotion.
 - **Malicious-package detection across seven ecosystems** (`8ed0d49`). The
   OpenSSF feed measurement now covers RubyGems, NuGet, crates.io, Go and
   Maven as well as PyPI and npm. Every sampled record was detected (100 per

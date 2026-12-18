@@ -1,0 +1,31 @@
+{
+ "candidate": "f3802aca3d7952c470f8de97c88657b1cd2705e7",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Stock cargo 1.100.0 published release-words 1.0.0 and release-greeter 1.0.0, which depends on it, over HTTPS to a hosted build registry. A one-approval stage mapped it to a hosted production registry. Before promotion, cargo fetch of a project depending on release-greeter from the production registry failed; after the release was approved and promoted, cargo fetch from there succeeded with byte-identical crates. The crates' owners came with them: cargo owner --list at production named the publisher, and another writer's cargo publish of release-words 1.0.1 there was refused. A crate production already spelled release_tools kept a release of release-tools 2.0.0 from promotion with 409 release_conflict, and cargo search at production still listed only release_tools.",
+ "observed": [
+  "Stock cargo 1.100.0 published release-words 1.0.0 and release-greeter 1.0.0, which depends on it, over HTTPS to a hosted build registry. A one-approval stage mapped it to a hosted production registry. Before promotion, cargo fetch of a project depending on release-greeter from the production registry failed; after the release was approved and promoted, cargo fetch from there succeeded with byte-identical crates. The crates' owners came with them: cargo owner --list at production named the publisher, and another writer's cargo publish of release-words 1.0.1 there was refused. A crate production already spelled release_tools kept a release of release-tools 2.0.0 from promotion with 409 release_conflict, and cargo search at production still listed only release_tools."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock cargo 1.100.0, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestReleasesPromoteCargoCratesWithStockCargo",
+   "result": "pass: the named test passed; the raw log ran 13 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-mw5o2if9/integration.log",
+   "raw_sha256": "d6dc2490748604251def763b35e95e097f9a9c323e57e33fd9ee6c535c01a5c6"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

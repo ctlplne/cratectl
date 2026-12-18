@@ -1,0 +1,31 @@
+{
+ "candidate": "f3802aca3d7952c470f8de97c88657b1cd2705e7",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A release naming only the ZIP of two Go module versions recorded six manifest entries, each module's ZIP, go.mod and info, read under current policy and agreeing on the version's digests, and promotion recorded all six at the stage, where the stock go command resolved them.",
+ "observed": [
+  "A release naming only the ZIP of two Go module versions recorded six manifest entries, each module's ZIP, go.mod and info, read under current policy and agreeing on the version's digests, and promotion recorded all six at the stage, where the stock go command resolved them."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock go command (project toolchain), curl 8.7.1, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestReleasesPromoteGoModulesWithStockGo",
+   "result": "pass: the named test passed; the raw log ran 13 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-mw5o2if9/integration.log",
+   "raw_sha256": "d6dc2490748604251def763b35e95e097f9a9c323e57e33fd9ee6c535c01a5c6"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

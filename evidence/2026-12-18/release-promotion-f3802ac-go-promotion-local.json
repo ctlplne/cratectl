@@ -1,0 +1,31 @@
+{
+ "candidate": "f3802aca3d7952c470f8de97c88657b1cd2705e7",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Stock curl uploaded a library module and a dependent module (v1.0.0) over HTTPS to a hosted build Go proxy. A release naming only each module's ZIP recorded all six representations (ZIP, go.mod and info of each). Before promotion, the stock go command could not resolve the dependent module through the production proxy; after approval and promotion, go run through production as GOPROXY resolved both modules and printed the library's greeting.",
+ "observed": [
+  "Stock curl uploaded a library module and a dependent module (v1.0.0) over HTTPS to a hosted build Go proxy. A release naming only each module's ZIP recorded all six representations (ZIP, go.mod and info of each). Before promotion, the stock go command could not resolve the dependent module through the production proxy; after approval and promotion, go run through production as GOPROXY resolved both modules and printed the library's greeting."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock go command (project toolchain), curl 8.7.1, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestReleasesPromoteGoModulesWithStockGo",
+   "result": "pass: the named test passed; the raw log ran 13 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-mw5o2if9/integration.log",
+   "raw_sha256": "d6dc2490748604251def763b35e95e097f9a9c323e57e33fd9ee6c535c01a5c6"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
