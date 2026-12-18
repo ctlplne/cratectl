@@ -181,13 +181,15 @@ clock: `published upstream N seconds ago, within the ...` or
 `stored N seconds ago, within the ...`.
 
 npm proxies record each version's time from the registry's `time` map.
-Other formats use the stored time until they record one. Opting in trusts
+PyPI proxies record each file's `upload-time` from a JSON simple index
+(PEP 700); an HTML index carries none. Other formats use the stored time
+until they record one. Opting in trusts
 the upstream's clock: an upstream that backdates a version shortens its
 hold. Keep the default (`"stored"`) for an upstream you do not trust for
 this.
 
-With `require_review`, an npm proxy quarantines on first request, as a
-repository firewall does:
+With `require_review`, an npm or PyPI proxy quarantines on first request,
+as a repository firewall does:
 
 - A version never fetched is listed, so a client's first request stores
   its bytes for assessment. That request is refused.

@@ -344,7 +344,8 @@ func pythonViewInTx(ctx context.Context, tx pgx.Tx, i Identity, repo, name strin
 					if denied[source.Integrity] {
 						decision = "denied"
 					}
-					if a, ok := cached[v.Path]; ok {
+					a, held := cached[v.Path]
+					if held {
 						var actual PythonFile
 						if json.Unmarshal(a.Metadata, &actual) != nil {
 							sources.Close()
@@ -357,7 +358,10 @@ func pythonViewInTx(ctx context.Context, tx pgx.Tx, i Identity, repo, name strin
 						decision = a.Decision
 						v.Blocked = a.Deleted
 					}
-					v.Blocked = v.Blocked || decision == "denied" || ((r.RequireReview || group.RequireReview) && (!v.File.Validated || decision != "allowed"))
+					// As for npm (ADR 0173): review withholds a file whose bytes
+					// are held and not yet allowed; a file never fetched is
+					// offered, and its first request stores it for review.
+					v.Blocked = v.Blocked || decision == "denied" || ((r.RequireReview || group.RequireReview) && held && (!v.File.Validated || decision != "allowed"))
 					member.Files = append(member.Files, v)
 				}
 				sources.Close()

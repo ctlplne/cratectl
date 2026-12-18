@@ -219,6 +219,11 @@ func (s *Server) parsePythonIndex(data []byte, contentType, base, name string, r
 			if e != nil {
 				return catalog, nil, e
 			}
+			// The index's upload time (PEP 700), recorded beside the source.
+			if uploaded, e := time.Parse(time.RFC3339Nano, raw.UploadTime); e == nil && uploaded.Year() >= 2009 {
+				uploaded = uploaded.UTC()
+				source.Published = &uploaded
+			}
 			if e = add(source); e != nil {
 				return catalog, nil, e
 			}

@@ -25,23 +25,25 @@ import (
 	"ctlplne.dev/cratectl/internal/upstream"
 )
 
-// A maturity period measured from the upstream's publication times: an npm
-// origin publishes matured-words 1.0.0 in 2020 and 2.0.0 a minute ago, and a
-// review-required cratectl proxy of it holds clean content for a day under
-// maturity_clock "published". After stock syft and osv-scanner (through the
-// scan agent) find both clean, 1.0.0 is allowed at once and stock npm
-// installs it through the proxy, while 2.0.0 is held, and npm cannot install
-// it. Measured from the stored time instead, the same policy holds both.
-func TestNPMProxyMaturityFromUpstreamPublicationTimesWithStockNPM(t *testing.T) {
-	npm, err := exec.LookPath("npm")
-	if err != nil {
-		t.Fatal("stock npm is required; integration never silently skips", err)
-	}
+// maturityFixture is a tenant with a signed OSV snapshot that names no
+// fixture package, a scan agent's credential, a reader, and review-required
+// proxies whose vulnerability policy holds clean content for a day.
+type maturityFixture struct {
+	t                                   *testing.T
+	p                                   *replicationPair
+	private, cli, syft, scanner, reader string
+	scanToken                           string
+	expect                              func(want int, token, method, target string, body []byte) string
+	run                                 func(want bool, program string, args ...string) string
+}
+
+func newMaturityFixture(t *testing.T, other string) (*maturityFixture, func()) {
+	t.Helper()
 	openssl, err := exec.LookPath("openssl")
 	if err != nil {
 		t.Fatal("stock OpenSSL is required; integration never silently skips", err)
 	}
-	syft, scanner := syftTool(t), osvScannerTool(t)
+	f := &maturityFixture{t: t, syft: syftTool(t), scanner: osvScannerTool(t), private: t.TempDir()}
 	root, _ := filepath.Abs("../..")
 	binaries := os.Getenv("CRATECTL_QUALIFICATION_BIN_DIR")
 	if binaries == "" {
@@ -50,23 +52,144 @@ func TestNPMProxyMaturityFromUpstreamPublicationTimesWithStockNPM(t *testing.T) 
 	if !filepath.IsAbs(binaries) {
 		binaries = filepath.Join(root, binaries)
 	}
-	cli := filepath.Join(binaries, "cratectl")
-	private := t.TempDir()
-	run := func(want bool, program string, args ...string) string {
+	f.cli = filepath.Join(binaries, "cratectl")
+	f.run = func(want bool, program string, args ...string) string {
 		t.Helper()
 		var out bytes.Buffer
 		cmd := exec.Command(program, args...)
-		cmd.Env, cmd.Stdout, cmd.Stderr = []string{"PATH=/usr/bin:/bin", "HOME=" + private, "SYFT_CHECK_FOR_APP_UPDATE=false"}, &out, &out
+		cmd.Env, cmd.Stdout, cmd.Stderr = []string{"PATH=/usr/bin:/bin", "HOME=" + f.private, "SYFT_CHECK_FOR_APP_UPDATE=false"}, &out, &out
 		err := cmd.Run()
 		if (err == nil) != want {
 			t.Fatal(program, args, err, out.String())
 		}
 		return out.String()
 	}
+	p, done := newReplicationPair(t, other)
+	f.p = p
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "intel", Format: "generic", Mode: "hosted", Access: "tenant"})
+	f.reader = provisionReader(t, p, "maturity-consumer")
+	f.scanToken, _ = crypt.Token()
+	if err := store.Provision(context.Background(), p.ownerDSN, p.source.Tenant, "scan-bot", "writer", f.scanToken, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	f.expect = func(want int, token, method, target string, body []byte) string {
+		t.Helper()
+		headers := []string{"Idempotency-Key", "maturity-" + strconv.FormatInt(time.Now().UnixNano(), 36)}
+		if strings.HasPrefix(target, "/api/") && body != nil {
+			headers = append(headers, "Content-Type", "application/json")
+		}
+		w := mavenHTTP(t, p.s, token, method, target, string(body), headers...)
+		if w.Code != want {
+			t.Fatal(method, target, w.Code, want, w.Body.String())
+		}
+		return w.Body.String()
+	}
+	// One unrelated record per ecosystem, signed as one snapshot.
+	archives := map[string]any{}
+	for _, ecosystem := range []string{"npm", "PyPI"} {
+		var buffer bytes.Buffer
+		z := zip.NewWriter(&buffer)
+		record, _ := json.Marshal(map[string]any{"id": "MAL-2026-0001", "modified": "2026-01-01T00:00:00Z", "summary": "An unrelated record",
+			"affected": []map[string]any{{"package": map[string]string{"ecosystem": ecosystem, "name": "cratectl-unrelated"}, "versions": []string{"1.0.0"}}}})
+		w, err := z.Create("MAL-2026-0001.json")
+		if err == nil {
+			_, err = w.Write(record)
+		}
+		if err != nil || z.Close() != nil {
+			t.Fatal("feed archive", err)
+		}
+		f.expect(201, p.sourceOwner, "PUT", "/r/intel/osv/v1/"+ecosystem+"/all.zip", buffer.Bytes())
+		archives[ecosystem] = map[string]string{"path": "osv/v1/" + ecosystem + "/all.zip", "sha256": crypt.Digest(buffer.Bytes())}
+	}
+	key, public := filepath.Join(f.private, "feed.pem"), filepath.Join(f.private, "feed.pub")
+	f.run(true, openssl, "genpkey", "-algorithm", "ED25519", "-out", key)
+	f.run(true, openssl, "pkey", "-in", key, "-pubout", "-out", public)
+	publicPEM, _ := os.ReadFile(public)
+	feed, _ := json.Marshal(map[string]any{"public_keys": []string{string(publicPEM)}, "repository": "intel", "max_age_seconds": 86400})
+	f.expect(200, p.sourceOwner, "PUT", "/api/v1/intelligence/feeds/osv", feed)
+	payload, _ := json.Marshal(map[string]any{"feed": "osv", "version": 1, "published_at": time.Now().UTC().Add(-time.Minute).Format(time.RFC3339), "archives": archives})
+	payloadType := store.IntelligenceManifestType
+	pae := filepath.Join(f.private, "pae")
+	os.WriteFile(pae, []byte("DSSEv1 "+strconv.Itoa(len(payloadType))+" "+payloadType+" "+strconv.Itoa(len(payload))+" "+string(payload)), 0600)
+	signature := f.run(true, openssl, "pkeyutl", "-sign", "-rawin", "-inkey", key, "-in", pae)
+	envelope, _ := json.Marshal(map[string]any{"payload": base64.StdEncoding.EncodeToString(payload), "payloadType": payloadType, "signatures": []map[string]string{{"sig": base64.StdEncoding.EncodeToString([]byte(signature))}}})
+	f.expect(201, p.sourceOwner, "POST", "/api/v1/intelligence/feeds/osv/snapshots", envelope)
+	return f, done
+}
 
-	// The origin: matured-words 1.0.0, published in 2020, and 2.0.0,
-	// published a minute ago.
-	const name = "matured-words"
+// proxy creates a review-required proxy of an origin, downloading files
+// from any further sources named, as files.pythonhosted.org is for PyPI.
+func (f *maturityFixture) proxy(repo, format, origin string, downloads ...string) {
+	settings := store.RepositorySettings{Upstream: &upstream.Config{URL: origin, Networks: f.p.s.PrivateUpstreamNetworks},
+		Cache: store.CacheSettings{FreshSeconds: 3600, StaleSeconds: 86400, NegativeSeconds: 1}}
+	for _, download := range downloads {
+		settings.DownloadSources = append(settings.DownloadSources, upstream.Config{URL: download, Networks: f.p.s.PrivateUpstreamNetworks})
+	}
+	mavenRepositories(f.t, f.p.s, f.p.source, store.Repository{Name: repo, Format: format, Mode: "proxy", Access: "tenant", RequireReview: true, Settings: settings})
+}
+
+// policy holds clean content for a day, measured by clock.
+func (f *maturityFixture) policy(repo, clock string) {
+	f.t.Helper()
+	raw, _ := json.Marshal(map[string]any{"policy": map[string]any{"feed": "osv", "max_cvss": 10.0, "scanner_actors": []string{"scan-bot"}, "min_age_seconds": 86400, "maturity_clock": clock}})
+	f.expect(200, f.p.sourceOwner, "PUT", "/api/v1/repositories/"+repo+"/vulnerability-policy", raw)
+}
+
+// assess attaches a stock syft SBOM of each project to its stored path,
+// requests the scans and runs the scan agent with stock osv-scanner.
+func (f *maturityFixture) assess(repo string, projects map[string]string) {
+	f.t.Helper()
+	for path, dir := range projects {
+		sbom := dir + ".cdx.json"
+		f.run(true, f.syft, "scan", "dir:"+dir, "-o", "cyclonedx-json="+sbom)
+		raw, _ := os.ReadFile(sbom)
+		f.expect(201, f.p.sourceOwner, "PUT", "/api/v1/repositories/"+repo+"/sbom?path="+url.QueryEscape(path), raw)
+		body, _ := json.Marshal(map[string]string{"path": path})
+		f.expect(202, f.p.sourceOwner, "POST", "/api/v1/repositories/"+repo+"/scans", body)
+	}
+	tokenFile := filepath.Join(f.private, "scan-bot.token")
+	os.WriteFile(tokenFile, []byte(f.scanToken), 0600)
+	config, _ := json.Marshal(map[string]any{"version": 1, "url": f.p.base, "token_file": tokenFile})
+	configFile := filepath.Join(f.private, "scan-bot.json")
+	os.WriteFile(configFile, config, 0600)
+	scannerRaw, _ := os.ReadFile(f.scanner)
+	f.run(true, f.cli, "scan-agent", "--config", configFile, "--repository", repo, "--osv-scanner", f.scanner, "--osv-scanner-sha256", crypt.Digest(scannerRaw))
+}
+
+func (f *maturityFixture) scan(repo, path string) store.Scan {
+	f.t.Helper()
+	var s store.Scan
+	if raw := f.expect(200, f.reader, "GET", "/api/v1/repositories/"+repo+"/scans?path="+url.QueryEscape(path), nil); json.Unmarshal([]byte(raw), &s) != nil {
+		f.t.Fatal("scan", path, raw)
+	}
+	return s
+}
+
+// heldFor reports whether a scan holds content for maturity by the clock
+// its reason names.
+func heldFor(s store.Scan, clock string) bool {
+	reasons := strings.Join(s.Reasons, ";")
+	return s.Decision == "unassessed" && strings.Contains(reasons, clock) && strings.Contains(reasons, "maturity period")
+}
+
+// A maturity period measured from the upstream's publication times: an npm
+// origin publishes matured-words 1.0.0 in 2020 and 2.0.0 a minute ago, and a
+// review-required cratectl proxy of it holds clean content for a day under
+// maturity_clock "published". The proxy lists both versions, never fetched,
+// and a first request stores each for review and is refused. After stock
+// syft and osv-scanner (through the scan agent) find both clean, 1.0.0 is
+// allowed at once and stock npm installs it through the proxy, while 2.0.0
+// is held, and npm cannot install it. Measured from the stored time
+// instead, the same policy holds both.
+func TestNPMProxyMaturityFromUpstreamPublicationTimesWithStockNPM(t *testing.T) {
+	npm, err := exec.LookPath("npm")
+	if err != nil {
+		t.Fatal("stock npm is required; integration never silently skips", err)
+	}
+	f, done := newMaturityFixture(t, "maturity-npm")
+	defer done()
+	p := f.p
+	const name, repo = "matured-words", "npm-mature"
 	fresh := time.Now().UTC().Add(-time.Minute).Truncate(time.Millisecond)
 	tarballs := map[string][]byte{
 		"1.0.0": npmTarball(t, name, "1.0.0", "module.exports = 'Hello from a matured release'\n"),
@@ -96,65 +219,9 @@ func TestNPMProxyMaturityFromUpstreamPublicationTimesWithStockNPM(t *testing.T) 
 	}))
 	defer origin.Close()
 	originBase = origin.URL + "/"
+	f.proxy(repo, "npm", originBase)
+	f.policy(repo, "published")
 
-	p, done := newReplicationPair(t, "maturity-upstream")
-	defer done()
-	const repo = "npm-mature"
-	mavenRepositories(t, p.s, p.source,
-		store.Repository{Name: "intel", Format: "generic", Mode: "hosted", Access: "tenant"},
-		store.Repository{Name: repo, Format: "npm", Mode: "proxy", Access: "tenant", RequireReview: true,
-			Settings: store.RepositorySettings{Upstream: &upstream.Config{URL: originBase, Networks: p.s.PrivateUpstreamNetworks},
-				Cache: store.CacheSettings{FreshSeconds: 3600, StaleSeconds: 86400, NegativeSeconds: 1}}})
-	reader := provisionReader(t, p, "npm-consumer")
-	scanToken, _ := crypt.Token()
-	if err := store.Provision(context.Background(), p.ownerDSN, p.source.Tenant, "scan-bot", "writer", scanToken, time.Now().Add(time.Hour)); err != nil {
-		t.Fatal(err)
-	}
-	expect := func(want int, token, method, target string, body []byte) string {
-		t.Helper()
-		headers := []string{"Idempotency-Key", "maturity-" + strconv.FormatInt(time.Now().UnixNano(), 36)}
-		if !strings.HasPrefix(target, "/r/") && !strings.HasPrefix(target, "/npm/") && body != nil {
-			headers = append(headers, "Content-Type", "application/json")
-		}
-		w := mavenHTTP(t, p.s, token, method, target, string(body), headers...)
-		if w.Code != want {
-			t.Fatal(method, target, w.Code, want, w.Body.String())
-		}
-		return w.Body.String()
-	}
-
-	// A signed OSV snapshot that names no fixture package.
-	var feedZip bytes.Buffer
-	z := zip.NewWriter(&feedZip)
-	record, _ := json.Marshal(map[string]any{"id": "MAL-2026-0001", "modified": "2026-01-01T00:00:00Z", "summary": "An unrelated record",
-		"affected": []map[string]any{{"package": map[string]string{"ecosystem": "npm", "name": "cratectl-unrelated"}, "versions": []string{"1.0.0"}}}})
-	if w, err := z.Create("MAL-2026-0001.json"); err != nil || func() error { _, err := w.Write(record); return err }() != nil || z.Close() != nil {
-		t.Fatal("feed archive", err)
-	}
-	archive := feedZip.Bytes()
-	key, public := filepath.Join(private, "feed.pem"), filepath.Join(private, "feed.pub")
-	run(true, openssl, "genpkey", "-algorithm", "ED25519", "-out", key)
-	run(true, openssl, "pkey", "-in", key, "-pubout", "-out", public)
-	publicPEM, _ := os.ReadFile(public)
-	expect(201, p.sourceOwner, "PUT", "/r/intel/osv/v1/npm/all.zip", archive)
-	feed, _ := json.Marshal(map[string]any{"public_keys": []string{string(publicPEM)}, "repository": "intel", "max_age_seconds": 86400})
-	expect(200, p.sourceOwner, "PUT", "/api/v1/intelligence/feeds/osv", feed)
-	payload, _ := json.Marshal(map[string]any{"feed": "osv", "version": 1, "published_at": time.Now().UTC().Add(-time.Minute).Format(time.RFC3339), "archives": map[string]any{"npm": map[string]string{"path": "osv/v1/npm/all.zip", "sha256": crypt.Digest(archive)}}})
-	payloadType := store.IntelligenceManifestType
-	pae := filepath.Join(private, "pae")
-	os.WriteFile(pae, []byte("DSSEv1 "+strconv.Itoa(len(payloadType))+" "+payloadType+" "+strconv.Itoa(len(payload))+" "+string(payload)), 0600)
-	signature := run(true, openssl, "pkeyutl", "-sign", "-rawin", "-inkey", key, "-in", pae)
-	envelope, _ := json.Marshal(map[string]any{"payload": base64.StdEncoding.EncodeToString(payload), "payloadType": payloadType, "signatures": []map[string]string{{"sig": base64.StdEncoding.EncodeToString([]byte(signature))}}})
-	expect(201, p.sourceOwner, "POST", "/api/v1/intelligence/feeds/osv/snapshots", envelope)
-	policy := func(clock string) {
-		t.Helper()
-		raw, _ := json.Marshal(map[string]any{"policy": map[string]any{"feed": "osv", "max_cvss": 10.0, "scanner_actors": []string{"scan-bot"}, "min_age_seconds": 86400, "maturity_clock": clock}})
-		expect(200, p.sourceOwner, "PUT", "/api/v1/repositories/"+repo+"/vulnerability-policy", raw)
-	}
-	policy("published")
-
-	// Review offers versions never fetched, so a first request brings each
-	// version's bytes into review; review refuses them until assessed.
 	var catalog struct {
 		Versions map[string]struct {
 			Dist struct {
@@ -162,68 +229,45 @@ func TestNPMProxyMaturityFromUpstreamPublicationTimesWithStockNPM(t *testing.T) 
 			} `json:"dist"`
 		} `json:"versions"`
 	}
-	if err := json.Unmarshal([]byte(expect(200, p.sourceOwner, "GET", "/npm/"+repo+"/"+name, nil)), &catalog); err != nil || len(catalog.Versions) != 2 {
+	if err := json.Unmarshal([]byte(f.expect(200, p.sourceOwner, "GET", "/npm/"+repo+"/"+name, nil)), &catalog); err != nil || len(catalog.Versions) != 2 {
 		t.Fatal("proxied packument", err, catalog)
 	}
-	paths := map[string]string{}
+	paths, projects := map[string]string{}, map[string]string{}
 	for version, entry := range catalog.Versions {
 		u, err := url.Parse(entry.Dist.Tarball)
 		if err != nil {
 			t.Fatal(err)
 		}
+		if w := mavenHTTP(t, p.s, f.reader, "GET", u.Path, ""); w.Code != 403 {
+			t.Fatal("the first request of an unassessed tarball was not refused for review", version, w.Code, w.Body.String())
+		}
 		// The served URL routes through the member; the stored path is the
 		// source key's.
 		local := store.NPMBlobPath(name, strings.TrimSuffix(filepath.Base(u.Path), ".tgz"))
-		if w := mavenHTTP(t, p.s, reader, "GET", u.Path, ""); w.Code == 200 {
-			t.Fatal("an unassessed tarball was served", version)
-		}
 		if _, err := p.s.DB.ArtifactState(context.Background(), p.source, repo, local); err != nil {
-			t.Fatal("the proxy did not cache", version, local, err)
+			t.Fatal("the first request did not store", version, local, err)
 		}
-		paths[version] = local
-	}
-	for version, local := range paths {
-		dir := filepath.Join(private, "project-"+version)
+		dir := filepath.Join(f.private, "npm-project-"+version)
 		npmProject(t, dir, map[string]string{name: version})
-		sbom := dir + ".cdx.json"
-		run(true, syft, "scan", "dir:"+dir, "-o", "cyclonedx-json="+sbom)
-		raw, _ := os.ReadFile(sbom)
-		expect(201, p.sourceOwner, "PUT", "/api/v1/repositories/"+repo+"/sbom?path="+url.QueryEscape(local), raw)
-		body, _ := json.Marshal(map[string]string{"path": local})
-		expect(202, p.sourceOwner, "POST", "/api/v1/repositories/"+repo+"/scans", body)
+		paths[version], projects[local] = local, dir
 	}
-	tokenFile := filepath.Join(private, "scan-bot.token")
-	os.WriteFile(tokenFile, []byte(scanToken), 0600)
-	config, _ := json.Marshal(map[string]any{"version": 1, "url": p.base, "token_file": tokenFile})
-	configFile := filepath.Join(private, "scan-bot.json")
-	os.WriteFile(configFile, config, 0600)
-	scannerRaw, _ := os.ReadFile(scanner)
-	run(true, cli, "scan-agent", "--config", configFile, "--repository", repo, "--osv-scanner", scanner, "--osv-scanner-sha256", crypt.Digest(scannerRaw))
-	scan := func(version string) store.Scan {
-		t.Helper()
-		var s store.Scan
-		if raw := expect(200, reader, "GET", "/api/v1/repositories/"+repo+"/scans?path="+url.QueryEscape(paths[version]), nil); json.Unmarshal([]byte(raw), &s) != nil {
-			t.Fatal("scan", version, raw)
-		}
-		return s
-	}
-	if s := scan("1.0.0"); s.Decision != "allowed" || len(s.Findings) != 0 {
+	f.assess(repo, projects)
+	if s := f.scan(repo, paths["1.0.0"]); s.Decision != "allowed" || len(s.Findings) != 0 {
 		t.Fatal("a version published in 2020 was held", s.Decision, s.Reasons)
 	}
-	if s := scan("2.0.0"); s.Decision != "unassessed" || !strings.Contains(strings.Join(s.Reasons, ";"), "published upstream") || !strings.Contains(strings.Join(s.Reasons, ";"), "maturity period") {
+	if s := f.scan(repo, paths["2.0.0"]); !heldFor(s, "published upstream") {
 		t.Fatal("a version published a minute ago was not held for maturity", s.Decision, s.Reasons)
 	}
 
-	// Stock npm installs the matured version and cannot install the fresh one.
 	homes := 0
 	install := func(version string) (string, error) {
 		homes++
-		home, dir := filepath.Join(private, "home", strconv.Itoa(homes)), filepath.Join(private, "app", strconv.Itoa(homes))
+		home, dir := filepath.Join(f.private, "home", strconv.Itoa(homes)), filepath.Join(f.private, "app", strconv.Itoa(homes))
 		registry := p.base + "/npm/" + repo + "/"
 		host := strings.TrimPrefix(strings.TrimPrefix(p.base, "http://"), "https://")
 		manifest, _ := json.Marshal(map[string]any{"name": "cratectl-maturity", "version": "1.0.0", "private": true, "dependencies": map[string]string{name: version}})
 		if os.MkdirAll(home, 0700) != nil || os.MkdirAll(dir, 0700) != nil || os.WriteFile(filepath.Join(dir, "package.json"), manifest, 0600) != nil ||
-			os.WriteFile(filepath.Join(home, ".npmrc"), []byte("registry="+registry+"\n//"+host+"/npm/"+repo+"/:_authToken="+reader+"\naudit=false\nfund=false\nupdate-notifier=false\n"), 0600) != nil {
+			os.WriteFile(filepath.Join(home, ".npmrc"), []byte("registry="+registry+"\n//"+host+"/npm/"+repo+"/:_authToken="+f.reader+"\naudit=false\nfund=false\nupdate-notifier=false\n"), 0600) != nil {
 			t.Fatal("npm project")
 		}
 		var out bytes.Buffer
@@ -247,11 +291,133 @@ func TestNPMProxyMaturityFromUpstreamPublicationTimesWithStockNPM(t *testing.T) 
 	}
 
 	// Measured from the stored time, the same period holds both versions.
-	policy("stored")
-	if s := scan("1.0.0"); s.Decision != "unassessed" || !strings.Contains(strings.Join(s.Reasons, ";"), "stored ") {
+	f.policy(repo, "stored")
+	if s := f.scan(repo, paths["1.0.0"]); !heldFor(s, "stored ") {
 		t.Fatal("the stored clock did not hold the version", s.Decision, s.Reasons)
 	}
 	if out, err := install("1.0.0"); err == nil {
 		t.Fatal("npm installed a version the stored clock holds", out)
+	}
+}
+
+// The same with a PyPI origin's JSON simple index and its upload times
+// (PEP 700): matured-words 1.0 was uploaded in 2020 and 2.0 a minute ago.
+// The review-required proxy lists both files, never fetched, and stores each
+// for review on its first request. After both are found clean, stock pip
+// installs 1.0 through the proxy and cannot install 2.0, which is held; the
+// stored clock holds 1.0 too.
+func TestPyPIProxyMaturityFromUpstreamUploadTimesWithStockPip(t *testing.T) {
+	root, _ := filepath.Abs("../..")
+	venv := filepath.Join(root, ".cache/cratectl-clients-venv/bin")
+	pip := filepath.Join(venv, "pip")
+	if found, err := exec.LookPath("twine"); err == nil {
+		venv = filepath.Dir(found)
+		pip = filepath.Join(venv, "pip")
+	}
+	if _, err := os.Stat(pip); err != nil {
+		t.Fatal("stock pip is required; integration never silently skips", err)
+	}
+	f, done := newMaturityFixture(t, "maturity-pypi")
+	defer done()
+	p := f.p
+	const name, repo = "matured-words", "pypi-mature"
+	fresh := time.Now().UTC().Add(-time.Minute).Truncate(time.Microsecond)
+	type wheel struct {
+		filename, uploaded string
+		data               []byte
+	}
+	wheels := map[string]wheel{}
+	for version, uploaded := range map[string]string{"1.0": "2020-01-01T00:00:00.000000Z", "2.0": fresh.Format("2006-01-02T15:04:05.000000Z")} {
+		filename, data := pythonWheel(t, "matured_words", version, "Requires-Python: >=3.8", "GREETING = 'Hello from release "+version+"'\n")
+		wheels[version] = wheel{filename, uploaded, data}
+	}
+	var originBase string
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/simple/"+name+"/" {
+			files := []map[string]any{}
+			for _, wh := range wheels {
+				files = append(files, map[string]any{"filename": wh.filename, "url": originBase + "files/" + wh.filename, "hashes": map[string]string{"sha256": crypt.Digest(wh.data)},
+					"requires-python": ">=3.8", "size": len(wh.data), "upload-time": wh.uploaded})
+			}
+			index, _ := json.Marshal(map[string]any{"meta": map[string]string{"api-version": "1.1"}, "name": name, "files": files})
+			w.Header().Set("Content-Type", "application/vnd.pypi.simple.v1+json")
+			_, _ = w.Write(index)
+			return
+		}
+		for _, wh := range wheels {
+			if r.URL.Path == "/files/"+wh.filename {
+				_, _ = w.Write(wh.data)
+				return
+			}
+		}
+		http.NotFound(w, r)
+	}))
+	defer origin.Close()
+	originBase = origin.URL + "/"
+	f.proxy(repo, "pypi", originBase+"simple/", originBase+"files/")
+	f.policy(repo, "published")
+
+	w := mavenHTTP(t, p.s, p.sourceOwner, "GET", "/pypi/"+repo+"/simple/"+name+"/", "", "Accept", "application/vnd.pypi.simple.v1+json")
+	var index struct {
+		Files []struct {
+			Filename string `json:"filename"`
+			URL      string `json:"url"`
+		} `json:"files"`
+	}
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &index) != nil || len(index.Files) != 2 {
+		t.Fatal("proxied index", w.Code, w.Body.String())
+	}
+	paths, projects := map[string]string{}, map[string]string{}
+	for _, file := range index.Files {
+		u, err := url.Parse(file.URL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		version := strings.Split(file.Filename, "-")[1]
+		if w := mavenHTTP(t, p.s, f.reader, "GET", u.Path, ""); w.Code != 403 {
+			t.Fatal("the first request of an unassessed file was not refused for review", file.Filename, w.Code, w.Body.String())
+		}
+		parts := strings.Split(u.Path, "/")
+		local := store.PythonBlobPath(name, parts[len(parts)-2], file.Filename)
+		if _, err := p.s.DB.ArtifactState(context.Background(), p.source, repo, local); err != nil {
+			t.Fatal("the first request did not store", file.Filename, u.Path, local, err)
+		}
+		dir := filepath.Join(f.private, "pypi-project-"+version)
+		if os.MkdirAll(dir, 0700) != nil || os.WriteFile(filepath.Join(dir, "requirements.txt"), []byte(name+"=="+version+"\n"), 0600) != nil {
+			t.Fatal("requirements")
+		}
+		paths[version], projects[local] = local, dir
+	}
+	f.assess(repo, projects)
+	if s := f.scan(repo, paths["1.0"]); s.Decision != "allowed" || len(s.Findings) != 0 {
+		t.Fatal("a file uploaded in 2020 was held", s.Decision, s.Reasons)
+	}
+	if s := f.scan(repo, paths["2.0"]); !heldFor(s, "published upstream") {
+		t.Fatal("a file uploaded a minute ago was not held for maturity", s.Decision, s.Reasons)
+	}
+	installs := 0
+	install := func(version string) (string, error) {
+		installs++
+		index, _ := url.Parse(p.base + "/pypi/" + repo + "/simple/")
+		index.User = url.UserPassword("token", f.reader)
+		var out bytes.Buffer
+		cmd := exec.Command(pip, "install", "--no-cache-dir", "--target", filepath.Join(f.private, "site-"+strconv.Itoa(installs)), "--index-url", index.String(), name+"=="+version)
+		cmd.Stdout, cmd.Stderr = &out, &out
+		cmd.Env = []string{"PATH=" + venv + ":/usr/bin:/bin", "HOME=" + f.private, "NO_PROXY=*", "no_proxy=*", "PIP_DISABLE_PIP_VERSION_CHECK=1"}
+		err := cmd.Run()
+		return out.String(), err
+	}
+	if out, err := install("1.0"); err != nil {
+		t.Fatal("pip install of the matured version", err, out)
+	}
+	if out, err := install("2.0"); err == nil {
+		t.Fatal("pip installed a file within its maturity period", out)
+	}
+	f.policy(repo, "stored")
+	if s := f.scan(repo, paths["1.0"]); !heldFor(s, "stored ") {
+		t.Fatal("the stored clock did not hold the file", s.Decision, s.Reasons)
+	}
+	if out, err := install("1.0"); err == nil {
+		t.Fatal("pip installed a file the stored clock holds", out)
 	}
 }

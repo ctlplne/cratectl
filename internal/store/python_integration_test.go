@@ -62,9 +62,11 @@ func TestPythonSourceFencingPolicyAndRLS(t *testing.T) {
 	if e = s.CompleteRetrieval(ctx, i, second, result); e != nil {
 		t.Fatal(e)
 	}
+	// Review offers a file never fetched, so its first request can store it
+	// for assessment (ADR 0173); the file is not validated yet.
 	view, e := s.PythonView(ctx, i, repo, name, 10, 1<<20)
-	if e != nil || len(view) != 1 || len(view[0].Files) != 1 || !view[0].Files[0].Blocked {
-		t.Fatal("unreviewed Python source was visible", view, e)
+	if e != nil || len(view) != 1 || len(view[0].Files) != 1 || view[0].Files[0].Blocked || view[0].Files[0].File.Validated {
+		t.Fatal("a never-fetched Python source was not offered for its first request", view, e)
 	}
 	payload, e := objects.Put(ctx, i.Tenant, bytes.NewBufferString("file bytes"), "", 10)
 	if e != nil {
@@ -84,6 +86,11 @@ func TestPythonSourceFencingPolicyAndRLS(t *testing.T) {
 	}
 	if _, e = s.Artifact(ctx, i, repo, filePath); !errors.Is(e, ErrDenied) {
 		t.Fatal("quarantined Python bytes were readable", e)
+	}
+	// Stored and not yet allowed, the file is withheld from the index.
+	view, e = s.PythonView(ctx, i, repo, name, 10, 1<<20)
+	if e != nil || len(view) != 1 || len(view[0].Files) != 1 || !view[0].Files[0].Blocked {
+		t.Fatal("unreviewed stored Python bytes were offered", view, e)
 	}
 	if e = s.Tx(ctx, i, true, func(tx pgx.Tx) error { _, e := Decide(ctx, tx, i, repo, filePath, payload.Digest, "allowed"); return e }); e != nil {
 		t.Fatal(e)

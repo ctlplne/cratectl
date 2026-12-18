@@ -178,7 +178,7 @@ func (s *Server) fillPythonProxy(parent context.Context, i store.Identity, repo 
 				expected.Size = &object.Size
 				expected.SourceKey, expected.SourceURL = source.Key, source.URL
 				result.Metadata, _ = json.Marshal(expected)
-				result.Object = &object
+				result.Object, result.PublishedAt = &object, source.Published
 			}
 		case 404:
 			negative := repo

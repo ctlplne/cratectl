@@ -69,8 +69,9 @@ type NativeSource struct {
 	Integrity  string          `json:"integrity"`
 	Metadata   json.RawMessage `json:"metadata"`
 	// Published is the upstream's publication time of the version, when
-	// its catalog states one.
-	Published *time.Time `json:"published,omitempty"`
+	// its catalog states one. It is not part of the source's identity, so it
+	// never changes the source's key.
+	Published *time.Time `json:"-"`
 }
 type NativeCatalogPublication struct {
 	Name    string
