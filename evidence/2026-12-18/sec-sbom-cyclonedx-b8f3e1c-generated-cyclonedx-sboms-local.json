@@ -1,0 +1,31 @@
+{
+ "candidate": "b8f3e1c136b77f2b95e88a7e253eaec44c0164e5",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Under a policy with generate_sboms, the scan agent read three packages' verified bytes, unpacked them without running anything, and had stock syft 1.57.2 catalog them in its isolated directory. It attached the generated CycloneDX document as the scanner actor and scanned it with osv-scanner. The npm tarball's SBOM identified pkg:npm/evil-widget@1.0.0, which a signed malicious-package advisory names, and the package was denied with that finding. The wheel's identified pkg:pypi/sample@1.0, it was allowed, and its CycloneDX document names syft as its tool. A plain text file yielded no package: its scan failed with that reason, it stayed held and got no SBOM. The agent refused to run without syft, and with a syft binary not matching its digest.",
+ "observed": [
+  "Under a policy with generate_sboms, the scan agent read three packages' verified bytes, unpacked them without running anything, and had stock syft 1.57.2 catalog them in its isolated directory. It attached the generated CycloneDX document as the scanner actor and scanned it with osv-scanner. The npm tarball's SBOM identified pkg:npm/evil-widget@1.0.0, which a signed malicious-package advisory names, and the package was denied with that finding. The wheel's identified pkg:pypi/sample@1.0, it was allowed, and its CycloneDX document names syft as its tool. A plain text file yielded no package: its scan failed with that reason, it stayed held and got no SBOM. The agent refused to run without syft, and with a syft binary not matching its digest."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock syft 1.57.2, stock osv-scanner, stock curl and OpenSSL, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestScanAgentGeneratesSBOMsWithStockSyft",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-f0clisz4/integration.log",
+   "raw_sha256": "a5775519528dff139aaac15247c3b7d63803439367a9ce695f43e3c47349bd0b"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

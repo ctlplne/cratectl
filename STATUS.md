@@ -11,6 +11,12 @@ Broad readiness, security and packaging remain unqualified.
 The ledger is unchanged at 409 capabilities implementing, 38 planned and 3
 implemented. None is verified until Linux CI replays the local evidence.
 
+- **Generated SBOMs** (`b8f3e1c`, ADR 0180). A vulnerability policy's
+  `"generate_sboms": true` makes the scan agent generate SBOMs with a
+  pinned syft for content that has none. It unpacks the verified bytes
+  without running anything, catalogs them in its isolated directory,
+  attaches CycloneDX and SPDX documents, then scans. If syft finds no
+  package, the scan fails rather than reading as clean.
 - **Vagrant, Bower, Git LFS, skills and Nix release promotion**
   (`10efae3`, ADR 0172). Twenty-nine formats now promote through releases,
   each checked with its stock client before and after promotion.

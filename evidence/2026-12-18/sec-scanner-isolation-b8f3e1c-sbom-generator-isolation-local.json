@@ -1,0 +1,31 @@
+{
+ "candidate": "b8f3e1c136b77f2b95e88a7e253eaec44c0164e5",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "The scan agent ran stock syft 1.57.2 like osv-scanner: a separate process with an empty environment (no update check), a private temporary directory holding only the unpacked package, and time and output limits. It unpacked regular files only, with clean relative names, refusing unsafe names (unit-tested with parent, absolute and backslash paths and a symbolic link). It verified the pinned binary's SHA-256 before running it, and refused a mismatched digest.",
+ "observed": [
+  "The scan agent ran stock syft 1.57.2 like osv-scanner: a separate process with an empty environment (no update check), a private temporary directory holding only the unpacked package, and time and output limits. It unpacked regular files only, with clean relative names, refusing unsafe names (unit-tested with parent, absolute and backslash paths and a symbolic link). It verified the pinned binary's SHA-256 before running it, and refused a mismatched digest."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock syft 1.57.2, stock osv-scanner, stock curl and OpenSSL, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestScanAgentGeneratesSBOMsWithStockSyft",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-f0clisz4/integration.log",
+   "raw_sha256": "a5775519528dff139aaac15247c3b7d63803439367a9ce695f43e3c47349bd0b"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
