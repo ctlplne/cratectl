@@ -1,0 +1,31 @@
+{
+ "candidate": "afc5fab68a8f8b153552cf3a3e768656137d722f",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A release naming hf/models/acme/tiny/revision/main recorded that revision's commit and exactly the three objects it names, with their digests. A release naming a bare object was refused with 409 and the reason that it is not a revision; an unknown revision returned 404; naming two revisions of one Hub repository was refused with 409.",
+ "observed": [
+  "A release naming hf/models/acme/tiny/revision/main recorded that revision's commit and exactly the three objects it names, with their digests. A release naming a bare object was refused with 409 and the reason that it is not a revision; an unknown revision returned 404; naming two revisions of one Hub repository was refused with 409."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock huggingface_hub 2.5.0 (hf), real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestReleasesPromoteHuggingFaceRevisionsWithStockHF",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-qggyxbg8/integration.log",
+   "raw_sha256": "0fe91145853d673fbb844094b025ded3633aa4c1007613dd06fd46e238d29d10"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

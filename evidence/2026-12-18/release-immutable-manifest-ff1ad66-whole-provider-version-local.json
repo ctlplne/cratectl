@@ -1,0 +1,31 @@
+{
+ "candidate": "ff1ad66921ca558ef57eebf661a3ac7dcd873e1f",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A release naming one file of a Terraform provider version (its SHA256SUMS) recorded exactly the version's six files at their source paths: two platform zips, SHA256SUMS, its signature, the publisher's key and the manifest. Promotion recorded the same digests under the stage's namespace, and the stage's status re-check verified them there.",
+ "observed": [
+  "A release naming one file of a Terraform provider version (its SHA256SUMS) recorded exactly the version's six files at their source paths: two platform zips, SHA256SUMS, its signature, the publisher's key and the manifest. Promotion recorded the same digests under the stage's namespace, and the stage's status re-check verified them there."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock OpenTofu 1.13.9 and HashiCorp Terraform 1.17.2, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestReleasesPromoteTerraformProvidersWithStockOpenTofu",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-wbvlusp3/integration.log",
+   "raw_sha256": "392feb74ac9ba704a0598dbb508ca57970a31f6c5a2c2366cdb202c9618b6ae9"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

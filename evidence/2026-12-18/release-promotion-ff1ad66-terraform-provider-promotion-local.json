@@ -1,0 +1,31 @@
+{
+ "candidate": "ff1ad66921ca558ef57eebf661a3ac7dcd873e1f",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A provider version (widget 1.0.0 for two platforms, with SHA256SUMS signed by an Ed25519 publisher key) was published to the hosted build registry providers-builds. A release naming only its SHA256SUMS recorded all six files of the version. Before promotion, stock OpenTofu 1.13.9 and Terraform 1.17.2 could not install HOST/providers-prod/widget from the stage. After approval and promotion both installed it from the stage, verifying the publisher's signature, and their lock files recorded the zh: digests the publisher signed for both platforms. The stage's current release reported verified at the moved paths.",
+ "observed": [
+  "A provider version (widget 1.0.0 for two platforms, with SHA256SUMS signed by an Ed25519 publisher key) was published to the hosted build registry providers-builds. A release naming only its SHA256SUMS recorded all six files of the version. Before promotion, stock OpenTofu 1.13.9 and Terraform 1.17.2 could not install HOST/providers-prod/widget from the stage. After approval and promotion both installed it from the stage, verifying the publisher's signature, and their lock files recorded the zh: digests the publisher signed for both platforms. The stage's current release reported verified at the moved paths."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock OpenTofu 1.13.9 and HashiCorp Terraform 1.17.2, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestReleasesPromoteTerraformProvidersWithStockOpenTofu",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-wbvlusp3/integration.log",
+   "raw_sha256": "392feb74ac9ba704a0598dbb508ca57970a31f6c5a2c2366cdb202c9618b6ae9"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

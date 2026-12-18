@@ -11,6 +11,20 @@ Broad readiness, security and packaging remain unqualified.
 The ledger is unchanged at 409 capabilities implementing, 38 planned and 3
 implemented. None is verified until Linux CI replays the local evidence.
 
+- **Hugging Face and Terraform provider release promotion** (`afc5fab`,
+  `ff1ad66`, ADRs 0178 and 0179). Twenty-four formats now promote through
+  releases.
+  - A release names a Hub revision by branch, tag or commit, and records
+    the commit and every object it names. Promotion carries the revision,
+    not its history. Stock `hf` 2.5.0 downloaded each promoted revision
+    from the stage's `main`. After a second release moved `main`, the first
+    revision still downloaded by commit. A rollback leaves the branch where
+    it is.
+  - A Terraform provider version is released whole, and promotion records
+    it under the stage's own namespace, because a repository's name is its
+    provider namespace. Stock OpenTofu 1.13.9 and Terraform 1.17.2
+    installed it from the stage and locked the digests the publisher signed.
+  - Release creation now says why it refused an entry.
 - **The 24-hour soak at `8cb9ac7` failed, and why** (`b61014d`). It ran the
   full 24 hours. Reads and listings never failed (691,200 digest-verified
   reads, 17,280 pages), and memory stayed near 38 MiB.
