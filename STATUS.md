@@ -169,6 +169,42 @@ implemented. None is verified until Linux CI replays the local evidence.
   redirects that path, and the runner's edge sent it outside the admitted
   download sources. The report now shows the CDN's redirect chain
   (`bc6d1c7`).
+- **Signed Swift releases** (ADR 0160). Publishers sign with SwiftPM's
+  `cms-1.0.0` format; cratectl verifies and never signs. `internal/crypto`
+  gained a detached CMS verifier, tested with a stock SwiftPM vector. A
+  repository's signature policy names the publisher's roots and can require
+  signatures:
+  - signed publications are verified over the archive, the metadata and each
+    manifest, by one code signing certificate;
+  - signatures are served in release metadata and archive headers;
+  - every read applies the current roots, and replicas carry the signatures;
+  - a proxy with roots verifies signed remote releases, and one without
+    refuses them.
+
+  Stock SwiftPM 6.4 validated the signatures through hosted repositories, a
+  proxy and replicas (`4acbcdf`).
+- **Proxy members** now also serve Swift (`50d21df`), CocoaPods (`374394f`)
+  and Chef (`0d3d716`) groups. Hosted members own names first, since a
+  proxy's cached copy no longer counts as ownership:
+  - CocoaPods groups merge the proxy's shard lines;
+  - Chef groups merge the proxy's universe.
+
+  Stock SwiftPM, CocoaPods and Berkshelf built graphs drawn from both kinds
+  of member. In each, a namespace owner and the group's review applied to the
+  proxy.
+- **Conan metadata and signature files** (`b9ef520`). Conan 2 uploads a
+  revision's metadata folder with it, including the files a publisher's
+  signing plugin writes under `metadata/sign/`; cratectl refused them. They
+  are now stored as inert, immutable bytes outside the manifest. Stock Conan
+  2.35 with an openssl-based sign plugin installed with verification through
+  a hosted repository and a proxy, and another key failed.
+- **Linux CI from `2f490b2` to `ac701b1`.** The Ansible signature fix held.
+  Three things failed:
+  - the public CocoaPods CDN journey, on both architectures;
+  - a public ClawHub skill that changed during the run; the journey now
+    picks a settled skill;
+  - a slow arm64 runner, which passed the 90-minute package limit
+    (`d6bcf0f`).
 
 ## 2026-12-16 to 2026-12-17 progress
 
