@@ -1,0 +1,39 @@
+{
+ "candidate": "8843d8c480863d078797063f130bf28249a99071",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64 host; tests ran in a Linux arm64 container",
+ "result": "On Linux 7.0.14 (Landlock ABI 8, arm64) in an ubuntu:24.04 container, the scan agent's launcher confined analyzers. A sandboxed shell read its staged input and wrote its private directory, but could not read a credential file outside them or write to its inputs or elsewhere. A sandboxed TCP connection to a local listener was refused, while the same probe unconfined connected. The launcher refused relative, unclean and incomplete specifications. Stock syft 1.57.2, osv-scanner 2.7.1 and gitleaks 8.30.1 (CI's pinned linux/arm64 builds, digests verified) ran confined: syft identified pkg:npm/evil-widget@1.0.0, osv-scanner (listing directory names beneath /) matched the offline advisory, and gitleaks found the planted credential. This kernel does not restrict UDP, so the agent records TCP confinement only.",
+ "observed": [
+  "On Linux 7.0.14 (Landlock ABI 8, arm64) in an ubuntu:24.04 container, the scan agent's launcher confined analyzers. A sandboxed shell read its staged input and wrote its private directory, but could not read a credential file outside them or write to its inputs or elsewhere. A sandboxed TCP connection to a local listener was refused, while the same probe unconfined connected. The launcher refused relative, unclean and incomplete specifications. Stock syft 1.57.2, osv-scanner 2.7.1 and gitleaks 8.30.1 (CI's pinned linux/arm64 builds, digests verified) ran confined: syft identified pkg:npm/evil-widget@1.0.0, osv-scanner (listing directory names beneath /) matched the offline advisory, and gitleaks found the planted credential. This kernel does not restrict UDP, so the agent records TCP confinement only."
+ ],
+ "runtime": {
+  "kernel": "Linux 7.0.14-linuxkit (Docker Desktop), Landlock ABI 8, no UDP restriction",
+  "container": "ubuntu:24.04 arm64, tests copied to the container filesystem (Landlock cannot label the host-shared mount)",
+  "launcher": "the cratectl test binary at the candidate, cross-compiled for linux/arm64, re-executed as the __scan-sandbox launcher",
+  "clients": "stock syft 1.57.2, osv-scanner 2.7.1 and gitleaks 8.30.1, linux/arm64 release builds verified against the digests scripts/ci/bootstrap_linux.sh pins"
+ },
+ "passes": [
+  {
+   "gate": "TestScannerSandboxConfinesFilesAndNetwork",
+   "result": "pass",
+   "raw_log": ".private/cratectl-sandbox-linux-8843d8c.log",
+   "raw_sha256": "c81b84d3e8134719037687ebac2d7af6f0e87162a9c9a1afee98e978cd4dcbed"
+  },
+  {
+   "gate": "TestScannerSandboxLauncherRefusesUnclearSpecifications",
+   "result": "pass",
+   "raw_log": ".private/cratectl-sandbox-linux-8843d8c.log",
+   "raw_sha256": "c81b84d3e8134719037687ebac2d7af6f0e87162a9c9a1afee98e978cd4dcbed"
+  },
+  {
+   "gate": "TestScannerSandboxRunsStockAnalyzers (-tags sandbox_tools)",
+   "result": "pass",
+   "raw_log": ".private/cratectl-sandbox-linux-8843d8c.log",
+   "raw_sha256": "c81b84d3e8134719037687ebac2d7af6f0e87162a9c9a1afee98e978cd4dcbed"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "A local Linux container on Docker Desktop, not a CI runner; Bandit and govulncheck were not run confined here; the Linux CI unit and journey replay is pending."
+ ]
+}

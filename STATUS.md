@@ -11,6 +11,13 @@ Broad readiness, security and packaging remain unqualified.
 The ledger is unchanged at 409 capabilities implementing, 38 planned and 3
 implemented. None is verified until Linux CI replays the local evidence.
 
+- **Landlock sandbox for the scan agent's analyzers** (`8843d8c`, ADR 0181).
+  On Linux each analyzer runs through a launcher that confines it with
+  Landlock. It may read system directories, its own installation and the
+  staged inputs, write only its private directory, and make no TCP
+  connections. In a Linux 7.0 container, a confined analyzer could not read
+  a credential file or connect out. Stock syft, osv-scanner and gitleaks
+  still did their work under it.
 - **crates.io publication times** (`7ce1fd5`, ADR 0173). Cargo proxies
   record each sparse index entry's `pubtime`, so `maturity_clock:
   "published"` holds crates by when crates.io published them. A
