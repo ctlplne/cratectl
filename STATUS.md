@@ -41,6 +41,12 @@ implemented. None is verified until Linux CI replays the local evidence.
   22 supplies the numbers, under the schema gate. Against real PostgreSQL,
   the metric equalled both tenants' pending projections before and after a
   worker caught one up.
+- **Signature policies through groups** (`4a00ff8`). A pull through an OCI
+  group used to skip the hosted member's signature policy, serving images
+  that a direct pull refused. A group now applies the policy of the member
+  that holds the image. The stock cosign journey shows unsigned, rogue-key
+  and incompletely attested images refused through the group. Without the
+  fix, the journey fails.
 - **Child spans** (`388b541`, ADR 0162). A traced request now records its
   database transactions, blob reads and writes, and upstream round trips as
   child spans, with fixed names only. The new `internal/spans` package
