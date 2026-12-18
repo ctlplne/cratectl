@@ -41,6 +41,10 @@ implemented. None is verified until Linux CI replays the local evidence.
   22 supplies the numbers, under the schema gate. Against real PostgreSQL,
   the metric equalled both tenants' pending projections before and after a
   worker caught one up.
+- **Verified PEP 740 provenance on PyPI proxies** (`2f7f06a`, ADR 0175). The
+  same trusted-root and identity policy verifies PyPI's attestations; stock
+  pip installs sampleproject from pypa/sampleproject and is refused files
+  without accepted provenance.
 - **Verified npm provenance policy** (`034a0f3`, ADR 0175). cratectl
   verifies keyless Sigstore bundles offline against an operator-supplied
   trusted root. An npm proxy can require SLSA provenance from accepted

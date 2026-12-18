@@ -1,0 +1,31 @@
+{
+ "candidate": "2f7f06ac5942749104cea5504db3a59cb9c2e219",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "cratectl verified, offline against Sigstore's trusted root, the keyless signature of PyPI's PEP 740 attestation for sampleproject 4.0.0's wheel, and refused files without attestations and attestations from an unaccepted repository, so stock pip 26.1.2 could not install them through the proxy.",
+ "observed": [
+  "cratectl verified, offline against Sigstore's trusted root, the keyless signature of PyPI's PEP 740 attestation for sampleproject 4.0.0's wheel, and refused files without attestations and attestations from an unaccepted repository, so stock pip 26.1.2 could not install them through the proxy."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock pip 26.1.2, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestPyPIProxyRequiresVerifiedProvenanceWithStockPip",
+   "result": "pass: the named test passed; the raw log ran 9 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-rshh9t3u/integration.log",
+   "raw_sha256": "0c12497ee06d83525ba569c6e2b23c93a95da88b31d152f69139fd015398dc20"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
