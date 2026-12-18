@@ -61,11 +61,17 @@ func (s *Server) oci(w http.ResponseWriter, r *http.Request, i store.Identity, r
 				respondErr(w, e)
 				return
 			}
-			// A signature policy gates consumers' pulls (GET). Writers of the
-			// repository, who publish and sign, can fetch an image before it
-			// is signed; HEAD only reports the digest.
-			if r.Method == "GET" && repo.Settings.SignaturePolicy != nil && s.DB.AuthorizeWrite(ctx, i, repo.Name) != nil {
-				report, allowed, e := s.enforceSignaturePolicy(ctx, i, repo, image, resolved.artifact)
+			// A signature policy gates consumers' pulls (GET) of the images
+			// its repository holds, through a group as well as directly: a
+			// group applies the policy of the member that serves the image.
+			// Writers of that repository, who publish and sign, can fetch an
+			// image before it is signed; HEAD only reports the digest.
+			holder := repo
+			if repo.Mode == "group" {
+				holder = resolved.source
+			}
+			if r.Method == "GET" && holder.Settings.SignaturePolicy != nil && s.DB.AuthorizeWrite(ctx, i, holder.Name) != nil {
+				report, allowed, e := s.enforceSignaturePolicy(ctx, i, holder, image, resolved.artifact)
 				if e != nil {
 					respondErr(w, e)
 					return

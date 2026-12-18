@@ -111,6 +111,8 @@ func TestCosignSignaturePolicyWithStockCosign(t *testing.T) {
 	p, done := newReplicationPair(t, "cosign-other")
 	defer done()
 	mavenRepositories(t, p.s, p.source, store.Repository{Name: "images", Format: "oci", Mode: "hosted", Access: "tenant"})
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "images-group", Format: "oci", Mode: "group", Access: "tenant",
+		Settings: store.RepositorySettings{Members: []string{"images"}}})
 	reader := provisionReader(t, p, "image-consumer")
 	signed := ociPushWithCurl(t, curl, p.base, p.sourceOwner, "images", "app", "1.0", "signed layer\n")
 	unsigned := ociPushWithCurl(t, curl, p.base, p.sourceOwner, "images", "app", "2.0", "unsigned layer\n")
@@ -180,6 +182,11 @@ func TestCosignSignaturePolicyWithStockCosign(t *testing.T) {
 		code, _ := call(reader, "GET", "/v2/images/app/manifests/"+ref, "", "Accept: application/vnd.oci.image.manifest.v1+json")
 		return code
 	}
+	// A group applies the policy of the member that holds the image.
+	pullGroup := func(ref string) int {
+		code, _ := call(reader, "GET", "/v2/images-group/app/manifests/"+ref, "", "Accept: application/vnd.oci.image.manifest.v1+json")
+		return code
+	}
 	pem := func(dir string) string {
 		raw, err := os.ReadFile(filepath.Join(dir, "cosign.pub"))
 		if err != nil {
@@ -211,6 +218,9 @@ func TestCosignSignaturePolicyWithStockCosign(t *testing.T) {
 	if code := pull("1.0"); code != 403 {
 		t.Fatal("an unsigned image was served", code)
 	}
+	if code := pullGroup("1.0"); code != 403 {
+		t.Fatal("an unsigned image was served through a group", code)
+	}
 	if code, _ := call(reader, "HEAD", "/v2/images/app/manifests/1.0", "", "Accept: application/vnd.oci.image.manifest.v1+json"); code != 200 {
 		t.Fatal("HEAD refused", code)
 	}
@@ -221,9 +231,15 @@ func TestCosignSignaturePolicyWithStockCosign(t *testing.T) {
 		if code := pull(r); code != 200 {
 			t.Fatal("a signed image was refused", r, code)
 		}
+		if code := pullGroup(r); code != 200 {
+			t.Fatal("a signed image was refused through a group", r, code)
+		}
 	}
 	if code := pull("2.0"); code != 403 {
 		t.Fatal("a rogue-key signature satisfied the policy", code)
+	}
+	if code := pullGroup("2.0"); code != 403 {
+		t.Fatal("a rogue-key signature satisfied the policy through a group", code)
 	}
 	run(true, private, append(append([]string{"verify", "--key", filepath.Join(trusted, "cosign.pub"), "--insecure-ignore-tlog"}, consumer...), ref(signed))...)
 	run(false, private, append(append([]string{"verify", "--key", filepath.Join(trusted, "cosign.pub"), "--insecure-ignore-tlog"}, consumer...), ref(unsigned))...)
@@ -243,9 +259,15 @@ func TestCosignSignaturePolicyWithStockCosign(t *testing.T) {
 	if code := pull("1.0"); code != 403 {
 		t.Fatal("served with one required attestation missing", code)
 	}
+	if code := pullGroup("1.0"); code != 403 {
+		t.Fatal("served through a group with one required attestation missing", code)
+	}
 	run(true, trusted, append(append([]string{"attest", "--key", "cosign.key", "--signing-config", signing, "--type", review, "--predicate", reviewed}, writer...), ref(signed))...)
 	if code := pull("1.0"); code != 200 {
 		t.Fatal("a fully attested image was refused", code)
+	}
+	if code := pullGroup("1.0"); code != 200 {
+		t.Fatal("a fully attested image was refused through a group", code)
 	}
 	run(true, private, append(append([]string{"verify-attestation", "--key", filepath.Join(trusted, "cosign.pub"), "--insecure-ignore-tlog", "--type", "slsaprovenance1"}, consumer...), ref(signed))...)
 	code, out := call(reader, "GET", "/api/v1/repositories/images/signatures?image=app&digest="+signed, "")
@@ -263,6 +285,9 @@ func TestCosignSignaturePolicyWithStockCosign(t *testing.T) {
 	}
 	if code := pull("2.0"); code != 200 {
 		t.Fatal("unsigned pull after removing the policy", code)
+	}
+	if code := pullGroup("2.0"); code != 200 {
+		t.Fatal("unsigned pull through a group after removing the policy", code)
 	}
 	if code, _ := call(p.replicaAdmin, "GET", "/api/v1/repositories/images/signatures?image=app&digest="+signed, ""); code != 404 {
 		t.Fatal("another tenant read verification", code)

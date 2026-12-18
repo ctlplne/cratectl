@@ -31,6 +31,10 @@ reports what verified. Consumers can also check offline with
 `cosign verify --key cosign.pub --insecure-ignore-tlog`. Send `{"policy": null}`
 to remove the policy. Legacy cosign `.sig` tag signatures are not evaluated.
 
+A group applies the policy of the hosted member that holds the image: a pull
+through the group is refused exactly as a direct pull from that member
+would be, and writers of that member are not gated.
+
 ## Notary Project signatures
 
 To require Notation signatures, trust your code-signing root certificates and
