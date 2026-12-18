@@ -138,6 +138,12 @@ you can read whose latest complete scan reports that vulnerability (by ID or
 alias), with their decisions, and the builds that consumed those bytes,
 directly or through other builds' outputs.
 
+Each artifact also carries its exploitability evidence (ADR 0192): the scan's
+`reachability` (`called`, `imported` or `required`) and its trace, the
+covering VEX statement's `status` and `justification`, and an active
+`waiver`. `exploitability` names the most authoritative of these: the VEX
+status, then `waived`, then the reachability, else `unanalyzed`.
+
 It also lists the releases whose manifests carry impacted bytes, either an
 impacted artifact or the output of an impacted build, with the stages where
 each release is current. Promotions record deployments, so the stages say

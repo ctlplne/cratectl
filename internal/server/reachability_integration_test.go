@@ -296,5 +296,48 @@ func reachabilityJourney(t *testing.T, other string, archive []byte, unscored bo
 			t.Fatal("served", name, code.String())
 		}
 	}
+	// Reverse impact carries each executable's exploitability evidence; a
+	// VEX statement and then a waiver take precedence over reachability
+	// (ADR 0192).
+	impactOf := func() map[string]store.ImpactedArtifact {
+		t.Helper()
+		var impact store.VulnerabilityImpact
+		if raw := expect(200, reader, "GET", "/api/v1/impact?vulnerability=CVE-2022-32149", nil); json.Unmarshal([]byte(raw), &impact) != nil {
+			t.Fatal("impact", raw)
+		}
+		out := map[string]store.ImpactedArtifact{}
+		for _, a := range impact.Artifacts {
+			for name, path := range paths {
+				if a.Path == path {
+					out[name] = a
+				}
+			}
+		}
+		return out
+	}
+	impact := impactOf()
+	if impact["called"].Exploitability != "called" || impact["called"].ReachabilityTrace != "govulncheck: golang.org/x/text/language.ParseAcceptLanguage" ||
+		impact["imported"].Exploitability != "imported" || impact["imported"].VEX != nil || impact["called"].Waiver != "" {
+		t.Fatal("exploitability", impact)
+	}
+	purl := ""
+	for _, f := range analyzed["imported"].Findings {
+		if f.ID == "GO-2022-1059" {
+			purl = f.PURL
+		}
+	}
+	vex := []byte(`{"@context":"https://openvex.dev/ns/v0.2.0","@id":"https://acme.example.test/vex/x-text","author":"acme security","timestamp":"2026-12-19T00:00:00Z","version":1,
+ "statements":[{"vulnerability":{"name":"GO-2022-1059"},"products":[{"@id":"` + purl + `"}],"status":"not_affected","justification":"vulnerable_code_not_in_execute_path"}]}`)
+	expect(200, p.sourceOwner, "PUT", "/api/v1/repositories/apps/vex?path="+url.QueryEscape(paths["imported"]), vex)
+	waiver, _ := json.Marshal(map[string]any{"vulnerability": "CVE-2022-32149", "purl_prefix": "pkg:golang/golang.org/x/text@", "reason": "inputs are length-limited upstream",
+		"expires_at": time.Now().Add(time.Hour).UTC().Format(time.RFC3339)})
+	expect(200, p.sourceOwner, "PUT", "/api/v1/repositories/apps/waivers/x-text", waiver)
+	impact = impactOf()
+	if v := impact["imported"]; v.Exploitability != "not_affected" || v.VEX == nil || v.VEX.Justification != "vulnerable_code_not_in_execute_path" || v.Reachability != "imported" {
+		t.Fatal("VEX exploitability", v)
+	}
+	if v := impact["called"]; v.Exploitability != "waived" || v.Waiver != "x-text" || v.Reachability != "called" {
+		t.Fatal("waived exploitability", v)
+	}
 	t.Log("reachability evidence:", evidence)
 }

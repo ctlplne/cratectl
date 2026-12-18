@@ -1075,7 +1075,8 @@ func (s *Store) AttachVEX(ctx context.Context, i Identity, repo, path string, ra
 	return len(statements), err
 }
 
-// ImpactedArtifact is one assessed artifact carrying a vulnerability.
+// ImpactedArtifact is one assessed artifact carrying a vulnerability, with
+// the evidence of whether it is exploitable there (ADR 0192).
 type ImpactedArtifact struct {
 	Repository string `json:"repository"`
 	Path       string `json:"path"`
@@ -1083,6 +1084,23 @@ type ImpactedArtifact struct {
 	Package    string `json:"package"`
 	Version    string `json:"version"`
 	Decision   string `json:"decision"`
+	// Exploitability summarizes the evidence, most authoritative first: a
+	// VEX statement's status ("not_affected", "affected", "fixed" or
+	// "under_investigation"), "waived" by an active waiver, the scan's
+	// reachability ("called", "imported" or "required"), or "unanalyzed".
+	Exploitability    string     `json:"exploitability"`
+	Reachability      string     `json:"reachability,omitempty"`
+	ReachabilityTrace string     `json:"reachability_trace,omitempty"`
+	VEX               *ImpactVEX `json:"vex,omitempty"`
+	Waiver            string     `json:"waiver,omitempty"`
+	names             []string
+	purl              string
+}
+
+// ImpactVEX is the VEX statement that covers an impacted artifact.
+type ImpactVEX struct {
+	Status        string `json:"status"`
+	Justification string `json:"justification,omitempty"`
 }
 
 // VulnerabilityImpact answers which artifacts the caller can read were found
@@ -1107,6 +1125,70 @@ type ImpactedRelease struct {
 	Stages  []string `json:"stages"`
 }
 
+// exploitabilityInTx records each impacted artifact's VEX statement and
+// active waiver for the vulnerability, and summarizes its exploitability.
+func exploitabilityInTx(ctx context.Context, tx pgx.Tx, artifacts []ImpactedArtifact) error {
+	type waiver struct{ id, vulnerability, prefix string }
+	waivers := map[string][]waiver{}
+	now := time.Now()
+	for n := range artifacts {
+		a := &artifacts[n]
+		var raw []byte
+		statements := []VEXStatement{}
+		err := tx.QueryRow(ctx, `SELECT statements FROM cratectl.artifact_vex WHERE repository=$1 AND path=$2 AND artifact_digest=$3`, a.Repository, a.Path, a.Digest).Scan(&raw)
+		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		if len(raw) > 0 && json.Unmarshal(raw, &statements) != nil {
+			return errors.New("invalid durable VEX statements")
+		}
+		for _, v := range statements {
+			if (slices.Contains(a.names, v.Vulnerability) || slices.ContainsFunc(v.Aliases, func(x string) bool { return slices.Contains(a.names, x) })) &&
+				(len(v.Products) == 0 || slices.ContainsFunc(v.Products, func(p string) bool { return purlMatches(p, a.purl) })) {
+				a.VEX = &ImpactVEX{Status: v.Status, Justification: v.Justification}
+				break
+			}
+		}
+		if _, seen := waivers[a.Repository]; !seen {
+			rows, err := tx.Query(ctx, `SELECT id,vulnerability,purl_prefix FROM cratectl.vulnerability_waivers WHERE repository=$1 AND expires_at>$2 ORDER BY id LIMIT 1000`, a.Repository, now)
+			if err != nil {
+				return err
+			}
+			list := []waiver{}
+			for rows.Next() {
+				var w waiver
+				if err := rows.Scan(&w.id, &w.vulnerability, &w.prefix); err != nil {
+					rows.Close()
+					return err
+				}
+				list = append(list, w)
+			}
+			rows.Close()
+			if err := rows.Err(); err != nil {
+				return err
+			}
+			waivers[a.Repository] = list
+		}
+		for _, w := range waivers[a.Repository] {
+			if slices.Contains(a.names, w.vulnerability) && strings.HasPrefix(a.purl, w.prefix) {
+				a.Waiver = w.id
+				break
+			}
+		}
+		switch {
+		case a.VEX != nil:
+			a.Exploitability = a.VEX.Status
+		case a.Waiver != "":
+			a.Exploitability = "waived"
+		case a.Reachability != "":
+			a.Exploitability = a.Reachability
+		default:
+			a.Exploitability = "unanalyzed"
+		}
+	}
+	return nil
+}
+
 // ImpactOf runs the reverse-impact query for one vulnerability.
 func (s *Store) ImpactOf(ctx context.Context, i Identity, vulnerability string, depth int) (VulnerabilityImpact, error) {
 	out := VulnerabilityImpact{Vulnerability: vulnerability, Artifacts: []ImpactedArtifact{}, Builds: []GraphNode{}, Releases: []ImpactedRelease{}}
@@ -1114,7 +1196,8 @@ func (s *Store) ImpactOf(ctx context.Context, i Identity, vulnerability string, 
 		return out, ErrConflict
 	}
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `SELECT s.repository,s.path,s.artifact_digest,s.decision,f->>'package',f->>'version'
+		rows, err := tx.Query(ctx, `SELECT s.repository,s.path,s.artifact_digest,s.decision,COALESCE(f->>'package',''),COALESCE(f->>'version',''),
+ COALESCE(f->>'reachability',''),COALESCE(f->>'reachability_trace',''),COALESCE(f->>'purl',''),COALESCE(f->>'id',''),COALESCE(f->'aliases','[]'::jsonb)
  FROM cratectl.artifact_scans s CROSS JOIN LATERAL jsonb_array_elements(s.findings) f
  WHERE s.status='complete' AND (f->>'id'=$1 OR COALESCE(f->'aliases','[]'::jsonb) ? $1)
  ORDER BY s.repository COLLATE "C",s.path COLLATE "C" LIMIT $2`, vulnerability, MaxGraphNodes+1)
@@ -1124,10 +1207,13 @@ func (s *Store) ImpactOf(ctx context.Context, i Identity, vulnerability string, 
 		found := []ImpactedArtifact{}
 		for rows.Next() {
 			var a ImpactedArtifact
-			if err := rows.Scan(&a.Repository, &a.Path, &a.Digest, &a.Decision, &a.Package, &a.Version); err != nil {
+			var id string
+			var aliases []string
+			if err := rows.Scan(&a.Repository, &a.Path, &a.Digest, &a.Decision, &a.Package, &a.Version, &a.Reachability, &a.ReachabilityTrace, &a.purl, &id, &aliases); err != nil {
 				rows.Close()
 				return err
 			}
+			a.names = append([]string{id}, aliases...)
 			found = append(found, a)
 		}
 		rows.Close()
@@ -1149,7 +1235,7 @@ func (s *Store) ImpactOf(ctx context.Context, i Identity, vulnerability string, 
 				out.Artifacts = append(out.Artifacts, a)
 			}
 		}
-		return nil
+		return exploitabilityInTx(ctx, tx, out.Artifacts)
 	})
 	if err != nil {
 		return out, err
