@@ -1,0 +1,32 @@
+{
+ "candidate": "0d3d716550f81591c646903ae08922b18c164aae",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A Chef group now admits proxy members. Through a group of a hosted repository and a proxy, the hosted member's base replaced the upstream's while app came from the proxy; the group's universe added the proxy's app, and stock Berkshelf installed and vendored both, base from the hosted member. A namespace owner pinning app to the hosted member left it out of the group's universe and downloads (404), and a reviewed group refused the proxy's unassessed base (403) while serving its allowed app. The hosted group journey and the public Supermarket proxy journey passed in the same run.",
+ "observed": [
+  "A Chef group now admits proxy members. Through a group of a hosted repository and a proxy, the hosted member's base replaced the upstream's while app came from the proxy; the group's universe added the proxy's app, and stock Berkshelf installed and vendored both, base from the hosted member. A namespace owner pinning app to the hosted member left it out of the group's universe and downloads (404), and a reviewed group refused the proxy's unassessed base (403) while serving its allowed app. The hosted group journey and the public Supermarket proxy journey passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate binary serving 127.0.0.1:38443",
+  "clients": "stock Berkshelf (berks), stock curl"
+ },
+ "passes": [
+  {
+   "gate": "TestChefProxyWithStockBerkshelf",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-40hht4ra/integration.log",
+   "raw_sha256": "6e7ad6b35246ad7f36c81766029f1fc310757779638be10df554e7862c02e054"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Under a group's review, proxy cookbooks stay listed from the proxy's universe while unassessed downloads are refused, as for the proxy itself.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

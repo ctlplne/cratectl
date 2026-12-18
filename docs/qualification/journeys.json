@@ -4266,7 +4266,8 @@
       "evidence": [
         "evidence/2026-12-16/fmt-chef-proxy-ef75774-berks-local.json",
         "evidence/2026-12-18/fmt-chef-proxy-2dab7a7-public-supermarket-local.json",
-        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json"
+        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
+        "evidence/2026-12-18/fmt-chef-proxy-0d3d716-members-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -4274,8 +4275,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock Berkshelf installed a cookbook and its dependency through a Chef proxy of another tenant's hosted Supermarket; the proxy cached the universe and both archives (each checked against its metadata.json), refused publication (405) and a version the universe does not list (404), and a denial in the proxy's tenant refused the archive until it was lifted. The hosted, group, authorization, search and lifecycle Chef journeys passed in the same run (6 tests). At ef75774. A public Supermarket and Linux replay remain. Public Supermarket at 2dab7a7: Public Supermarket: stock Berkshelf installed and vendored ark 6.0.33 and seven_zip 5.0.0 from https://supermarket.chef.io through the proxy, which followed each download's redirect to the Supermarket's object storage (with a query) only to a configured download source and treated the universe's explicit :443 as the same origin; the cached archives were byte-identical to the Supermarket's own downloads, the universe was revalidated with its ETag (304), a proxy without the storage source refused the archive with 502, and a local denial stopped a fresh install until it was lifted. The local proxy, hosted, group, authorization, search, lifecycle and replication Chef journeys passed in the same run. Linux CI at 4a2e8af (run 50180360869): the 8 journeys behind this row's local evidence (TestChefCookbookRepositoryWithStockBerkshelf, TestChefGroupServesEachCookbookFromItsOwnerWithStockBerkshelf, TestChefProxyOfThePublicSupermarketWithStockBerkshelf, TestChefProxyWithStockBerkshelf, TestChefRepositoryAuthorizationWithStockBerkshelf, TestChefRepositoryLifecycleWithStockBerkshelf, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json.",
-      "next_action": "Verify in a whole qualification campaign at one candidate."
+      "limits": "Stock Berkshelf installed a cookbook and its dependency through a Chef proxy of another tenant's hosted Supermarket; the proxy cached the universe and both archives (each checked against its metadata.json), refused publication (405) and a version the universe does not list (404), and a denial in the proxy's tenant refused the archive until it was lifted. The hosted, group, authorization, search and lifecycle Chef journeys passed in the same run (6 tests). At ef75774. A public Supermarket and Linux replay remain. Public Supermarket at 2dab7a7: Public Supermarket: stock Berkshelf installed and vendored ark 6.0.33 and seven_zip 5.0.0 from https://supermarket.chef.io through the proxy, which followed each download's redirect to the Supermarket's object storage (with a query) only to a configured download source and treated the universe's explicit :443 as the same origin; the cached archives were byte-identical to the Supermarket's own downloads, the universe was revalidated with its ETag (304), a proxy without the storage source refused the archive with 502, and a local denial stopped a fresh install until it was lifted. The local proxy, hosted, group, authorization, search, lifecycle and replication Chef journeys passed in the same run. Linux CI at 4a2e8af (run 50180360869): the 8 journeys behind this row's local evidence (TestChefCookbookRepositoryWithStockBerkshelf, TestChefGroupServesEachCookbookFromItsOwnerWithStockBerkshelf, TestChefProxyOfThePublicSupermarketWithStockBerkshelf, TestChefProxyWithStockBerkshelf, TestChefRepositoryAuthorizationWithStockBerkshelf, TestChefRepositoryLifecycleWithStockBerkshelf, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Proxy members at 0d3d716: A Chef proxy now serves as a group member, only for cookbooks no hosted member owns and that the namespace owner does not pin elsewhere, with the group's revision and review applied; stock Berkshelf installed a graph drawn from a hosted member and the proxy through one group.",
+      "next_action": "Replay proxy members on Linux CI."
     },
     {
       "id": "J.CHEF.GROUP",
@@ -4284,7 +4285,8 @@
       "candidate": "4d9bbcfa4d181872d35ea99533534c3a39266985",
       "evidence": [
         "evidence/2026-12-16/chef-group-4d9bbcf-local.json",
-        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json"
+        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
+        "evidence/2026-12-18/fmt-chef-group-0d3d716-members-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -4292,8 +4294,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Two hosted members both published app and base with different files; stock Berkshelf installed through the group with the first member's files. After the first member's app version was denied, the group's universe omitted app and its download was refused rather than falling through to the lower member, and the group refused publication (405). At 4d9bbcf on macOS ARM64 with PostgreSQL 16. Proxy members and Linux replay remain. Linux CI at 4a2e8af (run 50180360869): the 6 journeys behind this row's local evidence (TestChefCookbookRepositoryWithStockBerkshelf, TestChefGroupServesEachCookbookFromItsOwnerWithStockBerkshelf, TestChefRepositoryAuthorizationWithStockBerkshelf, TestChefRepositoryLifecycleWithStockBerkshelf, TestChefRepositorySearchWithCurl, TestReplicationPullsChefCookbooksWithStockBerkshelf) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json.",
-      "next_action": "Verify in a whole qualification campaign at one candidate."
+      "limits": "Two hosted members both published app and base with different files; stock Berkshelf installed through the group with the first member's files. After the first member's app version was denied, the group's universe omitted app and its download was refused rather than falling through to the lower member, and the group refused publication (405). At 4d9bbcf on macOS ARM64 with PostgreSQL 16. Proxy members and Linux replay remain. Linux CI at 4a2e8af (run 50180360869): the 6 journeys behind this row's local evidence (TestChefCookbookRepositoryWithStockBerkshelf, TestChefGroupServesEachCookbookFromItsOwnerWithStockBerkshelf, TestChefRepositoryAuthorizationWithStockBerkshelf, TestChefRepositoryLifecycleWithStockBerkshelf, TestChefRepositorySearchWithCurl, TestReplicationPullsChefCookbooksWithStockBerkshelf) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Proxy members at 0d3d716: A Chef group now admits proxy members. Through a group of a hosted repository and a proxy, the hosted member's base replaced the upstream's while app came from the proxy; the group's universe added the proxy's app, and stock Berkshelf installed and vendored both, base from the hosted member. A namespace owner pinning app to the hosted member left it out of the group's universe and downloads (404), and a reviewed group refused the proxy's unassessed base (403) while serving its allowed app. The hosted group journey and the public Supermarket proxy journey passed in the same run.",
+      "next_action": "Replay proxy members on Linux CI."
     },
     {
       "id": "J.CHEF.REPLICATION",

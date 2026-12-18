@@ -1,0 +1,32 @@
+{
+ "candidate": "0d3d716550f81591c646903ae08922b18c164aae",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A Chef proxy now serves as a group member, only for cookbooks no hosted member owns and that the namespace owner does not pin elsewhere, with the group's revision and review applied; stock Berkshelf installed a graph drawn from a hosted member and the proxy through one group.",
+ "observed": [
+  "A Chef proxy now serves as a group member, only for cookbooks no hosted member owns and that the namespace owner does not pin elsewhere, with the group's revision and review applied; stock Berkshelf installed a graph drawn from a hosted member and the proxy through one group."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate binary serving 127.0.0.1:38443",
+  "clients": "stock Berkshelf (berks), stock curl"
+ },
+ "passes": [
+  {
+   "gate": "TestChefProxyWithStockBerkshelf",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-40hht4ra/integration.log",
+   "raw_sha256": "6e7ad6b35246ad7f36c81766029f1fc310757779638be10df554e7862c02e054"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Under a group's review, proxy cookbooks stay listed from the proxy's universe while unassessed downloads are refused, as for the proxy itself.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
