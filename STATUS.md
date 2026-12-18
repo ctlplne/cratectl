@@ -41,6 +41,13 @@ implemented. None is verified until Linux CI replays the local evidence.
   22 supplies the numbers, under the schema gate. Against real PostgreSQL,
   the metric equalled both tenants' pending projections before and after a
   worker caught one up.
+- **OCI promotion with evidence** (`6023ccc`, ADR 0166). A release can
+  name an image by tag; it records the digest plus the image's signatures
+  and attestations. Promotion copies the whole image graph and that
+  evidence, then tags the image with its version and `latest`. Under the
+  stage's signature policy, stock curl pulled the promoted images, and
+  stock cosign 3 and cosign 2 verified them there. Rollback moved `latest`
+  back. Deleting promoted evidence put the release at risk.
 - **npm registry signature policy** (`ce21fe5`). An npm proxy can pin the
   registry's signing keys, and cratectl then serves only versions whose
   registry signatures verify. With registry.npmjs.org's keys pinned, stock
