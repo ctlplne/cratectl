@@ -185,6 +185,31 @@ A proxy serves a remote registry's modules and one remote provider namespace
 - Version lists are served from cache within the stale window while the
   remote is down. Publication answers `405`. A proxy may be a group member.
 
+## Provider network mirrors
+
+A hosted or proxy repository also serves its providers by the provider
+network mirror protocol (ADR 0193), so clients install them without
+changing provider sources. Network mirrors must be HTTPS:
+
+```hcl
+provider_installation {
+  network_mirror {
+    url = "https://cratectl.example.test/terraform/hashicorp/mirror/"
+  }
+}
+credentials "cratectl.example.test" {
+  token = "..."
+}
+```
+
+A configuration's `registry.terraform.io/hashicorp/aws` then installs from
+the `hashicorp` proxy: the repository serves its own namespace, whatever
+registry host the source names. Each version lists every platform with its
+archive's `zh:` hash from the release's verified `SHA256SUMS`, and the
+archive location is a five-minute grant, as registry downloads are. A proxy
+fills an archive when a client fetches it. Denied, deleted and unreviewed
+archives are not listed, and groups do not serve mirrors.
+
 ## Release promotion
 
 A release can carry module versions and provider versions from a hosted

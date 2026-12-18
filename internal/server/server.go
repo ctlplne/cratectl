@@ -502,6 +502,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.serveWorkloadExchange(w, r, rest)
 		return
 	}
+	if rest, grant := strings.CutPrefix(r.URL.Path, "/terraform/_mirror/"); grant {
+		s.serveTerraformMirrorGrant(w, r, rest)
+		return
+	}
 	if rest, grant := strings.CutPrefix(r.URL.Path, "/terraform/_grant/"); grant {
 		s.serveTerraformGrant(w, r, rest)
 		return

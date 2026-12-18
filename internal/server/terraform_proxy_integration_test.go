@@ -10,6 +10,7 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/json"
+	"encoding/pem"
 	"maps"
 	"net/http"
 	"net/http/httptest"
@@ -19,6 +20,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -768,5 +770,303 @@ func terraformProxyJourney(t *testing.T, tofu string) {
 	}
 	if foreignAuth.Load() != 0 {
 		t.Fatal("the remote saw a credential other than the proxy's", foreignAuth.Load())
+	}
+}
+
+// linuxIaCClients are Linux builds of stock OpenTofu 1.13.9 and Terraform
+// 1.17.2 for this machine's architecture: on Linux those on PATH, elsewhere
+// the pinned releases in .cache. Network mirrors need HTTPS, and only on
+// Linux does a Go program trust a test CA through SSL_CERT_FILE, so the
+// journey runs them in a Linux container.
+func linuxIaCClients(t *testing.T) []iacClient {
+	t.Helper()
+	if runtime.GOOS == "linux" {
+		return iacClients(t)
+	}
+	root, _ := filepath.Abs("../..")
+	var out []iacClient
+	for _, client := range []struct{ name, version string }{{"tofu", "1.13.9"}, {"terraform", "1.17.2"}} {
+		path := filepath.Join(root, ".cache", "cratectl-"+client.name+"-"+client.version+"-linux-"+runtime.GOARCH, client.name)
+		if _, err := os.Stat(path); err != nil {
+			t.Fatal("the Linux build of stock "+client.name+" "+client.version+" ("+client.name+"_"+client.version+"_linux_"+runtime.GOARCH+
+				".zip, checksum-pinned in scripts/ci/terraform_provider_evidence.py) is required at", path, err)
+		}
+		out = append(out, iacClient{client.name, path})
+	}
+	return out
+}
+
+// Stock OpenTofu and Terraform install a signed provider through a
+// Terraform proxy's network mirror (ADR 0193). The proxy lists the remote's provider versions
+// at index.json and, from the release's verified SHA256SUMS, each platform's
+// archive and zh: hash at VERSION.json; the archive fills as a registry
+// download does and is served under current policy. Each client, in a Linux
+// container trusting the test CA, records the mirror's hash in its lock
+// file. A denied archive is refused, as are a namespace the repository does
+// not serve, a group and a caller without a credential.
+func TestTerraformNetworkMirrorWithStockOpenTofuAndTerraform(t *testing.T) {
+	clients := linuxIaCClients(t)
+	docker, err := exec.LookPath("docker")
+	if err != nil {
+		t.Fatal("stock docker is required to run OpenTofu on Linux; integration never silently skips", err)
+	}
+	goTool := filepath.Join(runtime.GOROOT(), "bin", "go")
+	if _, err := os.Stat(goTool); err != nil {
+		if goTool, err = exec.LookPath("go"); err != nil {
+			t.Fatal("the Go toolchain is required to build the provider plugin", err)
+		}
+	}
+	private := t.TempDir()
+	plugin := filepath.Join(private, "terraform-provider-cratectl")
+	build := exec.Command(goTool, "-C", filepath.Join("..", "..", "integrations", "terraform"), "build", "-mod=readonly", "-trimpath", "-o", plugin, ".")
+	build.Env = append(os.Environ(), "GOFLAGS=-mod=readonly", "CGO_ENABLED=0", "GOOS=linux", "GOARCH="+runtime.GOARCH)
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatal("build provider plugin", err, string(out))
+	}
+	executable, err := os.ReadFile(plugin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, database, owner, admin := schemaServer(t)
+	ctx := context.Background()
+	if s.Blobs, err = blob.New(t.TempDir(), 256<<20); err != nil {
+		t.Fatal(err)
+	}
+	s.PrivateUpstreamNetworks = []string{"127.0.0.1/32"}
+	const origin, proxy = "tf-mirror-origin", "tf-mirror"
+	reader, err := crypt.Token()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Provision(ctx, database.OwnerDSN, admin.Tenant, "tf-mirror-reader", "reader", reader, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	credential, err := crypt.Token()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Provision(ctx, database.OwnerDSN, admin.Tenant, "tf-mirror-origin", "reader", credential, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	// The remote registry: the hosted origin repository behind an origin
+	// path with its own service discovery, on plain loopback HTTP.
+	const originBase = "/origin/"
+	var originServer *httptest.Server
+	originServer = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rest, ok := strings.CutPrefix(r.URL.Path, originBase)
+		if !ok || r.Header.Get("Authorization") != "Bearer "+credential {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		var target string
+		switch {
+		case rest == ".well-known/terraform.json":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"providers.v1":"/origin/providers/"}`))
+			return
+		case strings.HasPrefix(rest, "providers/") && strings.Count(rest, "/") >= 3:
+			parts := strings.SplitN(rest, "/", 3)
+			target = "/terraform/" + origin + "/v1/providers/" + origin + "/" + parts[2]
+		case strings.HasPrefix(rest, "_grant/"):
+			target = "/terraform/" + rest
+		default:
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		forwarded := r.Clone(r.Context())
+		forwarded.URL.Path, forwarded.RequestURI = target, ""
+		recorded := httptest.NewRecorder()
+		s.ServeHTTP(recorded, forwarded)
+		for k, v := range recorded.Header() {
+			if k != "Cache-Control" && k != "Pragma" && k != "Expires" && k != "Content-Length" {
+				w.Header()[k] = v
+			}
+		}
+		body := recorded.Body.Bytes()
+		if strings.HasPrefix(recorded.Header().Get("Content-Type"), "application/json") {
+			body = bytes.ReplaceAll(body, []byte(originServer.URL+"/terraform/_grant/"), []byte(originServer.URL+originBase+"_grant/"))
+		}
+		w.WriteHeader(recorded.Code)
+		_, _ = w.Write(body)
+	}))
+	defer originServer.Close()
+	s.PublicURL = originServer.URL
+	config := upstream.Config{URL: originServer.URL + originBase, Networks: s.PrivateUpstreamNetworks, CredentialRef: "tf-mirror-origin"}
+	s.UpstreamCredentials[admin.Tenant+"/"+config.CredentialRef] = UpstreamCredential{Value: credential, AllowedURL: config.URL}
+	mavenRepositories(t, s, admin,
+		store.Repository{Name: origin, Format: store.TerraformFormat, Mode: "hosted", Access: "tenant"},
+		store.Repository{Name: proxy, Format: store.TerraformFormat, Mode: "proxy", Access: "tenant",
+			Settings: store.RepositorySettings{Upstream: &config, Cache: store.CacheSettings{FreshSeconds: 1, StaleSeconds: 600, NegativeSeconds: 1}}},
+		store.Repository{Name: "tf-mirror-group", Format: store.TerraformFormat, Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{origin}}})
+	// The remote's provider: cratectl 1.0.0 for this Linux platform, signed
+	// by the publisher's key.
+	created := time.Now().Add(-time.Hour).Truncate(time.Second)
+	publisherKey, err := crypt.NewOpenPGPEd25519Fixture(bytes.Repeat([]byte{5}, 32), created, "remote publisher <publisher@example.invalid>")
+	if err != nil {
+		t.Fatal(err)
+	}
+	platform := "linux_" + runtime.GOARCH
+	var zipped bytes.Buffer
+	zw := zip.NewWriter(&zipped)
+	header := &zip.FileHeader{Name: "terraform-provider-cratectl_v1.0.0", Method: zip.Deflate}
+	header.SetMode(0o755)
+	if f, err := zw.CreateHeader(header); err != nil {
+		t.Fatal(err)
+	} else {
+		_, _ = f.Write(executable)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	zipName := "terraform-provider-cratectl_1.0.0_" + platform + ".zip"
+	files := [][2]string{{zipName, zipped.String()}, {"terraform-provider-cratectl_1.0.0_manifest.json", `{"version":1,"metadata":{"protocol_versions":["6.0"]}}`}}
+	var sums strings.Builder
+	for _, f := range files {
+		sums.WriteString(crypt.Digest([]byte(f[1])) + "  " + f[0] + "\n")
+	}
+	signature, err := publisherKey.DetachSign([]byte(sums.String()), created)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files = append(files, [2]string{"terraform-provider-cratectl_1.0.0_SHA256SUMS", sums.String()}, [2]string{"terraform-provider-cratectl_1.0.0_SHA256SUMS.sig", string(signature)},
+		[2]string{"signing-key.asc", string(publisherKey.PublicKey())})
+	var bundle bytes.Buffer
+	tw := tar.NewWriter(&bundle)
+	for _, f := range files {
+		if err := tw.WriteHeader(&tar.Header{Name: f[0], Mode: 0o644, Size: int64(len(f[1])), Typeflag: tar.TypeReg}); err != nil {
+			t.Fatal(err)
+		}
+		_, _ = tw.Write([]byte(f[1]))
+	}
+	_ = tw.Close()
+	if w := nugetHTTP(t, s, owner, http.MethodPut, "/terraform/"+origin+"/v1/providers/"+origin+"/cratectl/1.0.0", bundle.Bytes(), "application/x-tar"); w.Code != 201 {
+		t.Fatal("publish provider", w.Code, w.Body.String())
+	}
+
+	// The mirror over TLS on the owned port, reachable from containers.
+	listener, err := testnet.ListenOwned()
+	if err != nil {
+		t.Fatal(err)
+	}
+	mirror := &httptest.Server{Listener: listener, Config: &http.Server{Handler: s}}
+	mirror.StartTLS()
+	defer mirror.Close()
+	ca := filepath.Join(private, "ca.pem")
+	if err := os.WriteFile(ca, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: mirror.Certificate().Raw}), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, port, _ := strings.Cut(strings.TrimPrefix(mirror.URL, "https://"), ":")
+	base := "/terraform/" + proxy + "/mirror/registry.example.test/" + proxy + "/cratectl/"
+	get := func(token, path string) *httptest.ResponseRecorder {
+		return nugetHTTP(t, s, token, http.MethodGet, path, nil, "")
+	}
+	if w := get("", base+"index.json"); w.Code != 401 {
+		t.Fatal("a mirror answered without a credential", w.Code)
+	}
+	if w := get(reader, "/terraform/"+proxy+"/mirror/registry.example.test/other/cratectl/index.json"); w.Code != 404 {
+		t.Fatal("a mirror served another namespace", w.Code, w.Body.String())
+	}
+	if w := get(reader, "/terraform/tf-mirror-group/mirror/registry.example.test/tf-mirror-group/cratectl/index.json"); w.Code != 404 || !strings.Contains(w.Body.String(), "terraform_mirror_unavailable") {
+		t.Fatal("a group served a mirror", w.Code, w.Body.String())
+	}
+	if w := get(reader, base+"index.json"); w.Code != 200 || w.Body.String() != `{"versions":{"1.0.0":{}}}` {
+		t.Fatal("index", w.Code, w.Body.String())
+	}
+	// The archive location is a grant relative to the version document.
+	archive := func() string {
+		t.Helper()
+		var version struct {
+			Archives map[string]struct {
+				URL    string   `json:"url"`
+				Hashes []string `json:"hashes"`
+			} `json:"archives"`
+		}
+		w := get(reader, base+"1.0.0.json")
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &version) != nil || len(version.Archives) != 1 ||
+			!strings.HasPrefix(version.Archives[platform].URL, "../../../../../_mirror/") || !strings.HasSuffix(version.Archives[platform].URL, "/"+zipName) ||
+			!slices.Equal(version.Archives[platform].Hashes, []string{"zh:" + crypt.Digest(zipped.Bytes())}) {
+			t.Fatal("version", w.Code, w.Body.String())
+		}
+		document, _ := url.Parse(base + "1.0.0.json")
+		location, _ := url.Parse(version.Archives[platform].URL)
+		return document.ResolveReference(location).Path
+	}
+	if location := archive(); !strings.HasPrefix(location, "/terraform/_mirror/") {
+		t.Fatal("archive location", location)
+	}
+
+	// Each stock client, in a Linux container that reaches the mirror as
+	// example.com and trusts the test CA, installs the provider.
+	work := filepath.Join(private, "work")
+	if err := os.MkdirAll(work, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(filepath.Join(work, "ca.pem"), mustRead(t, ca), 0o644)
+	os.WriteFile(filepath.Join(work, "clirc"), []byte("provider_installation {\n  network_mirror {\n    url = \"https://example.com:"+port+"/terraform/"+proxy+"/mirror/\"\n  }\n}\n"+
+		"credentials \"example.com:"+port+"\" {\n  token = \""+reader+"\"\n}\n"), 0o644)
+	if out, err := exec.Command(docker, "images", "-q", apkClientImage).Output(); err != nil || strings.TrimSpace(string(out)) == "" {
+		if out, err := exec.Command(docker, "pull", apkClientImage).CombinedOutput(); err != nil {
+			t.Fatal("docker pull", err, string(out))
+		}
+	}
+	initProject := func(client iacClient) (string, string, error) {
+		project := filepath.Join(work, client.name)
+		os.RemoveAll(project)
+		if err := os.MkdirAll(project, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		os.WriteFile(filepath.Join(project, "main.tf"), []byte("terraform {\n  required_providers {\n    cratectl = {\n      source  = \"registry.example.test/"+proxy+"/cratectl\"\n      version = \"1.0.0\"\n    }\n  }\n}\n"), 0o644)
+		cmd := exec.Command(docker, "run", "--rm", "--user", strconv.Itoa(os.Getuid())+":"+strconv.Itoa(os.Getgid()), "--add-host", "example.com:host-gateway",
+			"-v", work+":/work", "-v", client.path+":/opt/client:ro", "-w", "/work/"+client.name,
+			"-e", "HOME=/work", "-e", "TF_CLI_CONFIG_FILE=/work/clirc", "-e", "SSL_CERT_FILE=/work/ca.pem", "-e", "TF_IN_AUTOMATION=1", "-e", "CHECKPOINT_DISABLE=1",
+			apkClientImage, "/opt/client", "init", "-no-color", "-input=false")
+		out, err := cmd.CombinedOutput()
+		return project, string(out), err
+	}
+	for _, client := range clients {
+		project, out, err := initProject(client)
+		if err != nil || !strings.Contains(out, "Installed registry.example.test/"+proxy+"/cratectl v1.0.0") {
+			t.Fatal(client.name, "init through the network mirror", err, out)
+		}
+		// OpenTofu records the mirror's zh: hash; Terraform records only the
+		// h1: hash it computes once the archive matched the mirror's.
+		lock, err := os.ReadFile(filepath.Join(project, ".terraform.lock.hcl"))
+		recorded := `"zh:` + crypt.Digest(zipped.Bytes()) + `"`
+		if client.name == "terraform" {
+			recorded = `"h1:`
+		}
+		if err != nil || !strings.Contains(string(lock), recorded) {
+			t.Fatal(client.name, "lock file does not record the package's hash", err, string(lock))
+		}
+		installed := filepath.Join(project, ".terraform", "providers", "registry.example.test", proxy, "cratectl", "1.0.0", platform, "terraform-provider-cratectl_v1.0.0")
+		if got, err := os.ReadFile(installed); err != nil || !bytes.Equal(got, executable) {
+			t.Fatal(client.name, "installed provider differs", err)
+		}
+		t.Log("installed through the network mirror with", client.name)
+	}
+
+	// A denied archive is withdrawn from the mirror, a grant issued before is
+	// refused, and OpenTofu cannot install it.
+	issued := archive()
+	stored, err := s.DB.Artifact(ctx, admin, proxy, tfprovider.FilePath(tfprovider.Address{Namespace: proxy, Type: "cratectl"}, "1.0.0", zipName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	decision, _ := json.Marshal(map[string]string{"path": stored.Path, "digest": stored.Digest, "decision": "denied"})
+	if w := nugetHTTP(t, s, owner, http.MethodPut, "/api/v1/repositories/"+proxy+"/decisions", decision, "application/json", "Idempotency-Key", "tf-mirror-deny"); w.Code != 200 {
+		t.Fatal("deny", w.Code, w.Body.String())
+	}
+	denied := httptest.NewRecorder()
+	s.ServeHTTP(denied, httptest.NewRequest(http.MethodGet, issued, nil))
+	if denied.Code != 403 {
+		t.Fatal("a denied archive was served", denied.Code)
+	}
+	if w := get(reader, base+"index.json"); w.Code != 404 {
+		t.Fatal("the mirror still lists a version whose only archive is denied", w.Code, w.Body.String())
+	}
+	for _, client := range clients {
+		if _, out, err := initProject(client); err == nil {
+			t.Fatal(client.name, "installed a denied provider", out)
+		}
 	}
 }

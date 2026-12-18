@@ -89,4 +89,4 @@ in scope and signing out of it.
   repository name cannot be proxied.
 - A version yanked by the remote after it was cached stays available until
   an operator denies or deletes it.
-- Provider network mirrors are not implemented.
+- A proxy also serves its providers as a provider network mirror (ADR 0193).

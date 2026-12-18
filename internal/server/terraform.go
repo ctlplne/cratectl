@@ -71,6 +71,10 @@ func (s *Server) terraform(w http.ResponseWriter, r *http.Request, i store.Ident
 		}
 		return
 	}
+	if rest, ok := strings.CutPrefix(request, "mirror/"); ok {
+		s.terraformMirror(w, r, i, repo, strings.Split(rest, "/"))
+		return
+	}
 	if strings.HasPrefix(request, tfmodule.ArchiveDirectory) || strings.HasPrefix(request, tfprovider.Directory) {
 		if !terraformRead(w, r) {
 			return
