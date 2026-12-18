@@ -1,0 +1,32 @@
+{
+ "candidate": "b9ef520af30806c416b7f57ac6f86aee014a9885",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Stock Conan 2.35.0 uploaded a recipe and package revision with metadata logs and the signature files of a publisher's signing plugin (conan cache sign; an ECDSA signature of pkgsign-manifest.json made with stock openssl); the revision listed and served its metadata/ files as stored, a consumer's install verified the artifact checksums and the publisher's signature through the plugin, a consumer trusting another key failed, conan download --metadata=logs/* fetched the logs, and an upload of changed metadata was refused while the stored file stayed unchanged. cratectl never signed or verified; the client's plugin did. The other Conan journeys passed in the same run.",
+ "observed": [
+  "Stock Conan 2.35.0 uploaded a recipe and package revision with metadata logs and the signature files of a publisher's signing plugin (conan cache sign; an ECDSA signature of pkgsign-manifest.json made with stock openssl); the revision listed and served its metadata/ files as stored, a consumer's install verified the artifact checksums and the publisher's signature through the plugin, a consumer trusting another key failed, conan download --metadata=logs/* fetched the logs, and an upload of changed metadata was refused while the stored file stayed unchanged. cratectl never signed or verified; the client's plugin did. The other Conan journeys passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate binary serving 127.0.0.1:38443",
+  "clients": "stock Conan 2.35.0, stock openssl"
+ },
+ "passes": [
+  {
+   "gate": "TestConanMetadataAndSignaturesWithStockClient",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-vzkmbwoo/integration.log",
+   "raw_sha256": "5932b35ec21fb9ae246b2d3b5482acbbda8edc96d267bb485205e0b245532fde"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "cratectl stores metadata and signature files as inert bytes; signature verification is the client plugin's.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
