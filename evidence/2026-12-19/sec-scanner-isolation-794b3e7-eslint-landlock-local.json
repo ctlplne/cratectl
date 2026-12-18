@@ -1,0 +1,39 @@
+{
+ "candidate": "794b3e7a845e2714d389adb39944117d84b64687",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64 host; tests ran in a Linux arm64 container",
+ "result": "On Linux 7.0.14 (Landlock ABI 8, arm64) in an ubuntu:24.04 container, the scan agent's ESLint 10.17.0 with eslint-plugin-security 4.2.1 ran on Node.js 26.0.0 confined by the agent's launcher and found the non-literal exec() in an npm tarball (CODE:eslint-detect-child-process in package/run.js). In the same run, stock syft, osv-scanner and gitleaks ran confined as before, a sandboxed TCP connection was refused, and the launcher refused unclear specifications. The minimal image needed libatomic1, which Node.js for Linux arm64 loads and CI's runners carry.",
+ "observed": [
+  "On Linux 7.0.14 (Landlock ABI 8, arm64) in an ubuntu:24.04 container, the scan agent's ESLint 10.17.0 with eslint-plugin-security 4.2.1 ran on Node.js 26.0.0 confined by the agent's launcher and found the non-literal exec() in an npm tarball (CODE:eslint-detect-child-process in package/run.js). In the same run, stock syft, osv-scanner and gitleaks ran confined as before, a sandboxed TCP connection was refused, and the launcher refused unclear specifications. The minimal image needed libatomic1, which Node.js for Linux arm64 loads and CI's runners carry."
+ ],
+ "runtime": {
+  "kernel": "Linux 7.0.14-linuxkit (Docker Desktop), Landlock ABI 8, no UDP restriction",
+  "container": "ubuntu:24.04 arm64 with libatomic1 installed, tests and tools copied to the container filesystem",
+  "launcher": "the cratectl test binary at the candidate, cross-compiled for linux/arm64 with -tags sandbox_tools, re-executed as the __scan-sandbox launcher",
+  "clients": "node v26.0.0 linux-arm64 (sha256 08610d90c05cdc75cca04ce4ac58ab865674856e1bda422ffd95c4bd6921cae6 inside the release tarball verified against nodejs.org SHASUMS256.txt), ESLint 10.17.0 and eslint-plugin-security 4.2.1 installed with npm ci --ignore-scripts from cmd/cratectl/eslint, and the linux/arm64 syft 1.57.2, osv-scanner 2.7.1 and gitleaks 8.30.1 builds CI pins"
+ },
+ "passes": [
+  {
+   "gate": "TestScannerSandboxConfinesFilesAndNetwork",
+   "result": "pass",
+   "raw_log": ".private/sandbox-eslint-794b3e7.log",
+   "raw_sha256": "9be13fab792d5301ab458cc3bcc036d389623692945f6d221d7b5b367eda424e"
+  },
+  {
+   "gate": "TestScannerSandboxLauncherRefusesUnclearSpecifications",
+   "result": "pass",
+   "raw_log": ".private/sandbox-eslint-794b3e7.log",
+   "raw_sha256": "9be13fab792d5301ab458cc3bcc036d389623692945f6d221d7b5b367eda424e"
+  },
+  {
+   "gate": "TestScannerSandboxRunsStockAnalyzers (-tags sandbox_tools)",
+   "result": "pass",
+   "raw_log": ".private/sandbox-eslint-794b3e7.log",
+   "raw_sha256": "9be13fab792d5301ab458cc3bcc036d389623692945f6d221d7b5b367eda424e"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "A local Linux container on Docker Desktop, not a CI runner; Bandit and govulncheck were not run confined here; the Linux CI unit and journey replay is pending."
+ ]
+}
