@@ -362,3 +362,122 @@ func TestReleasesPromotePythonDistributionsWithStockPip(t *testing.T) {
 		t.Fatal("recorded a release of denied bytes", code, out)
 	}
 }
+
+// A release of npm packages: stock npm publishes two versions to a hosted
+// npm repository. Promoting a release copies its tarball and metadata to
+// the stage's npm repository and points the package's latest dist-tag at
+// it, so a stock npm install without a version gets the stage's current
+// release. A later release moves latest forward, and rolling back moves it
+// back.
+func TestReleasesPromoteNPMPackagesWithStockNPM(t *testing.T) {
+	npm, err := exec.LookPath("npm")
+	if err != nil {
+		t.Fatal("stock npm is required; integration never silently skips", err)
+	}
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Fatal("stock node is required; integration never silently skips", err)
+	}
+	p, done := newReplicationPair(t, "npm-releases-other")
+	defer done()
+	mavenRepositories(t, p.s, p.source,
+		store.Repository{Name: "npm-builds", Format: "npm", Mode: "hosted", Access: "tenant"},
+		store.Repository{Name: "npm-prod", Format: "npm", Mode: "hosted", Access: "tenant"})
+	ctx := context.Background()
+	provision := func(actor, role string) string {
+		token, err := crypt.Token()
+		if err == nil {
+			err = store.Provision(ctx, p.ownerDSN, p.source.Tenant, actor, role, token, time.Now().Add(time.Hour))
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		return token
+	}
+	builder, qa, reader := provision("npm-builder", "writer"), provision("npm-qa", "writer"), provision("npm-reader", "reader")
+	private := t.TempDir()
+	runs := 0
+	run := func(token, repo, dir string, args ...string) (string, error) {
+		t.Helper()
+		runs++
+		home := filepath.Join(private, "home", strconv.Itoa(runs))
+		registry := p.base + "/npm/" + repo + "/"
+		rc := filepath.Join(home, ".npmrc")
+		if os.MkdirAll(home, 0700) != nil || os.WriteFile(rc, []byte("registry="+registry+"\n"+strings.TrimPrefix(registry, "http:")+":_authToken="+token+"\nfund=false\naudit=false\nupdate-notifier=false\n"), 0600) != nil {
+			t.Fatal("npm home")
+		}
+		var out bytes.Buffer
+		cmd := exec.Command(npm, append(args, "--userconfig", rc, "--cache", filepath.Join(home, "cache"))...)
+		cmd.Env = []string{"PATH=" + filepath.Dir(npm) + ":" + filepath.Dir(node) + ":/usr/bin:/bin", "HOME=" + home, "NO_PROXY=*", "no_proxy=*", "NPM_CONFIG_UPDATE_NOTIFIER=false"}
+		cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &out
+		err := cmd.Run()
+		return out.String(), err
+	}
+	for _, version := range []string{"1.0.0", "1.1.0"} {
+		dir := filepath.Join(private, "src", version)
+		manifest, _ := json.Marshal(map[string]any{"name": "release-words", "version": version, "main": "index.js", "license": "MIT", "description": "cratectl release fixture"})
+		if os.MkdirAll(dir, 0700) != nil || os.WriteFile(filepath.Join(dir, "package.json"), manifest, 0600) != nil ||
+			os.WriteFile(filepath.Join(dir, "index.js"), []byte("module.exports = '"+version+"';\n"), 0600) != nil {
+			t.Fatal("package source")
+		}
+		if out, err := run(builder, "npm-builds", dir, "publish"); err != nil {
+			t.Fatal("npm publish", version, err, out)
+		}
+	}
+	installs := 0
+	installed := func() (string, error) {
+		t.Helper()
+		installs++
+		app := filepath.Join(private, "app", strconv.Itoa(installs))
+		if os.MkdirAll(app, 0700) != nil || os.WriteFile(filepath.Join(app, "package.json"), []byte(`{"name":"app","version":"1.0.0","private":true}`), 0600) != nil {
+			t.Fatal("app")
+		}
+		if out, err := run(reader, "npm-prod", app, "install", "release-words"); err != nil {
+			return out, err
+		}
+		cmd := exec.Command(node, "-e", "process.stdout.write(require('release-words'))")
+		cmd.Dir = app
+		said, err := cmd.CombinedOutput()
+		return string(said), err
+	}
+	call := func(token, method, target, body string) (int, string) {
+		w := mavenHTTP(t, p.s, token, method, target, body, "Idempotency-Key", "npm-release-"+strconv.FormatInt(time.Now().UnixNano(), 10))
+		return w.Code, w.Body.String()
+	}
+	if code, out := call(p.sourceOwner, "PUT", "/api/v1/release-stages/prod", `{"position": 1, "required_approvals": 1, "targets": {"npm-builds": "npm-prod"}}`); code != 200 {
+		t.Fatal("stage", code, out)
+	}
+	promote := func(version string) {
+		t.Helper()
+		if code, out := call(builder, "POST", "/api/v1/releases", `{"name": "words", "version": "`+version+`", "artifacts": [{"repository": "npm-builds", "path": "release-words/-/release-words-`+version+`.tgz"}]}`); code != 201 {
+			t.Fatal("release", version, code, out)
+		}
+		if code, out := call(qa, "POST", "/api/v1/releases/words/"+version+"/approvals", `{"stage": "prod", "decision": "approve", "reason": "checked"}`); code != 200 {
+			t.Fatal("approve", version, code, out)
+		}
+		if code, out := call(builder, "POST", "/api/v1/releases/words/"+version+"/promote", `{"stage": "prod"}`); code != 200 {
+			t.Fatal("promote", version, code, out)
+		}
+	}
+	if out, err := installed(); err == nil {
+		t.Fatal("installed from the stage repository before promotion", out)
+	}
+	promote("1.0.0")
+	if said, err := installed(); err != nil || said != "1.0.0" {
+		t.Fatal("npm install after promoting 1.0.0", err, said)
+	}
+	promote("1.1.0")
+	if said, err := installed(); err != nil || said != "1.1.0" {
+		t.Fatal("npm install after promoting 1.1.0", err, said)
+	}
+	if code, out := call(builder, "POST", "/api/v1/releases/words/stages/prod/rollback", `{"version": "1.0.0"}`); code != 200 {
+		t.Fatal("rollback", code, out)
+	}
+	if said, err := installed(); err != nil || said != "1.0.0" {
+		t.Fatal("npm install after rolling back to 1.0.0", err, said)
+	}
+	w := mavenHTTP(t, p.s, reader, "GET", "/npm/npm-prod/release-words", "")
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"dist-tags":{"latest":"1.0.0"}`) {
+		t.Fatal("stage packument", w.Code, w.Body.String())
+	}
+}

@@ -183,8 +183,41 @@ func (s *Store) SetReleaseStage(ctx context.Context, i Identity, stage ReleaseSt
 // bytes and their validated metadata. A PyPI index is derived from those
 // distribution records, so promoted distributions are listed at the target.
 // Other index-derived formats need format-aware promotion.
+// An npm target also moves its latest dist-tag to the promoted version, so
+// npm installs the stage's current release.
 func releaseFormat(format string) bool {
-	return format == "generic" || format == "maven" || format == "pypi"
+	return format == "generic" || format == "maven" || format == "pypi" || format == "npm"
+}
+
+// releaseTagsInTx points each npm package of a release at its stage's
+// targets to the release's version with the latest dist-tag, after
+// promotion or rollback. Other formats have no tags to move.
+func releaseTagsInTx(ctx context.Context, tx pgx.Tx, i Identity, stage ReleaseStage, manifest []ReleaseArtifact) error {
+	for _, a := range manifest {
+		target := stage.Targets[a.Repository]
+		r, err := repositoryRowInTx(ctx, tx, target)
+		if err != nil {
+			return err
+		}
+		if r.Format != "npm" {
+			continue
+		}
+		var raw []byte
+		if err := tx.QueryRow(ctx, `SELECT metadata FROM cratectl.artifacts WHERE repository=$1 AND path=$2 AND digest=$3`, target, a.Path, a.Digest).Scan(&raw); err != nil {
+			return err
+		}
+		var pkg struct {
+			Name    string `json:"name"`
+			Version string `json:"version"`
+		}
+		if json.Unmarshal(raw, &pkg) != nil || pkg.Name == "" || a.Path != NPMPath(pkg.Name, pkg.Version) {
+			return fmt.Errorf("%w: %s/%s is not an npm package version", ErrConflict, target, a.Path)
+		}
+		if err := npmTag(ctx, tx, i, target, pkg.Name, "latest", pkg.Version, false, 128); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // ReleaseStages lists the stages in order for any tenant member.
@@ -541,6 +574,9 @@ func (s *Store) Promote(ctx context.Context, i Identity, name, version, stage st
 				return nil, 0, err
 			}
 		}
+		if err := releaseTagsInTx(ctx, tx, i, plan.Stage, plan.Release.Manifest); err != nil {
+			return nil, 0, err
+		}
 		detail := fmt.Sprintf("%d artifacts at %s", len(plan.Release.Manifest), strings.Join(targets, ", "))
 		if err := recordPromotionInTx(ctx, tx, i, name, version, stage, "promoted", detail); err != nil {
 			return nil, 0, err
@@ -610,6 +646,15 @@ func (s *Store) Rollback(ctx context.Context, i Identity, name, stage, version s
 		}
 		if _, err := tx.Exec(ctx, `UPDATE cratectl.release_stage_current SET version=$3,actor=$4,changed_at=clock_timestamp() WHERE stage=$1 AND name=$2`, stage, name, version, i.Actor); err != nil {
 			return nil, 0, err
+		}
+		stages, err := releaseStagesInTx(ctx, tx)
+		if err != nil {
+			return nil, 0, err
+		}
+		if at := slices.IndexFunc(stages, func(s ReleaseStage) bool { return s.Name == stage }); at >= 0 {
+			if err := releaseTagsInTx(ctx, tx, i, stages[at], release.Manifest); err != nil {
+				return nil, 0, err
+			}
 		}
 		return out, 200, nil
 	})
