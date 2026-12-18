@@ -351,3 +351,26 @@ func serveNPMDocument(w http.ResponseWriter, r *http.Request, encoded []byte) {
 	w.Header().Set("Content-Type", "application/json")
 	http.ServeContent(w, r, "document.json", time.Time{}, bytes.NewReader(encoded))
 }
+
+// npmSignedByPinnedKeys reports whether a version's kept registry signatures
+// include one by a pinned key and every signature by a pinned key verifies
+// over "name@version:integrity". Signatures by keys not pinned are ignored.
+func npmSignedByPinnedKeys(keys []store.NPMSignatureKey, name, version, integrity string, kept any) bool {
+	signatures, _ := kept.([]any)
+	verified := false
+	for _, entry := range signatures {
+		signature, _ := entry.(map[string]any)
+		keyid, _ := signature["keyid"].(string)
+		sig, _ := signature["sig"].(string)
+		for _, key := range keys {
+			if key.KeyID != keyid {
+				continue
+			}
+			if !crypt.VerifyNPMRegistrySignature(name, version, integrity, sig, key.Key) {
+				return false
+			}
+			verified = true
+		}
+	}
+	return verified
+}

@@ -53,8 +53,19 @@ neither.
    content. As with catalogs, require-review does not gate them. The version
    they describe is still gated: a version the repository hides has no
    attestations.
-5. **No signing.** cratectl verifies no npm signature itself and signs
-   nothing (GOAL 4.1); clients verify against the registry's keys. Hosted
+5. **No signing.** cratectl signs nothing (GOAL 4.1). Without pinned keys
+   it verifies no npm signature itself; clients verify against the
+   registry's keys.
+6. **Pinned keys.** An npm proxy's `settings.npm_signature_keys` pins the
+   registry's signing keys, each with the key ID and base64 DER key that
+   `-/npm/v1/keys` lists. cratectl then evaluates the signatures itself. A
+   version is offered only if it has a registry signature by a pinned key
+   and every signature by a pinned key verifies over
+   `name@version:integrity`. Signatures by other keys are ignored. Other
+   versions are withheld from the catalog, and dist-tags naming them are
+   dropped. Pinned keys come from the operator, not from the upstream, so
+   an upstream that later serves forged signatures cannot have them
+   accepted. Hosted
    packages carry no registry signature. Through a group that mixes hosted
    and proxied packages, `npm audit signatures` reports the hosted ones as
    missing a signature.
@@ -71,6 +82,6 @@ neither.
 - npm 11 first looks for a registry's keys in Sigstore's TUF repository,
   which names only public registries. For a cratectl URL it then fetches
   `-/npm/v1/keys`, with a warning.
-- Repository policy that requires signatures or provenance remains future
-  work, since cratectl would have to verify them. So do signatures and
-  provenance for PyPI and Maven.
+- Requiring provenance in repository policy remains future work, since
+  cratectl would have to verify Sigstore bundles itself. So do signatures
+  and provenance for PyPI and Maven.

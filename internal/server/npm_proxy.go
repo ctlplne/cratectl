@@ -89,6 +89,11 @@ func (s *Server) parseNPMCatalog(data []byte, name string, repo store.Repository
 		if e != nil {
 			return catalog, nil, e
 		}
+		// With pinned registry keys, a version without a verified registry
+		// signature is not offered.
+		if len(repo.Settings.NPMSignatureKeys) > 0 && !npmSignedByPinnedKeys(repo.Settings.NPMSignatureKeys, name, version, pin.Canonical, kept["signatures"]) {
+			continue
+		}
 		kept["integrity"] = pin.Canonical
 		pkg["dist"] = kept
 		encoded, e := json.Marshal(pkg)
@@ -102,6 +107,10 @@ func (s *Server) parseNPMCatalog(data []byte, name string, repo store.Repository
 		sources = append(sources, source)
 	}
 	for tag, version := range raw.Tags {
+		if len(repo.Settings.NPMSignatureKeys) > 0 && validNPMVersion(version) && raw.Versions[version] != nil && catalog.Versions[version] == "" {
+			// The tag names a version withheld for its signatures.
+			continue
+		}
 		if !validNPMTag(tag) || catalog.Versions[version] == "" {
 			return catalog, nil, errUpstream
 		}

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/url"
+	"slices"
 	"strings"
 
 	"ctlplne.dev/cratectl/internal/cargo"
@@ -61,6 +62,18 @@ type RepositorySettings struct {
 	// archives carry none: each archive is pinned to the bytes of its first
 	// fetch from its source URL, and other bytes are refused thereafter.
 	ComposerFirstFetchPins bool `json:"composer_first_fetch_pins,omitempty"`
+	// NPMSignatureKeys pins an npm proxy's registry signing keys, as the
+	// registry's -/npm/v1/keys lists them. The proxy then offers only
+	// versions with a registry signature by a pinned key, every one of which
+	// verifies (ADR 0163).
+	NPMSignatureKeys []NPMSignatureKey `json:"npm_signature_keys,omitempty"`
+}
+
+// NPMSignatureKey is one pinned npm registry signing key: its key ID and
+// base64 DER public key.
+type NPMSignatureKey struct {
+	KeyID string `json:"keyid"`
+	Key   string `json:"key"`
 }
 type Repository struct {
 	SourceRevision int64              `json:"source_revision"`
@@ -205,6 +218,19 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 	}
 	if r.Settings.ComposerFirstFetchPins && (r.Format != "composer" || r.Mode != "proxy") {
 		return errors.New("first-fetch pins require a Composer proxy")
+	}
+	if len(r.Settings.NPMSignatureKeys) > 0 {
+		if r.Format != "npm" || r.Mode != "proxy" || len(r.Settings.NPMSignatureKeys) > 16 {
+			return errors.New("npm signature keys require an npm proxy and at most 16 keys")
+		}
+		for n, key := range r.Settings.NPMSignatureKeys {
+			if !printable(key.KeyID, 256) || slices.ContainsFunc(r.Settings.NPMSignatureKeys[:n], func(k NPMSignatureKey) bool { return k.KeyID == key.KeyID }) {
+				return errors.New("name each npm signature key once by its key ID")
+			}
+			if _, err := crypt.ParseNPMRegistryKey(key.Key); err != nil {
+				return errors.New("npm signature keys are base64 DER ECDSA P-256 public keys, as the registry lists them")
+			}
+		}
 	}
 	if r.Settings.NuGetServiceIndex && (r.Format != "nuget" || r.Mode != "proxy" || len(r.Settings.DownloadSources) != 1) {
 		return errors.New("NuGet service index discovery requires a NuGet proxy and one explicit package base address")

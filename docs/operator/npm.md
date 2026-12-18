@@ -106,6 +106,17 @@ sha512 digest. Attestations for another version fail with
 `upstream_integrity_failure`. cratectl does not check the signatures; npm
 does.
 
+To have cratectl evaluate the signatures itself, pin the registry's keys
+on the proxy, copying each key ID and key from its `-/npm/v1/keys`:
+
+```json
+{"settings": {"npm_signature_keys": [{"keyid": "SHA256:...", "key": "MFkw..."}], "...": "..."}}
+```
+
+The proxy then offers only versions with a registry signature by a pinned
+key, every one of which verifies. A version whose signature is missing or
+forged is withheld, and dist-tags naming it are dropped.
+
 A group serves the keys of all its proxy members. Hosted packages carry no
 registry signature, because cratectl does not sign. Through a group that
 also serves upstream keys, `npm audit signatures` therefore reports hosted

@@ -76,7 +76,9 @@ func forgeNPMSignature(data []byte, target, source string) []byte {
 // Stock npm audits registry signatures and provenance through a cratectl
 // proxy of registry.npmjs.org. The proxy relays each version's registry
 // signatures, serves npm's signing keys and each version's attestations
-// bound to its tarball, and npm verifies them all. Through a group with a
+// bound to its tarball, and npm verifies them all. A proxy with the
+// registry's keys pinned evaluates the signatures itself and withholds a
+// version whose signature is forged. Through a group with a
 // hosted member, npm reports the hosted package's missing signature, since
 // cratectl does not sign. A forged signature an origin lists is relayed
 // unchanged and npm reports it invalid; attestations an origin lists for
@@ -136,8 +138,31 @@ func TestNPMProxyRelaysRegistrySignaturesAndProvenanceToStockNPM(t *testing.T) {
 		return store.Repository{Name: name, Format: "npm", Mode: "proxy", Access: "restricted",
 			Settings: store.RepositorySettings{Upstream: &upstream.Config{URL: url, Networks: networks}, Cache: cache}}
 	}
+	// The registry's signing keys, as it lists them, pin two more proxies.
+	var registryKeys struct {
+		Keys []struct {
+			KeyID string `json:"keyid"`
+			Key   string `json:"key"`
+		} `json:"keys"`
+	}
+	if err := json.Unmarshal(publicRead(t, npmPublicRegistry+"-/npm/v1/keys", ""), &registryKeys); err != nil || len(registryKeys.Keys) == 0 {
+		t.Fatal("registry keys", err)
+	}
+	pinnedKeys := []store.NPMSignatureKey{}
+	for _, k := range registryKeys.Keys {
+		pinnedKeys = append(pinnedKeys, store.NPMSignatureKey{KeyID: k.KeyID, Key: k.Key})
+	}
+	pinned := func(r store.Repository) store.Repository {
+		r.Settings.NPMSignatureKeys = pinnedKeys
+		return r
+	}
 	mavenRepositories(t, s, admin, proxy("npmjs", npmPublicRegistry, public), proxy("forged", originBase+"forged/", s.PrivateUpstreamNetworks),
-		proxy("misbound", originBase+"misbound/", s.PrivateUpstreamNetworks), store.Repository{Name: "local", Format: "npm", Mode: "hosted", Access: "restricted"})
+		proxy("misbound", originBase+"misbound/", s.PrivateUpstreamNetworks), store.Repository{Name: "local", Format: "npm", Mode: "hosted", Access: "restricted"},
+		pinned(proxy("pinned-npmjs", npmPublicRegistry, public)), pinned(proxy("pinned-forged", originBase+"forged/", s.PrivateUpstreamNetworks)))
+	hostedPinned, _ := json.Marshal(store.Repository{Name: "hosted-pinned", Format: "npm", Mode: "hosted", Access: "restricted", Settings: store.RepositorySettings{NPMSignatureKeys: pinnedKeys}})
+	if w := mavenHTTP(t, s, owner, "POST", "/api/v1/repositories", string(hostedPinned)); w.Code != 400 {
+		t.Fatal("a hosted repository accepted npm signature keys", w.Code, w.Body.String())
+	}
 	mavenRepositories(t, s, admin, store.Repository{Name: "all", Format: "npm", Mode: "group", Access: "restricted",
 		Settings: store.RepositorySettings{Members: []string{"local", "npmjs"}}})
 	listener, err := testnet.ListenOwned()
@@ -254,6 +279,24 @@ func TestNPMProxyRelaysRegistrySignaturesAndProvenanceToStockNPM(t *testing.T) {
 	if err == nil || !strings.Contains(audit, "1 package has an invalid registry signature") || !strings.Contains(audit, "semver@7.8.6") {
 		t.Fatal("npm audit signatures accepted a forged registry signature", err, audit)
 	}
+
+	// With pinned registry keys, cratectl itself evaluates registry
+	// signatures: a version whose signatures all verify is offered, one with
+	// a forged signature is not, and the tags follow.
+	pinnedNPMjs := project("pinned-npmjs", map[string]string{"semver": "7.8.6"})
+	mustNPM(pinnedNPMjs, "install")
+	var pinnedDoc struct {
+		Versions map[string]json.RawMessage `json:"versions"`
+		Tags     map[string]string          `json:"dist-tags"`
+	}
+	if w := nugetHTTP(t, s, owner, http.MethodGet, "/npm/pinned-forged/semver", nil, ""); w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &pinnedDoc) != nil ||
+		pinnedDoc.Versions["7.8.5"] == nil || pinnedDoc.Versions["7.8.6"] != nil || pinnedDoc.Tags["latest"] == "7.8.6" {
+		t.Fatal("a forged registry signature was offered under pinned keys", w.Code)
+	}
+	if out, err := project("pinned-forged", map[string]string{"semver": "7.8.6"})("install"); err == nil {
+		t.Fatal("installed a version with a forged signature under pinned keys", out)
+	}
+	mustNPM(project("pinned-forged", map[string]string{"semver": "7.8.5"}), "install")
 
 	// Attestations bound to another version are refused before they are
 	// kept, so npm cannot verify the version's provenance.
