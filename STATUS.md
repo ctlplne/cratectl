@@ -11,6 +11,13 @@ Broad readiness, security and packaging remain unqualified.
 The ledger is unchanged at 409 capabilities implementing, 38 planned and 3
 implemented. None is verified until Linux CI replays the local evidence.
 
+- **License policy over published packages.** Stock curl fetched lodash,
+  @wordpress/hooks, requests and chardet from registry.npmjs.org and pypi.org,
+  each pinned by digest. The scan agent's stock syft recorded the licenses
+  their own metadata declares. A policy denying GPL-2.0-or-later and LGPL
+  denied @wordpress/hooks and chardet, naming the license, and served the
+  others with the registries' exact bytes. Lifting LGPL and re-evaluating
+  served chardet.
 - **VCS tags in releases** (ADR 0183). A release names a VCS tag. It
   records every object the tag reaches, up to its whole history, beside the
   manifest, which records their count and digest. Promotion re-checks each

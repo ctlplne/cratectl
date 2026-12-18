@@ -64,7 +64,10 @@ snapshot version:
 
 - `denied` when an unsuppressed finding scores at or above `max_cvss`, when
   `deny_unscored` is set and a finding has no score, or when a component's
-  license is denied;
+  license is denied. A license matches as the SBOM records it, which is how
+  the package declares it: an SPDX ID such as `GPL-2.0-or-later` where its
+  metadata gives one, or a bare name such as `LGPL` (chardet's wheel
+  metadata) where it does not. So list each spelling the policy means;
 - `unassessed` when the bytes were stored more recently than the policy's
   `min_age_seconds` maturity period, even if the scan is clean. With
   `"maturity_clock": "published"` the period runs from the upstream's
