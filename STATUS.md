@@ -198,6 +198,21 @@ implemented. None is verified until Linux CI replays the local evidence.
   are now stored as inert, immutable bytes outside the manifest. Stock Conan
   2.35 with an openssl-based sign plugin installed with verification through
   a hosted repository and a proxy, and another key failed.
+- **Conan search and removal.** `conan search` through a proxy now adds the
+  remote's own answer for the pattern, cached under the cache policy
+  (`9f5e5f6`). `conan remove` withdraws a hosted repository's files through
+  the artifact lifecycle, like native OCI deletes: each file is soft-deleted
+  and journaled, a hold refuses the removal, and readers are refused
+  (`abbf410`, `8cb54e0`).
+- **Reverse impact names deployments** (`437f739`). The impact query adds
+  the releases whose manifests carry impacted bytes, either an impacted
+  artifact or an impacted build's output, with the stages where each is
+  current.
+- **Flutter** (`7d2a2a7`). Stock Flutter 3.50.3 published a widget package to
+  a hosted Pub repository. An application resolved it and the Flutter SDK's
+  own hosted dependencies through a group with a pub.dev proxy, analyzed
+  cleanly and passed a widget test. Linux CI clones Flutter at the reviewed
+  release commit.
 - **Linux CI from `2f490b2` to `ac701b1`.** The Ansible signature fix held.
   Three things failed:
   - the public CocoaPods CDN journey, on both architectures;
