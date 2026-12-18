@@ -1,0 +1,36 @@
+{
+ "candidate": "88851251",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "The Sigstore verifier now accepts Rekor v2 entries (hashedrekord 0.0.2): the entry must equal the one the bundle's signature makes, and must be included in a tree whose checkpoint the log signed as a signed note named for its host. RFC 3161 timestamps from the trusted root's authorities date the signature, and the certificate must chain at every proven time. Unit tests ran 41 sigstore-conformance cases offline (31 Rekor v2, 10 Rekor v1 checkpoint, inclusion proof and timestamp cases): every valid case verified and signed the suite's artifact, and every _fail case was refused at its intended check. The npm (semver 7.8.6 through registry.npmjs.org), PyPI (sampleproject 4.0.0 through pypi.org) and Maven (sigstore-java and protobuf-specs through Maven Central) provenance journeys passed again with stock npm 11.16.0, pip 26.1.2 and Maven 3.10.0.",
+ "observed": [
+  "The Sigstore verifier now accepts Rekor v2 entries (hashedrekord 0.0.2): the entry must equal the one the bundle's signature makes, and must be included in a tree whose checkpoint the log signed as a signed note named for its host. RFC 3161 timestamps from the trusted root's authorities date the signature, and the certificate must chain at every proven time. Unit tests ran 41 sigstore-conformance cases offline (31 Rekor v2, 10 Rekor v1 checkpoint, inclusion proof and timestamp cases): every valid case verified and signed the suite's artifact, and every _fail case was refused at its intended check. The npm (semver 7.8.6 through registry.npmjs.org), PyPI (sampleproject 4.0.0 through pypi.org) and Maven (sigstore-java and protobuf-specs through Maven Central) provenance journeys passed again with stock npm 11.16.0, pip 26.1.2 and Maven 3.10.0."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock npm 11.16.0, pip 26.1.2, Maven 3.10.0, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestNPMProxyRequiresVerifiedProvenanceWithStockNPM",
+   "result": "pass: the named test passed; the raw log ran 3 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-an61wiw_/integration.log",
+   "raw_sha256": "ff25c29063485ae43c831212a3d5b551e1c64b39ca899f92865f24ce27e81082"
+  },
+  {
+   "gate": "go test ./internal/crypto -run 'TestSigstoreConformanceCases|TestSigstoreRekorV2Boundaries'",
+   "result": "pass: 41 sigstore-conformance cases (31 Rekor v2, 10 Rekor v1 checkpoint, inclusion proof and timestamp) as the suite expects, and the Rekor v2 boundary checks",
+   "scope": "candidate tree"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
