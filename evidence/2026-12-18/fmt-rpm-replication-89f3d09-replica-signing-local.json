@@ -1,0 +1,31 @@
+{
+ "candidate": "89f3d0951b177c1956c8d9650d128c7bf923395a",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Signed metadata on replicas: two source repositories were signed with stock gpg (the customer's key) and their key and signature replicated; each replica rendered the same packages with the source's publication times into a repomd.xml byte-identical to the source's and served the source's signature, and stock dnf5 with repo_gpgcheck installed from the replica. With the source publication time removed (mutation), the replica's repomd.xml differed and the journey failed. The hosted, group, proxy and public Fedora mirror RPM journeys passed in the same run.",
+ "observed": [
+  "Signed metadata on replicas: two source repositories were signed with stock gpg (the customer's key) and their key and signature replicated; each replica rendered the same packages with the source's publication times into a repomd.xml byte-identical to the source's and served the source's signature, and stock dnf5 with repo_gpgcheck installed from the replica. With the source publication time removed (mutation), the replica's repomd.xml differed and the journey failed. The hosted, group, proxy and public Fedora mirror RPM journeys passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock dnf5 and gpg in the pinned Fedora 43 container; RPM 6.0.2"
+ },
+ "passes": [
+  {
+   "gate": "RPM journeys (hosted with groups, replicas and signed metadata, proxy, public Fedora mirror proxy)",
+   "result": "pass: 3 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-826q2l38/integration.log",
+   "raw_sha256": "643dbbe620dc0c92e298d37a0928e35ebcb05cc41a0f28a422f2918f0f51e739"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "A replica serves the source signature only while it holds the same packages; dnf5 runs in the pinned Fedora 43 container under local Docker.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

@@ -5944,10 +5944,11 @@
       "candidate": "c6bc58fb83cb844459493dad17f7a3a356ce9427",
       "evidence": [
         "evidence/2026-12-16/fmt-rpm-c6bc58f-dnf-local.json",
-        "evidence/2026-12-18/fmt-rpm-replication-0f039fb-signed-repodata-local.json"
+        "evidence/2026-12-18/fmt-rpm-replication-0f039fb-signed-repodata-local.json",
+        "evidence/2026-12-18/fmt-rpm-replication-89f3d09-replica-signing-local.json"
       ],
-      "limits": "Pull replication copied both hosted repositories into another tenant, re-reading every package header, and stock dnf installed the package and its dependency from the replicas, which refused publication. At c6bc58f; local macOS with a Fedora 43 container. Linux replay pending. Signed repodata at 0f039fb: Replication passed with stock dnf5 from the replica tenant. A replica keeps a replicated signature's binding but renders its own repodata and refuses writes, so it withholds the signature; serving signed metadata from replicas is not implemented.",
-      "next_action": "Replay on Linux CI with the pinned Fedora container; serve signed repository metadata from replicas."
+      "limits": "Pull replication copied both hosted repositories into another tenant, re-reading every package header, and stock dnf installed the package and its dependency from the replicas, which refused publication. At c6bc58f; local macOS with a Fedora 43 container. Linux replay pending. Signed repodata at 0f039fb: Replication passed with stock dnf5 from the replica tenant. A replica keeps a replicated signature's binding but renders its own repodata and refuses writes, so it withholds the signature; serving signed metadata from replicas is not implemented. Replica signing at 89f3d09: Signed metadata on replicas: two source repositories were signed with stock gpg (the customer's key) and their key and signature replicated; each replica rendered the same packages with the source's publication times into a repomd.xml byte-identical to the source's and served the source's signature, and stock dnf5 with repo_gpgcheck installed from the replica. With the source publication time removed (mutation), the replica's repomd.xml differed and the journey failed. The hosted, group, proxy and public Fedora mirror RPM journeys passed in the same run.",
+      "next_action": "Replay on Linux CI with the pinned Fedora container."
     },
     {
       "id": "FMT.RPM.SEARCH",
