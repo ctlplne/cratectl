@@ -1,0 +1,31 @@
+{
+ "candidate": "21f900e6e96c069896fb4b2c9b2dfd6ec37db7d1",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Each full OSV database (npm 224,646,010 bytes, PyPI 38,810,042 bytes, digests logged) was imported as a signed offline snapshot, and the scan agent scanned with osv-scanner in offline mode against only the staged, digest-verified archive. It found real advisories with scores for known-vulnerable releases and all sampled malicious-package records.",
+ "observed": [
+  "Each full OSV database (npm 224,646,010 bytes, PyPI 38,810,042 bytes, digests logged) was imported as a signed offline snapshot, and the scan agent scanned with osv-scanner in offline mode against only the staged, digest-verified archive. It found real advisories with scores for known-vulnerable releases and all sampled malicious-package records."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock syft, osv-scanner 2.7.1, curl and OpenSSL, the full OSV npm and PyPI databases, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestMaliciousPackageFeedDetectionWithStockScanners",
+   "result": "pass: the named test passed; the raw log ran 3 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-uwkun_7i/integration.log",
+   "raw_sha256": "a95c04e912205c9ddd6da40a63b47e4703d1974e6a3f453da563998f4a23b525"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
