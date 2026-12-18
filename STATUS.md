@@ -41,6 +41,12 @@ implemented. None is verified until Linux CI replays the local evidence.
   22 supplies the numbers, under the schema gate. Against real PostgreSQL,
   the metric equalled both tenants' pending projections before and after a
   worker caught one up.
+- **Scheduled CAS reclamation** (`1721235`, ADR 0170). The worker can reclaim
+  unreferenced stored objects on an interval, as the administrator who
+  consented. Each run inventories storage, then previews and applies a
+  reclamation, with the same safety rules as a manual one. A run removed
+  two aged orphans, kept referenced and recent objects, and a lapsed
+  administrator's schedule disabled itself.
 - **SCIM owner teams** (`dd02045`, ADR 0169). Repository owners can include
   SCIM groups; their active members own the repository while they stay in
   the group. With the stock SCIM client, ownership followed membership
