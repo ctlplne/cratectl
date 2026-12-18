@@ -23,7 +23,7 @@ const MaxNotificationEndpoints = 16
 
 // NotificationEvents are the journal events a tenant may route to its
 // notification endpoints.
-var NotificationEvents = []string{"identity.emergency_access"}
+var NotificationEvents = []string{"identity.emergency_access", "artifact.quarantined"}
 
 // NotificationEndpoint is a tenant's webhook: an HTTPS URL reached through
 // the upstream client (public networks unless the operator allows private

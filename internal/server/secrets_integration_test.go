@@ -13,20 +13,25 @@ import (
 	"encoding/json"
 	"io"
 	"math/rand"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"ctlplne.dev/cratectl/internal/blob"
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
+	"ctlplne.dev/cratectl/internal/worker"
 )
 
 func gitleaksTool(t *testing.T) string {
@@ -201,11 +206,77 @@ func TestSecretAndMaliciousPackagePolicyWithStockScanners(t *testing.T) {
 	os.WriteFile(configFile, config, 0600)
 	scannerRaw, _ := os.ReadFile(scanner)
 	gitleaksRaw, _ := os.ReadFile(gitleaks)
+	// The tenant's security endpoint receives quarantine notifications,
+	// delivered by a worker.
+	var mu sync.Mutex
+	notified := map[string]string{}
+	receiver := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(io.LimitReader(r.Body, 1<<20))
+		var n struct {
+			Event string
+			Data  struct{ Path string }
+		}
+		if json.Unmarshal(body, &n) == nil && n.Event == "artifact.quarantined" {
+			mu.Lock()
+			notified[n.Data.Path] = string(body)
+			mu.Unlock()
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer receiver.Close()
+	endpoint, _ := json.Marshal(map[string]any{"upstream": map[string]any{"url": receiver.URL + "/hooks", "networks": []string{"127.0.0.1/32"}}, "events": []string{"artifact.quarantined"}})
+	expect(200, p.sourceOwner, "PUT", "/api/v1/notifications/endpoints/security", endpoint)
+	workerToken, _ := crypt.Token()
+	if err := store.Provision(context.Background(), p.ownerDSN, p.source.Tenant, "notify-worker", "worker", workerToken, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	identity, err := p.s.DB.AuthenticateWorker(context.Background(), workerToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	workerContext, stopWorker := context.WithCancel(context.Background())
+	stopped := make(chan error, 1)
+	go func() {
+		stopped <- worker.Run(workerContext, p.s.DB, p.s.Blobs, worker.Options{Name: "notify-worker", Identities: []store.WorkerIdentity{identity}, EventConcurrency: 1, IntegrityConcurrency: 1, MaintenanceConcurrency: 1,
+			Lease: 5 * time.Second, Poll: 50 * time.Millisecond, Timeout: 5 * time.Second, MaxObjectBytes: 1 << 20, MaxEventBytes: 1 << 20, Deliver: p.s.DeliverNotification})
+	}()
+	defer func() { stopWorker(); <-stopped }()
+
 	agent := []string{"scan-agent", "--config", configFile, "--repository", "pkgs", "--osv-scanner", scanner, "--osv-scanner-sha256", crypt.Digest(scannerRaw)}
 	run(false, cli, agent...)
 	out := run(true, cli, append(agent, "--gitleaks", gitleaks, "--gitleaks-sha256", crypt.Digest(gitleaksRaw))...)
 	if strings.Contains(out, token) {
 		t.Fatal("the agent printed the secret")
+	}
+	// Each newly denied package is notified once, naming its findings and
+	// never the secret.
+	for deadline := time.Now().Add(60 * time.Second); ; time.Sleep(100 * time.Millisecond) {
+		mu.Lock()
+		count := len(notified)
+		mu.Unlock()
+		if count >= 2 || time.Now().After(deadline) {
+			break
+		}
+	}
+	mu.Lock()
+	bodies := map[string]string{}
+	for path, body := range notified {
+		bodies[path] = body
+	}
+	mu.Unlock()
+	type quarantine struct {
+		Event string
+		Data  struct {
+			Repository, Path, Decision string
+			Reasons                    []string
+			Kinds                      []string `json:"finding_kinds"`
+		}
+	}
+	var leaky, evil quarantine
+	if len(bodies) != 2 || json.Unmarshal([]byte(bodies["leaky/1.0/leaky.tgz"]), &leaky) != nil || json.Unmarshal([]byte(bodies["evil/1.0/evil.tgz"]), &evil) != nil ||
+		leaky.Data.Repository != "pkgs" || leaky.Data.Decision != "denied" || !slices.Contains(leaky.Data.Kinds, "secret") || !strings.Contains(strings.Join(leaky.Data.Reasons, ";"), "github-pat") ||
+		strings.Contains(bodies["leaky/1.0/leaky.tgz"], token[4:]) || evil.Data.Decision != "denied" || !strings.Contains(strings.Join(evil.Data.Reasons, ";"), "MAL-2099-0001") {
+		t.Fatal("quarantine notifications", bodies)
 	}
 	for path, pkg := range packages {
 		raw := expect(200, reader, "GET", "/api/v1/repositories/pkgs/scans?path="+url.QueryEscape(path), nil)

@@ -39,3 +39,6 @@ The grant records the delivery in the same transaction. A worker run with
 events queue cannot take the notifications, the grant is refused rather than
 made silently.
 
+Endpoints can also receive `artifact.quarantined`, which is journaled when
+a scan evaluation denies content (see [assessment](assessment.md)).
+

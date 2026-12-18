@@ -63,6 +63,23 @@ snapshot version:
   missing result is never treated as clean.
 
 Manual decisions by administrators are never replaced by scans.
+
+When an evaluation newly denies content under the repository's policy, it
+journals `artifact.quarantined`. This covers a scan report and a
+re-evaluation after a policy or intelligence change. The event names the
+repository, path, digest, reasons (at most 16) and finding kinds
+(`secret`, `vulnerability`, `code`). It never includes a secret's value,
+because the scan agent redacts findings before reporting. A tenant's
+notification endpoints can receive the event, as they receive emergency
+grants (see [emergency access](emergency-access.md)):
+
+```json
+{"upstream": {"url": "https://hooks.example.com/cratectl", "networks": ["0.0.0.0/0", "::/0"]},
+ "events": ["artifact.quarantined"]}
+```
+
+The delivery is recorded in the same transaction as the denial, and a
+worker run with `--notifications` posts it.
 `GET .../scans?path=` returns findings, reasons and the isolation used.
 
 The worker (`cratectld worker`) evaluates scans again when time alone

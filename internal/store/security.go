@@ -560,7 +560,43 @@ func evaluateInTx(ctx context.Context, tx pgx.Tx, i Identity, repo, path, feed s
 	if err != nil {
 		return scan, err
 	}
-	return evaluateScanInTx(ctx, tx, i.Tenant, r, scan, path, feed, now)
+	evaluated, err := evaluateScanInTx(ctx, tx, i.Tenant, r, scan, path, feed, now)
+	if err != nil {
+		return evaluated, err
+	}
+	policy := r.Settings.VulnerabilityPolicy
+	if evaluated.Decision == "denied" && scan.Decision != "denied" && policy != nil && policy.Feed == feed {
+		err = quarantinedInTx(ctx, tx, i, evaluated)
+	}
+	return evaluated, err
+}
+
+// quarantinedInTx journals that an evaluation newly denied content under
+// its repository's policy, and tells the tenant's notification endpoints
+// that receive artifact.quarantined in the same transaction (ADR 0174).
+// The reasons name findings, never secret values: the scan agent redacts
+// them before reporting.
+func quarantinedInTx(ctx context.Context, tx pgx.Tx, i Identity, scan Scan) error {
+	reasons := scan.Reasons
+	if len(reasons) > 16 {
+		reasons = reasons[:16]
+	}
+	kinds := []string{}
+	for _, f := range scan.Findings {
+		kind := f.Kind
+		if kind == "" {
+			kind = "vulnerability"
+		}
+		if !slices.Contains(kinds, kind) {
+			kinds = append(kinds, kind)
+		}
+	}
+	event := map[string]any{"repository": scan.Repository, "path": scan.Path, "artifact_digest": scan.ArtifactDigest, "feed": scan.Feed,
+		"decision": scan.Decision, "reasons": reasons, "finding_kinds": kinds, "findings": len(scan.Findings)}
+	if err := appendEventIntent(ctx, tx, i, "artifact.quarantined", event, false); err != nil {
+		return err
+	}
+	return enqueueNotifications(ctx, tx, i.Tenant, "artifact.quarantined", event)
 }
 
 // evaluateScanInTx applies repository r's policy to one scan; the caller

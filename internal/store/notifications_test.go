@@ -12,6 +12,11 @@ func TestNotificationEndpointValidation(t *testing.T) {
 	if err := good.Validate(); err != nil {
 		t.Fatal(err)
 	}
+	quarantine := good
+	quarantine.Events = []string{"artifact.quarantined", "identity.emergency_access"}
+	if err := quarantine.Validate(); err != nil {
+		t.Fatal("quarantine notifications are routable", err)
+	}
 	loopback := good
 	loopback.Upstream.URL, loopback.Upstream.Networks = "http://127.0.0.1:8080/hooks", []string{"127.0.0.1/32"}
 	if err := loopback.Validate(); err != nil {
