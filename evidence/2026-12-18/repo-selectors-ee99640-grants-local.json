@@ -1,0 +1,32 @@
+{
+ "candidate": "ee9964040026fc1a7ee6d02d07365a3440749676",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "With stock curl against PostgreSQL 16, revoking a reader's repository grant left its path selectors in force: it read below its selector and was refused outside it, and a writer holding a read grant uploaded below its writable selector but not outside it; the rest of the selectors journey passed unchanged.",
+ "observed": [
+  "With stock curl against PostgreSQL 16, revoking a reader's repository grant left its path selectors in force: it read below its selector and was refused outside it, and a writer holding a read grant uploaded below its writable selector but not outside it; the rest of the selectors journey passed unchanged."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate binary serving 127.0.0.1:38443",
+  "clients": "stock curl"
+ },
+ "passes": [
+  {
+   "gate": "TestPathSelectorsScopeRestrictedRepositoryAccessWithCurl",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-62hzfxg1/integration.log",
+   "raw_sha256": "3d96914283d4ee8ea280683b7fef9b1318a41ce61d95831bffbff7ef31bfba73"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree before the documentation sentence was added"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Path selectors still cover only path-addressed generic and Maven /r/ requests; format-attribute expressions remain.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
