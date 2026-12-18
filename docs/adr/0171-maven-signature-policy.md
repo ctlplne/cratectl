@@ -40,5 +40,5 @@ refuse files that its publishers' keys did not sign.
 - Key expiry and revocation are not evaluated: pinning a key trusts it
   until the operator removes it.
 - PyPI signatures and attestations remain future work.
-- The journey covers a hosted repository. Proxy and group enforcement take
-  the same path but have no stock-client journey yet.
+- The journey covers a hosted repository, a proxy of a plain Maven origin
+  and a group of the hosted repository.

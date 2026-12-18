@@ -7,6 +7,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -17,6 +19,7 @@ import (
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
+	"ctlplne.dev/cratectl/internal/upstream"
 )
 
 // A Maven signature policy (ADR 0171): stock GnuPG signs a library's jar and
@@ -146,6 +149,8 @@ func TestMavenSignaturePolicyWithStockMavenAndGnuPG(t *testing.T) {
 		return "/r/signed-libs/dev/cratectl/signed/lib/" + version + "/lib-" + version
 	}
 	signatures := map[string][]byte{}
+	// The same files, as a plain Maven origin serves them, for a proxy.
+	origin := map[string][]byte{}
 	for _, release := range []struct{ version, signer string }{{"1.0.0", trusted}, {"1.1.0", ""}, {"1.2.0", rogue}} {
 		jar := filepath.Join(work, "lib-"+release.version+".jar")
 		pom := filepath.Join(work, "lib-"+release.version+".pom")
@@ -157,17 +162,22 @@ func TestMavenSignaturePolicyWithStockMavenAndGnuPG(t *testing.T) {
 			"-DrepositoryId=cratectl", "-Durl="+p.base+"/r/signed-libs/"); err != nil {
 			t.Fatal("mvn deploy-file", release.version, err, out)
 		}
+		for _, file := range []string{jar, pom} {
+			origin[strings.TrimPrefix(dir(release.version), "/r/signed-libs/")+filepath.Ext(file)] = mustRead(t, file)
+		}
 		if release.signer == "" {
 			continue
 		}
 		for _, file := range []string{jar, pom} {
 			signature := runGPG("--armor", "--detach-sign", "--local-user", release.signer, "--output", "-", file)
 			signatures[filepath.Base(file)] = signature
+			origin[strings.TrimPrefix(dir(release.version), "/r/signed-libs/")+filepath.Ext(file)+".asc"] = signature
 			if code, out, _ := call(p.sourceOwner, "PUT", dir(release.version)+filepath.Ext(file)+".asc", signature); code != 201 {
 				t.Fatal("upload signature", file, code, out)
 			}
 		}
 	}
+	origin[strings.TrimPrefix(dir("1.1.0"), "/r/signed-libs/")+".jar.asc"] = signatures["lib-1.0.0.jar"]
 	// An unsigned version given another file's signature stays refused.
 	if code, out, _ := call(p.sourceOwner, "PUT", dir("1.1.0")+".jar.asc", signatures["lib-1.0.0.jar"]); code != 201 {
 		t.Fatal("upload a misplaced signature", code, out)
@@ -206,5 +216,41 @@ func TestMavenSignaturePolicyWithStockMavenAndGnuPG(t *testing.T) {
 	}
 	if code, _, _ := call(p.sourceOwner, "GET", dir("1.1.0")+".jar", nil); code != 200 {
 		t.Fatal("a writer could not read its unsigned upload", code)
+	}
+
+	// A proxy of a plain Maven origin that pins the key enforces it on what
+	// it caches; a group applies the policy of the member that serves a
+	// file.
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, ok := origin[strings.TrimPrefix(r.URL.Path, "/maven2/")]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		w.Write(body)
+	}))
+	defer server.Close()
+	mavenRepositories(t, p.s, p.source,
+		store.Repository{Name: "signed-proxy", Format: "maven", Mode: "proxy", Access: "tenant", Settings: store.RepositorySettings{MavenSignatureKeys: []string{public},
+			Upstream: &upstream.Config{URL: server.URL + "/maven2/", Networks: p.s.PrivateUpstreamNetworks},
+			Cache:    store.CacheSettings{FreshSeconds: 3600, StaleSeconds: 86400, NegativeSeconds: 60}}},
+		store.Repository{Name: "signed-group", Format: "maven", Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{"signed-libs"}}})
+	for _, repo := range []string{"signed-proxy", "signed-group"} {
+		via := func(version, ext string) string {
+			return "/r/" + repo + "/dev/cratectl/signed/lib/" + version + "/lib-" + version + ext
+		}
+		for target, want := range map[string]int{via("1.0.0", ".jar"): 200, via("1.0.0", ".pom"): 200, via("1.1.0", ".jar"): 403, via("1.2.0", ".jar"): 403} {
+			if code, out, _ := call(readerToken, "GET", target, nil); code != want || (want == 403 && !strings.Contains(out, "maven_signature_required")) {
+				t.Fatal("policy through", repo, target, code, out)
+			}
+		}
+	}
+	local := filepath.Join(work, "consumer-group")
+	if err := os.CopyFS(local, os.DirFS(plugins)); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := runMaven(settings("reader", readerToken), local, "org.apache.maven.plugins:maven-dependency-plugin:3.8.1:get",
+		"-Dartifact=dev.cratectl.signed:lib:1.0.0", "-DremoteRepositories=cratectl::default::"+p.base+"/r/signed-proxy/", "-Dtransitive=false"); err != nil {
+		t.Fatal("stock Maven resolution through the signature-pinning proxy", err, out)
 	}
 }
