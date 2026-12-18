@@ -26,6 +26,14 @@ Set `"require_mfa": true` to accept only ID tokens whose `amr` claim
 your identity provider to report `amr`; providers that omit it cannot sign
 in to such a tenant.
 
+In Keycloak, add the **Authentication Method Reference (AMR)** mapper to
+cratectl's client, and set an authentication reference on each step of the
+browser flow, for example `pwd` on the username and password form and
+`otp` on the OTP form. Keycloak reports the references of the steps the
+account completed, so an account that also answered the OTP form gets
+`["pwd","otp"]` and can sign in, and a password-only account gets
+`["pwd"]` and is refused.
+
 ## Passkeys
 
 Operators can also sign in with a passkey (ADR 0143). The installation's
