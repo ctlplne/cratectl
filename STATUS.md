@@ -76,9 +76,19 @@ implemented. None is verified until Linux CI replays the local evidence.
   packed C module rock from each, and search listed its arch.
 - **Linux CI at `c74ca7c`.** On amd64, 500 server integration tests passed.
   Five failed because Maven Central answered HTTP 429 to the shared runner
-  while their stock Maven and Tycho fetched plugins. The store,
-  conformance and observability packages passed. Because that step failed,
-  the race step did not run. arm64 was still running.
+  while their stock Maven and Tycho fetched plugins; CI now resolves those
+  plugins through Google's mirror of Central (`bf87674`). arm64 passed all
+  798 integration tests, plain and under the race detector.
+- **Linux CI at `4a2e8af` is green.** Every job passed (run 50180360869):
+  807 integration tests on amd64 and 801 on arm64, each plain and under the
+  race detector, plus units, fuzz and the secret scans. The outcomes are in
+  `evidence/2026-12-18/linux-ci-4a2e8af-integration.json`. For 232 rows,
+  every journey behind their local evidence passed on both architectures,
+  and their limits now say so; 131 of them, whose only remaining step was a
+  Linux replay, now await a whole qualification campaign at one candidate.
+  No row is marked verified from CI alone. Rows with newer local evidence,
+  or with journeys that run on one architecture only (Nexus, Vagrant, Helm's
+  hosted journey), keep their replay step.
 
 ## 2026-12-16 to 2026-12-17 progress
 
