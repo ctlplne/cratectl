@@ -1,0 +1,31 @@
+{
+ "candidate": "f5f76c5d8ea5aaa630148d420a151b48f4bb84a1",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Stock Dart 3.14.2 published words 1.0.0 and greeter 1.0.0, which depends on it, to a hosted build repository. A one-approval stage mapped it to a hosted production repository. Before promotion, dart pub get of an application depending on greeter from production failed; after the release was approved and promoted, dart pub get from production succeeded and dart run printed the greeting through both packages.",
+ "observed": [
+  "Stock Dart 3.14.2 published words 1.0.0 and greeter 1.0.0, which depends on it, to a hosted build repository. A one-approval stage mapped it to a hosted production repository. Before promotion, dart pub get of an application depending on greeter from production failed; after the release was approved and promoted, dart pub get from production succeeded and dart run printed the greeting through both packages."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock Dart 3.14.2, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestReleasesPromotePubPackagesWithStockDart",
+   "result": "pass: the named test passed; the raw log ran 17 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-5x_1vend/integration.log",
+   "raw_sha256": "81a4193b7342d1e6d470292cd6dda4f3b0467d4f7218f11e8e08998d55b3747d"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

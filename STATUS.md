@@ -41,6 +41,10 @@ implemented. None is verified until Linux CI replays the local evidence.
   22 supplies the numbers, under the schema gate. Against real PostgreSQL,
   the metric equalled both tenants' pending projections before and after a
   worker caught one up.
+- **Dart, Galaxy, LuaRocks and Terraform module release promotion**
+  (`f5f76c5`, ADR 0172). A rock brings its rockspec. Stock dart,
+  ansible-galaxy, luarocks and OpenTofu resolve promoted packages from the
+  stage and could not before promotion.
 - **Cargo, NuGet and Go release promotion** (`f3802ac`, ADR 0172).
   Releases now promote crates, NuGet packages and Go modules. A Go entry
   carries its ZIP, go.mod and info together. A crate new to a stage brings
