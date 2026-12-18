@@ -21,6 +21,9 @@ implemented. None is verified until Linux CI replays the local evidence.
     another owner is refused.
   - VCS tags are not promoted: a tag needs every object it reaches, which
     can exceed a release's 1000 entries.
+  - Ansible roles promote too (`470d050`). A collection's signature travels
+    as its evidence, but a repository's signing key never does: the stage
+    lists the signature once its own administrators publish the same key.
 - **Hugging Face and Terraform provider release promotion** (`afc5fab`,
   `ff1ad66`, ADRs 0178 and 0179). Twenty-four formats then promoted through
   releases.

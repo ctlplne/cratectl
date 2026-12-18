@@ -1,0 +1,31 @@
+{
+ "candidate": "470d05047b914d2429c800ea16aad622f3c1c99a",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A release naming a role and a signed collection recorded three entries: the role, the collection and the collection's signature marked evidence_for the collection, with the digests they had. The repository's signing key was not recorded.",
+ "observed": [
+  "A release naming a role and a signed collection recorded three entries: the role, the collection and the collection's signature marked evidence_for the collection, with the digests they had. The repository's signing key was not recorded."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock ansible-galaxy and gpg, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestReleasesPromoteAnsibleRolesAndSignaturesWithStockGalaxy",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-vchaq0em/integration.log",
+   "raw_sha256": "7fbb2d1241618b2061a29bdb2e9d376d4a8991e98988696005f65cd9c6e9c8f6"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

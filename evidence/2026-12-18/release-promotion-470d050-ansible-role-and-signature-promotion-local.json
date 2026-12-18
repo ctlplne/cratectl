@@ -1,0 +1,31 @@
+{
+ "candidate": "470d05047b914d2429c800ea16aad622f3c1c99a",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A role (demo.base 1.0.0) and a collection (demo.words 1.0.0) were published to a hosted build Galaxy repository, whose administrator published the customer's key and a gpg signature of the collection's MANIFEST.json. Before promotion stock ansible-galaxy installed neither from production. After the release was approved and promoted, ansible-galaxy role install demo.base,1.0.0 installed the role from production. A collection install requiring a signature failed while production had no signing key, and a writer could not publish production's key. Once production's administrator published the customer's key, ansible-galaxy installed the collection from production requiring one valid signature against the customer's keyring.",
+ "observed": [
+  "A role (demo.base 1.0.0) and a collection (demo.words 1.0.0) were published to a hosted build Galaxy repository, whose administrator published the customer's key and a gpg signature of the collection's MANIFEST.json. Before promotion stock ansible-galaxy installed neither from production. After the release was approved and promoted, ansible-galaxy role install demo.base,1.0.0 installed the role from production. A collection install requiring a signature failed while production had no signing key, and a writer could not publish production's key. Once production's administrator published the customer's key, ansible-galaxy installed the collection from production requiring one valid signature against the customer's keyring."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock ansible-galaxy and gpg, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestReleasesPromoteAnsibleRolesAndSignaturesWithStockGalaxy",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-vchaq0em/integration.log",
+   "raw_sha256": "7fbb2d1241618b2061a29bdb2e9d376d4a8991e98988696005f65cd9c6e9c8f6"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
