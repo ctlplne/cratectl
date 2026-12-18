@@ -11,6 +11,7 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
+	"errors"
 	"hash"
 	"hash/crc32"
 )
@@ -67,4 +68,24 @@ func CompatibilityHash(algorithm string) hash.Hash {
 		return md5.New()
 	}
 	return nil
+}
+
+// RandomHex returns n random bytes in lowercase hexadecimal, for identifiers
+// such as W3C trace and span IDs. It never returns all zeros, which those
+// formats reserve.
+func RandomHex(n int) (string, error) {
+	if n < 1 || n > 64 {
+		return "", errors.New("random identifier length must be 1–64 bytes")
+	}
+	b := make([]byte, n)
+	for {
+		if _, e := rand.Read(b); e != nil {
+			return "", e
+		}
+		for _, v := range b {
+			if v != 0 {
+				return hex.EncodeToString(b), nil
+			}
+		}
+	}
 }

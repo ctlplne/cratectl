@@ -48,6 +48,8 @@ type Metrics struct {
 	protocols [len(protocols)]traffic
 	// projection reads the installation's projection backlog, when set.
 	projection ProjectionBacklog
+	// trace holds sampled request spans when tracing is enabled.
+	trace *tracer
 }
 
 // ProjectionBacklog reads pending event projection jobs across tenants and
@@ -195,9 +197,14 @@ func (m *Metrics) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		r = &observed
 	}
 	completed := false
+	traceSpan, traced := m.beginSpan(r)
 	defer func() {
 		elapsed := time.Since(start)
 		m.mu.Lock()
+		if traced {
+			traceSpan.end, traceSpan.lane, traceSpan.outcome, traceSpan.status = time.Now(), lane, outcome(response.status, completed), response.status
+			m.finishSpan(traceSpan)
+		}
 		current := &m.protocols[lane]
 		current.active--
 		current.count++
@@ -290,6 +297,9 @@ func (m *Metrics) serveScrape(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(body, "# HELP cratectl_transfer_admitted Current admitted registry requests.\n# TYPE cratectl_transfer_admitted gauge\ncratectl_transfer_admitted %d\n", inUse)
 	fmt.Fprintf(body, "# HELP cratectl_transfer_capacity Configured registry admission slots.\n# TYPE cratectl_transfer_capacity gauge\ncratectl_transfer_capacity %d\n", capacity)
 	fmt.Fprintf(body, "# HELP cratectl_transfer_rejected_total Registry requests refused because all admission slots were in use.\n# TYPE cratectl_transfer_rejected_total counter\ncratectl_transfer_rejected_total %d\n", rejected)
+	if dropped, tracing := m.droppedSpans(); tracing {
+		fmt.Fprintf(body, "# HELP cratectl_trace_spans_dropped_total Sampled request spans dropped because the export buffer was full.\n# TYPE cratectl_trace_spans_dropped_total counter\ncratectl_trace_spans_dropped_total %d\n", dropped)
+	}
 	if pending, lag, configured, readable := m.projectionBacklog(); configured {
 		state := 0
 		if readable {

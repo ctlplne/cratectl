@@ -189,10 +189,11 @@ service:
 	}
 }
 
-// cratectl pushes OTLP/HTTP JSON to the stock OpenTelemetry Collector's otlp
-// receiver over a loopback port, as --otlp-metrics-endpoint does, and the
-// collector re-exports what it received, including the projection backlog
-// gauges, through its file exporter.
+// cratectl pushes OTLP/HTTP JSON metrics and traces to the stock
+// OpenTelemetry Collector's otlp receiver over a loopback port, as
+// --otlp-metrics-endpoint and --otlp-traces-endpoint do, and the collector
+// re-exports what it received, including the projection backlog gauges and a
+// request span that joined its caller's W3C trace, through file exporters.
 func TestOTLPExportPushesToTheStockCollector(t *testing.T) {
 	docker, err := exec.LookPath("docker")
 	if err != nil {
@@ -203,7 +204,13 @@ func TestOTLPExportPushesToTheStockCollector(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	metrics.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/npm/a", nil))
+	if err := metrics.EnableTracing(1); err != nil {
+		t.Fatal(err)
+	}
+	const callerTrace, callerSpan = "4bf92f3577b34da6a3ce929d0e0e4736", "00f067aa0ba902b7"
+	traced := httptest.NewRequest(http.MethodGet, "/npm/a", nil)
+	traced.Header.Set("traceparent", "00-"+callerTrace+"-"+callerSpan+"-01")
+	metrics.ServeHTTP(httptest.NewRecorder(), traced)
 	metrics.SetProjectionBacklog(func(context.Context) (int64, float64, error) { return 3, 12.5, nil })
 	root := t.TempDir()
 	out := filepath.Join(root, "out")
@@ -223,6 +230,8 @@ func TestOTLPExportPushesToTheStockCollector(t *testing.T) {
 exporters:
   file:
     path: /out/received.jsonl
+  file/traces:
+    path: /out/traces.jsonl
 service:
   telemetry:
     metrics:
@@ -231,6 +240,9 @@ service:
     metrics:
       receivers: [otlp]
       exporters: [file]
+    traces:
+      receivers: [otlp]
+      exporters: [file/traces]
 `), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -246,7 +258,8 @@ service:
 	if err != nil || !strings.HasPrefix(address, "127.0.0.1:") {
 		t.Fatal("the collector's loopback port", err, string(mapped))
 	}
-	exporter := &OTLPExporter{Metrics: metrics, Endpoint: "http://" + address + "/v1/metrics", Interval: time.Second, Instance: "otlp-push-test"}
+	exporter := &OTLPExporter{Metrics: metrics, Endpoint: "http://" + address + "/v1/metrics", TracesEndpoint: "http://" + address + "/v1/traces",
+		Interval: time.Second, Instance: "otlp-push-test"}
 	if err := exporter.Validate(); err != nil {
 		t.Fatal(err)
 	}
@@ -314,5 +327,44 @@ service:
 			logs, _ := exec.Command(docker, "logs", name).CombinedOutput()
 			t.Fatal("collector value", key, gauges[key], "want", want, string(logs))
 		}
+	}
+	// The span reached the collector's traces pipeline in its caller's trace.
+	tracesFile := filepath.Join(out, "traces.jsonl")
+	var traces []byte
+	for deadline := time.Now().Add(90 * time.Second); time.Now().Before(deadline); time.Sleep(time.Second) {
+		if traces, err = os.ReadFile(tracesFile); err == nil && bytes.Contains(traces, []byte(callerSpan)) {
+			break
+		}
+	}
+	found := false
+	scanner = bufio.NewScanner(bytes.NewReader(traces))
+	scanner.Buffer(make([]byte, 1<<20), 16<<20)
+	for scanner.Scan() {
+		var request struct {
+			ResourceSpans []struct {
+				ScopeSpans []struct {
+					Spans []struct {
+						TraceID      string `json:"traceId"`
+						ParentSpanID string `json:"parentSpanId"`
+						Name         string `json:"name"`
+						Kind         int    `json:"kind"`
+					} `json:"spans"`
+				} `json:"scopeSpans"`
+			} `json:"resourceSpans"`
+		}
+		if err := json.Unmarshal(scanner.Bytes(), &request); err != nil {
+			t.Fatal("collector traces output", err)
+		}
+		for _, resource := range request.ResourceSpans {
+			for _, scope := range resource.ScopeSpans {
+				for _, s := range scope.Spans {
+					found = found || s.TraceID == callerTrace && s.ParentSpanID == callerSpan && s.Name == "GET npm" && s.Kind == 2
+				}
+			}
+		}
+	}
+	if !found {
+		logs, _ := exec.Command(docker, "logs", name).CombinedOutput()
+		t.Fatal("the collector did not re-export the request span", string(traces), string(logs))
 	}
 }

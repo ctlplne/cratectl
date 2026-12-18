@@ -70,5 +70,25 @@ logged and retried at the next interval. No vendor backend is required.
 
 OTLP carries the projection gauges as `cratectl.projection.pending` and
 `cratectl.projection.lag` (whole seconds). These are deployment-level
-metrics. Queue fairness, cache diagnostics, feed health, replication lag,
-traces and logs over OTLP remain separate observability work.
+metrics. Queue fairness, cache diagnostics, feed health, replication lag and
+logs over OTLP remain separate observability work.
+
+## Request traces
+
+cratectld can also export one span per sampled request
+([ADR 0162](../adr/0162-request-traces-over-otlp.md)):
+
+```sh
+cratectld serve --config "$RUNTIME" \
+  --otlp-traces-endpoint https://collector.internal:4318/v1/traces --otlp-trace-ratio 0.05
+```
+
+A span is named for the method and protocol group (`GET npm`) and carries
+the method, status code, protocol group and outcome; it never names a path,
+tenant, repository or package. A request with a sampled W3C `traceparent`
+is always traced, in the caller's trace; one whose `traceparent` is not
+sampled never is; other requests are traced at the ratio (default 0.01).
+`--otlp-traces-file` appends one OTLP JSON traces request per line instead
+or as well. At most 4096 spans wait between exports; when that buffer is
+full the oldest are dropped and `cratectl_trace_spans_dropped_total` counts
+them.

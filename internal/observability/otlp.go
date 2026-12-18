@@ -162,34 +162,60 @@ type OTLPExporter struct {
 	// Headers are sent with each export, for example a collector token.
 	Headers http.Header
 	// File receives one JSON request per line, appended with 0600 mode.
-	File     string
-	Interval time.Duration
-	Instance string
-	Client   *http.Client
+	File string
+	// TracesEndpoint and TracesFile receive the sampled request spans when
+	// tracing is enabled, as OTLP/HTTP JSON traces requests.
+	TracesEndpoint string
+	TracesFile     string
+	Interval       time.Duration
+	Instance       string
+	Client         *http.Client
 }
 
 // Validate checks an exporter's configuration.
 func (e *OTLPExporter) Validate() error {
-	if e.Metrics == nil || e.Endpoint == "" && e.File == "" || e.Interval < time.Second || e.Interval > time.Hour || e.Instance == "" || len(e.Instance) > 128 {
+	if e.Metrics == nil || e.Endpoint == "" && e.File == "" && e.TracesEndpoint == "" && e.TracesFile == "" || e.Interval < time.Second || e.Interval > time.Hour || e.Instance == "" || len(e.Instance) > 128 {
 		return errors.New("OTLP export needs metrics, an endpoint or file, an interval of 1s to 1h and an instance name")
 	}
-	if e.Endpoint != "" {
-		u, err := url.Parse(e.Endpoint)
-		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.User != nil {
-			return errors.New("OTLP endpoint must be an http or https URL without credentials")
+	for _, endpoint := range []string{e.Endpoint, e.TracesEndpoint} {
+		if endpoint != "" {
+			u, err := url.Parse(endpoint)
+			if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.User != nil {
+				return errors.New("OTLP endpoint must be an http or https URL without credentials")
+			}
 		}
+	}
+	if (e.TracesEndpoint != "" || e.TracesFile != "") && !e.Metrics.traced() {
+		return errors.New("OTLP trace export needs tracing enabled")
 	}
 	return nil
 }
 
-// Export sends one request now.
+// Export sends one metrics request now, and the spans buffered since the
+// last export when traces are exported.
 func (e *OTLPExporter) Export(ctx context.Context) error {
 	body, err := e.Metrics.OTLPRequest(time.Now(), e.Instance)
 	if err != nil {
 		return err
 	}
-	if e.File != "" {
-		file, err := os.OpenFile(e.File, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err := e.deliver(ctx, e.File, e.Endpoint, body); err != nil {
+		return err
+	}
+	if e.TracesFile == "" && e.TracesEndpoint == "" {
+		return nil
+	}
+	traces, count, err := e.Metrics.OTLPTracesRequest(e.Instance)
+	if err != nil || count == 0 {
+		return err
+	}
+	return e.deliver(ctx, e.TracesFile, e.TracesEndpoint, traces)
+}
+
+// deliver appends one request to a JSON lines file and posts it to a
+// collector endpoint, each when configured.
+func (e *OTLPExporter) deliver(ctx context.Context, path, endpoint string, body []byte) error {
+	if path != "" {
+		file, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 		if err != nil {
 			return err
 		}
@@ -201,10 +227,10 @@ func (e *OTLPExporter) Export(ctx context.Context) error {
 			return err
 		}
 	}
-	if e.Endpoint == "" {
+	if endpoint == "" {
 		return nil
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, e.Endpoint, bytes.NewReader(body))
+	request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
 	if err != nil {
 		return err
 	}

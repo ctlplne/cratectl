@@ -157,6 +157,9 @@ func run() error {
 		otlpEndpoint := f.String("otlp-metrics-endpoint", "", "OTLP/HTTP metrics URL (for example https://collector.example/v1/metrics) to export process metrics to")
 		otlpFile := f.String("otlp-metrics-file", "", "absolute path of a private file that receives one OTLP JSON metrics request per line")
 		otlpInterval := f.Duration("otlp-interval", time.Minute, "OTLP metrics export interval, 1s to 1h")
+		otlpTraces := f.String("otlp-traces-endpoint", "", "OTLP/HTTP traces URL (for example https://collector.example/v1/traces) to export sampled request spans to")
+		otlpTracesFile := f.String("otlp-traces-file", "", "absolute path of a private file that receives one OTLP JSON traces request per line")
+		traceRatio := f.Float64("otlp-trace-ratio", 0.01, "share of requests without a sampled W3C traceparent to trace, 0 to 1")
 		bundleRate := f.Int64("bundle-bytes-per-second", 0, "bandwidth limit for each release bundle download; 0 is unlimited")
 		objectStore := f.String("object-store-config", "", "private JSON file naming an S3-compatible bucket (endpoint, bucket, region, prefix, access_key_id, secret_access_key) that holds every object durably")
 		dev := f.Bool("dev-loopback-http", false, "explicit development HTTP exception")
@@ -467,7 +470,7 @@ func run() error {
 			}
 			handler = metrics
 		}
-		if *otlpEndpoint != "" || *otlpFile != "" {
+		if *otlpEndpoint != "" || *otlpFile != "" || *otlpTraces != "" || *otlpTracesFile != "" {
 			if metrics == nil {
 				var err error
 				if metrics, err = observability.NewCollector(h, h.TransferAdmission); err != nil {
@@ -476,7 +479,16 @@ func run() error {
 				handler = metrics
 			}
 			host, _ := os.Hostname()
-			exporter := &observability.OTLPExporter{Metrics: metrics, Endpoint: *otlpEndpoint, File: *otlpFile, Interval: *otlpInterval, Instance: host + ":" + *listen}
+			if *otlpTraces != "" || *otlpTracesFile != "" {
+				if err := metrics.EnableTracing(*traceRatio); err != nil {
+					return err
+				}
+			}
+			exporter := &observability.OTLPExporter{Metrics: metrics, Endpoint: *otlpEndpoint, File: *otlpFile, TracesEndpoint: *otlpTraces, TracesFile: *otlpTracesFile,
+				Interval: *otlpInterval, Instance: host + ":" + *listen}
+			if *otlpTracesFile != "" && !filepath.IsAbs(*otlpTracesFile) {
+				return errors.New("the OTLP traces file must be an absolute path")
+			}
 			if *otlpFile != "" && !filepath.IsAbs(*otlpFile) {
 				return errors.New("the OTLP metrics file must be an absolute path")
 			}
