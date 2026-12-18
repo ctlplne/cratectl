@@ -7886,7 +7886,8 @@
       "candidate": "0e41824af969fa3096bb5b1e3f4de651ebcc6535",
       "evidence": [
         "evidence/2026-12-16/release-immutable-manifest-0e41824-curl-local.json",
-        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json"
+        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
+        "evidence/2026-12-18/console-05c373b7bb.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -7894,8 +7895,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock curl journey TestReleasesPromoteApprovedBytesThroughStagesWithCurl at 0e41824: a reader could not record a release, a wrong supplied digest was refused, the recorded manifest carried the exact digest and a manifest digest, and redefining version 1.0 was refused. Format-aware promotion, evidence gates, console views, schema 22 acceptance and Linux replay remain. Linux CI at 4a2e8af (run 50180360869): the 65 journeys behind this row's local evidence (TestArchivedRepositoryServesButRefusesChangesWithStockClients, TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, TestCASReclamationRetainsObjectsWhenJournalDivergesAfterAdmission, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json.",
-      "next_action": "Add format-aware promotion and evidence gates, console views, accept schema 22 and replay on Linux."
+      "limits": "Stock curl journey TestReleasesPromoteApprovedBytesThroughStagesWithCurl at 0e41824: a reader could not record a release, a wrong supplied digest was refused, the recorded manifest carried the exact digest and a manifest digest, and redefining version 1.0 was refused. Format-aware promotion, evidence gates, console views, schema 22 acceptance and Linux replay remain. Linux CI at 4a2e8af (run 50180360869): the 65 journeys behind this row's local evidence (TestArchivedRepositoryServesButRefusesChangesWithStockClients, TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, TestCASReclamationRetainsObjectsWhenJournalDivergesAfterAdmission, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Console at d1ff518: the full real-Chromium console suite (23 workflows, 194 assertions, clean build; evidence/2026-12-18/console-05c373b7bb.json) recorded a release in the Releases page with its exact artifact digest and manifest digest, and showed the server's refusal to redefine that version with another artifact.",
+      "next_action": "Add format-aware promotion and evidence gates, accept schema 22 and replay on Linux."
     },
     {
       "id": "J.RELEASE.STAGES",
@@ -7942,7 +7943,8 @@
       "candidate": "0e41824af969fa3096bb5b1e3f4de651ebcc6535",
       "evidence": [
         "evidence/2026-12-16/release-separation-of-duties-0e41824-curl-local.json",
-        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json"
+        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
+        "evidence/2026-12-18/console-05c373b7bb.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -7950,8 +7952,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock curl journey TestReleasesPromoteApprovedBytesThroughStagesWithCurl at 0e41824: the release's creator was refused (403 separation_of_duties) when approving its own release, and approvals by other writers counted. Format-aware promotion, evidence gates, console views, schema 22 acceptance and Linux replay remain. Linux CI at 4a2e8af (run 50180360869): the 65 journeys behind this row's local evidence (TestArchivedRepositoryServesButRefusesChangesWithStockClients, TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, TestCASReclamationRetainsObjectsWhenJournalDivergesAfterAdmission, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json.",
-      "next_action": "Add format-aware promotion and evidence gates, console views, accept schema 22 and replay on Linux."
+      "limits": "Stock curl journey TestReleasesPromoteApprovedBytesThroughStagesWithCurl at 0e41824: the release's creator was refused (403 separation_of_duties) when approving its own release, and approvals by other writers counted. Format-aware promotion, evidence gates, console views, schema 22 acceptance and Linux replay remain. Linux CI at 4a2e8af (run 50180360869): the 65 journeys behind this row's local evidence (TestArchivedRepositoryServesButRefusesChangesWithStockClients, TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, TestCASReclamationRetainsObjectsWhenJournalDivergesAfterAdmission, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Console at d1ff518: the full real-Chromium console suite (23 workflows, 194 assertions, clean build; evidence/2026-12-18/console-05c373b7bb.json) refused an administrator approving a release it recorded in the Releases page, then promoted it after another writer approved, and let that administrator approve a writer's release.",
+      "next_action": "Add format-aware promotion and evidence gates, accept schema 22 and replay on Linux."
     },
     {
       "id": "J.RELEASE.PROMOTION",
@@ -7998,7 +8000,8 @@
       "candidate": "0e41824af969fa3096bb5b1e3f4de651ebcc6535",
       "evidence": [
         "evidence/2026-12-16/release-monitoring-0e41824-curl-local.json",
-        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json"
+        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
+        "evidence/2026-12-18/console-05c373b7bb.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -8006,8 +8009,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock curl journey TestReleasesPromoteApprovedBytesThroughStagesWithCurl at 0e41824: prod's current release 1.1 reported verified, then at_risk with a finding once its bytes were denied at the prod repository; another tenant saw neither releases nor stages. Format-aware promotion, evidence gates, console views, schema 22 acceptance and Linux replay remain. Linux CI at 4a2e8af (run 50180360869): the 65 journeys behind this row's local evidence (TestArchivedRepositoryServesButRefusesChangesWithStockClients, TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, TestCASReclamationRetainsObjectsWhenJournalDivergesAfterAdmission, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json.",
-      "next_action": "Add format-aware promotion and evidence gates, console views, accept schema 22 and replay on Linux."
+      "limits": "Stock curl journey TestReleasesPromoteApprovedBytesThroughStagesWithCurl at 0e41824: prod's current release 1.1 reported verified, then at_risk with a finding once its bytes were denied at the prod repository; another tenant saw neither releases nor stages. Format-aware promotion, evidence gates, console views, schema 22 acceptance and Linux replay remain. Linux CI at 4a2e8af (run 50180360869): the 65 journeys behind this row's local evidence (TestArchivedRepositoryServesButRefusesChangesWithStockClients, TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, TestCASReclamationRetainsObjectsWhenJournalDivergesAfterAdmission, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Console at d1ff518: the full real-Chromium console suite (23 workflows, 194 assertions, clean build; evidence/2026-12-18/console-05c373b7bb.json) showed a stage's current release verified after promotion and rollback, and at_risk with a finding naming the target artifact once its promoted bytes were denied.",
+      "next_action": "Add format-aware promotion and evidence gates, accept schema 22 and replay on Linux."
     },
     {
       "id": "J.RELEASE.EVIDENCE-EXPORT",
