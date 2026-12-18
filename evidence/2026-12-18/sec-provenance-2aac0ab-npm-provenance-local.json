@@ -1,0 +1,31 @@
+{
+ "candidate": "2aac0abaf2b7870b0929098bc696cd1331a25ec5",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Through a cratectl proxy of registry.npmjs.org, stock npm 11.16.0 audit signatures verified the Sigstore attestations (npm's publish attestation and SLSA provenance v1) of semver 7.8.6 and @sigstore/core 4.0.2. cratectl served them at its own -/npm/v1/attestations route after binding each statement to the version's package URL and tarball sha512. A version listing no attestations had none (404). A proxy of an origin whose attestations for @sigstore/core 4.0.2 were 4.0.1's refused them with 502 upstream_integrity_failure, and npm's audit failed instead of verifying them.",
+ "observed": [
+  "Through a cratectl proxy of registry.npmjs.org, stock npm 11.16.0 audit signatures verified the Sigstore attestations (npm's publish attestation and SLSA provenance v1) of semver 7.8.6 and @sigstore/core 4.0.2. cratectl served them at its own -/npm/v1/attestations route after binding each statement to the version's package URL and tarball sha512. A version listing no attestations had none (404). A proxy of an origin whose attestations for @sigstore/core 4.0.2 were 4.0.1's refused them with 502 upstream_integrity_failure, and npm's audit failed instead of verifying them."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock npm 11.16.0 (Node.js 26.0.0), public registry.npmjs.org, Sigstore public-good TUF"
+ },
+ "passes": [
+  {
+   "gate": "TestNPMProxyRelaysRegistrySignaturesAndProvenanceToStockNPM",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-n8hqlss4/integration.log",
+   "raw_sha256": "f3e58af37f910d0433cf8e33347e7d2c405a4c08d232db01608a0daa5946e1db"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

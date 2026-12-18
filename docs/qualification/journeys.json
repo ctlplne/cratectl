@@ -711,7 +711,8 @@
       "evidence": [
         "evidence/2026-10-28/conformance-ff864edb95.json",
         "evidence/2026-10-29/source-configuration-checkpoint.json",
-        "evidence/2026-10-29/source-clean-postgres-race.txt"
+        "evidence/2026-10-29/source-clean-postgres-race.txt",
+        "evidence/2026-12-18/fmt-npm-proxy-2aac0ab-signatures-and-provenance-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -719,7 +720,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required.",
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. Signatures and provenance at 2aac0ab: Stock npm 11.16.0 installed semver 7.8.6, @sigstore/core 4.0.2 and ms 2.1.3 through a cratectl proxy of the public registry.npmjs.org, and npm audit signatures through the proxy verified their 3 registry signatures and 2 packages' attestations. Packuments carried the registry's signatures unchanged and attestation links on the proxy.",
       "next_action": "Complete broader source/grant/fault/scale/client/provider outcomes and supported repair/retention/GC; retain every later-stage requirement."
     },
     {
@@ -730,7 +731,8 @@
       "evidence": [
         "evidence/2026-10-28/conformance-ff864edb95.json",
         "evidence/2026-10-29/source-configuration-checkpoint.json",
-        "evidence/2026-10-29/source-clean-postgres-race.txt"
+        "evidence/2026-10-29/source-clean-postgres-race.txt",
+        "evidence/2026-12-18/fmt-npm-group-2aac0ab-signatures-and-provenance-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -738,7 +740,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required.",
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. Signatures and provenance at 2aac0ab: Through a group of a hosted repository and a proxy of registry.npmjs.org, stock npm 11.16.0 installed a hosted package and semver 7.8.6. npm audit signatures used the keys the group served from its proxy member, verified semver's registry signature and attestations, and reported the hosted package's missing registry signature, since cratectl does not sign.",
       "next_action": "Complete broader source/grant/fault/scale/client/provider outcomes and supported repair/retention/GC; retain every later-stage requirement."
     },
     {
@@ -7464,8 +7466,8 @@
       ],
       "scope_boundary": "Passkeys for cratectl accounts/sign-in only; no estate-wide identity platform.",
       "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04",
-      "limits": "In Playwright's stock Chromium (build 1248) with a CTAP2 virtual authenticator that verifies the user, a writer registered a passkey through the console's Passkeys page and then signed in with it from the sign-in page; the console showed actor pat-writer with role Writer and the passkey listing recorded the writer role and its last use. The captured assertion replayed to /auth/passkey/TENANT/assert was refused (400, challenge already used); after SCIM deactivated the account the passkey sign-in was refused; passkeys were refused (409) while the public URL named an IP address. At 50860b4. Hardware authenticators, a provider reporting amr and Linux replay remain. Linux CI at 4a2e8af (run 50180360869): the 65 journeys behind this row's local evidence (TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestConfigurationHTTPCredentialAuthorityRolesAndReplay, TestConsoleSessionUsesCurrentCredentialAndDoesNotExposeSecrets, TestCredentialAdministrationRevokesAndRotatesAcrossClients, TestCredentialExpiringDuringBulkMutationRollsBack, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 65 journeys behind this row's local evidence (TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestConfigurationHTTPCredentialAuthorityRolesAndReplay, TestConsoleSessionUsesCurrentCredentialAndDoesNotExposeSecrets, TestCredentialAdministrationRevokesAndRotatesAcrossClients, TestCredentialExpiringDuringBulkMutationRollsBack, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json.",
-      "next_action": "Exercise a platform or hardware authenticator, an identity provider that reports amr, and replay on Linux."
+      "limits": "In Playwright's stock Chromium (build 1248) with a CTAP2 virtual authenticator that verifies the user, a writer registered a passkey through the console's Passkeys page and then signed in with it from the sign-in page; the console showed actor pat-writer with role Writer and the passkey listing recorded the writer role and its last use. The captured assertion replayed to /auth/passkey/TENANT/assert was refused (400, challenge already used); after SCIM deactivated the account the passkey sign-in was refused; passkeys were refused (409) while the public URL named an IP address. At 50860b4. Hardware authenticators and Linux replay remain. A provider reporting amr is exercised under AUTH.MFA (evidence/2026-12-18/auth-mfa-d2d416f-keycloak-amr-local.json). Linux CI at 4a2e8af (run 50180360869): the 65 journeys behind this row's local evidence (TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestConfigurationHTTPCredentialAuthorityRolesAndReplay, TestConsoleSessionUsesCurrentCredentialAndDoesNotExposeSecrets, TestCredentialAdministrationRevokesAndRotatesAcrossClients, TestCredentialExpiringDuringBulkMutationRollsBack, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 65 journeys behind this row's local evidence (TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestConfigurationHTTPCredentialAuthorityRolesAndReplay, TestConsoleSessionUsesCurrentCredentialAndDoesNotExposeSecrets, TestCredentialAdministrationRevokesAndRotatesAcrossClients, TestCredentialExpiringDuringBulkMutationRollsBack, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json.",
+      "next_action": "Exercise a platform or hardware authenticator, and replay on Linux."
     },
     {
       "id": "J.AUTH.SERVICE-TOKENS",
@@ -7635,7 +7637,8 @@
       "state": "implementing",
       "candidate": "4891460a",
       "evidence": [
-        "evidence/2026-12-16/sec-signatures-4891460-cosign-local.json"
+        "evidence/2026-12-16/sec-signatures-4891460-cosign-local.json",
+        "evidence/2026-12-18/sec-signatures-2aac0ab-npm-registry-signatures-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -7645,8 +7648,8 @@
       ],
       "scope_boundary": "Ingest/verify artifact signatures and enforce exact-digest trust policy; request signing through external tools/providers. No signing service, CA, timestamp authority or key custody.",
       "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04",
-      "limits": "At intake for hosted OCI repositories, a signature policy evaluated cosign signatures (and, from 51896a0, Notation signatures) under customer keys and roots: unsigned and rogue-key images were refused to readers and correctly signed images served (journey TestCosignSignaturePolicyWithStockCosign with stock cosign 3.1.6). Package-native signatures and provenance (npm, PyPI, Maven), trusted publishers and Linux replay remain.",
-      "next_action": "Evaluate package-native signatures and provenance for npm, PyPI and Maven, then replay on Linux."
+      "limits": "At intake for hosted OCI repositories, a signature policy evaluated cosign signatures (and, from 51896a0, Notation signatures) under customer keys and roots: unsigned and rogue-key images were refused to readers and correctly signed images served (journey TestCosignSignaturePolicyWithStockCosign with stock cosign 3.1.6). Package-native signatures and provenance (npm, PyPI, Maven), trusted publishers and Linux replay remain. npm registry signatures at 2aac0ab: Stock npm 11.16.0 installed semver 7.8.6, @sigstore/core 4.0.2 and ms 2.1.3 through a cratectl proxy of registry.npmjs.org, and npm audit signatures verified all three packages' registry signatures against the keys cratectl served from the upstream at -/npm/v1/keys; the relayed signatures were byte-identical to the registry's. Through a group whose hosted member serves an unsigned package, npm reported that package's missing registry signature and verified semver's. A proxy of an origin that lists 7.8.5's signature for semver 7.8.6 relayed it unchanged, and npm reported semver 7.8.6's registry signature invalid. A hosted repository served no keys (404).",
+      "next_action": "Evaluate npm signatures and provenance in repository policy, add PyPI and Maven, and replay on Linux."
     },
     {
       "id": "J.SEC.PROVENANCE",
@@ -7654,7 +7657,8 @@
       "state": "implementing",
       "candidate": "4891460a",
       "evidence": [
-        "evidence/2026-12-16/sec-provenance-4891460-cosign-local.json"
+        "evidence/2026-12-16/sec-provenance-4891460-cosign-local.json",
+        "evidence/2026-12-18/sec-provenance-2aac0ab-npm-provenance-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -7664,8 +7668,8 @@
       ],
       "scope_boundary": "Verify and bind artifact/build attestations to exact bytes and externally established signer identity; no identity issuance or signing/custody service.",
       "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04",
-      "limits": "At intake for hosted OCI repositories, a policy requiring SLSA provenance v1 and a custom in-toto predicate refused an image until cosign attestations of both verified under the customer key, then served it; build provenance for other formats is recorded through build-info ingestion (journey TestCosignSignaturePolicyWithStockCosign). Package-native signatures and provenance (npm, PyPI, Maven), trusted publishers and Linux replay remain.",
-      "next_action": "Evaluate package-native signatures and provenance for npm, PyPI and Maven, then replay on Linux."
+      "limits": "At intake for hosted OCI repositories, a policy requiring SLSA provenance v1 and a custom in-toto predicate refused an image until cosign attestations of both verified under the customer key, then served it; build provenance for other formats is recorded through build-info ingestion (journey TestCosignSignaturePolicyWithStockCosign). Package-native signatures and provenance (npm, PyPI, Maven), trusted publishers and Linux replay remain. npm provenance at 2aac0ab: Through a cratectl proxy of registry.npmjs.org, stock npm 11.16.0 audit signatures verified the Sigstore attestations (npm's publish attestation and SLSA provenance v1) of semver 7.8.6 and @sigstore/core 4.0.2. cratectl served them at its own -/npm/v1/attestations route after binding each statement to the version's package URL and tarball sha512. A version listing no attestations had none (404). A proxy of an origin whose attestations for @sigstore/core 4.0.2 were 4.0.1's refused them with 502 upstream_integrity_failure, and npm's audit failed instead of verifying them.",
+      "next_action": "Evaluate npm signatures and provenance in repository policy, add PyPI and Maven, and replay on Linux."
     },
     {
       "id": "J.SEC.VULNERABILITIES",

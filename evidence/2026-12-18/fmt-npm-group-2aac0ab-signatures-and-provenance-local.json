@@ -1,0 +1,31 @@
+{
+ "candidate": "2aac0abaf2b7870b0929098bc696cd1331a25ec5",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Through a group of a hosted repository and a proxy of registry.npmjs.org, stock npm 11.16.0 installed a hosted package and semver 7.8.6. npm audit signatures used the keys the group served from its proxy member, verified semver's registry signature and attestations, and reported the hosted package's missing registry signature, since cratectl does not sign.",
+ "observed": [
+  "Through a group of a hosted repository and a proxy of registry.npmjs.org, stock npm 11.16.0 installed a hosted package and semver 7.8.6. npm audit signatures used the keys the group served from its proxy member, verified semver's registry signature and attestations, and reported the hosted package's missing registry signature, since cratectl does not sign."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock npm 11.16.0 (Node.js 26.0.0), public registry.npmjs.org, Sigstore public-good TUF"
+ },
+ "passes": [
+  {
+   "gate": "TestNPMProxyRelaysRegistrySignaturesAndProvenanceToStockNPM",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-n8hqlss4/integration.log",
+   "raw_sha256": "f3e58af37f910d0433cf8e33347e7d2c405a4c08d232db01608a0daa5946e1db"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
