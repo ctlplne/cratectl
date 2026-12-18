@@ -1,0 +1,31 @@
+{
+ "candidate": "95f7ac61",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "A loopback RubyGems origin served a compact index (versions and info/matured-words, which state no times), gems matured-words 1.0.0 and 2.0.0 built with stock gem 4.1.0, and the versions API rubygems.org serves (api/v1/versions/matured-words.json) with created_at 2020-01-01 for 1.0.0 and a minute ago for 2.0.0. A review-required cratectl RubyGems proxy with maturity_clock published listed both releases, never stored, and each first gem download stored the gem for review and was refused with 403. Its versions index was served under review, which stock gem needs to use the compact index; before this change the proxy refused it and stock gem fell back to the Marshal indexes. Stock syft SBOMs of Gemfile.lock projects, a signed OSV snapshot naming neither, and stock osv-scanner through the scan agent found both clean. 1.0.0 was allowed at once and stock gem installed it through the proxy; 2.0.0 was held as published upstream within the 86400-second maturity period, and gem could not install it. On the stored clock the same policy held 1.0.0 and gem could not install it. The existing RubyGems proxy, group, restart, replication and release journeys and the npm, PyPI and Cargo maturity journeys passed in the same run.",
+ "observed": [
+  "A loopback RubyGems origin served a compact index (versions and info/matured-words, which state no times), gems matured-words 1.0.0 and 2.0.0 built with stock gem 4.1.0, and the versions API rubygems.org serves (api/v1/versions/matured-words.json) with created_at 2020-01-01 for 1.0.0 and a minute ago for 2.0.0. A review-required cratectl RubyGems proxy with maturity_clock published listed both releases, never stored, and each first gem download stored the gem for review and was refused with 403. Its versions index was served under review, which stock gem needs to use the compact index; before this change the proxy refused it and stock gem fell back to the Marshal indexes. Stock syft SBOMs of Gemfile.lock projects, a signed OSV snapshot naming neither, and stock osv-scanner through the scan agent found both clean. 1.0.0 was allowed at once and stock gem installed it through the proxy; 2.0.0 was held as published upstream within the 86400-second maturity period, and gem could not install it. On the stored clock the same policy held 1.0.0 and gem could not install it. The existing RubyGems proxy, group, restart, replication and release journeys and the npm, PyPI and Cargo maturity journeys passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock gem 4.1.0, ruby 4.0.10, syft 1.57.2, osv-scanner 2.7.1, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestRubyGemsProxyMaturityFromUpstreamPublicationTimesWithStockGem",
+   "result": "pass: the named test passed; the raw log ran 10 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-zszdijlh/integration.log",
+   "raw_sha256": "7fa5ebef55150a90083ea7c83b41ae52ab6bac17f9cc59a7d6a1cf937d165477"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
