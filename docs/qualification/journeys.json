@@ -7710,7 +7710,8 @@
       "candidate": "92cce4d56777f0826ff906cf63baa7554b3f9137",
       "evidence": [
         "evidence/2026-12-16/release-build-info-92cce4d-curl-local.json",
-        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json"
+        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
+        "evidence/2026-12-18/console-7c354eb8bd.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -7718,8 +7719,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock curl journey TestBuildInfoAndDependencyGraphWithCurl at 92cce4d: a reader could not record a build and a build naming an unstored output was refused; a CI writer recorded build-info documents carrying unknown JFrog-style fields for a library, an application and a bundle, with the source revision kept, two secret-named properties dropped and counted, URL credentials removed and a repeated build number refused. A build whose outputs sit in a restricted repository was refused for the CI writer, recorded by an administrator and hidden from a reader. CI identity attribution, native CI plugins, console views, schema 22 acceptance and Linux replay remain. Linux CI at 4a2e8af (run 50180360869): the 60 journeys behind this row's local evidence (TestArchivedRepositoryServesButRefusesChangesWithStockClients, TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel, TestBuildInfoAndDependencyGraphWithCurl, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json.",
-      "next_action": "Attribute builds to CI workload identities, add console views, accept schema 22 and replay on Linux."
+      "limits": "Stock curl journey TestBuildInfoAndDependencyGraphWithCurl at 92cce4d: a reader could not record a build and a build naming an unstored output was refused; a CI writer recorded build-info documents carrying unknown JFrog-style fields for a library, an application and a bundle, with the source revision kept, two secret-named properties dropped and counted, URL credentials removed and a repeated build number refused. A build whose outputs sit in a restricted repository was refused for the CI writer, recorded by an administrator and hidden from a reader. CI identity attribution, native CI plugins, console views, schema 22 acceptance and Linux replay remain. Linux CI at 4a2e8af (run 50180360869): the 60 journeys behind this row's local evidence (TestArchivedRepositoryServesButRefusesChangesWithStockClients, TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel, TestBuildInfoAndDependencyGraphWithCurl, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Console at bcd6ade: the full real-Chromium console suite (23 workflows, 195 assertions, clean build; evidence/2026-12-18/console-7c354eb8bd.json) found a CI writer's build in the new Builds page with its source revision, one secret-like property dropped and absent from the page, and its output's stored location.",
+      "next_action": "Attribute builds to CI workload identities, accept schema 22 and replay on Linux."
     },
     {
       "id": "J.RELEASE.CI-IDENTITIES",
@@ -7748,7 +7749,8 @@
       "candidate": "92cce4d56777f0826ff906cf63baa7554b3f9137",
       "evidence": [
         "evidence/2026-12-16/release-dependency-graphs-92cce4d-curl-local.json",
-        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json"
+        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
+        "evidence/2026-12-18/console-7c354eb8bd.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -7756,8 +7758,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock curl journey TestBuildInfoAndDependencyGraphWithCurl at 92cce4d: for the library digest, the graph reported where it is stored, the producing build, and the application (depth 1) and bundle (depth 2) as impacted; depth 1 stopped at the application, an administrator also saw the restricted tooling build, an external dependency that was never stored still traced its consumers, an invalid digest was refused and another tenant saw nothing. CI identity attribution, native CI plugins, console views, schema 22 acceptance and Linux replay remain. Linux CI at 4a2e8af (run 50180360869): the 60 journeys behind this row's local evidence (TestArchivedRepositoryServesButRefusesChangesWithStockClients, TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel, TestBuildInfoAndDependencyGraphWithCurl, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json.",
-      "next_action": "Attribute builds to CI workload identities, add console views, accept schema 22 and replay on Linux."
+      "limits": "Stock curl journey TestBuildInfoAndDependencyGraphWithCurl at 92cce4d: for the library digest, the graph reported where it is stored, the producing build, and the application (depth 1) and bundle (depth 2) as impacted; depth 1 stopped at the application, an administrator also saw the restricted tooling build, an external dependency that was never stored still traced its consumers, an invalid digest was refused and another tenant saw nothing. CI identity attribution, native CI plugins, console views, schema 22 acceptance and Linux replay remain. Linux CI at 4a2e8af (run 50180360869): the 60 journeys behind this row's local evidence (TestArchivedRepositoryServesButRefusesChangesWithStockClients, TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel, TestBuildInfoAndDependencyGraphWithCurl, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Console at bcd6ade: the full real-Chromium console suite (23 workflows, 195 assertions, clean build; evidence/2026-12-18/console-7c354eb8bd.json) traced a build output's digest in the Builds page to where it is stored, its producing build, the consuming build at depth 1 and the next consumer only at depth 2.",
+      "next_action": "Attribute builds to CI workload identities, accept schema 22 and replay on Linux."
     },
     {
       "id": "J.RELEASE.COSIGN",
