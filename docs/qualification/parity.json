@@ -22508,10 +22508,11 @@
       "candidate": "22ad10821cfdb459f5522bcf765854458bac4f54",
       "evidence": [
         "evidence/2026-12-16/repo-properties-22ad108-curl-local.json",
-        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json"
+        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
+        "evidence/2026-12-18/console-4696e94463.json"
       ],
-      "limits": "Stock curl: a writer set properties on artifacts in three repositories (a reader and a missing artifact were refused); a reader found build.number=42 only in repositories it can read, narrowed by q, read properties back, lost a denied artifact from property search and could not read its properties, and another tenant found nothing. At 22ad108. Console views, native-client property capture, schema 22 acceptance and Linux replay remain. Linux CI at 4a2e8af (run 50180360869): the 76 journeys behind this row's local evidence (TestBazelRegistrySearchWithCurl, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, TestCASReclamationRetainsObjectsWhenJournalDivergesAfterAdmission, TestCASReclamationThroughCLIAndSeparateDaemonProcesses, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json.",
-      "next_action": "Add console views, accept schema 22 and replay on Linux."
+      "limits": "Stock curl: a writer set properties on artifacts in three repositories (a reader and a missing artifact were refused); a reader found build.number=42 only in repositories it can read, narrowed by q, read properties back, lost a denied artifact from property search and could not read its properties, and another tenant found nothing. At 22ad108. Console views, native-client property capture, schema 22 acceptance and Linux replay remain. Linux CI at 4a2e8af (run 50180360869): the 76 journeys behind this row's local evidence (TestBazelRegistrySearchWithCurl, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, TestCASReclamationRetainsObjectsWhenJournalDivergesAfterAdmission, TestCASReclamationThroughCLIAndSeparateDaemonProcesses, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Console at 97b4d42: the full real-Chromium console suite (23 workflows, 190 assertions, clean build; evidence/2026-12-18/console-4696e94463.json) set two properties on a package in its inspection dialog, and the properties API returned exactly them.",
+      "next_action": "Add native-client property capture, accept schema 22 and replay on Linux."
     },
     {
       "id": "REPO.LABELS",
