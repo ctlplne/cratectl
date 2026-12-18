@@ -69,8 +69,11 @@ implemented. None is verified until Linux CI replays the local evidence.
   - the CocoaPods CDN (CocoaPods), caching GitHub git sources as tag
     archives (`pod_git_archives`) and serving podspecs without fetching
     archives;
-  - luarocks.org (luarocks). Many popular rockspecs there compute their
-    version, and cratectl never evaluates Lua, so those versions are refused.
+  - luarocks.org (luarocks). About a third of the rockspecs sampled there
+    compute their version. cratectl reads those as constants (literals,
+    locals, `..` and `format`) without running Lua; stock luarocks installed
+    luassert and say that way. Rockspecs whose identity is not constant are
+    refused.
 - **LuaRocks binary rocks.** Hosted repositories, proxies and groups serve
   `NAME-VERSION.ARCH.rock`. Without a compiler, stock luarocks installed a
   packed C module rock from each, and search listed its arch.
@@ -89,6 +92,45 @@ implemented. None is verified until Linux CI replays the local evidence.
   No row is marked verified from CI alone. Rows with newer local evidence,
   or with journeys that run on one architecture only (Nexus, Vagrant, Helm's
   hosted journey), keep their replay step.
+- **Hugging Face branches, tags and cards.** Stock hf creates branches and
+  tags, uploads to a branch and downloads by tag. Listings filter by model
+  card metadata, and repository info returns the card's data.
+- **Signed RPM replicas.** A replica renders RPM metadata with the source's
+  publication time, so the source's `repomd.xml` signature verifies there;
+  dnf5 with `repo_gpgcheck` installed from the replica.
+- **Ansible** (stock ansible-galaxy 2.22.1):
+  - Collection signatures: customers publish their key and detached
+    `MANIFEST.json` signatures, which cratectl verifies and never makes.
+    The client caches a version's detail for a day, so a withdrawn
+    signature reaches a client only then or with `--clear-response-cache`.
+  - Hosted roles through Galaxy's v1 role API. Archives are uploaded with
+    `PUT` and inspected without extraction. The client downloads without its
+    token, so each download URL is a ten-minute grant redeemed under current
+    policy. Roles replicate, and retention ranks them apart from a
+    collection of the same name.
+  - Proxies of the public galaxy.ansible.com: listing redirects are followed
+    only inside the source and with the proxy's own page query, and
+    artifacts through Galaxy's signed content URL and its S3 storage as
+    signed-query download sources. A `token` upstream scheme serves Galaxy
+    NG and Automation Hub sources.
+  - Groups accept proxy members, which serve only collections no hosted
+    member owns.
+  - The console's real-Chromium suite now creates Ansible proxies, hosted
+    repositories with role guidance and groups (23 workflows, 187
+    assertions at `734f730`).
+- **P2** search, grants and decisions now cover proxies, groups and
+  replicas, with stock Tycho.
+- **Linux CI from `8fd0834` to `1954aba`** found:
+  - The race run on arm64 passed the 45-minute package timeout, and the
+    amd64 job used 107 of its 120 minutes. Integration now allows 90
+    minutes per package and the job 240 (`4df451f`).
+  - The Ansible signature journey assumed the client refetches details;
+    it now clears the client's cache (`2f490b2`).
+  - 35 test fixtures set the server's public URL after starting it, a race
+    with external clients; they now set it first (`2f490b2`).
+  - Public CocoaPods CDN fills failed on CI for a few old podspecs, and one
+    Fedora mirror metadata fill failed once. Both journeys now report the
+    proxy's failed fills with the upstream status and failure class.
 
 ## 2026-12-16 to 2026-12-17 progress
 
