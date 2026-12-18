@@ -242,13 +242,16 @@ clock: `published upstream N seconds ago, within the ...` or
 npm proxies record each version's time from the registry's `time` map.
 PyPI proxies record each file's `upload-time` from a JSON simple index
 (PEP 700); an HTML index carries none. Cargo proxies record each sparse
-index entry's `pubtime`, as crates.io publishes it. Other formats use the
-stored time until they record one. Opting in trusts
+index entry's `pubtime`, as crates.io publishes it. RubyGems proxies read
+each gem's `created_at` from the upstream's versions API
+(`api/v1/versions/NAME.json`, which rubygems.org serves). An upstream
+without it states no time. Other formats use the stored time until they
+record one. Opting in trusts
 the upstream's clock: an upstream that backdates a version shortens its
 hold. Keep the default (`"stored"`) for an upstream you do not trust for
 this.
 
-With `require_review`, an npm, PyPI or Cargo proxy quarantines on first request,
+With `require_review`, an npm, PyPI, Cargo or RubyGems proxy quarantines on first request,
 as a repository firewall does:
 
 - A version never fetched is listed, so a client's first request stores

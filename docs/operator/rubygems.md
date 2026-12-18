@@ -97,6 +97,11 @@ Bundler.
   `409`. Neither is cached.
 - Denial, deletion and review act on the exact digest. Cached releases stay
   available when the source is down, within the cache windows.
+- With `require_review`, `info/NAME` lists a release never stored. Its first
+  download stores the gem for assessment and is refused, and the release
+  stays out of `info/NAME` until its bytes are allowed (first-request
+  quarantine, ADR 0173). `versions` is served under review, since stock gem
+  needs it to use the compact index.
 - Push and yank answer `405`. The Marshal specs indexes and `names` answer
   `404`; the source root answers, so RubyGems 3.4 and later use the compact
   index.

@@ -418,12 +418,17 @@ end
 	}
 	decide(repo, pinned("words-1.1.0"), digest("words-1.1.0"), "allowed")
 
-	// Under review nothing is listed until exact cached bytes are allowed.
-	if got := listed(reader, reviewRepo, "greeter"); got != "" {
-		t.Fatal("review proxy listed unreviewed releases", got)
+	// Under review a release never stored is listed. Its first request
+	// stores it for review and is refused, and it is withheld from then on
+	// until its exact cached bytes are allowed.
+	if got := listed(reader, reviewRepo, "greeter"); got != "1.0.0" {
+		t.Fatal("review proxy did not list a release never stored", got)
 	}
-	if w := nugetHTTP(t, s, reader, http.MethodGet, "/rubygems/"+reviewRepo+"/gems/greeter-1.0.0.gem", nil, ""); w.Code == 200 {
-		t.Fatal("review proxy served unreviewed bytes")
+	if w := nugetHTTP(t, s, reader, http.MethodGet, "/rubygems/"+reviewRepo+"/gems/greeter-1.0.0.gem", nil, ""); w.Code != 403 {
+		t.Fatal("review proxy did not refuse unreviewed bytes", w.Code, w.Body.String())
+	}
+	if got := listed(reader, reviewRepo, "greeter"); got != "" {
+		t.Fatal("review proxy listed a stored release awaiting review", got)
 	}
 	decide(reviewRepo, pinned("greeter-1.0.0"), digest("greeter-1.0.0"), "allowed")
 	if !bytes.Equal(get(reader, reviewRepo, "gems/greeter-1.0.0.gem", 200).Body.Bytes(), archives["greeter-1.0.0"]) {

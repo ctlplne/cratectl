@@ -295,7 +295,9 @@ func (s *Server) fetchRubyGemsProxy(ctx context.Context, i store.Identity, repo 
 		case catalog:
 			result.Failure = s.stageRubyGemsProxyCatalog(ctx, i, name, response.Body, &result)
 		default:
-			result.Failure = s.stageRubyGemsProxyArchive(ctx, i, entry, tuple, response, &result)
+			if result.Failure = s.stageRubyGemsProxyArchive(ctx, i, entry, tuple, response, &result); result.Failure == "" {
+				result.PublishedAt = s.rubyGemsPublished(ctx, endpoint, tuple)
+			}
 		}
 	case http.StatusNotFound:
 		repo.Settings.Cache.FreshSeconds = repo.Settings.Cache.NegativeSeconds
@@ -396,6 +398,43 @@ func (s *Server) stageRubyGemsProxyArchive(ctx context.Context, i store.Identity
 	}
 	result.Object, result.MediaType, result.Metadata = &object, store.RubyGemsMedia, encoded
 	return ""
+}
+
+// rubyGemsPublished reads when the upstream published a release from the
+// versions API that rubygems.org serves (api/v1/versions/NAME.json), for the
+// published maturity clock (ADR 0173). An upstream without the API, or that
+// does not list the release, states no time, and the stored time applies.
+func (s *Server) rubyGemsPublished(ctx context.Context, endpoint *upstream.Endpoint, tuple rubygem.NameTuple) *time.Time {
+	response, err := endpoint.Get(ctx, "api/v1/versions/"+tuple.Name+".json", nil)
+	if err != nil {
+		return nil
+	}
+	defer response.Body.Close()
+	limit := min(s.NativeMetadataBytes, 8<<20)
+	if response.StatusCode != http.StatusOK || !cargoIdentityEncoding(response) || response.ContentLength > limit {
+		return nil
+	}
+	body, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
+	var releases []struct {
+		Number   string `json:"number"`
+		Platform string `json:"platform"`
+		Created  string `json:"created_at"`
+	}
+	if err != nil || int64(len(body)) > limit || json.Unmarshal(body, &releases) != nil {
+		return nil
+	}
+	for _, release := range releases {
+		if release.Number != tuple.Version || release.Platform != tuple.PlatformName() {
+			continue
+		}
+		published, err := time.Parse(time.RFC3339Nano, release.Created)
+		if err != nil || published.Year() < 2000 {
+			return nil
+		}
+		published = published.UTC()
+		return &published
+	}
+	return nil
 }
 
 // rubyGemsThroughGroup records the group a proxy member serves a release

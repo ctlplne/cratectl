@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -21,6 +22,7 @@ import (
 	"time"
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
+	"ctlplne.dev/cratectl/internal/rubygem"
 	"ctlplne.dev/cratectl/internal/store"
 	"ctlplne.dev/cratectl/internal/upstream"
 )
@@ -596,4 +598,156 @@ func TestCargoProxyMaturityFromUpstreamPublicationTimesWithStockCargo(t *testing
 	if out, err := fetch("1.0.0"); err == nil {
 		t.Fatal("cargo fetched a version the stored clock holds", out)
 	}
+}
+
+// The same with a RubyGems origin, whose compact index states no times: the
+// proxy reads them from the versions API rubygems.org serves
+// (api/v1/versions/NAME.json). matured-words 1.0.0 was published in 2020 and
+// 2.0.0 a minute ago, both built with stock gem. The review-required proxy
+// lists both, never fetched, and stores each for review on its first
+// request. After both are found clean, stock gem installs 1.0.0 through the
+// proxy and cannot install 2.0.0, which is held; the stored clock holds
+// 1.0.0 too.
+func TestRubyGemsProxyMaturityFromUpstreamPublicationTimesWithStockGem(t *testing.T) {
+	gemTool, err := exec.LookPath("gem")
+	if err != nil {
+		t.Fatal("stock gem is required; integration never silently skips", err)
+	}
+	ruby, err := exec.LookPath("ruby")
+	if err != nil {
+		t.Fatal("stock ruby is required; integration never silently skips", err)
+	}
+	f, done := newMaturityFixtureWith(t, "maturity-rubygems", false, "RubyGems")
+	defer done()
+	p := f.p
+	const name, repo = "matured-words", "gems-mature"
+	ctx := context.Background()
+	gem := func(home, dir string, want bool, args ...string) string {
+		t.Helper()
+		if os.MkdirAll(home, 0700) != nil || os.MkdirAll(dir, 0700) != nil {
+			t.Fatal("gem directories")
+		}
+		var out bytes.Buffer
+		cmd := exec.Command(gemTool, args...)
+		cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &out
+		cmd.Env = []string{"PATH=" + filepath.Dir(ruby) + ":" + filepath.Dir(gemTool) + ":/usr/bin:/bin", "HOME=" + home, "LANG=C.UTF-8", "NO_PROXY=*", "no_proxy=*",
+			"GEM_HOME=" + filepath.Join(home, "gems"), "GEM_PATH=" + filepath.Join(home, "gems")}
+		if err := cmd.Run(); (err == nil) != want {
+			t.Fatal("gem", args, err, out.String())
+		}
+		return out.String()
+	}
+	builder := filepath.Join(f.private, "home", "builder")
+	archives := map[string][]byte{}
+	for _, version := range []string{"1.0.0", "2.0.0"} {
+		dir := filepath.Join(f.private, "gem-source", version)
+		os.MkdirAll(filepath.Join(dir, "lib"), 0700)
+		os.WriteFile(filepath.Join(dir, "lib", "matured_words.rb"), []byte("module MaturedWords\n  VERSION = \""+version+"\"\nend\n"), 0600)
+		os.WriteFile(filepath.Join(dir, name+".gemspec"), []byte(`Gem::Specification.new do |s|
+  s.name = "`+name+`"; s.version = "`+version+`"; s.summary = "cratectl maturity fixture"; s.authors = ["Owned platform"]
+  s.files = ["lib/matured_words.rb"]; s.license = "MIT"
+end
+`), 0600)
+		gem(builder, dir, true, "build", name+".gemspec")
+		raw, err := os.ReadFile(filepath.Join(dir, name+"-"+version+".gem"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		archives[version] = raw
+	}
+	line := func(version string) string {
+		t.Helper()
+		spec, err := rubygem.Inspect(ctx, bytes.NewReader(archives[version]), int64(len(archives[version])))
+		if err != nil {
+			t.Fatal(version, err)
+		}
+		return spec.CompactInfoLine(crypt.Digest(archives[version]))
+	}
+	info := "---\n" + line("1.0.0") + line("2.0.0")
+	md5 := crypt.CompatibilityHash("md5")
+	md5.Write([]byte(info))
+	versions := "created_at: 2026-12-04T00:00:00Z\n---\n" + name + " 1.0.0,2.0.0 " + hex.EncodeToString(md5.Sum(nil)) + "\n"
+	fresh := time.Now().UTC().Add(-time.Minute).Truncate(time.Millisecond)
+	published, _ := json.Marshal([]map[string]string{{"number": "2.0.0", "platform": "ruby", "created_at": fresh.Format("2006-01-02T15:04:05.000Z")},
+		{"number": "1.0.0", "platform": "ruby", "created_at": "2020-01-01T00:00:00.000Z"}})
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/versions":
+			_, _ = w.Write([]byte(versions))
+		case "/info/" + name:
+			_, _ = w.Write([]byte(info))
+		case "/api/v1/versions/" + name + ".json":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write(published)
+		default:
+			for version, data := range archives {
+				if r.URL.Path == "/gems/"+name+"-"+version+".gem" {
+					_, _ = w.Write(data)
+					return
+				}
+			}
+			http.NotFound(w, r)
+		}
+	}))
+	defer origin.Close()
+	f.proxy(repo, store.RubyGemsFormat, origin.URL+"/")
+	f.policy(repo, "published")
+
+	// Both releases are listed, never fetched; the first request of each
+	// stores it for review and is refused.
+	if w := mavenHTTP(t, p.s, f.reader, "GET", "/rubygems/"+repo+"/info/"+name, ""); w.Code != 200 || !strings.Contains(w.Body.String(), "\n1.0.0 ") || !strings.Contains(w.Body.String(), "\n2.0.0 ") {
+		t.Fatal("the review proxy did not list releases never stored", w.Code, w.Body.String())
+	}
+	paths, projects := map[string]string{}, map[string]string{}
+	for version, data := range archives {
+		if w := mavenHTTP(t, p.s, f.reader, "GET", "/rubygems/"+repo+"/gems/"+name+"-"+version+".gem", ""); w.Code != 403 {
+			t.Fatal("the first request of an unassessed gem was not refused for review", version, w.Code, w.Body.String())
+		}
+		local := rubygem.PinnedPath(rubygem.NameTuple{Name: name, Version: version}, crypt.Digest(data))
+		if _, err := p.s.DB.ArtifactState(ctx, p.source, repo, local); err != nil {
+			t.Fatal("the first request did not store", version, local, err)
+		}
+		dir := filepath.Join(f.private, "gem-project-"+version)
+		os.MkdirAll(dir, 0700)
+		os.WriteFile(filepath.Join(dir, "Gemfile.lock"), []byte("GEM\n  remote: https://rubygems.org/\n  specs:\n    "+name+" ("+version+")\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  "+name+" (= "+version+")\n"), 0600)
+		paths[version], projects[local] = local, dir
+	}
+	f.assess(repo, projects)
+	// The versions index is metadata, served under review: stock gem needs it
+	// to use the compact index.
+	if w := mavenHTTP(t, p.s, f.reader, "GET", "/rubygems/"+repo+"/versions", ""); w.Code != 200 || w.Body.String() != versions {
+		t.Fatal("the review proxy withheld its versions index", w.Code, w.Body.String())
+	}
+	if s := f.scan(repo, paths["1.0.0"]); s.Decision != "allowed" || len(s.Findings) != 0 {
+		t.Fatal("a release published in 2020 was held", s.Decision, s.Reasons)
+	}
+	if s := f.scan(repo, paths["2.0.0"]); !heldFor(s, "published upstream") {
+		t.Fatal("a release published a minute ago was not held for maturity", s.Decision, s.Reasons)
+	}
+
+	homes := 0
+	source, err := url.Parse(p.base + "/rubygems/" + repo + "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	source.User = url.UserPassword("reader", f.reader)
+	install := func(version string, want bool) string {
+		t.Helper()
+		homes++
+		home := filepath.Join(f.private, "home", "consumer-"+strconv.Itoa(homes))
+		out := gem(home, home, want, "install", name, "--version", version, "--clear-sources", "--source", source.String(), "--no-document")
+		if want && !strings.Contains(out, "Successfully installed "+name+"-"+version) {
+			t.Fatal("gem install output", version, out)
+		}
+		return out
+	}
+	install("1.0.0", true)
+	install("2.0.0", false)
+
+	// Measured from the stored time, the same period holds 1.0.0.
+	f.policy(repo, "stored")
+	if s := f.scan(repo, paths["1.0.0"]); !heldFor(s, "stored ") {
+		t.Fatal("the stored clock did not hold the release", s.Decision, s.Reasons)
+	}
+	install("1.0.0", false)
 }

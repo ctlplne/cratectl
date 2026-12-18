@@ -1069,6 +1069,11 @@ func (s *Server) guardResolved(ctx context.Context, i store.Identity, a resolved
 			return current, store.ErrConflict
 		}
 		return current, nil
+	} else if a.source.Format == store.RubyGemsFormat && a.source.Mode == "proxy" && a.artifact.Path == store.RubyGemsProxyVersionsPath {
+		// The upstream versions index is metadata, as catalogs are: review
+		// applies to the gems it names, which the info files and downloads
+		// check, not to the index clients need to find them.
+		current, e = s.DB.RubyGemsProxyVersionsArtifact(ctx, i, a.source)
 	} else {
 		current, e = s.DB.ArtifactSelection(ctx, i, a.source.Name, a.artifact.Path, snapshot)
 	}

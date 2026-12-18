@@ -118,7 +118,10 @@ func rubyGemsProxyCatalog(ctx context.Context, tx pgx.Tx, repo Repository, name,
 
 // RubyGemsProxyReleases applies current digest decisions, lifecycle and
 // review to one catalog admitted by the caller, in RubyGems version order.
-// Under review only allowed, cached archives are listed; a failed or negative
+// Under the proxy's own review, allowed cached archives are listed, and so
+// are releases never stored under any source revision: the first request
+// stores one for review and is refused, as for npm, PyPI and Cargo (ADR
+// 0173). A stored release not yet allowed is withheld. A failed or negative
 // fill hides its release until the retry window ends.
 //
 // With review set only allowed cached releases are listed whatever the
@@ -162,8 +165,9 @@ LEFT JOIN cratectl.retrievals cached ON (cached.tenant,cached.repository,cached.
 WHERE NOT COALESCE(l.deleted,false) AND COALESCE(d.decision,a.decision,'unassessed')<>'denied'
  AND NOT COALESCE(cached.state IN ('negative','failed') AND cached.fresh_until>clock_timestamp(),false)
  AND (a.path IS NULL OR (a.digest=requested.digest AND a.metadata->>'archive_validated'='true'))
- AND (NOT $6::boolean OR (COALESCE(d.decision,a.decision)='allowed' AND a.path IS NOT NULL AND cached.state='ready'))
-ORDER BY requested.position`, paths, digests, i.Tenant, current.Name, current.SourceRevision, current.RequireReview || review)
+ AND (NOT $6::boolean OR (COALESCE(d.decision,a.decision)='allowed' AND a.path IS NOT NULL AND cached.state='ready')
+  OR NOT $7::boolean AND NOT EXISTS(SELECT 1 FROM cratectl.artifacts x WHERE x.tenant=$3 AND x.repository=$4 AND x.path=requested.path))
+ORDER BY requested.position`, paths, digests, i.Tenant, current.Name, current.SourceRevision, current.RequireReview || review, review)
 		if err != nil {
 			return err
 		}
