@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"io"
+	"io/fs"
 	"os"
 	"time"
 
@@ -20,6 +21,11 @@ func (s *Local) CheckStored(ctx context.Context, tenant, digest string, size, ma
 	}
 	f, e := s.Open(tenant, digest)
 	if errors.Is(e, os.ErrNotExist) {
+		if s.remote != nil {
+			// With an object store the local tier is a cache: an object
+			// out of it is checked where it is kept (ADR 0190).
+			return s.checkBucket(ctx, tenant, digest, size, bytesPerSecond)
+		}
 		return "missing", nil
 	}
 	if e != nil {
@@ -51,6 +57,55 @@ func checkStoredFile(ctx context.Context, f *os.File, digest string, size, maxBy
 		return "io_error", nil
 	}
 	if n != size || hex.EncodeToString(h.Sum(nil)) != digest {
+		return "corrupt", nil
+	}
+	return "verified", nil
+}
+
+// checkBucket verifies an object's bucket copy: it is read paced, opened
+// when sealed and hashed. A missing copy is missing; other bytes, or a copy
+// that will not open, are corrupt.
+func (s *Local) checkBucket(ctx context.Context, tenant, digest string, size, bytesPerSecond int64) (string, error) {
+	key := s.remote.Key(tenant, digest)
+	if _, e := s.remote.Head(ctx, key); errors.Is(e, fs.ErrNotExist) {
+		return "missing", nil
+	} else if e != nil {
+		if ctx.Err() != nil {
+			return "timeout", ctx.Err()
+		}
+		return "io_error", nil
+	}
+	pr, pw := io.Pipe()
+	go func() {
+		if s.sealing == nil {
+			_, err := s.remote.GetTo(ctx, key, pw, size+1)
+			pw.CloseWithError(err)
+			return
+		}
+		cr, cw := io.Pipe()
+		go func() {
+			_, err := s.remote.GetTo(ctx, key, cw, crypt.EnvelopeSize(size, "")+64)
+			cw.CloseWithError(err)
+		}()
+		_, err := s.sealing.Open(pw, cr, size+1)
+		cr.CloseWithError(err)
+		pw.CloseWithError(err)
+	}()
+	defer pr.Close()
+	var reader io.Reader = contextReader{ctx, io.LimitReader(pr, size+1)}
+	if bytesPerSecond > 0 {
+		reader = &pacedReader{ctx: ctx, reader: reader, rate: bytesPerSecond, next: time.Now()}
+	}
+	h := crypt.SHA256()
+	n, e := io.CopyBuffer(h, reader, make([]byte, 64<<10))
+	switch {
+	case ctx.Err() != nil:
+		return "timeout", ctx.Err()
+	case errors.Is(e, crypt.ErrEnvelope) || errors.Is(e, ErrLimit):
+		return "corrupt", nil
+	case e != nil:
+		return "io_error", nil
+	case n != size || hex.EncodeToString(h.Sum(nil)) != digest:
 		return "corrupt", nil
 	}
 	return "verified", nil

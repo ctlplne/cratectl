@@ -42,6 +42,9 @@ targets. Follow `more` using the last item's `ordinal` as `after`. Each target
 reports artifact aliases, upload-part count, contradictory reference lengths and
 the current pass's observation. Missing/corrupt bytes, inconsistent size
 declarations, I/O failures, timeouts and byte limits remain explicit findings.
+With an object store, an object whose local copy was moved out of the local
+tier is checked by reading its bucket copy (ADR 0190), so give workers the
+registry's `--object-store-config`.
 An empty snapshot has zero inspected targets; it proves nothing about other
 scopes. Full observation history is `/api/v1/jobs/JOB_ID/observations`, paged by
 generation; `ordinal` and `pass` bind each receipt to its snapshot target.

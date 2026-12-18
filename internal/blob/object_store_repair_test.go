@@ -33,6 +33,13 @@ func (f *fakeBucket) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		w.Header().Set("Content-Length", strconv.Itoa(len(body)))
+	case http.MethodGet:
+		body, ok := f.objects[r.URL.Path]
+		if !ok {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		w.Write(body)
 	case http.MethodPut:
 		body, _ := io.ReadAll(r.Body)
 		f.objects[r.URL.Path] = body
@@ -116,5 +123,83 @@ func TestBucketStateAndRepair(t *testing.T) {
 	if state, err := s.RepairBucket(ctx, "tenant-a", sealed.Digest, sealed.Size); err != nil || state != "repaired" ||
 		int64(len(bucket.objects[path(sealed)])) != crypt.EnvelopeSize(sealed.Size, "current-key") {
 		t.Fatal("sealed repair", state, err)
+	}
+}
+
+// Integrity checks read an object's bucket copy once the local tier no
+// longer holds it (ADR 0190): intact, changed, missing and sealed copies.
+func TestCheckStoredVerifiesBucketCopies(t *testing.T) {
+	bucket := &fakeBucket{objects: map[string][]byte{}}
+	server := httptest.NewServer(bucket)
+	defer server.Close()
+	remote, err := NewS3(S3Config{Endpoint: server.URL, Bucket: "cratectl-unit", Region: "us-east-1", AccessKey: "a", SecretKey: "s"}, server.Client())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := New(t.TempDir(), 1<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	evict := func(o Object) {
+		t.Helper()
+		f, err := s.Open("tenant-a", o.Digest)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.Close()
+		os.Remove(f.Name())
+	}
+	check := func(o Object) string {
+		t.Helper()
+		status, err := s.CheckStored(ctx, "tenant-a", o.Digest, o.Size, 1<<20, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return status
+	}
+	s.SetRemote(remote, nil)
+	o, err := s.Put(ctx, "tenant-a", strings.NewReader("tiered bytes"), "", 12)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := "/cratectl-unit/" + remote.Key("tenant-a", o.Digest)
+	evict(o)
+	if status := check(o); status != "verified" {
+		t.Fatal("an intact bucket copy", status)
+	}
+	bucket.objects[key] = []byte("TIERED bytes")
+	if status := check(o); status != "corrupt" {
+		t.Fatal("a changed bucket copy", status)
+	}
+	bucket.objects[key] = []byte("tiered bytes, longer")
+	if status := check(o); status != "corrupt" {
+		t.Fatal("a longer bucket copy", status)
+	}
+	delete(bucket.objects, key)
+	if status := check(o); status != "missing" {
+		t.Fatal("a missing bucket copy", status)
+	}
+	s.SetRemote(nil, nil)
+	if status := check(o); status != "missing" {
+		t.Fatal("without an object store", status)
+	}
+	// A sealed copy is opened with the keyring before it is hashed.
+	s.SetRemote(remote, &crypt.Keyring{Current: "k1", Keys: map[string][]byte{"k1": bytes.Repeat([]byte{7}, 32)}})
+	sealed, err := s.Put(ctx, "tenant-a", strings.NewReader("sealed tiered bytes"), "", 19)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sealedKey := "/cratectl-unit/" + remote.Key("tenant-a", sealed.Digest)
+	if bytes.Contains(bucket.objects[sealedKey], []byte("sealed tiered")) {
+		t.Fatal("the bucket copy is not sealed")
+	}
+	evict(sealed)
+	if status := check(sealed); status != "verified" {
+		t.Fatal("an intact sealed copy", status)
+	}
+	bucket.objects[sealedKey][len(bucket.objects[sealedKey])-3] ^= 1
+	if status := check(sealed); status != "corrupt" {
+		t.Fatal("a tampered sealed copy", status)
 	}
 }

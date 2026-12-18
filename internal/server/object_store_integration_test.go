@@ -941,3 +941,97 @@ func TestObjectStoreAuditsAndRepairsBucketCopies(t *testing.T) {
 		t.Fatal("the repaired copy is not sealed", code, len(stored))
 	}
 }
+
+// An integrity sweep reads the bucket copy of an object the local tier no
+// longer holds (ADR 0190): after tiering, an intact copy is verified, a
+// changed copy is corrupt and a deleted one is missing, and the sweep leaves
+// the local tier as it found it.
+func TestObjectStoreIntegritySweepReadsTieredObjects(t *testing.T) {
+	const access, secret = "cratectl-test-access", "cratectl-test-secret-key-0123456789"
+	endpoint, stop := objectStoreGateway(t, access, secret)
+	defer stop()
+	if code, body := s3curl(t, access, secret, "--request", "PUT", endpoint+"/cratectl-sweep"); code != "200" {
+		t.Fatal("create bucket", code, body)
+	}
+	remote, err := blob.NewS3(blob.S3Config{Endpoint: endpoint, Bucket: "cratectl-sweep", Region: "us-east-1", AccessKey: access, SecretKey: secret}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, d, token, i := schemaServer(t)
+	s.Blobs.SetRemote(remote, nil)
+	api := lifecycleHTTP(t, s, token)
+	if w := api("POST", "/api/v1/repositories", map[string]string{"name": "sweep-repo", "format": "generic"}, "create-sweep-repo"); w.Code != 201 {
+		t.Fatal(w.Body.String())
+	}
+	contents := map[string][]byte{"intact.txt": []byte("a tiered object whose bucket copy is intact\n"),
+		"changed.txt": []byte("a tiered object whose bucket copy changes\n"), "gone.txt": []byte("a tiered object whose bucket copy is deleted\n")}
+	old := time.Now().Add(-72 * time.Hour)
+	local := map[string]string{}
+	for name, body := range contents {
+		if w := repairBytes(t, s, token, "PUT", "/r/sweep-repo/"+name, "", body); w.Code != 201 {
+			t.Fatal(w.Code, w.Body.String())
+		}
+		f, err := s.Blobs.Open(i.Tenant, crypt.Digest(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.Close()
+		local[name] = f.Name()
+		os.Chtimes(f.Name(), old, old)
+	}
+	if w := api("POST", "/api/v1/maintenance/tiering", map[string]any{"older_than_days": 2, "limit": 10, "dry_run": false}, "sweep-tiering"); w.Code != 200 || !strings.Contains(w.Body.String(), `"evicted":3`) {
+		t.Fatal("tiering", w.Code, w.Body.String())
+	}
+	key := func(name string) string {
+		return endpoint + "/cratectl-sweep/" + remote.Key(i.Tenant, crypt.Digest(contents[name]))
+	}
+	changed := filepath.Join(t.TempDir(), "changed")
+	os.WriteFile(changed, bytes.ToUpper(contents["changed.txt"]), 0600)
+	if code, body := s3curl(t, access, secret, "--upload-file", changed, key("changed.txt")); code != "200" {
+		t.Fatal("change bucket copy", code, body)
+	}
+	if code, body := s3curl(t, access, secret, "--request", "DELETE", key("gone.txt")); code != "204" {
+		t.Fatal("delete bucket copy", code, body)
+	}
+	done := repairWorker(t, s, d)
+	defer done()
+	w := api("POST", "/api/v1/maintenance/integrity-sweeps", map[string]string{"repository": "sweep-repo"}, "sweep-tiered")
+	var admitted struct {
+		Job string `json:"job"`
+	}
+	if w.Code != 202 || json.Unmarshal(w.Body.Bytes(), &admitted) != nil || admitted.Job == "" {
+		t.Fatal("sweep admission", w.Code, w.Body.String())
+	}
+	for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(50 * time.Millisecond) {
+		w := api("GET", "/api/v1/jobs/"+admitted.Job, nil, "")
+		if strings.Contains(w.Body.String(), `"state":"succeeded"`) {
+			break
+		}
+		if strings.Contains(w.Body.String(), `"state":"failed"`) || time.Now().After(deadline) {
+			t.Fatal("sweep job", w.Body.String())
+		}
+	}
+	w = api("GET", "/api/v1/maintenance/integrity-sweeps/"+admitted.Job+"/items?limit=10", nil, "")
+	var items struct {
+		Items []struct {
+			Digest, Status string
+		} `json:"items"`
+	}
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &items) != nil || len(items.Items) != 3 {
+		t.Fatal("sweep items", w.Code, w.Body.String())
+	}
+	status := map[string]string{}
+	for _, item := range items.Items {
+		status[item.Digest] = item.Status
+	}
+	for name, want := range map[string]string{"intact.txt": "verified", "changed.txt": "corrupt", "gone.txt": "missing"} {
+		if status[crypt.Digest(contents[name])] != want {
+			t.Fatal("sweep status", name, w.Body.String())
+		}
+	}
+	for name, path := range local {
+		if _, err := os.Stat(path); !os.IsNotExist(err) {
+			t.Fatal("the sweep restored a local copy", name, err)
+		}
+	}
+}
