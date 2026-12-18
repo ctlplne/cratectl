@@ -7,8 +7,10 @@ import (
 	"context"
 	"encoding/json/v2"
 	"errors"
+	"io"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
@@ -52,6 +54,10 @@ func (s *Server) helm(w http.ResponseWriter, r *http.Request, i store.Identity, 
 			return
 		}
 		s.serveHelmIndex(w, r, i, repo)
+		return
+	}
+	if strings.HasSuffix(request, helmchart.ProvenanceSuffix) {
+		s.helmProvenance(w, r, i, repo, request)
 		return
 	}
 	coordinate, ok := helmchart.ParsePath(request)
@@ -221,6 +227,96 @@ func (s *Server) writeHelmIndex(w http.ResponseWriter, r *http.Request, entries 
 	w.Header().Set("Cache-Control", "private, no-cache")
 	w.Header().Set("ETag", `"sha256:`+crypt.Digest(body)+`"`)
 	http.ServeContent(w, r, "index.yaml", time.Time{}, bytes.NewReader(body))
+}
+
+// helmProvenance stores and serves a chart's provenance file (helm package
+// --sign) at its archive's path with .prov appended, where stock Helm looks
+// for it when verifying. Publication binds the signed message to the
+// published archive's digest; a read serves it only while the archive itself
+// is consumable. cratectl checks the binding, not the signature: the
+// consuming client verifies that against its own keyring.
+func (s *Server) helmProvenance(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, request string) {
+	coordinate, ok := helmchart.ParseProvenancePath(request)
+	if !ok {
+		respondErr(w, store.ErrNotFound)
+		return
+	}
+	switch r.Method {
+	case http.MethodPut:
+		s.publishHelmProvenance(w, r, i, repo.Name, request, coordinate)
+	case http.MethodGet, http.MethodHead:
+		chart, err := s.resolve(r.Context(), i, repo, coordinate.Path(), false)
+		if err == nil {
+			_, err = store.ValidateHelmArtifact(chart.artifact)
+		}
+		var resolved resolvedArtifact
+		if err == nil {
+			resolved, err = s.resolve(r.Context(), i, repo, request, false)
+		}
+		if err == nil {
+			var signed store.HelmProvenance
+			if signed, err = store.ValidateHelmProvenanceArtifact(resolved.artifact); err == nil && signed.ChartDigest != chart.artifact.Digest {
+				err = store.ErrConflict
+			}
+		}
+		if err != nil {
+			respondErr(w, err)
+			return
+		}
+		s.serveResolvedArtifact(w, r, i, resolved)
+	default:
+		w.Header().Set("Allow", "GET, HEAD, PUT")
+		fail(w, 405, "method_not_allowed", "Publish a chart's provenance file with PUT or read it with GET or HEAD.")
+	}
+}
+
+func (s *Server) publishHelmProvenance(w http.ResponseWriter, r *http.Request, i store.Identity, repo, request string, coordinate helmchart.Coordinate) {
+	if r.ContentLength > helmchart.MaxProvenanceBytes {
+		fail(w, 413, "helm_provenance_budget", "A provenance file holds Chart.yaml's metadata, one digest and a signature; supply the file helm package --sign wrote.")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, helmchart.MaxProvenanceBytes))
+	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			fail(w, 413, "helm_provenance_budget", "A provenance file holds Chart.yaml's metadata, one digest and a signature; supply the file helm package --sign wrote.")
+			return
+		}
+		respondErr(w, err)
+		return
+	}
+	signed, err := helmchart.ParseProvenance(data, coordinate)
+	if err != nil {
+		fail(w, 400, "invalid_helm_provenance", "Supply the clear-signed provenance file helm package --sign wrote for this chart name, version and archive.")
+		return
+	}
+	object, err := s.Blobs.Put(ctx, i.Tenant, bytes.NewReader(data), "", int64(len(data)))
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	encoded, err := json.Marshal(store.HelmProvenance{ChartDigest: signed.Digest, Validated: true})
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	err = s.DB.PublishHelmProvenance(ctx, i, repo, store.Artifact{Path: request, Digest: object.Digest, Size: object.Size,
+		MediaType: store.HelmProvenanceMedia, Metadata: encoded})
+	switch {
+	case errors.Is(err, store.ErrHelmChartMissing):
+		fail(w, 409, "helm_chart_missing", "Publish the chart archive before its provenance file.")
+		return
+	case errors.Is(err, store.ErrHelmProvenanceMismatch):
+		fail(w, 409, "helm_provenance_mismatch", "The provenance file names a different archive digest than the published chart; sign and publish the same archive.")
+		return
+	case err != nil:
+		respondErr(w, err)
+		return
+	}
+	w.Header().Set("X-Checksum-Sha256", object.Digest)
+	w.WriteHeader(http.StatusCreated)
 }
 
 func (s *Server) publishHelm(w http.ResponseWriter, r *http.Request, i store.Identity, repo, request string, coordinate helmchart.Coordinate) {

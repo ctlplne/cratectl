@@ -265,6 +265,9 @@ func materializedLifecycleReference(r Repository, a Artifact) bool {
 			_, err := validateHelmProxyArchive(a)
 			return err == nil
 		}
+		if _, err := ValidateHelmProvenanceArtifact(a); err == nil {
+			return true
+		}
 		_, err := ValidateHelmArtifact(a)
 		return err == nil
 	case "cargo":

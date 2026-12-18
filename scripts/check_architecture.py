@@ -9,6 +9,7 @@ SERVER_EXEC_TESTS={pathlib.Path('internal/server/go_module_export_collect_integr
                    pathlib.Path('internal/server/staging_reclaim_process_integration_test.go'),
                    pathlib.Path('internal/server/generic_search_process_integration_test.go'),
                    pathlib.Path('internal/server/helm_process_integration_test.go'),
+                   pathlib.Path('internal/server/helm_provenance_integration_test.go'),
                    pathlib.Path('internal/server/helm_proxy_integration_test.go'),
                    pathlib.Path('internal/server/swift_process_integration_test.go'),
                    pathlib.Path('internal/server/rubygems_process_integration_test.go'),

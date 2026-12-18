@@ -65,10 +65,29 @@ Artifactory accept an HTTP upload of the packaged archive.
    proxy whose admitted index binds it, under the group's policy as well as
    the proxy's.
 
+9. **Provenance files.** A hosted repository stores a chart's provenance file
+   (`helm package --sign`) at `charts/NAME-VERSION.tgz.prov`, as its own
+   immutable artifact with Helm's provenance media type
+   (`application/vnd.cncf.helm.chart.provenance.v1.prov`) under the ordinary
+   decision and lifecycle path. Publication parses the clear-signed message
+   (64 KiB at most: hash headers, dash-escaped Chart.yaml metadata, the YAML
+   document end marker, exactly one `files` digest, an armored signature) and
+   requires it to name this coordinate and the digest of the archive already
+   published there; the bound digest is kept as the artifact's metadata. A
+   read serves the file only while the archive is consumable and still has
+   that digest, and a group serves the owner's file at its pinned locator with
+   `.prov` appended under the same binding. cratectl checks the binding, not
+   the OpenPGP signature: it holds no keys, and the consuming client verifies
+   the signature against the publisher's keyring (`helm pull --verify`).
+
 ## Consequences
 
-- Provenance files (`.prov`), ChartMuseum's API and `helm push` plugins are
-  not supported. Publication uses curl or another HTTP client.
+- ChartMuseum's API and `helm push` plugins are not supported. Publication
+  uses curl or another HTTP client.
+- Proxies do not yet fetch upstream provenance files, so `--verify` through a
+  proxy fails. Retention removes archives but leaves their provenance files,
+  which are then never served. Server-side signature policy for charts (a
+  trusted keyring) remains planned.
 - A chart file name that splits into two valid name/version pairs resolves to
   the first; publication then fails unless Chart.yaml names that pair.
 - Proxies are ADR 0081. Search beyond the index and replication remain

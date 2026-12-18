@@ -60,3 +60,33 @@ func TestHelmProxyCatalogBindsCoordinateDigestAndSourceURL(t *testing.T) {
 		t.Fatal("pinned locator accepted other bytes")
 	}
 }
+
+func TestHelmProvenanceArtifactBindsArchiveDigestAndPath(t *testing.T) {
+	chartDigest := strings.Repeat("c", 64)
+	metadata, err := json.Marshal(HelmProvenance{ChartDigest: chartDigest, Validated: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	valid := Artifact{Path: "charts/web-1.0.0.tgz.prov", Digest: strings.Repeat("d", 64), Size: 900, MediaType: HelmProvenanceMedia, Metadata: metadata}
+	if p, err := ValidateHelmProvenanceArtifact(valid); err != nil || p.ChartDigest != chartDigest {
+		t.Fatal(p, err)
+	}
+	hosted := Repository{Format: HelmFormat, Mode: "hosted"}
+	if !materializedLifecycleReference(hosted, valid) {
+		t.Fatal("a provenance file is not a lifecycle and replication subject")
+	}
+	unvalidated, _ := json.Marshal(HelmProvenance{ChartDigest: chartDigest})
+	for name, bad := range map[string]Artifact{
+		"archive path":   {Path: "charts/web-1.0.0.tgz", Digest: valid.Digest, Size: 900, MediaType: HelmProvenanceMedia, Metadata: metadata},
+		"pinned path":    {Path: "sha256/" + chartDigest + "/web-1.0.0.tgz.prov", Digest: valid.Digest, Size: 900, MediaType: HelmProvenanceMedia, Metadata: metadata},
+		"archive media":  {Path: valid.Path, Digest: valid.Digest, Size: 900, MediaType: HelmMedia, Metadata: metadata},
+		"oversized":      {Path: valid.Path, Digest: valid.Digest, Size: helmchart.MaxProvenanceBytes + 1, MediaType: HelmProvenanceMedia, Metadata: metadata},
+		"unvalidated":    {Path: valid.Path, Digest: valid.Digest, Size: 900, MediaType: HelmProvenanceMedia, Metadata: unvalidated},
+		"digest":         {Path: valid.Path, Digest: crypt.Digest([]byte("x"))[:63], Size: 900, MediaType: HelmProvenanceMedia, Metadata: metadata},
+		"empty metadata": {Path: valid.Path, Digest: valid.Digest, Size: 900, MediaType: HelmProvenanceMedia},
+	} {
+		if _, err := ValidateHelmProvenanceArtifact(bad); err == nil {
+			t.Error("accepted", name)
+		}
+	}
+}

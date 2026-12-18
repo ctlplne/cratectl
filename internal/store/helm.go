@@ -4,6 +4,7 @@ package store
 import (
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"time"
 
 	"ctlplne.dev/cratectl/internal/helmchart"
@@ -37,6 +38,66 @@ func ValidateHelmArtifact(a Artifact) (HelmChart, error) {
 		return HelmChart{}, ErrConflict
 	}
 	return chart, nil
+}
+
+// HelmProvenanceMedia is Helm's own media type for a provenance file (the
+// one it gives the provenance layer of an OCI chart).
+const HelmProvenanceMedia = "application/vnd.cncf.helm.chart.provenance.v1.prov"
+
+// HelmProvenance is a stored provenance file's metadata: the archive digest
+// its signed message binds, which matched the published archive at upload.
+type HelmProvenance struct {
+	ChartDigest string `json:"chart_digest"`
+	Validated   bool   `json:"provenance_validated"`
+}
+
+var ErrHelmChartMissing = errors.New("publish the chart archive before its provenance file")
+var ErrHelmProvenanceMismatch = errors.New("the provenance file binds a different archive digest")
+
+func ValidateHelmProvenanceArtifact(a Artifact) (HelmProvenance, error) {
+	_, ok := helmchart.ParseProvenancePath(a.Path)
+	var p HelmProvenance
+	if !ok || a.MediaType != HelmProvenanceMedia || a.Size < 1 || a.Size > helmchart.MaxProvenanceBytes || !uploadDigest.MatchString(a.Digest) ||
+		len(a.Metadata) > 256 || json.Unmarshal(a.Metadata, &p) != nil || !p.Validated || !uploadDigest.MatchString(p.ChartDigest) {
+		return HelmProvenance{}, ErrConflict
+	}
+	return p, nil
+}
+
+// PublishHelmProvenance stores a chart's provenance file beside its archive.
+// The archive must already be published here with the digest the signed
+// message names; like the archive, the file is immutable once stored.
+func (s *Store) PublishHelmProvenance(ctx context.Context, i Identity, repo string, a Artifact) error {
+	provenance, err := ValidateHelmProvenanceArtifact(a)
+	if err != nil {
+		return err
+	}
+	coordinate, _ := helmchart.ParseProvenancePath(a.Path)
+	_, err = s.MutateRepository(ctx, i, repo, "", "", "helm.provenance.published", func(tx pgx.Tx) (any, int, error) {
+		r, err := repositoryInTx(ctx, tx, i, repo, "write")
+		if err != nil {
+			return nil, 0, err
+		}
+		if r.Format != HelmFormat || r.Mode != "hosted" {
+			return nil, 0, ErrConflict
+		}
+		var digest string
+		err = tx.QueryRow(ctx, `SELECT digest FROM cratectl.artifacts WHERE repository=$1 AND path=$2 AND media_type=$3`, repo, coordinate.Path(), HelmMedia).Scan(&digest)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil, 0, ErrHelmChartMissing
+		}
+		if err != nil {
+			return nil, 0, err
+		}
+		if digest != provenance.ChartDigest {
+			return nil, 0, ErrHelmProvenanceMismatch
+		}
+		if err := InsertArtifacts(ctx, tx, i, repo, []Artifact{a}); err != nil {
+			return nil, 0, err
+		}
+		return map[string]any{"repository": repo, "path": a.Path, "digest": a.Digest, "size": a.Size, "chart_digest": digest}, 201, nil
+	})
+	return err
 }
 
 func (s *Store) PublishHelm(ctx context.Context, i Identity, repo string, a Artifact) error {

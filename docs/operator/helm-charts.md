@@ -24,7 +24,42 @@ The archive must have one root directory named for the chart. Its
 coordinate is immutable: the same bytes are accepted again and different
 bytes return `409`. Uploads are limited to 32 MiB compressed and 128 MiB
 expanded. cratectl reads `Chart.yaml` without rendering templates or opening
-nested charts. Provenance (`.prov`) files are not accepted.
+nested charts.
+
+## Provenance files
+
+A chart signed with `helm package --sign` has a provenance file beside its
+archive. Upload the archive first, then the provenance file to the archive's
+path with `.prov` appended:
+
+```sh
+helm package --sign --key 'Publisher' --keyring /private/path/secring.gpg ./CHART
+curl --config /private/path/writer.curl.conf --cacert /private/path/ca.crt \
+  --upload-file CHART-VERSION.tgz.prov \
+  https://registry.example/helm/REPOSITORY/charts/CHART-VERSION.tgz.prov
+```
+
+cratectl reads the clear-signed message and accepts it only when it names
+this chart and version and the SHA-256 digest of the archive already
+published at that coordinate. It refuses a file for an unpublished archive
+(`409 helm_chart_missing`), for other bytes at that coordinate
+(`409 helm_provenance_mismatch`) and a malformed or misplaced file
+(`400 invalid_helm_provenance`). Files are limited to 64 KiB and immutable
+like archives. cratectl does not verify the OpenPGP signature or hold any
+key: consumers verify it against the publisher's public keyring.
+
+```sh
+helm pull cratectl/CHART --version VERSION --verify --keyring /private/path/publisher.gpg
+```
+
+Stock Helm fetches the provenance file at the archive URL with `.prov`
+appended, from a hosted repository, a group (whose pinned locators serve the
+owner's file for the advertised digest) or a pull replica, which copies the
+files with their archives. A file is served only while its archive is: a
+denied or deleted archive withholds it. Deny a provenance file's own digest
+to withhold just the file; `--verify` then fails while plain pulls continue.
+Proxies do not yet fetch upstream provenance files, and retention removes
+archives but leaves their files.
 
 ## Consume with stock Helm
 

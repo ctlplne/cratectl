@@ -3,6 +3,7 @@ package store
 
 import (
 	"context"
+	"strings"
 
 	"ctlplne.dev/cratectl/internal/helmchart"
 	"github.com/jackc/pgx/v5"
@@ -75,8 +76,11 @@ ORDER BY m.position,a.path COLLATE "C" LIMIT $5`, hostedMembers(group.Settings.M
 
 // HelmGroupArtifact binds a pinned group locator to the chart name's current
 // owner, current group and member policy, and the exact advertised digest.
+// The locator with .prov appended reads the owner's provenance file for that
+// archive, served only while the archive itself is.
 func (s *Store) HelmGroupArtifact(ctx context.Context, i Identity, repo, request string, revision int64) (Artifact, Repository, error) {
-	coordinate, digest, valid := helmchart.ParsePinnedPath(request)
+	archive, provenance := strings.CutSuffix(request, helmchart.ProvenanceSuffix)
+	coordinate, digest, valid := helmchart.ParsePinnedPath(archive)
 	if !valid {
 		return Artifact{}, Repository{}, ErrNotFound
 	}
@@ -103,14 +107,24 @@ WHERE tenant=$1 AND repository=$2 AND starts_with(path,$3) AND media_type=$4 AND
 			selected = sources[member]
 			budget := repositoryReadBudget(selected)
 			budget.sqlMetadataBytes = helmMetadataLimit
-			file, err = readArtifact(ctx, tx, member, coordinate.Path(), group.RequireReview || selected.RequireReview, budget)
+			review := group.RequireReview || selected.RequireReview
+			file, err = readArtifact(ctx, tx, member, coordinate.Path(), review, budget)
 			if err != nil {
 				return err
 			}
 			if file.Digest != digest {
 				return ErrConflict
 			}
-			_, err = ValidateHelmArtifact(file)
+			if _, err = ValidateHelmArtifact(file); err != nil || !provenance {
+				return err
+			}
+			if file, err = readArtifact(ctx, tx, member, coordinate.Path()+helmchart.ProvenanceSuffix, review, budget); err != nil {
+				return err
+			}
+			signed, err := ValidateHelmProvenanceArtifact(file)
+			if err == nil && signed.ChartDigest != digest {
+				err = ErrConflict
+			}
 			return err
 		}
 		return ErrNotFound
