@@ -31200,10 +31200,11 @@
       "candidate": "04e648fc1282bc59842a40474ee0bd163db39d61",
       "evidence": [
         "evidence/2026-12-16/qual-soak24h-04e648f-partial.json",
-        "evidence/2026-12-16/qual-soak24h-04e648f-report.json"
+        "evidence/2026-12-16/qual-soak24h-04e648f-report.json",
+        "evidence/2026-12-17/qual-soak24h-8cb9ac7-report.json"
       ],
-      "limits": "Partial soak: the candidate cratectld ran 9.2 h of a planned 24 h under steady load (about 2 publications/s of 4 KiB objects, 8 verified reads/s, a listing page every 5 s) before the harness was stopped when the agent session ended: 66452 publications, 265804 digest-verified reads and 6645 listing pages with 0 errors; resident memory peaked at 32 MiB in the first hour after warm-up and 33 MiB in the final hour; open files 25 then 26. The 24-hour criterion is not yet met.",
-      "next_action": "Run scripts/soak.py for the full 24 hours detached from the agent session, then replay on Linux."
+      "limits": "Partial soak: the candidate cratectld ran 9.2 h of a planned 24 h under steady load (about 2 publications/s of 4 KiB objects, 8 verified reads/s, a listing page every 5 s) before the harness was stopped when the agent session ended: 66452 publications, 265804 digest-verified reads and 6645 listing pages with 0 errors; resident memory peaked at 32 MiB in the first hour after warm-up and 33 MiB in the final hour; open files 25 then 26. The 24-hour criterion is not yet met. 24-hour run at 8cb9ac7: one cratectld serve (dev loopback HTTP) and a private PostgreSQL 16 on one macOS ARM64 host, without a worker, under about 2 publications/s of 4 KiB objects, 8 digest-verified reads/s and a listing page every 5 s, ran the full 86,400 s (2026-12-17T08:10:24Z to 2026-12-18T08:10:35Z). 99,999 publications succeeded in the first 50,046 s; every later publication answered 503 durable_queue_full, because with no worker draining it the events queue reached its default capacity of 100,000 outstanding jobs, as the bounded queue is designed to (the report keeps the first 200 refusals, from 2026-12-17T22:03:50Z). Reads and listings continued without an error: 691,200 digest-verified reads and 17,280 listing pages. Resident memory peaked at 38.6 MiB in the first hour after warm-up and 37.6 MiB in the last hour; open files were 24 then 26. While publication ran, one-minute samples had p50 latency from 11 to 395 ms and p99 up to 880 ms; after it stopped, the median minute's p99 was 48 ms. The run fails the soak criterion (operation errors) and did not cover 24 hours of publication; the harness now runs a worker beside the server (8b46850).",
+      "next_action": "Run the worker-enabled scripts/soak.py for the full 24 hours detached from the agent session, then replay on Linux."
     },
     {
       "id": "QUAL.PERFORMANCE-COST",
