@@ -41,6 +41,12 @@ implemented. None is verified until Linux CI replays the local evidence.
   22 supplies the numbers, under the schema gate. Against real PostgreSQL,
   the metric equalled both tenants' pending projections before and after a
   worker caught one up.
+- **Discovered workload keys and CI build attribution** (`8d14676`,
+  ADR 0168). Trust policies can discover an issuer's keys from its OpenID
+  configuration and follow key rotation. A build recorded with an
+  exchanged credential names the CI identity that made it. A new identity
+  workflow exchanges a live GitHub Actions token; that run is not yet
+  recorded.
 - **Release evidence with assessments** (`dbb4953`, ADR 0167). Evidence
   bundles now carry each artifact's scan, SBOM and VEX digests, plus the
   journal events that recorded them. They also describe the manifest's
