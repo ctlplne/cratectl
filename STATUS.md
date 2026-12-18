@@ -35,6 +35,20 @@ implemented. None is verified until Linux CI replays the local evidence.
     against its maintainers' published keyring.
   - Chart versions may now carry the leading `v` that Helm accepts, as
     cert-manager's do. Such charts were previously refused.
+- **Linux CI at `70641e4` is green** (run 50227590342). Every job passed:
+  821 integration tests on amd64 and 815 on arm64, plain and under the race
+  detector, with none failed or skipped. 213 rows whose local evidence
+  predates that commit now have per-test Linux evidence. The run includes
+  the public CocoaPods CDN journey, which still fails intermittently in other
+  runs.
+- **Flaky retry-window checks fixed** (`1c13b93`, `78ffbff`). The Ansible
+  and RubyGems proxy journeys check that a failed fill hides its version
+  during its two-second retry window. A slow arm64 runner at `4aebda0`
+  listed the version after the window had closed. The checks now retry only
+  when the listing came more than 1.5 seconds after the failure.
+- **A second SAML identity provider** (`fb14cca`). Stock SimpleSAMLphp
+  2.5.6 now signs tenants in through stock Chromium, beside Keycloak, with
+  plaintext and encrypted assertions. CI installs the pinned release.
 - **Encrypted SAML assertions** (`51ac615`, ADR 0144). With the operator's
   own key and certificate, cratectl publishes an encryption certificate in
   its SP metadata and decrypts assertions encrypted to it. It refuses weak
