@@ -1,0 +1,31 @@
+{
+ "candidate": "79b2bb0475091fbff2508d694e08e0de9de6e5e2",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Stock npm 11.16.0 published acme-words 1.0.0 and 1.1.0 to a hosted npm repository and 2.0.0 to a restricted one. Stock twine uploaded an Acme_Words wheel, and stock gem pushed acme-words 1.0.0. With stock curl, package=acme-words found, for a reader, exactly the two npm tarballs, the wheel and the gem, and for an administrator the restricted tarball too. version=1.1.0, format=rubygems, and format=pypi with the normalized name Acme.Words each narrowed the result to the one expected artifact. One-result pages carried a cursor through all four. A search combining q with package, a version without a package, an unknown format and a repeated package were refused (400).",
+ "observed": [
+  "Stock npm 11.16.0 published acme-words 1.0.0 and 1.1.0 to a hosted npm repository and 2.0.0 to a restricted one. Stock twine uploaded an Acme_Words wheel, and stock gem pushed acme-words 1.0.0. With stock curl, package=acme-words found, for a reader, exactly the two npm tarballs, the wheel and the gem, and for an administrator the restricted tarball too. version=1.1.0, format=rubygems, and format=pypi with the normalized name Acme.Words each narrowed the result to the one expected artifact. One-result pages carried a cursor through all four. A search combining q with package, a version without a package, an unknown format and a repeated package were refused (400)."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock npm 11.16.0, twine 7.0.0, gem 4.1.0, curl 8.7.1"
+ },
+ "passes": [
+  {
+   "gate": "TestPackageSearchAcrossFormatsWithStockClients",
+   "result": "pass: the named test passed; the raw log ran 3 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-7w45mr55/integration.log",
+   "raw_sha256": "1cfc0613f60e7e3fc067f91175b1beb1894127ea492f98d0547c4ff4f7e67bd6"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
