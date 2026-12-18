@@ -1,0 +1,31 @@
+{
+ "candidate": "73277cdaaacbfcc09a1f49afabfa22ca0d3b8807",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Through a proxy of a signed local repository (an origin path without private cache headers), stock helm pull --verify fetched each upstream provenance file at the archive URL with .prov appended and verified it against the publisher's keyring; it failed for an untrusted keyring, for a chart without an upstream provenance file and for a provenance file denied in the proxy.",
+ "observed": [
+  "Through a proxy of a signed local repository (an origin path without private cache headers), stock helm pull --verify fetched each upstream provenance file at the archive URL with .prov appended and verified it against the publisher's keyring; it failed for an untrusted keyring, for a chart without an upstream provenance file and for a provenance file denied in the proxy."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock Helm v4.2.2, GnuPG 2.5.24"
+ },
+ "passes": [
+  {
+   "gate": "TestHelmProvenanceWithStockHelmAndGnuPG",
+   "result": "pass: the named test passed; the raw log ran 8 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-veutevvf/integration.log",
+   "raw_sha256": "ed2d12c6ee0eea3bccba3053444c4ed1f17fbc3ddfd694aba18e9b3d9548c3f1"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
