@@ -604,13 +604,18 @@ func measureMaliciousFeed(t *testing.T, ecosystem maliciousEcosystem) {
 	expect(201, p.sourceOwner, "PUT", "/r/intel/osv/v1/"+ecosystem.name+"/all.zip", archive)
 	feed, _ := json.Marshal(map[string]any{"public_keys": []string{string(publicPEM)}, "repository": "intel", "max_age_seconds": 86400})
 	expect(200, p.sourceOwner, "PUT", "/api/v1/intelligence/feeds/osv", feed)
-	payload, _ := json.Marshal(map[string]any{"feed": "osv", "version": 1, "published_at": time.Now().UTC().Add(-time.Minute).Format(time.RFC3339), "archives": map[string]any{ecosystem.name: map[string]string{"path": "osv/v1/" + ecosystem.name + "/all.zip", "sha256": crypt.Digest(archive)}}})
-	payloadType := store.IntelligenceManifestType
-	pae := filepath.Join(private, "pae")
-	os.WriteFile(pae, []byte("DSSEv1 "+strconv.Itoa(len(payloadType))+" "+payloadType+" "+strconv.Itoa(len(payload))+" "+string(payload)), 0600)
-	signature := run(true, openssl, "pkeyutl", "-sign", "-rawin", "-inkey", key, "-in", pae)
-	envelope, _ := json.Marshal(map[string]any{"payload": base64.StdEncoding.EncodeToString(payload), "payloadType": payloadType, "signatures": []map[string]string{{"sig": base64.StdEncoding.EncodeToString([]byte(signature))}}})
-	expect(201, p.sourceOwner, "POST", "/api/v1/intelligence/feeds/osv/snapshots", envelope)
+	// snapshot signs and imports the archive as one version of the feed.
+	snapshot := func(version int, published time.Time) {
+		t.Helper()
+		payload, _ := json.Marshal(map[string]any{"feed": "osv", "version": version, "published_at": published.UTC().Format(time.RFC3339), "archives": map[string]any{ecosystem.name: map[string]string{"path": "osv/v1/" + ecosystem.name + "/all.zip", "sha256": crypt.Digest(archive)}}})
+		payloadType := store.IntelligenceManifestType
+		pae := filepath.Join(private, "pae")
+		os.WriteFile(pae, []byte("DSSEv1 "+strconv.Itoa(len(payloadType))+" "+payloadType+" "+strconv.Itoa(len(payload))+" "+string(payload)), 0600)
+		signature := run(true, openssl, "pkeyutl", "-sign", "-rawin", "-inkey", key, "-in", pae)
+		envelope, _ := json.Marshal(map[string]any{"payload": base64.StdEncoding.EncodeToString(payload), "payloadType": payloadType, "signatures": []map[string]string{{"sig": base64.StdEncoding.EncodeToString([]byte(signature))}}})
+		expect(201, p.sourceOwner, "POST", "/api/v1/intelligence/feeds/osv/snapshots", envelope)
+	}
+	snapshot(1, time.Now().Add(-time.Minute))
 
 	// Ten packages each depend on ten sampled records; three depend only on
 	// well-known releases.
@@ -733,4 +738,16 @@ func measureMaliciousFeed(t *testing.T, ecosystem maliciousEcosystem) {
 		t.Fatal("VEX and a waiver did not suppress the full database's advisories", s.Reasons)
 	}
 	t.Log("suppressed", vexed.ID, "by VEX and", waived.ID, "by a waiver")
+	// A new snapshot of the database is applied by the next agent run, with
+	// no rescan request, and the suppressions hold.
+	snapshot(2, time.Now())
+	rescan := run(true, cli, "scan-agent", "--config", configFile, "--repository", "pkgs", "--osv-scanner", scanner, "--osv-scanner-sha256", crypt.Digest(scannerRaw))
+	if !strings.Contains(rescan, `"snapshot_version":2`) || !strings.Contains(rescan, vulnerablePath) {
+		t.Fatal("the new snapshot did not rescan the assessed content", rescan)
+	}
+	if json.Unmarshal([]byte(expect(200, reader, "GET", "/api/v1/repositories/pkgs/scans?path="+url.QueryEscape(vulnerablePath), nil)), &s) != nil || s.SnapshotVersion != 2 ||
+		!strings.Contains(strings.Join(s.Reasons, ";"), vexed.ID+" in "+vexed.Package+"@"+vexed.Version+" suppressed by VEX (not_affected)") {
+		t.Fatal("the rescan against snapshot 2", s.SnapshotVersion, s.Reasons)
+	}
+	t.Log("snapshot 2 rescanned the assessed content without a request")
 }
