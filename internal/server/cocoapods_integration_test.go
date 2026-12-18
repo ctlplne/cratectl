@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -546,23 +547,55 @@ func podProxyFailures(t *testing.T, s *Server, admin, repo, source, output strin
 		if record.LastError == "upstream_authority_failure" {
 			line += " upstream chain: " + redirectChain("https://cdn.cocoapods.org/"+m[1])
 			// Repeat cratectl's own delivery fetch through the proxy's sources
-			// and report its error, which the cache record keeps only as a class.
+			// hop by hop, which the cache record keeps only as a class.
 			if identity != nil {
 				if r, err := s.DB.Repository(context.Background(), *identity, repo); err == nil {
-					response, release, err := s.getDelivery(context.Background(), *identity, r, "https://cdn.cocoapods.org/"+m[1], nil)
-					if err == nil {
-						line += fmt.Sprintf(" cratectl delivery now: %d", response.StatusCode)
-						response.Body.Close()
-						release()
-					} else {
-						line += " cratectl delivery now: " + err.Error()
-					}
+					line += " cratectl delivery now: " + s.deliveryTrace(*identity, r, "https://cdn.cocoapods.org/"+m[1])
 				}
 			}
 		}
 		report = append(report, line)
 	}
 	return strings.Join(report, "; ")
+}
+
+// deliveryTrace repeats cratectl's delivery fetch of raw one hop at a time
+// through repo's sources and reports each hop: the admitting source, the
+// addresses its host resolves to, and the response or refusal.
+func (s *Server) deliveryTrace(i store.Identity, repo store.Repository, raw string) string {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	endpoints, release, err := s.deliverySources(i, repo)
+	if err != nil {
+		return "sources: " + err.Error()
+	}
+	defer release()
+	var hops []string
+	for redirects := 0; ; redirects++ {
+		hop := raw
+		if u, err := url.Parse(raw); err == nil {
+			addresses, err := net.DefaultResolver.LookupNetIP(ctx, "ip", u.Hostname())
+			hop += fmt.Sprintf(" [resolves %v %v]", addresses, err)
+		}
+		priorities := []int{}
+		for _, endpoint := range endpoints {
+			priorities = append(priorities, endpoint.RegistryDeliveryPriority(raw))
+		}
+		hop += fmt.Sprintf(" [source priorities %v]", priorities)
+		response, err := deliveryFetch(ctx, endpoints, raw, nil)
+		if err != nil {
+			return strings.Join(append(hops, hop+" refused: "+err.Error()), " -> ")
+		}
+		response.Body.Close()
+		hop += fmt.Sprintf(" %d location=%q", response.StatusCode, response.Header.Values("Location"))
+		hops = append(hops, hop)
+		if !ociDeliveryRedirect(response.StatusCode) {
+			return strings.Join(hops, " -> ")
+		}
+		if raw, err = ociDeliveryLocation(response, redirects, s.OCIDeliveryRedirects, s.OCIDeliveryLimits.URLBytes); err != nil {
+			return strings.Join(append(hops, "location refused: "+err.Error()), " -> ")
+		}
+	}
 }
 
 // redirectChain reports up to four hops of a public URL's redirects without
