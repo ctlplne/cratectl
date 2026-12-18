@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 
 	"ctlplne.dev/cratectl/internal/chefcb"
 	"github.com/jackc/pgx/v5"
@@ -128,12 +129,16 @@ func (s *Store) ChefCookbookVersion(ctx context.Context, i Identity, repo string
 	return a, err
 }
 
-// chefGroupOwner returns the member that owns a cookbook in a group: its
-// explicit namespace owner, or else the first member holding any version of
-// it, whatever that version's state (ADR 0119).
-func chefGroupOwner(ctx context.Context, tx pgx.Tx, i Identity, group Repository, name string) (string, error) {
+// chefGroupOwner returns the hosted member that owns a cookbook in a group:
+// its explicit namespace owner, or else the first hosted member holding any
+// version of it, whatever that version's state (ADR 0119). Proxy members
+// answer only for cookbooks no hosted member owns.
+func chefGroupOwner(ctx context.Context, tx pgx.Tx, i Identity, group Repository, sources map[string]Repository, name string) (string, error) {
 	prefix := "cookbooks/" + name + "/"
 	for _, member := range MembersForPath(group, prefix) {
+		if sources[member].Mode != "hosted" {
+			continue
+		}
 		var holds bool
 		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM cratectl.artifacts WHERE tenant=$1 AND repository=$2 AND starts_with(path,$3) AND media_type=$4)`,
 			i.Tenant, member, prefix, ChefArchiveMedia).Scan(&holds); err != nil {
@@ -146,17 +151,20 @@ func chefGroupOwner(ctx context.Context, tx pgx.Tx, i Identity, group Repository
 	return "", ErrNotFound
 }
 
-// ChefGroupUniverse lists, for every cookbook any member holds, its owner's
-// consumable versions under the group's and the owner's review.
+// ChefGroupUniverse lists, for every cookbook a hosted member holds, its
+// owner's consumable versions under the group's and the owner's review.
 func (s *Store) ChefGroupUniverse(ctx context.Context, i Identity, group string, groupRevision int64, limit int) ([]Artifact, error) {
 	var out []Artifact
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
-		g, sources, err := hostedGroupInTx(ctx, tx, i, group, ChefFormat, groupRevision)
+		g, sources, err := groupInTx(ctx, tx, i, group, ChefFormat, groupRevision, true)
 		if err != nil {
 			return err
 		}
 		owners := map[string]string{}
 		for _, member := range g.Settings.Members {
+			if sources[member].Mode != "hosted" {
+				continue
+			}
 			rows, err := tx.Query(ctx, `SELECT DISTINCT split_part(a.path,'/',2) FROM cratectl.artifacts a WHERE a.repository=$1 AND starts_with(a.path,'cookbooks/') AND a.media_type=$2 LIMIT $3`,
 				member, ChefArchiveMedia, limit+1)
 			if err != nil {
@@ -178,7 +186,12 @@ func (s *Store) ChefGroupUniverse(ctx context.Context, i Identity, group string,
 			}
 		}
 		for name := range owners {
-			owner, err := chefGroupOwner(ctx, tx, i, g, name)
+			owner, err := chefGroupOwner(ctx, tx, i, g, sources, name)
+			if errors.Is(err, ErrNotFound) {
+				// The cookbook's namespace owner is a member that does not
+				// hold it.
+				continue
+			}
 			if err != nil {
 				return err
 			}
@@ -216,11 +229,11 @@ func (s *Store) ChefGroupCookbookVersion(ctx context.Context, i Identity, group 
 	var a Artifact
 	var owner Repository
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
-		g, sources, err := hostedGroupInTx(ctx, tx, i, group, ChefFormat, groupRevision)
+		g, sources, err := groupInTx(ctx, tx, i, group, ChefFormat, groupRevision, true)
 		if err != nil {
 			return err
 		}
-		name, err := chefGroupOwner(ctx, tx, i, g, c.Name)
+		name, err := chefGroupOwner(ctx, tx, i, g, sources, c.Name)
 		if err != nil {
 			return err
 		}
@@ -237,4 +250,77 @@ func (s *Store) ChefGroupCookbookVersion(ctx context.Context, i Identity, group 
 		err = ErrNotFound
 	}
 	return a, owner, err
+}
+
+// maxChefGroupOwnershipNames bounds one ownership check of universe
+// candidates; the public Supermarket lists a few thousand cookbooks.
+const maxChefGroupOwnershipNames = 1 << 16
+
+// ChefGroupProxies returns the proxy members that may answer for a cookbook
+// no hosted member owns, in member order and as its namespace owner allows,
+// each carrying the group's review as well as its own. None is returned
+// while a hosted member owns it. Without a name it returns every proxy
+// member, for merging universes.
+func (s *Store) ChefGroupProxies(ctx context.Context, i Identity, group, name string, groupRevision int64) ([]Repository, error) {
+	var proxies []Repository
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		g, sources, err := groupInTx(ctx, tx, i, group, ChefFormat, groupRevision, true)
+		if err != nil {
+			return err
+		}
+		members := g.Settings.Members
+		if name != "" {
+			if _, err := chefGroupOwner(ctx, tx, i, g, sources, name); !errors.Is(err, ErrNotFound) {
+				return err
+			}
+			members = MembersForPath(g, "cookbooks/"+name+"/")
+		}
+		for _, member := range members {
+			if source := sources[member]; source.Mode == "proxy" {
+				source.RequireReview = source.RequireReview || g.RequireReview
+				proxies = append(proxies, source)
+			}
+		}
+		return nil
+	})
+	return proxies, err
+}
+
+// ChefGroupOwnedCookbooks reports which of the named cookbooks a hosted
+// member of the group owns, so a proxy member's universe entries for them
+// are left out.
+func (s *Store) ChefGroupOwnedCookbooks(ctx context.Context, i Identity, group string, groupRevision int64, names []string) (map[string]bool, error) {
+	if len(names) > maxChefGroupOwnershipNames {
+		return nil, ErrMetadataLimit
+	}
+	owned := map[string]bool{}
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		g, sources, err := groupInTx(ctx, tx, i, group, ChefFormat, groupRevision, true)
+		if err != nil {
+			return err
+		}
+		var hosted []string
+		for _, member := range g.Settings.Members {
+			if sources[member].Mode == "hosted" {
+				hosted = append(hosted, member)
+			}
+		}
+		rows, err := tx.Query(ctx, `SELECT DISTINCT a.repository,split_part(a.path,'/',2) FROM cratectl.artifacts a
+WHERE a.repository=ANY($1) AND a.media_type=$2 AND starts_with(a.path,'cookbooks/') AND split_part(a.path,'/',2)=ANY($3)`, hosted, ChefArchiveMedia, names)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var member, name string
+			if err := rows.Scan(&member, &name); err != nil {
+				return err
+			}
+			if slices.Contains(MembersForPath(g, "cookbooks/"+name+"/"), member) {
+				owned[name] = true
+			}
+		}
+		return rows.Err()
+	})
+	return owned, err
 }

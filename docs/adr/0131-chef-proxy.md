@@ -38,6 +38,10 @@ policy and audit.
 
 ## Consequences
 
+A proxy can be a group member next to hosted repositories (ADR 0119). It
+answers only for cookbooks no hosted member owns, so a public cookbook cannot
+shadow a private one.
+
 Supermarket publishes no archive checksums, so an archive is checked only
 against its `metadata.json`. Archives are cached under the cache policy:
 after the fresh window the next download refetches the archive, and a

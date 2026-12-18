@@ -67,6 +67,16 @@ func (s *Server) chef(w http.ResponseWriter, r *http.Request, i store.Identity, 
 			universe[m.Name][m.Version] = map[string]any{"endpoint_priority": 0, "platforms": map[string]string{}, "dependencies": dependencies,
 				"location_type": "opscode", "location_path": "/api/v1"}
 		}
+		if group {
+			proxied, err := s.chefGroupProxyUniverse(r.Context(), i, repo, universe, forceRefresh(r))
+			if err != nil {
+				respondErr(w, err)
+				return
+			}
+			for name, versions := range proxied {
+				universe[name] = versions
+			}
+		}
 		writeJSON(w, http.StatusOK, universe)
 		return
 	}
@@ -86,6 +96,16 @@ func (s *Server) chef(w http.ResponseWriter, r *http.Request, i store.Identity, 
 	var err error
 	if group {
 		archive, owner, err = s.DB.ChefGroupCookbookVersion(r.Context(), i, repo.Name, c, repo.SourceRevision)
+		if errors.Is(err, store.ErrNotFound) {
+			// No hosted member owns the cookbook: the proxy member that
+			// answers for it serves the version under the group's review.
+			proxy, universe, perr := s.chefGroupProxy(r.Context(), i, repo, c.Name, forceRefresh(r))
+			if perr == nil {
+				s.chefProxyVersion(w, r, i, proxy, universe, c, len(parts) == 7, &repo)
+				return
+			}
+			err = perr
+		}
 	} else {
 		archive, err = s.DB.ChefCookbookVersion(r.Context(), i, repo.Name, c)
 	}

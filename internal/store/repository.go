@@ -446,7 +446,7 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 // hostedOnlyGroups are the formats whose groups serve hosted members only.
 // A proxy member there is refused when the group is configured, instead of
 // being accepted and failing every request.
-var hostedOnlyGroups = map[string]bool{"apt": true, APKFormat: true, ChefFormat: true, HexFormat: true, NixFormat: true,
+var hostedOnlyGroups = map[string]bool{"apt": true, APKFormat: true, HexFormat: true, NixFormat: true,
 	OPKGFormat: true, RPMFormat: true, VagrantFormat: true}
 
 func validGroupMember(group, member Repository) bool {

@@ -7,7 +7,7 @@ import "testing"
 // configured; formats with proxy members accept one. Nested groups and other
 // formats are always refused.
 func TestValidGroupMemberRefusesProxiesWhereGroupsServeHostedOnly(t *testing.T) {
-	for _, format := range []string{"apt", APKFormat, ChefFormat, HexFormat, NixFormat, OPKGFormat, RPMFormat, VagrantFormat} {
+	for _, format := range []string{"apt", APKFormat, HexFormat, NixFormat, OPKGFormat, RPMFormat, VagrantFormat} {
 		group := Repository{Format: format, Mode: "group"}
 		if validGroupMember(group, Repository{Format: format, Mode: "proxy"}) {
 			t.Fatal("proxy member accepted by a hosted-only group", format)
@@ -16,7 +16,7 @@ func TestValidGroupMemberRefusesProxiesWhereGroupsServeHostedOnly(t *testing.T) 
 			t.Fatal("hosted member refused", format)
 		}
 	}
-	for _, format := range []string{"npm", "pypi", "maven", AnsibleFormat, PubFormat, PuppetFormat, RubyGemsFormat, HelmFormat, TerraformFormat, ConanFormat, SwiftFormat, CocoaPodsFormat} {
+	for _, format := range []string{"npm", "pypi", "maven", AnsibleFormat, PubFormat, PuppetFormat, RubyGemsFormat, HelmFormat, TerraformFormat, ConanFormat, SwiftFormat, CocoaPodsFormat, ChefFormat} {
 		if !validGroupMember(Repository{Format: format, Mode: "group"}, Repository{Format: format, Mode: "proxy"}) {
 			t.Fatal("proxy member refused", format)
 		}

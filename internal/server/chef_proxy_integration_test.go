@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 
 	"ctlplne.dev/cratectl/internal/blob"
@@ -67,6 +68,48 @@ func TestChefProxyWithStockBerkshelf(t *testing.T) {
 	decide("allowed")
 	if got, err := f.install(p.replicaReader, market); err != nil || got != chefMotd {
 		t.Fatal("berks install after the denial was lifted", err, got)
+	}
+
+	// Groups admit the proxy as a member next to a hosted repository. The
+	// hosted member owns the cookbooks it holds, so its base replaces the
+	// upstream's; the proxy answers only for cookbooks no hosted member owns,
+	// under the group's namespace owners and review.
+	mavenRepositories(t, p.s, p.replica, store.Repository{Name: "chef-local", Format: store.ChefFormat, Mode: "hosted", Access: "tenant"},
+		store.Repository{Name: "chef-group", Format: store.ChefFormat, Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{"chef-local", "chef-proxy"}}},
+		store.Repository{Name: "chef-pinned", Format: store.ChefFormat, Mode: "group", Access: "tenant",
+			Settings: store.RepositorySettings{Members: []string{"chef-local", "chef-proxy"}, NamespaceOwners: map[string]string{"cookbooks/app/": "chef-local"}}},
+		store.Repository{Name: "chef-reviewed", Format: store.ChefFormat, Mode: "group", Access: "tenant", RequireReview: true, Settings: store.RepositorySettings{Members: []string{"chef-proxy"}}})
+	localBase := puppetRelease(t, "base", map[string]string{"metadata.json": `{"name": "base", "version": "1.0.0", "dependencies": {}}`, "recipes/default.rb": "log 'local base'\n"})
+	if code, _ := f.request(p.replicaAdmin, "PUT", p.base+"/chef/chef-local/cookbooks/base/1.0.0/base-1.0.0.tar.gz", localBase); code != "201" {
+		t.Fatal("publish to the hosted member", code)
+	}
+	group := p.base + "/chef/chef-group"
+	if got, err := f.install(p.replicaReader, group); err != nil || got != chefMotd {
+		t.Fatal("berks install through a group with a proxy member", err, got)
+	}
+	vendored, err := os.ReadFile(filepath.Join(f.private, "consumer-"+strconv.Itoa(f.runs), "vendor", "base", "recipes", "default.rb"))
+	if err != nil || !strings.Contains(string(vendored), "local base") {
+		t.Fatal("the proxy member answered for a cookbook the hosted member owns", err, string(vendored))
+	}
+	var universe map[string]map[string]any
+	if code, body := f.request(p.replicaReader, "GET", group+"/universe", nil); code != "200" || json.Unmarshal([]byte(body), &universe) != nil ||
+		universe["app"]["1.2.0"] == nil || universe["base"]["1.0.0"] == nil {
+		t.Fatal("the group's universe", code, body)
+	}
+	// A namespace owner confines a cookbook to its member, even one that does
+	// not hold it; the group's review applies to its proxy member, whose base
+	// is unassessed while app was allowed above.
+	if code, body := f.request(p.replicaReader, "GET", p.base+"/chef/chef-pinned/universe", nil); code != "200" || strings.Contains(body, `"app"`) {
+		t.Fatal("a pinned cookbook was listed from the proxy member", code, body)
+	}
+	if code, _ := f.request(p.replicaReader, "GET", p.base+"/chef/chef-pinned/api/v1/cookbooks/app/versions/1_2_0/download", nil); code != "404" {
+		t.Fatal("a pinned cookbook came from the proxy member", code)
+	}
+	if code, _ := f.request(p.replicaReader, "GET", p.base+"/chef/chef-reviewed/api/v1/cookbooks/base/versions/1_0_0/download", nil); code != "403" {
+		t.Fatal("a reviewed group served an unassessed proxied cookbook", code)
+	}
+	if code, _ := f.request(p.replicaReader, "GET", p.base+"/chef/chef-reviewed/api/v1/cookbooks/app/versions/1_2_0/download", nil); code != "200" {
+		t.Fatal("a reviewed group refused an allowed proxied cookbook", code)
 	}
 }
 

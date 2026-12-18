@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -59,13 +60,20 @@ func (s *Server) chefProxy(w http.ResponseWriter, r *http.Request, i store.Ident
 		respondErr(w, store.ErrNotFound)
 		return
 	}
-	c := chefcb.Coordinate{Name: parts[3], Version: strings.ReplaceAll(parts[5], "_", ".")}
+	s.chefProxyVersion(w, r, i, repo, universe, chefcb.Coordinate{Name: parts[3], Version: strings.ReplaceAll(parts[5], "_", ".")}, len(parts) == 7, nil)
+}
+
+// chefProxyVersion serves one listed version's metadata or archive from a
+// proxy. Through a group, the archive is admitted with the group's revision
+// and the group's review applies.
+func (s *Server) chefProxyVersion(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, universe map[string]map[string]chefUniverseEntry, c chefcb.Coordinate, download bool, group *store.Repository) {
+	ctx := r.Context()
 	entry, listed := universe[c.Name][c.Version]
 	if !chefcb.ValidName(c.Name) || !chefcb.ValidVersion(c.Version) || !listed {
 		respondErr(w, store.ErrNotFound)
 		return
 	}
-	if len(parts) == 6 {
+	if !download {
 		writeJSON(w, http.StatusOK, map[string]any{"version": c.Version, "cookbook": "cookbooks/" + c.Name,
 			"file": "cookbooks/" + c.Name + "/versions/" + strings.ReplaceAll(c.Version, ".", "_") + "/download", "average_rating": nil, "license": ""})
 		return
@@ -79,7 +87,81 @@ func (s *Server) chefProxy(w http.ResponseWriter, r *http.Request, i store.Ident
 		respondErr(w, err)
 		return
 	}
+	if group != nil {
+		resolved.groups, resolved.groupRevisions = []string{group.Name}, map[string]int64{group.Name: group.SourceRevision}
+	}
 	s.serveResolvedArtifact(w, r, i, resolved)
+}
+
+// chefGroupProxyUniverse returns the universe entries a group's proxy members
+// add for cookbooks no hosted member owns: each cookbook from the first proxy
+// member, in order, that its namespace owner allows and whose universe lists
+// it. A cookbook a hosted member holds, even with no consumable version, is
+// left out.
+func (s *Server) chefGroupProxyUniverse(ctx context.Context, i store.Identity, group store.Repository, hosted map[string]map[string]any, force bool) (map[string]map[string]any, error) {
+	proxies, err := s.DB.ChefGroupProxies(ctx, i, group.Name, "", group.SourceRevision)
+	if err != nil || len(proxies) == 0 {
+		return nil, err
+	}
+	chosen := map[string]map[string]any{}
+	for _, proxy := range proxies {
+		universe, err := s.chefProxyUniverse(ctx, i, proxy, force)
+		if errors.Is(err, store.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		for name, versions := range universe {
+			if _, taken := hosted[name]; taken || chosen[name] != nil || len(versions) == 0 || !slices.Contains(store.MembersForPath(group, "cookbooks/"+name+"/"), proxy.Name) {
+				continue
+			}
+			out := map[string]any{}
+			for version, entry := range versions {
+				dependencies := entry.Dependencies
+				if dependencies == nil {
+					dependencies = map[string]string{}
+				}
+				out[version] = map[string]any{"endpoint_priority": 0, "platforms": map[string]string{}, "dependencies": dependencies,
+					"location_type": "opscode", "location_path": "/api/v1"}
+			}
+			chosen[name] = out
+		}
+	}
+	if len(chosen) > 0 {
+		names := make([]string, 0, len(chosen))
+		for name := range chosen {
+			names = append(names, name)
+		}
+		owned, err := s.DB.ChefGroupOwnedCookbooks(ctx, i, group.Name, group.SourceRevision, names)
+		if err != nil {
+			return nil, err
+		}
+		for name := range owned {
+			delete(chosen, name)
+		}
+	}
+	return chosen, nil
+}
+
+// chefGroupProxy returns the proxy member that answers for a cookbook no
+// hosted member of the group owns, with its universe: the first its
+// namespace owner allows whose universe lists the cookbook.
+func (s *Server) chefGroupProxy(ctx context.Context, i store.Identity, group store.Repository, name string, force bool) (store.Repository, map[string]map[string]chefUniverseEntry, error) {
+	proxies, err := s.DB.ChefGroupProxies(ctx, i, group.Name, name, group.SourceRevision)
+	if err != nil {
+		return store.Repository{}, nil, err
+	}
+	for _, proxy := range proxies {
+		universe, err := s.chefProxyUniverse(ctx, i, proxy, force)
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			return store.Repository{}, nil, err
+		}
+		if len(universe[name]) > 0 {
+			return proxy, universe, nil
+		}
+	}
+	return store.Repository{}, nil, store.ErrNotFound
 }
 
 func (s *Server) chefProxyUniverse(ctx context.Context, i store.Identity, repo store.Repository, force bool) (map[string]map[string]chefUniverseEntry, error) {
