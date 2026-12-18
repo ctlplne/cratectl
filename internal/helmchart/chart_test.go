@@ -132,7 +132,8 @@ func TestInspectRefusesUnsafeOrMismatchedArchives(t *testing.T) {
 }
 
 func TestParsePathRequiresCanonicalCoordinate(t *testing.T) {
-	for _, value := range []string{"charts/web-app.tgz", "charts/Web-1.0.0.tgz", "charts/web-1.0.tgz", "charts/web-v1.0.0.tgz",
+	for _, value := range []string{"charts/web-app.tgz", "charts/Web-1.0.0.tgz", "charts/web-1.0.tgz", "charts/web-v1.0.tgz", "charts/web-v1.tgz",
+		"charts/web-V1.0.0.tgz", "charts/web-vv1.0.0.tgz", "charts/web-v01.0.0.tgz",
 		"web-1.0.0.tgz", "charts/a/b-1.0.0.tgz", "charts/web-1.0.0.tar.gz", "charts/-1.0.0.tgz", "charts/web..x-1.0.0.tgz"} {
 		if c, ok := ParsePath(value); ok {
 			t.Errorf("%s accepted as %#v", value, c)
@@ -140,6 +141,16 @@ func TestParsePathRequiresCanonicalCoordinate(t *testing.T) {
 	}
 	if c, ok := ParsePath("charts/my.chart-2.0.0+build.5.tgz"); !ok || c.Name != "my.chart" || c.Version != "2.0.0+build.5" {
 		t.Fatalf("%#v %v", c, ok)
+	}
+	// Stock Helm accepts a leading v, as cert-manager's charts carry.
+	for value, want := range map[string]Coordinate{
+		"charts/cert-manager-v1.19.6.tgz": {Name: "cert-manager", Version: "v1.19.6"},
+		"charts/web-v2.0.0-rc.1.tgz":      {Name: "web", Version: "v2.0.0-rc.1"},
+		"charts/web-v-1.0.0.tgz":          {Name: "web-v", Version: "1.0.0"},
+	} {
+		if c, ok := ParsePath(value); !ok || c != want {
+			t.Errorf("%s: %#v %v", value, c, ok)
+		}
 	}
 }
 

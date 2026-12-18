@@ -31,7 +31,10 @@ Artifactory accept an HTTP upload of the packaged archive.
 4. **Chart.yaml parsing.** `go.yaml.in/yaml/v3` v3.0.4 (MIT and Apache-2.0,
    notice in `third_party/licenses`) decodes one document. Anchors, aliases,
    merge keys and extra documents are refused before decoding. The name must
-   match the file name and the version must be strict SemVer 2. Every field
+   match the file name and the version must be strict SemVer 2, optionally
+   with the leading `v` stock Helm accepts and widely used public charts
+   carry (cert-manager's `v1.19.6`); it orders as the same SemVer version.
+   Other loose forms (`1.2`, `v1`) are refused. Every field
    the index carries (dependencies, maintainers, keywords, sources, links,
    annotations) has a count and length bound; links must be HTTP(S) without
    embedded credentials.
@@ -84,10 +87,11 @@ Artifactory accept an HTTP upload of the packaged archive.
 
 - ChartMuseum's API and `helm push` plugins are not supported. Publication
   uses curl or another HTTP client.
-- Proxies do not yet fetch upstream provenance files, so `--verify` through a
-  proxy fails. Retention removes archives but leaves their provenance files,
-  which are then never served. Server-side signature policy for charts (a
-  trusted keyring) remains planned.
+- Proxies fetch upstream provenance files beside archives (ADR 0081), and a
+  group serves a proxy member's file at the same pinned locator. Retention
+  removes archives but leaves their provenance files, which are then never
+  served. Server-side signature policy for charts (a trusted keyring) remains
+  planned.
 - A chart file name that splits into two valid name/version pairs resolves to
   the first; publication then fails unless Chart.yaml names that pair.
 - Proxies are ADR 0081. Search beyond the index and replication remain

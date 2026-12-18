@@ -54,10 +54,18 @@ func (s *Server) helmProxyEntries(ctx context.Context, i store.Identity, repo st
 }
 
 // helmProxyArchive resolves a pinned chart locator the proxy's admitted index
-// binds to an upstream URL and digest.
+// binds to an upstream URL and digest. The locator with .prov appended
+// resolves the upstream provenance file at the archive URL with .prov
+// appended, bound to the same digest and served only while the archive is.
 func (s *Server) helmProxyArchive(ctx context.Context, i store.Identity, repo store.Repository, request string, force bool) (resolvedArtifact, error) {
-	if _, _, valid := helmchart.ParsePinnedPath(request); !valid {
+	archive, provenance := strings.CutSuffix(request, helmchart.ProvenanceSuffix)
+	if _, _, valid := helmchart.ParsePinnedPath(archive); !valid {
 		return resolvedArtifact{}, store.ErrNotFound
+	}
+	if provenance {
+		if _, err := s.helmProxyArchive(ctx, i, repo, archive, force); err != nil {
+			return resolvedArtifact{}, err
+		}
 	}
 	catalog, err := s.resolveProxy(ctx, i, repo, store.HelmProxyCatalogPath, force)
 	if err != nil {
@@ -93,6 +101,7 @@ func (s *Server) fetchHelmProxy(ctx context.Context, i store.Identity, repo stor
 		return store.RetrievalResult{Failure: "upstream_authority_failure"}
 	}
 	catalog := lease.Path == store.HelmProxyCatalogPath
+	provenance := strings.HasSuffix(lease.Path, helmchart.ProvenanceSuffix)
 	var entry store.HelmProxyEntry
 	var plan *store.HelmProxyAdmission
 	if !catalog {
@@ -125,8 +134,13 @@ func (s *Server) fetchHelmProxy(ctx context.Context, i store.Identity, repo stor
 		// download source. The shared delivery path checks it again and
 		// follows a redirect only into those sources, each with its own
 		// credential, so a changed source cannot redirect a credential.
+		// Helm reads a provenance file at the archive URL with .prov appended.
+		target := entry.URL
+		if provenance {
+			target += helmchart.ProvenanceSuffix
+		}
 		var release func()
-		if response, release, err = s.getDelivery(ctx, i, repo, entry.URL, validators); err == nil {
+		if response, release, err = s.getDelivery(ctx, i, repo, target, validators); err == nil {
 			defer release()
 		}
 	}
@@ -156,6 +170,8 @@ func (s *Server) fetchHelmProxy(ctx context.Context, i store.Identity, repo stor
 		}
 		if catalog {
 			result.Failure = s.stageHelmProxyCatalog(ctx, i, repo, config.URL, response.Body, &result)
+		} else if provenance {
+			result.Failure = s.stageHelmProxyProvenance(ctx, i, lease.Path, entry, response, &result)
 		} else {
 			result.Failure = s.stageHelmProxyArchive(ctx, i, lease.Path, entry, response, &result)
 		}
@@ -218,6 +234,44 @@ func (s *Server) stageHelmProxyCatalog(ctx context.Context, i store.Identity, re
 		return "upstream_transfer_failure"
 	}
 	result.Object, result.MediaType, result.Metadata = &object, store.HelmProxyCatalogMedia, metadata
+	return ""
+}
+
+// stageHelmProxyProvenance keeps an upstream provenance file only when its
+// clear-signed message names the coordinate and the digest the admitted index
+// advertised for the archive. The signature is the consuming client's to
+// verify.
+func (s *Server) stageHelmProxyProvenance(ctx context.Context, i store.Identity, path string, entry store.HelmProxyEntry, response *http.Response, result *store.RetrievalResult) string {
+	coordinate, digest, ok := helmchart.ParsePinnedProvenancePath(path)
+	if !ok || digest != entry.Digest {
+		return "upstream_helm_binding_changed"
+	}
+	if response.ContentLength > helmchart.MaxProvenanceBytes {
+		return "upstream_provenance_budget"
+	}
+	data, err := io.ReadAll(io.LimitReader(response.Body, helmchart.MaxProvenanceBytes+1))
+	if err != nil {
+		return "upstream_transfer_failure"
+	}
+	if len(data) > helmchart.MaxProvenanceBytes {
+		return "upstream_provenance_budget"
+	}
+	signed, err := helmchart.ParseProvenance(data, coordinate)
+	if err != nil {
+		return "upstream_provenance_invalid"
+	}
+	if signed.Digest != entry.Digest {
+		return "upstream_helm_binding_changed"
+	}
+	object, err := s.Blobs.Put(ctx, i.Tenant, bytes.NewReader(data), "", int64(len(data)))
+	if err != nil {
+		return "upstream_transfer_failure"
+	}
+	encoded, err := json.Marshal(store.HelmProvenance{ChartDigest: entry.Digest, Validated: true})
+	if err != nil {
+		return "upstream_metadata_invalid"
+	}
+	result.Object, result.MediaType, result.Metadata = &object, store.HelmProvenanceMedia, encoded
 	return ""
 }
 

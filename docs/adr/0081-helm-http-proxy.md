@@ -20,7 +20,8 @@ must keep serving admitted bytes when the source is down.
    anchors, aliases, merge keys or extra documents. The document must have
    `apiVersion: v1` and an `entries` mapping of version lists. A version is
    kept only when its metadata passes the hosted bounds, its version is strict
-   SemVer, its key matches its name and it carries a lowercase sha256 `digest`.
+   SemVer (a leading `v` allowed, ADR 0080), its key matches its name and it
+   carries a lowercase sha256 `digest`.
    Other versions are skipped and never advertised. At most 20,000 versions
    and the native version limit apply.
 2. **Archive URLs.** Helm resolves a relative archive URL against the
@@ -51,6 +52,16 @@ must keep serving admitted bytes when the source is down.
    within the configured fresh and stale windows when the source fails,
    including after a restart. An uncached version is unavailable.
 7. **Read-only.** A proxy refuses publication with `405`.
+8. **Provenance files.** A pinned locator with `.prov` appended reads the
+   upstream provenance file at the bound archive URL with `.prov` appended,
+   through the same delivery path and sources. The archive is resolved first,
+   under its policy, so the file is served only while the archive is. A fill
+   keeps the file (64 KiB at most) only when its clear-signed message names
+   the coordinate and the digest the admitted index advertised
+   (`upstream_provenance_invalid`, `upstream_provenance_budget` and
+   `upstream_helm_binding_changed` otherwise); an upstream `404` is cached as
+   a negative answer. The file is cached as its own artifact under the
+   ordinary decision path. The signature is the client's to verify.
 
 ## Consequences
 
@@ -58,4 +69,4 @@ must keep serving admitted bytes when the source is down.
   host, and any storage it redirects to, as download sources.
 - A proxy may be a group member, consulted only for chart names no hosted
   member owns (ADR 0080).
-- Provenance files and Linux replay remain planned; replication is ADR 0109.
+- Linux replay remains planned; replication is ADR 0109.

@@ -154,3 +154,111 @@ func TestHelmHTTPProxyOfAPublicGitHubReleaseRepositoryWithStockHelm(t *testing.T
 		t.Fatal("stock helm pull after the denial was lifted", err, out)
 	}
 }
+
+// Stock helm pulls cert-manager from the public charts.jetstack.io repository,
+// whose chart versions carry a leading v and whose archives have provenance
+// files signed by the cert-manager maintainers, through a cratectl proxy and
+// a group with the proxy as its member, and verifies each pull with
+// helm pull --verify against the maintainers' published keyring, fetched here
+// and pinned by its fingerprint. The proxy serves the public archive at the
+// index's digest and the public provenance file unchanged.
+func TestHelmHTTPProxyOfSignedPublicChartsWithStockHelm(t *testing.T) {
+	helm, err := exec.LookPath("helm")
+	if err != nil {
+		t.Fatal("stock helm is required; integration never silently skips", err)
+	}
+	gpg, err := exec.LookPath("gpg")
+	if err != nil {
+		t.Fatal("stock gpg is required; integration never silently skips", err)
+	}
+	s, _, owner, admin := schemaServer(t)
+	ctx := context.Background()
+	if s.Blobs, err = blob.New(t.TempDir(), 64<<20); err != nil {
+		t.Fatal(err)
+	}
+	public := []string{"0.0.0.0/0", "::/0"}
+	const repo, group, chart, version = "jetstack", "jetstack-group", "cert-manager", "v1.19.6"
+	mavenRepositories(t, s, admin,
+		store.Repository{Name: repo, Format: store.HelmFormat, Mode: "proxy", Access: "restricted", Settings: store.RepositorySettings{
+			Upstream: &upstream.Config{URL: "https://charts.jetstack.io/", Networks: public},
+			Cache:    store.CacheSettings{FreshSeconds: 3600, StaleSeconds: 86400, NegativeSeconds: 60}}},
+		store.Repository{Name: group, Format: store.HelmFormat, Mode: "group", Access: "restricted", Settings: store.RepositorySettings{Members: []string{repo}}})
+	listener, err := testnet.ListenOwned()
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: s}}
+	s.PublicURL = "http://" + listener.Addr().String()
+	server.Start()
+	defer server.Close()
+
+	// The maintainers' keyring, accepted only with the published fingerprint.
+	private := t.TempDir()
+	const fingerprint = "1020CF3C033D4F35BAE1C19E1226061C665DF13E"
+	keyring := filepath.Join(private, "cert-manager.gpg")
+	if err := os.WriteFile(keyring, publicRead(t, "https://cert-manager.io/public-keys/cert-manager-keyring-2021-09-20-"+fingerprint+".gpg", ""), 0600); err != nil {
+		t.Fatal(err)
+	}
+	home, err := os.MkdirTemp("", "gpg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(home)
+	if err := os.Chmod(home, 0700); err != nil {
+		t.Fatal(err)
+	}
+	show := exec.Command(gpg, "--batch", "--show-keys", "--with-colons", "--with-fingerprint", keyring)
+	show.Env = []string{"PATH=/usr/bin:/bin:" + filepath.Dir(gpg), "GNUPGHOME=" + home, "HOME=" + home}
+	listing, err := show.Output()
+	if err != nil || !bytes.Contains(listing, []byte("fpr:::::::::"+fingerprint+":")) {
+		t.Fatal("the published cert-manager keyring does not carry the pinned fingerprint", err, string(listing))
+	}
+
+	// The version and digest the public index advertises.
+	entries, _, err := helmchart.ParseIndex(ctx, publicRead(t, "https://charts.jetstack.io/index.yaml", ""), 50000)
+	if err != nil {
+		t.Fatal("public index", err)
+	}
+	var digest, archiveURL string
+	for _, entry := range entries {
+		if entry.Chart.Name == chart && entry.Chart.Version == version {
+			digest, archiveURL = entry.Digest, entry.URLs[0]
+		}
+	}
+	if digest == "" {
+		t.Fatal("the public index does not list", chart, version)
+	}
+	archiveURL = "https://charts.jetstack.io/" + strings.TrimPrefix(archiveURL, "https://charts.jetstack.io/")
+	provenance := publicRead(t, archiveURL+".prov", "")
+
+	runHelm := func(args ...string) (string, error) {
+		t.Helper()
+		var out bytes.Buffer
+		cmd := exec.Command(helm, args...)
+		cmd.Env = []string{"PATH=/usr/bin:/bin:" + filepath.Dir(helm), "HOME=" + private, "HELM_CONFIG_HOME=" + filepath.Join(private, "config"),
+			"HELM_CACHE_HOME=" + filepath.Join(private, "cache"), "HELM_DATA_HOME=" + filepath.Join(private, "data"), "NO_PROXY=*", "no_proxy=*"}
+		cmd.Dir, cmd.Stdout, cmd.Stderr, cmd.Stdin = private, &out, &out, strings.NewReader(owner)
+		err := cmd.Run()
+		return out.String(), err
+	}
+	for _, alias := range []string{repo, group} {
+		if out, err := runHelm("repo", "add", alias, server.URL+"/helm/"+alias, "--username", "token", "--password-stdin"); err != nil {
+			w := nugetHTTP(t, s, owner, http.MethodGet, "/helm/"+alias+"/index.yaml", nil, "")
+			lease, _ := s.DB.Retrieval(ctx, admin, repo, store.HelmProxyCatalogPath)
+			t.Fatal("helm repo add", alias, err, out, w.Code, lease.State, lease.LastStatus, lease.LastError)
+		}
+		destination := filepath.Join(private, "pulls", alias)
+		if err := os.MkdirAll(destination, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if out, err := runHelm("pull", alias+"/"+chart, "--version", version, "--verify", "--keyring", keyring, "--destination", destination); err != nil {
+			pinned := helmchart.Coordinate{Name: chart, Version: version}.PinnedPath(digest)
+			lease, _ := s.DB.Retrieval(ctx, admin, repo, pinned+helmchart.ProvenanceSuffix)
+			t.Fatal("helm pull --verify of a signed public chart", alias, err, out, lease.State, lease.LastStatus, lease.LastError)
+		}
+		archive := mustRead(t, filepath.Join(destination, chart+"-"+version+".tgz"))
+		if crypt.Digest(archive) != digest || !bytes.Equal(mustRead(t, filepath.Join(destination, chart+"-"+version+".tgz.prov")), provenance) {
+			t.Fatal("the verified pull differs from the public archive or provenance file", alias)
+		}
+	}
+}

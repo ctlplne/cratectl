@@ -16,7 +16,6 @@ import (
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/helmchart"
 	"ctlplne.dev/cratectl/internal/store"
-	"github.com/Masterminds/semver/v3"
 )
 
 type helmIndexVersion struct {
@@ -156,7 +155,8 @@ func (s *Server) helmGroupProxyEntries(r *http.Request, i store.Identity, group 
 // under the group's policy as well as the proxy's. ok is false when no proxy
 // member serves it.
 func (s *Server) helmGroupProxyArchive(r *http.Request, i store.Identity, group store.Repository, request string) (resolvedArtifact, bool, error) {
-	coordinate, _, valid := helmchart.ParsePinnedPath(request)
+	archive, _ := strings.CutSuffix(request, helmchart.ProvenanceSuffix)
+	coordinate, _, valid := helmchart.ParsePinnedPath(archive)
 	if !valid {
 		return resolvedArtifact{}, false, nil
 	}
@@ -209,8 +209,11 @@ func (s *Server) writeHelmIndex(w http.ResponseWriter, r *http.Request, entries 
 	}
 	for _, versions := range index.Entries {
 		slices.SortFunc(versions, func(a, b helmIndexVersion) int {
-			left, _ := semver.StrictNewVersion(a.Version)
-			right, _ := semver.StrictNewVersion(b.Version)
+			left, leftOK := helmchart.ParseVersion(a.Version)
+			right, rightOK := helmchart.ParseVersion(b.Version)
+			if !leftOK || !rightOK {
+				return cmp.Compare(b.Version, a.Version)
+			}
 			return cmp.Or(right.Compare(left), cmp.Compare(a.Version, b.Version))
 		})
 	}

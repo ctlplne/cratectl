@@ -36,6 +36,22 @@ func TestParseProvenanceReadsStockHelmFile(t *testing.T) {
 	}
 }
 
+// testdata/cert-manager-v1.19.6.tgz.prov is the provenance file
+// charts.jetstack.io publishes for cert-manager v1.19.6, signed by the
+// cert-manager maintainers' key 1020CF3C033D4F35BAE1C19E1226061C665DF13E. Its
+// metadata has dash-escaped list items and a block scalar annotation.
+func TestParseProvenanceReadsPublishedCertManagerFile(t *testing.T) {
+	data, err := os.ReadFile("testdata/cert-manager-v1.19.6.tgz.prov")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := ParseProvenance(data, Coordinate{Name: "cert-manager", Version: "v1.19.6"})
+	if err != nil || p.Digest != "da30bd46705092fdc086571f1dfa18bd626872966eb70cd99fc7bf8f1165a850" || len(p.Chart.Keywords) == 0 || p.Chart.Keywords[0] != "cert-manager" ||
+		!strings.Contains(p.Chart.Annotations["artifacthub.io/signKey"], "1020CF3C033D4F35BAE1C19E1226061C665DF13E") {
+		t.Fatal(p, err)
+	}
+}
+
 func TestParseProvenanceRefusesUnboundOrMalformedFiles(t *testing.T) {
 	stock := stockProvenance(t)
 	web := Coordinate{Name: "web", Version: "1.0.0"}

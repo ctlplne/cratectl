@@ -262,6 +262,9 @@ func materializedLifecycleReference(r Repository, a Artifact) bool {
 		return err == nil
 	case HelmFormat:
 		if r.Mode == "proxy" {
+			if _, err := validateHelmProxyProvenance(a); err == nil {
+				return true
+			}
 			_, err := validateHelmProxyArchive(a)
 			return err == nil
 		}

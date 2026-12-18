@@ -6,6 +6,8 @@ package server
 import (
 	"bytes"
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,16 +17,20 @@ import (
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
+	"ctlplne.dev/cratectl/internal/upstream"
 )
 
 // TestHelmProvenanceWithStockHelmAndGnuPG publishes charts signed by stock
 // Helm (helm package --sign, a GnuPG key the publisher owns) with their
 // provenance files and verifies them with stock helm pull --verify against the
 // publisher's public keyring, from the hosted repository, a group and a
-// replica. A provenance file must name the published archive's digest, the
-// archive must come first, and both are immutable. The client refuses an
-// unsigned chart and a signature under a key it does not trust; denying the
-// provenance file or the chart withholds the file. cratectl never signs.
+// replica, and through a proxy of the signed repository and a group with that
+// proxy as a member, which fetch the upstream file at the archive URL with
+// .prov appended. A provenance file must name the published archive's
+// digest, the archive must come first, and both are immutable. The client
+// refuses an unsigned chart and a signature under a key it does not trust;
+// denying the provenance file or the chart withholds the file. cratectl never
+// signs.
 func TestHelmProvenanceWithStockHelmAndGnuPG(t *testing.T) {
 	helm, err := exec.LookPath("helm")
 	if err != nil {
@@ -249,6 +255,61 @@ func TestHelmProvenanceWithStockHelmAndGnuPG(t *testing.T) {
 	add("replica", p.rbase+"/helm/"+repo, p.replicaReader)
 	if out, err := pull("replica", "web", "1.0.0", chartPublic); err != nil {
 		t.Fatal("helm pull --verify from a replica", err, out)
+	}
+
+	// A proxy of the signed repository fetches each upstream provenance file
+	// beside its archive, behind an origin path that answers without
+	// cratectl's private cache headers; so does a group with the proxy as its
+	// only member. A chart without an upstream file still fails verification,
+	// and denying the proxy's cached file withholds it.
+	const originBase, proxy, proxyGroup = "/helm-origin/", "signed-proxy", "signed-proxy-group"
+	origin := func(w http.ResponseWriter, r *http.Request) bool {
+		rest, ok := strings.CutPrefix(r.URL.Path, originBase)
+		if !ok {
+			return false
+		}
+		forwarded := r.Clone(r.Context())
+		forwarded.URL.Path, forwarded.RequestURI = "/helm/"+repo+"/"+rest, ""
+		recorded := httptest.NewRecorder()
+		p.s.ServeHTTP(recorded, forwarded)
+		for k, v := range recorded.Header() {
+			if k != "Cache-Control" && k != "Pragma" && k != "Expires" && k != "Content-Length" {
+				w.Header()[k] = v
+			}
+		}
+		w.WriteHeader(recorded.Code)
+		_, _ = w.Write(recorded.Body.Bytes())
+		return true
+	}
+	p.intercept.Store(&origin)
+	config := upstream.Config{URL: p.base + originBase, Networks: p.s.PrivateUpstreamNetworks, CredentialRef: "helm-provenance-origin"}
+	p.s.UpstreamCredentials[p.source.Tenant+"/"+config.CredentialRef] = UpstreamCredential{Value: reader, AllowedURL: config.URL}
+	mavenRepositories(t, p.s, p.source,
+		store.Repository{Name: proxy, Format: store.HelmFormat, Mode: "proxy", Access: "tenant", Settings: store.RepositorySettings{Upstream: &config,
+			Cache: store.CacheSettings{FreshSeconds: 60, StaleSeconds: 600, NegativeSeconds: 1}}},
+		store.Repository{Name: proxyGroup, Format: store.HelmFormat, Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{proxy}}})
+	add("proxied", p.base+"/helm/"+proxy, reader)
+	add("proxy-grouped", p.base+"/helm/"+proxyGroup, reader)
+	for _, alias := range []string{"proxied", "proxy-grouped"} {
+		if out, err := pull(alias, "web", "1.0.0", chartPublic); err != nil {
+			t.Fatal("helm pull --verify through a proxy", alias, err, out)
+		}
+		if out, err := pull(alias, "web", "1.0.0", otherPublic); err == nil {
+			t.Fatal("helm verified a proxied signature under an untrusted key", alias, out)
+		}
+		if out, err := pull(alias, "web", "2.0.0", chartPublic); err == nil {
+			t.Fatal("helm verified a proxied chart without provenance", alias, out)
+		}
+	}
+	webDigest := crypt.Digest(mustRead(t, web))
+	if w := nugetHTTP(t, p.s, reader, "GET", "/helm/"+proxy+"/sha256/"+webDigest+"/web-1.0.0.tgz.prov", nil, ""); w.Code != 200 || !bytes.Equal(w.Body.Bytes(), webProvenance) {
+		t.Fatal("proxied provenance file", w.Code, w.Body.String())
+	}
+	p.deny(proxy, "sha256/"+webDigest+"/web-1.0.0.tgz.prov", crypt.Digest(webProvenance))
+	for _, alias := range []string{"proxied", "proxy-grouped"} {
+		if out, err := pull(alias, "web", "1.0.0", chartPublic); err == nil {
+			t.Fatal("helm verified with a provenance file denied in the proxy", alias, out)
+		}
 	}
 
 	// Denying the provenance file withholds it: verification fails while the

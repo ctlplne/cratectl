@@ -42,12 +42,20 @@ func ValidName(value string) bool {
 	return chartName.MatchString(value) && !strings.Contains(value, "..")
 }
 
-func validVersion(value string) bool {
+// ParseVersion reads a chart version: strict SemVer 2, optionally with the
+// leading v that stock Helm accepts and widely used charts carry (for example
+// cert-manager's v1.19.6). Other loose forms, such as 1.2 or v1, are refused.
+func ParseVersion(value string) (*semver.Version, bool) {
 	if len(value) == 0 || len(value) > 128 {
-		return false
+		return nil, false
 	}
-	_, err := semver.StrictNewVersion(value)
-	return err == nil
+	version, err := semver.StrictNewVersion(strings.TrimPrefix(value, "v"))
+	return version, err == nil
+}
+
+func validVersion(value string) bool {
+	_, ok := ParseVersion(value)
+	return ok
 }
 
 func (c Coordinate) Path() string {
@@ -56,7 +64,8 @@ func (c Coordinate) Path() string {
 
 // ParsePath reads charts/NAME-VERSION.tgz. A chart name may contain hyphens
 // and a SemVer version may too, so the split is the first hyphen that leaves a
-// valid name and a strict SemVer version; ValidFor then binds it to Chart.yaml.
+// valid name and a valid version (ParseVersion); ValidFor then binds it to
+// Chart.yaml.
 func ParsePath(value string) (Coordinate, bool) {
 	file, prefix := strings.CutPrefix(value, ChartDirectory)
 	file, suffix := strings.CutSuffix(file, ".tgz")

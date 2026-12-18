@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/url"
 	"slices"
+	"strings"
 	"time"
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
@@ -77,6 +78,21 @@ func validateHelmProxyArchive(a Artifact) (HelmChart, error) {
 	}
 	a.Path = coordinate.Path()
 	return ValidateHelmArtifact(a)
+}
+
+// validateHelmProxyProvenance checks a cached upstream provenance file at
+// sha256/DIGEST/NAME-VERSION.tgz.prov: it binds exactly the pinned digest.
+func validateHelmProxyProvenance(a Artifact) (HelmProvenance, error) {
+	coordinate, digest, ok := helmchart.ParsePinnedProvenancePath(a.Path)
+	if !ok {
+		return HelmProvenance{}, ErrConflict
+	}
+	a.Path = coordinate.Path() + helmchart.ProvenanceSuffix
+	p, err := ValidateHelmProvenanceArtifact(a)
+	if err == nil && p.ChartDigest != digest {
+		err = ErrConflict
+	}
+	return p, err
 }
 
 func checkHelmProxySource(ctx context.Context, tx pgx.Tx, i Identity, repo Repository) (Repository, error) {
@@ -181,13 +197,19 @@ ORDER BY requested.position`, paths, digests, i.Tenant, current.Name, current.So
 	return entries, err
 }
 
+// helmProxyBinding returns the admitted catalog's entry for a pinned archive
+// locator, or for the archive of a pinned provenance locator, whose file is
+// bound by the same entry and withheld when the archive is deleted or denied.
 func helmProxyBinding(ctx context.Context, tx pgx.Tx, repo Repository, path, expected string, admissions []NativeAdmission) (HelmProxyEntry, error) {
-	coordinate, digest, valid := helmchart.ParsePinnedPath(path)
+	archive := strings.TrimSuffix(path, helmchart.ProvenanceSuffix)
+	coordinate, digest, valid := helmchart.ParsePinnedPath(archive)
 	if !valid {
 		return HelmProxyEntry{}, ErrNotFound
 	}
-	if err := notDeletedInTx(ctx, tx, repo.Name, path); err != nil {
-		return HelmProxyEntry{}, err
+	for _, subject := range slices.Compact([]string{archive, path}) {
+		if err := notDeletedInTx(ctx, tx, repo.Name, subject); err != nil {
+			return HelmProxyEntry{}, err
+		}
 	}
 	var denied bool
 	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM cratectl.content_decisions WHERE repository=$1 AND digest=$2 AND decision='denied')`,
@@ -261,6 +283,13 @@ func (s *Store) HelmProxyArtifact(ctx context.Context, i Identity, repo Reposito
 		if err != nil {
 			return err
 		}
+		if strings.HasSuffix(path, helmchart.ProvenanceSuffix) {
+			if _, err := validateHelmProxyProvenance(a); err != nil || expected == "" {
+				return err
+			}
+			_, err = helmProxyBinding(ctx, tx, current, path, expected, admissions)
+			return err
+		}
 		chart, err := validateHelmProxyArchive(a)
 		if err != nil || expected == "" {
 			return err
@@ -303,6 +332,10 @@ func validateHelmRetrieval(ctx context.Context, tx pgx.Tx, repo Repository, leas
 		return ErrConflict
 	}
 	a := Artifact{Path: lease.Path, MediaType: result.MediaType, Digest: result.Object.Digest, Size: result.Object.Size, Metadata: result.Metadata}
+	if strings.HasSuffix(lease.Path, helmchart.ProvenanceSuffix) {
+		_, err := validateHelmProxyProvenance(a)
+		return err
+	}
 	chart, err := validateHelmProxyArchive(a)
 	if err != nil || !entry.Binds(chart.Chart) {
 		return ErrConflict

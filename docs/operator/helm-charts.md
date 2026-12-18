@@ -20,7 +20,9 @@ curl --config /private/path/writer.curl.conf --cacert /private/path/ca.crt \
 
 A successful upload returns `201` and the digest in `X-Checksum-Sha256`.
 The archive must have one root directory named for the chart. Its
-`Chart.yaml` name and strict SemVer version must match the file name. A
+`Chart.yaml` name and strict SemVer version, optionally with the leading
+`v` stock Helm accepts (`cert-manager-v1.19.6.tgz`), must match the file
+name. Other loose versions such as `1.2` are refused. A
 coordinate is immutable: the same bytes are accepted again and different
 bytes return `409`. Uploads are limited to 32 MiB compressed and 128 MiB
 expanded. cratectl reads `Chart.yaml` without rendering templates or opening
@@ -54,11 +56,12 @@ helm pull cratectl/CHART --version VERSION --verify --keyring /private/path/publ
 
 Stock Helm fetches the provenance file at the archive URL with `.prov`
 appended, from a hosted repository, a group (whose pinned locators serve the
-owner's file for the advertised digest) or a pull replica, which copies the
-files with their archives. A file is served only while its archive is: a
-denied or deleted archive withholds it. Deny a provenance file's own digest
-to withhold just the file; `--verify` then fails while plain pulls continue.
-Proxies do not yet fetch upstream provenance files, and retention removes
+owner's file for the advertised digest), a pull replica, which copies the
+files with their archives, or a proxy, which fetches the upstream file beside
+the archive and keeps it only when it names the digest the upstream index
+advertised. A file is served only while its archive is: a denied or deleted
+archive withholds it. Deny a provenance file's own digest to withhold just
+the file; `--verify` then fails while plain pulls continue. Retention removes
 archives but leaves their files.
 
 ## Consume with stock Helm
