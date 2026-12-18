@@ -289,12 +289,29 @@ func TestAnsibleProxyWithStockGalaxyPinsUpstreamDigestsAcrossPolicyAndRestart(t 
 	if detailCalls.Load() != 2 || strings.Join(details, ",") != "greeter-1.0.0,words-1.0.0" || archiveCalls.Load() != 0 {
 		t.Fatal("unlisted versions reached the origin", details, archiveCalls.Load())
 	}
+	// A failed fill withdraws its version for a two-second retry window. The
+	// listing must follow the failures promptly to see it: on a slow runner
+	// the window can close first, so only a listing that took longer than
+	// 1.5 seconds after the first failure is retried.
+	withdrawn := func(want, message string, failures func()) {
+		t.Helper()
+		for attempt := 1; ; attempt++ {
+			started := time.Now()
+			failures()
+			got := advertised(repo, "words")
+			if got == want {
+				return
+			}
+			if time.Since(started) < 1500*time.Millisecond || attempt == 5 {
+				t.Fatal(message, got, time.Since(started))
+			}
+		}
+	}
 	// A detail whose download lies outside the source is never admitted, and
 	// its version is withdrawn; no credential leaves the source.
-	get(repo, "v3/collections/demo/words/versions/0.9.0/", 502)
-	if got := advertised(repo, "words"); got != "2.0.0-dev.1,1.1.0,1.0.0" {
-		t.Fatal("version outside the source remained advertised", got)
-	}
+	withdrawn("2.0.0-dev.1,1.1.0,1.0.0", "version outside the source remained advertised", func() {
+		get(repo, "v3/collections/demo/words/versions/0.9.0/", 502)
+	})
 
 	// Stock ansible-galaxy resolves greeter and its dependency through the
 	// proxy, downloads the pinned artifacts and checks their SHA-256.
@@ -353,12 +370,11 @@ func TestAnsibleProxyWithStockGalaxyPinsUpstreamDigestsAcrossPolicyAndRestart(t 
 	get(repo, "v3/collections/demo/words/versions/2.0.0-dev.1/", 200)
 	// Failed fills withdraw their versions until their two-second retry
 	// window ends, and fail again whenever they are retried.
-	get(repo, pinned("words-1.1.0"), 502)
-	get(repo, pinned("words-2.0.0-dev.1"), 409)
-	get(repo, "v3/collections/demo/words/versions/0.9.0/", 502)
-	if got := advertised(repo, "words"); got != "1.0.0" {
-		t.Fatal("failed fill remained advertised", got)
-	}
+	withdrawn("1.0.0", "failed fill remained advertised", func() {
+		get(repo, pinned("words-1.1.0"), 502)
+		get(repo, pinned("words-2.0.0-dev.1"), 409)
+		get(repo, "v3/collections/demo/words/versions/0.9.0/", 502)
+	})
 	tamper.Store(false)
 
 	// Current denial withdraws the exact digest from the list, the detail and
