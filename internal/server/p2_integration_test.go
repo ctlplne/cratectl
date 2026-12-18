@@ -210,6 +210,63 @@ func TestP2RepositoriesWithStockTycho(t *testing.T) {
 		t.Fatal("replication", got)
 	}
 	consume(true, p.replicaReader)
+
+	// Search, grants and decisions reach proxies, groups and replicas. The
+	// replica's reader finds the bundle the proxy cached and the replica holds.
+	if w := mavenHTTP(t, p.s, p.replicaReader, "GET", "/api/v1/search?q=cratectl.p2.greeter", ""); w.Code != 200 ||
+		!strings.Contains(w.Body.String(), `"repository":"p2-proxy"`) || !strings.Contains(w.Body.String(), `"repository":"p2-a"`) {
+		t.Fatal("search across a proxy and a replica", w.Code, w.Body.String())
+	}
+	// A restricted group over the replica and the proxy, and a restricted
+	// proxy, serve Tycho only after a grant.
+	mavenRepositories(t, p.s, p.replica,
+		store.Repository{Name: "p2-replica-all", Format: store.P2Format, Mode: "group", Access: "restricted", Settings: store.RepositorySettings{Members: []string{"p2-proxy", "p2-a"}}},
+		store.Repository{Name: "p2-proxy-private", Format: store.P2Format, Mode: "proxy", Access: "restricted", Settings: store.RepositorySettings{
+			Upstream: &upstream.Config{URL: p.base + "/p2/p2-a/", Networks: p.s.PrivateUpstreamNetworks, CredentialRef: "source-p2"},
+			Cache:    store.CacheSettings{FreshSeconds: 1, StaleSeconds: 3600, NegativeSeconds: 1, AllowNoStore: true}}})
+	replicaAPI := lifecycleHTTP(t, p.s, p.replicaAdmin)
+	for _, repo := range []string{"p2-replica-all", "p2-proxy-private"} {
+		repository = repo
+		consume(false, p.replicaReader)
+		if w := replicaAPI("PUT", "/api/v1/repositories/"+repo+"/grants", map[string]any{"actor": "replica-consumer", "read": true}, repo+"-grant"); w.Code != 200 {
+			t.Fatal("grant", repo, w.Code, w.Body.String())
+		}
+		consume(true, p.replicaReader)
+	}
+	// Denying the bundle the proxy cached stops builds through the proxy; with
+	// the replica's copy denied as well, the group has none to serve.
+	w := mavenHTTP(t, p.s, p.replicaAdmin, "GET", "/api/v1/repositories/p2-proxy/artifacts?limit=500&metadata=omit", "")
+	var listing struct {
+		Items []struct{ Path, Digest string }
+	}
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &listing) != nil {
+		t.Fatal("proxy listing", w.Code, w.Body.String())
+	}
+	var proxied, proxiedDigest string
+	for _, item := range listing.Items {
+		if _, kind, id, _, ok := p2.ProxyKind(item.Path); ok && kind == "plugin" && id == "cratectl.p2.greeter" {
+			proxied, proxiedDigest = item.Path, item.Digest
+		}
+	}
+	if proxied == "" {
+		t.Fatal("the proxy did not cache the bundle", listing.Items)
+	}
+	decide := func(repo, path, digest, decision string) {
+		t.Helper()
+		if w := replicaAPI("PUT", "/api/v1/repositories/"+repo+"/decisions", map[string]any{"path": path, "digest": digest, "decision": decision}, repo+"-"+decision); w.Code != 200 {
+			t.Fatal("decision", repo, decision, w.Code, w.Body.String())
+		}
+	}
+	decide("p2-proxy", proxied, proxiedDigest, "denied")
+	repository = "p2-proxy"
+	consume(false, p.replicaReader)
+	decide("p2-a", plugin, crypt.Digest([]byte(read(plugin))), "denied")
+	repository = "p2-replica-all"
+	consume(false, p.replicaReader)
+	decide("p2-proxy", proxied, proxiedDigest, "allowed")
+	decide("p2-a", plugin, crypt.Digest([]byte(read(plugin))), "allowed")
+	consume(true, p.replicaReader)
+	repository = "p2-a"
 }
 
 // Stock Tycho 5.0.4 resolves and compiles a bundle against
