@@ -40,7 +40,9 @@ func (a adapter) Serve(w http.ResponseWriter, r *http.Request, i store.Identity,
 
 type Server struct {
 	// workloadKeys caches discovered workload issuer keys.
-	workloadKeys            workloadKeyCache
+	workloadKeys workloadKeyCache
+	// mavenSignatures remembers verified Maven artifact signatures.
+	mavenSignatures         mavenSignatureCache
 	DB                      *store.Store
 	PaginationKey           *crypt.CursorKey
 	ManagementMetadataBytes int
@@ -1106,6 +1108,20 @@ func (s *Server) serveArtifact(w http.ResponseWriter, r *http.Request, i store.I
 	if e != nil {
 		respondErr(w, e)
 		return
+	}
+	if r.Method == http.MethodGet {
+		keyID, err := s.checkMavenSignature(r.Context(), i, resolved)
+		if errors.Is(err, errMavenSignature) {
+			fail(w, 403, "maven_signature_required", "Publish the artifact's .asc signature by a key this repository trusts.")
+			return
+		}
+		if err != nil {
+			respondErr(w, err)
+			return
+		}
+		if keyID != "" {
+			w.Header().Set("X-Cratectl-Signature-Key", keyID)
+		}
 	}
 	s.serveResolvedArtifact(w, r, i, resolved)
 }

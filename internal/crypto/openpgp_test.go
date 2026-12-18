@@ -92,3 +92,34 @@ func TestOpenPGPKeyIDReadsOneUsableCertificate(t *testing.T) {
 		}
 	}
 }
+
+func TestVerifyOpenPGPDetachedReaderReadsOnceForAnyKey(t *testing.T) {
+	message := openPGPVector(t, "SHA256SUMS")
+	var ids map[string]string
+	if err := json.Unmarshal(openPGPVector(t, "key-ids.json"), &ids); err != nil {
+		t.Fatal(err)
+	}
+	keys := [][]byte{openPGPVector(t, "rsa-key.asc"), openPGPVector(t, "ed25519-key.asc"), openPGPVector(t, "subkey-key.asc")}
+	for name, sig := range map[string]string{"ed25519": "ed25519.sig", "rsa": "rsa.sig.asc", "subkey": "subkey.sig"} {
+		id, err := VerifyOpenPGPDetachedReader(keys, openPGPVector(t, sig), bytes.NewReader(message))
+		if err != nil || id != ids[name] {
+			t.Fatal(name, id, err)
+		}
+	}
+	changed := bytes.Replace(message, []byte("linux_amd64"), []byte("linux_arm64"), 1)
+	for name, c := range map[string]struct {
+		keys    [][]byte
+		message []byte
+	}{
+		"unpinned signer": {[][]byte{openPGPVector(t, "rsa-key.asc")}, message},
+		"changed message": {keys, changed},
+		"no keys":         {nil, message},
+	} {
+		if id, err := VerifyOpenPGPDetachedReader(c.keys, openPGPVector(t, "ed25519.sig"), bytes.NewReader(c.message)); !errors.Is(err, ErrOpenPGP) || id != "" {
+			t.Fatal(name, id, err)
+		}
+	}
+	if _, err := VerifyOpenPGPDetachedReader(keys, []byte("not a signature"), bytes.NewReader(message)); !errors.Is(err, ErrOpenPGP) {
+		t.Fatal("garbage signature", err)
+	}
+}

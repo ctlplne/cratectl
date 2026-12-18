@@ -13,6 +13,8 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"errors"
+	"hash"
+	"io"
 	"math/big"
 	"strings"
 )
@@ -74,17 +76,68 @@ type pgpSignature struct {
 // is a publication consistency check: clients verify again with the key the
 // registry serves, including identities, expiry and revocation.
 func VerifyOpenPGPDetached(armoredKey, signature, message []byte) (string, error) {
-	if len(armoredKey) > MaxOpenPGPKeyBytes || len(signature) > MaxOpenPGPSignatureBytes {
+	sig, err := parseDetachedSignature(signature)
+	if err != nil {
+		return "", err
+	}
+	h := sig.hash.New()
+	h.Write(message)
+	return verifyDetachedDigest(armoredKey, sig, sig.digest(h))
+}
+
+// VerifyOpenPGPDetachedReader checks a binary-document detached signature
+// over the bytes message yields against any of several ASCII-armored public
+// keys, reading message once. It returns the verifying primary key ID, as
+// VerifyOpenPGPDetached does.
+func VerifyOpenPGPDetachedReader(armoredKeys [][]byte, signature []byte, message io.Reader) (string, error) {
+	sig, err := parseDetachedSignature(signature)
+	if err != nil {
+		return "", err
+	}
+	h := sig.hash.New()
+	if _, err := io.Copy(h, message); err != nil {
+		return "", err
+	}
+	digest := sig.digest(h)
+	for _, key := range armoredKeys {
+		if id, err := verifyDetachedDigest(key, sig, digest); err == nil {
+			return id, nil
+		}
+	}
+	return "", ErrOpenPGP
+}
+
+// parseDetachedSignature reads one binary-document signature, armored or not.
+func parseDetachedSignature(signature []byte) (*pgpSignature, error) {
+	if len(signature) > MaxOpenPGPSignatureBytes {
+		return nil, ErrOpenPGP
+	}
+	var err error
+	if bytes.HasPrefix(bytes.TrimSpace(signature), []byte("-----BEGIN ")) {
+		if signature, err = dearmorOpenPGP(signature, "PGP SIGNATURE"); err != nil {
+			return nil, err
+		}
+	}
+	sigPackets, err := readOpenPGPPackets(signature)
+	if err != nil || len(sigPackets) != 1 || sigPackets[0].tag != pgpTagSignature {
+		return nil, ErrOpenPGP
+	}
+	sig, err := parseOpenPGPSignature(sigPackets[0].body)
+	if err != nil || sig.kind != pgpBinaryDoc {
+		return nil, ErrOpenPGP
+	}
+	return sig, nil
+}
+
+// verifyDetachedDigest checks a signature's message digest against a key's
+// primary key and bound signing subkeys.
+func verifyDetachedDigest(armoredKey []byte, sig *pgpSignature, digest []byte) (string, error) {
+	if len(armoredKey) > MaxOpenPGPKeyBytes {
 		return "", ErrOpenPGP
 	}
 	keyBytes, err := dearmorOpenPGP(armoredKey, "PGP PUBLIC KEY BLOCK")
 	if err != nil {
 		return "", err
-	}
-	if bytes.HasPrefix(bytes.TrimSpace(signature), []byte("-----BEGIN ")) {
-		if signature, err = dearmorOpenPGP(signature, "PGP SIGNATURE"); err != nil {
-			return "", err
-		}
 	}
 	packets, err := readOpenPGPPackets(keyBytes)
 	if err != nil || len(packets) == 0 || packets[0].tag != pgpTagPublicKey {
@@ -117,14 +170,6 @@ func VerifyOpenPGPDetached(armoredKey, signature, message []byte) (string, error
 			}
 		}
 	}
-	sigPackets, err := readOpenPGPPackets(signature)
-	if err != nil || len(sigPackets) != 1 || sigPackets[0].tag != pgpTagSignature {
-		return "", ErrOpenPGP
-	}
-	sig, err := parseOpenPGPSignature(sigPackets[0].body)
-	if err != nil || sig.kind != pgpBinaryDoc {
-		return "", ErrOpenPGP
-	}
 	for _, key := range signers {
 		if sig.issuer != nil && !bytes.Equal(sig.issuer, key.id) {
 			continue
@@ -132,7 +177,7 @@ func VerifyOpenPGPDetached(armoredKey, signature, message []byte) (string, error
 		if sig.issuerFPR != nil && !bytes.Equal(sig.issuerFPR[len(sig.issuerFPR)-8:], key.id) {
 			continue
 		}
-		if key.verify(sig, message) == nil {
+		if key.verifyDigest(sig, digest) == nil {
 			return strings.ToUpper(hex.EncodeToString(primary.id)), nil
 		}
 	}
@@ -173,11 +218,20 @@ func openPGPKeyHashPrefix(body []byte) []byte {
 func (k *pgpKey) verify(sig *pgpSignature, data []byte) error {
 	h := sig.hash.New()
 	h.Write(data)
+	return k.verifyDigest(sig, sig.digest(h))
+}
+
+// digest finishes a signature's hash over the signed data already written
+// to h with its hashed subpackets and trailer.
+func (sig *pgpSignature) digest(h hash.Hash) []byte {
 	h.Write(sig.hashed)
 	trailer := []byte{4, 0xff, 0, 0, 0, 0}
 	binary.BigEndian.PutUint32(trailer[2:], uint32(len(sig.hashed)))
 	h.Write(trailer)
-	digest := h.Sum(nil)
+	return h.Sum(nil)
+}
+
+func (k *pgpKey) verifyDigest(sig *pgpSignature, digest []byte) error {
 	if !bytes.Equal(digest[:2], sig.left16) {
 		return ErrOpenPGP
 	}

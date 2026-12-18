@@ -89,3 +89,29 @@ A Notation JWS signature counts when its certificate chain reaches one of
 those roots with code-signing usage at its signing time, its signature
 verifies, and it names the pulled manifest digest. Cosign keys and Notation
 roots can be combined in one policy.
+
+## Maven artifact signatures
+
+A Maven repository can require the detached OpenPGP signatures that Maven
+publishers deploy beside each file (`app-1.0.jar.asc`). Pin the
+ASCII-armored public keys you trust, at most 16, in the repository's
+settings:
+
+```json
+{"name": "libs", "format": "maven", "settings": {"maven_signature_keys": ["-----BEGIN PGP PUBLIC KEY BLOCK-----\n...\n-----END PGP PUBLIC KEY BLOCK-----\n"]}}
+```
+
+A consumer is then served an artifact file only when the file's `.asc` in
+the same repository verifies under one of those keys. Otherwise the request
+is refused with `403 maven_signature_required`, which fails the Maven
+build. The response names the verifying key in `X-Cratectl-Signature-Key`.
+Signature, checksum and `maven-metadata.xml` files are served as they are,
+and `HEAD` reports a file without checking its signature. A writer of the
+repository may read unsigned files, so a deploy can finish before its
+signatures are uploaded.
+
+A proxy with pinned keys fetches each file's `.asc` from its upstream. A
+group applies the policy of the member that serves the file. Keys must be
+RSA or Ed25519 with SHA-2 signatures; signing subkeys bound to a pinned key
+count. cratectl remembers each verified file by its digest, its signature's
+digest and the pinned keys, so a file is hashed for verification once.

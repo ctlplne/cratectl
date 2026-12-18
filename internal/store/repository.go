@@ -67,6 +67,11 @@ type RepositorySettings struct {
 	// versions with a registry signature by a pinned key, every one of which
 	// verifies (ADR 0163).
 	NPMSignatureKeys []NPMSignatureKey `json:"npm_signature_keys,omitempty"`
+	// MavenSignatureKeys pins the ASCII-armored OpenPGP public keys whose
+	// detached .asc signatures a Maven repository requires: a consumer is
+	// served an artifact file only when its signature verifies under one of
+	// them (ADR 0171).
+	MavenSignatureKeys []string `json:"maven_signature_keys,omitempty"`
 }
 
 // NPMSignatureKey is one pinned npm registry signing key: its key ID and
@@ -218,6 +223,16 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 	}
 	if r.Settings.ComposerFirstFetchPins && (r.Format != "composer" || r.Mode != "proxy") {
 		return errors.New("first-fetch pins require a Composer proxy")
+	}
+	if len(r.Settings.MavenSignatureKeys) > 0 {
+		if r.Format != "maven" || r.Mode == "group" || len(r.Settings.MavenSignatureKeys) > 16 {
+			return errors.New("Maven signature keys require a hosted or proxy Maven repository and at most 16 keys")
+		}
+		for _, key := range r.Settings.MavenSignatureKeys {
+			if _, err := crypt.OpenPGPKeyID([]byte(key)); err != nil {
+				return errors.New("Maven signature keys are ASCII-armored OpenPGP public keys with an RSA or Ed25519 signing key")
+			}
+		}
 	}
 	if len(r.Settings.NPMSignatureKeys) > 0 {
 		if r.Format != "npm" || r.Mode != "proxy" || len(r.Settings.NPMSignatureKeys) > 16 {
