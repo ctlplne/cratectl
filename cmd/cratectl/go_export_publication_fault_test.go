@@ -6,6 +6,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -17,7 +18,31 @@ import (
 
 // A disposable unit child alone gets this kernel file limit. It invokes no
 // registry, signer, SDK or network command, and cannot change the parent limit.
+// sandboxProbeConnect makes the test binary try one TCP connection.
+const sandboxProbeConnect = "__sandbox-probe-connect"
+
 func TestMain(m *testing.M) {
+	// The scan sandbox tests re-execute this binary as the launcher and as a
+	// network probe.
+	if len(os.Args) > 1 && os.Args[1] == sandboxCommand {
+		if err := runSandbox(os.Args[2:]); err != nil {
+			os.Stderr.WriteString(err.Error() + "\n")
+			os.Exit(125)
+		}
+	}
+	if len(os.Args) > 3 && os.Args[1] == sandboxProbeConnect {
+		conn, err := net.Dial(os.Args[2], os.Args[3])
+		if err == nil && os.Args[2] == "udp" {
+			_, err = conn.Write([]byte("probe"))
+		}
+		if err != nil {
+			os.Stdout.WriteString("refused: " + err.Error() + "\n")
+			os.Exit(3)
+		}
+		conn.Close()
+		os.Stdout.WriteString("connected\n")
+		os.Exit(0)
+	}
 	if path := os.Getenv("CRATECTL_COLLECTION_WRITE_FAULT_CHILD"); path != "" {
 		root, dir, err := openCollectionDirectory(path, false)
 		if err != nil {

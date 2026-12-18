@@ -10,7 +10,6 @@ import (
 	"errors"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -145,7 +144,7 @@ func analyzeReachability(ctx context.Context, govulncheck, db, dir string, conte
 	}
 	run, cancel := context.WithTimeout(ctx, agentScanTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(run, govulncheck, "-mode", "binary", "-db", "file://"+db, "-format", "json", binary)
+	cmd := scannerCommand(run, govulncheck, []string{dir, db}, work, "-mode", "binary", "-db", "file://"+db, "-format", "json", binary)
 	cmd.Dir = work
 	cmd.Env = []string{"HOME=" + work, "TMPDIR=" + filepath.Join(work, "tmp"), "PATH=/usr/bin:/bin", "GOTOOLCHAIN=local", "GOTELEMETRY=off", "GOFLAGS=-mod=mod"}
 	stdout, stderr := &boundedOutput{limit: agentOutputLimit}, &boundedOutput{limit: 64 << 10}

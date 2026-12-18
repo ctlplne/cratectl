@@ -10,7 +10,6 @@ import (
 	"errors"
 	"io"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"strings"
@@ -64,7 +63,7 @@ func generateSBOM(ctx context.Context, syft, dir, artifactPath, digest string, c
 	run, cancel := context.WithTimeout(ctx, agentScanTimeout)
 	defer cancel()
 	cdxFile, spdxFile := filepath.Join(work, "bom.cdx.json"), filepath.Join(work, "bom.spdx.json")
-	cmd := exec.CommandContext(run, syft, "scan", "dir:"+input, "--override-default-catalogers", "image,directory",
+	cmd := scannerCommand(run, syft, []string{dir}, work, "scan", "dir:"+input, "--override-default-catalogers", "image,directory",
 		"--source-name", artifactPath, "--source-version", digest, "--output", "cyclonedx-json="+cdxFile, "--output", "spdx-json="+spdxFile, "--quiet")
 	cmd.Dir = work
 	cmd.Env = []string{"HOME=" + work, "TMPDIR=" + tmp, "PATH=/usr/bin:/bin", "SYFT_CHECK_FOR_APP_UPDATE=false", "NO_COLOR=1"}

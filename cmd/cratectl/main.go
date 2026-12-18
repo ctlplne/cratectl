@@ -21,6 +21,9 @@ import (
 )
 
 func run() error {
+	if len(os.Args) > 1 && os.Args[1] == sandboxCommand {
+		return runSandbox(os.Args[2:])
+	}
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
 		case "repository-plan", "repository-apply", "repository-import":

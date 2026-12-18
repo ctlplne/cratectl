@@ -143,7 +143,7 @@ func analyzeCode(ctx context.Context, bandit, dir, artifactPath string, content 
 	report := filepath.Join(work, "report.json")
 	run, cancel := context.WithTimeout(ctx, agentScanTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(run, bandit, "--recursive", "--format", "json", "--output", report, "--quiet", "--ignore-nosec", "src")
+	cmd := scannerCommand(run, bandit, []string{dir}, work, "--recursive", "--format", "json", "--output", report, "--quiet", "--ignore-nosec", "src")
 	cmd.Dir = work
 	cmd.Env = []string{"HOME=" + work, "TMPDIR=" + filepath.Join(work, "tmp"), "PATH=/usr/bin:/bin", "PYTHONDONTWRITEBYTECODE=1", "PYTHONNOUSERSITE=1", "NO_COLOR=1"}
 	stderr := &boundedOutput{limit: 64 << 10}

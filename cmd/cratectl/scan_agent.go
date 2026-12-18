@@ -86,6 +86,7 @@ func runScanAgent(args []string, out io.Writer) error {
 	bandit := f.String("bandit", "", "absolute path of the pinned bandit launcher, required when the policy analyzes code")
 	banditSHA := f.String("bandit-sha256", "", "SHA-256 the bandit launcher must match")
 	syft := f.String("syft", "", "absolute path of the pinned syft binary, required when the policy generates SBOMs")
+	sandbox := f.String("sandbox", "auto", "confine analyzers with Landlock: auto (where Linux offers it), required or off")
 	syftSHA := f.String("syft-sha256", "", "SHA-256 the syft binary must match")
 	timeout := f.Duration("timeout", 30*time.Minute, "total time for one pass, at most 24h")
 	if err := f.Parse(args); err != nil {
@@ -94,6 +95,11 @@ func runScanAgent(args []string, out io.Writer) error {
 	if f.NArg() != 0 || *configuration == "" || !store.Name.MatchString(*repository) || !filepath.IsAbs(*scanner) || *timeout <= 0 || *timeout > 24*time.Hour {
 		return errors.New("supply config, repository and an absolute osv-scanner path with its osv-scanner-sha256")
 	}
+	policy, sandboxIsolation, err := newSandboxPolicy(*sandbox)
+	if err != nil {
+		return err
+	}
+	agentSandbox = policy
 	binary, err := os.ReadFile(*scanner)
 	if err != nil || crypt.Digest(binary) != *scannerSHA {
 		return errors.New("the osv-scanner binary does not match osv-scanner-sha256")
@@ -195,7 +201,7 @@ func runScanAgent(args []string, out io.Writer) error {
 	}
 	outcomes := []outcome{}
 	for _, item := range queue.Items {
-		result := store.ScanResult{Path: item.Path, ArtifactDigest: item.ArtifactDigest, SnapshotVersion: queue.Snapshot.Version, Scanner: scannerName, Isolation: agentIsolation, Status: "failed", Findings: []store.Finding{}}
+		result := store.ScanResult{Path: item.Path, ArtifactDigest: item.ArtifactDigest, SnapshotVersion: queue.Snapshot.Version, Scanner: scannerName, Isolation: agentIsolation + sandboxIsolation, Status: "failed", Findings: []store.Finding{}}
 		var content []byte
 		readContent := func() bool {
 			if content != nil {
@@ -330,7 +336,7 @@ func runOSVScanner(ctx context.Context, scanner, dir, db, format string, sbom []
 	}
 	run, cancel := context.WithTimeout(ctx, agentScanTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(run, scanner, "scan", "source", "--offline", "--offline-vulnerabilities", "--format", "json", "--lockfile", input)
+	cmd := confinedCommand(run, []string{"/"}, scanner, []string{dir, db}, work, "scan", "source", "--offline", "--offline-vulnerabilities", "--format", "json", "--lockfile", input)
 	cmd.Dir = work
 	cmd.Env = []string{"HOME=" + work, "TMPDIR=" + filepath.Join(work, "tmp"), "PATH=/usr/bin:/bin", "OSV_SCANNER_LOCAL_DB_CACHE_DIRECTORY=" + db, "NO_COLOR=1"}
 	stdout, stderr := &boundedOutput{limit: agentOutputLimit}, &boundedOutput{limit: 64 << 10}
@@ -436,7 +442,7 @@ func scanSecrets(ctx context.Context, gitleaks, dir, artifactPath string, conten
 	}
 	run, cancel := context.WithTimeout(ctx, agentScanTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(run, gitleaks, "dir", "--no-banner", "--max-archive-depth", "4", "--redact", "--report-format", "json", "--report-path", report, "--exit-code", "0", "--log-level", "error", input)
+	cmd := scannerCommand(run, gitleaks, []string{dir}, work, "dir", "--no-banner", "--max-archive-depth", "4", "--redact", "--report-format", "json", "--report-path", report, "--exit-code", "0", "--log-level", "error", input)
 	cmd.Dir = work
 	cmd.Env = []string{"HOME=" + work, "TMPDIR=" + filepath.Join(work, "tmp"), "PATH=/usr/bin:/bin", "NO_COLOR=1"}
 	stderr := &boundedOutput{limit: 64 << 10}

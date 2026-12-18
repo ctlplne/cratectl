@@ -49,6 +49,16 @@ analysis, and only as a scanner actor. The server accepts a result only from
 a scanner actor, for the artifact's current bytes and the feed's current
 snapshot.
 
+On Linux the agent also confines every analyzer with Landlock (ADR 0181).
+It re-executes itself as a launcher that restricts itself and then runs the
+analyzer. The analyzer may read system directories, its own installation
+and the staged inputs. It may write only its private directory, and cannot
+make TCP connections. The agent's home and credential files are out of
+reach. osv-scanner may also list directory names, but not read their
+files. `--sandbox auto` (the default) confines analyzers where the kernel
+offers Landlock, `required` refuses to run without it, and `off` disables
+it. Each result's `isolation` names the Landlock ABI and what it restricted.
+
 The decision is bound to the artifact digest, the policy digest and the
 snapshot version:
 
