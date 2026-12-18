@@ -1,0 +1,31 @@
+{
+ "candidate": "b1e1ff76df02f0f08ddbfa9e71120e60ee783450",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Stock gem 4.1.0 (Ruby 4.0.10) built and pushed release_words 1.0.0 and 1.1.0 to a hosted RubyGems repository. Before promotion, gem install from the stage's RubyGems repository failed. After promoting 1.0.0, gem install from the stage installed it and Ruby loaded version 1.0.0. After promoting 1.1.0, gem install installed 1.1.0.",
+ "observed": [
+  "Stock gem 4.1.0 (Ruby 4.0.10) built and pushed release_words 1.0.0 and 1.1.0 to a hosted RubyGems repository. Before promotion, gem install from the stage's RubyGems repository failed. After promoting 1.0.0, gem install from the stage installed it and Ruby loaded version 1.0.0. After promoting 1.1.0, gem install installed 1.1.0."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock gem 4.1.0, Ruby 4.0.10"
+ },
+ "passes": [
+  {
+   "gate": "TestReleasesPromoteRubyGemsWithStockGem",
+   "result": "pass: the named test passed; the raw log ran 6 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-1xmnlniz/integration.log",
+   "raw_sha256": "3f16b3c24024241bda0a25ebb3afc6c7ec8c0d8c9a7476eaa3805e680a47eb36"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

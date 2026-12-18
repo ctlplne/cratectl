@@ -1,0 +1,31 @@
+{
+ "candidate": "b1e1ff76df02f0f08ddbfa9e71120e60ee783450",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Stock helm v4.2.2+gb05881c packaged web 1.0.0 and 1.1.0, signed with a GnuPG 2.5.24 key, and both were published with their provenance files to a hosted Helm repository. Each release recorded the chart archive and its provenance file as evidence. Before promotion, helm pull from the stage's Helm repository failed. After promoting 1.0.0, helm pull --verify --keyring from the stage downloaded web-1.0.0.tgz and its .prov and reported Signed by: Chart Publisher. After promoting 1.1.0, a pull without a version downloaded and verified 1.1.0, and the stage reported release 1.1.0 verified.",
+ "observed": [
+  "Stock helm v4.2.2+gb05881c packaged web 1.0.0 and 1.1.0, signed with a GnuPG 2.5.24 key, and both were published with their provenance files to a hosted Helm repository. Each release recorded the chart archive and its provenance file as evidence. Before promotion, helm pull from the stage's Helm repository failed. After promoting 1.0.0, helm pull --verify --keyring from the stage downloaded web-1.0.0.tgz and its .prov and reported Signed by: Chart Publisher. After promoting 1.1.0, a pull without a version downloaded and verified 1.1.0, and the stage reported release 1.1.0 verified."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock helm v4.2.2+gb05881c, GnuPG 2.5.24"
+ },
+ "passes": [
+  {
+   "gate": "TestReleasesPromoteHelmChartsWithProvenanceWithStockHelm",
+   "result": "pass: the named test passed; the raw log ran 6 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-1xmnlniz/integration.log",
+   "raw_sha256": "3f16b3c24024241bda0a25ebb3afc6c7ec8c0d8c9a7476eaa3805e680a47eb36"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
