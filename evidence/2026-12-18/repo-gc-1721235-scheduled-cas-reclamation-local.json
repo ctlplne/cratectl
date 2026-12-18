@@ -1,0 +1,31 @@
+{
+ "candidate": "1721235f80b40a7f13915ea6d2ec4808e6b49858",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "With stock curl, a reader, a schedule without consent, a 60-second interval and a stale revision were refused (403, 400, 400, 409). An administrator then enabled a due schedule. The in-process worker, as that administrator, ran an inventory, previewed and applied a CAS reclamation, and removed the two aged objects no reference held. A published object and a recent one stayed, and the published file was still served. The schedule then read phase idle, run 1, last_reclaimed 2, no error, next due about an hour later. The journal held storage.inventory.requested and storage.cas.reclaim.requested by the administrator and storage.cas_reclaim_schedule.finished by the worker. A schedule set by an administrator whose credential then expired disabled itself with schedule_authorization_unavailable.",
+ "observed": [
+  "With stock curl, a reader, a schedule without consent, a 60-second interval and a stale revision were refused (403, 400, 400, 409). An administrator then enabled a due schedule. The in-process worker, as that administrator, ran an inventory, previewed and applied a CAS reclamation, and removed the two aged objects no reference held. A published object and a recent one stayed, and the published file was still served. The schedule then read phase idle, run 1, last_reclaimed 2, no error, next due about an hour later. The journal held storage.inventory.requested and storage.cas.reclaim.requested by the administrator and storage.cas_reclaim_schedule.finished by the worker. A schedule set by an administrator whose credential then expired disabled itself with schedule_authorization_unavailable."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock curl 8.7.1"
+ },
+ "passes": [
+  {
+   "gate": "TestScheduledCASReclamationRunsAsItsAdministratorWithStockCurl",
+   "result": "pass: the named test passed; the raw log ran 2 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-amo2w2oo/integration.log",
+   "raw_sha256": "8f27d7125060bde61071b9156f8b233dc2e44d84b7efff46f60d7e8512c0688b"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
