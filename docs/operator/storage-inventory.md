@@ -196,6 +196,39 @@ stored again after the inventory are reported `changed` and kept. Results are
 `after_journal_checkpoint` or `absent_after_intent`. Removed objects
 are journalled as `storage.cas.reclaimed` events.
 
+### Scheduled reclamation
+
+The worker can run this whole procedure on an interval
+([ADR 0170](../adr/0170-scheduled-cas-reclamation.md)). An administrator
+sets the tenant's schedule with an `Idempotency-Key`:
+
+```sh
+printf '%s' '{"interval_seconds":86400,"page_size":100,"reason":"crashed fill leftovers","enabled":true,"authorize_future_reclamation":true,"run_immediately":false,"expected_revision":0}' > /private/path/reclaim-schedule.json
+bin/cratectl --token-file /private/path/admin.token --method PUT --idempotency-key reclaim-schedule-1 \
+  --path /api/v1/maintenance/cas-reclamation-schedule --body-file /private/path/reclaim-schedule.json
+```
+
+`authorize_future_reclamation` must equal `enabled`, because reclamation
+removes bytes. The interval is at least 3600 seconds. `expected_revision`
+must be the current revision (0 creates the schedule), and a stale one is
+refused with `409 cas_reclamation_schedule_changed`. The schedule records
+the administrator and the server's inventory limits.
+
+Each run acts as that administrator. When the run is due, the worker
+starts an inventory. When the inventory succeeds, the worker previews and
+applies a reclamation of what the preview selects, then records how many
+objects the job removed. The schedule is next due after its interval, or
+at once if the preview left more objects. `GET` on the same path shows its
+`phase` (`idle`, `inventory` or `reclaim`), the run's jobs, `last_run_at`,
+`last_reclaimed` and `last_error`. A run that a crash interrupts resumes
+the same inventory and reclamation rather than starting others.
+
+If the administrator's credential no longer authenticates as an
+administrator, the schedule disables itself with `last_error`
+`schedule_authorization_unavailable` and reclaims nothing. Runs are
+journaled as `storage.cas_reclaim_schedule.finished`, and stops as
+`storage.cas_reclaim_schedule.disabled`.
+
 ## Collect retired content
 
 Lifecycle deletion and retention retire content, but the retired row still

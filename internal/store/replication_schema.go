@@ -341,6 +341,27 @@ CREATE TABLE cratectl.purge_schedules (
  FOREIGN KEY (tenant, repository) REFERENCES cratectl.repositories(tenant, name)
 );
 CREATE INDEX purge_schedules_due ON cratectl.purge_schedules(tenant, next_due_at) WHERE enabled;
+-- A tenant's scheduled CAS reclamation (ADR 0170) runs as the administrator
+-- who enabled it, through an inventory and an admitted reclamation job.
+CREATE TABLE cratectl.cas_reclaim_schedules (
+ tenant text NOT NULL PRIMARY KEY,
+ configuration jsonb NOT NULL CHECK (octet_length(configuration::text) <= 4096),
+ limits jsonb NOT NULL CHECK (octet_length(limits::text) <= 1024),
+ enabled boolean NOT NULL,
+ requester_actor text NOT NULL CHECK (octet_length(requester_actor) <= 128),
+ requester_hash text NOT NULL CHECK (requester_hash ~ '^[a-f0-9]{64}$'),
+ revision bigint NOT NULL CHECK (revision > 0),
+ configured_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ next_due_at timestamptz NOT NULL,
+ phase text NOT NULL DEFAULT 'idle' CHECK (phase IN ('idle','inventory','reclaim')),
+ run bigint NOT NULL DEFAULT 0 CHECK (run >= 0),
+ inventory_job text NOT NULL DEFAULT '' CHECK (octet_length(inventory_job) <= 256),
+ preview_digest text NOT NULL DEFAULT '' CHECK (preview_digest = '' OR preview_digest ~ '^[a-f0-9]{64}$'),
+ reclaim_job text NOT NULL DEFAULT '' CHECK (octet_length(reclaim_job) <= 256),
+ last_run_at timestamptz,
+ last_reclaimed integer NOT NULL DEFAULT 0 CHECK (last_reclaimed >= 0),
+ last_error text NOT NULL DEFAULT '' CHECK (octet_length(last_error) <= 128)
+);
 CREATE TABLE cratectl.artifact_vex (
  tenant text NOT NULL, repository text NOT NULL, path text NOT NULL,
  artifact_digest text NOT NULL CHECK (artifact_digest ~ '^[a-f0-9]{64}$'),

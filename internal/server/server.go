@@ -803,6 +803,10 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request, i store.Iden
 	if s.repairManagement(w, r, i, p) {
 		return
 	}
+	if p == "maintenance/cas-reclamation-schedule" {
+		s.casReclaimScheduleManagement(w, r, i)
+		return
+	}
 	if p == "maintenance/cas-reclamations" {
 		s.casReclaimManagement(w, r, i)
 		return
