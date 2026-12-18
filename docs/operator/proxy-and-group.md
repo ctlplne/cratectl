@@ -78,11 +78,18 @@ unavailable, never as verified. Partial responses and unexpected encodings are n
 published. Changed bytes lose previous manual approval; unchanged bytes retain it.
 
 Source cache-control directives can shorten the window; `must-revalidate` prevents
-stale serving. Source `no-store` rejects byte storage unless an operator explicitly
+stale serving. `max-age` (less `Age`) or `s-maxage` takes precedence over
+`Expires`, as RFC 9111 requires, since CDNs often relay a long-past origin
+`Expires` beside a current `max-age`; without them a past or invalid `Expires`
+leaves nothing fresh. Source `no-store` rejects byte storage unless an operator explicitly
 sets `allow_no_store`. The local conformance fixture uses that override for its own
 private repository bytes. This is a controlled repository copy, not an unrestricted
-HTTP cache. Redirects must remain in the same scheme, authority and base path.
-Cross-authority CDN redirects and general signed-query download URLs remain open.
+HTTP cache. Redirects must remain in the same scheme, authority and base path,
+except into a configured download source: formats that take download sources
+(npm, PyPI, OCI, Cargo, Composer, Git LFS, Bazel, Skills, Hugging Face, Chef,
+CocoaPods, Ansible, Pub, Helm and NuGet service-index proxies) follow a redirect
+only into one, with that source's own credential, and accept a signed query only
+where the source sets `allow_signed_query`.
 
 ## Bind private upstream credentials
 

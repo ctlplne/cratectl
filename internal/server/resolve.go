@@ -555,6 +555,10 @@ func cachePolicy(h http.Header, repo store.Repository, lease store.Retrieval, st
 	if status == 304 && h.Get("Cache-Control") == "" && h.Get("Expires") == "" {
 		return lease.SourceFresh, lease.SourceStale, nil
 	}
+	// A max-age or s-maxage directive overrides Expires (RFC 9111 section
+	// 5.3): CDNs often relay an origin's long-past Expires beside a current
+	// max-age and Age.
+	maxAge := false
 	for _, part := range strings.Split(strings.ToLower(h.Get("Cache-Control")), ",") {
 		bits := strings.SplitN(strings.TrimSpace(part), "=", 2)
 		switch bits[0] {
@@ -568,6 +572,7 @@ func cachePolicy(h http.Header, repo store.Repository, lease store.Retrieval, st
 		case "must-revalidate", "proxy-revalidate":
 			stale = 0
 		case "max-age", "s-maxage":
+			maxAge = true
 			if len(bits) != 2 {
 				fresh = 0
 				continue
@@ -585,8 +590,14 @@ func cachePolicy(h http.Header, repo store.Repository, lease store.Retrieval, st
 			fresh = min(fresh, max(0, n-max(0, age)))
 		}
 	}
-	if expires, e := http.ParseTime(h.Get("Expires")); e == nil {
-		fresh = min(fresh, max(0, int(time.Until(expires).Seconds())))
+	if value := h.Get("Expires"); value != "" && !maxAge {
+		// An invalid date, such as 0, means already expired.
+		expires, e := http.ParseTime(value)
+		if e != nil {
+			fresh = 0
+		} else {
+			fresh = min(fresh, max(0, int(time.Until(expires).Seconds())))
+		}
 	}
 	if strings.TrimSpace(h.Get("Vary")) == "*" {
 		fresh = 0
