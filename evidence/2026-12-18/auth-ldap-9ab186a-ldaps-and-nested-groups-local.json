@@ -1,0 +1,31 @@
+{
+ "candidate": "9ab186a61748e61e33474ef93075ff414677f210",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A stock OpenLDAP slapd served ldaps:// and ldap:// with StartTLS on loopback ports under a generated identity whose CA the tenant configured. Stock curl, over HTTPS with USER@TENANT credentials, published as erin, whose writer role came from a group two levels below the mapped writers group, and read as frank, a reader through a membership cycle (frank's upload was refused with 403). Without nested_groups both were refused (401); a wrong password was refused; StartTLS admitted the same writer; and with another CA configured, both URLs refused every sign-in (401). The existing ldapi:// journey still passed at the candidate.",
+ "observed": [
+  "A stock OpenLDAP slapd served ldaps:// and ldap:// with StartTLS on loopback ports under a generated identity whose CA the tenant configured. Stock curl, over HTTPS with USER@TENANT credentials, published as erin, whose writer role came from a group two levels below the mapped writers group, and read as frank, a reader through a membership cycle (frank's upload was refused with 403). Without nested_groups both were refused (401); a wrong password was refused; StartTLS admitted the same writer; and with another CA configured, both URLs refused every sign-in (401). The existing ldapi:// journey still passed at the candidate."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock OpenLDAP slapd 2.7.2 (Homebrew), stock curl 8.7.1 (macOS)"
+ },
+ "passes": [
+  {
+   "gate": "TestLDAPDirectoryOverTLSWithNestedGroupsAndStockCurl",
+   "result": "pass: the named test passed; the raw log ran 2 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-1ddc78xa/integration.log",
+   "raw_sha256": "349c1d476881d5bb28352ce61de4b2faf097f0df682161d4a963a94f1ac4c04c"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

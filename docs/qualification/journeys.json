@@ -7371,7 +7371,8 @@
       "state": "implementing",
       "candidate": "ac72b83103092c30b244397d6cc2a2f8648c6257",
       "evidence": [
-        "evidence/2026-12-16/auth-ldap-ac72b83-slapd-pip-twine-local.json"
+        "evidence/2026-12-16/auth-ldap-ac72b83-slapd-pip-twine-local.json",
+        "evidence/2026-12-18/auth-ldap-9ab186a-ldaps-and-nested-groups-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -7381,8 +7382,8 @@
       ],
       "scope_boundary": "Authenticate/map repository users and groups through external LDAP where required; no directory or general credential-management service.",
       "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04",
-      "limits": "A tenant administrator configured an ldapi:// directory backed by stock OpenLDAP slapd with test users and groups (an invalid configuration was refused). Stock twine published a wheel as alice@TENANT, a member of the writers group, while bob@TENANT (readers) was refused the upload (403); stock pip installed and imported the package as bob. An unmapped user, a wrong password, an unknown user, the same user named for another tenant, a user after ten failed attempts (throttled even with the right password) and all users after the directory was disabled were refused. The journal recorded identity.directory.login for alice without her password. At ac72b83. TLS directory runs, nested groups, schema 22 acceptance and Linux replay remain.",
-      "next_action": "Run against an LDAPS directory, expand nested groups, accept schema 22 and replay on Linux."
+      "limits": "A tenant administrator configured an ldapi:// directory backed by stock OpenLDAP slapd with test users and groups (an invalid configuration was refused). Stock twine published a wheel as alice@TENANT, a member of the writers group, while bob@TENANT (readers) was refused the upload (403); stock pip installed and imported the package as bob. An unmapped user, a wrong password, an unknown user, the same user named for another tenant, a user after ten failed attempts (throttled even with the right password) and all users after the directory was disabled were refused. The journal recorded identity.directory.login for alice without her password. At ac72b83. TLS directory runs, nested groups, schema 22 acceptance and Linux replay remain. LDAPS and nested groups at 9ab186a: A stock OpenLDAP slapd served ldaps:// and ldap:// with StartTLS on loopback ports under a generated identity whose CA the tenant configured. Stock curl, over HTTPS with USER@TENANT credentials, published as erin, whose writer role came from a group two levels below the mapped writers group, and read as frank, a reader through a membership cycle (frank's upload was refused with 403). Without nested_groups both were refused (401); a wrong password was refused; StartTLS admitted the same writer; and with another CA configured, both URLs refused every sign-in (401). The existing ldapi:// journey still passed at the candidate.",
+      "next_action": "Accept schema 22 and replay on Linux."
     },
     {
       "id": "J.AUTH.SCIM",
