@@ -56,6 +56,11 @@ type RepositorySettings struct {
 	// layout. A CocoaPods proxy caches a pod whose source is a git tag or
 	// commit under one of them through the host's archive of it (ADR 0121).
 	PodGitArchives []string `json:"pod_git_archives,omitempty"`
+	// ComposerFirstFetchPins lets a Composer proxy offer distributions
+	// whose upstream metadata pins no SHA-256, as packagist.org's GitHub
+	// archives carry none: each archive is pinned to the bytes of its first
+	// fetch from its source URL, and other bytes are refused thereafter.
+	ComposerFirstFetchPins bool `json:"composer_first_fetch_pins,omitempty"`
 }
 type Repository struct {
 	SourceRevision int64              `json:"source_revision"`
@@ -186,6 +191,9 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 	}
 	if len(r.Settings.PodGitArchives) > 0 && (r.Format != CocoaPodsFormat || r.Mode != "proxy" || len(r.Settings.PodGitArchives) > 16) {
 		return errors.New("pod git archives require a CocoaPods proxy and at most 16 hosts")
+	}
+	if r.Settings.ComposerFirstFetchPins && (r.Format != "composer" || r.Mode != "proxy") {
+		return errors.New("first-fetch pins require a Composer proxy")
 	}
 	if r.Settings.NuGetServiceIndex && (r.Format != "nuget" || r.Mode != "proxy" || len(r.Settings.DownloadSources) != 1) {
 		return errors.New("NuGet service index discovery requires a NuGet proxy and one explicit package base address")

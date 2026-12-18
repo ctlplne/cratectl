@@ -19,23 +19,32 @@ type ComposerPackage struct {
 	Package   composer.Package `json:"package"`
 	SHA1      string           `json:"shasum"`
 	Validated bool             `json:"archive_validated"`
+	// SourceURL is the upstream URL a first-fetch pin was filled from; its
+	// key names the cache path.
+	SourceURL string `json:"source_url,omitempty"`
 }
 
 func decodeComposerPackage(a Artifact) (ComposerPackage, error) {
 	var metadata ComposerPackage
 	coordinate, ok := composer.ParseDistribution(a.Path)
+	pin := ""
 	if !ok {
-		var digest string
-		coordinate, digest, ok = ParseComposerProxyArchive(a.Path)
-		if !ok || digest != a.Digest {
+		var key string
+		var firstFetch bool
+		coordinate, key, firstFetch, ok = ParseComposerProxyLocator(a.Path)
+		if !ok || (!firstFetch && key != a.Digest) {
 			return ComposerPackage{}, ErrConflict
+		}
+		if firstFetch {
+			pin = key
 		}
 	}
 	if a.MediaType != ComposerMedia || !uploadDigest.MatchString(a.Digest) ||
 		a.Size < 1 || a.Size > composer.UploadBytes || len(a.Metadata) > composerMetadataBytes ||
 		json.Unmarshal(a.Metadata, &metadata) != nil || !metadata.Validated ||
 		!composerSHA1.MatchString(metadata.SHA1) || metadata.Package.Version != coordinate.Version ||
-		metadata.Package.Type != "library" || !metadata.Package.ValidFor(coordinate) {
+		metadata.Package.Type != "library" || !metadata.Package.ValidFor(coordinate) || len(metadata.SourceURL) > 2048 ||
+		(pin == "") != (metadata.SourceURL == "") || (pin != "" && ComposerSourceKey(metadata.SourceURL) != pin) {
 		return ComposerPackage{}, ErrConflict
 	}
 	return metadata, nil

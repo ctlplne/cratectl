@@ -75,8 +75,31 @@ the exact pinned archive using the approved source metadata, review the
 retained digest, then run Composer against the proxy. Cache expiry requires
 revalidation of the configured source.
 
-Public origins that do not supply this strong digest, additional version
-forms, other distribution formats and broader package metadata remain open.
+## Proxies of packagist.org: first-fetch pins
+
+packagist.org lists GitHub archives with no checksum, at `api.github.com`
+URLs that redirect to `codeload.github.com`. Set
+`settings.composer_first_fetch_pins` to offer such versions
+([ADR 0161](../adr/0161-composer-first-fetch-pins.md)):
+
+```json
+{"name": "packagist", "format": "composer", "mode": "proxy",
+ "settings": {"upstream": {"url": "https://repo.packagist.org/", "networks": ["0.0.0.0/0", "::/0"]},
+  "download_sources": [{"url": "https://api.github.com/", "networks": ["0.0.0.0/0", "::/0"]},
+                       {"url": "https://codeload.github.com/", "networks": ["0.0.0.0/0", "::/0"]}],
+  "composer_first_fetch_pins": true}}
+```
+
+Each such version's download URL carries `?pin=KEY`, the SHA-256 of its
+source URL, and the commit as its reference. The first download fixes the
+archive's bytes: a later refill with other bytes fails with
+`upstream_integrity_failure` and the cached archive is kept. Decisions apply
+to the pinned bytes once they are cached, so a review-required proxy lists
+such a version only after its archive is fetched and allowed. Without the
+setting, versions without an upstream SHA-256 are not offered.
+
+Additional version forms, other distribution formats and broader package
+metadata remain open.
 
 ## Hosted discovery
 

@@ -251,6 +251,13 @@ func (s *Store) CompleteRetrieval(ctx context.Context, i Identity, lease Retriev
 			if e = validateComposerRetrieval(lease, result); e != nil {
 				return e
 			}
+			// A first-fetch pin keeps the bytes of its first fill: a refill
+			// with other bytes fails, and the cached archive is retained.
+			if e = checkComposerPin(ctx, tx, lease, result); errors.Is(e, ErrConflict) {
+				result = RetrievalResult{Status: result.Status, Failure: "upstream_integrity_failure"}
+			} else if e != nil {
+				return e
+			}
 		}
 		if repo.Format == "cran" {
 			if e = validateCRANRetrieval(ctx, tx, repo, lease, result); e != nil {

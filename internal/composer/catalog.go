@@ -18,12 +18,19 @@ var ErrCatalog = errors.New("invalid or ambiguous Composer v2 package metadata")
 
 var sha1Hex = regexp.MustCompile(`^[a-f0-9]{40}$`)
 var sha256Hex = regexp.MustCompile(`^[a-f0-9]{64}$`)
+var distReference = regexp.MustCompile(`^[A-Za-z0-9._-]{1,128}$`)
 
+// RemoteDistribution is one upstream ZIP distribution. SHA256, from an
+// upstream extension, pins its exact bytes; without it the distribution
+// carries at most Composer's own optional SHA-1 and, as packagist.org's
+// GitHub archives do, often no checksum at all, so a proxy may only offer it
+// when configured to pin each archive at its first fetch.
 type RemoteDistribution struct {
-	Package Package `json:"package"`
-	URL     string  `json:"url"`
-	SHA1    string  `json:"sha1,omitempty"`
-	SHA256  string  `json:"sha256,omitempty"`
+	Package   Package `json:"package"`
+	URL       string  `json:"url"`
+	SHA1      string  `json:"sha1,omitempty"`
+	SHA256    string  `json:"sha256,omitempty"`
+	Reference string  `json:"reference,omitempty"`
 }
 
 func (r RemoteDistribution) ValidFor(coordinate Coordinate) bool {
@@ -32,7 +39,13 @@ func (r RemoteDistribution) ValidFor(coordinate Coordinate) bool {
 		len(r.URL) <= 2048 && err == nil && u.Host != "" && (u.Scheme == "https" || u.Scheme == "http") &&
 		u.User == nil && u.Path != "" && !u.ForceQuery && u.RawQuery == "" && u.Fragment == "" && !strings.Contains(r.URL, "#") &&
 		(r.SHA1 == "" || sha1Hex.MatchString(r.SHA1)) && (r.SHA256 == "" || sha256Hex.MatchString(r.SHA256)) &&
-		(r.SHA1 != "" || r.SHA256 != "")
+		(r.Reference == "" || distReference.MatchString(r.Reference))
+}
+
+// ContentPinned reports whether upstream metadata pins the archive's exact
+// SHA-256.
+func (r RemoteDistribution) ContentPinned() bool {
+	return r.SHA256 != ""
 }
 
 func (r RemoteDistribution) Coordinate() Coordinate {
@@ -43,10 +56,11 @@ type remoteVersion struct {
 	Package
 	Normalized string `json:"version_normalized"`
 	Dist       struct {
-		Type   string `json:"type"`
-		URL    string `json:"url"`
-		SHA1   string `json:"shasum"`
-		SHA256 string `json:"sha256"`
+		Type      string `json:"type"`
+		URL       string `json:"url"`
+		SHA1      string `json:"shasum"`
+		SHA256    string `json:"sha256"`
+		Reference string `json:"reference"`
 	} `json:"dist"`
 }
 
@@ -114,7 +128,7 @@ func ParseCatalog(ctx context.Context, data []byte, name string, development boo
 		key := strings.ToLower(strings.TrimPrefix(version.Version, "v"))
 		coordinate := Coordinate{Name: name, Version: key}
 		if !validVersion(key) || (version.Type != "" && version.Type != "library") || version.Dist.Type != "zip" ||
-			(version.Dist.SHA1 == "" && version.Dist.SHA256 == "") {
+			(version.Dist.Reference != "" && !distReference.MatchString(version.Dist.Reference)) {
 			continue
 		}
 		if coordinate.Development() != development || !version.Package.ValidFor(coordinate) ||
@@ -122,7 +136,8 @@ func ParseCatalog(ctx context.Context, data []byte, name string, development boo
 			return nil, ErrCatalog
 		}
 		version.Package.Version, version.Package.Type = key, "library"
-		entry := RemoteDistribution{Package: version.Package, URL: version.Dist.URL, SHA1: version.Dist.SHA1, SHA256: version.Dist.SHA256}
+		entry := RemoteDistribution{Package: version.Package, URL: version.Dist.URL, SHA1: version.Dist.SHA1, SHA256: version.Dist.SHA256,
+			Reference: version.Dist.Reference}
 		if !entry.ValidFor(coordinate) {
 			return nil, ErrCatalog
 		}

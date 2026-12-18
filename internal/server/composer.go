@@ -152,14 +152,21 @@ func serveComposerJSON(w http.ResponseWriter, r *http.Request, data []byte) {
 }
 
 func (s *Server) serveComposerGroup(w http.ResponseWriter, r *http.Request, i store.Identity, group store.Repository, coordinate composer.Coordinate) {
-	digest, ok := strings.CutPrefix(r.URL.RawQuery, "sha256=")
-	if !ok || len(digest) != 64 {
+	digest, firstFetch, ok := composerLocator(coordinate, r.URL.RawQuery)
+	if !ok {
 		fail(w, 400, "composer_group_digest_required", "Use the group distribution URL advertised in the Composer package metadata.")
 		return
 	}
-	artifact, source, err := s.DB.ComposerGroupArtifact(r.Context(), i, group.Name, coordinate.Path(), digest, group.SourceRevision)
+	// Hosted members pin every distribution by its SHA-256; only a proxy
+	// member's distribution can carry a first-fetch pin.
+	err := store.ErrNotFound
+	var artifact store.Artifact
+	var source store.Repository
+	if !firstFetch {
+		artifact, source, err = s.DB.ComposerGroupArtifact(r.Context(), i, group.Name, coordinate.Path(), digest, group.SourceRevision)
+	}
 	if errors.Is(err, store.ErrNotFound) {
-		if resolved, ok, err := s.composerGroupProxyArchive(r, i, group, coordinate, digest); ok || err != nil {
+		if resolved, ok, err := s.composerGroupProxyArchive(r, i, group, coordinate, digest, firstFetch); ok || err != nil {
 			if err != nil {
 				respondErr(w, err)
 				return
@@ -259,14 +266,15 @@ func (s *Server) composerGroupProxyVersions(r *http.Request, i store.Identity, g
 // that no hosted member of a group owns from the first proxy member whose
 // catalog binds it, under the group's policy as well as the proxy's. ok is
 // false when no proxy member serves it.
-func (s *Server) composerGroupProxyArchive(r *http.Request, i store.Identity, group store.Repository, coordinate composer.Coordinate, digest string) (resolvedArtifact, bool, error) {
+func (s *Server) composerGroupProxyArchive(r *http.Request, i store.Identity, group store.Repository, coordinate composer.Coordinate, digest string,
+	firstFetch bool) (resolvedArtifact, bool, error) {
 	ctx := r.Context()
 	owned, proxies, err := s.DB.ComposerGroupRoute(ctx, i, group.Name, coordinate.Name, group.SourceRevision)
 	if err != nil || owned {
 		return resolvedArtifact{}, false, err
 	}
 	for _, proxy := range proxies {
-		resolved, err := s.composerProxyArchive(ctx, i, proxy, coordinate, digest, forceRefresh(r))
+		resolved, err := s.composerProxyArchive(ctx, i, proxy, coordinate, digest, firstFetch, forceRefresh(r))
 		if errors.Is(err, store.ErrNotFound) {
 			continue
 		}

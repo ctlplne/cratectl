@@ -26,13 +26,26 @@ type composerProxyRead struct {
 	admissions    []store.NativeAdmission
 }
 
+// composerLocator reads a proxy distribution URL's pin: sha256=DIGEST for an
+// archive whose upstream pins its SHA-256, or pin=KEY for one pinned at its
+// first fetch, KEY being the SHA-256 of its source URL.
+func composerLocator(coordinate composer.Coordinate, query string) (key string, firstFetch, ok bool) {
+	if key, ok = strings.CutPrefix(query, "sha256="); !ok {
+		if key, firstFetch = strings.CutPrefix(query, "pin="); !firstFetch {
+			return "", false, false
+		}
+	}
+	parsed, parsedKey, parsedFirstFetch, ok := store.ParseComposerProxyLocator(store.ComposerProxyLocator(coordinate, key, firstFetch))
+	return key, firstFetch, ok && parsed == coordinate && parsedKey == key && parsedFirstFetch == firstFetch
+}
+
 func (s *Server) serveComposerProxy(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, coordinate composer.Coordinate) {
-	digest, pinned := strings.CutPrefix(r.URL.RawQuery, "sha256=")
-	if _, _, ok := store.ParseComposerProxyArchive(store.ComposerProxyArchivePath(coordinate, digest)); !pinned || !ok {
-		fail(w, 400, "composer_proxy_digest_required", "Use the SHA-256-pinned archive URL advertised in Composer metadata.")
+	digest, firstFetch, ok := composerLocator(coordinate, r.URL.RawQuery)
+	if !ok {
+		fail(w, 400, "composer_proxy_digest_required", "Use the pinned archive URL advertised in Composer metadata.")
 		return
 	}
-	resolved, err := s.composerProxyArchive(r.Context(), i, repo, coordinate, digest, forceRefresh(r))
+	resolved, err := s.composerProxyArchive(r.Context(), i, repo, coordinate, digest, firstFetch, forceRefresh(r))
 	if err != nil {
 		respondErr(w, err)
 		return
@@ -40,16 +53,18 @@ func (s *Server) serveComposerProxy(w http.ResponseWriter, r *http.Request, i st
 	s.serveResolvedArtifact(w, r, i, resolved)
 }
 
-// composerProxyArchive resolves a digest-pinned distribution the proxy's
-// admitted catalog binds to an upstream URL.
-func (s *Server) composerProxyArchive(ctx context.Context, i store.Identity, repo store.Repository, coordinate composer.Coordinate, digest string, force bool) (resolvedArtifact, error) {
-	path := store.ComposerProxyArchivePath(coordinate, digest)
+// composerProxyArchive resolves a pinned distribution the proxy's admitted
+// catalog binds to an upstream URL: by its SHA-256, or by its source key for a
+// first-fetch pin, whose first fill fixes its bytes.
+func (s *Server) composerProxyArchive(ctx context.Context, i store.Identity, repo store.Repository, coordinate composer.Coordinate, digest string, firstFetch,
+	force bool) (resolvedArtifact, error) {
+	path := store.ComposerProxyLocator(coordinate, digest, firstFetch)
 	catalog, err := s.resolveProxy(ctx, i, repo, store.ComposerCatalogPath(coordinate.Name, coordinate.Development()), force)
 	if err != nil {
 		return resolvedArtifact{}, err
 	}
 	plan := &composerProxyRead{catalogDigest: catalog.artifact.Digest, admissions: catalog.admissions}
-	if _, err = s.DB.ComposerProxyBinding(ctx, i, repo, coordinate, digest, plan.catalogDigest,
+	if _, err = s.DB.ComposerProxyBinding(ctx, i, repo, coordinate, digest, firstFetch, plan.catalogDigest,
 		s.NativeVersionLimit, s.NativeMetadataBytes, plan.admissions); err != nil {
 		return resolvedArtifact{}, err
 	}
@@ -78,9 +93,16 @@ func (s *Server) composerProxyVersions(r *http.Request, i store.Identity, repo s
 	rows := make([]composerVersion, 0, len(versions))
 	for _, version := range versions {
 		coordinate := version.Coordinate()
+		_, key, firstFetch := store.ComposerEntryLocator(version)
+		query, reference := "?sha256="+key, key
+		if firstFetch {
+			query = "?pin=" + key
+			if version.Reference != "" {
+				reference = version.Reference
+			}
+		}
 		rows = append(rows, composerVersion{Package: version.Package, Normalized: coordinate.NormalizedVersion(), Dist: composerDist{
-			Type: "zip", URL: s.PublicURL + base + coordinate.Path() + "?sha256=" + version.SHA256,
-			Reference: version.SHA256, SHA1: version.SHA1,
+			Type: "zip", URL: s.PublicURL + base + coordinate.Path() + query, Reference: reference, SHA1: version.SHA1,
 		}})
 	}
 	return rows, nil
@@ -106,13 +128,14 @@ func (s *Server) fetchComposerProxy(ctx context.Context, i store.Identity, repo 
 	name, development, catalog := store.ParseComposerCatalogPath(lease.Path)
 	var entry composer.RemoteDistribution
 	if !catalog {
-		coordinate, digest, ok := store.ParseComposerProxyArchive(lease.Path)
+		coordinate, digest, firstFetch, ok := store.ParseComposerProxyLocator(lease.Path)
 		plan, planned := ctx.Value(composerProxyContextKey{}).(*composerProxyRead)
 		if !ok || !planned || plan == nil {
 			return store.RetrievalResult{Failure: "upstream_composer_binding_changed"}
 		}
 		var err error
-		entry, err = s.DB.ComposerProxyBinding(ctx, i, repo, coordinate, digest, plan.catalogDigest, s.NativeVersionLimit, s.NativeMetadataBytes, plan.admissions)
+		entry, err = s.DB.ComposerProxyBinding(ctx, i, repo, coordinate, digest, firstFetch, plan.catalogDigest, s.NativeVersionLimit, s.NativeMetadataBytes,
+			plan.admissions)
 		if err != nil {
 			return store.RetrievalResult{Failure: "upstream_composer_binding_changed"}
 		}
@@ -121,33 +144,43 @@ func (s *Server) fetchComposerProxy(ctx context.Context, i store.Identity, repo 
 			return store.RetrievalResult{Failure: "upstream_authority_failure"}
 		}
 	}
-	credential, err := s.credential(i.Tenant, config)
-	if err != nil {
-		return store.RetrievalResult{Failure: "upstream_credential_authority"}
-	}
-	endpoint, err := upstream.New(config, credential, s.PrivateUpstreamNetworks...)
-	if err != nil {
-		return store.RetrievalResult{Failure: "upstream_authority_failure"}
-	}
-	defer endpoint.Close()
 	headers := http.Header{"If-None-Match": {lease.ETag}, "If-Modified-Since": {lease.Modified}}
 	var response *http.Response
 	if catalog {
+		credential, err := s.credential(i.Tenant, config)
+		if err != nil {
+			return store.RetrievalResult{Failure: "upstream_credential_authority"}
+		}
+		endpoint, err := upstream.New(config, credential, s.PrivateUpstreamNetworks...)
+		if err != nil {
+			return store.RetrievalResult{Failure: "upstream_authority_failure"}
+		}
+		defer endpoint.Close()
 		path := "p2/" + name
 		if development {
 			path += "~dev"
 		}
 		response, err = endpoint.Get(ctx, path+".json", headers)
+		if err != nil {
+			return store.RetrievalResult{Failure: cargoTransportFailure(err)}
+		}
 	} else {
-		response, err = endpoint.GetURL(ctx, entry.URL, headers)
-	}
-	if err != nil {
-		return store.RetrievalResult{Failure: cargoTransportFailure(err)}
+		// The archive is read through the source admitting its URL, with
+		// that source's credential; a redirect (packagist.org's GitHub API
+		// archive URLs redirect to codeload) is followed only into the
+		// configured sources, each with its own credential.
+		var release func()
+		var err error
+		if response, release, err = s.getDelivery(ctx, i, repo, entry.URL, headers); err != nil {
+			return store.RetrievalResult{Failure: cargoTransportFailure(err)}
+		}
+		defer release()
 	}
 	defer response.Body.Close()
 	result := store.RetrievalResult{Status: response.StatusCode}
 	switch response.StatusCode {
 	case http.StatusOK, http.StatusNotModified:
+		var err error
 		result.FreshSeconds, _, err = cachePolicy(response.Header, repo, lease, response.StatusCode)
 		if err != nil {
 			result.Failure = "upstream_cache_policy_failure"
@@ -198,7 +231,9 @@ func (s *Server) stageComposerCatalog(ctx context.Context, i store.Identity, rep
 		if ctx.Err() != nil {
 			return "retrieval_cancelled"
 		}
-		if entry.SHA256 == "" {
+		// Without the upstream's SHA-256 a version is offered only when the
+		// proxy pins archives at their first fetch.
+		if !entry.ContentPinned() && !repo.Settings.ComposerFirstFetchPins {
 			continue
 		}
 		if _, err := downloadSource(repo, entry.URL); err != nil {
@@ -248,7 +283,12 @@ func (s *Server) stageComposerProxyArchive(ctx context.Context, i store.Identity
 	if !entry.Package.SameInstallation(meta) {
 		return "upstream_composer_binding_changed"
 	}
-	data, err := json.Marshal(store.ComposerPackage{Package: meta, SHA1: sha1, Validated: true})
+	stored := store.ComposerPackage{Package: meta, SHA1: sha1, Validated: true}
+	if !entry.ContentPinned() {
+		// A first-fetch pin records its source; these bytes become the pin.
+		stored.SourceURL = entry.URL
+	}
+	data, err := json.Marshal(stored)
 	if err != nil {
 		return "upstream_metadata_invalid"
 	}
