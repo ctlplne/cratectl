@@ -1,0 +1,31 @@
+{
+ "candidate": "382a76f194ffd0e539c85539e1ea407de03a5bc8",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Branches and tags: stock hf 2.5.0 tagged main (hf repos tag create), created a branch (hf repos branch create), uploaded to the branch and then to main, and downloaded each revision: the branch, the tag (unchanged as main moved on) and main served their own files; hf repos tag list and list_repo_refs named each ref's commit; names already used by a branch or tag, a reader and a missing starting point were refused; huggingface_hub's upload_file to a missing branch got RevisionNotFound while hf upload --revision created a new branch; denying the branch's newest commit moved it back to its start. The other Hugging Face journeys passed in the same run.",
+ "observed": [
+  "Branches and tags: stock hf 2.5.0 tagged main (hf repos tag create), created a branch (hf repos branch create), uploaded to the branch and then to main, and downloaded each revision: the branch, the tag (unchanged as main moved on) and main served their own files; hf repos tag list and list_repo_refs named each ref's commit; names already used by a branch or tag, a reader and a missing starting point were refused; huggingface_hub's upload_file to a missing branch got RevisionNotFound while hf upload --revision created a new branch; denying the branch's newest commit moved it back to its start. The other Hugging Face journeys passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock huggingface_hub hf CLI 2.5.0 and Python library"
+ },
+ "passes": [
+  {
+   "gate": "Hugging Face journeys (branches and tags, public Hub proxy, proxy with outage, hosted, groups, restart, replication pull and across installations)",
+   "result": "pass: 9 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-mc68ltcx/integration.log",
+   "raw_sha256": "b92a7a087151f4a61f0730edb1e69d434b41d36b9ee40af53f4bd6a3dafdb628"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Deleting branches or tags through the Hub API is refused; pull requests, Xet and spaces are not implemented.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
