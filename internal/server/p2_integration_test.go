@@ -71,7 +71,7 @@ func TestP2RepositoriesWithStockTycho(t *testing.T) {
 	maven := func(want bool, dir string, args ...string) string {
 		t.Helper()
 		var out bytes.Buffer
-		cmd := exec.Command(mvn, append([]string{"-B", "-Dmaven.repo.local=" + local}, args...)...)
+		cmd := exec.Command(mvn, append(append([]string{"-B", "-Dmaven.repo.local=" + local}, mavenCentralMirror(t, t.TempDir())...), args...)...)
 		cmd.Dir, cmd.Env, cmd.Stdout, cmd.Stderr = dir, []string{"PATH=/usr/bin:/bin", "HOME=" + t.TempDir(), "JAVA_HOME=" + java}, &out, &out
 		err := cmd.Run()
 		if (err == nil) != want {
@@ -254,7 +254,8 @@ func TestP2ProxyOfTheEclipseUpdateSiteWithStockTycho(t *testing.T) {
 			"settings.xml": "<settings><servers><server><id>cratectl</id><username>p2-eclipse-consumer</username><password>" + reader + "</password></server></servers></settings>",
 		})
 		var out bytes.Buffer
-		cmd := exec.Command(mvn, "-B", "-Dmaven.repo.local="+local, "-s", filepath.Join(consumer, "settings.xml"), "verify")
+		cmd := exec.Command(mvn, append(append([]string{"-B", "-Dmaven.repo.local=" + local, "-s", filepath.Join(consumer, "settings.xml")},
+			mavenCentralMirror(t, t.TempDir())...), "verify")...)
 		cmd.Dir, cmd.Env, cmd.Stdout, cmd.Stderr = consumer, []string{"PATH=/usr/bin:/bin", "HOME=" + t.TempDir(), "JAVA_HOME=" + java}, &out, &out
 		err := cmd.Run()
 		if err == nil {

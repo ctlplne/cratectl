@@ -7,6 +7,8 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"html"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -73,10 +75,11 @@ func replicationMavenJourney(t *testing.T, push, installations bool) {
 		}
 		return p
 	}
+	mirror := mavenCentralMirror(t, work)
 	run := func(settingsFile, local string, args ...string) (string, error) {
 		t.Helper()
 		var out bytes.Buffer
-		cmd := exec.Command(mvn, append([]string{"-B", "-ntp", "-C", "-s", settingsFile, "-Dmaven.repo.local=" + local}, args...)...)
+		cmd := exec.Command(mvn, append(append([]string{"-B", "-ntp", "-C", "-s", settingsFile, "-Dmaven.repo.local=" + local}, mirror...), args...)...)
 		cmd.Dir, cmd.Stdout, cmd.Stderr = work, &out, &out
 		cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + work, "JAVA_HOME=" + java, "NO_PROXY=127.0.0.1", "MAVEN_OPTS=-Djava.net.useSystemProxies=false"}
 		err := cmd.Run()
@@ -200,4 +203,28 @@ func replicationMavenJourney(t *testing.T, push, installations bool) {
 	if out, err := resolve(denied); err == nil || !strings.Contains(out, "proof-dep") {
 		t.Fatal("stock Maven resolved a dependency withdrawn at the source", err, out)
 	}
+}
+
+// mavenCentralMirror returns the global-settings arguments that make Maven
+// resolve Maven Central through the mirror CRATECTL_MAVEN_CENTRAL_MIRROR
+// names, or none when it is unset. CI sets it to Google's mirror of Central,
+// whose plugins these journeys fetch and which rate-limits shared runners.
+// cratectl's own repositories are reached directly.
+func mavenCentralMirror(t *testing.T, dir string) []string {
+	t.Helper()
+	mirror := os.Getenv("CRATECTL_MAVEN_CENTRAL_MIRROR")
+	if mirror == "" {
+		return nil
+	}
+	u, err := url.Parse(mirror)
+	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || !strings.HasSuffix(u.Path, "/") {
+		t.Fatal("CRATECTL_MAVEN_CENTRAL_MIRROR must be an https URL ending in /", mirror)
+	}
+	file := filepath.Join(dir, "maven-central-mirror.xml")
+	body := "<settings><mirrors><mirror><id>cratectl-central-mirror</id><mirrorOf>central</mirrorOf><url>" + html.EscapeString(mirror) +
+		"</url></mirror></mirrors></settings>"
+	if err := os.WriteFile(file, []byte(body), 0600); err != nil {
+		t.Fatal(err)
+	}
+	return []string{"-gs", file}
 }

@@ -269,10 +269,14 @@ jobs:
       - name: Real PostgreSQL integration and timing
         env:
           CRATECTL_CONDA_MICROMAMBA: ${{ github.workspace }}/.cache/cratectl-conda-tools/micromamba
+          # Maven Central rate-limits shared runners (HTTP 429); journeys
+          # that fetch Maven and Tycho plugins use Google's mirror of it.
+          CRATECTL_MAVEN_CENTRAL_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
         run: make integration BINDIR=.cache/ci-build INTEGRATION_SKIP="$CRATECTL_INTEGRATION_NOT_NATIVE"
       - name: Real PostgreSQL integration with Go race detector
         env:
           CRATECTL_CONDA_MICROMAMBA: ${{ github.workspace }}/.cache/cratectl-conda-tools/micromamba
+          CRATECTL_MAVEN_CENTRAL_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
         run: make integration-race INTEGRATION_SKIP="$CRATECTL_INTEGRATION_NOT_NATIVE"
       - name: Stock client compatibility on real registry
         run: python scripts/conformance.py all --require-clean-build
