@@ -41,6 +41,15 @@ implemented. None is verified until Linux CI replays the local evidence.
   22 supplies the numbers, under the schema gate. Against real PostgreSQL,
   the metric equalled both tenants' pending projections before and after a
   worker caught one up.
+- **Legacy cosign tag signatures** (`1329e56`). Signature policies now count
+  `sha256-DIGEST.sig` signatures and `.att` attestations from cosign 1 and 2,
+  under trusted keys or certificate roots. They also serve those manifests,
+  so clients can still verify. With stock cosign 2.6.6:
+  - signed and attested images were served, directly and through a group;
+  - rogue-key and unsigned images were refused;
+  - the consumer's own `cosign verify` worked under the policy.
+
+  The five RELEASE signature rows now need only the Linux replay.
 - **Certificate-chain trust for cosign** (`1ee1e6c`). Signature policies can
   trust a customer's root certificates and required identities instead of
   bare keys; verification stays offline. Stock cosign signed and attested
