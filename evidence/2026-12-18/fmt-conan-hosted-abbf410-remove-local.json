@@ -1,0 +1,32 @@
+{
+ "candidate": "abbf41066531ef0e331bad0a4a3c1af42a8a5055",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Stock Conan 2.35.0's conan remove now withdraws files through the artifact lifecycle: removing scratch/1.0:* removed its package revision while the recipe stayed listed, removing scratch/1.0 hid the recipe, and the recipe manifest recorded a lifecycle deletion with the reason native conan remove; a reader's conan remove and DELETE were refused (403) with words unchanged. The other Conan journeys passed in the same run.",
+ "observed": [
+  "Stock Conan 2.35.0's conan remove now withdraws files through the artifact lifecycle: removing scratch/1.0:* removed its package revision while the recipe stayed listed, removing scratch/1.0 hid the recipe, and the recipe manifest recorded a lifecycle deletion with the reason native conan remove; a reader's conan remove and DELETE were refused (403) with words unchanged. The other Conan journeys passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate binary serving 127.0.0.1:38443",
+  "clients": "stock Conan 2.35.0"
+ },
+ "passes": [
+  {
+   "gate": "TestConanWithStockClientAcrossPolicyLifecycleAndTenants",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-cf5ct75x/integration.log",
+   "raw_sha256": "eeaef01927652b1a76c60b649b9e6ae8bb69b8b650e51481d9ad8f6b41f9ea84"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "The journey did not place a hold before a removal; the hold check is the shared lifecycle rule.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
