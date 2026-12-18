@@ -1,0 +1,31 @@
+{
+ "candidate": "dbb49536a76cc4ba0d1fd17e086979c50daae348",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A release of an archive that stock osv-scanner had scanned and the worker's maturity release had allowed was created. After the feed's snapshot went stale, its exported evidence reported the archive's scan (feed osv, snapshot 2, now unassessed) and the syft SBOM's digest. It included one release.created, one artifact.scanned and one artifact.sbom.attached journal event.",
+ "observed": [
+  "A release of an archive that stock osv-scanner had scanned and the worker's maturity release had allowed was created. After the feed's snapshot went stale, its exported evidence reported the archive's scan (feed osv, snapshot 2, now unassessed) and the syft SBOM's digest. It included one release.created, one artifact.scanned and one artifact.sbom.attached journal event."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock osv-scanner 2.7.1, stock syft 1.57.2"
+ },
+ "passes": [
+  {
+   "gate": "TestIntakeSecurityWorkflowWithStockScannerAndSigner",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-3v6nb1_8/integration.log",
+   "raw_sha256": "6b7a662b56aceae7b251eed01cb42529227d5ba12715204baf6cd8797bc9328f"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

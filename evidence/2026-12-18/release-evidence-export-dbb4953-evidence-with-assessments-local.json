@@ -1,0 +1,31 @@
+{
+ "candidate": "dbb49536a76cc4ba0d1fd17e086979c50daae348",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A promoted release's archive had a CycloneDX SBOM and an OpenVEX document attached. The exported evidence listed both artifacts' assessments, with the SBOM's and VEX document's SHA-256 and entry counts, and included the journal events that recorded them. cratectl release-verify, against a journal export through a checkpoint signed with stock OpenSSL 4.1.1 Ed25519, verified it with 2 assessments and both artifact files. It refused evidence whose VEX digest was changed, and evidence missing the SBOM's journal event.",
+ "observed": [
+  "A promoted release's archive had a CycloneDX SBOM and an OpenVEX document attached. The exported evidence listed both artifacts' assessments, with the SBOM's and VEX document's SHA-256 and entry counts, and included the journal events that recorded them. cratectl release-verify, against a journal export through a checkpoint signed with stock OpenSSL 4.1.1 Ed25519, verified it with 2 assessments and both artifact files. It refused evidence whose VEX digest was changed, and evidence missing the SBOM's journal event."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock curl 8.7.1, stock OpenSSL 4.1.1"
+ },
+ "passes": [
+  {
+   "gate": "TestReleaseEvidenceVerifiesOfflineWithCurlAndOpenSSL",
+   "result": "pass: the named test passed; the raw log ran 11 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-ovh9bfwi/integration.log",
+   "raw_sha256": "8a6dcd2dd672853e7b4723e7ec10ef3dc1f3b1184a106dcdbe2e612bf8e1267c"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
