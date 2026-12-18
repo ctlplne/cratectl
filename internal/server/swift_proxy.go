@@ -57,7 +57,7 @@ func (s *Server) swiftProxyVersions(ctx context.Context, i store.Identity, repo 
 	}
 	var allowed map[string]bool
 	if listing && (repo.RequireReview || catalog.cache == "stale") {
-		entries, err := s.DB.SwiftReleases(ctx, i, repo.Name, id, s.NativeVersionLimit)
+		entries, err := s.DB.SwiftReleases(ctx, i, repo.Name, id, s.NativeVersionLimit, repo.RequireReview)
 		if err != nil {
 			return nil, err
 		}

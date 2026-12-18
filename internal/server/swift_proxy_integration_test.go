@@ -132,12 +132,15 @@ func TestSwiftProxyWithStockSwiftPMVerifiesReleasesAcrossPolicyAndOutage(t *test
 		store.Repository{Name: proxy, Format: store.SwiftFormat, Mode: "proxy", Access: "tenant", Settings: store.RepositorySettings{Upstream: &config, Cache: cache}},
 		store.Repository{Name: review, Format: store.SwiftFormat, Mode: "proxy", Access: "tenant", RequireReview: true,
 			Settings: store.RepositorySettings{Upstream: &config, Cache: cache}})
-	if err := s.DB.Tx(ctx, admin, true, func(tx pgx.Tx) error {
-		return store.CreateRepository(ctx, tx, admin, store.Repository{Name: "cratectl-swift-proxy-group", Format: store.SwiftFormat, Mode: "group", Access: "tenant",
-			Settings: store.RepositorySettings{Members: []string{proxy}}})
-	}); err == nil {
-		t.Fatal("a Swift proxy was accepted as a group member")
-	}
+	// Groups admit the proxy as a member next to a hosted repository: an
+	// open group, one whose namespace owner pins example.greeter to the hosted
+	// member, and one under review.
+	const local, mixed, pinned, reviewed = "cratectl-swift-local", "cratectl-swift-mixed-group", "cratectl-swift-pinned-group", "cratectl-swift-reviewed-group"
+	mavenRepositories(t, s, admin, store.Repository{Name: local, Format: store.SwiftFormat, Mode: "hosted", Access: "tenant"},
+		store.Repository{Name: mixed, Format: store.SwiftFormat, Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{local, proxy}}},
+		store.Repository{Name: pinned, Format: store.SwiftFormat, Mode: "group", Access: "tenant",
+			Settings: store.RepositorySettings{Members: []string{local, proxy}, NamespaceOwners: map[string]string{"example/greeter/": local}}},
+		store.Repository{Name: reviewed, Format: store.SwiftFormat, Mode: "group", Access: "tenant", RequireReview: true, Settings: store.RepositorySettings{Members: []string{local, proxy}}})
 
 	// Each home is one SwiftPM user: its own configuration, credential,
 	// fingerprint store and cache.
@@ -322,6 +325,58 @@ func TestSwiftProxyWithStockSwiftPMVerifiesReleasesAcrossPolicyAndOutage(t *test
 	}
 	if out := mustSwift("reader", consumer, append([]string{"run"}, append(global("reader"), "App")...)...); !strings.Contains(out, "Hello, registry!!") {
 		t.Fatal("stock SwiftPM program", out)
+	}
+
+	// In a group, the hosted member owns the identities it holds and the
+	// proxy answers only for those no hosted member owns: example.words comes
+	// from the hosted member though the remote has it too, example.greeter
+	// from the proxy, and stock SwiftPM builds the graph drawn from both.
+	if out, err := publish(local, "example.words", "1.0.0", words("Howdy")); err != nil {
+		t.Fatal("publish to the hosted member", err, out)
+	}
+	localWords, err := os.ReadFile(filepath.Join(private, "scratch", local, "example.words-1.0.0", "example.words-1.0.0.zip"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := releases(reader, mixed, "example.greeter"); !slices.Equal(got, []string{"1.0.0", "1.1.0"}) {
+		t.Fatal("group listing from its proxy member", got)
+	}
+	if got := releases(reader, mixed, "example.words"); !slices.Equal(got, []string{"1.0.0"}) {
+		t.Fatal("group listing from its hosted member", got)
+	}
+	if got := checksum(reader, mixed, "example/words/1.0.0"); got != crypt.Digest(localWords) || got == crypt.Digest(wordsZip) {
+		t.Fatal("the proxy member answered for an identity the hosted member owns", got)
+	}
+	if got := checksum(reader, mixed, "example/greeter/1.1.0"); got != crypt.Digest(greeterZip) {
+		t.Fatal("group release from its proxy member", got)
+	}
+	if w := get(reader, mixed, "example/greeter/1.1.0.zip"); w.Code != 200 || !bytes.Equal(w.Body.Bytes(), greeterZip) {
+		t.Fatal("group archive from its proxy member", w.Code)
+	}
+	if w := get(reader, mixed, "identifiers?url="+greeterURL); w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &lookup) != nil || !slices.Equal(lookup.Identifiers, []string{"example.greeter"}) {
+		t.Fatal("group identifier lookup through its proxy member", w.Code, w.Body.String())
+	}
+	// A separate SwiftPM user: SwiftPM caches archives by identity and version
+	// across registries, so the reader's cache already holds the remote's
+	// example.words.
+	grouped := app("group")
+	login("group-reader", reader, mixed)
+	if out := mustSwift("group-reader", grouped, append([]string{"run"}, append(global("group-reader"), "App")...)...); !strings.Contains(out, "Howdy, registry!!") {
+		t.Fatal("stock SwiftPM through a group with a proxy member", out)
+	}
+	// A namespace owner confines an identity to its member, even one that
+	// does not hold it; the group's review applies to its proxy member.
+	if got := releases(reader, pinned, "example.greeter"); got != nil {
+		t.Fatal("a pinned identity came from the proxy member", got)
+	}
+	if w := get(reader, pinned, "example/greeter/1.1.0"); w.Code != 404 {
+		t.Fatal("a pinned release came from the proxy member", w.Code)
+	}
+	if got := releases(reader, reviewed, "example.greeter"); got != nil {
+		t.Fatal("a reviewed group listed unassessed proxy releases", got)
+	}
+	if w := get(reader, reviewed, "example/greeter/1.1.0.zip"); w.Code != 403 {
+		t.Fatal("a reviewed group served an unassessed proxy release", w.Code)
 	}
 	if w := get(reader, proxy, "example/words/1.0.0.zip"); w.Code != 200 || !bytes.Equal(w.Body.Bytes(), wordsZip) {
 		t.Fatal("proxy words archive", w.Code)

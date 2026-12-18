@@ -57,10 +57,10 @@ the same way.
 `GET /swift/REPOSITORY/identifiers?url=URL` returns identifiers whose current
 releases declared that repository URL in their metadata.
 
-## Group hosted Swift registries
+## Group Swift registries
 
 A repository with `mode: group` gives SwiftPM one registry URL over ordered
-hosted Swift repositories. It is read-only.
+hosted and proxy Swift repositories. It is read-only.
 
 ```json
 {"name": "swift-all", "format": "swift", "mode": "group",
@@ -76,13 +76,21 @@ deleted release in the owner keeps the identity owned, and the release
 disappears from the group instead of coming from another member. Identifier
 lookup through a group answers only for the owner's releases.
 
+Hosted members own identities first. A proxy member answers only for an
+identity no hosted member owns: the first proxy member, in order, whose
+remote has the package serves its releases, and identifier lookup answers
+from that proxy's cached releases. A namespace owner confines an identity to
+its member even when that member does not hold it, so a pinned identity
+never comes from a proxy.
+
 ```sh
 swift package-registry set https://cratectl.example.test/swift/swift-all/
 ```
 
 Readers need access to the group and to the owning member. Review on the
-group or on the owner applies. Publishing to a group answers `405`. See
-ADR 0103.
+group or on the owner applies, also to what a proxy member serves: under
+review, a group lists and serves only allowed releases. Publishing to a group
+answers `405`. See ADR 0103.
 
 ## Proxy a remote Swift registry
 

@@ -144,10 +144,16 @@ func (s *Server) swiftReleases(w http.ResponseWriter, r *http.Request, i store.I
 		if repo.Mode == "group" {
 			entries, err = s.DB.SwiftGroupReleases(r.Context(), i, repo.Name, id, repo.SourceRevision, s.NativeVersionLimit)
 		} else {
-			entries, err = s.DB.SwiftReleases(r.Context(), i, repo.Name, id, s.NativeVersionLimit)
+			entries, err = s.DB.SwiftReleases(r.Context(), i, repo.Name, id, s.NativeVersionLimit, false)
 		}
 		for _, entry := range entries {
 			versions = append(versions, entry.Version)
+		}
+		if repo.Mode == "group" && errors.Is(err, store.ErrNotFound) {
+			var proxy store.Repository
+			if proxy, err = s.swiftGroupProxy(r.Context(), i, repo, id, forceRefresh(r)); err == nil {
+				versions, err = s.swiftProxyVersions(r.Context(), i, proxy, id, forceRefresh(r), true)
+			}
 		}
 	}
 	if err == nil && len(versions) == 0 {
@@ -187,6 +193,18 @@ func (s *Server) swiftRelease(ctx context.Context, i store.Identity, repo store.
 	case "group":
 		var source store.Repository
 		resolved.artifact, source, err = s.DB.SwiftGroupArtifact(ctx, i, repo.Name, swiftpkg.ArchivePath(id, version), repo.SourceRevision)
+		if errors.Is(err, store.ErrNotFound) {
+			// No hosted member owns the identity: the proxy member that
+			// answers for it serves the release, under the group's review.
+			var proxy store.Repository
+			if proxy, err = s.swiftGroupProxy(ctx, i, repo, id, force); err == nil {
+				resolved, err = s.swiftProxyRelease(ctx, i, proxy, id, version, force)
+				source = proxy
+				if err == nil && proxy.RequireReview && resolved.artifact.Decision != "allowed" {
+					err = store.ErrDenied
+				}
+			}
+		}
 		resolved.source, resolved.groups, resolved.groupRevisions = source, []string{repo.Name}, map[string]int64{repo.Name: repo.SourceRevision}
 	default:
 		resolved, err = s.resolve(ctx, i, repo, swiftpkg.ArchivePath(id, version), false)
@@ -208,6 +226,27 @@ func (s *Server) swiftRelease(ctx context.Context, i store.Identity, repo store.
 		return resolved, release, errSwiftSignaturePolicy
 	}
 	return resolved, release, nil
+}
+
+// swiftGroupProxy returns the proxy member that answers for an identity no
+// hosted member of the group owns: the first, in member order, whose remote
+// catalog of the package resolves. A failure other than absence stops the
+// search rather than letting a later member answer.
+func (s *Server) swiftGroupProxy(ctx context.Context, i store.Identity, group store.Repository, id swiftpkg.Identity, force bool) (store.Repository, error) {
+	proxies, err := s.DB.SwiftGroupProxies(ctx, i, group.Name, id, group.SourceRevision)
+	if err != nil {
+		return store.Repository{}, err
+	}
+	for _, proxy := range proxies {
+		_, err := s.resolveProxy(ctx, i, proxy, store.SwiftProxyCatalogPath(id), force)
+		if err == nil {
+			return proxy, nil
+		}
+		if !errors.Is(err, store.ErrNotFound) {
+			return store.Repository{}, err
+		}
+	}
+	return store.Repository{}, store.ErrNotFound
 }
 
 // errSwiftSignaturePolicy withholds a release the holding repository's

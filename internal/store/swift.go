@@ -125,7 +125,10 @@ func swiftSource(ctx context.Context, tx pgx.Tx, i Identity, repo string) (Repos
 
 // SwiftReleases lists every current release of one package the caller may
 // consume, in one snapshot: denied, deleted and unapproved bytes are omitted.
-func (s *Store) SwiftReleases(ctx context.Context, i Identity, repo string, id swiftpkg.Identity, limit int) ([]SwiftReleaseEntry, error) {
+// SwiftReleases lists a hosted repository's, or a proxy's cached, consumable
+// releases of one package; review adds a group's review to the repository's
+// own.
+func (s *Store) SwiftReleases(ctx context.Context, i Identity, repo string, id swiftpkg.Identity, limit int, review bool) ([]SwiftReleaseEntry, error) {
 	if limit < 1 {
 		return nil, ErrMetadataLimit
 	}
@@ -136,7 +139,7 @@ func (s *Store) SwiftReleases(ctx context.Context, i Identity, repo string, id s
 		if err != nil {
 			return err
 		}
-		entries, err = swiftReleasesInTx(ctx, tx, repo, r.RequireReview, r.Settings.SignaturePolicy, id, limit)
+		entries, err = swiftReleasesInTx(ctx, tx, repo, r.RequireReview || review, r.Settings.SignaturePolicy, id, limit)
 		return err
 	})
 	return entries, err

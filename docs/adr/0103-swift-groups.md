@@ -14,8 +14,8 @@ another team owns. A group also must not widen anyone's access.
 
 ## Decision
 
-1. **Members.** A Swift group's members are 1–32 hosted Swift repositories,
-   read in order. Groups and other formats are refused. Each member is read
+1. **Members.** A Swift group's members are 1–32 hosted or proxy Swift
+   repositories, read in order. Groups and other formats are refused. Each member is read
    with the requester's own grant, so a restricted member stays restricted
    through the group.
 2. **Ownership.** A package identity `scope.name` belongs to its explicit
@@ -24,7 +24,12 @@ another team owns. A group also must not widen anyone's access.
    whole scope) or `SCOPE/NAME/`; the longest wins. Identities compare
    without case, as in hosted registries. A denied, unreviewed or deleted
    release still holds the identity, so the group never falls through to a
-   lower member's different bytes.
+   lower member's different bytes. Only hosted members own identities. A
+   proxy member answers only for an identity no hosted member owns, and
+   only if the namespace owner allows it: the first such proxy, in member
+   order, whose remote catalog of the package resolves serves it, under the
+   group's review as well as its own. Identifier lookup for such an identity
+   reads the first proxy member caching a release of it.
 3. **Reads.** Release lists, release metadata (with the archive checksum),
    manifests and archives come only from the owner, under the group's and the
    owner's review policy, denials and lifecycle state. Release URLs name the
@@ -44,5 +49,6 @@ another team owns. A group also must not widen anyone's access.
   releases of one package.
 - `Package.resolved` made through a group records the owner's checksums; a
   change of owner changes them and SwiftPM refuses the mismatch.
-- Swift proxies are ADR 0104 and cannot be members. Replication remains
-  planned.
+- Swift proxies are ADR 0104. Since proxy members were added, a cached
+  remote release no longer owns an identity, so a proxy cannot shadow a
+  hosted package. Signed releases are ADR 0160.

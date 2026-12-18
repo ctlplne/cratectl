@@ -34,19 +34,56 @@ func ValidSwiftOwnerPrefix(prefix string) bool {
 	return valid
 }
 
-// swiftGroupOwner returns the member that owns a package identity in a Swift
-// group: its explicit namespace owner, or else the first member retaining any
-// release of it. A denied, unreviewed or deleted release still retains the
-// identity, so a lower member never substitutes other bytes (ADR 0103).
-func swiftGroupOwner(ctx context.Context, tx pgx.Tx, i Identity, group Repository, id swiftpkg.Identity) (string, error) {
+// swiftGroupOwner returns the hosted member that owns a package identity in a
+// Swift group: its explicit namespace owner, or else the first hosted member
+// retaining any release of it. A denied, unreviewed or deleted release still
+// retains the identity, so a lower member never substitutes other bytes (ADR
+// 0103). Proxy members answer only for identities no hosted member owns.
+func swiftGroupOwner(ctx context.Context, tx pgx.Tx, i Identity, group Repository, sources map[string]Repository, id swiftpkg.Identity) (string, error) {
+	return swiftGroupRetainer(ctx, tx, i, group, sources, id, "hosted")
+}
+
+// swiftGroupRetainer returns the first member of one mode, among those the
+// identity's namespace owner allows, that retains any release of it.
+func swiftGroupRetainer(ctx context.Context, tx pgx.Tx, i Identity, group Repository, sources map[string]Repository, id swiftpkg.Identity, mode string) (string, error) {
+	var members []string
+	for _, member := range MembersForPath(group, SwiftGroupKey(id)) {
+		if sources[member].Mode == mode {
+			members = append(members, member)
+		}
+	}
 	var owner string
 	err := tx.QueryRow(ctx, `SELECT m.name FROM unnest($2::text[]) WITH ORDINALITY m(name,ord)
 WHERE EXISTS(SELECT 1 FROM cratectl.artifacts a WHERE a.tenant=$1 AND a.repository=m.name AND starts_with(a.path,$3) AND a.media_type=$4)
-ORDER BY m.ord LIMIT 1`, i.Tenant, MembersForPath(group, SwiftGroupKey(id)), swiftpkg.ArchiveDirectory+SwiftGroupKey(id), SwiftMedia).Scan(&owner)
+ORDER BY m.ord LIMIT 1`, i.Tenant, members, swiftpkg.ArchiveDirectory+SwiftGroupKey(id), SwiftMedia).Scan(&owner)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", ErrNotFound
 	}
 	return owner, err
+}
+
+// SwiftGroupProxies returns the proxy members that may answer for a package
+// identity no hosted member owns, in member order, each carrying the group's
+// review as well as its own. None is returned while a hosted member owns it.
+func (s *Store) SwiftGroupProxies(ctx context.Context, i Identity, repo string, id swiftpkg.Identity, revision int64) ([]Repository, error) {
+	var proxies []Repository
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		group, sources, err := groupInTx(ctx, tx, i, repo, SwiftFormat, revision, true)
+		if err != nil {
+			return err
+		}
+		if _, err := swiftGroupOwner(ctx, tx, i, group, sources, id); !errors.Is(err, ErrNotFound) {
+			return err
+		}
+		for _, member := range MembersForPath(group, SwiftGroupKey(id)) {
+			if source := sources[member]; source.Mode == "proxy" {
+				source.RequireReview = source.RequireReview || group.RequireReview
+				proxies = append(proxies, source)
+			}
+		}
+		return nil
+	})
+	return proxies, err
 }
 
 // SwiftGroupReleases lists the owner's consumable releases of one package
@@ -58,11 +95,11 @@ func (s *Store) SwiftGroupReleases(ctx context.Context, i Identity, repo string,
 	limit = min(limit, 10000)
 	var entries []SwiftReleaseEntry
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
-		group, sources, err := hostedGroupInTx(ctx, tx, i, repo, SwiftFormat, revision)
+		group, sources, err := groupInTx(ctx, tx, i, repo, SwiftFormat, revision, true)
 		if err != nil {
 			return err
 		}
-		owner, err := swiftGroupOwner(ctx, tx, i, group, id)
+		owner, err := swiftGroupOwner(ctx, tx, i, group, sources, id)
 		if err != nil {
 			return err
 		}
@@ -82,11 +119,11 @@ func (s *Store) SwiftGroupArtifact(ctx context.Context, i Identity, repo, path s
 	var a Artifact
 	var selected Repository
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
-		group, sources, err := hostedGroupInTx(ctx, tx, i, repo, SwiftFormat, revision)
+		group, sources, err := groupInTx(ctx, tx, i, repo, SwiftFormat, revision, true)
 		if err != nil {
 			return err
 		}
-		owner, err := swiftGroupOwner(ctx, tx, i, group, id)
+		owner, err := swiftGroupOwner(ctx, tx, i, group, sources, id)
 		if err != nil {
 			return err
 		}
@@ -101,13 +138,15 @@ func (s *Store) SwiftGroupArtifact(ctx context.Context, i Identity, repo, path s
 
 // SwiftGroupIdentifiers maps a source repository URL to the identifiers whose
 // owner in the group holds a consumable release declaring it. A member that
-// does not own an identifier cannot add it to the answer.
+// does not own an identifier cannot add it to the answer. For an identity no
+// hosted member owns, the first proxy member caching a release of it answers
+// from its cache, as a proxy's own lookup does.
 func (s *Store) SwiftGroupIdentifiers(ctx context.Context, i Identity, repo, sourceURL string, revision int64, limit int) ([]string, error) {
 	limit = min(max(limit, 1), 100)
 	var identifiers []string
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
 		identifiers = identifiers[:0]
-		group, sources, err := hostedGroupInTx(ctx, tx, i, repo, SwiftFormat, revision)
+		group, sources, err := groupInTx(ctx, tx, i, repo, SwiftFormat, revision, true)
 		if err != nil {
 			return err
 		}
@@ -131,7 +170,13 @@ WHERE a.repository=ANY($1) AND a.media_type=$2 AND NOT COALESCE(nl.deleted,false
 			if !valid {
 				return ErrConflict
 			}
-			owner, err := swiftGroupOwner(ctx, tx, i, group, id)
+			owner, err := swiftGroupOwner(ctx, tx, i, group, sources, id)
+			if errors.Is(err, ErrNotFound) {
+				owner, err = swiftGroupRetainer(ctx, tx, i, group, sources, id, "proxy")
+				if errors.Is(err, ErrNotFound) {
+					continue
+				}
+			}
 			if err != nil {
 				return err
 			}
