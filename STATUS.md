@@ -41,6 +41,13 @@ implemented. None is verified until Linux CI replays the local evidence.
   22 supplies the numbers, under the schema gate. Against real PostgreSQL,
   the metric equalled both tenants' pending projections before and after a
   worker caught one up.
+- **Child spans** (`388b541`, ADR 0162). A traced request now records its
+  database transactions, blob reads and writes, and upstream round trips as
+  child spans, with fixed names only. The new `internal/spans` package
+  uses only the standard library, so the store, blob and upstream layers
+  gain no telemetry dependency. The stock OpenTelemetry Collector
+  re-exported a child span under its request span. This completes OPS.OTEL's
+  implementation; Linux replay remains.
 - **Templated access** (`c8cb3fd`). Repository templates can now give each
   new repository its grants and owners. The creating transaction applies
   them, and the creation journal records them. With a restricted template:
