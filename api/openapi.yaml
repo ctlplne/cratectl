@@ -904,7 +904,7 @@ paths:
                         url: {type: string, format: uri, maxLength: 2048}
                         networks: {type: array, minItems: 1, maxItems: 64, items: {type: string}}
                         credential_ref: {type: string, description: Operator-owned tenant-scoped reference; never a credential value.}
-                        authentication: {type: string, enum: [bearer, basic, cargo-token], default: bearer, description: The opaque cargo-token scheme is available to Cargo proxies.}
+                        authentication: {type: string, enum: [bearer, basic, cargo-token, token], default: bearer, description: "The opaque cargo-token scheme is available to Cargo proxies, and token (Authorization: Token) to Ansible proxies."}
                         allow_signed_query: {type: boolean, default: false, description: "OCI proxy delivery redirects, descriptor URLs and catalog links. Permit bounded opaque query strings at this authority; signatures are validated by the source. Exact origin catalog cursors use a resource-scoped permission."}
                     cache:
                       type: object
@@ -936,7 +936,7 @@ paths:
                           url: {type: string, format: uri, maxLength: 2048}
                           networks: {type: array, minItems: 1, maxItems: 64, items: {type: string}}
                           credential_ref: {type: string}
-                          authentication: {type: string, enum: [bearer, basic, cargo-token], default: bearer, description: The opaque cargo-token scheme is available to Cargo proxies.}
+                          authentication: {type: string, enum: [bearer, basic, cargo-token, token], default: bearer, description: "The opaque cargo-token scheme is available to Cargo proxies, and token (Authorization: Token) to Ansible proxies."}
                           allow_signed_query: {type: boolean, default: false, description: OCI only. Permit bounded ephemeral signed query strings. Durable npm/PyPI/Cargo download URLs reject queries.}
                     python_index_format: {type: string, enum: [auto, html, json], default: auto, description: PyPI proxy content negotiation preference.}
                     nuget_service_index: {type: boolean, default: false, description: NuGet proxy only. Read the exact configured V3 service-index URL before cache fills and require its PackageBaseAddress to match the single configured download source.}

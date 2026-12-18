@@ -251,8 +251,8 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 		return errors.New("proxy/group native adapters not yet implemented for this format")
 	}
 	if r.Settings.OCITokenEndpoint != nil {
-		if r.Settings.OCITokenEndpoint.Authentication == "cargo-token" {
-			return errors.New("opaque Cargo credentials require a Cargo proxy")
+		if r.Settings.OCITokenEndpoint.Authentication == "cargo-token" || r.Settings.OCITokenEndpoint.Authentication == "token" {
+			return errors.New("opaque Cargo credentials require a Cargo proxy, and Token credentials an Ansible proxy")
 		}
 		if ref := r.Settings.OCITokenEndpoint.CredentialRef; ref != "" && !Name.MatchString(ref) {
 			return errors.New("invalid OCI token credential reference")
@@ -304,6 +304,9 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 		if r.Settings.Upstream.Authentication == "cargo-token" && r.Format != "cargo" {
 			return errors.New("opaque Cargo credentials require a Cargo proxy")
 		}
+		if r.Settings.Upstream.Authentication == "token" && r.Format != AnsibleFormat {
+			return errors.New("Token credentials require an Ansible proxy")
+		}
 		endpoint, e := upstream.New(*r.Settings.Upstream, "")
 		if e != nil {
 			return e
@@ -316,6 +319,9 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 		for _, source := range r.Settings.DownloadSources {
 			if source.Authentication == "cargo-token" && r.Format != "cargo" {
 				return errors.New("opaque Cargo credentials require a Cargo proxy")
+			}
+			if source.Authentication == "token" && r.Format != AnsibleFormat {
+				return errors.New("Token credentials require an Ansible proxy")
 			}
 			// A Bazel archive URL, a Skills download, a Hub file or a Galaxy
 			// artifact may redirect, as GitHub release downloads and the Hub's

@@ -174,6 +174,34 @@ func TestConfiguredBasicAuthentication(t *testing.T) {
 	r.Body.Close()
 }
 
+// Galaxy NG and Automation Hub accept only "Authorization: Token"; the
+// token scheme sends exactly that and refuses credentials with spaces.
+func TestTokenSchemeSendsGalaxyTokenAuthorization(t *testing.T) {
+	var seen string
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen = r.Header.Get("Authorization")
+		io.WriteString(w, "{}")
+	}))
+	defer origin.Close()
+	config := Config{URL: origin.URL + "/api/", Networks: []string{"127.0.0.1/32"}, Authentication: "token"}
+	e, err := New(config, "0123abcd", "127.0.0.1/32")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer e.Close()
+	response, err := e.Get(context.Background(), "v3/collections", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if seen != "Token 0123abcd" {
+		t.Fatal("token scheme header", seen)
+	}
+	if _, err := New(config, "two words", "127.0.0.1/32"); err == nil {
+		t.Fatal("token credential with a space accepted")
+	}
+}
+
 func TestPageQueryIsChosenByTheEndpoint(t *testing.T) {
 	var seen []string
 	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

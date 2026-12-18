@@ -115,10 +115,10 @@ func New(c Config, credential string, privateNetworks ...string) (*Endpoint, err
 	if c.Authentication == "basic" && credential != "" && !strings.Contains(credential, ":") {
 		return nil, ErrDestination
 	}
-	if c.Authentication == "cargo-token" && (len(credential) > 4096 || strings.IndexFunc(credential, func(r rune) bool { return r < '!' || r > '~' }) >= 0) {
+	if (c.Authentication == "cargo-token" || c.Authentication == "token") && (len(credential) > 4096 || strings.IndexFunc(credential, func(r rune) bool { return r < '!' || r > '~' }) >= 0) {
 		return nil, ErrDestination
 	}
-	if c.Authentication != "" && c.Authentication != "bearer" && c.Authentication != "basic" && c.Authentication != "cargo-token" {
+	if c.Authentication != "" && c.Authentication != "bearer" && c.Authentication != "basic" && c.Authentication != "cargo-token" && c.Authentication != "token" {
 		return nil, ErrDestination
 	}
 
@@ -342,6 +342,9 @@ func (e *Endpoint) authorize(r *http.Request) error {
 		r.SetBasicAuth(user, password)
 	case "cargo-token":
 		r.Header.Set("Authorization", e.credential)
+	case "token":
+		// Galaxy NG and Automation Hub accept only this scheme.
+		r.Header.Set("Authorization", "Token "+e.credential)
 	default:
 		r.Header.Set("Authorization", "Bearer "+e.credential)
 	}

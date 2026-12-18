@@ -150,8 +150,11 @@ hosted repository.
   the same collection, version and dependencies as the detail.
 - Deny or review versions by the pinned path and its digest. Cached versions
   are still served when the upstream is down, also after a restart.
-- The upstream credential is sent as `Authorization: Bearer`. Sources that
-  accept only `Token` authentication are not supported yet. See ADR 0095.
+- The upstream credential is sent as `Authorization: Bearer` by default.
+  For a Galaxy NG or Automation Hub source, which accepts only
+  `Authorization: Token`, set `authentication` to `token` on the upstream
+  (or download source) and on the operator's private credential binding.
+  The client still uses its cratectl token. See ADR 0095.
 
 ### Proxy galaxy.ansible.com
 

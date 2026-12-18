@@ -105,9 +105,11 @@ source is down.
   download source. Public galaxy.ansible.com is proxied with its content
   path and its object storage as signed-query download sources; its
   storage host is Galaxy's to change, and the proxy then fails closed.
-- The upstream credential uses the existing `bearer` and `basic` schemes.
-  Galaxy servers that accept only `Authorization: Token` cannot be proxied
-  with a credential yet.
+- The upstream credential uses the `bearer` and `basic` schemes, or, for
+  Galaxy NG and Automation Hub sources that accept only
+  `Authorization: Token`, the `token` scheme. Like `cargo-token` for Cargo,
+  `token` is accepted only on Ansible proxies, and the operator's credential
+  binding must declare the same scheme.
 - Signatures, deprecation, roles (hosted repositories serve them, ADR
   0090), proxy members of groups (ADR 0096), Linux replay and replication
   remain planned.

@@ -120,7 +120,11 @@ func TestAnsibleProxyWithStockGalaxyPinsUpstreamDigestsAcrossPolicyAndRestart(t 
 		t.Fatal(err)
 	}
 	var offline, tamper atomic.Bool
-	var pageCalls, detailCalls, archiveCalls, foreignAuth atomic.Int64
+	tokenCredential, err := crypt.Token()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pageCalls, detailCalls, archiveCalls, foreignAuth, tokenCalls atomic.Int64
 	var queries, details []string
 	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/ansible/") {
@@ -131,7 +135,12 @@ func TestAnsibleProxyWithStockGalaxyPinsUpstreamDigestsAcrossPolicyAndRestart(t 
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
-		if r.Header.Get("Authorization") != "Bearer "+credential {
+		switch r.Header.Get("Authorization") {
+		case "Bearer " + credential:
+		case "Token " + tokenCredential:
+			// The token-only key is accepted only in Galaxy's Token scheme.
+			tokenCalls.Add(1)
+		default:
 			foreignAuth.Add(1)
 			w.WriteHeader(http.StatusUnauthorized)
 			return
@@ -419,4 +428,21 @@ func TestAnsibleProxyWithStockGalaxyPinsUpstreamDigestsAcrossPolicyAndRestart(t 
 		t.Fatal("restarted offline proxy install", err, out)
 	}
 	get(repo, pinned("words-1.1.0"), 502)
+
+	// A Galaxy NG or Automation Hub source accepts only "Authorization:
+	// Token": a proxy configured with the token scheme sends its key that way.
+	offline.Store(false)
+	tokenConfig := upstream.Config{URL: server.URL + originBase, Networks: s.PrivateUpstreamNetworks, CredentialRef: "cratectl-galaxy-token", Authentication: "token"}
+	s.UpstreamCredentials[admin.Tenant+"/"+tokenConfig.CredentialRef] = UpstreamCredential{Value: tokenCredential, AllowedURL: tokenConfig.URL, Authentication: "token"}
+	if err := s.ValidateCredentials(); err != nil {
+		t.Fatal("a Token credential binding", err)
+	}
+	mavenRepositories(t, s, admin, store.Repository{Name: "galaxy-token", Format: store.AnsibleFormat, Mode: "proxy", Access: "restricted",
+		Settings: store.RepositorySettings{Upstream: &tokenConfig, Cache: cache}})
+	refused := foreignAuth.Load()
+	out, root, err = install("galaxy-token", owner, "demo.greeter")
+	if err != nil || installedText(root, "greeter") != "Hello, registry\n" || tokenCalls.Load() == 0 || foreignAuth.Load() != refused {
+		lease, _ := s.DB.Retrieval(ctx, admin, "galaxy-token", "ansible-catalog/demo/greeter")
+		t.Fatal("install through a Token-only source", err, tokenCalls.Load(), foreignAuth.Load()-refused, lease.State, lease.LastError, out)
+	}
 }
