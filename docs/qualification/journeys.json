@@ -3816,7 +3816,8 @@
       "evidence": [
         "evidence/2026-12-04/pub-fd5934a-stock-dart-local.json",
         "evidence/2026-12-04/luarocks-pub-025d11c-linux-ci.json",
-        "evidence/2026-12-17/fmt-pub-hosted-3957a78-restart-local.json"
+        "evidence/2026-12-17/fmt-pub-hosted-3957a78-restart-local.json",
+        "evidence/2026-12-18/fmt-pub-hosted-7d2a2a7-flutter-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3824,8 +3825,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock Dart 3.14.2 on macOS ARM64 with PostgreSQL 16 at fd5934a: dart pub publish published two packages with two versions each, dart pub get resolved the dependency graph from this repository only, dart run printed the expected output, identical bytes were idempotent and changed bytes conflicted (409), and archives with links, escapes, invalid names, YAML aliases or a foreign publish_to never committed (422). Flutter, daemon restart and interrupted publication remain. Main CI at 025d11c replayed the journey on native Linux amd64 and arm64, plain and with the race detector, with the pinned Dart SDK 3.14.2. Restart at 3957a78: Against a real cratectld process with stock dart (Dart SDK version: 3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -): words 1.0.0 was published; a package upload cut off midway published nothing; after a full publication of 1.1.0 the daemon was killed and restarted, stock dart resolved words ^1.0.0 to 1.1.0 from the restarted daemon and ran an application against it, and republishing 1.1.0 with other content was refused.",
-      "next_action": "Add Flutter."
+      "limits": "Stock Dart 3.14.2 on macOS ARM64 with PostgreSQL 16 at fd5934a: dart pub publish published two packages with two versions each, dart pub get resolved the dependency graph from this repository only, dart run printed the expected output, identical bytes were idempotent and changed bytes conflicted (409), and archives with links, escapes, invalid names, YAML aliases or a foreign publish_to never committed (422). Flutter, daemon restart and interrupted publication remain. Main CI at 025d11c replayed the journey on native Linux amd64 and arm64, plain and with the race detector, with the pinned Dart SDK 3.14.2. Restart at 3957a78: Against a real cratectld process with stock dart (Dart SDK version: 3.14.2 (stable) (Tue Dec 1 00:07:37 2026 -): words 1.0.0 was published; a package upload cut off midway published nothing; after a full publication of 1.1.0 the daemon was killed and restarted, stock dart resolved words ^1.0.0 to 1.1.0 from the restarted daemon and ran an application against it, and republishing 1.1.0 with other content was refused. Flutter at 7d2a2a7: Stock Flutter 3.50.3 (Dart 3.14.3) published a Flutter widget package, which depends on the Flutter SDK and constrains the Flutter version, with flutter pub publish (a reader was refused). The group of the hosted repository and a pub.dev proxy served its Flutter constraint and SDK dependency as published. A Flutter application resolved through that group with flutter pub get, taking the package and the Flutter SDK's own hosted dependencies (collection, vector_math and others) from the group only; flutter analyze found no issues and flutter test rendered the package's widget. The other Pub journeys passed in the same run.",
+      "next_action": "Replay the Dart and Flutter journeys on Linux CI."
     },
     {
       "id": "J.PUB.PROXY",

@@ -1,0 +1,32 @@
+{
+ "candidate": "7d2a2a79d96304e8f03ebecbfe20e4d06d4da830",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Stock Flutter 3.50.3 (Dart 3.14.3) published a Flutter widget package, which depends on the Flutter SDK and constrains the Flutter version, with flutter pub publish (a reader was refused). The group of the hosted repository and a pub.dev proxy served its Flutter constraint and SDK dependency as published. A Flutter application resolved through that group with flutter pub get, taking the package and the Flutter SDK's own hosted dependencies (collection, vector_math and others) from the group only; flutter analyze found no issues and flutter test rendered the package's widget. The other Pub journeys passed in the same run.",
+ "observed": [
+  "Stock Flutter 3.50.3 (Dart 3.14.3) published a Flutter widget package, which depends on the Flutter SDK and constrains the Flutter version, with flutter pub publish (a reader was refused). The group of the hosted repository and a pub.dev proxy served its Flutter constraint and SDK dependency as published. A Flutter application resolved through that group with flutter pub get, taking the package and the Flutter SDK's own hosted dependencies (collection, vector_math and others) from the group only; flutter analyze found no issues and flutter test rendered the package's widget. The other Pub journeys passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate binary serving 127.0.0.1:38443",
+  "clients": "stock Flutter 3.50.3, stock Dart 3.14.2"
+ },
+ "passes": [
+  {
+   "gate": "TestPubFlutterPackagesWithStockFlutter",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-o2qevp3c/integration.log",
+   "raw_sha256": "333e7e1ff0cee3a8f8d6f72b195c7bf4c60714e2c1f1c855c27436d47a3e57ba"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "The Flutter journey reads pub.dev through the proxy for the Flutter SDK's hosted dependencies.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
