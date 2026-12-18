@@ -1,0 +1,31 @@
+{
+ "candidate": "7272d84eabd54a06afdac74cfca084efab0b06b9",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "Against the same full databases, a waiver naming CVE-2021-44906 for pkg:npm/minimist@ waived GHSA-xvch-5gv4-984h, the real advisory with that alias, and the scan's reasons named the waiver. In PyPI, a waiver of CVE-2018-18074 for pkg:pypi/requests@ waived PYSEC-2018-28.",
+ "observed": [
+  "Against the same full databases, a waiver naming CVE-2021-44906 for pkg:npm/minimist@ waived GHSA-xvch-5gv4-984h, the real advisory with that alias, and the scan's reasons named the waiver. In PyPI, a waiver of CVE-2018-18074 for pkg:pypi/requests@ waived PYSEC-2018-28."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock syft, osv-scanner 2.7.1, curl and OpenSSL, the full OSV npm and PyPI databases, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestMaliciousPackageFeedDetectionWithStockScanners",
+   "result": "pass: the named test passed; the raw log ran 3 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-42utipy3/integration.log",
+   "raw_sha256": "71fb9a59280d6fb568665cd6a6c88f39c783cf21f623d29d0a5414afe2dadab0"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

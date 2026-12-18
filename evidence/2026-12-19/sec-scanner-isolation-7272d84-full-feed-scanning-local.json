@@ -1,0 +1,31 @@
+{
+ "candidate": "7272d84eabd54a06afdac74cfca084efab0b06b9",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "The scan agent staged the full OSV npm database (224,646,010 bytes) and the PyPI one (38,810,042 bytes), verifying each digest against the signed snapshot. It ran osv-scanner offline as a separate process with an empty environment, a private directory and its time and output limits over every fixture's SBOM: 1m39s in all for npm, 21s for PyPI. Every scan completed within the limits. On this macOS host the analyzers ran without the Linux Landlock sandbox.",
+ "observed": [
+  "The scan agent staged the full OSV npm database (224,646,010 bytes) and the PyPI one (38,810,042 bytes), verifying each digest against the signed snapshot. It ran osv-scanner offline as a separate process with an empty environment, a private directory and its time and output limits over every fixture's SBOM: 1m39s in all for npm, 21s for PyPI. Every scan completed within the limits. On this macOS host the analyzers ran without the Linux Landlock sandbox."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock syft, osv-scanner 2.7.1, curl and OpenSSL, the full OSV npm and PyPI databases, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestMaliciousPackageFeedDetectionWithStockScanners",
+   "result": "pass: the named test passed; the raw log ran 3 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-42utipy3/integration.log",
+   "raw_sha256": "71fb9a59280d6fb568665cd6a6c88f39c783cf21f623d29d0a5414afe2dadab0"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

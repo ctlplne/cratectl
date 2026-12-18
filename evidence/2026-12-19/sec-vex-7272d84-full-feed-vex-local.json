@@ -1,0 +1,31 @@
+{
+ "candidate": "7272d84eabd54a06afdac74cfca084efab0b06b9",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "Against the full OSV npm and PyPI databases imported as signed snapshots, the scan agent found real advisories for known-vulnerable releases. An OpenVEX not_affected statement naming CVE-2021-23337 for the exact lodash 4.17.20 package URL suppressed GHSA-35jh-r3h4-6jhm, the npm database's advisory with that alias, and the scan's reasons recorded the suppression. In PyPI, the statement for CVE-2019-10906 and jinja2 2.10 suppressed PYSEC-2019-217.",
+ "observed": [
+  "Against the full OSV npm and PyPI databases imported as signed snapshots, the scan agent found real advisories for known-vulnerable releases. An OpenVEX not_affected statement naming CVE-2021-23337 for the exact lodash 4.17.20 package URL suppressed GHSA-35jh-r3h4-6jhm, the npm database's advisory with that alias, and the scan's reasons recorded the suppression. In PyPI, the statement for CVE-2019-10906 and jinja2 2.10 suppressed PYSEC-2019-217."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock syft, osv-scanner 2.7.1, curl and OpenSSL, the full OSV npm and PyPI databases, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestMaliciousPackageFeedDetectionWithStockScanners",
+   "result": "pass: the named test passed; the raw log ran 3 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-42utipy3/integration.log",
+   "raw_sha256": "71fb9a59280d6fb568665cd6a6c88f39c783cf21f623d29d0a5414afe2dadab0"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

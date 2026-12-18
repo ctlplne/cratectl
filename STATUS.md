@@ -11,10 +11,11 @@ Broad readiness, security and packaging remain unqualified.
 The ledger is unchanged at 409 capabilities implementing, 38 planned and 3
 implemented. None is verified until Linux CI replays the local evidence.
 
-- **Real advisories from the full OSV feeds** (`21f900e`). The full-feed
-  journey now also pins known-vulnerable npm and PyPI releases. The scan
-  agent found CVE-2021-23337, CVE-2021-44906, CVE-2019-10906 and
-  CVE-2018-18074, with scores, in today's complete databases.
+- **Real advisories from the full OSV feeds** (`21f900e`, `7272d84`). The
+  full-feed journey now also pins known-vulnerable npm and PyPI releases.
+  The scan agent found CVE-2021-23337, CVE-2021-44906, CVE-2019-10906 and
+  CVE-2018-18074, with scores, in today's complete databases. An OpenVEX
+  statement and a waiver then suppressed two of them each.
 - **New snapshots rescan on their own** (`a325523`, ADR 0164). After a
   snapshot import, the scan agent's queue offers every completed scan made
   against an older snapshot. Running the agent applies the new
