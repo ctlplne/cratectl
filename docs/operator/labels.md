@@ -60,6 +60,22 @@ Owners may change that repository's grants (`PUT .../grants`), review policy
 role and grants still govern reads and writes. Quotas, owners and every other
 setting stay with administrators. Clearing the owners revokes the delegation.
 
+Teams can own a repository too. A team is a SCIM group, named by its display
+name, matched without regard to case:
+
+```sh
+curl --header @/private/admin.header --request PUT \
+  --data '{"owners": ["team-lead"], "teams": ["Platform"]}' \
+  https://cratectl.example.test/api/v1/repositories/team/owners
+```
+
+Every active account in the Platform group then owns the repository. Changes
+the identity provider makes through SCIM take effect at the next request:
+an account removed from the group, or deactivated, no longer owns it. A
+`PUT` without `teams` leaves the teams unchanged, and `"teams": []` clears
+them. `GET .../owners` lists both, with team names in lowercase. A
+repository has at most 32 owners and 32 owner teams.
+
 ## Archiving
 
 An administrator archives a hosted repository to freeze it:

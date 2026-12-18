@@ -85,20 +85,38 @@ func (s *Server) labelManagement(w http.ResponseWriter, r *http.Request, i store
 			respondErr(w, err)
 			return true
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"repository": repo, "owners": owners})
+		teams, err := s.DB.RepositoryOwnerTeams(r.Context(), i, repo)
+		if err != nil {
+			respondErr(w, err)
+			return true
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"repository": repo, "owners": owners, "teams": teams})
 	case action == "owners" && r.Method == http.MethodPut:
+		// Teams, when sent, replace the owner teams; omitted, they stay.
 		var body struct {
-			Owners []string `json:"owners"`
+			Owners []string  `json:"owners"`
+			Teams  *[]string `json:"teams"`
 		}
 		if !decode(&body) || body.Owners == nil {
-			fail(w, 400, "invalid_owners", "Send {\"owners\": [\"actor\"]} with at most 32 actor names.")
+			fail(w, 400, "invalid_owners", "Send {\"owners\": [\"actor\"], \"teams\": [\"SCIM group\"]} with at most 32 of each.")
 			return true
 		}
 		if err := s.DB.SetRepositoryOwners(r.Context(), i, repo, body.Owners); err != nil {
 			respondErr(w, err)
 			return true
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"repository": repo, "owners": body.Owners})
+		if body.Teams != nil {
+			if err := s.DB.SetRepositoryOwnerTeams(r.Context(), i, repo, *body.Teams); err != nil {
+				respondErr(w, err)
+				return true
+			}
+		}
+		teams, err := s.DB.RepositoryOwnerTeams(r.Context(), i, repo)
+		if err != nil {
+			respondErr(w, err)
+			return true
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"repository": repo, "owners": body.Owners, "teams": teams})
 	case action == "selectors" && r.Method == http.MethodGet:
 		actor := r.URL.Query().Get("actor")
 		if !store.Name.MatchString(actor) {

@@ -76,6 +76,14 @@ CREATE TABLE cratectl.repository_owners (
  PRIMARY KEY (tenant, repository, actor),
  FOREIGN KEY (tenant, repository) REFERENCES cratectl.repositories(tenant, name)
 );
+-- Teams that own a repository: the active members of the SCIM group of that
+-- name (ADR 0169).
+CREATE TABLE cratectl.repository_owner_teams (
+ tenant text NOT NULL, repository text NOT NULL,
+ team_key text NOT NULL CHECK (octet_length(team_key) BETWEEN 1 AND 1024 AND team_key = lower(team_key)),
+ PRIMARY KEY (tenant, repository, team_key),
+ FOREIGN KEY (tenant, repository) REFERENCES cratectl.repositories(tenant, name)
+);
 ALTER TABLE cratectl.repository_lifecycle DROP CONSTRAINT repository_lifecycle_state_check;
 ALTER TABLE cratectl.repository_lifecycle ADD CONSTRAINT repository_lifecycle_state_check CHECK(state IN ('active','suspended','removed','archived'));
 CREATE TABLE cratectl.repository_path_grants (
@@ -645,11 +653,11 @@ func replicationGrants() string {
 		q := pgx.Identifier{"cratectl", table}.Sanitize()
 		b.WriteString(`ALTER TABLE ` + q + ` ENABLE ROW LEVEL SECURITY; ALTER TABLE ` + q + ` FORCE ROW LEVEL SECURITY; CREATE POLICY tenant_scope ON ` + q + ` USING (tenant=current_setting('cratectl.tenant',true)) WITH CHECK (tenant=current_setting('cratectl.tenant',true)); GRANT SELECT,INSERT,UPDATE ON ` + q + ` TO cratectl_app;`)
 	}
-	// A resolved conflict and a released Git LFS lock are removed, label
-	// and property sets are replaced whole, and an exchanged credential's
+	// A resolved conflict and a released Git LFS lock are removed, label,
+	// property and owner sets are replaced whole, and an exchanged credential's
 	// workload identity is removed a day after the credential expires; no
 	// other replication row is deleted.
-	b.WriteString(`GRANT DELETE ON cratectl.git_lfs_locks,cratectl.replication_conflicts,cratectl.repository_labels,cratectl.artifact_properties,cratectl.repository_owners,cratectl.repository_path_grants,cratectl.repository_templates,cratectl.vulnerability_waivers,cratectl.scim_resources,cratectl.scim_role_mappings,cratectl.passkeys,cratectl.notification_endpoints,cratectl.workload_credentials TO cratectl_app;`)
+	b.WriteString(`GRANT DELETE ON cratectl.git_lfs_locks,cratectl.replication_conflicts,cratectl.repository_labels,cratectl.artifact_properties,cratectl.repository_owners,cratectl.repository_path_grants,cratectl.repository_templates,cratectl.vulnerability_waivers,cratectl.scim_resources,cratectl.scim_role_mappings,cratectl.passkeys,cratectl.notification_endpoints,cratectl.workload_credentials,cratectl.repository_owner_teams TO cratectl_app;`)
 	b.WriteString(`REVOKE ALL ON FUNCTION cratectl.cas_release_fence() FROM PUBLIC; GRANT EXECUTE ON FUNCTION cratectl.cas_release_fence() TO cratectl_app;`)
 	for _, f := range []string{exchangeFunction, scimRevokeFunction, oidcIssueFunction, passkeyIssueFunction, samlIssueFunction, challengeFunction, fingerprintFunction, provisionerFunction,
 		projectionBacklogFunction} {
