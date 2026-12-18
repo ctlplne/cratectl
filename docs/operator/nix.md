@@ -1,6 +1,7 @@
 # Nix binary caches
 
 Hosted, group and proxy caches serve Nix substitution (ADR 0130).
+A group's members must be hosted repositories; a proxy is refused as a member.
 
 ## Upload
 

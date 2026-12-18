@@ -56,7 +56,7 @@ architecture invalidates the signed view.
 ## Groups and replicas
 
 A group repository uses the same `debian_distribution` as each of its
-hosted members (ADR 0125). Its index merges the members' consumable
+hosted members (ADR 0125); a proxy is refused as a member. Its index merges the members' consumable
 packages, each pool path from the first member holding it. Sign the group's
 own index and publish it at the group's `InRelease` path; that is the only
 write a group accepts. Pool files are served from the owning member. A

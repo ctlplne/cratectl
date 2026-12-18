@@ -1,6 +1,7 @@
 # opkg feeds
 
 Hosted, group and proxy feeds serve opkg (ADR 0128).
+A group's members must be hosted repositories; a proxy is refused as a member.
 
 ## Publish and sign
 

@@ -1,6 +1,7 @@
 # Alpine (APK) repositories
 
 Hosted, group and proxy repositories serve apk (ADR 0127).
+A group's members must be hosted repositories; a proxy is refused as a member.
 
 ## Publish packages
 

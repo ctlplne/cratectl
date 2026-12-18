@@ -38,7 +38,8 @@ machines.
 
 A `group` repository serves each pod from its owner: the member named in
 `namespace_owners`, or else the first member holding any version of it
-(ADR 0120). Replicas re-check every archive and podspec as a hosted upload
+(ADR 0120). Members must be hosted repositories; a proxy is refused as a
+member. Replicas re-check every archive and podspec as a hosted upload
 would.
 
 ## Proxies

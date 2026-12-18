@@ -59,4 +59,5 @@ with `HEX_CACERTS_PATH=/path/to/ca.pem`.
 Members of a group must be signed with one key. Build a registry over all
 members' tarballs with that key, then, as the group's administrator, upload
 `public_key`, `versions` and `names` to `https://REGISTRY/hex/GROUP/`. mix
-reads packages and tarballs from the first member holding them.
+reads packages and tarballs from the first member holding them. Members must
+be hosted repositories; a proxy is refused as a member.

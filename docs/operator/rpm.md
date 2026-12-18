@@ -1,6 +1,7 @@
 # RPM repositories
 
 Hosted, group and proxy repositories serve dnf and yum (ADR 0124).
+A group's members must be hosted repositories; a proxy is refused as a member.
 
 ## Publish
 

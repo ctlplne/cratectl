@@ -1,6 +1,7 @@
 # Vagrant box repositories
 
 Hosted, group and proxy repositories serve `vagrant box add` (ADR 0129).
+A group's members must be hosted repositories; a proxy is refused as a member.
 
 ## Publish
 

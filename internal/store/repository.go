@@ -439,13 +439,19 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 	return nil
 }
 
+// hostedOnlyGroups are the formats whose groups serve hosted members only.
+// A proxy member there is refused when the group is configured, instead of
+// being accepted and failing every request.
+var hostedOnlyGroups = map[string]bool{"apt": true, APKFormat: true, ChefFormat: true, CocoaPodsFormat: true, HexFormat: true, NixFormat: true,
+	OPKGFormat: true, PuppetFormat: true, RPMFormat: true, SwiftFormat: true, VagrantFormat: true}
+
 func validGroupMember(group, member Repository) bool {
 	if group.Format != member.Format || member.Mode == "group" {
 		return false
 	}
 	// Conda proxy members are admitted only through a pinned platform channel,
 	// which decides package ownership over that platform and noarch together.
-	return member.Mode == "hosted" || group.Format != SwiftFormat
+	return member.Mode == "hosted" || !hostedOnlyGroups[group.Format]
 }
 
 func CreateRepository(ctx context.Context, tx pgx.Tx, i Identity, r Repository) error {

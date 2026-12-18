@@ -30,7 +30,8 @@ logs as secret. Denied, unreviewed or deleted versions are not offered.
 ## Groups and replicas
 
 A `group` serves several hosted repositories under one Berksfile source
-(ADR 0119); each cookbook comes whole from the member that owns it. Hosted
+(ADR 0119); each cookbook comes whole from the member that owns it. Members
+must be hosted repositories; a proxy is refused as a member. Hosted
 Chef repositories can be replicated (ADR 0109); replicas re-inspect every
 cookbook. Search through `GET /api/v1/repositories/{repo}/artifacts?q=`.
 
