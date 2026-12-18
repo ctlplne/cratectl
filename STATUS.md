@@ -35,6 +35,19 @@ implemented. None is verified until Linux CI replays the local evidence.
     against its maintainers' published keyring.
   - Chart versions may now carry the leading `v` that Helm accepts, as
     cert-manager's do. Such charts were previously refused.
+- **Projection lag on the metrics endpoint** (`ea97dd2`). The scrape and
+  OTLP export now report pending event projections across tenants and the
+  oldest one's age. A narrow database function in the unaccepted migration
+  22 supplies the numbers, under the schema gate. Against real PostgreSQL,
+  the metric equalled both tenants' pending projections before and after a
+  worker caught one up.
+- **OTLP push to a live collector** (`0fc7eb3`). cratectl pushed OTLP/HTTP
+  to the pinned stock OpenTelemetry Collector on a loopback port, and the
+  collector re-exported the series, including the projection gauges.
+- **CI secret scan fixed** (`6ddea2d`). From `372e11f` the scan read the
+  Conan journey's environment variable names as credentials. A two-match
+  exception now covers that line, and four new regression cases keep it
+  narrow.
 - **Linux CI at `70641e4` is green** (run 50227590342). Every job passed:
   821 integration tests on amd64 and 815 on arm64, plain and under the race
   detector, with none failed or skipped. 213 rows whose local evidence
