@@ -41,6 +41,10 @@ implemented. None is verified until Linux CI replays the local evidence.
   22 supplies the numbers, under the schema gate. Against real PostgreSQL,
   the metric equalled both tenants' pending projections before and after a
   worker caught one up.
+- **SCIM owner teams** (`dd02045`, ADR 0169). Repository owners can include
+  SCIM groups; their active members own the repository while they stay in
+  the group. With the stock SCIM client, ownership followed membership
+  changes at once without touching credentials.
 - **Native property capture** (`a25458b`). Generic and Maven deploys take
   Artifactory-style `;key=value` matrix parameters as artifact properties,
   set in the publication transaction. A download naming properties is
