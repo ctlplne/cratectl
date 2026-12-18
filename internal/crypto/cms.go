@@ -131,7 +131,7 @@ func VerifyDetachedCMS(signature []byte, contentSHA256 string, roots []string, a
 	}
 	signedDigest := digest
 	if len(signer.SignedAttributes.FullBytes) != 0 {
-		if !cmsAttributesBind(signer.SignedAttributes, digest) {
+		if !cmsAttributesBind(signer.SignedAttributes, oidData, digest) {
 			return CMSSigner{}, ErrCMS
 		}
 		// The signature covers the attributes' DER encoding as a SET.
@@ -179,9 +179,9 @@ func cmsSignerCertificate(signer cmsSignerInfo, certificates []*x509.Certificate
 	return nil
 }
 
-// cmsAttributesBind reports whether signed attributes name id-data once and
-// carry the content's digest once.
-func cmsAttributesBind(raw asn1.RawValue, digest []byte) bool {
+// cmsAttributesBind reports whether signed attributes name the content type
+// once and carry the content's digest once.
+func cmsAttributesBind(raw asn1.RawValue, contentType asn1.ObjectIdentifier, digest []byte) bool {
 	if raw.Class != asn1.ClassContextSpecific || raw.Tag != 0 || !raw.IsCompound {
 		return false
 	}
@@ -199,7 +199,7 @@ func cmsAttributesBind(raw asn1.RawValue, digest []byte) bool {
 			if len(attribute.Values) != 1 {
 				return false
 			}
-			if tail, err := asn1.Unmarshal(attribute.Values[0].FullBytes, &kind); err != nil || len(tail) != 0 || !kind.Equal(oidData) {
+			if tail, err := asn1.Unmarshal(attribute.Values[0].FullBytes, &kind); err != nil || len(tail) != 0 || !kind.Equal(contentType) {
 				return false
 			}
 			contentTypes++

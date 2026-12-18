@@ -130,11 +130,17 @@ offline against Sigstore's trusted root for the publishers you accept (ADR
 ```
 
 A consumer's GET of an artifact file is served only if the file's bundle in
-the same repository verifies. That means the bundle's Rekor signed timestamp
-and entry, its Fulcio certificate chain and publisher identity, and its
-signature, which must sign the file's exact SHA-256. Otherwise the request
-is refused with `403 maven_sigstore_required`. The response names the
-verifying workflow in `X-Cratectl-Signature-Identity`. As with OpenPGP keys:
+the same repository verifies. That covers:
+
+- the bundle's Rekor entry: by its signed timestamp, or, for Rekor v2, by
+  inclusion proof with an RFC 3161 timestamp (ADR 0182);
+- its Fulcio certificate chain and publisher identity;
+- its signature, which must sign the file's exact SHA-256. A bundle that
+  signs a SHA-384 or SHA-512 digest is refused.
+
+Otherwise the request is refused with `403 maven_sigstore_required`. The
+response names the verifying workflow in `X-Cratectl-Signature-Identity`. As
+with OpenPGP keys:
 
 - writers read unsigned files;
 - HEAD, checksums, bundles and `maven-metadata.xml` are exempt;

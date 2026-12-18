@@ -11,6 +11,14 @@ Broad readiness, security and packaging remain unqualified.
 The ledger is unchanged at 409 capabilities implementing, 38 planned and 3
 implemented. None is verified until Linux CI replays the local evidence.
 
+- **Rekor v2 bundles and RFC 3161 timestamps** (ADR 0182). The npm, PyPI
+  and Maven provenance policies now accept Sigstore bundles logged to Rekor
+  v2. Such an entry must be exactly the one its signature makes, and must be
+  included in a tree whose checkpoint the log signed. The signature is
+  dated by a timestamp from an authority in the trusted root, and the
+  certificate must be valid at every proven time. All 41 sigstore-conformance
+  cases now behave as the suite expects. The stock npm, pip and Maven
+  provenance journeys pass again.
 - **Real advisories from the full OSV feeds** (`21f900e`, `7272d84`). The
   full-feed journey now also pins known-vulnerable npm and PyPI releases.
   The scan agent found CVE-2021-23337, CVE-2021-44906, CVE-2019-10906 and

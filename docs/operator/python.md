@@ -91,7 +91,8 @@ JSON form names each file's provenance URL; on pypi.org it is under
 When the proxy first fetches a file, it also fetches the file's provenance.
 It verifies each attestation as the Sigstore bundle it represents: Rekor's
 signed timestamp, the entry's binding, the Fulcio chain, and the publisher's
-issuer and workflow. A verified statement must name this file and its
+issuer and workflow. PEP 740 attestations carry no RFC 3161 timestamps, so
+one whose only entry is in a Rekor v2 log does not verify (ADR 0182). A verified statement must name this file and its
 SHA-256. Without such an attestation nothing is stored, and the request
 fails with `upstream_provenance_failure`. The file is then withheld from the
 index. A stored file records the workflow that verified it. A configuration

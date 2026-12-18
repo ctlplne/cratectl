@@ -148,9 +148,13 @@ version's attestations. Each attestation must name the version's package
 URL and tarball digest. The SLSA provenance's Sigstore bundle must verify,
 as follows:
 
-- the Rekor entry's signed timestamp verifies under a trusted log;
+- a trusted Rekor log recorded the entry:
+  - a Rekor v1 entry by its signed timestamp;
+  - a Rekor v2 entry by its inclusion in a tree whose checkpoint the log
+    signed, with the signature dated by an RFC 3161 timestamp from a
+    timestamp authority of the trusted root (ADR 0182);
 - the entry records this envelope and certificate;
-- the Fulcio certificate chains to a trusted authority at that time;
+- the Fulcio certificate chains to a trusted authority at each such time;
 - the certificate's OIDC issuer and subject (the signing workflow) match an
   accepted identity;
 - the DSSE signature verifies.
