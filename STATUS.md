@@ -35,6 +35,13 @@ implemented. None is verified until Linux CI replays the local evidence.
     against its maintainers' published keyring.
   - Chart versions may now carry the leading `v` that Helm accepts, as
     cert-manager's do. Such charts were previously refused.
+- **Encrypted SAML assertions** (`51ac615`, ADR 0144). With the operator's
+  own key and certificate, cratectl publishes an encryption certificate in
+  its SP metadata and decrypts assertions encrypted to it. It refuses weak
+  or mis-specified algorithms (RSA 1.5, Triple DES, OAEP hashes its library
+  would mishandle). A tenant may require encryption. Stock Keycloak 26.8.3
+  encrypted a tenant's assertions and stock Chromium signed in through
+  them; replayed and altered responses were refused.
 - **Composer proxies of packagist.org** (`88c8e93`, ADR 0161). packagist.org
   lists GitHub archives with no checksum, so a Composer proxy offered
   nothing from it. With `composer_first_fetch_pins`, a proxy now offers such
