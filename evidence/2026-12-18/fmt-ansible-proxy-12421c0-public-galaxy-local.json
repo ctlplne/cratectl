@@ -1,0 +1,31 @@
+{
+ "candidate": "12421c0ce3a4187023c209a57f6eae78494240ff",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Public Galaxy and Token sources: stock ansible-galaxy installed community.docker 5.4.2 and its dependency community.library_inventory_filtering_v1 from https://galaxy.ansible.com (Galaxy NG) through the proxy. Listing and detail redirects to Galaxy's distribution path were followed only inside the source with the proxy's own page query, and artifacts through Galaxy's signed content URL and S3 storage, both configured as signed-query download sources; both cached artifacts equalled Galaxy's archives at their advertised SHA-256, a proxy without those sources answered 502, and denying the dependency's newest version made a fresh install take the previous version, cached from Galaxy, until the denial was lifted. In the same run a proxy configured with the new token scheme installed through an owned source that accepts its key only as Authorization: Token.",
+ "observed": [
+  "Public Galaxy and Token sources: stock ansible-galaxy installed community.docker 5.4.2 and its dependency community.library_inventory_filtering_v1 from https://galaxy.ansible.com (Galaxy NG) through the proxy. Listing and detail redirects to Galaxy's distribution path were followed only inside the source with the proxy's own page query, and artifacts through Galaxy's signed content URL and S3 storage, both configured as signed-query download sources; both cached artifacts equalled Galaxy's archives at their advertised SHA-256, a proxy without those sources answered 502, and denying the dependency's newest version made a fresh install take the previous version, cached from Galaxy, until the denial was lifted. In the same run a proxy configured with the new token scheme installed through an owned source that accepts its key only as Authorization: Token."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock ansible-core 2.22.1 (ansible-galaxy); public galaxy.ansible.com"
+ },
+ "passes": [
+  {
+   "gate": "Ansible journeys (hosted collections and roles, signatures, owned and public Galaxy proxies with a Token-only source, group, restart, replication)",
+   "result": "pass: 10 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-b8vtmoua/integration.log",
+   "raw_sha256": "e74edf53bdc49e2443ff4a13a6212c5ab83d6ddef9880fdf48def567dae4a524"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Depends on the public galaxy.ansible.com and its S3 storage host at run time; Galaxy may change that host, and the proxy then fails closed. Local macOS ARM64 run; Linux replay pending. Proxied signatures and replication of proxies remain.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
