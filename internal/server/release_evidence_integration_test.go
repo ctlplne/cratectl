@@ -110,7 +110,26 @@ func TestReleaseEvidenceVerifiesOfflineWithCurlAndOpenSSL(t *testing.T) {
 	expect(201, builder, "POST", "/api/v1/releases", `{"name": "app", "version": "2.0", "artifacts": [{"repository": "builds", "path": "app/2.0/app.tar"}, {"repository": "builds", "path": "app/2.0/app.sbom.json"}]}`)
 	expect(200, qa, "POST", "/api/v1/releases/app/2.0/approvals", `{"stage": "prod", "decision": "approve", "reason": "release review"}`)
 	expect(200, builder, "POST", "/api/v1/releases/app/2.0/promote", `{"stage": "prod"}`)
+	// The released archive's SBOM and VEX document travel with the evidence.
+	sbom := `{"bomFormat":"CycloneDX","specVersion":"1.6","version":1,"components":[{"type":"library","name":"left-pad","version":"1.3.0","purl":"pkg:npm/left-pad@1.3.0"}]}`
+	vex := `{"@context":"https://openvex.dev/ns/v0.2.0","@id":"https://acme.example.test/vex/2","author":"acme security","timestamp":"2026-12-18T00:00:00Z","version":1,` +
+		`"statements":[{"vulnerability":{"name":"CVE-2099-0007"},"products":[{"@id":"pkg:npm/left-pad@1.3.0"}],"status":"not_affected","justification":"vulnerable_code_not_present"}]}`
+	expect(201, builder, "PUT", "/api/v1/repositories/builds/sbom?path=app/2.0/app.tar", sbom)
+	expect(200, p.sourceOwner, "PUT", "/api/v1/repositories/builds/vex?path=app/2.0/app.tar", vex)
 	evidence := expect(200, qa, "GET", "/api/v1/releases/app/2.0/evidence", "")
+	var exported store.ReleaseEvidence
+	if json.Unmarshal([]byte(evidence), &exported) != nil || len(exported.Assessments) != 2 || len(exported.Attestations) != 0 {
+		t.Fatal("evidence assessments", evidence)
+	}
+	for _, a := range exported.Assessments {
+		if a.Path != "app/2.0/app.tar" {
+			continue
+		}
+		if len(a.SBOMs) != 1 || a.SBOMs[0].DocumentSHA256 != crypt.Digest([]byte(sbom)) || a.SBOMs[0].Entries != 1 ||
+			a.VEX == nil || a.VEX.DocumentSHA256 != crypt.Digest([]byte(vex)) || a.VEX.Entries != 1 {
+			t.Fatal("the archive's assessment", a)
+		}
+	}
 	evidencePath := write("evidence.json", []byte(evidence))
 	for path := range files {
 		code, body := call(qa, "GET", "/r/prod-repo/"+path, "")
@@ -179,9 +198,26 @@ func TestReleaseEvidenceVerifiesOfflineWithCurlAndOpenSSL(t *testing.T) {
 	}
 	receipt := verify(true, evidencePath, public, "--artifacts", filepath.Join(private, "artifacts"))
 	var result map[string]any
-	if json.Unmarshal([]byte(receipt), &result) != nil || result["verified"] != true || result["checked_files"] != float64(2) || result["approvals"] != float64(1) || result["builds_included"] != float64(1) || !strings.Contains(receipt, `"promoted_stages":["prod"]`) {
+	if json.Unmarshal([]byte(receipt), &result) != nil || result["verified"] != true || result["checked_files"] != float64(2) || result["approvals"] != float64(1) || result["builds_included"] != float64(1) ||
+		result["assessments"] != float64(2) || !strings.Contains(receipt, `"promoted_stages":["prod"]`) {
 		t.Fatal("offline release verification", receipt)
 	}
+	// An assessment that no journaled event recorded fails verification, as
+	// does dropping the event that recorded it.
+	changedVEX := strings.Replace(evidence, crypt.Digest([]byte(vex)), crypt.Digest([]byte("another VEX document")), 1)
+	verify(false, write("changed-vex.json", []byte(changedVEX)), public)
+	dropped := exported
+	dropped.Events = nil
+	for _, e := range exported.Events {
+		if !strings.Contains(e.Payload, `"artifact.sbom.attached"`) {
+			dropped.Events = append(dropped.Events, e)
+		}
+	}
+	withoutEvent, _ := json.Marshal(dropped)
+	if len(dropped.Events) != len(exported.Events)-1 {
+		t.Fatal("the evidence lacks the SBOM's journal event", evidence)
+	}
+	verify(false, write("dropped-event.json", withoutEvent), public)
 	// Failures: an unrelated key, no signature, changed evidence, changed bytes.
 	verify(false, evidencePath, otherPublic)
 	verify(false, evidencePath, "")

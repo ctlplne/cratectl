@@ -98,9 +98,23 @@ Evidence is checked when a release is promoted.
 
 ## Exporting and verifying release evidence
 
-`GET /api/v1/releases/app/1.0/evidence` returns the release, the builds that
-produced its artifacts and the original journal events that recorded its
-creation, approvals, promotions and rollbacks. To verify it offline:
+`GET /api/v1/releases/app/1.0/evidence` returns:
+
+- the release;
+- the builds that produced its artifacts;
+- `assessments`: for each artifact, its current content decision, its scan
+  under the repository's vulnerability policy as last evaluated, and the
+  digests of its attached SBOMs and VEX document;
+- `attestations`: the signatures, attestations and provenance files the
+  manifest holds as evidence, with their kind, artifact type and predicate
+  type;
+- the original journal events that recorded the release's creation,
+  approvals, promotions and rollbacks, and the scan, SBOM and VEX records of
+  its artifacts.
+
+Release and assessment events are found through indexes rather than by
+reading the whole journal. A bundle holds at most 1,000 events and
+48 MiB. To verify it offline:
 
 1. Export the journal with `cratectl journal-export` through a checkpoint.
 2. Sign the checkpoint statement outside cratectl (for example with OpenSSL
@@ -115,8 +129,18 @@ cratectl release-verify --evidence evidence.json --journal-file journal.jsonl \
   --checkpoint-key-file signer-public.pem --artifacts DIR
 ```
 
-The command checks the manifest digest, that every evidence event is the
-original event in a hash chain ending at the signed checkpoint, that the
-events record this manifest, each approval and each promotion, and that the
-artifact files have the manifest digests. It proves what cratectl recorded; it
-does not prove that deployed copies are still running.
+The command checks:
+
+- the manifest digest;
+- that every evidence event is the original event in a hash chain ending at
+  the signed checkpoint;
+- that the events record this manifest, each approval and each promotion;
+- that each included scan, SBOM and VEX document was journaled for that
+  artifact's exact bytes;
+- that each attestation is an evidence entry of the manifest;
+- that the artifact files have the manifest digests.
+
+A scan's decision is reported as evaluated at export. Later re-evaluation,
+such as stale intelligence or an expired waiver, may have changed it since
+the scan was recorded. The command proves what cratectl recorded; it does
+not prove that deployed copies are still running.

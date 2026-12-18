@@ -806,16 +806,21 @@ const MaxReleaseEvidenceEvents = 1000
 // ReleaseEvidenceFormat names the bundle format cratectl release-verify reads.
 const ReleaseEvidenceFormat = "cratectl-release-evidence-v1"
 
-// ReleaseEvidence is a release with the builds that produced its artifacts
-// and the original hash-chained journal events that recorded it. Offline,
-// cratectl release-verify checks the events against a separately verified
-// journal export and checkpoint, and the manifest against artifact bytes.
+// ReleaseEvidence is a release with the builds that produced its artifacts,
+// their security assessments, the signatures and attestations its manifest
+// holds, and the original hash-chained journal events that recorded the
+// release and the assessments. Offline, cratectl release-verify checks the
+// events against a separately verified journal export and checkpoint, the
+// assessments and attestations against those events and the manifest, and
+// the manifest against artifact bytes.
 type ReleaseEvidence struct {
-	Format  string               `json:"format"`
-	Tenant  string               `json:"tenant"`
-	Release Release              `json:"release"`
-	Builds  []Build              `json:"builds"`
-	Events  []crypt.JournalEvent `json:"events"`
+	Format       string               `json:"format"`
+	Tenant       string               `json:"tenant"`
+	Release      Release              `json:"release"`
+	Builds       []Build              `json:"builds"`
+	Assessments  []ReleaseAssessment  `json:"assessments"`
+	Attestations []ReleaseAttestation `json:"attestations"`
+	Events       []crypt.JournalEvent `json:"events"`
 }
 
 // ExportReleaseEvidence assembles the evidence for one visible release.
@@ -855,24 +860,20 @@ func (s *Store) ExportReleaseEvidence(ctx context.Context, i Identity, name, ver
 				out.Builds = append(out.Builds, b)
 			}
 		}
-		rows, err = tx.Query(ctx, `SELECT sequence,payload,previous_hash,hash FROM cratectl.events
- WHERE payload::jsonb->>'kind' IN ('release.created','release.decided','release.promoted','release.promotion.denied','release.promotion.failed','release.rolled_back')
- AND payload::jsonb->'data'->>'name'=$1 AND payload::jsonb->'data'->>'version'=$2 ORDER BY sequence LIMIT $3`, name, version, MaxReleaseEvidenceEvents+1)
-		if err != nil {
+		if out.Assessments, err = releaseAssessmentsInTx(ctx, tx, out.Release); err != nil {
 			return err
 		}
-		defer rows.Close()
-		for rows.Next() {
-			var e crypt.JournalEvent
-			if err := rows.Scan(&e.Sequence, &e.Payload, &e.PreviousHash, &e.Hash); err != nil {
-				return err
-			}
-			if len(out.Events) >= MaxReleaseEvidenceEvents {
-				return ErrMetadataLimit
-			}
-			out.Events = append(out.Events, e)
+		if out.Attestations, err = releaseAttestationsInTx(ctx, tx, out.Release); err != nil {
+			return err
 		}
-		return rows.Err()
+		out.Events, err = releaseEventsInTx(ctx, tx, out.Release, out.Assessments)
+		return err
 	})
-	return out, err
+	if err != nil {
+		return out, err
+	}
+	if raw, err := json.Marshal(out); err != nil || len(raw) > MaxReleaseEvidenceBytes {
+		return out, ErrMetadataLimit
+	}
+	return out, nil
 }

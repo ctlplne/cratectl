@@ -957,7 +957,7 @@ func (s *Store) AttachVEX(ctx context.Context, i Identity, repo, path string, ra
 			return nil, 0, err
 		}
 		evaluated, err := evaluateRepositoryInTx(ctx, tx, i, repo, now)
-		return map[string]any{"repository": repo, "path": path, "artifact_digest": digest, "statements": len(statements), "evaluated": evaluated}, 200, err
+		return map[string]any{"repository": repo, "path": path, "artifact_digest": digest, "document_sha256": crypt.Digest(raw), "statements": len(statements), "evaluated": evaluated}, 200, err
 	})
 	return len(statements), err
 }

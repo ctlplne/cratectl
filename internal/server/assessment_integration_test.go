@@ -515,6 +515,8 @@ func TestIntakeSecurityWorkflowWithStockScannerAndSigner(t *testing.T) {
 		t.Fatal("released scan", s.Decision, s.Reasons)
 	}
 	t.Logf("released after %.1fs", time.Since(stored).Seconds())
+	// A release of the allowed archive; its evidence is exported at the end.
+	expect(201, p.sourceOwner, "POST", "/api/v1/releases", []byte(`{"name": "later", "version": "1.0", "artifacts": [{"repository": "apps", "path": "later/1.0/later.tgz"}]}`))
 
 	// When a waiver expires, the finding it suppressed counts again, with no
 	// policy change.
@@ -609,4 +611,28 @@ WHERE tenant=$1 AND feed='osv' AND version=(SELECT max(version) FROM cratectl.in
 		t.Fatal("scheduled evaluation notices", seen)
 	}
 	t.Logf("scheduled evaluations: %v", seen)
+
+	// The release's evidence carries the archive's scan as re-evaluated
+	// since (unassessed on stale intelligence), its SBOM, and the journaled
+	// events that recorded both.
+	var evidence store.ReleaseEvidence
+	if out := expect(200, reader, "GET", "/api/v1/releases/later/1.0/evidence", nil); json.Unmarshal([]byte(out), &evidence) != nil || len(evidence.Assessments) != 1 {
+		t.Fatal("release evidence", out)
+	}
+	assessed := evidence.Assessments[0]
+	if s := assessed.Scan; s == nil || s.Feed != "osv" || s.SnapshotVersion != 2 || s.Decision != "unassessed" || assessed.Decision != "unassessed" ||
+		len(assessed.SBOMs) != 1 || assessed.SBOMs[0].DocumentSHA256 != crypt.Digest(rawFresh) {
+		t.Fatal("the released archive's assessment", assessed)
+	}
+	kinds := map[string]int{}
+	for _, e := range evidence.Events {
+		var payload struct {
+			Kind string `json:"kind"`
+		}
+		json.Unmarshal([]byte(e.Payload), &payload)
+		kinds[payload.Kind]++
+	}
+	if kinds["release.created"] != 1 || kinds["artifact.scanned"] != 1 || kinds["artifact.sbom.attached"] != 1 {
+		t.Fatal("the evidence's journal events", kinds)
+	}
 }

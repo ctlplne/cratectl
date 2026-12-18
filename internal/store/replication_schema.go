@@ -607,6 +607,13 @@ CREATE FUNCTION cratectl.projection_backlog() RETURNS TABLE(pending bigint, lag_
  SELECT count(*), COALESCE(GREATEST(extract(epoch FROM clock_timestamp()-min(j.available_at))::double precision,0),0)
  FROM cratectl.jobs j WHERE j.queue='events' AND j.state IN ('pending','retry','running','cancel_requested')
 $$;
+-- Release evidence (ADR 0167) selects a release's journal events, and the
+-- assessment events of its artifacts, through these partial expression
+-- indexes rather than by reading the whole journal.
+CREATE INDEX events_release_selection ON cratectl.events(tenant, ((payload::jsonb->'data')->>'name'), ((payload::jsonb->'data')->>'version'))
+ WHERE (payload::jsonb->>'kind') IN ('release.created','release.decided','release.promoted','release.promotion.denied','release.promotion.failed','release.rolled_back');
+CREATE INDEX events_assessment_selection ON cratectl.events(tenant, ((payload::jsonb->'data')->>'repository'), ((payload::jsonb->'data')->>'path'))
+ WHERE (payload::jsonb->>'kind') IN ('artifact.scanned','artifact.sbom.attached','artifact.vex.attached');
 `
 
 var replicationTables = schemaTablesV22[len(schemaTablesV20):]

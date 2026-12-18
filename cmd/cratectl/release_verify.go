@@ -93,6 +93,14 @@ func runReleaseVerify(args []string, out io.Writer) error {
 	}
 	created, promoted := false, map[string]bool{}
 	decisions := map[string]string{}
+	// Assessment events must record a primary manifest artifact's exact bytes.
+	primaries := map[string]store.ReleaseArtifact{}
+	for _, a := range release.Manifest {
+		if a.EvidenceFor == "" {
+			primaries[a.Repository+"\x00"+a.Path] = a
+		}
+	}
+	assessed := map[string][]assessmentEvent{}
 	for _, e := range evidence.Events {
 		original, ok := bySequence[e.Sequence]
 		if !ok || original != e {
@@ -101,6 +109,15 @@ func runReleaseVerify(args []string, out io.Writer) error {
 		var p payload
 		if json.Unmarshal([]byte(e.Payload), &p) != nil {
 			return fmt.Errorf("event %d has no readable payload", e.Sequence)
+		}
+		if p.Kind == "artifact.scanned" || p.Kind == "artifact.sbom.attached" || p.Kind == "artifact.vex.attached" {
+			var data assessmentEvent
+			if json.Unmarshal(p.Data, &data) != nil || primaries[data.Repository+"\x00"+data.Path].Digest != data.Digest || data.Digest == "" {
+				return fmt.Errorf("event %d does not assess an artifact of this release", e.Sequence)
+			}
+			data.Kind = p.Kind
+			assessed[data.Repository+"\x00"+data.Path] = append(assessed[data.Repository+"\x00"+data.Path], data)
+			continue
 		}
 		var data struct {
 			Name           string                   `json:"name"`
@@ -151,6 +168,9 @@ func runReleaseVerify(args []string, out io.Writer) error {
 			promotedStages = append(promotedStages, p.Stage)
 		}
 	}
+	if err := verifyReleaseAssessments(release, evidence.Assessments, evidence.Attestations, primaries, assessed); err != nil {
+		return err
+	}
 	checkedFiles := 0
 	if *artifacts != "" {
 		root, err := os.OpenRoot(*artifacts)
@@ -185,6 +205,67 @@ func runReleaseVerify(args []string, out io.Writer) error {
 		"journal":         receipt,
 		"checkpoint":      signature,
 		"builds_included": len(evidence.Builds),
-		"trust":           strings.TrimSpace("The journal events match a hash chain ending at a checkpoint whose signature verifies under the supplied public key, and they record this manifest, its approvals and promotions. Trust rests on that key; this does not prove that deployed copies are still running or that unobserved external effects happened."),
+		"assessments":     len(evidence.Assessments),
+		"attestations":    len(evidence.Attestations),
+		"trust":           strings.TrimSpace("The journal events match a hash chain ending at a checkpoint whose signature verifies under the supplied public key, and they record this manifest, its approvals and promotions, and each included scan, SBOM and VEX document of its artifacts. A scan's decision is as evaluated at export; later re-evaluation may have changed it. Trust rests on that key; this does not prove that deployed copies are still running or that unobserved external effects happened."),
 	})
+}
+
+// assessmentEvent is a journaled scan, SBOM or VEX record of an artifact.
+type assessmentEvent struct {
+	Kind            string `json:"-"`
+	Repository      string `json:"repository"`
+	Path            string `json:"path"`
+	Digest          string `json:"artifact_digest"`
+	Feed            string `json:"feed"`
+	SnapshotVersion int64  `json:"snapshot_version"`
+	Scanner         string `json:"scanner"`
+	Status          string `json:"status"`
+	Format          string `json:"format"`
+	SpecVersion     string `json:"spec_version"`
+	DocumentSHA256  string `json:"document_sha256"`
+	Components      int    `json:"components"`
+	Statements      int    `json:"statements"`
+}
+
+// verifyReleaseAssessments binds each included assessment to the journaled
+// events that recorded its scan, SBOMs and VEX document, and each
+// attestation to an evidence entry of the manifest.
+func verifyReleaseAssessments(release store.Release, assessments []store.ReleaseAssessment, attestations []store.ReleaseAttestation,
+	primaries map[string]store.ReleaseArtifact, assessed map[string][]assessmentEvent) error {
+	seen := map[string]bool{}
+	for _, a := range assessments {
+		key := a.Repository + "\x00" + a.Path
+		if primaries[key].Digest != a.Digest || seen[key] {
+			return fmt.Errorf("the assessment of %s/%s does not name an artifact of this release once", a.Repository, a.Path)
+		}
+		seen[key] = true
+		journaled := func(match func(assessmentEvent) bool) bool { return slices.ContainsFunc(assessed[key], match) }
+		if s := a.Scan; s != nil && (s.ArtifactDigest != a.Digest || s.Repository != a.Repository || s.Path != a.Path ||
+			!journaled(func(e assessmentEvent) bool {
+				return e.Kind == "artifact.scanned" && e.Feed == s.Feed && e.SnapshotVersion == s.SnapshotVersion && e.Scanner == s.Scanner && e.Status == s.Status
+			})) {
+			return fmt.Errorf("the scan of %s/%s is not journaled", a.Repository, a.Path)
+		}
+		for _, d := range a.SBOMs {
+			if !journaled(func(e assessmentEvent) bool {
+				return e.Kind == "artifact.sbom.attached" && e.Format == d.Format && e.SpecVersion == d.SpecVersion && e.DocumentSHA256 == d.DocumentSHA256 && e.Components == d.Entries
+			}) {
+				return fmt.Errorf("the %s SBOM of %s/%s is not journaled", d.Format, a.Repository, a.Path)
+			}
+		}
+		if d := a.VEX; d != nil && !journaled(func(e assessmentEvent) bool {
+			return e.Kind == "artifact.vex.attached" && e.DocumentSHA256 == d.DocumentSHA256 && e.Statements == d.Entries
+		}) {
+			return fmt.Errorf("the VEX document of %s/%s is not journaled", a.Repository, a.Path)
+		}
+	}
+	for _, at := range attestations {
+		if !slices.ContainsFunc(release.Manifest, func(m store.ReleaseArtifact) bool {
+			return m.EvidenceFor == at.For && m.EvidenceFor != "" && m.Repository == at.Repository && m.Path == at.Path && m.Digest == at.Digest && m.Tag == at.Tag
+		}) {
+			return fmt.Errorf("attestation %s/%s is not evidence in this release's manifest", at.Repository, at.Path)
+		}
+	}
+	return nil
 }
