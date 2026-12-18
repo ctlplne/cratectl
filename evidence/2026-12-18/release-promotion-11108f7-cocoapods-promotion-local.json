@@ -1,0 +1,31 @@
+{
+ "candidate": "11108f76a0f6bc76fe5850ab986bf4e864c3b317",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "AcmeCore 1.0.0 and AcmeKit 1.0.0, which depends on it, were each published as a source archive and a podspec to a hosted build CocoaPods repository. A release naming only the two podspecs recorded their archives too (four entries). Before promotion, stock pod install of AcmeKit from production's CDN source failed; after the release was approved and promoted, pod install resolved AcmeKit 1.0.0 and AcmeCore 1.0.0 from production.",
+ "observed": [
+  "AcmeCore 1.0.0 and AcmeKit 1.0.0, which depends on it, were each published as a source archive and a podspec to a hosted build CocoaPods repository. A release naming only the two podspecs recorded their archives too (four entries). Before promotion, stock pod install of AcmeKit from production's CDN source failed; after the release was approved and promoted, pod install resolved AcmeKit 1.0.0 and AcmeCore 1.0.0 from production."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock CocoaPods 1.17.0, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestReleasesPromoteCocoaPodsWithStockPod",
+   "result": "pass: the named test passed; the raw log ran 21 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-mqp0mdch/integration.log",
+   "raw_sha256": "38115246a8addeda90d39e7f7238aa393983dfdc54f2ff5dfc56fc2e2adca18b"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

@@ -41,6 +41,10 @@ implemented. None is verified until Linux CI replays the local evidence.
   22 supplies the numbers, under the schema gate. Against real PostgreSQL,
   the metric equalled both tenants' pending projections before and after a
   worker caught one up.
+- **CocoaPods and Bazel release promotion; promotion carries properties**
+  (`11108f7`, ADR 0172). A pod's archive and podspec travel together.
+  Artifact properties, including a Bazel module's yank state, reach the
+  stage. Stock pod and Bazel resolve promoted modules from the stage.
 - **CRAN release promotion** (`c0daea2`, ADR 0172). Stock R lists the
   stage and downloads promoted packages with their bytes.
 - **Swift release promotion** (`1b49b8b`, ADR 0172). Stock SwiftPM
