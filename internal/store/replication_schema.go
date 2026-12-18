@@ -269,6 +269,8 @@ CREATE TABLE cratectl.artifact_scans (
  PRIMARY KEY (tenant, repository, path, feed),
  FOREIGN KEY (tenant, repository, path) REFERENCES cratectl.artifacts(tenant, repository, path)
 );
+-- The worker's maturity release reads unassessed scans by evaluation time.
+CREATE INDEX artifact_scans_unassessed ON cratectl.artifact_scans(tenant, evaluated_at) WHERE decision='unassessed';
 CREATE TABLE cratectl.vulnerability_waivers (
  tenant text NOT NULL,
  id text NOT NULL CHECK (id ~ '^[a-z][a-z0-9-]{0,62}$'),

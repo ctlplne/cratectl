@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"net/url"
 	"os"
 	"os/exec"
@@ -16,11 +17,13 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
+	"ctlplne.dev/cratectl/internal/worker"
 )
 
 func osvScannerTool(t *testing.T) string {
@@ -456,4 +459,73 @@ func TestIntakeSecurityWorkflowWithStockScannerAndSigner(t *testing.T) {
 	if code := pull("fresh/1.0/fresh.tgz"); code != 200 {
 		t.Fatal("matured clean content was refused", code)
 	}
+
+	// The worker releases held content once its maturity period ends, with
+	// no policy change and as no actor with a grant (ADR 0164).
+	expect(200, p.sourceOwner, "PUT", "/api/v1/repositories/apps/vulnerability-policy", matured(20))
+	upload(p.sourceOwner, "apps", "later/1.0/later.tgz", []byte("later bytes\n"))
+	stored := time.Now()
+	expect(201, p.sourceOwner, "PUT", "/api/v1/repositories/apps/sbom?path="+url.QueryEscape("later/1.0/later.tgz"), rawFresh)
+	if s := scan("later/1.0/later.tgz"); s.Decision != "unassessed" || !strings.Contains(strings.Join(s.Reasons, ";"), "maturity period") {
+		t.Fatal("maturity hold before the scheduled release", s.Decision, s.Reasons)
+	}
+	if code := pull("later/1.0/later.tgz"); code == 200 {
+		t.Fatal("held content was served")
+	}
+	workerToken, _ := crypt.Token()
+	if err := store.Provision(context.Background(), p.ownerDSN, p.source.Tenant, "maturity-worker", "worker", workerToken, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	workerIdentity, err := p.s.DB.AuthenticateWorker(context.Background(), workerToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var notices sync.Mutex
+	released := []worker.Notice{}
+	workerContext, stop := context.WithCancel(context.Background())
+	stopped := make(chan error, 1)
+	go func() {
+		stopped <- worker.Run(workerContext, p.s.DB, p.s.Blobs, worker.Options{Name: "maturity-worker", Identities: []store.WorkerIdentity{workerIdentity}, EventConcurrency: 1,
+			IntegrityConcurrency: 1, MaintenanceConcurrency: 1, Lease: 5 * time.Second, Poll: 200 * time.Millisecond, Timeout: 5 * time.Second, MaxObjectBytes: 1 << 20,
+			MaxEventBytes: 1 << 20, Notice: func(n worker.Notice) {
+				if strings.HasPrefix(n.State, "maturity_") {
+					notices.Lock()
+					released = append(released, n)
+					notices.Unlock()
+				}
+			}})
+	}()
+	served := 0
+	for deadline := stored.Add(80 * time.Second); time.Now().Before(deadline); time.Sleep(500 * time.Millisecond) {
+		if served = pull("later/1.0/later.tgz"); served == 200 {
+			break
+		}
+	}
+	stop()
+	if err := <-stopped; err != nil && !errors.Is(err, context.Canceled) {
+		t.Fatal("worker", err)
+	}
+	if served != 200 || time.Since(stored) < 20*time.Second {
+		t.Fatal("the worker did not release matured content at the end of its period", served, time.Since(stored))
+	}
+	if s := read("later/1.0/later.tgz"); s.Decision != "allowed" {
+		t.Fatal("released scan", s.Decision, s.Reasons)
+	}
+	// Each held scan is evaluated again once; scans unassessed for other
+	// reasons, such as the one without an SBOM, never are.
+	notices.Lock()
+	defer notices.Unlock()
+	seen := map[string]int{}
+	for _, n := range released {
+		seen[n.Job+" "+n.State]++
+	}
+	if seen["apps/later/1.0/later.tgz maturity_allowed"] != 1 {
+		t.Fatal("maturity release notices", released)
+	}
+	for notice, count := range seen {
+		if count != 1 || strings.Contains(notice, "unscanned") {
+			t.Fatal("a scan was evaluated again after its release, or without a maturity hold", notice, count)
+		}
+	}
+	t.Logf("released after %.1fs: %v", time.Since(stored).Seconds(), seen)
 }

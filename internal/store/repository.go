@@ -96,7 +96,10 @@ func repositoryInTx(ctx context.Context, tx pgx.Tx, i Identity, name, action str
 
 // Lifecycle administration authorizes the retained record without admitting an
 // inactive repository to ordinary serving or publication.
-func repositoryRecordInTx(ctx context.Context, tx pgx.Tx, i Identity, name, action string) (Repository, error) {
+// repositoryRowInTx reads a repository's record without an authorization
+// check, for the worker's tenant-scoped duties; callers acting for an actor
+// use repositoryRecordInTx.
+func repositoryRowInTx(ctx context.Context, tx pgx.Tx, name string) (Repository, error) {
 	var r Repository
 	var settings []byte
 	e := tx.QueryRow(ctx, `SELECT name,format,mode,require_review,access,settings,source_revision FROM cratectl.repositories WHERE name=$1`, name).Scan(&r.Name, &r.Format, &r.Mode, &r.RequireReview, &r.Access, &settings, &r.SourceRevision)
@@ -108,6 +111,14 @@ func repositoryRecordInTx(ctx context.Context, tx pgx.Tx, i Identity, name, acti
 	}
 	if json.Unmarshal(settings, &r.Settings) != nil {
 		return r, errors.New("invalid durable repository configuration")
+	}
+	return r, nil
+}
+
+func repositoryRecordInTx(ctx context.Context, tx pgx.Tx, i Identity, name, action string) (Repository, error) {
+	r, e := repositoryRowInTx(ctx, tx, name)
+	if e != nil {
+		return r, e
 	}
 	if action == "write" && !i.CanWrite() {
 		return r, ErrDenied

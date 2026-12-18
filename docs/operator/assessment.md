@@ -62,6 +62,14 @@ snapshot version:
 Manual decisions by administrators are never replaced by scans.
 `GET .../scans?path=` returns findings, reasons and the isolation used.
 
+The worker (`cratectld worker`) releases content held for its maturity
+period (ADR 0164). It evaluates each held scan again, under the
+repository's current policy, as soon as the bytes have been stored for
+`min_age_seconds`; clean content is then served without a policy change.
+Each release is journaled as `artifact.scan.matured`. Content unassessed for
+any other reason is not evaluated again by the worker. Run the worker with a
+worker credential for the tenant, as for its other duties.
+
 ## Waivers, VEX and rescans
 
 - `PUT .../waivers/{id} {"vulnerability": "CVE-...", "purl_prefix": "pkg:npm/lodash@", "reason": "...", "expires_at": "..."}`

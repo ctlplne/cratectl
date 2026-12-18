@@ -553,6 +553,13 @@ func evaluateInTx(ctx context.Context, tx pgx.Tx, i Identity, repo, path, feed s
 	if err != nil {
 		return scan, err
 	}
+	return evaluateScanInTx(ctx, tx, i.Tenant, r, scan, path, feed, now)
+}
+
+// evaluateScanInTx applies repository r's policy to one scan; the caller
+// has authorized reading r.
+func evaluateScanInTx(ctx context.Context, tx pgx.Tx, tenant string, r Repository, scan Scan, path, feed string, now time.Time) (Scan, error) {
+	repo := r.Name
 	policy := r.Settings.VulnerabilityPolicy
 	reasons := []string{}
 	decision := "allowed"
@@ -719,7 +726,7 @@ func evaluateInTx(ctx context.Context, tx pgx.Tx, i Identity, repo, path, feed s
 		}
 		if age := now.Sub(stored); age < time.Duration(policy.MinAgeSeconds)*time.Second {
 			decision = "unassessed"
-			reasons = append(reasons, fmt.Sprintf("stored %d seconds ago, within the %d-second maturity period; evaluate again later", int64(age.Seconds()), policy.MinAgeSeconds))
+			reasons = append(reasons, fmt.Sprintf("stored %d seconds ago, within the %d%s", int64(age.Seconds()), policy.MinAgeSeconds, maturityHoldSuffix))
 		}
 	}
 	encodedReasons, _ := json.Marshal(reasons)
@@ -729,7 +736,7 @@ func evaluateInTx(ctx context.Context, tx pgx.Tx, i Identity, repo, path, feed s
 	if policy != nil && policy.Feed == feed {
 		if _, err := tx.Exec(ctx, `INSERT INTO cratectl.content_decisions(tenant,repository,digest,decision,evidence_kind) VALUES($1,$2,$3,$4,'scan')
  ON CONFLICT(tenant,repository,digest) DO UPDATE SET decision=excluded.decision,version=cratectl.content_decisions.version+1,updated_at=now() WHERE cratectl.content_decisions.evidence_kind='scan'`,
-			i.Tenant, repo, scan.ArtifactDigest, decision); err != nil {
+			tenant, repo, scan.ArtifactDigest, decision); err != nil {
 			return scan, err
 		}
 	}
