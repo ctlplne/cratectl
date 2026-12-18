@@ -8308,8 +8308,8 @@
       ],
       "scope_boundary": "Encrypt cratectl artifact storage and protect its local configuration using supported provider clients; no transit-encryption/KMIP service or general secrets vault.",
       "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04",
-      "next_action": "Encrypt the local cache or document disk-encryption requirements, and replay on Linux.",
-      "limits": "With envelope encryption configured, the stock Versity Gateway bucket held only ciphertext of the exact envelope size for a small and a 7 MiB object (no plaintext prefix visible to stock curl); after local copies were lost, cratectl restored them by decrypting and verifying, and served the original bytes; a bucket copy with flipped ciphertext was refused rather than served. Unit tests cover truncation, reordering-by-truncation, extension and wrong-key refusal. At cbcdc14; local macOS. Linux replay pending."
+      "next_action": "Replay on Linux.",
+      "limits": "With envelope encryption configured, the stock Versity Gateway bucket held only ciphertext of the exact envelope size for a small and a 7 MiB object (no plaintext prefix visible to stock curl); after local copies were lost, cratectl restored them by decrypting and verifying, and served the original bytes; a bucket copy with flipped ciphertext was refused rather than served. Unit tests cover truncation, reordering-by-truncation, extension and wrong-key refusal. At cbcdc14; local macOS. Linux replay pending. Data at rest at ab3a24a: the local cache stays plaintext; docs/operator/data-at-rest.md lists every plaintext host location (object directory, PostgreSQL data, private credential and key files, exports) and requires volume encryption with an off-volume key, encrypted swap and private modes. cratectld does not check volume encryption."
     },
     {
       "id": "J.STORE.CUSTOMER-KEYS",
