@@ -41,6 +41,11 @@ implemented. None is verified until Linux CI replays the local evidence.
   22 supplies the numbers, under the schema gate. Against real PostgreSQL,
   the metric equalled both tenants' pending projections before and after a
   worker caught one up.
+- **Release evidence gates** (`4d2d024`). A stage can require every artifact
+  to be allowed, by review or scan, and to come from a recorded build.
+  Promotion stays pending, naming the missing evidence, and a denial of the
+  bytes denies it. Format-aware promotion remains for the seven release
+  rows.
 - **Legacy cosign tag signatures** (`1329e56`). Signature policies now count
   `sha256-DIGEST.sig` signatures and `.att` attestations from cosign 1 and 2,
   under trusted keys or certificate roots. They also serve those manifests,
