@@ -41,6 +41,13 @@ implemented. None is verified until Linux CI replays the local evidence.
   22 supplies the numbers, under the schema gate. Against real PostgreSQL,
   the metric equalled both tenants' pending projections before and after a
   worker caught one up.
+- **Helm, RubyGems, Composer and conda promotion** (`b1e1ff7`, `e8221f7`).
+  Release entries in these formats must be packages that the hosted index
+  can list, and they are promoted with their validated metadata. A Helm
+  chart's provenance file comes with it as evidence. After promotion, stock
+  helm pulled and verified charts from the stage, stock gem and composer
+  installed from it, and pinned micromamba downloaded a dependency graph
+  with exact bytes.
 - **OCI promotion with evidence** (`6023ccc`, ADR 0166). A release can
   name an image by tag; it records the digest plus the image's signatures
   and attestations. Promotion copies the whole image graph and that
