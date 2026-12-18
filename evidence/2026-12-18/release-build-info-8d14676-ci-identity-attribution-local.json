@@ -1,0 +1,31 @@
+{
+ "candidate": "8d1467628fa6f5c81688f98dd3b48fce8ddedf97",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A CI identity token signed with stock OpenSSL 4.1.1 was exchanged with stock curl for a workload credential, which recorded build acme-app 8812. The build read back with a workload object naming the trust policy, issuer, subject repo:acme/app:ref:refs/heads/main, the matched repository and ref claims, and the exchanged credential's ID. A build recorded with an ordinary administrator credential carried no workload attribution.",
+ "observed": [
+  "A CI identity token signed with stock OpenSSL 4.1.1 was exchanged with stock curl for a workload credential, which recorded build acme-app 8812. The build read back with a workload object naming the trust policy, issuer, subject repo:acme/app:ref:refs/heads/main, the matched repository and ref claims, and the exchanged credential's ID. A build recorded with an ordinary administrator credential carried no workload attribution."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock curl 8.7.1, stock OpenSSL 4.1.1"
+ },
+ "passes": [
+  {
+   "gate": "TestWorkloadIdentityExchangeWithOpenSSLAndCurl",
+   "result": "pass: the named test passed; the raw log ran 4 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-yi5stkiw/integration.log",
+   "raw_sha256": "83bc202d828d10ba133aea2706d5bb17b96ba3e891360744ba31a60209f9ed25"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

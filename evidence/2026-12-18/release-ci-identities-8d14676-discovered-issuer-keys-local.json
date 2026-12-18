@@ -1,0 +1,31 @@
+{
+ "candidate": "8d1467628fa6f5c81688f98dd3b48fce8ddedf97",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "An issuer served its OpenID discovery document and JSON Web Key Set over TLS at a loopback address. A trust policy set discover_keys with the issuer's network, and stock curl exchanged a token signed with a stock OpenSSL 4.1.1 RSA key for a writer credential. After the issuer rotated to a second key, a token signed with it exchanged, and one signed with the retired key was refused (401). Exchanges were refused under a discovery document naming another issuer, a key set outside the issuer's path, and a policy without the issuer's private network. A policy with both pinned and discovered keys was refused. The exchanged credential published an artifact and recorded a build carrying workload attribution (policy, issuer, subject).",
+ "observed": [
+  "An issuer served its OpenID discovery document and JSON Web Key Set over TLS at a loopback address. A trust policy set discover_keys with the issuer's network, and stock curl exchanged a token signed with a stock OpenSSL 4.1.1 RSA key for a writer credential. After the issuer rotated to a second key, a token signed with it exchanged, and one signed with the retired key was refused (401). Exchanges were refused under a discovery document naming another issuer, a key set outside the issuer's path, and a policy without the issuer's private network. A policy with both pinned and discovered keys was refused. The exchanged credential published an artifact and recorded a build carrying workload attribution (policy, issuer, subject)."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock curl 8.7.1, stock OpenSSL 4.1.1"
+ },
+ "passes": [
+  {
+   "gate": "TestWorkloadIdentityExchangeWithDiscoveredIssuerKeys",
+   "result": "pass: the named test passed; the raw log ran 4 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-yi5stkiw/integration.log",
+   "raw_sha256": "83bc202d828d10ba133aea2706d5bb17b96ba3e891360744ba31a60209f9ed25"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
