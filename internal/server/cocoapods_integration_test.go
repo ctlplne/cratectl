@@ -409,7 +409,9 @@ func TestCocoaPodsProxyWithStockPod(t *testing.T) {
 // Stock CocoaPods installs public pods from the CocoaPods CDN
 // (https://cdn.cocoapods.org) through a cratectl proxy: Moya 15.0.0 and the
 // Alamofire version its Core subspec selects. The CDN redirects podspecs to
-// jsDelivr, and both pods' sources are git tags on GitHub, which the proxy
+// jsDelivr, which from some networks (GitHub's Linux runners) redirects them
+// on to the CocoaPods/Specs repository on raw.githubusercontent.com. Both
+// pods' sources are git tags on GitHub, which the proxy
 // caches through GitHub's tag archives (redirected to codeload) and serves
 // from its own URLs. Only the selected versions' archives are fetched, a
 // proxy without pod_git_archives serves the git source unchanged, and a
@@ -434,7 +436,8 @@ func TestCocoaPodsProxyOfThePublicCDNWithStockPod(t *testing.T) {
 	const proxy = "cdn-public"
 	settings := func(archives ...string) store.RepositorySettings {
 		return store.RepositorySettings{Upstream: &upstream.Config{URL: "https://cdn.cocoapods.org/", Networks: public},
-			DownloadSources: []upstream.Config{{URL: "https://cdn.jsdelivr.net/cocoa/", Networks: public}, {URL: "https://github.com/", Networks: public},
+			DownloadSources: []upstream.Config{{URL: "https://cdn.jsdelivr.net/cocoa/", Networks: public},
+				{URL: "https://raw.githubusercontent.com/CocoaPods/Specs/", Networks: public}, {URL: "https://github.com/", Networks: public},
 				{URL: "https://codeload.github.com/", Networks: public}},
 			PodGitArchives: archives, Cache: store.CacheSettings{FreshSeconds: 3600, StaleSeconds: 86400, NegativeSeconds: 60}}
 	}

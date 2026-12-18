@@ -73,14 +73,17 @@ that is downloaded:
   those itself, and cratectl neither caches nor governs their bytes.
 - Redirects are followed only to the upstream and download sources.
 
-The public CDN redirects podspecs to jsDelivr, and nearly every public pod is
-a git tag on GitHub, which redirects archives to codeload:
+The public CDN redirects podspecs to jsDelivr. From some networks, jsDelivr
+redirects them on to the CocoaPods/Specs repository on
+raw.githubusercontent.com, so name that repository too. Nearly every public
+pod is a git tag on GitHub, which redirects archives to codeload:
 
 ```json
 {"name": "trunk", "format": "cocoapods", "mode": "proxy", "access": "tenant",
  "settings": {"upstream": {"url": "https://cdn.cocoapods.org/", "networks": ["0.0.0.0/0", "::/0"]},
               "download_sources": [
                 {"url": "https://cdn.jsdelivr.net/cocoa/", "networks": ["0.0.0.0/0", "::/0"]},
+                {"url": "https://raw.githubusercontent.com/CocoaPods/Specs/", "networks": ["0.0.0.0/0", "::/0"]},
                 {"url": "https://github.com/", "networks": ["0.0.0.0/0", "::/0"]},
                 {"url": "https://codeload.github.com/", "networks": ["0.0.0.0/0", "::/0"]}],
               "pod_git_archives": ["https://github.com/"],

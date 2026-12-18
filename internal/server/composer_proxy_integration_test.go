@@ -548,7 +548,16 @@ func TestComposerProxyOfPackagistPinsGitHubArchivesWithStockComposer(t *testing.
 			"COMPOSER_CACHE_DIR=" + filepath.Join(consumer, "cache"), "COMPOSER_NO_INTERACTION=1", "COMPOSER_AUTH=" + string(auth), "NO_PROXY=*", "no_proxy=*"}
 		if err := cmd.Run(); err != nil {
 			lease, _ := s.DB.Retrieval(ctx, admin, repo, store.ComposerProxyPinPath(composer.Coordinate{Name: name, Version: version}, key))
-			t.Fatal("stock composer through", through, err, out.String(), lease.State, lease.LastStatus, lease.LastError)
+			// An authority failure means the archive's source redirected outside
+			// the admitted sources, or resolved outside their networks: show
+			// where cratectl's delivery fetch leads now, hop by hop.
+			trace := ""
+			if lease.LastError == "upstream_authority_failure" {
+				if r, err := s.DB.Repository(ctx, admin, repo); err == nil {
+					trace = "delivery now: " + s.deliveryTrace(admin, r, source)
+				}
+			}
+			t.Fatal("stock composer through", through, err, out.String(), lease.State, lease.LastStatus, lease.LastError, trace)
 		}
 		lock, _ := os.ReadFile(filepath.Join(consumer, "composer.lock"))
 		if !strings.Contains(string(lock), "?pin="+key) || !strings.Contains(string(lock), reference) {
