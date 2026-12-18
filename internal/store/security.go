@@ -99,8 +99,9 @@ type VulnerabilityPolicy struct {
 	// source (ADR 0142).
 	AnalyzeCode bool `json:"analyze_code,omitempty"`
 	// CodeLanguages names the languages code analysis covers: "python"
-	// (Bandit) and "javascript" (ESLint with eslint-plugin-security,
-	// ADR 0188). Empty means Python alone, as before.
+	// (Bandit), "javascript" (ESLint with eslint-plugin-security, ADR 0188)
+	// and "jvm" (SpotBugs with find-sec-bugs over jar and war bytecode,
+	// ADR 0194). Empty means Python alone, as before.
 	CodeLanguages []string `json:"code_languages,omitempty"`
 	// DenyCodeSeverity denies content with a code-analysis finding of at
 	// least this severity ("low", "medium" or "high") and at least medium
@@ -169,7 +170,7 @@ type Finding struct {
 var codeRanks = map[string]int{"low": 1, "medium": 2, "high": 3}
 
 // codeLanguages are the languages a scan agent can analyze (ADR 0188).
-var codeLanguages = []string{"python", "javascript"}
+var codeLanguages = []string{"python", "javascript", "jvm"}
 
 func (f Finding) unreachable() bool {
 	return f.Reachability == "imported" || f.Reachability == "required"
@@ -751,7 +752,11 @@ func evaluateScanInTx(ctx context.Context, tx pgx.Tx, tenant string, r Repositor
 				continue
 			}
 			if f.Kind == "code" {
-				where := fmt.Sprintf("%s in %s at line %s (%s severity, %s confidence)", strings.TrimPrefix(f.ID, "CODE:"), f.Package, f.Version, f.Severity, f.Confidence)
+				where := strings.TrimPrefix(f.ID, "CODE:") + " in " + f.Package
+				if f.Version != "" {
+					where += " at line " + f.Version
+				}
+				where += fmt.Sprintf(" (%s severity, %s confidence)", f.Severity, f.Confidence)
 				if policy.DenyCodeSeverity != "" && codeRanks[f.Severity] >= codeRanks[policy.DenyCodeSeverity] && codeRanks[f.Confidence] >= codeRanks["medium"] {
 					decision = "denied"
 					reasons = append(reasons, "code analysis found "+where)

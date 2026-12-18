@@ -7,7 +7,7 @@ import "testing"
 // analyzes code, and only languages an agent can analyze, once each.
 func TestVulnerabilityPolicyCodeLanguages(t *testing.T) {
 	base := VulnerabilityPolicy{Feed: "osv", MaxCVSS: 9.9, ScannerActors: []string{"scan-bot"}, AnalyzeCode: true, DenyCodeSeverity: "high"}
-	for name, languages := range map[string][]string{"default": nil, "python": {"python"}, "javascript": {"javascript"}, "both": {"python", "javascript"}} {
+	for name, languages := range map[string][]string{"default": nil, "python": {"python"}, "javascript": {"javascript"}, "both": {"python", "javascript"}, "all": {"python", "javascript", "jvm"}} {
 		p := base
 		p.CodeLanguages = languages
 		if !p.valid() {
@@ -21,7 +21,7 @@ func TestVulnerabilityPolicyCodeLanguages(t *testing.T) {
 		"unknown":    func(p *VulnerabilityPolicy) { p.CodeLanguages = []string{"ruby"} },
 		"duplicate":  func(p *VulnerabilityPolicy) { p.CodeLanguages = []string{"python", "python"} },
 		"empty name": func(p *VulnerabilityPolicy) { p.CodeLanguages = []string{""} },
-		"too many":   func(p *VulnerabilityPolicy) { p.CodeLanguages = []string{"python", "javascript", "python"} },
+		"too many":   func(p *VulnerabilityPolicy) { p.CodeLanguages = []string{"python", "javascript", "jvm", "python"} },
 	} {
 		p := base
 		change(&p)

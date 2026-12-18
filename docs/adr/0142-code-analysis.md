@@ -30,6 +30,8 @@ but not the content of a package's own code.
 ## Consequences
 
 Python packages get code-analysis results that the policy enforces, with
-the evidence recorded. JavaScript is analyzed by ESLint behind the same
-finding kind when the policy lists it in `code_languages` (ADR 0188). Bandit's checks are pattern-based. They find risky calls, not proven
-exploitable flaws, which is why confidence and severity are kept.
+the evidence recorded. JavaScript is analyzed by ESLint (ADR 0188) and JVM
+bytecode by SpotBugs (ADR 0194) behind the same finding kind when the
+policy lists them in `code_languages`. Bandit's checks are pattern-based.
+They find risky calls, not proven exploitable flaws, which is why
+confidence and severity are kept.

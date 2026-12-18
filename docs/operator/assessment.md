@@ -227,8 +227,21 @@ its own ESLint configuration, so nothing in a package configures the
 analysis. `.js` files parse as their nearest `package.json` `type` says, and
 `eslint-disable` comments are ignored. Findings have IDs such as
 `CODE:eslint-detect-child-process`, one per file and rule with a count; ADR
-0188 lists each rule's severity, confidence and CWE. Code in a language the
-policy does not list is not analyzed.
+0188 lists each rule's severity, confidence and CWE.
+
+`"jvm"` in `code_languages` analyzes the bytecode of jars and wars with
+SpotBugs 4.10.5 and the find-sec-bugs 1.14.0 plugin (ADR 0194). Pass a Java
+runtime with `--java` and `--java-sha256`, the unpacked SpotBugs release
+with `--spotbugs`, and the plugin jar with `--findsecbugs`; the agent
+accepts only the release and plugin whose digests it carries. SpotBugs
+reads class files without loading or running them. The agent analyzes a
+copy holding only the package's class files and the archives it bundles
+one level deep, such as a war's `WEB-INF/lib` jars, in which annotations
+that would suppress SpotBugs warnings, such as `@SuppressFBWarnings`, are
+renamed so they do not. Findings have IDs such as
+`CODE:spotbugs-COMMAND_INJECTION`, with the source file and line the class
+records. A class file SpotBugs cannot read, or deeper nesting, fails the
+scan. Code in a language the policy does not list is not analyzed.
 
 ## Generated SBOMs
 

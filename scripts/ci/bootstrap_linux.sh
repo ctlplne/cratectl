@@ -258,6 +258,20 @@ if test "$client_set" = all; then
   mkdir -p .cache/cratectl-eslint-10.17.0
   cp cmd/cratectl/eslint/package.json cmd/cratectl/eslint/package-lock.json .cache/cratectl-eslint-10.17.0/
   (cd .cache/cratectl-eslint-10.17.0 && npm ci --ignore-scripts --no-audit --no-fund --loglevel=error)
+  # The JVM code-analysis journey runs SpotBugs 4.10.5 with find-sec-bugs
+  # 1.14.0 on the pinned JDK (ADR 0194).
+  mkdir -p .cache/cratectl-spotbugs-dl .cache/cratectl-findsecbugs-1.14.0
+  curl --disable --fail --silent --show-error --location --max-time 600 --max-filesize 50000000 \
+    --proto '=https' --proto-redir '=https' --output .cache/cratectl-spotbugs-dl/spotbugs-4.10.5.zip \
+    https://github.com/spotbugs/spotbugs/releases/download/4.10.5/spotbugs-4.10.5.zip
+  printf '%s  %s\n' f8eb9cf4ac8e1b29b3e29567541eef3f30b3bf49ff3880670a7963092cd8a859 .cache/cratectl-spotbugs-dl/spotbugs-4.10.5.zip | sha256sum --check --status
+  python3 -I -m zipfile -e .cache/cratectl-spotbugs-dl/spotbugs-4.10.5.zip .cache/cratectl-spotbugs-dl/
+  mv .cache/cratectl-spotbugs-dl/spotbugs-4.10.5 .cache/cratectl-spotbugs-4.10.5
+  rm -r .cache/cratectl-spotbugs-dl
+  curl --disable --fail --silent --show-error --location --max-time 600 --max-filesize 10000000 \
+    --proto '=https' --proto-redir '=https' --output .cache/cratectl-findsecbugs-1.14.0/findsecbugs-plugin-1.14.0.jar \
+    https://repo1.maven.org/maven2/com/h3xstream/findsecbugs/findsecbugs-plugin/1.14.0/findsecbugs-plugin-1.14.0.jar
+  printf '%s  %s\n' 6fa340344fa433ff46c2985dab1010e8bc739f9395c983594a5240095e92abc8 .cache/cratectl-findsecbugs-1.14.0/findsecbugs-plugin-1.14.0.jar | sha256sum --check --status
   # Reachability journeys run govulncheck 1.11.0 from its module, verified
   # by the Go checksum database.
   GOBIN="$root/.cache/cratectl-govulncheck-1.11.0" GOFLAGS=-trimpath go install golang.org/x/vuln/cmd/govulncheck@v1.11.0

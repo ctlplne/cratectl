@@ -88,6 +88,10 @@ func runScanAgent(args []string, out io.Writer) error {
 	node := f.String("node", "", "absolute path of the pinned node binary, required when the policy analyzes JavaScript")
 	nodeSHA := f.String("node-sha256", "", "SHA-256 the node binary must match")
 	eslint := f.String("eslint", "", "absolute path of the directory npm ci --ignore-scripts installed from the manifest cratectl eslint-manifest writes")
+	java := f.String("java", "", "absolute path of the pinned java launcher, required when the policy analyzes JVM bytecode")
+	javaSHA := f.String("java-sha256", "", "SHA-256 the java launcher must match")
+	spotbugs := f.String("spotbugs", "", "absolute directory of the SpotBugs "+spotbugsVersion+" release")
+	findSecBugs := f.String("findsecbugs", "", "absolute path of the find-sec-bugs "+findSecBugsVersion+" plugin jar")
 	syft := f.String("syft", "", "absolute path of the pinned syft binary, required when the policy generates SBOMs")
 	sandbox := f.String("sandbox", "auto", "confine analyzers with Landlock: auto (where Linux offers it), required or off")
 	syftSHA := f.String("syft-sha256", "", "SHA-256 the syft binary must match")
@@ -146,7 +150,7 @@ func runScanAgent(args []string, out io.Writer) error {
 		}
 		scannerName += " + govulncheck " + info.Main.Version
 	}
-	analyzers := codeAnalyzers{languages: queue.CodeLanguages, bandit: *bandit, node: *node, eslint: *eslint}
+	analyzers := codeAnalyzers{languages: queue.CodeLanguages, bandit: *bandit, node: *node, eslint: *eslint, java: *java, spotbugs: *spotbugs, findSecBugs: *findSecBugs}
 	if queue.AnalyzeCode && len(analyzers.languages) == 0 {
 		analyzers.languages = []string{"python"}
 	}
@@ -164,6 +168,12 @@ func runScanAgent(args []string, out io.Writer) error {
 			scannerName += " + " + strings.SplitN(strings.TrimSpace(string(version)), "\n", 2)[0]
 		case "javascript":
 			name, err := checkESLint(*node, *nodeSHA, *eslint)
+			if err != nil {
+				return err
+			}
+			scannerName += " + " + name
+		case "jvm":
+			name, err := checkSpotBugs(*java, *javaSHA, *spotbugs, *findSecBugs)
 			if err != nil {
 				return err
 			}

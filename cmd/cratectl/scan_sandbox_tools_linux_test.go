@@ -11,6 +11,7 @@ import (
 	"context"
 	"math/rand"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -21,11 +22,14 @@ import (
 
 // The agent's stock analyzers run under the sandbox: syft generates SBOMs
 // for an npm tarball, osv-scanner finds the advisory that names it in an
-// offline database, gitleaks finds a credential planted in it, and ESLint on
-// Node.js finds its non-literal exec(). Run with -tags sandbox_tools and
-// CRATECTL_SANDBOX_TOOLS naming a directory of Linux builds of syft,
-// osv-scanner, gitleaks and node, and an eslint directory installed from
-// cmd/cratectl/eslint.
+// offline database, gitleaks finds a credential planted in it, ESLint on
+// Node.js finds its non-literal exec(), and SpotBugs with find-sec-bugs on
+// the JVM finds a command injection in a jar's bytecode. Run with -tags
+// sandbox_tools and CRATECTL_SANDBOX_TOOLS naming a directory of Linux
+// builds of syft, osv-scanner, gitleaks and node, an eslint directory
+// installed from cmd/cratectl/eslint, a Linux JDK in jdk, the SpotBugs
+// 4.10.5 release in spotbugs and the find-sec-bugs 1.14.0 jar as
+// findsecbugs.jar.
 func TestScannerSandboxRunsStockAnalyzers(t *testing.T) {
 	tools := os.Getenv("CRATECTL_SANDBOX_TOOLS")
 	if tools == "" {
@@ -92,5 +96,18 @@ func TestScannerSandboxRunsStockAnalyzers(t *testing.T) {
 	if err != nil || !analyzed || len(code) != 1 || code[0].ID != "CODE:eslint-detect-child-process" || code[0].Package != "package/run.js" {
 		t.Fatal("sandboxed eslint", analyzed, err, code)
 	}
-	t.Logf("Landlock ABI %d: syft, osv-scanner, gitleaks and eslint ran confined; %d secret finding(s)", abi, len(secrets))
+	jdk, src, classes, jar := filepath.Join(tools, "jdk", "bin"), filepath.Join(dir, "jvm-src"), filepath.Join(dir, "jvm-classes"), filepath.Join(dir, "runner-1.0.jar")
+	os.MkdirAll(filepath.Join(src, "com", "example"), 0700)
+	os.WriteFile(filepath.Join(src, "com", "example", "Runner.java"), []byte("package com.example;\n\npublic final class Runner {\n    public static Process run(String command) throws java.io.IOException {\n        return Runtime.getRuntime().exec(command);\n    }\n}\n"), 0600)
+	for _, args := range [][]string{{filepath.Join(jdk, "javac"), "-nowarn", "-d", classes, filepath.Join(src, "com", "example", "Runner.java")}, {filepath.Join(jdk, "jar"), "--create", "--file", jar, "-C", classes, "."}} {
+		if out, err := exec.Command(args[0], args[1:]...).CombinedOutput(); err != nil {
+			t.Fatal(args[0], err, string(out))
+		}
+	}
+	raw, _ := os.ReadFile(jar)
+	jvm, analyzed, err := analyzeJVM(ctx, filepath.Join(jdk, "java"), filepath.Join(tools, "spotbugs"), filepath.Join(tools, "findsecbugs.jar"), dir, "runner/runner-1.0.jar", raw)
+	if err != nil || !analyzed || len(jvm) != 1 || jvm[0].ID != "CODE:spotbugs-COMMAND_INJECTION" || jvm[0].Package != "com/example/Runner.java" || jvm[0].Version != "5" {
+		t.Fatal("sandboxed spotbugs", analyzed, err, jvm)
+	}
+	t.Logf("Landlock ABI %d: syft, osv-scanner, gitleaks, eslint and spotbugs ran confined; %d secret finding(s)", abi, len(secrets))
 }

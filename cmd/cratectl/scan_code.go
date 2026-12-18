@@ -130,9 +130,10 @@ func extractSources(content []byte, artifactPath, target string, keep func(strin
 // codeAnalyzers are the pinned analyzers for the languages a policy's code
 // analysis covers.
 type codeAnalyzers struct {
-	languages    []string
-	bandit       string
-	node, eslint string
+	languages                   []string
+	bandit                      string
+	node, eslint                string
+	java, spotbugs, findSecBugs string
 }
 
 // analyzeCode runs each language's analyzer over a package's sources.
@@ -146,6 +147,8 @@ func analyzeCode(ctx context.Context, analyzers codeAnalyzers, dir, artifactPath
 			found, _, err = analyzePython(ctx, analyzers.bandit, dir, artifactPath, content)
 		case "javascript":
 			found, _, err = analyzeJavaScript(ctx, analyzers.node, analyzers.eslint, dir, artifactPath, content)
+		case "jvm":
+			found, _, err = analyzeJVM(ctx, analyzers.java, analyzers.spotbugs, analyzers.findSecBugs, dir, artifactPath, content)
 		default:
 			err = errors.New("no analyzer for " + language)
 		}
