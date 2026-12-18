@@ -1,0 +1,31 @@
+{
+ "candidate": "ea97dd2e57571a5973be722ae9a2f3ef6b602de3",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Through the TLS metrics scrape against real PostgreSQL, cratectl_projection_pending_events equalled both tenants' pending projections (from each tenant's GET /api/v1/projections) while one tenant lagged without a worker, with cratectl_projection_lag_seconds above zero and cratectl_projection_backlog_readable 1; after that tenant's worker caught up it equalled the other tenant's pending projections, with lag zero exactly when none were pending. The schema, drift and migration checks passed with the new SECURITY DEFINER function in migration 22.",
+ "observed": [
+  "Through the TLS metrics scrape against real PostgreSQL, cratectl_projection_pending_events equalled both tenants' pending projections (from each tenant's GET /api/v1/projections) while one tenant lagged without a worker, with cratectl_projection_lag_seconds above zero and cratectl_projection_backlog_readable 1; after that tenant's worker caught up it equalled the other tenant's pending projections, with lag zero exactly when none were pending. The schema, drift and migration checks passed with the new SECURITY DEFINER function in migration 22."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock curl, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestProjectionsLagWithoutGatingAccess",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-3k5a1ht2/integration.log",
+   "raw_sha256": "507a563a0fb572fc0e3d6d326a43024fba9263dabb3eb931abedd429c6b96662"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
