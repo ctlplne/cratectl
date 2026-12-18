@@ -1,0 +1,31 @@
+{
+ "candidate": "e09ebaede1e05bfc12831e192cd1740c83239d13",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "With min_age_seconds 20, a clean artifact (stock syft SBOM, no findings from stock osv-scanner through the scan agent) was held unassessed and not served. The in-process worker, with a provisioned worker credential and no policy change, evaluated it again as soon as its period ended; a reader was served it 20.9 seconds after it was stored, and its scan read allowed. The worker also released once an artifact the policy change had held again, and never evaluated the scan that lacked an SBOM.",
+ "observed": [
+  "With min_age_seconds 20, a clean artifact (stock syft SBOM, no findings from stock osv-scanner through the scan agent) was held unassessed and not served. The in-process worker, with a provisioned worker credential and no policy change, evaluated it again as soon as its period ended; a reader was served it 20.9 seconds after it was stored, and its scan read allowed. The worker also released once an artifact the policy change had held again, and never evaluated the scan that lacked an SBOM."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock osv-scanner 2.7.1, stock syft 1.57.2, in-process cratectld worker"
+ },
+ "passes": [
+  {
+   "gate": "TestIntakeSecurityWorkflowWithStockScannerAndSigner",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-o7054dfo/integration.log",
+   "raw_sha256": "c1c3b619a95a2f1a19d0835be03c44e761a752897fb10a49d93e026bfbeea176"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
