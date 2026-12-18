@@ -960,3 +960,82 @@ func TestReleasesPromoteCRANPackagesWithStockR(t *testing.T) {
 		t.Fatal("stock R download from the stage", err, out)
 	}
 }
+
+// A release of CocoaPods pods: a pod and a dependent one, each a source
+// archive and a podspec, are published to a hosted build repository. A
+// release that names each podspec carries its archive too. Before promotion
+// stock pod install cannot resolve them from the stage; promotion records
+// all four files there, and stock pod install resolves both from the stage.
+func TestReleasesPromoteCocoaPodsWithStockPod(t *testing.T) {
+	pod, ruby, gemHome := podTool(t)
+	const builds, prod = "pods-builds", "pods-prod"
+	f, done := newReleaseFixture(t, "pod-releases", store.CocoaPodsFormat, builds, prod)
+	defer done()
+	p := f.p
+	for _, release := range []struct {
+		name string
+		deps map[string]string
+	}{{"AcmeCore", nil}, {"AcmeKit", map[string]string{"AcmeCore": "~> 1.0"}}} {
+		base := "/cocoapods/" + builds + "/pods/" + release.name + "/1.0.0/"
+		if w := mavenHTTP(t, p.s, f.builder, "PUT", base+release.name+"-1.0.0.tar.gz", string(podArchive(t, release.name, "public let "+strings.ToLower(release.name)+"Version = \"1.0.0\"\n"))); w.Code != 201 {
+			t.Fatal("archive", release.name, w.Code, w.Body.String())
+		}
+		if w := mavenHTTP(t, p.s, f.builder, "PUT", base+release.name+".podspec.json", string(podSpecJSON(release.name, "1.0.0", release.deps))); w.Code != 201 {
+			t.Fatal("podspec", release.name, w.Code, w.Body.String())
+		}
+	}
+	created := f.release("pods", "1.0.0", "pods/AcmeCore/1.0.0/AcmeCore.podspec.json", "pods/AcmeKit/1.0.0/AcmeKit.podspec.json")
+	carried := map[string]bool{}
+	for _, a := range created.Manifest {
+		carried[a.Path] = a.EvidenceFor == ""
+	}
+	if len(created.Manifest) != 4 || !carried["pods/AcmeCore/1.0.0/AcmeCore-1.0.0.tar.gz"] || !carried["pods/AcmeKit/1.0.0/AcmeKit-1.0.0.tar.gz"] {
+		t.Fatal("the release does not carry the archives", created.Manifest)
+	}
+	e := &podEnvironment{t: t, pod: pod, ruby: ruby, gemHome: gemHome, private: t.TempDir(), base: p.base}
+	if out, err := e.install(p.base+"/cocoapods/"+prod+"/", f.reader, map[string]string{"AcmeKit": "~> 1.0"}); err == nil {
+		t.Fatal("the stage resolved pods before promotion", out)
+	}
+	f.promote("pods", "1.0.0")
+	lock, err := e.install(p.base+"/cocoapods/"+prod+"/", f.reader, map[string]string{"AcmeKit": "~> 1.0"})
+	if err != nil || !strings.Contains(lock, "AcmeKit (1.0.0)") || !strings.Contains(lock, "AcmeCore (1.0.0)") {
+		t.Fatal("pod install from the stage", err, lock)
+	}
+}
+
+// A release of a Bazel module: a module version is published to a hosted
+// build registry, and a deploy property is set on its archive. Before
+// promotion stock Bazel cannot build against the stage's registry;
+// promotion records the archive there with its property, and stock Bazel
+// builds a consumer of the module against the stage.
+func TestReleasesPromoteBazelModulesWithStockBazel(t *testing.T) {
+	const builds, prod = "bzl-builds", "bzl-prod"
+	f, done := newReleaseFixture(t, "bazel-releases", store.BazelFormat, builds, prod)
+	defer done()
+	p := f.p
+	module := newBazelFixture(t, p, builds, "")
+	properties := `{"path": "` + module.archive + `", "properties": {"build.number": "42"}}`
+	if code, out := f.call(f.builder, "PUT", "/api/v1/repositories/"+builds+"/properties", properties); code != 200 {
+		t.Fatal("set the archive's properties", code, out)
+	}
+	created := f.release("modules", "1.0.0", module.archive)
+	if len(created.Manifest) != 1 {
+		t.Fatal("release manifest", created.Manifest)
+	}
+	stage := *module
+	stage.registry = p.base + "/bazel/" + prod + "/"
+	if out, err := stage.build(f.reader); err == nil {
+		t.Fatal("stock Bazel built against the stage before promotion", out)
+	}
+	f.promote("modules", "1.0.0")
+	if got, err := stage.build(f.reader); err != nil || got != bazelGreeting {
+		t.Fatal("stock Bazel build against the stage", err, got)
+	}
+	code, out := f.call(f.reader, "GET", "/api/v1/repositories/"+prod+"/properties?path="+url.QueryEscape(module.archive), "")
+	var got struct {
+		Properties map[string]string `json:"properties"`
+	}
+	if code != 200 || json.Unmarshal([]byte(out), &got) != nil || got.Properties["build.number"] != "42" {
+		t.Fatal("the stage's archive lacks the promoted property", code, out)
+	}
+}

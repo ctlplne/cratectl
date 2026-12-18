@@ -664,6 +664,9 @@ func (s *Store) Promote(ctx context.Context, i Identity, name, version, stage st
 		if err := releaseTagsInTx(ctx, tx, i, plan.Stage, plan.Release); err != nil {
 			return nil, 0, err
 		}
+		if err := releasePropertiesInTx(ctx, tx, plan.Stage, plan.Release); err != nil {
+			return nil, 0, err
+		}
 		detail := fmt.Sprintf("%d artifacts at %s", len(plan.Release.Manifest), strings.Join(targets, ", "))
 		if err := recordPromotionInTx(ctx, tx, i, name, version, stage, "promoted", detail); err != nil {
 			return nil, 0, err

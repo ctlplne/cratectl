@@ -7,7 +7,8 @@ supports generic and Maven artifact files, PyPI distributions, npm
 package versions, OCI images, Helm charts, RubyGems gems, Composer
 packages, conda packages, Cargo crates, NuGet packages, Go modules, Dart
 packages, Ansible collections, LuaRocks rocks, Terraform modules, Swift
-packages and CRAN source and binary packages. A promoted distribution keeps its validated
+packages, CRAN source and binary packages, CocoaPods pods and Bazel
+modules. A promoted distribution keeps its validated
 metadata, so the stage's PyPI index lists it and pip installs it from there.
 A promoted npm version also becomes its package's `latest` dist-tag at the
 stage's repository, and a rollback moves `latest` back, so `npm install
@@ -19,8 +20,9 @@ index can list. Promotion copies it with its validated metadata, so the
 stage's index lists it: `index.yaml`, the gem index, Composer metadata,
 `repodata.json`, the sparse Cargo index, the NuGet registration, the Go
 version list, the Pub package listing, the Galaxy collection index, the
-LuaRocks manifest, the Terraform module versions, the Swift release list
-or a CRAN `PACKAGES` index. A Swift release keeps any publisher signature, and the stage's own
+LuaRocks manifest, the Terraform module versions, the Swift release list,
+a CRAN `PACKAGES` index, the CocoaPods CDN index or the Bazel module
+metadata. A Swift release keeps any publisher signature, and the stage's own
 signature policy decides whether it is served. A Helm chart's
 provenance file joins the release as evidence (`evidence_for`) and is
 promoted with the chart, so `helm pull --verify` works against the stage.
@@ -35,6 +37,11 @@ Some formats carry more than one file per version or keep state beside it:
   records all three, and they must agree on the version's digests.
 - A LuaRocks rock brings its version's rockspec, as hosted publication
   requires, so a release can name just `words-1.0-1.src.rock`.
+- A pod version is its source archive and its podspec. A release that names
+  either records both.
+- Promotion carries each entry's artifact properties to the stage, keeping
+  any value the stage already has for a key. A Bazel module's yank state is
+  such a property.
 - A NuGet package keeps its listing state, and a crate its yank state.
 - A crate new to a stage's registry brings its owners from the source, so
   only they can publish or yank further versions there. A registry holds one

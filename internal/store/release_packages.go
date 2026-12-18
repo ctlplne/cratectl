@@ -13,6 +13,7 @@ import (
 	"ctlplne.dev/cratectl/internal/gomodule"
 	"ctlplne.dev/cratectl/internal/helmchart"
 	"ctlplne.dev/cratectl/internal/luarock"
+	"ctlplne.dev/cratectl/internal/podspec"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -90,6 +91,18 @@ var releasePackages = map[string]func(context.Context, Artifact) error{
 		_, err := ValidateCRANArtifact(a)
 		return err
 	},
+	// A pod's source archive or podspec; releaseCompanionsInTx adds the
+	// other.
+	CocoaPodsFormat: func(_ context.Context, a Artifact) error {
+		_, _, _, err := ValidatePodArtifact(a)
+		return err
+	},
+	// A module version's source archive. Its yank state is a property,
+	// which promotion carries with it.
+	BazelFormat: func(_ context.Context, a Artifact) error {
+		_, err := ValidateBazelArtifact(a)
+		return err
+	},
 }
 
 // checkReleasePackage refuses an entry its format's hosted index could not
@@ -133,6 +146,8 @@ func releasePackageEvidenceInTx(ctx context.Context, tx pgx.Tx, r Repository, a 
 //     agree on the version's digests.
 //   - A LuaRocks rock needs its version's rockspec, as hosted publication
 //     does; a proxied rock's recorded rockspec digest must match it.
+//   - A pod version is its source archive and its podspec: the CDN lists a
+//     version by its podspec, which points at the archive.
 func releaseCompanionsInTx(ctx context.Context, tx pgx.Tx, i Identity, named []ReleaseArtifact) ([]ReleaseArtifact, error) {
 	out := slices.Clone(named)
 	have := map[string]bool{}
@@ -201,6 +216,16 @@ func releaseCompanionsInTx(ctx context.Context, tx pgx.Tx, i Identity, named []R
 			if rock.Rockspec != "" && rock.Rockspec != spec.Digest {
 				return nil, fmt.Errorf("%w: %s carries a different rockspec", ErrConflict, a.Path)
 			}
+		case CocoaPodsFormat:
+			c, _, ok := podspec.ParsePath(a.Path)
+			if !ok {
+				return nil, fmt.Errorf("%w: %s is not a pod file", ErrConflict, a.Path)
+			}
+			for _, p := range []string{c.ArchivePath(), c.SpecPath()} {
+				if _, err := add(a.Repository, p); err != nil {
+					return nil, err
+				}
+			}
 		}
 	}
 	return out, nil
@@ -244,4 +269,18 @@ WHERE tenant=$1 AND repository=$2 AND crate_key=$4 AND active
 AND NOT EXISTS(SELECT 1 FROM cratectl.cargo_crate_owners WHERE tenant=$1 AND repository=$3 AND crate_key=$4 AND active)
 ON CONFLICT(tenant,repository,crate_key,actor) DO UPDATE SET active=true`, i.Tenant, source, target, key)
 	return err
+}
+
+// releasePropertiesInTx carries each promoted entry's properties to its
+// stage target, keeping any value the target already holds for a key. A
+// Bazel module's yank state is one.
+func releasePropertiesInTx(ctx context.Context, tx pgx.Tx, stage ReleaseStage, release Release) error {
+	for _, a := range release.Manifest {
+		if _, err := tx.Exec(ctx, `INSERT INTO cratectl.artifact_properties(tenant,repository,path,key,value)
+SELECT tenant,$2,path,key,value FROM cratectl.artifact_properties WHERE repository=$1 AND path=$3
+ON CONFLICT DO NOTHING`, a.Repository, stage.Targets[a.Repository], a.Path); err != nil {
+			return err
+		}
+	}
+	return nil
 }

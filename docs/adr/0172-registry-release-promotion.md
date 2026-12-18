@@ -10,7 +10,9 @@ Status: accepted. Local macOS ARM64 evidence and real PostgreSQL, with:
 - luarocks;
 - OpenTofu 1.12.6;
 - Swift 6.4;
-- R 4.6.2.
+- R 4.6.2;
+- CocoaPods 1.17.0;
+- Bazel 9.3.3.
 
 No Linux replay yet. No schema change.
 
@@ -20,12 +22,15 @@ Releases promoted generic, Maven, PyPI, npm, OCI, Helm, RubyGems,
 Composer and conda content (ADR 0163, 0166). GOAL section 8 asks for
 format-aware promotion across the supported formats. The hosted indexes of
 Cargo, NuGet, Go, Pub, Ansible collections, LuaRocks, Terraform modules,
-Swift and CRAN are derived from stored rows, as Helm's is. Some still have something a
+Swift, CRAN, CocoaPods and Bazel are derived from stored rows, as Helm's
+is. Some still have something a
 plain copy would get wrong:
 
 - A Go module version is three files that the proxy protocol serves
   together.
 - A LuaRocks rock is published against its rockspec.
+- A pod version is an archive and a podspec.
+- A Bazel module's yank state is an artifact property.
 - A Cargo registry holds one spelling of each crate name and keeps crate
   owners beside the crates.
 
@@ -37,8 +42,9 @@ plain copy would get wrong:
    - a NuGet package carries a validated, inspected manifest;
    - a Go entry is one representation of a validated module bundle;
    - a Dart archive, Galaxy collection, rock or rockspec, Terraform module
-     archive, Swift source archive, or CRAN source or binary package
-     carries its inspected metadata.
+     archive, Swift source archive, CRAN source or binary package, pod
+     archive or podspec, or Bazel module archive carries its inspected
+     metadata.
      A Swift release keeps any publisher signature. The stage's own
      signature policy decides whether it is served.
 
@@ -52,6 +58,7 @@ plain copy would get wrong:
      digests.
    - A rock records its version's rockspec. A proxied rock's recorded
      rockspec digest must match it.
+   - A pod archive or podspec records both.
 3. **Crate spelling.** Promotion refuses a crate that the stage's registry,
    or another entry of the same promotion, already spells differently
    (`foo-bar` against `foo_bar`). Otherwise the stage's index would serve
@@ -60,7 +67,10 @@ plain copy would get wrong:
    source owners. Later publications and yanks there then need an owner,
    as they did at the source. A stage that already has owners for the crate
    keeps them.
-5. **Visible conflicts.** A promotion the stage cannot take returns
+5. **Properties.** Promotion carries each entry's artifact properties to
+   its target path. Values the stage already holds for a key are kept.
+   This includes a Bazel module's yank state and properties a deploy set.
+6. **Visible conflicts.** A promotion the stage cannot take returns
    `409 release_conflict` with the reason. This covers a spelling conflict
    and different bytes at a promoted coordinate. The outcome is kept on the
    release as `failed`, like a byte-verification failure.
@@ -74,7 +84,10 @@ plain copy would get wrong:
 - Terraform provider versions are not promotable. A provider's namespace
   is its repository's name, so its files would need new paths at the
   stage. That is a mapping, not a copy of the release's exact paths.
-- Ansible roles and collection signatures, and Conan, Puppet, Chef, Hex,
-  Hugging Face, Debian, RPM, Alpine and the remaining formats, are not
-  promotable yet. The signed package indexes of Debian, RPM and Alpine are the
+- Properties carried to a stage are a snapshot at promotion. Later changes
+  at the source do not follow them.
+- Ansible roles and collection signatures, and Conan, Puppet, Chef, Hugging
+  Face and the remaining formats, are not promotable yet. Hex, Debian, RPM
+  and Alpine serve indexes the customer signs. Promoting to them needs the
+  customer's re-signed index, because cratectl does not sign. The signed package indexes of Debian, RPM and Alpine are the
   customer's to publish, because cratectl does not sign (GOAL 4.1).
