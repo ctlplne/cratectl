@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -256,5 +257,108 @@ func TestReleasesPromoteApprovedBytesThroughStagesWithCurl(t *testing.T) {
 	expect(404, p.replicaAdmin, "GET", "/api/v1/releases/app/1.0", "")
 	if out := expect(200, p.replicaAdmin, "GET", "/api/v1/release-stages", ""); strings.Contains(out, "prod") {
 		t.Fatal("another tenant listed stages", out)
+	}
+}
+
+// A release of Python distributions: stock twine publishes a wheel to a
+// hosted PyPI repository, a release names it, and promotion copies the wheel
+// with its validated metadata to the stage's PyPI repository, whose index
+// lists it, so stock pip installs and imports it from there. A denial of the
+// source bytes after another release was recorded denies its promotion.
+func TestReleasesPromotePythonDistributionsWithStockPip(t *testing.T) {
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	venv := filepath.Join(root, ".cache/cratectl-clients-venv/bin")
+	twine, pip, python := filepath.Join(venv, "twine"), filepath.Join(venv, "pip"), filepath.Join(venv, "python3")
+	if found, err := exec.LookPath("twine"); err == nil {
+		twine, venv = found, filepath.Dir(found)
+		pip, python = filepath.Join(venv, "pip"), filepath.Join(venv, "python3")
+	}
+	if _, err := os.Stat(twine); err != nil {
+		t.Fatal("stock twine and pip are required; integration never silently skips", err)
+	}
+	p, done := newReplicationPair(t, "python-releases-other")
+	defer done()
+	mavenRepositories(t, p.s, p.source,
+		store.Repository{Name: "py-builds", Format: "pypi", Mode: "hosted", Access: "tenant"},
+		store.Repository{Name: "py-prod", Format: "pypi", Mode: "hosted", Access: "tenant"})
+	ctx := context.Background()
+	provision := func(actor, role string) string {
+		token, err := crypt.Token()
+		if err == nil {
+			err = store.Provision(ctx, p.ownerDSN, p.source.Tenant, actor, role, token, time.Now().Add(time.Hour))
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		return token
+	}
+	builder, qa, reader := provision("py-builder", "writer"), provision("py-qa", "writer"), provision("py-reader", "reader")
+	private := t.TempDir()
+	env := []string{"PATH=" + venv + ":/usr/bin:/bin", "HOME=" + private, "NO_PROXY=*", "no_proxy=*", "PIP_DISABLE_PIP_VERSION_CHECK=1", "TWINE_NON_INTERACTIVE=1"}
+	run := func(program string, args ...string) (string, error) {
+		var out bytes.Buffer
+		cmd := exec.Command(program, args...)
+		cmd.Env, cmd.Dir, cmd.Stdout, cmd.Stderr = env, private, &out, &out
+		err := cmd.Run()
+		return out.String(), err
+	}
+	name, raw := pythonWheel(t, "release_words", "1.0", "", "salutation = 'Hello from a promoted release'\n")
+	wheel := filepath.Join(private, name)
+	if err := os.WriteFile(wheel, raw, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := run(twine, "upload", "--repository-url", p.base+"/pypi/py-builds/", "-u", "token", "-p", builder, wheel); err != nil {
+		t.Fatal("twine upload", err, out)
+	}
+	call := func(token, method, target, body string) (int, string) {
+		w := mavenHTTP(t, p.s, token, method, target, body, "Idempotency-Key", "py-release-"+strconv.FormatInt(time.Now().UnixNano(), 10))
+		return w.Code, w.Body.String()
+	}
+	if code, out := call(p.sourceOwner, "PUT", "/api/v1/release-stages/prod", `{"position": 1, "required_approvals": 1, "targets": {"py-builds": "py-prod"}}`); code != 200 {
+		t.Fatal("stage", code, out)
+	}
+	if code, out := call(builder, "POST", "/api/v1/releases", `{"name": "words", "version": "1.0", "artifacts": [{"repository": "py-builds", "path": "`+name+`"}]}`); code != 201 {
+		t.Fatal("release", code, out)
+	}
+	if code, out := call(qa, "POST", "/api/v1/releases/words/1.0/approvals", `{"stage": "prod", "decision": "approve", "reason": "checked"}`); code != 200 {
+		t.Fatal("approve", code, out)
+	}
+	install := func(target string) error {
+		index, _ := url.Parse(p.base + "/pypi/py-prod/simple/")
+		index.User = url.UserPassword("token", reader)
+		out, err := run(pip, "install", "--no-cache-dir", "--target", filepath.Join(private, target), "--index-url", index.String(), "release-words==1.0")
+		if err != nil {
+			t.Log(out)
+		}
+		return err
+	}
+	if install("before") == nil {
+		t.Fatal("installed from the stage repository before promotion")
+	}
+	if code, out := call(builder, "POST", "/api/v1/releases/words/1.0/promote", `{"stage": "prod"}`); code != 200 {
+		t.Fatal("promote", code, out)
+	}
+	if err := install("after"); err != nil {
+		t.Fatal("pip install of the promoted release", err)
+	}
+	check := exec.Command(python, "-I", "-c", "import sys; sys.path.insert(0, sys.argv[1]); from release_words import salutation; print(salutation, end='')", filepath.Join(private, "after"))
+	if said, err := check.Output(); err != nil || string(said) != "Hello from a promoted release" {
+		t.Fatal("import", err, string(said))
+	}
+	// A denial of the source bytes after a release was recorded denies its
+	// promotion; a release cannot be recorded from denied bytes at all.
+	if code, out := call(builder, "POST", "/api/v1/releases", `{"name": "words", "version": "1.1", "artifacts": [{"repository": "py-builds", "path": "`+name+`"}]}`); code != 201 {
+		t.Fatal("second release", code, out)
+	}
+	call(qa, "POST", "/api/v1/releases/words/1.1/approvals", `{"stage": "prod", "decision": "approve", "reason": "checked"}`)
+	p.deny("py-builds", name, crypt.Digest(raw))
+	if code, out := call(builder, "POST", "/api/v1/releases/words/1.1/promote", `{"stage": "prod"}`); code != 409 || !strings.Contains(out, "release_denied") {
+		t.Fatal("promoted denied Python bytes", code, out)
+	}
+	if code, out := call(builder, "POST", "/api/v1/releases", `{"name": "words", "version": "1.2", "artifacts": [{"repository": "py-builds", "path": "`+name+`"}]}`); code != 403 {
+		t.Fatal("recorded a release of denied bytes", code, out)
 	}
 }

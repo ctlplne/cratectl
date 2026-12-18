@@ -180,8 +180,12 @@ func (s *Store) SetReleaseStage(ctx context.Context, i Identity, stage ReleaseSt
 }
 
 // Promotion copies path-addressed content whose served form is the stored
-// bytes. Index-derived formats need format-aware promotion.
-func releaseFormat(format string) bool { return format == "generic" || format == "maven" }
+// bytes and their validated metadata. A PyPI index is derived from those
+// distribution records, so promoted distributions are listed at the target.
+// Other index-derived formats need format-aware promotion.
+func releaseFormat(format string) bool {
+	return format == "generic" || format == "maven" || format == "pypi"
+}
 
 // ReleaseStages lists the stages in order for any tenant member.
 func (s *Store) ReleaseStages(ctx context.Context, i Identity) ([]ReleaseStage, error) {

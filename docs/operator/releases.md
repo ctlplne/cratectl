@@ -3,7 +3,9 @@
 A release is an immutable manifest of exact artifacts. Stages are ordered;
 each needs a number of approvals and maps source repositories to the hosted
 repositories that receive promoted bytes, and can require evidence. Promotion
-supports generic and Maven artifact files.
+supports generic and Maven artifact files and PyPI distributions. A promoted
+distribution keeps its validated metadata, so the stage's PyPI index lists it
+and pip installs it from there.
 
 1. An administrator defines stages:
    `PUT /api/v1/release-stages/staging {"position": 1, "required_approvals": 1, "targets": {"builds": "staging-repo"}}`.
