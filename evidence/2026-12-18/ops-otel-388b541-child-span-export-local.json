@@ -1,0 +1,31 @@
+{
+ "candidate": "388b541393ed18011e62e276ee50795457612915",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A traced request whose handler recorded a db.transaction child span was exported with its request span over OTLP/HTTP JSON to the pinned stock OpenTelemetry Collector on a loopback port; the collector's traces pipeline re-exported the child with kind INTERNAL under the served request's span, in the caller's W3C trace, while the refused request's span had no child.",
+ "observed": [
+  "A traced request whose handler recorded a db.transaction child span was exported with its request span over OTLP/HTTP JSON to the pinned stock OpenTelemetry Collector on a loopback port; the collector's traces pipeline re-exported the child with kind INTERNAL under the served request's span, in the caller's W3C trace, while the refused request's span had no child."
+ ],
+ "runtime": {
+  "postgresql": "not used by this journey",
+  "cratectld": "observability.Metrics and OTLPExporter at the candidate in the go test process",
+  "clients": "stock OpenTelemetry Collector contrib 0.167.0 (Docker)"
+ },
+ "passes": [
+  {
+   "gate": "TestOTLPExportPushesToTheStockCollector",
+   "result": "pass: the named test passed; the raw log ran 3 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-otel-spans-20261218T105954/integration.log",
+   "raw_sha256": "878cc74194ad67ea663c56a7cdd425dd3e572e7a8ad394478a6b9bdba9804f30"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

@@ -1,0 +1,31 @@
+{
+ "candidate": "388b541393ed18011e62e276ee50795457612915",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "With tracing enabled on the in-process server, a traced read of a hosted generic file recorded three db.transaction and one blob.read child spans of its request span, and a traced read through a generic proxy recorded one upstream.request client span, one blob.write, one blob.read and eight db.transaction spans; no span named the path, repository or tenant. Separately, the stock OpenTelemetry Collector contrib 0.167.0 received a request span and its db.transaction child over OTLP/HTTP and re-exported the child under the served request's span (TestOTLPExportPushesToTheStockCollector at the candidate).",
+ "observed": [
+  "With tracing enabled on the in-process server, a traced read of a hosted generic file recorded three db.transaction and one blob.read child spans of its request span, and a traced read through a generic proxy recorded one upstream.request client span, one blob.write, one blob.read and eight db.transaction spans; no span named the path, repository or tenant. Separately, the stock OpenTelemetry Collector contrib 0.167.0 received a request span and its db.transaction child over OTLP/HTTP and re-exported the child under the served request's span (TestOTLPExportPushesToTheStockCollector at the candidate)."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "in-process server and real PostgreSQL; stock OpenTelemetry Collector contrib 0.167.0 (Docker) for the export"
+ },
+ "passes": [
+  {
+   "gate": "TestTracedRequestsRecordDatabaseStorageAndUpstreamChildSpans",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-t4olq8_1/integration.log",
+   "raw_sha256": "382092a371e4c719d4644e1d18b7bce4c796bffac8162bfb7d4c2cfd042c31c1"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
