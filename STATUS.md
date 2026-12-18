@@ -41,6 +41,12 @@ implemented. None is verified until Linux CI replays the local evidence.
   22 supplies the numbers, under the schema gate. Against real PostgreSQL,
   the metric equalled both tenants' pending projections before and after a
   worker caught one up.
+- **Rekor inclusion proofs; redirect sources; CI fixes** (`4386f70`,
+  `37224d6`, `6d9e5e8`). Sigstore verification now also checks inclusion
+  proofs against signed checkpoints. Upstreams may name `redirect_sources`
+  for CDN mirrors. CI installs the helm-push manifest matching its helm,
+  which fixes the ChartMuseum journey on Linux, and the CocoaPods CDN
+  journey reports every redirect chain it sees.
 - **Maven Sigstore bundles; upstream User-Agent** (`232f0eb`, ADR 0177).
   Maven repositories can require `.sigstore.json` bundles from accepted
   publishers; stock Maven resolves signed artifacts through a Central proxy
