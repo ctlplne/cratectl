@@ -331,7 +331,7 @@ func runOSVScanner(ctx context.Context, scanner, dir, db, format string, sbom []
 		name = "bom.spdx.json"
 	}
 	input := filepath.Join(work, name)
-	if os.WriteFile(input, sbom, 0600) != nil || os.MkdirAll(filepath.Join(work, "tmp"), 0700) != nil {
+	if os.WriteFile(input, normalizeGoStdlib(sbom), 0600) != nil || os.MkdirAll(filepath.Join(work, "tmp"), 0700) != nil {
 		return nil, "failed", "cannot stage the SBOM", nil
 	}
 	run, cancel := context.WithTimeout(ctx, agentScanTimeout)
@@ -357,6 +357,73 @@ func runOSVScanner(ctx context.Context, scanner, dir, db, format string, sbom []
 		return nil, "failed", "the scanner output could not be read", cmd.ProcessState
 	}
 	return findings, "complete", "", cmd.ProcessState
+}
+
+// normalizeGoStdlib rewrites the Go standard library's version, which syft
+// records as go1.27.5 beside the purl pkg:golang/stdlib@1.27.5, to the
+// purl's. osv-scanner reads the version, and the Go vulnerability database's
+// ranges for stdlib carry no go prefix, so an unparsable go1.27.5 matched
+// every standard-library advisory ever published. CycloneDX components,
+// nested or not, and SPDX packages are rewritten; anything else, or a
+// document that cannot be read, is scanned as it is.
+func normalizeGoStdlib(sbom []byte) []byte {
+	var document map[string]any
+	if json.Unmarshal(sbom, &document) != nil {
+		return sbom
+	}
+	changed := false
+	fix := func(item map[string]any, versionKey string, purls []string) {
+		version, _ := item[versionKey].(string)
+		for _, purl := range purls {
+			stated, ok := strings.CutPrefix(purl, "pkg:golang/stdlib@")
+			if n := strings.IndexAny(stated, "?#"); n >= 0 {
+				stated = stated[:n]
+			}
+			if ok && stated != "" && version == "go"+stated {
+				item[versionKey], changed = stated, true
+				return
+			}
+		}
+	}
+	var components func(list any, depth int)
+	components = func(list any, depth int) {
+		items, _ := list.([]any)
+		for _, raw := range items {
+			item, ok := raw.(map[string]any)
+			if !ok || depth > 16 {
+				continue
+			}
+			purl, _ := item["purl"].(string)
+			fix(item, "version", []string{purl})
+			components(item["components"], depth+1)
+		}
+	}
+	components(document["components"], 0)
+	packages, _ := document["packages"].([]any)
+	for _, raw := range packages {
+		item, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		purls := []string{}
+		references, _ := item["externalRefs"].([]any)
+		for _, ref := range references {
+			if r, ok := ref.(map[string]any); ok && r["referenceType"] == "purl" {
+				if locator, ok := r["referenceLocator"].(string); ok {
+					purls = append(purls, locator)
+				}
+			}
+		}
+		fix(item, "versionInfo", purls)
+	}
+	if !changed {
+		return sbom
+	}
+	out, err := json.Marshal(document)
+	if err != nil {
+		return sbom
+	}
+	return out
 }
 
 func parseOSVOutput(raw []byte) ([]store.Finding, error) {

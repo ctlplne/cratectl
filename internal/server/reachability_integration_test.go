@@ -4,6 +4,7 @@
 package server
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
 	"encoding/base64"
@@ -12,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -46,6 +48,42 @@ const reachabilityAdvisory = `{"schema_version":"1.3.1","id":"GO-2022-1059","mod
 // reachability denies both. The agent refuses to run without the pinned
 // analyzer the policy needs.
 func TestReachabilityWithStockGovulncheck(t *testing.T) {
+	reachabilityJourney(t, "reach-other", osvArchive(t, reachabilityAdvisory), false)
+}
+
+// The same against the full Go vulnerability database as OSV publishes it,
+// fetched with stock curl: thousands of advisories, none of them scored, so
+// the policies deny unscored findings. GO-2022-1059 is still the one the
+// executables' golang.org/x/text v0.3.7 brings, called by the first and only
+// imported by the second.
+func TestReachabilityAgainstTheFullGoVulnerabilityDatabase(t *testing.T) {
+	curl, err := exec.LookPath("curl")
+	if err != nil {
+		t.Fatal("stock curl is required; integration never silently skips", err)
+	}
+	feed := filepath.Join(t.TempDir(), "all.zip")
+	fetch := exec.Command(curl, "--silent", "--show-error", "--fail", "--location", "--proto", "=https", "--max-time", "900", "--max-filesize", "536870912",
+		"--output", feed, "https://osv-vulnerabilities.storage.googleapis.com/Go/all.zip")
+	fetch.Env = []string{"PATH=/usr/bin:/bin"}
+	if out, err := fetch.CombinedOutput(); err != nil {
+		t.Fatal("the Go vulnerability database", err, string(out))
+	}
+	archive, err := os.ReadFile(feed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	listing, err := zip.NewReader(bytes.NewReader(archive), int64(len(archive)))
+	if err != nil || len(listing.File) < 1000 || !slices.ContainsFunc(listing.File, func(f *zip.File) bool { return f.Name == "GO-2022-1059.json" }) {
+		t.Fatal("the Go vulnerability database lacks its advisories or GO-2022-1059", err)
+	}
+	t.Log("OSV Go all.zip:", len(archive), "bytes,", len(listing.File), "advisories, sha256", crypt.Digest(archive))
+	reachabilityJourney(t, "reach-full-other", archive, true)
+}
+
+// reachabilityJourney runs the journey above with a snapshot holding
+// archive as the Go feed. Where unscored is set, the policies deny unscored
+// findings, since the full database carries no scores.
+func reachabilityJourney(t *testing.T, other string, archive []byte, unscored bool) {
 	curl, err := exec.LookPath("curl")
 	if err != nil {
 		t.Fatal("stock curl is required; integration never silently skips", err)
@@ -68,7 +106,7 @@ func TestReachabilityWithStockGovulncheck(t *testing.T) {
 		binaries = filepath.Join(root, binaries)
 	}
 	cli := filepath.Join(binaries, "cratectl")
-	p, done := newReplicationPair(t, "reach-other")
+	p, done := newReplicationPair(t, other)
 	defer done()
 	// Executables exceed the harness's 1 MiB object limit.
 	blobs, err := blob.New(t.TempDir(), 64<<20)
@@ -160,7 +198,6 @@ func TestReachabilityWithStockGovulncheck(t *testing.T) {
 	run(true, nil, openssl, "genpkey", "-algorithm", "ED25519", "-out", key)
 	run(true, nil, openssl, "pkey", "-in", key, "-pubout", "-out", public)
 	publicPEM, _ := os.ReadFile(public)
-	archive := osvArchive(t, reachabilityAdvisory)
 	expect(201, p.sourceOwner, "PUT", "/r/intel/osv/v1/Go/all.zip", archive)
 	feed, _ := json.Marshal(map[string]any{"public_keys": []string{string(publicPEM)}, "repository": "intel", "max_age_seconds": 86400})
 	expect(200, p.sourceOwner, "PUT", "/api/v1/intelligence/feeds/osv", feed)
@@ -211,7 +248,7 @@ func TestReachabilityWithStockGovulncheck(t *testing.T) {
 		}
 		return out
 	}
-	base := map[string]any{"feed": "osv", "max_cvss": 7.0, "scanner_actors": []string{"scan-bot"}}
+	base := map[string]any{"feed": "osv", "max_cvss": 7.0, "deny_unscored": unscored, "scanner_actors": []string{"scan-bot"}}
 	// Without reachability, the package-level finding denies both.
 	plain := assess(base, false)
 	for name, s := range plain {
@@ -220,7 +257,7 @@ func TestReachabilityWithStockGovulncheck(t *testing.T) {
 		}
 	}
 	// A policy that denies only reachable vulnerabilities.
-	reach := map[string]any{"feed": "osv", "max_cvss": 7.0, "scanner_actors": []string{"scan-bot"}, "analyze_reachability": true, "deny_reachable_only": true}
+	reach := map[string]any{"feed": "osv", "max_cvss": 7.0, "deny_unscored": unscored, "scanner_actors": []string{"scan-bot"}, "analyze_reachability": true, "deny_reachable_only": true}
 	body, _ := json.Marshal(map[string]any{"policy": reach})
 	expect(200, p.sourceOwner, "PUT", "/api/v1/repositories/apps/vulnerability-policy", body)
 	for _, path := range paths {

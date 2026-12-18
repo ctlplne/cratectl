@@ -2,7 +2,9 @@
 package main
 
 import (
+	"encoding/json"
 	"io"
+	"strings"
 	"testing"
 )
 
@@ -29,5 +31,36 @@ func TestScanAgentRequiresPinnedScanner(t *testing.T) {
 	}
 	if err := runScanAgent([]string{"--config", "c.json", "--repository", "apps", "--osv-scanner", "/bin/ls", "--osv-scanner-sha256", "00"}, io.Discard); err == nil {
 		t.Fatal("ran an unpinned scanner")
+	}
+}
+
+// The Go standard library's version is scanned as its purl states it, in
+// CycloneDX (nested components too) and SPDX; other components, other
+// versions and unreadable documents are left alone.
+func TestNormalizeGoStdlibVersions(t *testing.T) {
+	cdx := `{"bomFormat":"CycloneDX","components":[{"name":"stdlib","version":"go1.27.5","purl":"pkg:golang/stdlib@1.27.5"},` +
+		`{"name":"golang.org/x/text","version":"v0.3.7","purl":"pkg:golang/golang.org/x/text@v0.3.7"},` +
+		`{"name":"app","components":[{"name":"stdlib","version":"go1.26.1","purl":"pkg:golang/stdlib@1.26.1?type=module"}]},` +
+		`{"name":"stdlib","version":"go1.25.0","purl":"pkg:golang/stdlib@1.24.0"}]}`
+	var got struct {
+		Components []struct {
+			Name, Version string
+			Components    []struct{ Version string }
+		}
+	}
+	if err := json.Unmarshal(normalizeGoStdlib([]byte(cdx)), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Components[0].Version != "1.27.5" || got.Components[1].Version != "v0.3.7" || got.Components[2].Components[0].Version != "1.26.1" || got.Components[3].Version != "go1.25.0" {
+		t.Fatalf("CycloneDX %+v", got.Components)
+	}
+	spdx := `{"spdxVersion":"SPDX-2.3","packages":[{"name":"stdlib","versionInfo":"go1.27.5","externalRefs":[{"referenceCategory":"PACKAGE-MANAGER","referenceType":"purl","referenceLocator":"pkg:golang/stdlib@1.27.5"}]}]}`
+	if !strings.Contains(string(normalizeGoStdlib([]byte(spdx))), `"versionInfo":"1.27.5"`) {
+		t.Fatal("SPDX", string(normalizeGoStdlib([]byte(spdx))))
+	}
+	for _, unchanged := range []string{`{"components":[{"name":"x","version":"1.0","purl":"pkg:npm/x@1.0"}]}`, `not json`} {
+		if string(normalizeGoStdlib([]byte(unchanged))) != unchanged {
+			t.Fatal("changed", unchanged)
+		}
 	}
 }

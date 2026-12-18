@@ -11,6 +11,15 @@ Broad readiness, security and packaging remain unqualified.
 The ledger is unchanged at 409 capabilities implementing, 38 planned and 3
 implemented. None is verified until Linux CI replays the local evidence.
 
+- **Reachability against the full Go vulnerability database** (ADR 0140).
+  The reachability journey now also runs with OSV's complete Go feed of
+  10,275 advisories. That exposed a defect (DEFECT.0205). osv-scanner read
+  the Go standard library's version as syft records it, `go1.27.5`, which
+  no advisory range can be compared with. So even a hello-world executable
+  built with the newest Go got 169 false standard-library findings. The
+  agent now scans the standard library at its purl's version. With the
+  full feed, the executable that calls the vulnerable function is denied,
+  and the one that only imports its package is allowed.
 - **RubyGems and NuGet publication times** (ADR 0173). RubyGems proxies read
   release times from rubygems.org's versions API. NuGet proxies read them
   from registration leaves. Both now quarantine on first request under

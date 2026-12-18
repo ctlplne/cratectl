@@ -182,6 +182,13 @@ non-Go artifact, still counts. Secrets and malicious-package denials are
 unaffected. Reachability describes this executable only: a library package
 has no single call graph, so its findings stay package-level.
 
+The full Go vulnerability database (OSV's `Go/all.zip`) carries no CVSS
+scores, so with it set `"deny_unscored": true` and let reachability release
+what is not called. The agent scans a Go executable's standard library at
+the version its purl states: syft records `go1.27.5`, which no advisory range
+can be compared with, and that once matched every standard-library advisory
+(ADR 0140).
+
 ## Code analysis
 
 `"analyze_code": true` makes the scan agent statically analyze Python

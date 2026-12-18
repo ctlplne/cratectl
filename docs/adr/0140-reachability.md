@@ -40,3 +40,12 @@ its vulnerable functions, with the evidence recorded, while executables that
 call them are denied. The evidence is govulncheck's static analysis of
 linked symbols. Reflection and dynamically chosen code paths are not
 modelled, and source-level analysis of libraries is not attempted.
+
+Against the full Go vulnerability database, a Go executable's standard
+library needs its version as the purl states it. syft records it as
+`go1.27.5` beside `pkg:golang/stdlib@1.27.5`, and osv-scanner reads the
+version. The database's standard-library ranges carry no `go` prefix, so
+every standard-library advisory ever published matched (DEFECT.0205). The
+agent now scans the standard library at the purl's version; the stored SBOM
+is unchanged. Full-database advisories carry no CVSS scores, so a policy
+for them denies unscored findings.
