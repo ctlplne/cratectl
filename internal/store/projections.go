@@ -51,6 +51,24 @@ func (s *Store) Projections(ctx context.Context, i Identity) (ProjectionStatus, 
 	return out, err
 }
 
+// ProjectionBacklog reports the installation's projection backlog for the
+// metrics endpoint: pending event projection jobs across tenants and the age
+// in seconds of the oldest. It runs under the schema gate without a tenant;
+// the SECURITY DEFINER function returns only those two numbers.
+func (s *Store) ProjectionBacklog(ctx context.Context) (pending int64, lagSeconds float64, err error) {
+	tx, release, err := s.schemaTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return 0, 0, err
+	}
+	defer release()
+	defer tx.Rollback(ctx)
+	if _, err = tx.Exec(ctx, `SELECT set_config('statement_timeout','5s',true)`); err != nil {
+		return 0, 0, err
+	}
+	err = tx.QueryRow(ctx, `SELECT pending,lag_seconds FROM cratectl.projection_backlog()`).Scan(&pending, &lagSeconds)
+	return pending, lagSeconds, err
+}
+
 // RebuildProjections requeues failed projection jobs so the index catches up
 // from the journal; administrators only.
 func (s *Store) RebuildProjections(ctx context.Context, i Identity) (int64, error) {

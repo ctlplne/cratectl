@@ -487,6 +487,9 @@ func run() error {
 			defer stopExport()
 			go exporter.Run(exportContext, func(err error) { fmt.Fprintln(os.Stderr, "OTLP metrics export failed:", err) })
 		}
+		if metrics != nil {
+			metrics.SetProjectionBacklog(db.ProjectionBacklog)
+		}
 		srv := &http.Server{Addr: *listen, Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: *transferTimeout, WriteTimeout: *transferTimeout, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32 << 10}
 		stop, cancel := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM)
 		defer cancel()

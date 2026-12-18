@@ -568,6 +568,15 @@ BEGIN
  RETURN QUERY INSERT INTO cratectl_private.tokens AS k(hash,tenant,actor,role,expires_at,created_by,description)
   VALUES(token_hash,admin.tenant,new_actor,new_role,new_expires,admin.actor,new_description) RETURNING k.id,k.created_at;
 END $$;
+
+-- The metrics endpoint's projection backlog across tenants: only a count of
+-- pending event projection jobs and the oldest one's age leave the function,
+-- read through the partial index of pending jobs.
+CREATE FUNCTION cratectl.projection_backlog() RETURNS TABLE(pending bigint, lag_seconds double precision)
+ LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog AS $$
+ SELECT count(*), COALESCE(GREATEST(extract(epoch FROM clock_timestamp()-min(j.available_at))::double precision,0),0)
+ FROM cratectl.jobs j WHERE j.queue='events' AND j.state IN ('pending','retry','running','cancel_requested')
+$$;
 `
 
 var replicationTables = schemaTablesV22[len(schemaTablesV20):]
@@ -583,7 +592,8 @@ func replicationGrants() string {
 	// deleted.
 	b.WriteString(`GRANT DELETE ON cratectl.git_lfs_locks,cratectl.replication_conflicts,cratectl.repository_labels,cratectl.artifact_properties,cratectl.repository_owners,cratectl.repository_path_grants,cratectl.repository_templates,cratectl.vulnerability_waivers,cratectl.scim_resources,cratectl.scim_role_mappings,cratectl.passkeys,cratectl.notification_endpoints TO cratectl_app;`)
 	b.WriteString(`REVOKE ALL ON FUNCTION cratectl.cas_release_fence() FROM PUBLIC; GRANT EXECUTE ON FUNCTION cratectl.cas_release_fence() TO cratectl_app;`)
-	for _, f := range []string{exchangeFunction, scimRevokeFunction, oidcIssueFunction, passkeyIssueFunction, samlIssueFunction, challengeFunction, fingerprintFunction, provisionerFunction} {
+	for _, f := range []string{exchangeFunction, scimRevokeFunction, oidcIssueFunction, passkeyIssueFunction, samlIssueFunction, challengeFunction, fingerprintFunction, provisionerFunction,
+		projectionBacklogFunction} {
 		b.WriteString(`REVOKE ALL ON FUNCTION ` + f + ` FROM PUBLIC; GRANT EXECUTE ON FUNCTION ` + f + ` TO cratectl_app;`)
 	}
 	return b.String()
@@ -604,6 +614,8 @@ const challengeFunction = "cratectl.spend_sign_in_challenge(text,text,timestamp 
 const fingerprintFunction = "cratectl.schema_fingerprint()"
 
 const provisionerFunction = "cratectl.authenticate_provisioner(text)"
+
+const projectionBacklogFunction = "cratectl.projection_backlog()"
 
 // schemaFingerprintQuery is the query schema_fingerprint returns.
 const schemaFingerprintQuery = `SELECT concat_ws('|',
@@ -643,5 +655,6 @@ func replicationSafetySQL() string {
  has_function_privilege('cratectl_app','` + challengeFunction + `','EXECUTE') AND EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid='` + challengeFunction + `'::regprocedure AND p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog']) AND
  has_function_privilege('cratectl_app','` + fingerprintFunction + `','EXECUTE') AND EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid='` + fingerprintFunction + `'::regprocedure AND p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog']) AND
  has_function_privilege('cratectl_app','` + provisionerFunction + `','EXECUTE') AND EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid='` + provisionerFunction + `'::regprocedure AND p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog']) AND
+ has_function_privilege('cratectl_app','` + projectionBacklogFunction + `','EXECUTE') AND EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid='` + projectionBacklogFunction + `'::regprocedure AND p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog']) AND
  ` + strings.Join(checks, " AND\n ")
 }

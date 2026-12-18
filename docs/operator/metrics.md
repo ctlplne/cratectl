@@ -35,6 +35,22 @@ They identify protocol groups and broad HTTP outcomes. The counters reset
 with the registry process. Body totals reflect application I/O, and audit
 or delivery receipts establish what a receiver actually obtained.
 
+Projection lag is read from the database at each scrape, across all tenants
+and without naming any:
+
+- `cratectl_projection_pending_events`: event projection jobs not yet
+  applied by a worker;
+- `cratectl_projection_lag_seconds`: the age of the oldest of them, 0 when
+  projections are current;
+- `cratectl_projection_backlog_readable`: 1 when the scrape read both, 0
+  when the database did not answer within five seconds (the two gauges are
+  then omitted).
+
+Lag that keeps growing means no worker is running or one is failing; a
+tenant administrator's `GET /api/v1/projections` shows that tenant's failed
+jobs, and `POST /api/v1/projections/rebuild` requeues them. Projections
+never gate downloads.
+
 ## OpenTelemetry export
 
 cratectld can export the same fixed series through OTLP/HTTP (JSON) to any
@@ -52,6 +68,7 @@ receiver reads that file. Counters are cumulative from process start, and
 `service.instance.id` names the host and listener. Export failures are
 logged and retried at the next interval. No vendor backend is required.
 
-These are deployment-level metrics. Queue fairness, cache diagnostics,
-feed health, replication and projection lag, traces and logs over OTLP
-remain separate observability work.
+OTLP carries the projection gauges as `cratectl.projection.pending` and
+`cratectl.projection.lag` (whole seconds). These are deployment-level
+metrics. Queue fairness, cache diagnostics, feed health, replication lag,
+traces and logs over OTLP remain separate observability work.

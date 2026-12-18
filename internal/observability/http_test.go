@@ -2,11 +2,14 @@
 package observability
 
 import (
+	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 const fixtureToken = "cratectl-owned-metrics-fixture-32"
@@ -124,5 +127,53 @@ func TestObservedWriterPreservesResponseControllerAndPanic(t *testing.T) {
 	got := metrics.protocols[protocol("/go/valid")]
 	if got.count != 2 || got.active != 0 || got.requests[outcome(200, true)] != 1 || got.requests[outcome(0, false)] != 1 {
 		t.Fatalf("unexpected request observations %+v", got)
+	}
+}
+
+func TestMetricsExportProjectionBacklog(t *testing.T) {
+	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {})
+	metrics, err := NewHTTP(next, []byte(fixtureToken), func() (int, int, uint64) { return 0, 16, 0 })
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewTLSServer(metrics)
+	defer server.Close()
+	scrape := func() string {
+		t.Helper()
+		request, _ := http.NewRequest("GET", server.URL+"/metrics", nil)
+		request.Header.Set("Authorization", "Bearer "+fixtureToken)
+		response, err := server.Client().Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		data, _ := io.ReadAll(response.Body)
+		return string(data)
+	}
+	if text := scrape(); strings.Contains(text, "cratectl_projection_") {
+		t.Fatal("projection series without a reader", text)
+	}
+	failing := false
+	metrics.SetProjectionBacklog(func(context.Context) (int64, float64, error) {
+		if failing {
+			return 0, 0, errors.New("database unavailable")
+		}
+		return 42, 7.5, nil
+	})
+	text := scrape()
+	for _, expected := range []string{"cratectl_projection_backlog_readable 1", "cratectl_projection_pending_events 42", "cratectl_projection_lag_seconds 7.5"} {
+		if !strings.Contains(text, expected+"\n") {
+			t.Errorf("missing %s in %s", expected, text)
+		}
+	}
+	request, err := metrics.OTLPRequest(time.Now(), "test:1")
+	if err != nil || !strings.Contains(string(request), `"cratectl.projection.pending"`) || !strings.Contains(string(request), `"asInt":"42"`) ||
+		!strings.Contains(string(request), `"cratectl.projection.lag"`) {
+		t.Fatal("OTLP projection gauges", err, string(request))
+	}
+	failing = true
+	text = scrape()
+	if !strings.Contains(text, "cratectl_projection_backlog_readable 0\n") || strings.Contains(text, "cratectl_projection_pending_events") {
+		t.Fatal("an unreadable backlog was reported as values", text)
 	}
 }

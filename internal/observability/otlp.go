@@ -140,6 +140,13 @@ func (m *Metrics) OTLPRequest(now time.Time, instance string) ([]byte, error) {
 		gauge("cratectl.transfer.capacity", "Configured registry admission slots.", "{request}", []otlpNumber{{TimeUnixNano: at, AsInt: strconv.Itoa(capacity)}}),
 		sum("cratectl.transfer.rejected", "Registry requests refused because all admission slots were in use.", "{request}", []otlpNumber{{StartTimeUnixNano: start, TimeUnixNano: at, AsInt: strconv.FormatUint(rejected, 10)}}),
 	}
+	if pending, lag, configured, readable := m.projectionBacklog(); configured && readable {
+		metrics = append(metrics,
+			gauge("cratectl.projection.pending", "Event projection jobs not yet applied, across tenants.", "{event}",
+				[]otlpNumber{{TimeUnixNano: at, AsInt: strconv.FormatInt(pending, 10)}}),
+			gauge("cratectl.projection.lag", "Age in whole seconds of the oldest event awaiting projection; 0 when projections are current.", "s",
+				[]otlpNumber{{TimeUnixNano: at, AsInt: strconv.FormatInt(int64(lag), 10)}}))
+	}
 	request := map[string]any{"resourceMetrics": []any{map[string]any{
 		"resource":     map[string]any{"attributes": attributes("service.name", "cratectld", "service.instance.id", instance)},
 		"scopeMetrics": []any{map[string]any{"scope": map[string]string{"name": "ctlplne.dev/cratectl/observability"}, "metrics": metrics}},

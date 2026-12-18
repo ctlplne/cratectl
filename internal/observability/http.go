@@ -3,6 +3,7 @@ package observability
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -45,6 +46,34 @@ type Metrics struct {
 	admission func() (inUse, capacity int, rejected uint64)
 	mu        sync.Mutex
 	protocols [len(protocols)]traffic
+	// projection reads the installation's projection backlog, when set.
+	projection ProjectionBacklog
+}
+
+// ProjectionBacklog reads pending event projection jobs across tenants and
+// the age in seconds of the oldest.
+type ProjectionBacklog func(context.Context) (pending int64, lagSeconds float64, err error)
+
+// SetProjectionBacklog adds projection lag to the exported series.
+func (m *Metrics) SetProjectionBacklog(read ProjectionBacklog) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.projection = read
+}
+
+// projectionBacklog reads the backlog within five seconds. configured is
+// false when no reader is set; readable is false when the read failed.
+func (m *Metrics) projectionBacklog() (pending int64, lagSeconds float64, configured, readable bool) {
+	m.mu.Lock()
+	read := m.projection
+	m.mu.Unlock()
+	if read == nil {
+		return 0, 0, false, false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	pending, lagSeconds, err := read(ctx)
+	return pending, lagSeconds, true, err == nil && pending >= 0 && lagSeconds >= 0
 }
 
 func NewHTTP(next http.Handler, token []byte, admission func() (int, int, uint64)) (*Metrics, error) {
@@ -261,5 +290,16 @@ func (m *Metrics) serveScrape(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(body, "# HELP cratectl_transfer_admitted Current admitted registry requests.\n# TYPE cratectl_transfer_admitted gauge\ncratectl_transfer_admitted %d\n", inUse)
 	fmt.Fprintf(body, "# HELP cratectl_transfer_capacity Configured registry admission slots.\n# TYPE cratectl_transfer_capacity gauge\ncratectl_transfer_capacity %d\n", capacity)
 	fmt.Fprintf(body, "# HELP cratectl_transfer_rejected_total Registry requests refused because all admission slots were in use.\n# TYPE cratectl_transfer_rejected_total counter\ncratectl_transfer_rejected_total %d\n", rejected)
+	if pending, lag, configured, readable := m.projectionBacklog(); configured {
+		state := 0
+		if readable {
+			state = 1
+		}
+		fmt.Fprintf(body, "# HELP cratectl_projection_backlog_readable Whether this scrape read the projection backlog.\n# TYPE cratectl_projection_backlog_readable gauge\ncratectl_projection_backlog_readable %d\n", state)
+		if readable {
+			fmt.Fprintf(body, "# HELP cratectl_projection_pending_events Event projection jobs not yet applied, across tenants.\n# TYPE cratectl_projection_pending_events gauge\ncratectl_projection_pending_events %d\n", pending)
+			fmt.Fprintf(body, "# HELP cratectl_projection_lag_seconds Age of the oldest event awaiting projection; 0 when projections are current.\n# TYPE cratectl_projection_lag_seconds gauge\ncratectl_projection_lag_seconds %g\n", lag)
+		}
+	}
 	_, _ = io.WriteString(w, body.String())
 }

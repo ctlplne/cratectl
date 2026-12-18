@@ -7,14 +7,19 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
+	"ctlplne.dev/cratectl/internal/observability"
 	"ctlplne.dev/cratectl/internal/store"
 	"ctlplne.dev/cratectl/internal/worker"
 	"github.com/jackc/pgx/v5"
@@ -67,6 +72,55 @@ func TestProjectionsLagWithoutGatingAccess(t *testing.T) {
 	if lagging.State != "catching_up" || lagging.Pending == 0 || lagging.ProjectedThrough >= lagging.JournalHead {
 		t.Fatal("lag not reported", lagging)
 	}
+	// The metrics endpoint reports the installation's backlog: every
+	// tenant's pending projections and the oldest one's age.
+	metricsToken, err := crypt.Token()
+	if err != nil {
+		t.Fatal(err)
+	}
+	metrics, err := observability.NewHTTP(p.s, []byte(metricsToken), p.s.TransferAdmission)
+	if err != nil {
+		t.Fatal(err)
+	}
+	metrics.SetProjectionBacklog(p.s.DB.ProjectionBacklog)
+	scrapeServer := httptest.NewTLSServer(metrics)
+	defer scrapeServer.Close()
+	backlog := func() (pending int64, lag float64) {
+		t.Helper()
+		request, _ := http.NewRequest("GET", scrapeServer.URL+"/metrics", nil)
+		request.Header.Set("Authorization", "Bearer "+metricsToken)
+		response, err := scrapeServer.Client().Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		body, _ := io.ReadAll(response.Body)
+		text := string(body)
+		if response.StatusCode != 200 || !strings.Contains(text, "cratectl_projection_backlog_readable 1\n") {
+			t.Fatal("projection metrics", response.StatusCode, text)
+		}
+		for _, line := range strings.Split(text, "\n") {
+			if value, ok := strings.CutPrefix(line, "cratectl_projection_pending_events "); ok {
+				pending, _ = strconv.ParseInt(value, 10, 64)
+			}
+			if value, ok := strings.CutPrefix(line, "cratectl_projection_lag_seconds "); ok {
+				lag, _ = strconv.ParseFloat(value, 64)
+			}
+		}
+		return pending, lag
+	}
+	otherPending := func() int64 {
+		t.Helper()
+		w := mavenHTTP(t, p.s, p.replicaAdmin, "GET", "/api/v1/projections", "")
+		var other store.ProjectionStatus
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &other) != nil {
+			t.Fatal("other tenant's projection status", w.Code, w.Body.String())
+		}
+		return other.Pending
+	}
+	if pending, lag := backlog(); pending != lagging.Pending+otherPending() || lag <= 0 {
+		t.Fatal("installation backlog while lagging", pending, lag, lagging.Pending)
+	}
 	if _, body := get("/api/v1/activity?limit=100"); strings.Contains(body, `"kind":"artifact.published"`) {
 		t.Fatal("the index claimed an unprojected event")
 	}
@@ -117,6 +171,9 @@ func TestProjectionsLagWithoutGatingAccess(t *testing.T) {
 	current := status()
 	if current.ProjectedThrough < lagging.JournalHead || current.Pending != 0 || current.Failed != 0 {
 		t.Fatal("caught-up status", current)
+	}
+	if pending, lag := backlog(); pending != otherPending() || (pending == 0) != (lag == 0) {
+		t.Fatal("installation backlog after this tenant caught up", pending, lag)
 	}
 	if _, body := get("/api/v1/activity?limit=1000"); !strings.Contains(body, `"kind":"artifact.published"`) {
 		t.Fatal("the index lacks the published package after catching up", body)
