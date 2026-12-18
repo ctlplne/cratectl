@@ -85,3 +85,22 @@ func TestParseRepomd(t *testing.T) {
 		}
 	}
 }
+
+func TestFileTimeReadsTheRenderedPublicationTime(t *testing.T) {
+	raw, err := os.ReadFile("testdata/cratectl-hello-2.1-3.noarch.rpm")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := Inspect(bytes.NewReader(raw), int64(len(raw)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := p.Render(crypt.Digest(raw), int64(len(raw)), 1797381998).FileTime(); !ok || got != 1797381998 {
+		t.Fatal(got, ok)
+	}
+	for _, primary := range []string{"", "  <time file=\"0\" build=\"1\"/>", "  <time file=\"1\" build=\"1\"/>\n  <time file=\"2\" build=\"1\"/>", "<time file=\"5\" build=\"1\"/>"} {
+		if got, ok := (Fragments{Primary: primary}).FileTime(); ok {
+			t.Fatal("read a time from", primary, got)
+		}
+	}
+}

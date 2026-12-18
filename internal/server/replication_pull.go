@@ -1020,7 +1020,17 @@ func (s *Server) replicationDeriveRPM(ctx context.Context, i store.Identity, e *
 	if err != nil || pkg.Location() != e.Path {
 		return "upstream_archive_invalid"
 	}
-	if e.Metadata, err = json.Marshal(store.RPMPackage{NEVRA: pkg.NEVRA(), Fragments: pkg.Render(object.Digest, object.Size, time.Now().Unix()), Validated: true}); err != nil {
+	// The replica renders the package from its own reading of the header,
+	// keeping only the source's publication time, so the same packages
+	// render the same repodata on both sides.
+	published := time.Now().Unix()
+	var source store.RPMPackage
+	if json.Unmarshal(e.Metadata, &source) == nil {
+		if t, ok := source.Fragments.FileTime(); ok && t <= published+86400 {
+			published = t
+		}
+	}
+	if e.Metadata, err = json.Marshal(store.RPMPackage{NEVRA: pkg.NEVRA(), Fragments: pkg.Render(object.Digest, object.Size, published), Validated: true}); err != nil {
 		return "upstream_metadata_invalid"
 	}
 	e.MediaType = store.RPMMedia

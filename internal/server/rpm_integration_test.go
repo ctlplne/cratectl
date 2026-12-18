@@ -330,6 +330,30 @@ func TestRPMRepositoriesWithStockDNF(t *testing.T) {
 	if out, err := c.install(secure, "cratectl-hello", "rpm-private"); err != nil || !strings.Contains(out, "Hello from a governed RPM repository") {
 		t.Fatal("dnf install after re-signing", err, out)
 	}
+	// A replica serves the source's signatures: it renders the same packages
+	// with their source publication times into the same repomd.xml.
+	for _, repo := range []string{"rpm-a", "rpm-b"} {
+		if w := mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/rpm/"+repo+"/repodata/repomd.xml.key", key); w.Code != 201 {
+			t.Fatal("publish the signing key", repo, w.Code, w.Body.String())
+		}
+		if code := sign(repo, "/tmp/repomd.xml"); code != 201 {
+			t.Fatal("sign repomd.xml", repo, code)
+		}
+		if got := p.replicate(repo); got["copied"] != 2 {
+			t.Fatal("replicate the key and signature", repo, got)
+		}
+		source := mavenHTTP(t, p.s, p.sourceOwner, "GET", "/rpm/"+repo+"/repodata/repomd.xml", "")
+		replica := mavenHTTP(t, p.s, p.replicaReader, "GET", "/rpm/"+repo+"/repodata/repomd.xml", "")
+		if replica.Code != 200 || !bytes.Equal(replica.Body.Bytes(), source.Body.Bytes()) {
+			t.Fatal("the replica's repomd.xml differs from the source's", repo, replica.Code, replica.Body.String(), source.Body.String())
+		}
+		if w := mavenHTTP(t, p.s, p.replicaReader, "GET", "/rpm/"+repo+"/repodata/repomd.xml.asc", ""); w.Code != 200 {
+			t.Fatal("the replica did not serve the signature", repo, w.Code)
+		}
+	}
+	if out, err := c.install(p.replicaReader, "cratectl-hello", "rpm-a", "rpm-b"); err != nil || !strings.Contains(out, "Hello from a governed RPM repository") {
+		t.Fatal("dnf install from the replica with signed repodata", err, out)
+	}
 	c.repoGPGCheck = false
 
 	// A denied package leaves repodata and search.

@@ -162,7 +162,14 @@ func (s *Server) rpmRepodata(ctx context.Context, i store.Identity, repo store.R
 	var revision int64
 	for n, e := range entries {
 		fragments[n] = e.Fragments
-		revision = max(revision, e.Created.Unix())
+		// The revision is the newest package's publication time as its
+		// fragment records it, which a replica keeps, so a replica of the
+		// same packages renders the same repomd.xml and serves its signature.
+		if published, ok := e.Fragments.FileTime(); ok {
+			revision = max(revision, published)
+		} else {
+			revision = max(revision, e.Created.Unix())
+		}
 	}
 	primary, filelists, other := rpm.Documents(fragments)
 	data := []rpm.Data{}

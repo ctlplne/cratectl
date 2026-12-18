@@ -36,9 +36,13 @@ metadata. Repositories commonly rely on publisher-signed packages.
    SHA-256, and serves it only while that is still the live `repomd.xml`:
    any change to the repodata withdraws it until it is signed again, and
    restoring exactly the signed state serves it again. A replica keeps the
-   source's binding, so it serves the signature only if its own repodata
-   is byte-identical to the signed repomd.xml; replicas render their own
-   repodata and refuse writes, so in practice a replica withholds it.
+   source's binding, so it serves the signature only while its own
+   repodata is byte-identical to the signed repomd.xml. A replica renders
+   each package from its own reading of the header but keeps the source's
+   publication time, and the revision is the newest package's publication
+   time on both sides, so a replica holding the same packages renders the
+   same repomd.xml and serves the source's signature. A replica that holds
+   other packages, or another decision state, withholds it.
 5. **Groups and replicas.** A group serves each location from the first
    member holding it consumably. A replica re-reads every package header and
    renders its own repodata instead of trusting the source's.
@@ -58,7 +62,8 @@ per-repository grants, decisions and lifecycle. With signed repository
 metadata, dnf's `repo_gpgcheck=1` installs from hosted and group repositories
 and refuses them while the signature is missing or stale. Proxies serve the
 upstream's repodata unchanged and do not relay `repomd.xml.asc`, and
-replicas cannot yet serve signed repository metadata.
+a replica serves the source's signed repository metadata while it holds the
+same packages.
 
 Against the public Fedora 43 Everything repository
 (`https://dl.fedoraproject.org/pub/fedora/linux/releases/43/Everything/ARCH/os/`),

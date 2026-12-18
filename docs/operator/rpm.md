@@ -48,7 +48,9 @@ the published key, and serves it only while that `repomd.xml` is still live.
 Any publication, decision, review or lifecycle change that alters the
 repodata withdraws the signature, so dnf with `repo_gpgcheck=1` refuses the
 repository until it is signed again. Groups are signed the same way, with
-their own key and signature. Add `repo_gpgcheck=1` and the key to the client:
+their own key and signature. A replica serves the source's key and signature
+while it holds the same packages, since it then renders the same
+`repomd.xml`. Add `repo_gpgcheck=1` and the key to the client:
 
 ```ini
 repo_gpgcheck=1

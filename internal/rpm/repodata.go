@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"encoding/xml"
+	"regexp"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -16,6 +17,19 @@ type Fragments struct {
 	Primary   string `json:"primary"`
 	Filelists string `json:"filelists"`
 	Other     string `json:"other"`
+}
+
+var fileTime = regexp.MustCompile(`(?m)^  <time file="([0-9]{1,12})" build="[0-9]{1,20}"/>$`)
+
+// FileTime is the publication time a package's primary fragment records,
+// from which a repository's revision is derived.
+func (f Fragments) FileTime() (int64, bool) {
+	m := fileTime.FindAllStringSubmatch(f.Primary, 2)
+	if len(m) != 1 {
+		return 0, false
+	}
+	t, err := strconv.ParseInt(m[0][1], 10, 64)
+	return t, err == nil && t > 0
 }
 
 func clean(s string) string {
