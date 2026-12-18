@@ -1,0 +1,31 @@
+{
+ "candidate": "eb54edc7134df11ef89d165ea419069cbc870739",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "With stock Versity Gateway 1.12.0 as the object store, two generic hosted repositories, old-line and current, shared one file's bytes, and old-line held one more file. Tiering by repository was refused for old-line while it was active (409 repository_not_archived). After an administrator archived it, a reader's request was refused (403). The administrator's preview named only the bytes old-line alone needed, whatever their age. Applying it evicted that one local copy and kept the shared one, and a second preview found nothing left. Stock curl then downloaded the archived file, byte for byte, restoring its local copy. Negative control: without the filter for bytes an unarchived repository shares, the preview also named the shared bytes and the journey failed.",
+ "observed": [
+  "With stock Versity Gateway 1.12.0 as the object store, two generic hosted repositories, old-line and current, shared one file's bytes, and old-line held one more file. Tiering by repository was refused for old-line while it was active (409 repository_not_archived). After an administrator archived it, a reader's request was refused (403). The administrator's preview named only the bytes old-line alone needed, whatever their age. Applying it evicted that one local copy and kept the shared one, and a second preview found nothing left. Stock curl then downloaded the archived file, byte for byte, restoring its local copy. Negative control: without the filter for bytes an unarchived repository shares, the preview also named the shared bytes and the journey failed."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock curl, Versity Gateway 1.12.0"
+ },
+ "passes": [
+  {
+   "gate": "TestObjectStoreTiersArchivedRepositories",
+   "result": "pass: the named test passed; the raw log ran 3 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-1lzp3z0l/integration.log",
+   "raw_sha256": "7f68ffb9d79afa7408c9e9c518e70ad0bac0608de8e2299b5906ff819eda2830"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
