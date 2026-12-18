@@ -476,7 +476,38 @@ func podProxyFailures(t *testing.T, s *Server, admin, repo, source, output strin
 			LastError  string `json:"last_error"`
 		}
 		_ = json.Unmarshal(w.Body.Bytes(), &record)
-		report = append(report, fmt.Sprintf("%s: cache %d state=%s upstream_status=%d failure=%s", m[1], w.Code, record.State, record.LastStatus, record.LastError))
+		line := fmt.Sprintf("%s: cache %d state=%s upstream_status=%d failure=%s", m[1], w.Code, record.State, record.LastStatus, record.LastError)
+		// An authority failure means the source redirected outside the
+		// admitted sources: show where the public CDN sends this path now.
+		if record.LastError == "upstream_authority_failure" {
+			line += " upstream chain: " + redirectChain("https://cdn.cocoapods.org/"+m[1])
+		}
+		report = append(report, line)
 	}
 	return strings.Join(report, "; ")
+}
+
+// redirectChain reports up to four hops of a public URL's redirects without
+// following them, for failure reports.
+func redirectChain(target string) string {
+	client := &http.Client{Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	var hops []string
+	for range 4 {
+		response, err := client.Get(target)
+		if err != nil {
+			return strings.Join(append(hops, err.Error()), " -> ")
+		}
+		response.Body.Close()
+		location := response.Header.Get("Location")
+		hops = append(hops, fmt.Sprintf("%d %s", response.StatusCode, location))
+		if location == "" {
+			break
+		}
+		next, err := response.Request.URL.Parse(location)
+		if err != nil {
+			break
+		}
+		target = next.String()
+	}
+	return strings.Join(hops, " -> ")
 }
