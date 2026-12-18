@@ -155,6 +155,8 @@ var releasePackages = map[string]func(context.Context, Artifact) error{
 		return err
 	},
 	// One Git LFS object, at the path its object ID names.
+	// A VCS tag's reference; its objects come with it (ADR 0183).
+	VCSFormat: releaseVCSTag,
 	GitLFSFormat: func(_ context.Context, a Artifact) error {
 		_, err := ValidateGitLFSArtifact(a)
 		return err

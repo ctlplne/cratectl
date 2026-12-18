@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
@@ -89,6 +90,16 @@ func (s *Server) writeBundle(w io.Writer, tenant string, document []byte, envelo
 	return archive.Close()
 }
 
+// bundleError answers a bundle request that failed. A release the bundle
+// cannot carry, such as one with a VCS tag, is refused with the reason.
+func bundleError(w http.ResponseWriter, err error) {
+	if errors.Is(err, store.ErrConflict) && err != store.ErrConflict {
+		fail(w, 409, "release_not_bundled", "The release cannot be bundled: "+strings.TrimPrefix(err.Error(), store.ErrConflict.Error()+": ")+".")
+		return
+	}
+	respondErr(w, err)
+}
+
 // distribution serves the bundle and distribution routes under
 // /api/v1/releases/{name}/{version}/.
 func (s *Server) distribution(w http.ResponseWriter, r *http.Request, i store.Identity, name, version string, rest []string) bool {
@@ -105,7 +116,7 @@ func (s *Server) distribution(w http.ResponseWriter, r *http.Request, i store.Id
 	case rest[0] == "bundle-document" && len(rest) == 1 && r.Method == http.MethodGet:
 		_, raw, _, err := s.DB.ReleaseBundleDocument(ctx, i, name, version)
 		if err != nil {
-			respondErr(w, err)
+			bundleError(w, err)
 			return true
 		}
 		w.Header().Set("Content-Type", "application/json")
@@ -133,7 +144,7 @@ func (s *Server) distribution(w http.ResponseWriter, r *http.Request, i store.Id
 		}
 		doc, raw, envelope, err := s.DB.ReleaseBundleDocument(ctx, i, name, version)
 		if err != nil {
-			respondErr(w, err)
+			bundleError(w, err)
 			return true
 		}
 		file, err := os.CreateTemp("", "cratectl-bundle-")

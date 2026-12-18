@@ -10,8 +10,8 @@ packages, Ansible collections and roles, LuaRocks rocks, Terraform modules and
 provider versions, Swift
 packages, CRAN source and binary packages, CocoaPods pods, Bazel modules,
 Chef cookbooks, Conan packages, Puppet modules, Vagrant boxes, Bower
-packages, Git LFS objects, agent skills, Nix store paths and Hugging Face
-model and dataset revisions. A promoted
+packages, Git LFS objects, agent skills, Nix store paths, Hugging Face
+model and dataset revisions, and VCS tags. A promoted
 distribution keeps its validated
 metadata, so the stage's PyPI index lists it and pip installs it from there.
 A promoted npm version also becomes its package's `latest` dist-tag at the
@@ -65,6 +65,15 @@ Some formats carry more than one file per version or keep state beside it:
   version promoted to a stage where another owner holds the slug fails
   with `release_conflict`. One new to the stage brings its source owner.
 - A Git LFS object is named by its path, `objects/OID[0:2]/OID[2:4]/OID`.
+- A VCS tag is named by its reference, `NAME.git/refs/tags/TAG`. The
+  release records the tag and its closure: every object the tag reaches, up
+  to its whole history, at most 100,000 objects (ADR 0183). The closure is
+  kept beside the manifest, which records its object count and digest. An
+  object named alone is refused. Promotion re-checks every object under
+  current policy, so a denied object stops it, then copies the closure with
+  the tag. Stock git then clones the tag from the stage with its real object
+  names and signatures. A release bundle cannot carry a closure yet, so it
+  refuses a release with a VCS tag (`release_not_bundled`).
 - A Terraform provider version is all of its files: every platform zip,
   `SHA256SUMS`, its signature, the publisher's key and the registry
   manifest. A release that names any of them records the whole version.
@@ -96,12 +105,9 @@ Some formats carry more than one file per version or keep state beside it:
   failure is kept on the release. Different bytes at a promoted coordinate
   fail the same way.
 
-Some content is not promotable yet:
-
-- VCS tags, which need every object they reach, up to their whole
-  history.
-- Debian, RPM and Alpine packages, whose signed package indexes are the
-  customer's to publish, because cratectl does not sign.
+Debian, RPM and Alpine packages are not promotable yet. Their signed
+package indexes are the customer's to publish, because cratectl does not
+sign.
 
 1. An administrator defines stages:
    `PUT /api/v1/release-stages/staging {"position": 1, "required_approvals": 1, "targets": {"builds": "staging-repo"}}`.

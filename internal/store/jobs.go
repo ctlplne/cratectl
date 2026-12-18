@@ -94,8 +94,13 @@ func enqueueIntegrity(ctx context.Context, tx pgx.Tx, i Identity, repo string, a
 	if len(artifacts) == 0 {
 		return nil
 	}
+	// A publication of many artifacts, such as a git push of up to 100,000
+	// objects, enqueues their checks in bounded batches.
 	if len(artifacts) > 4096 {
-		return ErrMetadataLimit
+		if e := enqueueIntegrity(ctx, tx, i, repo, artifacts[:4096]); e != nil {
+			return e
+		}
+		return enqueueIntegrity(ctx, tx, i, repo, artifacts[4096:])
 	}
 	sequence, e := nextEventSequence(ctx, tx, i)
 	if e != nil {

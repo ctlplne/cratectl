@@ -11,6 +11,14 @@ Broad readiness, security and packaging remain unqualified.
 The ledger is unchanged at 409 capabilities implementing, 38 planned and 3
 implemented. None is verified until Linux CI replays the local evidence.
 
+- **VCS tags in releases** (ADR 0183). A release names a VCS tag. It
+  records every object the tag reaches, up to its whole history, beside the
+  manifest, which records their count and digest. Promotion re-checks each
+  object under current policy, then copies them with the tag. Stock git
+  pushed a tag reaching 4,707 objects. A denied object stopped promotion
+  until the denial was lifted. Stock git then cloned the tag from the stage
+  with its real object names and both commits. Pushes of more than 4,096
+  objects had failed at an integrity batch limit; they are now batched.
 - **Rekor v2 bundles and RFC 3161 timestamps** (ADR 0182). The npm, PyPI
   and Maven provenance policies now accept Sigstore bundles logged to Rekor
   v2. Such an entry must be exactly the one its signature makes, and must be

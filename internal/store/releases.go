@@ -82,6 +82,12 @@ type ReleaseArtifact struct {
 	// Tag is the cosign tag that names this evidence at its source, which
 	// promotion recreates at the target.
 	Tag string `json:"tag,omitempty"`
+	// Closure records the objects a VCS tag reaches, which the release keeps
+	// beside its manifest (ADR 0183).
+	Closure *ReleaseClosure `json:"closure,omitempty"`
+	// ClosureObjects is a VCS tag's closure as the server derived it from the
+	// stored objects, for CreateRelease to check and record.
+	ClosureObjects []ReleaseArtifact `json:"-"`
 }
 
 // ReleaseApproval is one stage decision.
@@ -294,7 +300,7 @@ func (s *Store) CreateRelease(ctx context.Context, i Identity, name, version str
 	for _, a := range requested {
 		key := a.Repository + "\x00" + a.Path
 		if !Name.MatchString(a.Repository) || a.Path == "" || len(a.Path) > 2048 || path.Clean(a.Path) != a.Path || strings.HasPrefix(a.Path, "/") || path.Base(a.Path) == "maven-metadata.xml" || seen[key] ||
-			a.EvidenceFor != "" || a.Tag != "" {
+			a.EvidenceFor != "" || a.Tag != "" || a.Closure != nil {
 			return out, ErrConflict
 		}
 		seen[key] = true
@@ -302,6 +308,9 @@ func (s *Store) CreateRelease(ctx context.Context, i Identity, name, version str
 	_, err := s.Mutate(ctx, i, "", "", "release.created", func(tx pgx.Tx) (any, int, error) {
 		manifest := make([]ReleaseArtifact, 0, len(requested))
 		named := map[string]bool{}
+		// The objects each VCS tag reaches, recorded once the release is.
+		closures := map[string][]ReleaseArtifact{}
+		closureObjects := 0
 		for _, a := range requested {
 			p, err := releasePathInTx(ctx, tx, i, a.Repository, a.Path)
 			if err != nil {
@@ -318,7 +327,18 @@ func (s *Store) CreateRelease(ctx context.Context, i Identity, name, version str
 			if a.Digest != "" && strings.TrimPrefix(a.Digest, "sha256:") != stored.Digest {
 				return nil, 0, fmt.Errorf("%w: %s/%s no longer has the requested digest", ErrConflict, a.Repository, a.Path)
 			}
-			manifest = append(manifest, ReleaseArtifact{Repository: a.Repository, Path: p, Digest: stored.Digest, Size: stored.Size})
+			entry := ReleaseArtifact{Repository: a.Repository, Path: p, Digest: stored.Digest, Size: stored.Size}
+			if stored.MediaType == VCSRefMedia {
+				objects, closure, err := releaseClosureInTx(ctx, tx, i, ReleaseArtifact{Repository: a.Repository, Path: p, ClosureObjects: a.ClosureObjects})
+				if err != nil {
+					return nil, 0, err
+				}
+				if closureObjects += len(objects); closureObjects > MaxReleaseClosureObjects {
+					return nil, 0, fmt.Errorf("%w: a release's VCS tags reach at most %d objects", ErrConflict, MaxReleaseClosureObjects)
+				}
+				entry.Closure, closures[a.Repository+"\x00"+p] = &closure, objects
+			}
+			manifest = append(manifest, entry)
 		}
 		manifest, err := releaseCompanionsInTx(ctx, tx, i, manifest)
 		if err != nil {
@@ -346,6 +366,13 @@ func (s *Store) CreateRelease(ctx context.Context, i Identity, name, version str
 		if tag.RowsAffected() == 0 {
 			// Releases are immutable: a version is never redefined.
 			return nil, 0, fmt.Errorf("%w: release %s %s already exists", ErrConflict, name, version)
+		}
+		for _, a := range manifest {
+			if a.Closure != nil {
+				if err := insertReleaseClosureInTx(ctx, tx, i, name, version, a, closures[a.Repository+"\x00"+a.Path]); err != nil {
+					return nil, 0, err
+				}
+			}
 		}
 		return out, 201, nil
 	})
@@ -473,8 +500,9 @@ func (s *Store) DecideRelease(ctx context.Context, i Identity, name, version, st
 type ReleasePlan struct {
 	Release Release
 	Stage   ReleaseStage
-	// Objects are the stored objects promotion records: each manifest entry
-	// and, for an OCI manifest, every blob and manifest of its graph.
+	// Objects are the stored objects promotion records: each manifest entry;
+	// for an OCI manifest, every blob and manifest of its graph; and for a
+	// VCS tag, every object of its recorded closure.
 	Objects []ReleaseArtifact
 }
 
@@ -497,6 +525,13 @@ func (s *Store) PlanPromotion(ctx context.Context, i Identity, name, version, st
 				for _, o := range graph {
 					objects = append(objects, ReleaseArtifact{Repository: a.Repository, Path: o.Path, Digest: o.Digest, Size: o.Size})
 				}
+			}
+			if a.Closure != nil {
+				closure, err := releaseClosureRowsInTx(ctx, tx, plan.Release, a)
+				if err != nil {
+					return err
+				}
+				objects = append(objects, closure...)
 			}
 			for _, o := range objects {
 				if !seen[o.Digest] {
@@ -605,6 +640,7 @@ func (s *Store) Promote(ctx context.Context, i Identity, name, version, stage st
 			return out, 200, nil
 		}
 		byTarget, targetSet, spellings := map[string][]Artifact{}, map[string]bool{}, map[string]string{}
+		closureObjects := 0
 		type graph struct {
 			target  string
 			objects []Artifact
@@ -651,6 +687,15 @@ func (s *Store) Promote(ctx context.Context, i Identity, name, version, stage st
 					return nil, 0, err
 				}
 			}
+			if a.Closure != nil {
+				// A VCS tag brings the objects it reaches.
+				objects, err := releaseClosureObjectsInTx(ctx, tx, i, plan.Release, a)
+				if err != nil {
+					return nil, 0, err
+				}
+				byTarget[target] = append(byTarget[target], objects...)
+				closureObjects += len(objects)
+			}
 			byTarget[target] = append(byTarget[target], Artifact{Path: at, Digest: stored.Digest, Size: stored.Size, MediaType: stored.MediaType, Metadata: metadata})
 		}
 		targets := make([]string, 0, len(targetSet))
@@ -678,6 +723,9 @@ func (s *Store) Promote(ctx context.Context, i Identity, name, version, stage st
 			return nil, 0, err
 		}
 		detail := fmt.Sprintf("%d artifacts at %s", len(plan.Release.Manifest), strings.Join(targets, ", "))
+		if closureObjects > 0 {
+			detail = fmt.Sprintf("%d artifacts and %d objects their VCS tags reach at %s", len(plan.Release.Manifest), closureObjects, strings.Join(targets, ", "))
+		}
 		if err := recordPromotionInTx(ctx, tx, i, name, version, stage, "promoted", detail); err != nil {
 			return nil, 0, err
 		}

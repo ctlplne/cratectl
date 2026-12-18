@@ -100,11 +100,23 @@ func casReclaimSafetySQL() string {
  ` + strings.Join(triggers, " AND\n ")
 }
 
+// casReferenceColumnsV22 are reference columns of tables migration 22
+// creates, with their fence triggers; migration 20 fenced the others.
+var casReferenceColumnsV22 = []struct {
+	Table   string
+	Columns []string
+}{
+	{"release_closure_objects", []string{"digest"}},
+}
+
 // CASReferenceColumns returns each table and the columns the reclamation
 // fence treats as references to stored bytes.
 func CASReferenceColumns() map[string][]string {
 	out := map[string][]string{}
 	for _, t := range casReferenceColumns {
+		out[t.Table] = append([]string(nil), t.Columns...)
+	}
+	for _, t := range casReferenceColumnsV22 {
 		out[t.Table] = append([]string(nil), t.Columns...)
 	}
 	return out

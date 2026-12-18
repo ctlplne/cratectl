@@ -58,6 +58,9 @@ func (s *Server) releases(w http.ResponseWriter, r *http.Request, i store.Identi
 			return true
 		}
 		requested, err := s.releaseBowerObjects(r.Context(), i, body.Artifacts)
+		if err == nil {
+			requested, err = s.releaseVCSClosures(r.Context(), i, requested)
+		}
 		var release store.Release
 		if err == nil {
 			release, err = s.DB.CreateRelease(r.Context(), i, body.Name, body.Version, requested)

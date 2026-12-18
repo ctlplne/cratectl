@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -139,7 +140,7 @@ func casReferenced(ctx context.Context, tx pgx.Tx, digests []string) (map[string
 		prefixed[n] = "sha256:" + d
 	}
 	parts := []string{}
-	for _, t := range casReferenceColumns {
+	for _, t := range append(slices.Clone(casReferenceColumns), casReferenceColumnsV22...) {
 		for _, c := range t.Columns {
 			q := pgx.Identifier{"cratectl", t.Table}.Sanitize()
 			col := pgx.Identifier{c}.Sanitize()

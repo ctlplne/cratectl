@@ -65,6 +65,11 @@ func (s *Store) ReleaseBundleDocument(ctx context.Context, i Identity, name, ver
 		}
 		doc = BundleDocument{Format: ReleaseBundleFormat, Tenant: i.Tenant, Name: name, Version: version, ManifestDigest: release.ManifestDigest, Files: []BundleFile{}}
 		for _, a := range release.Manifest {
+			// A bundle carries manifest files only, and a VCS tag is unusable
+			// without the objects it reaches (ADR 0183).
+			if a.Closure != nil {
+				return fmt.Errorf("%w: %s/%s is a VCS tag, whose objects a release bundle does not carry yet", ErrConflict, a.Repository, a.Path)
+			}
 			doc.Files = append(doc.Files, BundleFile{Repository: a.Repository, Path: a.Path, SHA256: a.Digest, Size: a.Size})
 		}
 		if raw, err = json.Marshal(doc); err != nil {

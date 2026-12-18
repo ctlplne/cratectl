@@ -5,12 +5,14 @@ package server
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/cgi"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -214,3 +216,135 @@ func newPrivate(base string) string { return base + "/vcs/vcs-private/team/tool.
 
 // remote2 is the replica's copy, in the other tenant, at the same path.
 func remote2(base string) string { return base + "/vcs/vcs-a/team/tool.git" }
+
+// A release of a VCS tag (ADR 0183). Stock git pushes an annotated tag whose
+// history reaches more than 4,096 objects: more than a release manifest's
+// 1,000 entries and more than one integrity batch. A release names the tag,
+// and its manifest entry records the closure, every object the tag reaches,
+// which the release keeps beside the manifest. Naming an object instead is
+// refused. Promotion reads current policy: a denied object stops it until
+// the denial is lifted. Promotion then copies the closure with the tag to
+// the stage's repository, from which stock git clones the tag with the
+// same object names and a complete history. A release bundle refuses the
+// tag, whose objects it would not carry.
+func TestReleasesPromoteVCSTagsWithStockGit(t *testing.T) {
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal("stock git is required; integration never silently skips", err)
+	}
+	const builds, prod, name = "vcs-builds", "vcs-prod", "team/project"
+	f, done := newReleaseFixture(t, "vcs-releases", store.VCSFormat, builds, prod)
+	defer done()
+	p := f.p
+	hostname, _, _ := strings.Cut(strings.TrimPrefix(p.base, "http://"), ":")
+	home := func(token string) string {
+		h := t.TempDir()
+		os.WriteFile(filepath.Join(h, ".netrc"), []byte("machine "+hostname+" login git password "+token+"\n"), 0600)
+		return h
+	}
+	run := func(home, dir string, want bool, args ...string) string {
+		t.Helper()
+		cmd := exec.Command(git, append([]string{"-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "credential.helper=", "-c", "commit.gpgsign=false",
+			"-c", "tag.gpgsign=false", "-c", "init.defaultBranch=main"}, args...)...)
+		cmd.Dir = dir
+		cmd.Env = []string{"PATH=" + filepath.Dir(git) + ":/usr/bin:/bin", "HOME=" + home, "GIT_TERMINAL_PROMPT=0", "GIT_CONFIG_NOSYSTEM=1",
+			"GIT_AUTHOR_DATE=2026-01-01T00:00:00Z", "GIT_COMMITTER_DATE=2026-01-01T00:00:00Z"}
+		out, err := cmd.CombinedOutput()
+		if (err == nil) != want {
+			t.Fatal("git", args, err, string(out))
+		}
+		return string(out)
+	}
+	builder, work := home(f.builder), t.TempDir()
+	run(builder, work, true, "init", "-q")
+	// Two commits of many small files in fifty directories, written by
+	// fast-import as one pack: the second rewrites the first 2,100 files.
+	var stream strings.Builder
+	mark := 0
+	commitFiles := func(count int, prefix, message string) {
+		files := []string{}
+		for n := range count {
+			mark++
+			body := prefix + " " + strconv.Itoa(n) + "\n"
+			stream.WriteString("blob\nmark :" + strconv.Itoa(mark) + "\ndata " + strconv.Itoa(len(body)) + "\n" + body + "\n")
+			files = append(files, "M 100644 :"+strconv.Itoa(mark)+" data/"+strconv.Itoa(n%50)+"/"+strconv.Itoa(n)+".txt\n")
+		}
+		stream.WriteString("commit refs/heads/main\nauthor Test <test@example.invalid> 1767225600 +0000\ncommitter Test <test@example.invalid> 1767225600 +0000\n")
+		stream.WriteString("data " + strconv.Itoa(len(message)) + "\n" + message + "\n" + strings.Join(files, "") + "\n")
+	}
+	commitFiles(2500, "first", "first")
+	commitFiles(2100, "second", "second")
+	importer := exec.Command(git, "fast-import", "--quiet")
+	importer.Dir, importer.Stdin = work, strings.NewReader(stream.String())
+	importer.Env = []string{"PATH=" + filepath.Dir(git) + ":/usr/bin:/bin", "HOME=" + builder, "GIT_CONFIG_NOSYSTEM=1"}
+	if out, err := importer.CombinedOutput(); err != nil {
+		t.Fatal("git fast-import", err, string(out))
+	}
+	run(builder, work, true, "tag", "-a", "v1.0.0", "-m", "Release 1.0.0", "main")
+	all := strings.Fields(run(builder, work, true, "cat-file", "--batch-all-objects", "--batch-check=%(objectname)"))
+	if len(all) <= 4096 {
+		t.Fatal("the fixture's tag reaches too few objects", len(all))
+	}
+	commit := strings.TrimSpace(run(builder, work, true, "rev-parse", "v1.0.0^{commit}"))
+	tagObject := strings.TrimSpace(run(builder, work, true, "rev-parse", "v1.0.0"))
+	run(builder, work, true, "push", p.base+"/vcs/"+builds+"/"+name+".git", "v1.0.0")
+
+	// Naming an object instead of a tag is refused.
+	objectOnly, _ := json.Marshal(map[string]any{"name": "project", "version": "0.9.0", "artifacts": []map[string]string{{"repository": builds, "path": vcs.ObjectPath(name, commit)}}})
+	if code, out := f.call(f.builder, "POST", "/api/v1/releases", string(objectOnly)); code != 409 {
+		t.Fatal("a release named a VCS object", code, out)
+	}
+	release := f.release("project", "1.0.0", vcs.TagPath(name, "v1.0.0"))
+	if len(release.Manifest) != 1 || release.Manifest[0].Closure == nil || release.Manifest[0].Closure.Objects != len(all) || len(release.Manifest[0].Closure.Digest) != 64 {
+		t.Fatalf("the release does not record the tag's closure of %d objects: %+v", len(all), release.Manifest)
+	}
+
+	// A denied object of the closure stops promotion until it is lifted.
+	ctx := context.Background()
+	blob := strings.TrimSpace(run(builder, work, true, "rev-parse", "v1.0.0:data/7/7.txt"))
+	stored, err := p.s.DB.Artifact(ctx, p.source, builds, vcs.ObjectPath(name, blob))
+	if err != nil {
+		t.Fatal(err)
+	}
+	decide := func(decision string) {
+		t.Helper()
+		body, _ := json.Marshal(map[string]string{"path": stored.Path, "digest": stored.Digest, "decision": decision})
+		if code, out := f.call(p.sourceOwner, "PUT", "/api/v1/repositories/"+builds+"/decisions", string(body)); code != 200 {
+			t.Fatal("decision", decision, code, out)
+		}
+	}
+	if code, out := f.call(f.qa, "POST", "/api/v1/releases/project/1.0.0/approvals", `{"stage": "prod", "decision": "approve", "reason": "checked"}`); code != 200 {
+		t.Fatal("approve", code, out)
+	}
+	decide("denied")
+	if code, out := f.call(f.builder, "POST", "/api/v1/releases/project/1.0.0/promote", `{"stage": "prod"}`); code != 409 || !strings.Contains(out, vcs.ObjectPath(name, blob)) {
+		t.Fatal("a release promoted a tag whose closure holds a denied object", code, out)
+	}
+	decide("allowed")
+	if code, out := f.call(f.builder, "POST", "/api/v1/releases/project/1.0.0/promote", `{"stage": "prod"}`); code != 200 || !strings.Contains(out, strconv.Itoa(len(all))+" objects their VCS tags reach") {
+		t.Fatal("promote", code, out)
+	}
+
+	// Stock git clones the promoted tag from the stage, with its history.
+	clone := filepath.Join(t.TempDir(), "clone")
+	reader := home(f.reader)
+	run(reader, t.TempDir(), true, "clone", "-q", "--branch", "v1.0.0", p.base+"/vcs/"+prod+"/"+name+".git", clone)
+	run(reader, clone, true, "fsck", "--strict", "--no-dangling")
+	if got := strings.TrimSpace(run(reader, clone, true, "rev-parse", "HEAD")); got != commit {
+		t.Fatal("the stage's tag names another commit", got, commit)
+	}
+	if got := strings.TrimSpace(run(reader, clone, true, "rev-parse", "v1.0.0")); got != tagObject {
+		t.Fatal("the stage's tag object differs", got, tagObject)
+	}
+	if got := strings.Fields(run(reader, clone, true, "rev-list", "--count", "HEAD")); len(got) != 1 || got[0] != "2" {
+		t.Fatal("the stage's tag lost its history", got)
+	}
+	if body, err := os.ReadFile(filepath.Join(clone, "data", "7", "2407.txt")); err != nil || string(body) != "first 2407\n" {
+		t.Fatal("the stage's tree differs", err, string(body))
+	}
+
+	// A release bundle carries manifest files only, so it refuses the tag.
+	if code, out := f.call(p.sourceOwner, "GET", "/api/v1/releases/project/1.0.0/bundle-document", ""); code != 409 || !strings.Contains(out, "VCS tag") {
+		t.Fatal("a bundle carried a VCS tag without its objects", code, out)
+	}
+}

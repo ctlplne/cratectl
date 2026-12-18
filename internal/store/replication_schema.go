@@ -167,6 +167,21 @@ CREATE TABLE cratectl.release_stage_current (
  PRIMARY KEY (tenant, stage, name),
  FOREIGN KEY (tenant, name, version, stage) REFERENCES cratectl.release_promotions(tenant, name, version, stage)
 );
+-- The objects a release's VCS tag reaches, which the release keeps beside its
+-- manifest (ADR 0183). They name stored bytes, so they are fenced references.
+CREATE TABLE cratectl.release_closure_objects (
+ tenant text NOT NULL, name text NOT NULL, version text NOT NULL,
+ repository text NOT NULL,
+ -- The manifest entry, a VCS tag's reference, whose closure holds the object.
+ entry text NOT NULL CHECK (octet_length(entry) BETWEEN 1 AND 2048),
+ path text NOT NULL CHECK (octet_length(path) BETWEEN 1 AND 2048),
+ digest text NOT NULL CHECK (digest ~ '^[a-f0-9]{64}$'),
+ size bigint NOT NULL CHECK (size > 0),
+ PRIMARY KEY (tenant, name, version, repository, entry, path),
+ FOREIGN KEY (tenant, name, version) REFERENCES cratectl.releases(tenant, name, version)
+);
+CREATE INDEX release_closure_objects_digest ON cratectl.release_closure_objects(tenant, digest);
+CREATE TRIGGER cas_reference_fence BEFORE INSERT OR UPDATE OF digest ON cratectl.release_closure_objects FOR EACH ROW EXECUTE FUNCTION cratectl.cas_reference_fence('digest');
 CREATE TABLE cratectl.builds (
  tenant text NOT NULL,
  name text NOT NULL CHECK (name ~ '^[A-Za-z0-9][A-Za-z0-9._ /:-]{0,127}$'),
@@ -740,6 +755,8 @@ func replicationSafetySQL() string {
 		checks = append(checks, `has_table_privilege('cratectl_app','`+q+`','SELECT,INSERT,UPDATE') AND NOT has_table_privilege('cratectl_app','`+q+`','TRUNCATE,REFERENCES,TRIGGER')`)
 	}
 	return `SELECT (` + credentialSafetySQL() + `) AND (` + migrationSafetySQLFor(schemaTablesV22) + `) AND
+ EXISTS (SELECT 1 FROM pg_trigger g WHERE g.tgrelid='cratectl.release_closure_objects'::regclass AND g.tgname='cas_reference_fence' AND g.tgenabled='O' AND NOT g.tgisinternal) AND
+ NOT has_table_privilege('cratectl_app','cratectl.release_closure_objects','DELETE') AND
  NOT has_table_privilege('cratectl_app','cratectl.replication_state','DELETE') AND
  NOT has_table_privilege('cratectl_app','cratectl.replication_entries','DELETE') AND
  has_function_privilege('cratectl_app','` + exchangeFunction + `','EXECUTE') AND EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid='` + exchangeFunction + `'::regprocedure AND p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog']) AND

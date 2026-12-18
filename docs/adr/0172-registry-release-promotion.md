@@ -121,9 +121,9 @@ have something a plain copy would get wrong:
 - Properties carried to a stage are a snapshot at promotion. Later changes
   at the source do not follow them.
 - Hugging Face revisions follow ADR 0178.
-- Conan metadata files and VCS tags are not promotable yet. A VCS tag
-  needs every object it reaches, up to its whole history, which can
-  exceed a release's 1000 entries.
+- Conan metadata files are not promotable yet. VCS tags follow ADR 0183:
+  a tag's closure can exceed a release's 1000 entries, so the release keeps
+  it beside the manifest.
 - Hex, Debian, RPM and Alpine serve indexes the customer signs. Promoting
   to them needs the customer's re-signed index, because cratectl does not
   sign (GOAL 4.1).
