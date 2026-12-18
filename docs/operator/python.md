@@ -69,5 +69,31 @@ Legacy development references without archive validation fail closed. Re-upload
 the same exact bytes through a writer to enrich them safely; an existing digest
 decision remains attached to those bytes. This is not a production upgrade or
 recovery qualification. Root indexes list authorized hosted/cached inventory.
-Full upstream enumeration, hashless sources, all standards/clients, lifecycle,
-attestations and the complete security/fault campaign remain open.
+Full upstream enumeration, hashless sources, all standards/clients, lifecycle
+and the complete security/fault campaign remain open.
+
+## Required provenance (PEP 740)
+
+A proxy can require PEP 740 attestations from the publishers you trust,
+verified offline against Sigstore's trusted root (ADR 0175). The index's
+JSON form names each file's provenance URL; on pypi.org it is under
+`https://pypi.org/integrity/`, so add that as a download source:
+
+```json
+{"settings": {"upstream": {"url": "https://pypi.org/simple/", "networks": ["0.0.0.0/0", "::/0"]},
+  "download_sources": [{"url": "https://files.pythonhosted.org/", "networks": ["0.0.0.0/0", "::/0"]},
+                       {"url": "https://pypi.org/integrity/", "networks": ["0.0.0.0/0", "::/0"]}],
+  "pypi_provenance": {"trusted_root": "<the contents of trusted_root.json>",
+    "identities": [{"issuer": "https://token.actions.githubusercontent.com",
+                    "subject_prefix": "https://github.com/pypa/sampleproject/"}]}}}
+```
+
+When the proxy first fetches a file, it also fetches the file's provenance.
+It verifies each attestation as the Sigstore bundle it represents: Rekor's
+signed timestamp, the entry's binding, the Fulcio chain, and the publisher's
+issuer and workflow. A verified statement must name this file and its
+SHA-256. Without such an attestation nothing is stored, and the request
+fails with `upstream_provenance_failure`. The file is then withheld from the
+index. A stored file records the workflow that verified it. A configuration
+change lets refused files be verified again under the new policy. A file
+published before attestations existed carries none and is refused.

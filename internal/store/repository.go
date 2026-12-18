@@ -70,7 +70,11 @@ type RepositorySettings struct {
 	// NPMProvenance requires each version an npm proxy fetches to carry
 	// SLSA provenance that verifies against a Sigstore trusted root for an
 	// accepted publisher identity (ADR 0175).
-	NPMProvenance *NPMProvenancePolicy `json:"npm_provenance,omitempty"`
+	NPMProvenance *ProvenancePolicy `json:"npm_provenance,omitempty"`
+	// PyPIProvenance requires each file a PyPI proxy fetches to carry a PEP
+	// 740 attestation that verifies against a Sigstore trusted root for an
+	// accepted publisher identity (ADR 0175).
+	PyPIProvenance *ProvenancePolicy `json:"pypi_provenance,omitempty"`
 	// MavenSignatureKeys pins the ASCII-armored OpenPGP public keys whose
 	// detached .asc signatures a Maven repository requires: a consumer is
 	// served an artifact file only when its signature verifies under one of
@@ -251,9 +255,12 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 			}
 		}
 	}
-	if policy := r.Settings.NPMProvenance; policy != nil {
-		if r.Format != "npm" || r.Mode != "proxy" || len(policy.Identities) == 0 || len(policy.Identities) > 16 {
-			return errors.New("npm provenance requires an npm proxy and one to 16 publisher identities")
+	for format, policy := range map[string]*ProvenancePolicy{"npm": r.Settings.NPMProvenance, "pypi": r.Settings.PyPIProvenance} {
+		if policy == nil {
+			continue
+		}
+		if r.Format != format || r.Mode != "proxy" || len(policy.Identities) == 0 || len(policy.Identities) > 16 {
+			return errors.New(format + " provenance requires a " + format + " proxy and one to 16 publisher identities")
 		}
 		for _, identity := range policy.Identities {
 			if !identity.Valid() {
@@ -261,7 +268,7 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 			}
 		}
 		if _, err := crypt.ParseSigstoreTrustedRoot([]byte(policy.TrustedRoot)); err != nil {
-			return errors.New("npm provenance needs a Sigstore trusted_root.json with its Fulcio authorities and Rekor logs")
+			return errors.New("provenance needs a Sigstore trusted_root.json with its Fulcio authorities and Rekor logs")
 		}
 	}
 	if r.Settings.NuGetServiceIndex && (r.Format != "nuget" || r.Mode != "proxy" || len(r.Settings.DownloadSources) != 1) {
@@ -578,10 +585,10 @@ func (s *Store) MutateRepository(ctx context.Context, i Identity, repo, key, fin
 	})
 }
 
-// NPMProvenancePolicy names the Sigstore trusted root (a trusted_root.json,
-// as Sigstore's TUF repository distributes it) and the publisher identities
-// whose SLSA provenance an npm proxy accepts.
-type NPMProvenancePolicy struct {
+// ProvenancePolicy names the Sigstore trusted root (a trusted_root.json, as
+// Sigstore's TUF repository distributes it) and the publisher identities
+// whose provenance a proxy accepts.
+type ProvenancePolicy struct {
 	TrustedRoot string                   `json:"trusted_root"`
 	Identities  []crypt.SigstoreIdentity `json:"identities"`
 }

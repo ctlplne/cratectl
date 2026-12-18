@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -47,13 +48,13 @@ func TestNPMProxyRequiresVerifiedProvenanceWithStockNPM(t *testing.T) {
 		return store.Repository{Name: repo, Format: "npm", Mode: "proxy", Access: "tenant",
 			Settings: store.RepositorySettings{Upstream: &upstream.Config{URL: npmPublicRegistry, Networks: []string{"0.0.0.0/0", "::/0"}},
 				Cache:         store.CacheSettings{FreshSeconds: 3600, StaleSeconds: 86400, NegativeSeconds: 60},
-				NPMProvenance: &store.NPMProvenancePolicy{TrustedRoot: string(trustedRoot), Identities: identities}}}
+				NPMProvenance: &store.ProvenancePolicy{TrustedRoot: string(trustedRoot), Identities: identities}}}
 	}
 	for name, r := range map[string]store.Repository{
 		"a hosted repository": {Name: "npm-hosted-provenance", Format: "npm", Mode: "hosted", Access: "tenant", Settings: store.RepositorySettings{NPMProvenance: proxy(semver).Settings.NPMProvenance}},
 		"an unusable trusted root": func() store.Repository {
 			r := proxy(semver)
-			r.Name, r.Settings.NPMProvenance = "npm-bad-root", &store.NPMProvenancePolicy{TrustedRoot: `{"mediaType": "application/json"}`, Identities: []crypto.SigstoreIdentity{semver}}
+			r.Name, r.Settings.NPMProvenance = "npm-bad-root", &store.ProvenancePolicy{TrustedRoot: `{"mediaType": "application/json"}`, Identities: []crypto.SigstoreIdentity{semver}}
 			return r
 		}(),
 	} {
@@ -128,5 +129,85 @@ func TestNPMProxyRequiresVerifiedProvenanceWithStockNPM(t *testing.T) {
 	}
 	if out, err := install("@sigstore/core", "4.0.2"); err != nil {
 		t.Fatal("npm install of a version from a newly accepted publisher", err, out)
+	}
+}
+
+// A proxy of pypi.org that requires PEP 740 provenance from
+// pypa/sampleproject's GitHub repository, verified offline against
+// Sigstore's trusted root: stock pip installs sampleproject 4.0.0, whose
+// wheel PyPI's trusted publishing attested, and the stored wheel names the
+// signing workflow. sampleproject 3.0.0, published before attestations, and
+// sigstore 4.6.0, attested from sigstore-python, are refused. Accepting
+// sigstore-python's repository through a configuration change admits it.
+func TestPyPIProxyRequiresVerifiedProvenanceWithStockPip(t *testing.T) {
+	root, _ := filepath.Abs("../..")
+	venv := filepath.Join(root, ".cache/cratectl-clients-venv/bin")
+	pip := filepath.Join(venv, "pip")
+	if found, err := exec.LookPath("twine"); err == nil {
+		venv = filepath.Dir(found)
+		pip = filepath.Join(venv, "pip")
+	}
+	if _, err := os.Stat(pip); err != nil {
+		t.Fatal("stock pip is required; integration never silently skips", err)
+	}
+	trustedRoot, err := os.ReadFile("../crypto/testdata/sigstore/trusted_root.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, done := newReplicationPair(t, "pypi-provenance")
+	defer done()
+	const repo = "pypi-provenance"
+	public := []string{"0.0.0.0/0", "::/0"}
+	github := "https://token.actions.githubusercontent.com"
+	sampleproject := crypto.SigstoreIdentity{Issuer: github, SubjectPrefix: "https://github.com/pypa/sampleproject/"}
+	settings := func(identities ...crypto.SigstoreIdentity) store.RepositorySettings {
+		return store.RepositorySettings{Upstream: &upstream.Config{URL: "https://pypi.org/simple/", Networks: public},
+			DownloadSources: []upstream.Config{{URL: "https://files.pythonhosted.org/", Networks: public}, {URL: "https://pypi.org/integrity/", Networks: public}},
+			Cache:           store.CacheSettings{FreshSeconds: 3600, StaleSeconds: 86400, NegativeSeconds: 60},
+			PyPIProvenance:  &store.ProvenancePolicy{TrustedRoot: string(trustedRoot), Identities: identities}}
+	}
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: "pypi", Mode: "proxy", Access: "tenant", Settings: settings(sampleproject)})
+	reader := provisionReader(t, p, "pypi-provenance-consumer")
+	private := t.TempDir()
+	installs := 0
+	install := func(requirement string) (string, error) {
+		installs++
+		index, _ := url.Parse(p.base + "/pypi/" + repo + "/simple/")
+		index.User = url.UserPassword("token", reader)
+		var out bytes.Buffer
+		cmd := exec.Command(pip, "install", "--no-deps", "--no-cache-dir", "--target", filepath.Join(private, "site-"+strconv.Itoa(installs)), "--index-url", index.String(), requirement)
+		cmd.Stdout, cmd.Stderr = &out, &out
+		cmd.Env = []string{"PATH=" + venv + ":/usr/bin:/bin", "HOME=" + private, "NO_PROXY=*", "no_proxy=*", "PIP_DISABLE_PIP_VERSION_CHECK=1"}
+		err := cmd.Run()
+		return out.String(), err
+	}
+	if out, err := install("sampleproject==4.0.0"); err != nil {
+		t.Fatal("pip install of a file with accepted provenance", err, out)
+	}
+	var signer string
+	if err := p.s.DB.Tx(context.Background(), p.source, false, func(tx pgx.Tx) error {
+		return tx.QueryRow(context.Background(), `SELECT metadata->'provenance'->>'subject' FROM cratectl.artifacts WHERE repository=$1 AND starts_with(path,'pypi-packages/sampleproject/') LIMIT 1`, repo).Scan(&signer)
+	}); err != nil || !strings.HasPrefix(signer, "https://github.com/pypa/sampleproject/.github/workflows/") {
+		t.Fatal("the stored file does not name its signing workflow", signer, err)
+	}
+	if out, err := install("sampleproject==3.0.0"); err == nil {
+		t.Fatal("pip installed a file without provenance", out)
+	}
+	if out, err := install("sigstore==4.6.0"); err == nil {
+		t.Fatal("pip installed a file whose provenance names another repository", out)
+	}
+	var current struct {
+		SourceRevision int64 `json:"source_revision"`
+	}
+	if w := mavenHTTP(t, p.s, p.sourceOwner, "GET", "/api/v1/repositories/"+repo+"/configuration", ""); w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &current) != nil {
+		t.Fatal("configuration", w.Code, w.Body.String())
+	}
+	change, _ := json.Marshal(map[string]any{"expected_revision": current.SourceRevision, "reason": "Accept sigstore-python provenance", "dry_run": false,
+		"settings": settings(sampleproject, crypto.SigstoreIdentity{Issuer: github, SubjectPrefix: "https://github.com/sigstore/sigstore-python/"})})
+	if w := mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/api/v1/repositories/"+repo+"/configuration", string(change), "Content-Type", "application/json", "Idempotency-Key", "pypi-provenance-accept-1"); w.Code != 200 {
+		t.Fatal("change the publisher identities", w.Code, w.Body.String())
+	}
+	if out, err := install("sigstore==4.6.0"); err != nil {
+		t.Fatal("pip install of a file from a newly accepted publisher", err, out)
 	}
 }

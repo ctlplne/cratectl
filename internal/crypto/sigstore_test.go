@@ -127,3 +127,41 @@ func TestSigstoreBundleVerifiesPublishedProvenance(t *testing.T) {
 		}
 	}
 }
+
+// PyPI's PEP 740 provenance of sampleproject 4.0.0's wheel, which PyPI's
+// trusted publishing attested from pypa/sampleproject's release workflow.
+func TestPEP740AttestationVerifiesPyPIPublication(t *testing.T) {
+	root, err := ParseSigstoreTrustedRoot(sigstoreFixture(t, "trusted_root.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var provenance struct {
+		Bundles []struct {
+			Attestations []PEP740Attestation `json:"attestations"`
+		} `json:"attestation_bundles"`
+	}
+	if err := json.Unmarshal(sigstoreFixture(t, "sampleproject-4.0.0-wheel.provenance.json"), &provenance); err != nil || len(provenance.Bundles) != 1 || len(provenance.Bundles[0].Attestations) != 1 {
+		t.Fatal("provenance fixture", err)
+	}
+	attestation := provenance.Bundles[0].Attestations[0]
+	repository := []SigstoreIdentity{{Issuer: githubIssuer, SubjectPrefix: "https://github.com/pypa/sampleproject/"}}
+	signature, err := VerifyPEP740Attestation(root, attestation, repository)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var statement InTotoStatement
+	if json.Unmarshal(signature.Payload, &statement) != nil || len(statement.Subject) != 1 || statement.Subject[0].Name != "sampleproject-4.0.0-py3-none-any.whl" ||
+		statement.Subject[0].Digest["sha256"] != "c23e447ea90d796d1e645c35c4b2de125040add12a845825546f91c93f391b6b" ||
+		!strings.HasPrefix(signature.Subject, "https://github.com/pypa/sampleproject/.github/workflows/release.yml@") {
+		t.Fatal("verified attestation", signature.Subject, statement)
+	}
+	if _, err := VerifyPEP740Attestation(root, attestation, []SigstoreIdentity{{Issuer: githubIssuer, SubjectPrefix: "https://github.com/pypa/pip/"}}); !errors.Is(err, ErrSigstoreBundle) {
+		t.Fatal("verified for another repository", err)
+	}
+	changed := attestation
+	statementBytes, _ := base64.StdEncoding.DecodeString(changed.Envelope.Statement)
+	changed.Envelope.Statement = base64.StdEncoding.EncodeToString([]byte(strings.Replace(string(statementBytes), "c23e447e", "c23e447f", 1)))
+	if _, err := VerifyPEP740Attestation(root, changed, repository); !errors.Is(err, ErrSigstoreBundle) {
+		t.Fatal("verified a changed statement", err)
+	}
+}

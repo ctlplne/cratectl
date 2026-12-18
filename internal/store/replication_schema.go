@@ -617,6 +617,9 @@ ALTER TABLE cratectl.artifact_lifecycle ADD CONSTRAINT artifact_lifecycle_purged
 -- An upstream's publication time of a proxied version, which a maturity
 -- policy may measure from instead of the time cratectl stored it (ADR 0173).
 ALTER TABLE cratectl.native_sources ADD COLUMN published_at timestamptz;
+-- Where an index serves a version's provenance (PEP 740), outside the
+-- source's identity (ADR 0175).
+ALTER TABLE cratectl.native_sources ADD COLUMN provenance_url text CHECK (provenance_url IS NULL OR octet_length(provenance_url) BETWEEN 1 AND 2048);
 ALTER TABLE cratectl.artifacts ADD COLUMN published_at timestamptz;
 -- A provisioning credential reaches SCIM alone (ADR 0123): ordinary
 -- authentication refuses it, and only authenticate_provisioner accepts it.

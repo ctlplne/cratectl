@@ -72,6 +72,9 @@ type NativeSource struct {
 	// its catalog states one. It is not part of the source's identity, so it
 	// never changes the source's key.
 	Published *time.Time `json:"-"`
+	// Provenance is where the index serves the version's provenance (PEP
+	// 740), outside the source's identity too.
+	Provenance string `json:"-"`
 }
 type NativeCatalogPublication struct {
 	Name    string
@@ -81,7 +84,7 @@ type NativeCatalogPublication struct {
 
 func nativeSource(ctx context.Context, tx pgx.Tx, repo, key, format string) (NativeSource, error) {
 	var source NativeSource
-	e := tx.QueryRow(ctx, `SELECT s.key,s.format,s.package,s.coordinate,s.version,s.url,s.integrity,s.metadata,s.published_at FROM cratectl.native_sources s JOIN cratectl.repositories r ON (r.tenant,r.name,r.source_revision)=(s.tenant,s.repository,s.source_revision) WHERE s.repository=$1 AND s.key=$2 AND s.format=$3`, repo, key, format).Scan(&source.Key, &source.Format, &source.Name, &source.Coordinate, &source.Version, &source.URL, &source.Integrity, &source.Metadata, &source.Published)
+	e := tx.QueryRow(ctx, `SELECT s.key,s.format,s.package,s.coordinate,s.version,s.url,s.integrity,s.metadata,s.published_at,COALESCE(s.provenance_url,'') FROM cratectl.native_sources s JOIN cratectl.repositories r ON (r.tenant,r.name,r.source_revision)=(s.tenant,s.repository,s.source_revision) WHERE s.repository=$1 AND s.key=$2 AND s.format=$3`, repo, key, format).Scan(&source.Key, &source.Format, &source.Name, &source.Coordinate, &source.Version, &source.URL, &source.Integrity, &source.Metadata, &source.Published, &source.Provenance)
 	if errors.Is(e, pgx.ErrNoRows) {
 		var exists bool
 		if e = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM cratectl.native_sources WHERE repository=$1 AND key=$2 AND format=$3)`, repo, key, format).Scan(&exists); e != nil {

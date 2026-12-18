@@ -1,17 +1,23 @@
-# 0175: Verified npm provenance policy
+# 0175: Verified npm and PyPI provenance policy
 
-Status: accepted. Local macOS ARM64 evidence with stock npm 11.16.0 through a
-proxy of registry.npmjs.org and real PostgreSQL. A unit test verifies the
-published SLSA provenance of semver 7.8.6 offline. No Linux replay yet. No
-schema change: the policy is a repository setting.
+Status: accepted. Local macOS ARM64 evidence with real PostgreSQL:
+
+- stock npm 11.16.0 through a proxy of registry.npmjs.org;
+- stock pip 26.1.2 through a proxy of pypi.org.
+
+Unit tests verify, offline, the published SLSA provenance of semver 7.8.6
+and the PEP 740 attestation of sampleproject 4.0.0's wheel. No Linux replay
+yet. Schema 22 (unaccepted) gains `native_sources.provenance_url`. The
+policies are repository settings.
 
 ## Problem
 
 GOAL section 7 asks cratectl to evaluate trusted publishers and
 provenance. npm proxies relayed the registry's attestations and bound each
-to the version's package URL and tarball digest (ADR 0163). Nothing
-verified the Sigstore signatures, and no policy could require provenance
-from a particular publisher.
+to the version's package URL and tarball digest (ADR 0163). PyPI proxies
+ignored the PEP 740 provenance that the index names. Nothing verified the
+Sigstore signatures, and no policy could require provenance from a
+particular publisher.
 
 ## Decision
 
@@ -42,7 +48,14 @@ from a particular publisher.
 3. **Withheld after refusal.** A version refused for provenance is withheld
    from package metadata, as versions with integrity failures are, so
    clients resolve another.
-4. **Policy changes release refusals.** A provenance refusal is a verdict
+4. **PEP 740 on PyPI proxies.** `pypi_provenance` takes the same trusted
+   root and identities. The index's provenance URL for each file is kept
+   beside its source, outside the source's identity. When the proxy fills
+   the file, it fetches that provenance and verifies each attestation as
+   the Sigstore bundle it represents. A verified in-toto statement must
+   name the file and its SHA-256, or the fill fails with
+   `upstream_provenance_failure` and the file is withheld from the index.
+5. **Policy changes release refusals.** A provenance refusal is a verdict
    of the policy in force, so a configuration change marks those fetches
    `source_configuration_changed`, and the next request verifies again.
    Integrity and authority failures are unaffected.
@@ -57,4 +70,5 @@ from a particular publisher.
   than accepting them.
 - Versions are verified when first fetched. Already cached versions are not
   re-verified when a policy is added.
-- PyPI (PEP 740) and Maven provenance remain.
+- Maven provenance remains. A file whose index gives no provenance URL is
+  refused under a PyPI policy, even if provenance exists elsewhere.

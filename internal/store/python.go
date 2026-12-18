@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -28,6 +29,9 @@ type PythonFile struct {
 	Size           *int64  `json:"size,omitempty"`
 	SourceKey      string  `json:"source_key,omitempty"`
 	SourceURL      string  `json:"source_url,omitempty"`
+	// Provenance names the publisher whose attestation verified the stored
+	// file under a provenance policy (ADR 0175).
+	Provenance *FileProvenance `json:"provenance,omitempty"`
 }
 
 // PythonProjects is the authorized local inventory, including cached catalogs.
@@ -375,7 +379,7 @@ func pythonViewInTx(ctx context.Context, tx pgx.Tx, i Identity, repo, name strin
 				for _, f := range member.Files {
 					paths = append(paths, f.Path)
 				}
-				bad, e := tx.Query(ctx, `SELECT path FROM cratectl.retrievals WHERE repository=$1 AND path=ANY($2::text[]) AND ((state='negative' AND fresh_until>clock_timestamp()) OR (state='failed' AND last_error IN ('upstream_integrity_failure','upstream_python_metadata_mismatch','upstream_archive_invalid','upstream_authority_failure'))) LIMIT $3`, r.Name, paths, maxFiles+1)
+				bad, e := tx.Query(ctx, `SELECT path FROM cratectl.retrievals WHERE repository=$1 AND path=ANY($2::text[]) AND ((state='negative' AND fresh_until>clock_timestamp()) OR (state='failed' AND last_error IN ('upstream_provenance_failure','upstream_integrity_failure','upstream_python_metadata_mismatch','upstream_archive_invalid','upstream_authority_failure'))) LIMIT $3`, r.Name, paths, maxFiles+1)
 				if e != nil {
 					return e
 				}
@@ -411,4 +415,12 @@ func pythonViewInTx(ctx context.Context, tx pgx.Tx, i Identity, repo, name strin
 		return nil
 	}()
 	return out, e
+}
+
+// FileProvenance is the verified signer of a stored file's provenance.
+type FileProvenance struct {
+	Subject    string    `json:"subject"`
+	Issuer     string    `json:"issuer"`
+	LogIndex   int64     `json:"log_index"`
+	Integrated time.Time `json:"integrated_at"`
 }

@@ -436,3 +436,39 @@ func entryBinds(body []byte, kind, version string, payload []byte, signature str
 	}
 	return false
 }
+
+// PEP740Attestation is one attestation of a PEP 740 provenance object, as
+// a Python index serves it: a Fulcio certificate, its transparency log
+// entries and a DSSE envelope whose payload is an in-toto statement.
+type PEP740Attestation struct {
+	Version              int `json:"version"`
+	VerificationMaterial struct {
+		Certificate         string            `json:"certificate"`
+		TransparencyEntries []json.RawMessage `json:"transparency_entries"`
+	} `json:"verification_material"`
+	Envelope struct {
+		Statement string `json:"statement"`
+		Signature string `json:"signature"`
+	} `json:"envelope"`
+}
+
+// VerifyPEP740Attestation verifies a PEP 740 attestation as the Sigstore
+// bundle it represents (see VerifySigstoreBundle).
+func VerifyPEP740Attestation(root *SigstoreTrustedRoot, attestation PEP740Attestation, identities []SigstoreIdentity) (SigstoreSignature, error) {
+	if attestation.Version != 1 || len(attestation.VerificationMaterial.TransparencyEntries) == 0 {
+		return SigstoreSignature{}, ErrSigstoreBundle
+	}
+	bundle, err := json.Marshal(map[string]any{
+		"mediaType": "application/vnd.dev.sigstore.bundle.v0.3+json",
+		"verificationMaterial": map[string]any{
+			"certificate": map[string]string{"rawBytes": attestation.VerificationMaterial.Certificate},
+			"tlogEntries": attestation.VerificationMaterial.TransparencyEntries,
+		},
+		"dsseEnvelope": map[string]any{"payload": attestation.Envelope.Statement, "payloadType": "application/vnd.in-toto+json",
+			"signatures": []map[string]string{{"sig": attestation.Envelope.Signature}}},
+	})
+	if err != nil {
+		return SigstoreSignature{}, ErrSigstoreBundle
+	}
+	return VerifySigstoreBundle(root, bundle, identities)
+}

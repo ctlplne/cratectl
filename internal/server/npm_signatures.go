@@ -386,7 +386,7 @@ var npmProvenancePredicates = []string{"https://slsa.dev/provenance/v1", "https:
 // each to the version's package URL and tarball digest, and verifies its
 // SLSA provenance's Sigstore bundle against the policy's trusted root for
 // an accepted publisher (ADR 0175).
-func (s *Server) npmProvenance(ctx context.Context, i store.Identity, repo store.Repository, source store.NPMSource, policy *store.NPMProvenancePolicy) (crypt.SigstoreSignature, error) {
+func (s *Server) npmProvenance(ctx context.Context, i store.Identity, repo store.Repository, source store.NPMSource, policy *store.ProvenancePolicy) (crypt.SigstoreSignature, error) {
 	var signer crypt.SigstoreSignature
 	root, err := crypt.ParseSigstoreTrustedRoot([]byte(policy.TrustedRoot))
 	if err != nil {

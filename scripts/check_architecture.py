@@ -9,7 +9,7 @@ SERVER_EXEC_TESTS={pathlib.Path('internal/server/go_module_export_collect_integr
                    pathlib.Path('internal/server/release_packages_integration_test.go'),
                    pathlib.Path('internal/server/release_registries_integration_test.go'),
                    pathlib.Path('internal/server/maturity_upstream_integration_test.go'),
-                   pathlib.Path('internal/server/npm_provenance_integration_test.go'),
+                   pathlib.Path('internal/server/provenance_integration_test.go'),
                    pathlib.Path('internal/server/workload_github_integration_test.go'),
                    pathlib.Path('internal/server/matrix_integration_test.go'),
                    pathlib.Path('internal/server/owner_teams_integration_test.go'),

@@ -177,6 +177,16 @@ func (s *Server) fillPythonProxy(parent context.Context, i store.Identity, repo 
 				expected.Validated = true
 				expected.Size = &object.Size
 				expected.SourceKey, expected.SourceURL = source.Key, source.URL
+				// With a provenance policy, no file is kept without an
+				// attestation from an accepted publisher (ADR 0175).
+				if policy := repo.Settings.PyPIProvenance; policy != nil {
+					signer, err := s.pythonProvenance(ctx, i, repo, source, object.Digest, policy)
+					if err != nil {
+						result.Failure = "upstream_provenance_failure"
+						break
+					}
+					expected.Provenance = &store.FileProvenance{Subject: signer.Subject, Issuer: signer.Issuer, LogIndex: signer.LogIndex, Integrated: signer.Integrated}
+				}
 				result.Metadata, _ = json.Marshal(expected)
 				result.Object, result.PublishedAt = &object, source.Published
 			}
@@ -203,4 +213,67 @@ func (s *Server) fillPythonProxy(parent context.Context, i store.Identity, repo 
 		return s.DB.CompleteRetrieval(complete, i, lease, result)
 	}
 	return s.DB.CompleteRetrieval(ctx, i, lease, result)
+}
+
+// maxPythonProvenanceBytes bounds one file's PEP 740 provenance object.
+const maxPythonProvenanceBytes = 1 << 20
+
+// pythonProvenance fetches a file's PEP 740 provenance from where its index
+// named it and verifies an attestation whose statement names this file and
+// its SHA-256 for an accepted publisher (ADR 0175).
+func (s *Server) pythonProvenance(ctx context.Context, i store.Identity, repo store.Repository, source store.NativeSource, digest string, policy *store.ProvenancePolicy) (crypt.SigstoreSignature, error) {
+	var signer crypt.SigstoreSignature
+	root, err := crypt.ParseSigstoreTrustedRoot([]byte(policy.TrustedRoot))
+	if err != nil || source.Provenance == "" {
+		return signer, errPythonIndex
+	}
+	config, err := downloadSource(repo, source.Provenance)
+	if err != nil {
+		return signer, err
+	}
+	credential, err := s.credential(i.Tenant, config)
+	if err != nil {
+		return signer, err
+	}
+	endpoint, err := upstream.New(config, credential, s.PrivateUpstreamNetworks...)
+	if err != nil {
+		return signer, err
+	}
+	defer endpoint.Close()
+	response, err := endpoint.GetURL(ctx, source.Provenance, http.Header{"Accept": {"application/vnd.pypi.integrity.v1+json"}})
+	if err != nil {
+		return signer, err
+	}
+	defer response.Body.Close()
+	data, err := io.ReadAll(io.LimitReader(response.Body, maxPythonProvenanceBytes+1))
+	if err != nil || response.StatusCode != http.StatusOK || len(data) > maxPythonProvenanceBytes {
+		return signer, errPythonIndex
+	}
+	var provenance struct {
+		Version int `json:"version"`
+		Bundles []struct {
+			Attestations []crypt.PEP740Attestation `json:"attestations"`
+		} `json:"attestation_bundles"`
+	}
+	if json.Unmarshal(data, &provenance) != nil || provenance.Version != 1 || len(provenance.Bundles) > 16 {
+		return signer, errPythonIndex
+	}
+	for _, bundle := range provenance.Bundles {
+		for n, attestation := range bundle.Attestations {
+			if n >= 16 {
+				break
+			}
+			verified, err := crypt.VerifyPEP740Attestation(root, attestation, policy.Identities)
+			if err != nil {
+				continue
+			}
+			var statement crypt.InTotoStatement
+			if json.Unmarshal(verified.Payload, &statement) != nil || len(statement.Subject) != 1 ||
+				statement.Subject[0].Name != source.Coordinate || statement.Subject[0].Digest["sha256"] != digest {
+				continue
+			}
+			return verified, nil
+		}
+	}
+	return signer, crypt.ErrSigstoreBundle
 }

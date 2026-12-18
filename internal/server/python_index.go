@@ -165,6 +165,7 @@ func (s *Server) parsePythonIndex(data []byte, contentType, base, name string, r
 				LegacyCore     any               `json:"dist-info-metadata"`
 				Size           *int64            `json:"size"`
 				UploadTime     string            `json:"upload-time"`
+				Provenance     string            `json:"provenance"`
 			} `json:"files"`
 		}
 		decoder := json.NewDecoder(bytes.NewReader(data))
@@ -219,10 +220,14 @@ func (s *Server) parsePythonIndex(data []byte, contentType, base, name string, r
 			if e != nil {
 				return catalog, nil, e
 			}
-			// The index's upload time (PEP 700), recorded beside the source.
+			// The index's upload time (PEP 700) and provenance location
+			// (PEP 740), recorded beside the source.
 			if uploaded, e := time.Parse(time.RFC3339Nano, raw.UploadTime); e == nil && uploaded.Year() >= 2009 {
 				uploaded = uploaded.UTC()
 				source.Published = &uploaded
+			}
+			if provenance, e := url.Parse(raw.Provenance); raw.Provenance != "" && len(raw.Provenance) <= 2048 && e == nil && provenance.Scheme == "https" && provenance.Host != "" {
+				source.Provenance = raw.Provenance
 			}
 			if e = add(source); e != nil {
 				return catalog, nil, e
