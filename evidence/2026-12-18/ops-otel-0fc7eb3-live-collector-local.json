@@ -1,0 +1,31 @@
+{
+ "candidate": "0fc7eb378f6b508aea985fad40d38852d7cf1a2d",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "The exporter pushed OTLP/HTTP JSON to the pinned stock OpenTelemetry Collector (contrib 0.167.0, Docker), whose otlp receiver listened on an ephemeral loopback port, as --otlp-metrics-endpoint does; the collector accepted the request and re-exported through its file exporter the instance identity, the transfer admission gauges and the projection backlog gauges with the values cratectl reported (pending 3, lag 12 s). The file-receiver journey passed in the same run.",
+ "observed": [
+  "The exporter pushed OTLP/HTTP JSON to the pinned stock OpenTelemetry Collector (contrib 0.167.0, Docker), whose otlp receiver listened on an ephemeral loopback port, as --otlp-metrics-endpoint does; the collector accepted the request and re-exported through its file exporter the instance identity, the transfer admission gauges and the projection backlog gauges with the values cratectl reported (pending 3, lag 12 s). The file-receiver journey passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "not used by this journey",
+  "cratectld": "observability.Metrics and OTLPExporter at the candidate in the go test process",
+  "clients": "stock OpenTelemetry Collector contrib 0.167.0 (Docker)"
+ },
+ "passes": [
+  {
+   "gate": "TestOTLPExportPushesToTheStockCollector",
+   "result": "pass: the named test passed; the raw log ran 3 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-otel-push-20261218T090849/integration.log",
+   "raw_sha256": "1360d48941ce231c8bcef624120c3034c46450054bccc7b7c040881bd8ee9944"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
