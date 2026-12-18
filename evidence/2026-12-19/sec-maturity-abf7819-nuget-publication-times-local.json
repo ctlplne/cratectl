@@ -1,0 +1,31 @@
+{
+ "candidate": "abf7819e",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "A loopback NuGet origin served a flat container (index.json and the nupkgs of Matured.Words 1.0.0 and 2.0.0, which state no times) and registration leaves whose published time was 2020-01-01 for 1.0.0 and a minute ago for 2.0.0. A review-required cratectl NuGet proxy naming that registration resource (nuget_registration) and maturity_clock published listed both versions, never stored, and each first nupkg download stored the package for review and was refused with 403. Stock syft SBOMs of packages.lock.json projects, a signed OSV snapshot naming neither, and stock osv-scanner through the scan agent found both clean. 1.0.0 was allowed at once and stock dotnet 10.0.403 restored it through the proxy with the origin's exact bytes; 2.0.0 was held as published upstream within the 86400-second maturity period, and dotnet could not restore it. On the stored clock the same policy held 1.0.0 and dotnet could not restore it. A unit test read a gzip-encoded leaf, as nuget.org's registration5-gz-semver2 hive serves it, and ignored an unlisted version's 1900. All NuGet journeys and the npm, PyPI, Cargo and RubyGems maturity journeys passed in the same run.",
+ "observed": [
+  "A loopback NuGet origin served a flat container (index.json and the nupkgs of Matured.Words 1.0.0 and 2.0.0, which state no times) and registration leaves whose published time was 2020-01-01 for 1.0.0 and a minute ago for 2.0.0. A review-required cratectl NuGet proxy naming that registration resource (nuget_registration) and maturity_clock published listed both versions, never stored, and each first nupkg download stored the package for review and was refused with 403. Stock syft SBOMs of packages.lock.json projects, a signed OSV snapshot naming neither, and stock osv-scanner through the scan agent found both clean. 1.0.0 was allowed at once and stock dotnet 10.0.403 restored it through the proxy with the origin's exact bytes; 2.0.0 was held as published upstream within the 86400-second maturity period, and dotnet could not restore it. On the stored clock the same policy held 1.0.0 and dotnet could not restore it. A unit test read a gzip-encoded leaf, as nuget.org's registration5-gz-semver2 hive serves it, and ignored an unlisted version's 1900. All NuGet journeys and the npm, PyPI, Cargo and RubyGems maturity journeys passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock dotnet 10.0.403, syft 1.57.2, osv-scanner 2.7.1, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestNuGetProxyMaturityFromUpstreamPublicationTimesWithStockDotnet",
+   "result": "pass: the named test passed; the raw log ran 27 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-8nr4g04o/integration.log",
+   "raw_sha256": "d35421a4dcb9af7cbc483d454735033604ada71198cca8da871c61b44296ab80"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

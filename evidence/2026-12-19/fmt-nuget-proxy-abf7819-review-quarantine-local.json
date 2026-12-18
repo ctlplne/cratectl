@@ -1,0 +1,31 @@
+{
+ "candidate": "abf7819e",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "A review-required NuGet proxy now quarantines on first request: its flat-container index listed versions never stored; the first nupkg request stored the package for review and was refused with 403, after which that version was withheld until its digest was allowed, then listed and served with the origin's exact bytes. A denied version left the index while a version never stored stayed listed. Reviewed groups still list only allowed versions; the NuGet group, discovery, replication, release and retention journeys passed in the same run.",
+ "observed": [
+  "A review-required NuGet proxy now quarantines on first request: its flat-container index listed versions never stored; the first nupkg request stored the package for review and was refused with 403, after which that version was withheld until its digest was allowed, then listed and served with the origin's exact bytes. A denied version left the index while a version never stored stayed listed. Reviewed groups still list only allowed versions; the NuGet group, discovery, replication, release and retention journeys passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock dotnet 10.0.403, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestNuGetProxyFlatContainerUsesCurrentPolicyAndImmutableArchives",
+   "result": "pass: the named test passed; the raw log ran 27 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-8nr4g04o/integration.log",
+   "raw_sha256": "d35421a4dcb9af7cbc483d454735033604ada71198cca8da871c61b44296ab80"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
