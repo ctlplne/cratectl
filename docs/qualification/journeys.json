@@ -2650,7 +2650,8 @@
       "candidate": "b05a7b362a2f9209e01732a228557560783971c6",
       "evidence": [
         "evidence/2026-12-03/helm-http-b05a7b3-stock-helm-local.json",
-        "evidence/2026-12-03/console-de848ce0f7.json"
+        "evidence/2026-12-03/console-de848ce0f7.json",
+        "evidence/2026-12-18/fmt-helm-http-hosted-f4c7490-provenance-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -2658,7 +2659,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock Helm v4.2.2 and curl 8.7.1 against a real cratectld on macOS ARM64 with PostgreSQL 16 at b05a7b3: publish, dependency packaging, search, exact pull, umbrella dependency update and render, idempotent and conflicting republication, interrupted upload, concurrent publication and restart. Linux replay, provenance files and helm push plugins remain.",
+      "limits": "Stock Helm v4.2.2 and curl 8.7.1 against a real cratectld on macOS ARM64 with PostgreSQL 16 at b05a7b3: publish, dependency packaging, search, exact pull, umbrella dependency update and render, idempotent and conflicting republication, interrupted upload, concurrent publication and restart. Linux replay, provenance files and helm push plugins remain. Provenance at f4c7490: Stock Helm v4.2.2 signed charts with a GnuPG 2.5.24 RSA key (helm package --sign). cratectl accepted each provenance file only after its archive and only when the signed message named that archive's digest: it refused a file before its archive (409 helm_chart_missing), a file for other bytes at the coordinate (409 helm_provenance_mismatch), other bytes for a stored file (409) and a malformed or misplaced file (400 invalid_helm_provenance). Stock helm pull --verify verified the signed charts against the publisher's keyring and failed for an unsigned chart, an untrusted keyring and a denied provenance file, while plain pulls continued; a denied chart withheld its file. cratectl checks the digest binding, not the signature; proxies do not yet fetch upstream provenance files.",
       "next_action": "Replay the stock Helm hosted journey on both native Linux architectures."
     },
     {
@@ -2691,7 +2692,8 @@
         "evidence/2026-12-03/helm-http-group-cc64535-stock-helm-local.json",
         "evidence/2026-12-03/console-c0dc6057c4.json",
         "evidence/2026-12-18/fmt-helm-http-group-e812e84-proxy-members-local.json",
-        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json"
+        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
+        "evidence/2026-12-18/fmt-helm-http-group-f4c7490-provenance-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -2699,7 +2701,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock Helm v4.2.2 against a real cratectld on macOS ARM64 with PostgreSQL 16 at cc64535: ordered hosted members, first-holder name ownership, explicit namespace owners, sha256-pinned locators, owner denial without fall-through, read-only refusal, per-member access and dependency resolution through the group. Proxy members, Linux replay and replication remain. Proxy members at e812e84: A Helm group listing a proxy before a hosted member: its index listed lib only at the hosted member's 0.2.0 and web at the proxy's two versions, the group answered 404 for the proxy's lib locator, and stock Helm pulled web 1.1.0 and lib 0.2.0 through the group with exact bytes. A group pinning web to the hosted member listed and served nothing of it from the proxy, and a reviewed group listed and served only web 1.0.0, the version allowed in the proxy; both review checks failed with their rule removed. The hosted group journey and replication passed in the same run. Linux CI at 4a2e8af (run 50180360869): the 507 journeys behind this row's local evidence (TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestBootstrapCatalogInspectionIsBounded, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json.",
+      "limits": "Stock Helm v4.2.2 against a real cratectld on macOS ARM64 with PostgreSQL 16 at cc64535: ordered hosted members, first-holder name ownership, explicit namespace owners, sha256-pinned locators, owner denial without fall-through, read-only refusal, per-member access and dependency resolution through the group. Proxy members, Linux replay and replication remain. Proxy members at e812e84: A Helm group listing a proxy before a hosted member: its index listed lib only at the hosted member's 0.2.0 and web at the proxy's two versions, the group answered 404 for the proxy's lib locator, and stock Helm pulled web 1.1.0 and lib 0.2.0 through the group with exact bytes. A group pinning web to the hosted member listed and served nothing of it from the proxy, and a reviewed group listed and served only web 1.0.0, the version allowed in the proxy; both review checks failed with their rule removed. The hosted group journey and replication passed in the same run. Linux CI at 4a2e8af (run 50180360869): the 507 journeys behind this row's local evidence (TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestBootstrapCatalogInspectionIsBounded, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Provenance at f4c7490: Stock helm pull --verify through a group fetched the owning member's provenance file at the pinned locator with .prov appended and verified two signed charts against the publisher's keyring; an untrusted keyring, an unsigned chart and a denied provenance file failed verification while plain pulls continued. Proxy members' provenance files remain unserved.",
       "next_action": "Verify in a whole qualification campaign at one candidate."
     },
     {
@@ -2711,7 +2713,8 @@
         "evidence/2026-12-15/replication-formats-b741ca9-local.json",
         "evidence/2026-12-17/fmt-helm-http-replication-2e5e5db-push-local.json",
         "evidence/2026-12-17/fmt-helm-http-replication-995ffab-two-installations-local.json",
-        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json"
+        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
+        "evidence/2026-12-18/fmt-helm-http-replication-f4c7490-provenance-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -2719,7 +2722,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Charts packaged with stock Helm v4.2.2 were pulled with stock Helm from a read-only replica with exact bytes; the replica refused uploads, and a source denial removed the chart from the replica index at b741ca9 on macOS ARM64 with PostgreSQL 16, both tenants on one installation. Push, two-installation and Linux replay remain. Push replication proven at 2e5e5db: With push replication the source pushed its feed to a push replica in another tenant; stock helm consumed the replica's charts with the source's exact bytes, the replica refused uploads, and a source denial withdrew the artifact on the next push. The pull journey passed unchanged in the same run. Two installations at 995ffab: The format's replication journey ran across two installations: the replica tenant had its own server, database, object store and address and reached the source only over the network with a source-issued feed credential; stock helm consumed the replica at its own address with the replica installation's reader credential and got the source's exact content, the replica refused publication, and a source denial withdrew the content on the next pass. Linux CI at 4a2e8af (run 50180360869): the 39 journeys behind this row's local evidence (TestReplicationAcrossInstallationsAnsibleCollectionsWithStockGalaxy, TestReplicationAcrossInstallationsBazelModulesWithStockBazel, TestReplicationAcrossInstallationsCargoCratesWithStockCargo, TestReplicationAcrossInstallationsComposerPackagesWithStockComposer, TestReplicationAcrossInstallationsConanPackagesWithStockConan, TestReplicationAcrossInstallationsCondaPackagesWithStockMicromamba, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json.",
+      "limits": "Charts packaged with stock Helm v4.2.2 were pulled with stock Helm from a read-only replica with exact bytes; the replica refused uploads, and a source denial removed the chart from the replica index at b741ca9 on macOS ARM64 with PostgreSQL 16, both tenants on one installation. Push, two-installation and Linux replay remain. Push replication proven at 2e5e5db: With push replication the source pushed its feed to a push replica in another tenant; stock helm consumed the replica's charts with the source's exact bytes, the replica refused uploads, and a source denial withdrew the artifact on the next push. The pull journey passed unchanged in the same run. Two installations at 995ffab: The format's replication journey ran across two installations: the replica tenant had its own server, database, object store and address and reached the source only over the network with a source-issued feed credential; stock helm consumed the replica at its own address with the replica installation's reader credential and got the source's exact content, the replica refused publication, and a source denial withdrew the content on the next pass. Linux CI at 4a2e8af (run 50180360869): the 39 journeys behind this row's local evidence (TestReplicationAcrossInstallationsAnsibleCollectionsWithStockGalaxy, TestReplicationAcrossInstallationsBazelModulesWithStockBazel, TestReplicationAcrossInstallationsCargoCratesWithStockCargo, TestReplicationAcrossInstallationsComposerPackagesWithStockComposer, TestReplicationAcrossInstallationsConanPackagesWithStockConan, TestReplicationAcrossInstallationsCondaPackagesWithStockMicromamba, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Provenance at f4c7490: A pull replica copied two provenance files with their three archives (5 copied in one pass), and stock helm pull --verify from the replica verified the signed chart against the publisher's keyring.",
       "next_action": "Verify in a whole qualification campaign at one candidate."
     },
     {

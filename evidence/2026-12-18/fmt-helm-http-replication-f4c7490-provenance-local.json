@@ -1,0 +1,31 @@
+{
+ "candidate": "f4c7490bd24d39095bb24d6cf6d463028cb1210c",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A pull replica copied two provenance files with their three archives (5 copied in one pass), and stock helm pull --verify from the replica verified the signed chart against the publisher's keyring.",
+ "observed": [
+  "A pull replica copied two provenance files with their three archives (5 copied in one pass), and stock helm pull --verify from the replica verified the signed chart against the publisher's keyring."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock Helm v4.2.2, GnuPG 2.5.24"
+ },
+ "passes": [
+  {
+   "gate": "TestHelmProvenanceWithStockHelmAndGnuPG",
+   "result": "pass: the named test passed; the raw log ran 4 Helm tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-bcq0m9y7/integration.log",
+   "raw_sha256": "9b07f7f8d3f6a298613e610512f21967487f3bba75a17a74be5e3eb3760b7d9f"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
