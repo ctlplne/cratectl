@@ -116,6 +116,32 @@ grant still writes below a writable selector, but nowhere else. In the
 console, a restricted repository's settings show and replace one actor's
 selectors.
 
+### Expression selectors
+
+A selector beginning `csel:` is a content selector expression, in the
+subset of Sonatype's language that cratectl supports (ADR 0176):
+
+```json
+{"actor": "acme-ci", "selectors": [
+  {"selector": "csel:format == \"maven\" and coordinate.groupId == \"com.acme\"", "write": false},
+  {"selector": "csel:path =~ \"/com/acme/app/[^/]+/app-[^/]+\\\\.jar\"", "write": true}]}
+```
+
+An expression compares these attributes with a quoted string:
+
+- `format`: the repository's format, `maven` or `generic`;
+- `path`: the path with a leading `/`;
+- for Maven, `coordinate.groupId`, `coordinate.artifactId` and
+  `coordinate.version`, read from paths in a version directory (timestamped
+  snapshots included) and from `maven-metadata.xml`.
+
+The operators are `==`, `!=`, `=^` (starts with) and `=~` (an RE2 regular
+expression that must match the whole value). Comparisons combine with `and`
+or `&&`, `or` or `||`, and parentheses. A comparison of an attribute the
+path lacks is false, even with `!=`, so an expression never grants by
+omission. Expressions are limited to 1,024 bytes, 32 comparisons, parentheses
+nested 8 deep and 256-byte patterns, and an invalid one is refused.
+
 ## Templates
 
 Administrators keep repository definitions as templates and create

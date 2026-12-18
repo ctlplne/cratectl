@@ -6,6 +6,7 @@ package server
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"net/url"
 	"os"
 	"os/exec"
@@ -185,5 +186,110 @@ func TestPathSelectorsScopeRestrictedRepositoryAccessWithCurl(t *testing.T) {
 	// Another tenant cannot see or manage these selectors.
 	if code, _ := call(p.replicaAdmin, "GET", "/api/v1/repositories/vault/selectors?actor=acme-writer", ""); code != 404 {
 		t.Fatal("another tenant read selectors", code)
+	}
+}
+
+// A format-aware selector: in a restricted Maven repository, a reader's one
+// selector is the expression format == "maven" and coordinate.groupId ==
+// "com.acme". Stock Maven resolves com.acme:app:1.0 through it and cannot
+// resolve com.other:lib:1.0, and the artifact's maven-metadata.xml is read
+// through the same coordinates. A writer's path expression lets it deploy
+// only jars of com.acme:app. Selectors naming unknown attributes or with
+// unbalanced expressions are refused.
+func TestExpressionSelectorsScopeMavenCoordinatesWithStockMaven(t *testing.T) {
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mvn := filepath.Join(root, ".cache/apache-maven-3.10.0/bin/mvn")
+	java := filepath.Join(root, ".cache/jdk-21.0.13+9/Contents/Home")
+	if _, err := os.Stat(filepath.Join(java, "bin/java")); err != nil {
+		java = os.Getenv("JAVA_HOME")
+	}
+	if _, err := os.Stat(mvn); err != nil {
+		t.Fatal("pinned stock Maven 3.10.0 is required; integration never silently skips", err)
+	}
+	p, done := newReplicationPair(t, "csel-other")
+	defer done()
+	ctx := context.Background()
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "maven-vault", Format: "maven", Mode: "hosted", Access: "restricted"})
+	pom := func(group, artifact string) string {
+		return "<project><modelVersion>4.0.0</modelVersion><groupId>" + group + "</groupId><artifactId>" + artifact + "</artifactId><version>1.0</version></project>\n"
+	}
+	for path, body := range map[string]string{
+		"com/acme/app/1.0/app-1.0.pom": pom("com.acme", "app"), "com/acme/app/1.0/app-1.0.jar": "acme app\n",
+		"com/acme/app/maven-metadata.xml": "<metadata><groupId>com.acme</groupId><artifactId>app</artifactId><versioning><versions><version>1.0</version></versions></versioning></metadata>\n",
+		"com/other/lib/1.0/lib-1.0.pom":   pom("com.other", "lib"), "com/other/lib/1.0/lib-1.0.jar": "other lib\n",
+	} {
+		mavenPut(t, p.s, p.sourceOwner, "maven-vault", path, body)
+	}
+	provision := func(actor, role string) string {
+		token, err := crypt.Token()
+		if err == nil {
+			err = store.Provision(ctx, p.ownerDSN, p.source.Tenant, actor, role, token, time.Now().Add(time.Hour))
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		return token
+	}
+	reader, writer := provision("csel-reader", "reader"), provision("csel-writer", "writer")
+	selectors := func(actor string, selectors []map[string]any) int {
+		t.Helper()
+		body, _ := json.Marshal(map[string]any{"actor": actor, "selectors": selectors})
+		return mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/api/v1/repositories/maven-vault/selectors", string(body), "Content-Type", "application/json", "Idempotency-Key", "csel-"+actor+"-"+strconv.FormatInt(time.Now().UnixNano(), 36)).Code
+	}
+	for _, bad := range []string{`csel:coordinate.packageScope == "acme"`, `csel:(format == "maven"`, `csel:format = "maven"`} {
+		if code := selectors("csel-reader", []map[string]any{{"selector": bad}}); code < 400 {
+			t.Fatal("an invalid expression selector was accepted", bad, code)
+		}
+	}
+	if code := selectors("csel-reader", []map[string]any{{"selector": `csel:format == "maven" and coordinate.groupId == "com.acme"`, "write": false}}); code != 200 {
+		t.Fatal("set the reader's expression selector", code)
+	}
+	if code := selectors("csel-writer", []map[string]any{{"selector": `csel:path =~ "/com/acme/app/[^/]+/app-[^/]+\\.jar"`, "write": true}}); code != 200 {
+		t.Fatal("set the writer's expression selector", code)
+	}
+	get := func(token, path string) int {
+		return mavenHTTP(t, p.s, token, "GET", "/r/maven-vault/"+path, "").Code
+	}
+	for path, want := range map[string]int{"com/acme/app/1.0/app-1.0.jar": 200, "com/acme/app/maven-metadata.xml": 200, "com/other/lib/1.0/lib-1.0.jar": 403} {
+		if code := get(reader, path); code != want && !(want == 403 && code == 404) {
+			t.Fatal("selected read", path, code, want)
+		}
+	}
+	if code := mavenHTTP(t, p.s, writer, "PUT", "/r/maven-vault/com/acme/app/2.0/app-2.0.jar", "acme app 2\n", "Idempotency-Key", "csel-jar").Code; code != 201 {
+		t.Fatal("the writer's expression did not allow its jar", code)
+	}
+	if code := mavenHTTP(t, p.s, writer, "PUT", "/r/maven-vault/com/acme/app/2.0/app-2.0.pom", pom("com.acme", "app"), "Idempotency-Key", "csel-pom").Code; code != 403 && code != 404 {
+		t.Fatal("the writer deployed a file its expression does not match", code)
+	}
+
+	// Stock Maven resolves through the reader's coordinates.
+	work := t.TempDir()
+	settings := filepath.Join(work, "settings.xml")
+	if err := os.WriteFile(settings, []byte("<settings><servers><server><id>cratectl</id><username>token</username><password>"+reader+"</password></server></servers></settings>"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	mirror := mavenCentralMirror(t, work)
+	plugins := filepath.Join(root, ".cache/cratectl-maven-replication-m2")
+	resolve := func(coordinate string) (string, error) {
+		local := filepath.Join(work, "m2-"+strings.ReplaceAll(coordinate, ":", "-"))
+		if err := os.CopyFS(local, os.DirFS(plugins)); err != nil {
+			t.Fatal(err)
+		}
+		var out bytes.Buffer
+		cmd := exec.Command(mvn, append(append([]string{"-B", "-ntp", "-C", "-s", settings, "-Dmaven.repo.local=" + local}, mirror...),
+			"org.apache.maven.plugins:maven-dependency-plugin:3.8.1:get", "-Dartifact="+coordinate, "-DremoteRepositories=cratectl::default::"+p.base+"/r/maven-vault/", "-Dtransitive=false")...)
+		cmd.Dir, cmd.Stdout, cmd.Stderr = work, &out, &out
+		cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + work, "JAVA_HOME=" + java, "NO_PROXY=127.0.0.1", "MAVEN_OPTS=-Djava.net.useSystemProxies=false"}
+		err := cmd.Run()
+		return out.String(), err
+	}
+	if out, err := resolve("com.acme:app:1.0"); err != nil {
+		t.Fatal("stock Maven resolution through the expression selector", err, out)
+	}
+	if out, err := resolve("com.other:lib:1.0"); err == nil {
+		t.Fatal("stock Maven resolved an artifact outside the expression", out)
 	}
 }

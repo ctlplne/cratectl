@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"ctlplne.dev/cratectl/internal/csel"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -23,9 +24,23 @@ type PathSelector struct {
 	Write    bool   `json:"write"`
 }
 
-// ValidSelector accepts a relative directory prefix ending in "/" or one
-// relative path, without dot segments or control characters.
+// ExpressionSelector prefixes a content selector expression (ADR 0176), as
+// in csel:format == "maven" and coordinate.groupId == "com.acme".
+const ExpressionSelector = "csel:"
+
+// selectorAttributes are the attributes an expression selector may compare:
+// the repository's format, the path with a leading "/", and a Maven
+// artifact's coordinates.
+var selectorAttributes = map[string]bool{"format": true, "path": true, "coordinate.groupId": true, "coordinate.artifactId": true, "coordinate.version": true}
+
+// ValidSelector accepts a relative directory prefix ending in "/", one
+// relative path, without dot segments or control characters, or a content
+// selector expression after "csel:".
 func ValidSelector(selector string) bool {
+	if expression, ok := strings.CutPrefix(selector, ExpressionSelector); ok {
+		_, err := csel.Parse(expression, selectorAttributes)
+		return err == nil && len(selector) <= 1024
+	}
 	if selector == "" || len(selector) > 1024 || strings.HasPrefix(selector, "/") || strings.ContainsAny(selector, "\\\x00\r\n*?[") {
 		return false
 	}
@@ -33,14 +48,48 @@ func ValidSelector(selector string) bool {
 	return trimmed != "" && path.Clean(trimmed) == trimmed && trimmed != "." && trimmed != ".." && !strings.HasPrefix(trimmed, "../")
 }
 
-func selectorMatches(selector, p string) bool {
+func selectorMatches(format, selector, p string) bool {
+	if expression, ok := strings.CutPrefix(selector, ExpressionSelector); ok {
+		e, err := csel.Parse(expression, selectorAttributes)
+		return err == nil && e.Match(contentAttributes(format, p))
+	}
 	if strings.HasSuffix(selector, "/") {
 		return strings.HasPrefix(p, selector)
 	}
 	return p == selector
 }
 
-func pathGrantInTx(ctx context.Context, tx pgx.Tx, i Identity, repo, action string) error {
+// contentAttributes are a path's attributes for expression selectors. A
+// Maven path names its coordinates when its file belongs to a version
+// directory (including timestamped snapshots) or is the artifact's or a
+// snapshot version's maven-metadata.xml; other paths have none.
+func contentAttributes(format, p string) map[string]string {
+	values := map[string]string{"format": format, "path": "/" + p}
+	if format != "maven" {
+		return values
+	}
+	segments := strings.Split(p, "/")
+	n := len(segments)
+	file := segments[n-1]
+	version := func(artifact, version string) bool {
+		if base, snapshot := strings.CutSuffix(version, "-SNAPSHOT"); snapshot && strings.HasPrefix(file, artifact+"-"+base+"-") {
+			return true
+		}
+		return strings.HasPrefix(file, artifact+"-"+version)
+	}
+	switch {
+	case n >= 4 && (version(segments[n-3], segments[n-2]) || strings.HasPrefix(file, "maven-metadata.xml") && strings.HasSuffix(segments[n-2], "-SNAPSHOT")):
+		values["coordinate.groupId"] = strings.Join(segments[:n-3], ".")
+		values["coordinate.artifactId"] = segments[n-3]
+		values["coordinate.version"] = segments[n-2]
+	case n >= 3 && strings.HasPrefix(file, "maven-metadata.xml"):
+		values["coordinate.groupId"] = strings.Join(segments[:n-2], ".")
+		values["coordinate.artifactId"] = segments[n-2]
+	}
+	return values
+}
+
+func pathGrantInTx(ctx context.Context, tx pgx.Tx, i Identity, format, repo, action string) error {
 	if i.Path == "" {
 		return ErrDenied
 	}
@@ -55,7 +104,7 @@ func pathGrantInTx(ctx context.Context, tx pgx.Tx, i Identity, repo, action stri
 		if err := rows.Scan(&selector, &write); err != nil {
 			return err
 		}
-		if selectorMatches(selector, i.Path) && (action != "write" || write) {
+		if selectorMatches(format, selector, i.Path) && (action != "write" || write) {
 			return nil
 		}
 	}

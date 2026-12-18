@@ -163,7 +163,7 @@ func repositoryRecordInTx(ctx context.Context, tx pgx.Tx, i Identity, name, acti
 	if read && (action != "write" || write) {
 		return r, nil
 	}
-	return r, pathGrantInTx(ctx, tx, i, name, action)
+	return r, pathGrantInTx(ctx, tx, i, r.Format, name, action)
 }
 func (s *Store) Repository(ctx context.Context, i Identity, name string) (Repository, error) {
 	var r Repository
