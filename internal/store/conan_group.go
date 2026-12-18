@@ -23,7 +23,7 @@ func conanRetainedNames(ctx context.Context, tx pgx.Tx, i Identity, member, name
 	}
 	rows, err := tx.Query(ctx, `SELECT DISTINCT left(split_part(path,'/',2),200) FROM cratectl.artifacts
 WHERE tenant=$1 AND repository=$2 AND media_type=ANY($3) AND starts_with(path,$4) LIMIT $5`,
-		i.Tenant, member, []string{ConanTextMedia, ConanArchiveMedia}, prefix, limit+1)
+		i.Tenant, member, conanMediaTypes, prefix, limit+1)
 	if err != nil {
 		return nil, err
 	}

@@ -97,6 +97,10 @@ func ParseConanProxyCatalogPath(p string) (conanpkg.Location, ConanProxyCatalogK
 	return l, kind, ConanProxyCatalogPath(l) == p
 }
 
+// MaxConanProxyMetadataFiles bounds the metadata files a proxy caches with
+// one revision.
+const MaxConanProxyMetadataFiles = 64
+
 // DecodeConanProxyCatalog checks a stored catalog against its path.
 func DecodeConanProxyCatalog(a Artifact, limit int) (ConanProxyCatalog, error) {
 	var c ConanProxyCatalog
@@ -124,7 +128,14 @@ func DecodeConanProxyCatalog(a Artifact, limit int) (ConanProxyCatalog, error) {
 		if c.Revisions != nil || !slices.IsSorted(c.Files) || !slices.Contains(c.Files, conanpkg.ManifestFile) || len(slices.Compact(slices.Clone(c.Files))) != len(c.Files) {
 			return c, ErrConflict
 		}
+		metadata := 0
 		for _, name := range c.Files {
+			if conanpkg.IsMetadata(name) {
+				if metadata++; metadata > MaxConanProxyMetadataFiles {
+					return c, ErrConflict
+				}
+				continue
+			}
 			if !slices.Contains(allowed, name) {
 				return c, ErrConflict
 			}
@@ -174,7 +185,7 @@ WHERE a.repository=$1 AND a.media_type=ANY($2) AND starts_with(a.path,$3)
  AND (COALESCE(nl.deleted,false) OR COALESCE(d.decision,a.decision)='denied')
 UNION ALL SELECT left(path,600) FROM cratectl.retrievals WHERE repository=$1 AND starts_with(path,$3)
  AND state IN ('negative','failed') AND fresh_until>clock_timestamp() LIMIT $4`,
-			r.Name, []string{ConanTextMedia, ConanArchiveMedia}, prefix, limit+1)
+			r.Name, conanMediaTypes, prefix, limit+1)
 		if err != nil {
 			return err
 		}

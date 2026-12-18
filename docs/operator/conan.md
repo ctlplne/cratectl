@@ -138,8 +138,31 @@ conan install --requires=zlib/1.3.1 -r cpp-remote
   while the upstream is down.
 - `conan upload` and `conan remove` answer `405`.
 
+## Metadata and signature files
+
+A recipe or package revision can hold metadata files: the files Conan keeps
+in a revision's metadata folder, such as build logs and SBOMs, and the
+signature files a publisher's signing plugin writes under `metadata/sign/`.
+Conan uploads them with each new revision, or later with
+`conan upload --metadata`. `conan install` downloads `metadata/sign/` and
+runs the client's verify plugin; `conan download --metadata=PATTERN`
+downloads the rest.
+
+cratectl stores metadata files as inert bytes outside the manifest and
+never signs or verifies them; the client's plugin verifies its publisher's
+signatures. A metadata file is listed and served with its complete revision
+and, like the revision's other files, never changes: other bytes for a
+stored metadata file answer `409`. Names are `metadata/` and one to eight
+components of letters, digits, `_`, `.`, `+` and `-`, not starting with a
+dot, at most 512 bytes; each file is at most 64 MiB. Proxies carry up to 64
+metadata files per revision from their remote, leaving out any the remote
+lists but cannot serve, and replicas copy them with the revision.
+
+Conan 2.35 signs only on request: run `conan cache sign` before
+`conan upload`.
+
 ## Limits
 
-Groups take hosted members only; a proxy cannot be a group member. Conan 1
-remotes, the upstream's search, metadata and signature files and replication
-are not implemented.
+`conan search` and `conan list` through a proxy show only cached revisions,
+not the upstream's search. `conan remove` answers `405`, and
+`checksum_deploy` deduplication is not implemented.

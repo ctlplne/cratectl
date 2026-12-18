@@ -75,5 +75,6 @@ answer.
   already cached; installing by reference fills on demand.
 - A remote that rebuilds a revision's archives with other bytes cannot
   replace cached bytes; the first verified bytes win.
-- Conan 1 remotes, the remote's search, metadata and signature files,
-  replication and proxy group members are not implemented.
+- A proxy carries its remote's metadata and signature files (ADR 0089), at
+  most 64 per revision, leaving out any the remote lists but cannot serve.
+  Conan 1 remotes and the remote's search are not implemented.

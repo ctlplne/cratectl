@@ -231,9 +231,20 @@ func (s *Server) conanProxyFill(ctx context.Context, i store.Identity, repo stor
 		if name == conanpkg.ManifestFile {
 			continue
 		}
-		if plan.files[name], err = fill(ctx, name); err != nil {
+		a, err := fill(ctx, name)
+		if conanpkg.IsMetadata(name) {
+			// Metadata sits outside the manifest: a metadata file the remote
+			// lists but cannot serve is left out rather than withholding the
+			// revision. A client verifying signatures then fails on its own.
+			if err != nil && ctx.Err() != nil {
+				return ctx.Err()
+			}
+			continue
+		}
+		if err != nil {
 			return err
 		}
+		plan.files[name] = a
 	}
 	_, err = fill(context.WithValue(ctx, conanProxyContextKey{}, plan), conanpkg.ManifestFile)
 	return err
@@ -387,8 +398,17 @@ func (s *Server) stageConanProxyCatalog(ctx context.Context, i store.Identity, k
 		if kind == store.ConanPackageFiles {
 			allowed = conanpkg.PackageFiles
 		}
+		metadata := 0
 		for name := range remote.Files {
-			if slices.Contains(allowed, name) {
+			switch {
+			case slices.Contains(allowed, name):
+				c.Files = append(c.Files, name)
+			case conanpkg.IsMetadata(name):
+				// The remote's metadata files, such as the signatures its
+				// publisher's signing plugin wrote, come with the revision.
+				if metadata++; metadata > store.MaxConanProxyMetadataFiles {
+					return "upstream_metadata_budget"
+				}
 				c.Files = append(c.Files, name)
 			}
 		}
@@ -417,6 +437,8 @@ func (s *Server) stageConanProxyFile(ctx context.Context, i store.Identity, repo
 	limit := conanpkg.MaxTextBytes
 	if conanArchive(l.File) {
 		limit = conanpkg.MaxArchiveBytes
+	} else if conanpkg.IsMetadata(l.File) {
+		limit = conanpkg.MaxMetadataBytes
 	}
 	if response.ContentLength > limit {
 		return "upstream_archive_budget"
@@ -445,7 +467,7 @@ func (s *Server) stageConanProxyFile(ctx context.Context, i store.Identity, repo
 		if _, err := conanpkg.InspectArchive(ctx, file, object.Size); err != nil {
 			return "upstream_archive_invalid"
 		}
-	} else {
+	} else if !conanpkg.IsMetadata(l.File) {
 		body, err := io.ReadAll(io.LimitReader(file, limit))
 		if err != nil {
 			return "upstream_transfer_failure"

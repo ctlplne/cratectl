@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"strings"
 	"testing"
 )
 
@@ -160,8 +161,27 @@ func TestReferencesAndPaths(t *testing.T) {
 			t.Error("accepted reference", bad)
 		}
 	}
+	// Metadata files are named metadata/ and safe components, under a recipe
+	// or a package revision.
+	const rrev, pkg = "45a09e670a216d8d52f63d92d5f3cd7d", "da39a3ee5e6b4b0d3255bfef95601890afd80709"
+	for path, file := range map[string]string{
+		RecipePath(ref, rrev, "metadata/logs/build.log"):                "metadata/logs/build.log",
+		PackagePath(ref, rrev, pkg, rrev, "metadata/sign/pkgsign.json"): "metadata/sign/pkgsign.json",
+		RecipePath(ref, rrev, "metadata/sbom.cdx.json"):                 "metadata/sbom.cdx.json",
+	} {
+		if l, ok := ParsePath(path); !ok || l.File != file || !IsMetadata(l.File) {
+			t.Fatal("metadata path", path, l)
+		}
+	}
+	for _, bad := range []string{"metadata/", "metadata/../x", "metadata/.hidden", "metadata/a//b", "meta/x", "metadata/" + strings.Repeat("a/", 8) + "b", "metadata/x y"} {
+		if IsMetadata(bad) {
+			t.Error("accepted metadata name", bad)
+		}
+	}
 	for _, bad := range []string{
 		"conan/words/1.0/_/_/45a09e670a216d8d52f63d92d5f3cd7d/export/metadata",
+		"conan/words/1.0/_/_/45a09e670a216d8d52f63d92d5f3cd7d/export/other/x.log",
+		"conan/words/1.0/_/_/45a09e670a216d8d52f63d92d5f3cd7d/export/metadata/../conanfile.py",
 		"conan/words/1.0/_/_/45A09E670A216D8D52F63D92D5F3CD7D/export/conanfile.py",
 		"conan/words/1.0/_/_/45a09e670a216d8d52f63d92d5f3cd7d/package/abc/45a09e670a216d8d52f63d92d5f3cd7d/conaninfo.txt",
 		"conan/words/1.0/_/_/45a09e670a216d8d52f63d92d5f3cd7d/export/conan_export.txz",

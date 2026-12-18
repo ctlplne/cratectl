@@ -3,8 +3,8 @@
 Status: accepted. Hosted recipe and package revisions through the Conan 2
 REST API (revisions capability). Local macOS ARM64 evidence with stock
 Conan 2.35.0; Linux and CI replay pending. Groups follow in ADR 0099 and
-proxies in ADR 0101. `conan remove`, metadata files, signatures and
-replication are not implemented yet.
+proxies in ADR 0101. Metadata and signature files were added later (see
+Consequences); `conan remove` is not implemented.
 
 ## Problem
 
@@ -91,5 +91,12 @@ Recipes are Python programs. The client runs them; cratectl must not.
   reference whose files continue on the next page is held back until all its
   files are read, so a repository of any size is searched completely.
 - Group search still reads one bounded listing per member (ADR 0099).
-- Proxies, `conan remove`, metadata and signature files, `checksum_deploy`
-  deduplication and replication remain. Groups are ADR 0099.
+- Metadata files: a revision may also hold `metadata/...` files (one to
+  eight safe components, at most 64 MiB each), the files Conan keeps in a
+  revision's metadata folder. They include the signature files a
+  publisher's signing plugin writes under `metadata/sign/`. They are inert
+  bytes outside the manifest, listed and served with their complete revision,
+  and immutable like the revision's other files. cratectl never signs or
+  verifies them; the client's verify plugin does.
+- `conan remove` and `checksum_deploy` deduplication remain. Groups are ADR
+  0099 and proxies ADR 0101.

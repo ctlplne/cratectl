@@ -55,12 +55,44 @@ var (
 	md5Pattern      = regexp.MustCompile(`^[0-9a-f]{32}$`)
 )
 
-// RecipeFiles and PackageFiles are the files a revision may hold. Metadata
-// files and other compressions are not accepted.
+// RecipeFiles and PackageFiles are the files a revision's manifest binds.
+// Other compressions are not accepted. A revision may also hold metadata
+// files (MetadataPrefix), which Conan uploads outside the manifest.
 var (
 	RecipeFiles  = []string{RecipeFile, ManifestFile, ExportArchive, SourcesArchive}
 	PackageFiles = []string{InfoFile, ManifestFile, PackageArchive}
 )
+
+// MetadataPrefix starts the name of a revision's metadata file, such as
+// metadata/logs/build.log or the files a signing plugin writes under
+// metadata/sign/. Metadata files are inert bytes outside the manifest.
+const MetadataPrefix = "metadata/"
+
+// MaxMetadataBytes bounds one metadata file.
+const MaxMetadataBytes int64 = 64 << 20
+
+// metadataSegment is one component of a metadata file's path: no leading dot,
+// so no hidden, current or parent directory.
+var metadataSegment = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.+-]{0,99}$`)
+
+// IsMetadata reports whether a revision file name is a valid metadata file:
+// metadata/ and one to eight safe path components, at most 512 bytes.
+func IsMetadata(file string) bool {
+	rest, ok := strings.CutPrefix(file, MetadataPrefix)
+	if !ok || len(file) > 512 {
+		return false
+	}
+	parts := strings.Split(rest, "/")
+	if len(parts) > 8 {
+		return false
+	}
+	for _, part := range parts {
+		if !metadataSegment.MatchString(part) {
+			return false
+		}
+	}
+	return true
+}
 
 // Reference is a recipe reference; an absent user or channel is "_".
 type Reference struct{ Name, Version, User, Channel string }
@@ -114,9 +146,15 @@ func ParsePath(p string) (Location, bool) {
 	case len(parts) == 8 && parts[6] == "export":
 		l.File = parts[7]
 		ok = ok && slices.Contains(RecipeFiles, l.File)
+	case len(parts) > 8 && parts[6] == "export":
+		l.File = strings.Join(parts[7:], "/")
+		ok = ok && IsMetadata(l.File)
 	case len(parts) == 10 && parts[6] == "package":
 		l.PackageID, l.PackageRevision, l.File = parts[7], parts[8], parts[9]
 		ok = ok && ValidPackageID(l.PackageID) && ValidRevision(l.PackageRevision) && slices.Contains(PackageFiles, l.File)
+	case len(parts) > 10 && parts[6] == "package":
+		l.PackageID, l.PackageRevision, l.File = parts[7], parts[8], strings.Join(parts[9:], "/")
+		ok = ok && ValidPackageID(l.PackageID) && ValidRevision(l.PackageRevision) && IsMetadata(l.File)
 	default:
 		return Location{}, false
 	}

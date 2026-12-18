@@ -166,14 +166,16 @@ func (s *Server) conan(w http.ResponseWriter, r *http.Request, i store.Identity,
 }
 
 // conanFileRoute recognizes .../revisions/RREV/files/NAME and
-// .../revisions/RREV/packages/PKGID/revisions/PREV/files/NAME.
+// .../revisions/RREV/packages/PKGID/revisions/PREV/files/NAME, where NAME may
+// be a metadata file's path (metadata/...).
 func conanFileRoute(ref conanpkg.Reference, route []string) (conanpkg.Location, bool) {
 	var l conanpkg.Location
 	switch {
-	case len(route) == 4 && route[0] == "revisions" && route[2] == "files":
-		l = conanpkg.Location{Reference: ref, Revision: route[1], File: route[3]}
-	case len(route) == 8 && route[0] == "revisions" && route[2] == "packages" && route[4] == "revisions" && route[6] == "files":
-		l = conanpkg.Location{Reference: ref, Revision: route[1], PackageID: route[3], PackageRevision: route[5], File: route[7]}
+	case len(route) >= 4 && route[0] == "revisions" && route[2] == "files" && (len(route) == 4 || route[3]+"/" == conanpkg.MetadataPrefix):
+		l = conanpkg.Location{Reference: ref, Revision: route[1], File: strings.Join(route[3:], "/")}
+	case len(route) >= 8 && route[0] == "revisions" && route[2] == "packages" && route[4] == "revisions" && route[6] == "files" &&
+		(len(route) == 8 || route[7]+"/" == conanpkg.MetadataPrefix):
+		l = conanpkg.Location{Reference: ref, Revision: route[1], PackageID: route[3], PackageRevision: route[5], File: strings.Join(route[7:], "/")}
 	default:
 		return l, false
 	}
@@ -246,6 +248,13 @@ func conanIndex(entries []store.ConanEntry) map[conanpkg.Reference]*conanReferen
 				return nil
 			}
 			bound[name] = files[name]
+		}
+		// Metadata files sit outside the manifest and come with the
+		// complete revision they were uploaded to.
+		for name, f := range files {
+			if conanpkg.IsMetadata(name) {
+				bound[name] = f
+			}
 		}
 		return &conanRevision{id: id, time: manifest.Created, files: bound}
 	}
@@ -570,6 +579,8 @@ func (s *Server) conanUpload(w http.ResponseWriter, r *http.Request, i store.Ide
 	limit := conanpkg.MaxTextBytes
 	if conanArchive(l.File) {
 		limit = conanpkg.MaxArchiveBytes
+	} else if conanpkg.IsMetadata(l.File) {
+		limit = conanpkg.MaxMetadataBytes
 	}
 	if r.ContentLength > limit {
 		fail(w, 413, "conan_upload_budget", "Reduce the file within the Conan upload limit.")
@@ -608,6 +619,9 @@ func (s *Server) conanUpload(w http.ResponseWriter, r *http.Request, i store.Ide
 	}
 	metadata := store.ConanFile{Validated: true}
 	switch {
+	case conanpkg.IsMetadata(l.File):
+		// A metadata file is stored as inert bytes: logs, SBOMs and the
+		// signatures a client's signing plugin writes, verified by clients.
 	case conanArchive(l.File):
 		if _, err := conanpkg.InspectArchive(ctx, file, object.Size); err != nil {
 			fail(w, 422, "invalid_conan_archive", "Upload a gzip tar of regular files, directories and contained relative symlinks, as conan upload writes.")

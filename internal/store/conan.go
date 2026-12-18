@@ -15,6 +15,11 @@ import (
 const ConanFormat = "conan"
 const ConanTextMedia = "text/plain; charset=utf-8"
 const ConanArchiveMedia = "application/gzip"
+const ConanMetadataMedia = "application/octet-stream"
+
+// conanMediaTypes are the stored media types of every revision file.
+var conanMediaTypes = []string{ConanTextMedia, ConanArchiveMedia, ConanMetadataMedia}
+
 const conanMetadataLimit = 4096
 
 // ConanFile is the registry view of one stored revision file. A manifest
@@ -39,6 +44,9 @@ func ConanMedia(file string) string {
 	if file == conanpkg.ExportArchive || file == conanpkg.SourcesArchive || file == conanpkg.PackageArchive {
 		return ConanArchiveMedia
 	}
+	if conanpkg.IsMetadata(file) {
+		return ConanMetadataMedia
+	}
 	return ConanTextMedia
 }
 
@@ -46,8 +54,11 @@ func ValidateConanArtifact(a Artifact) (conanpkg.Location, ConanFile, error) {
 	var f ConanFile
 	l, ok := conanpkg.ParsePath(a.Path)
 	limit := conanpkg.MaxTextBytes
-	if ConanMedia(l.File) == ConanArchiveMedia {
+	switch ConanMedia(l.File) {
+	case ConanArchiveMedia:
 		limit = conanpkg.MaxArchiveBytes
+	case ConanMetadataMedia:
+		limit = conanpkg.MaxMetadataBytes
 	}
 	if !ok || a.MediaType != ConanMedia(l.File) || a.Size < 0 || a.Size > limit || !uploadDigest.MatchString(a.Digest) ||
 		len(a.Metadata) > conanMetadataLimit || json.Unmarshal(a.Metadata, &f) != nil || !f.Validated ||
@@ -135,7 +146,7 @@ CASE WHEN octet_length(a.metadata::text)<=$6 THEN a.metadata ELSE NULL END
 FROM cratectl.artifacts a `+decisionJoin+nativeLifecycleJoin+`
 WHERE a.repository=$1 AND a.media_type=ANY($2) AND NOT COALESCE(nl.deleted,false)
  AND COALESCE(d.decision,a.decision)<>'denied' AND (NOT $3::boolean OR COALESCE(d.decision,a.decision)='allowed')
- AND starts_with(a.path,$4) ORDER BY a.path COLLATE "C" LIMIT $5`, repo, []string{ConanTextMedia, ConanArchiveMedia}, review, prefix, limit+1, conanMetadataLimit)
+ AND starts_with(a.path,$4) ORDER BY a.path COLLATE "C" LIMIT $5`, repo, conanMediaTypes, review, prefix, limit+1, conanMetadataLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -184,7 +195,7 @@ FROM cratectl.artifacts a `+decisionJoin+nativeLifecycleJoin+`
 WHERE a.repository=$1 AND a.media_type=ANY($2) AND NOT COALESCE(nl.deleted,false)
  AND COALESCE(d.decision,a.decision)<>'denied' AND (NOT $3::boolean OR COALESCE(d.decision,a.decision)='allowed')
  AND starts_with(a.path,$4) AND a.path COLLATE "C">$7 AND strpos(a.path,'/packages/')=0
- ORDER BY a.path COLLATE "C" LIMIT $5`, repo, []string{ConanTextMedia, ConanArchiveMedia}, r.RequireReview, prefix, limit+1, conanMetadataLimit, after)
+ ORDER BY a.path COLLATE "C" LIMIT $5`, repo, conanMediaTypes, r.RequireReview, prefix, limit+1, conanMetadataLimit, after)
 		if err != nil {
 			return err
 		}

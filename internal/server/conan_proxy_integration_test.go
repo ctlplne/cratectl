@@ -447,8 +447,9 @@ class Recipe(ConanFile):
 			t.Fatal("twin revision", f.name, w.Code, w.Body.String())
 		}
 	}
-	// The remote also lists a file a revision may not hold; the proxy ignores
-	// it and fills the revision.
+	// The remote also lists a metadata file it cannot serve; the proxy leaves
+	// it out and fills the revision (metadata the remote serves is carried,
+	// as TestConanMetadataAndSignaturesWithStockClient shows).
 	extra := map[string][]byte{"v2/conans/twin/1.0/_/_/revisions/" + twin + "/files": []byte(`{"files":{"` + conanpkg.RecipeFile + `":{},"` +
 		conanpkg.SourcesArchive + `":{},"` + conanpkg.ManifestFile + `":{},"metadata/signature.asc":{}}}`)}
 	substitute.Store(&extra)

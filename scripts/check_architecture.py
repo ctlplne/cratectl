@@ -129,6 +129,7 @@ SERVER_EXEC_TESTS={pathlib.Path('internal/server/go_module_export_collect_integr
                    pathlib.Path('internal/server/swift_group_integration_test.go'),
                    pathlib.Path('internal/server/swift_proxy_integration_test.go'),
                    pathlib.Path('internal/server/swift_signing_integration_test.go'),
+                   pathlib.Path('internal/server/conan_metadata_integration_test.go'),
                    pathlib.Path('internal/server/luarocks_process_integration_test.go'),
                    pathlib.Path('internal/server/luarocks_group_integration_test.go'),
                    pathlib.Path('internal/server/luarocks_proxy_integration_test.go'),
