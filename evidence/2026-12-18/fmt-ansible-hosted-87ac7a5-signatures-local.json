@@ -1,0 +1,31 @@
+{
+ "candidate": "87ac7a578189532f37dedda3d1e2754a8713be01",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Collection signatures: the customer's RSA key was generated and each version's MANIFEST.json signed with stock gpg; an administrator published the key and the signature, which cratectl verified against the version's current archive before keeping it; the Galaxy version detail listed it; stock ansible-galaxy with the customer's keyring installed the signed version requiring a valid signature, and refused an unsigned version (+1) and a keyring without the key. A signature before the key (409), over another version's manifest or by another key (422) and a writer's key (403) were refused, and denying the signature withdrew it. The other Ansible journeys passed in the same run.",
+ "observed": [
+  "Collection signatures: the customer's RSA key was generated and each version's MANIFEST.json signed with stock gpg; an administrator published the key and the signature, which cratectl verified against the version's current archive before keeping it; the Galaxy version detail listed it; stock ansible-galaxy with the customer's keyring installed the signed version requiring a valid signature, and refused an unsigned version (+1) and a keyring without the key. A signature before the key (409), over another version's manifest or by another key (422) and a writer's key (403) were refused, and denying the signature withdrew it. The other Ansible journeys passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock ansible-galaxy (ansible-core 2.22.1) and gpg 2.5"
+ },
+ "passes": [
+  {
+   "gate": "Ansible journeys (signatures, hosted, proxy, group, restart, replication pull, push and across installations)",
+   "result": "pass: 8 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-o4lh519c/integration.log",
+   "raw_sha256": "7837bd7c4f5b952ec22c474736f888e991b076b833b65dc963393bc6aff7cde4"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Roles remain. Clients verify signatures themselves; cratectl verifies at publication and serves a signature only while it is bound to the current archive and key.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
