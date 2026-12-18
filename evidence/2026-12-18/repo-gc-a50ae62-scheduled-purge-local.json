@@ -1,0 +1,31 @@
+{
+ "candidate": "a50ae6267685939fef2f0ec749c8ee151959c7d6",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Stock curl set a repository's purge schedule as an administrator (interval 3600 s, retired_seconds 3600, max_targets 1, consent to future purges, run immediately); a reader (403), a schedule without consent (400), a 60-second interval (400), an OCI repository (400) and a stale expected revision (409) were refused. The in-process worker purged the two generic files retired two hours earlier, one per run, the second run following at once because the first left more, and left a held and a recently retired file alone. The schedule then reported last_purged 1 and its next run about an hour later, and restoring a purged file was refused with 410. A second administrator's schedule, made due after that administrator's credential expired, disabled itself with schedule_authorization_unavailable and purged nothing. The journal recorded two repository.purge.applied events by the administrator and one repository.purge_schedule.disabled event. The previewed-purge journey still passed.",
+ "observed": [
+  "Stock curl set a repository's purge schedule as an administrator (interval 3600 s, retired_seconds 3600, max_targets 1, consent to future purges, run immediately); a reader (403), a schedule without consent (400), a 60-second interval (400), an OCI repository (400) and a stale expected revision (409) were refused. The in-process worker purged the two generic files retired two hours earlier, one per run, the second run following at once because the first left more, and left a held and a recently retired file alone. The schedule then reported last_purged 1 and its next run about an hour later, and restoring a purged file was refused with 410. A second administrator's schedule, made due after that administrator's credential expired, disabled itself with schedule_authorization_unavailable and purged nothing. The journal recorded two repository.purge.applied events by the administrator and one repository.purge_schedule.disabled event. The previewed-purge journey still passed."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock curl 8.7.1 (macOS), in-process cratectld worker"
+ },
+ "passes": [
+  {
+   "gate": "TestScheduledPurgeRunsAsItsAdministratorWithStockCurl",
+   "result": "pass: the named test passed; the raw log ran 2 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-pnh_wpvm/integration.log",
+   "raw_sha256": "0e0fc3d24697659e9a66835e7a40b54593db17be19852962f2d59179a0cedb0f"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
