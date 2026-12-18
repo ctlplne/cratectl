@@ -151,12 +151,18 @@ func (s *Server) ansibleProxyDetail(ctx context.Context, i store.Identity, repo 
 
 func (s *Server) writeAnsibleProxyVersion(w http.ResponseWriter, base string, d galaxy.VersionDetail) {
 	file := galaxy.FileName(d.Namespace, d.Name, d.Version)
+	// The source's signatures pass through for clients to verify with their
+	// own keyring.
+	signatures := make([]map[string]any, 0, len(d.Signatures))
+	for _, signature := range d.Signatures {
+		signatures = append(signatures, map[string]any{"signature": signature.Signature, "pubkey_fingerprint": signature.Fingerprint, "signing_service": nil})
+	}
 	href := base + "v3/collections/" + d.Namespace + "/" + d.Name + "/versions/" + d.Version + "/"
 	writeJSON(w, http.StatusOK, map[string]any{"namespace": map[string]string{"name": d.Namespace}, "collection": map[string]string{"name": d.Name},
 		"name": d.Name, "version": d.Version, "href": href, "download_url": base + galaxy.PinnedPath(d.Namespace, d.Name, d.Version, d.Digest),
 		"artifact":   map[string]any{"filename": file, "sha256": d.Digest, "size": d.Size},
 		"metadata":   map[string]any{"dependencies": d.Dependencies},
-		"signatures": []any{}, "created_at": ansibleProxyEpoch, "updated_at": ansibleProxyEpoch})
+		"signatures": signatures, "created_at": ansibleProxyEpoch, "updated_at": ansibleProxyEpoch})
 }
 
 func (s *Server) fillAnsibleProxy(parent context.Context, i store.Identity, repo store.Repository, lease store.Retrieval) error {

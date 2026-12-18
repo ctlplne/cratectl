@@ -156,6 +156,9 @@ hosted repository.
   the same collection, version and dependencies as the detail.
 - Deny or review versions by the pinned path and its digest. Cached versions
   are still served when the upstream is down, also after a restart.
+- The source's collection signatures are passed through unverified, so
+  `--keyring` with `--required-valid-signature-count` works through the
+  proxy as it does against the source.
 - The upstream credential is sent as `Authorization: Bearer` by default.
   For a Galaxy NG or Automation Hub source, which accepts only
   `Authorization: Token`, set `authentication` to `token` on the upstream

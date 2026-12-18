@@ -110,6 +110,10 @@ source is down.
   `Authorization: Token`, the `token` scheme. Like `cargo-token` for Cargo,
   `token` is accepted only on Ansible proxies, and the operator's credential
   binding must declare the same scheme.
-- Proxies may be group members (ADR 0096). Signatures, deprecation, roles
-  (hosted repositories serve them, ADR 0090), Linux replay and replication
-  remain planned.
+- Proxies may be group members (ADR 0096).
+- A source's detached signatures (`signatures`: armored OpenPGP, at most
+  eight, each at most 16 KiB) are kept with the admitted detail and passed
+  to clients, which verify them against `MANIFEST.json` with their own
+  keyring. cratectl does not trust or verify them.
+- Deprecation, roles (hosted repositories serve them, ADR 0090), Linux
+  replay and replication remain planned.

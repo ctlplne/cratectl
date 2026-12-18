@@ -60,3 +60,30 @@ func TestPinnedPathRoundTrip(t *testing.T) {
 		}
 	}
 }
+
+// A source's detached signatures pass through ParseVersionDetail bounded:
+// armored, at most eight, each within the size limit.
+func TestParseVersionDetailKeepsBoundedSignatures(t *testing.T) {
+	detail := func(signatures string) []byte {
+		return []byte(`{"namespace":{"name":"demo"},"collection":{"name":"words"},"version":"1.0.0","download_url":"/download/demo-words-1.0.0.tar.gz",` +
+			`"artifact":{"filename":"demo-words-1.0.0.tar.gz","sha256":"` + strings.Repeat("a", 64) + `","size":100},"metadata":{"dependencies":{}},"signatures":` + signatures + `}`)
+	}
+	armored := `"-----BEGIN PGP SIGNATURE-----\n\nwsBc\n-----END PGP SIGNATURE-----\n"`
+	d, err := ParseVersionDetail(detail(`[{"signature":`+armored+`,"pubkey_fingerprint":"ABCD","signing_service":null}]`), "demo", "words", "1.0.0")
+	if err != nil || len(d.Signatures) != 1 || d.Signatures[0].Fingerprint != "ABCD" {
+		t.Fatal("signature", err, d.Signatures)
+	}
+	if d, err := ParseVersionDetail(detail(`[]`), "demo", "words", "1.0.0"); err != nil || len(d.Signatures) != 0 {
+		t.Fatal("no signatures", err)
+	}
+	many := strings.Repeat(`{"signature":`+armored+`},`, 9)
+	for label, signatures := range map[string]string{
+		"not armored": `[{"signature":"plain"}]`,
+		"too many":    `[` + strings.TrimSuffix(many, ",") + `]`,
+		"too large":   `[{"signature":"-----BEGIN PGP SIGNATURE-----` + strings.Repeat("A", 17<<10) + `"}]`,
+	} {
+		if _, err := ParseVersionDetail(detail(signatures), "demo", "words", "1.0.0"); err == nil {
+			t.Fatal("accepted", label)
+		}
+	}
+}

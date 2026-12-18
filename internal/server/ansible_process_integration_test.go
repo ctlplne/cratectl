@@ -23,6 +23,7 @@ import (
 	"ctlplne.dev/cratectl/internal/galaxy"
 	"ctlplne.dev/cratectl/internal/store"
 	"ctlplne.dev/cratectl/internal/testnet"
+	"ctlplne.dev/cratectl/internal/upstream"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -474,12 +475,28 @@ func TestAnsibleCollectionSignaturesWithStockGalaxyAndGPG(t *testing.T) {
 		return out.String(), err
 	}
 	runs := 0
+	// Clients verify in their own short GnuPG home whose empty common.conf
+	// keeps gpg off keyboxd, which would ignore --keyring, and whose socket
+	// path stays within macOS's limit.
+	verifyHome, err := os.MkdirTemp("", "gv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if gpgconf, err := exec.LookPath("gpgconf"); err == nil {
+			_ = exec.Command(gpgconf, "--homedir", verifyHome, "--kill", "all").Run()
+		}
+		os.RemoveAll(verifyHome)
+	})
+	if err := os.Chmod(verifyHome, 0700); err != nil || os.WriteFile(filepath.Join(verifyHome, "common.conf"), nil, 0600) != nil {
+		t.Fatal("verification GnuPG home", err)
+	}
 	galaxyRun := func(token string, args ...string) (string, error) {
 		t.Helper()
 		runs++
 		config := filepath.Join(private, "config", strconv.Itoa(runs)+".cfg")
 		write(config, "[galaxy]\nserver_list = cratectl\n\n[galaxy_server.cratectl]\nurl = "+endpoint+"\ntoken = "+token+"\n")
-		return command(private, []string{"ANSIBLE_CONFIG=" + config, "ANSIBLE_HOME=" + filepath.Join(private, "ansible-home"),
+		return command(private, []string{"ANSIBLE_CONFIG=" + config, "ANSIBLE_HOME=" + filepath.Join(private, "ansible-home"), "GNUPGHOME=" + verifyHome,
 			"ANSIBLE_LOCAL_TEMP=" + filepath.Join(private, "tmp"), "ANSIBLE_GALAXY_DISPLAY_PROGRESS=false", "ANSIBLE_NOCOLOR=1"}, galaxyCLI, args...)
 	}
 	// The customer's signing key, in its own GnuPG home: a short path, since
@@ -640,5 +657,37 @@ func TestAnsibleCollectionSignaturesWithStockGalaxyAndGPG(t *testing.T) {
 	if out, err := galaxyRun(reader, "collection", "install", "demo.words:==1.0.0", "-p", filepath.Join(private, "installed", strconv.Itoa(installs)),
 		"--keyring", keyring, "--required-valid-signature-count", "+1", "--clear-response-cache"); err == nil {
 		t.Fatal("installed while the only signature is denied", out)
+	}
+
+	// A proxy of this repository passes the source's signatures to clients,
+	// which verify them with their own keyring.
+	if err := s.DB.Tx(ctx, admin, true, func(tx pgx.Tx) error {
+		_, err := store.Decide(ctx, tx, admin, repo, store.AnsibleSignaturePath("demo", "words", "1.0.0"), crypt.Digest(signature), "allowed")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	s.PrivateUpstreamNetworks = []string{"127.0.0.1/32"}
+	s.UpstreamCredentials[admin.Tenant+"/signed-source"] = UpstreamCredential{Value: reader, AllowedURL: endpoint}
+	mavenRepositories(t, s, admin, store.Repository{Name: "signed-proxy", Format: store.AnsibleFormat, Mode: "proxy", Access: "tenant",
+		Settings: store.RepositorySettings{Upstream: &upstream.Config{URL: endpoint, Networks: s.PrivateUpstreamNetworks, CredentialRef: "signed-source"},
+			Cache: store.CacheSettings{FreshSeconds: 60, AllowNoStore: true}}})
+	proxied := func(version, ring, count string) (string, error) {
+		runs++
+		installs++
+		config := filepath.Join(private, "config", strconv.Itoa(runs)+".cfg")
+		write(config, "[galaxy]\nserver_list = cratectl\n\n[galaxy_server.cratectl]\nurl = "+server.URL+"/ansible/signed-proxy/\ntoken = "+reader+"\n")
+		return command(private, []string{"ANSIBLE_CONFIG=" + config, "ANSIBLE_HOME=" + filepath.Join(private, "proxy-home-"+strconv.Itoa(runs)), "GNUPGHOME=" + verifyHome,
+			"ANSIBLE_LOCAL_TEMP=" + filepath.Join(private, "tmp"), "ANSIBLE_GALAXY_DISPLAY_PROGRESS=false", "ANSIBLE_NOCOLOR=1"}, galaxyCLI,
+			"collection", "install", "demo.words:=="+version, "-p", filepath.Join(private, "installed", strconv.Itoa(installs)), "--keyring", ring, "--required-valid-signature-count", count)
+	}
+	if out, err := proxied("1.0.0", keyring, "+1"); err != nil {
+		t.Fatal("install of a signed version through a proxy, requiring a signature", err, out)
+	}
+	if out, err := proxied("1.1.0", keyring, "+1"); err == nil {
+		t.Fatal("installed an unsigned version through a proxy while requiring a signature", out)
+	}
+	if out, err := proxied("1.0.0", otherKeyring, "1"); err == nil {
+		t.Fatal("installed through a proxy with a keyring lacking the signer's key", out)
 	}
 }

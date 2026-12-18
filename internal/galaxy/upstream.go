@@ -52,8 +52,8 @@ func ParseVersionsPage(data []byte) (VersionsPage, error) {
 }
 
 // VersionDetail is the part of GET v3/collections/NS/NAME/versions/V/ a
-// client installs with: the artifact's SHA-256, size and download URL, and
-// the dependencies it resolves.
+// client installs with: the artifact's SHA-256, size and download URL, the
+// dependencies it resolves and the detached signatures it verifies.
 type VersionDetail struct {
 	Namespace    string            `json:"namespace"`
 	Name         string            `json:"name"`
@@ -62,6 +62,35 @@ type VersionDetail struct {
 	Size         int64             `json:"size"`
 	URL          string            `json:"url"`
 	Dependencies map[string]string `json:"dependencies"`
+	Signatures   []Signature       `json:"signatures,omitempty"`
+}
+
+// Signature is a source's detached OpenPGP signature of a version's
+// MANIFEST.json. cratectl passes it to clients, which verify it with their
+// own keyring; it is never trusted here.
+type Signature struct {
+	Signature   string `json:"signature"`
+	Fingerprint string `json:"pubkey_fingerprint"`
+}
+
+const (
+	maxSignatures      = 8
+	maxSignatureBytes  = 16 << 10
+	armoredSignature   = "-----BEGIN PGP SIGNATURE-----"
+	maxFingerprintSize = 128
+)
+
+func validSignatures(signatures []Signature) bool {
+	if len(signatures) > maxSignatures {
+		return false
+	}
+	for _, s := range signatures {
+		if len(s.Signature) > maxSignatureBytes || !strings.HasPrefix(strings.TrimSpace(s.Signature), armoredSignature) || !utf8.ValidString(s.Signature) ||
+			len(s.Fingerprint) > maxFingerprintSize || strings.ContainsAny(s.Fingerprint, "\x00\r\n") {
+			return false
+		}
+	}
+	return true
 }
 
 // Valid checks a detail names this collection version, a canonical SHA-256,
@@ -70,7 +99,7 @@ type VersionDetail struct {
 func (d VersionDetail) Valid(namespace, name, version string) bool {
 	if d.Namespace != namespace || d.Name != name || d.Version != version || !ValidName(namespace) || !ValidName(name) || !ValidVersion(version) ||
 		!sumPattern.MatchString(d.Digest) || d.Size < 32 || d.Size > MaxArchiveBytes || d.URL == "" || len(d.URL) > 2048 ||
-		!utf8.ValidString(d.URL) || d.Dependencies == nil || len(d.Dependencies) > maxDependencies {
+		!utf8.ValidString(d.URL) || d.Dependencies == nil || len(d.Dependencies) > maxDependencies || !validSignatures(d.Signatures) {
 		return false
 	}
 	return validDependencies(d.Dependencies)
@@ -110,6 +139,10 @@ func ParseVersionDetail(data []byte, namespace, name, version string) (VersionDe
 		Metadata struct {
 			Dependencies map[string]string `json:"dependencies"`
 		} `json:"metadata"`
+		Signatures []struct {
+			Signature   string `json:"signature"`
+			Fingerprint string `json:"pubkey_fingerprint"`
+		} `json:"signatures"`
 	}
 	if json.Unmarshal(data, &detail) != nil || detail.Artifact.Filename != FileName(namespace, name, version) {
 		return VersionDetail{}, ErrCollection
@@ -118,6 +151,9 @@ func ParseVersionDetail(data []byte, namespace, name, version string) (VersionDe
 		Size: detail.Artifact.Size, URL: detail.DownloadURL, Dependencies: detail.Metadata.Dependencies}
 	if out.Dependencies == nil {
 		out.Dependencies = map[string]string{}
+	}
+	for _, s := range detail.Signatures {
+		out.Signatures = append(out.Signatures, Signature{Signature: s.Signature, Fingerprint: s.Fingerprint})
 	}
 	if !out.Valid(namespace, name, version) {
 		return VersionDetail{}, ErrCollection
