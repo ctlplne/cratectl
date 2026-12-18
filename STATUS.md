@@ -41,6 +41,11 @@ implemented. None is verified until Linux CI replays the local evidence.
   22 supplies the numbers, under the schema gate. Against real PostgreSQL,
   the metric equalled both tenants' pending projections before and after a
   worker caught one up.
+- **Certificate-chain trust for cosign** (`1ee1e6c`). Signature policies can
+  trust a customer's root certificates and required identities instead of
+  bare keys; verification stays offline. Stock cosign signed and attested
+  with a certified key. Pulls were served directly and through a group.
+  Another root, another identity and an unsigned image were refused.
 - **Signature policies through groups** (`4a00ff8`). A pull through an OCI
   group used to skip the hosted member's signature policy, serving images
   that a direct pull refused. A group now applies the policy of the member
