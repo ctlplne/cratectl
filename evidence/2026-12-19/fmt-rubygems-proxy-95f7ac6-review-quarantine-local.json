@@ -1,0 +1,31 @@
+{
+ "candidate": "95f7ac61",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "A review-required RubyGems proxy now quarantines on first request: its info file listed greeter 1.0.0, never stored; the first gem download stored it for review and was refused with 403; the release was then withheld from the info file until an administrator allowed its exact digest, after which the proxy served the upstream bytes and listed it. The proxy also serves its upstream versions index under review, which stock gem needs to use the compact index: in the maturity journey, stock gem 4.1.0 installed an allowed release through a review-required proxy, where before it fell back to the Marshal indexes and failed. The rest of the stock gem and Bundler proxy journey (pinned upstream digests, tampering, denial, offline cache, groups) passed unchanged.",
+ "observed": [
+  "A review-required RubyGems proxy now quarantines on first request: its info file listed greeter 1.0.0, never stored; the first gem download stored it for review and was refused with 403; the release was then withheld from the info file until an administrator allowed its exact digest, after which the proxy served the upstream bytes and listed it. The proxy also serves its upstream versions index under review, which stock gem needs to use the compact index: in the maturity journey, stock gem 4.1.0 installed an allowed release through a review-required proxy, where before it fell back to the Marshal indexes and failed. The rest of the stock gem and Bundler proxy journey (pinned upstream digests, tampering, denial, offline cache, groups) passed unchanged."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock gem 4.1.0, bundler 4.1.0, ruby 4.0.10, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestRubyGemsProxyWithStockGemAndBundlerPinsUpstreamDigests",
+   "result": "pass: the named test passed; the raw log ran 10 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-zszdijlh/integration.log",
+   "raw_sha256": "7fa5ebef55150a90083ea7c83b41ae52ab6bac17f9cc59a7d6a1cf937d165477"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
