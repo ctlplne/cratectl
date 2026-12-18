@@ -1,0 +1,31 @@
+{
+ "candidate": "4125ce6d9f35afda9f9186846e68c3508b18c651",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "With the in-process worker running under a provisioned worker credential, a waiver of CVE-2099-0001 for pkg:npm/lodash@ that expired six seconds after it was set stopped suppressing its finding: the worker evaluated the waived artifact again 5.8 seconds later, its scan was denied and readers were refused it, while a waiver for minimist expiring in an hour still applied. When the osv feed's current snapshot was backdated past its 86400-second limit, the worker made the four scans it had allowed unassessed within 1.1 seconds, readers were refused them, and the feed status reported stale. Each batch was evaluated once and journaled; a held scan was released at the end of its maturity period and a scan without an SBOM was never evaluated by the worker.",
+ "observed": [
+  "With the in-process worker running under a provisioned worker credential, a waiver of CVE-2099-0001 for pkg:npm/lodash@ that expired six seconds after it was set stopped suppressing its finding: the worker evaluated the waived artifact again 5.8 seconds later, its scan was denied and readers were refused it, while a waiver for minimist expiring in an hour still applied. When the osv feed's current snapshot was backdated past its 86400-second limit, the worker made the four scans it had allowed unassessed within 1.1 seconds, readers were refused them, and the feed status reported stale. Each batch was evaluated once and journaled; a held scan was released at the end of its maturity period and a scan without an SBOM was never evaluated by the worker."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock osv-scanner 2.7.1, stock syft 1.57.2, in-process cratectld worker"
+ },
+ "passes": [
+  {
+   "gate": "TestIntakeSecurityWorkflowWithStockScannerAndSigner",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-3wdmfxpv/integration.log",
+   "raw_sha256": "ad343b1c47634ad07e5d7115662be33a910568db2247d9986372623d07c9b474"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

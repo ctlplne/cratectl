@@ -1,0 +1,31 @@
+{
+ "candidate": "4125ce6d9f35afda9f9186846e68c3508b18c651",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "acme-app 1.0, allowed through an OpenVEX not_affected statement for its lodash finding (and a waiver for its minimist finding), became unassessed with the reason that the snapshot is beyond the feed's limit, and readers were refused it, when the in-process worker applied the feed's staleness 1.1 seconds after the current snapshot was backdated past the feed's 86400-second limit.",
+ "observed": [
+  "acme-app 1.0, allowed through an OpenVEX not_affected statement for its lodash finding (and a waiver for its minimist finding), became unassessed with the reason that the snapshot is beyond the feed's limit, and readers were refused it, when the in-process worker applied the feed's staleness 1.1 seconds after the current snapshot was backdated past the feed's 86400-second limit."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock osv-scanner 2.7.1, stock syft 1.57.2, in-process cratectld worker"
+ },
+ "passes": [
+  {
+   "gate": "TestIntakeSecurityWorkflowWithStockScannerAndSigner",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-3wdmfxpv/integration.log",
+   "raw_sha256": "ad343b1c47634ad07e5d7115662be33a910568db2247d9986372623d07c9b474"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
