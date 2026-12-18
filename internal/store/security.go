@@ -434,20 +434,32 @@ func (s *Store) PendingScans(ctx context.Context, i Identity, repo string, limit
 			return err
 		}
 		out.ScanSecrets, out.AnalyzeReachability, out.AnalyzeCode, out.GenerateSBOMs = policy.DenySecrets, policy.AnalyzeReachability, policy.AnalyzeCode, policy.GenerateSBOMs
-		rows, err := tx.Query(ctx, `SELECT s.path,s.artifact_digest,COALESCE((SELECT b.format FROM cratectl.artifact_sboms b WHERE (b.tenant,b.repository,b.path)=(s.tenant,s.repository,s.path) AND b.artifact_digest=s.artifact_digest ORDER BY b.format='cyclonedx' DESC LIMIT 1),'')
- FROM cratectl.artifact_scans s WHERE s.repository=$1 AND s.feed=$2 AND s.status='pending' ORDER BY s.path LIMIT $3`, repo, policy.Feed, limit)
-		if err != nil {
-			return err
-		}
-		defer rows.Close()
-		for rows.Next() {
-			var item ScanItem
-			if err := rows.Scan(&item.Path, &item.ArtifactDigest, &item.SBOMFormat); err != nil {
+		// Requested scans come first. Completed scans made against an older
+		// snapshot follow, so a new snapshot rescans what was assessed
+		// without anyone asking; their decisions stand until the new result.
+		for _, selection := range []string{`s.status='pending' AND $4::bigint>=0`, `s.status='complete' AND s.snapshot_version<$4`} {
+			if len(out.Items) >= limit {
+				break
+			}
+			rows, err := tx.Query(ctx, `SELECT s.path,s.artifact_digest,COALESCE((SELECT b.format FROM cratectl.artifact_sboms b WHERE (b.tenant,b.repository,b.path)=(s.tenant,s.repository,s.path) AND b.artifact_digest=s.artifact_digest ORDER BY b.format='cyclonedx' DESC LIMIT 1),'')
+ FROM cratectl.artifact_scans s WHERE s.repository=$1 AND s.feed=$2 AND `+selection+` ORDER BY s.path LIMIT $3`, repo, policy.Feed, limit-len(out.Items), out.Snapshot.Version)
+			if err != nil {
 				return err
 			}
-			out.Items = append(out.Items, item)
+			for rows.Next() {
+				var item ScanItem
+				if err := rows.Scan(&item.Path, &item.ArtifactDigest, &item.SBOMFormat); err != nil {
+					rows.Close()
+					return err
+				}
+				out.Items = append(out.Items, item)
+			}
+			rows.Close()
+			if err := rows.Err(); err != nil {
+				return err
+			}
 		}
-		return rows.Err()
+		return nil
 	})
 	return out, err
 }

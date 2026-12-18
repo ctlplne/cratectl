@@ -48,6 +48,12 @@ intelligence, contrary to the documented policy.
 6. **Cost.** Partial indexes cover unassessed scans, allowed scans by feed,
    and waivers not yet applied. Once a hold, waiver or snapshot is handled,
    polling finds nothing more to do.
+7. **New snapshots rescan.** The scan agent's queue offers requested scans
+   first, then completed scans made against an older snapshot than the
+   feed's current one. So importing a snapshot rescans what was assessed
+   without a rescan request. A completed scan keeps its decision until its
+   new result arrives. A rescan request, by contrast, makes every scan
+   pending at once. Failed scans are not offered again until requested.
 
 ## Consequences
 

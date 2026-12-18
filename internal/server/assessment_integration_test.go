@@ -361,14 +361,26 @@ func TestIntakeSecurityWorkflowWithStockScannerAndSigner(t *testing.T) {
 	if code := pull("acme-app/2.0/app.tgz"); code == 200 {
 		t.Fatal("served on a superseded snapshot")
 	}
-	expect(202, p.sourceOwner, "POST", "/api/v1/repositories/apps/scans/rescan", nil)
-	if out := agent(); !strings.Contains(out, `"snapshot_version":2`) {
-		t.Fatal("rescan", out)
+	// The agent's queue offers every scan made against the older snapshot,
+	// so the new snapshot is applied without a rescan request.
+	if out := agent(); !strings.Contains(out, `"snapshot_version":2`) || !strings.Contains(out, "acme-app/2.0/app.tgz") {
+		t.Fatal("rescan of scans against the superseded snapshot", out)
 	}
 	var s2 store.Scan
 	json.Unmarshal([]byte(expect(200, reader, "GET", "/api/v1/repositories/apps/scans?path="+url.QueryEscape("acme-app/2.0/app.tgz"), nil)), &s2)
 	if ids(s2) != "CRATECTL-TEST-0003" || s2.Decision != "denied" || s2.SnapshotVersion != 2 {
 		t.Fatal("rescan ground truth", ids(s2), s2.Decision, s2.Reasons)
+	}
+	if s := read("acme-tool/1.0/tool.tgz"); s.Decision != "denied" || s.SnapshotVersion != 2 || !strings.Contains(strings.Join(s.Reasons, ";"), "GPL-3.0-only") {
+		t.Fatal("the rescan dropped the license denial", s.Decision, s.SnapshotVersion, s.Reasons)
+	}
+	// Current scans leave the queue; a rescan request queues them again.
+	if out := agent(); strings.Contains(out, "acme-app/2.0/app.tgz") {
+		t.Fatal("a scan against the current snapshot was queued again", out)
+	}
+	expect(202, p.sourceOwner, "POST", "/api/v1/repositories/apps/scans/rescan", nil)
+	if out := agent(); !strings.Contains(out, "acme-app/2.0/app.tgz") {
+		t.Fatal("a rescan request did not queue the scan", out)
 	}
 	if code := pull("acme-app/2.0/app.tgz"); code == 200 {
 		t.Fatal("newly vulnerable content was served")

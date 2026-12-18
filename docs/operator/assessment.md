@@ -122,7 +122,11 @@ policy change.
   `fixed` statements suppress matching findings for those bytes.
 - `POST .../scans/evaluate` re-applies policy, waivers, VEX and intelligence
   age; `POST .../scans/rescan` queues every artifact with an SBOM for the scan
-  agent. Import a new snapshot, request a rescan and run the agent.
+  agent, holding each until its new result.
+- After a new snapshot is imported, the agent's queue also offers every
+  completed scan made against an older snapshot, after the requested ones.
+  Run the agent and it applies the new intelligence. Each such scan keeps
+  its decision until its new result arrives.
 
 ## Reverse impact
 
