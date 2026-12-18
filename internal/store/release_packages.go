@@ -10,6 +10,7 @@ import (
 
 	"ctlplne.dev/cratectl/internal/cargo"
 	"ctlplne.dev/cratectl/internal/composer"
+	"ctlplne.dev/cratectl/internal/conanpkg"
 	"ctlplne.dev/cratectl/internal/gomodule"
 	"ctlplne.dev/cratectl/internal/helmchart"
 	"ctlplne.dev/cratectl/internal/luarock"
@@ -103,6 +104,17 @@ var releasePackages = map[string]func(context.Context, Artifact) error{
 		_, err := ValidateBazelArtifact(a)
 		return err
 	},
+	// A cookbook version's archive, with its inspected metadata.json.
+	ChefFormat: func(_ context.Context, a Artifact) error {
+		_, _, err := ValidateChefArtifact(a)
+		return err
+	},
+	// A recipe or package revision file; releaseCompanionsInTx adds the rest
+	// of its revision, and a package revision's recipe revision.
+	ConanFormat: func(_ context.Context, a Artifact) error {
+		_, _, err := ValidateConanArtifact(a)
+		return err
+	},
 }
 
 // checkReleasePackage refuses an entry its format's hosted index could not
@@ -148,6 +160,9 @@ func releasePackageEvidenceInTx(ctx context.Context, tx pgx.Tx, r Repository, a 
 //     does; a proxied rock's recorded rockspec digest must match it.
 //   - A pod version is its source archive and its podspec: the CDN lists a
 //     version by its podspec, which points at the archive.
+//   - A Conan revision is its manifest and every file the manifest binds,
+//     with the digests it bound; a package revision needs its recipe
+//     revision.
 func releaseCompanionsInTx(ctx context.Context, tx pgx.Tx, i Identity, named []ReleaseArtifact) ([]ReleaseArtifact, error) {
 	out := slices.Clone(named)
 	have := map[string]bool{}
@@ -215,6 +230,41 @@ func releaseCompanionsInTx(ctx context.Context, tx pgx.Tx, i Identity, named []R
 			}
 			if rock.Rockspec != "" && rock.Rockspec != spec.Digest {
 				return nil, fmt.Errorf("%w: %s carries a different rockspec", ErrConflict, a.Path)
+			}
+		case ConanFormat:
+			l, ok := conanpkg.ParsePath(a.Path)
+			if !ok {
+				return nil, fmt.Errorf("%w: %s is not a Conan revision file", ErrConflict, a.Path)
+			}
+			revisions := []func(file string) string{func(file string) string { return conanpkg.RecipePath(l.Reference, l.Revision, file) }}
+			if l.PackageID != "" {
+				revisions = append(revisions, func(file string) string {
+					return conanpkg.PackagePath(l.Reference, l.Revision, l.PackageID, l.PackageRevision, file)
+				})
+			}
+			for _, at := range revisions {
+				key := a.Repository + "\x00" + at(conanpkg.ManifestFile)
+				if bundled[key] {
+					continue
+				}
+				bundled[key] = true
+				manifest, err := add(a.Repository, at(conanpkg.ManifestFile))
+				if err != nil {
+					return nil, err
+				}
+				_, bound, err := ValidateConanArtifact(manifest)
+				if err != nil || len(bound.Revision) == 0 {
+					return nil, fmt.Errorf("%w: %s does not complete its revision", ErrConflict, at(conanpkg.ManifestFile))
+				}
+				for file, digest := range bound.Revision {
+					stored, err := add(a.Repository, at(file))
+					if err != nil {
+						return nil, err
+					}
+					if stored.Digest != digest {
+						return nil, fmt.Errorf("%w: %s differs from its revision's manifest", ErrConflict, at(file))
+					}
+				}
 			}
 		case CocoaPodsFormat:
 			c, _, ok := podspec.ParsePath(a.Path)

@@ -12,7 +12,9 @@ Status: accepted. Local macOS ARM64 evidence and real PostgreSQL, with:
 - Swift 6.4;
 - R 4.6.2;
 - CocoaPods 1.17.0;
-- Bazel 9.3.3.
+- Bazel 9.3.3;
+- Berkshelf 8.1.31;
+- Conan 2.35.0.
 
 No Linux replay yet. No schema change.
 
@@ -22,14 +24,16 @@ Releases promoted generic, Maven, PyPI, npm, OCI, Helm, RubyGems,
 Composer and conda content (ADR 0163, 0166). GOAL section 8 asks for
 format-aware promotion across the supported formats. The hosted indexes of
 Cargo, NuGet, Go, Pub, Ansible collections, LuaRocks, Terraform modules,
-Swift, CRAN, CocoaPods and Bazel are derived from stored rows, as Helm's
-is. Some still have something a
+Swift, CRAN, CocoaPods, Bazel, Chef and Conan are derived from stored rows,
+as Helm's is. Some still have something a
 plain copy would get wrong:
 
 - A Go module version is three files that the proxy protocol serves
   together.
 - A LuaRocks rock is published against its rockspec.
 - A pod version is an archive and a podspec.
+- A Conan revision is a manifest and the files it binds, and a package
+  revision belongs to a recipe revision.
 - A Bazel module's yank state is an artifact property.
 - A Cargo registry holds one spelling of each crate name and keeps crate
   owners beside the crates.
@@ -43,8 +47,8 @@ plain copy would get wrong:
    - a Go entry is one representation of a validated module bundle;
    - a Dart archive, Galaxy collection, rock or rockspec, Terraform module
      archive, Swift source archive, CRAN source or binary package, pod
-     archive or podspec, or Bazel module archive carries its inspected
-     metadata.
+     archive or podspec, Bazel module archive, Chef cookbook archive, or
+     Conan revision file carries its inspected metadata.
      A Swift release keeps any publisher signature. The stage's own
      signature policy decides whether it is served.
 
@@ -59,6 +63,9 @@ plain copy would get wrong:
    - A rock records its version's rockspec. A proxied rock's recorded
      rockspec digest must match it.
    - A pod archive or podspec records both.
+   - A Conan revision file records its revision's manifest and every file
+     the manifest binds, each with the digest it bound. A package
+     revision's file also records its recipe revision the same way.
 3. **Crate spelling.** Promotion refuses a crate that the stage's registry,
    or another entry of the same promotion, already spells differently
    (`foo-bar` against `foo_bar`). Otherwise the stage's index would serve
@@ -86,8 +93,8 @@ plain copy would get wrong:
   stage. That is a mapping, not a copy of the release's exact paths.
 - Properties carried to a stage are a snapshot at promotion. Later changes
   at the source do not follow them.
-- Ansible roles and collection signatures, and Conan, Puppet, Chef, Hugging
-  Face and the remaining formats, are not promotable yet. Hex, Debian, RPM
+- Ansible roles and collection signatures, Conan metadata files, and
+  Puppet, Hugging Face and the remaining formats are not promotable yet. Hex, Debian, RPM
   and Alpine serve indexes the customer signs. Promoting to them needs the
   customer's re-signed index, because cratectl does not sign. The signed package indexes of Debian, RPM and Alpine are the
   customer's to publish, because cratectl does not sign (GOAL 4.1).

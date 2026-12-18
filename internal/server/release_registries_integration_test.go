@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"ctlplne.dev/cratectl/internal/cargo"
+	"ctlplne.dev/cratectl/internal/conanpkg"
 	"ctlplne.dev/cratectl/internal/galaxy"
 	"ctlplne.dev/cratectl/internal/pubpkg"
 	"ctlplne.dev/cratectl/internal/store"
@@ -1037,5 +1038,192 @@ func TestReleasesPromoteBazelModulesWithStockBazel(t *testing.T) {
 	}
 	if code != 200 || json.Unmarshal([]byte(out), &got) != nil || got.Properties["build.number"] != "42" {
 		t.Fatal("the stage's archive lacks the promoted property", code, out)
+	}
+}
+
+// A release of Chef cookbooks: a cookbook and a dependent one are published
+// to a hosted build Supermarket. Before promotion stock Berkshelf cannot
+// install them from the stage; promotion records both there, and stock
+// Berkshelf installs the dependent cookbook and its dependency from the
+// stage.
+func TestReleasesPromoteChefCookbooksWithStockBerkshelf(t *testing.T) {
+	const builds, prod = "chef-builds", "chef-prod"
+	f, done := newReleaseFixture(t, "chef-releases", store.ChefFormat, builds, prod)
+	defer done()
+	p := f.p
+	cookbooks := newChefFixture(t, p, builds, "")
+	created := f.release("cookbooks", "1.0.0", "cookbooks/base/1.0.0/base-1.0.0.tar.gz", "cookbooks/app/1.2.0/app-1.2.0.tar.gz")
+	if len(created.Manifest) != 2 {
+		t.Fatal("release manifest", created.Manifest)
+	}
+	stage := p.base + "/chef/" + prod
+	if got, err := cookbooks.install(f.reader, stage); err == nil {
+		t.Fatal("stock Berkshelf installed from the stage before promotion", got)
+	}
+	f.promote("cookbooks", "1.0.0")
+	if got, err := cookbooks.install(f.reader, stage); err != nil || got != chefMotd {
+		t.Fatal("berks install from the stage", err, got)
+	}
+}
+
+// A release of Conan packages: stock conan creates a recipe and a dependent
+// one with their binary packages and uploads both to a hosted build
+// repository. A release that names each package revision's manifest carries
+// the rest of that revision and its recipe revision, with the digests their
+// manifests bound. Before promotion stock conan cannot install from the
+// stage; promotion records every file there, and stock conan installs the
+// dependent package and its dependency from the stage.
+func TestReleasesPromoteConanPackagesWithStockConan(t *testing.T) {
+	conan, err := exec.LookPath("conan")
+	if err != nil {
+		t.Fatal("stock conan is required; integration never silently skips", err)
+	}
+	const builds, prod = "cpp-builds", "cpp-prod"
+	f, done := newReleaseFixture(t, "conan-releases", store.ConanFormat, builds, prod)
+	defer done()
+	p := f.p
+	private := t.TempDir()
+	write := func(path, body string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil || os.WriteFile(path, []byte(body), 0600) != nil {
+			t.Fatal("write", path, err)
+		}
+	}
+	// Each client has its own Conan home with one remote and one fixed
+	// profile: the recipes declare no settings, so every platform yields the
+	// same package IDs.
+	type client struct{ home, token string }
+	newClient := func(name, token, repo string) client {
+		t.Helper()
+		c := client{home: filepath.Join(private, name), token: token}
+		write(filepath.Join(c.home, "profiles", "default"), "[settings]\nos=Linux\narch=x86_64\n")
+		write(filepath.Join(c.home, "global.conf"), "core:non_interactive=True\n")
+		write(filepath.Join(c.home, "remotes.json"), `{"remotes": [{"name": "cratectl", "url": "`+p.base+"/conan/"+repo+`", "verify_ssl": true}]}`)
+		return c
+	}
+	run := func(c client, dir string, args ...string) (string, error) {
+		t.Helper()
+		var out bytes.Buffer
+		cmd := exec.Command(conan, args...)
+		cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &out
+		cmd.Env = []string{"PATH=" + filepath.Dir(conan) + ":/usr/bin:/bin", "HOME=" + private, "CONAN_HOME=" + c.home, "NO_PROXY=*", "no_proxy=*",
+			"NO_COLOR=1", "CONAN_LOGIN_USERNAME=cratectl", "CONAN_PASSWORD=" + c.token}
+		err := cmd.Run()
+		return out.String(), err
+	}
+	must := func(c client, dir string, args ...string) string {
+		t.Helper()
+		out, err := run(c, dir, args...)
+		if err != nil {
+			t.Fatal("conan", args, err, out)
+		}
+		return out
+	}
+	publisher := newClient("publisher", f.builder, builds)
+	t.Log("stock", strings.TrimSpace(must(publisher, private, "--version")))
+	recipes := filepath.Join(private, "recipes")
+	write(filepath.Join(recipes, "words", "conanfile.py"), `from conan import ConanFile
+from conan.tools.files import save
+import os
+class Words(ConanFile):
+    name = "words"
+    version = "1.0"
+    def package(self):
+        save(self, os.path.join(self.package_folder, "share", "words.txt"), "hello\n")
+`)
+	write(filepath.Join(recipes, "greeter", "conanfile.py"), `from conan import ConanFile
+from conan.tools.files import save
+import os
+class Greeter(ConanFile):
+    name = "greeter"
+    version = "1.0"
+    requires = "words/1.0"
+    def package(self):
+        save(self, os.path.join(self.package_folder, "share", "greeting.txt"), "Hello from a release\n")
+`)
+	must(publisher, recipes, "create", "words")
+	must(publisher, recipes, "create", "greeter")
+	if out, err := run(publisher, private, "upload", "*", "-r", "cratectl", "--confirm"); err != nil || !strings.Contains(out, "Uploading recipe 'words/1.0") {
+		t.Fatal("conan upload to the build repository", err, out)
+	}
+	// Each package revision's manifest names the release entry.
+	manifests := []string{}
+	for _, name := range []string{"words", "greeter"} {
+		var listed map[string]map[string]struct {
+			Revisions map[string]struct {
+				Packages map[string]struct {
+					Revisions map[string]any `json:"revisions"`
+				} `json:"packages"`
+			} `json:"revisions"`
+		}
+		if err := json.Unmarshal([]byte(must(publisher, private, "list", name+"/1.0#*:*#*", "--format=json")), &listed); err != nil {
+			t.Fatal("conan list", err)
+		}
+		ref, _ := conanpkg.ParseReference(name, "1.0", "_", "_")
+		for _, refs := range listed {
+			for rrev, recipe := range refs[name+"/1.0"].Revisions {
+				for pid, pkg := range recipe.Packages {
+					for prev := range pkg.Revisions {
+						manifests = append(manifests, conanpkg.PackagePath(ref, rrev, pid, prev, conanpkg.ManifestFile))
+					}
+				}
+			}
+		}
+	}
+	if len(manifests) != 2 {
+		t.Fatal("local package revisions", manifests)
+	}
+	created := f.release("conan", "1.0.0", manifests...)
+	recipeFiles, packageFiles := 0, 0
+	for _, a := range created.Manifest {
+		if l, ok := conanpkg.ParsePath(a.Path); !ok || a.EvidenceFor != "" {
+			t.Fatal("release entry", a)
+		} else if l.PackageID == "" {
+			recipeFiles++
+		} else {
+			packageFiles++
+		}
+	}
+	// Each package revision: conaninfo.txt, conan_package.tgz and its
+	// manifest; each recipe revision, which exports nothing: conanfile.py
+	// and its manifest.
+	if packageFiles != 6 || recipeFiles != 4 {
+		t.Fatal("the release does not carry whole revisions", recipeFiles, packageFiles, created.Manifest)
+	}
+	consumers := 0
+	install := func() (client, string, error) {
+		consumers++
+		c := newClient("consumer-"+strconv.Itoa(consumers), f.reader, prod)
+		out, err := run(c, private, "install", "--requires=greeter/1.0", "-r", "cratectl")
+		return c, out, err
+	}
+	if _, out, err := install(); err == nil {
+		t.Fatal("the stage installed packages before promotion", out)
+	}
+	f.promote("conan", "1.0.0")
+	c, out, err := install()
+	if err != nil {
+		t.Fatal("conan install from the stage", err, out)
+	}
+	for name, file := range map[string]string{"greeter/1.0": "greeting.txt", "words/1.0": "words.txt"} {
+		var listed map[string]map[string]struct {
+			Revisions map[string]struct {
+				Packages map[string]any `json:"packages"`
+			} `json:"revisions"`
+		}
+		if err := json.Unmarshal([]byte(must(c, private, "list", name+"#*:*", "--format=json")), &listed); err != nil {
+			t.Fatal("conan list in the consumer's cache", err)
+		}
+		found := ""
+		for _, refs := range listed {
+			for _, recipe := range refs[name].Revisions {
+				for pid := range recipe.Packages {
+					found = strings.TrimSpace(must(c, private, "cache", "path", name+":"+pid))
+				}
+			}
+		}
+		if raw, err := os.ReadFile(filepath.Join(found, "share", file)); found == "" || err != nil || len(raw) == 0 {
+			t.Fatal("installed package file", name, found, err)
+		}
 	}
 }
