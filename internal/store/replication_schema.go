@@ -91,6 +91,8 @@ CREATE TABLE cratectl.repository_templates (
  name text NOT NULL CHECK (name ~ '^[a-z][a-z0-9-]{0,62}$'),
  definition jsonb NOT NULL CHECK (octet_length(definition::text) <= 65536),
  labels jsonb NOT NULL DEFAULT '{}' CHECK (octet_length(labels::text) <= 65536),
+ -- Grants and owners each repository created from the template receives.
+ access jsonb NOT NULL DEFAULT '{}' CHECK (octet_length(access::text) <= 65536),
  revision bigint NOT NULL CHECK (revision > 0),
  PRIMARY KEY (tenant, name)
 );

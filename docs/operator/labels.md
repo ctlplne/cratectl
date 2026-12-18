@@ -99,3 +99,22 @@ A repository created from a template goes through the same validation and
 upstream credential checks as any other, and it gets the template's labels.
 Changing or deleting a template never changes repositories already created
 from it.
+
+A template can also give each repository its access, which matters most
+for `"access": "restricted"` definitions:
+
+```json
+{"definition": {"format": "pypi", "mode": "hosted", "access": "restricted", "settings": {}},
+ "labels": {"team": "python"},
+ "access": {"grants": [{"actor": "ci-readers", "read": true},
+                       {"actor": "release-bot", "read": true, "write": true}],
+            "owners": ["python-leads"]}}
+```
+
+Each repository then starts with those grants and owners, set in the same
+transaction that creates it. The creation response, and its journal entry,
+include them as `template_access`. Every grant needs `read`; `write` also
+needs `read`. A template holds up to 64 grants, each to a distinct actor,
+and up to 32 distinct owners. Owners manage the repository's grants, review
+policy and labels without content access, as for owners set directly. An
+invalid template is refused with `400 invalid_template`.

@@ -47,11 +47,12 @@ func (s *Server) repositoryTemplates(w http.ResponseWriter, r *http.Request, i s
 	case http.MethodPut:
 		data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 64<<10))
 		var body struct {
-			Definition store.Repository  `json:"definition"`
-			Labels     map[string]string `json:"labels"`
+			Definition store.Repository     `json:"definition"`
+			Labels     map[string]string    `json:"labels"`
+			Access     store.TemplateAccess `json:"access"`
 		}
 		if err != nil || !decodeManagement(data, &body) {
-			fail(w, 400, "invalid_template", "Send {\"definition\": {format, mode, access, require_review, settings}, \"labels\": {...}} without a name.")
+			fail(w, 400, "invalid_template", "Send {\"definition\": {format, mode, access, require_review, settings}, \"labels\": {...}, \"access\": {\"grants\": [{actor, read, write}], \"owners\": [...]}} without a name.")
 			return true
 		}
 		if s.adapters[body.Definition.Format] == nil {
@@ -71,7 +72,15 @@ func (s *Server) repositoryTemplates(w http.ResponseWriter, r *http.Request, i s
 				return true
 			}
 		}
-		t, err := s.DB.SetRepositoryTemplate(r.Context(), i, store.RepositoryTemplate{Name: name, Definition: body.Definition, Labels: body.Labels})
+		template := store.RepositoryTemplate{Name: name, Definition: body.Definition, Labels: body.Labels, Access: body.Access}
+		if template.Labels == nil {
+			template.Labels = map[string]string{}
+		}
+		if !store.ValidTemplate(template) {
+			fail(w, 400, "invalid_template", "Send a valid repository definition without a name, bounded labels, and up to 64 grants (each to a distinct actor, with read, and write only with read) and 32 distinct owners.")
+			return true
+		}
+		t, err := s.DB.SetRepositoryTemplate(r.Context(), i, template)
 		if err != nil {
 			respondErr(w, err)
 			return true

@@ -921,6 +921,7 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request, i store.Iden
 			Template string `json:"template"`
 		}
 		templateLabels := map[string]string{}
+		var templateAccess *store.TemplateAccess
 		if decodeManagement(data, &fromTemplate) && fromTemplate.Template != "" {
 			t, e := s.DB.RepositoryTemplateByName(ctx, i, fromTemplate.Template)
 			if e != nil {
@@ -928,6 +929,9 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request, i store.Iden
 				return
 			}
 			v, templateLabels = t.Definition, t.Labels
+			if len(t.Access.Grants) > 0 || len(t.Access.Owners) > 0 {
+				templateAccess = &t.Access
+			}
 			v.Name = fromTemplate.Name
 			data, _ = json.Marshal(v)
 		}
@@ -959,7 +963,15 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request, i store.Iden
 			if e := store.CreateRepository(ctx, tx, i, v); e != nil {
 				return nil, 0, e
 			}
-			return v, 201, store.LabelRepositoryInTx(ctx, tx, i, v.Name, templateLabels)
+			if e := store.LabelRepositoryInTx(ctx, tx, i, v.Name, templateLabels); e != nil || templateAccess == nil {
+				return v, 201, e
+			}
+			// The template's grants and owners are part of the creation and
+			// recorded with it.
+			return struct {
+				store.Repository
+				TemplateAccess store.TemplateAccess `json:"template_access"`
+			}{v, *templateAccess}, 201, store.ApplyTemplateAccessInTx(ctx, tx, i, v.Name, *templateAccess)
 		}
 
 	} else {

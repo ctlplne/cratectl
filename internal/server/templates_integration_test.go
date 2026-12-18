@@ -5,6 +5,7 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"net/url"
 	"os"
 	"os/exec"
@@ -12,6 +13,10 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
+
+	crypt "ctlplne.dev/cratectl/internal/crypto"
+	"ctlplne.dev/cratectl/internal/store"
 )
 
 // With stock curl an administrator defines a repository template, creates
@@ -19,7 +24,10 @@ import (
 // and install from a repository made from the template. Readers cannot
 // manage templates, invalid templates and duplicate names are refused,
 // changing or deleting a template leaves existing repositories as they were,
-// and another tenant cannot see or use the template.
+// and another tenant cannot see or use the template. A template can also give
+// restricted repositories their grants and owners: its write grant
+// publishes, its read grant installs, actors without a grant and its owner
+// (who has no content access) cannot install, and the owner can grant read.
 func TestRepositoryTemplatesCreateWorkingRepositoriesWithStockClients(t *testing.T) {
 	root, err := filepath.Abs("../..")
 	if err != nil {
@@ -149,5 +157,75 @@ func TestRepositoryTemplatesCreateWorkingRepositoriesWithStockClients(t *testing
 	}
 	if code, _ := call(p.replicaAdmin, "POST", "/api/v1/repositories", `{"name": "stolen", "template": "shared-name"}`); code != 404 {
 		t.Fatal("another tenant used a template", code)
+	}
+
+	// A template gives each restricted repository its grants and owners.
+	provision := func(actor, role string) string {
+		t.Helper()
+		token, err := crypt.Token()
+		if err == nil {
+			err = store.Provision(context.Background(), p.ownerDSN, p.source.Tenant, actor, role, token, time.Now().Add(time.Hour))
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		return token
+	}
+	writer, outsider, owner := provision("template-writer", "writer"), provisionReader(t, p, "template-outsider"), provision("template-owner", "reader")
+	definition := `"definition": {"format": "pypi", "mode": "hosted", "access": "restricted", "require_review": false, "settings": {}}, "labels": {"team": "python"}`
+	for name, access := range map[string]string{
+		"write without read": `{"grants": [{"actor": "template-writer", "write": true}]}`,
+		"duplicate grant":    `{"grants": [{"actor": "template-reader", "read": true}, {"actor": "template-reader", "read": true, "write": true}]}`,
+		"invalid owner":      `{"owners": ["Template Owner"]}`,
+		"unknown field":      `{"grants": [], "admins": ["template-owner"]}`,
+	} {
+		if code, body := call(p.sourceOwner, "PUT", "/api/v1/templates/broken-access", `{`+definition+`, "access": `+access+`}`); code != 400 {
+			t.Fatal("invalid template access accepted", name, code, body)
+		}
+	}
+	restricted := `{` + definition + `, "access": {"grants": [{"actor": "template-reader", "read": true}, {"actor": "template-writer", "read": true, "write": true}], "owners": ["template-owner"]}}`
+	if code, body := call(p.sourceOwner, "PUT", "/api/v1/templates/restricted-python", restricted); code != 200 || !strings.Contains(body, `"owners":["template-owner"]`) {
+		t.Fatal("define restricted template", code, body)
+	}
+	if code, body := call(p.sourceOwner, "POST", "/api/v1/repositories", `{"name": "py-restricted", "template": "restricted-python"}`); code != 201 ||
+		!strings.Contains(body, `"template_access":{"grants":[{"actor":"template-reader","read":true,"write":false},{"actor":"template-writer","read":true,"write":true}],"owners":["template-owner"]}`) {
+		t.Fatal("create from the restricted template", code, body)
+	}
+	upload := func(token string) error {
+		out, err := run(twine, "upload", "--repository-url", p.base+"/pypi/py-restricted/", "-u", "token", "-p", token, file)
+		if err != nil {
+			t.Log(out)
+		}
+		return err
+	}
+	install := func(token, site string) error {
+		index, _ := url.Parse(p.base + "/pypi/py-restricted/simple/")
+		index.User = url.UserPassword("token", token)
+		_, err := run(pip, "install", "--no-cache-dir", "--target", filepath.Join(private, site), "--index-url", index.String(), "templated-words==1.0")
+		return err
+	}
+	if upload(reader) == nil {
+		t.Fatal("a read grant published")
+	}
+	if err := upload(writer); err != nil {
+		t.Fatal("the template's write grant could not publish", err)
+	}
+	if err := install(reader, "site-restricted-reader"); err != nil {
+		t.Fatal("the template's read grant could not install", err)
+	}
+	for who, token := range map[string]string{"an actor without a grant": outsider, "an owner without content access": owner} {
+		if install(token, "site-restricted-"+strings.ReplaceAll(who, " ", "-")) == nil {
+			t.Fatal("installed from the restricted repository as", who)
+		}
+	}
+	// The template's owner manages the repository's grants.
+	if code, body := call(owner, "PUT", "/api/v1/repositories/py-restricted/grants", `{"actor": "template-outsider", "read": true, "write": false}`); code != 200 {
+		t.Fatal("the template's owner could not grant read", code, body)
+	}
+	if err := install(outsider, "site-restricted-granted"); err != nil {
+		t.Fatal("an owner's grant did not allow an install", err)
+	}
+	if code, _ := call(owner, "PUT", "/api/v1/repositories/py-alpha/grants", `{"actor": "template-outsider", "read": true, "write": false}`); code != 403 {
+		t.Fatal("the template's owner managed a repository it does not own", code)
 	}
 }
