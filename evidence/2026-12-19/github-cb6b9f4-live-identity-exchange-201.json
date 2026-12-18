@@ -1,0 +1,23 @@
+{
+  "candidate": "cb6b9f4dc78896460482623053e55d0d3669ce74",
+  "observed_on": "2026-12-19",
+  "source": {
+    "workflow": "ci-identity.yml",
+    "run_id": 50343465304,
+    "job_id": 155301829051,
+    "job": "Live GitHub Actions identity exchange with real PostgreSQL",
+    "step": "Exchange this job's GitHub Actions identity token",
+    "runner": "GitHub-hosted Linux amd64 (ubuntu-24.04)"
+  },
+  "result": "failed: TestWorkloadIdentityExchangeWithALiveGitHubActionsToken reported 'exchange of the live token 201 repo:ctlplne@288773957/cratectl@1437631481:ref...'; 0 passed, 1 failed, 0 skipped",
+  "findings": [
+    "With DEFECT.0204 repaired at cb6b9f4, key discovery for the policy without networks reached token.actions.githubusercontent.com and cratectl exchanged the job's live OIDC token: the exchange answered 201 with the policy's actor.",
+    "The journey then failed only its subject assertion. It expected the token subject to begin repo:ctlplne/cratectl:, but GitHub issued the immutable subject form, repo:OWNER@OWNER_ID/NAME@REPOSITORY_ID:..., which embeds the owner and repository IDs.",
+    "The policy pins the separate repository and ref claims, which matched; the subject format does not affect the exchange. The journey was corrected at c7c9d2c to require the credential to carry the token's own sub, naming this repository in either form."
+  ],
+  "defect": "DEFECT.0204",
+  "limits": [
+    "Diagnostic interpretation of a CI failure, not a test pass; the identity workflow must pass at a candidate including c7c9d2c.",
+    "The live token was never printed or retained; only the job log's test outcome and the subject it named are used."
+  ]
+}
