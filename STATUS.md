@@ -41,6 +41,17 @@ implemented. None is verified until Linux CI replays the local evidence.
   22 supplies the numbers, under the schema gate. Against real PostgreSQL,
   the metric equalled both tenants' pending projections before and after a
   worker caught one up.
+- **Request traces and event logs over OTLP** (`744684c`, `a0dee14`, ADR
+  0162). cratectld can export one span per sampled request. A request with
+  a W3C `traceparent` joins its caller's trace. Authorization refusals,
+  server errors and aborted requests are also exported as log records.
+  Neither ever names a path, tenant or package, and both use bounded
+  buffers. The stock collector re-exported a span and a refusal record in
+  the caller's trace.
+- **Concurrent Conan uploads** (`dd2beba`). Two stock Conan clients holding
+  the same archives uploaded one revision at once, three times; every
+  upload succeeded and one revision was stored. Other archive bytes for a
+  stored revision are refused (409), as documented.
 - **OTLP push to a live collector** (`0fc7eb3`). cratectl pushed OTLP/HTTP
   to the pinned stock OpenTelemetry Collector on a loopback port, and the
   collector re-exported the series, including the projection gauges.
