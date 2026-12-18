@@ -7650,9 +7650,10 @@
       "candidate": "b05a7b362a2f9209e01732a228557560783971c6",
       "evidence": [
         "evidence/2026-12-03/helm-http-b05a7b3-stock-helm-local.json",
-        "evidence/2026-12-03/console-de848ce0f7.json"
+        "evidence/2026-12-03/console-de848ce0f7.json",
+        "evidence/2026-12-18/fmt-helm-http-search-550cba3-current-name-helm-journey-local.json"
       ],
-      "limits": "Stock helm search repo over the reviewed index (versions, newest first) and the management listing API at b05a7b3 on macOS ARM64. No server-side chart search endpoint beyond the index; Linux replay remains.",
+      "limits": "Stock helm search repo over the reviewed index (versions, newest first) and the management listing API at b05a7b3 on macOS ARM64. No server-side chart search endpoint beyond the index; Linux replay remains. Current-name helm journey at 550cba3: The hosted Helm HTTP journey under its current name (renamed when groups were added at cc64535) passed with stock helm v4.2.2: stock helm search, repository index and installs through hosted repositories and groups across policy, lifecycle and tenants. This lets the next Linux CI harvest replay the row under the name CI now runs.",
       "next_action": "Replay stock helm search on both native Linux architectures."
     },
     {
@@ -7808,9 +7809,10 @@
         "evidence/2026-12-03/helm-http-b05a7b3-stock-helm-local.json",
         "evidence/2026-12-03/console-de848ce0f7.json",
         "evidence/2026-12-17/fmt-helm-http-lifecycle-c7c784c-retention-local.json",
-        "evidence/2026-12-17/fmt-helm-http-lifecycle-fd032f8-helm-holds-local.json"
+        "evidence/2026-12-17/fmt-helm-http-lifecycle-fd032f8-helm-holds-local.json",
+        "evidence/2026-12-18/fmt-helm-http-lifecycle-550cba3-current-name-helm-journey-local.json"
       ],
-      "limits": "Digest denial and approval, delete and restore through the API and console, refusal to republish a deleted coordinate, and restart verified with stock Helm, curl and Chromium at b05a7b3 on macOS ARM64. Holds, retention and Linux replay remain. Retention at c7c784c: A keep-one retention policy applied through the stock cratectl CLI against a separate cratectld daemon, with a separate worker process executing the approved run, retired keeper 1.0.0 and 1.1.0 and kept 2.0.0: stock helm's index listed only 2.0.0 and helm pull of 1.1.0 failed; after restore the index listed 2.0.0 and 1.1.0 and helm pulled the exact 1.1.0 chart. Helm holds at fd032f8: Through the stock cratectl CLI against separate daemon and worker processes: a hold on keeper 1.0.0 made a keep-one retention run report it held and keep it while retiring 1.1.0; stock helm still listed and pulled the exact held chart; a lifecycle delete of the held chart was refused with HTTP 409 artifact_held; after release_hold the delete removed it from stock helm's index; restoring 1.1.0 returned it.",
+      "limits": "Digest denial and approval, delete and restore through the API and console, refusal to republish a deleted coordinate, and restart verified with stock Helm, curl and Chromium at b05a7b3 on macOS ARM64. Holds, retention and Linux replay remain. Retention at c7c784c: A keep-one retention policy applied through the stock cratectl CLI against a separate cratectld daemon, with a separate worker process executing the approved run, retired keeper 1.0.0 and 1.1.0 and kept 2.0.0: stock helm's index listed only 2.0.0 and helm pull of 1.1.0 failed; after restore the index listed 2.0.0 and 1.1.0 and helm pulled the exact 1.1.0 chart. Helm holds at fd032f8: Through the stock cratectl CLI against separate daemon and worker processes: a hold on keeper 1.0.0 made a keep-one retention run report it held and keep it while retiring 1.1.0; stock helm still listed and pulled the exact held chart; a lifecycle delete of the held chart was refused with HTTP 409 artifact_held; after release_hold the delete removed it from stock helm's index; restoring 1.1.0 returned it. Current-name helm journey at 550cba3: The hosted Helm HTTP journey under its current name passed with stock helm v4.2.2, including its lifecycle cases (retirement, restore and policy across tenants), so the next Linux CI harvest can replay the row under the name CI now runs.",
       "next_action": "Replay on both native Linux architectures."
     },
     {

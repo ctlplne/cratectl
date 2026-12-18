@@ -1,0 +1,31 @@
+{
+ "candidate": "550cba3f58d8c544f1e570a6510a3394ce66a94e",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "The hosted Helm HTTP journey under its current name (renamed when groups were added at cc64535) passed with stock helm v4.2.2: stock helm search, repository index and installs through hosted repositories and groups across policy, lifecycle and tenants. This lets the next Linux CI harvest replay the row under the name CI now runs.",
+ "observed": [
+  "The hosted Helm HTTP journey under its current name (renamed when groups were added at cc64535) passed with stock helm v4.2.2: stock helm search, repository index and installs through hosted repositories and groups across policy, lifecycle and tenants. This lets the next Linux CI harvest replay the row under the name CI now runs."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock helm v4.2.2, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestHelmHTTPRepositoryAndGroupsWithStockHelmAcrossPolicyLifecycleAndTenants",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-r2x5l_fx/integration.log",
+   "raw_sha256": "c6d9744691afea087e07401c65603496044ca2346a824069c46cf6ac6f83519a"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
