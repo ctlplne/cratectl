@@ -47,6 +47,8 @@ func (s *Server) parseNPMCatalog(data []byte, name string, repo store.Repository
 		Name     string                     `json:"name"`
 		Versions map[string]json.RawMessage `json:"versions"`
 		Tags     map[string]string          `json:"dist-tags"`
+		// Time is the registry's publication time of each version.
+		Time map[string]string `json:"time"`
 	}
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	if decoder.Decode(&raw) != nil || raw.Name != name || raw.Versions == nil {
@@ -103,6 +105,10 @@ func (s *Server) parseNPMCatalog(data []byte, name string, repo store.Repository
 		source := store.NPMSource{Name: name, Version: version, Tarball: tarball, Integrity: pin.Canonical, Package: encoded}
 		identity, _ := json.Marshal(source)
 		source.Key = crypt.Digest(identity)
+		if published, e := time.Parse(time.RFC3339Nano, raw.Time[version]); e == nil && published.Year() >= 2009 {
+			published = published.UTC()
+			source.Published = &published
+		}
 		catalog.Versions[version] = source.Key
 		sources = append(sources, source)
 	}
@@ -316,7 +322,7 @@ func (s *Server) fillNPMProxy(parent context.Context, i store.Identity, repo sto
 				pkg["dist"] = dist
 				algorithm, _, _ := strings.Cut(pin.Canonical, "-")
 				result.Metadata, _ = json.Marshal(map[string]any{"name": source.Name, "version": source.Version, "package": pkg, "integrity": source.Integrity, "source_key": source.Key, "source_repository": repo.Name, "source_authority": config.URL, "source_url": source.Tarball, "upstream_checksum": algorithm + "_verified"})
-				result.Object = &object
+				result.Object, result.PublishedAt = &object, source.Published
 			}
 		case 404:
 			negative := repo

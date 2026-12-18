@@ -53,7 +53,10 @@ snapshot version:
   `deny_unscored` is set and a finding has no score, or when a component's
   license is denied;
 - `unassessed` when the bytes were stored more recently than the policy's
-  `min_age_seconds` maturity period, even if the scan is clean;
+  `min_age_seconds` maturity period, even if the scan is clean. With
+  `"maturity_clock": "published"` the period runs from the upstream's
+  publication time instead; see
+  [Maturity from upstream publication](#maturity-from-upstream-publication);
 - `allowed` otherwise;
 - `unassessed` when there is no SBOM, the scan failed, no snapshot exists,
   the snapshot is stale or newer than the scan, or the bytes changed. A
@@ -65,9 +68,9 @@ Manual decisions by administrators are never replaced by scans.
 The worker (`cratectld worker`) evaluates scans again when time alone
 changes what the policy decides (ADR 0164):
 
-- Held content is released once its bytes have been stored for
-  `min_age_seconds`, and clean content is then served without a policy
-  change (`artifact.scan.matured`).
+- Held content is released once its bytes have been stored, or published
+  upstream, for `min_age_seconds`. Clean content is then served without a
+  policy change (`artifact.scan.matured`).
 - When a waiver expires, the findings it suppressed count again
   (`vulnerability.waiver.expired`).
 - When a feed's current snapshot is older than the feed's
@@ -157,3 +160,38 @@ finding of at least that severity and at least medium confidence. Others are
 recorded in the reasons. A file Bandit cannot parse fails the scan, because
 an unanalyzed file is not a clean result. Waivers apply to code findings by
 ID. Packages without Python source get no code analysis.
+
+## Maturity from upstream publication
+
+A proxy first stores a long-published version when someone first asks for
+it. Measured from that moment, a maturity period would hold every version
+as new, old or not. With `"maturity_clock": "published"` in the
+vulnerability policy, the period runs from the upstream's publication
+time, where the upstream's catalog states one and it is earlier than the
+time cratectl stored the bytes:
+
+```json
+{"policy": {"feed": "osv", "max_cvss": 7.0, "scanner_actors": ["scan-bot"],
+  "min_age_seconds": 604800, "maturity_clock": "published"}}
+```
+
+A version published in 2020 is then allowed as soon as its scan is clean,
+while one published an hour ago waits out the week. The reason names the
+clock: `published upstream N seconds ago, within the ...` or
+`stored N seconds ago, within the ...`.
+
+npm proxies record each version's time from the registry's `time` map.
+Other formats use the stored time until they record one. Opting in trusts
+the upstream's clock: an upstream that backdates a version shortens its
+hold. Keep the default (`"stored"`) for an upstream you do not trust for
+this.
+
+With `require_review`, an npm proxy quarantines on first request, as a
+repository firewall does:
+
+- A version never fetched is listed, so a client's first request stores
+  its bytes for assessment. That request is refused.
+- A version whose bytes are held and not yet allowed (including one held
+  for maturity) is left out of package metadata, so clients resolve an
+  allowed version instead.
+- Once the version is allowed, it is listed and served.

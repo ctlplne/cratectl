@@ -3,7 +3,8 @@ package store
 
 // Scheduled maturity release (ADR 0164). A vulnerability policy's maturity
 // period holds otherwise clean content unassessed until its bytes have been
-// stored for min_age_seconds. Nothing else re-evaluates a scan once its
+// stored for min_age_seconds, or, with maturity_clock "published", until
+// that long after the upstream published them (ADR 0173). Nothing else re-evaluates a scan once its
 // period ends, so the worker does: each held scan is evaluated again, under
 // the repository's current policy, as soon as its period has elapsed.
 
@@ -29,7 +30,8 @@ JOIN cratectl.repositories r ON r.tenant=s.tenant AND r.name=s.repository
 JOIN cratectl.artifacts a ON a.tenant=s.tenant AND a.repository=s.repository AND a.path=s.path
 WHERE s.decision='unassessed' AND r.settings->'vulnerability_policy'->>'feed'=s.feed
 AND (r.settings->'vulnerability_policy'->>'min_age_seconds')::bigint>0
-AND a.created_at+make_interval(secs=>(r.settings->'vulnerability_policy'->>'min_age_seconds')::double precision)<=clock_timestamp()
+AND CASE WHEN r.settings->'vulnerability_policy'->>'maturity_clock'='published' THEN LEAST(a.published_at,a.created_at) ELSE a.created_at END
+ +make_interval(secs=>(r.settings->'vulnerability_policy'->>'min_age_seconds')::double precision)<=clock_timestamp()
 AND EXISTS (SELECT 1 FROM jsonb_array_elements_text(s.reasons) reason WHERE reason LIKE '%'||$1)
 ORDER BY s.evaluated_at,s.repository,s.path,s.feed LIMIT 1 FOR UPDATE OF s SKIP LOCKED`
 

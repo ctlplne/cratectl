@@ -614,6 +614,10 @@ END $$;
 -- is purged, and purged content is never restored.
 ALTER TABLE cratectl.artifact_lifecycle ADD COLUMN purged_at timestamptz;
 ALTER TABLE cratectl.artifact_lifecycle ADD CONSTRAINT artifact_lifecycle_purged_retired CHECK (purged_at IS NULL OR deleted);
+-- An upstream's publication time of a proxied version, which a maturity
+-- policy may measure from instead of the time cratectl stored it (ADR 0173).
+ALTER TABLE cratectl.native_sources ADD COLUMN published_at timestamptz;
+ALTER TABLE cratectl.artifacts ADD COLUMN published_at timestamptz;
 -- A provisioning credential reaches SCIM alone (ADR 0123): ordinary
 -- authentication refuses it, and only authenticate_provisioner accepts it.
 ALTER TABLE cratectl_private.tokens DROP CONSTRAINT token_roles_v2;

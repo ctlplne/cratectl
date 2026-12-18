@@ -210,20 +210,23 @@ type RetrievalResult struct {
 	MediaType                  string
 	NPMCatalog                 *NPMCatalog
 	NPMSources                 []NPMSource
-	NativeCatalog              *NativeCatalogPublication
-	CargoBinding               *CargoArchiveBinding
-	CRANProxy                  *CRANProxyAdmission
-	HelmProxy                  *HelmProxyAdmission
-	PubProxy                   *PubProxyAdmission
-	AnsibleProxy               *AnsibleProxyAdmission
-	RubyGemsProxy              *RubyGemsProxyAdmission
-	CondaProxy                 *CondaProxyAdmission
-	OCI                        *OCIPublication
-	GoModule                   *GoModulePublication
-	GoCatalog                  *GoModuleCatalog
-	GoLatest                   *GoModuleLatest
-	GoChecksumFailure          *GoChecksumFailure
-	VCS                        *VCSMirror
+	// PublishedAt is the upstream's publication time of the fetched
+	// version, when its catalog stated one.
+	PublishedAt       *time.Time
+	NativeCatalog     *NativeCatalogPublication
+	CargoBinding      *CargoArchiveBinding
+	CRANProxy         *CRANProxyAdmission
+	HelmProxy         *HelmProxyAdmission
+	PubProxy          *PubProxyAdmission
+	AnsibleProxy      *AnsibleProxyAdmission
+	RubyGemsProxy     *RubyGemsProxyAdmission
+	CondaProxy        *CondaProxyAdmission
+	OCI               *OCIPublication
+	GoModule          *GoModulePublication
+	GoCatalog         *GoModuleCatalog
+	GoLatest          *GoModuleLatest
+	GoChecksumFailure *GoChecksumFailure
+	VCS               *VCSMirror
 }
 
 func (s *Store) CompleteRetrieval(ctx context.Context, i Identity, lease Retrieval, result RetrievalResult) error {
@@ -513,7 +516,7 @@ func (s *Store) CompleteRetrieval(ctx context.Context, i Identity, lease Retriev
 				}
 				publication = &NativeCatalogPublication{Name: result.NPMCatalog.Name, Entries: result.NPMCatalog.Versions}
 				for _, source := range result.NPMSources {
-					publication.Sources = append(publication.Sources, NativeSource{Key: source.Key, Format: "npm", Name: source.Name, Coordinate: source.Version, Version: source.Version, URL: source.Tarball, Integrity: source.Integrity, Metadata: source.Package})
+					publication.Sources = append(publication.Sources, NativeSource{Key: source.Key, Format: "npm", Name: source.Name, Coordinate: source.Version, Version: source.Version, URL: source.Tarball, Integrity: source.Integrity, Metadata: source.Package, Published: source.Published})
 				}
 			}
 			if publication != nil && repo.Format != "cargo" {
@@ -526,7 +529,7 @@ func (s *Store) CompleteRetrieval(ctx context.Context, i Identity, lease Retriev
 						return ErrConflict
 					}
 					seen[source.Coordinate] = true
-					_, e = tx.Exec(ctx, `INSERT INTO cratectl.native_sources(tenant,repository,key,format,package,coordinate,version,url,integrity,metadata,source_revision) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT DO NOTHING`, i.Tenant, repo.Name, source.Key, source.Format, source.Name, source.Coordinate, source.Version, source.URL, source.Integrity, source.Metadata, lease.SourceRevision)
+					_, e = tx.Exec(ctx, `INSERT INTO cratectl.native_sources(tenant,repository,key,format,package,coordinate,version,url,integrity,metadata,source_revision,published_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT DO NOTHING`, i.Tenant, repo.Name, source.Key, source.Format, source.Name, source.Coordinate, source.Version, source.URL, source.Integrity, source.Metadata, lease.SourceRevision, source.Published)
 					if e != nil {
 						return e
 					}
@@ -540,7 +543,7 @@ func (s *Store) CompleteRetrieval(ctx context.Context, i Identity, lease Retriev
 			if e != nil {
 				return e
 			}
-			_, e = tx.Exec(ctx, `INSERT INTO cratectl.artifacts(tenant,repository,path,digest,size,media_type,metadata,source_revision) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(tenant,repository,path) DO UPDATE SET digest=excluded.digest,size=excluded.size,media_type=excluded.media_type,metadata=excluded.metadata,source_revision=excluded.source_revision,decision=CASE WHEN cratectl.artifacts.digest=excluded.digest THEN cratectl.artifacts.decision ELSE 'unassessed' END,created_at=CASE WHEN cratectl.artifacts.digest=excluded.digest THEN cratectl.artifacts.created_at ELSE now() END`, i.Tenant, lease.Repository, lease.Path, result.Object.Digest, result.Object.Size, media, result.Metadata, lease.SourceRevision)
+			_, e = tx.Exec(ctx, `INSERT INTO cratectl.artifacts(tenant,repository,path,digest,size,media_type,metadata,source_revision,published_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(tenant,repository,path) DO UPDATE SET digest=excluded.digest,size=excluded.size,media_type=excluded.media_type,metadata=excluded.metadata,source_revision=excluded.source_revision,decision=CASE WHEN cratectl.artifacts.digest=excluded.digest THEN cratectl.artifacts.decision ELSE 'unassessed' END,created_at=CASE WHEN cratectl.artifacts.digest=excluded.digest THEN cratectl.artifacts.created_at ELSE now() END,published_at=CASE WHEN cratectl.artifacts.digest=excluded.digest THEN COALESCE(cratectl.artifacts.published_at,excluded.published_at) ELSE excluded.published_at END`, i.Tenant, lease.Repository, lease.Path, result.Object.Digest, result.Object.Size, media, result.Metadata, lease.SourceRevision, result.PublishedAt)
 			if e != nil {
 				return e
 			}

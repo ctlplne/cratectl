@@ -1,0 +1,54 @@
+# 0173: Maturity from upstream publication, and first-request quarantine
+
+Status: accepted. Local macOS ARM64 evidence with stock npm, syft and
+osv-scanner (through the scan agent) and real PostgreSQL. No Linux replay
+yet. Schema 22 (unaccepted) gains `artifacts.published_at` and
+`native_sources.published_at`.
+
+## Problem
+
+A vulnerability policy's maturity period (ADR 0164) holds clean content
+until its bytes have been stored for `min_age_seconds`. A proxy stores a
+version when it is first requested, so a package published years ago is
+held as if it were new. GOAL section 7 asks for configured age and
+maturity rules, enforced across downloads and cache paths, and for
+quarantine under an explicit policy.
+
+A second problem appeared while measuring this. With `require_review`, an
+npm proxy withheld every version not yet allowed, including versions never
+fetched. No client could ever request one, so nothing could be assessed:
+review-required npm proxies served nothing.
+
+## Decision
+
+1. **Publication times.** A proxy records the upstream's publication time
+   of a version where the upstream's catalog states one. It is kept on the
+   version's source (`native_sources.published_at`) and on the stored bytes
+   (`artifacts.published_at`). npm proxies take it from the registry's
+   `time` map. A time before 2009 or unparsable is ignored. The time is not
+   part of a source's identity, so existing cached sources keep their keys.
+2. **An explicit clock.** A policy's `maturity_clock` is `"stored"` (the
+   default) or `"published"`. With `"published"`, the period runs from the
+   publication time when one is recorded and it is earlier than the stored
+   time; otherwise from the stored time. The hold's reason names the clock.
+   The scheduled release (ADR 0164) uses the same clock.
+3. **Trust is opt-in.** A backdated publication time shortens a hold, so an
+   operator opts in per policy for upstreams they trust for this.
+4. **First-request quarantine.** In a review-required npm proxy, a version
+   whose bytes are not yet stored is listed. Its first request stores the
+   bytes for assessment and is refused. A version whose stored bytes are
+   denied or not yet allowed is left out of package metadata, so clients
+   select an allowed version. This is Sonatype Firewall's quarantine with
+   policy-compliant component selection. Unassessed bytes are still never
+   served.
+
+## Consequences
+
+- Only npm records publication times so far. PyPI (PEP 700 `upload-time`),
+  RubyGems, crates.io (`pubtime`), NuGet and Maven can follow.
+- First-request quarantine is implemented for npm proxies. Other
+  review-required proxies keep their current selection rules until
+  measured.
+- A client asking for a version's tarball before its first assessment gets
+  a refusal, so a build fails once and succeeds after the version is
+  allowed.

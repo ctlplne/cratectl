@@ -76,6 +76,12 @@ type VulnerabilityPolicy struct {
 	// stored this long, so newly published packages wait out a
 	// maturity period before they are served.
 	MinAgeSeconds int `json:"min_age_seconds,omitempty"`
+	// MaturityClock "published" measures the maturity period from the
+	// upstream's publication time of a proxied version, where its catalog
+	// stated one and it is earlier than the time cratectl stored the
+	// bytes. The upstream's clock is then trusted (ADR 0173). Empty or
+	// "stored" measures from the stored time.
+	MaturityClock string `json:"maturity_clock,omitempty"`
 	// DenySecrets denies content in which the scan agent's secret scanner
 	// found credentials; the agent then also scans package bytes.
 	DenySecrets bool `json:"deny_secrets,omitempty"`
@@ -100,6 +106,7 @@ type VulnerabilityPolicy struct {
 
 func (p VulnerabilityPolicy) valid() bool {
 	if !Name.MatchString(p.Feed) || math.IsNaN(p.MaxCVSS) || p.MaxCVSS <= 0 || p.MaxCVSS > 10 || len(p.DeniedLicenses) > 64 || len(p.ScannerActors) == 0 || len(p.ScannerActors) > 8 || p.MinAgeSeconds < 0 || p.MinAgeSeconds > 31536000 ||
+		(p.MaturityClock != "" && p.MaturityClock != "stored" && p.MaturityClock != "published") ||
 		(p.DenyReachableOnly && !p.AnalyzeReachability) || (p.DenyCodeSeverity != "" && (!p.AnalyzeCode || codeRanks[p.DenyCodeSeverity] == 0)) {
 		return false
 	}
@@ -721,12 +728,17 @@ func evaluateScanInTx(ctx context.Context, tx pgx.Tx, tenant string, r Repositor
 	}
 	if decision == "allowed" && policy.MinAgeSeconds > 0 {
 		var stored time.Time
-		if err := tx.QueryRow(ctx, `SELECT created_at FROM cratectl.artifacts WHERE repository=$1 AND path=$2`, repo, path).Scan(&stored); err != nil {
+		var published *time.Time
+		if err := tx.QueryRow(ctx, `SELECT created_at,published_at FROM cratectl.artifacts WHERE repository=$1 AND path=$2`, repo, path).Scan(&stored, &published); err != nil {
 			return scan, err
 		}
-		if age := now.Sub(stored); age < time.Duration(policy.MinAgeSeconds)*time.Second {
+		since, verb := stored, "stored"
+		if policy.MaturityClock == "published" && published != nil && published.Before(stored) {
+			since, verb = *published, "published upstream"
+		}
+		if age := now.Sub(since); age < time.Duration(policy.MinAgeSeconds)*time.Second {
 			decision = "unassessed"
-			reasons = append(reasons, fmt.Sprintf("stored %d seconds ago, within the %d%s", int64(age.Seconds()), policy.MinAgeSeconds, maturityHoldSuffix))
+			reasons = append(reasons, fmt.Sprintf("%s %d seconds ago, within the %d%s", verb, int64(age.Seconds()), policy.MinAgeSeconds, maturityHoldSuffix))
 		}
 	}
 	encodedReasons, _ := json.Marshal(reasons)

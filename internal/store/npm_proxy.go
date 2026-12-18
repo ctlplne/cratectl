@@ -75,6 +75,9 @@ type NPMSource struct {
 	Tarball   string          `json:"tarball"`
 	Integrity string          `json:"integrity"`
 	Package   json.RawMessage `json:"package"`
+	// Published is the registry's time for the version. It is not part of
+	// the source's identity, so it never changes the source's key.
+	Published *time.Time `json:"-"`
 }
 type NPMCatalog struct {
 	Name     string            `json:"name"`
@@ -95,7 +98,7 @@ func (s *Store) NPMCatalogArtifact(ctx context.Context, i Identity, repo, name s
 }
 func (s *Store) NPMSource(ctx context.Context, i Identity, repo, key string, expected ...int64) (NPMSource, error) {
 	source, e := s.NativeSource(ctx, i, repo, key, "npm", expected...)
-	return NPMSource{Key: source.Key, Name: source.Name, Version: source.Version, Tarball: source.URL, Integrity: source.Integrity, Package: source.Metadata}, e
+	return NPMSource{Key: source.Key, Name: source.Name, Version: source.Version, Tarball: source.URL, Integrity: source.Integrity, Package: source.Metadata, Published: source.Published}, e
 }
 
 // MembersForPath applies longest-prefix namespace ownership before fallback or
@@ -333,7 +336,8 @@ func npmViewInTx(ctx context.Context, tx pgx.Tx, i Identity, repo, name string, 
 				if integrityDecisions[source.Integrity] == "denied" {
 					decision = "denied"
 				}
-				if a, ok := cached[v.Path]; ok {
+				a, held := cached[v.Path]
+				if held {
 					decision = a.Decision
 					v.created = a.Created
 					v.Blocked = a.Deleted
@@ -346,7 +350,12 @@ func npmViewInTx(ctx context.Context, tx pgx.Tx, i Identity, repo, name string, 
 					}
 					v.Package = m.Package
 				}
-				v.Blocked = v.Blocked || decision == "denied" || ((r.RequireReview || group.RequireReview) && decision != "allowed")
+				// Review withholds a version whose bytes are held and not yet
+				// allowed. A version never fetched is offered: its first
+				// request stores its bytes for review and is refused until
+				// they are allowed, as a firewall quarantines a component on
+				// first request (ADR 0173).
+				v.Blocked = v.Blocked || decision == "denied" || ((r.RequireReview || group.RequireReview) && held && decision != "allowed")
 				if cachedSearch && v.created.IsZero() {
 					v.Blocked = true
 				}
