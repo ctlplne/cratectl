@@ -11,6 +11,43 @@ Broad readiness, security and packaging remain unqualified.
 The ledger is unchanged at 409 capabilities implementing, 38 planned and 3
 implemented. None is verified until Linux CI replays the local evidence.
 
+- **The 24-hour soak at `8cb9ac7` failed, and why** (`b61014d`). It ran the
+  full 24 hours. Reads and listings never failed (691,200 digest-verified
+  reads, 17,280 pages), and memory stayed near 38 MiB.
+  - Publication stopped after 99,999 objects, at 13.9 hours. The harness ran
+    `cratectld serve` without a worker, so nothing drained the events queue.
+    It reached its default capacity of 100,000 jobs, and every later
+    publication was refused with `503 durable_queue_full`, as designed.
+  - The harness now runs `cratectld worker` beside the server, as the
+    install guide does. It samples each queue's backlog and the worker's
+    memory, and fails if the worker stops or falls behind.
+  - A new 24-hour run started at `b61014d` on 2026-12-18 at 08:12Z. After
+    its first minute it had no errors and an empty queue.
+- **Helm provenance files** (`f4c7490`, `73277cd`). Charts signed with
+  `helm package --sign` now carry their `.prov` file.
+  - cratectl accepts a file only after its archive, and only when the
+    signed message names that archive's digest. It refuses other bytes,
+    and the file is immutable.
+  - Stock `helm pull --verify` checks the signature against the publisher's
+    keyring through hosted repositories, groups, pull replicas and proxies.
+    cratectl checks the digest binding but holds no keys.
+  - A proxy of the public charts.jetstack.io verified cert-manager v1.19.6
+    against its maintainers' published keyring.
+  - Chart versions may now carry the leading `v` that Helm accepts, as
+    cert-manager's do. Such charts were previously refused.
+- **ChartMuseum uploads** (`1964f26`). Hosted Helm repositories accept
+  ChartMuseum's upload API, so the stock `helm cm-push` plugin (0.11.1)
+  publishes with the same checks as `PUT`. Groups and proxies refuse it.
+- **Evidence correction** (`c1f0563`). Nineteen local records said the
+  `cratectld` binary served their journey. Those journeys actually run the
+  server inside the test process. Each record is corrected and dated.
+  - The same commit also included an in-progress snapshot of the soak report
+    by mistake. `b61014d` replaced it with the completed report.
+- **Public CocoaPods CDN on CI.** Only Moya 2.4.0's podspec fails, with an
+  authority failure. A plain probe of the same redirect chain succeeds. The
+  failure report now traces cratectl's own fetch hop by hop (`b97a6e8`) for
+  the next CI run.
+
 - **Groups with proxy members.** Conan, Hugging Face, Terraform, RubyGems,
   LuaRocks, Helm, Composer and CRAN groups now accept proxy members, as
   Bazel and Skills groups do.
