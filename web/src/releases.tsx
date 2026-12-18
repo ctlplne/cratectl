@@ -52,7 +52,7 @@ function Promotion({path,...p}:Common&{path:string}){
 }
 function CurrentRelease({name,stage,writer,...p}:Common&{name:string;stage:string;writer:boolean}){
   const path=`/api/v1/releases/${segment(name)}/stages/${segment(stage)}`;const data=useResource<Current>(p.client,path,p.revision);
-  return <>{data.error&&<ErrorBox error={data.error}retry={data.refresh}stale={!!data.data}/>}<Freshness at={data.at}loading={data.loading}/>{data.data&&<><p>Current at {data.data.stage}: {data.data.name} {data.data.version} · {data.data.state}</p>{(data.data.findings??[]).map(f=><p key={f}className="message error">{f}</p>)}{writer&&<button onClick={()=>p.open(`Roll back ${name} at ${stage}`,<Rollback path={path}{...p}/>)}>Roll back to an earlier version</button>}</>}</>;
+  return <>{data.error&&<ErrorBox error={data.error}retry={data.refresh}stale={!!data.data}/>}<Freshness at={data.at}loading={data.loading}/>{data.data&&<><p>Current at {data.data.stage}: {data.data.name} {data.data.version} · {data.data.state}</p>{(data.data.findings??[]).map(f=><p key={f}className="message error">{f}</p>)}<div className="inline"><button onClick={data.refresh}>Refresh current release</button>{writer&&<button onClick={()=>p.open(`Roll back ${name} at ${stage}`,<Rollback path={path}{...p}/>)}>Roll back to an earlier version</button>}</div></>}</>;
 }
 function Rollback({path,...p}:Common&{path:string}){
   const [version,setVersion]=useState('');
