@@ -90,7 +90,7 @@ func readReleaseGraphInTx(ctx context.Context, tx pgx.Tx, i Identity, repo, p st
 	if r.Format != "oci" {
 		a, err := readArtifact(ctx, tx, repo, p, r.RequireReview, b)
 		if err == nil {
-			err = checkReleasePackage(r.Format, a)
+			err = checkReleasePackage(ctx, r.Format, a)
 		}
 		return a, nil, err
 	}

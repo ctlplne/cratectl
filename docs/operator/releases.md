@@ -5,22 +5,37 @@ each needs a number of approvals and maps source repositories to the hosted
 repositories that receive promoted bytes, and can require evidence. Promotion
 supports generic and Maven artifact files, PyPI distributions, npm
 package versions, OCI images, Helm charts, RubyGems gems, Composer
-packages and conda packages. A promoted distribution keeps its validated
+packages, conda packages, Cargo crates, NuGet packages and Go modules. A
+promoted distribution keeps its validated
 metadata, so the stage's PyPI index lists it and pip installs it from there.
 A promoted npm version also becomes its package's `latest` dist-tag at the
 stage's repository, and a rollback moves `latest` back, so `npm install
 PACKAGE` installs the stage's current release. OCI images are described
 under [OCI images](#oci-images).
 
-A Helm chart, gem, Composer package or conda package in a release must be
-a package its hosted index can list. Promotion copies it with its
-validated metadata, so the stage's `index.yaml`, gem index, Composer
-metadata or `repodata.json` lists it. A Helm chart's provenance file joins
-the release as evidence (`evidence_for`) and is promoted with the chart,
-so `helm pull --verify` works against the stage. These clients choose the
-highest version an index lists that satisfies the request. So a rollback
-changes the stage's current release, but not what they install by
-default.
+A Helm chart, gem, Composer package, conda package, crate, NuGet package
+or Go module in a release must be a package its hosted index can list.
+Promotion copies it with its validated metadata, so the stage's
+`index.yaml`, gem index, Composer metadata, `repodata.json`, sparse Cargo
+index, NuGet registration or Go version list lists it. A Helm chart's
+provenance file joins the release as evidence (`evidence_for`) and is
+promoted with the chart, so `helm pull --verify` works against the stage.
+These clients choose the highest version an index lists that satisfies the
+request. So a rollback changes the stage's current release, but not what
+they install by default.
+
+Some formats carry more than one file per version or keep state beside it:
+
+- A Go module version is its ZIP, `go.mod` and `.info` together. A release
+  that names any of them (for example `example.com/lib/@v/v1.0.0.zip`)
+  records all three, and they must agree on the version's digests.
+- A NuGet package keeps its listing state, and a crate its yank state.
+- A crate new to a stage's registry brings its owners from the source, so
+  only they can publish or yank further versions there. A registry holds one
+  spelling of a crate name (`foo-bar` or `foo_bar`). If the stage already
+  spells it differently, promotion fails with `release_conflict` and the
+  failure is kept on the release. Different bytes at a promoted coordinate
+  fail the same way.
 
 1. An administrator defines stages:
    `PUT /api/v1/release-stages/staging {"position": 1, "required_approvals": 1, "targets": {"builds": "staging-repo"}}`.
@@ -34,8 +49,9 @@ default.
    `POST /api/v1/releases/app/1.0/promote {"stage": "staging"}`.
    cratectl verifies the stored bytes, re-checks approvals, stage order and
    current policy, and records the same bytes at the target repositories.
-   Responses distinguish `release_pending`, `release_denied` and
-   `release_failed`; denied and failed outcomes are kept on the release.
+   Responses distinguish `release_pending`, `release_denied`,
+   `release_failed` and `release_conflict`; denied, failed and conflicting
+   outcomes are kept on the release.
 5. `GET /api/v1/releases/app/stages/prod` reports the stage's current release
    and re-checks it: `verified`, or `at_risk` with findings after a denial,
    deletion or changed bytes.

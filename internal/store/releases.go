@@ -320,7 +320,11 @@ func (s *Store) CreateRelease(ctx context.Context, i Identity, name, version str
 			}
 			manifest = append(manifest, ReleaseArtifact{Repository: a.Repository, Path: p, Digest: stored.Digest, Size: stored.Size})
 		}
-		manifest, err := releaseEvidenceInTx(ctx, tx, i, manifest)
+		manifest, err := releaseBundlesInTx(ctx, tx, i, manifest)
+		if err != nil {
+			return nil, 0, err
+		}
+		manifest, err = releaseEvidenceInTx(ctx, tx, i, manifest)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -600,7 +604,7 @@ func (s *Store) Promote(ctx context.Context, i Identity, name, version, stage st
 			out = plan.Release
 			return out, 200, nil
 		}
-		byTarget, targetSet := map[string][]Artifact{}, map[string]bool{}
+		byTarget, targetSet, spellings := map[string][]Artifact{}, map[string]bool{}, map[string]string{}
 		type graph struct {
 			target  string
 			objects []Artifact
@@ -629,6 +633,13 @@ func (s *Store) Promote(ctx context.Context, i Identity, name, version, stage st
 			if objects != nil {
 				graphs = append(graphs, graph{target, objects})
 				continue
+			}
+			source, err := repositoryRowInTx(ctx, tx, a.Repository)
+			if err != nil {
+				return nil, 0, err
+			}
+			if err := releasePackageTargetInTx(ctx, tx, i, source.Format, a.Repository, target, stored, spellings); err != nil {
+				return nil, 0, err
 			}
 			byTarget[target] = append(byTarget[target], Artifact{Path: a.Path, Digest: stored.Digest, Size: stored.Size, MediaType: stored.MediaType, Metadata: stored.Metadata})
 		}

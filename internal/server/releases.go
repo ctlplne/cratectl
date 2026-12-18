@@ -159,6 +159,13 @@ func (s *Server) promoteRelease(w http.ResponseWriter, r *http.Request, i store.
 	if errors.Is(err, store.ErrReleaseDenied) {
 		_ = s.DB.RecordPromotionOutcome(ctx, i, name, version, stage, "denied", err.Error())
 	}
+	if errors.Is(err, store.ErrConflict) {
+		// The stage cannot take the release as it stands, such as different
+		// bytes at a coordinate or a crate it spells differently.
+		_ = s.DB.RecordPromotionOutcome(ctx, i, name, version, stage, "failed", err.Error())
+		fail(w, 409, "release_conflict", "The stage cannot take this release: "+err.Error()+". Resolve it at the stage, then promote again.")
+		return
+	}
 	if err != nil {
 		respondErr(w, err)
 		return

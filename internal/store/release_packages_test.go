@@ -2,12 +2,18 @@
 package store
 
 import (
+	"context"
 	"errors"
 	"testing"
 )
 
 func TestReleasePackagesAcceptOnlyIndexablePackages(t *testing.T) {
-	if !releaseFormat(HelmFormat) || !releaseFormat(RubyGemsFormat) || !releaseFormat("composer") || !releaseFormat("conda") || releaseFormat("apt") {
+	for _, format := range []string{HelmFormat, RubyGemsFormat, "composer", "conda", "cargo", "nuget", "go"} {
+		if !releaseFormat(format) {
+			t.Fatal("not a release format", format)
+		}
+	}
+	if releaseFormat("apt") {
 		t.Fatal("release formats")
 	}
 	for _, c := range []struct {
@@ -21,12 +27,20 @@ func TestReleasePackagesAcceptOnlyIndexablePackages(t *testing.T) {
 		{"composer", Artifact{Path: "packages.json", MediaType: ComposerMedia, Metadata: []byte(`{}`)}},
 		{"composer", Artifact{Path: "dist/cratectl/lib/1.0.0.zip", MediaType: ComposerMedia, Size: 10, Metadata: []byte(`{"archive_validated":false}`)}},
 		{"conda", Artifact{Path: "linux-64/repodata.json", MediaType: "application/json", Metadata: []byte(`{}`)}},
+		// A crate whose recorded checksum is not its digest.
+		{"cargo", Artifact{Path: "crates/words/1.0.0.crate", MediaType: "application/x-tar", Size: 10, Digest: "aa", Metadata: []byte(`{"name":"words","vers":"1.0.0","cksum":"bb","deps":[],"features":{}}`)}},
+		// A package never inspected, and a path outside the package layout.
+		{"nuget", Artifact{Path: "nuget-packages/words/1.0.0.nupkg", MediaType: "application/octet-stream", Size: 10, Metadata: []byte(`{"archive_validated":false}`)}},
+		{"nuget", Artifact{Path: "index.json", MediaType: "application/json", Metadata: []byte(`{}`)}},
+		// A version list is not a module version, nor is an unvalidated ZIP.
+		{"go", Artifact{Path: "example.com/words/@v/list", MediaType: "text/plain; charset=utf-8", Metadata: []byte(`{}`)}},
+		{"go", Artifact{Path: "example.com/words/@v/v1.0.0.zip", MediaType: "application/zip", Metadata: []byte(`{"go_module_profile":"other"}`)}},
 	} {
-		if err := checkReleasePackage(c.format, c.a); !errors.Is(err, ErrConflict) {
+		if err := checkReleasePackage(context.Background(), c.format, c.a); !errors.Is(err, ErrConflict) {
 			t.Fatal("accepted", c.format, c.a.Path, err)
 		}
 	}
-	if err := checkReleasePackage("generic", Artifact{Path: "anything"}); err != nil {
+	if err := checkReleasePackage(context.Background(), "generic", Artifact{Path: "anything"}); err != nil {
 		t.Fatal("generic files are released as stored", err)
 	}
 }
