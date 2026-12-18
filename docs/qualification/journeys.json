@@ -7650,7 +7650,8 @@
       "candidate": "2d905521ac920e96fd40b2108989c7df14a38501",
       "evidence": [
         "evidence/2026-12-16/sec-reverse-impact-2d90552-curl-local.json",
-        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json"
+        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
+        "evidence/2026-12-18/sec-reverse-impact-437f739-deployments-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -7660,8 +7661,8 @@
       ],
       "scope_boundary": "Dependency/build/release impact of artifact findings only; no enterprise credential graph or fleet credential-remediation platform.",
       "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04",
-      "limits": "After stock osv-scanner reported CRATECTL-TEST-0003 (alias CVE-2099-0003) for two app versions, GET /api/v1/impact queried by the alias listed both artifacts with their denied decisions and the build deploy#1 (depth 1, consuming app 2.0) and fleet#1 (depth 2, consuming deploy's output); another tenant's query returned nothing. At 2d90552. Deployment tracking, exploitability and Linux replay remain. Linux CI at 4a2e8af (run 50180360869): the 2 journeys behind this row's local evidence (TestBuildInfoAndDependencyGraphWithCurl, TestIntakeSecurityWorkflowWithStockScannerAndSigner) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json.",
-      "next_action": "Track deployments, add console views and replay on Linux."
+      "limits": "After stock osv-scanner reported CRATECTL-TEST-0003 (alias CVE-2099-0003) for two app versions, GET /api/v1/impact queried by the alias listed both artifacts with their denied decisions and the build deploy#1 (depth 1, consuming app 2.0) and fleet#1 (depth 2, consuming deploy's output); another tenant's query returned nothing. At 2d90552. Deployment tracking, exploitability and Linux replay remain. Linux CI at 4a2e8af (run 50180360869): the 2 journeys behind this row's local evidence (TestBuildInfoAndDependencyGraphWithCurl, TestIntakeSecurityWorkflowWithStockScannerAndSigner) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Deployments at 437f739: Reverse impact now tracks deployments through releases: after stock osv-scanner reported CRATECTL-TEST-0003 for the app versions, a release of the deploy bundle (output of the build that consumed the vulnerable app 2.0) promoted to prod made GET /api/v1/impact name rollout 1 as deployed at prod at depth 1, with the deploy bundle's digest; at depth 4 the fleet bundle's undeployed release appeared too, and another tenant saw neither.",
+      "next_action": "Add console views, exploitability evidence and replay on Linux."
     },
     {
       "id": "J.SEC.OFFLINE-INTELLIGENCE",

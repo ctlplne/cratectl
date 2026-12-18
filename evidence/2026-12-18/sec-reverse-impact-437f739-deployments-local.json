@@ -1,0 +1,32 @@
+{
+ "candidate": "437f739663d3c204a3c34a20590ee216816329b6",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Reverse impact now tracks deployments through releases: after stock osv-scanner reported CRATECTL-TEST-0003 for the app versions, a release of the deploy bundle (output of the build that consumed the vulnerable app 2.0) promoted to prod made GET /api/v1/impact name rollout 1 as deployed at prod at depth 1, with the deploy bundle's digest; at depth 4 the fleet bundle's undeployed release appeared too, and another tenant saw neither.",
+ "observed": [
+  "Reverse impact now tracks deployments through releases: after stock osv-scanner reported CRATECTL-TEST-0003 for the app versions, a release of the deploy bundle (output of the build that consumed the vulnerable app 2.0) promoted to prod made GET /api/v1/impact name rollout 1 as deployed at prod at depth 1, with the deploy bundle's digest; at depth 4 the fleet bundle's undeployed release appeared too, and another tenant saw neither."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate binary serving 127.0.0.1:38443",
+  "clients": "stock osv-scanner 2.7.1, stock curl"
+ },
+ "passes": [
+  {
+   "gate": "TestIntakeSecurityWorkflowWithStockScannerAndSigner",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-h8s_tsqp/integration.log",
+   "raw_sha256": "39d5e8f021fd4637cc1c37a5c66ad4e4411972ca7638d3421c4a3604b710c750"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Deployments are the stages releases are promoted to; deployments made outside cratectl's releases are not tracked.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
