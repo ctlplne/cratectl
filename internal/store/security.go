@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"regexp"
 	"slices"
@@ -965,18 +966,30 @@ type ImpactedArtifact struct {
 }
 
 // VulnerabilityImpact answers which artifacts the caller can read were found
-// to carry a vulnerability (by ID or alias) in their latest scans, and which
-// recorded builds consumed those bytes, directly or transitively.
+// to carry a vulnerability (by ID or alias) in their latest scans, which
+// recorded builds consumed those bytes, directly or transitively, and which
+// releases carry the impacted bytes and where they are deployed.
 type VulnerabilityImpact struct {
 	Vulnerability string             `json:"vulnerability"`
 	Artifacts     []ImpactedArtifact `json:"artifacts"`
 	Builds        []GraphNode        `json:"builds"`
+	Releases      []ImpactedRelease  `json:"releases"`
 	Truncated     bool               `json:"truncated"`
+}
+
+// ImpactedRelease is a release whose manifest carries impacted bytes: an
+// impacted artifact or the output of an impacted build. Stages are where
+// this version is current, that is, where it is deployed.
+type ImpactedRelease struct {
+	Name    string   `json:"name"`
+	Version string   `json:"version"`
+	Digests []string `json:"digests"`
+	Stages  []string `json:"stages"`
 }
 
 // ImpactOf runs the reverse-impact query for one vulnerability.
 func (s *Store) ImpactOf(ctx context.Context, i Identity, vulnerability string, depth int) (VulnerabilityImpact, error) {
-	out := VulnerabilityImpact{Vulnerability: vulnerability, Artifacts: []ImpactedArtifact{}, Builds: []GraphNode{}}
+	out := VulnerabilityImpact{Vulnerability: vulnerability, Artifacts: []ImpactedArtifact{}, Builds: []GraphNode{}, Releases: []ImpactedRelease{}}
 	if vulnerability == "" || !printable(vulnerability, 256) || depth < 1 || depth > MaxGraphDepth {
 		return out, ErrConflict
 	}
@@ -1040,7 +1053,87 @@ func (s *Store) ImpactOf(ctx context.Context, i Identity, vulnerability string, 
 		}
 		out.Truncated = out.Truncated || graph.Truncated
 	}
-	return out, nil
+	err = s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		releases, truncated, err := impactedReleasesInTx(ctx, tx, i, out.Artifacts, out.Builds)
+		out.Releases, out.Truncated = releases, out.Truncated || truncated
+		return err
+	})
+	return out, err
+}
+
+// impactedReleasesInTx finds the releases the caller can see whose manifests
+// carry an impacted artifact's bytes or an impacted build's output, with the
+// stages where each is current, at most MaxGraphNodes releases.
+func impactedReleasesInTx(ctx context.Context, tx pgx.Tx, i Identity, artifacts []ImpactedArtifact, builds []GraphNode) ([]ImpactedRelease, bool, error) {
+	impacted := map[string]bool{}
+	for _, a := range artifacts {
+		impacted[a.Digest] = true
+	}
+	for _, b := range builds {
+		rows, err := tx.Query(ctx, `SELECT digest FROM cratectl.build_artifacts WHERE name=$1 AND number=$2 AND role='output' LIMIT $3`, b.Name, b.Number, MaxBuildArtifacts)
+		if err != nil {
+			return nil, false, err
+		}
+		digests, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			return nil, false, err
+		}
+		for _, digest := range digests {
+			impacted[digest] = true
+		}
+	}
+	releases := []ImpactedRelease{}
+	if len(impacted) == 0 {
+		return releases, false, nil
+	}
+	digests := slices.Sorted(maps.Keys(impacted))
+	rows, err := tx.Query(ctx, `SELECT r.name,r.version,array_agg(DISTINCT m->>'digest' ORDER BY m->>'digest')
+ FROM cratectl.releases r CROSS JOIN LATERAL jsonb_array_elements(r.manifest) m
+ WHERE m->>'digest'=ANY($1) GROUP BY r.name,r.version ORDER BY r.name COLLATE "C",r.version COLLATE "C" LIMIT $2`, digests, MaxGraphNodes+1)
+	if err != nil {
+		return nil, false, err
+	}
+	var found []ImpactedRelease
+	for rows.Next() {
+		var r ImpactedRelease
+		if err := rows.Scan(&r.Name, &r.Version, &r.Digests); err != nil {
+			rows.Close()
+			return nil, false, err
+		}
+		found = append(found, r)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, false, err
+	}
+	truncated := len(found) > MaxGraphNodes
+	if truncated {
+		found = found[:MaxGraphNodes]
+	}
+	for _, r := range found {
+		release, err := releaseInTx(ctx, tx, r.Name, r.Version)
+		if err != nil {
+			return nil, false, err
+		}
+		// A release is shown only to a caller who can read its manifest.
+		if err := releaseVisibleInTx(ctx, tx, i, release); errors.Is(err, ErrDenied) || errors.Is(err, ErrNotFound) {
+			continue
+		} else if err != nil {
+			return nil, false, err
+		}
+		rows, err := tx.Query(ctx, `SELECT stage FROM cratectl.release_stage_current WHERE name=$1 AND version=$2 ORDER BY stage COLLATE "C"`, r.Name, r.Version)
+		if err != nil {
+			return nil, false, err
+		}
+		if r.Stages, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+			return nil, false, err
+		}
+		if r.Stages == nil {
+			r.Stages = []string{}
+		}
+		releases = append(releases, r)
+	}
+	return releases, truncated, nil
 }
 
 // ScannerContent returns an artifact's current stored bytes reference to

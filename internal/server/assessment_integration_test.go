@@ -398,6 +398,39 @@ func TestIntakeSecurityWorkflowWithStockScannerAndSigner(t *testing.T) {
 	if out := expect(200, p.replicaAdmin, "GET", "/api/v1/impact?vulnerability=CVE-2099-0003", nil); strings.Contains(out, "acme-app") {
 		t.Fatal("another tenant saw the impact", out)
 	}
+	if len(impact.Releases) != 0 {
+		t.Fatal("an impact named releases before any was recorded", impact.Releases)
+	}
+	// Deployment tracking: the deploy bundle, output of a build that consumed
+	// the vulnerable app, goes out in a release promoted to prod, so the
+	// impact names the release and where it is deployed.
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "deployed-prod", Format: "generic", Mode: "hosted", Access: "tenant"})
+	expect(200, p.sourceOwner, "PUT", "/api/v1/release-stages/prod", []byte(`{"position": 1, "required_approvals": 0, "targets": {"deploys": "deployed-prod"}}`))
+	expect(201, p.sourceOwner, "POST", "/api/v1/releases", []byte(`{"name": "rollout", "version": "1", "artifacts": [{"repository": "deploys", "path": "deploy/1/deploy.tar"}]}`))
+	expect(201, p.sourceOwner, "POST", "/api/v1/releases", []byte(`{"name": "fleet-rollout", "version": "1", "artifacts": [{"repository": "deploys", "path": "fleet/1/fleet.tar"}]}`))
+	expect(200, p.sourceOwner, "POST", "/api/v1/releases/rollout/1/promote", []byte(`{"stage": "prod"}`))
+	impact = store.VulnerabilityImpact{}
+	if out := expect(200, reader, "GET", "/api/v1/impact?vulnerability=CVE-2099-0003&depth=1", nil); json.Unmarshal([]byte(out), &impact) != nil ||
+		len(impact.Releases) != 1 || impact.Releases[0].Name != "rollout" || impact.Releases[0].Version != "1" ||
+		strings.Join(impact.Releases[0].Stages, ",") != "prod" || strings.Join(impact.Releases[0].Digests, ",") != deploy {
+		t.Fatal("impact on deployed releases", out)
+	}
+	// fleet's bundle is impacted only at depth 2, so its release appears then,
+	// not deployed anywhere.
+	impact = store.VulnerabilityImpact{}
+	out := expect(200, reader, "GET", "/api/v1/impact?vulnerability=CVE-2099-0003&depth=4", nil)
+	deployed := map[string]string{}
+	if json.Unmarshal([]byte(out), &impact) == nil {
+		for _, r := range impact.Releases {
+			deployed[r.Name+"@"+r.Version] = strings.Join(r.Stages, ",")
+		}
+	}
+	if len(deployed) != 2 || deployed["rollout@1"] != "prod" || deployed["fleet-rollout@1"] != "" {
+		t.Fatal("impact on releases of transitively impacted builds", out)
+	}
+	if out := expect(200, p.replicaAdmin, "GET", "/api/v1/impact?vulnerability=CVE-2099-0003", nil); strings.Contains(out, "rollout") {
+		t.Fatal("another tenant saw the deployments", out)
+	}
 
 	// Maturity: clean bytes wait out the policy's maturity period.
 	upload(p.sourceOwner, "apps", "fresh/1.0/fresh.tgz", []byte("fresh bytes\n"))

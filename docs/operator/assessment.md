@@ -80,6 +80,13 @@ you can read whose latest complete scan reports that vulnerability (by ID or
 alias), with their decisions, and the builds that consumed those bytes,
 directly or through other builds' outputs.
 
+It also lists the releases whose manifests carry impacted bytes, either an
+impacted artifact or the output of an impacted build, with the stages where
+each release is current. Promotions record deployments, so the stages say
+where the vulnerable code runs. A release is listed only when you can read
+every repository its manifest names. Depth bounds the builds followed, and so
+the releases reached through their outputs.
+
 ## Secrets and malicious packages
 
 - `"deny_secrets": true` makes the scan agent also scan each package's bytes

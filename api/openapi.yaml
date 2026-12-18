@@ -1592,12 +1592,12 @@ paths:
   /api/v1/impact:
     get:
       operationId: vulnerabilityImpact
-      description: "Reverse impact for one vulnerability ID or alias: the readable artifacts whose latest complete scans report it, with their decisions, and the recorded builds that consumed those bytes up to depth (1–8, default 3)."
+      description: "Reverse impact for one vulnerability ID or alias: the readable artifacts whose latest complete scans report it, with their decisions; the recorded builds that consumed those bytes up to depth (1–8, default 3); and the releases whose manifests carry impacted bytes or impacted builds' outputs, with the stages where each is current (deployed). Releases are listed only to callers who can read every repository their manifests name."
       parameters:
         - {name: vulnerability, in: query, required: true, schema: {type: string}}
         - {name: depth, in: query, schema: {type: integer}}
       responses:
-        '200': {description: "vulnerability, artifacts, builds and truncated."}
+        '200': {description: "vulnerability, artifacts, builds, releases and truncated."}
   /api/v1/directory:
     get:
       operationId: readDirectory
