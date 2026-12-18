@@ -1,0 +1,31 @@
+{
+ "candidate": "1329e56663264e4e03d57c74eae83c060da5b482",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Stock cosign 2.6.6 signed images and attested SLSA provenance v1 without a transparency log, storing them under the legacy sha256-DIGEST.sig and .att tags. Under a policy trusting one key and requiring the signature and SLSA provenance, the image signed and attested with that key was served to a reader directly and through an OCI group, and the verification report named both legacy tags. The image signed with another key, an unsigned image and an image signed with a certified key were refused (403). The reader's own cosign 2.6.6 verify succeeded against the repository under the policy and failed for the rogue signature; with the legacy-manifest exemption removed from the server, that consumer verification failed. Under a policy trusting a test root and identity release@acme.test, only the image whose legacy signature carried a certificate from that root was served through the group.",
+ "observed": [
+  "Stock cosign 2.6.6 signed images and attested SLSA provenance v1 without a transparency log, storing them under the legacy sha256-DIGEST.sig and .att tags. Under a policy trusting one key and requiring the signature and SLSA provenance, the image signed and attested with that key was served to a reader directly and through an OCI group, and the verification report named both legacy tags. The image signed with another key, an unsigned image and an image signed with a certified key were refused (403). The reader's own cosign 2.6.6 verify succeeded against the repository under the policy and failed for the rogue signature; with the legacy-manifest exemption removed from the server, that consumer verification failed. Under a policy trusting a test root and identity release@acme.test, only the image whose legacy signature carried a certificate from that root was served through the group."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock cosign 2.6.6 (sha256 0f2d189dcedbd5da8025072ab7ba27d76687164bf5f60ea3601050cc173363e4, darwin-arm64), stock curl 8.7.1 (macOS)"
+ },
+ "passes": [
+  {
+   "gate": "TestCosignLegacyTagSignaturePolicyWithStockCosign2",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-pil_kdu_/integration.log",
+   "raw_sha256": "4d7b2dbe8f9e7a0b9c07ede2ea5c002bd90c929790fbf22b85d2f158c056c02a"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
