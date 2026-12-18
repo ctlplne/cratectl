@@ -322,6 +322,33 @@ class Greeter(ConanFile):
 	must(publisher, private, "upload", "scratch/1.0", "-r", repo, "--confirm")
 	scratch := local(publisher, "scratch/1.0")
 	scratchRef, _ := conanpkg.ParseReference("scratch", "1.0", "_", "_")
+	// A hold on one of the recipe's files refuses removing the recipe, and
+	// releasing it lets the removal proceed.
+	holdAPI := lifecycleHTTP(t, s, owner)
+	scratchManifest := conanpkg.RecipePath(scratchRef, scratch.recipe, conanpkg.ManifestFile)
+	holdState := func(action, key string) {
+		t.Helper()
+		state, err := s.DB.ArtifactState(ctx, admin, repo, scratchManifest)
+		if err != nil {
+			t.Fatal(err)
+		}
+		stored, err := s.DB.ArtifactForPublication(ctx, admin, repo, scratchManifest)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if w := holdAPI("PUT", "/api/v1/repositories/"+repo+"/artifacts/lifecycle", store.ArtifactStateRequest{Path: scratchManifest, Digest: stored.Digest,
+			Action: action, ExpectedRevision: state.Revision, Reason: "Owned Conan removal hold"}, key); w.Code != 200 {
+			t.Fatalf("%s: %d %.250s", action, w.Code, w.Body.String())
+		}
+	}
+	holdState("hold", "conan-scratch-hold")
+	if out, err := run(publisher, private, "remove", "scratch/1.0", "-r", repo, "--confirm"); err == nil || !strings.Contains(out, "409") {
+		t.Fatal("a held recipe was removed", err, out)
+	}
+	if w := call("GET", base+"scratch/1.0/_/_/latest", reader, nil, nil); w.Code != 200 {
+		t.Fatal("a refused removal changed the recipe", w.Code)
+	}
+	holdState("release_hold", "conan-scratch-release")
 	must(publisher, private, "remove", "scratch/1.0:*", "-r", repo, "--confirm")
 	if w := call("GET", base+"scratch/1.0/_/_/revisions/"+scratch.recipe+"/packages/"+scratch.pkg+"/latest", reader, nil, nil); w.Code != 404 {
 		t.Fatal("a removed package stayed listed", w.Code)
