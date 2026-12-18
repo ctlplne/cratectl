@@ -1,0 +1,31 @@
+{
+ "candidate": "734f7307317ad66f77d26cd88578e08f2e2cc5a3",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Proxy members: stock ansible-galaxy installed demo.greeter through a group listing an Ansible proxy before a hosted member: greeter came from the proxy and its dependency demo.words from the hosted member's local 1.0.5, never the proxy's 1.0.0, and the group listed only the hosted words; the group's pinned download served the proxy's exact greeter bytes; a group pinning demo/greeter/ to the hosted member did not serve it from the proxy; and a reviewed group served greeter only once it was allowed in the proxy. The full real-Chromium console suite at the same candidate (23 workflows, 187 assertions, clean build; evidence/2026-12-18/console-5a1f16dc94.json) created an Ansible group whose guidance names hosted and proxy members.",
+ "observed": [
+  "Proxy members: stock ansible-galaxy installed demo.greeter through a group listing an Ansible proxy before a hosted member: greeter came from the proxy and its dependency demo.words from the hosted member's local 1.0.5, never the proxy's 1.0.0, and the group listed only the hosted words; the group's pinned download served the proxy's exact greeter bytes; a group pinning demo/greeter/ to the hosted member did not serve it from the proxy; and a reviewed group served greeter only once it was allowed in the proxy. The full real-Chromium console suite at the same candidate (23 workflows, 187 assertions, clean build; evidence/2026-12-18/console-5a1f16dc94.json) created an Ansible group whose guidance names hosted and proxy members."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock ansible-core 2.22.1 (ansible-galaxy); Chromium console suite"
+ },
+ "passes": [
+  {
+   "gate": "Ansible journeys (hosted collections and roles, signatures, owned and public Galaxy proxies, groups with proxy members, restart, replication)",
+   "result": "pass: 10 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-ukala3ro/integration.log",
+   "raw_sha256": "c42fd161931298d2dccc955df668073c222c30d1f09c5071daee84284d06571a"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS ARM64 run; Linux replay pending. Group replication remains.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
