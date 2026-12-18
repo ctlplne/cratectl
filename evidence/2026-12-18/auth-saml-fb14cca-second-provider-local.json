@@ -1,0 +1,31 @@
+{
+ "candidate": "fb14cca28fe1e58d304932fdc16f8814e4d5ee9d",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Stock SimpleSAMLphp 2.5.6, a second identity provider product, ran under PHP 8.6's built-in server with its metadata, signing key and a user-password source. Through stock Chromium, kilgore (groups authors) signed in to one tenant as a writer with a plaintext signed assertion, trout (no group) was refused as in no mapped group, and the captured response was refused as already used; a second tenant that requires encryption signed kilgore in through an assertion SimpleSAMLphp encrypted to cratectl's SP certificate, and its response replayed was refused. SimpleSAMLphp issued transient NameIDs, so the actor came from the uid attribute. The Keycloak journey, now with its login selectors passed in, passed in the same run.",
+ "observed": [
+  "Stock SimpleSAMLphp 2.5.6, a second identity provider product, ran under PHP 8.6's built-in server with its metadata, signing key and a user-password source. Through stock Chromium, kilgore (groups authors) signed in to one tenant as a writer with a plaintext signed assertion, trout (no group) was refused as in no mapped group, and the captured response was refused as already used; a second tenant that requires encryption signed kilgore in through an assertion SimpleSAMLphp encrypted to cratectl's SP certificate, and its response replayed was refused. SimpleSAMLphp issued transient NameIDs, so the actor came from the uid attribute. The Keycloak journey, now with its login selectors passed in, passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock SimpleSAMLphp 2.5.6 on PHP 8.6, stock Keycloak 26.8.3, Chromium (Playwright), Node.js"
+ },
+ "passes": [
+  {
+   "gate": "TestSAMLSignInWithStockSimpleSAMLphp",
+   "result": "pass: the named test passed; the raw log ran 2 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-qy4qg1hu/integration.log",
+   "raw_sha256": "4eb89a5c38406741a2ce96f28475f5e6c1a9985395d8a339066bae231fdbf1b9"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
