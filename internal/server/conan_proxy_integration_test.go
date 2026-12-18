@@ -297,8 +297,16 @@ class Recipe(ConanFile):
 	if got, err := s.DB.ConanProxyCached(ctx, admin, proxy, archive); err != nil || got.Digest != remoteArchive.Digest {
 		t.Fatal("cached package archive differs from the remote", err)
 	}
-	if out := must(consumer, private, "search", "*", "-r", proxy); !strings.Contains(out, "words/1.0") || !strings.Contains(out, "greeter/1.0") || strings.Contains(out, "tampered/1.0") {
-		t.Fatal("search through the proxy lists cached references only", out)
+	// Search through the proxy merges the remote's own search answer with the
+	// cached recipes, so a recipe not cached yet is found too.
+	if out := must(consumer, private, "search", "*", "-r", proxy); !strings.Contains(out, "words/1.0") || !strings.Contains(out, "greeter/1.0") || !strings.Contains(out, "tampered/1.0") {
+		t.Fatal("search through the proxy", out)
+	}
+	if out := must(consumer, private, "search", "tamp*", "-r", proxy); !strings.Contains(out, "tampered/1.0") || strings.Contains(out, "words/1.0") {
+		t.Fatal("pattern search through the proxy of a recipe not cached", out)
+	}
+	if cached, err := s.DB.ConanProxyCached(ctx, admin, proxy, conanpkg.RecipePath(tamperedRef, tampered.recipe, conanpkg.ManifestFile)); err == nil {
+		t.Fatal("search filled a revision", cached.Path)
 	}
 	if out := must(consumer, private, "list", "words/1.0:*", "-r", proxy); !strings.Contains(out, first.pkg) {
 		t.Fatal("package list through the proxy", out)

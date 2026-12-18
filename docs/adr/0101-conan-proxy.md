@@ -61,8 +61,11 @@ answer.
    revisions follow the same rules under a complete recipe revision.
 6. **Files and search.** File lists and downloads come only from complete
    revisions under current policy, through the shared read path. Package
-   search and reference search answer from complete cached revisions, as a
-   hosted repository does; the remote's search is not proxied.
+   search answers from complete cached revisions, as a hosted repository
+   does. Reference search adds the remote's own answer for the pattern,
+   cached as a catalog under the cache policy, so recipes not cached yet are
+   found. Searching fills no revision, and a remote that cannot answer
+   leaves the cached recipes.
 7. **Offline service.** Catalogs and revision files are served within the
    configured fresh and stale windows when the remote fails, after a restart
    too. An uncached revision is unavailable.
@@ -71,10 +74,11 @@ answer.
 
 ## Consequences
 
-- `conan search` and `conan list` through a proxy show only what was
-  already cached; installing by reference fills on demand.
+- `conan search` through a proxy names the remote's recipes too, while
+  `conan list` of revisions and packages shows only what was already cached;
+  installing by reference fills on demand.
 - A remote that rebuilds a revision's archives with other bytes cannot
   replace cached bytes; the first verified bytes win.
 - A proxy carries its remote's metadata and signature files (ADR 0089), at
   most 64 per revision, leaving out any the remote lists but cannot serve.
-  Conan 1 remotes and the remote's search are not implemented.
+  Conan 1 remotes are not implemented.

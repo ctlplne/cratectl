@@ -133,7 +133,7 @@ func validHeaderName(name string) bool {
 // registry request carries; slug, version and cursor address ClawHub skills,
 // whose archives are served only at download?slug=...&version=... (ADR 0158).
 var replicationQueryKeys = map[string]bool{"after": true, "limit": true, "offset": true, "path": true, "token": true, "recursive": true, "module": true,
-	"slug": true, "version": true, "cursor": true, "exclude_fields": true}
+	"slug": true, "version": true, "cursor": true, "exclude_fields": true, "q": true, "ignorecase": true}
 
 // GetQuery reads p under the base with a small query this package bounds:
 // each key one of replicationQueryKeys, with one value of at most 2 KiB and

@@ -133,7 +133,9 @@ conan install --requires=zlib/1.3.1 -r cpp-remote
   back to the next revision. Under required review only complete cached
   revisions whose files are all allowed are listed: request a revision's
   `files` to cache it, review its files, then install.
-- Reference and package search show only cached revisions.
+- Reference search (`conan search`) adds the upstream's own answer, cached
+  under the cache policy, so recipes not cached yet are found; package search
+  and revision lists show only cached revisions.
 - Cached catalogs and revisions are served within the fresh and stale windows
   while the upstream is down.
 - `conan upload` and `conan remove` answer `405`.
@@ -163,6 +165,6 @@ Conan 2.35 signs only on request: run `conan cache sign` before
 
 ## Limits
 
-`conan search` and `conan list` through a proxy show only cached revisions,
-not the upstream's search. `conan remove` answers `405`, and
+Package search and revision lists through a proxy show only cached
+revisions. `conan remove` answers `405`, and
 `checksum_deploy` deduplication is not implemented.

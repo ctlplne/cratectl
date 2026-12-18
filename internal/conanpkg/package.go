@@ -104,6 +104,24 @@ func ParseReference(name, version, user, channel string) (Reference, bool) {
 		valid(user) && valid(channel) && (user == "_") == (channel == "_")
 }
 
+// ParseReferenceString reads a reference as search results spell it:
+// name/version, or name/version@user/channel with _ for an absent pair.
+func ParseReferenceString(s string) (Reference, bool) {
+	left, right, scoped := strings.Cut(s, "@")
+	name, version, ok := strings.Cut(left, "/")
+	user, channel := "_", "_"
+	if scoped {
+		var paired bool
+		if user, channel, paired = strings.Cut(right, "/"); !paired {
+			return Reference{}, false
+		}
+	}
+	if !ok {
+		return Reference{}, false
+	}
+	return ParseReference(name, version, user, channel)
+}
+
 // String is the reference as clients search for it: name/version@user/channel.
 func (r Reference) String() string {
 	return r.Name + "/" + r.Version + "@" + r.User + "/" + r.Channel

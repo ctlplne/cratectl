@@ -3,6 +3,7 @@ package store
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json/v2"
 	"errors"
 	"maps"
@@ -35,6 +36,9 @@ type ConanProxyRevision struct {
 type ConanProxyCatalog struct {
 	Revisions []ConanProxyRevision `json:"revisions,omitempty"`
 	Files     []string             `json:"files,omitempty"`
+	// Results are the references a remote's search answered, as
+	// name/version@user/channel.
+	Results []string `json:"results,omitempty"`
 }
 
 // ConanProxyCatalogKind says what a catalog path lists.
@@ -45,7 +49,37 @@ const (
 	ConanRecipeFiles
 	ConanPackageRevisions
 	ConanPackageFiles
+	// ConanSearchResults is a remote's answer to one search pattern.
+	ConanSearchResults
 )
+
+// conanSearchDirectory holds the remote's search answers, one per pattern
+// and case rule, the pattern hex-encoded.
+const conanSearchDirectory = conanCatalogDirectory + "search/"
+
+// ConanProxySearchPath is the catalog of a remote's answer to one search.
+func ConanProxySearchPath(pattern string, ignoreCase bool) string {
+	rule := "s"
+	if ignoreCase {
+		rule = "i"
+	}
+	return conanSearchDirectory + hex.EncodeToString([]byte(pattern)) + "/" + rule
+}
+
+// ParseConanProxySearchPath reverses ConanProxySearchPath for a canonical
+// path of a pattern of at most 256 bytes.
+func ParseConanProxySearchPath(p string) (string, bool, bool) {
+	rest, ok := strings.CutPrefix(p, conanSearchDirectory)
+	encoded, rule, split := strings.Cut(rest, "/")
+	pattern, err := hex.DecodeString(encoded)
+	if !ok || !split || err != nil || len(pattern) == 0 || len(pattern) > 256 || rule != "i" && rule != "s" {
+		return "", false, false
+	}
+	return string(pattern), rule == "i", ConanProxySearchPath(string(pattern), rule == "i") == p
+}
+
+// MaxConanProxySearchResults bounds one remote search answer.
+const MaxConanProxySearchResults = 10000
 
 func conanCatalogBase(ref conanpkg.Reference) string {
 	return conanCatalogDirectory + strings.TrimPrefix(ref.Prefix(), conanpkg.Directory)
@@ -105,10 +139,23 @@ const MaxConanProxyMetadataFiles = 64
 func DecodeConanProxyCatalog(a Artifact, limit int) (ConanProxyCatalog, error) {
 	var c ConanProxyCatalog
 	_, kind, ok := ParseConanProxyCatalogPath(a.Path)
+	if _, _, search := ParseConanProxySearchPath(a.Path); search {
+		kind, ok = ConanSearchResults, true
+	}
 	if !ok || a.MediaType != ConanProxyCatalogMedia || len(a.Metadata) > conanProxyCatalogLimit || json.Unmarshal(a.Metadata, &c) != nil {
 		return c, ErrConflict
 	}
 	switch kind {
+	case ConanSearchResults:
+		if c.Revisions != nil || c.Files != nil || len(c.Results) > MaxConanProxySearchResults || !slices.IsSorted(c.Results) ||
+			len(slices.Compact(slices.Clone(c.Results))) != len(c.Results) {
+			return c, ErrConflict
+		}
+		for _, result := range c.Results {
+			if ref, ok := conanpkg.ParseReferenceString(result); !ok || ref.String() != result {
+				return c, ErrConflict
+			}
+		}
 	case ConanRecipeRevisions, ConanPackageRevisions:
 		seen := map[string]bool{}
 		if c.Files != nil || len(c.Revisions) > limit {
@@ -271,7 +318,8 @@ func validateConanRetrieval(ctx context.Context, tx pgx.Tx, repo Repository, lea
 		return ErrConflict
 	}
 	a := Artifact{Path: lease.Path, MediaType: result.MediaType, Digest: result.Object.Digest, Size: result.Object.Size, Metadata: result.Metadata}
-	if _, _, ok := ParseConanProxyCatalogPath(lease.Path); ok {
+	_, _, catalog := ParseConanProxyCatalogPath(lease.Path)
+	if _, _, search := ParseConanProxySearchPath(lease.Path); catalog || search {
 		if result.Object.Size != int64(len(result.Metadata)) || crypt.Digest(result.Metadata) != result.Object.Digest {
 			return ErrConflict
 		}

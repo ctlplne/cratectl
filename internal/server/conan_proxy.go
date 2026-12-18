@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -289,8 +290,15 @@ func (s *Server) fetchConanProxy(ctx context.Context, i store.Identity, repo sto
 		return store.RetrievalResult{Failure: "upstream_authority_failure"}
 	}
 	l, kind, catalog := store.ParseConanProxyCatalogPath(lease.Path)
+	pattern, ignoreCase, search := store.ParseConanProxySearchPath(lease.Path)
 	var remote string
-	if catalog {
+	var query url.Values
+	if search {
+		catalog, kind, remote, query = true, store.ConanSearchResults, "v2/conans/search", url.Values{"q": {pattern}}
+		if !ignoreCase {
+			query.Set("ignorecase", "False")
+		}
+	} else if catalog {
 		remote = conanRemotePath(l, kind)
 	} else {
 		var ok bool
@@ -313,7 +321,12 @@ func (s *Server) fetchConanProxy(ctx context.Context, i store.Identity, repo sto
 	}
 	defer endpoint.Close()
 	validators := http.Header{"If-None-Match": {lease.ETag}, "If-Modified-Since": {lease.Modified}}
-	response, err := endpoint.Get(ctx, remote, validators)
+	var response *http.Response
+	if search {
+		response, err = endpoint.GetQuery(ctx, remote, query)
+	} else {
+		response, err = endpoint.Get(ctx, remote, validators)
+	}
 	if err != nil {
 		return store.RetrievalResult{Failure: cargoTransportFailure(err)}
 	}
@@ -355,6 +368,20 @@ func (s *Server) fetchConanProxy(ctx context.Context, i store.Identity, repo sto
 	return result
 }
 
+// conanProxySearch answers a search with the remote's references for the
+// pattern, cached as a catalog under the proxy's cache policy.
+func (s *Server) conanProxySearch(ctx context.Context, i store.Identity, repo store.Repository, pattern string, ignoreCase, force bool) ([]string, error) {
+	resolved, err := s.resolveProxy(ctx, i, repo, store.ConanProxySearchPath(pattern, ignoreCase), force)
+	if err != nil {
+		return nil, err
+	}
+	catalog, err := store.DecodeConanProxyCatalog(resolved.artifact, s.NativeVersionLimit)
+	if err != nil {
+		return nil, err
+	}
+	return catalog.Results, nil
+}
+
 // stageConanProxyCatalog keeps the well-formed entries of a remote revision
 // or file list.
 func (s *Server) stageConanProxyCatalog(ctx context.Context, i store.Identity, kind store.ConanProxyCatalogKind, input io.Reader, result *store.RetrievalResult) string {
@@ -365,6 +392,26 @@ func (s *Server) stageConanProxyCatalog(ctx context.Context, i store.Identity, k
 	}
 	var c store.ConanProxyCatalog
 	switch kind {
+	case store.ConanSearchResults:
+		var remote struct {
+			Results []string `json:"results"`
+		}
+		if json.Unmarshal(raw, &remote) != nil {
+			return "upstream_metadata_invalid"
+		}
+		seen := map[string]bool{}
+		for _, result := range remote.Results {
+			ref, ok := conanpkg.ParseReferenceString(result)
+			if !ok || seen[ref.String()] {
+				continue
+			}
+			if len(c.Results) == store.MaxConanProxySearchResults {
+				return "upstream_metadata_budget"
+			}
+			seen[ref.String()] = true
+			c.Results = append(c.Results, ref.String())
+		}
+		slices.Sort(c.Results)
 	case store.ConanRecipeRevisions, store.ConanPackageRevisions:
 		var remote struct {
 			Revisions []struct {

@@ -501,7 +501,18 @@ func (s *Server) conanSearch(w http.ResponseWriter, r *http.Request, i store.Ide
 		respondErr(w, err)
 		return
 	}
+	if repo.Mode == "proxy" {
+		// The remote's own answer names recipes not cached yet. A remote that
+		// cannot answer leaves the cached recipes.
+		remote, err := s.conanProxySearch(r.Context(), i, repo, pattern, ignoreCase, forceRefresh(r))
+		if err != nil && !errors.Is(err, store.ErrNotFound) && !errors.Is(err, errUpstream) {
+			respondErr(w, err)
+			return
+		}
+		results = append(results, remote...)
+	}
 	slices.Sort(results)
+	results = slices.Compact(results)
 	writeJSON(w, http.StatusOK, map[string]any{"results": results})
 }
 
