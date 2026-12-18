@@ -1,0 +1,31 @@
+{
+ "candidate": "f3ccf0c5",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "Stock git 2.54.0 pushed an annotated tag whose history reaches 4,707 objects (two commits of 2,500 and 2,100 files) to a hosted VCS repository; before this change a push of more than 4,096 new objects failed at the integrity queue's batch limit. A release naming the tag recorded its closure beside the manifest: the tag's entry recorded all 4,707 objects and their SHA-256 digest, and a release naming a commit object alone was refused with 409. With a blob of the closure denied, promotion was refused with 409 release_denied naming the object; once the denial was lifted, promotion copied the 4,707 objects with the tag to the stage's VCS repository. Stock git cloned v1.0.0 from the stage: git fsck --strict passed, the tag object and commit IDs matched the source, both commits remained, and the tree held the first commit's files. A release bundle refused the release with 409 release_not_bundled. The other 29 release journeys passed in the same run.",
+ "observed": [
+  "Stock git 2.54.0 pushed an annotated tag whose history reaches 4,707 objects (two commits of 2,500 and 2,100 files) to a hosted VCS repository; before this change a push of more than 4,096 new objects failed at the integrity queue's batch limit. A release naming the tag recorded its closure beside the manifest: the tag's entry recorded all 4,707 objects and their SHA-256 digest, and a release naming a commit object alone was refused with 409. With a blob of the closure denied, promotion was refused with 409 release_denied naming the object; once the denial was lifted, promotion copied the 4,707 objects with the tag to the stage's VCS repository. Stock git cloned v1.0.0 from the stage: git fsck --strict passed, the tag object and commit IDs matched the source, both commits remained, and the tree held the first commit's files. A release bundle refused the release with 409 release_not_bundled. The other 29 release journeys passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock git 2.54.0, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestReleasesPromoteVCSTagsWithStockGit",
+   "result": "pass: the named test passed; the raw log ran 31 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-1jra83my/integration.log",
+   "raw_sha256": "835a542e7fc0ffd9f05cae64376343ea90003c4abbcaddec4c187ca4b5791709"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
