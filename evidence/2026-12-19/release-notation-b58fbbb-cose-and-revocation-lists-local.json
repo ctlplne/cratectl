@@ -1,0 +1,31 @@
+{
+ "candidate": "b58fbbbd",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "Stock notation 1.3.2 signed images in COSE (--signature-format cose) as well as JWS. Under a policy trusting the acme-release test root, an image carrying only a COSE signature was served and one carrying only a COSE signature from another certificate was refused with 403, alongside the JWS cases; notation verify agreed on all four. Stock OpenSSL then acted as a customer authority: it issued a code-signing certificate (serial 4242) that notation used to sign one image in JWS and one in COSE, and it published revocation lists. With the authority trusted and a current list naming nothing, both images were served; with a current list revoking serial 4242, both were refused; with only a list past its next update, both were refused; without lists, both were served again. A policy naming lists without Notation roots was refused with 409. Unit tests cover the CBOR reader's bounds, COSE header rules, forged and unrelated lists, and fuzz the COSE and RFC 3161 verifiers.",
+ "observed": [
+  "Stock notation 1.3.2 signed images in COSE (--signature-format cose) as well as JWS. Under a policy trusting the acme-release test root, an image carrying only a COSE signature was served and one carrying only a COSE signature from another certificate was refused with 403, alongside the JWS cases; notation verify agreed on all four. Stock OpenSSL then acted as a customer authority: it issued a code-signing certificate (serial 4242) that notation used to sign one image in JWS and one in COSE, and it published revocation lists. With the authority trusted and a current list naming nothing, both images were served; with a current list revoking serial 4242, both were refused; with only a list past its next update, both were refused; without lists, both were served again. A policy naming lists without Notation roots was refused with 409. Unit tests cover the CBOR reader's bounds, COSE header rules, forged and unrelated lists, and fuzz the COSE and RFC 3161 verifiers."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock notation 1.3.2, OpenSSL 4.1.1, curl, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestNotationRevocationListsWithStockNotation",
+   "result": "pass: the named test passed; the raw log ran 3 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-b7bgosd6/integration.log",
+   "raw_sha256": "4e58480a32656e1f8a6593d130bcf58643e1a379110fe593c98b3e36df441aa7"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
