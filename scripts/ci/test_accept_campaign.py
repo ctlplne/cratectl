@@ -18,6 +18,7 @@ from test_go_export_portability_evidence import complete as complete_legacy_cont
 from test_go_common_export_portability_evidence import complete as complete_common_contract
 from test_go_requirement_export_portability_evidence import complete as complete_requirement_contract
 from campaign_contract import COMPATIBLE_FILES, OPTIONAL_CONTRACTS, VALIDATOR_FILES, WORKFLOWS, jobs
+from campaign_reports import SECRET_RULE_CASES
 from campaign_transport import EvidenceError, REPOSITORY
 from test_windows_cli_evidence import complete as complete_windows
 
@@ -192,7 +193,7 @@ class API:
         self.security = {'candidate': CANDIDATE, 'run_id': '11', 'runner_os': 'Linux', 'runner_arch': 'X64',
                          'generated_at': 'owned-private-synthetic', 'limits': ['owned-private-synthetic'],
                          'records': [{'report': 'gitleaks-rule-fixtures.json', 'raw_report_sha256': 'c' * 64,
-                                      'status': 'passed', 'checks': None, 'cases': 324, 'source_dirty': None,
+                                      'status': 'passed', 'checks': None, 'cases': SECRET_RULE_CASES, 'source_dirty': None,
                                       'build_source_matches_candidate': None}]}
         self.add_artifact(302, 'ci-summary-security', 'ci-evidence-summary.json', self.security)
 

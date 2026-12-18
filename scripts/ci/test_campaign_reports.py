@@ -8,7 +8,7 @@ from pathlib import Path
 import unittest
 
 from campaign_contract import WORKFLOWS, jobs
-from campaign_reports import validate_custom, validate_summary
+from campaign_reports import SECRET_RULE_CASES, validate_custom, validate_summary
 from campaign_transport import EvidenceError
 from qualification_contract import CURRENT_SCHEMA, CURRENT_TENANT_TABLES
 from compose_evidence import CHECKS as COMPOSE_CHECKS, SOURCE_PATHS as COMPOSE_FILES
@@ -731,6 +731,9 @@ class CampaignReports(unittest.TestCase):
                 # Exercise today's validator using the archived report shape.
                 # These in-memory fixtures are not campaign evidence.
                 record['go_export_portability_contract']['go_version'] = '1.27.5'
+            if record.get('report') == 'gitleaks-rule-fixtures.json':
+                # The rule driver has gained cases since this archive.
+                record['cases'] = SECRET_RULE_CASES
         return report
 
     def validate(self, name, report):

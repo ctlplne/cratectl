@@ -82,6 +82,9 @@ def browser_tests(source):
     return count
 
 
+# Results scripts/test_secret_rules.py reports: each synthetic case scanned
+# as a directory and as Git history.
+SECRET_RULE_CASES = 342
 NATIVE_COUNTS = {'conformance': 683, 'hold-matters': 31, 'installation': 30,
                  'inventory': 67, 'jobs': 71, 'leases': 63, 'native-lifecycle': 335, 'sweeps': 80}
 HASH = re.compile('[a-f0-9]{64}')
@@ -414,7 +417,7 @@ def validate_summary(summary, candidate, run_id, spec, baselines, source=None):
         field, count = required[kind]
         require(len(observed) == 1 and field in observed[0] and observed[0]['checks'] == count, 'profile_report_inventory')
     elif kind == 'security':
-        require(len(observed) == 1 and observed[0]['report'] == 'gitleaks-rule-fixtures.json' and observed[0]['cases'] == 324, 'security_report_inventory')
+        require(len(observed) == 1 and observed[0]['report'] == 'gitleaks-rule-fixtures.json' and observed[0]['cases'] == SECRET_RULE_CASES, 'security_report_inventory')
     elif kind == 'native':
         expected = dict(NATIVE_COUNTS)
         if arch == 'amd64':

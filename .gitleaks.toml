@@ -46,6 +46,17 @@ regexTarget = "match"
 paths = ['''(^|/)internal/server/conan_metadata_integration_test\.go$''']
 regexes = ['''^c\.token, "CRATECTL_SIGN_KEY="$''', '''^acmeKey, "CRATECTL_SIGN_PUB="$''']
 
+# Commit 6ddea2d's regression driver quoted the second of those matches in
+# its own source, and history keeps that commit. The driver no longer quotes
+# it; permit only that exact match, in that file, in that one commit.
+[[rules.allowlists]]
+description = "The Conan exception's match quoted by the regression driver in commit 6ddea2d"
+condition = "AND"
+regexTarget = "match"
+commits = ["6ddea2d5b65df2a26346b3559915d5a8b15be77a"]
+paths = ['''(^|/)scripts/test_secret_rules\.py$''']
+regexes = ['''^acmeKey, "CRATECTL_SIGN_PUB="$''']
+
 # Gitleaks 8.30.1 labels public 40-hex commit URLs in govulncheck's OSV
 # records as Sourcegraph tokens. Match only that rule, those two evidence
 # filenames, and a complete URL field without userinfo, query or fragment.

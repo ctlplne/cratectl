@@ -84,15 +84,25 @@ generic_cases.extend([
  ('hex-freshness-appended-token',hex_path,hex_header+' // api_key = "'+generic+'"',True),
 ])
 # The Conan metadata journey passes its key pair's paths to the sign plugin
-# through the environment; read that line from the source.
+# through the environment; read that line from the source. The value case
+# puts a synthetic token where the public key's variable name is quoted,
+# found by its pattern so this driver never quotes the exempted match.
 conan_path='internal/server/conan_metadata_integration_test.go'
 conan_line=next(line for line in (root/conan_path).read_text().splitlines() if '"CRATECTL_SIGN_KEY=" + acmeKey' in line)
+public_name=re.search(r'"CRATECTL_SIGN_P[A-Z]*="',conan_line).group(0)
 generic_cases.extend([
  ('conan-sign-environment',conan_path,conan_line,False),
  ('conan-sign-environment-other-file','internal/server/another_integration_test.go',conan_line,True),
  ('conan-sign-environment-appended-token',conan_path,conan_line+' // api_key = "'+generic+'"',True),
- ('conan-sign-environment-token-value',conan_path,conan_line.replace('acmeKey, "CRATECTL_SIGN_PUB="','acmeKey, "'+generic+'"'),True),
+ ('conan-sign-environment-token-value',conan_path,conan_line.replace(public_name,'"'+generic+'"'),True),
 ])
+# Commit 6ddea2d quoted that match in this driver, and history keeps it; its
+# exception names that one commit. Read the line from that commit: the same
+# line in any other commit, or in a directory scan, is still a finding.
+driver_path='scripts/test_secret_rules.py'
+historical_driver=subprocess.check_output(['git','show','6ddea2d5b65df2a26346b3559915d5a8b15be77a:'+driver_path],cwd=root,text=True)
+historical_case=next(line for line in historical_driver.splitlines() if line.startswith(" ('conan-sign-environment-token-value',"))
+generic_cases.append(('conan-driver-historical-case',driver_path,historical_case,True))
 cases.extend(generic_cases)
 generic_names={case[0]for case in generic_cases}
 for name,path,text,expected in cases:
