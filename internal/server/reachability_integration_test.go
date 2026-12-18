@@ -48,7 +48,7 @@ const reachabilityAdvisory = `{"schema_version":"1.3.1","id":"GO-2022-1059","mod
 // reachability denies both. The agent refuses to run without the pinned
 // analyzer the policy needs.
 func TestReachabilityWithStockGovulncheck(t *testing.T) {
-	reachabilityJourney(t, "reach-other", osvArchive(t, reachabilityAdvisory), false)
+	reachabilityJourney(t, "reach-other", osvArchive(t, reachabilityAdvisory), false, true)
 }
 
 // The same against the full Go vulnerability database as OSV publishes it,
@@ -77,13 +77,14 @@ func TestReachabilityAgainstTheFullGoVulnerabilityDatabase(t *testing.T) {
 		t.Fatal("the Go vulnerability database lacks its advisories or GO-2022-1059", err)
 	}
 	t.Log("OSV Go all.zip:", len(archive), "bytes,", len(listing.File), "advisories, sha256", crypt.Digest(archive))
-	reachabilityJourney(t, "reach-full-other", archive, true)
+	reachabilityJourney(t, "reach-full-other", archive, true, false)
 }
 
 // reachabilityJourney runs the journey above with a snapshot holding
 // archive as the Go feed. Where unscored is set, the policies deny unscored
-// findings, since the full database carries no scores.
-func reachabilityJourney(t *testing.T, other string, archive []byte, unscored bool) {
+// findings, since the full database carries no scores. Where console is
+// set, stock Chromium also reads the impact in the console.
+func reachabilityJourney(t *testing.T, other string, archive []byte, unscored, console bool) {
 	curl, err := exec.LookPath("curl")
 	if err != nil {
 		t.Fatal("stock curl is required; integration never silently skips", err)
@@ -331,7 +332,23 @@ func reachabilityJourney(t *testing.T, other string, archive []byte, unscored bo
 	expect(200, p.sourceOwner, "PUT", "/api/v1/repositories/apps/vex?path="+url.QueryEscape(paths["imported"]), vex)
 	waiver, _ := json.Marshal(map[string]any{"vulnerability": "CVE-2022-32149", "purl_prefix": "pkg:golang/golang.org/x/text@", "reason": "inputs are length-limited upstream",
 		"expires_at": time.Now().Add(time.Hour).UTC().Format(time.RFC3339)})
-	expect(200, p.sourceOwner, "PUT", "/api/v1/repositories/apps/waivers/x-text", waiver)
+	if console {
+		// A build consumed the called executable and its output is deployed
+		// at prod, so the console shows every part of the impact; the
+		// browser journey records the waiver itself.
+		mavenRepositories(t, p.s, p.source, store.Repository{Name: "deploys", Format: "generic", Mode: "hosted", Access: "tenant"},
+			store.Repository{Name: "deployed-prod", Format: "generic", Mode: "hosted", Access: "tenant"})
+		bundle := []byte("deploy bundle\n")
+		expect(201, p.sourceOwner, "PUT", "/r/deploys/deploy/1/deploy.tar", bundle)
+		called := crypt.Digest(executables["called"])
+		expect(201, p.sourceOwner, "PUT", "/api/v1/builds", []byte(`{"name": "deploy", "number": "1", "modules": [{"id": "deploy", "artifacts": [{"name": "deploy.tar", "sha256": "`+crypt.Digest(bundle)+`"}], "dependencies": [{"id": "app:1.0", "sha256": "`+called+`"}]}]}`))
+		expect(200, p.sourceOwner, "PUT", "/api/v1/release-stages/prod", []byte(`{"position": 1, "required_approvals": 0, "targets": {"deploys": "deployed-prod"}}`))
+		expect(201, p.sourceOwner, "POST", "/api/v1/releases", []byte(`{"name": "rollout", "version": "1", "artifacts": [{"repository": "deploys", "path": "deploy/1/deploy.tar"}]}`))
+		expect(200, p.sourceOwner, "POST", "/api/v1/releases/rollout/1/promote", []byte(`{"stage": "prod"}`))
+		consoleImpact(t, p.base, reader, p.sourceOwner, waiver, called, crypt.Digest(bundle))
+	} else {
+		expect(200, p.sourceOwner, "PUT", "/api/v1/repositories/apps/waivers/x-text", waiver)
+	}
 	impact = impactOf()
 	if v := impact["imported"]; v.Exploitability != "not_affected" || v.VEX == nil || v.VEX.Justification != "vulnerable_code_not_in_execute_path" || v.Reachability != "imported" {
 		t.Fatal("VEX exploitability", v)
@@ -340,4 +357,134 @@ func reachabilityJourney(t *testing.T, other string, archive []byte, unscored bo
 		t.Fatal("waived exploitability", v)
 	}
 	t.Log("reachability evidence:", evidence)
+}
+
+// The browser half of the reachability journey: stock Chromium (Playwright's
+// build) reads a vulnerability's impact in the real console as a reader,
+// with axe checking each state, while an administrator records a waiver
+// through the API.
+const impactBrowserScript = `
+import {chromium} from 'PLAYWRIGHT';
+import AxeBuilder from 'AXE';
+const [base, reader, owner, waiver] = process.argv.slice(2);
+const browser = await chromium.launch({headless: true});
+const out = {axe: [], errors: []};
+try {
+  const page = await (await browser.newContext()).newPage();
+  page.on('pageerror', e => out.errors.push(e.message));
+  const axe = async state => { const r = await new AxeBuilder({page}).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze(); out.axe.push({state, violations: r.violations.map(v => v.id)}); };
+  const summary = id => page.getByRole('status').filter({hasText: id});
+  await page.goto(base + '/console/');
+  await page.getByLabel('Tenant credential').fill(reader);
+  await page.getByRole('button', {name: 'Connect to installation'}).click();
+  await page.getByRole('link', {name: 'Impact', exact: true}).click();
+  await page.getByRole('heading', {name: 'Impact', exact: true}).waitFor();
+  await axe('impact form');
+  await page.getByLabel('Vulnerability ID or alias').fill('CVE-2099-99999');
+  await page.getByRole('button', {name: 'Find impact'}).click();
+  await page.getByRole('heading', {name: 'No impacted artifacts'}).waitFor();
+  out.empty = await summary('CVE-2099-99999').innerText();
+  await axe('no impact');
+  await page.getByLabel('Vulnerability ID or alias').fill('CVE-2022-32149');
+  await page.getByLabel('Build depth').selectOption('4');
+  await page.getByRole('button', {name: 'Find impact'}).click();
+  const artifacts = page.getByRole('region', {name: 'Impacted artifacts'});
+  await artifacts.waitFor();
+  out.summary = await summary('CVE-2022-32149').innerText();
+  out.artifacts = await artifacts.getByRole('row').allInnerTexts();
+  out.builds = await page.getByRole('region', {name: 'Impacted builds'}).getByRole('row').allInnerTexts();
+  out.releases = await page.getByRole('region', {name: 'Impacted releases'}).getByRole('row').allInnerTexts();
+  await axe('impact');
+  const put = await page.request.put(base + '/api/v1/repositories/apps/waivers/x-text', {headers: {Authorization: 'Bearer ' + owner, 'Content-Type': 'application/json', 'Idempotency-Key': 'console-impact-waiver'}, data: waiver});
+  out.waiver = put.status();
+  await page.getByRole('button', {name: 'Refresh impact'}).click();
+  await artifacts.getByText('Waived', {exact: true}).waitFor();
+  out.refreshedSummary = await summary('CVE-2022-32149').innerText();
+  out.refreshed = await artifacts.getByRole('row').allInnerTexts();
+  await axe('impact after a waiver');
+  out.storage = await page.evaluate(() => localStorage.length + sessionStorage.length);
+  out.token = (await page.content()).includes(reader);
+} catch (e) {
+  const pages = browser.contexts().flatMap(c => c.pages());
+  if (pages.length) console.error('PAGE:', (await pages[0].locator('body').innerText()).slice(0, 3000));
+  throw e;
+} finally {
+  await browser.close();
+}
+console.log(JSON.stringify(out));
+`
+
+// consoleImpact runs the browser half and checks what the reader saw: the
+// called executable first, with its call trace, the build that consumed it
+// and the release deployed at prod; the imported one resolved by its VEX
+// statement; and, after the waiver, the called one waived and allowed.
+func consoleImpact(t *testing.T, base, reader, owner string, waiver []byte, called, bundle string) {
+	t.Helper()
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Fatal("stock Node.js is required to drive Chromium; integration never silently skips", err)
+	}
+	root, _ := filepath.Abs("../..")
+	playwright := filepath.Join(root, "web/node_modules/@playwright/test/index.mjs")
+	axe := filepath.Join(root, "web/node_modules/@axe-core/playwright/dist/index.mjs")
+	for _, need := range []string{playwright, axe} {
+		if _, err := os.Stat(need); err != nil {
+			t.Fatal("Playwright and axe are required at", need, err)
+		}
+	}
+	script := filepath.Join(t.TempDir(), "impact.mjs")
+	os.WriteFile(script, []byte(strings.NewReplacer("'PLAYWRIGHT'", "'"+playwright+"'", "'AXE'", "'"+axe+"'").Replace(impactBrowserScript)), 0600)
+	var out, errOut bytes.Buffer
+	cmd := exec.Command(node, script, base, reader, owner, string(waiver))
+	cmd.Env, cmd.Stdout, cmd.Stderr = []string{"PATH=/usr/bin:/bin", "HOME=" + t.TempDir(), "PLAYWRIGHT_BROWSERS_PATH=" + filepath.Join(root, ".cache/playwright-browsers")}, &out, &errOut
+	if err := cmd.Run(); err != nil {
+		t.Fatal("browser journey", err, errOut.String(), out.String())
+	}
+	var seen struct {
+		Axe []struct {
+			State      string   `json:"state"`
+			Violations []string `json:"violations"`
+		} `json:"axe"`
+		Errors                                 []string `json:"errors"`
+		Empty, Summary, RefreshedSummary       string
+		Artifacts, Builds, Releases, Refreshed []string
+		Waiver, Storage                        int
+		Token                                  bool
+	}
+	if err := json.Unmarshal(out.Bytes(), &seen); err != nil {
+		t.Fatal(err, out.String())
+	}
+	t.Logf("console impact: %+v", seen)
+	// Rows read as rendered, and badges are capitalized.
+	row := func(rows []string, n int, want ...string) {
+		t.Helper()
+		if len(rows) != 3 {
+			t.Fatal("rows", rows)
+		}
+		for _, w := range want {
+			if !strings.Contains(strings.ToLower(rows[n]), strings.ToLower(w)) {
+				t.Fatal("row", n, "lacks", w, rows)
+			}
+		}
+	}
+	if !strings.Contains(seen.Empty, "0 impacted artifacts") || seen.Summary != "CVE-2022-32149 · 2 impacted artifacts · 1 exploitable · 0 unresolved · 1 resolved" ||
+		seen.RefreshedSummary != "CVE-2022-32149 · 2 impacted artifacts · 0 exploitable · 0 unresolved · 2 resolved" {
+		t.Fatal("summaries", seen.Empty, seen.Summary, seen.RefreshedSummary)
+	}
+	row(seen.Artifacts, 1, "apps/called/1.0/app", "Vulnerable code called", "Reachability called", "govulncheck: golang.org/x/text/language.ParseAcceptLanguage", "Denied", "sha256:"+called)
+	row(seen.Artifacts, 2, "apps/imported/1.0/app", "Not affected (VEX)", "VEX not affected: vulnerable code not in execute path", "Reachability imported", "Allowed")
+	row(seen.Refreshed, 1, "apps/called/1.0/app", "Waived", "Waiver x-text", "Reachability called", "Allowed")
+	row(seen.Refreshed, 2, "apps/imported/1.0/app", "Not affected (VEX)")
+	if len(seen.Builds) != 2 || !strings.Contains(seen.Builds[1], "deploy #1") || !strings.Contains(seen.Builds[1], "sha256:"+called) ||
+		len(seen.Releases) != 2 || !strings.Contains(seen.Releases[1], "rollout 1") || !strings.Contains(seen.Releases[1], "prod") || !strings.Contains(seen.Releases[1], "sha256:"+bundle) {
+		t.Fatal("builds and releases", seen.Builds, seen.Releases)
+	}
+	if seen.Waiver != 200 || len(seen.Errors) != 0 || seen.Storage != 0 || seen.Token || len(seen.Axe) != 4 {
+		t.Fatal("browser state", seen.Waiver, seen.Errors, seen.Storage, seen.Token, seen.Axe)
+	}
+	for _, a := range seen.Axe {
+		if len(a.Violations) != 0 {
+			t.Fatal("accessibility", a.State, a.Violations)
+		}
+	}
 }

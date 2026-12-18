@@ -151,6 +151,14 @@ where the vulnerable code runs. A release is listed only when you can read
 every repository its manifest names. Depth bounds the builds followed, and so
 the releases reached through their outputs.
 
+The console's **Impact** page asks the same question for any credential. It
+counts the impacted artifacts as exploitable (a VEX `affected` status or
+called vulnerable code), unresolved (no decision yet) or resolved (waived,
+or a VEX `fixed` or `not_affected` status), lists them with the most
+concerning first, each with its evidence and decision, and then the impacted
+builds and releases with where each release is deployed. **Refresh impact**
+reads the current answer after a VEX statement or waiver changes it.
+
 ## Secrets and malicious packages
 
 - `"deny_secrets": true` makes the scan agent also scan each package's bytes
