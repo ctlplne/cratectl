@@ -230,6 +230,30 @@ Purged content is final:
 Reclamation then removes the bytes that nothing else names: no live
 artifact elsewhere, hold, export, upload or release.
 
+To purge on a schedule instead (ADR 0165), an administrator sets the
+repository's purge schedule:
+
+```sh
+printf '%s' '{"interval_seconds":86400,"retired_seconds":2592000,"max_targets":1000,"reason":"collect releases retired for 30 days","enabled":true,"authorize_future_purges":true,"run_immediately":false,"expected_revision":0}' > /private/path/schedule.json
+bin/cratectl --token-file /private/path/admin.token --method PUT --idempotency-key purge-schedule-1 \
+  --path /api/v1/repositories/NAME/purge-schedule --body-file /private/path/schedule.json
+```
+
+The schedule records the administrator, whose credential must still
+authenticate as an administrator when each run starts, and that
+administrator's explicit consent to future purges. The worker
+(`cratectld worker`) then runs a purge every `interval_seconds` (at least
+3600), selecting and marking exactly as a previewed purge would, as that
+administrator, and journals each run as `repository.purge.applied`. A run
+that leaves more eligible content than `max_targets` runs again at once.
+If the administrator's credential has expired, been revoked or lost the
+role, or the repository no longer admits purges, the schedule disables
+itself and records why in `last_error`, and nothing is purged. `GET` the
+same path to read the schedule, its revision and its last run. To change
+the schedule, send its current `revision` as `expected_revision`; a stale
+one is refused with `409 purge_schedule_changed`. Run reclamation after
+scheduled purges as after manual ones.
+
 ### Metadata restores
 
 The worker records the tenant's newest journal event, with its chained hash and

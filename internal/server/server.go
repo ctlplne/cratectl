@@ -807,6 +807,9 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request, i store.Iden
 	if s.purgeManagement(w, r, i, p) {
 		return
 	}
+	if s.purgeScheduleManagement(w, r, i, p) {
+		return
+	}
 	if p == "session" {
 		if r.Method != "GET" {
 			w.Header().Set("Allow", "GET")
