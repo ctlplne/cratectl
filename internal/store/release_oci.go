@@ -47,11 +47,15 @@ func ociManifestPath(p string) (image, ref string, ok bool) {
 }
 
 // releasePathInTx resolves an OCI manifest named by tag to its digest path,
-// so the release records exact bytes. Other formats keep their paths.
+// and a Hugging Face revision to its commit, so the release records exact
+// bytes. Other formats keep their paths.
 func releasePathInTx(ctx context.Context, tx pgx.Tx, i Identity, repo, p string) (string, error) {
 	r, err := repositoryInTx(ctx, tx, i, repo, "read")
 	if err != nil {
 		return "", err
+	}
+	if r.Format == HuggingFaceFormat {
+		return hfReleasePathInTx(ctx, tx, r, p)
 	}
 	if r.Format != "oci" {
 		return p, nil

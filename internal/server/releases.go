@@ -58,6 +58,13 @@ func (s *Server) releases(w http.ResponseWriter, r *http.Request, i store.Identi
 			return true
 		}
 		release, err := s.DB.CreateRelease(r.Context(), i, body.Name, body.Version, body.Artifacts)
+		if err != nil && errors.Is(err, store.ErrConflict) && err != store.ErrConflict {
+			// A wrapped conflict names the entry the release cannot take,
+			// such as a Hub object named without its commit or a Go module
+			// version missing one of its files.
+			fail(w, 409, "conflict", "The release cannot be recorded: "+strings.TrimPrefix(err.Error(), store.ErrConflict.Error()+": ")+".")
+			return true
+		}
 		if err != nil {
 			respondErr(w, err)
 			return true

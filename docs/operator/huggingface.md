@@ -181,3 +181,21 @@ holds, whatever the order, so a public Hub cannot shadow a private model; a
 repository pinned to a hosted member never comes from a proxy. With
 `require_review`, the group serves only allowed commits and files, from
 hosted and proxy members alike.
+
+## Releases
+
+A release can name a revision of a hosted repository and promote it to a
+stage's Hugging Face repository (ADR 0178):
+
+```json
+{"name": "tiny", "version": "1.0.0",
+ "artifacts": [{"repository": "models", "path": "hf/models/demo/tiny/revision/main"}]}
+```
+
+The revision resolves to its commit when the release is created, and the
+release records the commit and every file it names. Promotion records the
+same commit and files at the stage. There the commit's branch, usually
+`main`, moves to it if it is new to the stage, and
+`hf download demo/tiny --revision COMMIT` downloads it. Earlier commits
+stay at the source, and a rollback does not move the branch. See
+[Releases](releases.md).

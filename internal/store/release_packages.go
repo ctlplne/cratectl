@@ -120,6 +120,11 @@ var releasePackages = map[string]func(context.Context, Artifact) error{
 		_, err := ValidatePuppetArtifact(a)
 		return err
 	},
+	// A Hub revision's commit or one of its objects. A release names the
+	// commit, and releaseCompanionsInTx adds every object it names.
+	HuggingFaceFormat: func(_ context.Context, a Artifact) error {
+		return ValidateHFArtifact(a)
+	},
 }
 
 // checkReleasePackage refuses an entry its format's hosted index could not
@@ -279,6 +284,29 @@ func releaseCompanionsInTx(ctx context.Context, tx pgx.Tx, i Identity, named []R
 			for _, p := range []string{c.ArchivePath(), c.SpecPath()} {
 				if _, err := add(a.Repository, p); err != nil {
 					return nil, err
+				}
+			}
+		case HuggingFaceFormat:
+			stored, err := readReleaseArtifactInTx(ctx, tx, i, a.Repository, a.Path)
+			if err != nil {
+				return nil, err
+			}
+			prefix, commit, err := hfReleaseCommit(stored)
+			if err != nil {
+				return nil, err
+			}
+			if bundled[a.Repository+"\x00"+prefix] {
+				return nil, fmt.Errorf("%w: the release names two revisions of %s in %s", ErrConflict, hfReleaseRepo(prefix), a.Repository)
+			}
+			bundled[a.Repository+"\x00"+prefix] = true
+			for _, file := range commit.Files {
+				p := HFObjectPath(prefix, file.SHA256)
+				object, err := add(a.Repository, p)
+				if err != nil {
+					return nil, err
+				}
+				if object.Digest != file.SHA256 || object.Size != file.Size {
+					return nil, fmt.Errorf("%w: %s/%s differs from the commit that names it", ErrConflict, a.Repository, p)
 				}
 			}
 		}

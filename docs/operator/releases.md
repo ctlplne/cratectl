@@ -8,7 +8,8 @@ package versions, OCI images, Helm charts, RubyGems gems, Composer
 packages, conda packages, Cargo crates, NuGet packages, Go modules, Dart
 packages, Ansible collections, LuaRocks rocks, Terraform modules, Swift
 packages, CRAN source and binary packages, CocoaPods pods, Bazel modules,
-Chef cookbooks, Conan packages and Puppet modules. A promoted
+Chef cookbooks, Conan packages, Puppet modules and Hugging Face model
+and dataset revisions. A promoted
 distribution keeps its validated
 metadata, so the stage's PyPI index lists it and pip installs it from there.
 A promoted npm version also becomes its package's `latest` dist-tag at the
@@ -45,6 +46,18 @@ Some formats carry more than one file per version or keep state beside it:
   binds, with the digests it bound. A package revision also needs its recipe
   revision. A release that names any file of a package revision (for
   example its manifest) records both whole revisions.
+- A Hugging Face entry is one revision of a hosted model or dataset
+  repository. Name it as `hf/models/NAMESPACE/NAME/revision/REVISION` (a
+  branch, tag or commit ID), which resolves to its commit when the release
+  is created, or as its commit `hf/models/NAMESPACE/NAME/commits/ID.json`.
+  The release records the commit and every object it names. It names one
+  revision per repository; an object or tag alone is refused. Promotion
+  carries the revision, not its branch's history (ADR 0178): the commit
+  keeps its ID, so `hf download NAMESPACE/NAME --revision ID` works at the
+  stage, and earlier commits are not copied. The commit's branch at the
+  stage resolves to its newest commit there, which is the promoted one when
+  it is new to the stage. A rollback changes the stage's current release
+  but not the branch, so pin a release's commit to download it.
 - Promotion carries each entry's artifact properties to the stage, keeping
   any value the stage already has for a key. A Bazel module's yank state is
   such a property.
@@ -61,8 +74,7 @@ Some content is not promotable yet:
 - Terraform provider versions: a provider's namespace is its repository's
   name, so its files cannot keep their paths at another repository.
 - Ansible roles and collection signatures.
-- Hugging Face repositories, whose branches are chains of commits, and
-  the remaining formats (Git LFS, VCS, Bower, skills, Nix and Vagrant).
+- The remaining formats (Git LFS, VCS, Bower, skills, Nix and Vagrant).
 - Debian, RPM and Alpine packages, whose signed package indexes are the
   customer's to publish, because cratectl does not sign.
 
