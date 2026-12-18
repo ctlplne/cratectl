@@ -1,7 +1,9 @@
 # Software bills of materials
 
-Attach SPDX 2.x or CycloneDX 1.x JSON SBOMs to stored artifacts. Generate them
-with your usual tool, for example syft:
+Attach SPDX 2.x or CycloneDX 1.x JSON SBOMs to stored artifacts, or have the
+scan agent generate them with a pinned syft (`"generate_sboms": true`; see
+[Generated SBOMs](assessment.md#generated-sboms)). To attach your own,
+generate it with your usual tool, for example syft:
 
 ```sh
 syft scan dir:. -o spdx-json=sbom.spdx.json -o cyclonedx-json=sbom.cdx.json

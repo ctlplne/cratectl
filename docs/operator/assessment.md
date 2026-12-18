@@ -29,7 +29,8 @@ Combine it with `require_review` so that unassessed content is not served.
 Name the scanner credentials in the policy with `"scanner_actors": ["scan-bot"]`;
 only they may report results, so publishers cannot assess their own content.
 
-Attach an SBOM (see `sbom.md`), then request a scan:
+Attach an SBOM (see `sbom.md`), or let the scan agent generate one (see
+[Generated SBOMs](#generated-sboms)), then request a scan:
 `POST /api/v1/repositories/apps/scans {"path": ...}`. The content is
 unassessed until a scanner reports. Run the scan agent, on any host, with a
 scanner credential:
@@ -42,9 +43,11 @@ cratectl scan-agent --config scan-bot.json --repository apps \
 The agent takes the pending scans, downloads only the SBOMs and the current
 snapshot's archives (verifying their digests) and runs the pinned scanner in
 a separate process with an empty environment, a private temporary directory,
-offline flags and time and output limits. It never fetches package bytes. The
-server accepts a result only from a scanner actor, for the artifact's current
-bytes and the feed's current snapshot.
+offline flags and time and output limits. It fetches package bytes only when
+the policy asks for SBOM generation, secret scanning, reachability or code
+analysis, and only as a scanner actor. The server accepts a result only from
+a scanner actor, for the artifact's current bytes and the feed's current
+snapshot.
 
 The decision is bound to the artifact digest, the policy digest and the
 snapshot version:
@@ -178,6 +181,27 @@ finding of at least that severity and at least medium confidence. Others are
 recorded in the reasons. A file Bandit cannot parse fails the scan, because
 an unanalyzed file is not a clean result. Waivers apply to code findings by
 ID. Packages without Python source get no code analysis.
+
+## Generated SBOMs
+
+`"generate_sboms": true` makes the scan agent generate an SBOM for content
+that has none, with a pinned syft (`--syft` and `--syft-sha256`). The agent
+reads the package's bytes and checks their digest. It unpacks gzip tars,
+plain tars (such as gems) and zips (such as wheels and NuGet packages),
+keeping only regular files with clean relative names, within count and size
+limits. Java archives stay whole, because syft reads them directly. Nothing
+in the package runs.
+
+syft catalogs the files with its directory and installed-package
+catalogers, so a package's own identity is found, for example
+`pkg:npm/NAME@VERSION` from an npm tarball's `package.json` or
+`pkg:pypi/NAME@VERSION` from a wheel's metadata. It runs as the scanner does:
+a separate process with an empty environment and a private temporary
+directory, offline, with time and output limits. The agent attaches the
+CycloneDX and SPDX SBOMs to the artifact as the scanner actor, then scans the
+CycloneDX one. A
+package in which syft finds no package fails its scan, so missing evidence
+never reads as clean.
 
 ## Maturity from upstream publication
 

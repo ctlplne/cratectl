@@ -85,6 +85,8 @@ func runScanAgent(args []string, out io.Writer) error {
 	govulncheckSHA := f.String("govulncheck-sha256", "", "SHA-256 the govulncheck binary must match")
 	bandit := f.String("bandit", "", "absolute path of the pinned bandit launcher, required when the policy analyzes code")
 	banditSHA := f.String("bandit-sha256", "", "SHA-256 the bandit launcher must match")
+	syft := f.String("syft", "", "absolute path of the pinned syft binary, required when the policy generates SBOMs")
+	syftSHA := f.String("syft-sha256", "", "SHA-256 the syft binary must match")
 	timeout := f.Duration("timeout", 30*time.Minute, "total time for one pass, at most 24h")
 	if err := f.Parse(args); err != nil {
 		return err
@@ -146,6 +148,25 @@ func runScanAgent(args []string, out io.Writer) error {
 		}
 		scannerName += " + " + strings.SplitN(strings.TrimSpace(string(version)), "\n", 2)[0]
 	}
+	if queue.GenerateSBOMs {
+		raw, err := os.ReadFile(*syft)
+		if !filepath.IsAbs(*syft) || err != nil || crypt.Digest(raw) != *syftSHA {
+			return errors.New("the policy generates SBOMs: supply an absolute syft path matching syft-sha256")
+		}
+		cmd := exec.Command(*syft, "version")
+		cmd.Env = []string{"PATH=/usr/bin:/bin", "SYFT_CHECK_FOR_APP_UPDATE=false"}
+		out, err := cmd.Output()
+		version := ""
+		for line := range strings.SplitSeq(string(out), "\n") {
+			if v, ok := strings.CutPrefix(line, "Version:"); ok {
+				version = strings.TrimSpace(v)
+			}
+		}
+		if err != nil || version == "" {
+			return errors.New("cannot read the syft version")
+		}
+		scannerName += " + syft " + version
+	}
 	dir, err := os.MkdirTemp("", "cratectl-scan-agent-")
 	if err != nil {
 		return err
@@ -175,9 +196,20 @@ func runScanAgent(args []string, out io.Writer) error {
 	outcomes := []outcome{}
 	for _, item := range queue.Items {
 		result := store.ScanResult{Path: item.Path, ArtifactDigest: item.ArtifactDigest, SnapshotVersion: queue.Snapshot.Version, Scanner: scannerName, Isolation: agentIsolation, Status: "failed", Findings: []store.Finding{}}
-		if item.SBOMFormat == "" {
-			result.Error = "no SBOM is attached to these bytes"
-		} else {
+		var content []byte
+		readContent := func() bool {
+			if content != nil {
+				return true
+			}
+			data, status, err := agent.do(ctx, "GET", "/api/v1/repositories/"+*repository+"/scans/content?"+url.Values{"path": {item.Path}}.Encode(), nil, agentContentLimit)
+			if err != nil || status != 200 || crypt.Digest(data) != item.ArtifactDigest {
+				return false
+			}
+			content = data
+			return true
+		}
+		switch {
+		case item.SBOMFormat != "":
 			q := url.Values{"path": {item.Path}, "format": {item.SBOMFormat}, "document": {"1"}}
 			sbom, status, err := agent.do(ctx, "GET", "/api/v1/repositories/"+*repository+"/sbom?"+q.Encode(), nil, store.MaxSBOMBytes)
 			if err != nil || status != 200 {
@@ -185,14 +217,31 @@ func runScanAgent(args []string, out io.Writer) error {
 			} else {
 				result.Findings, result.Status, result.Error = scanSBOM(ctx, *scanner, dir, item.SBOMFormat, sbom)
 			}
-		}
-		var content []byte
-		if (queue.ScanSecrets || queue.AnalyzeReachability || queue.AnalyzeCode) && result.Status == "complete" {
-			var status int
-			content, status, err = agent.do(ctx, "GET", "/api/v1/repositories/"+*repository+"/scans/content?"+url.Values{"path": {item.Path}}.Encode(), nil, agentContentLimit)
-			if err != nil || status != 200 || crypt.Digest(content) != item.ArtifactDigest {
-				result.Status, result.Error, content = "failed", "the package bytes could not be read or do not match the artifact digest", nil
+		case !queue.GenerateSBOMs:
+			result.Error = "no SBOM is attached to these bytes"
+		case !readContent():
+			result.Error = "the package bytes could not be read or do not match the artifact digest"
+		default:
+			// Generate an SBOM from the bytes, attach it, then scan it.
+			cdx, spdx, message := generateSBOM(ctx, *syft, dir, item.Path, item.ArtifactDigest, content)
+			if message != "" {
+				result.Error = message
+				break
 			}
+			attached := true
+			for _, document := range [][]byte{cdx, spdx} {
+				_, status, err := agent.do(ctx, "PUT", "/api/v1/repositories/"+*repository+"/sbom?"+url.Values{"path": {item.Path}}.Encode(), document, 1<<20)
+				if err != nil || status != 201 {
+					result.Error, attached = fmt.Sprintf("the generated SBOM could not be attached (HTTP %d)", status), false
+					break
+				}
+			}
+			if attached {
+				result.Findings, result.Status, result.Error = scanSBOM(ctx, *scanner, dir, "cyclonedx", cdx)
+			}
+		}
+		if (queue.ScanSecrets || queue.AnalyzeReachability || queue.AnalyzeCode) && result.Status == "complete" && !readContent() {
+			result.Status, result.Error = "failed", "the package bytes could not be read or do not match the artifact digest"
 		}
 		if queue.AnalyzeReachability && content != nil && goExecutable(content) {
 			db := filepath.Join(dir, "govulndb")

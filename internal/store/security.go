@@ -102,6 +102,10 @@ type VulnerabilityPolicy struct {
 	// least this severity ("low", "medium" or "high") and at least medium
 	// confidence.
 	DenyCodeSeverity string `json:"deny_code_severity,omitempty"`
+	// GenerateSBOMs asks the scan agent to generate an SBOM with its pinned
+	// syft for content that has none, and attach it before scanning; the
+	// agent then reads package bytes (ADR 0180).
+	GenerateSBOMs bool `json:"generate_sboms,omitempty"`
 }
 
 func (p VulnerabilityPolicy) valid() bool {
@@ -364,8 +368,11 @@ type ScanQueue struct {
 	// AnalyzeReachability asks the agent for call-graph evidence.
 	AnalyzeReachability bool `json:"analyze_reachability,omitempty"`
 	// AnalyzeCode asks the agent for static analysis of package source.
-	AnalyzeCode bool       `json:"analyze_code,omitempty"`
-	Items       []ScanItem `json:"items"`
+	AnalyzeCode bool `json:"analyze_code,omitempty"`
+	// GenerateSBOMs asks the agent to generate and attach an SBOM for each
+	// item that has none.
+	GenerateSBOMs bool       `json:"generate_sboms,omitempty"`
+	Items         []ScanItem `json:"items"`
 }
 
 func scannerPolicyInTx(ctx context.Context, tx pgx.Tx, i Identity, repo, action string) (*VulnerabilityPolicy, error) {
@@ -426,7 +433,7 @@ func (s *Store) PendingScans(ctx context.Context, i Identity, repo string, limit
 		if out.Snapshot, err = currentSnapshotInTx(ctx, tx, policy.Feed, now); err != nil {
 			return err
 		}
-		out.ScanSecrets, out.AnalyzeReachability, out.AnalyzeCode = policy.DenySecrets, policy.AnalyzeReachability, policy.AnalyzeCode
+		out.ScanSecrets, out.AnalyzeReachability, out.AnalyzeCode, out.GenerateSBOMs = policy.DenySecrets, policy.AnalyzeReachability, policy.AnalyzeCode, policy.GenerateSBOMs
 		rows, err := tx.Query(ctx, `SELECT s.path,s.artifact_digest,COALESCE((SELECT b.format FROM cratectl.artifact_sboms b WHERE (b.tenant,b.repository,b.path)=(s.tenant,s.repository,s.path) AND b.artifact_digest=s.artifact_digest ORDER BY b.format='cyclonedx' DESC LIMIT 1),'')
  FROM cratectl.artifact_scans s WHERE s.repository=$1 AND s.feed=$2 AND s.status='pending' ORDER BY s.path LIMIT $3`, repo, policy.Feed, limit)
 		if err != nil {
@@ -1218,8 +1225,8 @@ func impactedReleasesInTx(ctx context.Context, tx pgx.Tx, i Identity, artifacts 
 
 // ScannerContent returns an artifact's current stored bytes reference to
 // one of the repository's scanner actors, when the policy scans for
-// secrets or analyzes reachability or code, whatever review or decisions
-// withhold from readers; deleted content stays hidden.
+// secrets, analyzes reachability or code, or generates SBOMs, whatever
+// review or decisions withhold from readers; deleted content stays hidden.
 func (s *Store) ScannerContent(ctx context.Context, i Identity, repo, path string) (Artifact, error) {
 	var a Artifact
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
@@ -1227,7 +1234,7 @@ func (s *Store) ScannerContent(ctx context.Context, i Identity, repo, path strin
 		if err != nil {
 			return err
 		}
-		if !slices.Contains(policy.ScannerActors, i.Actor) || !(policy.DenySecrets || policy.AnalyzeReachability || policy.AnalyzeCode) {
+		if !slices.Contains(policy.ScannerActors, i.Actor) || !(policy.DenySecrets || policy.AnalyzeReachability || policy.AnalyzeCode || policy.GenerateSBOMs) {
 			return ErrDenied
 		}
 		if err := notDeletedInTx(ctx, tx, repo, path); err != nil {
