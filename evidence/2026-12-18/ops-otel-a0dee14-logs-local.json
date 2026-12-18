@@ -1,0 +1,31 @@
+{
+ "candidate": "a0dee14ec1b3b830a2a29dcac8c623738655ee47",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A request refused with 403 while carrying a sampled traceparent produced one WARN log record, GET npm auth_denied (403), in the caller's trace; the exporter pushed it as an OTLP/HTTP JSON logs request beside the metrics and traces to the pinned stock OpenTelemetry Collector on a loopback port, whose logs pipeline re-exported it without the request path. Unit tests at the candidate show successful and not-found requests are not logged and a server error is an ERROR record.",
+ "observed": [
+  "A request refused with 403 while carrying a sampled traceparent produced one WARN log record, GET npm auth_denied (403), in the caller's trace; the exporter pushed it as an OTLP/HTTP JSON logs request beside the metrics and traces to the pinned stock OpenTelemetry Collector on a loopback port, whose logs pipeline re-exported it without the request path. Unit tests at the candidate show successful and not-found requests are not logged and a server error is an ERROR record."
+ ],
+ "runtime": {
+  "postgresql": "not used by this journey",
+  "cratectld": "observability.Metrics and OTLPExporter at the candidate in the go test process",
+  "clients": "stock OpenTelemetry Collector contrib 0.167.0 (Docker)"
+ },
+ "passes": [
+  {
+   "gate": "TestOTLPExportPushesToTheStockCollector",
+   "result": "pass: the named test passed; the raw log ran 3 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-otel-logs-20261218T092153/integration.log",
+   "raw_sha256": "2d65da63a5322fe881b7cd0250c781abe8a7d38b5ee34f7aeb49c9ec4624bddc"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
