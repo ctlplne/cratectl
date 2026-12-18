@@ -1,0 +1,31 @@
+{
+ "candidate": "034a0f3613bde1f1fac8fe2d5f6fe9a3a4558cc4",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A cratectl proxy of registry.npmjs.org had an npm_provenance policy with Sigstore's public-good trusted_root.json and one accepted identity (issuer https://token.actions.githubusercontent.com, subject prefix https://github.com/npm/node-semver/). Stock npm 11.16.0 installed semver 7.8.6, whose SLSA provenance cratectl verified offline: the Rekor signed entry timestamp, the entry's binding to the envelope and certificate, the Fulcio chain at the integration time, the issuer and workflow identity, and the DSSE signature. The stored tarball named its release-integration.yml workflow. npm could not install semver 5.7.2 (no provenance) or @sigstore/core 4.0.2 (provenance from sigstore-js). After the refusal, 5.7.2 was withheld from semver's metadata while 7.8.6 stayed. A configuration change accepting sigstore-js's repository let npm install @sigstore/core 4.0.2. A hosted repository and an unusable trusted root were refused with 400.",
+ "observed": [
+  "A cratectl proxy of registry.npmjs.org had an npm_provenance policy with Sigstore's public-good trusted_root.json and one accepted identity (issuer https://token.actions.githubusercontent.com, subject prefix https://github.com/npm/node-semver/). Stock npm 11.16.0 installed semver 7.8.6, whose SLSA provenance cratectl verified offline: the Rekor signed entry timestamp, the entry's binding to the envelope and certificate, the Fulcio chain at the integration time, the issuer and workflow identity, and the DSSE signature. The stored tarball named its release-integration.yml workflow. npm could not install semver 5.7.2 (no provenance) or @sigstore/core 4.0.2 (provenance from sigstore-js). After the refusal, 5.7.2 was withheld from semver's metadata while 7.8.6 stayed. A configuration change accepting sigstore-js's repository let npm install @sigstore/core 4.0.2. A hosted repository and an unusable trusted root were refused with 400."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock npm 11.16.0, registry.npmjs.org, Sigstore public-good trusted root, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestNPMProxyRequiresVerifiedProvenanceWithStockNPM",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-uzql48_v/integration.log",
+   "raw_sha256": "9da152e6f610ccb20e79d43199a25b3f0a8e5f39635910f0b2a1cbf426e57579"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

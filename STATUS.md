@@ -41,6 +41,11 @@ implemented. None is verified until Linux CI replays the local evidence.
   22 supplies the numbers, under the schema gate. Against real PostgreSQL,
   the metric equalled both tenants' pending projections before and after a
   worker caught one up.
+- **Verified npm provenance policy** (`034a0f3`, ADR 0175). cratectl
+  verifies keyless Sigstore bundles offline against an operator-supplied
+  trusted root. An npm proxy can require SLSA provenance from accepted
+  publishers; others are refused and withheld. Stock npm installs semver
+  with its node-semver provenance through a proxy of registry.npmjs.org.
 - **Quarantine notifications** (`715021c`, ADR 0174). A scan evaluation
   that newly denies content journals `artifact.quarantined`, which tenant
   webhook endpoints can receive. Secret findings are notified without their

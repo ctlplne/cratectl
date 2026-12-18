@@ -1,0 +1,31 @@
+{
+ "candidate": "034a0f3613bde1f1fac8fe2d5f6fe9a3a4558cc4",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "cratectl verified, offline against Sigstore's public-good trusted root, the keyless Sigstore bundle of semver 7.8.6's SLSA provenance that GitHub Actions signed and Rekor recorded. It refused bundles whose provenance came from another repository, and versions without provenance, so stock npm could not install them through the proxy.",
+ "observed": [
+  "cratectl verified, offline against Sigstore's public-good trusted root, the keyless Sigstore bundle of semver 7.8.6's SLSA provenance that GitHub Actions signed and Rekor recorded. It refused bundles whose provenance came from another repository, and versions without provenance, so stock npm could not install them through the proxy."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock npm 11.16.0, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestNPMProxyRequiresVerifiedProvenanceWithStockNPM",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-uzql48_v/integration.log",
+   "raw_sha256": "9da152e6f610ccb20e79d43199a25b3f0a8e5f39635910f0b2a1cbf426e57579"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
