@@ -1,0 +1,33 @@
+{
+ "candidate": "50d21df3e54e8bbb37e95e3e4c97f85748ac57a0",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A Swift proxy now serves as a group member, only for identities no hosted member owns and that the namespace owner does not pin elsewhere, under the group's review; stock SwiftPM 6.4 built a graph drawn from a hosted member and the proxy through one group.",
+ "observed": [
+  "A Swift proxy now serves as a group member, only for identities no hosted member owns and that the namespace owner does not pin elsewhere, under the group's review; stock SwiftPM 6.4 built a graph drawn from a hosted member and the proxy through one group."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate binary serving 127.0.0.1:38443",
+  "clients": "stock SwiftPM 6.4 (Apple Swift 6.4)"
+ },
+ "passes": [
+  {
+   "gate": "TestSwiftProxyWithStockSwiftPMVerifiesReleasesAcrossPolicyAndOutage",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-1hngirih/integration.log",
+   "raw_sha256": "be5bc59e4eb485800e05a62bde212adb6a486d9543cd00300817c56178adfe31"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "A proxy member answers only for identities no hosted member owns; group replication remains.",
+  "The CI runners' Swift toolchain is not pinned.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
