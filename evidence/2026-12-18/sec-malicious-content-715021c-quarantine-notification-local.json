@@ -1,0 +1,31 @@
+{
+ "candidate": "715021c2797b171ab3edca67e7a06e32dd8a8545",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A package OSV marks malicious (MAL-2099-0001), denied by the scan agent with stock osv-scanner, was notified once to the tenant's artifact.quarantined webhook, with its reason, in the same run that notified a secret-bearing package.",
+ "observed": [
+  "A package OSV marks malicious (MAL-2099-0001), denied by the scan agent with stock osv-scanner, was notified once to the tenant's artifact.quarantined webhook, with its reason, in the same run that notified a secret-bearing package."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock osv-scanner 2.7.1, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestSecretAndMaliciousPackagePolicyWithStockScanners",
+   "result": "pass: the named test passed; the raw log ran 3 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-7d8k312o/integration.log",
+   "raw_sha256": "146309a4e50142180556c447e19e9672c6992ae49163b57eb7bb1ea39e0350dd"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

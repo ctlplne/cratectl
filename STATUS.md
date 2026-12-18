@@ -41,6 +41,10 @@ implemented. None is verified until Linux CI replays the local evidence.
   22 supplies the numbers, under the schema gate. Against real PostgreSQL,
   the metric equalled both tenants' pending projections before and after a
   worker caught one up.
+- **Quarantine notifications** (`715021c`, ADR 0174). A scan evaluation
+  that newly denies content journals `artifact.quarantined`, which tenant
+  webhook endpoints can receive. Secret findings are notified without their
+  values.
 - **Maturity from upstream publication; first-request quarantine** (`76d4c99`,
   ADR 0173). npm proxies record each version's registry time, and a
   policy's `maturity_clock: "published"` holds only recently published
