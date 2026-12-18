@@ -69,3 +69,23 @@ disk space or undo a local digest denial, quarantine, hold or OCI tombstone. Nat
 catalog refresh can retain observations about retired peers while hiding those
 peers from consumers; it cannot restore them. Physical reclamation, managed secret
 providers, rolling upgrade and broader client/platform qualification remain open.
+
+## Redirects to other authorities
+
+An upstream may answer with a redirect to another host, as a registry CDN
+does to its mirror. A proxy follows a redirect only inside its upstream's
+URL, or into a configured download source for the formats whose deliveries
+read through those. To admit a redirect from the upstream itself to another
+authority, list that authority's URL prefix in the upstream's
+`redirect_sources`:
+
+```json
+{"upstream": {"url": "https://registry.example.test/", "networks": ["0.0.0.0/0", "::/0"],
+  "redirect_sources": ["https://mirror.example.test/registry/"]}}
+```
+
+Each prefix needs https (http only on loopback), a canonical path ending in
+`/`, and no user, query or fragment. At most 8 are allowed. A redirect is
+followed into a prefix only when its path stays below it. The source's
+credential is never sent there, and its network allowlist still applies to
+every connection. At most three redirects are followed.

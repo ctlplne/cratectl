@@ -3,6 +3,7 @@ package upstream
 
 import (
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -347,5 +348,52 @@ func TestUpstreamRequestsNameCratectl(t *testing.T) {
 	r.Body.Close()
 	if seen != UserAgent {
 		t.Fatal("upstream User-Agent", seen)
+	}
+}
+
+// A redirect to another authority is followed only into a configured
+// redirect source, without the source's credential.
+func TestRedirectsReachOnlyConfiguredRedirectSources(t *testing.T) {
+	var forwarded string
+	mirror := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		forwarded = r.Header.Get("Authorization")
+		io.WriteString(w, "mirrored")
+	}))
+	defer mirror.Close()
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		target := mirror.URL + "/cdn/" + strings.TrimPrefix(r.URL.Path, "/specs/")
+		if r.URL.Path == "/specs/outside" {
+			target = mirror.URL + "/elsewhere/outside"
+		}
+		http.Redirect(w, r, target, http.StatusMovedPermanently)
+	}))
+	defer origin.Close()
+	get := func(redirects []string, p string) (string, error) {
+		endpoint, err := New(Config{URL: origin.URL + "/specs/", Networks: []string{"127.0.0.1/32"}, RedirectSources: redirects}, "fixture-token", "127.0.0.1/32")
+		if err != nil {
+			return "", err
+		}
+		defer endpoint.Close()
+		r, err := endpoint.Get(context.Background(), p, nil)
+		if err != nil {
+			return "", err
+		}
+		defer r.Body.Close()
+		body, err := io.ReadAll(r.Body)
+		return string(body), err
+	}
+	if _, err := get(nil, "pod.json"); !errors.Is(err, ErrRedirect) {
+		t.Fatal("followed a redirect to another authority without a redirect source", err)
+	}
+	if body, err := get([]string{mirror.URL + "/cdn/"}, "pod.json"); err != nil || body != "mirrored" || forwarded != "" {
+		t.Fatal("redirect into a redirect source", body, err, forwarded)
+	}
+	if _, err := get([]string{mirror.URL + "/cdn/"}, "outside"); !errors.Is(err, ErrRedirect) {
+		t.Fatal("followed a redirect outside the redirect source's path", err)
+	}
+	for _, bad := range []string{"https://cdn.example.test/cdn", "ftp://cdn.example.test/", "https://user@cdn.example.test/", "https://cdn.example.test/a/../b/", "http://cdn.example.test/"} {
+		if _, err := New(Config{URL: origin.URL + "/", Networks: []string{"127.0.0.1/32"}, RedirectSources: []string{bad}}, ""); err == nil {
+			t.Fatal("accepted the redirect source", bad)
+		}
 	}
 }

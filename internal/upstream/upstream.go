@@ -52,6 +52,10 @@ type Config struct {
 	Networks         []string `json:"networks"`
 	CredentialRef    string   `json:"credential_ref,omitempty"`
 	AllowSignedQuery bool     `json:"allow_signed_query,omitempty"`
+	// RedirectSources are URL prefixes on other authorities that a redirect
+	// from this source may reach, such as a CDN's mirror. Requests there
+	// carry no credential and stay within Networks.
+	RedirectSources []string `json:"redirect_sources,omitempty"`
 }
 type Endpoint struct {
 	base             *url.URL
@@ -65,6 +69,7 @@ type Endpoint struct {
 	allowSignedQuery bool
 	deliveryLimits   RegistryDeliveryLimits
 	lookup           func(context.Context, string, string) ([]netip.Addr, error)
+	redirects        []*url.URL
 }
 
 func New(c Config, credential string, privateNetworks ...string) (*Endpoint, error) {
@@ -92,6 +97,23 @@ func New(c Config, credential string, privateNetworks ...string) (*Endpoint, err
 		return nil, ErrDestination
 	}
 	e := &Endpoint{base: u, exactPath: exactPath, credential: credential, authentication: c.Authentication, allowSignedQuery: c.AllowSignedQuery, deliveryLimits: DefaultRegistryDeliveryLimits(), lookup: net.DefaultResolver.LookupNetIP}
+	if len(c.RedirectSources) > 8 {
+		return nil, ErrDestination
+	}
+	for _, raw := range c.RedirectSources {
+		r, err := url.Parse(raw)
+		if len(raw) > 2048 || err != nil || r.Host == "" || r.User != nil || r.RawQuery != "" || r.ForceQuery || r.Fragment != "" || r.Opaque != "" || r.RawPath != "" ||
+			!strings.HasSuffix(r.Path, "/") || (r.Path != "/" && (!SafePath(strings.Trim(r.Path, "/")) || path.Clean(r.Path)+"/" != r.Path)) {
+			return nil, ErrDestination
+		}
+		if r.Scheme != "https" {
+			ip, err := netip.ParseAddr(r.Hostname())
+			if r.Scheme != "http" || err != nil || !ip.IsLoopback() {
+				return nil, ErrDestination
+			}
+		}
+		e.redirects = append(e.redirects, r)
+	}
 	if len(c.Networks) == 0 || len(c.Networks) > 64 {
 		return nil, ErrDestination
 	}
@@ -192,8 +214,12 @@ func New(c Config, credential string, privateNetworks ...string) (*Endpoint, err
 	}
 	e.transport = transport
 	e.client = &http.Client{Transport: spanTransport{transport}, Timeout: 120 * time.Second, CheckRedirect: func(r *http.Request, via []*http.Request) error {
-		if len(via) > 3 || !e.permitted(r.URL) {
+		if len(via) > 3 || !e.permittedRedirect(r.URL) {
 			return ErrRedirect
+		}
+		if !e.sameAuthority(r.URL) {
+			// A redirect source never receives this source's credential.
+			r.Header.Del("Authorization")
 		}
 		return nil
 	}}
@@ -225,6 +251,22 @@ func (e *Endpoint) GetExact(ctx context.Context) (*http.Response, error) {
 // sameAuthority reports whether u names this endpoint's scheme and host. An
 // explicit default port (443 for https, 80 for http) is the same origin as
 // none, as registries such as Chef's Supermarket write it in their URLs.
+// permittedRedirect admits a redirect inside this source, or into one of its
+// redirect sources: the same scheme and authority, a canonical path below the
+// source's path, and no user, query or fragment.
+func (e *Endpoint) permittedRedirect(u *url.URL) bool {
+	if e.permitted(u) {
+		return true
+	}
+	for _, r := range e.redirects {
+		if u.Scheme == r.Scheme && defaultPortless(u.Scheme, u.Host) == defaultPortless(r.Scheme, r.Host) && u.User == nil && u.Opaque == "" && u.RawQuery == "" &&
+			!u.ForceQuery && u.Fragment == "" && strings.HasPrefix(u.Path, r.Path) && SafePath(strings.TrimSuffix(strings.TrimPrefix(u.Path, r.Path), "/")) {
+			return true
+		}
+	}
+	return false
+}
+
 func (e *Endpoint) sameAuthority(u *url.URL) bool {
 	return u.Scheme == e.base.Scheme && defaultPortless(u.Scheme, u.Host) == defaultPortless(e.base.Scheme, e.base.Host)
 }

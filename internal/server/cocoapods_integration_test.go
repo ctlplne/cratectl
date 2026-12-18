@@ -545,7 +545,15 @@ func podProxyFailures(t *testing.T, s *Server, admin, repo, source, output strin
 		// An authority failure means the source redirected outside the
 		// admitted sources: show where the public CDN sends this path now.
 		if record.LastError == "upstream_authority_failure" {
-			line += " upstream chain: " + redirectChain("https://cdn.cocoapods.org/"+m[1])
+			// The CDN's answer varies between requests and regions: sample it
+			// several times and report each distinct chain.
+			chains := map[string]int{}
+			for range 5 {
+				chains[redirectChain("https://cdn.cocoapods.org/"+m[1])]++
+			}
+			for chain, n := range chains {
+				line += fmt.Sprintf(" upstream chain (%d of 5): %s", n, chain)
+			}
 			// Repeat cratectl's own delivery fetch through the proxy's sources
 			// hop by hop, which the cache record keeps only as a class.
 			if identity != nil {
