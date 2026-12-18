@@ -6,7 +6,7 @@ repositories that receive promoted bytes, and can require evidence. Promotion
 supports generic and Maven artifact files, PyPI distributions, npm
 package versions, OCI images, Helm charts, RubyGems gems, Composer
 packages, conda packages, Cargo crates, NuGet packages, Go modules, Dart
-packages, Ansible collections, LuaRocks rocks, Terraform modules and
+packages, Ansible collections and roles, LuaRocks rocks, Terraform modules and
 provider versions, Swift
 packages, CRAN source and binary packages, CocoaPods pods, Bazel modules,
 Chef cookbooks, Conan packages, Puppet modules, Vagrant boxes, Bower
@@ -49,6 +49,12 @@ Some formats carry more than one file per version or keep state beside it:
   binds, with the digests it bound. A package revision also needs its recipe
   revision. A release that names any file of a package revision (for
   example its manifest) records both whole revisions.
+- An Ansible collection's signature joins the release as its evidence
+  (`evidence_for`) while the source serves it, and is promoted with it. A
+  repository's signing key is never released. The stage lists the
+  signature, so `ansible-galaxy collection install
+  --required-valid-signature-count` verifies it, once the stage's
+  administrators publish a key with the same ID.
 - A Bower version is its tarball and the git objects of its commit, which
   stock bower fetches. A release that names the tarball records exactly
   those objects, so other versions stay behind.
@@ -92,7 +98,6 @@ Some formats carry more than one file per version or keep state beside it:
 
 Some content is not promotable yet:
 
-- Ansible roles and collection signatures.
 - VCS tags, which need every object they reach, up to their whole
   history.
 - Debian, RPM and Alpine packages, whose signed package indexes are the

@@ -12,6 +12,7 @@ import (
 	"ctlplne.dev/cratectl/internal/cargo"
 	"ctlplne.dev/cratectl/internal/composer"
 	"ctlplne.dev/cratectl/internal/conanpkg"
+	"ctlplne.dev/cratectl/internal/galaxy"
 	"ctlplne.dev/cratectl/internal/gomodule"
 	"ctlplne.dev/cratectl/internal/helmchart"
 	"ctlplne.dev/cratectl/internal/luarock"
@@ -68,10 +69,21 @@ var releasePackages = map[string]func(context.Context, Artifact) error{
 		_, err := ValidatePubArtifact(a)
 		return err
 	},
-	// A collection; roles and collection signatures are not released yet.
+	// A collection, a role, or a collection's signature, which
+	// releasePackageEvidenceInTx adds as the collection's evidence. The
+	// repository's signing key is never released: each repository's
+	// administrators publish their own.
 	AnsibleFormat: func(_ context.Context, a Artifact) error {
-		_, err := ValidateAnsibleArtifact(a)
-		return err
+		if _, err := ValidateAnsibleArtifact(a); err == nil {
+			return nil
+		}
+		if _, err := ValidateAnsibleRoleArtifact(a); err == nil {
+			return nil
+		}
+		if _, _, _, ok := ParseAnsibleSignaturePath(a.Path); ok {
+			return ValidateAnsibleSigningArtifact(a)
+		}
+		return ErrConflict
 	},
 	// A rockspec or a rock; releaseCompanionsInTx adds a rock's rockspec.
 	LuaRocksFormat: func(_ context.Context, a Artifact) error {
@@ -171,9 +183,13 @@ func checkReleasePackage(ctx context.Context, format string, a Artifact) error {
 	return nil
 }
 
-// releasePackageEvidenceInTx adds a Helm chart's provenance file, readable
-// under current policy, as evidence of the chart.
+// releasePackageEvidenceInTx adds a Helm chart's provenance file, or an
+// Ansible collection's signature, readable under current policy, as
+// evidence of the package.
 func releasePackageEvidenceInTx(ctx context.Context, tx pgx.Tx, r Repository, a ReleaseArtifact) (*ReleaseArtifact, error) {
+	if r.Format == AnsibleFormat {
+		return releaseAnsibleSignatureInTx(ctx, tx, r, a)
+	}
 	if r.Format != HelmFormat || strings.HasSuffix(a.Path, helmchart.ProvenanceSuffix) {
 		return nil, nil
 	}
@@ -190,6 +206,40 @@ func releasePackageEvidenceInTx(ctx context.Context, tx pgx.Tx, r Repository, a 
 		return nil, nil
 	}
 	return &ReleaseArtifact{Repository: a.Repository, Path: p, Digest: stored.Digest, Size: stored.Size, EvidenceFor: a.Path}, nil
+}
+
+// releaseAnsibleSignatureInTx adds a collection's signature as evidence
+// while the repository serves it: readable under current policy, bound to
+// the collection's bytes and made by the repository's current key. A stage
+// serves it only under a key with the same ID that its own administrators
+// publish.
+func releaseAnsibleSignatureInTx(ctx context.Context, tx pgx.Tx, r Repository, a ReleaseArtifact) (*ReleaseArtifact, error) {
+	namespace, name, version, ok := galaxy.ParseArtifactPath(a.Path)
+	if !ok {
+		return nil, nil
+	}
+	read := func(p string) (Artifact, bool, error) {
+		stored, err := readArtifact(ctx, tx, r.Name, p, r.RequireReview, repositoryReadBudget(r))
+		if errors.Is(err, ErrDenied) || errors.Is(err, ErrNotFound) || errors.Is(err, ErrDeleted) {
+			return Artifact{}, false, nil
+		}
+		return stored, err == nil, err
+	}
+	signature, ok, err := read(AnsibleSignaturePath(namespace, name, version))
+	if err != nil || !ok {
+		return nil, err
+	}
+	key, ok, err := read(AnsibleSigningKeyPath)
+	if err != nil || !ok {
+		return nil, err
+	}
+	var sig AnsibleSignature
+	var current AnsibleSigningKey
+	if ValidateAnsibleSigningArtifact(signature) != nil || json.Unmarshal(signature.Metadata, &sig) != nil || json.Unmarshal(key.Metadata, &current) != nil ||
+		sig.Collection != a.Digest || sig.KeyID != current.KeyID {
+		return nil, nil
+	}
+	return &ReleaseArtifact{Repository: a.Repository, Path: signature.Path, Digest: signature.Digest, Size: signature.Size, EvidenceFor: a.Path}, nil
 }
 
 // releaseCompanionsInTx adds the files a named package needs beside it at a

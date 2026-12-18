@@ -19,7 +19,8 @@ Status: accepted. Local macOS ARM64 evidence and real PostgreSQL, with:
 - Vagrant 2.4.9 and Nix 2.32.4, each in a container;
 - bower 1.8.14;
 - git-lfs 3.8.1;
-- ClawHub 0.28.0.
+- ClawHub 0.28.0;
+- ansible-galaxy with stock gpg for collection signatures.
 
 No Linux replay yet. No schema change.
 
@@ -54,7 +55,7 @@ have something a plain copy would get wrong:
    - a crate carries a validated index entry whose checksum is its digest;
    - a NuGet package carries a validated, inspected manifest;
    - a Go entry is one representation of a validated module bundle;
-   - a Dart archive, Galaxy collection, rock or rockspec, Terraform module
+   - a Dart archive, Galaxy collection or role, rock or rockspec, Terraform module
      archive, Swift source archive, CRAN source or binary package, pod
      archive or podspec, Bazel module archive, Chef cookbook archive,
      Conan revision file, Puppet module release, Vagrant box, Bower
@@ -92,13 +93,20 @@ have something a plain copy would get wrong:
    source owners. Later publications and yanks there then need an owner,
    as they did at the source. A stage that already has owners for the crate
    keeps them.
-5. **Skill owners.** A version promoted to a stage where another owner
+5. **Collection signatures and keys.** A Galaxy collection's signature
+   joins the release as the collection's evidence while the source serves
+   it: bound to the collection's bytes and made by the source's current
+   key. Promotion records it at the stage. A repository's signing key is
+   never released, because publishing it is an administrator's act at
+   each repository. So the stage serves the signature only once its own
+   administrators publish a key with the same ID.
+6. **Skill owners.** A version promoted to a stage where another owner
    holds its slug is refused. A version new to the stage brings its source
    owner, so only that owner publishes the slug there.
-6. **Properties.** Promotion carries each entry's artifact properties to
+7. **Properties.** Promotion carries each entry's artifact properties to
    its target path. Values the stage already holds for a key are kept.
    This includes a Bazel module's yank state and properties a deploy set.
-7. **Visible conflicts.** A promotion the stage cannot take returns
+8. **Visible conflicts.** A promotion the stage cannot take returns
    `409 release_conflict` with the reason. This covers a spelling conflict
    and different bytes at a promoted coordinate. The outcome is kept on the
    release as `failed`, like a byte-verification failure.
@@ -113,9 +121,9 @@ have something a plain copy would get wrong:
 - Properties carried to a stage are a snapshot at promotion. Later changes
   at the source do not follow them.
 - Hugging Face revisions follow ADR 0178.
-- Ansible roles and collection signatures, Conan metadata files and VCS
-  tags are not promotable yet. A VCS tag needs every object it reaches,
-  up to its whole history, which can exceed a release's 1000 entries.
+- Conan metadata files and VCS tags are not promotable yet. A VCS tag
+  needs every object it reaches, up to its whole history, which can
+  exceed a release's 1000 entries.
 - Hex, Debian, RPM and Alpine serve indexes the customer signs. Promoting
   to them needs the customer's re-signed index, because cratectl does not
   sign (GOAL 4.1).

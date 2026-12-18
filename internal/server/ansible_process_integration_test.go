@@ -4,7 +4,9 @@
 package server
 
 import (
+	"archive/tar"
 	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -419,6 +421,201 @@ func TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants(t *testing.
 // requiring a valid signature, and refuses an unsigned version or a keyring
 // without the key. A signature before the key, over other bytes, or from a
 // writer is refused, and denying a signature withdraws it.
+// A release of an Ansible role and a signed collection: a role and a
+// collection are published to a hosted build repository, whose administrator
+// publishes the customer's key and a gpg signature of the collection. A
+// release naming the role and the collection records the signature as the
+// collection's evidence. Before promotion stock ansible-galaxy installs
+// neither from the stage. After it, the role installs. The stage has not
+// published the signing key, so it lists no signature and an install that
+// requires one fails. Once the stage's administrator publishes the same key,
+// ansible-galaxy installs the collection requiring a valid signature against
+// the customer's keyring.
+func TestReleasesPromoteAnsibleRolesAndSignaturesWithStockGalaxy(t *testing.T) {
+	galaxyCLI, err := exec.LookPath("ansible-galaxy")
+	if err != nil {
+		t.Fatal("stock ansible-galaxy is required; integration never silently skips", err)
+	}
+	gpg, err := exec.LookPath("gpg")
+	if err != nil {
+		t.Fatal("stock gpg is required; integration never silently skips", err)
+	}
+	tarCLI, err := exec.LookPath("tar")
+	if err != nil {
+		t.Fatal("stock tar is required", err)
+	}
+	const builds, prod = "playbooks-builds", "playbooks-prod"
+	f, done := newReleaseFixture(t, "galaxy-signed-releases", store.AnsibleFormat, builds, prod)
+	defer done()
+	endpoint := func(repo string) string { return f.p.base + "/ansible/" + repo + "/" }
+	private := t.TempDir()
+	write := func(path, body string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil || os.WriteFile(path, []byte(body), 0600) != nil {
+			t.Fatal("write", path, err)
+		}
+	}
+	command := func(dir string, env []string, program string, args ...string) (string, error) {
+		t.Helper()
+		var out bytes.Buffer
+		cmd := exec.Command(program, args...)
+		cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &out
+		cmd.Env = append([]string{"PATH=" + filepath.Dir(galaxyCLI) + ":" + filepath.Dir(gpg) + ":/usr/bin:/bin", "HOME=" + private, "LC_ALL=C.UTF-8",
+			"NO_PROXY=*", "no_proxy=*", "COPYFILE_DISABLE=1"}, env...)
+		err := cmd.Run()
+		return out.String(), err
+	}
+	verifyHome, err := os.MkdirTemp("", "gv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gnupg, err := os.MkdirTemp("", "gpg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if gpgconf, err := exec.LookPath("gpgconf"); err == nil {
+			_ = exec.Command(gpgconf, "--homedir", verifyHome, "--kill", "all").Run()
+			_ = exec.Command(gpgconf, "--homedir", gnupg, "--kill", "all").Run()
+		}
+		os.RemoveAll(verifyHome)
+		os.RemoveAll(gnupg)
+	})
+	if err := os.Chmod(verifyHome, 0700); err != nil || os.WriteFile(filepath.Join(verifyHome, "common.conf"), nil, 0600) != nil {
+		t.Fatal("verification GnuPG home", err)
+	}
+	runs := 0
+	galaxyRun := func(repo, token string, args ...string) (string, error) {
+		t.Helper()
+		runs++
+		config := filepath.Join(private, "config", strconv.Itoa(runs)+".cfg")
+		write(config, "[galaxy]\nserver_list = cratectl\n\n[galaxy_server.cratectl]\nurl = "+endpoint(repo)+"\ntoken = "+token+"\n")
+		return command(private, []string{"ANSIBLE_CONFIG=" + config, "ANSIBLE_HOME=" + filepath.Join(private, "ansible-home-"+strconv.Itoa(runs)), "GNUPGHOME=" + verifyHome,
+			"ANSIBLE_LOCAL_TEMP=" + filepath.Join(private, "tmp"), "ANSIBLE_GALAXY_DISPLAY_PROGRESS=false", "ANSIBLE_NOCOLOR=1"}, galaxyCLI, args...)
+	}
+	gpgRun := func(args ...string) {
+		t.Helper()
+		if out, err := command(private, []string{"GNUPGHOME=" + gnupg}, gpg, append([]string{"--batch", "--yes"}, args...)...); err != nil {
+			t.Fatal("gpg", args, err, out)
+		}
+	}
+	write(filepath.Join(private, "key.batch"), "%no-protection\nKey-Type: RSA\nKey-Length: 3072\nKey-Usage: sign\nName-Real: cratectl signer\nName-Email: signer@example.com\nExpire-Date: 0\n%commit\n")
+	gpgRun("--gen-key", filepath.Join(private, "key.batch"))
+	gpgRun("--armor", "--output", filepath.Join(private, "key.asc"), "--export", "signer@example.com")
+	keyring := filepath.Join(private, "keyring.kbx")
+	gpgRun("--no-default-keyring", "--keyring", keyring, "--import", filepath.Join(private, "key.asc"))
+	key, err := os.ReadFile(filepath.Join(private, "key.asc"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// The collection, built and published with ansible-galaxy, then signed.
+	dir := filepath.Join(private, "work", "words")
+	write(filepath.Join(dir, "galaxy.yml"), "namespace: demo\nname: words\nversion: 1.0.0\nreadme: README.md\nauthors:\n  - cratectl\nlicense:\n  - MIT\ndescription: cratectl signed release proof\ndependencies: {}\n")
+	write(filepath.Join(dir, "README.md"), "# demo.words\n")
+	write(filepath.Join(dir, "meta", "runtime.yml"), "requires_ansible: '>=2.15.0'\n")
+	write(filepath.Join(dir, "files", "words.txt"), "hello from a signed release\n")
+	built := filepath.Join(private, "work", "built")
+	if out, err := command(dir, []string{"ANSIBLE_HOME=" + filepath.Join(private, "ansible-home")}, galaxyCLI, "collection", "build", "--output-path", built); err != nil {
+		t.Fatal("ansible-galaxy collection build", err, out)
+	}
+	artifact := filepath.Join(built, galaxy.FileName("demo", "words", "1.0.0"))
+	if out, err := galaxyRun(builds, f.builder, "collection", "publish", artifact); err != nil {
+		t.Fatal("ansible-galaxy collection publish to the build repository", err, out)
+	}
+	manifest, err := command(private, nil, tarCLI, "-xzOf", artifact, "MANIFEST.json")
+	if err != nil {
+		t.Fatal("tar", err, manifest)
+	}
+	write(filepath.Join(private, "MANIFEST.json"), manifest)
+	gpgRun("--armor", "--detach-sign", "--local-user", "signer@example.com", "--output", filepath.Join(private, "MANIFEST.json.asc"), filepath.Join(private, "MANIFEST.json"))
+	signature, err := os.ReadFile(filepath.Join(private, "MANIFEST.json.asc"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	put := func(token, repo, path string, body []byte) int {
+		t.Helper()
+		return mavenHTTP(t, f.p.s, token, "PUT", "/ansible/"+repo+"/"+path, string(body)).Code
+	}
+	if code := put(f.p.sourceOwner, builds, "cratectl/signing-key.asc", key); code != 201 {
+		t.Fatal("publish the build repository's signing key", code)
+	}
+	if code := put(f.p.sourceOwner, builds, "cratectl/signatures/"+filepath.Base(artifact)+".asc", signature); code != 201 {
+		t.Fatal("publish the collection's signature", code)
+	}
+
+	// The role, a gzip tar of meta/main.yml and a task.
+	var role bytes.Buffer
+	gz := gzip.NewWriter(&role)
+	tw := tar.NewWriter(gz)
+	for name, body := range map[string]string{
+		"meta/main.yml":  "galaxy_info:\n  role_name: base\n  namespace: demo\n  author: cratectl\n  description: cratectl release proof\n  license: MIT\n  min_ansible_version: '2.15'\n  platforms: []\n  galaxy_tags: []\ndependencies: []\n",
+		"tasks/main.yml": "- name: base\n  ansible.builtin.debug:\n    msg: base 1.0.0\n",
+	} {
+		if err := tw.WriteHeader(&tar.Header{Name: name, Mode: 0o644, Size: int64(len(body)), Typeflag: tar.TypeReg}); err != nil {
+			t.Fatal(err)
+		}
+		tw.Write([]byte(body))
+	}
+	if tw.Close() != nil || gz.Close() != nil {
+		t.Fatal("role archive")
+	}
+	if w := mavenHTTP(t, f.p.s, f.builder, "PUT", "/ansible/"+builds+"/"+galaxy.RolePath("demo", "base", "1.0.0"), role.String(), "Content-Type", "application/gzip"); w.Code != 201 {
+		t.Fatal("publish the role to the build repository", w.Code, w.Body.String())
+	}
+
+	installs := 0
+	installRole := func() (string, string, error) {
+		installs++
+		root := filepath.Join(private, "roles", strconv.Itoa(installs))
+		out, err := galaxyRun(prod, f.reader, "role", "install", "--roles-path", root, "demo.base,1.0.0")
+		return out, root, err
+	}
+	installCollection := func(count string) (string, error) {
+		installs++
+		return galaxyRun(prod, f.reader, "collection", "install", "demo.words:==1.0.0", "-p", filepath.Join(private, "collections", strconv.Itoa(installs)),
+			"--keyring", keyring, "--required-valid-signature-count", count, "--clear-response-cache")
+	}
+	if out, _, err := installRole(); err == nil {
+		t.Fatal("ansible-galaxy installed the role from the stage before promotion", out)
+	}
+	if out, err := installCollection("1"); err == nil {
+		t.Fatal("ansible-galaxy installed the collection from the stage before promotion", out)
+	}
+	created := f.release("playbooks", "1.0.0", galaxy.ArtifactPath("demo", "words", "1.0.0"), galaxy.RolePath("demo", "base", "1.0.0"))
+	evidence := 0
+	for _, a := range created.Manifest {
+		if a.EvidenceFor == galaxy.ArtifactPath("demo", "words", "1.0.0") && a.Path == store.AnsibleSignaturePath("demo", "words", "1.0.0") {
+			evidence++
+		}
+	}
+	if len(created.Manifest) != 3 || evidence != 1 {
+		t.Fatal("the release did not record the role, the collection and its signature as evidence", created.Manifest)
+	}
+	f.promote("playbooks", "1.0.0")
+	out, root, err := installRole()
+	if err != nil {
+		t.Fatal("ansible-galaxy role install from the stage after promotion", err, out)
+	}
+	if got, err := os.ReadFile(filepath.Join(root, "demo.base", "tasks", "main.yml")); err != nil || !strings.Contains(string(got), "base 1.0.0") {
+		t.Fatal("the installed role", err, string(got))
+	}
+	// The stage serves the signature only under a key its administrator
+	// publishes.
+	if out, err := installCollection("+1"); err == nil {
+		t.Fatal("ansible-galaxy found a signature at a stage without a signing key", out)
+	}
+	if code := put(f.builder, prod, "cratectl/signing-key.asc", key); code != 403 {
+		t.Fatal("a writer published the stage's signing key", code)
+	}
+	if code := put(f.p.sourceOwner, prod, "cratectl/signing-key.asc", key); code != 201 {
+		t.Fatal("publish the stage's signing key", code)
+	}
+	if out, err := installCollection("1"); err != nil {
+		t.Fatal("ansible-galaxy collection install from the stage requiring a valid signature", err, out)
+	}
+}
+
 func TestAnsibleCollectionSignaturesWithStockGalaxyAndGPG(t *testing.T) {
 	galaxyCLI, err := exec.LookPath("ansible-galaxy")
 	if err != nil {
