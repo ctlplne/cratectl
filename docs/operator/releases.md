@@ -3,12 +3,13 @@
 A release is an immutable manifest of exact artifacts. Stages are ordered;
 each needs a number of approvals and maps source repositories to the hosted
 repositories that receive promoted bytes, and can require evidence. Promotion
-supports generic and Maven artifact files, PyPI distributions and npm
-package versions. A promoted distribution keeps its validated metadata, so
-the stage's PyPI index lists it and pip installs it from there. A promoted npm
-version also becomes its package's `latest` dist-tag at the stage's
-repository, and a rollback moves `latest` back, so `npm install PACKAGE`
-installs the stage's current release.
+supports generic and Maven artifact files, PyPI distributions, npm
+package versions and OCI images. A promoted distribution keeps its validated
+metadata, so the stage's PyPI index lists it and pip installs it from there.
+A promoted npm version also becomes its package's `latest` dist-tag at the
+stage's repository, and a rollback moves `latest` back, so `npm install
+PACKAGE` installs the stage's current release. OCI images are described
+under [OCI images](#oci-images).
 
 1. An administrator defines stages:
    `PUT /api/v1/release-stages/staging {"position": 1, "required_approvals": 1, "targets": {"builds": "staging-repo"}}`.
@@ -32,6 +33,39 @@ installs the stage's current release.
 
 Promotion records bytes; it does not delete what an earlier promotion wrote,
 and rollback changes which version the stage reports as current.
+
+## OCI images
+
+A release names an image manifest in a hosted OCI repository as
+`IMAGE/manifests/TAG` or `IMAGE/manifests/sha256:DIGEST`:
+
+```json
+{"name": "app", "version": "1.0.0", "artifacts": [{"repository": "oci-builds", "path": "app/manifests/1.0.0"}]}
+```
+
+A tag resolves to its digest when the release is created, so the release
+records exact bytes. The image's evidence comes with it as extra manifest
+entries marked `evidence_for`. Evidence means its OCI referrers (cosign 3
+signatures and attestations, SBOMs and other subject-bound artifacts) and
+the manifests its cosign 2 `sha256-DIGEST.sig`, `.att` and `.sbom` tags
+name. Each entry records the digest it had when the release was created,
+and evidence that current policy withholds is left out. A release names
+one image manifest per image; name an index to release several platforms.
+
+Promotion verifies the stored bytes of every blob and manifest in each
+image's graph. It then records the graph and its evidence at the stage's
+OCI repository under the same image name. There it tags the image with
+the release version, with `+` written as `_`, and with `latest`; it also
+recreates the cosign tags. A version or cosign tag that already names
+another manifest at the target is refused rather than moved. A rollback
+moves `latest` back.
+
+Because the signatures travel with the image, a signature policy on the
+stage's repository applies to the promoted image, and `cosign verify`
+works against the stage. The stage's current release is reported
+`at_risk` if any promoted manifest or evidence is removed. Evidence gates
+apply to the image, not to its evidence entries. Release bundles for
+distribution carry generic and Maven files only.
 
 ## Evidence gates
 

@@ -76,6 +76,12 @@ type ReleaseArtifact struct {
 	Path       string `json:"path"`
 	Digest     string `json:"digest"`
 	Size       int64  `json:"size"`
+	// EvidenceFor names the OCI manifest entry this signature, attestation
+	// or other referrer is evidence of. It travels with that entry.
+	EvidenceFor string `json:"evidence_for,omitempty"`
+	// Tag is the cosign tag that names this evidence at its source, which
+	// promotion recreates at the target.
+	Tag string `json:"tag,omitempty"`
 }
 
 // ReleaseApproval is one stage decision.
@@ -184,16 +190,20 @@ func (s *Store) SetReleaseStage(ctx context.Context, i Identity, stage ReleaseSt
 // distribution records, so promoted distributions are listed at the target.
 // Other index-derived formats need format-aware promotion.
 // An npm target also moves its latest dist-tag to the promoted version, so
-// npm installs the stage's current release.
+// npm installs the stage's current release. OCI releases are in
+// release_oci.go.
 func releaseFormat(format string) bool {
-	return format == "generic" || format == "maven" || format == "pypi" || format == "npm"
+	return format == "generic" || format == "maven" || format == "pypi" || format == "npm" || format == "oci"
 }
 
 // releaseTagsInTx points each npm package of a release at its stage's
-// targets to the release's version with the latest dist-tag, after
-// promotion or rollback. Other formats have no tags to move.
-func releaseTagsInTx(ctx context.Context, tx pgx.Tx, i Identity, stage ReleaseStage, manifest []ReleaseArtifact) error {
-	for _, a := range manifest {
+// targets to the release's version with the latest dist-tag, and tags its
+// OCI manifests, after promotion or rollback. Other formats have no tags.
+func releaseTagsInTx(ctx context.Context, tx pgx.Tx, i Identity, stage ReleaseStage, release Release) error {
+	if err := releaseOCITagsInTx(ctx, tx, i, stage, release); err != nil {
+		return err
+	}
+	for _, a := range release.Manifest {
 		target := stage.Targets[a.Repository]
 		r, err := repositoryRowInTx(ctx, tx, target)
 		if err != nil {
@@ -258,14 +268,8 @@ func releaseStagesInTx(ctx context.Context, tx pgx.Tx) ([]ReleaseStage, error) {
 // readReleaseArtifactInTx reads one manifest artifact as the caller under the
 // repository's current grants, review, decisions and lifecycle.
 func readReleaseArtifactInTx(ctx context.Context, tx pgx.Tx, i Identity, repo, p string) (Artifact, error) {
-	r, err := repositoryInTx(ctx, tx, i, repo, "read")
-	if err != nil {
-		return Artifact{}, err
-	}
-	if !releaseFormat(r.Format) || r.Mode == "group" {
-		return Artifact{}, ErrConflict
-	}
-	return readArtifact(ctx, tx, repo, p, r.RequireReview, repositoryReadBudget(r))
+	a, _, err := readReleaseGraphInTx(ctx, tx, i, repo, p)
+	return a, err
 }
 
 // ReleaseManifestDigest is the SHA-256 of a manifest's canonical JSON.
@@ -289,22 +293,39 @@ func (s *Store) CreateRelease(ctx context.Context, i Identity, name, version str
 	seen := map[string]bool{}
 	for _, a := range requested {
 		key := a.Repository + "\x00" + a.Path
-		if !Name.MatchString(a.Repository) || a.Path == "" || len(a.Path) > 2048 || path.Clean(a.Path) != a.Path || strings.HasPrefix(a.Path, "/") || path.Base(a.Path) == "maven-metadata.xml" || seen[key] {
+		if !Name.MatchString(a.Repository) || a.Path == "" || len(a.Path) > 2048 || path.Clean(a.Path) != a.Path || strings.HasPrefix(a.Path, "/") || path.Base(a.Path) == "maven-metadata.xml" || seen[key] ||
+			a.EvidenceFor != "" || a.Tag != "" {
 			return out, ErrConflict
 		}
 		seen[key] = true
 	}
 	_, err := s.Mutate(ctx, i, "", "", "release.created", func(tx pgx.Tx) (any, int, error) {
 		manifest := make([]ReleaseArtifact, 0, len(requested))
+		named := map[string]bool{}
 		for _, a := range requested {
-			stored, err := readReleaseArtifactInTx(ctx, tx, i, a.Repository, a.Path)
+			p, err := releasePathInTx(ctx, tx, i, a.Repository, a.Path)
 			if err != nil {
 				return nil, 0, err
 			}
-			if a.Digest != "" && a.Digest != stored.Digest {
+			if named[a.Repository+"\x00"+p] {
+				return nil, 0, fmt.Errorf("%w: %s/%s is named twice", ErrConflict, a.Repository, p)
+			}
+			named[a.Repository+"\x00"+p] = true
+			stored, err := readReleaseArtifactInTx(ctx, tx, i, a.Repository, p)
+			if err != nil {
+				return nil, 0, err
+			}
+			if a.Digest != "" && strings.TrimPrefix(a.Digest, "sha256:") != stored.Digest {
 				return nil, 0, fmt.Errorf("%w: %s/%s no longer has the requested digest", ErrConflict, a.Repository, a.Path)
 			}
-			manifest = append(manifest, ReleaseArtifact{Repository: a.Repository, Path: a.Path, Digest: stored.Digest, Size: stored.Size})
+			manifest = append(manifest, ReleaseArtifact{Repository: a.Repository, Path: p, Digest: stored.Digest, Size: stored.Size})
+		}
+		manifest, err := releaseEvidenceInTx(ctx, tx, i, manifest)
+		if err != nil {
+			return nil, 0, err
+		}
+		if err := releaseImagesInTx(ctx, tx, manifest); err != nil {
+			return nil, 0, err
 		}
 		sort.Slice(manifest, func(x, y int) bool {
 			return manifest[x].Repository+"\x00"+manifest[x].Path < manifest[y].Repository+"\x00"+manifest[y].Path
@@ -448,16 +469,39 @@ func (s *Store) DecideRelease(ctx context.Context, i Identity, name, version, st
 type ReleasePlan struct {
 	Release Release
 	Stage   ReleaseStage
+	// Objects are the stored objects promotion records: each manifest entry
+	// and, for an OCI manifest, every blob and manifest of its graph.
+	Objects []ReleaseArtifact
 }
 
-// PlanPromotion checks approvals and stage order and returns the manifest
+// PlanPromotion checks approvals and stage order and returns the objects
 // whose stored bytes the caller must verify before Promote.
 func (s *Store) PlanPromotion(ctx context.Context, i Identity, name, version, stage string) (ReleasePlan, error) {
 	var plan ReleasePlan
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
 		var err error
-		plan, err = planPromotionInTx(ctx, tx, i, name, version, stage)
-		return err
+		if plan, err = planPromotionInTx(ctx, tx, i, name, version, stage); err != nil {
+			return err
+		}
+		seen := map[string]bool{}
+		for _, a := range plan.Release.Manifest {
+			// A graph that cannot be read now fails promotion, which reads
+			// it again; the entry itself is still verified first.
+			objects := []ReleaseArtifact{a}
+			if _, graph, err := readReleaseGraphInTx(ctx, tx, i, a.Repository, a.Path); err == nil && graph != nil {
+				objects = nil
+				for _, o := range graph {
+					objects = append(objects, ReleaseArtifact{Repository: a.Repository, Path: o.Path, Digest: o.Digest, Size: o.Size})
+				}
+			}
+			for _, o := range objects {
+				if !seen[o.Digest] {
+					seen[o.Digest] = true
+					plan.Objects = append(plan.Objects, o)
+				}
+			}
+		}
+		return nil
 	})
 	return plan, err
 }
@@ -508,8 +552,12 @@ func planPromotionInTx(ctx context.Context, tx pgx.Tx, i Identity, name, version
 		}
 	}
 	// Evidence gates: missing evidence keeps the release pending until it
-	// exists; a denial of its bytes denies promotion.
+	// exists; a denial of its bytes denies promotion. Signatures and other
+	// evidence carried with an OCI manifest are not themselves gated.
 	for _, a := range release.Manifest {
+		if a.EvidenceFor != "" {
+			continue
+		}
 		for _, kind := range stages[at].RequiredEvidence {
 			switch kind {
 			case "assessment":
@@ -552,9 +600,24 @@ func (s *Store) Promote(ctx context.Context, i Identity, name, version, stage st
 			out = plan.Release
 			return out, 200, nil
 		}
-		byTarget := map[string][]Artifact{}
-		for _, a := range plan.Release.Manifest {
-			stored, err := readReleaseArtifactInTx(ctx, tx, i, a.Repository, a.Path)
+		byTarget, targetSet := map[string][]Artifact{}, map[string]bool{}
+		type graph struct {
+			target  string
+			objects []Artifact
+		}
+		graphs := []graph{}
+		// Image manifests are recorded before the evidence that refers to
+		// them.
+		evidence := func(a ReleaseArtifact) int {
+			if a.EvidenceFor != "" {
+				return 1
+			}
+			return 0
+		}
+		entries := slices.Clone(plan.Release.Manifest)
+		slices.SortStableFunc(entries, func(x, y ReleaseArtifact) int { return evidence(x) - evidence(y) })
+		for _, a := range entries {
+			stored, objects, err := readReleaseGraphInTx(ctx, tx, i, a.Repository, a.Path)
 			if err != nil {
 				return nil, 0, fmt.Errorf("%w: %s/%s: %v", ErrReleaseDenied, a.Repository, a.Path, err)
 			}
@@ -562,19 +625,32 @@ func (s *Store) Promote(ctx context.Context, i Identity, name, version, stage st
 				return nil, 0, fmt.Errorf("%w: %s/%s changed since the release was recorded", ErrReleaseDenied, a.Repository, a.Path)
 			}
 			target := plan.Stage.Targets[a.Repository]
+			targetSet[target] = true
+			if objects != nil {
+				graphs = append(graphs, graph{target, objects})
+				continue
+			}
 			byTarget[target] = append(byTarget[target], Artifact{Path: a.Path, Digest: stored.Digest, Size: stored.Size, MediaType: stored.MediaType, Metadata: stored.Metadata})
 		}
-		targets := make([]string, 0, len(byTarget))
-		for target := range byTarget {
+		targets := make([]string, 0, len(targetSet))
+		for target := range targetSet {
 			targets = append(targets, target)
 		}
 		sort.Strings(targets)
 		for _, target := range targets {
+			if len(byTarget[target]) == 0 {
+				continue
+			}
 			if err := InsertArtifacts(ctx, tx, i, target, byTarget[target]); err != nil {
 				return nil, 0, err
 			}
 		}
-		if err := releaseTagsInTx(ctx, tx, i, plan.Stage, plan.Release.Manifest); err != nil {
+		for _, g := range graphs {
+			if err := copyOCIGraphInTx(ctx, tx, i, g.target, g.objects); err != nil {
+				return nil, 0, err
+			}
+		}
+		if err := releaseTagsInTx(ctx, tx, i, plan.Stage, plan.Release); err != nil {
 			return nil, 0, err
 		}
 		detail := fmt.Sprintf("%d artifacts at %s", len(plan.Release.Manifest), strings.Join(targets, ", "))
@@ -652,7 +728,7 @@ func (s *Store) Rollback(ctx context.Context, i Identity, name, stage, version s
 			return nil, 0, err
 		}
 		if at := slices.IndexFunc(stages, func(s ReleaseStage) bool { return s.Name == stage }); at >= 0 {
-			if err := releaseTagsInTx(ctx, tx, i, stages[at], release.Manifest); err != nil {
+			if err := releaseTagsInTx(ctx, tx, i, stages[at], release); err != nil {
 				return nil, 0, err
 			}
 		}

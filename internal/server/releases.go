@@ -146,7 +146,7 @@ func (s *Server) promoteRelease(w http.ResponseWriter, r *http.Request, i store.
 		respondErr(w, err)
 		return
 	}
-	for _, a := range plan.Release.Manifest {
+	for _, a := range plan.Objects {
 		result, err := s.Blobs.CheckStored(ctx, i.Tenant, a.Digest, a.Size, a.Size+1, 0)
 		if err != nil || result != "verified" {
 			detail := fmt.Sprintf("%s/%s stored bytes are %s", a.Repository, a.Path, result)

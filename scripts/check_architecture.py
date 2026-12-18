@@ -5,6 +5,7 @@ import pathlib,re,sys
 # It is excluded from every product binary; no production HTTP file is exempt.
 SERVER_EXEC_TESTS={pathlib.Path('internal/server/go_module_export_collect_integration_test.go'),
                    pathlib.Path('internal/server/conda_proxy_integration_test.go'),
+                   pathlib.Path('internal/server/release_oci_integration_test.go'),
                    pathlib.Path('internal/server/conda_proxy_crash_integration_test.go'),
                    pathlib.Path('internal/server/staging_reclaim_process_integration_test.go'),
                    pathlib.Path('internal/server/generic_search_process_integration_test.go'),
