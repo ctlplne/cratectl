@@ -135,3 +135,26 @@ func TestParseMetadataKeepsBoundedKnownFields(t *testing.T) {
 		}
 	}
 }
+
+func TestManifestSignature(t *testing.T) {
+	manifest := "// swift-tools-version:5.9\nimport PackageDescription\n\nlet package = Package(name: \"Demo\")\n"
+	signed, format, signature, found, err := ManifestSignature(manifest + "\n// signature: cms-1.0.0;AQID")
+	if err != nil || !found || signed != manifest || format != SignatureFormat || string(signature) != "\x01\x02\x03" {
+		t.Fatal("signed manifest", signed, format, signature, found, err)
+	}
+	if _, _, _, found, err := ManifestSignature(manifest); found || err != nil {
+		t.Fatal("an unsigned manifest carried a signature", found, err)
+	}
+	// A signature that is not the last line is an ordinary comment.
+	if _, _, _, found, err := ManifestSignature(manifest + "// signature: cms-1.0.0;AQID\n"); found || err != nil {
+		t.Fatal("a non-final signature line", found, err)
+	}
+	for _, bad := range []string{"\n// signature: cms-1.0.0;", "\n// signature: cms-1.0.0", "\n// signature: ;AQID", "\n// signature: cms-1.0.0;not base64!", "\n// signature: cms-1.0.0;" + strings.Repeat("A", 90000)} {
+		if _, _, _, found, err := ManifestSignature(manifest + bad); !found || !errors.Is(err, ErrPackage) {
+			t.Fatal("accepted a malformed signature line", bad[:min(len(bad), 40)], found, err)
+		}
+	}
+	if _, _, _, found, err := ManifestSignature("// signature: cms-1.0.0;AQID"); !found || !errors.Is(err, ErrPackage) {
+		t.Fatal("a manifest that is only a signature line", found, err)
+	}
+}

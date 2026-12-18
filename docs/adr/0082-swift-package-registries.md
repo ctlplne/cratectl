@@ -25,9 +25,9 @@ registry must serve manifests without evaluating them.
    The `source-archive` part is staged and synced before inspection and the
    reference commits through the shared mutation journal. Optional `metadata`
    (at most 64 KiB) is decoded into the documented fields; links must be
-   HTTP(S) without credentials. Signature parts are refused (422) because
-   signatures are not yet verified; an unverified signature is never stored
-   as if it were trusted. Same bytes are idempotent, different bytes conflict
+   HTTP(S) without credentials. Signature parts are verified under the
+   repository's signature policy (ADR 0160); an unverified signature is never
+   stored as if it were trusted. Same bytes are idempotent, different bytes conflict
    and a deleted version cannot be republished until restored.
 4. **Bounded, inert inspection.** `internal/swiftpkg` opens the zip (at most
    64 MiB, 256 MiB expanded, 20,000 members) and refuses links, encrypted
@@ -47,7 +47,7 @@ registry must serve manifests without evaluating them.
 
 ## Consequences
 
-- Groups are ADR 0103 and proxies ADR 0104. Signed releases and
-  replication remain planned.
+- Groups are ADR 0103, proxies ADR 0104 and signed releases ADR 0160.
+  Releases replicate with their signatures.
 - Clients must trust the server certificate through the platform trust store;
   `--allow-insecure-http` is for loopback development only.

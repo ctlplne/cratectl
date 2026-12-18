@@ -175,8 +175,8 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 	if r.Settings.VulnerabilityPolicy != nil && (r.Mode != "hosted" || !r.Settings.VulnerabilityPolicy.valid()) {
 		return errors.New("a vulnerability policy applies to hosted repositories with a feed, a CVSS threshold above 0 and at most 10, and bounded license identifiers")
 	}
-	if r.Settings.SignaturePolicy != nil && (r.Format != "oci" || r.Mode != "hosted" || !r.Settings.SignaturePolicy.valid()) {
-		return errors.New("a signature policy applies to hosted OCI repositories with trusted public keys or Notation root certificates (each at most 16) and 1–8 required predicate types")
+	if r.Settings.SignaturePolicy != nil && (!(r.Format == "oci" && r.Mode == "hosted" || r.Format == SwiftFormat && (r.Mode == "hosted" || r.Mode == "proxy")) || !r.Settings.SignaturePolicy.validFor(r.Format)) {
+		return errors.New("a signature policy applies to hosted OCI repositories with trusted public keys or Notation root certificates (each at most 16) and 1–8 required predicate types, or to hosted and proxy Swift repositories with 1–16 root certificates")
 	}
 	if r.SourceRevision != 0 {
 		return errors.New("source_revision is read-only")

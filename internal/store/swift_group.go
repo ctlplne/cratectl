@@ -66,7 +66,7 @@ func (s *Store) SwiftGroupReleases(ctx context.Context, i Identity, repo string,
 		if err != nil {
 			return err
 		}
-		entries, err = swiftReleasesInTx(ctx, tx, owner, group.RequireReview || sources[owner].RequireReview, id, limit)
+		entries, err = swiftReleasesInTx(ctx, tx, owner, group.RequireReview || sources[owner].RequireReview, sources[owner].Settings.SignaturePolicy, id, limit)
 		return err
 	})
 	return entries, err

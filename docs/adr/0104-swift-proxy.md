@@ -30,10 +30,11 @@ scope.
    accepted:
    - The remote's release metadata must name the identity and version and
      carry exactly one `source-archive` resource of type `application/zip`
-     with a SHA-256 checksum. A resource with signing information fails the
-     fill with `upstream_swift_signature_unsupported`, because release
-     signatures are not yet verified. An unverified signature is never
-     served as if it were trusted.
+     with a SHA-256 checksum. A signed release is cached only when the
+     proxy's signature policy names roots it verifies under (ADR 0160);
+     otherwise the fill fails with `upstream_swift_signature_untrusted`, or
+     `upstream_swift_signature_invalid` when it does not verify. An
+     unverified signature is never served as if it were trusted.
    - The archive must have exactly the checksum's bytes; other bytes fail
      with `upstream_integrity_failure`.
    - The archive is inspected with the publication rules (ADR 0082) and

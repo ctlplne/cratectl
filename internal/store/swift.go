@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/swiftpkg"
 	"github.com/jackc/pgx/v5"
 )
@@ -23,13 +24,49 @@ type SwiftRelease struct {
 	Manifests []swiftpkg.Manifest `json:"manifests"`
 	Metadata  *swiftpkg.Metadata  `json:"metadata,omitempty"`
 	Validated bool                `json:"archive_validated"`
+	// Signature is the release's verified publisher signature, if signed.
+	Signature *SwiftSignature `json:"signature,omitempty"`
+}
+
+// SwiftSignature records a verified release signature: the source archive's
+// detached signature, served to clients, its format and the signing
+// certificate, verified when the release was published or cached.
+type SwiftSignature struct {
+	Format      string    `json:"format"`
+	Archive     []byte    `json:"archive"`
+	Signer      string    `json:"signer"`
+	Fingerprint string    `json:"fingerprint"`
+	VerifiedAt  time.Time `json:"verified_at"`
+}
+
+func (s *SwiftSignature) valid() bool {
+	return s.Format == swiftpkg.SignatureFormat && len(s.Archive) > 0 && len(s.Archive) <= crypt.MaxCMSBytes && sha256Hex.MatchString(s.Fingerprint) &&
+		s.Signer != "" && printable(s.Signer, 1024) && !s.VerifiedAt.IsZero()
+}
+
+// SwiftSignatureAdmitted applies a repository's current signature policy to
+// a stored release. Without Swift roots every release is served. With them,
+// an unsigned release is served only while signatures are not required, and
+// a signed one only while its archive signature still verifies under the
+// current roots, at the time it was first verified: removing a root withholds
+// the releases it signed.
+func SwiftSignatureAdmitted(policy *SignaturePolicy, digest string, signature *SwiftSignature) bool {
+	if policy == nil || len(policy.SwiftCertificates) == 0 {
+		return true
+	}
+	if signature == nil {
+		return !policy.RequireSigned
+	}
+	_, err := crypt.VerifyDetachedCMS(signature.Archive, digest, policy.SwiftCertificates, signature.VerifiedAt)
+	return err == nil
 }
 
 // SwiftReleaseEntry is one current, consumable release in a listing.
 type SwiftReleaseEntry struct {
-	Version string
-	Digest  string
-	Created time.Time
+	Version   string
+	Digest    string
+	Created   time.Time
+	Signature *SwiftSignature
 }
 
 func ValidateSwiftArtifact(a Artifact) (SwiftRelease, error) {
@@ -37,7 +74,8 @@ func ValidateSwiftArtifact(a Artifact) (SwiftRelease, error) {
 	var release SwiftRelease
 	if !ok || a.MediaType != SwiftMedia || a.Size < 22 || a.Size > swiftpkg.MaxArchiveBytes || !uploadDigest.MatchString(a.Digest) ||
 		len(a.Metadata) > swiftMetadataLimit || json.Unmarshal(a.Metadata, &release) != nil || !release.Validated || release.Version != version ||
-		len(release.Manifests) == 0 || release.Manifests[0].SwiftVersion != "" || (release.Metadata != nil && !release.Metadata.Valid()) {
+		len(release.Manifests) == 0 || release.Manifests[0].SwiftVersion != "" || (release.Metadata != nil && !release.Metadata.Valid()) ||
+		(release.Signature != nil && !release.Signature.valid()) {
 		return SwiftRelease{}, ErrConflict
 	}
 	scope, name, split := strings.Cut(release.ID, ".")
@@ -98,16 +136,17 @@ func (s *Store) SwiftReleases(ctx context.Context, i Identity, repo string, id s
 		if err != nil {
 			return err
 		}
-		entries, err = swiftReleasesInTx(ctx, tx, repo, r.RequireReview, id, limit)
+		entries, err = swiftReleasesInTx(ctx, tx, repo, r.RequireReview, r.Settings.SignaturePolicy, id, limit)
 		return err
 	})
 	return entries, err
 }
 
 // swiftReleasesInTx lists one hosted repository's consumable releases of a
-// package: denied, deleted and, under review, unapproved bytes are omitted.
-func swiftReleasesInTx(ctx context.Context, tx pgx.Tx, repo string, review bool, id swiftpkg.Identity, limit int) ([]SwiftReleaseEntry, error) {
-	rows, err := tx.Query(ctx, `SELECT left(a.path,300),left(a.digest,65),a.created_at `+swiftCurrent+`
+// package: denied, deleted and, under review, unapproved bytes are omitted,
+// and so are releases the repository's signature policy does not admit.
+func swiftReleasesInTx(ctx context.Context, tx pgx.Tx, repo string, review bool, policy *SignaturePolicy, id swiftpkg.Identity, limit int) ([]SwiftReleaseEntry, error) {
+	rows, err := tx.Query(ctx, `SELECT left(a.path,300),left(a.digest,65),a.created_at,a.metadata->'signature' `+swiftCurrent+`
  AND starts_with(a.path,$4) ORDER BY a.path COLLATE "C" LIMIT $5`, repo, SwiftMedia, review,
 		swiftpkg.ArchiveDirectory+id.Key()+"/", limit+1)
 	if err != nil {
@@ -120,13 +159,23 @@ func swiftReleasesInTx(ctx context.Context, tx pgx.Tx, repo string, review bool,
 			return nil, ErrMetadataLimit
 		}
 		var path string
+		var signature []byte
 		var entry SwiftReleaseEntry
-		if err := rows.Scan(&path, &entry.Digest, &entry.Created); err != nil {
+		if err := rows.Scan(&path, &entry.Digest, &entry.Created, &signature); err != nil {
 			return nil, err
 		}
 		key, version, ok := swiftpkg.ParseArchivePath(path)
 		if !ok || key.Key() != id.Key() || !uploadDigest.MatchString(entry.Digest) {
 			return nil, ErrConflict
+		}
+		if len(signature) > 0 && string(signature) != "null" {
+			entry.Signature = new(SwiftSignature)
+			if json.Unmarshal(signature, entry.Signature) != nil || !entry.Signature.valid() {
+				return nil, ErrConflict
+			}
+		}
+		if !SwiftSignatureAdmitted(policy, entry.Digest, entry.Signature) {
+			continue
 		}
 		entry.Version = version
 		entries = append(entries, entry)

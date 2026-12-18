@@ -26,12 +26,29 @@ type SignaturePolicy struct {
 	PublicKeys           []string `json:"public_keys"`
 	NotationCertificates []string `json:"notation_certificates,omitempty"`
 	RequiredPredicates   []string `json:"required_predicates"`
+	// SwiftCertificates are the PEM root certificates that Swift release
+	// signatures (cms-1.0.0) must chain to for code signing; RequireSigned
+	// refuses unsigned Swift releases. They apply only to Swift repositories.
+	SwiftCertificates []string `json:"swift_certificates,omitempty"`
+	RequireSigned     bool     `json:"require_signed,omitempty"`
 }
 
 // NotationSignaturePredicate names a Notary Project signature requirement.
 const NotationSignaturePredicate = "application/vnd.cncf.notary.signature"
 
-func (p SignaturePolicy) valid() bool {
+// validFor checks a policy for one repository format: OCI policies name keys
+// or Notation roots and required predicates; Swift policies name 1–16 roots.
+func (p SignaturePolicy) validFor(format string) bool {
+	if format == SwiftFormat {
+		if len(p.SwiftCertificates) == 0 || len(p.SwiftCertificates) > 16 || len(p.PublicKeys)+len(p.NotationCertificates)+len(p.RequiredPredicates) > 0 {
+			return false
+		}
+		_, err := crypt.ParseTrustedCertificates(p.SwiftCertificates)
+		return err == nil
+	}
+	if format != "oci" || len(p.SwiftCertificates) > 0 || p.RequireSigned {
+		return false
+	}
 	if len(p.PublicKeys)+len(p.NotationCertificates) == 0 || len(p.PublicKeys) > 16 || len(p.NotationCertificates) > 16 || len(p.RequiredPredicates) == 0 || len(p.RequiredPredicates) > 8 {
 		return false
 	}
@@ -53,22 +70,27 @@ func (p SignaturePolicy) valid() bool {
 	return true
 }
 
-// SetSignaturePolicy replaces a hosted OCI repository's signature policy, or
-// removes it when policy is nil; administrators only.
+// SetSignaturePolicy replaces the signature policy of a hosted OCI
+// repository or a hosted or proxy Swift repository, or removes it when policy
+// is nil; administrators only.
 func (s *Store) SetSignaturePolicy(ctx context.Context, i Identity, repo string, policy *SignaturePolicy) error {
 	if i.Role != "admin" {
 		return ErrDenied
 	}
-	if policy != nil && !policy.valid() {
-		return ErrConflict
-	}
-	_, err := s.MutateRepository(ctx, i, repo, "", "", "repository.signature_policy.changed", func(tx pgx.Tx) (any, int, error) {
-		r, err := repositoryInTx(ctx, tx, i, repo, "write")
+	_, err := s.Mutate(ctx, i, "", "", "repository.signature_policy.changed", func(tx pgx.Tx) (any, int, error) {
+		r, err := repositoryInTx(ctx, tx, i, repo, "read")
 		if err != nil {
 			return nil, 0, err
 		}
-		if r.Format != "oci" {
+		if !(r.Format == "oci" && r.Mode == "hosted" || r.Format == SwiftFormat && (r.Mode == "hosted" || r.Mode == "proxy")) || policy != nil && !policy.validFor(r.Format) {
 			return nil, 0, ErrConflict
+		}
+		// A proxy's policy governs what it caches and serves; a hosted
+		// repository's also needs write authority, as publication does.
+		if r.Mode == "hosted" {
+			if _, err := repositoryInTx(ctx, tx, i, repo, "write"); err != nil {
+				return nil, 0, err
+			}
 		}
 		value := []byte("null")
 		summary := map[string]any{"repository": repo, "enforced": policy != nil}
@@ -76,7 +98,11 @@ func (s *Store) SetSignaturePolicy(ctx context.Context, i Identity, repo string,
 			if value, err = json.Marshal(policy); err != nil {
 				return nil, 0, err
 			}
-			summary["keys"], summary["required_predicates"] = len(policy.PublicKeys), policy.RequiredPredicates
+			if r.Format == SwiftFormat {
+				summary["swift_certificates"], summary["require_signed"] = len(policy.SwiftCertificates), policy.RequireSigned
+			} else {
+				summary["keys"], summary["required_predicates"] = len(policy.PublicKeys), policy.RequiredPredicates
+			}
 		}
 		if _, err := tx.Exec(ctx, `UPDATE cratectl.repositories SET settings=CASE WHEN $2::jsonb='null'::jsonb THEN settings-'signature_policy' ELSE jsonb_set(settings,'{signature_policy}',$2::jsonb,true) END WHERE name=$1`, repo, value); err != nil {
 			return nil, 0, err

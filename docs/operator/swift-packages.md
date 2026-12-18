@@ -38,9 +38,8 @@ swift package-registry publish example.greeter 1.1.0 \
 
 A version is immutable: the same bytes are accepted again, different bytes
 return `409`, and a deleted version cannot be republished until it is
-restored. Scope and name compare without case. Signed publication
-(`--signing-identity`) is refused with `422` because signatures are not yet
-verified.
+restored. Scope and name compare without case. Signed releases are
+verified under the repository's signature policy; see Signed releases.
 
 Archives are limited to 64 MiB (256 MiB expanded, 20,000 members). Each must
 have one root directory with `Package.swift` whose first line declares
@@ -99,8 +98,9 @@ read-only.
 
 Each release is cached on first read, and only when the archive has exactly
 the checksum the remote's release metadata names and passes the publication
-rules. Signed remote releases are refused, because signatures are not yet
-verified. A release that does not verify is not listed until the remote
+rules. A signed remote release is cached only when the proxy's signature
+policy names roots it verifies under; see Signed releases. A release that
+does not verify is not listed until the remote
 serves verifying bytes; read it directly to retry. A cached release never
 changes, even if the remote later serves other bytes.
 
@@ -110,6 +110,56 @@ it for assessment. When the remote is down, catalogs are served within the
 stale window and list only cached releases. Identifier lookup answers from
 cached releases. See ADR 0104.
 
+## Signed releases
+
+Publishers sign releases with their own code signing certificate, and
+cratectl verifies the signatures; it never signs. To accept signed releases,
+an administrator gives a hosted or proxy repository the publisher's root
+certificates:
+
+```sh
+curl --header @/private/admin.header --header 'Idempotency-Key: swift-roots-1' \
+  --request PUT --data @policy.json \
+  https://cratectl.example.test/api/v1/repositories/swift-packages/signature-policy
+```
+
+where `policy.json` is
+`{"policy": {"swift_certificates": ["-----BEGIN CERTIFICATE-----..."], "require_signed": true}}`.
+`require_signed` refuses unsigned releases; without it, unsigned releases
+are accepted alongside signed ones. `{"policy": null}` removes the policy.
+
+Publish with a P-256 key in PKCS#8 DER and the chain in DER, leaf first:
+
+```sh
+swift package-registry publish example.greeter 1.0.0 \
+  --url https://cratectl.example.test/swift/swift-packages/ \
+  --private-key-path key.p8.der --cert-chain-paths leaf.der root.der
+```
+
+The archive's signature, the metadata's and each manifest's must all verify,
+by one code signing certificate under the policy's roots, or publication
+fails with `422`:
+
+- `swift_signature_untrusted`: the repository has no roots;
+- `swift_signature_invalid`: a signature does not verify;
+- `swift_signature_required`: the release is unsigned and signatures are
+  required.
+
+Signed releases are served with their signatures, in release metadata and
+archive download headers, and their manifests keep their embedded
+signatures. Consumers verify them with SwiftPM's `security` settings in
+`registries.json`, for example `"onUnsigned": "error"` and
+`"onUntrustedCertificate": "error"`, with the publisher's root in
+`trustedRootCertificatesPath`.
+
+The current policy applies to every read. Removing a root withholds the
+releases it signed, and requiring signatures withholds unsigned releases:
+listings omit them and reads answer `403`
+`swift_signature_policy_unsatisfied`. A proxy without roots refuses signed
+remote releases. A proxy's listing comes from its remote, so it can name a
+version its policy withholds; reading that version answers `403`. Replicas
+serve releases with their signatures. See ADR 0160.
+
 ## Login
 
 `POST /swift/REPOSITORY/login` only confirms a credential, so stock
@@ -118,6 +168,6 @@ repositories, groups and proxies.
 
 ## Limits
 
-Replication is not implemented. Signed releases are refused, both for
-publication and from a proxy's remote. Search uses the registry endpoints or
+cratectl does not check certificate revocation for release signatures;
+SwiftPM can (`certificateRevocation`). Search uses the registry endpoints or
 the management listing API.

@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"encoding/base64"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
@@ -16,6 +17,7 @@ import (
 	"time"
 
 	"ctlplne.dev/cratectl/internal/blob"
+	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
 	"ctlplne.dev/cratectl/internal/swiftpkg"
 	"ctlplne.dev/cratectl/internal/upstream"
@@ -259,7 +261,9 @@ func (t swiftRemote) releases(ctx context.Context, lease store.Retrieval, id swi
 // release fills one release as a publication is accepted: the remote's
 // release metadata names the source archive's checksum, the archive must
 // have exactly those bytes, and it is inspected with the publication rules.
-// A signed release is refused, because signatures are not yet verified.
+// A signed release is cached only when the proxy's signature policy names
+// roots its archive and manifests verify under, by one signer; without
+// roots it is refused rather than served unverified.
 func (t swiftRemote) release(ctx context.Context, lease store.Retrieval, id swiftpkg.Identity, version string) store.RetrievalResult {
 	response, failure := t.get(ctx, id.Scope+"/"+id.Name+"/"+version, swiftJSON)
 	if failure != "" {
@@ -288,6 +292,8 @@ func (t swiftRemote) release(ctx context.Context, lease store.Retrieval, id swif
 	scope, name, split := strings.Cut(described.ID, ".")
 	remote, valid := swiftpkg.ParseIdentity(scope, name)
 	var checksum string
+	var archiveSignature []byte
+	policy := t.repo.Settings.SignaturePolicy
 	for _, resource := range described.Resources {
 		if resource.Name != "source-archive" {
 			continue
@@ -296,7 +302,21 @@ func (t swiftRemote) release(ctx context.Context, lease store.Retrieval, id swif
 			return store.RetrievalResult{Failure: "upstream_metadata_invalid"}
 		}
 		if len(resource.Signing) > 0 && string(resource.Signing) != "null" {
-			return store.RetrievalResult{Failure: "upstream_swift_signature_unsupported"}
+			if policy == nil || len(policy.SwiftCertificates) == 0 {
+				return store.RetrievalResult{Failure: "upstream_swift_signature_untrusted"}
+			}
+			var signing struct {
+				Signature string `json:"signatureBase64Encoded"`
+				Format    string `json:"signatureFormat"`
+			}
+			if json.Unmarshal(resource.Signing, &signing) != nil || signing.Format != swiftpkg.SignatureFormat || len(signing.Signature) > base64.StdEncoding.EncodedLen(crypt.MaxCMSBytes) {
+				return store.RetrievalResult{Failure: "upstream_swift_signature_invalid"}
+			}
+			raw, err := base64.StdEncoding.DecodeString(signing.Signature)
+			if err != nil || len(raw) == 0 {
+				return store.RetrievalResult{Failure: "upstream_swift_signature_invalid"}
+			}
+			archiveSignature = raw
 		}
 		checksum = resource.Checksum
 	}
@@ -342,7 +362,16 @@ func (t swiftRemote) release(ctx context.Context, lease store.Retrieval, id swif
 	if err != nil {
 		return store.RetrievalResult{Failure: "upstream_archive_invalid"}
 	}
-	metadata, err := json.Marshal(store.SwiftRelease{ID: described.ID, Version: version, Manifests: manifests, Metadata: publisher, Validated: true})
+	var signature *store.SwiftSignature
+	if archiveSignature != nil {
+		now := time.Now().UTC()
+		signer, err := crypt.VerifyDetachedCMS(archiveSignature, object.Digest, policy.SwiftCertificates, now)
+		if err != nil || !swiftManifestsSignedBy(manifests, policy.SwiftCertificates, now, signer.Fingerprint) {
+			return store.RetrievalResult{Failure: "upstream_swift_signature_invalid"}
+		}
+		signature = &store.SwiftSignature{Format: swiftpkg.SignatureFormat, Archive: archiveSignature, Signer: signer.Subject, Fingerprint: signer.Fingerprint, VerifiedAt: now}
+	}
+	metadata, err := json.Marshal(store.SwiftRelease{ID: described.ID, Version: version, Manifests: manifests, Metadata: publisher, Validated: true, Signature: signature})
 	if err != nil {
 		return store.RetrievalResult{Failure: "upstream_metadata_invalid"}
 	}

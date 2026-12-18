@@ -180,7 +180,7 @@ func (s *Server) signatureManagement(w http.ResponseWriter, r *http.Request, i s
 		}
 		data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 128<<10))
 		if err != nil || !decodeManagement(data, &body) {
-			fail(w, 400, "invalid_signature_policy", "Send {\"policy\": {\"public_keys\": [PEM], \"required_predicates\": [...]}} or {\"policy\": null}.")
+			fail(w, 400, "invalid_signature_policy", "Send {\"policy\": {\"public_keys\": [PEM], \"required_predicates\": [...]}} for OCI, {\"policy\": {\"swift_certificates\": [PEM], \"require_signed\": true}} for Swift, or {\"policy\": null}.")
 			return true
 		}
 		if err := s.DB.SetSignaturePolicy(r.Context(), i, name, body.Policy); err != nil {

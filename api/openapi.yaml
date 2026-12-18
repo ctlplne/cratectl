@@ -1440,12 +1440,12 @@ paths:
       - {$ref: '#/components/parameters/Repository'}
     put:
       operationId: setSignaturePolicy
-      description: "Sets or removes ({policy: null}) a hosted OCI repository's signature policy: trusted PEM public keys, Notation root certificates and required predicate types (application/vnd.cncf.notary.signature for Notation). Consumers' manifest pulls are then served only when Sigstore bundles attached as referrers verify offline for every required predicate; writers and HEAD are not gated. Administrators only."
+      description: "Sets or removes ({policy: null}) a repository's signature policy. For a hosted OCI repository: trusted PEM public keys, Notation root certificates and required predicate types (application/vnd.cncf.notary.signature for Notation); consumers' manifest pulls are then served only when Sigstore bundles attached as referrers verify offline for every required predicate; writers and HEAD are not gated. For a hosted or proxy Swift repository: swift_certificates, 1-16 PEM roots that cms-1.0.0 release signatures must chain to for code signing, and require_signed; signed publications and signed remote releases are verified against them, and every read applies the current policy (ADR 0160). Administrators only."
       requestBody:
         required: true
         content:
           application/json:
-            schema: {type: object, required: [policy], properties: {policy: {type: object, nullable: true, properties: {public_keys: {type: array, items: {type: string}}, required_predicates: {type: array, items: {type: string}}}}}}
+            schema: {type: object, required: [policy], properties: {policy: {type: object, nullable: true, properties: {public_keys: {type: array, items: {type: string}}, notation_certificates: {type: array, items: {type: string}}, required_predicates: {type: array, items: {type: string}}, swift_certificates: {type: array, items: {type: string}}, require_signed: {type: boolean}}}}}
       responses:
         '200': {description: "repository and enforced."}
   /api/v1/repositories/{repository}/signatures:

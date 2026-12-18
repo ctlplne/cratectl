@@ -56,9 +56,12 @@ func DecodeSwiftProxyCatalog(a Artifact, limit int) (SwiftProxyCatalog, error) {
 }
 
 // swiftProxyUnverified are the fill failures that mean the remote's release
-// did not verify, as opposed to a transient outage.
+// did not verify, as opposed to a transient outage. A signed release fails
+// as untrusted on a proxy without signing roots and as invalid when its
+// signatures do not verify; unsupported is the name earlier versions gave
+// any signed release.
 var swiftProxyUnverified = []string{"upstream_integrity_failure", "upstream_archive_invalid", "upstream_metadata_invalid",
-	"upstream_swift_signature_unsupported"}
+	"upstream_swift_signature_untrusted", "upstream_swift_signature_invalid", "upstream_swift_signature_unsupported"}
 
 // SwiftProxyWithdrawn reads which releases of one package policy or the
 // remote withdraws (ADR 0104).

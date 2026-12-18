@@ -9,6 +9,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json/v2"
 	"errors"
 	"io"
@@ -37,6 +38,36 @@ const MaxMetadataBytes = 64 << 10
 const ArchiveDirectory = "packages/"
 
 var ErrPackage = errors.New("invalid or unsupported Swift package release")
+
+// SignatureFormat is the release signature format Swift package registries
+// define (SE-0391): a detached CMS signature of the signed bytes.
+const SignatureFormat = "cms-1.0.0"
+
+// maxSignatureBytes bounds one decoded manifest signature.
+const maxSignatureBytes = 64 << 10
+
+const manifestSignaturePrefix = "// signature: "
+
+// ManifestSignature splits a signed manifest. SwiftPM signs a manifest's
+// bytes and then appends a final line "// signature: FORMAT;BASE64", so the
+// signed bytes are everything before that line's newline. found is false
+// when the last line is not a signature; a signature line that does not
+// decode is ErrPackage.
+func ManifestSignature(content string) (signed, format string, signature []byte, found bool, err error) {
+	newline := strings.LastIndexByte(content, '\n')
+	if !strings.HasPrefix(content[newline+1:], manifestSignaturePrefix) {
+		return "", "", nil, false, nil
+	}
+	format, encoded, split := strings.Cut(content[newline+1+len(manifestSignaturePrefix):], ";")
+	if newline < 0 || !split || format == "" || len(encoded) > base64.StdEncoding.EncodedLen(maxSignatureBytes) {
+		return "", "", nil, true, ErrPackage
+	}
+	signature, err = base64.StdEncoding.DecodeString(encoded)
+	if err != nil || len(signature) == 0 {
+		return "", "", nil, true, ErrPackage
+	}
+	return content[:newline], format, signature, true, nil
+}
 
 var scopePattern = regexp.MustCompile(`^[A-Za-z0-9](?:-?[A-Za-z0-9])*$`)
 var namePattern = regexp.MustCompile(`^[A-Za-z0-9](?:[-_]?[A-Za-z0-9])*$`)

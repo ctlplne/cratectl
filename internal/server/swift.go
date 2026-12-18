@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
 	"ctlplne.dev/cratectl/internal/swiftpkg"
 	"github.com/Masterminds/semver/v3"
@@ -194,22 +195,51 @@ func (s *Server) swiftRelease(ctx context.Context, i store.Identity, repo store.
 		return resolved, store.SwiftRelease{}, err
 	}
 	release, err := store.ValidateSwiftArtifact(resolved.artifact)
-	return resolved, release, err
+	if err != nil {
+		return resolved, release, err
+	}
+	// The repository holding the release applies its current signature
+	// policy: in a group, the member that owns the identity.
+	holder := repo
+	if repo.Mode == "group" {
+		holder = resolved.source
+	}
+	if !store.SwiftSignatureAdmitted(holder.Settings.SignaturePolicy, resolved.artifact.Digest, release.Signature) {
+		return resolved, release, errSwiftSignaturePolicy
+	}
+	return resolved, release, nil
+}
+
+// errSwiftSignaturePolicy withholds a release the holding repository's
+// current signature policy does not admit.
+var errSwiftSignaturePolicy = errors.New("swift release not admitted by the signature policy")
+
+// respondSwift answers a release read, naming an unmet signature policy.
+func respondSwift(w http.ResponseWriter, err error) {
+	if errors.Is(err, errSwiftSignaturePolicy) {
+		fail(w, http.StatusForbidden, "swift_signature_policy_unsatisfied", "This release is unsigned or its signature no longer verifies under the repository's trusted roots.")
+		return
+	}
+	respondErr(w, err)
 }
 
 func (s *Server) swiftReleaseMetadata(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, id swiftpkg.Identity, version string) {
 	resolved, release, err := s.swiftRelease(r.Context(), i, repo, id, version, forceRefresh(r))
 	if err != nil {
-		respondErr(w, err)
+		respondSwift(w, err)
 		return
 	}
 	metadata := any(map[string]any{})
 	if release.Metadata != nil {
 		metadata = release.Metadata
 	}
+	archive := map[string]any{"name": "source-archive", "type": "application/zip", "checksum": resolved.artifact.Digest}
+	if release.Signature != nil {
+		archive["signing"] = map[string]string{"signatureBase64Encoded": base64.StdEncoding.EncodeToString(release.Signature.Archive), "signatureFormat": release.Signature.Format}
+	}
 	s.writeSwiftJSON(w, r, map[string]any{
 		"id": release.ID, "version": release.Version, "metadata": metadata,
-		"resources":   []map[string]string{{"name": "source-archive", "type": "application/zip", "checksum": resolved.artifact.Digest}},
+		"resources":   []map[string]any{archive},
 		"publishedAt": resolved.artifact.Created.UTC().Format(time.RFC3339Nano),
 	})
 }
@@ -217,7 +247,7 @@ func (s *Server) swiftReleaseMetadata(w http.ResponseWriter, r *http.Request, i 
 func (s *Server) swiftManifest(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, id swiftpkg.Identity, version string) {
 	_, release, err := s.swiftRelease(r.Context(), i, repo, id, version, forceRefresh(r))
 	if err != nil {
-		respondErr(w, err)
+		respondSwift(w, err)
 		return
 	}
 	wanted := r.URL.Query().Get("swift-version")
@@ -253,10 +283,14 @@ func (s *Server) swiftManifest(w http.ResponseWriter, r *http.Request, i store.I
 }
 
 func (s *Server) swiftArchive(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, id swiftpkg.Identity, version string) {
-	resolved, _, err := s.swiftRelease(r.Context(), i, repo, id, version, forceRefresh(r))
+	resolved, release, err := s.swiftRelease(r.Context(), i, repo, id, version, forceRefresh(r))
 	if err != nil {
-		respondErr(w, err)
+		respondSwift(w, err)
 		return
+	}
+	if release.Signature != nil {
+		w.Header().Set("X-Swift-Package-Signature-Format", release.Signature.Format)
+		w.Header().Set("X-Swift-Package-Signature", base64.StdEncoding.EncodeToString(release.Signature.Archive))
 	}
 	if sum, err := hex.DecodeString(resolved.artifact.Digest); err == nil {
 		w.Header().Set("Digest", "sha-256="+base64.StdEncoding.EncodeToString(sum))
@@ -266,8 +300,8 @@ func (s *Server) swiftArchive(w http.ResponseWriter, r *http.Request, i store.Id
 }
 
 // publishSwift accepts the stock multipart publication. The archive is staged
-// and synced before inspection; signed releases are refused until signature
-// verification is designed, rather than accepted without verification.
+// and synced before inspection; a signed release is verified under the
+// repository's signature policy (swiftPublicationSignature).
 func (s *Server) publishSwift(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, id swiftpkg.Identity, version string) {
 	if !swiftpkg.ValidVersion(version) {
 		fail(w, 400, "invalid_swift_version", "Publish a strict SemVer 2 version such as 1.2.0.")
@@ -287,6 +321,7 @@ func (s *Server) publishSwift(w http.ResponseWriter, r *http.Request, i store.Id
 	reader := multipart.NewReader(http.MaxBytesReader(w, r.Body, swiftpkg.MaxArchiveBytes+2*swiftpkg.MaxMetadataBytes), params["boundary"])
 	var archive *store.Artifact
 	var metadata *swiftpkg.Metadata
+	var metadataRaw, archiveSignature, metadataSignature []byte
 	for {
 		part, err := reader.NextPart()
 		if errors.Is(err, io.EOF) {
@@ -323,12 +358,24 @@ func (s *Server) publishSwift(w http.ResponseWriter, r *http.Request, i store.Id
 				fail(w, 422, "invalid_swift_metadata", "Supply bounded release metadata JSON with HTTP(S) links and no embedded credentials.")
 				return
 			}
-			metadata = &parsed
+			metadata, metadataRaw = &parsed, raw
 		case "source-archive-signature", "metadata-signature":
-			fail(w, 422, "swift_signature_unsupported", "Publish without --signing-identity; this registry does not yet verify release signatures.")
-			return
+			raw, err := io.ReadAll(io.LimitReader(part, crypt.MaxCMSBytes+1))
+			if err != nil {
+				s.swiftPublicationError(w, err)
+				return
+			}
+			target := &archiveSignature
+			if part.FormName() == "metadata-signature" {
+				target = &metadataSignature
+			}
+			if len(raw) == 0 || len(raw) > crypt.MaxCMSBytes || *target != nil {
+				fail(w, 422, "invalid_swift_signature", "Send at most one bounded detached signature for the source archive and one for the metadata.")
+				return
+			}
+			*target = raw
 		default:
-			fail(w, 400, "invalid_swift_publication", "Send only source-archive and metadata parts.")
+			fail(w, 400, "invalid_swift_publication", "Send only source-archive, metadata and their signature parts.")
 			return
 		}
 	}
@@ -355,7 +402,11 @@ func (s *Server) publishSwift(w http.ResponseWriter, r *http.Request, i store.Id
 		respondErr(w, err)
 		return
 	}
-	encoded, err := json.Marshal(store.SwiftRelease{ID: id.String(), Version: version, Manifests: manifests, Metadata: metadata, Validated: true})
+	signature, ok := swiftPublicationSignature(w, repo, r.Header.Get("X-Swift-Package-Signature-Format"), archive.Digest, archiveSignature, metadataRaw, metadataSignature, manifests)
+	if !ok {
+		return
+	}
+	encoded, err := json.Marshal(store.SwiftRelease{ID: id.String(), Version: version, Manifests: manifests, Metadata: metadata, Validated: true, Signature: signature})
 	if err != nil {
 		respondErr(w, err)
 		return
@@ -368,6 +419,66 @@ func (s *Server) publishSwift(w http.ResponseWriter, r *http.Request, i store.Id
 	w.Header().Set("Location", s.swiftBase(repo)+id.Scope+"/"+id.Name+"/"+version)
 	w.Header().Set("X-Checksum-Sha256", archive.Digest)
 	w.WriteHeader(http.StatusCreated)
+}
+
+// swiftPublicationSignature applies the repository's signature policy to a
+// publication. A signed release must name cms-1.0.0 and verify under the
+// policy's roots: the source archive, the metadata when sent and every
+// manifest, each by the archive's signer. An unsigned release is refused
+// when the policy requires signatures; without roots, a signed release is
+// refused rather than stored unverified.
+func swiftPublicationSignature(w http.ResponseWriter, repo store.Repository, format, archiveDigest string, archiveSignature, metadataRaw, metadataSignature []byte, manifests []swiftpkg.Manifest) (*store.SwiftSignature, bool) {
+	policy := repo.Settings.SignaturePolicy
+	if format == "" && archiveSignature == nil && metadataSignature == nil {
+		if policy != nil && policy.RequireSigned {
+			fail(w, 422, "swift_signature_required", "This repository accepts only signed releases: publish with --signing-identity, or --private-key-path and --cert-chain-paths.")
+			return nil, false
+		}
+		return nil, true
+	}
+	if format != swiftpkg.SignatureFormat || archiveSignature == nil || (metadataRaw != nil) != (metadataSignature != nil) {
+		fail(w, 422, "invalid_swift_signature", "Sign with X-Swift-Package-Signature-Format: cms-1.0.0, sending source-archive-signature, and metadata-signature with metadata.")
+		return nil, false
+	}
+	if policy == nil || len(policy.SwiftCertificates) == 0 {
+		fail(w, 422, "swift_signature_untrusted", "Set the repository's signature policy with your publisher root certificate before publishing signed releases.")
+		return nil, false
+	}
+	now := time.Now().UTC()
+	signer, err := crypt.VerifyDetachedCMS(archiveSignature, archiveDigest, policy.SwiftCertificates, now)
+	if err != nil {
+		fail(w, 422, "swift_signature_invalid", "The source archive signature must verify under the repository's trusted roots with a code signing certificate.")
+		return nil, false
+	}
+	if metadataSignature != nil && !swiftSignedBy(metadataSignature, metadataRaw, policy.SwiftCertificates, now, signer.Fingerprint) {
+		fail(w, 422, "swift_signature_invalid", "The metadata signature must verify, by the source archive's signer.")
+		return nil, false
+	}
+	if !swiftManifestsSignedBy(manifests, policy.SwiftCertificates, now, signer.Fingerprint) {
+		fail(w, 422, "swift_signature_invalid", "Every manifest of a signed release must carry a signature by the source archive's signer.")
+		return nil, false
+	}
+	return &store.SwiftSignature{Format: swiftpkg.SignatureFormat, Archive: archiveSignature, Signer: signer.Subject, Fingerprint: signer.Fingerprint, VerifiedAt: now}, true
+}
+
+// swiftSignedBy reports whether a detached signature over content verifies
+// under the roots and was made by the certificate with this fingerprint.
+func swiftSignedBy(signature, content []byte, roots []string, at time.Time, fingerprint string) bool {
+	verified, err := crypt.VerifyDetachedCMS(signature, crypt.Digest(content), roots, at)
+	return err == nil && verified.Fingerprint == fingerprint
+}
+
+// swiftManifestsSignedBy reports whether every manifest carries its embedded
+// cms-1.0.0 signature by the certificate with this fingerprint, as SwiftPM
+// requires of a signed release.
+func swiftManifestsSignedBy(manifests []swiftpkg.Manifest, roots []string, at time.Time, fingerprint string) bool {
+	for _, manifest := range manifests {
+		content, format, signature, found, err := swiftpkg.ManifestSignature(manifest.Content)
+		if err != nil || !found || format != swiftpkg.SignatureFormat || !swiftSignedBy(signature, []byte(content), roots, at, fingerprint) {
+			return false
+		}
+	}
+	return true
 }
 
 func (s *Server) swiftPublicationError(w http.ResponseWriter, err error) {

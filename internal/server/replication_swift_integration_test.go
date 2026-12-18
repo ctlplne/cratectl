@@ -6,12 +6,14 @@ package server
 import (
 	"bytes"
 	"encoding/json"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
 )
 
@@ -74,12 +76,34 @@ func replicationSwiftJourney(t *testing.T, installations bool) {
 	if err := os.MkdirAll(filepath.Join(private, "tmp"), 0700); err != nil {
 		t.Fatal(err)
 	}
+	// The publisher signs every release with its own code signing chain; the
+	// source repository's signature policy trusts its root, and the consumer
+	// requires valid signatures, so the replica must serve them unchanged.
+	fixture, err := crypt.NewCodeSigningFixture("Replica Publisher")
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys := filepath.Join(private, "keys")
+	write(keys, map[string]string{"key.p8.der": string(fixture.KeyPKCS8), "leaf.der": string(fixture.LeafDER), "root.der": string(fixture.RootDER), "trust/root.cer": string(fixture.RootDER)})
+	policy, err := json.Marshal(map[string]any{"policy": map[string]any{"swift_certificates": []string{fixture.RootPEM}, "require_signed": true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := nugetHTTP(t, p.s, p.sourceOwner, http.MethodPut, "/api/v1/repositories/"+repo+"/signature-policy", policy, "application/json", "Idempotency-Key", "swift-replica-policy"); w.Code != 200 {
+		t.Fatal("source signature policy", w.Code, w.Body.String())
+	}
 	// Stock login refuses a non-HTTPS registry, so each user gets what login
 	// records for a token credential.
 	for user, token := range tokens {
-		config, err := json.Marshal(map[string]any{"version": 1,
+		settings := map[string]any{"version": 1,
 			"registries":     map[string]any{"[default]": map[string]any{"url": registryOf(user), "supportsAvailability": false}},
-			"authentication": map[string]any{"127.0.0.1": map[string]any{"type": "token"}}})
+			"authentication": map[string]any{"127.0.0.1": map[string]any{"type": "token"}}}
+		if user == "consumer" {
+			settings["security"] = map[string]any{"default": map[string]any{"signing": map[string]any{
+				"onUnsigned": "error", "onUntrustedCertificate": "error", "trustedRootCertificatesPath": filepath.Join(keys, "trust"), "includeDefaultTrustedRootCertificates": false,
+				"validationChecks": map[string]any{"certificateExpiration": "enabled", "certificateRevocation": "disabled"}}}}
+		}
+		config, err := json.Marshal(settings)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -103,7 +127,8 @@ func replicationSwiftJourney(t *testing.T, installations bool) {
 		if err := os.MkdirAll(scratch, 0700); err != nil {
 			t.Fatal(err)
 		}
-		args := append(append([]string{"package-registry"}, global(user)...), "publish", id, "1.0.0", "--url", registryOf(user), "--scratch-directory", scratch, "--allow-insecure-http")
+		args := append(append([]string{"package-registry"}, global(user)...), "publish", id, "1.0.0", "--url", registryOf(user), "--scratch-directory", scratch, "--allow-insecure-http",
+			"--private-key-path", filepath.Join(keys, "key.p8.der"), "--cert-chain-paths", filepath.Join(keys, "leaf.der"), filepath.Join(keys, "root.der"))
 		return run(user, dir, args...)
 	}
 	words := source("Words", "public let salutation = \"Hello from a replica\"\n", "")
