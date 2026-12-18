@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"ctlplne.dev/cratectl/internal/conda"
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
 )
@@ -32,7 +33,12 @@ type releaseFixture struct {
 
 func newReleaseFixture(t *testing.T, other, format, builds, prod string) (*releaseFixture, func()) {
 	t.Helper()
-	p, done := newReplicationPair(t, other)
+	return newReleaseFixtureWith(t, other, format, builds, prod, false)
+}
+
+func newReleaseFixtureWith(t *testing.T, other, format, builds, prod string, tls bool) (*releaseFixture, func()) {
+	t.Helper()
+	p, done := newReplicationPairWith(t, other, tls)
 	mavenRepositories(t, p.s, p.source,
 		store.Repository{Name: builds, Format: format, Mode: "hosted", Access: "tenant"},
 		store.Repository{Name: prod, Format: format, Mode: "hosted", Access: "tenant"})
@@ -316,4 +322,112 @@ end
 	if said, err := install(); err != nil || said != "1.1.0" {
 		t.Fatal("gem install after promoting 1.1.0", err, said)
 	}
+}
+
+// A release of Composer packages: two versions of a library are published
+// to a hosted Composer repository. Promoting a release records the
+// distribution with its validated package metadata at the stage's Composer
+// repository, and stock composer resolves and installs it from there over
+// TLS. A later release adds the next version, which composer then resolves.
+func TestReleasesPromoteComposerPackagesWithStockComposer(t *testing.T) {
+	composerCLI, err := exec.LookPath("composer")
+	if err != nil {
+		t.Fatal("stock composer is required; integration never silently skips", err)
+	}
+	php, err := exec.LookPath("php")
+	if err != nil {
+		t.Fatal("stock php is required; integration never silently skips", err)
+	}
+	f, done := newReleaseFixtureWith(t, "composer-releases", "composer", "php-builds", "php-prod", true)
+	defer done()
+	for _, version := range []string{"1.0.0", "1.1.0"} {
+		archive := composerArchive(t, "cratectl/released", version, "", "Released "+version+".\n")
+		if w := nugetHTTP(t, f.p.s, f.builder, "PUT", "/composer/php-builds/dist/cratectl/released/"+version+".zip", archive, "application/zip"); w.Code != 201 {
+			t.Fatal("publish", version, w.Code, w.Body.String())
+		}
+	}
+	private := t.TempDir()
+	home := filepath.Join(private, "composer-home")
+	if err := os.MkdirAll(home, 0700); err != nil {
+		t.Fatal(err)
+	}
+	auth, err := json.Marshal(map[string]any{"http-basic": map[string]any{strings.TrimPrefix(f.p.base, "https://"): map[string]string{"username": "token", "password": f.reader}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	installs := 0
+	install := func() (string, error) {
+		t.Helper()
+		installs++
+		dir := filepath.Join(private, "consumer-"+strconv.Itoa(installs))
+		project, _ := json.Marshal(map[string]any{"name": "cratectl/release-consumer", "require": map[string]string{"cratectl/released": "^1.0"},
+			"repositories": []any{map[string]string{"type": "composer", "url": f.p.base + "/composer/php-prod/"}, map[string]bool{"packagist.org": false}},
+			"config":       map[string]any{"preferred-install": "dist", "allow-plugins": false}})
+		if err := os.MkdirAll(dir, 0700); err != nil || os.WriteFile(filepath.Join(dir, "composer.json"), project, 0600) != nil {
+			t.Fatal("consumer", err)
+		}
+		var out bytes.Buffer
+		cmd := exec.Command(php, composerCLI, "--no-interaction", "--no-ansi", "--no-scripts", "--no-plugins", "update", "--prefer-dist", "--no-progress", "--no-autoloader")
+		cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &out
+		cmd.Env = []string{"PATH=" + filepath.Dir(php) + ":/usr/bin:/bin", "HOME=" + private, "COMPOSER_HOME=" + home, "COMPOSER_CACHE_DIR=" + filepath.Join(dir, "cache"),
+			"COMPOSER_CAFILE=" + f.p.caFile, "COMPOSER_AUTH=" + string(auth), "COMPOSER_NO_INTERACTION=1", "NO_PROXY=*", "no_proxy=*"}
+		if err := cmd.Run(); err != nil {
+			return out.String(), err
+		}
+		got, err := os.ReadFile(filepath.Join(dir, "vendor", "cratectl", "released", "src", "owned.txt"))
+		return string(got), err
+	}
+	if out, err := install(); err == nil {
+		t.Fatal("installed from the stage before promotion", out)
+	}
+	if created := f.release("lib", "1.0.0", "dist/cratectl/released/1.0.0.zip"); len(created.Manifest) != 1 {
+		t.Fatal("release manifest", created.Manifest)
+	}
+	f.promote("lib", "1.0.0")
+	if got, err := install(); err != nil || got != "Released 1.0.0.\n" {
+		t.Fatal("composer after promoting 1.0.0", err, got)
+	}
+	f.release("lib", "1.1.0", "dist/cratectl/released/1.1.0.zip")
+	f.promote("lib", "1.1.0")
+	if got, err := install(); err != nil || got != "Released 1.1.0.\n" {
+		t.Fatal("composer after promoting 1.1.0", err, got)
+	}
+}
+
+// A release of conda packages: an application and the dependency it needs
+// are published to a hosted conda channel. Promoting a release that names
+// both records them with their validated package records at the stage's
+// channel, whose repodata then lists them, and the pinned stock micromamba
+// finds the dependency there and downloads the application's whole
+// dependency graph with exact bytes.
+func TestReleasesPromoteCondaPackagesWithStockMicromamba(t *testing.T) {
+	client := os.Getenv("CRATECTL_CONDA_MICROMAMBA")
+	if client == "" {
+		t.Fatal("CRATECTL_CONDA_MICROMAMBA must name the pinned stock micromamba; integration never silently skips")
+	}
+	f, done := newReleaseFixture(t, "conda-releases", "conda", "conda-builds", "conda-prod")
+	defer done()
+	const app = "noarch/cratectl-conda-archive-1.2.0-hfixture_1.tar.bz2"
+	const dependency = "linux-64/cratectl-conda-dependency-1.0.0-hfixture_0.tar.bz2"
+	archives := map[string][]byte{app: mustRead(t, "../conda/testdata/cratectl-conda-valid.tar.bz2"),
+		dependency: mustRead(t, "../conda/testdata/cratectl-conda-linux-dependency.tar.bz2")}
+	for _, path := range []string{dependency, app} {
+		if w := nugetHTTP(t, f.p.s, f.builder, "PUT", "/conda/conda-builds/"+path, archives[path], ""); w.Code != 201 {
+			t.Fatal("publish", path, w.Code, w.Body.String())
+		}
+	}
+	appCoordinate, ok1 := conda.ParsePath(app)
+	coordinate, ok2 := conda.ParsePath(dependency)
+	if !ok1 || !ok2 {
+		t.Fatal("fixture coordinates")
+	}
+	if w := nugetHTTP(t, f.p.s, f.reader, "GET", "/conda/conda-prod/linux-64/repodata.json", nil, ""); w.Code != 200 || strings.Contains(w.Body.String(), coordinate.FileName()) {
+		t.Fatal("the stage channel listed the dependency before promotion", w.Code)
+	}
+	if created := f.release("tools", "1.2.0", app, dependency); len(created.Manifest) != 2 {
+		t.Fatal("release manifest", created.Manifest)
+	}
+	f.promote("tools", "1.2.0")
+	stockCondaProxySearch(t, client, f.reader, f.p.base+"/conda/conda-prod/", coordinate, crypt.Digest(archives[dependency]), appCoordinate,
+		map[string]string{coordinate.FileName(): crypt.Digest(archives[dependency]), appCoordinate.FileName(): crypt.Digest(archives[app])}, make(chan string))
 }

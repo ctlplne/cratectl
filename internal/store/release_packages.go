@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 
+	"ctlplne.dev/cratectl/internal/composer"
 	"ctlplne.dev/cratectl/internal/helmchart"
 	"github.com/jackc/pgx/v5"
 )
@@ -26,6 +27,18 @@ var releasePackages = map[string]func(Artifact) error{
 	},
 	RubyGemsFormat: func(a Artifact) error {
 		_, err := ValidateRubyGemArtifact(a)
+		return err
+	},
+	// A Composer proxy's first-fetch locators are not hosted distributions.
+	"composer": func(a Artifact) error {
+		if _, ok := composer.ParseDistribution(a.Path); !ok {
+			return ErrConflict
+		}
+		_, err := decodeComposerPackage(a)
+		return err
+	},
+	"conda": func(a Artifact) error {
+		_, err := ValidateCondaArtifact(a)
 		return err
 	},
 }

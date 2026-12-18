@@ -7,7 +7,7 @@ import (
 )
 
 func TestReleasePackagesAcceptOnlyIndexablePackages(t *testing.T) {
-	if !releaseFormat(HelmFormat) || !releaseFormat(RubyGemsFormat) || releaseFormat("apt") {
+	if !releaseFormat(HelmFormat) || !releaseFormat(RubyGemsFormat) || !releaseFormat("composer") || !releaseFormat("conda") || releaseFormat("apt") {
 		t.Fatal("release formats")
 	}
 	for _, c := range []struct {
@@ -18,6 +18,9 @@ func TestReleasePackagesAcceptOnlyIndexablePackages(t *testing.T) {
 		{RubyGemsFormat, Artifact{Path: "gems/words-1.0.0.gem", MediaType: RubyGemsMedia, Size: 4096, Metadata: []byte(`{"validated":false}`)}},
 		{HelmFormat, Artifact{Path: "charts/web-1.0.0.tgz", MediaType: "application/gzip", Metadata: []byte(`{}`)}},
 		{HelmFormat, Artifact{Path: "charts/web-1.0.0.tgz.prov", MediaType: "application/octet-stream", Metadata: []byte(`{}`)}},
+		{"composer", Artifact{Path: "packages.json", MediaType: ComposerMedia, Metadata: []byte(`{}`)}},
+		{"composer", Artifact{Path: "dist/cratectl/lib/1.0.0.zip", MediaType: ComposerMedia, Size: 10, Metadata: []byte(`{"archive_validated":false}`)}},
+		{"conda", Artifact{Path: "linux-64/repodata.json", MediaType: "application/json", Metadata: []byte(`{}`)}},
 	} {
 		if err := checkReleasePackage(c.format, c.a); !errors.Is(err, ErrConflict) {
 			t.Fatal("accepted", c.format, c.a.Path, err)
