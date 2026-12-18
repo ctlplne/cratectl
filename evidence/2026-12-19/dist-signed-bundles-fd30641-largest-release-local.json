@@ -1,0 +1,31 @@
+{
+ "candidate": "fd306411d4734f7a27c7365397cef9fc67d1e3ca",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "A release of 1000 generic files (the release limit), each path 975 characters long, was created at the source. Its v1 bundle document, over 1 MiB, was fetched with stock curl and signed outside cratectl with stock OpenSSL (Ed25519), and the envelope, also over 1 MiB, was attached. The bundle, downloaded with stock curl, was imported offline by the candidate CLI at a separate installation: 1000 files were published, and the sampled files' bytes matched. The source then accepted the receipt, itself over 1 MiB. Before DEFECT.0206's repair, attaching the signature answered 503.",
+ "observed": [
+  "A release of 1000 generic files (the release limit), each path 975 characters long, was created at the source. Its v1 bundle document, over 1 MiB, was fetched with stock curl and signed outside cratectl with stock OpenSSL (Ed25519), and the envelope, also over 1 MiB, was attached. The bundle, downloaded with stock curl, was imported offline by the candidate CLI at a separate installation: 1000 files were published, and the sampled files' bytes matched. The source then accepted the receipt, itself over 1 MiB. Before DEFECT.0206's repair, attaching the signature answered 503."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock curl, OpenSSL"
+ },
+ "passes": [
+  {
+   "gate": "TestReleaseDistributionCarriesTheLargestRelease",
+   "result": "pass: the named test passed; the raw log ran 5 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-4se06bll/integration.log",
+   "raw_sha256": "c9957b6a23fedcb9e8404ffbc9d723d81395960e510978dda83c21108b91c99f"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

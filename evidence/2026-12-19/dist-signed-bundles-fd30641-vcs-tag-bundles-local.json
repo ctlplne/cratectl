@@ -1,0 +1,31 @@
+{
+ "candidate": "fd306411d4734f7a27c7365397cef9fc67d1e3ca",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "Stock git pushed a two-commit history of 1,100 files and an annotated tag v1.0.0 to a hosted VCS repository, and a release naming the tag recorded its closure. The release's v2 bundle document recorded the closure's object count and digest and was signed outside cratectl with stock OpenSSL; the bundle carried the closure listing and every object. The candidate CLI imported it at a separate installation through that installation's receive-pack. Stock git cloned v1.0.0 from the destination with the same tag object, commit and two-commit history, and git fsck --strict passed. Importing again succeeded without change, and the source accepted the receipt.",
+ "observed": [
+  "Stock git pushed a two-commit history of 1,100 files and an annotated tag v1.0.0 to a hosted VCS repository, and a release naming the tag recorded its closure. The release's v2 bundle document recorded the closure's object count and digest and was signed outside cratectl with stock OpenSSL; the bundle carried the closure listing and every object. The candidate CLI imported it at a separate installation through that installation's receive-pack. Stock git cloned v1.0.0 from the destination with the same tag object, commit and two-commit history, and git fsck --strict passed. Importing again succeeded without change, and the source accepted the receipt."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock git, curl, OpenSSL"
+ },
+ "passes": [
+  {
+   "gate": "TestReleaseDistributionCarriesVCSTagsWithStockGit",
+   "result": "pass: the named test passed; the raw log ran 5 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-4se06bll/integration.log",
+   "raw_sha256": "c9957b6a23fedcb9e8404ffbc9d723d81395960e510978dda83c21108b91c99f"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

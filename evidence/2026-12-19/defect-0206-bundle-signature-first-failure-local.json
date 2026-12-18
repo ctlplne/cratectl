@@ -1,0 +1,17 @@
+{
+  "candidate": "3240df5e0c856ec5b4efe7170d904fb2df0fe80b with TestReleaseDistributionCarriesTheLargestRelease added",
+  "observed_on": "2026-12-19",
+  "host": "Darwin arm64",
+  "result": "failed: TestReleaseDistributionCarriesTheLargestRelease could not attach the customer's signature to a 1000-file release's bundle document",
+  "findings": [
+    "A release of 1000 generic files (the release limit) was created at the source; its bundle document was fetched with stock curl and signed outside cratectl with stock OpenSSL (Ed25519).",
+    "Attaching the 232,152-byte DSSE envelope answered 503 dependency_failure: cratectl.release_bundle_signatures limits a stored envelope to 65,536 bytes, and the envelope carries the whole document in base64, so no release whose document exceeds about 48 KB (roughly 250 files with ordinary paths) can be signed, and the refusal reads as a database outage.",
+    "The importer reads bundle.sig.json only up to 64 KiB as well, so such a bundle could not have been imported either; the existing journeys distribute two files."
+  ],
+  "raw_log": ".private/cratectl-conda-group-proxy-pg-aha4o4gf/integration.log",
+  "raw_sha256": "287386cb55f636626728299f63771bdad107e997ab52480a0dbcea0090bcd70a",
+  "defect": "DEFECT.0206",
+  "limits": [
+    "macOS ARM64 local evidence; the limits are in the schema and the importer, on every platform."
+  ]
+}

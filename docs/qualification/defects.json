@@ -2085,6 +2085,15 @@
       "replay": "evidence/2026-12-19/sec-reachability-6499afe-full-go-database-local.json",
       "repair": "The scan agent gives osv-scanner the standard library's version as its purl states it, in CycloneDX (nested components too) and SPDX documents; the stored SBOM is unchanged. Unit tests cover both formats and leave other components alone. Repaired at 6499afe; against the full database the journey denies the executable that calls the vulnerable function and allows the one that only imports it.",
       "limits": "macOS ARM64 local evidence; Linux replay pending."
+    },
+    {
+      "id": "DEFECT.0206",
+      "summary": "No release of more than about 250 files could be distributed: the schema stored at most 64 KiB of a bundle's signature envelope, which carries the whole document, and at most 1 MiB of a manifest, and each refusal surfaced as a database outage",
+      "state": "A journey distributing a 1000-file release (the release limit) could not attach its customer signature: the 232,152-byte DSSE envelope answered 503 dependency_failure because cratectl.release_bundle_signatures held at most 65,536 bytes, and the importer read bundle.sig.json only up to 64 KiB. The existing journeys distributed two files. Lengthening the paths so that the document, envelope and receipt each exceed 1 MiB then showed the release itself could not be created: cratectl.releases held at most 1 MiB of manifest, which per-entry digests push past the 1 MiB request (503, .private/cratectl-conda-group-proxy-pg-utdlvu19/integration.log). Acknowledgments read receipts only up to 1 MiB.",
+      "first_failure": "evidence/2026-12-19/defect-0206-bundle-signature-first-failure-local.json",
+      "replay": "evidence/2026-12-19/dist-signed-bundles-fd30641-largest-release-local.json",
+      "repair": "A bundle document is bounded at 4 MiB, its signature envelope at 6 MiB and a release manifest at 3 MiB, each refused as a conflict with its reason before the database is reached; the schema keeps 8 MiB backstops, the importer reads documents and envelopes up to the same bounds, and acknowledgments accept receipts as large as a document. Repaired at fd30641 (migration 22, still unaccepted, changed in place); the journey signs, imports and acknowledges a 1000-file release whose document, envelope and receipt each exceed 1 MiB.",
+      "limits": "macOS ARM64 local evidence; Linux replay pending."
     }
   ]
 }
