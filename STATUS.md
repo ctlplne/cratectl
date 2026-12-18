@@ -41,6 +41,11 @@ implemented. None is verified until Linux CI replays the local evidence.
   22 supplies the numbers, under the schema gate. Against real PostgreSQL,
   the metric equalled both tenants' pending projections before and after a
   worker caught one up.
+- **Native property capture** (`a25458b`). Generic and Maven deploys take
+  Artifactory-style `;key=value` matrix parameters as artifact properties,
+  set in the publication transaction. A download naming properties is
+  served only if they match. Stock curl and stock Maven deploys recorded
+  them.
 - **Discovered workload keys and CI build attribution** (`8d14676`,
   ADR 0168). Trust policies can discover an issuer's keys from its OpenID
   configuration and follow key rotation. A build recorded with an
