@@ -2,11 +2,13 @@
 package server
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -77,19 +79,33 @@ func (s *Server) cocoapods(w http.ResponseWriter, r *http.Request, i store.Ident
 				versions[c.Name] = append(versions[c.Name], c.Version)
 			}
 		}
-		names := make([]string, 0, len(versions))
-		for name := range versions {
+		lines := map[string]string{}
+		shard := strings.TrimSuffix(strings.TrimPrefix(p, "all_pods_versions_"), ".txt")
+		for name, list := range versions {
+			if p == "all_pods.txt" {
+				lines[name] = name
+			} else if strings.Join(podspec.Shard(name), "_") == shard {
+				lines[name] = name + "/" + strings.Join(list, "/")
+			}
+		}
+		if group {
+			proxied, err := s.podGroupProxyIndex(r.Context(), i, repo, p, versions, forceRefresh(r))
+			if err != nil {
+				respondErr(w, err)
+				return
+			}
+			for name, line := range proxied {
+				lines[name] = line
+			}
+		}
+		names := make([]string, 0, len(lines))
+		for name := range lines {
 			names = append(names, name)
 		}
 		sort.Strings(names)
 		var b strings.Builder
-		shard := strings.TrimSuffix(strings.TrimPrefix(p, "all_pods_versions_"), ".txt")
 		for _, name := range names {
-			if p == "all_pods.txt" {
-				b.WriteString(name + "\n")
-			} else if strings.Join(podspec.Shard(name), "_") == shard {
-				b.WriteString(name + "/" + strings.Join(versions[name], "/") + "\n")
-			}
+			b.WriteString(lines[name] + "\n")
 		}
 		text(b.String())
 		return
@@ -121,6 +137,15 @@ func (s *Server) cocoapods(w http.ResponseWriter, r *http.Request, i store.Ident
 	var err error
 	if group {
 		spec, file, owner, err = s.DB.PodGroupVersion(r.Context(), i, repo.Name, c, repo.SourceRevision)
+		if errors.Is(err, store.ErrNotFound) {
+			// No hosted member owns the pod: the proxy member that answers
+			// for it serves the version under the group's URL and review.
+			var proxy store.Repository
+			if proxy, err = s.podGroupProxy(r.Context(), i, repo, c.Name, forceRefresh(r)); err == nil {
+				s.cocoapodsProxyVersion(w, r, i, proxy, c, archive, &repo)
+				return
+			}
+		}
 	} else {
 		spec, file, err = s.DB.PodVersion(r.Context(), i, repo.Name, c)
 	}
@@ -149,6 +174,114 @@ func (s *Server) cocoapods(w http.ResponseWriter, r *http.Request, i store.Ident
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Write(served)
+}
+
+// maxPodGroupProxyNames bounds the pods a group takes from its proxy members'
+// copy of one index file.
+const maxPodGroupProxyNames = 1 << 20
+
+// podGroupProxyIndex returns the lines a group's proxy members add to one
+// index file for pods no hosted member owns: each pod from the first proxy
+// member, in order, that its namespace owner allows and whose index lists
+// it. For a versions shard, pods a hosted member owns, even with no
+// consumable version, are left out; all_pods.txt lists names only.
+func (s *Server) podGroupProxyIndex(ctx context.Context, i store.Identity, group store.Repository, file string, hosted map[string][]string, force bool) (map[string]string, error) {
+	proxies, err := s.DB.PodGroupProxies(ctx, i, group.Name, "", group.SourceRevision)
+	if err != nil || len(proxies) == 0 {
+		return nil, err
+	}
+	cached, ok := store.PodProxyIndexPath(file)
+	if !ok {
+		return nil, store.ErrNotFound
+	}
+	chosen := map[string]string{}
+	for _, proxy := range proxies {
+		err := s.podProxyIndexLines(ctx, i, proxy, cached, force, func(name, line string) error {
+			if _, taken := hosted[name]; taken || chosen[name] != "" || !slices.Contains(store.MembersForPath(group, "pods/"+name+"/"), proxy.Name) {
+				return nil
+			}
+			if len(chosen) == maxPodGroupProxyNames {
+				return store.ErrMetadataLimit
+			}
+			chosen[name] = line
+			return nil
+		})
+		if errors.Is(err, store.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	if file != "all_pods.txt" && len(chosen) > 0 {
+		names := make([]string, 0, len(chosen))
+		for name := range chosen {
+			names = append(names, name)
+		}
+		owned, err := s.DB.PodGroupOwnedPods(ctx, i, group.Name, group.SourceRevision, names)
+		if err != nil {
+			return nil, err
+		}
+		for name := range owned {
+			delete(chosen, name)
+		}
+	}
+	return chosen, nil
+}
+
+// podGroupProxy returns the proxy member that answers for a pod no hosted
+// member of the group owns: the first its namespace owner allows whose
+// versions shard lists it.
+func (s *Server) podGroupProxy(ctx context.Context, i store.Identity, group store.Repository, name string, force bool) (store.Repository, error) {
+	proxies, err := s.DB.PodGroupProxies(ctx, i, group.Name, name, group.SourceRevision)
+	if err != nil {
+		return store.Repository{}, err
+	}
+	cached, _ := store.PodProxyIndexPath("all_pods_versions_" + strings.Join(podspec.Shard(name), "_") + ".txt")
+	for _, proxy := range proxies {
+		listed := false
+		err := s.podProxyIndexLines(ctx, i, proxy, cached, force, func(pod, _ string) error {
+			listed = listed || pod == name
+			return nil
+		})
+		if err != nil && !errors.Is(err, store.ErrNotFound) {
+			return store.Repository{}, err
+		}
+		if listed {
+			return proxy, nil
+		}
+	}
+	return store.Repository{}, store.ErrNotFound
+}
+
+// podProxyIndexLines reads one cached index file of a proxy line by line,
+// passing each pod name and its line.
+func (s *Server) podProxyIndexLines(ctx context.Context, i store.Identity, proxy store.Repository, cached string, force bool, each func(name, line string) error) error {
+	resolved, err := s.resolveProxy(ctx, i, proxy, cached, force)
+	if err != nil {
+		return err
+	}
+	file, err := s.Blobs.OpenVerified(ctx, i.Tenant, resolved.artifact.Digest, resolved.artifact.Size)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	scanner := bufio.NewScanner(io.LimitReader(file, store.MaxPodIndexBytes))
+	scanner.Buffer(make([]byte, 0, 64<<10), 1<<20)
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		name, _, _ := strings.Cut(line, "/")
+		if line == "" || !podspec.ValidName(name) {
+			continue
+		}
+		if err := each(name, line); err != nil {
+			return err
+		}
+	}
+	if scanner.Err() != nil {
+		return store.ErrMetadataLimit
+	}
+	return nil
 }
 
 // publishPod stores a pod archive after checking it, or a JSON podspec that

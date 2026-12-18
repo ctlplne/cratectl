@@ -64,7 +64,22 @@ func (s *Server) cocoapodsProxy(w http.ResponseWriter, r *http.Request, i store.
 		}
 		c, archive = parsed, true
 	}
+	s.cocoapodsProxyVersion(w, r, i, repo, c, archive, nil)
+}
+
+// cocoapodsProxyVersion serves one version's podspec or archive from a proxy.
+// Through a group, the podspec names the group's archive URL, the group's
+// review applies and the archive is admitted with the group's revision.
+func (s *Server) cocoapodsProxyVersion(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, c podspec.Coordinate, archive bool, group *store.Repository) {
+	ctx, force := r.Context(), forceRefresh(r)
+	base := repo.Name
+	if group != nil {
+		base = group.Name
+	}
 	specResolved, err := s.resolveProxy(ctx, i, repo, store.PodProxySpecPath(c), force)
+	if err == nil && group != nil && repo.RequireReview && specResolved.artifact.Decision != "allowed" {
+		err = store.ErrDenied
+	}
 	if err != nil {
 		respondErr(w, err)
 		return
@@ -107,7 +122,7 @@ func (s *Server) cocoapodsProxy(w http.ResponseWriter, r *http.Request, i store.
 		// CocoaPods reads the podspec of every version a requirement admits,
 		// and only the selected version's archive is downloaded. A declared
 		// SHA-256 is kept; otherwise the archive is pinned when first fetched.
-		served, err := podspec.Serve(raw, c, s.url("/cocoapods/"+repo.Name+"/"+c.ArchivePath()), source.SHA256)
+		served, err := podspec.Serve(raw, c, s.url("/cocoapods/"+base+"/"+c.ArchivePath()), source.SHA256)
 		if err != nil {
 			respondErr(w, store.ErrConflict)
 			return
@@ -125,6 +140,9 @@ func (s *Server) cocoapodsProxy(w http.ResponseWriter, r *http.Request, i store.
 		return
 	}
 	resolved.admissions = append(resolved.admissions, specResolved.admissions...)
+	if group != nil {
+		resolved.groups, resolved.groupRevisions = []string{group.Name}, map[string]int64{group.Name: group.SourceRevision}
+	}
 	s.serveResolvedArtifact(w, r, i, resolved)
 }
 

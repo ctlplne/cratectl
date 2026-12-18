@@ -339,6 +339,70 @@ func TestCocoaPodsProxyWithStockPod(t *testing.T) {
 	if err != nil || !strings.Contains(lock, "AcmeKit (1.0.0)") {
 		t.Fatal("second install", err, lock)
 	}
+
+	// Groups admit the proxy as a member next to a hosted repository. The
+	// hosted member owns the pods it holds, so its AcmeCore replaces the
+	// upstream's; the proxy answers only for pods no hosted member owns, under
+	// the group's URLs, namespace owners and review.
+	mavenRepositories(t, p.s, p.replica, store.Repository{Name: "local-pods", Format: store.CocoaPodsFormat, Mode: "hosted", Access: "tenant"},
+		store.Repository{Name: "pods-group", Format: store.CocoaPodsFormat, Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{"local-pods", "pods-proxy"}}},
+		store.Repository{Name: "pods-pinned", Format: store.CocoaPodsFormat, Mode: "group", Access: "tenant",
+			Settings: store.RepositorySettings{Members: []string{"local-pods", "pods-proxy"}, NamespaceOwners: map[string]string{"pods/AcmeKit/": "local-pods"}}},
+		store.Repository{Name: "pods-reviewed", Format: store.CocoaPodsFormat, Mode: "group", Access: "tenant", RequireReview: true,
+			Settings: store.RepositorySettings{Members: []string{"local-pods", "pods-proxy"}}})
+	localCore := podArchive(t, "AcmeCore", "public let v = \"local\"\n")
+	if w := mavenHTTP(t, p.s, p.replicaAdmin, "PUT", "/cocoapods/local-pods/pods/AcmeCore/1.0.0/AcmeCore-1.0.0.tar.gz", string(localCore)); w.Code != 201 {
+		t.Fatal("local archive", w.Code, w.Body.String())
+	}
+	if w := mavenHTTP(t, p.s, p.replicaAdmin, "PUT", "/cocoapods/local-pods/pods/AcmeCore/1.0.0/AcmeCore.podspec.json", string(podSpecJSON("AcmeCore", "1.0.0", nil))); w.Code != 201 {
+		t.Fatal("local podspec", w.Code, w.Body.String())
+	}
+	specPath := func(name string) string {
+		return "Specs/" + strings.Join(podspec.Shard(name), "/") + "/" + name + "/1.0.0/" + name + ".podspec.json"
+	}
+	shard := func(group, name string) string {
+		t.Helper()
+		w := mavenHTTP(t, p.s, p.replicaReader, "GET", "/cocoapods/"+group+"/all_pods_versions_"+strings.Join(podspec.Shard(name), "_")+".txt", "")
+		if w.Code != 200 {
+			t.Fatal("group shard", group, name, w.Code, w.Body.String())
+		}
+		return w.Body.String()
+	}
+	if got := shard("pods-group", "AcmeKit"); !strings.Contains(got, "AcmeKit/1.0.0\n") {
+		t.Fatal("the group's shard lacks the proxy member's pod", got)
+	}
+	if w := mavenHTTP(t, p.s, p.replicaReader, "GET", "/cocoapods/pods-group/all_pods.txt", ""); w.Code != 200 || !strings.Contains(w.Body.String(), "AcmeKit\n") || !strings.Contains(w.Body.String(), "AcmeCore\n") {
+		t.Fatal("the group's pod list", w.Code, w.Body.String())
+	}
+	w = mavenHTTP(t, p.s, p.replicaReader, "GET", "/cocoapods/pods-group/"+specPath("AcmeKit"), "")
+	if w.Code != 200 || !strings.Contains(w.Body.String(), p.base+"/cocoapods/pods-group/pods/AcmeKit/1.0.0/AcmeKit-1.0.0.tar.gz") {
+		t.Fatal("the group's podspec from its proxy member names the group's archive", w.Code, w.Body.String())
+	}
+	if w := mavenHTTP(t, p.s, p.replicaReader, "GET", "/cocoapods/pods-group/pods/AcmeCore/1.0.0/AcmeCore-1.0.0.tar.gz", ""); w.Code != 200 || !bytes.Equal(w.Body.Bytes(), localCore) {
+		t.Fatal("the proxy member answered for a pod the hosted member owns", w.Code)
+	}
+	group := &podEnvironment{t: t, pod: pod, ruby: ruby, gemHome: gemHome, private: t.TempDir(), base: p.base}
+	lock, err = group.install(p.base+"/cocoapods/pods-group/", p.replicaReader, map[string]string{"AcmeKit": "~> 1.0"})
+	if err != nil || !strings.Contains(lock, "AcmeKit (1.0.0)") || !strings.Contains(lock, "AcmeCore (1.0.0)") {
+		t.Fatal("pod install through a group with a proxy member", err, lock)
+	}
+	// CocoaPods checks an HTTP source against the podspec's SHA-256, so the
+	// install took the hosted member's AcmeCore bytes.
+	if w := mavenHTTP(t, p.s, p.replicaReader, "GET", "/cocoapods/pods-group/"+specPath("AcmeCore"), ""); w.Code != 200 ||
+		!strings.Contains(w.Body.String(), `"sha256":"`+crypt.Digest(localCore)+`"`) || !strings.Contains(w.Body.String(), p.base+"/cocoapods/pods-group/pods/AcmeCore/") {
+		t.Fatal("the group's AcmeCore podspec does not pin the hosted member's archive", w.Code, w.Body.String())
+	}
+	// A namespace owner confines a pod to its member, even one that does not
+	// hold it; the group's review applies to its proxy member.
+	if got := shard("pods-pinned", "AcmeKit"); strings.Contains(got, "AcmeKit/") {
+		t.Fatal("a pinned pod was listed from the proxy member", got)
+	}
+	if w := mavenHTTP(t, p.s, p.replicaReader, "GET", "/cocoapods/pods-pinned/"+specPath("AcmeKit"), ""); w.Code != 404 {
+		t.Fatal("a pinned pod came from the proxy member", w.Code)
+	}
+	if w := mavenHTTP(t, p.s, p.replicaReader, "GET", "/cocoapods/pods-reviewed/"+specPath("AcmeKit"), ""); w.Code != 403 {
+		t.Fatal("a reviewed group served an unassessed proxy podspec", w.Code, w.Body.String())
+	}
 }
 
 // Stock CocoaPods installs public pods from the CocoaPods CDN

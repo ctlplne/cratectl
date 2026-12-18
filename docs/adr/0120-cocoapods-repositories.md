@@ -27,8 +27,12 @@ podspec's `source`, reading credentials from `~/.netrc` for both.
    by the stored archive's URL and SHA-256, so CocoaPods downloads from and
    verifies against cratectl whatever source the publisher declared.
 4. **Groups.** A group serves each pod from its owner: the member named by
-   namespace ownership, or else the first member holding any version of it.
-   Other members' versions of that pod stay hidden.
+   namespace ownership, or else the first hosted member holding any version
+   of it. Other members' versions of that pod stay hidden. Proxy members
+   (ADR 0121) answer only for pods no hosted member owns: the first, in
+   member order, whose versions shard lists the pod. The group's index
+   files merge their lines for those pods, podspecs name the group's
+   archive URLs, and the group's review applies.
 5. **Replication.** Replicas re-check every archive and podspec as a hosted
    upload would.
 

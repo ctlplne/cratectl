@@ -37,10 +37,21 @@ machines.
 ## Groups and replicas
 
 A `group` repository serves each pod from its owner: the member named in
-`namespace_owners`, or else the first member holding any version of it
-(ADR 0120). Members must be hosted repositories; a proxy is refused as a
-member. Replicas re-check every archive and podspec as a hosted upload
-would.
+`namespace_owners` (a `pods/NAME/` key), or else the first hosted member
+holding any version of it (ADR 0120). Replicas re-check every archive and
+podspec as a hosted upload would.
+
+Proxy members answer only for pods no hosted member owns:
+
+- the first proxy member, in order, whose versions shard lists the pod
+  serves it, unless the pod's namespace owner names another member;
+- the group's shard files and `all_pods.txt` add those pods' lines from the
+  proxy's copies;
+- podspecs name the group's archive URLs, and the group's review applies to
+  the podspecs and archives a proxy member serves.
+
+A pod a hosted member holds, even one with no consumable version, is never
+taken from a proxy.
 
 ## Proxies
 

@@ -52,5 +52,8 @@ source with cratectl's caching, policy and audit.
   the fresh window, as a new digest with its own decisions.
 - Only GitHub's archive layout is supported; GitLab and other hosts are
   served unchanged unless they serve the same layout.
+- A proxy can be a group member next to hosted repositories (ADR 0120). It
+  answers only for pods no hosted member owns, under the group's namespace
+  owners and review, so a public pod cannot shadow a private one.
 - CocoaPods fetches up to 200 podspecs at once, so a public CDN proxy needs
   the server's transfer concurrency sized for that burst.

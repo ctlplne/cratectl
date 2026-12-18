@@ -170,12 +170,16 @@ func (s *Store) PodVersion(ctx context.Context, i Identity, repo string, c podsp
 	return spec, archive, err
 }
 
-// podGroupOwner returns the member that owns a pod in a group: its explicit
-// namespace owner, or else the first member holding any version of it,
-// whatever that version's state.
-func podGroupOwner(ctx context.Context, tx pgx.Tx, i Identity, group Repository, name string) (string, error) {
+// podGroupOwner returns the hosted member that owns a pod in a group: its
+// explicit namespace owner, or else the first hosted member holding any
+// version of it, whatever that version's state. Proxy members answer only
+// for pods no hosted member owns.
+func podGroupOwner(ctx context.Context, tx pgx.Tx, i Identity, group Repository, sources map[string]Repository, name string) (string, error) {
 	prefix := "pods/" + name + "/"
 	for _, member := range MembersForPath(group, prefix) {
+		if sources[member].Mode != "hosted" {
+			continue
+		}
 		var holds bool
 		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM cratectl.artifacts WHERE tenant=$1 AND repository=$2 AND starts_with(path,$3) AND media_type=$4)`,
 			i.Tenant, member, prefix, PodSpecMedia).Scan(&holds); err != nil {
@@ -188,18 +192,21 @@ func podGroupOwner(ctx context.Context, tx pgx.Tx, i Identity, group Repository,
 	return "", ErrNotFound
 }
 
-// PodGroupSpecs lists, for every pod any member holds, its owner's
+// PodGroupSpecs lists, for every pod a hosted member holds, its owner's
 // consumable podspecs under the group's and the owner's review.
 func (s *Store) PodGroupSpecs(ctx context.Context, i Identity, group string, groupRevision int64, limit int) ([]Artifact, error) {
 	out := []Artifact{}
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
-		g, sources, err := hostedGroupInTx(ctx, tx, i, group, CocoaPodsFormat, groupRevision)
+		g, sources, err := groupInTx(ctx, tx, i, group, CocoaPodsFormat, groupRevision, true)
 		if err != nil {
 			return err
 		}
 		names := []string{}
 		seen := map[string]bool{}
 		for _, member := range g.Settings.Members {
+			if sources[member].Mode != "hosted" {
+				continue
+			}
 			rows, err := tx.Query(ctx, `SELECT DISTINCT split_part(path,'/',2) FROM cratectl.artifacts WHERE repository=$1 AND starts_with(path,'pods/') AND media_type=$2 ORDER BY 1 LIMIT $3`, member, PodSpecMedia, limit+1)
 			if err != nil {
 				return err
@@ -221,7 +228,11 @@ func (s *Store) PodGroupSpecs(ctx context.Context, i Identity, group string, gro
 			}
 		}
 		for _, name := range names {
-			owner, err := podGroupOwner(ctx, tx, i, g, name)
+			owner, err := podGroupOwner(ctx, tx, i, g, sources, name)
+			if errors.Is(err, ErrNotFound) {
+				// The pod's namespace owner is a member that does not hold it.
+				continue
+			}
 			if err != nil {
 				return err
 			}
@@ -241,11 +252,11 @@ func (s *Store) PodGroupVersion(ctx context.Context, i Identity, group string, c
 	var spec, archive Artifact
 	var owner Repository
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
-		g, sources, err := hostedGroupInTx(ctx, tx, i, group, CocoaPodsFormat, groupRevision)
+		g, sources, err := groupInTx(ctx, tx, i, group, CocoaPodsFormat, groupRevision, true)
 		if err != nil {
 			return err
 		}
-		name, err := podGroupOwner(ctx, tx, i, g, c.Name)
+		name, err := podGroupOwner(ctx, tx, i, g, sources, c.Name)
 		if err != nil {
 			return err
 		}
@@ -261,4 +272,62 @@ func (s *Store) PodGroupVersion(ctx context.Context, i Identity, group string, c
 		err = ErrNotFound
 	}
 	return spec, archive, owner, err
+}
+
+// maxPodGroupOwnershipNames bounds one ownership check of index candidates.
+const maxPodGroupOwnershipNames = 4096
+
+// PodGroupProxies returns the proxy members that may answer for a pod no
+// hosted member owns, in member order and as its namespace owner allows,
+// each carrying the group's review as well as its own. None is returned
+// while a hosted member owns it. Without a pod name it returns every proxy
+// member, for merging indexes.
+func (s *Store) PodGroupProxies(ctx context.Context, i Identity, group, name string, groupRevision int64) ([]Repository, error) {
+	var proxies []Repository
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		g, sources, err := groupInTx(ctx, tx, i, group, CocoaPodsFormat, groupRevision, true)
+		if err != nil {
+			return err
+		}
+		members := g.Settings.Members
+		if name != "" {
+			if _, err := podGroupOwner(ctx, tx, i, g, sources, name); !errors.Is(err, ErrNotFound) {
+				return err
+			}
+			members = MembersForPath(g, "pods/"+name+"/")
+		}
+		for _, member := range members {
+			if source := sources[member]; source.Mode == "proxy" {
+				source.RequireReview = source.RequireReview || g.RequireReview
+				proxies = append(proxies, source)
+			}
+		}
+		return nil
+	})
+	return proxies, err
+}
+
+// PodGroupOwnedPods reports which of the named pods a hosted member of the
+// group owns, so a proxy member's index lines for them are left out.
+func (s *Store) PodGroupOwnedPods(ctx context.Context, i Identity, group string, groupRevision int64, names []string) (map[string]bool, error) {
+	if len(names) > maxPodGroupOwnershipNames {
+		return nil, ErrMetadataLimit
+	}
+	owned := map[string]bool{}
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		g, sources, err := groupInTx(ctx, tx, i, group, CocoaPodsFormat, groupRevision, true)
+		if err != nil {
+			return err
+		}
+		for _, name := range names {
+			_, err := podGroupOwner(ctx, tx, i, g, sources, name)
+			if err == nil {
+				owned[name] = true
+			} else if !errors.Is(err, ErrNotFound) {
+				return err
+			}
+		}
+		return nil
+	})
+	return owned, err
 }
