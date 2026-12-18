@@ -1,0 +1,31 @@
+{
+ "candidate": "f22c026e17a1f77778b5e57c0fccc7ec4704224f",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "With the full OSV PyPI database (38,810,042 bytes) imported as signed snapshot 1, the scan agent found real advisories for jinja2 2.10 and requests 2.19.0, and VEX and a waiver suppressed two of them. A second signed snapshot of the database was then imported. The next scan agent run, with no rescan request, rescanned the assessed content against snapshot 2, and the VEX suppression of PYSEC-2019-217 held.",
+ "observed": [
+  "With the full OSV PyPI database (38,810,042 bytes) imported as signed snapshot 1, the scan agent found real advisories for jinja2 2.10 and requests 2.19.0, and VEX and a waiver suppressed two of them. A second signed snapshot of the database was then imported. The next scan agent run, with no rescan request, rescanned the assessed content against snapshot 2, and the VEX suppression of PYSEC-2019-217 held."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock syft, osv-scanner 2.7.1, curl and OpenSSL, the full OSV PyPI database, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestMaliciousPackageFeedDetectionWithStockScanners",
+   "result": "pass: the named test passed; the raw log ran 2 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-jbi367bg/integration.log",
+   "raw_sha256": "b7e0d5eaeae6b1674000d63e02ac2726d30b02461b0df18ad1c395cfb03feaaa"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
