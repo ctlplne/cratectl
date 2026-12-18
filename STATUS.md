@@ -41,6 +41,13 @@ implemented. None is verified until Linux CI replays the local evidence.
   22 supplies the numbers, under the schema gate. Against real PostgreSQL,
   the metric equalled both tenants' pending projections before and after a
   worker caught one up.
+- **Release evidence with assessments** (`dbb4953`, ADR 0167). Evidence
+  bundles now carry each artifact's scan, SBOM and VEX digests, plus the
+  journal events that recorded them. They also describe the manifest's
+  signatures and attestations. Release and assessment events are found
+  through new indexes. `cratectl release-verify` checked SBOM and VEX
+  evidence against an OpenSSL-signed journal checkpoint, and refused
+  changed or unjournaled assessments.
 - **Helm, RubyGems, Composer and conda promotion** (`b1e1ff7`, `e8221f7`).
   Release entries in these formats must be packages that the hosted index
   can list, and they are promoted with their validated metadata. A Helm
