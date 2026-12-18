@@ -121,9 +121,14 @@ func (s *Server) fetchHelmProxy(ctx context.Context, i store.Identity, repo stor
 	if catalog {
 		response, err = endpoint.Get(ctx, helmchart.IndexFile, validators)
 	} else {
-		// The binding admitted this URL inside the configured source; GetURL
-		// checks it again so a changed source cannot redirect the credential.
-		response, err = endpoint.GetURL(ctx, entry.URL, validators)
+		// The binding admitted this URL inside the configured source or a
+		// download source. The shared delivery path checks it again and
+		// follows a redirect only into those sources, each with its own
+		// credential, so a changed source cannot redirect a credential.
+		var release func()
+		if response, release, err = s.getDelivery(ctx, i, repo, entry.URL, validators); err == nil {
+			defer release()
+		}
 	}
 	if err != nil {
 		return store.RetrievalResult{Failure: cargoTransportFailure(err)}
@@ -150,7 +155,7 @@ func (s *Server) fetchHelmProxy(ctx context.Context, i store.Identity, repo stor
 			return result
 		}
 		if catalog {
-			result.Failure = s.stageHelmProxyCatalog(ctx, i, endpoint, config.URL, response.Body, &result)
+			result.Failure = s.stageHelmProxyCatalog(ctx, i, repo, config.URL, response.Body, &result)
 		} else {
 			result.Failure = s.stageHelmProxyArchive(ctx, i, lease.Path, entry, response, &result)
 		}
@@ -167,8 +172,9 @@ func (s *Server) fetchHelmProxy(ctx context.Context, i store.Identity, repo stor
 }
 
 // stageHelmProxyCatalog keeps each version whose first archive URL resolves
-// inside the configured source. Other versions are never advertised.
-func (s *Server) stageHelmProxyCatalog(ctx context.Context, i store.Identity, endpoint *upstream.Endpoint, source string, input io.Reader, result *store.RetrievalResult) string {
+// inside the configured source or a configured download source. Other
+// versions are never advertised.
+func (s *Server) stageHelmProxyCatalog(ctx context.Context, i store.Identity, repo store.Repository, source string, input io.Reader, result *store.RetrievalResult) string {
 	limit := min(int64(helmchart.MaxIndexBytes), s.NativeMetadataBytes)
 	raw, err := io.ReadAll(io.LimitReader(input, limit+1))
 	if err != nil || int64(len(raw)) > limit {
@@ -194,7 +200,7 @@ func (s *Server) stageHelmProxyCatalog(ctx context.Context, i store.Identity, en
 		}
 		resolved := base.ResolveReference(link)
 		resolved.RawQuery, resolved.ForceQuery = "", false
-		if link.RawQuery != "" || link.Fragment != "" || !endpoint.AllowsURL(resolved.String()) {
+		if _, err := downloadSource(repo, resolved.String()); link.RawQuery != "" || link.Fragment != "" || err != nil {
 			continue
 		}
 		coordinate := helmchart.Coordinate{Name: remote.Chart.Name, Version: remote.Chart.Version}

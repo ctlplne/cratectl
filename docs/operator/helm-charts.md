@@ -95,9 +95,19 @@ credential reference like other proxies:
 ```
 
 The proxy advertises a version only when the upstream entry has a sha256
-`digest` and its archive URL resolves inside the configured source URL.
-Versions whose archives live on another host (for example release assets) are
-not listed. Every served URL is `sha256/DIGEST/CHART-VERSION.tgz`; the proxy
+`digest` and its archive URL resolves inside the configured source URL or a
+configured download source. For charts published as GitHub release assets,
+add the release download path and the storage it redirects to, which signs
+its URLs:
+
+```json
+"download_sources": [
+  {"url": "https://github.com/OWNER/REPO/releases/download/", "networks": ["0.0.0.0/0", "::/0"]},
+  {"url": "https://release-assets.githubusercontent.com/", "networks": ["0.0.0.0/0", "::/0"], "allow_signed_query": true}]
+```
+
+Versions whose archives live anywhere else are not listed, and redirects are
+followed only into these sources, each with its own credential. Every served URL is `sha256/DIGEST/CHART-VERSION.tgz`; the proxy
 fetches the archive on first download, checks the digest and Chart.yaml
 against the index and caches the exact bytes. Changed origin bytes fail with
 `502` and are not cached. Denials, deletion and review apply to proxied

@@ -128,9 +128,51 @@ func TestHelmHTTPProxyWithStockHelmPinsUpstreamDigestsAcrossPolicyAndRestart(t *
 	if err != nil {
 		t.Fatal(err)
 	}
+	// A second origin lists charts on separate storage: stored by absolute
+	// URL there, moved inside the origin but redirected there with a signed
+	// query. Storage takes no credential.
+	address := "http://" + listener.Addr().String()
+	storedDir, movedDir := filepath.Join(private, "stored"), filepath.Join(private, "moved")
+	for _, dir := range []string{storedDir, movedDir} {
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stored, moved := pack(storedDir, "stored", "1.0.0", "application"), pack(movedDir, "moved", "1.0.0", "application")
+	mustHelm("repo", "index", storedDir, "--url", address+"/cratectl-helm-storage")
+	mustHelm("repo", "index", movedDir, "--url", address+"/cratectl-helm-sourced", "--merge", filepath.Join(storedDir, "index.yaml"))
+	sourcedIndex, err := os.ReadFile(filepath.Join(movedDir, "index.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var storageCalls, storageAuth atomic.Int64
 	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/helm/") {
 			s.ServeHTTP(w, r)
+			return
+		}
+		switch r.URL.Path {
+		case "/cratectl-helm-sourced/index.yaml":
+			w.Header().Set("Content-Type", "text/yaml")
+			_, _ = w.Write(sourcedIndex)
+			return
+		case "/cratectl-helm-sourced/moved-1.0.0.tgz":
+			http.Redirect(w, r, address+"/cratectl-helm-storage/moved-1.0.0.tgz?signature=owned", http.StatusFound)
+			return
+		case "/cratectl-helm-storage/stored-1.0.0.tgz", "/cratectl-helm-storage/moved-1.0.0.tgz":
+			storageCalls.Add(1)
+			if r.Header.Get("Authorization") != "" {
+				storageAuth.Add(1)
+			}
+			if strings.Contains(r.URL.Path, "moved") && r.URL.RawQuery != "signature=owned" {
+				w.WriteHeader(http.StatusForbidden)
+				return
+			}
+			if strings.Contains(r.URL.Path, "moved") {
+				_, _ = w.Write(moved)
+			} else {
+				_, _ = w.Write(stored)
+			}
 			return
 		}
 		if offline.Load() {
@@ -375,4 +417,33 @@ func TestHelmHTTPProxyWithStockHelmPinsUpstreamDigestsAcrossPolicyAndRestart(t *
 		t.Fatal("restarted offline proxy changed cached bytes", err)
 	}
 	get(repo, pinned("lib", "0.1.0", lib), 502)
+
+	// Charts on separate storage are advertised and fetched only through a
+	// configured download source, which receives no credential; a redirect
+	// with a signed query is followed only into a source that allows one.
+	offline.Store(false)
+	sourced := upstream.Config{URL: address + "/cratectl-helm-sourced/", Networks: s.PrivateUpstreamNetworks}
+	mavenRepositories(t, s, admin,
+		store.Repository{Name: "helm-unsourced", Format: store.HelmFormat, Mode: "proxy", Access: "restricted", Settings: store.RepositorySettings{Upstream: &sourced, Cache: cache}},
+		store.Repository{Name: "helm-sourced", Format: store.HelmFormat, Mode: "proxy", Access: "restricted", Settings: store.RepositorySettings{Upstream: &sourced, Cache: cache,
+			DownloadSources: []upstream.Config{{URL: address + "/cratectl-helm-storage/", Networks: s.PrivateUpstreamNetworks, AllowSignedQuery: true}}}})
+	if got := readIndex("helm-unsourced").Entries; got["stored"] != nil || len(got["moved"]) != 1 {
+		t.Fatalf("a proxy without the storage source advertised its charts: %#v", got)
+	}
+	get("helm-unsourced", pinned("moved", "1.0.0", moved), 502)
+	if got := readIndex("helm-sourced").Entries; len(got["stored"]) != 1 || len(got["moved"]) != 1 {
+		t.Fatalf("a proxy with the storage source withheld its charts: %#v", got)
+	}
+	if out, err := runHelm("repo", "add", "sourced", server.URL+"/helm/helm-sourced", "--username", "token", "--password-stdin"); err != nil {
+		t.Fatal("helm repo add", err, out)
+	}
+	for name, body := range map[string][]byte{"stored": stored, "moved": moved} {
+		mustHelm("pull", "sourced/"+name, "--version", "1.0.0", "--destination", pulls)
+		if raw, err := os.ReadFile(filepath.Join(pulls, name+"-1.0.0.tgz")); err != nil || !bytes.Equal(raw, body) {
+			t.Fatal("stock helm pulled changed bytes from storage", name, err)
+		}
+	}
+	if storageCalls.Load() != 2 || storageAuth.Load() != 0 {
+		t.Fatal("storage requests", storageCalls.Load(), storageAuth.Load())
+	}
 }

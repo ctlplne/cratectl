@@ -26,9 +26,13 @@ must keep serving admitted bytes when the source is down.
 2. **Archive URLs.** Helm resolves a relative archive URL against the
    repository URL; the proxy does the same with the configured source. A
    version is kept only when its first URL, without query or fragment,
-   resolves inside the configured source (same scheme, host and path prefix).
-   Versions hosted elsewhere, such as GitHub release assets, are not
-   advertised, so the source credential never leaves the configured source.
+   resolves inside the configured source or a configured download source
+   (same scheme, host and path prefix). Versions hosted anywhere else are
+   not advertised. The archive is fetched through the shared delivery path:
+   a redirect is followed, at most five times, only into the source or a
+   download source, each with its own credential, and a redirect with a
+   query only into a source that allows signed queries, as GitHub release
+   assets need. A credential therefore never leaves its source.
 3. **Pinned locators.** The served index rebuilds every advertised version as
    `sha256/DIGEST/NAME-VERSION.tgz` with the upstream digest. A download must
    name a version and digest in the admitted catalog generation.
@@ -50,8 +54,8 @@ must keep serving admitted bytes when the source is down.
 
 ## Consequences
 
-- Proxies whose archives are hosted on another host are not usable until a
-  separately authorized archive source is designed.
+- Archives hosted on another host, such as GitHub release assets, need that
+  host, and any storage it redirects to, as download sources.
 - A proxy may be a group member, consulted only for chart names no hosted
   member owns (ADR 0080).
 - Provenance files and Linux replay remain planned; replication is ADR 0109.
