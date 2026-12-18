@@ -1,0 +1,31 @@
+{
+ "candidate": "232f0eb8020aef699872f819b1d511200007f87c",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A Maven Central proxy required each artifact file's Sigstore bundle to come from an accepted GitHub Actions workflow. Files from sigstore-java's and protobuf-specs' release workflows were served and resolved by stock Maven 3.10.0, while files without bundles, or from a publisher the proxy did not accept, were refused.",
+ "observed": [
+  "A Maven Central proxy required each artifact file's Sigstore bundle to come from an accepted GitHub Actions workflow. Files from sigstore-java's and protobuf-specs' release workflows were served and resolved by stock Maven 3.10.0, while files without bundles, or from a publisher the proxy did not accept, were refused."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock Maven 3.10.0, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestMavenSigstorePolicyThroughCentralProxyWithStockMaven",
+   "result": "pass: the named test passed; the raw log ran 2 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-tw_bpbpu/integration.log",
+   "raw_sha256": "f604a002568a30a2d49110fdb7831a4118147ff39450e8780304495352f362e2"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

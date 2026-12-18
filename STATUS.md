@@ -41,6 +41,11 @@ implemented. None is verified until Linux CI replays the local evidence.
   22 supplies the numbers, under the schema gate. Against real PostgreSQL,
   the metric equalled both tenants' pending projections before and after a
   worker caught one up.
+- **Maven Sigstore bundles; upstream User-Agent** (`232f0eb`, ADR 0177).
+  Maven repositories can require `.sigstore.json` bundles from accepted
+  publishers; stock Maven resolves signed artifacts through a Central proxy
+  and is refused unsigned ones. Upstream requests now name cratectl, since
+  Maven Central throttles Go's default User-Agent.
 - **Content selector expressions** (`ac38c8d`, ADR 0176). Selectors may be
   `csel:` expressions over format, path and Maven coordinates; stock Maven
   resolves only the granted groupId.

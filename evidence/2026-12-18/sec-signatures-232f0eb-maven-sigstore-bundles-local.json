@@ -1,0 +1,31 @@
+{
+ "candidate": "232f0eb8020aef699872f819b1d511200007f87c",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Two cratectl proxies of Maven Central had maven_sigstore policies with Sigstore's public-good trusted root: one accepting the release workflows of sigstore/sigstore-java and sigstore/protobuf-specs, the other only sigstore/cosign. Through the first, a reader was served sigstore-java 2.4.0's POM and jar (200). Each one's .sigstore.json, fetched from Central, verified as a message signature of the file's exact SHA-256, and X-Cratectl-Signature-Identity named the release-sigstore-java-from-tag.yaml workflow. The cosign proxy refused both (403 maven_sigstore_required), and gson 2.11.0's jar, which has no bundle, was refused. Stock Maven 3.10.0 resolved dev.sigstore:protobuf-specs:0.5.2 through the first proxy, routing every repository through it, and could not resolve com.google.code.gson:gson:2.11.0. A group carrying the policy was refused.",
+ "observed": [
+  "Two cratectl proxies of Maven Central had maven_sigstore policies with Sigstore's public-good trusted root: one accepting the release workflows of sigstore/sigstore-java and sigstore/protobuf-specs, the other only sigstore/cosign. Through the first, a reader was served sigstore-java 2.4.0's POM and jar (200). Each one's .sigstore.json, fetched from Central, verified as a message signature of the file's exact SHA-256, and X-Cratectl-Signature-Identity named the release-sigstore-java-from-tag.yaml workflow. The cosign proxy refused both (403 maven_sigstore_required), and gson 2.11.0's jar, which has no bundle, was refused. Stock Maven 3.10.0 resolved dev.sigstore:protobuf-specs:0.5.2 through the first proxy, routing every repository through it, and could not resolve com.google.code.gson:gson:2.11.0. A group carrying the policy was refused."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock Maven 3.10.0, JDK 21, Maven Central, Sigstore public-good trusted root, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestMavenSigstorePolicyThroughCentralProxyWithStockMaven",
+   "result": "pass: the named test passed; the raw log ran 2 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-tw_bpbpu/integration.log",
+   "raw_sha256": "f604a002568a30a2d49110fdb7831a4118147ff39450e8780304495352f362e2"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
