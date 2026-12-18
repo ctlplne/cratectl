@@ -34,6 +34,17 @@ type workloadKeyEntry struct {
 	fetched time.Time
 }
 
+// workloadDiscoveryNetworks is where key discovery may connect. A policy
+// that names networks reaches them, within the server's private networks.
+// A policy that names none reaches public addresses only, as a public
+// issuer such as GitHub Actions needs; a private issuer must be named.
+func (s *Server) workloadDiscoveryNetworks(p store.WorkloadPolicy) (networks, private []string) {
+	if len(p.Networks) == 0 {
+		return []string{"0.0.0.0/0", "::/0"}, nil
+	}
+	return p.Networks, s.PrivateUpstreamNetworks
+}
+
 // discoverWorkloadKeys reads a discovering policy's keys from its issuer's
 // OpenID discovery document and JSON Web Key Set, confined to the issuer's
 // origin and the policy's networks.
@@ -46,7 +57,8 @@ func (s *Server) discoverWorkloadKeys(ctx context.Context, p store.WorkloadPolic
 	if age := time.Since(entry.fetched); cached && (age < workloadKeysRefresh || !fresh && age < workloadKeysFresh) {
 		return entry.keys, nil
 	}
-	e, err := upstream.New(upstream.Config{URL: strings.TrimRight(p.Issuer, "/") + "/", Networks: p.Networks}, "", s.PrivateUpstreamNetworks...)
+	networks, private := s.workloadDiscoveryNetworks(p)
+	e, err := upstream.New(upstream.Config{URL: strings.TrimRight(p.Issuer, "/") + "/", Networks: networks}, "", private...)
 	if err != nil {
 		return nil, err
 	}

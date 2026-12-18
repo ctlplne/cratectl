@@ -24,9 +24,11 @@ policy must pin at least one claim, and every listed claim must match
 exactly.
 
 A connected installation can instead discover the issuer's keys. Set
-`"discover_keys": true` and give no `public_keys`. A private issuer also
-needs `"networks": ["10.20.0.0/16"]`, which must be within the server's
-allowed private networks:
+`"discover_keys": true` and give no `public_keys`. Without `networks`,
+cratectl reaches the issuer at public addresses only, which suits a public
+issuer such as GitHub Actions. A private issuer needs
+`"networks": ["10.20.0.0/16"]`, which must be within the server's allowed
+private networks:
 
 ```json
 {"issuer": "https://token.actions.githubusercontent.com", "audience": "cratectl",
