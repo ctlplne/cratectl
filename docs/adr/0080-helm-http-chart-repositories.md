@@ -83,10 +83,23 @@ Artifactory accept an HTTP upload of the packaged archive.
    the OpenPGP signature: it holds no keys, and the consuming client verifies
    the signature against the publisher's keyring (`helm pull --verify`).
 
+10. **ChartMuseum uploads.** A hosted repository accepts ChartMuseum's upload
+   API beneath `/helm/REPOSITORY`: `POST api/charts` with the archive as the
+   body or a multipart `chart` field (and optional `prov` field), and
+   `POST api/prov`. An upload names no coordinate, so cratectl reads the
+   name and version from the archive's root `Chart.yaml` (which must name
+   that directory) or from the provenance file's signed message, then
+   publishes exactly as `PUT` does at that coordinate. A form has at most two
+   parts, each bounded as its `PUT` is; the provenance file is published after
+   the archive whatever the form order. Every index carries
+   `serverInfo.contextPath`, where the stock `helm cm-push` plugin finds the
+   upload path; Helm ignores the field. `?force` never replaces bytes, and
+   groups and proxies answer `405`.
+
 ## Consequences
 
-- ChartMuseum's API and `helm push` plugins are not supported. Publication
-  uses curl or another HTTP client.
+- ChartMuseum's listing and delete API is not offered; publication uses
+  `PUT`, curl or `helm cm-push`.
 - Proxies fetch upstream provenance files beside archives (ADR 0081), and a
   group serves a proxy member's file at the same pinned locator. Retention
   removes archives but leaves their provenance files, which are then never

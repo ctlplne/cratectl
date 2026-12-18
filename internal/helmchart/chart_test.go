@@ -168,3 +168,30 @@ func TestPinnedPathBindsDigestAndCoordinate(t *testing.T) {
 		}
 	}
 }
+
+func TestChartCoordinateReadsTheDeclaredRootChart(t *testing.T) {
+	read := func(data []byte) (Coordinate, error) {
+		return ChartCoordinate(context.Background(), bytes.NewReader(data), int64(len(data)))
+	}
+	data := archive(t, member{name: "web-app/values.yaml", body: "replicas: 1\n"}, member{name: "web-app/Chart.yaml", body: manifest})
+	if c, err := read(data); err != nil || c != (Coordinate{"web-app", "1.2.0-rc.1"}) {
+		t.Fatal(c, err)
+	}
+	if c, err := read(archive(t, member{name: "cert-manager/Chart.yaml", body: "apiVersion: v2\nname: cert-manager\nversion: v1.19.6\n"})); err != nil ||
+		c != (Coordinate{"cert-manager", "v1.19.6"}) {
+		t.Fatal("leading v", c, err)
+	}
+	for name, bad := range map[string][]byte{
+		"other root name":   archive(t, member{name: "web/Chart.yaml", body: manifest}),
+		"second root":       archive(t, member{name: "web-app/values.yaml", body: "a: 1\n"}, member{name: "other/x", body: "x"}, member{name: "web-app/Chart.yaml", body: manifest}),
+		"no Chart.yaml":     archive(t, member{name: "web-app/values.yaml", body: "a: 1\n"}),
+		"nested Chart.yaml": archive(t, member{name: "web-app/sub/Chart.yaml", body: manifest}),
+		"loose version":     archive(t, member{name: "web/Chart.yaml", body: "apiVersion: v2\nname: web\nversion: \"1.2\"\n"}),
+		"linked manifest":   archive(t, member{name: "web-app/Chart.yaml", kind: tar.TypeSymlink}),
+		"not gzip":          []byte(strings.Repeat("x", 64)),
+	} {
+		if c, err := read(bad); err == nil {
+			t.Error(name, "accepted as", c)
+		}
+	}
+}

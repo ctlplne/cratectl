@@ -8,7 +8,10 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"io"
+	"mime"
+	"mime/multipart"
 	"net/http"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -29,6 +32,11 @@ type helmIndex struct {
 	APIVersion string                        `json:"apiVersion"`
 	Entries    map[string][]helmIndexVersion `json:"entries"`
 	Generated  time.Time                     `json:"generated"`
+	// ServerInfo carries the ChartMuseum context path, where the helm
+	// cm-push plugin sends uploads (api/charts beneath it). Helm ignores it.
+	ServerInfo struct {
+		ContextPath string `json:"contextPath"`
+	} `json:"serverInfo"`
 }
 
 // helm serves a classic HTTP chart repository: index.yaml and immutable
@@ -53,6 +61,10 @@ func (s *Server) helm(w http.ResponseWriter, r *http.Request, i store.Identity, 
 			return
 		}
 		s.serveHelmIndex(w, r, i, repo)
+		return
+	}
+	if request == "api/charts" || request == "api/prov" {
+		s.helmChartMuseum(w, r, i, repo, request)
 		return
 	}
 	if strings.HasSuffix(request, helmchart.ProvenanceSuffix) {
@@ -96,7 +108,7 @@ func (s *Server) helmGroup(w http.ResponseWriter, r *http.Request, i store.Ident
 		if err == nil {
 			entries, err = s.helmGroupProxyEntries(r, i, group, entries)
 		}
-		s.writeHelmIndex(w, r, entries, err)
+		s.writeHelmIndex(w, r, group.Name, entries, err)
 		return
 	}
 	artifact, source, err := s.DB.HelmGroupArtifact(r.Context(), i, group.Name, request, group.SourceRevision)
@@ -188,15 +200,16 @@ func (s *Server) helmGroupProxyArchive(r *http.Request, i store.Identity, group 
 
 func (s *Server) serveHelmIndex(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository) {
 	entries, err := s.DB.HelmIndex(r.Context(), i, repo.Name, s.NativeVersionLimit)
-	s.writeHelmIndex(w, r, entries, err)
+	s.writeHelmIndex(w, r, repo.Name, entries, err)
 }
 
-func (s *Server) writeHelmIndex(w http.ResponseWriter, r *http.Request, entries []store.HelmIndexEntry, err error) {
+func (s *Server) writeHelmIndex(w http.ResponseWriter, r *http.Request, repo string, entries []store.HelmIndexEntry, err error) {
 	if err != nil {
 		respondErr(w, err)
 		return
 	}
 	index := helmIndex{APIVersion: "v1", Entries: map[string][]helmIndexVersion{}, Generated: time.Unix(0, 0).UTC()}
+	index.ServerInfo.ContextPath = s.helmContextPath(repo)
 	for _, entry := range entries {
 		created := entry.Created.UTC().Truncate(time.Microsecond)
 		// The index changes only when its reviewed archive set does, so the
@@ -273,53 +286,84 @@ func (s *Server) helmProvenance(w http.ResponseWriter, r *http.Request, i store.
 	}
 }
 
+const helmProvenanceAction = "A provenance file holds Chart.yaml's metadata, one digest and a signature; supply the file helm package --sign wrote."
+
 func (s *Server) publishHelmProvenance(w http.ResponseWriter, r *http.Request, i store.Identity, repo, request string, coordinate helmchart.Coordinate) {
-	if r.ContentLength > helmchart.MaxProvenanceBytes {
-		fail(w, 413, "helm_provenance_budget", "A provenance file holds Chart.yaml's metadata, one digest and a signature; supply the file helm package --sign wrote.")
-		return
-	}
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
-	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, helmchart.MaxProvenanceBytes))
+	data, ok := readHelmProvenance(w, r.ContentLength, r.Body)
+	if !ok {
+		return
+	}
+	if digest, ok := s.storeHelmProvenance(ctx, w, i, repo, data, &coordinate); ok {
+		w.Header().Set("X-Checksum-Sha256", digest)
+		w.WriteHeader(http.StatusCreated)
+	}
+}
+
+// readHelmProvenance reads one bounded provenance file, answering the request
+// itself when it is too large or unreadable.
+func readHelmProvenance(w http.ResponseWriter, length int64, body io.ReadCloser) ([]byte, bool) {
+	if length > helmchart.MaxProvenanceBytes {
+		fail(w, 413, "helm_provenance_budget", helmProvenanceAction)
+		return nil, false
+	}
+	data, err := io.ReadAll(http.MaxBytesReader(w, body, helmchart.MaxProvenanceBytes))
 	if err != nil {
 		var tooLarge *http.MaxBytesError
 		if errors.As(err, &tooLarge) {
-			fail(w, 413, "helm_provenance_budget", "A provenance file holds Chart.yaml's metadata, one digest and a signature; supply the file helm package --sign wrote.")
-			return
+			fail(w, 413, "helm_provenance_budget", helmProvenanceAction)
+			return nil, false
 		}
 		respondErr(w, err)
-		return
+		return nil, false
 	}
-	signed, err := helmchart.ParseProvenance(data, coordinate)
+	return data, true
+}
+
+// storeHelmProvenance publishes a provenance file for want, or for the chart
+// its signed message names when want is nil. It answers the request itself
+// on failure.
+func (s *Server) storeHelmProvenance(ctx context.Context, w http.ResponseWriter, i store.Identity, repo string, data []byte, want *helmchart.Coordinate) (string, bool) {
+	var coordinate helmchart.Coordinate
+	var err error
+	if want != nil {
+		coordinate = *want
+	} else {
+		coordinate, err = helmchart.ProvenanceCoordinate(data)
+	}
+	var signed helmchart.Provenance
+	if err == nil {
+		signed, err = helmchart.ParseProvenance(data, coordinate)
+	}
 	if err != nil {
 		fail(w, 400, "invalid_helm_provenance", "Supply the clear-signed provenance file helm package --sign wrote for this chart name, version and archive.")
-		return
+		return "", false
 	}
 	object, err := s.Blobs.Put(ctx, i.Tenant, bytes.NewReader(data), "", int64(len(data)))
 	if err != nil {
 		respondErr(w, err)
-		return
+		return "", false
 	}
 	encoded, err := json.Marshal(store.HelmProvenance{ChartDigest: signed.Digest, Validated: true})
 	if err != nil {
 		respondErr(w, err)
-		return
+		return "", false
 	}
-	err = s.DB.PublishHelmProvenance(ctx, i, repo, store.Artifact{Path: request, Digest: object.Digest, Size: object.Size,
+	err = s.DB.PublishHelmProvenance(ctx, i, repo, store.Artifact{Path: coordinate.Path() + helmchart.ProvenanceSuffix, Digest: object.Digest, Size: object.Size,
 		MediaType: store.HelmProvenanceMedia, Metadata: encoded})
 	switch {
 	case errors.Is(err, store.ErrHelmChartMissing):
 		fail(w, 409, "helm_chart_missing", "Publish the chart archive before its provenance file.")
-		return
+		return "", false
 	case errors.Is(err, store.ErrHelmProvenanceMismatch):
 		fail(w, 409, "helm_provenance_mismatch", "The provenance file names a different archive digest than the published chart; sign and publish the same archive.")
-		return
+		return "", false
 	case err != nil:
 		respondErr(w, err)
-		return
+		return "", false
 	}
-	w.Header().Set("X-Checksum-Sha256", object.Digest)
-	w.WriteHeader(http.StatusCreated)
+	return object.Digest, true
 }
 
 func (s *Server) publishHelm(w http.ResponseWriter, r *http.Request, i store.Identity, repo, request string, coordinate helmchart.Coordinate) {
@@ -329,45 +373,156 @@ func (s *Server) publishHelm(w http.ResponseWriter, r *http.Request, i store.Ide
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 120*time.Second)
 	defer cancel()
-	object, err := s.Blobs.Put(ctx, i.Tenant, http.MaxBytesReader(w, r.Body, helmchart.MaxArchiveBytes), "", r.ContentLength)
+	if _, digest, ok := s.storeHelmChart(ctx, w, i, repo, http.MaxBytesReader(w, r.Body, helmchart.MaxArchiveBytes), r.ContentLength, &coordinate); ok {
+		w.Header().Set("X-Checksum-Sha256", digest)
+		w.WriteHeader(http.StatusCreated)
+	}
+}
+
+// storeHelmChart stores an uploaded archive and publishes it at want, or at
+// the coordinate its Chart.yaml declares when want is nil. It answers the
+// request itself on failure.
+func (s *Server) storeHelmChart(ctx context.Context, w http.ResponseWriter, i store.Identity, repo string, body io.Reader, length int64, want *helmchart.Coordinate) (helmchart.Coordinate, string, bool) {
+	object, err := s.Blobs.Put(ctx, i.Tenant, body, "", length)
 	if err != nil {
 		var tooLarge *http.MaxBytesError
 		if errors.As(err, &tooLarge) {
 			fail(w, 413, "helm_chart_budget", "Reduce the packaged chart within the upload limit.")
-			return
+			return helmchart.Coordinate{}, "", false
 		}
 		respondErr(w, err)
-		return
+		return helmchart.Coordinate{}, "", false
 	}
 	file, err := s.Blobs.OpenVerified(ctx, i.Tenant, object.Digest, object.Size)
 	if err != nil {
 		respondErr(w, err)
-		return
+		return helmchart.Coordinate{}, "", false
 	}
-	chart, err := helmchart.Inspect(ctx, file, object.Size, coordinate)
-	file.Close()
+	defer file.Close()
+	var coordinate helmchart.Coordinate
+	if want != nil {
+		coordinate = *want
+	} else {
+		coordinate, err = helmchart.ChartCoordinate(ctx, file, object.Size)
+	}
+	var chart helmchart.Chart
+	if err == nil {
+		chart, err = helmchart.Inspect(ctx, file, object.Size, coordinate)
+	}
 	if ctx.Err() != nil {
 		respondErr(w, ctx.Err())
-		return
+		return helmchart.Coordinate{}, "", false
 	}
-	if errors.Is(err, helmchart.ErrChart) || (err == nil && chart.Name+"-"+chart.Version+".tgz" != request[len(helmchart.ChartDirectory):]) {
+	if errors.Is(err, helmchart.ErrChart) {
 		fail(w, 400, "invalid_helm_chart", "Supply a bounded packaged chart (helm package) with one root directory whose Chart.yaml name and SemVer version match the file name.")
-		return
+		return helmchart.Coordinate{}, "", false
 	}
 	if err != nil {
 		respondErr(w, err)
-		return
+		return helmchart.Coordinate{}, "", false
 	}
 	encoded, err := json.Marshal(store.HelmChart{Chart: chart, Validated: true})
 	if err != nil {
 		respondErr(w, err)
-		return
+		return helmchart.Coordinate{}, "", false
 	}
-	if err := s.DB.PublishHelm(ctx, i, repo, store.Artifact{Path: request, Digest: object.Digest, Size: object.Size,
+	if err := s.DB.PublishHelm(ctx, i, repo, store.Artifact{Path: coordinate.Path(), Digest: object.Digest, Size: object.Size,
 		MediaType: store.HelmMedia, Metadata: encoded}); err != nil {
 		respondErr(w, err)
+		return helmchart.Coordinate{}, "", false
+	}
+	return coordinate, object.Digest, true
+}
+
+// helmChartMuseum accepts ChartMuseum's upload API, which the helm cm-push
+// plugin and curl use: POST api/charts with a packaged chart as the body or as
+// a multipart form's chart field, with an optional prov field, and POST
+// api/prov with a provenance file. Each is published as PUT publishes it, at
+// the coordinate it declares, under the same validation, immutability and
+// policy. Every Helm index advertises this context path in serverInfo, where
+// the plugin looks for it.
+func (s *Server) helmChartMuseum(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, request string) {
+	if r.Method != http.MethodPost {
+		w.Header().Set("Allow", "POST")
+		fail(w, 405, "method_not_allowed", "Upload a packaged chart to api/charts or a provenance file to api/prov with POST.")
 		return
 	}
-	w.Header().Set("X-Checksum-Sha256", object.Digest)
-	w.WriteHeader(http.StatusCreated)
+	ctx, cancel := context.WithTimeout(r.Context(), 120*time.Second)
+	defer cancel()
+	saved := func() { writeJSON(w, http.StatusCreated, map[string]bool{"saved": true}) }
+	mediaType, params, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || mediaType != "multipart/form-data" {
+		if request == "api/charts" {
+			if r.ContentLength > helmchart.MaxArchiveBytes {
+				fail(w, 413, "helm_chart_budget", "Reduce the packaged chart within the upload limit.")
+				return
+			}
+			if _, _, ok := s.storeHelmChart(ctx, w, i, repo.Name, http.MaxBytesReader(w, r.Body, helmchart.MaxArchiveBytes), r.ContentLength, nil); ok {
+				saved()
+			}
+			return
+		}
+		if data, ok := readHelmProvenance(w, r.ContentLength, r.Body); ok {
+			if _, ok := s.storeHelmProvenance(ctx, w, i, repo.Name, data, nil); ok {
+				saved()
+			}
+		}
+		return
+	}
+	malformed := func() {
+		fail(w, 400, "invalid_chartmuseum_upload", "Send a multipart form with one chart field (api/charts only) and at most one prov field.")
+	}
+	reader := multipart.NewReader(http.MaxBytesReader(w, r.Body, helmchart.MaxArchiveBytes+helmchart.MaxProvenanceBytes+64<<10), params["boundary"])
+	var provenance []byte
+	charted := false
+	for parts := 0; ; parts++ {
+		part, err := reader.NextPart()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil || parts >= 2 {
+			malformed()
+			return
+		}
+		switch field := part.FormName(); {
+		case field == "chart" && request == "api/charts" && !charted:
+			charted = true
+			if _, _, ok := s.storeHelmChart(ctx, w, i, repo.Name, http.MaxBytesReader(w, part, helmchart.MaxArchiveBytes), -1, nil); !ok {
+				return
+			}
+		case field == "prov" && provenance == nil:
+			if provenance, err = io.ReadAll(io.LimitReader(part, helmchart.MaxProvenanceBytes+1)); err != nil {
+				malformed()
+				return
+			}
+			if len(provenance) > helmchart.MaxProvenanceBytes {
+				fail(w, 413, "helm_provenance_budget", helmProvenanceAction)
+				return
+			}
+		default:
+			malformed()
+			return
+		}
+	}
+	if !charted && provenance == nil {
+		malformed()
+		return
+	}
+	// A provenance file follows its archive, whichever order the form used.
+	if provenance != nil {
+		if _, ok := s.storeHelmProvenance(ctx, w, i, repo.Name, provenance, nil); !ok {
+			return
+		}
+	}
+	saved()
+}
+
+// helmContextPath is the path ChartMuseum clients use as a repository's API
+// root: the public URL's path and the repository's own.
+func (s *Server) helmContextPath(repo string) string {
+	prefix := ""
+	if u, err := url.Parse(s.PublicURL); err == nil {
+		prefix = strings.TrimRight(u.Path, "/")
+	}
+	return prefix + "/helm/" + repo
 }

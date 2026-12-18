@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -341,5 +342,200 @@ func TestHelmProvenanceWithStockHelmAndGnuPG(t *testing.T) {
 	p.deny(repo, "charts/cache-0.1.0.tgz", crypt.Digest(mustRead(t, cache)))
 	if w := nugetHTTP(t, p.s, reader, "GET", "/helm/"+repo+"/charts/cache-0.1.0.tgz.prov", nil, ""); w.Code == 200 {
 		t.Fatal("served the provenance of a denied chart", w.Code)
+	}
+}
+
+// TestHelmChartMuseumUploadsWithStockHelmPushPlugin publishes charts with the
+// stock helm cm-push plugin (chartmuseum/helm-push 0.11.1), which finds the
+// upload path in the index's serverInfo.contextPath and posts a multipart
+// form to api/charts, and with curl's raw and form uploads. Uploads publish
+// at the coordinate the chart declares, under the same immutability and
+// authorization as PUT; a group refuses them.
+func TestHelmChartMuseumUploadsWithStockHelmPushPlugin(t *testing.T) {
+	helm, err := exec.LookPath("helm")
+	if err != nil {
+		t.Fatal("stock helm is required; integration never silently skips", err)
+	}
+	plugins := os.Getenv("CRATECTL_HELM_PLUGINS")
+	if plugins == "" {
+		plugins, _ = filepath.Abs("../../.cache/helm-plugins")
+	}
+	if _, err := os.Stat(filepath.Join(plugins, "helm-push", "plugin.yaml")); err != nil {
+		t.Fatal("the stock helm-push plugin is required in CRATECTL_HELM_PLUGINS; integration never silently skips", err)
+	}
+	p, done := newReplicationPair(t, "helm-chartmuseum-replica")
+	defer done()
+	ctx := context.Background()
+	const repo, group = "museum", "museum-group"
+	p.replicaRepositories(repo, store.HelmFormat)
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: group, Format: store.HelmFormat, Mode: "group", Access: "tenant",
+		Settings: store.RepositorySettings{Members: []string{repo}}})
+	reader, err := crypt.Token()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Provision(ctx, p.ownerDSN, p.source.Tenant, "museum-reader", "reader", reader, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	private := t.TempDir()
+	runHelm := func(stdin string, args ...string) (string, error) {
+		t.Helper()
+		var out bytes.Buffer
+		cmd := exec.Command(helm, args...)
+		cmd.Env = []string{"PATH=/usr/bin:/bin:" + filepath.Dir(helm), "HOME=" + private, "HELM_CONFIG_HOME=" + filepath.Join(private, "config"),
+			"HELM_CACHE_HOME=" + filepath.Join(private, "cache"), "HELM_DATA_HOME=" + filepath.Join(private, "data"), "HELM_PLUGINS=" + plugins,
+			"TMPDIR=" + private, "NO_PROXY=*", "no_proxy=*"}
+		cmd.Dir, cmd.Stdout, cmd.Stderr, cmd.Stdin = private, &out, &out, strings.NewReader(stdin)
+		err := cmd.Run()
+		return out.String(), err
+	}
+	mustHelm := func(args ...string) string {
+		t.Helper()
+		out, err := runHelm("", args...)
+		if err != nil {
+			t.Fatal("helm", args, err, out)
+		}
+		return out
+	}
+	plugin := ""
+	for _, line := range strings.Split(mustHelm("plugin", "list"), "\n") {
+		if fields := strings.Fields(line); len(fields) >= 3 && fields[0] == "cm-push" {
+			plugin = fields[0] + " " + fields[1] + " " + fields[2]
+		}
+	}
+	if plugin == "" {
+		t.Fatal("helm plugin list does not show cm-push")
+	}
+	t.Logf("stock helm %s, plugin %s", strings.TrimSpace(mustHelm("version", "--short")), plugin)
+	source := func(name, version, values string) string {
+		t.Helper()
+		dir := filepath.Join(private, "src", name+"-"+version+"-"+strings.Repeat("x", len(values)), name)
+		for file, body := range map[string]string{
+			"Chart.yaml":               "apiVersion: v2\nname: " + name + "\nversion: " + version + "\ndescription: pushed " + name + "\ntype: application\n",
+			"values.yaml":              values,
+			"templates/configmap.yaml": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: {{ .Release.Name }}\n",
+		} {
+			path := filepath.Join(dir, file)
+			if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil || os.WriteFile(path, []byte(body), 0600) != nil {
+				t.Fatal("chart source", path, err)
+			}
+		}
+		return dir
+	}
+	pack := func(dir string) string {
+		t.Helper()
+		mustHelm("package", dir, "--destination", filepath.Dir(dir))
+		matches, err := filepath.Glob(filepath.Join(filepath.Dir(dir), "*.tgz"))
+		if err != nil || len(matches) != 1 {
+			t.Fatal("packaged chart", matches, err)
+		}
+		return matches[0]
+	}
+	add := func(alias, name, token string) {
+		t.Helper()
+		if out, err := runHelm(token, "repo", "add", alias, p.base+"/helm/"+name, "--username", "token", "--password-stdin"); err != nil {
+			t.Fatal("helm repo add", alias, err, out)
+		}
+	}
+	add("museum", repo, p.sourceOwner)
+	add("museum-group", group, p.sourceOwner)
+	add("museum-reader", repo, reader)
+	var index struct {
+		ServerInfo struct {
+			ContextPath string `json:"contextPath"`
+		} `json:"serverInfo"`
+	}
+	if w := nugetHTTP(t, p.s, reader, "GET", "/helm/"+repo+"/index.yaml", nil, ""); w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &index) != nil ||
+		index.ServerInfo.ContextPath != "/helm/"+repo {
+		t.Fatal("index serverInfo", w.Code, w.Body.String())
+	}
+
+	// cm-push uploads a packaged archive's exact bytes, packages a chart
+	// directory itself, and overrides the version on request, including a
+	// version with a leading v.
+	api := pack(source("api", "1.0.0", "replicas: 1\n"))
+	for _, args := range [][]string{{api}, {api}, {source("api", "1.0.0", "replicas: 1\n"), "--version", "1.1.0"},
+		{source("api", "1.0.0", "replicas: 1\n"), "--version", "v2.0.0"}} {
+		if out, err := runHelm("", append([]string{"cm-push"}, append(args, "museum")...)...); err != nil || !strings.Contains(out, "Done.") {
+			t.Fatal("helm cm-push", args, err, out)
+		}
+	}
+	mustHelm("repo", "update", "museum")
+	for _, version := range []string{"1.0.0", "1.1.0", "v2.0.0"} {
+		destination := filepath.Join(private, "pulled", version)
+		if err := os.MkdirAll(destination, 0700); err != nil {
+			t.Fatal(err)
+		}
+		mustHelm("pull", "museum/api", "--version", version, "--destination", destination)
+		if version == "1.0.0" && !bytes.Equal(mustRead(t, filepath.Join(destination, "api-1.0.0.tgz")), mustRead(t, api)) {
+			t.Fatal("cm-push changed the archive's bytes")
+		}
+	}
+	// Other bytes at a published coordinate, a group and a reader are refused.
+	changed := pack(source("api", "1.0.0", "replicas: 2\n"))
+	for alias, want := range map[string]string{"museum": "409", "museum-group": "405", "museum-reader": "403"} {
+		file := changed
+		if alias != "museum" {
+			file = api
+		}
+		if out, err := runHelm("", "cm-push", file, alias); err == nil || !strings.Contains(out, want) {
+			t.Fatal("helm cm-push was not refused", alias, want, err, out)
+		}
+	}
+
+	// curl's raw upload and a form with the chart field publish the same way;
+	// other forms and methods are refused.
+	raw := pack(source("worker", "0.1.0", "replicas: 1\n"))
+	if w := nugetHTTP(t, p.s, p.sourceOwner, "POST", "/helm/"+repo+"/api/charts", mustRead(t, raw), "application/octet-stream"); w.Code != 201 || strings.TrimSpace(w.Body.String()) != `{"saved":true}` {
+		t.Fatal("raw ChartMuseum upload", w.Code, w.Body.String())
+	}
+	form := func(fields ...string) ([]byte, string) {
+		var body bytes.Buffer
+		writer := multipart.NewWriter(&body)
+		for index := 0; index+1 < len(fields); index += 2 {
+			part, err := writer.CreateFormFile(fields[index], filepath.Base(fields[index+1]))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := part.Write(mustRead(t, fields[index+1])); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := writer.Close(); err != nil {
+			t.Fatal(err)
+		}
+		return body.Bytes(), writer.FormDataContentType()
+	}
+	formChart := pack(source("batch", "0.2.0", "replicas: 1\n"))
+	for _, c := range []struct {
+		path   string
+		fields []string
+		want   int
+	}{
+		{"api/charts", []string{"chart", formChart}, 201},
+		{"api/charts", []string{"chart", formChart}, 201},
+		{"api/charts", []string{"archive", formChart}, 400},
+		{"api/charts", []string{"chart", formChart, "chart", raw}, 400},
+		{"api/prov", []string{"chart", formChart}, 400},
+	} {
+		body, media := form(c.fields...)
+		if w := nugetHTTP(t, p.s, p.sourceOwner, "POST", "/helm/"+repo+"/"+c.path, body, media); w.Code != c.want {
+			t.Fatal("ChartMuseum form upload", c.path, c.fields[0], w.Code, w.Body.String())
+		}
+	}
+	if w := nugetHTTP(t, p.s, p.sourceOwner, "GET", "/helm/"+repo+"/api/charts", nil, ""); w.Code != 405 {
+		t.Fatal("ChartMuseum listing", w.Code)
+	}
+	mustHelm("repo", "update", "museum")
+	for chart, version := range map[string]string{"worker": "0.1.0", "batch": "0.2.0"} {
+		destination := filepath.Join(private, "pulled", chart)
+		if err := os.MkdirAll(destination, 0700); err != nil {
+			t.Fatal(err)
+		}
+		mustHelm("pull", "museum/"+chart, "--version", version, "--destination", destination)
+	}
+	// Charts pushed this way replicate like any other.
+	if got := p.sync(repo); got["copied"] != 5 {
+		t.Fatal("replication pass", got)
 	}
 }

@@ -28,6 +28,31 @@ bytes return `409`. Uploads are limited to 32 MiB compressed and 128 MiB
 expanded. cratectl reads `Chart.yaml` without rendering templates or opening
 nested charts.
 
+## ChartMuseum clients
+
+A hosted repository also accepts ChartMuseum's upload API, so the stock
+`helm cm-push` plugin (chartmuseum/helm-push 0.11.1) and ChartMuseum curl
+recipes publish directly. Every Helm index advertises the repository's API
+root in `serverInfo.contextPath` (`/helm/REPOSITORY`, after any path in the
+public URL), where the plugin finds it:
+
+```sh
+helm repo add cratectl https://registry.example/helm/REPOSITORY \
+  --ca-file /private/path/ca.crt --username token --password-stdin < /private/path/writer.token
+helm cm-push ./CHART cratectl
+curl --config /private/path/writer.curl.conf --cacert /private/path/ca.crt \
+  --data-binary @CHART-VERSION.tgz https://registry.example/helm/REPOSITORY/api/charts
+```
+
+`POST api/charts` takes the archive as the body or as a multipart form's
+`chart` field, with an optional `prov` field; `POST api/prov` takes a
+provenance file. Each is published at the coordinate its `Chart.yaml` or
+signed message declares, under the same checks, immutability and
+authorization as `PUT`, and answers `201 {"saved":true}`. `?force` does not
+replace a published coordinate. Groups and proxies refuse uploads with `405`.
+ChartMuseum's listing and delete API is not offered: use the index, search
+and the lifecycle API.
+
 ## Provenance files
 
 A chart signed with `helm package --sign` has a provenance file beside its

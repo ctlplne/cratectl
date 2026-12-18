@@ -32,7 +32,7 @@ func (s *Server) helmProxy(w http.ResponseWriter, r *http.Request, i store.Ident
 	force := forceRefresh(r)
 	if request == helmchart.IndexFile {
 		entries, err := s.helmProxyEntries(ctx, i, repo, force, false)
-		s.writeHelmIndex(w, r, entries, err)
+		s.writeHelmIndex(w, r, repo.Name, entries, err)
 		return
 	}
 	resolved, err := s.helmProxyArchive(ctx, i, repo, request, force)

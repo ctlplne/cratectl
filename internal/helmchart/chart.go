@@ -225,6 +225,57 @@ func (r cancellationReader) Read(data []byte) (int, error) {
 	return r.r.Read(data)
 }
 
+// ChartCoordinate reads the coordinate a packaged chart declares: the name
+// and version in its root directory's Chart.yaml, which must name that
+// directory. It serves uploads that do not name a coordinate (ChartMuseum's
+// POST /api/charts); Inspect then checks the whole archive against it.
+func ChartCoordinate(ctx context.Context, source io.ReaderAt, size int64) (Coordinate, error) {
+	if source == nil || size < 18 || size > MaxArchiveBytes {
+		return Coordinate{}, ErrChart
+	}
+	gz, err := gzip.NewReader(bufio.NewReader(cancellationReader{ctx, io.NewSectionReader(source, 0, size)}))
+	if err != nil {
+		return Coordinate{}, ErrChart
+	}
+	defer gz.Close()
+	gz.Multistream(false)
+	archive := tar.NewReader(&io.LimitedReader{R: cancellationReader{ctx, gz}, N: maxExpandedBytes + 1})
+	root := ""
+	for count := 0; count < 10000; count++ {
+		member, err := archive.Next()
+		if err != nil {
+			if ctx.Err() != nil {
+				return Coordinate{}, ctx.Err()
+			}
+			return Coordinate{}, ErrChart
+		}
+		name := strings.TrimSuffix(strings.TrimPrefix(member.Name, "./"), "/")
+		first, _, _ := strings.Cut(name, "/")
+		if root == "" {
+			root = first
+		}
+		if first != root || !ValidName(root) {
+			return Coordinate{}, ErrChart
+		}
+		if name != root+"/Chart.yaml" {
+			continue
+		}
+		if (member.Typeflag != tar.TypeReg && member.Typeflag != tar.TypeRegA) || member.Size < 1 || member.Size > MaxChartFileBytes {
+			return Coordinate{}, ErrChart
+		}
+		manifest, err := io.ReadAll(io.LimitReader(archive, MaxChartFileBytes+1))
+		if err != nil || int64(len(manifest)) != member.Size {
+			return Coordinate{}, ErrChart
+		}
+		chart, err := ParseManifest(manifest)
+		if err != nil || chart.Name != root || !validVersion(chart.Version) {
+			return Coordinate{}, ErrChart
+		}
+		return Coordinate{Name: root, Version: chart.Version}, nil
+	}
+	return Coordinate{}, ErrChart
+}
+
 // Inspect reads one exact Chart.yaml from a single-root gzip tar archive and
 // rejects links, devices, sparse members, duplicate or escaping names and
 // trailing data. The returned metadata must describe the requested coordinate.
