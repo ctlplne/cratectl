@@ -1,0 +1,31 @@
+{
+ "candidate": "88c8e93b0ed2cbdca1a3295e3690c4d59f2fd09b",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Stock Composer installed psr/log 3.0.2 from the public packagist.org through a proxy with first-fetch pins and through a group of it. packagist.org lists the archive with an empty shasum at an api.github.com URL that redirected to codeload.github.com; the proxy followed it into its configured download sources, the lock recorded the pin and the listed commit, and the pinned archive equalled codeload's archive of that commit. A proxy without first-fetch pins offered no version of the package.",
+ "observed": [
+  "Stock Composer installed psr/log 3.0.2 from the public packagist.org through a proxy with first-fetch pins and through a group of it. packagist.org lists the archive with an empty shasum at an api.github.com URL that redirected to codeload.github.com; the proxy followed it into its configured download sources, the lock recorded the pin and the listed commit, and the pinned archive equalled codeload's archive of that commit. A proxy without first-fetch pins offered no version of the package."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock Composer 2.11.4 on PHP 8.6.0"
+ },
+ "passes": [
+  {
+   "gate": "TestComposerProxyOfPackagistPinsGitHubArchivesWithStockComposer",
+   "result": "pass: the named test passed; the raw log ran 11 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-iga78hfw/integration.log",
+   "raw_sha256": "a8672c673cc930ab4a302386211f3602ec638521c8a956e34f593f13c506ed1e"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

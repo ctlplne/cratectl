@@ -1,0 +1,31 @@
+{
+ "candidate": "88c8e93b0ed2cbdca1a3295e3690c4d59f2fd09b",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A group whose member proxies a checksum-less origin with first-fetch pins advertised the proxy's pin through the group, and stock Composer installed the pinned archive through it from the proxy's cache without another origin read.",
+ "observed": [
+  "A group whose member proxies a checksum-less origin with first-fetch pins advertised the proxy's pin through the group, and stock Composer installed the pinned archive through it from the proxy's cache without another origin read."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock Composer 2.11.4 on PHP 8.6.0"
+ },
+ "passes": [
+  {
+   "gate": "TestComposerProxyPinsChecksumlessDistributionsAtFirstFetch",
+   "result": "pass: the named test passed; the raw log ran 11 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-iga78hfw/integration.log",
+   "raw_sha256": "a8672c673cc930ab4a302386211f3602ec638521c8a956e34f593f13c506ed1e"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
