@@ -2,6 +2,7 @@
 package server
 
 import (
+	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -15,7 +16,9 @@ import (
 
 // tieringManagement serves POST /api/v1/maintenance/tiering (ADR 0136):
 // preview, or apply with an idempotency key, moving local copies older
-// than a cutoff to the object-store-only tier.
+// than a cutoff to the object-store-only tier. Naming an archived
+// repository moves the local copies only its archived content needs,
+// whatever their age (ADR 0187).
 func (s *Server) tieringManagement(w http.ResponseWriter, r *http.Request, i store.Identity, p string) bool {
 	if p != "maintenance/tiering" {
 		return false
@@ -31,12 +34,20 @@ func (s *Server) tieringManagement(w http.ResponseWriter, r *http.Request, i sto
 	}
 	raw, err := io.ReadAll(io.LimitReader(r.Body, 4096))
 	var body struct {
-		OlderThanDays int  `json:"older_than_days"`
-		Limit         int  `json:"limit"`
-		DryRun        bool `json:"dry_run"`
+		OlderThanDays int    `json:"older_than_days"`
+		Limit         int    `json:"limit"`
+		DryRun        bool   `json:"dry_run"`
+		Repository    string `json:"repository,omitempty"`
 	}
-	if err != nil || !decodeManagement(raw, &body) || body.OlderThanDays < 1 || body.OlderThanDays > 36500 || body.Limit < 1 || body.Limit > 10000 {
-		fail(w, 400, "invalid_tiering", "Send older_than_days (1-36500), limit (1-10000) and dry_run.")
+	valid := err == nil && decodeManagement(raw, &body)
+	// An archived repository's bytes are cold whatever their age.
+	minimumAge := 1
+	if body.Repository != "" {
+		minimumAge = 0
+	}
+	if !valid || body.OlderThanDays < minimumAge || body.OlderThanDays > 36500 || body.Limit < 1 || body.Limit > 10000 ||
+		body.Repository != "" && !store.Name.MatchString(body.Repository) {
+		fail(w, 400, "invalid_tiering", "Send older_than_days (1-36500, or from 0 with an archived repository), limit (1-10000), dry_run and optionally repository.")
 		return true
 	}
 	key := r.Header.Get("Idempotency-Key")
@@ -44,7 +55,17 @@ func (s *Server) tieringManagement(w http.ResponseWriter, r *http.Request, i sto
 		fail(w, 400, "idempotency_key_required", "Apply tiering with an 8-128 character Idempotency-Key.")
 		return true
 	}
-	candidates, err := s.Blobs.LocalTierCandidates(i.Tenant, time.Now().AddDate(0, 0, -body.OlderThanDays), body.Limit)
+	cutoff := time.Now().AddDate(0, 0, -body.OlderThanDays)
+	var candidates []blob.TierCandidate
+	if body.Repository == "" {
+		candidates, err = s.Blobs.LocalTierCandidates(i.Tenant, cutoff, body.Limit)
+	} else {
+		candidates, err = s.archivedTierCandidates(r.Context(), i, body.Repository, cutoff, body.Limit)
+	}
+	if errors.Is(err, store.ErrRepositoryNotArchived) {
+		fail(w, 409, "repository_not_archived", "Archive the repository before moving its bytes out of the local tier, or tier by age without naming it.")
+		return true
+	}
 	if errors.Is(err, blob.ErrNoObjectStore) {
 		fail(w, 409, "object_store_required", "Configure an object store (--object-store-config) before moving bytes out of the local tier.")
 		return true
@@ -59,7 +80,11 @@ func (s *Server) tieringManagement(w http.ResponseWriter, r *http.Request, i sto
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	if body.DryRun {
-		writeJSON(w, 200, map[string]any{"candidates": candidates, "count": len(candidates), "bytes": bytes})
+		preview := map[string]any{"candidates": candidates, "count": len(candidates), "bytes": bytes}
+		if body.Repository != "" {
+			preview["repository"] = body.Repository
+		}
+		writeJSON(w, 200, preview)
 		return true
 	}
 	evicted, kept := []string{}, 0
@@ -78,6 +103,9 @@ func (s *Server) tieringManagement(w http.ResponseWriter, r *http.Request, i sto
 		}
 	}
 	summary := map[string]any{"older_than_days": body.OlderThanDays, "evicted": len(evicted), "kept": kept, "bytes": freed, "digests": evicted}
+	if body.Repository != "" {
+		summary["repository"] = body.Repository
+	}
 	res, err := s.DB.RecordTiering(r.Context(), i, key, crypt.Digest(append([]byte(r.Method+"\n"+r.URL.Path+"\n"), raw...)), summary)
 	if err != nil {
 		respondErr(w, err)
@@ -87,4 +115,32 @@ func (s *Server) tieringManagement(w http.ResponseWriter, r *http.Request, i sto
 	w.WriteHeader(res.Status)
 	w.Write(res.Body)
 	return true
+}
+
+// archivedTierCandidates lists up to limit local copies that only an
+// archived repository's content needs, stored before cutoff. It pages
+// through the repository's cold objects, skipping those already out of the
+// local tier, and reads at most 100,000 of them per request.
+func (s *Server) archivedTierCandidates(ctx context.Context, i store.Identity, repo string, cutoff time.Time, limit int) ([]blob.TierCandidate, error) {
+	if !s.Blobs.HasRemote() {
+		return nil, blob.ErrNoObjectStore
+	}
+	out := []blob.TierCandidate{}
+	after := ""
+	for read := 0; read < 100000 && len(out) < limit; {
+		page, err := s.DB.ArchivedRepositoryDigests(ctx, i, repo, after, 1000)
+		if err != nil {
+			return nil, err
+		}
+		for _, d := range page {
+			if c, ok := s.Blobs.LocalCopy(i.Tenant, d.Digest); ok && c.Stored.Before(cutoff) && len(out) < limit {
+				out = append(out, c)
+			}
+		}
+		if read += len(page); len(page) < 1000 {
+			break
+		}
+		after = page[len(page)-1].Digest
+	}
+	return out, nil
 }

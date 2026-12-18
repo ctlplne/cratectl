@@ -27,7 +27,9 @@ tier, an object-store tier, or both.
 
 ## Consequences
 
-Local disks hold the working set; the bucket holds everything. Provider
+Local disks hold the working set; the bucket holds everything. An archived
+repository's bytes can also move by repository, whatever their age
+(ADR 0187). Provider
 storage-class transitions follow the provider's lifecycle rules. Versity
 Gateway's POSIX backend stores only the STANDARD class, so storage classes
 are not exercised locally.

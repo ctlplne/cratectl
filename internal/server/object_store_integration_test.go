@@ -704,3 +704,82 @@ func TestObjectStoreUnwrapsCustomerKeysThroughKMS(t *testing.T) {
 		}
 	}
 }
+
+// An archived repository's bytes leave the local tier (ADR 0187). Naming
+// the repository moves the local copies only its archived content needs,
+// whatever their age, once the bucket confirms it holds them, and keeps
+// bytes an active repository shares. Stock curl still downloads the
+// archived files, restoring their local copies. An unarchived repository
+// is refused, and only administrators move bytes.
+func TestObjectStoreTiersArchivedRepositories(t *testing.T) {
+	const access, secret = "cratectl-test-access", "cratectl-test-secret-key-0123456789"
+	endpoint, stop := objectStoreGateway(t, access, secret)
+	defer stop()
+	if code, body := s3curl(t, access, secret, "--request", "PUT", endpoint+"/cratectl-archive-tier"); code != "200" {
+		t.Fatal("create bucket", code, body)
+	}
+	remote, err := blob.NewS3(blob.S3Config{Endpoint: endpoint, Bucket: "cratectl-archive-tier", Region: "us-east-1", AccessKey: access, SecretKey: secret}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, done := newReplicationPair(t, "archive-tier-other")
+	defer done()
+	p.s.Blobs.SetRemote(remote, nil)
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "old-line", Format: "generic", Mode: "hosted", Access: "tenant"},
+		store.Repository{Name: "current", Format: "generic", Mode: "hosted", Access: "tenant"})
+	cold, shared := []byte("bytes only the archived release line needs\n"), []byte("bytes an active repository still serves\n")
+	mavenPut(t, p.s, p.sourceOwner, "old-line", "1.0/cold.txt", string(cold))
+	mavenPut(t, p.s, p.sourceOwner, "old-line", "1.0/shared.txt", string(shared))
+	mavenPut(t, p.s, p.sourceOwner, "current", "2.0/shared.txt", string(shared))
+	local := func(body []byte) bool {
+		f, err := p.s.Blobs.Open(p.source.Tenant, crypt.Digest(body))
+		if err != nil {
+			return false
+		}
+		f.Close()
+		return true
+	}
+	api := lifecycleHTTP(t, p.s, p.sourceOwner)
+	tier := func(dryRun bool) map[string]any {
+		return map[string]any{"repository": "old-line", "older_than_days": 0, "limit": 10, "dry_run": dryRun}
+	}
+	if w := api("POST", "/api/v1/maintenance/tiering", tier(true), ""); w.Code != 409 || !strings.Contains(w.Body.String(), "repository_not_archived") {
+		t.Fatal("tiered an unarchived repository", w.Code, w.Body.String())
+	}
+	if w := api("PUT", "/api/v1/repositories/old-line/state", store.RepositoryStateRequest{Action: "archive", ExpectedRevision: 0, Reason: "release line 1 is retired"}, "archive-old-line"); w.Code != 200 {
+		t.Fatal("archive", w.Code, w.Body.String())
+	}
+	reader := provisionReader(t, p, "archive-tier-reader")
+	if w := lifecycleHTTP(t, p.s, reader)("POST", "/api/v1/maintenance/tiering", tier(true), ""); w.Code != 403 {
+		t.Fatal("a reader previewed tiering", w.Code)
+	}
+	w := api("POST", "/api/v1/maintenance/tiering", tier(true), "")
+	if w.Code != 200 || !strings.Contains(w.Body.String(), crypt.Digest(cold)) || strings.Contains(w.Body.String(), crypt.Digest(shared)) || !strings.Contains(w.Body.String(), `"count":1`) {
+		t.Fatal("preview", w.Code, w.Body.String())
+	}
+	if w := api("POST", "/api/v1/maintenance/tiering", tier(false), "archive-tier-apply"); w.Code != 200 || !strings.Contains(w.Body.String(), `"evicted":1`) || !strings.Contains(w.Body.String(), `"repository":"old-line"`) {
+		t.Fatal("apply", w.Code, w.Body.String())
+	}
+	if local(cold) || !local(shared) {
+		t.Fatal("tiering moved the wrong local copies", local(cold), local(shared))
+	}
+	if w := api("POST", "/api/v1/maintenance/tiering", tier(true), ""); w.Code != 200 || !strings.Contains(w.Body.String(), `"count":0`) {
+		t.Fatal("a second preview found bytes left to move", w.Code, w.Body.String())
+	}
+	// The archived file is still served, from the bucket.
+	curl, err := exec.LookPath("curl")
+	if err != nil {
+		t.Fatal("stock curl is required", err)
+	}
+	header := filepath.Join(t.TempDir(), "auth")
+	os.WriteFile(header, []byte("Authorization: Bearer "+reader+"\n"), 0600)
+	var out bytes.Buffer
+	cmd := exec.Command(curl, "--silent", "--fail", "--noproxy", "*", "--header", "@"+header, p.base+"/r/old-line/1.0/cold.txt")
+	cmd.Env, cmd.Stdout = []string{"PATH=/usr/bin:/bin"}, &out
+	if err := cmd.Run(); err != nil || !bytes.Equal(out.Bytes(), cold) {
+		t.Fatal("stock curl after tiering an archived repository", err, out.String())
+	}
+	if !local(cold) {
+		t.Fatal("reading did not restore the local copy")
+	}
+}

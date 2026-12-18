@@ -104,3 +104,24 @@ func (s *Local) EvictLocal(ctx context.Context, tenant string, c TierCandidate) 
 	}
 	return true, nil
 }
+
+// HasRemote reports whether an object store holds this store's copies.
+func (s *Local) HasRemote() bool { return s.remote != nil }
+
+// LocalCopy describes an object's local copy, if it has one. It never
+// restores a copy from the object store.
+func (s *Local) LocalCopy(tenant, digest string) (TierCandidate, bool) {
+	if !digestName.MatchString(digest) {
+		return TierCandidate{}, false
+	}
+	f, err := s.Open(tenant, digest)
+	if err != nil {
+		return TierCandidate{}, false
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		return TierCandidate{}, false
+	}
+	return TierCandidate{Digest: digest, Size: info.Size(), Stored: info.ModTime().UTC()}, true
+}

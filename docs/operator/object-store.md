@@ -74,4 +74,13 @@ curl --fail --header @/private/path/admin.header -H 'Content-Type: application/j
 
 A later read restores the local copy and verifies it.
 
+To free the local copies of an archived repository, name it. Its bytes then move whatever their age, except those an unarchived repository also references (ADR 0187):
+
+```bash
+curl --fail --header @/private/path/admin.header -H 'Content-Type: application/json' -H 'Idempotency-Key: tier-web-1' \
+  -d '{"repository": "web", "older_than_days": 0, "limit": 1000, "dry_run": false}' https://REGISTRY/api/v1/maintenance/tiering
+```
+
+A repository that is not archived answers `409 repository_not_archived`. Repeat the request until it moves nothing.
+
 Reclaiming an unreferenced object also removes its bucket copy (ADR 0135).

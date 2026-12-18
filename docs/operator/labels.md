@@ -90,7 +90,9 @@ Clients keep reading an archived repository. Uploads, deletion, property
 changes and every other content change answer `409 repository_archived`, and
 open uploads are cancelled. Holds can still be placed. `resume` does not
 unarchive; send `unarchive` with the current revision. Proxies and groups
-cannot be archived.
+cannot be archived. With an object store configured, an archived
+repository's bytes can leave the local disks; see
+[storage tiers](object-store.md#storage-tiers).
 
 ## Path selectors
 
