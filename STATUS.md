@@ -41,6 +41,26 @@ implemented. None is verified until Linux CI replays the local evidence.
   22 supplies the numbers, under the schema gate. Against real PostgreSQL,
   the metric equalled both tenants' pending projections before and after a
   worker caught one up.
+- **npm registry signatures and provenance through proxies** (`2aac0ab`,
+  ADR 0163). An npm proxy relays each version's registry signatures and
+  serves its upstream's signing keys. It also serves each version's
+  attestations, after checking that they name that version and tarball.
+  Through a proxy of registry.npmjs.org, stock `npm audit signatures`
+  verified 3 registry signatures and 2 packages' provenance. Through a
+  group, npm reported a hosted package as unsigned. A forged signature was
+  relayed unchanged and npm reported it invalid. cratectl refused
+  attestations listed for another version. cratectl signs nothing;
+  policy that requires signatures or provenance remains.
+- **Sign-in through Keycloak with a required second factor** (`d2d416f`).
+  Through stock Keycloak 26.8.3 in stock Chromium, a tenant that requires
+  multi-factor authentication admitted an account that also answered a
+  TOTP prompt; Keycloak reported its `amr` claim. A password-only account
+  was refused. This is also the first Chromium-driven OIDC console
+  sign-in.
+- **Secret scan repaired** (`70352fa`). The history scan had flagged the
+  regression case for the Conan exception (`6ddea2d`), and every CI run
+  from that commit on failed its scan job. A commit-scoped exception
+  repairs it. The security campaign's expected fixture count is now 342.
 - **Request traces and event logs over OTLP** (`744684c`, `a0dee14`, ADR
   0162). cratectld can export one span per sampled request. A request with
   a W3C `traceparent` joins its caller's trace. Authorization refusals,
