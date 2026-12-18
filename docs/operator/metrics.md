@@ -70,8 +70,8 @@ logged and retried at the next interval. No vendor backend is required.
 
 OTLP carries the projection gauges as `cratectl.projection.pending` and
 `cratectl.projection.lag` (whole seconds). These are deployment-level
-metrics. Queue fairness, cache diagnostics, feed health, replication lag and
-logs over OTLP remain separate observability work.
+metrics. Queue fairness, cache diagnostics, feed health and replication lag
+remain separate observability work.
 
 ## Request traces
 
@@ -92,3 +92,15 @@ sampled never is; other requests are traced at the ratio (default 0.01).
 or as well. At most 4096 spans wait between exports; when that buffer is
 full the oldest are dropped and `cratectl_trace_spans_dropped_total` counts
 them.
+
+## Request event logs
+
+`--otlp-logs-endpoint https://collector.internal:4318/v1/logs` (or
+`--otlp-logs-file`) exports one log record for each request refused for
+authorization (WARN), failed with a server error or aborted (ERROR), for
+example `GET npm auth_denied (403)`, with the trace and span IDs when the
+request was traced. Records carry the same fixed attributes as spans and
+never a path, tenant, repository or package; use them to see refusal and
+failure bursts, and the audit journal for who did what. At most 4096 records
+wait between exports; `cratectl_log_records_dropped_total` counts any
+dropped.

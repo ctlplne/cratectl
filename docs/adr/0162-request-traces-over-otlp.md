@@ -1,4 +1,4 @@
-# 0162: Request traces over OTLP
+# 0162: Request traces and event logs over OTLP
 
 Status: accepted. Local macOS ARM64 evidence with the pinned stock
 OpenTelemetry Collector (contrib 0.167.0); no Linux replay yet.
@@ -27,13 +27,23 @@ out: request paths name tenants, repositories and packages.
    next export, which drains it; when it is full the oldest span is dropped
    and `cratectl_trace_spans_dropped_total` counts it. A failed export drops
    that batch.
-4. **Export.** `--otlp-traces-endpoint` posts an OTLP/HTTP JSON traces
-   request per interval and `--otlp-traces-file` appends one per line, with
-   or without metrics export. No vendor SDK or backend is required.
+4. **Event logs.** With `--otlp-logs-endpoint` or `--otlp-logs-file`, each
+   request refused for authorization (WARN), failed with a server error or
+   aborted (ERROR) also yields one log record with the same fixed attributes,
+   a body such as `GET npm auth_denied (403)`, and the trace and span IDs when
+   the request was traced. Successful and other client-error requests are not
+   logged. The buffer, its bound of 4096 and
+   `cratectl_log_records_dropped_total` work as for spans.
+5. **Export.** `--otlp-traces-endpoint` and `--otlp-logs-endpoint` post one
+   OTLP/HTTP JSON request per interval and the `-file` flags append one per
+   line, with or without metrics export. No vendor SDK or backend is
+   required.
 
 ## Consequences
 
 - Operators can correlate a client's trace with cratectl's handling of the
   request, without paths or tenant names leaving the process.
 - Spans cover the HTTP request only; database, storage and upstream calls
-  are not yet child spans, and logs are not exported over OTLP.
+  are not yet child spans. Event logs name only fixed classes, so they show
+  refusal and failure bursts, not which package or tenant was involved; the
+  audit journal remains the record of who did what.

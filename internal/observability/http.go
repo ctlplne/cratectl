@@ -50,6 +50,8 @@ type Metrics struct {
 	projection ProjectionBacklog
 	// trace holds sampled request spans when tracing is enabled.
 	trace *tracer
+	// logs holds refusal and failure events when logs are enabled.
+	logs *logBuffer
 }
 
 // ProjectionBacklog reads pending event projection jobs across tenants and
@@ -205,6 +207,8 @@ func (m *Metrics) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			traceSpan.end, traceSpan.lane, traceSpan.outcome, traceSpan.status = time.Now(), lane, outcome(response.status, completed), response.status
 			m.finishSpan(traceSpan)
 		}
+		m.recordEvent(logRecord{at: time.Now(), method: r.Method, lane: lane, outcome: outcome(response.status, completed), status: response.status,
+			trace: traceSpan.trace, span: traceSpan.id})
 		current := &m.protocols[lane]
 		current.active--
 		current.count++
@@ -297,6 +301,9 @@ func (m *Metrics) serveScrape(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(body, "# HELP cratectl_transfer_admitted Current admitted registry requests.\n# TYPE cratectl_transfer_admitted gauge\ncratectl_transfer_admitted %d\n", inUse)
 	fmt.Fprintf(body, "# HELP cratectl_transfer_capacity Configured registry admission slots.\n# TYPE cratectl_transfer_capacity gauge\ncratectl_transfer_capacity %d\n", capacity)
 	fmt.Fprintf(body, "# HELP cratectl_transfer_rejected_total Registry requests refused because all admission slots were in use.\n# TYPE cratectl_transfer_rejected_total counter\ncratectl_transfer_rejected_total %d\n", rejected)
+	if dropped, logging := m.droppedLogRecords(); logging {
+		fmt.Fprintf(body, "# HELP cratectl_log_records_dropped_total Request event log records dropped because the export buffer was full.\n# TYPE cratectl_log_records_dropped_total counter\ncratectl_log_records_dropped_total %d\n", dropped)
+	}
 	if dropped, tracing := m.droppedSpans(); tracing {
 		fmt.Fprintf(body, "# HELP cratectl_trace_spans_dropped_total Sampled request spans dropped because the export buffer was full.\n# TYPE cratectl_trace_spans_dropped_total counter\ncratectl_trace_spans_dropped_total %d\n", dropped)
 	}

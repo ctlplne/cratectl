@@ -168,3 +168,71 @@ func TestTracingBoundsItsBuffer(t *testing.T) {
 		t.Fatal("trace export without tracing was accepted")
 	}
 }
+
+func TestLogsRecordRefusalsAndFailuresWithoutPaths(t *testing.T) {
+	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.Contains(r.URL.Path, "denied"):
+			w.WriteHeader(403)
+		case strings.Contains(r.URL.Path, "broken"):
+			w.WriteHeader(502)
+		case strings.Contains(r.URL.Path, "missing"):
+			w.WriteHeader(404)
+		default:
+			_, _ = w.Write([]byte("ok"))
+		}
+	})
+	metrics, err := NewCollector(next, func() (int, int, uint64) { return 0, 16, 0 })
+	if err != nil {
+		t.Fatal(err)
+	}
+	metrics.EnableLogs()
+	if err := metrics.EnableTracing(1); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{"/npm/private-ok", "/npm/private-missing", "/pypi/private-denied", "/r/private-broken"} {
+		metrics.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, path, nil))
+	}
+	body, count, err := metrics.OTLPLogsRequest("test")
+	if err != nil || count != 2 || strings.Contains(string(body), "private") {
+		t.Fatal("log records", count, err, string(body))
+	}
+	var decoded struct {
+		ResourceLogs []struct {
+			ScopeLogs []struct {
+				LogRecords []struct {
+					SeverityNumber int    `json:"severityNumber"`
+					SeverityText   string `json:"severityText"`
+					TraceID        string `json:"traceId"`
+					SpanID         string `json:"spanId"`
+					Body           struct {
+						StringValue string `json:"stringValue"`
+					} `json:"body"`
+				} `json:"logRecords"`
+			} `json:"scopeLogs"`
+		} `json:"resourceLogs"`
+	}
+	if err := json.Unmarshal(body, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	records := decoded.ResourceLogs[0].ScopeLogs[0].LogRecords
+	if records[0].SeverityText != "WARN" || records[0].SeverityNumber != 13 || records[0].Body.StringValue != "GET pypi auth_denied (403)" ||
+		len(records[0].TraceID) != 32 || len(records[0].SpanID) != 16 {
+		t.Fatalf("authorization refusal %+v", records[0])
+	}
+	if records[1].SeverityText != "ERROR" || records[1].SeverityNumber != 17 || records[1].Body.StringValue != "GET files server_error (502)" {
+		t.Fatalf("server error %+v", records[1])
+	}
+	if _, again, _ := metrics.OTLPLogsRequest("test"); again != 0 {
+		t.Fatal("exported records were not drained")
+	}
+	untraced, _ := NewCollector(next, func() (int, int, uint64) { return 0, 1, 0 })
+	exporter := &OTLPExporter{Metrics: untraced, LogsEndpoint: "http://collector.invalid/v1/logs", Interval: time.Second, Instance: "x"}
+	if exporter.Validate() == nil {
+		t.Fatal("log export without logs enabled was accepted")
+	}
+	untraced.EnableLogs()
+	if err := exporter.Validate(); err != nil {
+		t.Fatal("log-only export", err)
+	}
+}

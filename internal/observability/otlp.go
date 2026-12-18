@@ -167,17 +167,21 @@ type OTLPExporter struct {
 	// tracing is enabled, as OTLP/HTTP JSON traces requests.
 	TracesEndpoint string
 	TracesFile     string
-	Interval       time.Duration
-	Instance       string
-	Client         *http.Client
+	// LogsEndpoint and LogsFile receive request event log records when logs
+	// are enabled, as OTLP/HTTP JSON logs requests.
+	LogsEndpoint string
+	LogsFile     string
+	Interval     time.Duration
+	Instance     string
+	Client       *http.Client
 }
 
 // Validate checks an exporter's configuration.
 func (e *OTLPExporter) Validate() error {
-	if e.Metrics == nil || e.Endpoint == "" && e.File == "" && e.TracesEndpoint == "" && e.TracesFile == "" || e.Interval < time.Second || e.Interval > time.Hour || e.Instance == "" || len(e.Instance) > 128 {
+	if e.Metrics == nil || e.Endpoint == "" && e.File == "" && e.TracesEndpoint == "" && e.TracesFile == "" && e.LogsEndpoint == "" && e.LogsFile == "" || e.Interval < time.Second || e.Interval > time.Hour || e.Instance == "" || len(e.Instance) > 128 {
 		return errors.New("OTLP export needs metrics, an endpoint or file, an interval of 1s to 1h and an instance name")
 	}
-	for _, endpoint := range []string{e.Endpoint, e.TracesEndpoint} {
+	for _, endpoint := range []string{e.Endpoint, e.TracesEndpoint, e.LogsEndpoint} {
 		if endpoint != "" {
 			u, err := url.Parse(endpoint)
 			if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.User != nil {
@@ -187,6 +191,9 @@ func (e *OTLPExporter) Validate() error {
 	}
 	if (e.TracesEndpoint != "" || e.TracesFile != "") && !e.Metrics.traced() {
 		return errors.New("OTLP trace export needs tracing enabled")
+	}
+	if (e.LogsEndpoint != "" || e.LogsFile != "") && !e.Metrics.logged() {
+		return errors.New("OTLP log export needs logs enabled")
 	}
 	return nil
 }
@@ -201,14 +208,25 @@ func (e *OTLPExporter) Export(ctx context.Context) error {
 	if err := e.deliver(ctx, e.File, e.Endpoint, body); err != nil {
 		return err
 	}
-	if e.TracesFile == "" && e.TracesEndpoint == "" {
-		return nil
+	if e.TracesFile != "" || e.TracesEndpoint != "" {
+		traces, count, err := e.Metrics.OTLPTracesRequest(e.Instance)
+		if err != nil {
+			return err
+		}
+		if count > 0 {
+			if err := e.deliver(ctx, e.TracesFile, e.TracesEndpoint, traces); err != nil {
+				return err
+			}
+		}
 	}
-	traces, count, err := e.Metrics.OTLPTracesRequest(e.Instance)
-	if err != nil || count == 0 {
-		return err
+	if e.LogsFile != "" || e.LogsEndpoint != "" {
+		logs, count, err := e.Metrics.OTLPLogsRequest(e.Instance)
+		if err != nil || count == 0 {
+			return err
+		}
+		return e.deliver(ctx, e.LogsFile, e.LogsEndpoint, logs)
 	}
-	return e.deliver(ctx, e.TracesFile, e.TracesEndpoint, traces)
+	return nil
 }
 
 // deliver appends one request to a JSON lines file and posts it to a

@@ -189,17 +189,24 @@ service:
 	}
 }
 
-// cratectl pushes OTLP/HTTP JSON metrics and traces to the stock
-// OpenTelemetry Collector's otlp receiver over a loopback port, as
-// --otlp-metrics-endpoint and --otlp-traces-endpoint do, and the collector
-// re-exports what it received, including the projection backlog gauges and a
-// request span that joined its caller's W3C trace, through file exporters.
+// cratectl pushes OTLP/HTTP JSON metrics, traces and logs to the stock
+// OpenTelemetry Collector's otlp receiver over a loopback port, as the
+// --otlp-*-endpoint flags do, and the collector re-exports what it received
+// through file exporters: the projection backlog gauges, a request span that
+// joined its caller's W3C trace, and an authorization refusal's log record in
+// that trace.
 func TestOTLPExportPushesToTheStockCollector(t *testing.T) {
 	docker, err := exec.LookPath("docker")
 	if err != nil {
 		t.Fatal("stock docker is required to run the stock OpenTelemetry Collector; integration never silently skips", err)
 	}
-	registry := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("package bytes")) })
+	registry := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "denied") {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		_, _ = w.Write([]byte("package bytes"))
+	})
 	metrics, err := NewCollector(registry, func() (int, int, uint64) { return 2, 16, 5 })
 	if err != nil {
 		t.Fatal(err)
@@ -207,10 +214,14 @@ func TestOTLPExportPushesToTheStockCollector(t *testing.T) {
 	if err := metrics.EnableTracing(1); err != nil {
 		t.Fatal(err)
 	}
+	metrics.EnableLogs()
 	const callerTrace, callerSpan = "4bf92f3577b34da6a3ce929d0e0e4736", "00f067aa0ba902b7"
 	traced := httptest.NewRequest(http.MethodGet, "/npm/a", nil)
 	traced.Header.Set("traceparent", "00-"+callerTrace+"-"+callerSpan+"-01")
 	metrics.ServeHTTP(httptest.NewRecorder(), traced)
+	refused := httptest.NewRequest(http.MethodGet, "/npm/denied", nil)
+	refused.Header.Set("traceparent", "00-"+callerTrace+"-"+callerSpan+"-01")
+	metrics.ServeHTTP(httptest.NewRecorder(), refused)
 	metrics.SetProjectionBacklog(func(context.Context) (int64, float64, error) { return 3, 12.5, nil })
 	root := t.TempDir()
 	out := filepath.Join(root, "out")
@@ -232,6 +243,8 @@ exporters:
     path: /out/received.jsonl
   file/traces:
     path: /out/traces.jsonl
+  file/logs:
+    path: /out/logs.jsonl
 service:
   telemetry:
     metrics:
@@ -243,6 +256,9 @@ service:
     traces:
       receivers: [otlp]
       exporters: [file/traces]
+    logs:
+      receivers: [otlp]
+      exporters: [file/logs]
 `), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -259,7 +275,7 @@ service:
 		t.Fatal("the collector's loopback port", err, string(mapped))
 	}
 	exporter := &OTLPExporter{Metrics: metrics, Endpoint: "http://" + address + "/v1/metrics", TracesEndpoint: "http://" + address + "/v1/traces",
-		Interval: time.Second, Instance: "otlp-push-test"}
+		LogsEndpoint: "http://" + address + "/v1/logs", Interval: time.Second, Instance: "otlp-push-test"}
 	if err := exporter.Validate(); err != nil {
 		t.Fatal(err)
 	}
@@ -366,5 +382,45 @@ service:
 	if !found {
 		logs, _ := exec.Command(docker, "logs", name).CombinedOutput()
 		t.Fatal("the collector did not re-export the request span", string(traces), string(logs))
+	}
+	// The refusal's log record reached the logs pipeline, in the same trace.
+	logsFile := filepath.Join(out, "logs.jsonl")
+	var records []byte
+	for deadline := time.Now().Add(90 * time.Second); time.Now().Before(deadline); time.Sleep(time.Second) {
+		if records, err = os.ReadFile(logsFile); err == nil && bytes.Contains(records, []byte("auth_denied")) {
+			break
+		}
+	}
+	logged := false
+	scanner = bufio.NewScanner(bytes.NewReader(records))
+	scanner.Buffer(make([]byte, 1<<20), 16<<20)
+	for scanner.Scan() {
+		var request struct {
+			ResourceLogs []struct {
+				ScopeLogs []struct {
+					LogRecords []struct {
+						SeverityText string `json:"severityText"`
+						TraceID      string `json:"traceId"`
+						Body         struct {
+							StringValue string `json:"stringValue"`
+						} `json:"body"`
+					} `json:"logRecords"`
+				} `json:"scopeLogs"`
+			} `json:"resourceLogs"`
+		}
+		if err := json.Unmarshal(scanner.Bytes(), &request); err != nil {
+			t.Fatal("collector logs output", err)
+		}
+		for _, resource := range request.ResourceLogs {
+			for _, scope := range resource.ScopeLogs {
+				for _, r := range scope.LogRecords {
+					logged = logged || r.SeverityText == "WARN" && r.TraceID == callerTrace && r.Body.StringValue == "GET npm auth_denied (403)"
+				}
+			}
+		}
+	}
+	if !logged || bytes.Contains(records, []byte("/npm/denied")) {
+		logs, _ := exec.Command(docker, "logs", name).CombinedOutput()
+		t.Fatal("the collector did not re-export the refusal's log record", string(records), string(logs))
 	}
 }
