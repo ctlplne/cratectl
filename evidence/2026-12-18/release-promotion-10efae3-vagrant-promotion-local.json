@@ -1,0 +1,31 @@
+{
+ "candidate": "10efae3fed485815fee176a17974208d582b4058",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Box versions 1.0.0 and 1.1.0 of acme/hello were published to a hosted build repository. Before promotion, stock Vagrant 2.4.9 (installed from HashiCorp's pinned Debian package in a linux/amd64 container) could not add the box from production. After a release of 1.0.0 was approved and promoted, vagrant box add from production added 1.0.0, verifying the checksum production's catalog lists. After a release of 1.1.0 was promoted, vagrant added 1.1.0 by default and 1.0.0 by --box-version.",
+ "observed": [
+  "Box versions 1.0.0 and 1.1.0 of acme/hello were published to a hosted build repository. Before promotion, stock Vagrant 2.4.9 (installed from HashiCorp's pinned Debian package in a linux/amd64 container) could not add the box from production. After a release of 1.0.0 was approved and promoted, vagrant box add from production added 1.0.0, verifying the checksum production's catalog lists. After a release of 1.1.0 was promoted, vagrant added 1.1.0 by default and 1.0.0 by --box-version."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock Vagrant 2.4.9 (Debian package in a container), real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestVagrantReleasePromotionWithStockVagrant",
+   "result": "pass: the named test passed; the raw log ran 5 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-jongm_0_/integration.log",
+   "raw_sha256": "38c1d6bc365fc4f1b0f8fb655c6cc84a4fd7343517c80269bf81c7c31ca3743b"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

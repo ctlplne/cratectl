@@ -11,8 +11,18 @@ Broad readiness, security and packaging remain unqualified.
 The ledger is unchanged at 409 capabilities implementing, 38 planned and 3
 implemented. None is verified until Linux CI replays the local evidence.
 
+- **Vagrant, Bower, Git LFS, skills and Nix release promotion**
+  (`10efae3`, ADR 0172). Twenty-nine formats now promote through releases,
+  each checked with its stock client before and after promotion.
+  - A Bower version brings the git objects of its commit, and no other
+    version's.
+  - A Nix store path is named by its `.narinfo`, which brings its NAR.
+  - A promoted skill keeps its slug's owner. A slug the stage gives to
+    another owner is refused.
+  - VCS tags are not promoted: a tag needs every object it reaches, which
+    can exceed a release's 1000 entries.
 - **Hugging Face and Terraform provider release promotion** (`afc5fab`,
-  `ff1ad66`, ADRs 0178 and 0179). Twenty-four formats now promote through
+  `ff1ad66`, ADRs 0178 and 0179). Twenty-four formats then promoted through
   releases.
   - A release names a Hub revision by branch, tag or commit, and records
     the commit and every object it names. Promotion carries the revision,

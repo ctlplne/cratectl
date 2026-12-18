@@ -1,0 +1,31 @@
+{
+ "candidate": "10efae3fed485815fee176a17974208d582b4058",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A release naming one Bower tarball (greet/1.0.0.tar.gz) recorded exactly that tarball and the git objects of its deterministic commit, the same set bower.Build derives from the bytes, and no object of the other version.",
+ "observed": [
+  "A release naming one Bower tarball (greet/1.0.0.tar.gz) recorded exactly that tarball and the git objects of its deterministic commit, the same set bower.Build derives from the bytes, and no object of the other version."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock bower 1.8.14 with git, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestReleasesPromoteBowerPackagesWithStockBower",
+   "result": "pass: the named test passed; the raw log ran 5 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-jongm_0_/integration.log",
+   "raw_sha256": "38c1d6bc365fc4f1b0f8fb655c6cc84a4fd7343517c80269bf81c7c31ca3743b"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

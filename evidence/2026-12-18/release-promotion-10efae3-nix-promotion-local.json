@@ -1,0 +1,31 @@
+{
+ "candidate": "10efae3fed485815fee176a17974208d582b4058",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Stock nix copy (Nix 2.32.4 in a container) uploaded a signed closure, a path and its dependency, to a hosted build binary cache. Before promotion, stock nix-store could not substitute the path from production. After a release naming both paths' .narinfo files was approved and promoted, nix-store substituted the closure from production, checking the publisher's signatures.",
+ "observed": [
+  "Stock nix copy (Nix 2.32.4 in a container) uploaded a signed closure, a path and its dependency, to a hosted build binary cache. Before promotion, stock nix-store could not substitute the path from production. After a release naming both paths' .narinfo files was approved and promoted, nix-store substituted the closure from production, checking the publisher's signatures."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock Nix 2.32.4 (container), real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestNixReleasePromotionWithStockNix",
+   "result": "pass: the named test passed; the raw log ran 5 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-jongm_0_/integration.log",
+   "raw_sha256": "38c1d6bc365fc4f1b0f8fb655c6cc84a4fd7343517c80269bf81c7c31ca3743b"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
