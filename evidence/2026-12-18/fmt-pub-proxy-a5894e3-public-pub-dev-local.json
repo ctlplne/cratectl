@@ -1,0 +1,31 @@
+{
+ "candidate": "a5894e33c858b910000f80eb0049aaeb759f2dd0",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Public pub.dev and archive storage: stock dart 3.14.2 resolved and ran a program using yaml with its five dependencies (source_span, string_scanner, collection, path, term_glyph) from https://pub.dev through the proxy; every cached archive equalled pub.dev's at its advertised SHA-256, and denying yaml's newest version made a fresh resolution take the version before it, fetched from pub.dev, until the denial was lifted. In the same run an owned origin whose archive redirects to signed storage outside the source answered 502 through a proxy without that storage, while a proxy with it as a signed-query download source served the exact bytes without sending any credential there, and stock dart resolved the package.",
+ "observed": [
+  "Public pub.dev and archive storage: stock dart 3.14.2 resolved and ran a program using yaml with its five dependencies (source_span, string_scanner, collection, path, term_glyph) from https://pub.dev through the proxy; every cached archive equalled pub.dev's at its advertised SHA-256, and denying yaml's newest version made a fresh resolution take the version before it, fetched from pub.dev, until the denial was lifted. In the same run an owned origin whose archive redirects to signed storage outside the source answered 502 through a proxy without that storage, while a proxy with it as a signed-query download source served the exact bytes without sending any credential there, and stock dart resolved the package."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock dart 3.14.2; public pub.dev"
+ },
+ "passes": [
+  {
+   "gate": "Pub journeys (hosted, owned-origin and public pub.dev proxies, groups with proxy members, restart, replication, search)",
+   "result": "pass: 9 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-6zay_2hu/integration.log",
+   "raw_sha256": "398f646e6265d19ab00104325c7a119d412c6a49973fc0a2cdb5691ae71d5418"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS ARM64 run; Linux replay pending. The pub.dev journey depends on the public service at run time.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
