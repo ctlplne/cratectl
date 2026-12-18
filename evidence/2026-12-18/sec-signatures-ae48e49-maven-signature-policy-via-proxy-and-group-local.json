@@ -1,0 +1,31 @@
+{
+ "candidate": "ae48e49de166dacdcc5e694f061931d598daffa8",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Besides the hosted repository, a Maven proxy of a plain loopback origin, pinning the trusted key, and a group of the hosted repository enforced the policy. Through both, the trusted 1.0.0 jar and POM were served (200), and the unsigned 1.1.0 jar, with a misplaced signature at the origin, and the rogue-signed 1.2.0 jar were refused with 403 maven_signature_required. The proxy fetched each .asc from its origin and verified it, and stock Maven 3.10.0 resolved the trusted version through the proxy.",
+ "observed": [
+  "Besides the hosted repository, a Maven proxy of a plain loopback origin, pinning the trusted key, and a group of the hosted repository enforced the policy. Through both, the trusted 1.0.0 jar and POM were served (200), and the unsigned 1.1.0 jar, with a misplaced signature at the origin, and the rogue-signed 1.2.0 jar were refused with 403 maven_signature_required. The proxy fetched each .asc from its origin and verified it, and stock Maven 3.10.0 resolved the trusted version through the proxy."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock Maven 3.10.0, GnuPG 2.5.24, curl 8.7.1"
+ },
+ "passes": [
+  {
+   "gate": "TestMavenSignaturePolicyWithStockMavenAndGnuPG",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-2vkqnxro/integration.log",
+   "raw_sha256": "10167637b3172c2ab5d53c542ce80f4bb17bfdc03afa3c7c1c8898394c9564bb"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
