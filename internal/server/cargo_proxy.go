@@ -149,8 +149,8 @@ func (s *Server) fetchCargo(ctx context.Context, i store.Identity, repo store.Re
 		}
 		if catalog {
 			result.Failure = s.stageCargoCatalog(ctx, i, repo, endpoint, response, name, &result)
-		} else {
-			result.Failure = s.stageCargoArchive(ctx, i, repo, response, index, &result)
+		} else if result.Failure = s.stageCargoArchive(ctx, i, repo, response, index, &result); result.Failure == "" {
+			result.PublishedAt = cargoPublished(binding.Published)
 		}
 	case http.StatusNotFound:
 		repo.Settings.Cache.FreshSeconds = repo.Settings.Cache.NegativeSeconds
@@ -162,6 +162,17 @@ func (s *Server) fetchCargo(ctx context.Context, i store.Identity, repo store.Re
 		}
 	}
 	return result
+}
+
+// cargoPublished reads an index entry's pubtime, the registry's
+// publication time, for the published maturity clock (ADR 0173).
+func cargoPublished(pubtime string) *time.Time {
+	published, err := time.Parse(time.RFC3339Nano, pubtime)
+	if err != nil || published.Year() < 2009 {
+		return nil
+	}
+	published = published.UTC()
+	return &published
 }
 
 func cargoIdentityEncoding(response *http.Response) bool {
@@ -234,8 +245,10 @@ func (s *Server) stageCargoCatalog(ctx context.Context, i store.Identity, repo s
 		version, _ := cargo.VersionKey(entry.Version)
 		key := store.CargoSourceKey(name, entry.Version)
 		publication.Entries[version] = key
-		publication.Sources = append(publication.Sources, store.NativeSource{Key: key, Format: "cargo", Name: name,
-			Coordinate: version, Version: entry.Version, URL: download, Integrity: "sha256:" + entry.Checksum, Metadata: metadata})
+		source := store.NativeSource{Key: key, Format: "cargo", Name: name,
+			Coordinate: version, Version: entry.Version, URL: download, Integrity: "sha256:" + entry.Checksum, Metadata: metadata}
+		source.Published = cargoPublished(entry.Published)
+		publication.Sources = append(publication.Sources, source)
 	}
 	data, err = json.Marshal(store.CargoCatalog{Name: name, Entries: entries})
 	if err != nil || int64(len(data)) > s.NativeMetadataBytes {

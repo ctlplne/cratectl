@@ -39,6 +39,13 @@ type maturityFixture struct {
 
 func newMaturityFixture(t *testing.T, other string) (*maturityFixture, func()) {
 	t.Helper()
+	return newMaturityFixtureWith(t, other, false, "npm", "PyPI")
+}
+
+// newMaturityFixtureWith serves over TLS when tls is set, and signs one
+// unrelated record for each ecosystem named.
+func newMaturityFixtureWith(t *testing.T, other string, tls bool, ecosystems ...string) (*maturityFixture, func()) {
+	t.Helper()
 	openssl, err := exec.LookPath("openssl")
 	if err != nil {
 		t.Fatal("stock OpenSSL is required; integration never silently skips", err)
@@ -64,7 +71,7 @@ func newMaturityFixture(t *testing.T, other string) (*maturityFixture, func()) {
 		}
 		return out.String()
 	}
-	p, done := newReplicationPair(t, other)
+	p, done := newReplicationPairWith(t, other, tls)
 	f.p = p
 	mavenRepositories(t, p.s, p.source, store.Repository{Name: "intel", Format: "generic", Mode: "hosted", Access: "tenant"})
 	f.reader = provisionReader(t, p, "maturity-consumer")
@@ -86,7 +93,7 @@ func newMaturityFixture(t *testing.T, other string) (*maturityFixture, func()) {
 	}
 	// One unrelated record per ecosystem, signed as one snapshot.
 	archives := map[string]any{}
-	for _, ecosystem := range []string{"npm", "PyPI"} {
+	for _, ecosystem := range ecosystems {
 		var buffer bytes.Buffer
 		z := zip.NewWriter(&buffer)
 		record, _ := json.Marshal(map[string]any{"id": "MAL-2026-0001", "modified": "2026-01-01T00:00:00Z", "summary": "An unrelated record",
@@ -149,7 +156,11 @@ func (f *maturityFixture) assess(repo string, projects map[string]string) {
 	}
 	tokenFile := filepath.Join(f.private, "scan-bot.token")
 	os.WriteFile(tokenFile, []byte(f.scanToken), 0600)
-	config, _ := json.Marshal(map[string]any{"version": 1, "url": f.p.base, "token_file": tokenFile})
+	settings := map[string]any{"version": 1, "url": f.p.base, "token_file": tokenFile}
+	if f.p.caFile != "" {
+		settings["ca_file"] = f.p.caFile
+	}
+	config, _ := json.Marshal(settings)
 	configFile := filepath.Join(f.private, "scan-bot.json")
 	os.WriteFile(configFile, config, 0600)
 	scannerRaw, _ := os.ReadFile(f.scanner)
@@ -419,5 +430,170 @@ func TestPyPIProxyMaturityFromUpstreamUploadTimesWithStockPip(t *testing.T) {
 	}
 	if out, err := install("1.0"); err == nil {
 		t.Fatal("pip installed a file the stored clock holds", out)
+	}
+}
+
+// The same with a crates.io-style sparse registry and its index entries'
+// pubtime: matured-words 1.0.0, packaged by stock cargo, was published in
+// 2020 and 2.0.0 a minute ago. The review-required proxy lists both
+// versions, never fetched, and stores each for review on its first
+// download, which is refused. After stock syft and osv-scanner find both
+// clean, stock cargo fetches 1.0.0 through the proxy and cannot resolve
+// 2.0.0, which is held; measured from the stored time, 1.0.0 is held too.
+func TestCargoProxyMaturityFromUpstreamPublicationTimesWithStockCargo(t *testing.T) {
+	root, _ := filepath.Abs("../..")
+	toolchain := filepath.Join(root, ".cache/cratectl-rust-1.100.0/stock/bin")
+	cargoCLI := filepath.Join(toolchain, "cargo")
+	if _, err := os.Stat(cargoCLI); err != nil {
+		if cargoCLI, err = exec.LookPath("cargo"); err != nil {
+			t.Fatal("stock cargo is required; integration never silently skips", err)
+		}
+		toolchain = filepath.Dir(cargoCLI)
+	}
+	rustup := os.Getenv("RUSTUP_HOME")
+	if home, err := os.UserHomeDir(); rustup == "" && err == nil {
+		rustup = filepath.Join(home, ".rustup")
+	}
+	if _, err := os.Stat(rustup); err != nil {
+		rustup = ""
+	}
+	f, done := newMaturityFixtureWith(t, "maturity-cargo", true, "crates.io")
+	defer done()
+	p := f.p
+	const name, repo = "matured-words", "cargo-mature"
+	private := t.TempDir()
+	cargoEnv := func(home string, extra ...string) []string {
+		env := []string{"PATH=" + toolchain + ":/usr/bin:/bin", "HOME=" + private, "CARGO_HOME=" + home, "CARGO_TERM_COLOR=never",
+			"CARGO_HTTP_CAINFO=" + p.caFile, "NO_PROXY=*", "no_proxy=*"}
+		if rustup != "" {
+			env = append(env, "RUSTUP_HOME="+rustup)
+		}
+		return append(env, extra...)
+	}
+	run := func(env []string, dir string, args ...string) (string, error) {
+		t.Helper()
+		var out bytes.Buffer
+		cmd := exec.Command(cargoCLI, args...)
+		cmd.Env, cmd.Dir, cmd.Stdout, cmd.Stderr = env, dir, &out, &out
+		err := cmd.Run()
+		return out.String(), err
+	}
+	write := func(path, body string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil || os.WriteFile(path, []byte(body), 0600) != nil {
+			t.Fatal("write", path, err)
+		}
+	}
+	if version, err := run(cargoEnv(filepath.Join(private, "version-home")), private, "--version"); err != nil {
+		t.Fatal("cargo --version", err, version)
+	} else {
+		t.Logf("stock %s", strings.TrimSpace(version))
+	}
+	versions := []string{"1.0.0", "2.0.0"}
+	crates := map[string][]byte{}
+	for _, version := range versions {
+		dir := filepath.Join(private, "src", name+"-"+version)
+		write(filepath.Join(dir, "Cargo.toml"), "[package]\nname = \""+name+"\"\nversion = \""+version+"\"\nedition = \"2024\"\nlicense = \"MIT\"\ndescription = \"cratectl maturity fixture\"\n")
+		write(filepath.Join(dir, "src", "lib.rs"), "// Inert maturity fixture "+version+".\n")
+		target := filepath.Join(dir, "target")
+		if out, err := run(cargoEnv(filepath.Join(private, "package-home-"+version), "CARGO_TARGET_DIR="+target), dir, "package", "--no-verify", "--allow-dirty", "--offline"); err != nil {
+			t.Fatal("cargo package", version, err, out)
+		}
+		packaged, _ := filepath.Glob(filepath.Join(target, "package", "*", name+"-"+version+".crate"))
+		if direct := filepath.Join(target, "package", name+"-"+version+".crate"); len(packaged) == 0 {
+			packaged = []string{direct}
+		}
+		crates[version] = mustRead(t, packaged[0])
+	}
+	fresh := time.Now().UTC().Add(-time.Minute).Truncate(time.Second)
+	published := map[string]string{"1.0.0": "2020-01-01T00:00:00Z", "2.0.0": fresh.Format(time.RFC3339)}
+	var originBase string
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/index/config.json":
+			_ = json.NewEncoder(w).Encode(map[string]string{"dl": originBase + "index/crates", "api": strings.TrimSuffix(originBase, "/")})
+			return
+		case "/index/ma/tu/" + name:
+			for _, version := range versions {
+				line, _ := json.Marshal(map[string]any{"name": name, "vers": version, "deps": []any{}, "cksum": crypt.Digest(crates[version]),
+					"features": map[string]any{}, "yanked": false, "pubtime": published[version]})
+				_, _ = w.Write(append(line, '\n'))
+			}
+			return
+		}
+		for _, version := range versions {
+			if r.URL.Path == "/index/crates/"+name+"/"+version+"/download" {
+				_, _ = w.Write(crates[version])
+				return
+			}
+		}
+		http.NotFound(w, r)
+	}))
+	defer origin.Close()
+	originBase = origin.URL + "/"
+	f.proxy(repo, "cargo", originBase+"index/")
+	f.policy(repo, "published")
+
+	// Cargo sends its token as the whole Authorization header.
+	if w := mavenHTTP(t, p.s, f.reader, "GET", "/cargo/"+repo+"/index/ma/tu/"+name, "", "Authorization", f.reader); w.Code != 200 || strings.Count(w.Body.String(), `"vers":`) != 2 {
+		t.Fatal("the review-required proxy did not list both never-fetched versions", w.Code, w.Body.String())
+	}
+	paths, projects := map[string]string{}, map[string]string{}
+	for _, version := range versions {
+		if w := mavenHTTP(t, p.s, f.reader, "GET", "/cargo/"+repo+"/download/"+name+"/"+version, "", "Authorization", f.reader); w.Code != 403 {
+			t.Fatal("the first download of an unassessed crate was not refused for review", version, w.Code, w.Body.String())
+		}
+		local, err := store.CargoProxyPath(name, version)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := p.s.DB.ArtifactState(context.Background(), p.source, repo, local); err != nil {
+			t.Fatal("the first download did not store", version, local, err)
+		}
+		dir := filepath.Join(f.private, "cargo-project-"+version)
+		write(filepath.Join(dir, "Cargo.lock"), "# This file is automatically @generated by Cargo.\n# It is not intended for manual editing.\nversion = 4\n\n[[package]]\nname = \""+name+
+			"\"\nversion = \""+version+"\"\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\nchecksum = \""+crypt.Digest(crates[version])+"\"\n")
+		paths[version], projects[local] = local, dir
+	}
+	f.assess(repo, projects)
+	if s := f.scan(repo, paths["1.0.0"]); s.Decision != "allowed" || len(s.Findings) != 0 {
+		t.Fatal("a version published in 2020 was held", s.Decision, s.Reasons)
+	}
+	if s := f.scan(repo, paths["2.0.0"]); !heldFor(s, "published upstream") {
+		t.Fatal("a version published a minute ago was not held for maturity", s.Decision, s.Reasons)
+	}
+
+	homes := 0
+	fetch := func(version string) (string, error) {
+		t.Helper()
+		homes++
+		home, app := filepath.Join(private, "home", strconv.Itoa(homes)), filepath.Join(private, "app", strconv.Itoa(homes))
+		index, _ := json.Marshal("sparse+" + p.base + "/cargo/" + repo + "/index/")
+		write(filepath.Join(home, "config.toml"), "[registry]\nglobal-credential-providers = [\"cargo:token\"]\n[registries.mature]\nindex = "+string(index)+"\n")
+		write(filepath.Join(app, "Cargo.toml"), "[package]\nname = \"maturity-app\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[dependencies]\n"+name+" = { version = \"="+version+"\", registry = \"mature\" }\n")
+		write(filepath.Join(app, "src", "lib.rs"), "// Inert consumer.\n")
+		out, err := run(cargoEnv(home, "CARGO_REGISTRIES_MATURE_TOKEN="+f.reader, "CARGO_TARGET_DIR="+filepath.Join(app, "target")), app, "fetch")
+		if err == nil {
+			cached, _ := filepath.Glob(filepath.Join(home, "registry", "cache", "*", name+"-"+version+".crate"))
+			if len(cached) != 1 || !bytes.Equal(mustRead(t, cached[0]), crates[version]) {
+				t.Fatal("cargo fetched other bytes", version, cached)
+			}
+		}
+		return out, err
+	}
+	if out, err := fetch("1.0.0"); err != nil {
+		t.Fatal("cargo fetch of the matured version", err, out)
+	}
+	if out, err := fetch("2.0.0"); err == nil {
+		t.Fatal("cargo fetched a version within its maturity period", out)
+	}
+
+	// Measured from the stored time, the same period holds both versions.
+	f.policy(repo, "stored")
+	if s := f.scan(repo, paths["1.0.0"]); !heldFor(s, "stored ") {
+		t.Fatal("the stored clock did not hold the version", s.Decision, s.Reasons)
+	}
+	if out, err := fetch("1.0.0"); err == nil {
+		t.Fatal("cargo fetched a version the stored clock holds", out)
 	}
 }

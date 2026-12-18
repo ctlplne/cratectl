@@ -26,6 +26,9 @@ type CargoArchiveBinding struct {
 	SourceURL     string `json:"source_url"`
 	Checksum      string `json:"checksum"`
 	CatalogDigest string `json:"-"`
+	// Published is the index entry's pubtime, when the registry records
+	// one; it is not part of the pin.
+	Published string `json:"-"`
 }
 
 func CargoCatalogPath(name string) string { return "cargo-catalog/" + name }
@@ -165,6 +168,10 @@ func cargoCacheInTx(ctx context.Context, tx pgx.Tx, repo Repository, path string
 
 // CargoProxyIndex rebuilds the advertised rows from one current snapshot of
 // the pin and local byte policy. Pending index metadata cannot approve a crate.
+// Under review it lists versions never fetched, so their first request
+// stores them for review, and withholds stored versions not yet allowed
+// (ADR 0173). A crate stored under an earlier source revision stays
+// withheld until a download rebinds its bytes in the current one.
 func (s *Store) CargoProxyIndex(ctx context.Context, i Identity, repo, name string, revision int64, expectedDigest string, limit int, budget int64, route *CargoGroupRoute, admissions ...NativeAdmission) ([]byte, error) {
 	var data []byte
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
@@ -194,7 +201,8 @@ LEFT JOIN cratectl.artifacts a ON (a.repository,a.path,a.source_revision,a.diges
 LEFT JOIN cratectl.content_decisions d ON (d.repository,d.digest)=($3,p.digest)
 LEFT JOIN cratectl.artifact_lifecycle nl ON (nl.repository,nl.path)=($3,p.path)
 WHERE NOT COALESCE(nl.deleted,false) AND COALESCE(d.decision,a.decision,'unassessed')<>'denied'
-AND (NOT $5::boolean OR (a.media_type=$6 AND COALESCE(d.decision,a.decision)='allowed'))
+AND (NOT $5::boolean OR NOT EXISTS(SELECT 1 FROM cratectl.artifacts x WHERE x.repository=$3 AND x.path=p.path)
+ OR (a.media_type=$6 AND COALESCE(d.decision,a.decision)='allowed'))
 ORDER BY p.position LIMIT $7`, paths, digests, repo, revision, r.RequireReview, cargo.MediaType, limit+1)
 		if e != nil {
 			return e
@@ -257,7 +265,8 @@ func cargoArchiveBindingInTx(ctx context.Context, tx pgx.Tx, r Repository, name,
 			source.Integrity != "sha256:"+entry.Checksum || !cargoDigest.MatchString(entry.Checksum) {
 			return binding, nil, ErrCargoUnvalidated
 		}
-		return CargoArchiveBinding{entry.Name, entry.Version, key, source.URL, entry.Checksum, a.Digest}, source.Metadata, nil
+		return CargoArchiveBinding{Name: entry.Name, Version: entry.Version, SourceKey: key, SourceURL: source.URL, Checksum: entry.Checksum,
+			CatalogDigest: a.Digest, Published: entry.Published}, source.Metadata, nil
 	}
 	return binding, nil, ErrNotFound
 }
@@ -314,7 +323,9 @@ func (s *Store) CargoProxyDownload(ctx context.Context, i Identity, repo, name, 
 
 func validCargoArchive(a Artifact, binding CargoArchiveBinding) bool {
 	var saved CargoArchiveBinding
-	binding.CatalogDigest = ""
+	// The stored metadata keeps the pin only, without the fields the
+	// catalog supplies.
+	binding.CatalogDigest, binding.Published = "", ""
 	return a.Digest == binding.Checksum && a.MediaType == cargo.MediaType && a.Size > 0 && a.Size <= cargo.MaxUploadBytes &&
 		json.Unmarshal(a.Metadata, &saved) == nil && saved == binding
 }
