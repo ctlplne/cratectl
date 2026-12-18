@@ -150,6 +150,25 @@ implemented. None is verified until Linux CI replays the local evidence.
   now refuse one when the group is configured.
 - **Quotas** now cover proxy caches: a fill past the quota answers 507 and
   caches nothing. Administrators set and remove quotas in the console.
+- **Console views.** The real-Chromium console suite (23 workflows, 196
+  assertions at `ee99640`) now covers:
+  - repository labels, owners, archive state, templates and path selectors,
+    and artifact properties;
+  - search across every repository the credential can read, by path,
+    digest or property;
+  - releases: stages, recording, approval (the creator is refused),
+    promotion, a stage's current release and rollback;
+  - builds, and the dependency graph of a digest to a chosen depth.
+- **Grants and path selectors combine.** Revoking a grant keeps its row with
+  both rights cleared, and any grant row decided access alone. A revoked
+  grant therefore silently disabled the actor's path selectors, and a read
+  grant blocked writing below a writable selector. Access is now the grant
+  together with the selectors (`ee99640`).
+- **Public CocoaPods CDN on arm64.** The failure report named
+  `upstream_authority_failure` for the Moya 2.4.0 podspec. The CDN now
+  redirects that path, and the runner's edge sent it outside the admitted
+  download sources. The report now shows the CDN's redirect chain
+  (`bc6d1c7`).
 
 ## 2026-12-16 to 2026-12-17 progress
 
