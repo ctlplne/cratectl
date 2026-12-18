@@ -26,6 +26,11 @@ var labelKey = regexp.MustCompile(`^[a-z][a-z0-9._-]{0,63}$`)
 // ValidLabelKey accepts a label or property key.
 func ValidLabelKey(key string) bool { return labelKey.MatchString(key) }
 
+// ValidProperties accepts a set of artifact properties.
+func ValidProperties(properties map[string]string) bool {
+	return validPairs(properties, MaxProperties, maxPropertyValue)
+}
+
 func validPairs(pairs map[string]string, limit, valueBytes int) bool {
 	if len(pairs) > limit {
 		return false

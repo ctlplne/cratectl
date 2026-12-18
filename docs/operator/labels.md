@@ -27,6 +27,25 @@ Find artifacts by property across every repository you can read with
 labels per repository and 64 properties per artifact are kept; keys are
 lowercase letters, digits, `.`, `-` and `_`.
 
+Generic and Maven deploys can set properties the way Artifactory clients
+do, with matrix parameters on the `/r/` URL. A parameter is `;key=value`
+after any path segment, and values are URL-escaped:
+
+```sh
+curl --header @/private/writer.header --upload-file app.tar \
+  'https://cratectl.example.test/r/web/app/1.0/app.tar;build.name=app;build.number=42'
+```
+
+The file is stored at `app/1.0/app.tar`, and its properties are replaced by
+the parameters in the same transaction that publishes it. A Maven
+repository URL can carry them for every file a build deploys, for example
+`https://cratectl.example.test/r/libs;build.name=app;build.number=42/`.
+Checksum and `maven-metadata.xml` uploads ignore them. A download with
+matrix parameters is served only if the artifact has those properties, and
+otherwise answers 404. An invalid key, a repeated key or more than 64
+properties is refused with `400 invalid_properties`. Because `;` starts
+parameters, generic paths cannot contain a literal `;`.
+
 ## Owners
 
 An administrator delegates a repository to owners:

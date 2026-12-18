@@ -428,6 +428,17 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+	if strings.HasPrefix(r.URL.Path, "/r/") && strings.Contains(r.URL.EscapedPath(), ";") {
+		decoded, properties, ok := splitMatrixParameters(r.URL.EscapedPath())
+		if !ok {
+			fail(w, 400, "invalid_properties", "Send properties as ;key=value matrix parameters: label-style keys, each once, at most 64.")
+			return
+		}
+		u := *r.URL
+		u.Path, u.RawPath = decoded, ""
+		r = r.WithContext(context.WithValue(r.Context(), matrixProperties{}, properties))
+		r.URL = &u
+	}
 	if r.URL.Path == "/" || r.URL.Path == "/console" || strings.HasPrefix(r.URL.Path, "/console/") {
 		consoleui.Serve(w, r)
 		return
@@ -1246,12 +1257,36 @@ func (s *Server) raw(w http.ResponseWriter, r *http.Request, i store.Identity, r
 		}
 	}
 
+	// Matrix parameters name properties the artifact must have to be
+	// served, or that a deploy records.
+	properties, _ := r.Context().Value(matrixProperties{}).(map[string]string)
 	if r.Method == "GET" || r.Method == "HEAD" {
+		if len(properties) > 0 {
+			if repo.Mode != "hosted" {
+				fail(w, 400, "invalid_properties", "Select by properties in a hosted repository.")
+				return
+			}
+			stored, err := s.DB.ArtifactProperties(r.Context(), i, repo.Name, p)
+			if err != nil {
+				respondErr(w, err)
+				return
+			}
+			for key, value := range properties {
+				if got, ok := stored[key]; !ok || got != value {
+					fail(w, 404, "not_found", "No artifact at this path has those properties.")
+					return
+				}
+			}
+		}
 		s.serveArtifact(w, r, i, repo, p)
 		return
 	}
 	if r.Method != "PUT" {
 		fail(w, 405, "method_not_allowed", "Publish with PUT.")
+		return
+	}
+	if len(properties) > 0 && repo.Format == "maven" && store.MavenNonuniqueSnapshotPath(p) {
+		fail(w, 400, "invalid_properties", "Deploy unique SNAPSHOT versions to record properties.")
 		return
 	}
 	obj, e := s.Blobs.Put(r.Context(), i.Tenant, r.Body, r.Header.Get("X-Checksum-Sha256"), r.ContentLength)
@@ -1266,7 +1301,7 @@ func (s *Server) raw(w http.ResponseWriter, r *http.Request, i store.Identity, r
 	} else if repo.Format == "maven" && store.MavenNonuniqueSnapshotPath(p) {
 		e = s.publishMavenSnapshot(r.Context(), i, repo.Name, a)
 	} else {
-		e = s.DB.Publish(r.Context(), i, repo.Name, []store.Artifact{a})
+		e = s.DB.PublishWithProperties(r.Context(), i, repo.Name, []store.Artifact{a}, properties)
 	}
 	if e != nil {
 		respondErr(w, e)

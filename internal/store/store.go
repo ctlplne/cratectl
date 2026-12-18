@@ -478,14 +478,37 @@ func InsertArtifacts(ctx context.Context, tx pgx.Tx, i Identity, repo string, as
 	return enqueueIntegrity(ctx, tx, i, repo, as)
 }
 func (s *Store) Publish(ctx context.Context, i Identity, repo string, as []Artifact) error {
+	return s.PublishWithProperties(ctx, i, repo, as, nil)
+}
+
+// PublishWithProperties publishes artifacts and, in the same transaction,
+// replaces each one's properties, as matrix parameters on a deploy request
+// ask. Without properties it is Publish.
+func (s *Store) PublishWithProperties(ctx context.Context, i Identity, repo string, as []Artifact, properties map[string]string) error {
 	if !i.CanWrite() {
 		return ErrDenied
+	}
+	if !validPairs(properties, MaxProperties, maxPropertyValue) {
+		return ErrConflict
 	}
 	_, e := s.Mutate(ctx, i, "", "", "artifact.published", func(tx pgx.Tx) (any, int, error) {
 		if e := InsertArtifacts(ctx, tx, i, repo, as); e != nil {
 			return nil, 0, e
 		}
-		return as, 201, nil
+		if len(properties) == 0 {
+			return as, 201, nil
+		}
+		for _, a := range as {
+			if _, e := tx.Exec(ctx, `DELETE FROM cratectl.artifact_properties WHERE repository=$1 AND path=$2`, repo, a.Path); e != nil {
+				return nil, 0, e
+			}
+			for key, value := range properties {
+				if _, e := tx.Exec(ctx, `INSERT INTO cratectl.artifact_properties(tenant,repository,path,key,value) VALUES($1,$2,$3,$4,$5)`, i.Tenant, repo, a.Path, key, value); e != nil {
+					return nil, 0, e
+				}
+			}
+		}
+		return map[string]any{"artifacts": as, "properties": properties}, 201, nil
 	})
 	return e
 }
