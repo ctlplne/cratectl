@@ -41,6 +41,9 @@ implemented. None is verified until Linux CI replays the local evidence.
   22 supplies the numbers, under the schema gate. Against real PostgreSQL,
   the metric equalled both tenants' pending projections before and after a
   worker caught one up.
+- **Chef and Conan release promotion** (`e011230`, ADR 0172). A Conan
+  entry brings whole revisions bound by their manifests. Stock Berkshelf and
+  conan install promoted packages from the stage.
 - **CocoaPods and Bazel release promotion; promotion carries properties**
   (`11108f7`, ADR 0172). A pod's archive and podspec travel together.
   Artifact properties, including a Bazel module's yank state, reach the

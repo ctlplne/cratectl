@@ -1,0 +1,31 @@
+{
+ "candidate": "e01123001e36a6b941f1d16e075c9234d57a1f03",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A release naming two package revision manifests recorded ten entries, each package revision's files and its recipe revision's files bound by their manifests, and promotion recorded all ten at the stage, where stock conan installed them.",
+ "observed": [
+  "A release naming two package revision manifests recorded ten entries, each package revision's files and its recipe revision's files bound by their manifests, and promotion recorded all ten at the stage, where stock conan installed them."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock Conan 2.35.0, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestReleasesPromoteConanPackagesWithStockConan",
+   "result": "pass: the named test passed; the raw log ran 23 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-mdiod_5s/integration.log",
+   "raw_sha256": "8fdc889060c7473858a7301c7e122d505052fb642a1ef7492467fa7162be8edf"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
