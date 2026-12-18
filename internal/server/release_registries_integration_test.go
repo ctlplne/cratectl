@@ -874,3 +874,89 @@ func TestReleasesPromoteSwiftPackagesWithStockSwiftPM(t *testing.T) {
 		t.Fatal("swift run against the stage", err, out)
 	}
 }
+
+// releaseCRANClient lists the stage with stock R and downloads the
+// application's recursive dependency graph without installing anything.
+const releaseCRANClient = `
+repo <- Sys.getenv("CRATECTL_CRAN_REPOSITORY")
+token <- readLines(Sys.getenv("CRATECTL_CRAN_READER"), n = 1L)
+hdr <- c(Authorization = paste("Bearer", token))
+stopifnot(capabilities("libcurl"))
+index <- utils::available.packages(repos = repo, type = "source", method = "libcurl", headers = hdr, fields = c("MD5sum", "Imports"))
+app <- "CratectlReleaseApp"
+stopifnot(app %in% rownames(index))
+deps <- tools::package_dependencies(app, db = index, which = "Imports", recursive = TRUE)[[app]]
+stopifnot(identical(deps, "Cratectl.ReleaseData"))
+out <- utils::download.packages(c(app, deps), destdir = Sys.getenv("CRATECTL_CRAN_DOWNLOADS"), available = index, repos = repo,
+                                type = "source", method = "libcurl", headers = hdr, quiet = TRUE)
+stopifnot(nrow(out) == 2L)
+cat("cratectl-downloaded\n")
+`
+
+// A release of CRAN packages: a source package and a dependent one are
+// uploaded to a hosted build repository. Before promotion stock R cannot
+// list them at the stage; promotion records both there, and stock R lists
+// the stage, resolves the dependency graph and downloads both archives with
+// the uploaded bytes.
+func TestReleasesPromoteCRANPackagesWithStockR(t *testing.T) {
+	rHome := stockRHome(t)
+	rBinary := filepath.Join(rHome, "bin/exec/R")
+	t.Logf("stock R %s at %s", stockRSeries(t, rHome), rHome)
+	const builds, prod = "cran-builds", "cran-prod"
+	f, done := newReleaseFixture(t, "cran-releases", "cran", builds, prod)
+	defer done()
+	p := f.p
+	archives := map[string][]byte{
+		"Cratectl.ReleaseData_2.2-0.tar.gz": cranSource(t, "Cratectl.ReleaseData", "2.2-0", "", "Owned released data.\n"),
+		"CratectlReleaseApp_1.0.0.tar.gz":   cranSource(t, "CratectlReleaseApp", "1.0.0", "Cratectl.ReleaseData (>= 2.2-0)", "Owned released application.\n"),
+	}
+	paths := []string{}
+	for file, data := range archives {
+		if w := mavenHTTP(t, p.s, f.builder, "PUT", "/cran/"+builds+"/src/contrib/"+file, string(data)); w.Code != 201 {
+			t.Fatal("upload to the build repository", file, w.Code, w.Body.String())
+		}
+		paths = append(paths, "src/contrib/"+file)
+	}
+	created := f.release("cran", "1.0.0", paths...)
+	if len(created.Manifest) != 2 {
+		t.Fatal("release manifest", created.Manifest)
+	}
+	private := t.TempDir()
+	reader, driver := filepath.Join(private, "reader.token"), filepath.Join(private, "client.R")
+	if err := os.WriteFile(reader, []byte(f.reader+"\n"), 0600); err != nil || os.WriteFile(driver, []byte(releaseCRANClient), 0600) != nil {
+		t.Fatal("client files", err)
+	}
+	downloads := 0
+	download := func() (string, error) {
+		downloads++
+		dir, home := filepath.Join(private, "downloads-"+strconv.Itoa(downloads)), filepath.Join(private, "home-"+strconv.Itoa(downloads))
+		for _, d := range []string{dir, home} {
+			if err := os.MkdirAll(d, 0700); err != nil {
+				t.Fatal(err)
+			}
+		}
+		var out bytes.Buffer
+		cmd := exec.Command(rBinary, "--vanilla", "--slave", "--file="+driver)
+		cmd.Dir, cmd.Stdout, cmd.Stderr = home, &out, &out
+		cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + home, "TMPDIR=" + home, "LC_ALL=C", "R_HOME=" + rHome, "R_SHARE_DIR=" + filepath.Join(rHome, "share"),
+			"R_INCLUDE_DIR=" + filepath.Join(rHome, "include"), "R_DOC_DIR=" + filepath.Join(rHome, "doc"), "LD_LIBRARY_PATH=" + filepath.Join(rHome, "lib"),
+			"DYLD_LIBRARY_PATH=" + filepath.Join(rHome, "lib"), "R_DEFAULT_PACKAGES=utils,tools", "R_LIBS_USER=" + filepath.Join(home, "library"),
+			"CRATECTL_CRAN_REPOSITORY=" + p.base + "/cran/" + prod, "CRATECTL_CRAN_READER=" + reader, "CRATECTL_CRAN_DOWNLOADS=" + dir}
+		err := cmd.Run()
+		if err == nil {
+			for file, data := range archives {
+				if got, readErr := os.ReadFile(filepath.Join(dir, file)); readErr != nil || !bytes.Equal(got, data) {
+					t.Fatal("downloaded archive bytes", file, readErr)
+				}
+			}
+		}
+		return out.String(), err
+	}
+	if out, err := download(); err == nil {
+		t.Fatal("stock R listed the stage's packages before promotion", out)
+	}
+	f.promote("cran", "1.0.0")
+	if out, err := download(); err != nil || !strings.Contains(out, "cratectl-downloaded") {
+		t.Fatal("stock R download from the stage", err, out)
+	}
+}

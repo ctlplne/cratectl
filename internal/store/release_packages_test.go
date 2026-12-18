@@ -8,7 +8,7 @@ import (
 )
 
 func TestReleasePackagesAcceptOnlyIndexablePackages(t *testing.T) {
-	for _, format := range []string{HelmFormat, RubyGemsFormat, "composer", "conda", "cargo", "nuget", "go", PubFormat, AnsibleFormat, LuaRocksFormat, TerraformFormat, SwiftFormat} {
+	for _, format := range []string{HelmFormat, RubyGemsFormat, "composer", "conda", "cargo", "nuget", "go", PubFormat, AnsibleFormat, LuaRocksFormat, TerraformFormat, SwiftFormat, "cran"} {
 		if !releaseFormat(format) {
 			t.Fatal("not a release format", format)
 		}
@@ -43,6 +43,7 @@ func TestReleasePackagesAcceptOnlyIndexablePackages(t *testing.T) {
 		// A provider version's file is not a module archive.
 		{TerraformFormat, Artifact{Path: "providers/example/words/1.0.0/SHA256SUMS", MediaType: "text/plain; charset=utf-8", Metadata: []byte(`{}`)}},
 		{SwiftFormat, Artifact{Path: "releases/example.words/1.0.0.zip", MediaType: SwiftMedia, Size: 100, Metadata: []byte(`{"validated":false}`)}},
+		{"cran", Artifact{Path: "src/contrib/PACKAGES", MediaType: "text/plain", Metadata: []byte(`{}`)}},
 	} {
 		if err := checkReleasePackage(context.Background(), c.format, c.a); !errors.Is(err, ErrConflict) {
 			t.Fatal("accepted", c.format, c.a.Path, err)

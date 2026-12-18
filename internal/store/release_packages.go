@@ -85,6 +85,11 @@ var releasePackages = map[string]func(context.Context, Artifact) error{
 		_, err := ValidateSwiftArtifact(a)
 		return err
 	},
+	// A source package or a binary package of one channel.
+	"cran": func(_ context.Context, a Artifact) error {
+		_, err := ValidateCRANArtifact(a)
+		return err
+	},
 }
 
 // checkReleasePackage refuses an entry its format's hosted index could not

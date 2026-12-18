@@ -9,7 +9,8 @@ Status: accepted. Local macOS ARM64 evidence and real PostgreSQL, with:
 - ansible-galaxy;
 - luarocks;
 - OpenTofu 1.12.6;
-- Swift 6.4.
+- Swift 6.4;
+- R 4.6.2.
 
 No Linux replay yet. No schema change.
 
@@ -18,8 +19,8 @@ No Linux replay yet. No schema change.
 Releases promoted generic, Maven, PyPI, npm, OCI, Helm, RubyGems,
 Composer and conda content (ADR 0163, 0166). GOAL section 8 asks for
 format-aware promotion across the supported formats. The hosted indexes of
-Cargo, NuGet, Go, Pub, Ansible collections, LuaRocks, Terraform modules and
-Swift are derived from stored rows, as Helm's is. Some still have something a
+Cargo, NuGet, Go, Pub, Ansible collections, LuaRocks, Terraform modules,
+Swift and CRAN are derived from stored rows, as Helm's is. Some still have something a
 plain copy would get wrong:
 
 - A Go module version is three files that the proxy protocol serves
@@ -36,7 +37,8 @@ plain copy would get wrong:
    - a NuGet package carries a validated, inspected manifest;
    - a Go entry is one representation of a validated module bundle;
    - a Dart archive, Galaxy collection, rock or rockspec, Terraform module
-     archive or Swift source archive carries its inspected metadata.
+     archive, Swift source archive, or CRAN source or binary package
+     carries its inspected metadata.
      A Swift release keeps any publisher signature. The stage's own
      signature policy decides whether it is served.
 
@@ -72,7 +74,7 @@ plain copy would get wrong:
 - Terraform provider versions are not promotable. A provider's namespace
   is its repository's name, so its files would need new paths at the
   stage. That is a mapping, not a copy of the release's exact paths.
-- Ansible roles and collection signatures, and CRAN, Conan, Puppet, Chef,
-  Hex, Hugging Face, Debian, RPM, Alpine and the remaining formats, are not
+- Ansible roles and collection signatures, and Conan, Puppet, Chef, Hex,
+  Hugging Face, Debian, RPM, Alpine and the remaining formats, are not
   promotable yet. The signed package indexes of Debian, RPM and Alpine are the
   customer's to publish, because cratectl does not sign (GOAL 4.1).
