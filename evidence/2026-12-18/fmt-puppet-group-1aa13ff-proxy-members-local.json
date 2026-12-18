@@ -1,0 +1,31 @@
+{
+ "candidate": "1aa13ffe770e97dfe1740fc49c8dbb165676a3cc",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Proxy members and owner keys: stock OpenVox puppet installed acme-motd through a group listing a Puppet proxy before a hosted member holding a private acme-base: motd came from the proxy and base from the hosted member, whose listing the group served instead of the proxy's; a group pinning acme/motd/ (namespace owner keys are now OWNER/ or OWNER/NAME/, since the documented v3/files/OWNER-NAME- keys could never be configured) did not serve motd from the proxy; and a reviewed group installed only once the proxied releases were allowed.",
+ "observed": [
+  "Proxy members and owner keys: stock OpenVox puppet installed acme-motd through a group listing a Puppet proxy before a hosted member holding a private acme-base: motd came from the proxy and base from the hosted member, whose listing the group served instead of the proxy's; a group pinning acme/motd/ (namespace owner keys are now OWNER/ or OWNER/NAME/, since the documented v3/files/OWNER-NAME- keys could never be configured) did not serve motd from the proxy; and a reviewed group installed only once the proxied releases were allowed."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock OpenVox puppet and curl"
+ },
+ "passes": [
+  {
+   "gate": "Puppet journeys (hosted, publish, owned and public Forge proxies, groups with proxy members, authorization, lifecycle, search, replication)",
+   "result": "pass: 9 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-jr9e6ug9/integration.log",
+   "raw_sha256": "5462eca49760a9e1f31cb267e463167a00860af799420f49957949b6c6ab6279"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS ARM64 run; Linux replay pending.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

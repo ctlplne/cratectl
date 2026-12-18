@@ -13926,10 +13926,11 @@
       "candidate": "0721d17e26e0dc1f9c59d379eb423d7b17948d87",
       "evidence": [
         "evidence/2026-12-15/puppet-group-0721d17-local.json",
-        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json"
+        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
+        "evidence/2026-12-18/fmt-puppet-group-1aa13ff-proxy-members-local.json"
       ],
-      "limits": "Two hosted members both published acme-motd and acme-base with different files; stock OpenVox installed through the group with the first member's files. After the first member's motd release was denied, the group listed no acme-motd release and served neither member's archive, and it refused publication (405). At 0721d17 on macOS ARM64 with PostgreSQL 16. Proxy members and Linux replay remain. Linux CI at 4a2e8af (run 50180360869): the 6 journeys behind this row's local evidence (TestPuppetGroupServesEachModuleFromItsOwnerWithStockPuppet, TestPuppetModuleRepositoryWithStockPuppet, TestPuppetRepositoryAuthorizationWithStockPuppet, TestPuppetRepositoryLifecycleWithStockPuppet, TestPuppetRepositorySearchWithCurl, TestReplicationPullsPuppetModulesWithStockPuppet) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json.",
-      "next_action": "Verify in a whole qualification campaign at one candidate."
+      "limits": "Two hosted members both published acme-motd and acme-base with different files; stock OpenVox installed through the group with the first member's files. After the first member's motd release was denied, the group listed no acme-motd release and served neither member's archive, and it refused publication (405). At 0721d17 on macOS ARM64 with PostgreSQL 16. Proxy members and Linux replay remain. Linux CI at 4a2e8af (run 50180360869): the 6 journeys behind this row's local evidence (TestPuppetGroupServesEachModuleFromItsOwnerWithStockPuppet, TestPuppetModuleRepositoryWithStockPuppet, TestPuppetRepositoryAuthorizationWithStockPuppet, TestPuppetRepositoryLifecycleWithStockPuppet, TestPuppetRepositorySearchWithCurl, TestReplicationPullsPuppetModulesWithStockPuppet) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Proxy members at 1aa13ff: Proxy members and owner keys: stock OpenVox puppet installed acme-motd through a group listing a Puppet proxy before a hosted member holding a private acme-base: motd came from the proxy and base from the hosted member, whose listing the group served instead of the proxy's; a group pinning acme/motd/ (namespace owner keys are now OWNER/ or OWNER/NAME/, since the documented v3/files/OWNER-NAME- keys could never be configured) did not serve motd from the proxy; and a reviewed group installed only once the proxied releases were allowed.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "FMT.PUPPET.REPLICATION",
