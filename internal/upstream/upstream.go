@@ -19,6 +19,7 @@ import (
 	"unicode/utf8"
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
+	"ctlplne.dev/cratectl/internal/spans"
 )
 
 var ErrDestination = errors.New("upstream destination is outside the configured network authority")
@@ -190,7 +191,7 @@ func New(c Config, credential string, privateNetworks ...string) (*Endpoint, err
 		return nil, last
 	}
 	e.transport = transport
-	e.client = &http.Client{Transport: transport, Timeout: 120 * time.Second, CheckRedirect: func(r *http.Request, via []*http.Request) error {
+	e.client = &http.Client{Transport: spanTransport{transport}, Timeout: 120 * time.Second, CheckRedirect: func(r *http.Request, via []*http.Request) error {
 		if len(via) > 3 || !e.permitted(r.URL) {
 			return ErrRedirect
 		}
@@ -402,4 +403,19 @@ func (e *Endpoint) PostFormBasic(ctx context.Context, raw string, form url.Value
 	client := *e.client
 	client.CheckRedirect = func(*http.Request, []*http.Request) error { return ErrRedirect }
 	return client.Do(r)
+}
+
+// spanTransport records each round trip a traced request makes to an
+// upstream as one client span, until the response headers arrive.
+type spanTransport struct{ next http.RoundTripper }
+
+func (t spanTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	end := spans.Start(r.Context(), "upstream.request", spans.Client)
+	response, err := t.next.RoundTrip(r)
+	if err == nil && response.StatusCode >= 500 {
+		end(errors.New(response.Status))
+	} else {
+		end(err)
+	}
+	return response, err
 }

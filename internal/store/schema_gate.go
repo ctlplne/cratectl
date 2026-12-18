@@ -3,6 +3,7 @@ package store
 
 import (
 	"context"
+	"ctlplne.dev/cratectl/internal/spans"
 	"errors"
 	"github.com/jackc/pgx/v5"
 	"time"
@@ -47,16 +48,21 @@ func schemaSession(ctx context.Context, c *pgx.Conn) (func(), error) {
 	}, nil
 }
 func (s *Store) schemaTx(ctx context.Context, options pgx.TxOptions) (pgx.Tx, func(), error) {
+	// A traced request's database transaction is one child span, from
+	// acquiring the connection to releasing it.
+	end := spans.Start(ctx, "db.transaction", spans.Internal)
 	c, e := s.Pool.Acquire(ctx)
 	if e != nil {
+		end(e)
 		return nil, nil, e
 	}
 	unlock, e := schemaSession(ctx, c.Conn())
 	if e != nil {
 		c.Release()
+		end(e)
 		return nil, nil, e
 	}
-	release := func() { unlock(); c.Release() }
+	release := func() { unlock(); c.Release(); end(nil) }
 	tx, e := c.BeginTx(ctx, options)
 	if e != nil {
 		release()

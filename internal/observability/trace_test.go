@@ -2,7 +2,9 @@
 package observability
 
 import (
+	"ctlplne.dev/cratectl/internal/spans"
 	"encoding/json"
+	"errors"
 	"math"
 	"net/http"
 	"net/http/httptest"
@@ -234,5 +236,68 @@ func TestLogsRecordRefusalsAndFailuresWithoutPaths(t *testing.T) {
 	untraced.EnableLogs()
 	if err := exporter.Validate(); err != nil {
 		t.Fatal("log-only export", err)
+	}
+}
+
+// A traced request's work records child spans of the request span: fixed
+// names and kinds, a failed one as an error, none for untraced requests, and
+// at most MaxChildSpans per request with the rest counted as dropped.
+func TestTracingRecordsChildSpansOfTheRequest(t *testing.T) {
+	children := 2
+	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		spans.Start(r.Context(), "db.transaction", spans.Internal)(nil)
+		spans.Start(r.Context(), "upstream.request", spans.Client)(errors.New("refused"))
+		for n := 2; n < children; n++ {
+			spans.Start(r.Context(), "blob.read", spans.Internal)(nil)
+		}
+		_, _ = w.Write([]byte("ok"))
+	})
+	metrics, err := NewCollector(next, func() (int, int, uint64) { return 0, 16, 0 })
+	if err != nil {
+		t.Fatal(err)
+	}
+	metrics.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/npm/untraced", nil))
+	if err := metrics.EnableTracing(1); err != nil {
+		t.Fatal(err)
+	}
+	metrics.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/npm/private-tenant-package", nil))
+	body, count, err := metrics.OTLPTracesRequest("test")
+	if err != nil || count != 3 {
+		t.Fatal("spans", count, err)
+	}
+	var request struct {
+		ResourceSpans []struct {
+			ScopeSpans []struct {
+				Spans []otlpSpan `json:"spans"`
+			} `json:"scopeSpans"`
+		} `json:"resourceSpans"`
+	}
+	if err := json.Unmarshal(body, &request); err != nil {
+		t.Fatal(err)
+	}
+	got := request.ResourceSpans[0].ScopeSpans[0].Spans
+	parent := got[2]
+	if parent.Name != "GET npm" || parent.Kind != 2 || parent.ParentSpanID != "" {
+		t.Fatal("request span last", parent)
+	}
+	for n, want := range []struct {
+		name       string
+		kind, code int
+	}{{"db.transaction", 1, 0}, {"upstream.request", 3, 2}} {
+		c := got[n]
+		if c.Name != want.name || c.Kind != want.kind || c.Status.Code != want.code || c.TraceID != parent.TraceID || c.ParentSpanID != parent.SpanID || c.SpanID == parent.SpanID || len(c.Attributes) != 0 {
+			t.Fatal("child span", n, c)
+		}
+	}
+	if strings.Contains(string(body), "private-tenant-package") {
+		t.Fatal("a child span exposed the request path")
+	}
+	children = MaxChildSpans + 3
+	metrics.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/npm/many", nil))
+	if _, count, err := metrics.OTLPTracesRequest("test"); err != nil || count != MaxChildSpans+1 {
+		t.Fatal("bounded child spans", count, err)
+	}
+	if dropped, ok := metrics.droppedSpans(); !ok || dropped != 3 {
+		t.Fatal("dropped child spans", dropped, ok)
 	}
 }

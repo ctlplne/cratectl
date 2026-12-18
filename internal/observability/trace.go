@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"regexp"
 	"strconv"
+	"sync"
 	"time"
 
 	"ctlplne.dev/cratectl/internal/crypto"
@@ -26,6 +27,11 @@ import (
 // MaxBufferedSpans bounds the spans held between exports.
 const MaxBufferedSpans = 4096
 
+// MaxChildSpans bounds the child spans one request records: its database
+// transactions, blob reads and writes, and upstream requests. Further ones
+// are counted as dropped.
+const MaxChildSpans = 64
+
 var traceparentHeader = regexp.MustCompile(`^00-([0-9a-f]{32})-([0-9a-f]{16})-([0-9a-f]{2})$`)
 
 type span struct {
@@ -34,6 +40,36 @@ type span struct {
 	lane, outcome     int
 	status            int
 	start, end        time.Time
+	// A child span has a fixed name and kind, and may have failed.
+	name   string
+	kind   int
+	failed bool
+}
+
+// requestSpans records one traced request's child spans under its span.
+type requestSpans struct {
+	m             *Metrics
+	trace, parent string
+	mu            sync.Mutex
+	count         int
+}
+
+func (r *requestSpans) Record(name string, kind int, start, end time.Time, failed bool) {
+	r.mu.Lock()
+	r.count++
+	over := r.count > MaxChildSpans
+	r.mu.Unlock()
+	id, err := crypto.RandomHex(8)
+	r.m.mu.Lock()
+	defer r.m.mu.Unlock()
+	if r.m.trace == nil {
+		return
+	}
+	if over || err != nil {
+		r.m.trace.dropped++
+		return
+	}
+	r.m.finishSpan(span{trace: r.trace, id: id, parent: r.parent, name: name, kind: kind, failed: failed, start: start, end: end})
 }
 
 type tracer struct {
@@ -150,6 +186,15 @@ func (m *Metrics) OTLPTracesRequest(instance string) (request []byte, count int,
 	}
 	out := make([]otlpSpan, 0, len(spans))
 	for _, s := range spans {
+		if s.name != "" {
+			child := otlpSpan{TraceID: s.trace, SpanID: s.id, ParentSpanID: s.parent, Name: s.name, Kind: s.kind,
+				StartTimeUnixNano: nanos(s.start), EndTimeUnixNano: nanos(s.end), Attributes: []spanAttribute{}}
+			if s.failed {
+				child.Status.Code = 2
+			}
+			out = append(out, child)
+			continue
+		}
 		o := otlpSpan{TraceID: s.trace, SpanID: s.id, ParentSpanID: s.parent, Name: s.method + " " + protocols[s.lane], Kind: 2,
 			StartTimeUnixNano: nanos(s.start), EndTimeUnixNano: nanos(s.end), Attributes: []spanAttribute{
 				{Key: "http.request.method", Value: spanValue{StringValue: s.method}},

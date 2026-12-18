@@ -13,6 +13,7 @@ import (
 	"regexp"
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
+	"ctlplne.dev/cratectl/internal/spans"
 )
 
 var namespace = regexp.MustCompile(`^[a-z][a-z0-9-]{0,62}$`)
@@ -163,7 +164,15 @@ func (s *Local) Open(tenant, digest string) (*os.File, error) {
 // OpenVerified checks the durable bytes before making a response visible. The
 // fixed read buffer bounds memory. An unchanged file whose full hash already
 // matched within the TTL is not hashed again (ADR 0154).
+// OpenVerified is one child span of a traced request ("blob.read").
 func (s *Local) OpenVerified(ctx context.Context, tenant, digest string, size int64) (*os.File, error) {
+	end := spans.Start(ctx, "blob.read", spans.Internal)
+	f, err := s.openVerified(ctx, tenant, digest, size)
+	end(err)
+	return f, err
+}
+
+func (s *Local) openVerified(ctx context.Context, tenant, digest string, size int64) (*os.File, error) {
 	if size < 0 || size >= 1<<62 {
 		return nil, ErrIntegrity
 	}
@@ -223,7 +232,15 @@ func syncDir(p string) error {
 
 // Put never buffers an entire object. A published reference is only allowed after
 // Put returns successfully. Unreferenced objects are retained for reconciliation.
+// Put is one child span of a traced request ("blob.write").
 func (s *Local) Put(ctx context.Context, tenant string, r io.Reader, expected string, length int64) (Object, error) {
+	end := spans.Start(ctx, "blob.write", spans.Internal)
+	o, err := s.put(ctx, tenant, r, expected, length)
+	end(err)
+	return o, err
+}
+
+func (s *Local) put(ctx context.Context, tenant string, r io.Reader, expected string, length int64) (Object, error) {
 	if !namespace.MatchString(tenant) {
 		return Object{}, errors.New("invalid tenant")
 	}

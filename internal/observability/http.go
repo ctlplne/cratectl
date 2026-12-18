@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"ctlplne.dev/cratectl/internal/crypto"
+	"ctlplne.dev/cratectl/internal/spans"
 )
 
 var tokenPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{32,256}$`)
@@ -226,6 +227,9 @@ func (m *Metrics) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		m.mu.Unlock()
 	}()
+	if traced {
+		r = r.WithContext(spans.With(r.Context(), &requestSpans{m: m, trace: traceSpan.trace, parent: traceSpan.id}))
+	}
 	m.next.ServeHTTP(response, r)
 	completed = true
 }

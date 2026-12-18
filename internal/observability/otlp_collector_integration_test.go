@@ -7,6 +7,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"ctlplne.dev/cratectl/internal/spans"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -205,6 +206,8 @@ func TestOTLPExportPushesToTheStockCollector(t *testing.T) {
 			w.WriteHeader(http.StatusForbidden)
 			return
 		}
+		// The request's database transaction, as the store records it.
+		spans.Start(r.Context(), "db.transaction", spans.Internal)(nil)
 		_, _ = w.Write([]byte("package bytes"))
 	})
 	metrics, err := NewCollector(registry, func() (int, int, uint64) { return 2, 16, 5 })
@@ -352,7 +355,7 @@ service:
 			break
 		}
 	}
-	found := false
+	requests, children := map[string]bool{}, map[string]string{}
 	scanner = bufio.NewScanner(bytes.NewReader(traces))
 	scanner.Buffer(make([]byte, 1<<20), 16<<20)
 	for scanner.Scan() {
@@ -361,6 +364,7 @@ service:
 				ScopeSpans []struct {
 					Spans []struct {
 						TraceID      string `json:"traceId"`
+						SpanID       string `json:"spanId"`
 						ParentSpanID string `json:"parentSpanId"`
 						Name         string `json:"name"`
 						Kind         int    `json:"kind"`
@@ -374,14 +378,24 @@ service:
 		for _, resource := range request.ResourceSpans {
 			for _, scope := range resource.ScopeSpans {
 				for _, s := range scope.Spans {
-					found = found || s.TraceID == callerTrace && s.ParentSpanID == callerSpan && s.Name == "GET npm" && s.Kind == 2
+					if s.TraceID == callerTrace && s.ParentSpanID == callerSpan && s.Name == "GET npm" && s.Kind == 2 {
+						requests[s.SpanID] = true
+					}
+					if s.TraceID == callerTrace && s.Name == "db.transaction" && s.Kind == 1 {
+						children[s.ParentSpanID] = s.SpanID
+					}
 				}
 			}
 		}
 	}
-	if !found {
+	// The served request's span has the child; the refused one has none.
+	parented := false
+	for parent := range children {
+		parented = parented || requests[parent]
+	}
+	if len(requests) != 2 || len(children) != 1 || !parented {
 		logs, _ := exec.Command(docker, "logs", name).CombinedOutput()
-		t.Fatal("the collector did not re-export the request span", string(traces), string(logs))
+		t.Fatal("the collector did not re-export the request span and its child", string(traces), string(logs))
 	}
 	// The refusal's log record reached the logs pipeline, in the same trace.
 	logsFile := filepath.Join(out, "logs.jsonl")

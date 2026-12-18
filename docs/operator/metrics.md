@@ -85,7 +85,13 @@ cratectld serve --config "$RUNTIME" \
 
 A span is named for the method and protocol group (`GET npm`) and carries
 the method, status code, protocol group and outcome; it never names a path,
-tenant, repository or package. A request with a sampled W3C `traceparent`
+tenant, repository or package. Its work appears as child spans:
+- `db.transaction`, for database transactions;
+- `blob.read` and `blob.write`, for stored bytes;
+- `upstream.request`, a client span for each round trip to an upstream.
+
+A child span carries only that name and fails when its operation fails, or
+when an upstream answers 5xx. A request records at most 64 child spans. A request with a sampled W3C `traceparent`
 is always traced, in the caller's trace; one whose `traceparent` is not
 sampled never is; other requests are traced at the ratio (default 0.01).
 `--otlp-traces-file` appends one OTLP JSON traces request per line instead
