@@ -55,6 +55,9 @@ export function Modal({title,children,onClose}:{title:string;children:ReactNode;
   useEffect(()=>{const dialog=ref.current;const field=dialog?.querySelector<HTMLElement>('input:not([type="hidden"]):not(:disabled),select:not(:disabled),textarea:not(:disabled)');(field??dialog?.querySelector<HTMLElement>('button'))?.focus()},[title]);
   return <dialog ref={ref}aria-labelledby={id}onCancel={e=>{e.preventDefault();onClose()}}><div className="modal-heading"><h2 id={id}>{title}</h2><button aria-label="Close dialog"onClick={onClose}>Close</button></div>{children}</dialog>;
 }
+// keyValues reads KEY=VALUE lines, as label, property, template and stage
+// forms take them; blank lines are skipped and the server validates keys.
+export function keyValues(text:string):Record<string,string>{return Object.fromEntries(text.split('\n').map(line=>line.trim()).filter(Boolean).map(line=>{const at=line.indexOf('=');return at<0?[line,'']:[line.slice(0,at).trim(),line.slice(at+1).trim()]}))}
 export function MutationForm({client,children,build,label,onDone,onAttempt,retainRequest=false}:{client:Client;children:ReactNode;build:()=>RequestSpec;label:string;onDone:(value:unknown,replayed:boolean)=>void;onAttempt?:()=>void;retainRequest?:boolean}){
   const [snapshot,setSnapshot]=useState<PendingRequest>();const [busy,setBusy]=useState(false);const [error,setError]=useState<ApiError>();
   const live=useRef(true);const controller=useRef(new AbortController());useEffect(()=>()=>{live.current=false;controller.current.abort()},[]);
