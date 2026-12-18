@@ -41,6 +41,14 @@ implemented. None is verified until Linux CI replays the local evidence.
   22 supplies the numbers, under the schema gate. Against real PostgreSQL,
   the metric equalled both tenants' pending projections before and after a
   worker caught one up.
+- **Scheduled purges** (`a50ae62`, ADR 0165). An administrator can schedule
+  purges of a repository's long-retired content, consenting to future
+  purges. The worker runs each one as that administrator and journals it.
+  A schedule whose administrator's credential no longer authenticates
+  disables itself instead of purging. With stock curl, scheduled runs
+  purged two aged files, one per run, and left held and recent ones alone.
+  An expired administrator's schedule stopped with the reason recorded.
+  Migration 22 now has 94 tenant tables.
 - **Scheduled re-evaluation** (`e09ebae`, `4125ce6`, ADR 0164). Decisions
   that time alone should change used to wait for a scan or policy change.
   The worker now evaluates scans again when any of these happens, and
