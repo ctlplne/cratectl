@@ -7184,7 +7184,8 @@
       "candidate": "df711469df2ceaa39162b526c2437f0611284a0b",
       "evidence": [
         "evidence/2026-12-16/auth-saml-df71146-keycloak-local.json",
-        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json"
+        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
+        "evidence/2026-12-18/auth-saml-51ac615-encrypted-assertions-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -7194,8 +7195,8 @@
       ],
       "scope_boundary": "Consume an external SAML provider for cratectl sign-in; no identity-provider service or estate-wide identity lifecycle.",
       "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04",
-      "limits": "With stock Keycloak 26.8.3 (on Temurin 21.0.13.1, realm imported into an in-memory database, signed responses and assertions) and Playwright's stock Chromium: kilgore, in group authors mapped to writer, signed in on Keycloak's login page and the console connected as kilgore with role Writer, the credential removed from the address; trout, in no mapped group, got a refusal naming the missing mapping. The captured SAMLResponse with its RelayState, posted again, was refused as already used, and the same response with its NameID changed was refused because its signature did not verify. cratectl served SP metadata naming its assertion consumer service. At df71146. Encrypted assertions, other providers and Linux replay remain. Linux CI at 4a2e8af (run 50180360869): the 50 journeys behind this row's local evidence (TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestConsoleSessionUsesCurrentCredentialAndDoesNotExposeSecrets, TestCredentialExpiringDuringBulkMutationRollsBack, TestDurableJobsConcurrentClaimsRLSAndExpiredCancellation, TestEmergencyAccessWithCratectld, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json.",
-      "next_action": "Exercise a second provider and add encrypted-assertion support."
+      "limits": "With stock Keycloak 26.8.3 (on Temurin 21.0.13.1, realm imported into an in-memory database, signed responses and assertions) and Playwright's stock Chromium: kilgore, in group authors mapped to writer, signed in on Keycloak's login page and the console connected as kilgore with role Writer, the credential removed from the address; trout, in no mapped group, got a refusal naming the missing mapping. The captured SAMLResponse with its RelayState, posted again, was refused as already used, and the same response with its NameID changed was refused because its signature did not verify. cratectl served SP metadata naming its assertion consumer service. At df71146. Encrypted assertions, other providers and Linux replay remain. Linux CI at 4a2e8af (run 50180360869): the 50 journeys behind this row's local evidence (TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestConsoleSessionUsesCurrentCredentialAndDoesNotExposeSecrets, TestCredentialExpiringDuringBulkMutationRollsBack, TestDurableJobsConcurrentClaimsRLSAndExpiredCancellation, TestEmergencyAccessWithCratectld, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Encrypted assertions at 51ac615: Requiring encrypted assertions was refused (409 saml_encryption_unavailable) until the service had its SAML encryption key; then the tenant's SP metadata published the encryption certificate, stock Keycloak 26.8.3 encrypted the tenant's assertions to it (AES-256-GCM, RSA-OAEP), and stock Chromium signed kilgore in through them with the Writer role. The captured response carried only an encrypted assertion; posted again it was refused as already used, and with its ciphertext altered it was refused because it did not verify. The plaintext tenant's sign-in, unmapped account, replay and tampering checks passed in the same run.",
+      "next_action": "Exercise a second identity provider product, then replay on both native Linux architectures."
     },
     {
       "id": "J.AUTH.LDAP",

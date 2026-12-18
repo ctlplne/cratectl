@@ -1,0 +1,31 @@
+{
+ "candidate": "51ac6154233d74e9732fbc082cef6a7c3ded5eba",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Requiring encrypted assertions was refused (409 saml_encryption_unavailable) until the service had its SAML encryption key; then the tenant's SP metadata published the encryption certificate, stock Keycloak 26.8.3 encrypted the tenant's assertions to it (AES-256-GCM, RSA-OAEP), and stock Chromium signed kilgore in through them with the Writer role. The captured response carried only an encrypted assertion; posted again it was refused as already used, and with its ciphertext altered it was refused because it did not verify. The plaintext tenant's sign-in, unmapped account, replay and tampering checks passed in the same run.",
+ "observed": [
+  "Requiring encrypted assertions was refused (409 saml_encryption_unavailable) until the service had its SAML encryption key; then the tenant's SP metadata published the encryption certificate, stock Keycloak 26.8.3 encrypted the tenant's assertions to it (AES-256-GCM, RSA-OAEP), and stock Chromium signed kilgore in through them with the Writer role. The captured response carried only an encrypted assertion; posted again it was refused as already used, and with its ciphertext altered it was refused because it did not verify. The plaintext tenant's sign-in, unmapped account, replay and tampering checks passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock Keycloak 26.8.3, Chromium (Playwright), Node.js"
+ },
+ "passes": [
+  {
+   "gate": "TestSAMLSignInWithStockKeycloak",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-xzlpt3vd/integration.log",
+   "raw_sha256": "f02dbbd5ad05135f376a652e8f3436b387c9d1d40823988787c817f7734f8cd7"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
