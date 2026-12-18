@@ -1,0 +1,32 @@
+{
+ "candidate": "7043fc9c70b882e22082b48246cfeb3df12d206f",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "Stock Chromium (Playwright 1.64.1's build) drove the embedded console against real PostgreSQL and cratectld as a reader. On the Impact page an unknown vulnerability showed no impacted artifacts. CVE-2022-32149, the alias of GO-2022-1059, at build depth 4 showed 2 impacted artifacts: 1 exploitable, 0 unresolved and 1 resolved. The executable that calls golang.org/x/text/language.ParseAcceptLanguage was listed as vulnerable code called, with its govulncheck trace and its denied decision. The executable that only imports the package was listed as not affected by its VEX statement (vulnerable code not in execute path), with its imported reachability and allowed decision. The page also listed the build deploy #1 that consumed the called executable (depth 1, through its digest) and the release rollout 1, current at prod, with the impacted bundle digest. An administrator then recorded a waiver through the API; Refresh impact showed the called executable as waived (waiver x-text, now allowed) and 0 exploitable, 2 resolved. axe found no WCAG 2.2 AA violations in the four states. No page errors occurred, and nothing was kept in browser storage or rendered from the credential. The assessment journey's API impact checks passed in the same run.",
+ "observed": [
+  "Stock Chromium (Playwright 1.64.1's build) drove the embedded console against real PostgreSQL and cratectld as a reader. On the Impact page an unknown vulnerability showed no impacted artifacts. CVE-2022-32149, the alias of GO-2022-1059, at build depth 4 showed 2 impacted artifacts: 1 exploitable, 0 unresolved and 1 resolved. The executable that calls golang.org/x/text/language.ParseAcceptLanguage was listed as vulnerable code called, with its govulncheck trace and its denied decision. The executable that only imports the package was listed as not affected by its VEX statement (vulnerable code not in execute path), with its imported reachability and allowed decision. The page also listed the build deploy #1 that consumed the called executable (depth 1, through its digest) and the release rollout 1, current at prod, with the impacted bundle digest. An administrator then recorded a waiver through the API; Refresh impact showed the called executable as waived (waiver x-text, now allowed) and 0 exploitable, 2 resolved. axe found no WCAG 2.2 AA violations in the four states. No page errors occurred, and nothing was kept in browser storage or rendered from the credential. The assessment journey's API impact checks passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "Chromium (Playwright 1.64.1), axe-core 4.14.0, govulncheck 1.11.0, syft, osv-scanner, Go, OpenSSL, curl"
+ },
+ "passes": [
+  {
+   "gate": "TestReachabilityWithStockGovulncheck",
+   "result": "pass: the named test passed; the raw log ran 2 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-7aqywt_v/integration.log",
+   "raw_sha256": "9c813dbb9036a4b84ea709c5a5405d2321b3117be6e9925753555032ec65c253"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS host; in this data the exploitability order coincides with path order, so the journey does not show the page reordering artifacts; full WCAG conformance, assistive technologies and native browsers remain open.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
