@@ -20,6 +20,10 @@ const (
 	HuggingFaceFormat = "huggingface"
 	HFObjectMedia     = "application/octet-stream"
 	HFCommitMedia     = "application/vnd.cratectl.hf-commit+json"
+	HFTagMedia        = "application/vnd.cratectl.hf-tag+json"
+	// HFRefLimit bounds the branches and tags of one repository a refs
+	// listing reads.
+	HFRefLimit = 1000
 	// hfCommitScan bounds how many newer withdrawn commits a branch read
 	// passes over before it reports no consumable revision.
 	hfCommitScan = 1024
@@ -40,6 +44,22 @@ func HFPrefix(kind, id string) (string, bool) {
 
 func HFObjectPath(prefix, sha256 string) string { return prefix + "objects/" + sha256 }
 func HFCommitPath(prefix, oid string) string    { return prefix + "commits/" + oid + ".json" }
+func HFTagPath(prefix, name string) string      { return prefix + "tags/" + name + ".json" }
+
+// ValidateHFTagArtifact checks that a stored tag is canonical: its metadata
+// encodes to bytes whose SHA-256 is the artifact digest, at its name's path.
+func ValidateHFTagArtifact(prefix string, a Artifact) (hfhub.Tag, error) {
+	var t hfhub.Tag
+	if a.MediaType != HFTagMedia || a.Size < 1 || a.Size > hfhub.MaxCommitBytes || json.Unmarshal(a.Metadata, &t, json.RejectUnknownMembers(true)) != nil {
+		return hfhub.Tag{}, ErrConflict
+	}
+	data, err := hfhub.EncodeTag(t)
+	tagPrefix, _ := HFPrefix(t.Type, t.Repo)
+	if err != nil || tagPrefix != prefix || crypt.Digest(data) != a.Digest || int64(len(data)) != a.Size || HFTagPath(prefix, t.Name) != a.Path {
+		return hfhub.Tag{}, ErrConflict
+	}
+	return t, nil
+}
 
 // HFRevision is a consumable commit: the commit and every object it names
 // are current and allowed for the caller.
@@ -79,8 +99,12 @@ func ValidateHFArtifact(a Artifact) error {
 	}
 	kind := map[string]string{"models": "model", "datasets": "dataset"}[parts[1]]
 	prefix, ok := HFPrefix(kind, parts[2]+"/"+parts[3])
-	if !ok || parts[4] != "objects" && parts[4] != "commits" {
+	if !ok || parts[4] != "objects" && parts[4] != "commits" && parts[4] != "tags" {
 		return ErrConflict
+	}
+	if parts[4] == "tags" {
+		_, err := ValidateHFTagArtifact(prefix, a)
+		return err
 	}
 	if parts[4] == "objects" {
 		if a.Path != HFObjectPath(prefix, a.Digest) || !uploadDigest.MatchString(a.Digest) || a.MediaType != HFObjectMedia || a.Size < 0 {
@@ -130,20 +154,63 @@ WHERE a.repository=$1 AND a.path=ANY($3) AND a.media_type=$4`+hfConsumable, repo
 	return found == len(want), rows.Err()
 }
 
-// hfRevision resolves a branch or commit ID to a consumable revision. A
-// branch is its newest commit, by commit time, whose commit and objects are
-// all consumable; withdrawing a commit's bytes moves the branch back. With
-// review, only allowed commits and objects are consumable: readers of a
-// repository that requires review use it, while writers build on the newest
-// commit that is neither deleted nor denied, reviewed or not.
+// hfRevision resolves a commit ID, branch or tag to a consumable revision.
+// A branch is its newest commit, by commit time, whose commit and objects are
+// all consumable; withdrawing a commit's bytes moves the branch back. A tag
+// is consumable while its own record and the commit it names are. With
+// review, only allowed commits, objects and tags are consumable: readers of
+// a repository that requires review use it, while writers build on the
+// newest commit that is neither deleted nor denied, reviewed or not.
 func hfRevision(ctx context.Context, tx pgx.Tx, repo Repository, prefix, revision string, review bool) (HFRevision, error) {
+	if hfhub.CommitID.MatchString(revision) || !hfhub.ValidRef(revision) {
+		return hfCommits(ctx, tx, repo, prefix, revision, review)
+	}
+	rev, err := hfCommits(ctx, tx, repo, prefix, revision, review)
+	if !errors.Is(err, ErrNotFound) {
+		return rev, err
+	}
+	// A tag never shares a branch's name, so the order cannot matter.
+	tag, err := hfTag(ctx, tx, repo, prefix, revision, review)
+	if err != nil {
+		return HFRevision{}, err
+	}
+	return hfCommits(ctx, tx, repo, prefix, tag.Commit, review)
+}
+
+// hfBranch resolves a branch only, for a writer: a tag is never written to.
+func hfBranch(ctx context.Context, tx pgx.Tx, repo Repository, prefix, branch string, review bool) (HFRevision, error) {
+	if !hfhub.ValidRef(branch) {
+		return HFRevision{}, ErrNotFound
+	}
+	return hfCommits(ctx, tx, repo, prefix, branch, review)
+}
+
+// hfTag reads a consumable tag.
+func hfTag(ctx context.Context, tx pgx.Tx, repo Repository, prefix, name string, review bool) (hfhub.Tag, error) {
+	var a Artifact
+	err := tx.QueryRow(ctx, `SELECT left(a.path,600),left(a.digest,65),a.size,left(a.media_type,100),
+CASE WHEN octet_length(a.metadata::text)<=`+strconv.Itoa(hfhub.MaxCommitBytes*2)+` THEN a.metadata ELSE NULL END
+FROM cratectl.artifacts a `+decisionJoin+nativeLifecycleJoin+` WHERE a.repository=$1 AND a.media_type=$3 AND a.path=$4`+hfConsumable,
+		repo.Name, review, HFTagMedia, HFTagPath(prefix, name)).Scan(&a.Path, &a.Digest, &a.Size, &a.MediaType, &a.Metadata)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return hfhub.Tag{}, ErrNotFound
+	}
+	if err != nil {
+		return hfhub.Tag{}, err
+	}
+	return ValidateHFTagArtifact(prefix, a)
+}
+
+// hfCommits resolves a commit ID, or a branch to its newest consumable
+// commit.
+func hfCommits(ctx context.Context, tx pgx.Tx, repo Repository, prefix, revision string, review bool) (HFRevision, error) {
 	where := `a.repository=$1 AND a.media_type=$3 AND starts_with(a.path,$4)`
 	args := []any{repo.Name, review, HFCommitMedia, prefix + "commits/"}
 	switch {
 	case hfhub.CommitID.MatchString(revision):
 		where = `a.repository=$1 AND a.media_type=$3 AND a.path=$4`
 		args[3] = HFCommitPath(prefix, revision)
-	case revision == hfhub.Branch:
+	case hfhub.ValidRef(revision):
 		where += ` AND a.metadata->>'branch'=$5`
 		args = append(args, revision)
 	default:
@@ -220,7 +287,7 @@ func (s *Store) HFRevision(ctx context.Context, i Identity, repo, kind, id, revi
 // which in a repository that requires review may not yet be served.
 func (s *Store) HFHead(ctx context.Context, i Identity, repo, kind, id, branch string) (HFRevision, error) {
 	prefix, ok := HFPrefix(kind, id)
-	if !ok || branch != hfhub.Branch {
+	if !ok || !hfhub.ValidRef(branch) {
 		return HFRevision{}, ErrNotFound
 	}
 	var out HFRevision
@@ -229,7 +296,7 @@ func (s *Store) HFHead(ctx context.Context, i Identity, repo, kind, id, branch s
 		if err != nil {
 			return err
 		}
-		out, err = hfRevision(ctx, tx, r, prefix, branch, false)
+		out, err = hfBranch(ctx, tx, r, prefix, branch, false)
 		return err
 	})
 	return out, err
@@ -304,7 +371,7 @@ type HFCommitRequest struct {
 // branch must currently resolve to the parent the client named, if any.
 func (s *Store) HFCommit(ctx context.Context, i Identity, repo string, request HFCommitRequest) (string, error) {
 	prefix, ok := HFPrefix(request.Kind, request.ID)
-	if !ok || request.Branch != hfhub.Branch {
+	if !ok || !hfhub.ValidRef(request.Branch) {
 		return "", ErrNotFound
 	}
 	var oid string
@@ -316,7 +383,7 @@ func (s *Store) HFCommit(ctx context.Context, i Identity, repo string, request H
 		if err := hfLock(ctx, tx, i, repo, prefix); err != nil {
 			return nil, 0, err
 		}
-		head, err := hfRevision(ctx, tx, r, prefix, request.Branch, false)
+		head, err := hfBranch(ctx, tx, r, prefix, request.Branch, false)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -441,4 +508,165 @@ ORDER BY id COLLATE "C" LIMIT $6`, repo, HFCommitMedia, root, search, author, HF
 		return nil
 	})
 	return out, err
+}
+
+// hfRefTaken reports whether a branch or tag of that name was ever stored,
+// in any state: a name is never reused for the other kind of ref.
+func hfRefTaken(ctx context.Context, tx pgx.Tx, repo, prefix, name string) (bool, error) {
+	var taken bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM cratectl.artifacts WHERE repository=$1 AND media_type=$2 AND starts_with(path,$3) AND metadata->>'branch'=$4)
+ OR EXISTS(SELECT 1 FROM cratectl.artifacts WHERE repository=$1 AND path=$5)`, repo, HFCommitMedia, prefix+"commits/", name, HFTagPath(prefix, name)).Scan(&taken)
+	return taken, err
+}
+
+// HFCreateBranch creates a branch at a starting revision with an empty
+// commit on it, so its head is derived like any branch's. Build receives the
+// starting revision and returns that commit, staged. A name already used for
+// a branch or tag conflicts.
+func (s *Store) HFCreateBranch(ctx context.Context, i Identity, repo, kind, id, branch, start string, build func(from HFRevision) (Artifact, error)) error {
+	prefix, ok := HFPrefix(kind, id)
+	if !ok || !hfhub.ValidRef(branch) {
+		return ErrNotFound
+	}
+	_, err := s.MutateRepository(ctx, i, repo, "", "", "huggingface.branch.created", func(tx pgx.Tx) (any, int, error) {
+		r, err := hfRepository(ctx, tx, i, repo, "write")
+		if err != nil {
+			return nil, 0, err
+		}
+		if err := hfLock(ctx, tx, i, repo, prefix); err != nil {
+			return nil, 0, err
+		}
+		if taken, err := hfRefTaken(ctx, tx, repo, prefix, branch); err != nil {
+			return nil, 0, err
+		} else if taken {
+			return nil, 0, ErrConflict
+		}
+		from, err := hfRevision(ctx, tx, r, prefix, start, false)
+		if err != nil {
+			return nil, 0, err
+		}
+		commit, err := build(from)
+		if err != nil {
+			return nil, 0, err
+		}
+		c, oid, err := ValidateHFCommitArtifact(prefix, commit)
+		if err != nil || c.Branch != branch || c.Parent != from.ID || !slices.Equal(c.Files, from.Commit.Files) {
+			return nil, 0, ErrConflict
+		}
+		if err := InsertArtifacts(ctx, tx, i, repo, []Artifact{commit}); err != nil {
+			return nil, 0, err
+		}
+		return map[string]any{"repository": repo, "branch": branch, "commit": oid, "from": from.ID}, 201, nil
+	})
+	return err
+}
+
+// HFCreateTag tags the commit a revision resolves to for a writer. Build
+// receives that revision and returns the tag, staged. A name already used for
+// a branch or tag conflicts.
+func (s *Store) HFCreateTag(ctx context.Context, i Identity, repo, kind, id, name, revision string, build func(at HFRevision) (Artifact, error)) error {
+	prefix, ok := HFPrefix(kind, id)
+	if !ok || !hfhub.ValidRef(name) {
+		return ErrNotFound
+	}
+	_, err := s.MutateRepository(ctx, i, repo, "", "", "huggingface.tag.created", func(tx pgx.Tx) (any, int, error) {
+		r, err := hfRepository(ctx, tx, i, repo, "write")
+		if err != nil {
+			return nil, 0, err
+		}
+		if err := hfLock(ctx, tx, i, repo, prefix); err != nil {
+			return nil, 0, err
+		}
+		if taken, err := hfRefTaken(ctx, tx, repo, prefix, name); err != nil {
+			return nil, 0, err
+		} else if taken {
+			return nil, 0, ErrConflict
+		}
+		at, err := hfRevision(ctx, tx, r, prefix, revision, false)
+		if err != nil {
+			return nil, 0, err
+		}
+		a, err := build(at)
+		if err != nil {
+			return nil, 0, err
+		}
+		t, err := ValidateHFTagArtifact(prefix, a)
+		if err != nil || t.Name != name || t.Commit != at.ID {
+			return nil, 0, ErrConflict
+		}
+		if err := InsertArtifacts(ctx, tx, i, repo, []Artifact{a}); err != nil {
+			return nil, 0, err
+		}
+		return map[string]any{"repository": repo, "tag": name, "commit": at.ID}, 201, nil
+	})
+	return err
+}
+
+// HFRef is one branch or tag with the commit it serves.
+type HFRef struct {
+	Name, Commit string
+}
+
+// HFRefs lists a repository's branches and tags that resolve for a reader,
+// each with the commit it serves, ordered by name. More than HFRefLimit
+// stored refs fails rather than truncates.
+func (s *Store) HFRefs(ctx context.Context, i Identity, repo, kind, id string) ([]HFRef, []HFRef, error) {
+	prefix, ok := HFPrefix(kind, id)
+	if !ok {
+		return nil, nil, ErrNotFound
+	}
+	var branches, tags []HFRef
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		r, err := hfRepository(ctx, tx, i, repo, "read")
+		if err != nil {
+			return err
+		}
+		rows, err := tx.Query(ctx, `SELECT branch FROM (SELECT DISTINCT left(metadata->>'branch',128) AS branch FROM cratectl.artifacts
+WHERE repository=$1 AND media_type=$2 AND starts_with(path,$3)) refs ORDER BY branch COLLATE "C" LIMIT $4`, repo, HFCommitMedia, prefix+"commits/", HFRefLimit+1)
+		if err != nil {
+			return err
+		}
+		names, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			return err
+		}
+		rows, err = tx.Query(ctx, `SELECT left(path,600) FROM cratectl.artifacts WHERE repository=$1 AND media_type=$2 AND starts_with(path,$3)
+ORDER BY path COLLATE "C" LIMIT $4`, repo, HFTagMedia, prefix+"tags/", HFRefLimit+1)
+		if err != nil {
+			return err
+		}
+		paths, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			return err
+		}
+		if len(names)+len(paths) > HFRefLimit {
+			return ErrMetadataLimit
+		}
+		for _, name := range names {
+			rev, err := hfBranch(ctx, tx, r, prefix, name, r.RequireReview)
+			if errors.Is(err, ErrNotFound) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			branches = append(branches, HFRef{Name: name, Commit: rev.ID})
+		}
+		for _, p := range paths {
+			name := strings.TrimSuffix(strings.TrimPrefix(p, prefix+"tags/"), ".json")
+			tag, err := hfTag(ctx, tx, r, prefix, name, r.RequireReview)
+			if err == nil {
+				_, err = hfCommits(ctx, tx, r, prefix, tag.Commit, r.RequireReview)
+			}
+			if errors.Is(err, ErrNotFound) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			tags = append(tags, HFRef{Name: name, Commit: tag.Commit})
+		}
+		return nil
+	})
+	return branches, tags, err
 }

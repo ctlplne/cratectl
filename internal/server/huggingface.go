@@ -128,8 +128,14 @@ func (s *Server) huggingFace(w http.ResponseWriter, r *http.Request, i store.Ide
 			s.hfPreupload(w, r, i, repo, target, rest[1])
 		case len(rest) == 2 && rest[0] == "commit" && r.Method == http.MethodPost:
 			s.hfCommit(w, r, i, repo, target, rest[1], endpoint)
+		case len(rest) == 1 && rest[0] == "refs" && get:
+			s.hfRefs(w, r, i, repo, target)
+		case len(rest) == 2 && rest[0] == "branch" && r.Method == http.MethodPost:
+			s.hfCreateBranch(w, r, i, repo, target, rest[1])
+		case len(rest) == 2 && rest[0] == "tag" && r.Method == http.MethodPost:
+			s.hfCreateTag(w, r, i, repo, target, rest[1])
 		default:
-			fail(w, 405, "method_not_allowed", "This Hub operation is not supported; branches other than main, pull requests and repository deletion are managed through cratectl.")
+			fail(w, 405, "method_not_allowed", "This Hub operation is not supported; pull requests, deleting branches or tags and repository deletion are managed through cratectl.")
 		}
 	default:
 		// NAMESPACE/NAME/resolve/REVISION/FILE and NAMESPACE/NAME.git/info/lfs/objects/batch,
@@ -173,7 +179,7 @@ func (s *Server) hfRevision(w http.ResponseWriter, r *http.Request, i store.Iden
 	}
 	if revision != hfhub.Branch {
 		if _, err := s.DB.HFRevision(r.Context(), i, repo.Name, target.kind, target.id, hfhub.Branch); err == nil {
-			hfFail(w, 404, "not_found", "RevisionNotFound", "Name the main branch or a consumable commit of this repository.")
+			hfFail(w, 404, "not_found", "RevisionNotFound", "Name a branch, a tag or a consumable commit of this repository.")
 			return rev, false
 		}
 	}
@@ -432,15 +438,15 @@ func (s *Server) hfPreupload(w http.ResponseWriter, r *http.Request, i store.Ide
 		fail(w, 400, "invalid_preupload", "Send 1 to "+strconv.Itoa(hfPreuploadFiles)+" files with path, sample and size.")
 		return
 	}
-	if revision != hfhub.Branch {
-		hfFail(w, 404, "not_found", "RevisionNotFound", "Commit to the main branch.")
+	if !hfhub.ValidRef(revision) {
+		hfFail(w, 404, "not_found", "RevisionNotFound", "Commit to a branch of this repository.")
 		return
 	}
 	// A writer builds on the newest commit it may build on, which in a
 	// repository that requires review may not be served yet.
 	rev, err := s.DB.HFHead(r.Context(), i, repo.Name, target.kind, target.id, revision)
 	if errors.Is(err, store.ErrNotFound) {
-		hfFail(w, 404, "not_found", "RepoNotFound", "Create the repository before uploading to it.")
+		s.hfMissingBranch(w, r, i, repo, target, revision)
 		return
 	}
 	if err != nil {
@@ -674,12 +680,12 @@ type hfOperation struct {
 // staged and synced before the commit, which records the new tree under the
 // repository's write lock.
 func (s *Server) hfCommit(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, target hfTarget, revision, endpoint string) {
-	if revision != hfhub.Branch {
-		hfFail(w, 404, "not_found", "RevisionNotFound", "Commit to the main branch.")
+	if !hfhub.ValidRef(revision) {
+		hfFail(w, 404, "not_found", "RevisionNotFound", "Commit to a branch of this repository.")
 		return
 	}
 	if r.URL.Query().Get("create_pr") != "" {
-		fail(w, 405, "method_not_allowed", "Pull requests are not supported; commit to main.")
+		fail(w, 405, "method_not_allowed", "Pull requests are not supported; commit to a branch.")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), hfUploadTimeout)
@@ -795,7 +801,7 @@ func (s *Server) hfCommit(w http.ResponseWriter, r *http.Request, i store.Identi
 			for _, p := range slices.Sorted(maps.Keys(tree)) {
 				files = append(files, tree[p])
 			}
-			commit, _, err := s.hfStageCommit(ctx, i, prefix, hfhub.Commit{Format: 1, Type: target.kind, Repo: target.id, Branch: hfhub.Branch,
+			commit, _, err := s.hfStageCommit(ctx, i, prefix, hfhub.Commit{Format: 1, Type: target.kind, Repo: target.id, Branch: revision,
 				Parent: head.ID, Author: i.Actor, Summary: header.Value.Summary, Description: header.Value.Description,
 				Created: time.Now().UTC().Format(time.RFC3339Nano), Files: files})
 			return commit, err
@@ -811,7 +817,7 @@ func (s *Server) hfCommit(w http.ResponseWriter, r *http.Request, i store.Identi
 		hfFail(w, 404, "not_found", "EntryNotFound", "The revision has no file or folder "+missing+" to delete.")
 		return
 	case errors.Is(err, store.ErrNotFound):
-		hfFail(w, 404, "not_found", "RepoNotFound", "Create the repository before committing to it.")
+		s.hfMissingBranch(w, r, i, repo, target, revision)
 		return
 	case err != nil:
 		respondErr(w, err)
@@ -819,4 +825,133 @@ func (s *Server) hfCommit(w http.ResponseWriter, r *http.Request, i store.Identi
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"success": true, "commitOid": oid, "commitUrl": endpoint + "/" + target.webPath() + "/commit/" + oid,
 		"commitMessage": header.Value.Summary, "hookOutput": ""})
+}
+
+// hfMissingBranch reports a write to a branch with no commit the way the Hub
+// does: a missing repository, or a branch to create first.
+func (s *Server) hfMissingBranch(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, target hfTarget, branch string) {
+	if exists, err := s.DB.HFExists(r.Context(), i, repo.Name, target.kind, target.id); err != nil {
+		respondErr(w, err)
+		return
+	} else if exists && branch != hfhub.Branch {
+		hfFail(w, 404, "not_found", "RevisionNotFound", "Create the branch "+branch+" before committing to it.")
+		return
+	}
+	hfFail(w, 404, "not_found", "RepoNotFound", "Create the repository before committing to it.")
+}
+
+// hfRefs lists the branches and tags a reader can resolve, as the Hub's refs
+// endpoint does. cratectl has no conversion refs or pull requests.
+func (s *Server) hfRefs(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, target hfTarget) {
+	branches, tags, err := s.DB.HFRefs(r.Context(), i, repo.Name, target.kind, target.id)
+	if err == nil && len(branches) == 0 {
+		err = store.ErrNotFound
+	}
+	if errors.Is(err, store.ErrNotFound) {
+		hfFail(w, 404, "not_found", "RepoNotFound", "The repository does not exist or has no consumable revision.")
+		return
+	}
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	refs := func(kind string, list []store.HFRef) []map[string]string {
+		out := make([]map[string]string, 0, len(list))
+		for _, ref := range list {
+			out = append(out, map[string]string{"name": ref.Name, "ref": "refs/" + kind + "/" + ref.Name, "targetCommit": ref.Commit})
+		}
+		return out
+	}
+	answer := map[string]any{"branches": refs("heads", branches), "converts": []any{}, "tags": refs("tags", tags)}
+	if r.URL.Query().Get("include_prs") != "" {
+		answer["pullRequests"] = []any{}
+	}
+	writeJSON(w, http.StatusOK, answer)
+}
+
+// hfCreateBranch creates a branch at a starting revision (main's head unless
+// the body names startingPoint), as huggingface_hub's create_branch asks.
+func (s *Server) hfCreateBranch(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, target hfTarget, branch string) {
+	var request struct {
+		StartingPoint string `json:"startingPoint"`
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 64<<10))
+	if err != nil || len(bytes.TrimSpace(body)) > 0 && json.Unmarshal(body, &request) != nil {
+		fail(w, 400, "invalid_branch", "Send an optional JSON body naming startingPoint.")
+		return
+	}
+	if !hfhub.ValidRef(branch) {
+		fail(w, 400, "invalid_branch", "Name a branch with letters, digits, dot, dash and underscore, not shaped like a commit ID.")
+		return
+	}
+	start := request.StartingPoint
+	if start == "" {
+		start = hfhub.Branch
+	}
+	prefix, _ := store.HFPrefix(target.kind, target.id)
+	err = s.DB.HFCreateBranch(r.Context(), i, repo.Name, target.kind, target.id, branch, start, func(from store.HFRevision) (store.Artifact, error) {
+		commit, _, err := s.hfStageCommit(r.Context(), i, prefix, hfhub.Commit{Format: 1, Type: target.kind, Repo: target.id, Branch: branch,
+			Parent: from.ID, Author: i.Actor, Summary: "Create branch " + branch, Created: time.Now().UTC().Format(time.RFC3339Nano), Files: from.Commit.Files})
+		return commit, err
+	})
+	switch {
+	case errors.Is(err, store.ErrConflict):
+		fail(w, 409, "reference_exists", "A branch or tag named "+branch+" already exists.")
+	case errors.Is(err, store.ErrNotFound):
+		s.hfMissingRevision(w, r, i, repo, target)
+	case err != nil:
+		respondErr(w, err)
+	default:
+		w.WriteHeader(http.StatusOK)
+	}
+}
+
+// hfCreateTag tags the commit a revision resolves to, as huggingface_hub's
+// create_tag asks: the body names the tag and an optional message.
+func (s *Server) hfCreateTag(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, target hfTarget, revision string) {
+	var request struct {
+		Tag     string `json:"tag"`
+		Message string `json:"message"`
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 64<<10))
+	if err != nil || json.Unmarshal(body, &request) != nil || !hfhub.ValidRef(request.Tag) {
+		fail(w, 400, "invalid_tag", "Send JSON naming the tag, with letters, digits, dot, dash and underscore, and an optional message.")
+		return
+	}
+	prefix, _ := store.HFPrefix(target.kind, target.id)
+	err = s.DB.HFCreateTag(r.Context(), i, repo.Name, target.kind, target.id, request.Tag, revision, func(at store.HFRevision) (store.Artifact, error) {
+		data, err := hfhub.EncodeTag(hfhub.Tag{Format: 1, Type: target.kind, Repo: target.id, Name: request.Tag, Commit: at.ID, Author: i.Actor,
+			Message: request.Message, Created: time.Now().UTC().Format(time.RFC3339Nano)})
+		if err != nil {
+			return store.Artifact{}, err
+		}
+		object, err := s.Blobs.Put(r.Context(), i.Tenant, bytes.NewReader(data), crypt.Digest(data), int64(len(data)))
+		if err != nil {
+			return store.Artifact{}, err
+		}
+		return store.Artifact{Path: store.HFTagPath(prefix, request.Tag), Digest: object.Digest, Size: object.Size, MediaType: store.HFTagMedia, Metadata: data}, nil
+	})
+	switch {
+	case errors.Is(err, hfhub.ErrHub):
+		fail(w, 400, "invalid_tag", "The tag message must be at most 4096 bytes of text.")
+	case errors.Is(err, store.ErrConflict):
+		fail(w, 409, "reference_exists", "A branch or tag named "+request.Tag+" already exists.")
+	case errors.Is(err, store.ErrNotFound):
+		s.hfMissingRevision(w, r, i, repo, target)
+	case err != nil:
+		respondErr(w, err)
+	default:
+		w.WriteHeader(http.StatusOK)
+	}
+}
+
+// hfMissingRevision reports an unresolvable revision of a repository.
+func (s *Server) hfMissingRevision(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, target hfTarget) {
+	if exists, err := s.DB.HFExists(r.Context(), i, repo.Name, target.kind, target.id); err != nil {
+		respondErr(w, err)
+	} else if exists {
+		hfFail(w, 404, "not_found", "RevisionNotFound", "Name a branch, a tag or a consumable commit of this repository.")
+	} else {
+		hfFail(w, 404, "not_found", "RepoNotFound", "The repository does not exist.")
+	}
 }

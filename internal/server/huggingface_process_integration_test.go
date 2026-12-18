@@ -606,3 +606,189 @@ else:
 		t.Fatal("another tenant listed this tenant's repositories", got)
 	}
 }
+
+// Stock hf creates a tag and a branch in a hosted repository and works with
+// them: an upload to the branch leaves main unchanged; downloads by branch,
+// tag and main serve each revision's files; the tag stays on its commit as
+// main moves on; hf repos tag list and list_repo_refs name each ref's commit.
+// A name already used by a branch or tag conflicts, a reader cannot create
+// refs, an upload to a missing branch is refused, and denying the branch's
+// newest commit moves the branch back to where it started.
+func TestHuggingFaceBranchesAndTagsWithStockHF(t *testing.T) {
+	hfCLI, err := exec.LookPath("hf")
+	if err != nil {
+		t.Fatal("stock hf (huggingface_hub) is required; integration never silently skips", err)
+	}
+	python := filepath.Join(filepath.Dir(hfCLI), "python3")
+	if _, err := os.Stat(python); err != nil {
+		t.Fatal("the python3 beside hf is required to run huggingface_hub", err)
+	}
+	s, database, owner, admin := schemaServer(t)
+	ctx := context.Background()
+	const repo, id = "models-refs", "demo/refs"
+	reader, err := crypt.Token()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Provision(ctx, database.OwnerDSN, admin.Tenant, "hf-refs-reader", "reader", reader, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	mavenRepositories(t, s, admin, store.Repository{Name: repo, Format: store.HuggingFaceFormat, Mode: "hosted", Access: "tenant"})
+	listener, err := testnet.ListenOwned()
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: s}}
+	server.Start()
+	defer server.Close()
+	s.PublicURL = server.URL
+	private := t.TempDir()
+	runs := 0
+	command := func(token string, program string, args ...string) (string, error) {
+		t.Helper()
+		runs++
+		home := filepath.Join(private, "home", strconv.Itoa(runs))
+		var out bytes.Buffer
+		cmd := exec.Command(program, args...)
+		cmd.Dir, cmd.Stdout, cmd.Stderr = private, &out, &out
+		cmd.Env = []string{"PATH=" + filepath.Dir(hfCLI) + ":/usr/bin:/bin", "HOME=" + home, "HF_HOME=" + filepath.Join(home, "hf"),
+			"HF_ENDPOINT=" + server.URL + "/huggingface/" + repo, "HF_HUB_DISABLE_XET=1", "HF_HUB_DISABLE_TELEMETRY=1", "DO_NOT_TRACK=1",
+			"HF_HUB_DISABLE_UPDATE_CHECK=1", "HF_HUB_DISABLE_PROGRESS_BARS=1", "NO_PROXY=*", "no_proxy=*", "LC_ALL=C.UTF-8", "HF_TOKEN=" + token}
+		err := cmd.Run()
+		return out.String(), err
+	}
+	hf := func(token string, args ...string) (string, error) { return command(token, hfCLI, args...) }
+	upload := func(revision string, files map[string][]byte, message string) {
+		t.Helper()
+		dir := filepath.Join(private, "upload", strconv.Itoa(runs))
+		for p, b := range files {
+			if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, p)), 0700); err != nil || os.WriteFile(filepath.Join(dir, p), b, 0600) != nil {
+				t.Fatal(err)
+			}
+		}
+		args := []string{"upload", id, dir, ".", "--commit-message", message}
+		if revision != "" {
+			args = append(args, "--revision", revision)
+		}
+		if out, err := hf(owner, args...); err != nil {
+			t.Fatal("upload", revision, err, out)
+		}
+	}
+	// The head of a revision, as huggingface_hub reports it.
+	head := func(revision string) string {
+		t.Helper()
+		out, err := command(reader, python, "-I", "-c", `import sys
+from huggingface_hub import HfApi
+print(HfApi().model_info(sys.argv[1], revision=sys.argv[2]).sha)`, id, revision)
+		if err != nil {
+			t.Fatal("model_info", revision, err, out)
+		}
+		return strings.TrimSpace(out)
+	}
+	config := func(revision string) string {
+		t.Helper()
+		dir := filepath.Join(private, "download", strconv.Itoa(runs))
+		args := []string{"download", id, "--local-dir", dir}
+		if revision != "" {
+			args = append(args, "--revision", revision)
+		}
+		if out, err := hf(reader, args...); err != nil {
+			t.Fatal("download", revision, err, out)
+		}
+		data, err := os.ReadFile(filepath.Join(dir, "config.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if weights, err := os.ReadFile(filepath.Join(dir, "weights.bin")); err != nil || !bytes.Equal(weights, hfBytes(7, 200<<10)) {
+			t.Fatal("weights at", revision, err)
+		}
+		return strings.TrimSpace(string(data))
+	}
+
+	if out, err := hf(owner, "repos", "create", id, "--repo-type", "model"); err != nil {
+		t.Fatal("repos create", err, out)
+	}
+	upload("", map[string][]byte{"config.json": []byte(`{"v": 1}`), "weights.bin": hfBytes(7, 200<<10)}, "first")
+	main1 := head("main")
+	if out, err := hf(owner, "repos", "tag", "create", id, "v1", "--message", "first release"); err != nil {
+		t.Fatal("tag create", err, out)
+	}
+	if out, err := hf(owner, "repos", "branch", "create", id, "dev"); err != nil {
+		t.Fatal("branch create", err, out)
+	}
+	devStart := head("dev")
+	upload("dev", map[string][]byte{"config.json": []byte(`{"v": 2}`)}, "dev work")
+	upload("", map[string][]byte{"config.json": []byte(`{"v": 3}`)}, "main moves")
+	if got := config("dev"); got != `{"v": 2}` {
+		t.Fatal("dev serves", got)
+	}
+	if got := config("v1"); got != `{"v": 1}` {
+		t.Fatal("the tag serves", got)
+	}
+	if got := config(""); got != `{"v": 3}` {
+		t.Fatal("main serves", got)
+	}
+	if head("v1") != main1 || head("main") == main1 || devStart == main1 {
+		t.Fatal("revision heads", main1, head("v1"), head("main"), devStart)
+	}
+	if out, err := hf(reader, "repos", "tag", "list", id); err != nil || !strings.Contains(out, "v1") {
+		t.Fatal("hf repos tag list", err, out)
+	}
+	refs, err := command(reader, python, "-I", "-c", `import json, sys
+from huggingface_hub import HfApi
+r = HfApi().list_repo_refs(sys.argv[1])
+print(json.dumps({"branches": {b.name: b.target_commit for b in r.branches}, "tags": {t.name: t.target_commit for t in r.tags}, "converts": len(r.converts)}))`, id)
+	var listed struct {
+		Branches map[string]string `json:"branches"`
+		Tags     map[string]string `json:"tags"`
+		Converts int               `json:"converts"`
+	}
+	if err != nil || json.Unmarshal([]byte(strings.TrimSpace(refs)), &listed) != nil || len(listed.Branches) != 2 || listed.Branches["main"] != head("main") ||
+		listed.Branches["dev"] != head("dev") || len(listed.Tags) != 1 || listed.Tags["v1"] != main1 || listed.Converts != 0 {
+		t.Fatal("list_repo_refs", err, refs)
+	}
+	for _, c := range []struct {
+		token string
+		args  []string
+	}{
+		{owner, []string{"repos", "branch", "create", id, "dev"}},
+		{owner, []string{"repos", "branch", "create", id, "v1"}},
+		{owner, []string{"repos", "tag", "create", id, "dev"}},
+		{owner, []string{"repos", "tag", "create", id, "v1"}},
+		{reader, []string{"repos", "branch", "create", id, "other"}},
+		{reader, []string{"repos", "tag", "create", id, "v2"}},
+		{owner, []string{"repos", "branch", "create", id, "x", "--revision", "missing"}},
+	} {
+		if out, err := hf(c.token, c.args...); err == nil {
+			t.Fatal("refs change accepted", c.args, out)
+		}
+	}
+	// huggingface_hub commits only to an existing branch; hf upload creates
+	// a missing one first.
+	if out, err := command(owner, python, "-I", "-c", `import sys
+from huggingface_hub import HfApi
+HfApi().upload_file(path_or_fileobj=b"x", path_in_repo="x.txt", repo_id=sys.argv[1], revision="missing")`, id); err == nil ||
+		!strings.Contains(out, "RevisionNotFound") && !strings.Contains(out, "Revision Not Found") {
+		t.Fatal("a commit to a missing branch was accepted", err, out)
+	}
+	upload("feature", map[string][]byte{"config.json": []byte(`{"v": 4}`)}, "feature work")
+	if got := config("feature"); got != `{"v": 4}` {
+		t.Fatal("hf upload to a new branch serves", got)
+	}
+	// Denying the branch's newest commit moves it back to its start.
+	prefix, _ := store.HFPrefix("model", id)
+	newest := head("dev")
+	commit, err := s.DB.ArtifactForPublication(ctx, admin, repo, store.HFCommitPath(prefix, newest))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DB.Tx(ctx, admin, true, func(tx pgx.Tx) error {
+		_, err := store.Decide(ctx, tx, admin, repo, commit.Path, commit.Digest, "denied")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if head("dev") != devStart || config("dev") != `{"v": 1}` {
+		t.Fatal("a denied commit still heads its branch")
+	}
+}

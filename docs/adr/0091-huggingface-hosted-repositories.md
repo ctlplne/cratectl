@@ -3,9 +3,9 @@
 Status: accepted. Hosted model and dataset repositories through the Hub API
 subset that stock `huggingface_hub` 2.5.0 (`hf` and the Python library)
 uses with the LFS transfer path, and model and dataset search. Local macOS
-ARM64 evidence; Linux and CI replay pending. Xet storage, branches other
-than `main`, tags, pull requests, spaces, proxies of the Hub, groups and
-replication are not implemented yet.
+ARM64 evidence; Linux and CI replay pending. Branches and tags are served
+(item 7). Xet storage, pull requests and spaces are not implemented;
+proxies of the Hub are ADR 0110, groups ADR 0111 and replication ADR 0109.
 
 ## Problem
 
@@ -44,11 +44,12 @@ otherwise deserialize them.
    OID always names exactly one tree. Trees hold at most 20,000 files with
    clean relative paths, no `.git` component, and no path that is both a
    file and a directory.
-4. **Revisions.** `main` is the newest commit, by commit time, that is
-   consumable together with all of its objects. A commit ID is that commit
-   if it is consumable. Other branches and tags get `RevisionNotFound`.
-   Denying or deleting a commit or any object it names moves `main` back to
-   the previous complete commit; allowing or restoring moves it forward.
+4. **Revisions.** A branch, `main` included, is its newest commit, by
+   commit time, that is consumable together with all of its objects. A
+   commit ID is that commit if it is consumable; a tag is the commit it
+   names while both are consumable. Unknown names get `RevisionNotFound`.
+   Denying or deleting a commit or any object it names moves its branch back
+   to the previous complete commit; allowing or restoring moves it forward.
    In a repository that requires review, readers see only allowed commits
    and objects. Writers build on the newest commit that is neither denied
    nor deleted, reviewed or not, so uploads chain correctly before review.
@@ -71,8 +72,9 @@ otherwise deserialize them.
      objects and commit document commit through the mutation journal in one
      transaction, under a per-repository advisory lock.
    - A `parentCommit` that is not the current head gets 412. Deleting a
-     path the head lacks gets 404 `EntryNotFound`. `copyFile`, pull
-     requests and branches other than `main` are refused.
+     path the head lacks gets 404 `EntryNotFound`. `copyFile` and pull
+     requests are refused. A commit names the branch it was made on; a
+     commit to a branch that has none gets `RevisionNotFound`.
 6. **Reads.** `resolve` gives `X-Repo-Commit`, `X-Linked-Etag` (the
    SHA-256 for LFS files, the blob ID otherwise) and `X-Linked-Size`, then
    serves the stored object through the shared read path. That path checks
@@ -109,5 +111,27 @@ otherwise deserialize them.
 - Repository deletion, history rewrites and squashes are not offered; the
   decision and lifecycle APIs withdraw commits and objects instead, keeping
   audit, holds and retention.
-- Xet, branches, tags, pull requests, spaces, Hub proxies, groups, model
-  card metadata in listings and replication remain.
+- Xet, pull requests, spaces and model card metadata in listings remain.
+  Deleting a branch or tag through the Hub API is refused; the decision and
+  lifecycle APIs withdraw a branch's commits or a tag instead.
+
+## Branches and tags
+
+7. **Refs.** Branch and tag names are one path segment of letters, digits,
+   `.`, `-` and `_`, never shaped like a commit ID, and a name is used by at
+   most one branch or tag, ever.
+   - `POST api/{models,datasets}/NS/NAME/branch/BRANCH`, with an optional
+     `startingPoint` revision (default `main`), records an empty commit on
+     the new branch whose parent is that revision's commit and whose tree is
+     its tree. The branch's head is then derived like any branch's, with no
+     mutable ref.
+   - `POST .../tag/REVISION` with `{"tag": NAME, "message": ...}` stores an
+     immutable tag document at `hf/.../tags/NAME.json` naming the commit the
+     revision resolves to.
+   - `GET .../refs` lists the branches and tags a reader can resolve, with
+     the commit each serves, as `huggingface_hub`'s `list_repo_refs` reads
+     it; conversions and pull requests are empty. At most 1,000 stored refs
+     are read.
+   - An existing name answers 409. Stock `hf upload --revision NEW` creates
+     the branch first; `huggingface_hub`'s `upload_file` to a missing branch
+     gets `RevisionNotFound`.

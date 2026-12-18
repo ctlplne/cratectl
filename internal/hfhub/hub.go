@@ -32,7 +32,7 @@ const (
 	RegularLimit = 10 << 20
 	maxPathBytes = 1000
 	maxTextBytes = 4096
-	// Branch is the only branch served.
+	// Branch is a repository's default branch, created with it.
 	Branch = "main"
 )
 
@@ -166,8 +166,43 @@ func Decode(data []byte, id string) (Commit, error) {
 	return c, nil
 }
 
+// refName is a branch or tag name: one path segment, so a ref never needs
+// escaping in a URL.
+var refName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$`)
+
+// ValidRef reports a branch or tag name cratectl serves. A ref is never
+// shaped like a commit ID, so a revision names one thing.
+func ValidRef(name string) bool {
+	return refName.MatchString(name) && !CommitID.MatchString(name) && !strings.Contains(name, "..") && !strings.HasSuffix(name, ".lock")
+}
+
+// Tag names one commit of a repository; it never moves.
+type Tag struct {
+	Format  int    `json:"format"`
+	Type    string `json:"type"`
+	Repo    string `json:"repo"`
+	Name    string `json:"name"`
+	Commit  string `json:"commit"`
+	Author  string `json:"author"`
+	Message string `json:"message"`
+	Created string `json:"created"`
+}
+
+// EncodeTag validates a tag and returns its canonical bytes.
+func EncodeTag(t Tag) ([]byte, error) {
+	if _, ok := Plural(t.Type); !ok || t.Format != 1 || !ValidRepoID(t.Repo) || !ValidRef(t.Name) || !CommitID.MatchString(t.Commit) ||
+		!text(t.Author, 256) || !text(t.Message, maxTextBytes) || !text(t.Created, 64) {
+		return nil, ErrHub
+	}
+	data, err := json.Marshal(t, json.Deterministic(true))
+	if err != nil || len(data) > MaxCommitBytes {
+		return nil, ErrHub
+	}
+	return data, nil
+}
+
 func (c Commit) validate() error {
-	if c.Format != 1 || !ValidRepoID(c.Repo) || c.Branch != Branch || c.Parent != "" && !CommitID.MatchString(c.Parent) ||
+	if c.Format != 1 || !ValidRepoID(c.Repo) || !ValidRef(c.Branch) || c.Parent != "" && !CommitID.MatchString(c.Parent) ||
 		len(c.Files) > MaxFiles || !text(c.Author, 256) || !text(c.Summary, maxTextBytes) || !text(c.Description, 64<<10) || !text(c.Created, 64) {
 		return ErrHub
 	}

@@ -33,8 +33,26 @@ hf repos create demo/corpus --repo-type dataset
 hf upload demo/corpus ./corpus . --repo-type dataset
 ```
 
-Each upload is one commit on `main`. Files of 10 MiB or more, or with NUL
-bytes, go through LFS; smaller text files are sent inline.
+Each upload is one commit on `main`, or on the branch `--revision` names.
+Files of 10 MiB or more, or with NUL bytes, go through LFS; smaller text
+files are sent inline.
+
+## Branches and tags
+
+```bash
+hf repos branch create demo/tiny dev
+hf upload demo/tiny ./tiny-dev . --revision dev
+hf repos tag create demo/tiny v1 --message "first release"
+hf repos tag list demo/tiny
+hf download demo/tiny --revision v1 --local-dir ./tiny-v1
+```
+
+A branch starts at `main`, or at the revision `--revision` names when it is
+created, and `hf upload --revision NEW` creates a missing branch. A tag names
+the commit its revision resolves to and never moves. Branch and tag names
+are letters, digits, `.`, `-` and `_`; a name used by one branch or tag is
+never reused. Deleting branches and tags through the Hub API is refused;
+deny or delete their commits or tag documents instead.
 
 ## Download
 
@@ -67,15 +85,16 @@ repositories with `--search` or `--author`.
 
 - cratectl never loads repository files. Weights, pickles and notebooks are
   stored and served as bytes.
-- Revisions are `main` or a commit ID. Every commit is immutable and is
-  stored at `hf/models/NS/NAME/commits/OID.json`. File contents are stored
-  at `hf/models/NS/NAME/objects/SHA256`, or under `hf/datasets/` for a
+- Revisions are branches, tags or commit IDs. Every commit is immutable and
+  is stored at `hf/models/NS/NAME/commits/OID.json`, and a tag at
+  `hf/models/NS/NAME/tags/NAME.json`. File contents are stored at
+  `hf/models/NS/NAME/objects/SHA256`, or under `hf/datasets/` for a
   dataset.
 - Approve, deny, delete and restore commits and objects with the decision and
-  lifecycle APIs at those paths. `main` is the newest commit whose document
-  and objects are all consumable, so withdrawing a commit or a file it names
-  moves `main` back; restoring it moves `main` forward. A withdrawn commit
-  ID gets `RevisionNotFound`.
+  lifecycle APIs at those paths. A branch is its newest commit whose
+  document and objects are all consumable, so withdrawing a commit or a file
+  it names moves the branch back; restoring it moves the branch forward. A
+  withdrawn commit ID or tag gets `RevisionNotFound`.
 - A decision on an object applies to every revision that contains those
   bytes.
 - In a repository that requires review, nothing is downloadable until the
@@ -85,8 +104,7 @@ repositories with `--search` or `--author`.
 - Limits: 96 MiB commit requests, 10,000 operations per commit, 20,000 files
   per revision, inline files under 10 MiB, 1,000 objects per LFS batch, and
   the configured upload budget per LFS object.
-- Xet, branches other than `main`, tags, pull requests, spaces, Hub proxies
-  and groups are not implemented.
+- Xet, pull requests and spaces are not implemented.
 
 ## Proxies
 

@@ -60,19 +60,20 @@ func TestCommitRejectsInvalidTrees(t *testing.T) {
 	big := file("big.bin", false)
 	big.Size = RegularLimit
 	for label, c := range map[string]Commit{
-		"unsorted":            commit(file("b", false), file("a", false)),
-		"duplicate":           commit(file("a", false), file("a", false)),
-		"file and directory":  commit(file("a", false), file("a/b", false)),
-		"nested directory":    commit(file("a", false), file("a/b/c", false), file("z", false)),
-		"escaping path":       commit(file("../x", false)),
-		"git directory":       commit(file("x/.git/config", false)),
-		"absolute path":       commit(file("/etc/passwd", false)),
-		"large regular file":  commit(big),
-		"other branch":        func() Commit { c := commit(); c.Branch = "dev"; return c }(),
-		"bad parent":          func() Commit { c := commit(); c.Parent = "HEAD"; return c }(),
-		"bad repository":      func() Commit { c := commit(); c.Repo = "tiny"; return c }(),
-		"space repository":    func() Commit { c := commit(); c.Type = "space"; return c }(),
-		"bad object checksum": commit(File{Path: "a", SHA256: "x", Size: 1, BlobID: strings.Repeat("c", 40)}),
+		"unsorted":             commit(file("b", false), file("a", false)),
+		"duplicate":            commit(file("a", false), file("a", false)),
+		"file and directory":   commit(file("a", false), file("a/b", false)),
+		"nested directory":     commit(file("a", false), file("a/b/c", false), file("z", false)),
+		"escaping path":        commit(file("../x", false)),
+		"git directory":        commit(file("x/.git/config", false)),
+		"absolute path":        commit(file("/etc/passwd", false)),
+		"large regular file":   commit(big),
+		"invalid branch":       func() Commit { c := commit(); c.Branch = "dev/x"; return c }(),
+		"commit-shaped branch": func() Commit { c := commit(); c.Branch = strings.Repeat("a", 40); return c }(),
+		"bad parent":           func() Commit { c := commit(); c.Parent = "HEAD"; return c }(),
+		"bad repository":       func() Commit { c := commit(); c.Repo = "tiny"; return c }(),
+		"space repository":     func() Commit { c := commit(); c.Type = "space"; return c }(),
+		"bad object checksum":  commit(File{Path: "a", SHA256: "x", Size: 1, BlobID: strings.Repeat("c", 40)}),
 	} {
 		if _, _, err := Encode(c); err == nil {
 			t.Error(label, "accepted")
@@ -128,5 +129,34 @@ func TestTreeListing(t *testing.T) {
 	}
 	if f, ok := c.Lookup("data/b.txt"); !ok || f.LFS {
 		t.Fatal("lookup")
+	}
+}
+
+func TestRefsAndTags(t *testing.T) {
+	for _, ok := range []string{"main", "dev", "v1.0", "release-2026_12", "A1"} {
+		if !ValidRef(ok) {
+			t.Fatal("refused", ok)
+		}
+	}
+	for _, bad := range []string{"", "-x", ".hidden", "a/b", "a..b", "x.lock", strings.Repeat("a", 40), strings.Repeat("x", 101), "tab\tname", "ünicode"} {
+		if ValidRef(bad) {
+			t.Fatal("accepted", bad)
+		}
+	}
+	tag := Tag{Format: 1, Type: "model", Repo: "demo/tiny", Name: "v1", Commit: strings.Repeat("c", 40), Author: "a", Message: "first", Created: "2026-12-18T00:00:00Z"}
+	data, err := EncodeTag(tag)
+	if err != nil || !strings.Contains(string(data), `"commit":"`+tag.Commit+`"`) {
+		t.Fatal(string(data), err)
+	}
+	for label, bad := range map[string]func(Tag) Tag{
+		"bad name":   func(t Tag) Tag { t.Name = "a/b"; return t },
+		"bad commit": func(t Tag) Tag { t.Commit = "HEAD"; return t },
+		"bad repo":   func(t Tag) Tag { t.Repo = "tiny"; return t },
+		"bad type":   func(t Tag) Tag { t.Type = "space"; return t },
+		"bad format": func(t Tag) Tag { t.Format = 2; return t },
+	} {
+		if _, err := EncodeTag(bad(tag)); err == nil {
+			t.Fatal("encoded", label)
+		}
 	}
 }
