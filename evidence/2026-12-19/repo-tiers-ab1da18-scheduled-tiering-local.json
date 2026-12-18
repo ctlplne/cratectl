@@ -1,0 +1,31 @@
+{
+ "candidate": "ab1da186474e84c724512bba0100ef56b1e75502",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "With stock Versity Gateway 1.12.0 as the object store, an administrator whose credential lapsed two seconds later set a tier schedule (2 days, 10 copies, hourly). The worker disabled it instead of running it (schedule_authorization_unavailable) and left the old local copy. A change at the old revision was refused (409 tier_schedule_changed). Re-enabled by a current administrator, the schedule ran in the worker: it moved only the local copy older than two days, once the bucket held the object (stock curl HEAD 200), kept the recent copy, recorded the run (1 moved, next run an hour on) and journaled storage.tier.evicted with schedule revision 2 by the worker. Negative control: without the authority check, the lapsed administrator's schedule moved a copy and the journey failed.",
+ "observed": [
+  "With stock Versity Gateway 1.12.0 as the object store, an administrator whose credential lapsed two seconds later set a tier schedule (2 days, 10 copies, hourly). The worker disabled it instead of running it (schedule_authorization_unavailable) and left the old local copy. A change at the old revision was refused (409 tier_schedule_changed). Re-enabled by a current administrator, the schedule ran in the worker: it moved only the local copy older than two days, once the bucket held the object (stock curl HEAD 200), kept the recent copy, recorded the run (1 moved, next run an hour on) and journaled storage.tier.evicted with schedule revision 2 by the worker. Negative control: without the authority check, the lapsed administrator's schedule moved a copy and the journey failed."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock curl, Versity Gateway 1.12.0"
+ },
+ "passes": [
+  {
+   "gate": "TestTierScheduleMovesLocalCopiesThroughTheWorker",
+   "result": "pass: the named test passed; the raw log ran 3 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-ss_f292l/integration.log",
+   "raw_sha256": "82cebd15b8ad944b108fc1fea3980eba19913be33da4db12ea0198c6b3924655"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
