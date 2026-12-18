@@ -114,3 +114,19 @@ reports stay in ignored `.private/`; public evidence contains only scoped result
 Search every repository you can read with `GET /api/v1/search?q=TEXT`. Each
 result applies its repository's current grants, decisions, review and
 lifecycle; restricted repositories appear only with a grant.
+
+To find a package by the name its format's metadata gives it, search with
+`package` instead of `q`:
+
+```sh
+curl --header @/private/reader.header \
+  'https://cratectl.example.test/api/v1/search?package=acme-words&version=1.1.0&format=npm'
+```
+
+`version` and `format` are optional, and `property=KEY=VALUE` narrows
+further. Names compare as their format compares them: PyPI names are
+normalized (`Acme.Words` finds `acme_words`), and Composer, NuGet and Swift
+names ignore case. Package search covers Ansible collections, Composer,
+conda, CRAN, Go modules, Helm, Hex, LuaRocks, npm, NuGet, Pub, PyPI,
+RubyGems, Skills and Swift. Results page with `limit` and `cursor`, as
+with `q`.

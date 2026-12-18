@@ -3,7 +3,6 @@ package store
 
 import (
 	"context"
-	"errors"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -62,37 +61,8 @@ func (s *Store) SearchArtifacts(ctx context.Context, i Identity, query, property
 			candidates = candidates[:limit]
 			next = SearchKey(candidates[len(candidates)-1])
 		}
-		// Each repository is admitted once more with its full read rules:
-		// suspended or removed repositories and revoked grants hide results.
-		admitted := map[string]*Repository{}
-		for _, a := range candidates {
-			r, seen := admitted[a.Repository]
-			if !seen {
-				repo, err := repositoryInTx(ctx, tx, i, a.Repository, "read")
-				switch {
-				case err == nil:
-					r = &repo
-				case errors.Is(err, ErrDenied) || errors.Is(err, ErrNotFound) || errors.Is(err, ErrRepositorySuspended) || errors.Is(err, ErrRepositoryRemoved):
-				default:
-					return err
-				}
-				admitted[a.Repository] = r
-			}
-			if r == nil {
-				continue
-			}
-			if isManifest(a.MediaType) {
-				if _, err := readArtifact(ctx, tx, a.Repository, a.Path, r.RequireReview, repositoryReadBudget(*r)); err != nil {
-					if errors.Is(err, ErrDenied) || errors.Is(err, ErrNotFound) || errors.Is(err, ErrOCIUnvalidated) || errors.Is(err, ErrDeleted) || errors.Is(err, ErrSourceChanged) {
-						continue
-					}
-					return err
-				}
-			}
-			a.MetadataOmitted = true
-			out = append(out, a)
-		}
-		return nil
+		out, err = admitSearchResults(ctx, tx, i, candidates)
+		return err
 	})
 	return out, next, err
 }
