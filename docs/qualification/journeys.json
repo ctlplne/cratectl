@@ -4655,7 +4655,8 @@
       "candidate": "b041eb5b18c2f1ef5a7babe0ee1fdd73a577d86b",
       "evidence": [
         "evidence/2026-12-16/fmt-p2-replication-b041eb5-tycho-local.json",
-        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json"
+        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
+        "evidence/2026-12-18/fmt-p2-replication-2f92401-proxy-group-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -4663,8 +4664,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Replication copied the hosted p2 repository's files to the replica tenant and the stock Tycho consumer resolved and compiled from the replica. At b041eb5. Linux replay remains. Linux CI at 4a2e8af (run 50180360869): the 1 journeys behind this row's local evidence (TestP2RepositoriesWithStockTycho) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json.",
-      "next_action": "Add proxy and group support."
+      "limits": "Replication copied the hosted p2 repository's files to the replica tenant and the stock Tycho consumer resolved and compiled from the replica. At b041eb5. Linux replay remains. Linux CI at 4a2e8af (run 50180360869): the 1 journeys behind this row's local evidence (TestP2RepositoriesWithStockTycho) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Proxies and groups at 2f92401: Proxies, groups and replicas: in the replica tenant, tenant-wide search found the bundle the p2 proxy cached and the replica holds; a restricted group over the replica and the proxy, and a restricted proxy, refused stock Tycho 5.0.4 until the reader was granted, then resolved and compiled through them; denying the proxy's cached bundle stopped builds through the proxy, and with the replica's copy denied as well the group had none to serve, until both were allowed again. The public Eclipse update-site proxy journey passed in the same run.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.P2.SEARCH",
@@ -4673,7 +4674,8 @@
       "candidate": "b041eb5b18c2f1ef5a7babe0ee1fdd73a577d86b",
       "evidence": [
         "evidence/2026-12-16/fmt-p2-search-b041eb5-tycho-local.json",
-        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json"
+        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
+        "evidence/2026-12-18/fmt-p2-search-2f92401-proxy-group-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -4681,8 +4683,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "GET /api/v1/search?q=cratectl.p2.greeter returned the hosted bundle for its reader. At b041eb5. Linux replay remains. Linux CI at 4a2e8af (run 50180360869): the 1 journeys behind this row's local evidence (TestP2RepositoriesWithStockTycho) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json.",
-      "next_action": "Add proxy and group support."
+      "limits": "GET /api/v1/search?q=cratectl.p2.greeter returned the hosted bundle for its reader. At b041eb5. Linux replay remains. Linux CI at 4a2e8af (run 50180360869): the 1 journeys behind this row's local evidence (TestP2RepositoriesWithStockTycho) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Proxies and groups at 2f92401: Proxies, groups and replicas: in the replica tenant, tenant-wide search found the bundle the p2 proxy cached and the replica holds; a restricted group over the replica and the proxy, and a restricted proxy, refused stock Tycho 5.0.4 until the reader was granted, then resolved and compiled through them; denying the proxy's cached bundle stopped builds through the proxy, and with the replica's copy denied as well the group had none to serve, until both were allowed again. The public Eclipse update-site proxy journey passed in the same run.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.P2.AUTHORIZATION",
@@ -4691,7 +4693,8 @@
       "candidate": "b041eb5b18c2f1ef5a7babe0ee1fdd73a577d86b",
       "evidence": [
         "evidence/2026-12-16/fmt-p2-authorization-b041eb5-tycho-local.json",
-        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json"
+        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
+        "evidence/2026-12-18/fmt-p2-authorization-2f92401-proxy-group-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -4699,8 +4702,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Tycho authenticated with the reader token as the settings.xml server password; a wrong token made the build fail, and a reader without a grant could not read a restricted p2 repository. At b041eb5. Linux replay remains. Linux CI at 4a2e8af (run 50180360869): the 1 journeys behind this row's local evidence (TestP2RepositoriesWithStockTycho) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json.",
-      "next_action": "Add proxy and group support."
+      "limits": "Tycho authenticated with the reader token as the settings.xml server password; a wrong token made the build fail, and a reader without a grant could not read a restricted p2 repository. At b041eb5. Linux replay remains. Linux CI at 4a2e8af (run 50180360869): the 1 journeys behind this row's local evidence (TestP2RepositoriesWithStockTycho) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Proxies and groups at 2f92401: Proxies, groups and replicas: in the replica tenant, tenant-wide search found the bundle the p2 proxy cached and the replica holds; a restricted group over the replica and the proxy, and a restricted proxy, refused stock Tycho 5.0.4 until the reader was granted, then resolved and compiled through them; denying the proxy's cached bundle stopped builds through the proxy, and with the replica's copy denied as well the group had none to serve, until both were allowed again. The public Eclipse update-site proxy journey passed in the same run.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.P2.LIFECYCLE",
@@ -4709,7 +4712,8 @@
       "candidate": "b041eb5b18c2f1ef5a7babe0ee1fdd73a577d86b",
       "evidence": [
         "evidence/2026-12-16/fmt-p2-lifecycle-b041eb5-tycho-local.json",
-        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json"
+        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
+        "evidence/2026-12-18/fmt-p2-lifecycle-2f92401-proxy-group-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -4717,8 +4721,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Retiring the bundle through the lifecycle API made the stock Tycho consumer build fail; restoring it made the build succeed again. At b041eb5. Linux replay remains. Linux CI at 4a2e8af (run 50180360869): the 1 journeys behind this row's local evidence (TestP2RepositoriesWithStockTycho) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json.",
-      "next_action": "Add proxy and group support."
+      "limits": "Retiring the bundle through the lifecycle API made the stock Tycho consumer build fail; restoring it made the build succeed again. At b041eb5. Linux replay remains. Linux CI at 4a2e8af (run 50180360869): the 1 journeys behind this row's local evidence (TestP2RepositoriesWithStockTycho) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Proxies and groups at 2f92401: Proxies, groups and replicas: in the replica tenant, tenant-wide search found the bundle the p2 proxy cached and the replica holds; a restricted group over the replica and the proxy, and a restricted proxy, refused stock Tycho 5.0.4 until the reader was granted, then resolved and compiled through them; denying the proxy's cached bundle stopped builds through the proxy, and with the replica's copy denied as well the group had none to serve, until both were allowed again. The public Eclipse update-site proxy journey passed in the same run.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.BOWER.HOSTED",

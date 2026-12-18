@@ -1,0 +1,30 @@
+{
+ "candidate": "2f924018b9fcdb5dd8460231393560eeee492d58",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Proxies, groups and replicas: in the replica tenant, tenant-wide search found the bundle the p2 proxy cached and the replica holds; a restricted group over the replica and the proxy, and a restricted proxy, refused stock Tycho 5.0.4 until the reader was granted, then resolved and compiled through them; denying the proxy's cached bundle stopped builds through the proxy, and with the replica's copy denied as well the group had none to serve, until both were allowed again. The public Eclipse update-site proxy journey passed in the same run.",
+ "observed": [
+  "Proxies, groups and replicas: in the replica tenant, tenant-wide search found the bundle the p2 proxy cached and the replica holds; a restricted group over the replica and the proxy, and a restricted proxy, refused stock Tycho 5.0.4 until the reader was granted, then resolved and compiled through them; denying the proxy's cached bundle stopped builds through the proxy, and with the replica's copy denied as well the group had none to serve, until both were allowed again. The public Eclipse update-site proxy journey passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock Maven 3.10.0 and Tycho 5.0.4 with JDK 21"
+ },
+ "passes": [
+  {
+   "gate": "P2 journeys (hosted with proxy, group and replica policy; public Eclipse update-site proxy)",
+   "result": "pass: 2 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-xsn198if/integration.log",
+   "raw_sha256": "5661ba8dc1ecaa61788a2411c34d966a7bf407ebc0131463cbf644037a1d73eb"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
