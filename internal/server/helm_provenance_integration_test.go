@@ -6,6 +6,7 @@ package server
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -197,13 +198,22 @@ func TestHelmProvenanceWithStockHelmAndGnuPG(t *testing.T) {
 	}
 	unsigned := pack("web", "2.0.0", "replicas: 1\n", "", "")
 	cache := pack("cache", "0.1.0", "replicas: 1\n", chartSecret, "Chart Publisher")
-	for path, file := range map[string]string{"web-2.0.0.tgz": unsigned, "cache-0.1.0.tgz": cache} {
+	// A version with the leading v stock Helm accepts, beside a plain one.
+	tool, oldTool := pack("tool", "v0.3.1", "replicas: 1\n", chartSecret, "Chart Publisher"), pack("tool", "0.2.0", "replicas: 1\n", "", "")
+	for path, file := range map[string]string{"web-2.0.0.tgz": unsigned, "cache-0.1.0.tgz": cache, "tool-v0.3.1.tgz": tool, "tool-0.2.0.tgz": oldTool} {
 		if code, body := put(path, mustRead(t, file)); code != 201 {
 			t.Fatal("publish", path, code, body)
 		}
 	}
-	if code, body := put("cache-0.1.0.tgz.prov", mustRead(t, cache+".prov")); code != 201 {
-		t.Fatal("publish cache provenance", code, body)
+	for path, file := range map[string]string{"cache-0.1.0.tgz.prov": cache, "tool-v0.3.1.tgz.prov": tool} {
+		if code, body := put(path, mustRead(t, file+".prov")); code != 201 {
+			t.Fatal("publish provenance", path, code, body)
+		}
+	}
+	var index helmIndexFile
+	if w := nugetHTTP(t, p.s, reader, "GET", "/helm/"+repo+"/index.yaml", nil, ""); w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &index) != nil ||
+		len(index.Entries["tool"]) != 2 || index.Entries["tool"][0].Version != "v0.3.1" || index.Entries["tool"][1].Version != "0.2.0" {
+		t.Fatal("index order of a v-prefixed version", w.Code, w.Body.String())
 	}
 
 	add := func(alias, url, token string) {
@@ -240,6 +250,9 @@ func TestHelmProvenanceWithStockHelmAndGnuPG(t *testing.T) {
 		if out, err := pull(alias, "cache", "0.1.0", chartPublic); err != nil {
 			t.Fatal("helm pull --verify of a signed chart", alias, err, out)
 		}
+		if out, err := pull(alias, "tool", "v0.3.1", chartPublic); err != nil {
+			t.Fatal("helm pull --verify of a signed v-prefixed chart", alias, err, out)
+		}
 		if out, err := pull(alias, "web", "1.0.0", otherPublic); err == nil {
 			t.Fatal("helm verified a signature under an untrusted key", alias, out)
 		}
@@ -249,12 +262,14 @@ func TestHelmProvenanceWithStockHelmAndGnuPG(t *testing.T) {
 	}
 
 	// A replica copies provenance files with their archives.
-	if got := p.sync(repo); got["copied"] != 5 {
+	if got := p.sync(repo); got["copied"] != 8 {
 		t.Fatal("replication pass", got)
 	}
 	add("replica", p.rbase+"/helm/"+repo, p.replicaReader)
-	if out, err := pull("replica", "web", "1.0.0", chartPublic); err != nil {
-		t.Fatal("helm pull --verify from a replica", err, out)
+	for _, c := range [][2]string{{"web", "1.0.0"}, {"tool", "v0.3.1"}} {
+		if out, err := pull("replica", c[0], c[1], chartPublic); err != nil {
+			t.Fatal("helm pull --verify from a replica", c, err, out)
+		}
 	}
 
 	// A proxy of the signed repository fetches each upstream provenance file
