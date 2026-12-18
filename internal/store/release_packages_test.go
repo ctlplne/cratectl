@@ -8,7 +8,7 @@ import (
 )
 
 func TestReleasePackagesAcceptOnlyIndexablePackages(t *testing.T) {
-	for _, format := range []string{HelmFormat, RubyGemsFormat, "composer", "conda", "cargo", "nuget", "go", PubFormat, AnsibleFormat, LuaRocksFormat, TerraformFormat, SwiftFormat, "cran", CocoaPodsFormat, BazelFormat, ChefFormat, ConanFormat} {
+	for _, format := range []string{HelmFormat, RubyGemsFormat, "composer", "conda", "cargo", "nuget", "go", PubFormat, AnsibleFormat, LuaRocksFormat, TerraformFormat, SwiftFormat, "cran", CocoaPodsFormat, BazelFormat, ChefFormat, ConanFormat, PuppetFormat} {
 		if !releaseFormat(format) {
 			t.Fatal("not a release format", format)
 		}
@@ -48,6 +48,7 @@ func TestReleasePackagesAcceptOnlyIndexablePackages(t *testing.T) {
 		{BazelFormat, Artifact{Path: "modules/greet/metadata.json", MediaType: "application/json", Metadata: []byte(`{}`)}},
 		{ChefFormat, Artifact{Path: "universe", MediaType: "application/json", Metadata: []byte(`{}`)}},
 		{ConanFormat, Artifact{Path: "v2/conans/search", MediaType: "application/json", Metadata: []byte(`{}`)}},
+		{PuppetFormat, Artifact{Path: "v3/modules/acme-motd", MediaType: "application/json", Metadata: []byte(`{}`)}},
 	} {
 		if err := checkReleasePackage(context.Background(), c.format, c.a); !errors.Is(err, ErrConflict) {
 			t.Fatal("accepted", c.format, c.a.Path, err)

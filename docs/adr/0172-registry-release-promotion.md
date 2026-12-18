@@ -14,7 +14,8 @@ Status: accepted. Local macOS ARM64 evidence and real PostgreSQL, with:
 - CocoaPods 1.17.0;
 - Bazel 9.3.3;
 - Berkshelf 8.1.31;
-- Conan 2.35.0.
+- Conan 2.35.0;
+- OpenVox 9.5.0 (Puppet).
 
 No Linux replay yet. No schema change.
 
@@ -24,8 +25,8 @@ Releases promoted generic, Maven, PyPI, npm, OCI, Helm, RubyGems,
 Composer and conda content (ADR 0163, 0166). GOAL section 8 asks for
 format-aware promotion across the supported formats. The hosted indexes of
 Cargo, NuGet, Go, Pub, Ansible collections, LuaRocks, Terraform modules,
-Swift, CRAN, CocoaPods, Bazel, Chef and Conan are derived from stored rows,
-as Helm's is. Some still have something a
+Swift, CRAN, CocoaPods, Bazel, Chef, Conan and Puppet are derived from
+stored rows, as Helm's is. Some still have something a
 plain copy would get wrong:
 
 - A Go module version is three files that the proxy protocol serves
@@ -47,8 +48,9 @@ plain copy would get wrong:
    - a Go entry is one representation of a validated module bundle;
    - a Dart archive, Galaxy collection, rock or rockspec, Terraform module
      archive, Swift source archive, CRAN source or binary package, pod
-     archive or podspec, Bazel module archive, Chef cookbook archive, or
-     Conan revision file carries its inspected metadata.
+     archive or podspec, Bazel module archive, Chef cookbook archive,
+     Conan revision file, or Puppet module release carries its inspected
+     metadata.
      A Swift release keeps any publisher signature. The stage's own
      signature policy decides whether it is served.
 
@@ -94,7 +96,9 @@ plain copy would get wrong:
 - Properties carried to a stage are a snapshot at promotion. Later changes
   at the source do not follow them.
 - Ansible roles and collection signatures, Conan metadata files, and
-  Puppet, Hugging Face and the remaining formats are not promotable yet. Hex, Debian, RPM
+  Hugging Face and the remaining formats are not promotable yet. A
+  Hugging Face branch is a chain of commits, so promoting one needs a
+  decision on the stage's branch history. Hex, Debian, RPM
   and Alpine serve indexes the customer signs. Promoting to them needs the
   customer's re-signed index, because cratectl does not sign. The signed package indexes of Debian, RPM and Alpine are the
   customer's to publish, because cratectl does not sign (GOAL 4.1).

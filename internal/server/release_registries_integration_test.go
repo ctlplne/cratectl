@@ -1227,3 +1227,27 @@ class Greeter(ConanFile):
 		}
 	}
 }
+
+// A release of Puppet modules: a module and a dependent one are published to
+// a hosted build Forge. Before promotion stock Puppet (OpenVox) cannot
+// install them from the stage; promotion records both there, and stock
+// Puppet installs the dependent module and its dependency from the stage.
+func TestReleasesPromotePuppetModulesWithStockPuppet(t *testing.T) {
+	const builds, prod = "forge-builds", "forge-prod"
+	f, done := newReleaseFixture(t, "puppet-releases", store.PuppetFormat, builds, prod)
+	defer done()
+	p := f.p
+	modules := newPuppetFixture(t, p, builds, "")
+	created := f.release("modules", "1.0.0", "v3/files/acme-base-1.0.0.tar.gz", "v3/files/acme-motd-1.2.0.tar.gz")
+	if len(created.Manifest) != 2 {
+		t.Fatal("release manifest", created.Manifest)
+	}
+	stage := p.base + "/puppet/" + prod
+	if got, err := modules.install(f.reader, stage); err == nil {
+		t.Fatal("stock Puppet installed from the stage before promotion", got)
+	}
+	f.promote("modules", "1.0.0")
+	if got, err := modules.install(f.reader, stage); err != nil || got != puppetMotd {
+		t.Fatal("puppet module install from the stage", err, got)
+	}
+}

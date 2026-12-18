@@ -115,6 +115,11 @@ var releasePackages = map[string]func(context.Context, Artifact) error{
 		_, _, err := ValidateConanArtifact(a)
 		return err
 	},
+	// A module release's archive, with its inspected metadata.json.
+	PuppetFormat: func(_ context.Context, a Artifact) error {
+		_, err := ValidatePuppetArtifact(a)
+		return err
+	},
 }
 
 // checkReleasePackage refuses an entry its format's hosted index could not

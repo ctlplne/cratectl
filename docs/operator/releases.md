@@ -8,7 +8,8 @@ package versions, OCI images, Helm charts, RubyGems gems, Composer
 packages, conda packages, Cargo crates, NuGet packages, Go modules, Dart
 packages, Ansible collections, LuaRocks rocks, Terraform modules, Swift
 packages, CRAN source and binary packages, CocoaPods pods, Bazel modules,
-Chef cookbooks and Conan packages. A promoted distribution keeps its validated
+Chef cookbooks, Conan packages and Puppet modules. A promoted
+distribution keeps its validated
 metadata, so the stage's PyPI index lists it and pip installs it from there.
 A promoted npm version also becomes its package's `latest` dist-tag at the
 stage's repository, and a rollback moves `latest` back, so `npm install
@@ -22,7 +23,8 @@ stage's index lists it: `index.yaml`, the gem index, Composer metadata,
 version list, the Pub package listing, the Galaxy collection index, the
 LuaRocks manifest, the Terraform module versions, the Swift release list,
 a CRAN `PACKAGES` index, the CocoaPods CDN index, the Bazel module
-metadata, the Supermarket universe or the Conan revision lists. A Swift release keeps any publisher signature, and the stage's own
+metadata, the Supermarket universe, the Conan revision lists or the
+Forge's module releases. A Swift release keeps any publisher signature, and the stage's own
 signature policy decides whether it is served. A Helm chart's
 provenance file joins the release as evidence (`evidence_for`) and is
 promoted with the chart, so `helm pull --verify` works against the stage.
@@ -59,7 +61,8 @@ Some content is not promotable yet:
 - Terraform provider versions: a provider's namespace is its repository's
   name, so its files cannot keep their paths at another repository.
 - Ansible roles and collection signatures.
-- Puppet, Hugging Face and the remaining formats.
+- Hugging Face repositories, whose branches are chains of commits, and
+  the remaining formats (Git LFS, VCS, Bower, skills, Nix and Vagrant).
 - Debian, RPM and Alpine packages, whose signed package indexes are the
   customer's to publish, because cratectl does not sign.
 
