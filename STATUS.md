@@ -41,6 +41,11 @@ implemented. None is verified until Linux CI replays the local evidence.
   22 supplies the numbers, under the schema gate. Against real PostgreSQL,
   the metric equalled both tenants' pending projections before and after a
   worker caught one up.
+- **Malicious-package detection across seven ecosystems** (`8ed0d49`). The
+  OpenSSF feed measurement now covers RubyGems, NuGet, crates.io, Go and
+  Maven as well as PyPI and npm. Every sampled record was detected (100 per
+  large ecosystem, all 26, 25 and 2 for the small ones), and every control
+  was allowed.
 - **Maven signature policy** (`424640e`, ADR 0171). A Maven repository can
   pin OpenPGP keys and then serve artifact files only with a verifying
   `.asc`, checked by a streaming verifier. Stock Maven resolved a
