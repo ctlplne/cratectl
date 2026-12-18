@@ -253,6 +253,11 @@ if test "$client_set" = all; then
   # Code-analysis journeys run Bandit 1.9.4 from wheels in its own venv.
   python3 -m venv .cache/cratectl-bandit-1.9.4
   .cache/cratectl-bandit-1.9.4/bin/python -m pip install --disable-pip-version-check --only-binary :all: bandit==1.9.4
+  # The JavaScript code-analysis journey runs ESLint installed, without
+  # install scripts, from the lockfile the scan agent pins (ADR 0188).
+  mkdir -p .cache/cratectl-eslint-10.17.0
+  cp cmd/cratectl/eslint/package.json cmd/cratectl/eslint/package-lock.json .cache/cratectl-eslint-10.17.0/
+  (cd .cache/cratectl-eslint-10.17.0 && npm ci --ignore-scripts --no-audit --no-fund --loglevel=error)
   # Reachability journeys run govulncheck 1.11.0 from its module, verified
   # by the Go checksum database.
   GOBIN="$root/.cache/cratectl-govulncheck-1.11.0" GOFLAGS=-trimpath go install golang.org/x/vuln/cmd/govulncheck@v1.11.0

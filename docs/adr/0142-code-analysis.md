@@ -30,7 +30,6 @@ but not the content of a package's own code.
 ## Consequences
 
 Python packages get code-analysis results that the policy enforces, with
-the evidence recorded. Other languages are not analyzed: the capability row
-records that, and a further engine can be added behind the same finding
-kind. Bandit's checks are pattern-based. They find risky calls, not proven
+the evidence recorded. JavaScript is analyzed by ESLint behind the same
+finding kind when the policy lists it in `code_languages` (ADR 0188). Bandit's checks are pattern-based. They find risky calls, not proven
 exploitable flaws, which is why confidence and severity are kept.

@@ -98,6 +98,10 @@ type VulnerabilityPolicy struct {
 	// AnalyzeCode asks the scan agent for static analysis of package
 	// source (ADR 0142).
 	AnalyzeCode bool `json:"analyze_code,omitempty"`
+	// CodeLanguages names the languages code analysis covers: "python"
+	// (Bandit) and "javascript" (ESLint with eslint-plugin-security,
+	// ADR 0188). Empty means Python alone, as before.
+	CodeLanguages []string `json:"code_languages,omitempty"`
 	// DenyCodeSeverity denies content with a code-analysis finding of at
 	// least this severity ("low", "medium" or "high") and at least medium
 	// confidence.
@@ -111,8 +115,14 @@ type VulnerabilityPolicy struct {
 func (p VulnerabilityPolicy) valid() bool {
 	if !Name.MatchString(p.Feed) || math.IsNaN(p.MaxCVSS) || p.MaxCVSS <= 0 || p.MaxCVSS > 10 || len(p.DeniedLicenses) > 64 || len(p.ScannerActors) == 0 || len(p.ScannerActors) > 8 || p.MinAgeSeconds < 0 || p.MinAgeSeconds > 31536000 ||
 		(p.MaturityClock != "" && p.MaturityClock != "stored" && p.MaturityClock != "published") ||
-		(p.DenyReachableOnly && !p.AnalyzeReachability) || (p.DenyCodeSeverity != "" && (!p.AnalyzeCode || codeRanks[p.DenyCodeSeverity] == 0)) {
+		(p.DenyReachableOnly && !p.AnalyzeReachability) || (p.DenyCodeSeverity != "" && (!p.AnalyzeCode || codeRanks[p.DenyCodeSeverity] == 0)) ||
+		(len(p.CodeLanguages) > 0 && !p.AnalyzeCode) || len(p.CodeLanguages) > len(codeLanguages) {
 		return false
+	}
+	for n, language := range p.CodeLanguages {
+		if !slices.Contains(codeLanguages, language) || slices.Contains(p.CodeLanguages[:n], language) {
+			return false
+		}
 	}
 	for _, actor := range p.ScannerActors {
 		if !Name.MatchString(actor) {
@@ -157,6 +167,9 @@ type Finding struct {
 }
 
 var codeRanks = map[string]int{"low": 1, "medium": 2, "high": 3}
+
+// codeLanguages are the languages a scan agent can analyze (ADR 0188).
+var codeLanguages = []string{"python", "javascript"}
 
 func (f Finding) unreachable() bool {
 	return f.Reachability == "imported" || f.Reachability == "required"
@@ -369,6 +382,8 @@ type ScanQueue struct {
 	AnalyzeReachability bool `json:"analyze_reachability,omitempty"`
 	// AnalyzeCode asks the agent for static analysis of package source.
 	AnalyzeCode bool `json:"analyze_code,omitempty"`
+	// CodeLanguages names the languages to analyze when AnalyzeCode is set.
+	CodeLanguages []string `json:"code_languages,omitempty"`
 	// GenerateSBOMs asks the agent to generate and attach an SBOM for each
 	// item that has none.
 	GenerateSBOMs bool       `json:"generate_sboms,omitempty"`
@@ -434,6 +449,12 @@ func (s *Store) PendingScans(ctx context.Context, i Identity, repo string, limit
 			return err
 		}
 		out.ScanSecrets, out.AnalyzeReachability, out.AnalyzeCode, out.GenerateSBOMs = policy.DenySecrets, policy.AnalyzeReachability, policy.AnalyzeCode, policy.GenerateSBOMs
+		if policy.AnalyzeCode {
+			out.CodeLanguages = slices.Clone(policy.CodeLanguages)
+			if len(out.CodeLanguages) == 0 {
+				out.CodeLanguages = []string{"python"}
+			}
+		}
 		// Requested scans come first. Completed scans made against an older
 		// snapshot follow, so a new snapshot rescans what was assessed
 		// without anyone asking; their decisions stand until the new result.

@@ -35,13 +35,19 @@ const (
 )
 
 // extractPython writes the .py members of an archive (or a lone .py file)
-// under target, refusing links, absolute and escaping paths, and bounding
-// sizes and counts. It returns how many files it wrote.
+// under target. It returns how many files it wrote.
 func extractPython(content []byte, artifactPath, target string) (int, error) {
+	return extractSources(content, artifactPath, target, func(name string) bool { return strings.HasSuffix(name, ".py") })
+}
+
+// extractSources writes the members of an archive (or a lone file) that
+// keep accepts under target, refusing links, absolute and escaping paths,
+// and bounding sizes and counts. It returns how many files it wrote.
+func extractSources(content []byte, artifactPath, target string, keep func(string) bool) (int, error) {
 	written, total := 0, int64(0)
 	write := func(name string, size int64, r io.Reader) error {
 		clean := path.Clean(strings.ReplaceAll(name, `\`, "/"))
-		if !strings.HasSuffix(clean, ".py") || path.IsAbs(clean) || clean == ".." || strings.HasPrefix(clean, "../") || strings.Contains(clean, ":") {
+		if !keep(clean) || path.IsAbs(clean) || clean == ".." || strings.HasPrefix(clean, "../") || strings.Contains(clean, ":") {
 			return nil
 		}
 		if size > codeFileLimit || total+size > codeTotalLimit || written >= codeFileCount {
@@ -113,7 +119,7 @@ func extractPython(content []byte, artifactPath, target string) (int, error) {
 				return written, err
 			}
 		}
-	case strings.HasSuffix(artifactPath, ".py"):
+	case keep(path.Base(artifactPath)):
 		if err := write(path.Base(artifactPath), int64(len(content)), bytes.NewReader(content)); err != nil {
 			return written, err
 		}
@@ -121,9 +127,42 @@ func extractPython(content []byte, artifactPath, target string) (int, error) {
 	return written, nil
 }
 
-// analyzeCode runs Bandit over a package's Python sources. It returns no
+// codeAnalyzers are the pinned analyzers for the languages a policy's code
+// analysis covers.
+type codeAnalyzers struct {
+	languages    []string
+	bandit       string
+	node, eslint string
+}
+
+// analyzeCode runs each language's analyzer over a package's sources.
+func analyzeCode(ctx context.Context, analyzers codeAnalyzers, dir, artifactPath string, content []byte) ([]store.Finding, error) {
+	findings := []store.Finding{}
+	for _, language := range analyzers.languages {
+		var found []store.Finding
+		var err error
+		switch language {
+		case "python":
+			found, _, err = analyzePython(ctx, analyzers.bandit, dir, artifactPath, content)
+		case "javascript":
+			found, _, err = analyzeJavaScript(ctx, analyzers.node, analyzers.eslint, dir, artifactPath, content)
+		default:
+			err = errors.New("no analyzer for " + language)
+		}
+		if err != nil {
+			return nil, err
+		}
+		findings = append(findings, found...)
+	}
+	if len(findings) > store.MaxScanFindings {
+		return nil, errors.New("too many code-analysis findings")
+	}
+	return findings, nil
+}
+
+// analyzePython runs Bandit over a package's Python sources. It returns no
 // findings and false when the package holds no Python source.
-func analyzeCode(ctx context.Context, bandit, dir, artifactPath string, content []byte) ([]store.Finding, bool, error) {
+func analyzePython(ctx context.Context, bandit, dir, artifactPath string, content []byte) ([]store.Finding, bool, error) {
 	work, err := os.MkdirTemp(dir, "code-")
 	if err != nil {
 		return nil, false, err

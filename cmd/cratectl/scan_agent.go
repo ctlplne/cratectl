@@ -85,6 +85,9 @@ func runScanAgent(args []string, out io.Writer) error {
 	govulncheckSHA := f.String("govulncheck-sha256", "", "SHA-256 the govulncheck binary must match")
 	bandit := f.String("bandit", "", "absolute path of the pinned bandit launcher, required when the policy analyzes code")
 	banditSHA := f.String("bandit-sha256", "", "SHA-256 the bandit launcher must match")
+	node := f.String("node", "", "absolute path of the pinned node binary, required when the policy analyzes JavaScript")
+	nodeSHA := f.String("node-sha256", "", "SHA-256 the node binary must match")
+	eslint := f.String("eslint", "", "absolute path of the directory npm ci --ignore-scripts installed from the manifest cratectl eslint-manifest writes")
 	syft := f.String("syft", "", "absolute path of the pinned syft binary, required when the policy generates SBOMs")
 	sandbox := f.String("sandbox", "auto", "confine analyzers with Landlock: auto (where Linux offers it), required or off")
 	syftSHA := f.String("syft-sha256", "", "SHA-256 the syft binary must match")
@@ -143,16 +146,31 @@ func runScanAgent(args []string, out io.Writer) error {
 		}
 		scannerName += " + govulncheck " + info.Main.Version
 	}
-	if queue.AnalyzeCode {
-		raw, err := os.ReadFile(*bandit)
-		if !filepath.IsAbs(*bandit) || err != nil || crypt.Digest(raw) != *banditSHA {
-			return errors.New("the policy analyzes code: supply an absolute bandit path matching bandit-sha256")
+	analyzers := codeAnalyzers{languages: queue.CodeLanguages, bandit: *bandit, node: *node, eslint: *eslint}
+	if queue.AnalyzeCode && len(analyzers.languages) == 0 {
+		analyzers.languages = []string{"python"}
+	}
+	for _, language := range analyzers.languages {
+		switch language {
+		case "python":
+			raw, err := os.ReadFile(*bandit)
+			if !filepath.IsAbs(*bandit) || err != nil || crypt.Digest(raw) != *banditSHA {
+				return errors.New("the policy analyzes code: supply an absolute bandit path matching bandit-sha256")
+			}
+			version, err := exec.Command(*bandit, "--version").Output()
+			if err != nil || !strings.HasPrefix(string(version), "bandit ") {
+				return errors.New("cannot read the bandit version")
+			}
+			scannerName += " + " + strings.SplitN(strings.TrimSpace(string(version)), "\n", 2)[0]
+		case "javascript":
+			name, err := checkESLint(*node, *nodeSHA, *eslint)
+			if err != nil {
+				return err
+			}
+			scannerName += " + " + name
+		default:
+			return fmt.Errorf("the policy analyzes %s code, which this agent cannot", language)
 		}
-		version, err := exec.Command(*bandit, "--version").Output()
-		if err != nil || !strings.HasPrefix(string(version), "bandit ") {
-			return errors.New("cannot read the bandit version")
-		}
-		scannerName += " + " + strings.SplitN(strings.TrimSpace(string(version)), "\n", 2)[0]
 	}
 	if queue.GenerateSBOMs {
 		raw, err := os.ReadFile(*syft)
@@ -269,7 +287,7 @@ func runScanAgent(args []string, out io.Writer) error {
 			}
 		}
 		if queue.AnalyzeCode && content != nil && result.Status == "complete" {
-			code, _, err := analyzeCode(ctx, *bandit, dir, item.Path, content)
+			code, err := analyzeCode(ctx, analyzers, dir, item.Path, content)
 			if err != nil {
 				result.Status, result.Error = "failed", "code analysis failed: "+err.Error()
 			} else {

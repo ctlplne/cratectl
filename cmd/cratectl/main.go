@@ -90,6 +90,9 @@ func run() error {
 	if len(os.Args) > 1 && os.Args[1] == "scan-agent" {
 		return runScanAgent(os.Args[2:], os.Stdout)
 	}
+	if len(os.Args) > 1 && os.Args[1] == "eslint-manifest" {
+		return runESLintManifest(os.Args[2:], os.Stdout)
+	}
 	if len(os.Args) > 1 && os.Args[1] == "release-verify" {
 		return runReleaseVerify(os.Args[2:], os.Stdout)
 	}

@@ -204,7 +204,25 @@ an alias, the file and line, and `severity` and `confidence`.
 finding of at least that severity and at least medium confidence. Others are
 recorded in the reasons. A file Bandit cannot parse fails the scan, because
 an unanalyzed file is not a clean result. Waivers apply to code findings by
-ID. Packages without Python source get no code analysis.
+ID.
+
+`"code_languages": ["python", "javascript"]` also analyzes JavaScript with
+ESLint and eslint-plugin-security (ADR 0188); the default is `["python"]`.
+Install the analyzer the agent pins, then pass it with `--eslint`, and pass
+Node.js with `--node` and `--node-sha256`:
+
+```sh
+cratectl eslint-manifest --output /opt/cratectl-eslint
+(cd /opt/cratectl-eslint && npm ci --ignore-scripts)
+```
+
+The agent extracts `.js`, `.cjs`, `.mjs` and `package.json` files and writes
+its own ESLint configuration, so nothing in a package configures the
+analysis. `.js` files parse as their nearest `package.json` `type` says, and
+`eslint-disable` comments are ignored. Findings have IDs such as
+`CODE:eslint-detect-child-process`, one per file and rule with a count; ADR
+0188 lists each rule's severity, confidence and CWE. Code in a language the
+policy does not list is not analyzed.
 
 ## Generated SBOMs
 

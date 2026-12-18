@@ -210,3 +210,219 @@ func TestCodeAnalysisPolicyWithStockBandit(t *testing.T) {
 		}
 	}
 }
+
+// eslintTool is stock Node.js and the ESLint installation the scan agent
+// pins, made with npm ci --ignore-scripts from cratectl's manifest.
+func eslintTool(t *testing.T) (string, string) {
+	t.Helper()
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Fatal("stock node is required; integration never silently skips", err)
+	}
+	root, _ := filepath.Abs("../..")
+	dir := filepath.Join(root, ".cache/cratectl-eslint-10.17.0")
+	if _, err := os.Stat(filepath.Join(dir, "node_modules", "eslint", "bin", "eslint.js")); err != nil {
+		t.Fatal("ESLint 10.17.0 installed from cmd/cratectl/eslint is required at", dir, err)
+	}
+	return node, dir
+}
+
+// Stock ESLint 10.17.0 with eslint-plugin-security 4.2.1 in the scan agent
+// analyzes JavaScript packages packed by stock npm, without running them
+// (ADR 0188). An exec() of a non-literal command denies its package under a
+// high-severity policy, even behind the package's own eslint-disable; an
+// eval in an ES module package parses as the package.json's type says and
+// denies it; a non-literal RegExp is recorded below the threshold; a file
+// ESLint cannot parse fails the scan rather than counting as clean; and a
+// Python package under the same policy is still analyzed by Bandit. The
+// agent refuses to run without the analyzers the policy's languages need.
+func TestCodeAnalysisOfJavaScriptWithStockESLint(t *testing.T) {
+	curl, err := exec.LookPath("curl")
+	if err != nil {
+		t.Fatal("stock curl is required; integration never silently skips", err)
+	}
+	openssl, err := exec.LookPath("openssl")
+	if err != nil {
+		t.Fatal("stock OpenSSL is required; integration never silently skips", err)
+	}
+	npm, err := exec.LookPath("npm")
+	if err != nil {
+		t.Fatal("stock npm is required; integration never silently skips", err)
+	}
+	syft, scanner, bandit := syftTool(t), osvScannerTool(t), banditTool(t)
+	node, eslint := eslintTool(t)
+	root, _ := filepath.Abs("../..")
+	binaries := os.Getenv("CRATECTL_QUALIFICATION_BIN_DIR")
+	if binaries == "" {
+		t.Fatal("actual candidate CLI directory required")
+	}
+	if !filepath.IsAbs(binaries) {
+		binaries = filepath.Join(root, binaries)
+	}
+	cli := filepath.Join(binaries, "cratectl")
+	p, done := newReplicationPair(t, "javascript-code-other")
+	defer done()
+	mavenRepositories(t, p.s, p.source,
+		store.Repository{Name: "intel", Format: "generic", Mode: "hosted", Access: "tenant"},
+		store.Repository{Name: "pkgs", Format: "generic", Mode: "hosted", Access: "tenant", RequireReview: true})
+	reader := provisionReader(t, p, "pkg-consumer")
+	scanToken, _ := crypt.Token()
+	if err := store.Provision(context.Background(), p.ownerDSN, p.source.Tenant, "scan-bot", "writer", scanToken, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	private := t.TempDir()
+	run := func(want bool, program string, args ...string) string {
+		t.Helper()
+		var out bytes.Buffer
+		cmd := exec.Command(program, args...)
+		cmd.Env, cmd.Stdout, cmd.Stderr = []string{"PATH=" + filepath.Dir(node) + ":/usr/bin:/bin", "HOME=" + private, "SYFT_CHECK_FOR_APP_UPDATE=false",
+			"npm_config_update_notifier=false", "npm_config_fund=false", "npm_config_audit=false"}, &out, &out
+		err := cmd.Run()
+		if (err == nil) != want {
+			t.Fatal(program, args, err, out.String())
+		}
+		return out.String()
+	}
+	calls := 0
+	call := func(token, method, target string, body []byte) (int, string) {
+		t.Helper()
+		calls++
+		header := filepath.Join(private, "h"+strconv.Itoa(calls))
+		os.WriteFile(header, []byte("Authorization: Bearer "+token+"\nIdempotency-Key: javascript-"+strconv.Itoa(calls)+"\n"), 0600)
+		args := []string{"--silent", "--noproxy", "*", "--output", "-", "--write-out", "\n%{http_code}", "--header", "@" + header, "--request", method}
+		if body != nil {
+			file := filepath.Join(private, "b"+strconv.Itoa(calls))
+			os.WriteFile(file, body, 0600)
+			if method == "PUT" && strings.HasPrefix(target, "/r/") {
+				args = append(args, "--upload-file", file)
+			} else {
+				args = append(args, "--header", "Content-Type: application/json", "--data-binary", "@"+file)
+			}
+		}
+		var out bytes.Buffer
+		cmd := exec.Command(curl, append(args, p.base+target)...)
+		cmd.Env, cmd.Stdout = []string{"PATH=/usr/bin:/bin"}, &out
+		if err := cmd.Run(); err != nil {
+			t.Fatal("curl", err)
+		}
+		text := out.String()
+		n := strings.LastIndexByte(text, '\n')
+		code, _ := strconv.Atoi(text[n+1:])
+		return code, text[:n]
+	}
+	expect := func(want int, token, method, target string, body []byte) string {
+		t.Helper()
+		code, out := call(token, method, target, body)
+		if code != want {
+			t.Fatal(method, target, code, want, out)
+		}
+		return out
+	}
+	// Signed intelligence, as any scan needs.
+	key, public := filepath.Join(private, "feed.pem"), filepath.Join(private, "feed.pub")
+	run(true, openssl, "genpkey", "-algorithm", "ED25519", "-out", key)
+	run(true, openssl, "pkey", "-in", key, "-pubout", "-out", public)
+	publicPEM, _ := os.ReadFile(public)
+	archive := osvArchive(t, `{"schema_version":"1.6.0","id":"MAL-2099-0002","modified":"2026-12-01T00:00:00Z","summary":"labeled fixture","affected":[{"package":{"ecosystem":"npm","name":"other-pkg"},"ranges":[{"type":"SEMVER","events":[{"introduced":"0"}]}]}]}`)
+	expect(201, p.sourceOwner, "PUT", "/r/intel/osv/v1/npm/all.zip", archive)
+	feed, _ := json.Marshal(map[string]any{"public_keys": []string{string(publicPEM)}, "repository": "intel", "max_age_seconds": 86400})
+	expect(200, p.sourceOwner, "PUT", "/api/v1/intelligence/feeds/osv", feed)
+	payload, _ := json.Marshal(map[string]any{"feed": "osv", "version": 1, "published_at": time.Now().UTC().Add(-time.Minute).Format(time.RFC3339), "archives": map[string]any{"npm": map[string]string{"path": "osv/v1/npm/all.zip", "sha256": crypt.Digest(archive)}}})
+	payloadType := store.IntelligenceManifestType
+	pae := filepath.Join(private, "pae")
+	os.WriteFile(pae, []byte("DSSEv1 "+strconv.Itoa(len(payloadType))+" "+payloadType+" "+strconv.Itoa(len(payload))+" "+string(payload)), 0600)
+	signature := run(true, openssl, "pkeyutl", "-sign", "-rawin", "-inkey", key, "-in", pae)
+	envelope, _ := json.Marshal(map[string]any{"payload": base64.StdEncoding.EncodeToString(payload), "payloadType": payloadType, "signatures": []map[string]string{{"sig": base64.StdEncoding.EncodeToString([]byte(signature))}}})
+	expect(201, p.sourceOwner, "POST", "/api/v1/intelligence/feeds/osv/snapshots", envelope)
+
+	// Stock npm packs each package from its source.
+	packed := filepath.Join(private, "packed")
+	os.MkdirAll(packed, 0700)
+	pack := func(name, moduleType string, files map[string]string) []byte {
+		t.Helper()
+		dir := filepath.Join(private, "src-"+name)
+		manifest := map[string]any{"name": name, "version": "1.0.0", "main": "index.js", "license": "MIT", "description": "cratectl code-analysis fixture"}
+		if moduleType != "" {
+			manifest["type"] = moduleType
+		}
+		raw, _ := json.Marshal(manifest)
+		files["package.json"] = string(raw)
+		for file, body := range files {
+			os.MkdirAll(filepath.Dir(filepath.Join(dir, file)), 0700)
+			os.WriteFile(filepath.Join(dir, file), []byte(body), 0600)
+		}
+		run(true, npm, "pack", "--ignore-scripts", "--pack-destination", packed, dir)
+		tarball, err := os.ReadFile(filepath.Join(packed, name+"-1.0.0.tgz"))
+		if err != nil {
+			t.Fatal("npm pack", name, err)
+		}
+		return tarball
+	}
+	packages := map[string]struct {
+		bytes []byte
+		want  string
+		check string
+	}{
+		"runner/1.0.0/runner-1.0.0.tgz": {pack("runner", "", map[string]string{"index.js": "const { exec } = require('child_process');\n\nmodule.exports = (command) => exec(command);\n"}),
+			"denied", "eslint-detect-child-process in package/index.js at line 3 (high severity, medium confidence)"},
+		"quiet/1.0.0/quiet-1.0.0.tgz": {pack("quiet", "", map[string]string{"index.js": "/* eslint-disable */\nconst child = require('child_process');\nmodule.exports = (command) => child.exec(command);\n"}),
+			"denied", "eslint-detect-child-process in package/index.js at line 3 (high severity, medium confidence)"},
+		"evaluator/1.0.0/evaluator-1.0.0.tgz": {pack("evaluator", "module", map[string]string{"index.js": "export function evaluate(source) {\n  return eval(source);\n}\n"}),
+			"denied", "eslint-detect-eval-with-expression in package/index.js at line 2 (high severity, medium confidence)"},
+		"matcher/1.0.0/matcher-1.0.0.tgz": {pack("matcher", "", map[string]string{"index.js": "module.exports = (pattern, text) => new RegExp(pattern).test(text);\n"}),
+			"allowed", "eslint-detect-non-literal-regexp in package/index.js at line 1 (low severity, low confidence); below the policy's code-analysis threshold"},
+		"broken/1.0.0/broken-1.0.0.tgz": {pack("broken", "", map[string]string{"index.js": "module.exports = function (\n"}),
+			"unassessed", "eslint could not analyze 1 files, first package/index.js"},
+		"shell/1.0/shell-1.0.tar.gz": {secretFixtureArchive(t, map[string]string{"shell-1.0/shell/run.py": "import subprocess\n\n\ndef run(cmd):\n    return subprocess.call(cmd, shell=True)\n"}),
+			"denied", "bandit-B602 in shell-1.0/shell/run.py at line 5 (high severity, high confidence)"},
+	}
+	for path, pkg := range packages {
+		expect(201, p.sourceOwner, "PUT", "/r/pkgs/"+path, pkg.bytes)
+		dir := filepath.Join(private, strings.ReplaceAll(path, "/", "-"))
+		npmProject(t, dir, map[string]string{"left-pad": "1.3.0"})
+		sbom := dir + ".cdx.json"
+		run(true, syft, "scan", "dir:"+dir, "-o", "cyclonedx-json="+sbom)
+		raw, _ := os.ReadFile(sbom)
+		expect(201, p.sourceOwner, "PUT", "/api/v1/repositories/pkgs/sbom?path="+url.QueryEscape(path), raw)
+	}
+	invalid, _ := json.Marshal(map[string]any{"policy": map[string]any{"feed": "osv", "max_cvss": 9.9, "code_languages": []string{"javascript"}, "scanner_actors": []string{"scan-bot"}}})
+	expect(409, p.sourceOwner, "PUT", "/api/v1/repositories/pkgs/vulnerability-policy", invalid)
+	policy, _ := json.Marshal(map[string]any{"policy": map[string]any{"feed": "osv", "max_cvss": 9.9, "analyze_code": true, "code_languages": []string{"python", "javascript"},
+		"deny_code_severity": "high", "scanner_actors": []string{"scan-bot"}}})
+	expect(200, p.sourceOwner, "PUT", "/api/v1/repositories/pkgs/vulnerability-policy", policy)
+	for path := range packages {
+		body, _ := json.Marshal(map[string]string{"path": path})
+		expect(202, p.sourceOwner, "POST", "/api/v1/repositories/pkgs/scans", body)
+	}
+	tokenFile := filepath.Join(private, "scan-bot.token")
+	os.WriteFile(tokenFile, []byte(scanToken), 0600)
+	config, _ := json.Marshal(map[string]any{"version": 1, "url": p.base, "token_file": tokenFile})
+	configFile := filepath.Join(private, "scan-bot.json")
+	os.WriteFile(configFile, config, 0600)
+	scannerRaw, _ := os.ReadFile(scanner)
+	banditRaw, _ := os.ReadFile(bandit)
+	nodeRaw, _ := os.ReadFile(node)
+	agent := []string{"scan-agent", "--config", configFile, "--repository", "pkgs", "--osv-scanner", scanner, "--osv-scanner-sha256", crypt.Digest(scannerRaw),
+		"--bandit", bandit, "--bandit-sha256", crypt.Digest(banditRaw)}
+	if out := run(false, cli, agent...); !strings.Contains(out, "node") {
+		t.Fatal("the agent ran without the JavaScript analyzer the policy needs", out)
+	}
+	run(true, cli, append(agent, "--node", node, "--node-sha256", crypt.Digest(nodeRaw), "--eslint", eslint)...)
+	for path, pkg := range packages {
+		raw := expect(200, reader, "GET", "/api/v1/repositories/pkgs/scans?path="+url.QueryEscape(path), nil)
+		var s store.Scan
+		if json.Unmarshal([]byte(raw), &s) != nil || s.Decision != pkg.want {
+			t.Fatal("decision", path, s.Decision, s.Status, s.Error, s.Reasons)
+		}
+		if all := strings.Join(append(s.Reasons, s.Error), ";"); !strings.Contains(all, pkg.check) {
+			t.Fatal("evidence", path, all)
+		}
+		if s.Status == "complete" && (!strings.Contains(s.Scanner, "eslint 10.17.0 with eslint-plugin-security 4.2.1") || !strings.Contains(s.Scanner, "bandit 1.9.4")) {
+			t.Fatal("scanner", path, s.Scanner)
+		}
+		code, _ := call(reader, "GET", "/r/pkgs/"+path, nil)
+		if (code == 200) != (pkg.want == "allowed") {
+			t.Fatal("served", path, code)
+		}
+	}
+}
