@@ -370,10 +370,19 @@ end
 
 	// Origin bytes that do not match the advertised digest are never cached,
 	// and the failed fill withdraws the release until its retry window ends.
+	// The listing must follow the failure promptly to see the two-second
+	// window; only a listing more than 1.5 seconds later is retried.
 	tamper.Store(true)
-	get(reader, repo, "gems/words-0.9.0.gem", 502)
-	if got := listed(reader, repo, "words"); got != "1.0.0,1.1.0,2.0.0.pre1" {
-		t.Fatal("failed fill remained listed", got)
+	for attempt := 1; ; attempt++ {
+		started := time.Now()
+		get(reader, repo, "gems/words-0.9.0.gem", 502)
+		got := listed(reader, repo, "words")
+		if got == "1.0.0,1.1.0,2.0.0.pre1" {
+			break
+		}
+		if time.Since(started) < 1500*time.Millisecond || attempt == 5 {
+			t.Fatal("failed fill remained listed", got, time.Since(started))
+		}
 	}
 	if out, _, err := bundled("tampered", "gem \"words\", \"0.9.0\"\n"); err == nil {
 		t.Fatal("stock Bundler installed through changed origin bytes", out)
