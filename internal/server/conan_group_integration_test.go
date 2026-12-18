@@ -79,9 +79,9 @@ func TestConanGroupWithStockClientOwnsRecipeNamesAcrossPolicyAndTenants(t *testi
 		t.Fatal(err)
 	}
 	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: s}}
+	s.PublicURL = "http://" + listener.Addr().String()
 	server.Start()
 	defer server.Close()
-	s.PublicURL = server.URL
 
 	private := t.TempDir()
 	write := func(path, body string) {
@@ -538,9 +538,9 @@ func TestConanOneWithStockClient(t *testing.T) {
 		t.Fatal(err)
 	}
 	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: s}}
+	s.PublicURL = "http://" + listener.Addr().String()
 	server.Start()
 	defer server.Close()
-	s.PublicURL = server.URL
 	// A proxy of the hosted repository; cratectl's own API is no-store.
 	s.PrivateUpstreamNetworks = []string{"127.0.0.1/32"}
 	origin := upstream.Config{URL: server.URL + "/conan/conan-one/", Networks: s.PrivateUpstreamNetworks, CredentialRef: "conan-one-origin"}

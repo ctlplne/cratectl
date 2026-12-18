@@ -83,9 +83,9 @@ func TestRubyGemsGroupWithStockGemAndBundlerOwnsNamesAcrossPolicyAndTenants(t *t
 		t.Fatal(err)
 	}
 	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: s}}
+	s.PublicURL = "http://" + listener.Addr().String()
 	server.Start()
 	defer server.Close()
-	s.PublicURL = server.URL
 	host := func(name string) string { return server.URL + "/rubygems/" + name }
 	source := func(name, token string) string {
 		u, err := url.Parse(host(name) + "/")

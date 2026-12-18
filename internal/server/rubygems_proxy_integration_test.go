@@ -220,9 +220,9 @@ end
 		}
 		_, _ = w.Write(body)
 	})}}
+	s.PublicURL = "http://" + listener.Addr().String()
 	server.Start()
 	defer server.Close()
-	s.PublicURL = server.URL
 	config := upstream.Config{URL: server.URL + originBase, Networks: s.PrivateUpstreamNetworks, CredentialRef: "cratectl-gems-origin"}
 	s.UpstreamCredentials[admin.Tenant+"/"+config.CredentialRef] = UpstreamCredential{Value: credential, AllowedURL: config.URL}
 	cache := store.CacheSettings{FreshSeconds: 180, StaleSeconds: 120, NegativeSeconds: 20}

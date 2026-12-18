@@ -104,9 +104,9 @@ func TestConanProxyWithStockClientFillsVerifiedRevisionsAcrossPolicyAndOutage(t 
 		w.WriteHeader(recorded.Code)
 		_, _ = w.Write(recorded.Body.Bytes())
 	})}}
+	s.PublicURL = "http://" + listener.Addr().String()
 	server.Start()
 	defer server.Close()
-	s.PublicURL = server.URL
 	config := upstream.Config{URL: server.URL + originBase, Networks: s.PrivateUpstreamNetworks, CredentialRef: "cratectl-conan-origin"}
 	s.UpstreamCredentials[admin.Tenant+"/"+config.CredentialRef] = UpstreamCredential{Value: credential, AllowedURL: config.URL}
 	cache := store.CacheSettings{FreshSeconds: 1, StaleSeconds: 600, NegativeSeconds: 1}

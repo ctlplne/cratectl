@@ -70,9 +70,9 @@ func TestPubGroupWithStockDartOwnsNamesAcrossPolicyAndTenants(t *testing.T) {
 		t.Fatal(err)
 	}
 	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: s}}
+	s.PublicURL = "http://" + listener.Addr().String()
 	server.Start()
 	defer server.Close()
-	s.PublicURL = server.URL
 	url := func(repo string) string { return server.URL + "/pub/" + repo }
 
 	private := t.TempDir()

@@ -89,9 +89,9 @@ func terraformProviderRegistryJourney(t *testing.T, tofu string) {
 	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s.ServeHTTP(w, r)
 	})}}
+	s.PublicURL = "http://" + listener.Addr().String()
 	server.Start()
 	defer server.Close()
-	s.PublicURL = server.URL
 	host := strings.TrimPrefix(server.URL, "http://")
 
 	created := time.Now().Add(-time.Hour).Truncate(time.Second)

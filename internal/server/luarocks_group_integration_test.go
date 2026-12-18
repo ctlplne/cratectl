@@ -82,9 +82,9 @@ func TestLuaRocksGroupWithStockLuaRocksOwnsNamesAcrossPolicyAndTenants(t *testin
 		t.Fatal(err)
 	}
 	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: s}}
+	s.PublicURL = "http://" + listener.Addr().String()
 	server.Start()
 	defer server.Close()
-	s.PublicURL = server.URL
 	endpoint := func(name string) string { return server.URL + "/luarocks/" + name }
 	withToken := func(name, token string) string {
 		u, err := url.Parse(endpoint(name))

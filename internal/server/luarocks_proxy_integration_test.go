@@ -112,9 +112,9 @@ func TestLuaRocksProxyWithStockLuaRocksVerifiesRocksAcrossPolicyAndOutage(t *tes
 		w.WriteHeader(recorded.Code)
 		_, _ = w.Write(recorded.Body.Bytes())
 	})}}
+	s.PublicURL = "http://" + listener.Addr().String()
 	server.Start()
 	defer server.Close()
-	s.PublicURL = server.URL
 	config := upstream.Config{URL: server.URL + originBase, Networks: s.PrivateUpstreamNetworks, CredentialRef: "rocks-proxy-origin"}
 	s.UpstreamCredentials[admin.Tenant+"/"+config.CredentialRef] = UpstreamCredential{Value: credential, AllowedURL: config.URL}
 	cache := store.CacheSettings{FreshSeconds: 1, StaleSeconds: 600, NegativeSeconds: 1}
@@ -603,9 +603,9 @@ func TestLuaRocksProxyOfLuaRocksOrgWithStockLuaRocks(t *testing.T) {
 		t.Fatal(err)
 	}
 	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: s}}
+	s.PublicURL = "http://" + listener.Addr().String()
 	server.Start()
 	defer server.Close()
-	s.PublicURL = server.URL
 	const proxy = "cratectl-rocks-public"
 	public := []string{"0.0.0.0/0", "::/0"}
 	mavenRepositories(t, s, admin, store.Repository{Name: proxy, Format: store.LuaRocksFormat, Mode: "proxy", Access: "tenant",
@@ -752,9 +752,9 @@ func TestLuaRocksBinaryRocksWithStockLuaRocks(t *testing.T) {
 		t.Fatal(err)
 	}
 	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: s}}
+	s.PublicURL = "http://" + listener.Addr().String()
 	server.Start()
 	defer server.Close()
-	s.PublicURL = server.URL
 	const hosted, proxy, group = "cratectl-rocks-binary", "cratectl-rocks-binary-proxy", "cratectl-rocks-binary-all"
 	endpoint := func(name string) string { return server.URL + "/luarocks/" + name }
 	config := upstream.Config{URL: endpoint(hosted) + "/", Networks: s.PrivateUpstreamNetworks, CredentialRef: "rocks-binary-origin"}

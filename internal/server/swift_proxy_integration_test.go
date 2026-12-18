@@ -120,9 +120,9 @@ func TestSwiftProxyWithStockSwiftPMVerifiesReleasesAcrossPolicyAndOutage(t *test
 		w.WriteHeader(recorded.Code)
 		_, _ = w.Write(body)
 	})}}
+	s.PublicURL = "http://" + listener.Addr().String()
 	server.Start()
 	defer server.Close()
-	s.PublicURL = server.URL
 	registry := func(name string) string { return server.URL + "/swift/" + name + "/" }
 	config := upstream.Config{URL: server.URL + originBase, Networks: s.PrivateUpstreamNetworks, CredentialRef: "swift-proxy-origin"}
 	s.UpstreamCredentials[admin.Tenant+"/"+config.CredentialRef] = UpstreamCredential{Value: credential, AllowedURL: config.URL}

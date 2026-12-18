@@ -187,9 +187,9 @@ func terraformProxyJourney(t *testing.T, tofu string) {
 		w.WriteHeader(recorded.Code)
 		_, _ = w.Write(body)
 	})}}
+	s.PublicURL = "http://" + listener.Addr().String()
 	server.Start()
 	defer server.Close()
-	s.PublicURL = server.URL
 	host := strings.TrimPrefix(server.URL, "http://")
 	config := upstream.Config{URL: server.URL + originBase, Networks: s.PrivateUpstreamNetworks, CredentialRef: "tf-proxy-origin"}
 	s.UpstreamCredentials[admin.Tenant+"/"+config.CredentialRef] = UpstreamCredential{Value: credential, AllowedURL: config.URL}

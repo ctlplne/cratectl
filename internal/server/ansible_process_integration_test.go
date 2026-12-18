@@ -59,9 +59,9 @@ func TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants(t *testing.
 		t.Fatal(err)
 	}
 	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: s}}
+	s.PublicURL = "http://" + listener.Addr().String()
 	server.Start()
 	defer server.Close()
-	s.PublicURL = server.URL
 	endpoint := func(name string) string { return server.URL + "/ansible/" + name + "/" }
 
 	private := t.TempDir()
@@ -452,9 +452,9 @@ func TestAnsibleCollectionSignaturesWithStockGalaxyAndGPG(t *testing.T) {
 		t.Fatal(err)
 	}
 	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: s}}
+	s.PublicURL = "http://" + listener.Addr().String()
 	server.Start()
 	defer server.Close()
-	s.PublicURL = server.URL
 	endpoint := server.URL + "/ansible/" + repo + "/"
 	private := t.TempDir()
 	write := func(path, body string) {
@@ -633,7 +633,12 @@ func TestAnsibleCollectionSignaturesWithStockGalaxyAndGPG(t *testing.T) {
 	if got := detail(); len(got) != 0 {
 		t.Fatal("a denied signature is still listed", got)
 	}
-	if out, err := install("1.0.0", keyring, "+1"); err == nil {
+	// The client caches each version's detail, signatures included, for a
+	// day, so a client that read the detail earlier keeps the signature until
+	// it refreshes; one that does install no longer finds a signature.
+	installs++
+	if out, err := galaxyRun(reader, "collection", "install", "demo.words:==1.0.0", "-p", filepath.Join(private, "installed", strconv.Itoa(installs)),
+		"--keyring", keyring, "--required-valid-signature-count", "+1", "--clear-response-cache"); err == nil {
 		t.Fatal("installed while the only signature is denied", out)
 	}
 }

@@ -122,6 +122,12 @@ ansible-galaxy collection install demo.words:==1.0.0 --keyring keyring.kbx --req
 signature is listed only while it verifies against the version's current
 archive and the published key; deny or delete it to withdraw it.
 
+`ansible-galaxy` caches each version's detail, signatures included, for a
+day, and refreshes it only when it expires: a client that read a detail
+before its signature was withdrawn keeps verifying with it until then. Run
+installs that must see a withdrawal at once with `--clear-response-cache` or
+`--no-cache`.
+
 ## Proxy a Galaxy v3 source
 
 A repository with `mode: proxy` reads collections from a Galaxy v3 API. Set

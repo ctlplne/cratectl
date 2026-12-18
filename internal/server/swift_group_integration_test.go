@@ -79,9 +79,9 @@ func TestSwiftGroupWithStockSwiftPMOwnsIdentitiesAcrossPolicyAndTenants(t *testi
 		t.Fatal(err)
 	}
 	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: s}}
+	s.PublicURL = "http://" + listener.Addr().String()
 	server.Start()
 	defer server.Close()
-	s.PublicURL = server.URL
 	registry := func(name string) string { return server.URL + "/swift/" + name + "/" }
 
 	// Each home is one SwiftPM user: its own configuration, credential,

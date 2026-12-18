@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -566,7 +567,7 @@ dnf -y --disablerepo='*' --enablerepo='cratectl-fedora' --setopt=install_weak_de
 	}
 	out, err := install()
 	if err != nil || !strings.Contains(out, "jq-") {
-		t.Fatal("dnf install jq through the public proxy", err, out)
+		t.Fatal("dnf install jq through the public proxy", err, out, failedRetrievals(t, p.ownerDSN, p.source.Tenant, "fedora-everything"))
 	}
 	t.Log(out)
 	w := mavenHTTP(t, p.s, p.sourceOwner, "GET", "/api/v1/repositories/fedora-everything/artifacts?limit=200&metadata=omit", "")
@@ -604,4 +605,31 @@ dnf -y --disablerepo='*' --enablerepo='cratectl-fedora' --setopt=install_weak_de
 	if out, err := install(); err != nil || !strings.Contains(out, "jq-") {
 		t.Fatal("dnf install jq after the denial was lifted", err, out)
 	}
+}
+
+// failedRetrievals reports a proxy's failed fills (path, upstream status and
+// failure class), so a failure against a public source, whose client may
+// print truncated URLs, names its cause.
+func failedRetrievals(t *testing.T, ownerDSN, tenant, repo string) string {
+	t.Helper()
+	ctx := context.Background()
+	owner, err := pgx.Connect(ctx, ownerDSN)
+	if err != nil {
+		return "failed retrievals unavailable: " + err.Error()
+	}
+	defer owner.Close(ctx)
+	rows, err := owner.Query(ctx, `SELECT left(path,200),last_status,left(last_error,100) FROM cratectl.retrievals WHERE tenant=$1 AND repository=$2 AND state='failed' ORDER BY path LIMIT 10`, tenant, repo)
+	if err != nil {
+		return "failed retrievals unavailable: " + err.Error()
+	}
+	defer rows.Close()
+	var report []string
+	for rows.Next() {
+		var path, failure string
+		var status int
+		if rows.Scan(&path, &status, &failure) == nil {
+			report = append(report, path+": upstream_status="+strconv.Itoa(status)+" failure="+failure)
+		}
+	}
+	return "failed retrievals: " + strings.Join(report, "; ")
 }

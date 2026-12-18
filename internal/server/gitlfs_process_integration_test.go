@@ -111,9 +111,9 @@ func TestGitLFSWithStockGitLFSAcrossPolicyLifecycleAndTenants(t *testing.T) {
 		t.Fatal(err)
 	}
 	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: s}}
+	s.PublicURL = "http://" + listener.Addr().String()
 	server.Start()
 	defer server.Close()
-	s.PublicURL = server.URL
 	endpoint := server.URL + "/lfs/" + repo
 
 	// Stock clients run with an isolated configuration: filters from git-lfs,
@@ -459,9 +459,9 @@ func TestGitLFSLocksWithStockGitLFS(t *testing.T) {
 		t.Fatal(err)
 	}
 	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: s}}
+	s.PublicURL = "http://" + listener.Addr().String()
 	server.Start()
 	defer server.Close()
-	s.PublicURL = server.URL
 	endpoint := server.URL + "/lfs/" + repo
 
 	private := t.TempDir()
