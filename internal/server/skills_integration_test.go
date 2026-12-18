@@ -503,11 +503,15 @@ func TestSkillsProxyOfClawHubWithStockClawHub(t *testing.T) {
 		body, _ := io.ReadAll(io.LimitReader(response.Body, 8<<20))
 		return response.StatusCode, body
 	}
-	code, raw := fetch("api/v1/skills?limit=25")
+	// The default listing puts the most recently updated skills first, which
+	// may change during the run; the most downloaded skills that no one has
+	// updated for a week are stable.
+	code, raw := fetch("api/v1/skills?limit=25&sort=downloads")
 	var catalog struct {
 		Items []struct {
-			Slug string
-			Tags map[string]string
+			Slug      string
+			Tags      map[string]string
+			UpdatedAt int64 `json:"updatedAt"`
 		}
 	}
 	if code != 200 || json.Unmarshal(raw, &catalog) != nil || len(catalog.Items) == 0 {
@@ -515,9 +519,10 @@ func TestSkillsProxyOfClawHubWithStockClawHub(t *testing.T) {
 	}
 	slug, version := "", ""
 	var upstreamZip []byte
+	settled := time.Now().Add(-7 * 24 * time.Hour).UnixMilli()
 	for _, item := range catalog.Items {
 		latest := item.Tags["latest"]
-		if !skills.ValidSlug(item.Slug) || !skills.ValidVersion(latest) {
+		if !skills.ValidSlug(item.Slug) || !skills.ValidVersion(latest) || item.UpdatedAt == 0 || item.UpdatedAt > settled {
 			continue
 		}
 		if code, body := fetch("api/v1/download?slug=" + url.QueryEscape(item.Slug) + "&version=" + url.QueryEscape(latest)); code == 200 && len(body) > 0 {
@@ -526,7 +531,7 @@ func TestSkillsProxyOfClawHubWithStockClawHub(t *testing.T) {
 		}
 	}
 	if slug == "" {
-		t.Fatal("no unambiguous public skill to install", catalog.Items)
+		t.Fatal("no settled public skill to install", catalog.Items)
 	}
 	t.Log("public skill", slug, version)
 	reader := provisionReader(t, p, "skills-public-reader")
