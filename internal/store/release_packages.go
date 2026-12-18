@@ -73,9 +73,16 @@ var releasePackages = map[string]func(context.Context, Artifact) error{
 		_, err := ValidateLuaRockArtifact(a)
 		return err
 	},
-	// A module archive; provider versions are not released yet.
+	// A module archive. A provider's namespace is its repository's name, so
+	// a provider version cannot keep its paths at another repository.
 	TerraformFormat: func(_ context.Context, a Artifact) error {
 		_, err := ValidateTerraformModuleArtifact(a)
+		return err
+	},
+	// A source archive with its manifests and any publisher signature; the
+	// stage's own signature policy decides whether it serves it.
+	SwiftFormat: func(_ context.Context, a Artifact) error {
+		_, err := ValidateSwiftArtifact(a)
 		return err
 	},
 }

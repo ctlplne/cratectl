@@ -19,6 +19,7 @@ import (
 	"ctlplne.dev/cratectl/internal/galaxy"
 	"ctlplne.dev/cratectl/internal/pubpkg"
 	"ctlplne.dev/cratectl/internal/store"
+	"ctlplne.dev/cratectl/internal/swiftpkg"
 	"ctlplne.dev/cratectl/internal/tfmodule"
 )
 
@@ -750,5 +751,126 @@ func TestReleasesPromoteTerraformModulesWithStockOpenTofu(t *testing.T) {
 		if err != nil || out != "Hello, registry, from a release" {
 			t.Fatal(client.name, "init and apply through the stage", err, out)
 		}
+	}
+}
+
+// A release of Swift packages: stock SwiftPM publishes a package and a
+// dependent one to a hosted build registry. Before promotion the stage
+// cannot resolve them; promotion records both there, and stock SwiftPM
+// resolves, builds and runs an application against the stage.
+func TestReleasesPromoteSwiftPackagesWithStockSwiftPM(t *testing.T) {
+	swift, err := exec.LookPath("swift")
+	if err != nil {
+		t.Fatal("stock swift is required; integration never silently skips", err)
+	}
+	const builds, prod = "swift-builds", "swift-prod"
+	f, done := newReleaseFixture(t, "swift-releases", store.SwiftFormat, builds, prod)
+	defer done()
+	p := f.p
+	registry := func(repo string) string { return p.base + "/swift/" + repo + "/" }
+	private := t.TempDir()
+	tokens := map[string]string{"builder": f.builder, "reader": f.reader}
+	global := func(user string) []string {
+		home := filepath.Join(private, "home", user)
+		return []string{"--disable-keychain", "--netrc", "--netrc-file", filepath.Join(home, ".netrc"), "--config-path", filepath.Join(home, "config"),
+			"--security-path", filepath.Join(home, "security"), "--cache-path", filepath.Join(home, "cache")}
+	}
+	runSwift := func(user, dir string, args ...string) (string, error) {
+		t.Helper()
+		var out bytes.Buffer
+		cmd := exec.Command(swift, args...)
+		cmd.Env = []string{"PATH=/usr/bin:/bin:" + filepath.Dir(swift), "HOME=" + filepath.Join(private, "home", user), "TMPDIR=" + filepath.Join(private, "tmp"), "NO_PROXY=*", "no_proxy=*"}
+		cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &out
+		err := cmd.Run()
+		return out.String(), err
+	}
+	// Stock login refuses a non-HTTPS registry URL, so write what login
+	// records for a token credential, as the hosted Swift journey does.
+	login := func(user, repo string) {
+		t.Helper()
+		home := filepath.Join(private, "home", user)
+		config, err := json.Marshal(map[string]any{"version": 1,
+			"registries":     map[string]any{"[default]": map[string]any{"url": registry(repo), "supportsAvailability": false}},
+			"authentication": map[string]any{"127.0.0.1": map[string]any{"type": "token"}}})
+		if err != nil || os.MkdirAll(filepath.Join(home, "config"), 0700) != nil || os.MkdirAll(filepath.Join(private, "tmp"), 0700) != nil ||
+			os.WriteFile(filepath.Join(home, "config", "registries.json"), config, 0600) != nil ||
+			os.WriteFile(filepath.Join(home, ".netrc"), []byte("machine 127.0.0.1 login token password "+tokens[user]+"\n"), 0600) != nil {
+			t.Fatal("registry credential configuration", err)
+		}
+	}
+	write := func(dir string, files map[string]string) {
+		t.Helper()
+		for file, body := range files {
+			path := filepath.Join(dir, file)
+			if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil || os.WriteFile(path, []byte(body), 0600) != nil {
+				t.Fatal("package source", path, err)
+			}
+		}
+	}
+	login("builder", builds)
+	if out, err := runSwift("builder", private, "--version"); err != nil {
+		t.Fatal("swift --version", err, out)
+	} else {
+		t.Logf("stock %s", strings.SplitN(out, "\n", 2)[0])
+	}
+	for _, pkg := range []struct {
+		id    string
+		files map[string]string
+	}{
+		{"example.words", map[string]string{
+			"Package.swift":             "// swift-tools-version:5.9\nimport PackageDescription\nlet package = Package(name: \"Words\", products: [.library(name: \"Words\", targets: [\"Words\"])], targets: [.target(name: \"Words\")])\n",
+			"Sources/Words/Words.swift": "public let salutation = \"Hello\"\n",
+		}},
+		{"example.greeter", map[string]string{
+			"Package.swift": "// swift-tools-version:5.9\nimport PackageDescription\nlet package = Package(name: \"Greeter\", products: [.library(name: \"Greeter\", targets: [\"Greeter\"])],\n  dependencies: [.package(id: \"example.words\", from: \"1.0.0\")],\n" +
+				"  targets: [.target(name: \"Greeter\", dependencies: [.product(name: \"Words\", package: \"example.words\")])])\n",
+			"Sources/Greeter/Greeter.swift": "import Words\npublic func greet(_ name: String) -> String { \"\\(salutation), \\(name), from a release\" }\n",
+		}},
+	} {
+		dir := filepath.Join(private, "source", pkg.id)
+		write(dir, pkg.files)
+		scratch := filepath.Join(private, "scratch", pkg.id)
+		if err := os.MkdirAll(scratch, 0700); err != nil {
+			t.Fatal(err)
+		}
+		args := append(append([]string{"package-registry"}, global("builder")...), "publish", pkg.id, "1.0.0", "--url", registry(builds), "--scratch-directory", scratch, "--allow-insecure-http")
+		if out, err := runSwift("builder", dir, args...); err != nil {
+			t.Fatal("swift package-registry publish to the build registry", pkg.id, err, out)
+		}
+	}
+	paths := []string{}
+	for _, name := range []string{"words", "greeter"} {
+		id, ok := swiftpkg.ParseIdentity("example", name)
+		if !ok {
+			t.Fatal("identity", name)
+		}
+		paths = append(paths, swiftpkg.ArchivePath(id, "1.0.0"))
+	}
+	created := f.release("swift", "1.0.0", paths...)
+	if len(created.Manifest) != 2 {
+		t.Fatal("release manifest", created.Manifest)
+	}
+	login("reader", prod)
+	apps := 0
+	resolve := func() (string, string, error) {
+		apps++
+		app := filepath.Join(private, "app-"+strconv.Itoa(apps))
+		write(app, map[string]string{
+			"Package.swift":          "// swift-tools-version:5.9\nimport PackageDescription\nlet package = Package(name: \"App\",\n  dependencies: [.package(id: \"example.greeter\", from: \"1.0.0\")],\n  targets: [.executableTarget(name: \"App\", dependencies: [.product(name: \"Greeter\", package: \"example.greeter\")])])\n",
+			"Sources/App/main.swift": "import Greeter\nprint(greet(\"registry\"))\n",
+		})
+		out, err := runSwift("reader", app, append(append([]string{"package"}, global("reader")...), "resolve")...)
+		return app, out, err
+	}
+	if _, out, err := resolve(); err == nil {
+		t.Fatal("the stage resolved packages before promotion", out)
+	}
+	f.promote("swift", "1.0.0")
+	app, out, err := resolve()
+	if err != nil {
+		t.Fatal("swift package resolve against the stage", err, out)
+	}
+	if out, err := runSwift("reader", app, append(append([]string{"run"}, global("reader")...), "App")...); err != nil || !strings.Contains(out, "Hello, registry, from a release") {
+		t.Fatal("swift run against the stage", err, out)
 	}
 }
