@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	"net/netip"
 	"net/url"
 	"regexp"
 	"slices"
@@ -44,6 +45,48 @@ type WorkloadPolicy struct {
 	MaxTTLSeconds int               `json:"max_ttl_seconds"`
 	Enabled       bool              `json:"enabled"`
 	Revision      int64             `json:"revision"`
+	// DiscoverKeys reads the issuer's signing keys from its OpenID
+	// discovery document and JSON Web Key Set instead of pinned
+	// public_keys, through Networks when the issuer is private (ADR 0168).
+	DiscoverKeys bool     `json:"discover_keys,omitempty"`
+	Networks     []string `json:"networks,omitempty"`
+}
+
+// WorkloadAttribution is the workload identity behind an exchanged
+// credential: the trust policy, issuer, subject and the claims the policy
+// matched.
+type WorkloadAttribution struct {
+	Policy       string            `json:"policy"`
+	Issuer       string            `json:"issuer"`
+	Subject      string            `json:"subject"`
+	Claims       map[string]string `json:"claims"`
+	CredentialID string            `json:"credential_id"`
+}
+
+// WorkloadKeys supplies a discovering policy's verification keys as PEM
+// public keys; fresh bypasses any cache after keys failed to verify.
+type WorkloadKeys func(ctx context.Context, p WorkloadPolicy, fresh bool) ([]string, error)
+
+// workloadAttributionInTx reports the workload identity behind the
+// caller's credential, if an exchange issued it.
+func workloadAttributionInTx(ctx context.Context, tx pgx.Tx, i Identity) (*WorkloadAttribution, error) {
+	if i.CredentialHash == "" {
+		return nil, nil
+	}
+	var a WorkloadAttribution
+	var claims []byte
+	err := tx.QueryRow(ctx, `SELECT policy,issuer,subject,claims,credential_id FROM cratectl.workload_credentials WHERE credential_hash=$1 AND expires_at>clock_timestamp()`, i.CredentialHash).
+		Scan(&a.Policy, &a.Issuer, &a.Subject, &claims, &a.CredentialID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if json.Unmarshal(claims, &a.Claims) != nil {
+		return nil, errors.New("invalid durable workload credential")
+	}
+	return &a, nil
 }
 
 func (p WorkloadPolicy) valid() bool {
@@ -54,8 +97,17 @@ func (p WorkloadPolicy) valid() bool {
 	if !Name.MatchString(p.Name) || !Name.MatchString(p.Actor) || p.Role != "reader" && p.Role != "writer" || p.MaxTTLSeconds < 60 || p.MaxTTLSeconds > 3600 {
 		return false
 	}
-	if !printable(p.Audience, 512) || p.Audience == "" || len(p.PublicKeys) == 0 || len(p.PublicKeys) > maxPolicyKeys || len(p.Claims) > maxPolicyClaims {
+	if !printable(p.Audience, 512) || p.Audience == "" || len(p.PublicKeys) > maxPolicyKeys || len(p.Claims) > maxPolicyClaims || len(p.Networks) > 16 {
 		return false
+	}
+	// Keys are pinned or discovered, never both.
+	if (len(p.PublicKeys) == 0) != p.DiscoverKeys {
+		return false
+	}
+	for _, network := range p.Networks {
+		if _, err := netip.ParsePrefix(network); err != nil {
+			return false
+		}
 	}
 	// A policy must pin the subject or other identifying claims; an issuer
 	// alone admits every workload it signs for.
@@ -83,8 +135,15 @@ func (s *Store) SetWorkloadPolicy(ctx context.Context, i Identity, p WorkloadPol
 	if !p.valid() {
 		return p, ErrConflict
 	}
+	if p.PublicKeys == nil {
+		p.PublicKeys = []string{}
+	}
+	if p.Networks == nil {
+		p.Networks = []string{}
+	}
 	keys, _ := json.Marshal(p.PublicKeys)
 	claims, _ := json.Marshal(p.Claims)
+	networks, _ := json.Marshal(p.Networks)
 	_, err := s.Mutate(ctx, i, "", "", "identity.workload_policy.changed", func(tx pgx.Tx) (any, int, error) {
 		var count int
 		if err := tx.QueryRow(ctx, `SELECT count(*) FROM cratectl.workload_trust_policies WHERE name<>$1`, p.Name).Scan(&count); err != nil {
@@ -93,15 +152,16 @@ func (s *Store) SetWorkloadPolicy(ctx context.Context, i Identity, p WorkloadPol
 		if count >= MaxWorkloadPolicies {
 			return nil, 0, ErrConflict
 		}
-		if err := tx.QueryRow(ctx, `INSERT INTO cratectl.workload_trust_policies(tenant,name,issuer,audience,public_keys,claims,actor,role,max_ttl_seconds,enabled,revision)
- VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,1) ON CONFLICT(tenant,name) DO UPDATE SET issuer=excluded.issuer,audience=excluded.audience,public_keys=excluded.public_keys,
- claims=excluded.claims,actor=excluded.actor,role=excluded.role,max_ttl_seconds=excluded.max_ttl_seconds,enabled=excluded.enabled,revision=cratectl.workload_trust_policies.revision+1
- RETURNING revision`, i.Tenant, p.Name, p.Issuer, p.Audience, keys, claims, p.Actor, p.Role, p.MaxTTLSeconds, p.Enabled).Scan(&p.Revision); err != nil {
+		if err := tx.QueryRow(ctx, `INSERT INTO cratectl.workload_trust_policies(tenant,name,issuer,audience,public_keys,claims,actor,role,max_ttl_seconds,enabled,revision,discover_keys,networks)
+ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,1,$11,$12) ON CONFLICT(tenant,name) DO UPDATE SET issuer=excluded.issuer,audience=excluded.audience,public_keys=excluded.public_keys,
+ claims=excluded.claims,actor=excluded.actor,role=excluded.role,max_ttl_seconds=excluded.max_ttl_seconds,enabled=excluded.enabled,revision=cratectl.workload_trust_policies.revision+1,
+ discover_keys=excluded.discover_keys,networks=excluded.networks
+ RETURNING revision`, i.Tenant, p.Name, p.Issuer, p.Audience, keys, claims, p.Actor, p.Role, p.MaxTTLSeconds, p.Enabled, p.DiscoverKeys, networks).Scan(&p.Revision); err != nil {
 			return nil, 0, err
 		}
 		// The journal records the policy without its keys' PEM text.
 		return map[string]any{"name": p.Name, "issuer": p.Issuer, "audience": p.Audience, "claims": p.Claims, "actor": p.Actor, "role": p.Role,
-			"max_ttl_seconds": p.MaxTTLSeconds, "enabled": p.Enabled, "revision": p.Revision, "keys": len(p.PublicKeys)}, 200, nil
+			"max_ttl_seconds": p.MaxTTLSeconds, "enabled": p.Enabled, "revision": p.Revision, "keys": len(p.PublicKeys), "discover_keys": p.DiscoverKeys, "networks": p.Networks}, 200, nil
 	})
 	return p, err
 }
@@ -135,16 +195,16 @@ func (s *Store) WorkloadPolicies(ctx context.Context, i Identity) ([]WorkloadPol
 
 func workloadPolicyInTx(ctx context.Context, tx pgx.Tx, name string) (WorkloadPolicy, error) {
 	p := WorkloadPolicy{Name: name}
-	var keys, claims []byte
-	err := tx.QueryRow(ctx, `SELECT issuer,audience,public_keys,claims,actor,role,max_ttl_seconds,enabled,revision FROM cratectl.workload_trust_policies WHERE name=$1`, name).
-		Scan(&p.Issuer, &p.Audience, &keys, &claims, &p.Actor, &p.Role, &p.MaxTTLSeconds, &p.Enabled, &p.Revision)
+	var keys, claims, networks []byte
+	err := tx.QueryRow(ctx, `SELECT issuer,audience,public_keys,claims,actor,role,max_ttl_seconds,enabled,revision,discover_keys,networks FROM cratectl.workload_trust_policies WHERE name=$1`, name).
+		Scan(&p.Issuer, &p.Audience, &keys, &claims, &p.Actor, &p.Role, &p.MaxTTLSeconds, &p.Enabled, &p.Revision, &p.DiscoverKeys, &networks)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return p, ErrNotFound
 	}
 	if err != nil {
 		return p, err
 	}
-	if json.Unmarshal(keys, &p.PublicKeys) != nil || json.Unmarshal(claims, &p.Claims) != nil {
+	if json.Unmarshal(keys, &p.PublicKeys) != nil || json.Unmarshal(claims, &p.Claims) != nil || json.Unmarshal(networks, &p.Networks) != nil {
 		return p, errors.New("invalid durable workload trust policy")
 	}
 	return p, nil
@@ -225,7 +285,7 @@ func checkWorkloadClaims(raw json.RawMessage, p WorkloadPolicy, now time.Time) (
 // enabled policy and issues a credential for the policy's actor and role,
 // valid for at most the policy's lifetime. Every refusal is the same
 // ErrUnauthenticated so callers learn nothing about policies.
-func (s *Store) ExchangeWorkloadToken(ctx context.Context, tenant, policy, token string, now time.Time) (WorkloadCredential, error) {
+func (s *Store) ExchangeWorkloadToken(ctx context.Context, tenant, policy, token string, now time.Time, discover WorkloadKeys) (WorkloadCredential, error) {
 	var out WorkloadCredential
 	if !tenantPattern.MatchString(tenant) || !Name.MatchString(policy) || token == "" || len(token) > crypt.MaxJWTBytes {
 		return out, ErrUnauthenticated
@@ -240,7 +300,22 @@ func (s *Store) ExchangeWorkloadToken(ctx context.Context, tenant, policy, token
 	if err != nil || !p.Enabled {
 		return out, ErrUnauthenticated
 	}
-	claims, err := crypt.VerifyJWT(token, p.PublicKeys)
+	keys := p.PublicKeys
+	if p.DiscoverKeys {
+		if discover == nil {
+			return out, ErrUnauthenticated
+		}
+		if keys, err = discover(ctx, p, false); err != nil {
+			return out, ErrUnauthenticated
+		}
+	}
+	claims, err := crypt.VerifyJWT(token, keys)
+	if err != nil && p.DiscoverKeys {
+		// The issuer may have rotated its keys since they were cached.
+		if keys, err = discover(ctx, p, true); err == nil {
+			claims, err = crypt.VerifyJWT(token, keys)
+		}
+	}
 	if err != nil {
 		return out, ErrUnauthenticated
 	}
@@ -266,6 +341,16 @@ func (s *Store) ExchangeWorkloadToken(ctx context.Context, tenant, policy, token
 		}
 		if err := tx.QueryRow(ctx, `SELECT id,actor,role,expires_at FROM cratectl.credential_exchange($1,$2,$3,$4,$5)`, tenant, policy, crypt.Digest([]byte(issued)), expires, description).
 			Scan(&out.ID, &out.Actor, &out.Role, &out.ExpiresAt); err != nil {
+			return nil, 0, err
+		}
+		// What the credential records is attributed to this identity. Rows
+		// a day past their credential's expiry are removed in bounded steps.
+		encoded, _ := json.Marshal(matched)
+		if _, err := tx.Exec(ctx, `INSERT INTO cratectl.workload_credentials(tenant,credential_hash,credential_id,policy,issuer,subject,claims,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,
+			tenant, crypt.Digest([]byte(issued)), out.ID, policy, p.Issuer, subject, encoded, out.ExpiresAt); err != nil {
+			return nil, 0, err
+		}
+		if _, err := tx.Exec(ctx, `DELETE FROM cratectl.workload_credentials WHERE ctid IN (SELECT ctid FROM cratectl.workload_credentials WHERE expires_at<clock_timestamp()-interval '1 day' ORDER BY expires_at LIMIT 100)`); err != nil {
 			return nil, 0, err
 		}
 		return map[string]any{"policy": policy, "policy_revision": p.Revision, "issuer": p.Issuer, "subject": subject, "claims": matched,

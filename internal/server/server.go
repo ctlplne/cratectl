@@ -39,6 +39,8 @@ func (a adapter) Serve(w http.ResponseWriter, r *http.Request, i store.Identity,
 }
 
 type Server struct {
+	// workloadKeys caches discovered workload issuer keys.
+	workloadKeys            workloadKeyCache
 	DB                      *store.Store
 	PaginationKey           *crypt.CursorKey
 	ManagementMetadataBytes int

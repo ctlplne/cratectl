@@ -18,10 +18,29 @@ curl --header @/private/admin.header --request PUT --data @policy.json \
  "actor": "ci-app", "role": "writer", "max_ttl_seconds": 900, "enabled": true}
 ```
 
-Keys are configured explicitly, so private and disconnected issuers work
+Keys configured explicitly let private and disconnected issuers work
 without cratectl fetching anything; rotate them by replacing the policy. A
 policy must pin at least one claim, and every listed claim must match
 exactly.
+
+A connected installation can instead discover the issuer's keys. Set
+`"discover_keys": true` and give no `public_keys`. A private issuer also
+needs `"networks": ["10.20.0.0/16"]`, which must be within the server's
+allowed private networks:
+
+```json
+{"issuer": "https://token.actions.githubusercontent.com", "audience": "cratectl",
+ "discover_keys": true,
+ "claims": {"repository": "acme/app", "ref": "refs/heads/main"},
+ "actor": "ci-app", "role": "writer", "max_ttl_seconds": 900, "enabled": true}
+```
+
+cratectl reads `ISSUER/.well-known/openid-configuration`, which must name
+the same issuer and a `jwks_uri` under the issuer's origin and path. It
+then reads that key set over TLS. Keys are reused for five minutes. A token
+that fails to verify fetches them again, at most every 30 seconds per
+issuer, so the issuer's key rotations take effect without an edit. If
+discovery fails, the exchange is refused.
 
 The job exchanges its token without other credentials:
 
@@ -32,7 +51,11 @@ curl --request POST --data "{\"token\": \"$ID_TOKEN\"}" \
 
 The response holds a token for the policy's actor and role that expires
 within `max_ttl_seconds`. The exchange is journaled with the policy, issuer,
-subject and matched claims, never the presented or issued token, so builds
-and publications made with it are attributable to the workload. Disabling or
+subject and matched claims, but never the presented or issued token.
+Publications made with the credential are attributable through the journal.
+A build recorded with it carries a `workload` object naming the policy,
+issuer, subject, matched claims and credential ID. That object travels with
+the build into release evidence. cratectl keeps each credential's workload
+identity until a day after the credential expires. Disabling or
 editing a policy stops new exchanges at once; credentials already issued
 remain valid until they expire or an administrator revokes them.

@@ -168,6 +168,8 @@ CREATE TABLE cratectl.builds (
  dropped_properties integer NOT NULL CHECK (dropped_properties >= 0),
  recorded_by text NOT NULL,
  recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ -- The workload identity whose exchanged credential recorded the build.
+ workload jsonb CHECK (workload IS NULL OR octet_length(workload::text) <= 32768),
  PRIMARY KEY (tenant, name, number)
 );
 CREATE TABLE cratectl.build_artifacts (
@@ -194,8 +196,27 @@ CREATE TABLE cratectl.workload_trust_policies (
  max_ttl_seconds integer NOT NULL CHECK (max_ttl_seconds BETWEEN 60 AND 3600),
  enabled boolean NOT NULL,
  revision bigint NOT NULL CHECK (revision > 0),
+ -- A discovering policy reads the issuer's signing keys from its OpenID
+ -- discovery document, through the networks named here (ADR 0168).
+ discover_keys boolean NOT NULL DEFAULT false,
+ networks jsonb NOT NULL DEFAULT '[]' CHECK (octet_length(networks::text) <= 4096),
  PRIMARY KEY (tenant, name)
 );
+-- Each exchanged credential's workload identity, so that what it records,
+-- such as a build, is attributed to that identity (ADR 0168).
+CREATE TABLE cratectl.workload_credentials (
+ tenant text NOT NULL,
+ credential_hash text NOT NULL CHECK (credential_hash ~ '^[a-f0-9]{64}$'),
+ credential_id text NOT NULL CHECK (octet_length(credential_id) <= 128),
+ policy text NOT NULL CHECK (policy ~ '^[a-z][a-z0-9-]{0,62}$'),
+ issuer text NOT NULL CHECK (octet_length(issuer) BETWEEN 1 AND 512),
+ subject text NOT NULL CHECK (octet_length(subject) <= 256),
+ claims jsonb NOT NULL CHECK (octet_length(claims::text) <= 16384),
+ expires_at timestamptz NOT NULL,
+ exchanged_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY (tenant, credential_hash)
+);
+CREATE INDEX workload_credentials_expiry ON cratectl.workload_credentials(tenant, expires_at);
 CREATE FUNCTION cratectl.credential_exchange(exchange_tenant text, policy_name text, token_hash text, new_expires timestamptz, new_description text)
  RETURNS TABLE(id text, actor text, role text, expires_at timestamptz)
  LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
@@ -624,10 +645,11 @@ func replicationGrants() string {
 		q := pgx.Identifier{"cratectl", table}.Sanitize()
 		b.WriteString(`ALTER TABLE ` + q + ` ENABLE ROW LEVEL SECURITY; ALTER TABLE ` + q + ` FORCE ROW LEVEL SECURITY; CREATE POLICY tenant_scope ON ` + q + ` USING (tenant=current_setting('cratectl.tenant',true)) WITH CHECK (tenant=current_setting('cratectl.tenant',true)); GRANT SELECT,INSERT,UPDATE ON ` + q + ` TO cratectl_app;`)
 	}
-	// A resolved conflict and a released Git LFS lock are removed, and label
-	// and property sets are replaced whole; no other replication row is
-	// deleted.
-	b.WriteString(`GRANT DELETE ON cratectl.git_lfs_locks,cratectl.replication_conflicts,cratectl.repository_labels,cratectl.artifact_properties,cratectl.repository_owners,cratectl.repository_path_grants,cratectl.repository_templates,cratectl.vulnerability_waivers,cratectl.scim_resources,cratectl.scim_role_mappings,cratectl.passkeys,cratectl.notification_endpoints TO cratectl_app;`)
+	// A resolved conflict and a released Git LFS lock are removed, label
+	// and property sets are replaced whole, and an exchanged credential's
+	// workload identity is removed a day after the credential expires; no
+	// other replication row is deleted.
+	b.WriteString(`GRANT DELETE ON cratectl.git_lfs_locks,cratectl.replication_conflicts,cratectl.repository_labels,cratectl.artifact_properties,cratectl.repository_owners,cratectl.repository_path_grants,cratectl.repository_templates,cratectl.vulnerability_waivers,cratectl.scim_resources,cratectl.scim_role_mappings,cratectl.passkeys,cratectl.notification_endpoints,cratectl.workload_credentials TO cratectl_app;`)
 	b.WriteString(`REVOKE ALL ON FUNCTION cratectl.cas_release_fence() FROM PUBLIC; GRANT EXECUTE ON FUNCTION cratectl.cas_release_fence() TO cratectl_app;`)
 	for _, f := range []string{exchangeFunction, scimRevokeFunction, oidcIssueFunction, passkeyIssueFunction, samlIssueFunction, challengeFunction, fingerprintFunction, provisionerFunction,
 		projectionBacklogFunction} {

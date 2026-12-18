@@ -1,0 +1,81 @@
+name: Live CI identity exchange
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ci-identity.yml'
+      - 'internal/crypto/jwt.go'
+      - 'internal/crypto/oidc.go'
+      - 'internal/server/workload.go'
+      - 'internal/server/workload_github_integration_test.go'
+      - 'internal/store/builds.go'
+      - 'internal/store/workload.go'
+      - 'internal/store/replication_schema.go'
+      - 'internal/upstream/**'
+      - 'scripts/ci/bootstrap_linux.sh'
+      - 'go.mod'
+      - 'go.sum'
+
+permissions:
+  contents: read
+
+jobs:
+  github-identity:
+    if: github.ref == 'refs/heads/main' && github.repository == 'ctlplne/cratectl'
+    name: Live GitHub Actions identity exchange with real PostgreSQL
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # Only this job may request the workflow's OIDC identity token. It runs
+    # no third-party client, and the token goes only to the in-process
+    # cratectl under test, which never prints it.
+    permissions:
+      contents: read
+      id-token: write
+    concurrency:
+      group: cratectl-ci-identity-${{ github.ref }}-${{ github.sha }}
+      cancel-in-progress: false
+    env:
+      GOCACHE: ${{ github.workspace }}/.cache/go-build
+      GOMODCACHE: ${{ github.workspace }}/.cache/go-mod
+      GOTOOLCHAIN: local
+      CRATECTL_CI_CLIENT_SET: identity
+      CRATECTL_CONFORMANCE_DATABASE_FILE: .private/ci-db.json
+      CRATECTL_DEV_DATABASE: native
+      CRATECTL_QUALIFICATION_BIN_DIR: .cache/ci-build
+    services:
+      cratectl-postgres:
+        image: docker.io/library/postgres:16.16-alpine@sha256:81e77a4833487b8132fe4b00bedd39dc3f74b8641e387f19312a48f7de218c2e
+        env:
+          POSTGRES_USER: cratectl_owner
+          POSTGRES_DB: cratectl
+          POSTGRES_HOST_AUTH_METHOD: trust
+        options: >-
+          --publish 127.0.0.1:35432:5432
+          --health-cmd "pg_isready -U cratectl_owner -d cratectl"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - name: Prepare isolated PostgreSQL and the clean candidate
+        env:
+          CRATECTL_CI_POSTGRES_CONTAINER_ID: ${{ job.services['cratectl-postgres'].id }}
+        run: bash scripts/ci/bootstrap_linux.sh
+      - name: Exchange this job's GitHub Actions identity token
+        run: |
+          umask 077
+          status=0
+          go test -json -count=1 -tags='integration github_oidc' -run '^TestWorkloadIdentityExchangeWithALiveGitHubActionsToken$' ./internal/server > .private/ci-identity.jsonl || status=$?
+          python3 scripts/ci/go_test_outcomes.py --packages .private/ci-identity.jsonl
+          exit $status

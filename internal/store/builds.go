@@ -95,7 +95,10 @@ type Build struct {
 	Info              json.RawMessage `json:"info"`
 	DroppedProperties int             `json:"dropped_properties"`
 	RecordedBy        string          `json:"recorded_by"`
-	Entries           []BuildEntry    `json:"entries"`
+	// Workload is the CI or workload identity whose exchanged credential
+	// recorded the build, when one did (ADR 0168).
+	Workload *WorkloadAttribution `json:"workload,omitempty"`
+	Entries  []BuildEntry         `json:"entries"`
 }
 
 func printable(s string, limit int) bool {
@@ -234,7 +237,16 @@ func (s *Store) RecordBuild(ctx context.Context, i Identity, b BuildInfo) (Build
 				out.Entries = append(out.Entries, BuildEntry{Role: "dependency", Module: m.ID, Identifier: d.ID, Repository: repo, Path: path, Digest: d.SHA256})
 			}
 		}
-		tag, err := tx.Exec(ctx, `INSERT INTO cratectl.builds(tenant,name,number,started,info,dropped_properties,recorded_by) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING`, i.Tenant, b.Name, b.Number, out.Started, info, dropped, i.Actor)
+		if out.Workload, err = workloadAttributionInTx(ctx, tx, i); err != nil {
+			return nil, 0, err
+		}
+		var workload []byte
+		if out.Workload != nil {
+			if workload, err = json.Marshal(out.Workload); err != nil {
+				return nil, 0, err
+			}
+		}
+		tag, err := tx.Exec(ctx, `INSERT INTO cratectl.builds(tenant,name,number,started,info,dropped_properties,recorded_by,workload) VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING`, i.Tenant, b.Name, b.Number, out.Started, info, dropped, i.Actor, workload)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -253,12 +265,19 @@ func (s *Store) RecordBuild(ctx context.Context, i Identity, b BuildInfo) (Build
 
 func buildInTx(ctx context.Context, tx pgx.Tx, i Identity, name, number string) (Build, error) {
 	out := Build{Name: name, Number: number, Entries: []BuildEntry{}}
-	err := tx.QueryRow(ctx, `SELECT started,info,dropped_properties,recorded_by FROM cratectl.builds WHERE name=$1 AND number=$2`, name, number).Scan(&out.Started, &out.Info, &out.DroppedProperties, &out.RecordedBy)
+	var workload []byte
+	err := tx.QueryRow(ctx, `SELECT started,info,dropped_properties,recorded_by,workload FROM cratectl.builds WHERE name=$1 AND number=$2`, name, number).Scan(&out.Started, &out.Info, &out.DroppedProperties, &out.RecordedBy, &workload)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return out, ErrNotFound
 	}
 	if err != nil {
 		return out, err
+	}
+	if workload != nil {
+		out.Workload = &WorkloadAttribution{}
+		if json.Unmarshal(workload, out.Workload) != nil {
+			return out, errors.New("invalid durable build workload")
+		}
 	}
 	rows, err := tx.Query(ctx, `SELECT role,module,identifier,repository,path,digest FROM cratectl.build_artifacts WHERE name=$1 AND number=$2 ORDER BY role DESC,ordinal LIMIT $3`, name, number, MaxBuildArtifacts)
 	if err != nil {
