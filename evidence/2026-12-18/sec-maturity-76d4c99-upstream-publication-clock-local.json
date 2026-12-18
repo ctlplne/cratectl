@@ -1,0 +1,31 @@
+{
+ "candidate": "76d4c998f1b3a1df2837642987636c5dcdd891af",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A loopback npm origin published matured-words 1.0.0 with registry time 2020-01-01 and 2.0.0 a minute before the run. A review-required cratectl npm proxy of it had a vulnerability policy with min_age_seconds 86400 and maturity_clock published. Its packument listed both versions, never fetched, and each first tarball request stored the bytes for review and was refused. Stock syft SBOMs, a signed OSV snapshot naming neither, and stock osv-scanner through the scan agent found both clean. 1.0.0 was allowed at once and stock npm 11.16.0 installed it through the proxy. 2.0.0 was held unassessed, 'published upstream ... within the 86400-second maturity period', and npm could not install it. With maturity_clock stored, the same policy held 1.0.0 ('stored ... seconds ago') and npm could not install it either.",
+ "observed": [
+  "A loopback npm origin published matured-words 1.0.0 with registry time 2020-01-01 and 2.0.0 a minute before the run. A review-required cratectl npm proxy of it had a vulnerability policy with min_age_seconds 86400 and maturity_clock published. Its packument listed both versions, never fetched, and each first tarball request stored the bytes for review and was refused. Stock syft SBOMs, a signed OSV snapshot naming neither, and stock osv-scanner through the scan agent found both clean. 1.0.0 was allowed at once and stock npm 11.16.0 installed it through the proxy. 2.0.0 was held unassessed, 'published upstream ... within the 86400-second maturity period', and npm could not install it. With maturity_clock stored, the same policy held 1.0.0 ('stored ... seconds ago') and npm could not install it either."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock npm 11.16.0, syft 1.57.2, osv-scanner 2.7.1, OpenSSL, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestNPMProxyMaturityFromUpstreamPublicationTimesWithStockNPM",
+   "result": "pass: the named test passed; the raw log ran 2 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-y3ujhh8r/integration.log",
+   "raw_sha256": "c9e7c00e0e85649e66b750c9b863e456648be2f834044060061e70e07960ce86"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

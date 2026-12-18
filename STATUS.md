@@ -41,6 +41,11 @@ implemented. None is verified until Linux CI replays the local evidence.
   22 supplies the numbers, under the schema gate. Against real PostgreSQL,
   the metric equalled both tenants' pending projections before and after a
   worker caught one up.
+- **Maturity from upstream publication; first-request quarantine** (`76d4c99`,
+  ADR 0173). npm proxies record each version's registry time, and a
+  policy's `maturity_clock: "published"` holds only recently published
+  versions. A review-required npm proxy now lists never-fetched versions,
+  so their first request brings them into review, and withholds held ones.
 - **Puppet release promotion** (`14bf7ad`, ADR 0172). Stock OpenVox installs
   promoted modules from the stage. Twenty-three formats now promote
   through releases.
