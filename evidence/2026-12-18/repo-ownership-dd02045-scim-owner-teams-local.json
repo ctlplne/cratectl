@@ -1,0 +1,31 @@
+{
+ "candidate": "dd0204503d55536fac0d01cbece93567f3840149",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "The stock SCIM client provisioned writers bob and carol in the role-mapped Engineering group and bob alone in Platform. Before Platform was made an owner team of a restricted repository, bob's label change was refused (403), as was his attempt to set teams. After an administrator set teams [Platform], bob labelled the repository and granted a reader, who then read its content with stock curl. carol, and bob on another repository, were refused. After SCIM removed bob from Platform, his label change was refused while his writer credential still worked. Re-adding him restored ownership, and clearing the teams ended it.",
+ "observed": [
+  "The stock SCIM client provisioned writers bob and carol in the role-mapped Engineering group and bob alone in Platform. Before Platform was made an owner team of a restricted repository, bob's label change was refused (403), as was his attempt to set teams. After an administrator set teams [Platform], bob labelled the repository and granted a reader, who then read its content with stock curl. carol, and bob on another repository, were refused. After SCIM removed bob from Platform, his label change was refused while his writer credential still worked. Re-adding him restored ownership, and clearing the teams ended it."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock SCIM client, stock curl 8.7.1"
+ },
+ "passes": [
+  {
+   "gate": "TestRepositoryOwnerTeamsFollowSCIMGroupsWithStockClients",
+   "result": "pass: the named test passed; the raw log ran 6 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-3mdf8wv8/integration.log",
+   "raw_sha256": "174044e4814831ea040ccab81e4d37f8abc3603d36733326aa0b866f10181996"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
