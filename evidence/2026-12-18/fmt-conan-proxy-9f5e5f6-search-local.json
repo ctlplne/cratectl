@@ -1,0 +1,32 @@
+{
+ "candidate": "9f5e5f64e604889bc5175efa3c75111f5538c31e",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "conan search through the proxy now adds the remote's own search answer, cached as a catalog under the cache policy: stock Conan 2.35.0 found tampered/1.0 by its pattern before the proxy had cached any revision of it, the search cached no revision, and the cached words and greeter stayed listed. The metadata and signature journey and the other Conan journeys passed in the same run.",
+ "observed": [
+  "conan search through the proxy now adds the remote's own search answer, cached as a catalog under the cache policy: stock Conan 2.35.0 found tampered/1.0 by its pattern before the proxy had cached any revision of it, the search cached no revision, and the cached words and greeter stayed listed. The metadata and signature journey and the other Conan journeys passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate binary serving 127.0.0.1:38443",
+  "clients": "stock Conan 2.35.0"
+ },
+ "passes": [
+  {
+   "gate": "TestConanProxyWithStockClientFillsVerifiedRevisionsAcrossPolicyAndOutage",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-tyxupcdj/integration.log",
+   "raw_sha256": "55acf926b56d0839d57e350a038e4a373632f8ed73fd297e39ad2e6238f6e0c0"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Package search and revision lists through a proxy still answer from cached revisions only.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
