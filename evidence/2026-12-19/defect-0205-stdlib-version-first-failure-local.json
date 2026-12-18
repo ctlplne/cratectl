@@ -1,0 +1,17 @@
+{
+  "candidate": "07f659e9c33aefa97f9399e1652cabeeebddd763 with the full-database reachability journey, committed in 6499afee",
+  "observed_on": "2026-12-19",
+  "host": "Darwin arm64",
+  "result": "failed: TestReachabilityAgainstTheFullGoVulnerabilityDatabase denied the executable that only imports golang.org/x/text/language",
+  "findings": [
+    "Against OSV's full Go database (Go/all.zip, 13,403,031 bytes, 10,275 advisories, sha256 347a2ff469b47fd3c031b25a3bb90afa95d36eca87290c08b34fa0059c9b1adf), the scan reported 169 standard-library advisories, such as GO-2021-0142 (fixed in Go 1.14.7), against stdlib@go1.27.5, each unscored and therefore denied.",
+    "GO-2022-1059 and two newer golang.org/x/text advisories were correctly ruled unreachable for that executable; govulncheck reported no standard-library advisory, since Go 1.27.5 is affected by none.",
+    "Reproduced outside the journey: syft 1.57.2 records a hello-world executable's standard library as version go1.27.5 with purl pkg:golang/stdlib@1.27.5; osv-scanner 2.7.1 reads the version and matched 169 advisories, and matched none once the version was 1.27.5."
+  ],
+  "raw_log": ".private/cratectl-conda-group-proxy-pg-b19m9hbc/integration.log",
+  "raw_sha256": "eaaf45d54c78efa5c412181eae799c3c6c06ccab6dcad20311e24183c9c0e0bd",
+  "defect": "DEFECT.0205",
+  "limits": [
+    "macOS ARM64 local evidence; the failure is in how the scan agent hands SBOMs to osv-scanner, on every platform."
+  ]
+}

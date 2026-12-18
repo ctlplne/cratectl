@@ -1,0 +1,31 @@
+{
+ "candidate": "6499afee",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "Run against OSV's full Go vulnerability database (Go/all.zip, 10,275 advisories, sha256 347a2ff469b47fd3c031b25a3bb90afa95d36eca87290c08b34fa0059c9b1adf), fetched with stock curl and signed into a snapshot, the scan agent's pinned govulncheck 1.11.0 analyzed two executables linking golang.org/x/text v0.3.7. With policies denying unscored findings (the full database carries no scores), the executable calling ParseAcceptLanguage was denied with GO-2022-1059 recorded as called, and the one only importing the package was allowed, with GO-2022-1059 and two newer x/text advisories recorded as not reachable. This required DEFECT.0205's repair: the agent now scans the Go standard library at its purl's version, where syft's go1.27.5 had matched 169 standard-library advisories against every Go executable. The fixture-advisory reachability journey and the other scan-agent journeys (intake, generated SBOMs, licenses, code analysis, corpus, secrets and malicious packages) passed in the same run.",
+ "observed": [
+  "Run against OSV's full Go vulnerability database (Go/all.zip, 10,275 advisories, sha256 347a2ff469b47fd3c031b25a3bb90afa95d36eca87290c08b34fa0059c9b1adf), fetched with stock curl and signed into a snapshot, the scan agent's pinned govulncheck 1.11.0 analyzed two executables linking golang.org/x/text v0.3.7. With policies denying unscored findings (the full database carries no scores), the executable calling ParseAcceptLanguage was denied with GO-2022-1059 recorded as called, and the one only importing the package was allowed, with GO-2022-1059 and two newer x/text advisories recorded as not reachable. This required DEFECT.0205's repair: the agent now scans the Go standard library at its purl's version, where syft's go1.27.5 had matched 169 standard-library advisories against every Go executable. The fixture-advisory reachability journey and the other scan-agent journeys (intake, generated SBOMs, licenses, code analysis, corpus, secrets and malicious packages) passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock curl, govulncheck 1.11.0, syft 1.57.2, osv-scanner 2.7.1, Go 1.27.5, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestReachabilityAgainstTheFullGoVulnerabilityDatabase",
+   "result": "pass: the named test passed; the raw log ran 8 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-4k5xezei/integration.log",
+   "raw_sha256": "26c23ccdbf3bcb03f31e6c8baad034b712ba18b9eec91a552921a03eeaa5ff73"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

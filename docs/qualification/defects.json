@@ -2076,6 +2076,15 @@
       "replay": "evidence/2026-12-18/release-ci-identities-cb6b9f4-public-issuer-discovery-local.json",
       "repair": "A policy without networks now discovers keys at public addresses only, with no private allowance, so a private issuer still needs networks within the server's private networks. A unit test checks both cases and that a loopback issuer is refused before any connection; against the real token.actions.githubusercontent.com, discovery read its four keys. Repaired at cb6b9f4; the loopback discovery journeys passed again with real PostgreSQL.",
       "limits": "Local macOS ARM64 tests and one CI exchange that answered 201; the identity workflow must pass at a candidate including c7c9d2c."
+    },
+    {
+      "id": "DEFECT.0205",
+      "summary": "Every Go executable matched every standard-library advisory, because osv-scanner read the standard library's version as syft records it, go1.27.5",
+      "state": "Run against OSV's full Go database, the reachability journey denied an executable that only imports a vulnerable package: osv-scanner reported 169 standard-library advisories against stdlib@go1.27.5. syft records the standard library's version as go1.27.5 beside the purl pkg:golang/stdlib@1.27.5; osv-scanner reads the version, which no advisory range (written without the go prefix) can be compared with, so it matched all of them. The fixture feeds the earlier journeys used held no standard-library advisory.",
+      "first_failure": "evidence/2026-12-19/defect-0205-stdlib-version-first-failure-local.json",
+      "replay": "evidence/2026-12-19/sec-reachability-6499afe-full-go-database-local.json",
+      "repair": "The scan agent gives osv-scanner the standard library's version as its purl states it, in CycloneDX (nested components too) and SPDX documents; the stored SBOM is unchanged. Unit tests cover both formats and leave other components alone. Repaired at 6499afe; against the full database the journey denies the executable that calls the vulnerable function and allows the one that only imports it.",
+      "limits": "macOS ARM64 local evidence; Linux replay pending."
     }
   ]
 }
