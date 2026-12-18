@@ -148,9 +148,14 @@ if test "$client_set" = all && ! command -v osv-scanner >/dev/null; then
   printf '%s  %s\n' "$osv_sha" .cache/bin/osv-scanner | sha256sum --check --status
   chmod 755 .cache/bin/osv-scanner
 fi
-if test "$client_set" = all && ! test -f .cache/helm-plugins/helm-push/plugin.yaml; then
-  # The ChartMuseum upload journey uses the stock helm cm-push plugin. Helm 4
-  # loads it from its Helm 4 manifest; its install hook is never run.
+# The ChartMuseum upload journey uses the stock helm cm-push plugin from the
+# manifest for the helm major version on PATH: the runner's Helm 3 cannot
+# read the Helm 4 manifest. A marker names the installed manifest, so a
+# restored cache built for another helm is replaced. The install hook never
+# runs.
+helm_major=$(helm version --short 2>/dev/null | sed -E 's/^v([0-9]+)\..*/\1/' || true)
+case "$helm_major" in 3|4) ;; *) helm_major=4 ;; esac
+if test "$client_set" = all && ! test -f ".cache/helm-plugins/helm-push/.helm$helm_major"; then
   case "$architecture" in
     amd64) helm_push_sha=d52a58ef598f0c228f178eabbb061c3195fc051f78001b54fc8f27d4673c9a61 ;;
     arm64) helm_push_sha=984d0f2030a369d361f6e126424ce56ced7d29233504ca4966d03767793e71ee ;;
@@ -160,10 +165,12 @@ if test "$client_set" = all && ! test -f .cache/helm-plugins/helm-push/plugin.ya
     --proto '=https' --proto-redir '=https' --output .cache/cratectl-helm-push-download/helm-push.tar.gz \
     "https://github.com/chartmuseum/helm-push/releases/download/v0.11.1/helm-push_0.11.1_linux_$architecture.tar.gz"
   printf '%s  %s\n' "$helm_push_sha" .cache/cratectl-helm-push-download/helm-push.tar.gz | sha256sum --check --status
-  tar -xzf .cache/cratectl-helm-push-download/helm-push.tar.gz -C .cache/cratectl-helm-push-download bin/helm-cm-push testdata/plugin-helm4.yaml LICENSE
+  tar -xzf .cache/cratectl-helm-push-download/helm-push.tar.gz -C .cache/cratectl-helm-push-download bin/helm-cm-push "testdata/plugin-helm$helm_major.yaml" LICENSE
   install -m 0755 .cache/cratectl-helm-push-download/bin/helm-cm-push .cache/helm-plugins/helm-push/bin/helm-cm-push
-  install -m 0644 .cache/cratectl-helm-push-download/testdata/plugin-helm4.yaml .cache/helm-plugins/helm-push/plugin.yaml
+  install -m 0644 ".cache/cratectl-helm-push-download/testdata/plugin-helm$helm_major.yaml" .cache/helm-plugins/helm-push/plugin.yaml
   install -m 0644 .cache/cratectl-helm-push-download/LICENSE .cache/helm-plugins/helm-push/LICENSE
+  rm -f .cache/helm-plugins/helm-push/.helm3 .cache/helm-plugins/helm-push/.helm4
+  touch ".cache/helm-plugins/helm-push/.helm$helm_major"
   rm -r .cache/cratectl-helm-push-download
 fi
 if test "$client_set" = all && ! test -x .cache/bin/gitleaks; then
