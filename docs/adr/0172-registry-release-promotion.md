@@ -15,7 +15,11 @@ Status: accepted. Local macOS ARM64 evidence and real PostgreSQL, with:
 - Bazel 9.3.3;
 - Berkshelf 8.1.31;
 - Conan 2.35.0;
-- OpenVox 9.5.0 (Puppet).
+- OpenVox 9.5.0 (Puppet);
+- Vagrant 2.4.9 and Nix 2.32.4, each in a container;
+- bower 1.8.14;
+- git-lfs 3.8.1;
+- ClawHub 0.28.0.
 
 No Linux replay yet. No schema change.
 
@@ -26,8 +30,9 @@ Composer and conda content (ADR 0163, 0166). GOAL section 8 asks for
 format-aware promotion across the supported formats. The hosted indexes of
 Cargo, NuGet, Go, Pub, Ansible collections, LuaRocks, Terraform modules,
 Swift, CRAN, CocoaPods, Bazel, Chef, Conan and Puppet are derived from
-stored rows, as Helm's is. Some still have something a
-plain copy would get wrong:
+stored rows, as Helm's is. So are Vagrant box catalogs, Bower registries,
+Git LFS object stores, skill registries and Nix binary caches. Some still
+have something a plain copy would get wrong:
 
 - A Go module version is three files that the proxy protocol serves
   together.
@@ -38,6 +43,9 @@ plain copy would get wrong:
 - A Bazel module's yank state is an artifact property.
 - A Cargo registry holds one spelling of each crate name and keeps crate
   owners beside the crates.
+- Bower fetches a version through the git objects of its commit.
+- A Nix store path is a `.narinfo` and the NAR it names.
+- A skill's slug belongs to its first publisher at each repository.
 
 ## Decision
 
@@ -49,8 +57,10 @@ plain copy would get wrong:
    - a Dart archive, Galaxy collection, rock or rockspec, Terraform module
      archive, Swift source archive, CRAN source or binary package, pod
      archive or podspec, Bazel module archive, Chef cookbook archive,
-     Conan revision file, or Puppet module release carries its inspected
-     metadata.
+     Conan revision file, Puppet module release, Vagrant box, Bower
+     tarball or git object, skill version, or Nix `.narinfo` or NAR
+     carries its inspected metadata;
+   - a Git LFS object is stored at the path its object ID names.
      A Swift release keeps any publisher signature. The stage's own
      signature policy decides whether it is served.
 
@@ -68,6 +78,12 @@ plain copy would get wrong:
    - A Conan revision file records its revision's manifest and every file
      the manifest binds, each with the digest it bound. A package
      revision's file also records its recipe revision the same way.
+   - A Bower package tarball records the git objects of its commit, and
+     no other version's. The server derives them from the stored tarball
+     with the same deterministic build that publication used.
+   - A Nix `.narinfo` records the NAR it names, with the SHA-256 it
+     records. A release names each store path of a closure by its
+     `.narinfo`; a NAR alone is refused.
 3. **Crate spelling.** Promotion refuses a crate that the stage's registry,
    or another entry of the same promotion, already spells differently
    (`foo-bar` against `foo_bar`). Otherwise the stage's index would serve
@@ -76,10 +92,13 @@ plain copy would get wrong:
    source owners. Later publications and yanks there then need an owner,
    as they did at the source. A stage that already has owners for the crate
    keeps them.
-5. **Properties.** Promotion carries each entry's artifact properties to
+5. **Skill owners.** A version promoted to a stage where another owner
+   holds its slug is refused. A version new to the stage brings its source
+   owner, so only that owner publishes the slug there.
+6. **Properties.** Promotion carries each entry's artifact properties to
    its target path. Values the stage already holds for a key are kept.
    This includes a Bazel module's yank state and properties a deploy set.
-6. **Visible conflicts.** A promotion the stage cannot take returns
+7. **Visible conflicts.** A promotion the stage cannot take returns
    `409 release_conflict` with the reason. This covers a spelling conflict
    and different bytes at a promoted coordinate. The outcome is kept on the
    release as `failed`, like a byte-verification failure.
@@ -90,15 +109,13 @@ plain copy would get wrong:
   not remove them at the stage.
 - A Go module's checksum-database entries are not involved, because hosted
   modules are private (`GONOSUMDB`).
-- Terraform provider versions are not promotable. A provider's namespace
-  is its repository's name, so its files would need new paths at the
-  stage. That is a mapping, not a copy of the release's exact paths.
+- Terraform provider versions take the stage's namespace (ADR 0179).
 - Properties carried to a stage are a snapshot at promotion. Later changes
   at the source do not follow them.
-- Ansible roles and collection signatures, Conan metadata files, and
-  Hugging Face and the remaining formats are not promotable yet. A
-  Hugging Face branch is a chain of commits, so promoting one needs a
-  decision on the stage's branch history. Hex, Debian, RPM
-  and Alpine serve indexes the customer signs. Promoting to them needs the
-  customer's re-signed index, because cratectl does not sign. The signed package indexes of Debian, RPM and Alpine are the
-  customer's to publish, because cratectl does not sign (GOAL 4.1).
+- Hugging Face revisions follow ADR 0178.
+- Ansible roles and collection signatures, Conan metadata files and VCS
+  tags are not promotable yet. A VCS tag needs every object it reaches,
+  up to its whole history, which can exceed a release's 1000 entries.
+- Hex, Debian, RPM and Alpine serve indexes the customer signs. Promoting
+  to them needs the customer's re-signed index, because cratectl does not
+  sign (GOAL 4.1).

@@ -3,6 +3,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -14,6 +15,7 @@ import (
 	"ctlplne.dev/cratectl/internal/gomodule"
 	"ctlplne.dev/cratectl/internal/helmchart"
 	"ctlplne.dev/cratectl/internal/luarock"
+	"ctlplne.dev/cratectl/internal/nix"
 	"ctlplne.dev/cratectl/internal/podspec"
 	"ctlplne.dev/cratectl/internal/tfprovider"
 	"github.com/jackc/pgx/v5"
@@ -124,6 +126,30 @@ var releasePackages = map[string]func(context.Context, Artifact) error{
 	PuppetFormat: func(_ context.Context, a Artifact) error {
 		_, err := ValidatePuppetArtifact(a)
 		return err
+	},
+	// A package tarball or one git object of its commit; the server adds a
+	// named tarball's objects to the request (releaseBowerObjects).
+	BowerFormat: func(_ context.Context, a Artifact) error {
+		return ValidateBowerArtifact(a)
+	},
+	// A store path's .narinfo or its NAR; releaseCompanionsInTx adds a
+	// .narinfo's NAR.
+	NixFormat: func(_ context.Context, a Artifact) error {
+		return ValidateNixArtifact(a)
+	},
+	// One skill version's ZIP, with the owner its slug has at the source.
+	SkillsFormat: func(_ context.Context, a Artifact) error {
+		_, err := ValidateSkillsArtifact(a)
+		return err
+	},
+	// One Git LFS object, at the path its object ID names.
+	GitLFSFormat: func(_ context.Context, a Artifact) error {
+		_, err := ValidateGitLFSArtifact(a)
+		return err
+	},
+	// A box file of one version and provider; the stage's catalog lists it.
+	VagrantFormat: func(_ context.Context, a Artifact) error {
+		return ValidateVagrantArtifact(a)
 	},
 	// A Hub revision's commit or one of its objects. A release names the
 	// commit, and releaseCompanionsInTx adds every object it names.
@@ -328,6 +354,27 @@ func releaseCompanionsInTx(ctx context.Context, tx pgx.Tx, i Identity, named []R
 				roles[tfprovider.RoleKey] != 1 || roles[tfprovider.RoleManifest] != 1 {
 				return nil, fmt.Errorf("%w: %s %s is not one whole provider version", ErrConflict, address.Key(), version)
 			}
+		case NixFormat:
+			// A release names store paths by their .narinfo; each brings the
+			// NAR it names, with the SHA-256 it records.
+			if _, ok := nix.NarInfoPath(a.Path); !ok {
+				return nil, fmt.Errorf("%w: %s is not a .narinfo; name each store path's .narinfo, which brings its NAR", ErrConflict, a.Path)
+			}
+			stored, err := readReleaseArtifactInTx(ctx, tx, i, a.Repository, a.Path)
+			if err != nil {
+				return nil, err
+			}
+			var info NixInfo
+			if json.Unmarshal(stored.Metadata, &info) != nil {
+				return nil, fmt.Errorf("%w: %s is not a .narinfo", ErrConflict, a.Path)
+			}
+			nar, err := add(a.Repository, info.NarPath)
+			if err != nil {
+				return nil, err
+			}
+			if nar.Digest != info.FileSHA256 {
+				return nil, fmt.Errorf("%w: %s differs from the .narinfo that names it", ErrConflict, info.NarPath)
+			}
 		case HuggingFaceFormat:
 			stored, err := readReleaseArtifactInTx(ctx, tx, i, a.Repository, a.Path)
 			if err != nil {
@@ -363,6 +410,23 @@ func releaseCompanionsInTx(ctx context.Context, tx pgx.Tx, i Identity, named []R
 // brings its source owners, so that later publications there need its
 // owners as they did at the source.
 func releasePackageTargetInTx(ctx context.Context, tx pgx.Tx, i Identity, format, source, target string, a Artifact, spellings map[string]string) error {
+	if format == SkillsFormat {
+		// A skill's slug belongs to its first publisher at each repository:
+		// a version promoted to a stage where another owner holds the slug
+		// is refused, and one new to the stage brings its source owner.
+		v, err := ValidateSkillsArtifact(a)
+		if err != nil {
+			return err
+		}
+		owner, err := skillsOwnerInTx(ctx, tx, target, v.Slug)
+		if err == nil && owner != v.Owner {
+			return fmt.Errorf("%w: %s's skill %s has another owner", ErrConflict, target, v.Slug)
+		}
+		if err != nil && !errors.Is(err, ErrNotFound) {
+			return err
+		}
+		return nil
+	}
 	if format != "cargo" {
 		return nil
 	}

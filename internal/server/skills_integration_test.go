@@ -114,6 +114,56 @@ func skillFolder(t *testing.T, name, version, body string) string {
 	return folder
 }
 
+// A release of a skill: stock ClawHub publishes two versions of a skill to a
+// hosted build repository over TLS. Before promotion a consumer cannot
+// install it from the stage. A release of the first version, approved and
+// promoted, records it there with its owner, and ClawHub installs exactly
+// it; another writer then cannot publish the slug at the stage. A skill
+// whose slug the stage already gives to another owner is refused at
+// promotion.
+func TestReleasesPromoteSkillsWithStockClawHub(t *testing.T) {
+	const builds, prod = "skills-builds", "skills-prod"
+	f, done := newReleaseFixtureWith(t, "skills-releases", store.SkillsFormat, builds, prod, true)
+	defer done()
+	hub := newClawHub(t, f.p.base, f.p.caFile)
+	publisher := hub.user(f.builder, builds)
+	for _, v := range [][2]string{{"1.0.0", "sunny"}, {"1.1.0", "rain"}} {
+		if out, err := publisher.run("skill", "publish", skillFolder(t, "weather", v[0], v[1]), "--slug", "weather", "--name", "Weather", "--version", v[0]); err != nil {
+			t.Fatal("publish to the build repository", v[0], err, out)
+		}
+	}
+	if out, err := hub.user(f.reader, prod).run("install", "weather"); err == nil {
+		t.Fatal("clawhub installed the skill from the stage before promotion", out)
+	}
+	if created := f.release("weather", "1.0.0", skills.PackagePath("weather", "1.0.0")); len(created.Manifest) != 1 {
+		t.Fatal("release manifest", created.Manifest)
+	}
+	f.promote("weather", "1.0.0")
+	consumer := hub.user(f.reader, prod)
+	consumer.must("install", "weather")
+	if got := consumer.installed("weather", "scripts/forecast.sh"); got != "#!/bin/sh\necho 'sunny'\n" {
+		t.Fatal("clawhub install from the stage after promotion", got)
+	}
+	// The slug's owner at the stage is the builder, its owner at the source.
+	if out, err := hub.user(f.qa, prod).run("skill", "publish", skillFolder(t, "weather", "9.0.0", "hijack"), "--slug", "weather", "--name", "Weather", "--version", "9.0.0"); err == nil {
+		t.Fatal("another writer published the promoted slug at the stage", out)
+	}
+	// A slug the stage already gives to another owner keeps its owner.
+	if out, err := hub.user(f.qa, prod).run("skill", "publish", skillFolder(t, "news", "0.9.0", "local"), "--slug", "news", "--name", "News", "--version", "0.9.0"); err != nil {
+		t.Fatal("publish at the stage", err, out)
+	}
+	if out, err := publisher.run("skill", "publish", skillFolder(t, "news", "1.0.0", "built"), "--slug", "news", "--name", "News", "--version", "1.0.0"); err != nil {
+		t.Fatal("publish to the build repository", err, out)
+	}
+	f.release("news", "1.0.0", skills.PackagePath("news", "1.0.0"))
+	if code, out := f.call(f.qa, "POST", "/api/v1/releases/news/1.0.0/approvals", `{"stage": "prod", "decision": "approve", "reason": "checked"}`); code != 200 {
+		t.Fatal("approve", code, out)
+	}
+	if code, out := f.call(f.builder, "POST", "/api/v1/releases/news/1.0.0/promote", `{"stage": "prod"}`); code != 409 || !strings.Contains(out, "release_conflict") || !strings.Contains(out, "another owner") {
+		t.Fatal("promotion over another owner's slug", code, out)
+	}
+}
+
 // Hosted Skills repositories with the stock ClawHub CLI 0.28.0 over TLS: a
 // publisher's skill is assembled from its uploaded files into one
 // deterministic ZIP; a consumer installs it and updates it to a new version,

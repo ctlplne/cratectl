@@ -9,8 +9,9 @@ packages, conda packages, Cargo crates, NuGet packages, Go modules, Dart
 packages, Ansible collections, LuaRocks rocks, Terraform modules and
 provider versions, Swift
 packages, CRAN source and binary packages, CocoaPods pods, Bazel modules,
-Chef cookbooks, Conan packages, Puppet modules and Hugging Face model
-and dataset revisions. A promoted
+Chef cookbooks, Conan packages, Puppet modules, Vagrant boxes, Bower
+packages, Git LFS objects, agent skills, Nix store paths and Hugging Face
+model and dataset revisions. A promoted
 distribution keeps its validated
 metadata, so the stage's PyPI index lists it and pip installs it from there.
 A promoted npm version also becomes its package's `latest` dist-tag at the
@@ -24,10 +25,10 @@ stage's index lists it: `index.yaml`, the gem index, Composer metadata,
 `repodata.json`, the sparse Cargo index, the NuGet registration, the Go
 version list, the Pub package listing, the Galaxy collection index, the
 LuaRocks manifest, the Terraform module and provider versions, the Swift
-release list,
-a CRAN `PACKAGES` index, the CocoaPods CDN index, the Bazel module
-metadata, the Supermarket universe, the Conan revision lists or the
-Forge's module releases. A Swift release keeps any publisher signature, and the stage's own
+release list, a CRAN `PACKAGES` index, the CocoaPods CDN index, the Bazel
+module metadata, the Supermarket universe, the Conan revision lists, the
+Forge's module releases, the Vagrant box catalog, the Bower registry, the
+skill registry or the Nix cache. A Swift release keeps any publisher signature, and the stage's own
 signature policy decides whether it is served. A Helm chart's
 provenance file joins the release as evidence (`evidence_for`) and is
 promoted with the chart, so `helm pull --verify` works against the stage.
@@ -48,6 +49,16 @@ Some formats carry more than one file per version or keep state beside it:
   binds, with the digests it bound. A package revision also needs its recipe
   revision. A release that names any file of a package revision (for
   example its manifest) records both whole revisions.
+- A Bower version is its tarball and the git objects of its commit, which
+  stock bower fetches. A release that names the tarball records exactly
+  those objects, so other versions stay behind.
+- A Nix store path is its `.narinfo` and the NAR it names. Name each store
+  path of the closure you release by its `.narinfo`; a NAR alone is
+  refused.
+- A skill's slug belongs to its first publisher at each repository. A
+  version promoted to a stage where another owner holds the slug fails
+  with `release_conflict`. One new to the stage brings its source owner.
+- A Git LFS object is named by its path, `objects/OID[0:2]/OID[2:4]/OID`.
 - A Terraform provider version is all of its files: every platform zip,
   `SHA256SUMS`, its signature, the publisher's key and the registry
   manifest. A release that names any of them records the whole version.
@@ -82,7 +93,8 @@ Some formats carry more than one file per version or keep state beside it:
 Some content is not promotable yet:
 
 - Ansible roles and collection signatures.
-- The remaining formats (Git LFS, VCS, Bower, skills, Nix and Vagrant).
+- VCS tags, which need every object they reach, up to their whole
+  history.
 - Debian, RPM and Alpine packages, whose signed package indexes are the
   customer's to publish, because cratectl does not sign.
 

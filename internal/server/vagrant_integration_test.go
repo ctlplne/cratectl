@@ -85,6 +85,72 @@ func (c *vagrantClient) add(token, repo, box string, extra ...string) (string, e
 		c.scheme + `://` + c.host + `/vagrant/` + repo + `/acme/` + box + ` 2>&1 && vagrant box list`)
 }
 
+// A release of Vagrant boxes: two versions of a box are published to a
+// hosted build repository. Before promotion stock Vagrant cannot add the box
+// from the stage. A release of the first version, approved and promoted,
+// records it there, and Vagrant adds exactly that version, verifying the
+// checksum the stage's catalog lists. A release of the second version makes
+// it the stage's newest, which Vagrant adds by default, while the first stays
+// available by version.
+func TestVagrantReleasePromotionWithStockVagrant(t *testing.T) {
+	docker, err := exec.LookPath("docker")
+	if err != nil {
+		t.Fatal("stock docker is required to run vagrant; integration never silently skips", err)
+	}
+	root, _ := filepath.Abs("../..")
+	deb := filepath.Join(root, ".cache/cratectl-vagrant-2.4.9", vagrantPackage)
+	raw, err := os.ReadFile(deb)
+	if err != nil || crypt.Digest(raw) != vagrantPackageSHA256 {
+		t.Fatal("the pinned stock Vagrant package is required at", deb, err)
+	}
+	const builds, prod = "boxes-builds", "boxes-prod"
+	f, done := newReleaseFixtureWith(t, "vagrant-releases", store.VagrantFormat, builds, prod, true)
+	defer done()
+	p := f.p
+	p.s.PublicURL = strings.Replace(p.base, "127.0.0.1", "example.com", 1)
+	token, err := crypt.Token()
+	if err != nil {
+		t.Fatal(err)
+	}
+	base, _ := url.Parse(p.s.PublicURL)
+	c := &vagrantClient{t: t, docker: docker, name: "cratectl-vagrant-" + strings.ToLower(token[:10]), private: t.TempDir(), scheme: base.Scheme, host: base.Host}
+	if strings.TrimSpace(c.docker2(true, "images", "-q", vagrantClientImage)) == "" {
+		c.docker2(true, "pull", "--platform", "linux/amd64", vagrantClientImage)
+	}
+	c.docker2(true, "run", "--detach", "--rm", "--platform", "linux/amd64", "--name", c.name, "--add-host", "example.com:host-gateway", vagrantClientImage, "sleep", "3600")
+	defer exec.Command(docker, "stop", "--time", "1", c.name).Run()
+	c.docker2(true, "cp", p.caFile, c.name+":/root/ca.pem")
+	c.docker2(true, "cp", deb, c.name+":/root/"+vagrantPackage)
+	if out, err := c.exec("dpkg -i /root/" + vagrantPackage + " >/dev/null 2>&1 && vagrant --version"); err != nil {
+		t.Fatal("installing stock Vagrant", err, out)
+	} else {
+		t.Log(out)
+	}
+	for _, version := range []string{"1.0.0", "1.1.0"} {
+		if w := mavenHTTP(t, p.s, f.builder, "PUT", "/vagrant/"+builds+"/acme/hello/"+version+"/virtualbox.box", string(vagrantBox(t, "virtualbox", "release "+version))); w.Code != 201 {
+			t.Fatal("publish to the build repository", version, w.Code, w.Body.String())
+		}
+	}
+	if out, err := c.add(f.reader, prod, "hello"); err == nil {
+		t.Fatal("vagrant added the box from the stage before promotion", out)
+	}
+	if created := f.release("boxes", "1.0.0", "acme/hello/1.0.0/virtualbox.box"); len(created.Manifest) != 1 {
+		t.Fatal("release manifest", created.Manifest)
+	}
+	f.promote("boxes", "1.0.0")
+	if out, err := c.add(f.reader, prod, "hello"); err != nil || !strings.Contains(out, "acme/hello (virtualbox, 1.0.0") {
+		t.Fatal("vagrant box add from the stage after promotion", err, out)
+	}
+	f.release("boxes", "1.1.0", "acme/hello/1.1.0/virtualbox.box")
+	f.promote("boxes", "1.1.0")
+	if out, err := c.add(f.reader, prod, "hello"); err != nil || !strings.Contains(out, "acme/hello (virtualbox, 1.1.0") {
+		t.Fatal("vagrant box add of the newest promoted version", err, out)
+	}
+	if out, err := c.add(f.reader, prod, "hello", "--box-version", "1.0.0"); err != nil || !strings.Contains(out, "acme/hello (virtualbox, 1.0.0") {
+		t.Fatal("vagrant box add of the first promoted version", err, out)
+	}
+}
+
 // Stock Vagrant adds boxes from hosted and group repositories: it adds the
 // newest version through a group (and a pinned one), refuses bad
 // credentials and a box whose checksum differs, adds from a replica in

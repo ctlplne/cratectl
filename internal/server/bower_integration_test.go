@@ -13,9 +13,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	"ctlplne.dev/cratectl/internal/bower"
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
 	"ctlplne.dev/cratectl/internal/upstream"
@@ -47,6 +49,94 @@ func bowerTarball(t *testing.T, files map[string]string) []byte {
 // repository are refused; search finds the package; retiring a version
 // removes its tag until it is restored; replication carries the repository
 // to another tenant.
+// A release of a Bower package: two versions are published to a hosted
+// build repository. A release naming the first version's tarball records it
+// with the git objects of its commit, and no others. Before promotion stock
+// bower cannot install the package from the stage; after it, bower installs
+// that version there for a range that the unreleased second version would
+// also satisfy. A release of the second version then makes it the one bower
+// installs.
+func TestReleasesPromoteBowerPackagesWithStockBower(t *testing.T) {
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal("stock git is required; integration never silently skips", err)
+	}
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Fatal("stock Node.js is required to run bower; integration never silently skips", err)
+	}
+	root, _ := filepath.Abs("../..")
+	bowerCLI := filepath.Join(root, ".cache/cratectl-bower-1.8.14/node_modules/bower/bin/bower")
+	if _, err := os.Stat(bowerCLI); err != nil {
+		t.Fatal("stock bower 1.8.14 is required at", bowerCLI, err)
+	}
+	const builds, prod = "bower-builds", "bower-prod"
+	f, done := newReleaseFixture(t, "bower-releases", store.BowerFormat, builds, prod)
+	defer done()
+	versions := map[string][]byte{}
+	for _, v := range []string{"1.0.0", "1.1.0"} {
+		versions[v] = bowerTarball(t, map[string]string{"greet-" + v + "/bower.json": `{"name":"greet","main":"greet.js"}`, "greet-" + v + "/greet.js": "module.exports = 'greet " + v + "'\n"})
+		if w := mavenHTTP(t, f.p.s, f.builder, "PUT", "/bower/"+builds+"/greet/"+v+".tar.gz", string(versions[v])); w.Code != 201 {
+			t.Fatal("publish to the build repository", v, w.Code, w.Body.String())
+		}
+	}
+	host := strings.TrimPrefix(f.p.base, "http://")
+	install := func(repo, constraint string) (string, error) {
+		t.Helper()
+		home := t.TempDir()
+		app := filepath.Join(home, "app")
+		os.MkdirAll(app, 0700)
+		hostname, _, _ := strings.Cut(host, ":")
+		os.WriteFile(filepath.Join(home, ".netrc"), []byte("machine "+hostname+" login bower password "+f.reader+"\n"), 0600)
+		registry := "http://bower:" + url.QueryEscape(f.reader) + "@" + host + "/bower/" + repo
+		rc, _ := json.Marshal(map[string]any{"registry": map[string]any{"search": []string{registry}}, "interactive": false, "storage": map[string]string{"packages": filepath.Join(home, "cache")}})
+		os.WriteFile(filepath.Join(app, ".bowerrc"), rc, 0600)
+		os.WriteFile(filepath.Join(app, "bower.json"), []byte(`{"name":"app","dependencies":{"greet":"`+constraint+`"}}`), 0600)
+		var out bytes.Buffer
+		cmd := exec.Command(node, bowerCLI, "install", "--config.interactive=false")
+		cmd.Dir, cmd.Stdout, cmd.Stderr = app, &out, &out
+		cmd.Env = []string{"PATH=" + filepath.Dir(git) + ":" + filepath.Dir(node) + ":/usr/bin:/bin", "HOME=" + home, "GIT_TERMINAL_PROMPT=0", "GIT_CONFIG_NOSYSTEM=1"}
+		if err := cmd.Run(); err != nil {
+			return out.String(), err
+		}
+		got, _ := os.ReadFile(filepath.Join(app, "bower_components", "greet", "greet.js"))
+		return string(got), nil
+	}
+	if out, err := install(prod, "^1.0.0"); err == nil {
+		t.Fatal("bower installed from the stage before promotion", out)
+	}
+	created := f.release("greet", "1.0.0", "greet/1.0.0.tar.gz")
+	objects, _, err := bower.Build(versions["1.0.0"], "greet", "1.0.0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var recorded, want []string
+	for _, a := range created.Manifest {
+		recorded = append(recorded, a.Path)
+	}
+	want = append(want, "greet/1.0.0.tar.gz")
+	for _, o := range objects {
+		want = append(want, bower.ObjectPath("greet", o.ID))
+	}
+	slices.Sort(recorded)
+	slices.Sort(want)
+	if !slices.Equal(recorded, want) {
+		t.Fatal("the release did not record exactly the version and its commit's objects", recorded, want)
+	}
+	f.promote("greet", "1.0.0")
+	if got, err := install(prod, "^1.0.0"); err != nil || got != "module.exports = 'greet 1.0.0'\n" {
+		t.Fatal("bower install from the stage after promotion", err, got)
+	}
+	f.release("greet", "1.1.0", "greet/1.1.0.tar.gz")
+	f.promote("greet", "1.1.0")
+	if got, err := install(prod, "^1.0.0"); err != nil || got != "module.exports = 'greet 1.1.0'\n" {
+		t.Fatal("bower install of the second promoted version", err, got)
+	}
+	if got, err := install(prod, "~1.0.0"); err != nil || got != "module.exports = 'greet 1.0.0'\n" {
+		t.Fatal("bower install of the first promoted version", err, got)
+	}
+}
+
 func TestBowerRepositoriesWithStockBower(t *testing.T) {
 	git, err := exec.LookPath("git")
 	if err != nil {

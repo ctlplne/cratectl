@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"sort"
@@ -175,6 +176,57 @@ func (s *Server) bowerArtifacts(ctx context.Context, i store.Identity, p, name, 
 	}
 	metadata, _ := json.Marshal(store.BowerResource{Kind: "package", Name: name, Version: version, Commit: commit, Validated: true})
 	return store.Artifact{Path: p, Digest: stored.Digest, Size: stored.Size, MediaType: store.BowerPackageMedia, Metadata: metadata}, objects, ""
+}
+
+// releaseBowerObjects adds the git objects of each Bower package a release
+// request names. Stock bower fetches a version through its deterministic
+// commit, so a release records the objects bower.Build derives from the
+// stored tarball, and only those: other versions' objects stay behind.
+// Entries this cannot read are left for CreateRelease to refuse.
+func (s *Server) releaseBowerObjects(ctx context.Context, i store.Identity, requested []store.ReleaseArtifact) ([]store.ReleaseArtifact, error) {
+	out := append([]store.ReleaseArtifact(nil), requested...)
+	named := map[string]bool{}
+	for _, a := range requested {
+		named[a.Repository+"\x00"+a.Path] = true
+	}
+	for _, a := range requested {
+		name, version, ok := bower.ParsePackagePath(a.Path)
+		if !ok || !store.Name.MatchString(a.Repository) {
+			continue
+		}
+		repo, err := s.DB.Repository(ctx, i, a.Repository)
+		if err != nil || repo.Format != store.BowerFormat {
+			continue
+		}
+		stored, err := s.DB.Artifact(ctx, i, a.Repository, a.Path)
+		if err != nil {
+			continue
+		}
+		file, err := s.Blobs.OpenVerified(ctx, i.Tenant, stored.Digest, stored.Size)
+		if err != nil {
+			return nil, err
+		}
+		raw, err := io.ReadAll(io.LimitReader(file, bower.MaxPackageBytes+1))
+		file.Close()
+		if err != nil {
+			return nil, err
+		}
+		objects, _, err := bower.Build(raw, name, version)
+		if err != nil {
+			return nil, fmt.Errorf("%w: %s/%s is not a Bower package", store.ErrConflict, a.Repository, a.Path)
+		}
+		for _, o := range objects {
+			p := bower.ObjectPath(name, o.ID)
+			if !named[a.Repository+"\x00"+p] {
+				named[a.Repository+"\x00"+p] = true
+				out = append(out, store.ReleaseArtifact{Repository: a.Repository, Path: p})
+			}
+		}
+	}
+	if len(out) > store.MaxReleaseArtifacts {
+		return nil, fmt.Errorf("%w: the release would hold %d files, more than %d", store.ErrConflict, len(out), store.MaxReleaseArtifacts)
+	}
+	return out, nil
 }
 
 // replicationDeriveBower re-validates a replicated Bower file.

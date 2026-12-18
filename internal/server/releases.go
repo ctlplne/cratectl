@@ -57,7 +57,11 @@ func (s *Server) releases(w http.ResponseWriter, r *http.Request, i store.Identi
 			fail(w, 400, "invalid_release", "Send {name, version, artifacts: [{repository, path, digest?}]}.")
 			return true
 		}
-		release, err := s.DB.CreateRelease(r.Context(), i, body.Name, body.Version, body.Artifacts)
+		requested, err := s.releaseBowerObjects(r.Context(), i, body.Artifacts)
+		var release store.Release
+		if err == nil {
+			release, err = s.DB.CreateRelease(r.Context(), i, body.Name, body.Version, requested)
+		}
 		if err != nil && errors.Is(err, store.ErrConflict) && err != store.ErrConflict {
 			// A wrapped conflict names the entry the release cannot take,
 			// such as a Hub object named without its commit or a Go module

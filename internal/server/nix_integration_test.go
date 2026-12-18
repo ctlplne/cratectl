@@ -6,6 +6,7 @@ package server
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"net/url"
 	"os"
 	"os/exec"
@@ -137,6 +138,52 @@ func startNixClient(t *testing.T, docker string, p *replicationPair) *nixClient 
 // narInfoPath is the cache path of a store path's .narinfo.
 func narInfoPath(storePath string) string {
 	return storePath[len("/nix/store/"):len("/nix/store/")+32] + ".narinfo"
+}
+
+// A release of Nix store paths: stock nix copy uploads a signed closure (a
+// path and its dependency) to a hosted build cache. Before promotion stock
+// nix-store cannot substitute the path from the stage. A release naming both
+// paths' .narinfo files records each with its NAR; approved and promoted,
+// they are at the stage, and nix-store substitutes the closure from there,
+// checking the publisher's signatures. A release cannot name a NAR alone.
+func TestNixReleasePromotionWithStockNix(t *testing.T) {
+	docker, err := exec.LookPath("docker")
+	if err != nil {
+		t.Fatal("stock docker is required to run nix; integration never silently skips", err)
+	}
+	const builds, prod = "nix-builds", "nix-prod"
+	f, done := newReleaseFixtureWith(t, "nix-releases", store.NixFormat, builds, prod, true)
+	defer done()
+	c := startNixClient(t, docker, f.p)
+	if out, err := c.upload(f.builder, builds, "signer", c.out); err != nil {
+		t.Fatal("nix copy to the build cache", err, out)
+	}
+	if out, err := c.realise(f.reader, prod); err == nil {
+		t.Fatal("nix-store substituted from the stage before promotion", out)
+	}
+	created := f.release("hello", "1.0.0", narInfoPath(c.out), narInfoPath(c.dep))
+	nars := 0
+	for _, a := range created.Manifest {
+		if strings.HasPrefix(a.Path, "nar/") {
+			nars++
+		}
+	}
+	if len(created.Manifest) != 4 || nars != 2 {
+		t.Fatal("the release did not record each .narinfo with its NAR", created.Manifest)
+	}
+	for _, a := range created.Manifest {
+		if strings.HasPrefix(a.Path, "nar/") {
+			body, _ := json.Marshal(map[string]any{"name": "hello-nar", "version": "1.0.0", "artifacts": []map[string]string{{"repository": builds, "path": a.Path}}})
+			if code, out := f.call(f.builder, "POST", "/api/v1/releases", string(body)); code != 409 || !strings.Contains(out, "not a .narinfo") {
+				t.Fatal("a release named a NAR alone", code, out)
+			}
+			break
+		}
+	}
+	f.promote("hello", "1.0.0")
+	if out, err := c.realise(f.reader, prod); err != nil || !strings.Contains(out, "Hello from a governed Nix cache") {
+		t.Fatal("nix-store -r from the stage after promotion", err, out)
+	}
 }
 
 // Stock nix copy uploads signed closures to hosted Nix caches, and stock
