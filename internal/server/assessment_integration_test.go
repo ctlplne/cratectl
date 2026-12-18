@@ -24,6 +24,7 @@ import (
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
 	"ctlplne.dev/cratectl/internal/worker"
+	"github.com/jackc/pgx/v5"
 )
 
 func osvScannerTool(t *testing.T) string {
@@ -488,22 +489,24 @@ func TestIntakeSecurityWorkflowWithStockScannerAndSigner(t *testing.T) {
 		stopped <- worker.Run(workerContext, p.s.DB, p.s.Blobs, worker.Options{Name: "maturity-worker", Identities: []store.WorkerIdentity{workerIdentity}, EventConcurrency: 1,
 			IntegrityConcurrency: 1, MaintenanceConcurrency: 1, Lease: 5 * time.Second, Poll: 200 * time.Millisecond, Timeout: 5 * time.Second, MaxObjectBytes: 1 << 20,
 			MaxEventBytes: 1 << 20, Notice: func(n worker.Notice) {
-				if strings.HasPrefix(n.State, "maturity_") {
+				if strings.HasPrefix(n.State, "maturity_") || strings.HasPrefix(n.State, "waiver_expired_") || strings.HasPrefix(n.State, "intelligence_stale_") {
 					notices.Lock()
 					released = append(released, n)
 					notices.Unlock()
 				}
 			}})
 	}()
+	var stopOnce sync.Once
+	var workerErr error
+	stopWorker := func() {
+		stopOnce.Do(func() { stop(); workerErr = <-stopped })
+	}
+	defer stopWorker()
 	served := 0
 	for deadline := stored.Add(80 * time.Second); time.Now().Before(deadline); time.Sleep(500 * time.Millisecond) {
 		if served = pull("later/1.0/later.tgz"); served == 200 {
 			break
 		}
-	}
-	stop()
-	if err := <-stopped; err != nil && !errors.Is(err, context.Canceled) {
-		t.Fatal("worker", err)
 	}
 	if served != 200 || time.Since(stored) < 20*time.Second {
 		t.Fatal("the worker did not release matured content at the end of its period", served, time.Since(stored))
@@ -511,8 +514,77 @@ func TestIntakeSecurityWorkflowWithStockScannerAndSigner(t *testing.T) {
 	if s := read("later/1.0/later.tgz"); s.Decision != "allowed" {
 		t.Fatal("released scan", s.Decision, s.Reasons)
 	}
-	// Each held scan is evaluated again once; scans unassessed for other
-	// reasons, such as the one without an SBOM, never are.
+	t.Logf("released after %.1fs", time.Since(stored).Seconds())
+
+	// When a waiver expires, the finding it suppressed counts again, with no
+	// policy change.
+	expect(200, p.sourceOwner, "PUT", "/api/v1/repositories/apps/vulnerability-policy", policy)
+	upload(p.sourceOwner, "apps", "waived/1.0/app.tgz", []byte("waived bytes\n"))
+	rawApp, _ := os.ReadFile(filepath.Join(private, "app1.cdx.json"))
+	expect(201, p.sourceOwner, "PUT", "/api/v1/repositories/apps/sbom?path="+url.QueryEscape("waived/1.0/app.tgz"), rawApp)
+	if s := scan("waived/1.0/app.tgz"); s.Decision != "denied" {
+		t.Fatal("unwaived finding", s.Decision, s.Reasons)
+	}
+	// minimist's finding stays waived for an hour; lodash's for seconds.
+	accepted, _ := json.Marshal(map[string]any{"vulnerability": "CVE-2099-0003", "purl_prefix": "pkg:npm/minimist@", "reason": "accepted until the next release",
+		"expires_at": time.Now().Add(time.Hour).UTC().Format(time.RFC3339)})
+	expect(200, p.sourceOwner, "PUT", "/api/v1/repositories/apps/waivers/minimist-accepted", accepted)
+	expiring, _ := json.Marshal(map[string]any{"vulnerability": "CVE-2099-0001", "purl_prefix": "pkg:npm/lodash@", "reason": "until the upgrade ships",
+		"expires_at": time.Now().Add(6 * time.Second).UTC().Format(time.RFC3339)})
+	expect(200, p.sourceOwner, "PUT", "/api/v1/repositories/apps/waivers/lodash-until-upgrade", expiring)
+	if code := pull("waived/1.0/app.tgz"); code != 200 {
+		s := read("waived/1.0/app.tgz")
+		t.Fatal("waived content refused", code, s.Decision, s.Reasons)
+	}
+	waived := time.Now()
+	for deadline := waived.Add(60 * time.Second); time.Now().Before(deadline) && pull("waived/1.0/app.tgz") == 200; time.Sleep(500 * time.Millisecond) {
+	}
+	if s := read("waived/1.0/app.tgz"); s.Decision != "denied" || !strings.Contains(strings.Join(s.Reasons, ";"), "waived by minimist-accepted") ||
+		strings.Contains(strings.Join(s.Reasons, ";"), "waived by lodash-until-upgrade") || pull("waived/1.0/app.tgz") == 200 {
+		t.Fatal("the expired waiver still suppressed its finding", s.Decision, s.Reasons)
+	}
+	t.Logf("waiver expiry applied after %.1fs", time.Since(waived).Seconds())
+
+	// When the feed's current snapshot ages beyond the feed's limit, content
+	// it allowed is unassessed until a newer snapshot is imported. An hour
+	// passes in the database: the snapshot's publication time moves back
+	// past the 86400-second limit.
+	// acme-app 1.0 is allowed through its VEX statement and minimist's waiver.
+	for _, path := range []string{"acme-app/2.0/app.tgz", "acme-app/1.0/app.tgz"} {
+		if code := pull(path); code != 200 {
+			s := read(path)
+			t.Fatal("content allowed by current intelligence was refused", path, code, s.Decision, s.Reasons)
+		}
+	}
+	owner, err := pgx.Connect(context.Background(), p.ownerDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer owner.Close(context.Background())
+	if _, err = owner.Exec(context.Background(), `UPDATE cratectl.intelligence_snapshots SET published_at=clock_timestamp()-interval '86401 seconds'
+WHERE tenant=$1 AND feed='osv' AND version=(SELECT max(version) FROM cratectl.intelligence_snapshots WHERE tenant=$1 AND feed='osv')`, p.source.Tenant); err != nil {
+		t.Fatal(err)
+	}
+	aged := time.Now()
+	for deadline := aged.Add(60 * time.Second); time.Now().Before(deadline) && pull("acme-app/2.0/app.tgz") == 200; time.Sleep(500 * time.Millisecond) {
+	}
+	for _, path := range []string{"acme-app/2.0/app.tgz", "acme-app/1.0/app.tgz"} {
+		if s := read(path); s.Decision != "unassessed" || !strings.Contains(strings.Join(s.Reasons, ";"), "beyond the feed's limit") || pull(path) == 200 {
+			t.Fatal("content stayed allowed by stale intelligence", path, s.Decision, s.Reasons)
+		}
+	}
+	if out := expect(200, reader, "GET", "/api/v1/intelligence/feeds/osv", nil); !strings.Contains(out, `"stale":true`) {
+		t.Fatal("feed status", out)
+	}
+	t.Logf("staleness applied after %.1fs", time.Since(aged).Seconds())
+	stopWorker()
+	if workerErr != nil && !errors.Is(workerErr, context.Canceled) {
+		t.Fatal("worker", workerErr)
+	}
+
+	// Each due scan was evaluated once: held scans at the end of their
+	// period, never the one without an SBOM; the waiver's scans in one batch;
+	// the stale feed's allowed scans in one batch.
 	notices.Lock()
 	defer notices.Unlock()
 	seen := map[string]int{}
@@ -522,10 +594,19 @@ func TestIntakeSecurityWorkflowWithStockScannerAndSigner(t *testing.T) {
 	if seen["apps/later/1.0/later.tgz maturity_allowed"] != 1 {
 		t.Fatal("maturity release notices", released)
 	}
+	waiverBatches, staleBatches := 0, 0
 	for notice, count := range seen {
-		if count != 1 || strings.Contains(notice, "unscanned") {
+		switch {
+		case count != 1 || strings.Contains(notice, "unscanned"):
 			t.Fatal("a scan was evaluated again after its release, or without a maturity hold", notice, count)
+		case strings.HasPrefix(notice, "apps/lodash-until-upgrade waiver_expired_"):
+			waiverBatches++
+		case strings.Contains(notice, " intelligence_stale_"):
+			staleBatches++
 		}
 	}
-	t.Logf("released after %.1fs: %v", time.Since(stored).Seconds(), seen)
+	if waiverBatches != 1 || staleBatches != 1 {
+		t.Fatal("scheduled evaluation notices", seen)
+	}
+	t.Logf("scheduled evaluations: %v", seen)
 }

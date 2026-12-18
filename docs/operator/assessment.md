@@ -62,19 +62,28 @@ snapshot version:
 Manual decisions by administrators are never replaced by scans.
 `GET .../scans?path=` returns findings, reasons and the isolation used.
 
-The worker (`cratectld worker`) releases content held for its maturity
-period (ADR 0164). It evaluates each held scan again, under the
-repository's current policy, as soon as the bytes have been stored for
-`min_age_seconds`; clean content is then served without a policy change.
-Each release is journaled as `artifact.scan.matured`. Content unassessed for
-any other reason is not evaluated again by the worker. Run the worker with a
-worker credential for the tenant, as for its other duties.
+The worker (`cratectld worker`) evaluates scans again when time alone
+changes what the policy decides (ADR 0164):
+
+- Held content is released once its bytes have been stored for
+  `min_age_seconds`, and clean content is then served without a policy
+  change (`artifact.scan.matured`).
+- When a waiver expires, the findings it suppressed count again
+  (`vulnerability.waiver.expired`).
+- When a feed's current snapshot is older than the feed's
+  `max_age_seconds`, content it allowed becomes unassessed until a newer
+  snapshot is imported and the content rescanned
+  (`intelligence.snapshot.stale`).
+
+Run the worker with a worker credential for the tenant, as for its other
+duties. Without one, these changes take effect only at the next scan or
+policy change.
 
 ## Waivers, VEX and rescans
 
 - `PUT .../waivers/{id} {"vulnerability": "CVE-...", "purl_prefix": "pkg:npm/lodash@", "reason": "...", "expires_at": "..."}`
   waives one vulnerability for matching packages for at most a year;
-  `DELETE` removes it. Expiry takes effect at the next evaluation.
+  `DELETE` removes it. The worker applies its expiry when it passes.
 - `PUT .../vex?path=` attaches an OpenVEX document; `not_affected` and
   `fixed` statements suppress matching findings for those bytes.
 - `POST .../scans/evaluate` re-applies policy, waivers, VEX and intelligence

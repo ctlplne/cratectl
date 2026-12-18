@@ -846,7 +846,7 @@ func (s *Store) SetWaiver(ctx context.Context, i Identity, repo string, w Waiver
 			return nil, 0, err
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO cratectl.vulnerability_waivers(tenant,id,repository,vulnerability,purl_prefix,reason,expires_at,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8)
- ON CONFLICT(tenant,id) DO UPDATE SET repository=excluded.repository,vulnerability=excluded.vulnerability,purl_prefix=excluded.purl_prefix,reason=excluded.reason,expires_at=excluded.expires_at,created_by=excluded.created_by,created_at=clock_timestamp()`,
+ ON CONFLICT(tenant,id) DO UPDATE SET repository=excluded.repository,vulnerability=excluded.vulnerability,purl_prefix=excluded.purl_prefix,reason=excluded.reason,expires_at=excluded.expires_at,created_by=excluded.created_by,created_at=clock_timestamp(),expiry_applied=false`,
 			i.Tenant, w.ID, repo, w.Vulnerability, w.PURLPrefix, w.Reason, w.ExpiresAt, i.Actor); err != nil {
 			return nil, 0, err
 		}

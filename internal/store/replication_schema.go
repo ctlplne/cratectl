@@ -269,8 +269,10 @@ CREATE TABLE cratectl.artifact_scans (
  PRIMARY KEY (tenant, repository, path, feed),
  FOREIGN KEY (tenant, repository, path) REFERENCES cratectl.artifacts(tenant, repository, path)
 );
--- The worker's maturity release reads unassessed scans by evaluation time.
+-- The worker's scheduled evaluations read unassessed scans, and allowed scans
+-- of a feed whose snapshot went stale, by evaluation time.
 CREATE INDEX artifact_scans_unassessed ON cratectl.artifact_scans(tenant, evaluated_at) WHERE decision='unassessed';
+CREATE INDEX artifact_scans_allowed ON cratectl.artifact_scans(tenant, feed, evaluated_at) WHERE decision='allowed';
 CREATE TABLE cratectl.vulnerability_waivers (
  tenant text NOT NULL,
  id text NOT NULL CHECK (id ~ '^[a-z][a-z0-9-]{0,62}$'),
@@ -281,9 +283,13 @@ CREATE TABLE cratectl.vulnerability_waivers (
  expires_at timestamptz NOT NULL,
  created_by text NOT NULL,
  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ -- Set once the worker has evaluated again every scan the expired waiver
+ -- suppressed a finding in.
+ expiry_applied boolean NOT NULL DEFAULT false,
  PRIMARY KEY (tenant, id),
  FOREIGN KEY (tenant, repository) REFERENCES cratectl.repositories(tenant, name)
 );
+CREATE INDEX vulnerability_waivers_due ON cratectl.vulnerability_waivers(tenant, expires_at) WHERE NOT expiry_applied;
 CREATE TABLE cratectl.artifact_vex (
  tenant text NOT NULL, repository text NOT NULL, path text NOT NULL,
  artifact_digest text NOT NULL CHECK (artifact_digest ~ '^[a-f0-9]{64}$'),

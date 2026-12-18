@@ -88,7 +88,7 @@ func Run(ctx context.Context, db *store.Store, objects *blob.Local, o Options) e
 	all.Add(1)
 	go func() { defer all.Done(); runGoExportSetExpiry(ctx, db, o, emit) }()
 	all.Add(1)
-	go func() { defer all.Done(); runMaturityReleases(ctx, db, o, emit) }()
+	go func() { defer all.Done(); runScheduledEvaluations(ctx, db, o, emit) }()
 	for queue, count := range map[string]int{"events": o.EventConcurrency, "integrity": o.IntegrityConcurrency, "maintenance": o.MaintenanceConcurrency} {
 		lane := &lane{errors: map[string]string{}}
 		for n := 0; n < count; n++ {
