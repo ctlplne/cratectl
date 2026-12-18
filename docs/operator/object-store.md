@@ -27,7 +27,7 @@ Add an `encryption` section to seal every bucket copy (ADR 0133):
 "encryption": {"current_key_id": "2026-12", "key_files": {"2026-12": "/private/keys/2026-12.key", "2026-06": "/private/keys/2026-06.key"}}
 ```
 
-Each key file is private and holds 64 hexadecimal characters (a 256-bit key that you generate and keep). New objects are sealed under the current key, and every listed key opens older objects. To rotate, add a new key and make it current; keep older keys listed while any object still uses them. The local cache is plaintext, so use disk encryption on the host.
+Each key file is private and holds 64 hexadecimal characters (a 256-bit key that you generate and keep). New objects are sealed under the current key, and every listed key opens older objects. To rotate, add a new key and make it current; keep older keys listed while any object still uses them. The local cache is plaintext, so use disk encryption on the host; [data at rest](data-at-rest.md) lists every plaintext location and the requirement for each.
 
 ## Versioning and retention lock
 
