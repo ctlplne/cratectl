@@ -1,0 +1,31 @@
+{
+ "candidate": "f5a7390f530a9c5c1df595c7ba817d9f7d05cbba",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "Real cratectld serve and cratectld worker processes, both given the same --object-store-config naming stock Versity Gateway 1.12.0, ran over real PostgreSQL. After a Maven snapshot redeploy, an inventory and a CAS reclamation admitted through the candidate CLI ran in the separate worker. It removed the replaced build's local copy and its bucket copy (stock curl HEAD 404), and kept the current build's bucket copy (200), which still downloaded. Before DEFECT.0207's repair the worker could not take the object store and left the reclaimed bucket copy.",
+ "observed": [
+  "Real cratectld serve and cratectld worker processes, both given the same --object-store-config naming stock Versity Gateway 1.12.0, ran over real PostgreSQL. After a Maven snapshot redeploy, an inventory and a CAS reclamation admitted through the candidate CLI ran in the separate worker. It removed the replaced build's local copy and its bucket copy (stock curl HEAD 404), and kept the current build's bucket copy (200), which still downloaded. Before DEFECT.0207's repair the worker could not take the object store and left the reclaimed bucket copy."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "candidate CLI, stock curl, Versity Gateway 1.12.0"
+ },
+ "passes": [
+  {
+   "gate": "TestCASReclamationRemovesBucketCopiesThroughSeparateWorkerProcess",
+   "result": "pass: the named test passed; the raw log ran 2 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-1ascl8dz/integration.log",
+   "raw_sha256": "6757229c9e13a74fed2d3db94ae0f1cfc8c70c70eb4c67a012851b7fb477c4f0"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

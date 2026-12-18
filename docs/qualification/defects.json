@@ -2094,6 +2094,15 @@
       "replay": "evidence/2026-12-19/dist-signed-bundles-fd30641-largest-release-local.json",
       "repair": "A bundle document is bounded at 4 MiB, its signature envelope at 6 MiB and a release manifest at 3 MiB, each refused as a conflict with its reason before the database is reached; the schema keeps 8 MiB backstops, the importer reads documents and envelopes up to the same bounds, and acknowledgments accept receipts as large as a document. Repaired at fd30641 (migration 22, still unaccepted, changed in place); the journey signs, imports and acknowledges a 1000-file release whose document, envelope and receipt each exceed 1 MiB.",
       "limits": "macOS ARM64 local evidence; Linux replay pending."
+    },
+    {
+      "id": "DEFECT.0207",
+      "summary": "A separate cratectld worker process reclaimed only local copies: it had no object store, so reclaimed bytes, purged content included, stayed in the bucket",
+      "state": "Real cratectld serve and worker processes ran with stock Versity Gateway as the object store, which only serve was configured with, because only serve accepted --object-store-config. A redeployed Maven snapshot's replaced build was reclaimed through the candidate CLI: the separate worker removed its local copy and the job reported removed, but its bucket copy remained (HEAD 200). Reclamation deletes bucket copies only through a configured object store, and the earlier bucket journey ran its worker in-process on the server's store, so the gap was not seen.",
+      "first_failure": "evidence/2026-12-19/defect-0207-worker-bucket-first-failure-local.json",
+      "replay": "evidence/2026-12-19/store-gc-safety-f5a7390-worker-bucket-reclamation-local.json",
+      "repair": "cratectld worker takes the registry's --object-store-config, loaded by the code cratectld serve uses (the bucket, its credentials and its keyring, with keys from files or a key management service). Repaired at f5a7390; with both processes configured, the separate worker removed the reclaimed bytes from the bucket and kept the current snapshot's copy. The operator guide now tells operators to give every worker the file.",
+      "limits": "macOS ARM64 local evidence; Linux replay pending."
     }
   ]
 }

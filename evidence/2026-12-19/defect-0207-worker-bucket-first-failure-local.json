@@ -1,0 +1,17 @@
+{
+  "candidate": "3e975df75be530467918c8a3b8c0ecde26843d73 with TestCASReclamationRemovesBucketCopiesThroughSeparateWorkerProcess added",
+  "observed_on": "2026-12-19",
+  "host": "Darwin arm64",
+  "result": "failed: a separate cratectld worker process reclaimed a replaced snapshot's local copy but left its bucket copy",
+  "findings": [
+    "Real cratectld serve (with --object-store-config naming stock Versity Gateway 1.12.0) and cratectld worker processes ran over real PostgreSQL. A Maven snapshot was redeployed, and the bucket held both builds.",
+    "Through the candidate CLI, an inventory and a CAS reclamation were admitted. The separate worker removed the replaced build's local copy and the job reported removed, but stock curl still found its bucket copy (HEAD 200).",
+    "cratectld worker builds its object directory without an object store; only cratectld serve reads --object-store-config. Reclamation deletes bucket copies only through a configured object store, so reclaimed bytes, including purged content, stayed in the bucket. The earlier journey ran its worker in-process on the server's store, which had the object store."
+  ],
+  "raw_log": ".private/cratectl-conda-group-proxy-pg-bj1yqdv8/integration.log",
+  "raw_sha256": "54b85b9fe5564c7c35346a5674e703797db4b5db7fc1133d566ad826b282dd29",
+  "defect": "DEFECT.0207",
+  "limits": [
+    "macOS ARM64 local evidence; the gap is in how the worker process is configured, on every platform."
+  ]
+}
