@@ -134,6 +134,7 @@ type codeAnalyzers struct {
 	bandit                      string
 	node, eslint                string
 	java, spotbugs, findSecBugs string
+	gosec, goCommand            string
 }
 
 // analyzeCode runs each language's analyzer over a package's sources.
@@ -149,6 +150,8 @@ func analyzeCode(ctx context.Context, analyzers codeAnalyzers, dir, artifactPath
 			found, _, err = analyzeJavaScript(ctx, analyzers.node, analyzers.eslint, dir, artifactPath, content)
 		case "jvm":
 			found, _, err = analyzeJVM(ctx, analyzers.java, analyzers.spotbugs, analyzers.findSecBugs, dir, artifactPath, content)
+		case "go":
+			found, _, err = analyzeGo(ctx, analyzers.gosec, analyzers.goCommand, dir, artifactPath, content)
 		default:
 			err = errors.New("no analyzer for " + language)
 		}

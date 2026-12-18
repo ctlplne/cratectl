@@ -272,6 +272,19 @@ if test "$client_set" = all; then
     --proto '=https' --proto-redir '=https' --output .cache/cratectl-findsecbugs-1.14.0/findsecbugs-plugin-1.14.0.jar \
     https://repo1.maven.org/maven2/com/h3xstream/findsecbugs/findsecbugs-plugin/1.14.0/findsecbugs-plugin-1.14.0.jar
   printf '%s  %s\n' 6fa340344fa433ff46c2985dab1010e8bc739f9395c983594a5240095e92abc8 .cache/cratectl-findsecbugs-1.14.0/findsecbugs-plugin-1.14.0.jar | sha256sum --check --status
+  # The Go code-analysis journey runs gosec 2.30.0 with the stock go command
+  # (ADR 0195).
+  case "$architecture" in
+    amd64) gosec_sha=3fcce2c4e802ff4169217874602a7df355e9a37bcb6ffaa34b08f3d5f336cdfb ;;
+    arm64) gosec_sha=0867994920453070a5d6a713e35921a3058473e5c3bf777fdd5a2d6f95313fda ;;
+  esac
+  mkdir -p .cache/cratectl-gosec-dl .cache/cratectl-gosec-2.30.0
+  curl --disable --fail --silent --show-error --location --max-time 600 --max-filesize 100000000 \
+    --proto '=https' --proto-redir '=https' --output .cache/cratectl-gosec-dl/gosec.tar.gz \
+    "https://github.com/securego/gosec/releases/download/v2.30.0/gosec_2.30.0_linux_${architecture}.tar.gz"
+  printf '%s  %s\n' "$gosec_sha" .cache/cratectl-gosec-dl/gosec.tar.gz | sha256sum --check --status
+  tar -xzf .cache/cratectl-gosec-dl/gosec.tar.gz -C .cache/cratectl-gosec-2.30.0 gosec
+  rm -r .cache/cratectl-gosec-dl
   # Reachability journeys run govulncheck 1.11.0 from its module, verified
   # by the Go checksum database.
   GOBIN="$root/.cache/cratectl-govulncheck-1.11.0" GOFLAGS=-trimpath go install golang.org/x/vuln/cmd/govulncheck@v1.11.0

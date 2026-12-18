@@ -23,12 +23,13 @@ import (
 // The agent's stock analyzers run under the sandbox: syft generates SBOMs
 // for an npm tarball, osv-scanner finds the advisory that names it in an
 // offline database, gitleaks finds a credential planted in it, ESLint on
-// Node.js finds its non-literal exec(), and SpotBugs with find-sec-bugs on
-// the JVM finds a command injection in a jar's bytecode. Run with -tags
-// sandbox_tools and CRATECTL_SANDBOX_TOOLS naming a directory of Linux
-// builds of syft, osv-scanner, gitleaks and node, an eslint directory
-// installed from cmd/cratectl/eslint, a Linux JDK in jdk, the SpotBugs
-// 4.10.5 release in spotbugs and the find-sec-bugs 1.14.0 jar as
+// Node.js finds its non-literal exec(), SpotBugs with find-sec-bugs on the
+// JVM finds a command injection in a jar's bytecode, and gosec with the go
+// command finds one in a Go module. Run with -tags sandbox_tools and
+// CRATECTL_SANDBOX_TOOLS naming a directory of Linux builds of syft,
+// osv-scanner, gitleaks, node and gosec, an eslint directory installed from
+// cmd/cratectl/eslint, a Linux JDK in jdk, a Go toolchain in go, the
+// SpotBugs 4.10.5 release in spotbugs and the find-sec-bugs 1.14.0 jar as
 // findsecbugs.jar.
 func TestScannerSandboxRunsStockAnalyzers(t *testing.T) {
 	tools := os.Getenv("CRATECTL_SANDBOX_TOOLS")
@@ -109,5 +110,19 @@ func TestScannerSandboxRunsStockAnalyzers(t *testing.T) {
 	if err != nil || !analyzed || len(jvm) != 1 || jvm[0].ID != "CODE:spotbugs-COMMAND_INJECTION" || jvm[0].Package != "com/example/Runner.java" || jvm[0].Version != "5" {
 		t.Fatal("sandboxed spotbugs", analyzed, err, jvm)
 	}
-	t.Logf("Landlock ABI %d: syft, osv-scanner, gitleaks, eslint and spotbugs ran confined; %d secret finding(s)", abi, len(secrets))
+	var module bytes.Buffer
+	mz := zip.NewWriter(&module)
+	for name, body := range map[string]string{
+		"example.test/shell@v1.0.0/go.mod":   "module example.test/shell\n\ngo 1.22\n",
+		"example.test/shell@v1.0.0/shell.go": "package shell\n\nimport (\n\t\"net/http\"\n\t\"os/exec\"\n)\n\n// Handler runs the command a request names.\nfunc Handler(w http.ResponseWriter, r *http.Request) {\n\t_ = exec.Command(\"sh\", \"-c\", r.URL.Query().Get(\"cmd\")).Run()\n}\n",
+	} {
+		w, _ := mz.Create(name)
+		w.Write([]byte(body))
+	}
+	mz.Close()
+	goCode, analyzed, err := analyzeGo(ctx, filepath.Join(tools, "gosec"), filepath.Join(tools, "go", "bin", "go"), dir, "example.test/shell/@v/v1.0.0.zip", module.Bytes())
+	if err != nil || !analyzed || len(goCode) != 2 || goCode[0].ID != "CODE:gosec-G204" || goCode[1].ID != "CODE:gosec-G702" || goCode[1].Package != "example.test/shell@v1.0.0/shell.go" || goCode[1].Severity != "high" {
+		t.Fatal("sandboxed gosec", analyzed, err, goCode)
+	}
+	t.Logf("Landlock ABI %d: syft, osv-scanner, gitleaks, eslint, spotbugs and gosec ran confined; %d secret finding(s)", abi, len(secrets))
 }

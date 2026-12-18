@@ -100,8 +100,9 @@ type VulnerabilityPolicy struct {
 	AnalyzeCode bool `json:"analyze_code,omitempty"`
 	// CodeLanguages names the languages code analysis covers: "python"
 	// (Bandit), "javascript" (ESLint with eslint-plugin-security, ADR 0188)
-	// and "jvm" (SpotBugs with find-sec-bugs over jar and war bytecode,
-	// ADR 0194). Empty means Python alone, as before.
+	// "jvm" (SpotBugs with find-sec-bugs over jar and war bytecode, ADR
+	// 0194) and "go" (gosec over Go module source, ADR 0195). Empty means
+	// Python alone, as before.
 	CodeLanguages []string `json:"code_languages,omitempty"`
 	// DenyCodeSeverity denies content with a code-analysis finding of at
 	// least this severity ("low", "medium" or "high") and at least medium
@@ -170,7 +171,7 @@ type Finding struct {
 var codeRanks = map[string]int{"low": 1, "medium": 2, "high": 3}
 
 // codeLanguages are the languages a scan agent can analyze (ADR 0188).
-var codeLanguages = []string{"python", "javascript", "jvm"}
+var codeLanguages = []string{"python", "javascript", "jvm", "go"}
 
 func (f Finding) unreachable() bool {
 	return f.Reachability == "imported" || f.Reachability == "required"

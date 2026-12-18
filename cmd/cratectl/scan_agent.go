@@ -92,6 +92,10 @@ func runScanAgent(args []string, out io.Writer) error {
 	javaSHA := f.String("java-sha256", "", "SHA-256 the java launcher must match")
 	spotbugs := f.String("spotbugs", "", "absolute directory of the SpotBugs "+spotbugsVersion+" release")
 	findSecBugs := f.String("findsecbugs", "", "absolute path of the find-sec-bugs "+findSecBugsVersion+" plugin jar")
+	gosec := f.String("gosec", "", "absolute path of the pinned gosec "+gosecVersion+", required when the policy analyzes Go")
+	gosecSHA := f.String("gosec-sha256", "", "SHA-256 the gosec binary must match")
+	goCommand := f.String("go", "", "absolute path of the pinned go command gosec loads packages with")
+	goSHA := f.String("go-sha256", "", "SHA-256 the go command must match")
 	syft := f.String("syft", "", "absolute path of the pinned syft binary, required when the policy generates SBOMs")
 	sandbox := f.String("sandbox", "auto", "confine analyzers with Landlock: auto (where Linux offers it), required or off")
 	syftSHA := f.String("syft-sha256", "", "SHA-256 the syft binary must match")
@@ -150,7 +154,7 @@ func runScanAgent(args []string, out io.Writer) error {
 		}
 		scannerName += " + govulncheck " + info.Main.Version
 	}
-	analyzers := codeAnalyzers{languages: queue.CodeLanguages, bandit: *bandit, node: *node, eslint: *eslint, java: *java, spotbugs: *spotbugs, findSecBugs: *findSecBugs}
+	analyzers := codeAnalyzers{languages: queue.CodeLanguages, bandit: *bandit, node: *node, eslint: *eslint, java: *java, spotbugs: *spotbugs, findSecBugs: *findSecBugs, gosec: *gosec, goCommand: *goCommand}
 	if queue.AnalyzeCode && len(analyzers.languages) == 0 {
 		analyzers.languages = []string{"python"}
 	}
@@ -174,6 +178,12 @@ func runScanAgent(args []string, out io.Writer) error {
 			scannerName += " + " + name
 		case "jvm":
 			name, err := checkSpotBugs(*java, *javaSHA, *spotbugs, *findSecBugs)
+			if err != nil {
+				return err
+			}
+			scannerName += " + " + name
+		case "go":
+			name, err := checkGosec(*gosec, *gosecSHA, *goCommand, *goSHA)
 			if err != nil {
 				return err
 			}

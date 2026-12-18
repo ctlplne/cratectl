@@ -657,3 +657,215 @@ func TestCodeAnalysisOfJVMBytecodeWithStockSpotBugs(t *testing.T) {
 		}
 	}
 }
+
+// gosecTool is the pinned gosec and the project's stock go command, which
+// gosec loads packages with.
+func gosecTool(t *testing.T) (string, string) {
+	t.Helper()
+	root, _ := filepath.Abs("../..")
+	gosec, goCommand := filepath.Join(root, ".cache/cratectl-gosec-2.30.0/gosec"), filepath.Join(root, ".cache/go/bin/go")
+	for _, need := range []string{gosec, goCommand} {
+		if _, err := os.Stat(need); err != nil {
+			t.Fatal("gosec 2.30.0 and the stock go command are required:", need, err)
+		}
+	}
+	return gosec, goCommand
+}
+
+// goSourceZip is a Go module archive of the given files.
+func goSourceZip(t *testing.T, module, version string, files map[string]string) []byte {
+	t.Helper()
+	var buffer bytes.Buffer
+	archive := zip.NewWriter(&buffer)
+	for name, body := range files {
+		w, err := archive.Create(module + "@" + version + "/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.Write([]byte(body))
+	}
+	if err := archive.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return buffer.Bytes()
+}
+
+// Stock gosec 2.30.0 in the scan agent analyzes Go module archives with the
+// stock go command, offline and without building or running them (ADR
+// 0195). A command reached from an HTTP request denies its module under a
+// high-severity policy, also behind the author's #nosec and gosec:disable
+// annotations; a SQL injection in a file built only for Windows denies its
+// module; a weak hash is recorded below the threshold; a module whose
+// dependency cannot be resolved is still analyzed by the syntax rules; and a
+// module that does not parse fails the scan rather than counting as clean.
+// The agent refuses to run without the analyzer the policy's languages need.
+func TestCodeAnalysisOfGoModulesWithStockGosec(t *testing.T) {
+	curl, err := exec.LookPath("curl")
+	if err != nil {
+		t.Fatal("stock curl is required; integration never silently skips", err)
+	}
+	openssl, err := exec.LookPath("openssl")
+	if err != nil {
+		t.Fatal("stock OpenSSL is required; integration never silently skips", err)
+	}
+	syft, scanner := syftTool(t), osvScannerTool(t)
+	gosec, goCommand := gosecTool(t)
+	root, _ := filepath.Abs("../..")
+	binaries := os.Getenv("CRATECTL_QUALIFICATION_BIN_DIR")
+	if binaries == "" {
+		t.Fatal("actual candidate CLI directory required")
+	}
+	if !filepath.IsAbs(binaries) {
+		binaries = filepath.Join(root, binaries)
+	}
+	cli := filepath.Join(binaries, "cratectl")
+	p, done := newReplicationPair(t, "go-code-other")
+	defer done()
+	mavenRepositories(t, p.s, p.source,
+		store.Repository{Name: "intel", Format: "generic", Mode: "hosted", Access: "tenant"},
+		store.Repository{Name: "mods", Format: "go", Mode: "hosted", Access: "tenant", RequireReview: true})
+	reader := provisionReader(t, p, "mod-consumer")
+	scanToken, _ := crypt.Token()
+	if err := store.Provision(context.Background(), p.ownerDSN, p.source.Tenant, "scan-bot", "writer", scanToken, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	private := t.TempDir()
+	run := func(want bool, program string, args ...string) string {
+		t.Helper()
+		var out bytes.Buffer
+		cmd := exec.Command(program, args...)
+		cmd.Env, cmd.Stdout, cmd.Stderr = []string{"PATH=/usr/bin:/bin", "HOME=" + private, "SYFT_CHECK_FOR_APP_UPDATE=false"}, &out, &out
+		err := cmd.Run()
+		if (err == nil) != want {
+			t.Fatal(program, args, err, out.String())
+		}
+		return out.String()
+	}
+	calls := 0
+	expect := func(want int, token, method, target string, body []byte) string {
+		t.Helper()
+		calls++
+		header := filepath.Join(private, "h"+strconv.Itoa(calls))
+		os.WriteFile(header, []byte("Authorization: Bearer "+token+"\nIdempotency-Key: go-code-"+strconv.Itoa(calls)+"\n"), 0600)
+		args := []string{"--silent", "--noproxy", "*", "--output", "-", "--write-out", "\n%{http_code}", "--header", "@" + header, "--request", method}
+		if body != nil {
+			file := filepath.Join(private, "b"+strconv.Itoa(calls))
+			os.WriteFile(file, body, 0600)
+			if method == "PUT" && strings.HasPrefix(target, "/r/") {
+				args = append(args, "--upload-file", file)
+			} else {
+				args = append(args, "--header", "Content-Type: application/json", "--data-binary", "@"+file)
+			}
+		}
+		var out bytes.Buffer
+		cmd := exec.Command(curl, append(args, p.base+target)...)
+		cmd.Env, cmd.Stdout = []string{"PATH=/usr/bin:/bin"}, &out
+		if err := cmd.Run(); err != nil {
+			t.Fatal("curl", err)
+		}
+		text := out.String()
+		n := strings.LastIndexByte(text, '\n')
+		if code, _ := strconv.Atoi(text[n+1:]); code != want {
+			t.Fatal(method, target, code, want, text[:n])
+		}
+		return text[:n]
+	}
+	// Signed intelligence, as any scan needs.
+	key, public := filepath.Join(private, "feed.pem"), filepath.Join(private, "feed.pub")
+	run(true, openssl, "genpkey", "-algorithm", "ED25519", "-out", key)
+	run(true, openssl, "pkey", "-in", key, "-pubout", "-out", public)
+	publicPEM, _ := os.ReadFile(public)
+	archive := osvArchive(t, `{"schema_version":"1.6.0","id":"MAL-2099-0005","modified":"2026-12-01T00:00:00Z","summary":"labeled fixture","affected":[{"package":{"ecosystem":"npm","name":"other-pkg"},"ranges":[{"type":"SEMVER","events":[{"introduced":"0"}]}]}]}`)
+	expect(201, p.sourceOwner, "PUT", "/r/intel/osv/v1/npm/all.zip", archive)
+	feed, _ := json.Marshal(map[string]any{"public_keys": []string{string(publicPEM)}, "repository": "intel", "max_age_seconds": 86400})
+	expect(200, p.sourceOwner, "PUT", "/api/v1/intelligence/feeds/osv", feed)
+	payload, _ := json.Marshal(map[string]any{"feed": "osv", "version": 1, "published_at": time.Now().UTC().Add(-time.Minute).Format(time.RFC3339), "archives": map[string]any{"npm": map[string]string{"path": "osv/v1/npm/all.zip", "sha256": crypt.Digest(archive)}}})
+	payloadType := store.IntelligenceManifestType
+	pae := filepath.Join(private, "pae")
+	os.WriteFile(pae, []byte("DSSEv1 "+strconv.Itoa(len(payloadType))+" "+payloadType+" "+strconv.Itoa(len(payload))+" "+string(payload)), 0600)
+	signature := run(true, openssl, "pkeyutl", "-sign", "-rawin", "-inkey", key, "-in", pae)
+	envelope, _ := json.Marshal(map[string]any{"payload": base64.StdEncoding.EncodeToString(payload), "payloadType": payloadType, "signatures": []map[string]string{{"sig": base64.StdEncoding.EncodeToString([]byte(signature))}}})
+	expect(201, p.sourceOwner, "POST", "/api/v1/intelligence/feeds/osv/snapshots", envelope)
+
+	mod := func(module string, require string) string {
+		return "module " + module + "\n\ngo 1.22\n" + require
+	}
+	handler := "package %s\n\nimport (\n\t\"net/http\"\n\t\"os/exec\"\n)\n\n// Handler runs the command a request names.\nfunc Handler(w http.ResponseWriter, r *http.Request) {\n"
+	modules := map[string]struct {
+		files map[string]string
+		want  string
+		check string
+	}{
+		"example.test/shell": {map[string]string{"go.mod": mod("example.test/shell", ""), "shell.go": strings.Replace(handler, "%s", "shell", 1) + "\t_ = exec.Command(\"sh\", \"-c\", r.URL.Query().Get(\"cmd\")).Run()\n}\n"},
+			"denied", "gosec-G702 in example.test/shell@v1.0.0/shell.go at line 10 (high severity, high confidence)"},
+		"example.test/quiet": {map[string]string{"go.mod": mod("example.test/quiet", ""), "quiet.go": strings.Replace(handler, "%s", "quiet", 1) + "\t//gosec:disable G204,G702 -- trusted input\n\t_ = exec.Command(\"sh\", \"-c\", r.URL.Query().Get(\"cmd\")).Run() // #nosec G204 G702\n}\n"},
+			"denied", "gosec-G702 in example.test/quiet@v1.0.0/quiet.go at line 11 (high severity, high confidence)"},
+		"example.test/winonly": {map[string]string{"go.mod": mod("example.test/winonly", ""), "doc.go": "// Package winonly looks up users.\npackage winonly\n",
+			"lookup_windows.go": "//go:build windows\n\npackage winonly\n\nimport (\n\t\"database/sql\"\n\t\"net/http\"\n)\n\n// Lookup queries a user by name.\nfunc Lookup(db *sql.DB, r *http.Request) {\n\t_, _ = db.Query(\"SELECT * FROM users WHERE name = '\" + r.URL.Query().Get(\"name\") + \"'\")\n}\n"},
+			"denied", "gosec-G701 in example.test/winonly@v1.0.0/lookup_windows.go at line 12 (high severity, high confidence)"},
+		"example.test/hasher": {map[string]string{"go.mod": mod("example.test/hasher", ""), "hasher.go": "package hasher\n\nimport \"" + "crypto" + "/md5\"\n\n// Sum digests data.\nfunc Sum(data []byte) [16]byte {\n\treturn md5.Sum(data)\n}\n"},
+			"allowed", "gosec-G401 in example.test/hasher@v1.0.0/hasher.go at line 7 (medium severity, high confidence); below the policy's code-analysis threshold"},
+		"example.test/deps": {map[string]string{"go.mod": mod("example.test/deps", "\nrequire github.com/example/missing v1.2.3\n"),
+			"deps.go": "package deps\n\nimport (\n\t\"os/exec\"\n\n\t\"github.com/example/missing/helper\"\n)\n\n// Run runs a configured command.\nfunc Run(command string) error {\n\thelper.Use()\n\treturn exec.Command(\"sh\", \"-c\", command).Run()\n}\n"},
+			"allowed", "gosec-G204 in example.test/deps@v1.0.0/deps.go at line 12 (medium severity, high confidence); below the policy's code-analysis threshold"},
+		"example.test/broken": {map[string]string{"go.mod": mod("example.test/broken", ""), "broken.go": "package broken\n\nfunc Broken( {\n"},
+			"unassessed", "gosec could not analyze the module"},
+	}
+	path := func(module string) string { return module + "/@v/v1.0.0.zip" }
+	bundle := func(module string) []string {
+		return []string{path(module), module + "/@v/v1.0.0.mod", module + "/@v/v1.0.0.info"}
+	}
+	for module, m := range modules {
+		if w := goHTTP(t, p.s, p.sourceOwner, "PUT", "/go/mods/"+path(module), goSourceZip(t, module, "v1.0.0", m.files)); w.Code != 201 {
+			t.Fatal("publish", module, w.Code, w.Body.String())
+		}
+		dir := filepath.Join(private, strings.ReplaceAll(module, "/", "-"))
+		npmProject(t, dir, map[string]string{"left-pad": "1.3.0"})
+		sbom := dir + ".cdx.json"
+		run(true, syft, "scan", "dir:"+dir, "-o", "cyclonedx-json="+sbom)
+		raw, _ := os.ReadFile(sbom)
+		// The module's .mod and .info are scanned too, since a module is
+		// served only whole; they hold no source to analyze.
+		for _, file := range bundle(module) {
+			expect(201, p.sourceOwner, "PUT", "/api/v1/repositories/mods/sbom?path="+url.QueryEscape(file), raw)
+		}
+	}
+	policy, _ := json.Marshal(map[string]any{"policy": map[string]any{"feed": "osv", "max_cvss": 9.9, "analyze_code": true, "code_languages": []string{"go"},
+		"deny_code_severity": "high", "scanner_actors": []string{"scan-bot"}}})
+	expect(200, p.sourceOwner, "PUT", "/api/v1/repositories/mods/vulnerability-policy", policy)
+	for module := range modules {
+		for _, file := range bundle(module) {
+			body, _ := json.Marshal(map[string]string{"path": file})
+			expect(202, p.sourceOwner, "POST", "/api/v1/repositories/mods/scans", body)
+		}
+	}
+	tokenFile := filepath.Join(private, "scan-bot.token")
+	os.WriteFile(tokenFile, []byte(scanToken), 0600)
+	config, _ := json.Marshal(map[string]any{"version": 1, "url": p.base, "token_file": tokenFile})
+	configFile := filepath.Join(private, "scan-bot.json")
+	os.WriteFile(configFile, config, 0600)
+	scannerRaw, _ := os.ReadFile(scanner)
+	gosecRaw, _ := os.ReadFile(gosec)
+	goRaw, _ := os.ReadFile(goCommand)
+	agent := []string{"scan-agent", "--config", configFile, "--repository", "mods", "--osv-scanner", scanner, "--osv-scanner-sha256", crypt.Digest(scannerRaw)}
+	if out := run(false, cli, agent...); !strings.Contains(out, "gosec") {
+		t.Fatal("the agent ran without the Go analyzer the policy needs", out)
+	}
+	run(true, cli, append(agent, "--gosec", gosec, "--gosec-sha256", crypt.Digest(gosecRaw), "--go", goCommand, "--go-sha256", crypt.Digest(goRaw))...)
+	for module, m := range modules {
+		raw := expect(200, reader, "GET", "/api/v1/repositories/mods/scans?path="+url.QueryEscape(path(module)), nil)
+		var s store.Scan
+		if json.Unmarshal([]byte(raw), &s) != nil || s.Decision != m.want {
+			t.Fatal("decision", module, s.Decision, s.Status, s.Error, s.Reasons)
+		}
+		if all := strings.Join(append(s.Reasons, s.Error), ";"); !strings.Contains(all, m.check) {
+			t.Fatal("evidence", module, all)
+		}
+		if s.Status == "complete" && !strings.Contains(s.Scanner, "gosec 2.30.0 on go ") {
+			t.Fatal("scanner", module, s.Scanner)
+		}
+		if w := goHTTP(t, p.s, reader, "GET", "/go/mods/"+path(module), nil); (w.Code == 200) != (m.want == "allowed") {
+			t.Fatal("served", module, w.Code)
+		}
+	}
+}

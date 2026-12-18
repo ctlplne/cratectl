@@ -249,7 +249,21 @@ that would suppress SpotBugs warnings, such as `@SuppressFBWarnings`, are
 renamed so they do not. Findings have IDs such as
 `CODE:spotbugs-COMMAND_INJECTION`, with the source file and line the class
 records. A class file SpotBugs cannot read, or deeper nesting, fails the
-scan. Code in a language the policy does not list is not analyzed.
+scan.
+
+`"go"` in `code_languages` analyzes Go module archives (`MODULE/@v/VERSION.zip`)
+with gosec 2.30.0 (ADR 0195). Pass it with `--gosec` and `--gosec-sha256`,
+and the go command it loads packages with as `--go` and `--go-sha256`. The
+agent extracts the module without its `vendor` directories and runs gosec
+offline, without the module's dependencies, as the module builds for Linux,
+macOS and Windows; `#nosec` and `gosec:disable` annotations are ignored.
+gosec's syntax rules analyze every package. Its SSA and taint rules, such as
+G702 (a command built from a request), analyze only packages whose imports
+the standard library resolves, since dependencies are not fetched. Findings
+have IDs such as `CODE:gosec-G702`; ADR 0195 lists each rule's severity. Any
+Go error other than an unresolved import, such as a syntax error or a
+`go.mod` that needs a newer Go than the agent's, fails the scan. Code in a
+language the policy does not list is not analyzed.
 
 ## Generated SBOMs
 
