@@ -41,12 +41,21 @@ implemented. None is verified until Linux CI replays the local evidence.
   22 supplies the numbers, under the schema gate. Against real PostgreSQL,
   the metric equalled both tenants' pending projections before and after a
   worker caught one up.
-- **Scheduled maturity release** (`e09ebae`, ADR 0164). Content held for a
-  policy's maturity period used to stay unserved until a policy change. The
-  worker now evaluates each held scan again when its period ends, and
-  journals the release. In the assessment journey, held clean content was
-  served 20.9 seconds after it was stored, with a 20-second period, and
-  scans unassessed for other reasons were left alone.
+- **Scheduled re-evaluation** (`e09ebae`, `4125ce6`, ADR 0164). Decisions
+  that time alone should change used to wait for a scan or policy change.
+  The worker now evaluates scans again when any of these happens, and
+  journals each batch:
+  - A maturity period ends.
+  - A waiver expires.
+  - A feed's snapshot ages past its limit.
+
+  In the assessment journey:
+  - Held clean content was served 20.6 seconds after it was stored, under
+    a 20-second period.
+  - An expired waiver's finding denied its content again 5.8 seconds
+    later.
+  - A snapshot backdated past the limit made the content it allowed
+    unassessed 1.1 seconds later, including content allowed through VEX.
 - **LDAPS and nested directory groups** (`9ab186a`). Stock OpenLDAP served
   `ldaps://` and StartTLS under a CA the tenant configured. Stock curl
   signed in as a writer through a group two levels down and as a reader
