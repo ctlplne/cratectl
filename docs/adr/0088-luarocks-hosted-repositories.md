@@ -32,13 +32,22 @@ must not.
    Names are lowercase and versions are `UPSTREAM-REVISION`, as LuaRocks
    writes them. A file never changes: identical bytes are accepted again and
    different bytes conflict (409).
-3. **No Lua execution.** cratectl reads a rockspec's identity with a
-   literal-only lexer:
+3. **No Lua execution.** cratectl reads a rockspec's identity as constants,
+   with a lexer and no interpreter:
    - `package` and `version` must each be assigned exactly once at the top
-     level, as plain string literals;
-   - concatenation, escapes, calls, `local` declarations and top-level
-     control flow are refused (422);
-   - nothing else in the rockspec is interpreted.
+     level, from string or integer literals, top-level locals assigned once
+     from such constants, `..` concatenation and `("%s-%s"):format(...)` or
+     `string.format(...)` with `%s`, `%d` and `%%`;
+   - any other assignment, declaration or multiple assignment of either
+     name or of a local they depend on, escapes, `goto`, labels and a
+     top-level `return` are refused (422). Control-flow blocks that assign
+     none of those are allowed, as in the luarocks-tag-release template
+     many rockspecs follow;
+   - a computed identity is refused when the rockspec redefines `string`
+     or names functions that could change assignment or formatting
+     (`load`, `rawset`, `setmetatable`, `debug`, `_ENV` and the like);
+   - nothing else in the rockspec is interpreted. The client checks that a
+     rockspec's contents match its file name when it loads it.
 
    A source rock is inspected as a bounded zip of regular files with
    contained, distinct names. It is never extracted, and it must carry, at

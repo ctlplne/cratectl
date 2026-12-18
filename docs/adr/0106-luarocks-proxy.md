@@ -32,8 +32,8 @@ rockspecs are Lua programs, which cratectl must not execute (ADR 0088).
    200,000 versions and binary arches are kept. The catalog uses the
    repository's cache lifetimes.
 3. **Verified fills.** Files are filled as uploads are accepted:
-   - a rockspec must declare, literally, the package and version its file
-     name gives;
+   - a rockspec must declare, as constants cratectl reads without running
+     Lua (ADR 0088), the package and version its file name gives;
    - a source or binary rock is filled only after its rockspec, and must be
      a bounded zip that carries exactly the cached rockspec bytes at its
      root. The completing transaction refuses a rock whose recorded rockspec
@@ -65,12 +65,12 @@ rockspecs are Lua programs, which cratectl must not execute (ADR 0088).
   consistent but malicious rockspec and source rock bytes the first time is
   cached as it served them; review is the control for that.
 - Against luarocks.org, the proxy reads the public manifest (about 4.7 MB of
-  Lua) and serves rocks downloaded from its root. Many popular rockspecs
-  there compute their package or version from local variables (the
-  lunarmodules family: busted, luassert, say); cratectl cannot check those
-  without evaluating Lua, so their fills fail and the versions are withdrawn
-  from the manifest. Only versions whose rockspecs declare both literally
-  install through the proxy.
+  Lua) and serves rocks downloaded from its root. About a third of the
+  rockspecs sampled there compute their version from locals,
+  concatenation or `format` (the lunarmodules family and the
+  luarocks-tag-release template); cratectl reads those as constants.
+  Rockspecs whose identity is not constant are refused and withdrawn from
+  the manifest.
 - A listed version also lists the binary rocks the catalog offers for it,
   except those denied, deleted or unverified; under review or while stale,
   only binary rocks cached and consumable. Signature files remain planned;

@@ -95,10 +95,17 @@ type Rockspec struct {
 	Package, Version string
 }
 
-// ParseRockspec reads the literal top-level package and version assignments
-// of a rockspec without executing it. Each must appear exactly once at the
-// top level as NAME = "literal", not concatenated, escaped or computed, and
-// neither name may be assigned or declared any other way.
+// ParseRockspec reads the package and version a rockspec declares without
+// executing it. Each must be assigned exactly once, at the top level, from a
+// constant expression: string or integer literals; top-level locals assigned
+// once from constant expressions and never assigned or declared again;
+// concatenation with ..; and ("FORMAT"):format(...) or string.format(...)
+// with %s, %d and %%. Top-level control flow is allowed when it assigns
+// neither name nor anything they depend on; goto, labels and a top-level
+// return are refused, as are escaped strings. An identity that is computed
+// at all is refused when the rockspec redefines string or names functions
+// that could change assignment or string formatting (load, rawset,
+// setmetatable, debug, _ENV and the like).
 func ParseRockspec(data []byte) (Rockspec, error) {
 	if len(data) == 0 || len(data) > MaxRockspecBytes || !utf8.Valid(data) || bytes.IndexByte(data, 0) >= 0 {
 		return Rockspec{}, ErrRock
@@ -107,57 +114,331 @@ func ParseRockspec(data []byte) (Rockspec, error) {
 	if err != nil {
 		return Rockspec{}, err
 	}
-	values := map[string][]string{}
-	depth := 0
-	for n, t := range tokens {
-		switch t.kind {
-		case tokenPunct:
+	r := rockspecReader{tokens: tokens, locals: map[string]constValue{}, declared: map[string]int{}, poisoned: map[string]bool{},
+		assigned: map[string][]constValue{}}
+	return r.read()
+}
+
+// constValue is a constant string and the names it was computed from.
+type constValue struct {
+	text string
+	deps []string
+}
+
+type rockspecReader struct {
+	tokens   []token
+	locals   map[string]constValue
+	declared map[string]int
+	poisoned map[string]bool
+	assigned map[string][]constValue
+	risky    bool
+}
+
+// riskyNames could change what an assignment or a format call does at run
+// time without assigning the names this reader tracks.
+var riskyNames = map[string]bool{"load": true, "loadstring": true, "loadfile": true, "dofile": true, "require": true, "rawset": true,
+	"rawget": true, "setmetatable": true, "getmetatable": true, "setfenv": true, "getfenv": true, "debug": true, "_ENV": true, "_G": true}
+
+func (r *rockspecReader) at(n int) token {
+	if n < 0 || n >= len(r.tokens) {
+		return token{}
+	}
+	return r.tokens[n]
+}
+
+func (r *rockspecReader) read() (Rockspec, error) {
+	bracket, block := 0, 0
+	for n := 0; n < len(r.tokens); n++ {
+		t, prev, next := r.at(n), r.at(n-1), r.at(n+1)
+		if t.kind == tokenPunct {
 			switch t.text {
 			case "{", "(", "[":
-				depth++
+				bracket++
 			case "}", ")", "]":
-				depth--
-				if depth < 0 {
+				if bracket--; bracket < 0 {
 					return Rockspec{}, ErrRock
 				}
-			}
-		case tokenName:
-			if depth == 0 && controlFlow[t.text] {
-				// Rockspecs are declarative; control flow could hide an assignment.
+			case "::":
 				return Rockspec{}, ErrRock
 			}
-			if t.text != "package" && t.text != "version" {
-				continue
-			}
-			previous := token{}
-			if n > 0 {
-				previous = tokens[n-1]
-			}
-			if previous.kind == tokenPunct && (previous.text == "." || previous.text == ":") {
-				continue
-			}
-			if depth != 0 {
-				if previous.kind == tokenPunct && (previous.text == "{" || previous.text == ",") && n+1 < len(tokens) && tokens[n+1].text == "=" {
-					continue // a field in a table constructor, such as dependencies.
-				}
-				return Rockspec{}, ErrRock
-			}
-			if n+3 > len(tokens) || tokens[n+1].text != "=" || tokens[n+2].kind != tokenString ||
-				n+3 < len(tokens) && (tokens[n+3].text == ".." || tokens[n+3].text == "," || tokens[n+3].text == "[" || tokens[n+3].text == "(" || tokens[n+3].text == ":") ||
-				previous.kind == tokenName && previous.text == "local" {
-				return Rockspec{}, ErrRock
-			}
-			values[t.text] = append(values[t.text], tokens[n+2].text)
+			continue
 		}
+		if t.kind != tokenName {
+			continue
+		}
+		field := prev.kind == tokenPunct && (prev.text == "." || prev.text == ":")
+		if riskyNames[t.text] {
+			r.risky = true
+		}
+		switch t.text {
+		case "goto":
+			return Rockspec{}, ErrRock
+		case "return":
+			if block == 0 && bracket == 0 {
+				return Rockspec{}, ErrRock
+			}
+		case "function", "if", "do", "repeat":
+			block++
+		case "end", "until":
+			if block--; block < 0 {
+				return Rockspec{}, ErrRock
+			}
+		}
+		// string.format = ..., string["format"] = ... and the like redefine
+		// what format calls do.
+		if t.text == "string" && !field && (next.text == "[" || next.text == "." && r.at(n+3).text == "=") {
+			r.poisoned["string"] = true
+		}
+		if t.text == "local" {
+			if next.kind == tokenName && next.text == "function" {
+				if name := r.at(n + 2); name.kind == tokenName {
+					r.declare(name.text)
+				}
+				continue
+			}
+			var names []string
+			m := n + 1
+			for r.at(m).kind == tokenName {
+				names = append(names, r.at(m).text)
+				if r.at(m+1).text != "," {
+					m++
+					break
+				}
+				m += 2
+			}
+			for _, name := range names {
+				if name == "package" || name == "version" {
+					return Rockspec{}, ErrRock
+				}
+				r.declare(name)
+			}
+			if len(names) == 1 && r.at(m).text == "=" && block == 0 && bracket == 0 && r.declared[names[0]] == 1 {
+				if v, end, ok := r.expr(m+1, false); ok {
+					r.locals[names[0]] = v
+					n = end - 1
+					continue
+				}
+			}
+			for _, name := range names {
+				r.poisoned[name] = true
+			}
+			n = m - 1
+			continue
+		}
+		if field {
+			continue
+		}
+		// Part of a multiple assignment or a for-loop's names.
+		if bracket == 0 && (next.text == "," || prev.text == ",") {
+			if t.text == "package" || t.text == "version" {
+				return Rockspec{}, ErrRock
+			}
+			r.poisoned[t.text] = true
+			continue
+		}
+		if next.kind != tokenPunct || next.text != "=" {
+			continue
+		}
+		if bracket > 0 && prev.kind == tokenPunct && (prev.text == "{" || prev.text == ",") {
+			continue // a field in a table constructor, such as dependencies.
+		}
+		if t.text != "package" && t.text != "version" {
+			r.poisoned[t.text] = true
+			continue
+		}
+		if block != 0 || bracket != 0 {
+			return Rockspec{}, ErrRock
+		}
+		v, end, ok := r.expr(n+2, false)
+		if !ok {
+			return Rockspec{}, ErrRock
+		}
+		r.assigned[t.text] = append(r.assigned[t.text], v)
+		n = end - 1
 	}
-	if depth != 0 || len(values["package"]) != 1 || len(values["version"]) != 1 {
+	if bracket != 0 || block != 0 || len(r.assigned["package"]) != 1 || len(r.assigned["version"]) != 1 {
 		return Rockspec{}, ErrRock
 	}
-	spec := Rockspec{Package: strings.ToLower(values["package"][0]), Version: values["version"][0]}
+	for _, v := range []constValue{r.assigned["package"][0], r.assigned["version"][0]} {
+		if len(v.deps) > 0 && r.risky {
+			return Rockspec{}, ErrRock
+		}
+		for _, dep := range v.deps {
+			if r.poisoned[dep] || dep == "string" && r.declared[dep] != 0 || dep != "string" && r.declared[dep] != 1 {
+				return Rockspec{}, ErrRock
+			}
+		}
+	}
+	spec := Rockspec{Package: strings.ToLower(r.assigned["package"][0].text), Version: r.assigned["version"][0].text}
 	if !ValidName(spec.Package) || !ValidVersion(spec.Version) {
 		return Rockspec{}, ErrRock
 	}
 	return spec, nil
+}
+
+// declare records a local declaration; a second one shadows the first.
+func (r *rockspecReader) declare(name string) {
+	if r.declared[name]++; r.declared[name] > 1 {
+		r.poisoned[name] = true
+	}
+}
+
+// expr reads a constant expression of terms joined by .. starting at n. At
+// the top level it must end the statement; inside parentheses it must end
+// at a comma or the closing parenthesis.
+func (r *rockspecReader) expr(n int, inside bool) (constValue, int, bool) {
+	var out constValue
+	for {
+		v, end, ok := r.term(n)
+		if !ok || len(out.text)+len(v.text) > MaxRockspecBytes {
+			return constValue{}, n, false
+		}
+		out.text += v.text
+		out.deps = append(out.deps, v.deps...)
+		n = end
+		if next := r.at(n); next.kind == tokenPunct && next.text == ".." {
+			n++
+			continue
+		}
+		break
+	}
+	next := r.at(n)
+	if inside {
+		return out, n, next.kind == tokenPunct && (next.text == "," || next.text == ")")
+	}
+	ends := next.kind == 0 || next.kind == tokenName && next.text != "and" && next.text != "or" || next.kind == tokenPunct && next.text == ";"
+	return out, n, ends
+}
+
+// term reads one constant: a literal, a constant local or name, or a
+// format call.
+func (r *rockspecReader) term(n int) (constValue, int, bool) {
+	t := r.at(n)
+	switch {
+	case t.kind == tokenString:
+		return constValue{text: t.text}, n + 1, true
+	case t.kind == tokenNumber:
+		if len(t.text) > 9 || strings.Trim(t.text, "0123456789") != "" {
+			return constValue{}, n, false
+		}
+		return constValue{text: t.text}, n + 1, true
+	case t.kind == tokenName && t.text == "string" && r.at(n+1).text == "." && r.at(n+2).text == "format" && r.at(n+3).text == "(":
+		args, end, ok := r.args(n + 4)
+		if !ok || len(args) == 0 {
+			return constValue{}, n, false
+		}
+		v, ok := format(args[0], args[1:])
+		v.deps = append(v.deps, "string")
+		return v, end, ok
+	case t.kind == tokenName && r.at(n+1).text == ":":
+		receiver, ok := r.value(t.text)
+		if !ok || r.at(n+2).text != "format" || r.at(n+3).text != "(" {
+			return constValue{}, n, false
+		}
+		args, end, ok := r.args(n + 4)
+		if !ok {
+			return constValue{}, n, false
+		}
+		v, ok := format(receiver, args)
+		v.deps = append(v.deps, "string")
+		return v, end, ok
+	case t.kind == tokenName:
+		v, ok := r.value(t.text)
+		return v, n + 1, ok
+	case t.kind == tokenPunct && t.text == "(":
+		// Only ("FORMAT"):format(...); bare parentheses are refused.
+		inner, end, ok := r.expr(n+1, true)
+		if !ok || r.at(end).text != ")" || r.at(end+1).text != ":" || r.at(end+2).text != "format" || r.at(end+3).text != "(" {
+			return constValue{}, n, false
+		}
+		args, after, ok := r.args(end + 4)
+		if !ok {
+			return constValue{}, n, false
+		}
+		v, ok := format(inner, args)
+		v.deps = append(v.deps, "string")
+		return v, after, ok
+	}
+	return constValue{}, n, false
+}
+
+// value is a constant local, or package or version once assigned.
+func (r *rockspecReader) value(name string) (constValue, bool) {
+	if v, ok := r.locals[name]; ok {
+		return constValue{text: v.text, deps: append(slices.Clone(v.deps), name)}, true
+	}
+	if (name == "package" || name == "version") && len(r.assigned[name]) == 1 {
+		v := r.assigned[name][0]
+		return constValue{text: v.text, deps: slices.Clone(v.deps)}, true
+	}
+	return constValue{}, false
+}
+
+// args reads constant arguments after an opening parenthesis at n-1.
+func (r *rockspecReader) args(n int) ([]constValue, int, bool) {
+	var out []constValue
+	if r.at(n).text == ")" {
+		return out, n + 1, true
+	}
+	for len(out) < 16 {
+		v, end, ok := r.expr(n, true)
+		if !ok {
+			return nil, n, false
+		}
+		out = append(out, v)
+		switch r.at(end).text {
+		case ")":
+			return out, end + 1, true
+		case ",":
+			n = end + 1
+		default:
+			return nil, n, false
+		}
+	}
+	return nil, n, false
+}
+
+// format applies Lua's string.format for %s, %d and %% only, with exactly
+// as many arguments as specifiers.
+func format(pattern constValue, args []constValue) (constValue, bool) {
+	var b strings.Builder
+	out := constValue{deps: slices.Clone(pattern.deps)}
+	used := 0
+	for i := 0; i < len(pattern.text); i++ {
+		c := pattern.text[i]
+		if c != '%' {
+			b.WriteByte(c)
+			continue
+		}
+		if i++; i >= len(pattern.text) {
+			return constValue{}, false
+		}
+		switch pattern.text[i] {
+		case '%':
+			b.WriteByte('%')
+		case 's', 'd':
+			if used >= len(args) {
+				return constValue{}, false
+			}
+			arg := args[used]
+			if pattern.text[i] == 'd' && (arg.text == "" || len(arg.text) > 9 || strings.Trim(arg.text, "0123456789") != "") {
+				return constValue{}, false
+			}
+			b.WriteString(arg.text)
+			out.deps = append(out.deps, arg.deps...)
+			used++
+		default:
+			return constValue{}, false
+		}
+		if b.Len() > MaxRockspecBytes {
+			return constValue{}, false
+		}
+	}
+	if used != len(args) {
+		return constValue{}, false
+	}
+	out.text = b.String()
+	return out, true
 }
 
 var controlFlow = map[string]bool{"if": true, "function": true, "for": true, "while": true, "repeat": true, "do": true, "goto": true, "return": true}

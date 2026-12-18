@@ -567,14 +567,15 @@ func TestLuaRocksProxyWithStockLuaRocksVerifiesRocksAcrossPolicyAndOutage(t *tes
 	}
 }
 
-// Stock LuaRocks installs argparse 0.7.2-1 from https://luarocks.org through
-// a cratectl proxy of the public server: the proxy reads luarocks.org's
-// manifest (several MB of Lua) with its literal-only parser, verifies the
-// rockspec and the source rock carrying it, and the cached files equal
-// luarocks.org's own. A rockspec whose package and version are computed
-// (luassert 1.9.0-1) cannot be checked without evaluating Lua and is
-// refused. A local denial of the source rock stops a fresh install until it
-// is lifted.
+// Stock LuaRocks installs luassert 1.9.0-1 and the say version it depends on
+// from https://luarocks.org through a cratectl proxy of the public server.
+// The proxy reads luarocks.org's manifest (several MB of Lua) with its
+// literal-only parser and verifies each rockspec and the source rock that
+// carries it. Both rockspecs compute their version (luassert from locals
+// and concatenation beside a top-level if, say with a format call), which
+// cratectl reads as constants without running Lua. The cached files equal
+// luarocks.org's own, and a local denial of luassert's source rock stops a
+// fresh install until it is lifted.
 func TestLuaRocksProxyOfLuaRocksOrgWithStockLuaRocks(t *testing.T) {
 	luarocks, err := exec.LookPath("luarocks")
 	if err != nil {
@@ -650,7 +651,7 @@ func TestLuaRocksProxyOfLuaRocksOrgWithStockLuaRocks(t *testing.T) {
 			t.Fatal(err)
 		}
 		var out bytes.Buffer
-		cmd := exec.Command(luarocks, "--tree="+tree, "install", "--only-server="+source.String(), "argparse", "0.7.2-1")
+		cmd := exec.Command(luarocks, "--tree="+tree, "install", "--only-server="+source.String(), "luassert", "1.9.0-1")
 		cmd.Dir, cmd.Stdout, cmd.Stderr = private, &out, &out
 		cmd.Env = []string{pathEnv, "HOME=" + home, "TMPDIR=" + private, "XDG_CACHE_HOME=" + cache, "NO_PROXY=*", "no_proxy=*"}
 		err := cmd.Run()
@@ -658,17 +659,24 @@ func TestLuaRocksProxyOfLuaRocksOrgWithStockLuaRocks(t *testing.T) {
 	}
 	tree, out, err := install()
 	if err != nil {
-		t.Fatal("luarocks install of a public rock through the proxy", err, out)
+		t.Fatal("luarocks install of public rocks through the proxy", err, out)
 	}
 	check := exec.Command(lua, "-e", `local tree, v = os.getenv("CRATECTL_ROCK_TREE"), os.getenv("CRATECTL_LUA_VERSION")
 package.path = tree .. "/share/lua/" .. v .. "/?.lua;" .. tree .. "/share/lua/" .. v .. "/?/init.lua"
-io.write(type(require("argparse")))`)
+local say, assert = require("say"), require("luassert")
+io.write(type(say), " ", type(assert))`)
 	check.Env = []string{pathEnv, "HOME=" + home, "CRATECTL_ROCK_TREE=" + tree, "CRATECTL_LUA_VERSION=" + luaVersion, "LUA_PATH=", "LUA_CPATH="}
-	if got, err := check.CombinedOutput(); err != nil || string(got) != "table" {
-		t.Fatal("the installed rock does not load", err, string(got))
+	if got, err := check.CombinedOutput(); err != nil || string(got) != "table table" {
+		t.Fatal("the installed rocks do not load", err, string(got))
 	}
+	// The dependency's version is the one luarocks selected from the proxy.
+	installed, err := os.ReadDir(filepath.Join(tree, "lib", "luarocks", "rocks-"+luaVersion, "say"))
+	if err != nil || len(installed) != 1 {
+		t.Fatal("say is not installed once", err, installed)
+	}
+	say := installed[0].Name()
 	digests := map[string]string{}
-	for _, file := range []string{"argparse-0.7.2-1.rockspec", "argparse-0.7.2-1.src.rock"} {
+	for _, file := range []string{"luassert-1.9.0-1.rockspec", "luassert-1.9.0-1.src.rock", "say-" + say + ".rockspec", "say-" + say + ".src.rock"} {
 		request, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://luarocks.org/"+file, nil)
 		if err != nil {
 			t.Fatal(err)
@@ -688,18 +696,9 @@ io.write(type(require("argparse")))`)
 		}
 		digests[file] = cached.Digest
 	}
-	computed, err := http.NewRequestWithContext(ctx, http.MethodGet, source.String()+"/luassert-1.9.0-1.rockspec", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if response, err := http.DefaultClient.Do(computed); err != nil || response.StatusCode == http.StatusOK {
-		t.Fatal("the proxy served a rockspec it cannot read literally", err)
-	} else {
-		response.Body.Close()
-	}
 	decide := func(decision string) {
 		t.Helper()
-		file := "argparse-0.7.2-1.src.rock"
+		file := "luassert-1.9.0-1.src.rock"
 		if err := s.DB.Tx(ctx, admin, true, func(tx pgx.Tx) error {
 			_, err := store.Decide(ctx, tx, admin, proxy, file, digests[file], decision)
 			return err

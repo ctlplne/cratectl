@@ -19,7 +19,7 @@ dependencies = { "lua >= 5.1", "words >= 1.0" }
 build = { type = "builtin", modules = { greeter = "greeter.lua" } }
 `
 
-func TestParseRockspecReadsLiteralIdentityOnly(t *testing.T) {
+func TestParseRockspecReadsConstantIdentityOnly(t *testing.T) {
 	got, err := ParseRockspec([]byte(spec))
 	if err != nil || got.Package != "lua-greeter" || got.Version != "1.0-1" {
 		t.Fatal(got, err)
@@ -28,8 +28,6 @@ func TestParseRockspecReadsLiteralIdentityOnly(t *testing.T) {
 		t.Fatal("long bracket and single quotes", got, err)
 	}
 	for label, body := range map[string]string{
-		"computed version":   "package = \"x\"\nlocal v = \"1.0\"\nversion = v .. \"-1\"\n",
-		"concatenated":       "package = \"x\"\nversion = \"1.0\" .. \"-1\"\n",
 		"assigned twice":     "package = \"x\"\npackage = \"y\"\nversion = \"1.0-1\"\n",
 		"missing version":    "package = \"x\"\n",
 		"escaped":            "package = \"x\\65\"\nversion = \"1.0-1\"\n",
@@ -147,5 +145,55 @@ func TestRootRockspecsListsOnlyRootRockspecs(t *testing.T) {
 	}
 	if _, err := RootRockspecs(bytes.NewReader([]byte(strings.Repeat("x", 40))), 40); err == nil {
 		t.Fatal("non-zip listed")
+	}
+}
+
+// Identities computed from constants are read as Lua would compute them;
+// anything that could make the run-time value differ is refused.
+func TestParseRockspecFoldsConstantIdentity(t *testing.T) {
+	for label, c := range map[string]struct{ body, pkg, version string }{
+		"computed version": {"package = \"x\"\nlocal v = \"1.0\"\nversion = v .. \"-1\"\n", "x", "1.0-1"},
+		"concatenated":     {"package = \"x\"\nversion = \"1.0\" .. \"-1\"\n", "x", "1.0-1"},
+		"release template": {"local git_ref = 'v1.0.2'\nlocal modrev = '1.0.2'\nlocal specrev = '1'\nlocal repo_url = 'https://example.test/x'\n" +
+			"rockspec_format = '3.0'\npackage = 'chef.nvim'\nversion = modrev ..'-'.. specrev\nsource = {\n  url = repo_url .. '/archive/' .. git_ref .. '.zip',\n}\n" +
+			"if modrev == 'scm' or modrev == 'dev' then\n  source = {\n    url = repo_url:gsub('https', 'git')\n  }\nend\n", "chef.nvim", "1.0.2-1"},
+		"lunarmodules": {"local package_name = \"luassert\"\nlocal package_version = \"1.9.0\"\nlocal rockspec_revision = \"1\"\n" +
+			"package = package_name\nversion = package_version .. \"-\" .. rockspec_revision\n" +
+			"if package_version == \"scm\" then source.branch = \"master\" else source.tag = \"v\" .. package_version end\n", "luassert", "1.9.0-1"},
+		"method format": {"package = \"say\"\nlocal rock_version = \"1.4.1\"\nlocal rock_release = \"3\"\nlocal repository = package\n" +
+			"version = (\"%s-%s\"):format(rock_version, rock_release)\nsource = { url = \"git+https://example.test/\" .. repository .. \".git\" }\n", "say", "1.4.1-3"},
+		"string.format":      {"package = \"x\"\nversion = string.format(\"%s-%d\", \"2.0\", 3)\n", "x", "2.0-3"},
+		"version as a value": {"package = \"x\"\nversion = \"1.0-1\"\nsource = { url = \"https://example.test/\" .. version .. \".tar.gz\" }\n", "x", "1.0-1"},
+	} {
+		got, err := ParseRockspec([]byte(c.body))
+		if err != nil || got.Package != c.pkg || got.Version != c.version {
+			t.Fatal(label, got, err)
+		}
+	}
+	for label, body := range map[string]string{
+		"local reassigned":         "local v = \"1.0\"\nv = \"2.0\"\npackage = \"x\"\nversion = v .. \"-1\"\n",
+		"local reassigned in if":   "local v = \"1.0\"\npackage = \"x\"\nversion = v .. \"-1\"\nif true then v = \"2.0\" end\n",
+		"local redeclared":         "local v = \"1.0\"\nlocal v = \"2.0\"\npackage = \"x\"\nversion = v .. \"-1\"\n",
+		"local in a function":      "local v = \"1.0\"\nfunction f() local v = \"3\" end\npackage = \"x\"\nversion = v .. \"-1\"\n",
+		"multiple local":           "local a, b = \"1.0\", \"1\"\npackage = \"x\"\nversion = a .. \"-\" .. b\n",
+		"multiple assignment":      "package, version = \"x\", \"1.0-1\"\n",
+		"non-constant local":       "local v = os.getenv(\"V\")\npackage = \"x\"\nversion = v .. \"-1\"\n",
+		"undefined name":           "package = \"x\"\nversion = v .. \"-1\"\n",
+		"string redefined":         "string.format = function() return \"9.9-9\" end\npackage = \"x\"\nversion = (\"%s-1\"):format(\"1.0\")\n",
+		"local string":             "local string = { format = function() return \"9.9-9\" end }\npackage = \"x\"\nversion = string.format(\"%s-1\", \"1.0\")\n",
+		"rawset":                   "local v = \"1.0\"\npackage = \"x\"\nversion = v .. \"-1\"\nrawset(_G, \"version\", \"9.9-9\")\n",
+		"goto":                     "goto skip\npackage = \"x\"\n::skip::\nversion = \"1.0-1\"\n",
+		"top-level return":         "package = \"x\"\nversion = \"1.0-1\"\nreturn\n",
+		"unknown format":           "package = \"x\"\nversion = (\"%x-1\"):format(\"1.0\")\n",
+		"format argument count":    "package = \"x\"\nversion = (\"%s-%s\"):format(\"1.0\")\n",
+		"format non-integer %d":    "package = \"x\"\nversion = string.format(\"1.0-%d\", \"a\")\n",
+		"other method":             "local v = \"1.0-1\"\npackage = \"x\"\nversion = v:lower()\n",
+		"expression continues":     "local v = \"1.0\"\npackage = \"x\"\nversion = v .. \"-1\" or \"2.0-1\"\n",
+		"version in a loop":        "package = \"x\"\nfor i = 1, 2 do version = \"1.0-\" .. i end\n",
+		"version in a nested call": "package = \"x\"\nversion = \"1.0-1\"\nlocal t = { f = function() version = \"9.9-9\" end }\n",
+	} {
+		if got, err := ParseRockspec([]byte(body)); err == nil {
+			t.Fatal(label, "accepted", got)
+		}
 	}
 }

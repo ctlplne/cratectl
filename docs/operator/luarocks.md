@@ -46,9 +46,12 @@ Keep that URL in private configuration on trusted machines only.
 
 ## Behaviour
 
-- cratectl never runs rockspecs. `package` and `version` must be plain
-  top-level string literals, each assigned once. A rockspec that computes
-  them, escapes them or uses top-level control flow is refused.
+- cratectl never runs rockspecs. `package` and `version` must each be
+  assigned once at the top level from constants it can read without
+  running Lua: literals, locals assigned once from constants, `..` and
+  `format` with `%s` or `%d`. A rockspec whose identity depends on anything
+  else (calls, reassignment, escapes, `goto`, a redefined `string`) is
+  refused.
 - A source rock must contain, at its root, exactly the rockspec published for
   its version.
 - Published files never change. Uploading identical bytes again succeeds;
@@ -112,10 +115,9 @@ object limit must admit it.
   reads that Lua manifest without running it; a manifest that computes
   anything is refused.
 - A rockspec is cached only when it declares the package and version its
-  file name gives, as literal strings. A source rock is cached only when it
-  carries exactly the cached rockspec of its version. On luarocks.org, many
-  rockspecs compute their version from local variables (busted, luassert,
-  say and others in their family); those versions are refused and withdrawn
+  file name gives, read as constants as above. A source rock is cached only
+  when it carries exactly the cached rockspec of its version. Versions whose
+  rockspecs compute their identity in other ways are refused and withdrawn
   from the proxy's manifest.
 - Binary rocks the remote lists for a version are proxied and verified as
   source rocks are.

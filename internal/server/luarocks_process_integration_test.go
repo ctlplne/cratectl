@@ -377,7 +377,7 @@ func TestLuaRocksWithStockLuaRocksAcrossPolicyLifecycleAndTenants(t *testing.T) 
 		t.Fatal("changed rockspec bytes replaced a published version", out)
 	}
 	for label, spec := range map[string]string{
-		"computed version":   "package = \"evil\"\nversion = \"1.0\" .. \"-1\"\n",
+		"computed version":   "package = \"evil\"\nversion = os.getenv(\"V\") .. \"-1\"\n",
 		"escaped name":       "package = \"ev\\105l\"\nversion = \"1.0-1\"\n",
 		"conditional":        "package = \"evil\"\nif os then version = \"1.0-1\" end\nversion = \"2.0-1\"\n",
 		"local shadow":       "local version = \"1.0-1\"\npackage = \"evil\"\nversion = \"2.0-1\"\n",
