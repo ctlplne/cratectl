@@ -3,7 +3,9 @@
 1. Sign the bundle document with your own key, outside cratectl:
    `GET /api/v1/releases/app/1.0/bundle-document`, sign it as a DSSE envelope
    with payload type `application/vnd.cratectl.release-bundle.v1+json`, and
-   `PUT /api/v1/releases/app/1.0/bundle-signature`.
+   `PUT /api/v1/releases/app/1.0/bundle-signature`. The document of a
+   release's maximum 1000 files fits the 4 MiB document limit; the envelope,
+   which carries the document in base64, may be up to 6 MiB.
 2. Open distributions in waves:
    `POST /api/v1/releases/app/1.0/distributions {"destination": "site-a", "wave": 1}`.
    Wave 2 opens only after every wave-1 destination has acknowledged.
@@ -13,6 +15,12 @@
 4. At the destination, carry the bundle across any air gap and import it:
    `cratectl dist-import --bundle app-1.0.tar --trusted-key signer.pub --config site.json --destination site-a --map builds=apps --receipt receipt.json`.
    Nothing is published unless the signature and every file verify.
+   A release with a VCS tag has a v2 bundle, which carries every object the
+   tag reaches (ADR 0186). Map its repository to a hosted VCS repository: the
+   import checks each object against its signed listing and git name, then
+   pushes the tag through that repository's receive-pack. Importing again is
+   harmless, but a tag the destination already holds at another object is
+   refused. One tag's objects must fit one push (256 MiB).
 5. Return the receipt:
    `POST /api/v1/releases/app/1.0/distributions/site-a/acknowledgment` with
    `receipt.json`.

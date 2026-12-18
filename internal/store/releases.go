@@ -27,6 +27,9 @@ import (
 const (
 	MaxReleaseArtifacts = 1000
 	MaxReleaseStages    = 64
+	// MaxReleaseManifestBytes bounds a release's recorded manifest, so its
+	// bundle document fits MaxBundleDocumentBytes (DEFECT.0206).
+	MaxReleaseManifestBytes = 3 << 20
 )
 
 var (
@@ -357,6 +360,9 @@ func (s *Store) CreateRelease(ctx context.Context, i Identity, name, version str
 		raw, err := json.Marshal(manifest)
 		if err != nil {
 			return nil, 0, err
+		}
+		if len(raw) > MaxReleaseManifestBytes {
+			return nil, 0, fmt.Errorf("%w: the release manifest would exceed %d MiB", ErrConflict, MaxReleaseManifestBytes>>20)
 		}
 		out.Manifest, out.ManifestDigest = manifest, manifestDigest(manifest)
 		tag, err := tx.Exec(ctx, `INSERT INTO cratectl.releases(tenant,name,version,manifest,manifest_digest,creator) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING`, i.Tenant, name, version, raw, out.ManifestDigest, i.Actor)

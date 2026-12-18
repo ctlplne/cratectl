@@ -72,8 +72,8 @@ Some formats carry more than one file per version or keep state beside it:
   object named alone is refused. Promotion re-checks every object under
   current policy, so a denied object stops it, then copies the closure with
   the tag. Stock git then clones the tag from the stage with its real object
-  names and signatures. A release bundle cannot carry a closure yet, so it
-  refuses a release with a VCS tag (`release_not_bundled`).
+  names and signatures. A release bundle carries the closure too (ADR 0186;
+  see [distributing releases](distribution.md)).
 - A Terraform provider version is all of its files: every platform zip,
   `SHA256SUMS`, its signature, the publisher's key and the registry
   manifest. A release that names any of them records the whole version.

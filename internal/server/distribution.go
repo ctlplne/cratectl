@@ -8,8 +8,11 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"os"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -47,8 +50,11 @@ func (t *throttledWriter) Write(p []byte) (int, error) {
 }
 
 // writeBundle writes the deterministic bundle archive: bundle.json, the
-// signature when there is one, and each distinct file under files/SHA256.
-func (s *Server) writeBundle(w io.Writer, tenant string, document []byte, envelope *crypt.DSSEEnvelope, doc store.BundleDocument) error {
+// signature when there is one, each VCS tag's closure listing under
+// closures/N, where N is the tag's index among the document's files, and
+// each distinct file under files/SHA256, the closures' objects after the
+// manifest's files (ADR 0186).
+func (s *Server) writeBundle(w io.Writer, tenant string, document []byte, envelope *crypt.DSSEEnvelope, doc store.BundleDocument, closures map[int][]store.ReleaseArtifact) error {
 	archive := tar.NewWriter(w)
 	header := func(name string, size int64) error {
 		return archive.WriteHeader(&tar.Header{Name: name, Mode: 0644, Size: size, ModTime: time.Unix(0, 0), Typeflag: tar.TypeReg, Format: tar.FormatUSTAR})
@@ -68,8 +74,22 @@ func (s *Server) writeBundle(w io.Writer, tenant string, document []byte, envelo
 			return err
 		}
 	}
+	indexes := slices.Sorted(maps.Keys(closures))
+	files := slices.Clone(doc.Files)
+	for _, n := range indexes {
+		listing := store.ReleaseClosureListing(closures[n])
+		if err := header("closures/"+strconv.Itoa(n), int64(len(listing))); err != nil {
+			return err
+		}
+		if _, err := archive.Write(listing); err != nil {
+			return err
+		}
+		for _, o := range closures[n] {
+			files = append(files, store.BundleFile{SHA256: o.Digest, Size: o.Size})
+		}
+	}
 	seen := map[string]bool{}
-	for _, f := range doc.Files {
+	for _, f := range files {
 		if seen[f.SHA256] {
 			continue
 		}
@@ -91,7 +111,8 @@ func (s *Server) writeBundle(w io.Writer, tenant string, document []byte, envelo
 }
 
 // bundleError answers a bundle request that failed. A release the bundle
-// cannot carry, such as one with a VCS tag, is refused with the reason.
+// cannot carry, such as one whose document would be too large, is refused
+// with the reason.
 func bundleError(w http.ResponseWriter, err error) {
 	if errors.Is(err, store.ErrConflict) && err != store.ErrConflict {
 		fail(w, 409, "release_not_bundled", "The release cannot be bundled: "+strings.TrimPrefix(err.Error(), store.ErrConflict.Error()+": ")+".")
@@ -109,7 +130,16 @@ func (s *Server) distribution(w http.ResponseWriter, r *http.Request, i store.Id
 	ctx := r.Context()
 	w.Header().Set("Cache-Control", "no-store")
 	body := func(v any) bool {
-		data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
+		limit := int64(1 << 20)
+		switch {
+		case rest[0] == "bundle-signature":
+			// The envelope carries the whole bundle document.
+			limit = store.MaxBundleSignatureBytes
+		case len(rest) == 3 && rest[2] == "acknowledgment":
+			// A receipt names every file the document does.
+			limit = store.MaxBundleDocumentBytes + 64<<10
+		}
+		data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
 		return err == nil && json.Unmarshal(data, v) == nil
 	}
 	switch {
@@ -147,6 +177,11 @@ func (s *Server) distribution(w http.ResponseWriter, r *http.Request, i store.Id
 			bundleError(w, err)
 			return true
 		}
+		closures, err := s.DB.ReleaseBundleClosures(ctx, i, name, version)
+		if err != nil {
+			bundleError(w, err)
+			return true
+		}
 		file, err := os.CreateTemp("", "cratectl-bundle-")
 		if err != nil {
 			respondErr(w, err)
@@ -155,7 +190,7 @@ func (s *Server) distribution(w http.ResponseWriter, r *http.Request, i store.Id
 		defer os.Remove(file.Name())
 		defer file.Close()
 		digest := crypt.SHA256()
-		if err := s.writeBundle(io.MultiWriter(file, digest), i.Tenant, raw, envelope, doc); err != nil {
+		if err := s.writeBundle(io.MultiWriter(file, digest), i.Tenant, raw, envelope, doc, closures); err != nil {
 			respondErr(w, err)
 			return true
 		}

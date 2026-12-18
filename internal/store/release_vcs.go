@@ -49,11 +49,18 @@ func releaseVCSTag(_ context.Context, a Artifact) error {
 
 // closureDigest is a closure's record from its objects in path order.
 func closureDigest(objects []ReleaseArtifact) ReleaseClosure {
+	return ReleaseClosure{Objects: len(objects), Digest: crypt.Digest(ReleaseClosureListing(objects))}
+}
+
+// ReleaseClosureListing is the text a closure's digest covers: one
+// "PATH DIGEST" line per object, in path order. A release bundle carries it
+// beside the tag (ADR 0186).
+func ReleaseClosureListing(objects []ReleaseArtifact) []byte {
 	var b strings.Builder
 	for _, o := range objects {
 		b.WriteString(o.Path + " " + o.Digest + "\n")
 	}
-	return ReleaseClosure{Objects: len(objects), Digest: crypt.Digest([]byte(b.String()))}
+	return []byte(b.String())
 }
 
 // VCSObjects reads stored objects of a VCS repository by name, as the caller

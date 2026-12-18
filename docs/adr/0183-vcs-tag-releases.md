@@ -42,9 +42,10 @@ carry them.
      its digest and consumable under current policy. A denied object
      refuses promotion with `release_denied`.
    - The objects are then recorded at the stage's repository with the tag.
-6. **Bundles refuse closures.** A release bundle carries manifest files
-   only, so a release with a VCS tag cannot be bundled yet
-   (`release_not_bundled`).
+6. **Bundles.** A release bundle carries each tag's closure listing and
+   objects, and its importer publishes the tag through the destination's
+   receive-pack (ADR 0186). Until then, such a release was refused with
+   `release_not_bundled`.
 
 ## Consequences
 
@@ -56,5 +57,4 @@ carry them.
   pushes 4,707 objects.
 - Recording a large release reads every object of its tags once, and
   promotion records them all in one transaction.
-- Distributing VCS tags to another installation awaits a bundle format
-  that carries closures.
+- VCS tags reach another installation in a v2 release bundle (ADR 0186).

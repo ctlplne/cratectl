@@ -15,11 +15,16 @@ withdrawal semantics (DIST.*).
 1. **Bundle.** A release bundle is a deterministic tar of `bundle.json` (the
    release's name, version, manifest digest and files), the customer's DSSE
    signature over `bundle.json` when attached, and each distinct file under
-   `files/SHA256`. Identical inputs give identical bytes, so the bundle's
+   `files/SHA256`. A release with a VCS tag also carries the tag's closure
+   (ADR 0186). Identical inputs give identical bytes, so the bundle's
    SHA-256 is a stable ETag.
 2. **Signing.** cratectl never signs. Customers fetch `bundle-document`, sign
    it with their own tooling and attach the envelope; it must cover exactly
-   the current document.
+   the current document. A document is at most 4 MiB, which a release's 1000
+   files with long paths fit, and an envelope, which carries the document in
+   base64, at most 6 MiB. Until DEFECT.0206 an envelope was limited to
+   64 KiB, so no release of more than about 250 files could be signed or
+   imported.
 3. **Transfer.** `GET .../bundle?destination=D` serves a bundle only for an
    open distribution, with HTTP Range and If-Range, so interrupted downloads
    resume with stock tools, at most `--bundle-bytes-per-second`.

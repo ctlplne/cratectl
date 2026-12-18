@@ -343,8 +343,9 @@ func TestReleasesPromoteVCSTagsWithStockGit(t *testing.T) {
 		t.Fatal("the stage's tree differs", err, string(body))
 	}
 
-	// A release bundle carries manifest files only, so it refuses the tag.
-	if code, out := f.call(p.sourceOwner, "GET", "/api/v1/releases/project/1.0.0/bundle-document", ""); code != 409 || !strings.Contains(out, "VCS tag") {
-		t.Fatal("a bundle carried a VCS tag without its objects", code, out)
+	// A release bundle carries the tag with its closure's record (ADR 0186).
+	if code, out := f.call(p.sourceOwner, "GET", "/api/v1/releases/project/1.0.0/bundle-document", ""); code != 200 || !strings.Contains(out, store.ReleaseBundleFormatV2) ||
+		!strings.Contains(out, `"closure":{"objects":`+strconv.Itoa(len(all))) {
+		t.Fatal("the bundle document does not carry the tag's closure", code, out)
 	}
 }

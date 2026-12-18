@@ -18,6 +18,7 @@ import (
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
+	"ctlplne.dev/cratectl/internal/vcs"
 )
 
 // A release travels to a disconnected destination as a signed bundle. Stock
@@ -174,5 +175,302 @@ func releaseDistributionJourney(t *testing.T, installations bool) {
 	w := mavenHTTP(t, p.s, p.sourceOwner, "GET", "/api/v1/releases/app/1.0/distributions", "")
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"destination":"site-a","wave":1,"state":"acknowledged"`) || !strings.Contains(w.Body.String(), `"destination":"site-b","wave":2,"state":"withdrawn"`) {
 		t.Fatal("distribution states", w.Body.String())
+	}
+}
+
+// distributionSite signs, downloads and imports release bundles with stock
+// curl and OpenSSL and the candidate CLI, between a replication pair's
+// source and its replica as the destination.
+type distributionSite struct {
+	t                  *testing.T
+	p                  *replicationPair
+	curl, openssl, cli string
+	private            string
+}
+
+func newDistributionSite(t *testing.T, p *replicationPair) *distributionSite {
+	t.Helper()
+	d := &distributionSite{t: t, p: p, private: t.TempDir()}
+	var err error
+	if d.curl, err = exec.LookPath("curl"); err != nil {
+		t.Fatal("stock curl is required; integration never silently skips", err)
+	}
+	if d.openssl, err = exec.LookPath("openssl"); err != nil {
+		t.Fatal("stock OpenSSL is required; integration never silently skips", err)
+	}
+	root, _ := filepath.Abs("../..")
+	binaries := os.Getenv("CRATECTL_QUALIFICATION_BIN_DIR")
+	if binaries == "" {
+		t.Fatal("actual candidate CLI directory required")
+	}
+	if !filepath.IsAbs(binaries) {
+		binaries = filepath.Join(root, binaries)
+	}
+	d.cli = filepath.Join(binaries, "cratectl")
+	d.run(true, d.openssl, "genpkey", "-algorithm", "ED25519", "-out", d.path("signer.pem"))
+	d.run(true, d.openssl, "pkey", "-in", d.path("signer.pem"), "-pubout", "-out", d.path("signer.pub"))
+	os.WriteFile(d.path("site.token"), []byte(p.replicaAdmin), 0600)
+	config, _ := json.Marshal(map[string]any{"version": 1, "url": p.rbase, "token_file": d.path("site.token")})
+	os.WriteFile(d.path("site.json"), config, 0600)
+	os.WriteFile(d.path("source.header"), []byte("Authorization: Bearer "+p.sourceOwner+"\n"), 0600)
+	return d
+}
+
+func (d *distributionSite) path(name string) string { return filepath.Join(d.private, name) }
+
+func (d *distributionSite) run(want bool, program string, args ...string) string {
+	d.t.Helper()
+	var out bytes.Buffer
+	cmd := exec.Command(program, args...)
+	cmd.Env, cmd.Stdout, cmd.Stderr = []string{"PATH=/usr/bin:/bin", "HOME=" + d.private}, &out, &out
+	err := cmd.Run()
+	if (err == nil) != want {
+		d.t.Fatal(filepath.Base(program), args, err, out.String())
+	}
+	return out.String()
+}
+
+// sign signs the release's bundle document outside cratectl and attaches
+// the DSSE envelope, returning the document.
+func (d *distributionSite) sign(name, version string) string {
+	d.t.Helper()
+	api := d.p.base + "/api/v1/releases/" + name + "/" + version + "/"
+	document := d.run(true, d.curl, "--silent", "--fail", "--header", "@"+d.path("source.header"), api+"bundle-document")
+	pae := "DSSEv1 " + strconv.Itoa(len(store.ReleaseBundlePayloadType)) + " " + store.ReleaseBundlePayloadType + " " + strconv.Itoa(len(document)) + " " + document
+	os.WriteFile(d.path("pae"), []byte(pae), 0600)
+	signature := d.run(true, d.openssl, "pkeyutl", "-sign", "-rawin", "-inkey", d.path("signer.pem"), "-in", d.path("pae"))
+	envelope, _ := json.Marshal(map[string]any{"payload": base64.StdEncoding.EncodeToString([]byte(document)), "payloadType": store.ReleaseBundlePayloadType,
+		"signatures": []map[string]string{{"sig": base64.StdEncoding.EncodeToString([]byte(signature))}}})
+	if w := mavenHTTP(d.t, d.p.s, d.p.sourceOwner, "PUT", "/api/v1/releases/"+name+"/"+version+"/bundle-signature", string(envelope), "Idempotency-Key", "sign-"+name+version); w.Code != 200 {
+		d.t.Fatal("attach signature", len(envelope), w.Code, w.Body.String())
+	}
+	return document
+}
+
+// download distributes the release to destination in wave 1 and downloads
+// its bundle with stock curl.
+func (d *distributionSite) download(name, version, destination string) string {
+	d.t.Helper()
+	body := `{"destination": "` + destination + `", "wave": 1}`
+	if w := mavenHTTP(d.t, d.p.s, d.p.sourceOwner, "POST", "/api/v1/releases/"+name+"/"+version+"/distributions", body, "Idempotency-Key", "dist-"+name+version+destination); w.Code != 201 {
+		d.t.Fatal("distribute", destination, w.Code, w.Body.String())
+	}
+	bundle := d.path(name + "-" + version + "-" + destination + ".tar")
+	d.run(true, d.curl, "--silent", "--fail", "--header", "@"+d.path("source.header"), "--output", bundle,
+		d.p.base+"/api/v1/releases/"+name+"/"+version+"/bundle?destination="+destination)
+	return bundle
+}
+
+// importBundle runs the candidate CLI's offline import at the destination.
+func (d *distributionSite) importBundle(want bool, bundle, destination, receipt string, maps ...string) string {
+	d.t.Helper()
+	args := []string{"dist-import", "--bundle", bundle, "--trusted-key", d.path("signer.pub"), "--config", d.path("site.json"), "--destination", destination, "--receipt", receipt}
+	for _, m := range maps {
+		args = append(args, "--map", m)
+	}
+	return d.run(want, d.cli, args...)
+}
+
+// The largest release travels as one signed bundle: its document, at the
+// release limit of 1000 files with paths long enough that the document, its
+// signature envelope and the receipt each exceed 1 MiB, is signed outside
+// cratectl, imported offline at a separate installation and acknowledged by
+// an exact receipt (DEFECT.0206).
+func TestReleaseDistributionCarriesTheLargestRelease(t *testing.T) {
+	p, done := newReplicationPairOn(t, "site-large-tenant", false, true)
+	defer done()
+	d := newDistributionSite(t, p)
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "builds", Format: "generic", Mode: "hosted", Access: "tenant"})
+	mavenRepositories(t, p.rs, p.replica, store.Repository{Name: "site-apps", Format: "generic", Mode: "hosted", Access: "tenant"})
+	directory := "app/2.0/" + strings.Repeat("a-long-directory-name-in-the-largest-release-0000/", 19)
+	component := func(n int) string { return directory + "component-" + strconv.Itoa(n) + ".tar" }
+	entries := make([]map[string]string, 0, store.MaxReleaseArtifacts)
+	for n := range store.MaxReleaseArtifacts {
+		name := component(n)
+		mavenPut(t, p.s, p.sourceOwner, "builds", name, "component "+strconv.Itoa(n)+"\n")
+		entries = append(entries, map[string]string{"repository": "builds", "path": name})
+	}
+	request, _ := json.Marshal(map[string]any{"name": "large", "version": "2.0", "artifacts": entries})
+	if w := mavenHTTP(t, p.s, p.sourceOwner, "POST", "/api/v1/releases", string(request), "Idempotency-Key", "large-release"); w.Code != 201 {
+		t.Fatal("release", w.Code, w.Body.String())
+	}
+	document := d.sign("large", "2.0")
+	if len(document) <= 1<<20 || !strings.Contains(document, store.ReleaseBundleFormat) {
+		t.Fatal("the bundle document is not a v1 document over 1 MiB", len(document))
+	}
+	bundle := d.download("large", "2.0", "site-large")
+	out := d.importBundle(true, bundle, "site-large", d.path("receipt.json"), "builds=site-apps")
+	if !strings.Contains(out, `"imported":1000`) {
+		t.Fatal("import", out)
+	}
+	for _, n := range []int{0, 499, 999} {
+		name := component(n)
+		if w := mavenHTTP(t, p.rs, p.replicaAdmin, "GET", "/r/site-apps/"+name, ""); w.Code != 200 || w.Body.String() != "component "+strconv.Itoa(n)+"\n" {
+			t.Fatal("imported bytes", name, w.Code)
+		}
+	}
+	receipt, _ := os.ReadFile(d.path("receipt.json"))
+	if len(receipt) <= 1<<20 {
+		t.Fatal("the receipt does not exceed 1 MiB", len(receipt))
+	}
+	if w := mavenHTTP(t, p.s, p.sourceOwner, "POST", "/api/v1/releases/large/2.0/distributions/site-large/acknowledgment", string(receipt), "Idempotency-Key", "ack-large"); w.Code != 200 {
+		t.Fatal("acknowledge", w.Code, w.Body.String())
+	}
+}
+
+// bundleEntry is where a bundle archive entry's content lies.
+type bundleEntry struct{ offset, size int }
+
+// bundleEntries walks a tar archive's headers to find each entry's content.
+func bundleEntries(t *testing.T, archive []byte) map[string]bundleEntry {
+	t.Helper()
+	out := map[string]bundleEntry{}
+	for offset := 0; offset+512 <= len(archive); {
+		header := archive[offset : offset+512]
+		if bytes.Count(header, []byte{0}) == 512 {
+			return out
+		}
+		size, err := strconv.ParseInt(strings.Trim(string(header[124:136]), "\x00 "), 8, 64)
+		if err != nil {
+			t.Fatal("bundle header", offset, err)
+		}
+		out[strings.TrimRight(string(header[:100]), "\x00")] = bundleEntry{offset + 512, int(size)}
+		offset += 512 + (int(size)+511)/512*512
+	}
+	t.Fatal("the bundle has no end")
+	return nil
+}
+
+// A release's VCS tag travels in its bundle with every object it reaches
+// (ADR 0186). Stock git pushes a tagged history to the source; the bundle
+// document is signed outside cratectl; the candidate CLI imports the bundle
+// at a separate installation through that installation's receive-pack, and
+// stock git clones the tag from it with its history. A tampered closure
+// listing or object is refused before anything is published, and importing
+// the bundle again changes nothing.
+func TestReleaseDistributionCarriesVCSTagsWithStockGit(t *testing.T) {
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal("stock git is required; integration never silently skips", err)
+	}
+	p, done := newReplicationPairOn(t, "site-vcs-tenant", false, true)
+	defer done()
+	d := newDistributionSite(t, p)
+	const name = "team/project"
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "vcs-builds", Format: store.VCSFormat, Mode: "hosted", Access: "tenant"})
+	mavenRepositories(t, p.rs, p.replica, store.Repository{Name: "site-vcs", Format: store.VCSFormat, Mode: "hosted", Access: "tenant"})
+	home := func(token string) string {
+		h := t.TempDir()
+		os.WriteFile(filepath.Join(h, ".netrc"), []byte("machine 127.0.0.1 login git password "+token+"\n"), 0600)
+		return h
+	}
+	run := func(home, dir string, want bool, args ...string) string {
+		t.Helper()
+		cmd := exec.Command(git, append([]string{"-c", "user.name=Test", "-c", "user.email=test@example.invalid", "-c", "credential.helper=", "-c", "commit.gpgsign=false",
+			"-c", "tag.gpgsign=false", "-c", "init.defaultBranch=main"}, args...)...)
+		cmd.Dir = dir
+		cmd.Env = []string{"PATH=" + filepath.Dir(git) + ":/usr/bin:/bin", "HOME=" + home, "GIT_TERMINAL_PROMPT=0", "GIT_CONFIG_NOSYSTEM=1",
+			"GIT_AUTHOR_DATE=2026-01-01T00:00:00Z", "GIT_COMMITTER_DATE=2026-01-01T00:00:00Z"}
+		out, err := cmd.CombinedOutput()
+		if (err == nil) != want {
+			t.Fatal("git", args, err, string(out))
+		}
+		return string(out)
+	}
+	builder, work := home(p.sourceOwner), t.TempDir()
+	run(builder, work, true, "init", "-q")
+	// Two commits of many small files, the second rewriting most of the first.
+	var stream strings.Builder
+	mark := 0
+	commitFiles := func(count int, prefix, message string) {
+		files := []string{}
+		for n := range count {
+			mark++
+			body := prefix + " " + strconv.Itoa(n) + "\n"
+			stream.WriteString("blob\nmark :" + strconv.Itoa(mark) + "\ndata " + strconv.Itoa(len(body)) + "\n" + body + "\n")
+			files = append(files, "M 100644 :"+strconv.Itoa(mark)+" data/"+strconv.Itoa(n%20)+"/"+strconv.Itoa(n)+".txt\n")
+		}
+		stream.WriteString("commit refs/heads/main\nauthor Test <test@example.invalid> 1767225600 +0000\ncommitter Test <test@example.invalid> 1767225600 +0000\n")
+		stream.WriteString("data " + strconv.Itoa(len(message)) + "\n" + message + "\n" + strings.Join(files, "") + "\n")
+	}
+	commitFiles(600, "first", "first")
+	commitFiles(500, "second", "second")
+	importer := exec.Command(git, "fast-import", "--quiet")
+	importer.Dir, importer.Stdin = work, strings.NewReader(stream.String())
+	importer.Env = []string{"PATH=" + filepath.Dir(git) + ":/usr/bin:/bin", "HOME=" + builder, "GIT_CONFIG_NOSYSTEM=1"}
+	if out, err := importer.CombinedOutput(); err != nil {
+		t.Fatal("git fast-import", err, string(out))
+	}
+	run(builder, work, true, "tag", "-a", "v1.0.0", "-m", "Release 1.0.0", "main")
+	all := strings.Fields(run(builder, work, true, "cat-file", "--batch-all-objects", "--batch-check=%(objectname)"))
+	commit := strings.TrimSpace(run(builder, work, true, "rev-parse", "v1.0.0^{commit}"))
+	tagObject := strings.TrimSpace(run(builder, work, true, "rev-parse", "v1.0.0"))
+	run(builder, work, true, "push", p.base+"/vcs/vcs-builds/"+name+".git", "v1.0.0")
+	request, _ := json.Marshal(map[string]any{"name": "project", "version": "1.0.0", "artifacts": []map[string]string{{"repository": "vcs-builds", "path": vcs.TagPath(name, "v1.0.0")}}})
+	if w := mavenHTTP(t, p.s, p.sourceOwner, "POST", "/api/v1/releases", string(request), "Idempotency-Key", "vcs-release"); w.Code != 201 {
+		t.Fatal("release", w.Code, w.Body.String())
+	}
+	document := d.sign("project", "1.0.0")
+	if !strings.Contains(document, store.ReleaseBundleFormatV2) || !strings.Contains(document, `"closure":{"objects":`+strconv.Itoa(len(all))) {
+		t.Fatal("the bundle document does not record the tag's closure", len(all), document)
+	}
+	bundle := d.download("project", "1.0.0", "site-vcs")
+	archive, err := os.ReadFile(bundle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries := bundleEntries(t, archive)
+	listing, ok := entries["closures/0"]
+	if !ok {
+		t.Fatal("the bundle has no closure listing", entries)
+	}
+	lines := strings.Split(strings.TrimSpace(string(archive[listing.offset:listing.offset+listing.size])), "\n")
+	_, digest, _ := strings.Cut(lines[len(lines)/2], " ")
+	object, ok := entries["files/"+digest]
+	if len(lines) != len(all) || !ok {
+		t.Fatal("the bundle does not carry the closure's objects", len(lines), len(all))
+	}
+	mapping := "vcs-builds=site-vcs"
+	tamper := func(label string, offset int) string {
+		damaged := bytes.Clone(archive)
+		damaged[offset] ^= 0x01
+		path := d.path(label + ".tar")
+		os.WriteFile(path, damaged, 0600)
+		return path
+	}
+	if out := d.importBundle(false, tamper("listing", listing.offset), "site-vcs", d.path("r-listing.json"), mapping); !strings.Contains(out, "differs from its signed record") {
+		t.Fatal("a tampered closure listing", out)
+	}
+	if out := d.importBundle(false, tamper("object", object.offset+object.size/2), "site-vcs", d.path("r-object.json"), mapping); !strings.Contains(out, "does not match its signed digest") {
+		t.Fatal("a tampered closure object", out)
+	}
+	if w := mavenHTTP(t, p.rs, p.replicaAdmin, "GET", "/vcs/site-vcs/"+name+".git/info/refs", ""); strings.Contains(w.Body.String(), "v1.0.0") {
+		t.Fatal("a refused import published the tag", w.Code, w.Body.String())
+	}
+	if out := d.importBundle(true, bundle, "site-vcs", d.path("receipt.json"), mapping); !strings.Contains(out, `"imported":1`) {
+		t.Fatal("import", out)
+	}
+	// Stock git clones the imported tag, with its history, from the
+	// destination.
+	reader, clone := home(p.replicaAdmin), filepath.Join(t.TempDir(), "clone")
+	run(reader, t.TempDir(), true, "clone", "-q", "--branch", "v1.0.0", p.rbase+"/vcs/site-vcs/"+name+".git", clone)
+	run(reader, clone, true, "fsck", "--strict", "--no-dangling")
+	if got := strings.TrimSpace(run(reader, clone, true, "rev-parse", "HEAD")); got != commit {
+		t.Fatal("the destination's tag names another commit", got, commit)
+	}
+	if got := strings.TrimSpace(run(reader, clone, true, "rev-parse", "v1.0.0")); got != tagObject {
+		t.Fatal("the destination's tag object differs", got, tagObject)
+	}
+	if got := strings.TrimSpace(run(reader, clone, true, "rev-list", "--count", "HEAD")); got != "2" {
+		t.Fatal("the destination's tag lost its history", got)
+	}
+	if body, err := os.ReadFile(filepath.Join(clone, "data", "7", "547.txt")); err != nil || string(body) != "first 547\n" {
+		t.Fatal("the destination's tree differs", err, string(body))
+	}
+	// Importing again changes nothing; the source accepts the receipt.
+	d.importBundle(true, bundle, "site-vcs", d.path("receipt-again.json"), mapping)
+	receipt, _ := os.ReadFile(d.path("receipt.json"))
+	if w := mavenHTTP(t, p.s, p.sourceOwner, "POST", "/api/v1/releases/project/1.0.0/distributions/site-vcs/acknowledgment", string(receipt), "Idempotency-Key", "ack-vcs"); w.Code != 200 {
+		t.Fatal("acknowledge", w.Code, w.Body.String())
 	}
 }

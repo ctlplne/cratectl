@@ -21,9 +21,20 @@ import (
 // receipt; distributions roll out in waves and can be withdrawn.
 
 const (
-	ReleaseBundleFormat      = "cratectl-release-bundle-v1"
+	ReleaseBundleFormat = "cratectl-release-bundle-v1"
+	// ReleaseBundleFormatV2 is a bundle that carries VCS tags with the
+	// objects they reach (ADR 0186); bundles without tags stay v1.
+	ReleaseBundleFormatV2    = "cratectl-release-bundle-v2"
 	ReleaseBundlePayloadType = "application/vnd.cratectl.release-bundle.v1+json"
 	ReleaseReceiptFormat     = "cratectl-release-receipt-v1"
+)
+
+// MaxBundleDocumentBytes bounds a bundle document: a release's 1000 files
+// with long paths fit. MaxBundleSignatureBytes bounds the DSSE envelope
+// over one, which carries the document in base64 beside its signatures.
+const (
+	MaxBundleDocumentBytes  = 4 << 20
+	MaxBundleSignatureBytes = 6 << 20
 )
 
 var (
@@ -37,6 +48,9 @@ type BundleFile struct {
 	Path       string `json:"path"`
 	SHA256     string `json:"sha256"`
 	Size       int64  `json:"size"`
+	// Closure, on a VCS tag, records the objects it reaches; the bundle
+	// lists them beside the document and carries their files.
+	Closure *ReleaseClosure `json:"closure,omitempty"`
 }
 
 // BundleDocument is the signed description of a release bundle.
@@ -65,15 +79,18 @@ func (s *Store) ReleaseBundleDocument(ctx context.Context, i Identity, name, ver
 		}
 		doc = BundleDocument{Format: ReleaseBundleFormat, Tenant: i.Tenant, Name: name, Version: version, ManifestDigest: release.ManifestDigest, Files: []BundleFile{}}
 		for _, a := range release.Manifest {
-			// A bundle carries manifest files only, and a VCS tag is unusable
-			// without the objects it reaches (ADR 0183).
+			// A VCS tag is unusable without the objects it reaches, which
+			// the bundle carries beside it (ADR 0186).
 			if a.Closure != nil {
-				return fmt.Errorf("%w: %s/%s is a VCS tag, whose objects a release bundle does not carry yet", ErrConflict, a.Repository, a.Path)
+				doc.Format = ReleaseBundleFormatV2
 			}
-			doc.Files = append(doc.Files, BundleFile{Repository: a.Repository, Path: a.Path, SHA256: a.Digest, Size: a.Size})
+			doc.Files = append(doc.Files, BundleFile{Repository: a.Repository, Path: a.Path, SHA256: a.Digest, Size: a.Size, Closure: a.Closure})
 		}
 		if raw, err = json.Marshal(doc); err != nil {
 			return err
+		}
+		if len(raw) > MaxBundleDocumentBytes {
+			return fmt.Errorf("%w: its bundle document would exceed %d MiB", ErrConflict, MaxBundleDocumentBytes>>20)
 		}
 		var stored []byte
 		err = tx.QueryRow(ctx, `SELECT envelope FROM cratectl.release_bundle_signatures WHERE name=$1 AND version=$2`, name, version).Scan(&stored)
@@ -92,6 +109,37 @@ func (s *Store) ReleaseBundleDocument(ctx context.Context, i Identity, name, ver
 	return doc, raw, envelope, err
 }
 
+// ReleaseBundleClosures reads the objects each VCS tag of a visible release
+// reaches, by the tag's index among the bundle document's files, checked
+// against the closure its manifest entry records.
+func (s *Store) ReleaseBundleClosures(ctx context.Context, i Identity, name, version string) (map[int][]ReleaseArtifact, error) {
+	out := map[int][]ReleaseArtifact{}
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		release, err := releaseInTx(ctx, tx, name, version)
+		if err != nil {
+			return err
+		}
+		if err := releaseVisibleInTx(ctx, tx, i, release); err != nil {
+			return err
+		}
+		for n, a := range release.Manifest {
+			if a.Closure == nil {
+				continue
+			}
+			objects, err := releaseClosureRowsInTx(ctx, tx, release, a)
+			if err != nil {
+				return err
+			}
+			if closureDigest(objects) != *a.Closure {
+				return fmt.Errorf("%w: %s/%s's closure differs from its record", ErrConflict, a.Repository, a.Path)
+			}
+			out[n] = objects
+		}
+		return nil
+	})
+	return out, err
+}
+
 // AttachBundleSignature records a customer's DSSE signature over the bundle
 // document; it must sign exactly the current document. Writers only.
 func (s *Store) AttachBundleSignature(ctx context.Context, i Identity, name, version string, envelope crypt.DSSEEnvelope) error {
@@ -107,6 +155,9 @@ func (s *Store) AttachBundleSignature(ctx context.Context, i Identity, name, ver
 		return fmt.Errorf("%w: the signature must cover this release's exact bundle document", ErrConflict)
 	}
 	encoded, _ := json.Marshal(envelope)
+	if len(encoded) > MaxBundleSignatureBytes {
+		return fmt.Errorf("%w: a bundle signature envelope is at most %d MiB", ErrConflict, MaxBundleSignatureBytes>>20)
+	}
 	_, err = s.Mutate(ctx, i, "", "", "release.bundle.signed", func(tx pgx.Tx) (any, int, error) {
 		if _, err := tx.Exec(ctx, `INSERT INTO cratectl.release_bundle_signatures(tenant,name,version,envelope,signed_by) VALUES($1,$2,$3,$4,$5)
  ON CONFLICT(tenant,name,version) DO UPDATE SET envelope=excluded.envelope,signed_by=excluded.signed_by,signed_at=clock_timestamp()`, i.Tenant, name, version, encoded, i.Actor); err != nil {

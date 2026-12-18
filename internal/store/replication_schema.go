@@ -119,7 +119,7 @@ CREATE TABLE cratectl.releases (
  tenant text NOT NULL,
  name text NOT NULL CHECK (name ~ '^[a-z][a-z0-9-]{0,62}$'),
  version text NOT NULL CHECK (version ~ '^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$'),
- manifest jsonb NOT NULL CHECK (octet_length(manifest::text) <= 1048576),
+ manifest jsonb NOT NULL CHECK (octet_length(manifest::text) <= 8388608),
  manifest_digest text NOT NULL CHECK (manifest_digest ~ '^[a-f0-9]{64}$'),
  creator text NOT NULL,
  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
@@ -425,7 +425,7 @@ CREATE TABLE cratectl.git_lfs_locks (
 );
 CREATE TABLE cratectl.release_bundle_signatures (
  tenant text NOT NULL, name text NOT NULL, version text NOT NULL,
- envelope jsonb NOT NULL CHECK (octet_length(envelope::text) <= 65536),
+ envelope jsonb NOT NULL CHECK (octet_length(envelope::text) <= 8388608),
  signed_by text NOT NULL,
  signed_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  PRIMARY KEY (tenant, name, version),
