@@ -58,3 +58,32 @@ function Rollback({path,...p}:Common&{path:string}){
   const [version,setVersion]=useState('');
   return <MutationForm client={p.client}label="Roll back"onDone={p.done}build={()=>({method:'POST',path:path+'/rollback',body:{version}})}><label htmlFor="rollback-version">Roll back to version</label><input id="rollback-version"required maxLength={128}value={version}onChange={e=>setVersion(e.target.value)}/><p className="field-help">Rollback makes an earlier version promoted to this stage current again, after re-checking it against current policy. It deletes nothing a promotion wrote.</p></MutationForm>;
 }
+
+// Builds (docs/operator/builds.md): recorded build-info documents, read only
+// when the caller can read all their outputs, and the dependency graph of one
+// digest: where it is stored, which builds produced it and which consumed it,
+// transitively up to a bounded depth, limited to builds the caller can see.
+type BuildEntry={role:string;module:string;identifier:string;repository?:string;path?:string;digest:string};
+type BuildRecord={name:string;number:string;started?:string;dropped_properties:number;recorded_by:string;entries:BuildEntry[];info:unknown};
+type GraphNode={name:string;number:string;depth:number;via:string};
+type GraphResult={digest:string;stored_at:string[];produced_by:GraphNode[];impacted:GraphNode[];truncated:boolean};
+export function Builds(p:Common){
+  const [build,setBuild]=useState<{name:string;number:string}>();const [trace,setTrace]=useState<{digest:string;depth:string}>();
+  return <><Heading eyebrow="Release governance"title="Builds"description="Inspect recorded builds and trace an artifact digest to the builds that produced and consumed it."/>
+    <Panel title="Find a build"><Lookup fields={['Build name','Build number']}action="Find build"onFind={([name,number])=>setBuild({name,number})}/>{build&&<BuildDetail key={build.name+'\u0000'+build.number}name={build.name}number={build.number}{...p}/>}</Panel>
+    <Panel title="Trace a digest"><Trace onTrace={(digest,depth)=>setTrace({digest,depth})}/>{trace&&<GraphView key={trace.digest+'\u0000'+trace.depth}digest={trace.digest}depth={trace.depth}{...p}/>}</Panel></>;
+}
+function Trace({onTrace}:{onTrace:(digest:string,depth:string)=>void}){
+  const [digest,setDigest]=useState('');const [depth,setDepth]=useState('3');
+  const submit=(e:FormEvent)=>{e.preventDefault();onTrace(digest.trim().replace(/^sha256:/,''),depth)};
+  return <form onSubmit={submit}><div className="form-grid"><div><label htmlFor="trace-digest">SHA-256 digest</label><input id="trace-digest"required pattern="\s*(sha256:)?[a-f0-9]{64}\s*"value={digest}onChange={e=>setDigest(e.target.value)}/></div><div><label htmlFor="trace-depth">Depth</label><select id="trace-depth"value={depth}onChange={e=>setDepth(e.target.value)}>{['1','2','3','4','5','6','7','8'].map(n=><option key={n}value={n}>{n}</option>)}</select></div></div><button type="submit">Trace digest</button></form>;
+}
+function BuildDetail({name,number,...p}:Common&{name:string;number:string}){
+  const data=useResource<BuildRecord>(p.client,'/api/v1/builds?'+new URLSearchParams({name,number}).toString(),p.revision);const b=data.data;
+  return <>{data.error&&<ErrorBox error={data.error}retry={data.refresh}stale={!!b}/>}<Freshness at={data.at}loading={data.loading}/>{b&&<><p><strong>{b.name} #{b.number}</strong> · recorded by {b.recorded_by}{b.started?' · started '+b.started:''}{b.dropped_properties>0&&` · ${b.dropped_properties} secret-like ${b.dropped_properties===1?'property':'properties'} dropped`}</p><div className="table-wrap"tabIndex={0}role="region"aria-label="Build entries"><table><thead><tr><th>Role</th><th>Module</th><th>Identifier</th><th>Stored at</th></tr></thead><tbody>{b.entries.map((e,i)=><tr key={i}><td>{e.role}</td><td className="break">{e.module}</td><td className="break">{e.identifier}</td><td>{e.repository?<span className="break">{e.repository}/{e.path}</span>:<span className="muted">Not stored here</span>}<code className="digest">sha256:{e.digest}</code></td></tr>)}</tbody></table></div><Details title="Recorded build-info document"value={b.info}/></>}</>;
+}
+function GraphView({digest,depth,...p}:Common&{digest:string;depth:string}){
+  const data=useResource<GraphResult>(p.client,'/api/v1/graph?'+new URLSearchParams({digest,depth}).toString(),p.revision);const g=data.data;
+  const node=(n:GraphNode)=>`${n.name} #${n.number}`;
+  return <>{data.error&&<ErrorBox error={data.error}retry={data.refresh}stale={!!g}/>}<Freshness at={data.at}loading={data.loading}/>{g&&<><h3>Stored at</h3>{g.stored_at.length?<ul aria-label="Stored at">{g.stored_at.map(s=><li key={s}className="break">{s}</li>)}</ul>:<p className="small muted">Not stored in a repository this credential can read.</p>}<h3>Produced by</h3>{g.produced_by.length?<ul aria-label="Produced by">{g.produced_by.map(n=><li key={node(n)}>{node(n)}</li>)}</ul>:<p className="small muted">No build this credential can see produced it.</p>}<h3>Impacted builds</h3>{g.impacted.length?<div className="table-wrap"tabIndex={0}role="region"aria-label="Impacted builds"><table><thead><tr><th>Build</th><th>Depth</th><th>Through digest</th></tr></thead><tbody>{g.impacted.map(n=><tr key={node(n)}><td>{node(n)}</td><td>{n.depth}</td><td><code className="digest">sha256:{n.via}</code></td></tr>)}</tbody></table></div>:<p className="small muted">No build this credential can see consumed it.</p>}{g.truncated&&<p className="message warning">The graph reached its depth or size bound; trace a nearer digest for the rest.</p>}</>}</>;
+}
