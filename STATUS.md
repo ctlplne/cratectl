@@ -41,6 +41,10 @@ implemented. None is verified until Linux CI replays the local evidence.
   22 supplies the numbers, under the schema gate. Against real PostgreSQL,
   the metric equalled both tenants' pending projections before and after a
   worker caught one up.
+- **Maven signature policy** (`424640e`, ADR 0171). A Maven repository can
+  pin OpenPGP keys and then serve artifact files only with a verifying
+  `.asc`, checked by a streaming verifier. Stock Maven resolved a
+  GnuPG-signed library and was refused unsigned and rogue-signed versions.
 - **MPL-2.0 Go client SDK** (`cca9faa`). `pkg/cratectl` is a standard-library
   Go client for repositories, uploads with properties, search and
   releases, with typed errors and no redirects. It drove a real registry
