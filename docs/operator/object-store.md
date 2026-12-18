@@ -84,3 +84,16 @@ curl --fail --header @/private/path/admin.header -H 'Content-Type: application/j
 A repository that is not archived answers `409 repository_not_archived`. Repeat the request until it moves nothing.
 
 Reclaiming an unreferenced object also removes its bucket copy (ADR 0135).
+
+## Auditing and repairing bucket copies
+
+An administrator audits the bucket page by page; each page reports copies that are `missing` or `mismatched` (another size), and `next` resumes after it (ADR 0189):
+
+```bash
+curl --fail --header @/private/path/admin.header -H 'Content-Type: application/json' \
+  -d '{"limit": 1000}' https://REGISTRY/api/v1/maintenance/object-store/audit
+curl --fail --header @/private/path/admin.header -H 'Content-Type: application/json' -H 'Idempotency-Key: bucket-repair-1' \
+  -d '{"digests": ["DIGEST", "..."], "dry_run": false}' https://REGISTRY/api/v1/maintenance/object-store/repair
+```
+
+Repair restores each listed copy from the local copy after hashing it. A corrupt local copy (`local_copy_corrupt`) is never uploaded, and an object without a local copy (`no_local_copy`) needs another source, such as a replica. After adding an object store to an existing installation, audit and repair to upload the objects stored before it.

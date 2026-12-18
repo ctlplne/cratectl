@@ -783,3 +783,161 @@ func TestObjectStoreTiersArchivedRepositories(t *testing.T) {
 		t.Fatal("reading did not restore the local copy")
 	}
 }
+
+// Bucket copies are audited and repaired (ADR 0189). An object stored before
+// the object store was configured, a bucket copy deleted and one replaced
+// with other bytes are reported, page by page; repair restores each from its
+// verified local copy, while a corrupt local copy is never uploaded and an
+// object without one is reported. A sealed object's copy is repaired sealed.
+// Readers cannot audit, and without an object store both are refused.
+func TestObjectStoreAuditsAndRepairsBucketCopies(t *testing.T) {
+	const access, secret = "cratectl-test-access", "cratectl-test-secret-key-0123456789"
+	endpoint, stop := objectStoreGateway(t, access, secret)
+	defer stop()
+	if code, body := s3curl(t, access, secret, "--request", "PUT", endpoint+"/cratectl-repair"); code != "200" {
+		t.Fatal("create bucket", code, body)
+	}
+	remote, err := blob.NewS3(blob.S3Config{Endpoint: endpoint, Bucket: "cratectl-repair", Region: "us-east-1", AccessKey: access, SecretKey: secret}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, done := newReplicationPair(t, "repair-other")
+	defer done()
+	api := lifecycleHTTP(t, p.s, p.sourceOwner)
+	audit := func(after string, limit int) map[string]any {
+		t.Helper()
+		body := map[string]any{"limit": limit}
+		if after != "" {
+			body["after"] = after
+		}
+		w := api("POST", "/api/v1/maintenance/object-store/audit", body, "")
+		var out map[string]any
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &out) != nil {
+			t.Fatal("audit", w.Code, w.Body.String())
+		}
+		return out
+	}
+	if w := api("POST", "/api/v1/maintenance/object-store/audit", map[string]any{"limit": 10}, ""); w.Code != 409 || !strings.Contains(w.Body.String(), "object_store_required") {
+		t.Fatal("audited without an object store", w.Code, w.Body.String())
+	}
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "files", Format: "generic", Mode: "hosted", Access: "tenant"})
+	contents := map[string][]byte{}
+	publish := func(name string) {
+		contents[name] = []byte("bytes of " + name + "\n")
+		mavenPut(t, p.s, p.sourceOwner, "files", name, string(contents[name]))
+	}
+	// Stored before the object store was configured: no bucket copy.
+	publish("before.txt")
+	p.s.Blobs.SetRemote(remote, nil)
+	for _, name := range []string{"deleted.txt", "replaced.txt", "intact.txt", "corrupt.txt", "lost.txt"} {
+		publish(name)
+	}
+	key := func(name string) string {
+		return endpoint + "/cratectl-repair/" + remote.Key(p.source.Tenant, crypt.Digest(contents[name]))
+	}
+	for _, name := range []string{"deleted.txt", "corrupt.txt", "lost.txt"} {
+		if code, body := s3curl(t, access, secret, "--request", "DELETE", key(name)); code != "204" {
+			t.Fatal("delete bucket copy", name, code, body)
+		}
+	}
+	other := filepath.Join(t.TempDir(), "other")
+	os.WriteFile(other, []byte("other bytes of another length\n"), 0600)
+	if code, body := s3curl(t, access, secret, "--upload-file", other, key("replaced.txt")); code != "200" {
+		t.Fatal("replace bucket copy", code, body)
+	}
+	local := func(name string) string {
+		f, err := p.s.Blobs.Open(p.source.Tenant, crypt.Digest(contents[name]))
+		if err != nil {
+			t.Fatal("local copy", name, err)
+		}
+		f.Close()
+		return f.Name()
+	}
+	// The local copy of corrupt.txt changes; lost.txt's is gone.
+	if err := os.WriteFile(local("corrupt.txt"), []byte("bytes of corrupt.tXt\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(local("lost.txt")); err != nil {
+		t.Fatal(err)
+	}
+	// Two objects a page: every problem is reported across the pages.
+	problems := map[string]string{}
+	checked := 0
+	for after, pages := "", 0; ; pages++ {
+		page := audit(after, 2)
+		checked += int(page["checked"].(float64))
+		for _, raw := range page["problems"].([]any) {
+			o := raw.(map[string]any)
+			problems[o["digest"].(string)] = o["state"].(string)
+		}
+		if after = page["next"].(string); after == "" || pages > 10 {
+			break
+		}
+	}
+	want := map[string]string{"before.txt": "missing", "deleted.txt": "missing", "replaced.txt": "mismatched", "corrupt.txt": "missing", "lost.txt": "missing"}
+	if checked != 6 || len(problems) != len(want) {
+		t.Fatal("audit", checked, problems)
+	}
+	for name, state := range want {
+		if problems[crypt.Digest(contents[name])] != state {
+			t.Fatal("audit state", name, problems)
+		}
+	}
+	reader := provisionReader(t, p, "repair-reader")
+	if w := lifecycleHTTP(t, p.s, reader)("POST", "/api/v1/maintenance/object-store/audit", map[string]any{"limit": 10}, ""); w.Code != 403 {
+		t.Fatal("a reader audited the object store", w.Code)
+	}
+	digests := []string{}
+	for _, name := range []string{"before.txt", "deleted.txt", "replaced.txt", "intact.txt", "corrupt.txt", "lost.txt"} {
+		digests = append(digests, crypt.Digest(contents[name]))
+	}
+	digests = append(digests, crypt.Digest([]byte("never stored")))
+	if w := api("POST", "/api/v1/maintenance/object-store/repair", map[string]any{"digests": digests, "dry_run": false}, ""); w.Code != 400 {
+		t.Fatal("repaired without an idempotency key", w.Code)
+	}
+	w := api("POST", "/api/v1/maintenance/object-store/repair", map[string]any{"digests": digests, "dry_run": false}, "bucket-repair")
+	var repaired struct {
+		Objects []struct{ Digest, State string } `json:"objects"`
+	}
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &repaired) != nil {
+		t.Fatal("repair", w.Code, w.Body.String())
+	}
+	states := map[string]string{}
+	for _, o := range repaired.Objects {
+		states[o.Digest] = o.State
+	}
+	for name, state := range map[string]string{"before.txt": "repaired", "deleted.txt": "repaired", "replaced.txt": "repaired", "intact.txt": "present", "corrupt.txt": "local_copy_corrupt", "lost.txt": "no_local_copy"} {
+		if states[crypt.Digest(contents[name])] != state {
+			t.Fatal("repair state", name, w.Body.String())
+		}
+	}
+	if states[crypt.Digest([]byte("never stored"))] != "not_referenced" {
+		t.Fatal("repaired an unreferenced digest", w.Body.String())
+	}
+	for _, name := range []string{"before.txt", "deleted.txt", "replaced.txt"} {
+		if code, stored := s3curl(t, access, secret, key(name)); code != "200" || stored != string(contents[name]) {
+			t.Fatal("the repaired bucket copy differs", name, code)
+		}
+	}
+	if code, _ := s3curl(t, access, secret, "--head", key("corrupt.txt")); code != "404" {
+		t.Fatal("a corrupt local copy was uploaded", code)
+	}
+	page := audit("", 100)
+	if len(page["problems"].([]any)) != 2 {
+		t.Fatal("after repair", page)
+	}
+	// A sealed object's bucket copy is repaired sealed.
+	p.s.Blobs.SetRemote(remote, &crypt.Keyring{Current: "k1", Keys: map[string][]byte{"k1": bytes.Repeat([]byte{0x31}, 32)}})
+	publish("sealed.txt")
+	if code, body := s3curl(t, access, secret, "--request", "DELETE", key("sealed.txt")); code != "204" {
+		t.Fatal("delete sealed copy", code, body)
+	}
+	w = api("POST", "/api/v1/maintenance/object-store/repair", map[string]any{"digests": []string{crypt.Digest(contents["sealed.txt"])}, "dry_run": false}, "bucket-repair-sealed")
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"state":"repaired"`) {
+		t.Fatal("sealed repair", w.Code, w.Body.String())
+	}
+	if code, stored := s3curl(t, access, secret, key("sealed.txt")); code != "200" || int64(len(stored)) != crypt.EnvelopeSize(int64(len(contents["sealed.txt"])), "k1") ||
+		strings.Contains(stored, "bytes of sealed") {
+		t.Fatal("the repaired copy is not sealed", code, len(stored))
+	}
+}

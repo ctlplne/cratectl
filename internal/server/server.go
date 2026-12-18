@@ -752,6 +752,9 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request, i store.Iden
 	if s.tieringManagement(w, r, i, p) {
 		return
 	}
+	if s.objectStoreManagement(w, r, i, p) {
+		return
+	}
 	if s.oidcManagement(w, r, i, p) {
 		return
 	}

@@ -33,4 +33,5 @@ published (STORE.S3).
 
 Objects survive the loss of local disks. Bucket versioning, retention lock,
 encryption and customer-managed keys build on this store (ADR 0133 onward).
-Reclaiming bucket copies during garbage collection is not implemented yet.
+CAS reclamation removes unreferenced bucket copies (ADR 0135), and bucket
+copies are audited and repaired from verified local copies (ADR 0189).
