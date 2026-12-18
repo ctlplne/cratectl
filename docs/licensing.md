@@ -18,7 +18,15 @@ release publication. Hosting/competitive-product restrictions require exact
 owner-approved wording. Do not silently finalize a grant.
 
 Core source uses the intended `BUSL-1.1` identifier; public protocol/SDK code,
-when introduced under `pkg/`, `proto/` and `examples/`, uses MPL-2.0. Third-party
+when introduced under `pkg/`, `proto/` and `examples/`, uses MPL-2.0. The Go
+client SDK `pkg/cratectl` is the first such code. Every file carries the
+MPL-2.0 identifier, the directory ships the MPL-2.0 text (the same verified
+copy as the integrations, sha256
+3f3d9e0024b1921b067d6f7f88deb4a60cbe7a78e76c64e3f1d7fc3b779b9d04), and the SDK
+imports only the Go standard library, never core packages. The architecture
+check enforces all three. The cratectl binaries do not include the SDK, so
+their notices are unchanged; the SDK is distributed as source with its
+LICENSE. Third-party
 dependencies retain their own licenses. This record is an explicit distribution
 hold, not a license check inside core. Shipping LICENSE text and notices remains
 open under LEGAL.GRANT.

@@ -170,11 +170,17 @@ def architecture_errors(workspace=pathlib.Path('.')):
   if 'SPDX-License-Identifier: MPL-2.0' not in p.read_text(): errors.append(f'{p.relative_to(workspace)}: integration code must carry MPL-2.0')
  for directory in sorted((workspace / 'integrations').iterdir()) if (workspace / 'integrations').exists() else []:
   if directory.is_dir() and not (directory / 'LICENSE').exists(): errors.append(f'{directory.relative_to(workspace)}: missing the MPL-2.0 LICENSE text')
+ # Client SDKs under pkg/ are MPL-2.0, ship its text and stand alone: they
+ # never import core packages, so their closure stays MPL-2.0.
+ for directory in sorted((workspace / 'pkg').iterdir()) if (workspace / 'pkg').exists() else []:
+  if directory.is_dir() and not (directory / 'LICENSE').exists(): errors.append(f'{directory.relative_to(workspace)}: missing the MPL-2.0 LICENSE text')
  for root in ('internal','cmd','pkg'):
   for p in (workspace / root).rglob('*.go'):
    p=p.relative_to(workspace)
    text=(workspace / p).read_text()
    if root!='pkg' and 'SPDX-License-Identifier: BUSL-1.1' not in text: errors.append(f'{p}: missing license identifier')
+   if root=='pkg' and 'SPDX-License-Identifier: MPL-2.0' not in text: errors.append(f'{p}: client SDK code must carry MPL-2.0')
+   if root=='pkg' and re.search(r'"ctlplne\.dev/cratectl/(?:internal|cmd)(?:/|")',text): errors.append(f'{p}: client SDK code imports core')
    if p.parent!=pathlib.Path('internal/crypto') and re.search(r'"(?:crypto/[^\"]+|hash/[^\"]+)"',text): errors.append(f'{p}: crypto outside boundary')
    if re.search(r'"[^\"]*/ee(?:/|\")',text): errors.append(f'{p}: core imports ee')
    if p.parent==pathlib.Path('internal/server') and re.search(r'"os/exec"',text) and not (p in SERVER_EXEC_TESTS and re.match(r'//go:build integration( && [a-z_]+)?\n',text)):errors.append(f'{p}: registry HTTP process may not invoke package/build execution')

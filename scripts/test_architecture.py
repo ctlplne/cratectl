@@ -40,4 +40,14 @@ class ArchitectureBoundary(unittest.TestCase):
   self.write('integrations/sdk/extra.go','// SPDX-License-Identifier: BUSL-1.1\npackage sdk\n')
   self.assertTrue(any('must carry MPL-2.0'in e for e in architecture_errors(self.root)))
 
+ def test_client_sdks_keep_the_mpl_client_model_and_stand_alone(self):
+  self.write('pkg/client/client.go','// SPDX-License-Identifier: MPL-2.0\npackage client\n')
+  self.assertTrue(any('missing the MPL-2.0 LICENSE'in e for e in architecture_errors(self.root)))
+  self.write('pkg/client/LICENSE','Mozilla Public License Version 2.0\n')
+  self.assertEqual(architecture_errors(self.root),[])
+  self.write('pkg/client/core.go','// SPDX-License-Identifier: MPL-2.0\npackage client\nimport "ctlplne.dev/cratectl/internal/store"\n')
+  self.assertTrue(any('client SDK code imports core'in e for e in architecture_errors(self.root)))
+  self.write('pkg/client/core.go','// SPDX-License-Identifier: BUSL-1.1\npackage client\n')
+  self.assertTrue(any('must carry MPL-2.0'in e for e in architecture_errors(self.root)))
+
 if __name__=='__main__':unittest.main()
