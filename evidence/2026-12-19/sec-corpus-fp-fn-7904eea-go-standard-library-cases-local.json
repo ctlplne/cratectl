@@ -1,0 +1,31 @@
+{
+ "candidate": "7904eeac",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "The labeled corpus now measures Go standard-library matching: a fixture advisory fixed in Go 1.14.7 is expected for stdlib go1.14.6 and not for go1.27.5, both written as syft writes them with purls at 1.14.6 and 1.27.5. With stock osv-scanner 2.7.1 through the candidate CLI, the seven cases scored 2 true positives, 2 true negatives, 1 false positive, 1 false negative and 1 uncovered (precision and recall 2/3), the standard-library cases among the correct ones. As a negative control, the same journey with the agent's standard-library normalization removed scored go1.27.5 as a false positive, so the corpus detects DEFECT.0205's class.",
+ "observed": [
+  "The labeled corpus now measures Go standard-library matching: a fixture advisory fixed in Go 1.14.7 is expected for stdlib go1.14.6 and not for go1.27.5, both written as syft writes them with purls at 1.14.6 and 1.27.5. With stock osv-scanner 2.7.1 through the candidate CLI, the seven cases scored 2 true positives, 2 true negatives, 1 false positive, 1 false negative and 1 uncovered (precision and recall 2/3), the standard-library cases among the correct ones. As a negative control, the same journey with the agent's standard-library normalization removed scored go1.27.5 as a false positive, so the corpus detects DEFECT.0205's class."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock osv-scanner 2.7.1, gitleaks 8.30.1"
+ },
+ "passes": [
+  {
+   "gate": "TestScanCorpusMeasuresStockScanners",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-79oe08u1/integration.log",
+   "raw_sha256": "717a466af4e813f451fb878560b92987f269137f20d9ba2bff642f863d58a90b"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
