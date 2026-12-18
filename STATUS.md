@@ -41,6 +41,11 @@ implemented. None is verified until Linux CI replays the local evidence.
   22 supplies the numbers, under the schema gate. Against real PostgreSQL,
   the metric equalled both tenants' pending projections before and after a
   worker caught one up.
+- **MPL-2.0 Go client SDK** (`cca9faa`). `pkg/cratectl` is a standard-library
+  Go client for repositories, uploads with properties, search and
+  releases, with typed errors and no redirects. It drove a real registry
+  end to end. The architecture check keeps `pkg/` MPL-2.0 and free of
+  core imports.
 - **Package metadata search** (`79b2bb0`). Tenant search can find a package by
   the name its format's metadata gives it, optionally narrowed by version
   and format, across 15 formats and with the usual access rules. Stock npm,
