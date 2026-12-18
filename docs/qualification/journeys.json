@@ -6592,7 +6592,8 @@
       "candidate": "22ad10821cfdb459f5522bcf765854458bac4f54",
       "evidence": [
         "evidence/2026-12-16/repo-labels-22ad108-curl-local.json",
-        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json"
+        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
+        "evidence/2026-12-18/console-41186fe324.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -6600,8 +6601,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock curl: an administrator labelled three repositories (a reader and an invalid key were refused); a reader selecting team=web saw only the tenant-visible repository while the administrator also saw the restricted one, tier=prod selected two, labels read back, and another tenant's selection was empty. At 22ad108. Console views, native-client property capture, schema 22 acceptance and Linux replay remain. Linux CI at 4a2e8af (run 50180360869): the 76 journeys behind this row's local evidence (TestBazelRegistrySearchWithCurl, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, TestCASReclamationRetainsObjectsWhenJournalDivergesAfterAdmission, TestCASReclamationThroughCLIAndSeparateDaemonProcesses, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json.",
-      "next_action": "Add console views, accept schema 22 and replay on Linux."
+      "limits": "Stock curl: an administrator labelled three repositories (a reader and an invalid key were refused); a reader selecting team=web saw only the tenant-visible repository while the administrator also saw the restricted one, tier=prod selected two, labels read back, and another tenant's selection was empty. At 22ad108. Console views, native-client property capture, schema 22 acceptance and Linux replay remain. Linux CI at 4a2e8af (run 50180360869): the 76 journeys behind this row's local evidence (TestBazelRegistrySearchWithCurl, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, TestCASReclamationRetainsObjectsWhenJournalDivergesAfterAdmission, TestCASReclamationThroughCLIAndSeparateDaemonProcesses, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Console at accd78a: the full real-Chromium console suite (23 workflows, 189 assertions, clean build; evidence/2026-12-18/console-41186fe324.json) set two labels on a repository in its settings, and the labels API returned exactly them.",
+      "next_action": "Accept schema 22 and replay on Linux."
     },
     {
       "id": "J.REPO.OWNERSHIP",
@@ -6610,7 +6611,8 @@
       "candidate": "ef4a6b9e8a46945f8f2305bd5b32f477312dae1d",
       "evidence": [
         "evidence/2026-12-16/repo-ownership-ef4a6b9-curl-local.json",
-        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json"
+        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
+        "evidence/2026-12-18/console-41186fe324.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -6618,8 +6620,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "With stock curl, a writer could not manage a restricted repository or make itself owner; after an administrator made it owner it granted a reader (who then read content), required review (unreviewed bytes stopped being served) and labelled the repository. The owner was refused another repository's grants, a quota and owner changes, a non-owner writer was refused, and clearing the owners revoked policy and label changes. At ef4a6b9. Team principals, console views, schema 22 acceptance and Linux replay remain. Linux CI at 4a2e8af (run 50180360869): the 106 journeys behind this row's local evidence (TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestAnsibleGroupWithStockGalaxyOwnsCollectionsAcrossPolicyAndTenants, TestAnsibleProxyWithStockGalaxyPinsUpstreamDigestsAcrossPolicyAndRestart, TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel, TestBazelRegistrySearchWithCurl, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json.",
-      "next_action": "Add team principals and console views, accept schema 22 and replay on Linux."
+      "limits": "With stock curl, a writer could not manage a restricted repository or make itself owner; after an administrator made it owner it granted a reader (who then read content), required review (unreviewed bytes stopped being served) and labelled the repository. The owner was refused another repository's grants, a quota and owner changes, a non-owner writer was refused, and clearing the owners revoked policy and label changes. At ef4a6b9. Team principals, console views, schema 22 acceptance and Linux replay remain. Linux CI at 4a2e8af (run 50180360869): the 106 journeys behind this row's local evidence (TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestAnsibleGroupWithStockGalaxyOwnsCollectionsAcrossPolicyAndTenants, TestAnsibleProxyWithStockGalaxyPinsUpstreamDigestsAcrossPolicyAndRestart, TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel, TestBazelRegistrySearchWithCurl, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Console at accd78a: the full real-Chromium console suite (23 workflows, 189 assertions, clean build; evidence/2026-12-18/console-41186fe324.json) set an owner on a repository in its settings and cleared it again, each checked through the owners API.",
+      "next_action": "Add team principals, accept schema 22 and replay on Linux."
     },
     {
       "id": "J.REPO.SELECTORS",
@@ -6896,7 +6898,8 @@
       "candidate": "93398c72032a288642852b36f682a1b7c848b81a",
       "evidence": [
         "evidence/2026-12-16/repo-archive-93398c7-pip-twine-curl-local.json",
-        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json"
+        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
+        "evidence/2026-12-18/console-41186fe324.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -6904,8 +6907,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "A reader could not archive; an administrator archived a PyPI and a generic hosted repository, a group could not be archived and resume did not unarchive. Stock pip installed and imported from the archived PyPI repository and curl read the generic one, while stock twine and curl uploads, artifact deletion and property changes were refused with 409 and a hold succeeded. After unarchiving, curl and twine uploads succeeded. At 93398c7. Tiered byte movement, console controls, schema 22 acceptance and Linux replay remain. Linux CI at 4a2e8af (run 50180360869): the 72 journeys behind this row's local evidence (TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestArchivedRepositoryServesButRefusesChangesWithStockClients, TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel, TestBazelRegistryLifecycleWithStockBazel, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json.",
-      "next_action": "Add console controls, accept schema 22 and replay on Linux."
+      "limits": "A reader could not archive; an administrator archived a PyPI and a generic hosted repository, a group could not be archived and resume did not unarchive. Stock pip installed and imported from the archived PyPI repository and curl read the generic one, while stock twine and curl uploads, artifact deletion and property changes were refused with 409 and a hold succeeded. After unarchiving, curl and twine uploads succeeded. At 93398c7. Tiered byte movement, console controls, schema 22 acceptance and Linux replay remain. Linux CI at 4a2e8af (run 50180360869): the 72 journeys behind this row's local evidence (TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestArchivedRepositoryServesButRefusesChangesWithStockClients, TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel, TestBazelRegistryLifecycleWithStockBazel, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Console at accd78a: the full real-Chromium console suite (23 workflows, 189 assertions, clean build; evidence/2026-12-18/console-41186fe324.json) archived a hosted repository with a reason in its settings, after which an upload was refused with 409, and unarchived it, after which the upload succeeded.",
+      "next_action": "Add tiered byte movement, accept schema 22 and replay on Linux."
     },
     {
       "id": "J.REPO.RESTORE",
