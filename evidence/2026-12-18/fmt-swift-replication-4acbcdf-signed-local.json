@@ -1,0 +1,39 @@
+{
+ "candidate": "4acbcdfeea6c6e24bfe14bf4b56eb9e9ecbedaf1",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "The Swift replication journeys now sign every release with a publisher chain the source's signature policy trusts; stock SwiftPM consumers requiring valid signatures resolved and ran them from a pull replica, on one installation (TestReplicationPullsSwiftPackagesWithStockSwiftPM) and across two (TestReplicationAcrossInstallationsSwiftPackagesWithStockSwiftPM), so releases replicate with their signatures.",
+ "observed": [
+  "The Swift replication journeys now sign every release with a publisher chain the source's signature policy trusts; stock SwiftPM consumers requiring valid signatures resolved and ran them from a pull replica, on one installation (TestReplicationPullsSwiftPackagesWithStockSwiftPM) and across two (TestReplicationAcrossInstallationsSwiftPackagesWithStockSwiftPM), so releases replicate with their signatures."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate binary serving 127.0.0.1:38443",
+  "clients": "stock SwiftPM 6.4 (Apple Swift 6.4)"
+ },
+ "passes": [
+  {
+   "gate": "TestReplicationPullsSwiftPackagesWithStockSwiftPM",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-kmjnvjdk/integration.log",
+   "raw_sha256": "822fff76ae13ccd3926456f00c6fd783e068de27628564076967210700b591ea"
+  },
+  {
+   "gate": "TestReplicationAcrossInstallationsSwiftPackagesWithStockSwiftPM",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-kmjnvjdk/integration.log",
+   "raw_sha256": "822fff76ae13ccd3926456f00c6fd783e068de27628564076967210700b591ea"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "The CI runners' Swift toolchain is not pinned; this signed-release evidence is local only.",
+  "cratectl does not check certificate revocation for release signatures.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

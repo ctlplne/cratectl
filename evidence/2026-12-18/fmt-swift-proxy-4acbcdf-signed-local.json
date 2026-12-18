@@ -1,0 +1,33 @@
+{
+ "candidate": "4acbcdfeea6c6e24bfe14bf4b56eb9e9ecbedaf1",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A Swift proxy whose signature policy trusts the publisher's root verified signed remote releases (archive and manifests by one signer) and served their signatures; stock SwiftPM with signature validation resolved and ran them through it. A proxy without roots refused the signed release as upstream_swift_signature_untrusted, and a proxy requiring signatures withheld an unsigned remote release (403).",
+ "observed": [
+  "A Swift proxy whose signature policy trusts the publisher's root verified signed remote releases (archive and manifests by one signer) and served their signatures; stock SwiftPM with signature validation resolved and ran them through it. A proxy without roots refused the signed release as upstream_swift_signature_untrusted, and a proxy requiring signatures withheld an unsigned remote release (403)."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate binary serving 127.0.0.1:38443",
+  "clients": "stock SwiftPM 6.4 (Apple Swift 6.4), stock curl"
+ },
+ "passes": [
+  {
+   "gate": "TestSwiftSignedReleasesWithStockSwiftPM",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-kmjnvjdk/integration.log",
+   "raw_sha256": "822fff76ae13ccd3926456f00c6fd783e068de27628564076967210700b591ea"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "The CI runners' Swift toolchain is not pinned; this signed-release evidence is local only.",
+  "cratectl does not check certificate revocation for release signatures.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

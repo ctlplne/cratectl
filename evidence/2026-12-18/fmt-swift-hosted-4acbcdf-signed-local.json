@@ -1,0 +1,33 @@
+{
+ "candidate": "4acbcdfeea6c6e24bfe14bf4b56eb9e9ecbedaf1",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Stock SwiftPM 6.4 published releases signed with a publisher's P-256 code signing chain (cms-1.0.0) to a repository whose signature policy trusts its root; cratectl verified the archive, metadata and manifest signatures by one signer and served the signature in release metadata and archive headers. It refused an unsigned release under a policy requiring signatures, a signature under another root and, in a repository without roots, any signed release. Consumers with SwiftPM's signature validation resolved, built and ran the signed releases and failed when trusting only another root or on an unsigned release; removing the root from the policy withheld its releases from listings and reads (403) until it was restored.",
+ "observed": [
+  "Stock SwiftPM 6.4 published releases signed with a publisher's P-256 code signing chain (cms-1.0.0) to a repository whose signature policy trusts its root; cratectl verified the archive, metadata and manifest signatures by one signer and served the signature in release metadata and archive headers. It refused an unsigned release under a policy requiring signatures, a signature under another root and, in a repository without roots, any signed release. Consumers with SwiftPM's signature validation resolved, built and ran the signed releases and failed when trusting only another root or on an unsigned release; removing the root from the policy withheld its releases from listings and reads (403) until it was restored."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate binary serving 127.0.0.1:38443",
+  "clients": "stock SwiftPM 6.4 (Apple Swift 6.4), stock curl"
+ },
+ "passes": [
+  {
+   "gate": "TestSwiftSignedReleasesWithStockSwiftPM",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-kmjnvjdk/integration.log",
+   "raw_sha256": "822fff76ae13ccd3926456f00c6fd783e068de27628564076967210700b591ea"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "The CI runners' Swift toolchain is not pinned; this signed-release evidence is local only.",
+  "cratectl does not check certificate revocation for release signatures.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
