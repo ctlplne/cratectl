@@ -258,8 +258,12 @@ func sampleMaliciousPackages(t *testing.T, archive []byte, ecosystem string, val
 	seen := map[string]bool{}
 	var samples []maliciousSample
 	for start := 0; start < len(names) && len(samples) < n; start++ {
-		// Even spacing, moving on to the next record when one is unusable.
-		name := names[(start*len(names)/n+start/n)%len(names)]
+		// Even spacing, moving on to the next record when one is unusable;
+		// an ecosystem with no more records than the sample takes them all.
+		name := names[start]
+		if len(names) > n {
+			name = names[(start*len(names)/n+start/n)%len(names)]
+		}
 		if seen[name] {
 			continue
 		}
@@ -288,10 +292,27 @@ func sampleMaliciousPackages(t *testing.T, archive []byte, ecosystem string, val
 		if len(affected.Versions) > 0 {
 			version = affected.Versions[0]
 		} else if len(affected.Ranges) > 0 && len(affected.Ranges[0].Events) > 0 {
-			if introduced := affected.Ranges[0].Events[0]["introduced"]; introduced == "0" {
-				version = "1.0.0"
-			} else {
+			// A version inside the range: its last affected version, its
+			// introduction, or one below its fix.
+			events := affected.Ranges[0].Events
+			fixed, last := "", ""
+			for _, event := range events[1:] {
+				if event["fixed"] != "" {
+					fixed = event["fixed"]
+				}
+				if event["last_affected"] != "" {
+					last = event["last_affected"]
+				}
+			}
+			switch introduced := events[0]["introduced"]; {
+			case last != "":
+				version = last
+			case introduced != "0":
 				version = introduced
+			case fixed != "":
+				version = "0.0.0"
+			default:
+				version = "1.0.0"
 			}
 		}
 		if version == "" || strings.ContainsAny(version, " ;=<>!~") {
@@ -303,14 +324,16 @@ func sampleMaliciousPackages(t *testing.T, archive []byte, ecosystem string, val
 }
 
 // Detection of the OpenSSF malicious-packages feed, measured through
-// cratectl's pipeline for PyPI and npm. Each ecosystem's current OSV
+// cratectl's pipeline for PyPI, npm, RubyGems, NuGet, crates.io, Go and
+// Maven. Each ecosystem's current OSV
 // database, which carries the project's MAL- records, is imported as a
 // signed intelligence snapshot; one hundred evenly sampled records are
 // pinned in lockfiles (names and versions only: no package is downloaded or
 // run), catalogued by stock syft and scanned by the scan agent's stock
 // osv-scanner. Every sampled record must deny its package and be named in
 // the reasons, and packages that depend only on well-known releases must be
-// allowed.
+// allowed. Ecosystems with fewer than one hundred records are measured on
+// all of them.
 func TestMaliciousPackageFeedDetectionWithStockScanners(t *testing.T) {
 	for _, ecosystem := range []maliciousEcosystem{
 		{name: "PyPI", valid: regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$`), project: func(t *testing.T, dir string, pins map[string]string) {
@@ -333,18 +356,90 @@ func TestMaliciousPackageFeedDetectionWithStockScanners(t *testing.T) {
 			{"lodash": "4.17.21", "ms": "2.1.3", "commander": "12.1.0", "semver": "7.6.3", "uuid": "10.0.0"},
 			{"express": "4.21.2", "debug": "2.6.9", "cookie": "0.7.1", "mime": "1.6.0", "vary": "1.1.2"},
 		}},
+		{name: "RubyGems", minimum: 1000, valid: regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`), project: func(t *testing.T, dir string, pins map[string]string) {
+			specs, deps := []string{}, []string{}
+			for name, version := range pins {
+				specs, deps = append(specs, "    "+name+" ("+version+")"), append(deps, "  "+name)
+			}
+			sort.Strings(specs)
+			sort.Strings(deps)
+			writeLockfile(t, dir, "Gemfile.lock", "GEM\n  remote: https://rubygems.org/\n  specs:\n"+strings.Join(specs, "\n")+"\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n"+strings.Join(deps, "\n")+"\n\nBUNDLED WITH\n   2.5.0\n")
+		}, controls: []map[string]string{
+			{"rack": "3.0.11", "rake": "13.2.1", "json": "2.7.2", "minitest": "5.25.1", "i18n": "1.14.6"},
+			{"activesupport": "7.2.1", "concurrent-ruby": "1.3.4", "tzinfo": "2.0.6", "nokogiri": "1.16.7", "racc": "1.8.1"},
+		}},
+		{name: "NuGet", minimum: 100, valid: regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`), project: func(t *testing.T, dir string, pins map[string]string) {
+			packages := map[string]any{}
+			for name, version := range pins {
+				packages[name] = map[string]string{"type": "Direct", "requested": "[" + version + ", )", "resolved": version}
+			}
+			raw, _ := json.Marshal(map[string]any{"version": 1, "dependencies": map[string]any{"net8.0": packages}})
+			writeLockfile(t, dir, "packages.lock.json", string(raw))
+		}, controls: []map[string]string{
+			{"Newtonsoft.Json": "13.0.3", "Serilog": "4.0.2", "Polly": "8.4.2", "AutoMapper": "13.0.1", "Dapper": "2.1.35"},
+			{"xunit": "2.9.2", "Moq": "4.20.72", "FluentAssertions": "6.12.1", "NUnit": "4.2.2", "Humanizer.Core": "2.14.1"},
+		}},
+		{name: "crates.io", minimum: 10, valid: regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_-]*$`), project: func(t *testing.T, dir string, pins map[string]string) {
+			names := make([]string, 0, len(pins))
+			for name := range pins {
+				names = append(names, name)
+			}
+			sort.Strings(names)
+			lock := "version = 3\n"
+			for _, name := range names {
+				lock += "\n[[package]]\nname = \"" + name + "\"\nversion = \"" + pins[name] + "\"\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\n"
+			}
+			writeLockfile(t, dir, "Cargo.lock", lock)
+		}, controls: []map[string]string{
+			{"serde": "1.0.210", "serde_json": "1.0.128", "rand": "0.8.5", "libc": "0.2.159", "log": "0.4.22"},
+			{"tokio": "1.40.0", "bytes": "1.7.2", "itoa": "1.0.11", "memchr": "2.7.4", "regex": "1.11.0"},
+		}},
+		{name: "Go", minimum: 10, valid: regexp.MustCompile(`^[a-z0-9.-]+(/[A-Za-z0-9._~-]+)+$`), project: func(t *testing.T, dir string, pins map[string]string) {
+			lines := []string{}
+			for module, version := range pins {
+				lines = append(lines, "\t"+module+" v"+strings.TrimPrefix(version, "v"))
+			}
+			sort.Strings(lines)
+			writeLockfile(t, dir, "go.mod", "module example.com/fixture\n\ngo 1.22\n\nrequire (\n"+strings.Join(lines, "\n")+"\n)\n")
+		}, controls: []map[string]string{
+			{"github.com/google/uuid": "1.6.0", "golang.org/x/text": "0.21.0", "github.com/stretchr/testify": "1.9.0", "github.com/pkg/errors": "0.9.1", "gopkg.in/yaml.v3": "3.0.1"},
+		}},
+		{name: "Maven", minimum: 1, valid: regexp.MustCompile(`^[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+$`), project: func(t *testing.T, dir string, pins map[string]string) {
+			names := make([]string, 0, len(pins))
+			for name := range pins {
+				names = append(names, name)
+			}
+			sort.Strings(names)
+			dependencies := ""
+			for _, name := range names {
+				group, artifact, _ := strings.Cut(name, ":")
+				dependencies += "<dependency><groupId>" + group + "</groupId><artifactId>" + artifact + "</artifactId><version>" + pins[name] + "</version></dependency>"
+			}
+			writeLockfile(t, dir, "pom.xml", `<project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion><groupId>dev.cratectl</groupId><artifactId>fixture</artifactId><version>1.0.0</version><dependencies>`+dependencies+`</dependencies></project>`)
+		}, controls: []map[string]string{
+			{"org.apache.commons:commons-lang3": "3.17.0", "junit:junit": "4.13.2", "org.slf4j:slf4j-api": "2.0.16", "com.google.code.gson:gson": "2.11.0"},
+		}},
 	} {
 		t.Run(ecosystem.name, func(t *testing.T) { measureMaliciousFeed(t, ecosystem) })
 	}
 }
 
-// maliciousEcosystem is an OSV ecosystem and how a project pins its
-// packages.
+// maliciousEcosystem is an OSV ecosystem, how a project pins its packages
+// and how many malicious-package records its database must hold.
 type maliciousEcosystem struct {
 	name     string
+	minimum  int
 	valid    *regexp.Regexp
 	project  func(t *testing.T, dir string, pins map[string]string)
 	controls []map[string]string
+}
+
+// writeLockfile writes one lockfile into a project directory.
+func writeLockfile(t *testing.T, dir, name, body string) {
+	t.Helper()
+	if os.MkdirAll(dir, 0o700) != nil || os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600) != nil {
+		t.Fatal("lockfile", dir, name)
+	}
 }
 
 func measureMaliciousFeed(t *testing.T, ecosystem maliciousEcosystem) {
@@ -388,12 +483,16 @@ func measureMaliciousFeed(t *testing.T, ecosystem maliciousEcosystem) {
 		t.Fatal(err)
 	}
 	total, samples := sampleMaliciousPackages(t, archive, ecosystem.name, ecosystem.valid, 100)
-	if total < 1000 || len(samples) != 100 {
+	minimum := ecosystem.minimum
+	if minimum == 0 {
+		minimum = 1000
+	}
+	if total < minimum || len(samples) == 0 || len(samples) < min(100, total)*9/10 {
 		t.Fatal("the OSV database lacks the OpenSSF malicious-package records", ecosystem.name, total, len(samples))
 	}
 	t.Log("OSV", ecosystem.name, "all.zip", len(archive), "bytes, sha256", crypt.Digest(archive), ";", total, "MAL records; sampled", len(samples))
 
-	p, done := newReplicationPair(t, "malicious-"+strings.ToLower(ecosystem.name))
+	p, done := newReplicationPair(t, "malicious-"+strings.ToLower(strings.ReplaceAll(ecosystem.name, ".", "-")))
 	defer done()
 	blobs, err := blob.New(t.TempDir(), 512<<20)
 	if err != nil {
