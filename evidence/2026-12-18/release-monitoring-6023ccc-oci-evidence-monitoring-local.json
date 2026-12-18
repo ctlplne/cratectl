@@ -1,0 +1,31 @@
+{
+ "candidate": "6023cccd3c30c76b93b15054b689252b938986b5",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "After the OCI release 1.0.0 was promoted and made current again by rollback, the stage reported it verified. Deleting one promoted signature manifest at the stage's OCI repository made the stage report the release at_risk, with a finding naming that manifest.",
+ "observed": [
+  "After the OCI release 1.0.0 was promoted and made current again by rollback, the stage reported it verified. Deleting one promoted signature manifest at the stage's OCI repository made the stage report the release at_risk, with a finding naming that manifest."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock curl 8.7.1, stock cosign 3.1.6 and 2.6.6"
+ },
+ "passes": [
+  {
+   "gate": "TestReleasesPromoteOCIImagesWithStockCosign",
+   "result": "pass: the named test passed; the raw log ran 8 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-z35z6che/integration.log",
+   "raw_sha256": "8f9cf938fc74cfd82302c21e6f23f47d9226d706604e378d8c0c874521c4109d"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

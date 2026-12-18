@@ -1,0 +1,31 @@
+{
+ "candidate": "6023cccd3c30c76b93b15054b689252b938986b5",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Stock curl pushed app 1.0.0 and 1.1.0 to a hosted OCI repository. Stock cosign 3 signed and attested 1.0.0, storing OCI referrers, and stock cosign 2 signed 1.1.0, storing a legacy .sig tag. Promoting each release recorded the image graph and its signature evidence at the stage's OCI repository. That repository requires the trusted key's signature: as a reader, curl pulled each image there by its version tag and by latest with matching manifest and blob digests. Stock cosign verified the signature and SLSA attestation of 1.0.0 at the stage, and cosign 2 verified 1.1.0's legacy signature there. With evidence dropped or not copied, the journey failed (the stage refused the pull with 403 missing predicates).",
+ "observed": [
+  "Stock curl pushed app 1.0.0 and 1.1.0 to a hosted OCI repository. Stock cosign 3 signed and attested 1.0.0, storing OCI referrers, and stock cosign 2 signed 1.1.0, storing a legacy .sig tag. Promoting each release recorded the image graph and its signature evidence at the stage's OCI repository. That repository requires the trusted key's signature: as a reader, curl pulled each image there by its version tag and by latest with matching manifest and blob digests. Stock cosign verified the signature and SLSA attestation of 1.0.0 at the stage, and cosign 2 verified 1.1.0's legacy signature there. With evidence dropped or not copied, the journey failed (the stage refused the pull with 403 missing predicates)."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock curl 8.7.1, stock cosign 3.1.6 and 2.6.6"
+ },
+ "passes": [
+  {
+   "gate": "TestReleasesPromoteOCIImagesWithStockCosign",
+   "result": "pass: the named test passed; the raw log ran 8 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-z35z6che/integration.log",
+   "raw_sha256": "8f9cf938fc74cfd82302c21e6f23f47d9226d706604e378d8c0c874521c4109d"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
