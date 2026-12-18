@@ -1,0 +1,31 @@
+{
+ "candidate": "c0daea214368316bb57cd9b337334b79b6ce314f",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Source packages Cratectl.ReleaseData 2.2-0 and CratectlReleaseApp 1.0.0, which imports it, were uploaded to a hosted build CRAN repository. A one-approval stage mapped it to a hosted production repository. Before promotion, the pinned stock R 4.6.2's available.packages from production lacked the application and the client failed; after the release was approved and promoted, R listed production, tools::package_dependencies resolved the graph, and download.packages fetched both archives byte-identical to the uploaded ones.",
+ "observed": [
+  "Source packages Cratectl.ReleaseData 2.2-0 and CratectlReleaseApp 1.0.0, which imports it, were uploaded to a hosted build CRAN repository. A one-approval stage mapped it to a hosted production repository. Before promotion, the pinned stock R 4.6.2's available.packages from production lacked the application and the client failed; after the release was approved and promoted, R listed production, tools::package_dependencies resolved the graph, and download.packages fetched both archives byte-identical to the uploaded ones."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock R 4.6.2 (pinned macOS framework), real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestReleasesPromoteCRANPackagesWithStockR",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-e2tmnbw5/integration.log",
+   "raw_sha256": "b0cc9fc47d667c93bef621456883a74dac0b0b4e0f09464cb5d936bbb5dcfc11"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
