@@ -118,6 +118,17 @@ func normalizePackage(ecosystem, name string) string {
 	return name
 }
 
+// corpusVersion folds a version's spellings: a leading v, and the go prefix
+// syft gives the Go standard library's version, which the agent scans
+// without (normalizeGoStdlib).
+func corpusVersion(ecosystem, name, version string) string {
+	version = strings.TrimPrefix(version, "v")
+	if ecosystem == "Go" && name == "stdlib" {
+		version = strings.TrimPrefix(version, "go")
+	}
+	return version
+}
+
 // scoreVulnerabilities labels each case against the scanner's findings.
 func scoreVulnerabilities(cases []corpusCase, findings []store.Finding) (corpusTally, []corpusOutcome) {
 	var tally corpusTally
@@ -126,7 +137,8 @@ func scoreVulnerabilities(cases []corpusCase, findings []store.Finding) (corpusT
 		names := append([]string{c.Advisory}, c.Aliases...)
 		found := false
 		for _, f := range findings {
-			if normalizePackage(c.Ecosystem, f.Package) != normalizePackage(c.Ecosystem, c.Package) || strings.TrimPrefix(f.Version, "v") != strings.TrimPrefix(c.Version, "v") {
+			if normalizePackage(c.Ecosystem, f.Package) != normalizePackage(c.Ecosystem, c.Package) ||
+				corpusVersion(c.Ecosystem, c.Package, f.Version) != corpusVersion(c.Ecosystem, c.Package, c.Version) {
 				continue
 			}
 			for _, n := range append([]string{f.ID}, f.Aliases...) {
