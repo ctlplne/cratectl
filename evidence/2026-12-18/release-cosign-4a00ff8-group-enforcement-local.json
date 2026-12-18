@@ -1,0 +1,31 @@
+{
+ "candidate": "4a00ff8512c6092aecb8889d8114bf3001a011d6",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Pulls of a hosted repository's images through an OCI group were gated by that member's signature policy: with a policy trusting the customer's key, the unsigned image (403) and the rogue-key image (403) were refused through the group as directly, the signed image was served through the group by tag and by digest, an image lacking one required attestation (SLSA provenance v1 and a custom in-toto predicate) was refused through the group and served once fully attested, and unsigned pulls through the group returned once the policy was removed. With the group check removed from the server, the same journey failed because an unsigned image was served through the group.",
+ "observed": [
+  "Pulls of a hosted repository's images through an OCI group were gated by that member's signature policy: with a policy trusting the customer's key, the unsigned image (403) and the rogue-key image (403) were refused through the group as directly, the signed image was served through the group by tag and by digest, an image lacking one required attestation (SLSA provenance v1 and a custom in-toto predicate) was refused through the group and served once fully attested, and unsigned pulls through the group returned once the policy was removed. With the group check removed from the server, the same journey failed because an unsigned image was served through the group."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock cosign 3.1.6, stock curl 8.7.1 (macOS)"
+ },
+ "passes": [
+  {
+   "gate": "TestCosignSignaturePolicyWithStockCosign",
+   "result": "pass: the named test passed; the raw log ran 2 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-0skewpvz/integration.log",
+   "raw_sha256": "9398d09a3f5aaf57743ac09b7e6360696009631cedb893047139e8a9f643710c"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
