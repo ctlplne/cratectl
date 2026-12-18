@@ -131,6 +131,25 @@ implemented. None is verified until Linux CI replays the local evidence.
   - Public CocoaPods CDN fills failed on CI for a few old podspecs, and one
     Fedora mirror metadata fill failed once. Both journeys now report the
     proxy's failed fills with the upstream status and failure class.
+- **Pub.** Proxies of the public pub.dev resolve yaml's graph with stock
+  dart; archives on separate storage, or redirected there with a signed
+  query, are followed only into configured download sources; and Pub
+  groups accept proxy members.
+- **Helm.** Proxies follow chart archives into configured download sources,
+  as GitHub release assets need: stock helm pulled prometheus-node-exporter
+  from the prometheus-community repository through a proxy. That exposed a
+  cache-policy defect: an `Expires` header in the past overrode a current
+  `max-age`, which RFC 9111 forbids, so a CDN-served index was stale on
+  arrival. `max-age` now takes precedence for every proxy.
+- **Puppet** groups accept proxy members, and their namespace owner keys are
+  now `OWNER/` or `OWNER/NAME/`; the documented `v3/files/OWNER-NAME-` keys
+  could never be configured.
+- **Groups refuse unusable proxy members.** APT, APK, Chef, CocoaPods, Hex,
+  Nix, OPKG, RPM, Swift and Vagrant groups read hosted members only, yet
+  accepted a proxy member at creation and then failed every request. They
+  now refuse one when the group is configured.
+- **Quotas** now cover proxy caches: a fill past the quota answers 507 and
+  caches nothing. Administrators set and remove quotas in the console.
 
 ## 2026-12-16 to 2026-12-17 progress
 

@@ -1,0 +1,31 @@
+{
+ "candidate": "876b9abfa4731427368f2597f55db65e678f6703",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Proxied signatures: a proxy of a hosted repository whose version carries a customer's detached MANIFEST.json signature passed that signature through unchanged; stock ansible-galaxy with the customer's keyring installed the signed version through the proxy while requiring a signature (+1), and refused the unsigned version and a keyring without the signer's key. Every verifying client now uses a short GnuPG home that keeps gpg off keyboxd, which had ignored --keyring.",
+ "observed": [
+  "Proxied signatures: a proxy of a hosted repository whose version carries a customer's detached MANIFEST.json signature passed that signature through unchanged; stock ansible-galaxy with the customer's keyring installed the signed version through the proxy while requiring a signature (+1), and refused the unsigned version and a keyring without the signer's key. Every verifying client now uses a short GnuPG home that keeps gpg off keyboxd, which had ignored --keyring."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock ansible-core 2.22.1 (ansible-galaxy) and gpg"
+ },
+ "passes": [
+  {
+   "gate": "Ansible journeys (hosted collections and roles, signatures with a proxy, owned and public Galaxy proxies, groups with proxy members, restart, replication)",
+   "result": "pass: 10 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-xxcuy4ur/integration.log",
+   "raw_sha256": "4b7bcfa44c1d94372d9058a2c2630d7c10262aa2508946bfccc3150a662fa775"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS ARM64 run; Linux replay pending. cratectl passes signatures through unverified; clients verify them.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
