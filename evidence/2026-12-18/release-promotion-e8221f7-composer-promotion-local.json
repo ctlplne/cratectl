@@ -1,0 +1,31 @@
+{
+ "candidate": "e8221f77e1c0bffa898c9ebe2615582e8a5665ba",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "cratectl/released 1.0.0 and 1.1.0 were published to a hosted Composer repository. Before promotion, stock composer 2.11.4 (PHP 8.6.0) over TLS could not resolve cratectl/released ^1.0 from the stage's Composer repository. After promoting 1.0.0 it installed 1.0.0, and after promoting 1.1.0 it resolved and installed 1.1.0, with the package's files in vendor.",
+ "observed": [
+  "cratectl/released 1.0.0 and 1.1.0 were published to a hosted Composer repository. Before promotion, stock composer 2.11.4 (PHP 8.6.0) over TLS could not resolve cratectl/released ^1.0 from the stage's Composer repository. After promoting 1.0.0 it installed 1.0.0, and after promoting 1.1.0 it resolved and installed 1.1.0, with the package's files in vendor."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock composer 2.11.4, PHP 8.6.0"
+ },
+ "passes": [
+  {
+   "gate": "TestReleasesPromoteComposerPackagesWithStockComposer",
+   "result": "pass: the named test passed; the raw log ran 2 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-0xigvfnk/integration.log",
+   "raw_sha256": "a402ba08f08301de5e9770d85ef8bdee19abc6f2d969c2e54997d7e293dbce27"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

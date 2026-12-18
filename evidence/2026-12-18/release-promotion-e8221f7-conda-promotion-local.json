@@ -1,0 +1,31 @@
+{
+ "candidate": "e8221f77e1c0bffa898c9ebe2615582e8a5665ba",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A noarch conda application and its linux-64 dependency were published to a hosted conda channel. Before promotion, the stage channel's linux-64 repodata did not list the dependency. After a release naming both was promoted, pinned stock micromamba 2.9.0 (digest-checked) searched the stage channel and found the dependency with its exact SHA-256. It then downloaded the application's whole dependency graph from the stage, and each cached archive matched its published bytes.",
+ "observed": [
+  "A noarch conda application and its linux-64 dependency were published to a hosted conda channel. Before promotion, the stage channel's linux-64 repodata did not list the dependency. After a release naming both was promoted, pinned stock micromamba 2.9.0 (digest-checked) searched the stage channel and found the dependency with its exact SHA-256. It then downloaded the application's whole dependency graph from the stage, and each cached archive matched its published bytes."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock micromamba 2.9.0 (pinned)"
+ },
+ "passes": [
+  {
+   "gate": "TestReleasesPromoteCondaPackagesWithStockMicromamba",
+   "result": "pass: the named test passed; the raw log ran 2 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-0xigvfnk/integration.log",
+   "raw_sha256": "a402ba08f08301de5e9770d85ef8bdee19abc6f2d969c2e54997d7e293dbce27"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
