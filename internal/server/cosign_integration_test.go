@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
@@ -327,6 +328,8 @@ func TestNotationSignaturePolicyWithStockNotation(t *testing.T) {
 	reader := provisionReader(t, p, "notation-consumer")
 	signed := ociPushWithCurl(t, curl, p.base, p.sourceOwner, "images", "app", "1.0", "notation signed\n")
 	other := ociPushWithCurl(t, curl, p.base, p.sourceOwner, "images", "app", "2.0", "rogue signed\n")
+	cose := ociPushWithCurl(t, curl, p.base, p.sourceOwner, "images", "app", "3.0", "notation signed in COSE\n")
+	rogueCOSE := ociPushWithCurl(t, curl, p.base, p.sourceOwner, "images", "app", "4.0", "rogue signed in COSE\n")
 	private := t.TempDir()
 	host := strings.TrimPrefix(p.base, "http://")
 	env := []string{"PATH=/usr/bin:/bin", "HOME=" + private, "XDG_CONFIG_HOME=" + filepath.Join(private, ".config"), "NO_PROXY=*", "no_proxy=*"}
@@ -385,11 +388,20 @@ func TestNotationSignaturePolicyWithStockNotation(t *testing.T) {
 	login := []string{"--insecure-registry", "--username", "token", "--password", p.sourceOwner}
 	run(true, append(append([]string{"sign"}, login...), host+"/images/app@"+signed)...)
 	run(true, append(append([]string{"sign", "--key", "rogue-signer"}, login...), host+"/images/app@"+other)...)
+	// The same trust applies to COSE envelopes.
+	run(true, append(append([]string{"sign", "--signature-format", "cose"}, login...), host+"/images/app@"+cose)...)
+	run(true, append(append([]string{"sign", "--signature-format", "cose", "--key", "rogue-signer"}, login...), host+"/images/app@"+rogueCOSE)...)
 	if code := pull("1.0"); code != 200 {
 		t.Fatal("a notation-signed image was refused", code)
 	}
 	if code := pull("2.0"); code != 403 {
 		t.Fatal("a signature under an untrusted certificate satisfied the policy", code)
+	}
+	if code := pull("3.0"); code != 200 {
+		t.Fatal("an image with a COSE notation signature was refused", code)
+	}
+	if code := pull("4.0"); code != 403 {
+		t.Fatal("a COSE signature under an untrusted certificate satisfied the policy", code)
 	}
 	trust := filepath.Join(private, "trustpolicy.json")
 	os.WriteFile(trust, []byte(`{"version":"1.0","trustPolicies":[{"name":"acme","registryScopes":["*"],"signatureVerification":{"level":"strict"},"trustStores":["ca:acme-release"],"trustedIdentities":["*"]}]}`), 0600)
@@ -397,6 +409,8 @@ func TestNotationSignaturePolicyWithStockNotation(t *testing.T) {
 	consumer := []string{"--insecure-registry", "--username", "token", "--password", reader}
 	run(true, append(append([]string{"verify"}, consumer...), host+"/images/app@"+signed)...)
 	run(false, append(append([]string{"verify"}, consumer...), host+"/images/app@"+other)...)
+	run(true, append(append([]string{"verify"}, consumer...), host+"/images/app@"+cose)...)
+	run(false, append(append([]string{"verify"}, consumer...), host+"/images/app@"+rogueCOSE)...)
 	w = mavenHTTP(t, p.s, reader, "GET", "/api/v1/repositories/images/signatures?image=app&digest="+other, "")
 	var report SignatureReport
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &report) != nil || report.Satisfied || report.Rejected != 1 {
@@ -405,5 +419,148 @@ func TestNotationSignaturePolicyWithStockNotation(t *testing.T) {
 	w = mavenHTTP(t, p.s, reader, "GET", "/api/v1/repositories/images/signatures?image=app&digest="+signed, "")
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &report) != nil || !report.Satisfied || report.Verified[0].PredicateType != store.NotationSignaturePredicate {
 		t.Fatal("notation report", w.Code, w.Body.String())
+	}
+}
+
+// Revocation lists for Notation signatures (ADR 0184). Stock OpenSSL is a
+// customer authority: it issues a code-signing certificate and publishes
+// revocation lists. Stock notation signs one image in JWS and another in
+// COSE with that certificate. A policy trusting the authority serves both
+// while its current list names nothing, refuses both once a current list
+// revokes the certificate or the only list has passed its next update, and
+// serves both again without lists. Lists need Notation roots to apply to.
+func TestNotationRevocationListsWithStockNotation(t *testing.T) {
+	curl, err := exec.LookPath("curl")
+	if err != nil {
+		t.Fatal("stock curl is required; integration never silently skips", err)
+	}
+	openssl, err := exec.LookPath("openssl")
+	if err != nil {
+		t.Fatal("stock OpenSSL is required; integration never silently skips", err)
+	}
+	notation := notationTool(t)
+	p, done := newReplicationPair(t, "notation-revocation-other")
+	defer done()
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "images", Format: "oci", Mode: "hosted", Access: "tenant"})
+	reader := provisionReader(t, p, "notation-revocation-consumer")
+	jwsImage := ociPushWithCurl(t, curl, p.base, p.sourceOwner, "images", "app", "5.0", "signed by an issued certificate\n")
+	coseImage := ociPushWithCurl(t, curl, p.base, p.sourceOwner, "images", "app", "6.0", "signed by an issued certificate in COSE\n")
+	private := t.TempDir()
+	host := strings.TrimPrefix(p.base, "http://")
+	env := []string{"PATH=/usr/bin:/bin", "HOME=" + private, "XDG_CONFIG_HOME=" + filepath.Join(private, ".config"), "NO_PROXY=*", "no_proxy=*"}
+	command := func(program string, want bool, args ...string) string {
+		t.Helper()
+		var out bytes.Buffer
+		cmd := exec.Command(program, args...)
+		cmd.Env, cmd.Dir, cmd.Stdout, cmd.Stderr = env, private, &out, &out
+		if err := cmd.Run(); (err == nil) != want {
+			t.Fatal(filepath.Base(program), args, err, out.String())
+		}
+		return out.String()
+	}
+	write := func(name, body string) string {
+		t.Helper()
+		path := filepath.Join(private, name)
+		if err := os.WriteFile(path, []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	read := func(name string) string {
+		t.Helper()
+		raw, err := os.ReadFile(filepath.Join(private, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(raw)
+	}
+
+	// The authority, and the code-signing certificate it issues.
+	caConfig := write("ca-req.cnf", "[req]\ndistinguished_name=dn\nprompt=no\nx509_extensions=v3_ca\n[dn]\nCN=Acme Release Authority\n"+
+		"[v3_ca]\nbasicConstraints=critical,CA:TRUE\nkeyUsage=critical,keyCertSign,cRLSign\nsubjectKeyIdentifier=hash\n")
+	command(openssl, true, "req", "-x509", "-new", "-config", caConfig, "-newkey", "rsa:2048", "-noenc", "-keyout", "ca.key", "-out", "ca.crt", "-days", "2", "-sha256")
+	leafConfig := write("leaf-req.cnf", "[req]\ndistinguished_name=dn\nprompt=no\n[dn]\nC=US\nO=Acme\nCN=Acme Release Signer\n")
+	command(openssl, true, "req", "-new", "-config", leafConfig, "-newkey", "rsa:2048", "-noenc", "-keyout", "issued.key", "-out", "issued.csr")
+	extensions := write("issued.ext", "basicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=codeSigning\n")
+	command(openssl, true, "x509", "-req", "-in", "issued.csr", "-CA", "ca.crt", "-CAkey", "ca.key", "-set_serial", "4242", "-days", "1", "-sha256", "-extfile", extensions, "-out", "issued.crt")
+	chain := write("issued-chain.crt", read("issued.crt")+read("ca.crt"))
+	// notation keeps its signing keys where the platform keeps configuration:
+	// let it create the file, then add the issued key beside its test key.
+	command(notation, true, "cert", "generate-test", "--default", "placeholder")
+	var keysFile string
+	filepath.Walk(private, func(path string, info os.FileInfo, err error) error {
+		if err == nil && info.Name() == "signingkeys.json" {
+			keysFile = path
+		}
+		return nil
+	})
+	var keys map[string]any
+	if raw, err := os.ReadFile(keysFile); keysFile == "" || err != nil || json.Unmarshal(raw, &keys) != nil {
+		t.Fatal("notation signing keys", keysFile, err)
+	}
+	keys["keys"] = append(keys["keys"].([]any), map[string]any{"name": "issued", "keyPath": filepath.Join(private, "issued.key"), "certPath": chain})
+	raw, _ := json.Marshal(keys)
+	os.WriteFile(keysFile, raw, 0600)
+	login := []string{"--insecure-registry", "--username", "token", "--password", p.sourceOwner}
+	command(notation, true, append(append([]string{"sign", "--key", "issued"}, login...), host+"/images/app@"+jwsImage)...)
+	command(notation, true, append(append([]string{"sign", "--key", "issued", "--signature-format", "cose"}, login...), host+"/images/app@"+coseImage)...)
+
+	// The authority's revocation lists: current and stale ones naming
+	// nothing, then a current one revoking the issued certificate.
+	ca := filepath.Join(private, "ca")
+	os.MkdirAll(ca, 0700)
+	write("ca/index.txt", "")
+	write("ca/crlnumber", "01\n")
+	caAuthority := write("ca.cnf", "[ca]\ndefault_ca=acme\n[acme]\ndatabase="+ca+"/index.txt\ncrlnumber="+ca+"/crlnumber\ndefault_md=sha256\n"+
+		"certificate="+filepath.Join(private, "ca.crt")+"\nprivate_key="+filepath.Join(private, "ca.key")+"\n")
+	stamp := func(at time.Time) string { return at.UTC().Format("20060102150405Z") }
+	now := time.Now()
+	list := func(name string, last, next time.Time) string {
+		t.Helper()
+		command(openssl, true, "ca", "-config", caAuthority, "-gencrl", "-crl_lastupdate", stamp(last), "-crl_nextupdate", stamp(next), "-out", name)
+		return read(name)
+	}
+	current := list("current.crl", now.Add(-time.Hour), now.Add(24*time.Hour))
+	stale := list("stale.crl", now.Add(-2*time.Hour), now.Add(-time.Minute))
+	command(openssl, true, "ca", "-config", caAuthority, "-revoke", "issued.crt")
+	revoking := list("revoking.crl", now.Add(-time.Hour), now.Add(24*time.Hour))
+	if !strings.Contains(command(openssl, true, "crl", "-in", "revoking.crl", "-noout", "-text"), "1092") {
+		t.Fatal("the revoking list does not name serial 4242 (0x1092)")
+	}
+
+	policies := 0
+	put := func(body map[string]any) int {
+		t.Helper()
+		policies++
+		raw, _ := json.Marshal(map[string]any{"policy": body})
+		return mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/api/v1/repositories/images/signature-policy", string(raw), "Idempotency-Key", "notation-revocation-"+strconv.Itoa(policies)).Code
+	}
+	policy := func(lists ...string) {
+		t.Helper()
+		if code := put(map[string]any{"public_keys": []string{}, "notation_certificates": []string{read("ca.crt")}, "notation_crls": lists,
+			"required_predicates": []string{store.NotationSignaturePredicate}}); code != 200 {
+			t.Fatal("signature policy", code)
+		}
+	}
+	served := func(want int) {
+		t.Helper()
+		for _, image := range []string{jwsImage, coseImage} {
+			w := mavenHTTP(t, p.s, reader, "GET", "/v2/images/app/manifests/"+image, "", "Accept", "application/vnd.oci.image.manifest.v1+json")
+			if w.Code != want {
+				t.Fatal("pull", image, w.Code, want, w.Body.String())
+			}
+		}
+	}
+	policy(current)
+	served(200)
+	policy(revoking)
+	served(403)
+	policy(stale)
+	served(403)
+	policy()
+	served(200)
+	publicKey := command(openssl, true, "x509", "-in", "ca.crt", "-pubkey", "-noout")
+	if code := put(map[string]any{"public_keys": []string{publicKey}, "notation_crls": []string{current}, "required_predicates": []string{store.CosignSignaturePredicate}}); code != 409 {
+		t.Fatal("revocation lists without Notation roots", code)
 	}
 }

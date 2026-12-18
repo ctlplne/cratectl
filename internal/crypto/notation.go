@@ -2,7 +2,7 @@
 package crypto
 
 import (
-	"crypto"
+	"bytes"
 	"crypto/ecdsa"
 	"crypto/rsa"
 	"crypto/x509"
@@ -51,13 +51,18 @@ func ParseTrustedCertificates(raw []string) (*x509.CertPool, error) {
 
 // VerifyNotationJWS verifies a Notary Project JWS signature envelope: the
 // x5c chain must reach a trusted root with code-signing usage at the signing
-// time, and the signature over the protected header and payload must verify
-// under the leaf key. It returns the signed target artifact digest.
-func VerifyNotationJWS(envelope []byte, trustedRoots []string) (string, error) {
+// time, through certificates no revocation list refuses (notationRevoked),
+// and the signature over the protected header and payload must verify under
+// the leaf key. It returns the signed target artifact digest.
+func VerifyNotationJWS(envelope []byte, trustedRoots, revocationLists []string) (string, error) {
 	if len(envelope) > MaxDSSEBytes {
 		return "", ErrNotation
 	}
 	roots, err := ParseTrustedCertificates(trustedRoots)
+	if err != nil {
+		return "", ErrNotation
+	}
+	lists, err := ParseRevocationLists(revocationLists)
 	if err != nil {
 		return "", ErrNotation
 	}
@@ -124,39 +129,36 @@ func VerifyNotationJWS(envelope []byte, trustedRoots []string) (string, error) {
 		}
 		certs = append(certs, cert)
 	}
-	intermediates := x509.NewCertPool()
-	for _, cert := range certs[1:] {
-		intermediates.AddCert(cert)
-	}
-	if _, err := certs[0].Verify(x509.VerifyOptions{Roots: roots, Intermediates: intermediates, CurrentTime: signedAt, KeyUsages: []x509.ExtKeyUsage{x509.ExtKeyUsageCodeSigning}}); err != nil {
+	if !notationChains(certs, roots, signedAt, lists) || !notationSignature(certs[0], header.Alg, []byte(jws.Protected+"."+jws.Payload), signature) {
 		return "", ErrNotation
 	}
-	message := []byte(jws.Protected + "." + jws.Payload)
-	var hash crypto.Hash
-	switch header.Alg {
-	case "PS256", "ES256":
-		hash = crypto.SHA256
-	case "PS384", "ES384":
-		hash = crypto.SHA384
-	case "PS512", "ES512":
-		hash = crypto.SHA512
-	default:
-		return "", ErrNotation
+	return notationTarget(payload)
+}
+
+// notationSignature verifies a signature over message under a leaf
+// certificate's key: RSA-PSS with a salt as long as the digest for the PS
+// algorithms, and ECDSA's raw r and s for the ES ones.
+func notationSignature(leaf *x509.Certificate, alg string, message, signature []byte) bool {
+	hash, ok := notationHash(alg)
+	if !ok {
+		return false
 	}
 	h := hash.New()
 	h.Write(message)
 	digest := h.Sum(nil)
-	ok := false
-	switch key := certs[0].PublicKey.(type) {
+	switch key := leaf.PublicKey.(type) {
 	case *rsa.PublicKey:
-		ok = strings.HasPrefix(header.Alg, "PS") && rsa.VerifyPSS(key, hash, digest, signature, &rsa.PSSOptions{SaltLength: rsa.PSSSaltLengthEqualsHash}) == nil
+		return strings.HasPrefix(alg, "PS") && rsa.VerifyPSS(key, hash, digest, signature, &rsa.PSSOptions{SaltLength: rsa.PSSSaltLengthEqualsHash}) == nil
 	case *ecdsa.PublicKey:
 		half := (key.Curve.Params().BitSize + 7) / 8
-		ok = strings.HasPrefix(header.Alg, "ES") && len(signature) == 2*half && ecdsa.Verify(key, digest, new(big.Int).SetBytes(signature[:half]), new(big.Int).SetBytes(signature[half:]))
+		return strings.HasPrefix(alg, "ES") && len(signature) == 2*half && ecdsa.Verify(key, digest, new(big.Int).SetBytes(signature[:half]), new(big.Int).SetBytes(signature[half:]))
 	}
-	if !ok {
-		return "", ErrNotation
-	}
+	return false
+}
+
+// notationTarget reads the signed target artifact digest of a Notary
+// Project payload.
+func notationTarget(payload []byte) (string, error) {
 	var body struct {
 		TargetArtifact struct {
 			Digest string `json:"digest"`
@@ -166,4 +168,57 @@ func VerifyNotationJWS(envelope []byte, trustedRoots []string) (string, error) {
 		return "", ErrNotation
 	}
 	return body.TargetArtifact.Digest, nil
+}
+
+// MaxRevocationListBytes bounds one PEM certificate revocation list.
+const MaxRevocationListBytes = 1 << 20
+
+// ParseRevocationLists accepts PEM X509 CRL blocks, at most one per string.
+func ParseRevocationLists(raw []string) ([]*x509.RevocationList, error) {
+	lists := make([]*x509.RevocationList, 0, len(raw))
+	for _, text := range raw {
+		block, rest := pem.Decode([]byte(text))
+		if len(text) > MaxRevocationListBytes || block == nil || block.Type != "X509 CRL" || strings.TrimSpace(string(rest)) != "" {
+			return nil, errors.New("supply one PEM X509 CRL block per list")
+		}
+		list, err := x509.ParseRevocationList(block.Bytes)
+		if err != nil {
+			return nil, errors.New("supply one PEM X509 CRL block per list")
+		}
+		lists = append(lists, list)
+	}
+	return lists, nil
+}
+
+// notationRevoked checks a verified chain, leaf first and root last,
+// against revocation lists. A list applies to a certificate when its issuer
+// issued it and signed the list. A certificate listed by any list that
+// applies is revoked, and one whose applicable lists have all passed their
+// next update cannot be checked; either refuses the signature, whatever the
+// revocation time, since the Notary Project's notary.x509 scheme has no
+// trusted time to set it against. A certificate no list applies to is not
+// checked, nor is the root.
+func notationRevoked(chain []*x509.Certificate, lists []*x509.RevocationList, now time.Time) bool {
+	for n := 0; n+1 < len(chain); n++ {
+		cert, issuer := chain[n], chain[n+1]
+		applicable, current := false, false
+		for _, list := range lists {
+			if !bytes.Equal(list.RawIssuer, issuer.RawSubject) || list.CheckSignatureFrom(issuer) != nil {
+				continue
+			}
+			applicable = true
+			if !now.Before(list.ThisUpdate) && (list.NextUpdate.IsZero() || now.Before(list.NextUpdate)) {
+				current = true
+			}
+			for _, entry := range list.RevokedCertificateEntries {
+				if entry.SerialNumber != nil && entry.SerialNumber.Cmp(cert.SerialNumber) == 0 {
+					return true
+				}
+			}
+		}
+		if applicable && !current {
+			return true
+		}
+	}
+	return false
 }

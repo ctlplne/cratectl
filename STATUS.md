@@ -11,6 +11,13 @@ Broad readiness, security and packaging remain unqualified.
 The ledger is unchanged at 409 capabilities implementing, 38 planned and 3
 implemented. None is verified until Linux CI replays the local evidence.
 
+- **Notation COSE signatures and revocation lists** (ADR 0184). A Notation
+  policy now accepts COSE envelopes as well as JWS. It can also carry the
+  authority's revocation lists. Stock notation signed two images, one in
+  each format, with a certificate a stock OpenSSL authority issued. Both
+  were served under a current list naming nothing. Both were refused under
+  a list revoking the certificate, or a stale one, and served again
+  without lists.
 - **License policy over published packages.** Stock curl fetched lodash,
   @wordpress/hooks, requests and chardet from registry.npmjs.org and pypi.org,
   each pinned by digest. The scan agent's stock syft recorded the licenses

@@ -85,10 +85,32 @@ require the Notation signature type:
  "required_predicates": ["application/vnd.cncf.notary.signature"]}}
 ```
 
-A Notation JWS signature counts when its certificate chain reaches one of
-those roots with code-signing usage at its signing time, its signature
-verifies, and it names the pulled manifest digest. Cosign keys and Notation
-roots can be combined in one policy.
+A Notation signature, JWS (`application/jose+json`) or COSE
+(`application/cose`, from `notation sign --signature-format cose`), counts
+when:
+
+- its certificate chain reaches one of those roots with code-signing usage
+  at its signing time;
+- an expiry, if any, has not passed;
+- its signature verifies;
+- it names the pulled manifest digest.
+
+Cosign keys and Notation roots can be combined in one policy (ADR 0184).
+
+To honour revocations, add your authorities' certificate revocation lists,
+as PEM `X509 CRL` blocks, at most 16:
+
+```json
+{"policy": {"public_keys": [], "notation_certificates": ["-----BEGIN CERTIFICATE-----\n..."],
+ "notation_crls": ["-----BEGIN X509 CRL-----\n..."],
+ "required_predicates": ["application/vnd.cncf.notary.signature"]}}
+```
+
+A list applies to the certificates its issuer issued and signed it for. A
+signature whose certificate an applicable list revokes is refused. So is
+one where every applicable list for a certificate is past its next update,
+so replace lists before then. cratectl does not fetch lists or ask OCSP
+responders. Certificates no list covers are not checked.
 
 ## Maven artifact signatures
 

@@ -167,3 +167,41 @@ func TestSigstoreRekorV2Boundaries(t *testing.T) {
 		t.Fatalf("signature = %+v, %v", signature, err)
 	}
 }
+
+// Arbitrary bytes never panic the RFC 3161 token verifier. The seed is a
+// real time-stamp response from a conformance case.
+func FuzzVerifyTimestamp(f *testing.F) {
+	raw, err := os.ReadFile(filepath.Join(conformanceDir, "rekor2-happy-path", "trusted_root.json"))
+	if err != nil {
+		f.Fatal(err)
+	}
+	root, err := ParseSigstoreTrustedRoot(raw)
+	if err != nil {
+		f.Fatal(err)
+	}
+	bundle, err := os.ReadFile(filepath.Join(conformanceDir, "rekor2-happy-path", "bundle.sigstore.json"))
+	if err != nil {
+		f.Fatal(err)
+	}
+	var b struct {
+		VerificationMaterial struct {
+			Timestamps struct {
+				RFC3161 []struct {
+					SignedTimestamp []byte `json:"signedTimestamp"`
+				} `json:"rfc3161Timestamps"`
+			} `json:"timestampVerificationData"`
+		} `json:"verificationMaterial"`
+		MessageSignature struct {
+			Signature []byte `json:"signature"`
+		} `json:"messageSignature"`
+	}
+	if err := json.Unmarshal(bundle, &b); err != nil || len(b.VerificationMaterial.Timestamps.RFC3161) == 0 {
+		f.Fatal("seed timestamp", err)
+	}
+	message := b.MessageSignature.Signature
+	f.Add(b.VerificationMaterial.Timestamps.RFC3161[0].SignedTimestamp)
+	f.Add([]byte{0x30, 0x03, 0x02, 0x01, 0x00})
+	f.Fuzz(func(t *testing.T, der []byte) {
+		_, _ = root.verifyTimestamp(der, message)
+	})
+}

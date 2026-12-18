@@ -213,14 +213,16 @@ func (s *Server) verifySignatures(ctx context.Context, i store.Identity, repo st
 			verified := false
 			if err == nil && json.Unmarshal(raw, &manifest) == nil {
 				for _, layer := range manifest.Layers {
-					if layer.MediaType != "application/jose+json" || layer.Size > crypt.MaxDSSEBytes {
+					// Notary Project signatures are JWS or COSE envelopes.
+					verify := map[string]func([]byte, []string, []string) (string, error){"application/jose+json": crypt.VerifyNotationJWS, "application/cose": crypt.VerifyNotationCOSE}[layer.MediaType]
+					if verify == nil || layer.Size > crypt.MaxDSSEBytes {
 						continue
 					}
 					envelope, err := s.artifactBytes(ctx, i, repo.Name, image+"/blobs/"+layer.Digest, crypt.MaxDSSEBytes)
 					if err != nil {
 						continue
 					}
-					if target, err := crypt.VerifyNotationJWS(envelope, policy.NotationCertificates); err == nil && target == digest {
+					if target, err := verify(envelope, policy.NotationCertificates, policy.NotationCRLs); err == nil && target == digest {
 						verified = true
 						report.Verified = append(report.Verified, VerifiedBundle{Referrer: referrer.Digest, PredicateType: store.NotationSignaturePredicate, KeyIndex: -1})
 					}
