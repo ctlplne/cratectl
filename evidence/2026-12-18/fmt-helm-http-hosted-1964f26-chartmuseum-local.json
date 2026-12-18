@@ -1,0 +1,31 @@
+{
+ "candidate": "1964f265340ef29a7af5597452c0d4e885b2cc09",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Stock helm cm-push (chartmuseum/helm-push 0.11.1, loaded from its Helm 4 manifest without its install hook) found the upload path in the index's serverInfo.contextPath (/helm/museum) and published a packaged archive with its exact bytes, a chart directory it packaged itself, and version overrides 1.1.0 and v2.0.0; pushing identical bytes again succeeded, other bytes at a published coordinate were refused (409), a group refused the upload (405) and a reader was refused (403). Raw and multipart chart uploads to api/charts answered 201 {\"saved\":true}; a form with an unknown field, two chart fields or a chart field sent to api/prov answered 400, and GET api/charts 405. Stock helm pulled every pushed chart, and a pull replica copied all five.",
+ "observed": [
+  "Stock helm cm-push (chartmuseum/helm-push 0.11.1, loaded from its Helm 4 manifest without its install hook) found the upload path in the index's serverInfo.contextPath (/helm/museum) and published a packaged archive with its exact bytes, a chart directory it packaged itself, and version overrides 1.1.0 and v2.0.0; pushing identical bytes again succeeded, other bytes at a published coordinate were refused (409), a group refused the upload (405) and a reader was refused (403). Raw and multipart chart uploads to api/charts answered 201 {\"saved\":true}; a form with an unknown field, two chart fields or a chart field sent to api/prov answered 400, and GET api/charts 405. Stock helm pulled every pushed chart, and a pull replica copied all five."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock Helm v4.2.2, chartmuseum/helm-push 0.11.1 (cm-push, Helm 4 manifest)"
+ },
+ "passes": [
+  {
+   "gate": "TestHelmChartMuseumUploadsWithStockHelmPushPlugin",
+   "result": "pass: the named test passed; the raw log ran 2 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-p_5hnbk2/integration.log",
+   "raw_sha256": "bd4660a6eda518a2635595e990f781ec6a00eac88cfd085a2184530f6c3b6533"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

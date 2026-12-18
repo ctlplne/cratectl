@@ -1,0 +1,31 @@
+{
+ "candidate": "1964f265340ef29a7af5597452c0d4e885b2cc09",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Stock helm cm-push with a reader's credential was refused (403), and a push to a group was refused (405), while the writer's pushes were published.",
+ "observed": [
+  "Stock helm cm-push with a reader's credential was refused (403), and a push to a group was refused (405), while the writer's pushes were published."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock Helm v4.2.2, chartmuseum/helm-push 0.11.1 (cm-push, Helm 4 manifest)"
+ },
+ "passes": [
+  {
+   "gate": "TestHelmChartMuseumUploadsWithStockHelmPushPlugin",
+   "result": "pass: the named test passed; the raw log ran 2 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-p_5hnbk2/integration.log",
+   "raw_sha256": "bd4660a6eda518a2635595e990f781ec6a00eac88cfd085a2184530f6c3b6533"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
