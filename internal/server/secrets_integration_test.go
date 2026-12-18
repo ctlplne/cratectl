@@ -422,14 +422,14 @@ func TestMaliciousPackageFeedDetectionWithStockScanners(t *testing.T) {
 			{"requests": "2.32.3", "urllib3": "2.2.3", "idna": "3.10", "certifi": "2024.8.30", "charset-normalizer": "3.4.0"},
 			{"flask": "3.0.3", "werkzeug": "3.0.6", "jinja2": "3.1.5", "markupsafe": "3.0.2", "click": "8.1.8"},
 			{"numpy": "2.1.3", "packaging": "24.2", "six": "1.17.0", "attrs": "24.3.0", "pyyaml": "6.0.2"},
-		}},
+		}, vulnerable: map[string]string{"jinja2": "2.10", "requests": "2.19.0"}, advisories: []string{"CVE-2019-10906", "CVE-2018-18074"}},
 		{name: "npm", valid: regexp.MustCompile(`^(@[a-z0-9][a-z0-9._~-]*/)?[a-z0-9][a-z0-9._~-]*$`), project: func(t *testing.T, dir string, pins map[string]string) {
 			npmProject(t, dir, pins)
 		}, controls: []map[string]string{
 			{"react": "18.3.1", "react-dom": "18.3.1", "scheduler": "0.23.2", "loose-envify": "1.4.0", "js-tokens": "4.0.0"},
 			{"lodash": "4.17.21", "ms": "2.1.3", "commander": "12.1.0", "semver": "7.6.3", "uuid": "10.0.0"},
 			{"express": "4.21.2", "debug": "2.6.9", "cookie": "0.7.1", "mime": "1.6.0", "vary": "1.1.2"},
-		}},
+		}, vulnerable: map[string]string{"lodash": "4.17.20", "minimist": "1.2.5"}, advisories: []string{"CVE-2021-23337", "CVE-2021-44906"}},
 		{name: "RubyGems", minimum: 1000, valid: regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]*$`), project: func(t *testing.T, dir string, pins map[string]string) {
 			specs, deps := []string{}, []string{}
 			for name, version := range pins {
@@ -499,13 +499,17 @@ func TestMaliciousPackageFeedDetectionWithStockScanners(t *testing.T) {
 }
 
 // maliciousEcosystem is an OSV ecosystem, how a project pins its packages
-// and how many malicious-package records its database must hold.
+// and how many malicious-package records its database must hold. Where
+// vulnerable pins known-vulnerable releases, the full database's advisories
+// for them must be found with a score: advisories lists their CVE aliases.
 type maliciousEcosystem struct {
-	name     string
-	minimum  int
-	valid    *regexp.Regexp
-	project  func(t *testing.T, dir string, pins map[string]string)
-	controls []map[string]string
+	name       string
+	minimum    int
+	valid      *regexp.Regexp
+	project    func(t *testing.T, dir string, pins map[string]string)
+	controls   []map[string]string
+	vulnerable map[string]string
+	advisories []string
 }
 
 // writeLockfile writes one lockfile into a project directory.
@@ -630,6 +634,10 @@ func measureMaliciousFeed(t *testing.T, ecosystem maliciousEcosystem) {
 		path := "control-" + strconv.Itoa(n) + "/1.0/control.tgz"
 		fixtures[path], controls[path] = pins, true
 	}
+	const vulnerablePath = "vulnerable/1.0/vulnerable.tgz"
+	if ecosystem.vulnerable != nil {
+		fixtures[vulnerablePath] = ecosystem.vulnerable
+	}
 	for path, pins := range fixtures {
 		expect(201, p.sourceOwner, "PUT", "/r/pkgs/"+path, secretFixtureArchive(t, map[string]string{"package/index.js": "module.exports = 1\n"}))
 		dir := filepath.Join(private, strings.ReplaceAll(path, "/", "-"))
@@ -662,6 +670,21 @@ func measureMaliciousFeed(t *testing.T, ecosystem maliciousEcosystem) {
 			t.Fatal("scan", path, raw)
 		}
 		reasons := strings.Join(s.Reasons, ";")
+		if path == vulnerablePath {
+			found := map[string]float64{}
+			for _, f := range s.Findings {
+				for _, id := range append([]string{f.ID}, f.Aliases...) {
+					if slices.Contains(ecosystem.advisories, id) && f.CVSS > 0 {
+						found[id] = f.CVSS
+					}
+				}
+			}
+			if s.Status != "complete" || len(found) != len(ecosystem.advisories) {
+				t.Fatal("the full database's advisories for known-vulnerable releases were not all found with scores", ecosystem.advisories, s.Status, s.Findings)
+			}
+			t.Log("known-vulnerable releases:", len(s.Findings), "findings, including", found)
+			continue
+		}
 		if _, control := controls[path]; control {
 			if s.Decision != "allowed" || strings.Contains(reasons, "MAL-") {
 				t.Fatal("a control package was not allowed", path, s.Decision, s.Reasons)
