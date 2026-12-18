@@ -1,0 +1,31 @@
+{
+ "candidate": "a25458b79bf99b6775cddee375777381803b5261",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Stock curl deployed app/1.0/app.tar with ;build.name=app;build.number=7;note=nightly%3Bfast. The file was stored at the path without parameters, with exactly those three properties (note decoded to nightly;fast), and property search found it. Downloads naming matching properties on the file or repository segment were served (200); non-matching ones answered 404. A deploy with an invalid key was refused (400 invalid_properties) and stored nothing, and redeploying the same bytes with other parameters replaced the properties. Stock Maven 3.10.0 deploy-file to a repository URL carrying ;build.name=lib;build.number=3 gave both the jar and the POM those two properties.",
+ "observed": [
+  "Stock curl deployed app/1.0/app.tar with ;build.name=app;build.number=7;note=nightly%3Bfast. The file was stored at the path without parameters, with exactly those three properties (note decoded to nightly;fast), and property search found it. Downloads naming matching properties on the file or repository segment were served (200); non-matching ones answered 404. A deploy with an invalid key was refused (400 invalid_properties) and stored nothing, and redeploying the same bytes with other parameters replaced the properties. Stock Maven 3.10.0 deploy-file to a repository URL carrying ;build.name=lib;build.number=3 gave both the jar and the POM those two properties."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock curl 8.7.1, stock Maven 3.10.0"
+ },
+ "passes": [
+  {
+   "gate": "TestArtifactPropertiesFromMatrixParametersWithCurlAndMaven",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-08ufw6to/integration.log",
+   "raw_sha256": "fc7ebeb549b37fe7e980ef2c802f952311329502a7d9ce3538df1fbb9d07f263"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
