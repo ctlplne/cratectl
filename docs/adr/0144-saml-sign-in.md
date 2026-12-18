@@ -36,8 +36,26 @@ only through SAML.
    honouring SCIM account state, and the console receives the credential in
    the URL fragment.
 
+5. **Encrypted assertions.** The operator may give `cratectld serve` an RSA
+   key of 2048–8192 bits and its certificate (`--saml-encryption-key`,
+   `--saml-encryption-certificate`). cratectl loads them through
+   `internal/crypto`, checks that the certificate names the key and is
+   current, and never issues certificates. Every tenant's SP metadata then
+   publishes the certificate for encryption, and gosaml2 decrypts an
+   `EncryptedAssertion` with the key before the checks above. Before
+   decrypting, cratectl reads the response's algorithms and refuses RSA
+   PKCS#1 v1.5 key transport, Triple DES and any data encryption but AES-GCM
+   or AES-CBC. It also refuses RSA-OAEP whose digest or mask function is not
+   SHA-1, because gosaml2 v0.12.0 applies one hash to both and recognizes no
+   standard SHA-2 digest URI. A failed decryption gets the same answer as a
+   bad signature. `require_encrypted_assertions` refuses any response with a
+   plaintext assertion; setting it needs the key (`409
+   saml_encryption_unavailable` otherwise).
+
 ## Consequences
 
-SAML-only enterprises can sign operators in with role mapping from groups.
-Encrypted assertions and signed AuthnRequests are not supported yet, and
-the replay guard is per process.
+SAML-only enterprises can sign operators in with role mapping from groups,
+with assertions encrypted to cratectl when the identity provider supports
+RSA-OAEP with SHA-1 (Keycloak does when configured so). Signed AuthnRequests
+are not supported yet, one SP encryption key serves every tenant, and the
+replay guard is per process.

@@ -50,9 +50,12 @@ type Server struct {
 	directoryOnce        sync.Once
 	directoryState       *directoryState
 	// OSVScanner is the pinned osv-scanner binary scans run, or empty.
-	OSVScanner              string
-	PublicURL               string
-	UpstreamCredentials     map[string]UpstreamCredential
+	OSVScanner          string
+	PublicURL           string
+	UpstreamCredentials map[string]UpstreamCredential
+	// SAMLEncryption is the operator's service-provider key for encrypted
+	// SAML assertions; nil when none is configured (ADR 0144).
+	SAMLEncryption          *crypt.SAMLEncryptionKey
 	PrivateUpstreamNetworks []string
 	TenantProxyLimit        int
 	ProxyLease              time.Duration

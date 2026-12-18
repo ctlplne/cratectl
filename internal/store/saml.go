@@ -24,8 +24,11 @@ type SAMLSettings struct {
 	RoleMappings      map[string]string `json:"role_mappings"`
 	MaxSessionSeconds int               `json:"max_session_seconds"`
 	Networks          []string          `json:"networks,omitempty"`
-	Enabled           bool              `json:"enabled"`
-	Revision          int64             `json:"revision"`
+	// RequireEncryptedAssertions refuses a response whose assertion is not
+	// encrypted to cratectl's SP encryption certificate.
+	RequireEncryptedAssertions bool  `json:"require_encrypted_assertions,omitempty"`
+	Enabled                    bool  `json:"enabled"`
+	Revision                   int64 `json:"revision"`
 }
 
 // Validate checks settings before they are stored.

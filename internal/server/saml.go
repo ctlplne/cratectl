@@ -82,7 +82,7 @@ func (s *Server) samlProvider(ctx context.Context, tenant string, o store.SAMLSe
 		return nil, errors.New("the identity provider's metadata names no HTTP-Redirect sign-on service under its origin or no current signing certificate")
 	}
 	entity := s.url("/auth/saml/" + tenant + "/metadata")
-	return &saml2.SAMLServiceProvider{
+	sp := &saml2.SAMLServiceProvider{
 		IdentityProviderSSOURL: sso, IdentityProviderSSOBinding: samlRedirect, IdentityProviderIssuer: descriptor.EntityID,
 		AssertionConsumerServiceURL: s.url("/auth/saml/" + tenant + "/acs"), ServiceProviderIssuer: entity, AudienceURI: entity,
 		IDPCertificateStore: &dsig.MemoryX509CertificateStore{Roots: certificates}, NameIdFormat: "urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified",
@@ -90,7 +90,15 @@ func (s *Server) samlProvider(ctx context.Context, tenant string, o store.SAMLSe
 		// An account with no groups carries no attribute statement; the
 		// group-to-role mapping below refuses it.
 		AllowMissingAttributes: true,
-	}, nil
+	}
+	if s.SAMLEncryption != nil {
+		// gosaml2 decrypts encrypted assertions through this key store (in
+		// v0.12.0 only through this field, not its replacement); the
+		// certificate must be current when it does.
+		sp.SPKeyStore = s.SAMLEncryption
+		sp.ValidateEncryptionCert = true
+	}
+	return sp, nil
 }
 
 func (s *Server) serveSAML(w http.ResponseWriter, r *http.Request, rest string) {
@@ -102,7 +110,16 @@ func (s *Server) serveSAML(w http.ResponseWriter, r *http.Request, rest string) 
 	if action == "metadata" && r.Method == http.MethodGet {
 		entity := s.url("/auth/saml/" + tenant + "/metadata")
 		w.Header().Set("Content-Type", "application/samlmetadata+xml")
-		io.WriteString(w, `<?xml version="1.0" encoding="UTF-8"?><md:EntityDescriptor xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata" entityID="`+xmlEscape(entity)+`"><md:SPSSODescriptor AuthnRequestsSigned="false" WantAssertionsSigned="true" protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol"><md:AssertionConsumerService Binding="`+samlPost+`" Location="`+xmlEscape(s.url("/auth/saml/"+tenant+"/acs"))+`" index="0" isDefault="true"/></md:SPSSODescriptor></md:EntityDescriptor>`)
+		encryption := ""
+		if s.SAMLEncryption != nil {
+			// Identity providers encrypt assertions to this certificate with
+			// the algorithms listed, which samlEncryption admits.
+			encryption = `<md:KeyDescriptor use="encryption"><ds:KeyInfo xmlns:ds="http://www.w3.org/2000/09/xmldsig#"><ds:X509Data><ds:X509Certificate>` +
+				s.SAMLEncryption.Certificate() + `</ds:X509Certificate></ds:X509Data></ds:KeyInfo>` +
+				`<md:EncryptionMethod Algorithm="http://www.w3.org/2009/xmlenc11#aes256-gcm"/><md:EncryptionMethod Algorithm="http://www.w3.org/2009/xmlenc11#aes128-gcm"/>` +
+				`<md:EncryptionMethod Algorithm="http://www.w3.org/2001/04/xmlenc#rsa-oaep-mgf1p"/></md:KeyDescriptor>`
+		}
+		io.WriteString(w, `<?xml version="1.0" encoding="UTF-8"?><md:EntityDescriptor xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata" entityID="`+xmlEscape(entity)+`"><md:SPSSODescriptor AuthnRequestsSigned="false" WantAssertionsSigned="true" protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol">`+encryption+`<md:AssertionConsumerService Binding="`+samlPost+`" Location="`+xmlEscape(s.url("/auth/saml/"+tenant+"/acs"))+`" index="0" isDefault="true"/></md:SPSSODescriptor></md:EntityDescriptor>`)
 		return
 	}
 	if (action == "login" && r.Method != http.MethodGet) || (action == "acs" && r.Method != http.MethodPost) {
@@ -156,6 +173,18 @@ func (s *Server) serveSAML(w http.ResponseWriter, r *http.Request, rest string) 
 	raw, err := sealer.Open("saml-relay", r.PostForm.Get("RelayState"))
 	if err != nil || json.Unmarshal(raw, &relay) != nil || relay.Tenant != tenant || time.Now().Unix() > relay.Expires || relay.Revision != o.Revision {
 		signInPage(w, 400, "The sign-in session is invalid or expired. Start again.")
+		return
+	}
+	encrypted, plaintext, err := samlEncryption(r.PostForm.Get("SAMLResponse"))
+	switch {
+	case err != nil:
+		signInPage(w, 403, "The identity provider's response uses an unsupported assertion encryption algorithm.")
+		return
+	case encrypted && s.SAMLEncryption == nil:
+		signInPage(w, 403, "The identity provider encrypted the assertion, but this service has no SAML encryption key configured.")
+		return
+	case o.RequireEncryptedAssertions && (!encrypted || plaintext):
+		signInPage(w, 403, "This tenant accepts only encrypted assertions.")
 		return
 	}
 	info, err := sp.RetrieveAssertionInfo(r.PostForm.Get("SAMLResponse"))
@@ -240,6 +269,10 @@ func (s *Server) samlManagement(w http.ResponseWriter, r *http.Request, i store.
 		var o store.SAMLSettings
 		if err != nil || !decodeManagement(raw, &o) {
 			fail(w, 400, "invalid_saml", "Send idp_metadata_url, groups_attribute, role_mappings, max_session_seconds and enabled; actor_attribute and networks are optional.")
+			return true
+		}
+		if o.RequireEncryptedAssertions && s.SAMLEncryption == nil {
+			fail(w, 409, "saml_encryption_unavailable", "Configure cratectld with a SAML encryption key and certificate before requiring encrypted assertions.")
 			return true
 		}
 		stored, err := s.DB.SetSAML(r.Context(), i, o)

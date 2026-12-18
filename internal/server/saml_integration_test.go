@@ -26,11 +26,11 @@ import (
 // page.
 const samlBrowserScript = `
 import {chromium} from 'PLAYWRIGHT';
-const [login, password] = process.argv.slice(2);
+const [login, password, ...users] = process.argv.slice(2);
 const browser = await chromium.launch({headless: true, args: ['--host-resolver-rules=MAP localhost 127.0.0.1']});
 const out = {};
 try {
-  for (const user of ['kilgore', 'trout']) {
+  for (const user of users) {
     const context = await browser.newContext();
     const page = await context.newPage();
     page.on('request', r => { if (r.url().endsWith('/acs') && user === 'kilgore' && !out.acs) out.acs = r.postData(); });
@@ -95,6 +95,18 @@ func TestSAMLSignInWithStockKeycloak(t *testing.T) {
 	p.s.PublicURL = base
 	tenant := p.source.Tenant
 	entity, acs := base+"/auth/saml/"+tenant+"/metadata", base+"/auth/saml/"+tenant+"/acs"
+	// The second tenant requires assertions encrypted to cratectl's SP
+	// encryption certificate, which the operator supplies.
+	sealed := p.replica.Tenant
+	sealedEntity, sealedACS := base+"/auth/saml/"+sealed+"/metadata", base+"/auth/saml/"+sealed+"/acs"
+	encryptionKey, encryptionCertificate, err := crypt.NewSAMLEncryptionFixture("cratectl SP encryption")
+	if err != nil {
+		t.Fatal(err)
+	}
+	spKey, err := crypt.LoadSAMLEncryptionKey(encryptionKey, encryptionCertificate, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
 	password, _ := crypt.Token()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -106,14 +118,25 @@ func TestSAMLSignInWithStockKeycloak(t *testing.T) {
 		return map[string]any{"username": name, "enabled": true, "email": name + "@example.com", "emailVerified": true, "firstName": name, "lastName": "Trout",
 			"credentials": []map[string]any{{"type": "password", "value": password, "temporary": false}}, "groups": groups}
 	}
-	realm, _ := json.Marshal(map[string]any{"realm": "cratectl", "enabled": true, "sslRequired": "none",
-		"groups": []map[string]any{{"name": "authors"}},
-		"users":  []map[string]any{user("kilgore", []string{"/authors"}), user("trout", []string{})},
-		"clients": []map[string]any{{"clientId": entity, "protocol": "saml", "enabled": true, "redirectUris": []string{acs}, "frontchannelLogout": false,
-			"attributes": map[string]string{"saml.client.signature": "false", "saml.server.signature": "true", "saml.assertion.signature": "true", "saml_force_name_id_format": "true",
-				"saml_name_id_format": "username", "saml.signature.algorithm": "RSA_SHA256", "saml_assertion_consumer_url_post": acs, "saml.authnstatement": "true"},
+	client := func(id, consumer string, encrypt bool) map[string]any {
+		attributes := map[string]string{"saml.client.signature": "false", "saml.server.signature": "true", "saml.assertion.signature": "true", "saml_force_name_id_format": "true",
+			"saml_name_id_format": "username", "saml.signature.algorithm": "RSA_SHA256", "saml_assertion_consumer_url_post": consumer, "saml.authnstatement": "true"}
+		if encrypt {
+			attributes["saml.encrypt"] = "true"
+			attributes["saml.encryption.certificate"] = spKey.Certificate()
+			attributes["saml.encryption.algorithm"] = "http://www.w3.org/2009/xmlenc11#aes256-gcm"
+			attributes["saml.encryption.keyAlgorithm"] = "http://www.w3.org/2001/04/xmlenc#rsa-oaep-mgf1p"
+			attributes["saml.encryption.digestMethod"] = "http://www.w3.org/2000/09/xmldsig#sha1"
+		}
+		return map[string]any{"clientId": id, "protocol": "saml", "enabled": true, "redirectUris": []string{consumer}, "frontchannelLogout": false,
+			"attributes": attributes,
 			"protocolMappers": []map[string]any{{"name": "groups", "protocol": "saml", "protocolMapper": "saml-group-membership-mapper",
-				"config": map[string]string{"attribute.name": "groups", "full.path": "false", "single": "false", "attribute.nameformat": "Basic"}}}}}})
+				"config": map[string]string{"attribute.name": "groups", "full.path": "false", "single": "false", "attribute.nameformat": "Basic"}}}}
+	}
+	realm, _ := json.Marshal(map[string]any{"realm": "cratectl", "enabled": true, "sslRequired": "none",
+		"groups":  []map[string]any{{"name": "authors"}},
+		"users":   []map[string]any{user("kilgore", []string{"/authors"}), user("trout", []string{})},
+		"clients": []map[string]any{client(entity, acs, false), client(sealedEntity, sealedACS, true)}})
 	importDir := filepath.Join(keycloak, "data", "import")
 	os.MkdirAll(importDir, 0700)
 	os.WriteFile(filepath.Join(importDir, "cratectl-realm.json"), realm, 0600)
@@ -151,21 +174,27 @@ func TestSAMLSignInWithStockKeycloak(t *testing.T) {
 	}
 	script := filepath.Join(t.TempDir(), "saml.mjs")
 	os.WriteFile(script, []byte(strings.Replace(samlBrowserScript, "PLAYWRIGHT", playwright, 1)), 0600)
-	var out, errOut bytes.Buffer
-	cmd := exec.Command(node, script, base+"/auth/saml/"+tenant+"/login", password)
-	cmd.Env, cmd.Stdout, cmd.Stderr = []string{"PATH=/usr/bin:/bin", "HOME=" + t.TempDir(), "PLAYWRIGHT_BROWSERS_PATH=" + filepath.Join(root, ".cache/playwright-browsers")}, &out, &errOut
-	if err := cmd.Run(); err != nil {
-		t.Fatal("browser journey", err, errOut.String(), out.String())
-	}
-	var result struct {
+	type browserResult struct {
 		SignedIn string `json:"signedIn"`
 		Address  string `json:"address"`
 		Unmapped string `json:"unmapped"`
 		ACS      string `json:"acs"`
 	}
-	if err := json.Unmarshal(out.Bytes(), &result); err != nil {
-		t.Fatal(err, out.String())
+	browse := func(tenant string, users ...string) browserResult {
+		t.Helper()
+		var out, errOut bytes.Buffer
+		cmd := exec.Command(node, append([]string{script, base + "/auth/saml/" + tenant + "/login", password}, users...)...)
+		cmd.Env, cmd.Stdout, cmd.Stderr = []string{"PATH=/usr/bin:/bin", "HOME=" + t.TempDir(), "PLAYWRIGHT_BROWSERS_PATH=" + filepath.Join(root, ".cache/playwright-browsers")}, &out, &errOut
+		if err := cmd.Run(); err != nil {
+			t.Fatal("browser journey", tenant, err, errOut.String(), out.String())
+		}
+		var result browserResult
+		if err := json.Unmarshal(out.Bytes(), &result); err != nil {
+			t.Fatal(err, out.String())
+		}
+		return result
 	}
+	result := browse(tenant, "kilgore", "trout")
 	if !strings.Contains(result.SignedIn, "kilgore") || !strings.Contains(result.SignedIn, "Writer") || strings.Contains(result.Address, "sso_token") {
 		t.Fatal("SAML sign-in", result.SignedIn, result.Address)
 	}
@@ -199,4 +228,63 @@ func TestSAMLSignInWithStockKeycloak(t *testing.T) {
 		t.Fatal("a tampered response was accepted", code, body)
 	}
 	t.Log("SAML journey:", runtime.GOOS, strings.ReplaceAll(result.SignedIn, "\n", " "))
+
+	// Encrypted assertions. Requiring them is refused until cratectld has
+	// its SAML encryption key; then the SP metadata publishes the
+	// certificate, Keycloak encrypts the second tenant's assertions to it,
+	// and stock Chromium signs in through them.
+	sealedSettings, _ := json.Marshal(map[string]any{"idp_metadata_url": metadata, "groups_attribute": "groups", "role_mappings": map[string]string{"authors": "writer"},
+		"max_session_seconds": 900, "networks": []string{"127.0.0.1/32"}, "enabled": true, "require_encrypted_assertions": true})
+	if w := mavenHTTP(t, p.s, p.replicaAdmin, "PUT", "/api/v1/saml", string(sealedSettings)); w.Code != 409 || !strings.Contains(w.Body.String(), "saml_encryption_unavailable") {
+		t.Fatal("required encryption without a key", w.Code, w.Body.String())
+	}
+	p.s.SAMLEncryption = spKey
+	if w := mavenHTTP(t, p.s, p.replicaAdmin, "PUT", "/api/v1/saml", string(sealedSettings)); w.Code != 200 {
+		t.Fatal("configure encrypted assertions", w.Code, w.Body.String())
+	}
+	if w := mavenHTTP(t, p.s, "", "GET", "/auth/saml/"+sealed+"/metadata", ""); w.Code != 200 || !strings.Contains(w.Body.String(), `use="encryption"`) ||
+		!strings.Contains(w.Body.String(), spKey.Certificate()) {
+		t.Fatal("SP metadata without the encryption certificate", w.Code, w.Body.String())
+	}
+	encrypted := browse(sealed, "kilgore")
+	if !strings.Contains(encrypted.SignedIn, "kilgore") || !strings.Contains(encrypted.SignedIn, "Writer") {
+		t.Fatal("encrypted SAML sign-in", encrypted.SignedIn, encrypted.Address)
+	}
+	sealedForm, err := url.ParseQuery(encrypted.ACS)
+	if err != nil || sealedForm.Get("SAMLResponse") == "" {
+		t.Fatal("captured encrypted response", err, encrypted.ACS)
+	}
+	if isEncrypted, isPlaintext, err := samlEncryption(sealedForm.Get("SAMLResponse")); err != nil || !isEncrypted || isPlaintext {
+		t.Fatal("Keycloak did not encrypt the assertion", isEncrypted, isPlaintext, err)
+	}
+	postTo := func(consumer string, form url.Values) (int, string) {
+		r, err := http.PostForm(p.base+"/auth/saml/"+consumer+"/acs", form)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer r.Body.Close()
+		var b bytes.Buffer
+		b.ReadFrom(r.Body)
+		return r.StatusCode, b.String()
+	}
+	if code, body := postTo(sealed, sealedForm); code != 403 || !strings.Contains(body, "already used") {
+		t.Fatal("a replayed encrypted response was accepted", code, body)
+	}
+	sealedDecoded, _ := base64.StdEncoding.DecodeString(sealedForm.Get("SAMLResponse"))
+	cipher := strings.Index(string(sealedDecoded), "CipherValue>")
+	if cipher < 0 {
+		t.Fatal("the encrypted response carries no cipher value")
+	}
+	flipped := []byte(string(sealedDecoded))
+	at := cipher + len("CipherValue>") + 8
+	if flipped[at] == 'A' {
+		flipped[at] = 'B'
+	} else {
+		flipped[at] = 'A'
+	}
+	sealedForm.Set("SAMLResponse", base64.StdEncoding.EncodeToString(flipped))
+	if code, body := postTo(sealed, sealedForm); code != 403 || !strings.Contains(body, "does not verify") {
+		t.Fatal("a response with altered ciphertext was accepted", code, body)
+	}
+	t.Log("encrypted SAML journey:", runtime.GOOS, strings.ReplaceAll(encrypted.SignedIn, "\n", " "))
 }

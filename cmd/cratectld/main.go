@@ -152,6 +152,8 @@ func run() error {
 		key := f.String("tls-key", "", "TLS key file")
 		paginationKey := f.String("pagination-key-file", "", "private shared cursor key; created atomically if missing")
 		metricsToken := f.String("metrics-token-file", "", "private credential for opt-in TLS process metrics")
+		samlKey := f.String("saml-encryption-key", "", "private PEM RSA key that decrypts encrypted SAML assertions")
+		samlCertificate := f.String("saml-encryption-certificate", "", "PEM certificate of the SAML encryption key, published in SP metadata")
 		otlpEndpoint := f.String("otlp-metrics-endpoint", "", "OTLP/HTTP metrics URL (for example https://collector.example/v1/metrics) to export process metrics to")
 		otlpFile := f.String("otlp-metrics-file", "", "absolute path of a private file that receives one OTLP JSON metrics request per line")
 		otlpInterval := f.Duration("otlp-interval", time.Minute, "OTLP metrics export interval, 1s to 1h")
@@ -348,6 +350,22 @@ func run() error {
 			b.SetRemote(remote, sealing)
 		}
 		h := server.New(db, b, *public)
+		if (*samlKey == "") != (*samlCertificate == "") {
+			return errors.New("saml-encryption-key and saml-encryption-certificate must be given together")
+		}
+		if *samlKey != "" {
+			keyPEM, e := configfile.ReadBytes(*samlKey, 64<<10, true)
+			if e != nil {
+				return errors.New("cannot read the private SAML encryption key; check its path and permissions")
+			}
+			certificatePEM, e := configfile.ReadBytes(*samlCertificate, 64<<10, false)
+			if e != nil {
+				return errors.New("cannot read the SAML encryption certificate")
+			}
+			if h.SAMLEncryption, e = crypt.LoadSAMLEncryptionKey(keyPEM, certificatePEM, time.Now()); e != nil {
+				return e
+			}
+		}
 		if *bundleRate < 0 {
 			return errors.New("bundle-bytes-per-second must not be negative")
 		}

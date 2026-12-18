@@ -1623,9 +1623,10 @@ paths:
         '200': {description: The provider settings.}
     put:
       operationId: setSamlProvider
-      description: "Replaces the SAML provider: idp_metadata_url, groups_attribute, role_mappings, max_session_seconds, enabled, and optionally actor_attribute and networks. Administrators only."
+      description: "Replaces the SAML provider: idp_metadata_url, groups_attribute, role_mappings, max_session_seconds, enabled, and optionally actor_attribute, networks and require_encrypted_assertions, which refuses unencrypted assertions and needs cratectld's SAML encryption key. Administrators only."
       responses:
         '200': {description: The stored settings.}
+        '409': {description: "saml_encryption_unavailable: encrypted assertions were required but cratectld has no SAML encryption key."}
   /api/v1/passkeys:
     get:
       operationId: passkeys

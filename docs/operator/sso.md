@@ -77,3 +77,26 @@ metadata at each sign-in. It refuses a response that:
 - was already used.
 
 The role is the highest one mapped to the account's groups.
+
+### Encrypted assertions
+
+To have identity providers encrypt assertions to cratectl, start the service
+with your own RSA key (2048 bits or more, in a private file) and its
+certificate:
+
+```sh
+cratectld serve --config /private/path/runtime.json \
+  --saml-encryption-key /private/path/saml-sp.key --saml-encryption-certificate /private/path/saml-sp.crt
+```
+
+Every tenant's SP metadata then publishes the certificate with `use="encryption"`.
+Configure the identity provider to encrypt with AES-GCM (or AES-CBC) and RSA-OAEP
+with SHA-1 for both the digest and the mask function; in Keycloak, set the
+client's encryption algorithm to `http://www.w3.org/2009/xmlenc11#aes256-gcm`, its
+key algorithm to `http://www.w3.org/2001/04/xmlenc#rsa-oaep-mgf1p` and its digest
+method to `http://www.w3.org/2000/09/xmldsig#sha1`. cratectl refuses RSA PKCS#1 v1.5
+key transport, Triple DES and OAEP with other hashes. Add
+`"require_encrypted_assertions": true` to a tenant's SAML settings to refuse any
+plaintext assertion; it is refused with `409 saml_encryption_unavailable` while the
+service has no encryption key. Replace the key and certificate before the
+certificate expires, and update the identity provider.
