@@ -41,6 +41,13 @@ implemented. None is verified until Linux CI replays the local evidence.
   22 supplies the numbers, under the schema gate. Against real PostgreSQL,
   the metric equalled both tenants' pending projections before and after a
   worker caught one up.
+- **Templated access** (`c8cb3fd`). Repository templates can now give each
+  new repository its grants and owners. The creating transaction applies
+  them, and the creation journal records them. With a restricted template:
+  - stock twine published with its write grant, and stock pip installed
+    with its read grant;
+  - actors without a grant, and the content-less owner, were refused;
+  - the owner could grant read on the new repository.
 - **Scheduled purges** (`a50ae62`, ADR 0165). An administrator can schedule
   purges of a repository's long-retired content, consenting to future
   purges. The worker runs each one as that administrator and journals it.
