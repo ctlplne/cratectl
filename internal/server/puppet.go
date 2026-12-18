@@ -52,6 +52,14 @@ func (s *Server) puppet(w http.ResponseWriter, r *http.Request, i store.Identity
 		}
 		return
 	}
+	// A proxy member's pinned file, through a group: only for a module no
+	// hosted member owns.
+	if c, _, ok := store.ParsePuppetProxyFilePath(p); ok && group && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
+		if proxy, ok := s.puppetGroupProxy(w, r, i, repo, c.Owner, c.Name); ok {
+			s.puppetProxy(w, r.WithContext(context.WithValue(r.Context(), puppetGroupKey{}, repo)), i, proxy, p)
+		}
+		return
+	}
 	if p == "v3/releases" && r.Method == http.MethodPost {
 		if group {
 			w.Header().Set("Allow", "GET, HEAD")
@@ -74,6 +82,12 @@ func (s *Server) puppet(w http.ResponseWriter, r *http.Request, i store.Identity
 	var err error
 	if group {
 		releases, _, err = s.DB.PuppetGroupReleases(r.Context(), i, repo.Name, owner, name, repo.SourceRevision, s.NativeVersionLimit)
+		if errors.Is(err, store.ErrNotFound) {
+			if proxy, ok := s.puppetGroupProxy(w, r, i, repo, owner, name); ok {
+				s.puppetProxy(w, r.WithContext(context.WithValue(r.Context(), puppetGroupKey{}, repo)), i, proxy, p)
+			}
+			return
+		}
 	} else {
 		releases, err = s.DB.PuppetReleases(r.Context(), i, repo.Name, owner, name, s.NativeVersionLimit)
 	}
@@ -246,4 +260,34 @@ func (s *Server) publishPuppetForgeRelease(w http.ResponseWriter, r *http.Reques
 	}
 	slug := c.Full() + "-" + c.Version
 	writeJSON(w, http.StatusCreated, map[string]any{"uri": "/v3/releases/" + slug, "slug": slug, "file_uri": "/" + c.FilePath()})
+}
+
+// puppetGroupKey carries the group a proxy member answers through, so the
+// group's review applies when the proxy serves a release.
+type puppetGroupKey struct{}
+
+// puppetGroupProxy selects the proxy member that answers for a module no
+// hosted member owns: the first, in member order or as the namespace owner
+// names it, whose source lists the module. A proxy that cannot answer fails
+// the request instead of passing the module to a later member. It writes
+// the response when it selects none.
+func (s *Server) puppetGroupProxy(w http.ResponseWriter, r *http.Request, i store.Identity, group store.Repository, owner, name string) (store.Repository, bool) {
+	proxies, err := s.DB.PuppetGroupProxies(r.Context(), i, group.Name, owner, name, group.SourceRevision)
+	if err == nil {
+		err = store.ErrNotFound
+	}
+	for _, proxy := range proxies {
+		var releases []store.PuppetProxyRelease
+		if releases, _, err = s.puppetProxyCatalog(r.Context(), i, proxy, owner, name, forceRefresh(r)); err == nil && len(releases) > 0 {
+			return proxy, true
+		}
+		if err == nil {
+			err = store.ErrNotFound
+		}
+		if !errors.Is(err, store.ErrNotFound) {
+			break
+		}
+	}
+	respondErr(w, err)
+	return store.Repository{}, false
 }

@@ -4,6 +4,7 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"regexp"
 
 	"ctlplne.dev/cratectl/internal/puppetmod"
@@ -71,12 +72,16 @@ func (s *Store) PublishPuppetRelease(ctx context.Context, i Identity, repo strin
 	return err
 }
 
-// puppetGroupOwner returns the member that owns a module in a group: its
-// explicit namespace owner, or else the first member holding any release of
-// it, whatever that release's state (ADR 0116).
-func puppetGroupOwner(ctx context.Context, tx pgx.Tx, i Identity, group Repository, owner, name string) (string, error) {
+// puppetGroupOwner returns the hosted member that owns a module in a group:
+// its explicit namespace owner, or else the first hosted member holding any
+// release of it, whatever that release's state. Proxy members answer only
+// for modules no hosted member owns (ADR 0116).
+func puppetGroupOwner(ctx context.Context, tx pgx.Tx, i Identity, group Repository, sources map[string]Repository, owner, name string) (string, error) {
 	prefix := "v3/files/" + owner + "-" + name + "-"
-	for _, member := range MembersForPath(group, prefix) {
+	for _, member := range MembersForPath(group, PuppetGroupKey(owner, name)) {
+		if sources[member].Mode != "hosted" {
+			continue
+		}
 		var holds bool
 		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM cratectl.artifacts WHERE tenant=$1 AND repository=$2 AND starts_with(path,$3) AND media_type=$4)`,
 			i.Tenant, member, prefix, PuppetArchiveMedia).Scan(&holds); err != nil {
@@ -111,11 +116,11 @@ func (s *Store) PuppetGroupArchive(ctx context.Context, i Identity, group, p str
 	var a Artifact
 	var source Repository
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
-		g, sources, err := hostedGroupInTx(ctx, tx, i, group, PuppetFormat, groupRevision)
+		g, sources, err := groupInTx(ctx, tx, i, group, PuppetFormat, groupRevision, true)
 		if err != nil {
 			return err
 		}
-		name, err := puppetGroupOwner(ctx, tx, i, g, c.Owner, c.Name)
+		name, err := puppetGroupOwner(ctx, tx, i, g, sources, c.Owner, c.Name)
 		if err != nil {
 			return err
 		}
@@ -146,11 +151,11 @@ func (s *Store) puppetReleases(ctx context.Context, i Identity, repo, owner, nam
 		target := repo
 		switch {
 		case r.Format == PuppetFormat && r.Mode == "group":
-			g, sources, err := hostedGroupInTx(ctx, tx, i, repo, PuppetFormat, groupRevision)
+			g, sources, err := groupInTx(ctx, tx, i, repo, PuppetFormat, groupRevision, true)
 			if err != nil {
 				return err
 			}
-			if target, err = puppetGroupOwner(ctx, tx, i, g, owner, name); err != nil {
+			if target, err = puppetGroupOwner(ctx, tx, i, g, sources, owner, name); err != nil {
 				return err
 			}
 			source = sources[target]
@@ -184,4 +189,31 @@ func (s *Store) puppetReleases(ctx context.Context, i Identity, repo, owner, nam
 		return rows.Err()
 	})
 	return out, source, err
+}
+
+// PuppetGroupKey is a module's namespace owner key in a group, OWNER/NAME/:
+// an owner key of OWNER/ or OWNER/NAME/ selects its member.
+func PuppetGroupKey(owner, name string) string { return owner + "/" + name + "/" }
+
+// PuppetGroupProxies returns the proxy members that may answer for a module
+// no hosted member owns, in member order. None is returned while a hosted
+// member owns it.
+func (s *Store) PuppetGroupProxies(ctx context.Context, i Identity, group, owner, name string, groupRevision int64) ([]Repository, error) {
+	var proxies []Repository
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		g, sources, err := groupInTx(ctx, tx, i, group, PuppetFormat, groupRevision, true)
+		if err != nil {
+			return err
+		}
+		if _, err := puppetGroupOwner(ctx, tx, i, g, sources, owner, name); !errors.Is(err, ErrNotFound) {
+			return err
+		}
+		for _, member := range MembersForPath(g, PuppetGroupKey(owner, name)) {
+			if source := sources[member]; source.Mode == "proxy" {
+				proxies = append(proxies, source)
+			}
+		}
+		return nil
+	})
+	return proxies, err
 }

@@ -359,6 +359,57 @@ func TestPuppetProxyServesVerifiedUpstreamReleasesWithStockPuppet(t *testing.T) 
 	if out, err := source.install(p.replicaReader, proxy); err == nil {
 		t.Fatal("installed a denied proxied release", out)
 	}
+
+	// Groups: a proxy member answers only for a module no hosted member
+	// owns, so the remote never shadows a private module whatever the member
+	// order; a namespace owner and the group's review bind it too.
+	decide := func(path, digest, decision string) {
+		t.Helper()
+		if err := p.s.DB.Tx(ctx, p.replica, true, func(tx pgx.Tx) error {
+			_, err := store.Decide(ctx, tx, p.replica, "forge-proxy", path, digest, decision)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	decide(locator, digest, "allowed")
+	localBase := puppetRelease(t, "acme-base-1.0.0", map[string]string{
+		"metadata.json":     `{"name": "acme-base", "version": "1.0.0", "author": "acme", "license": "Apache-2.0", "summary": "Private base fixture", "source": "https://example.test/base", "dependencies": []}`,
+		"manifests/init.pp": "class base {}\n",
+		"files/origin.txt":  "local\n",
+	})
+	mavenRepositories(t, p.s, p.replica, store.Repository{Name: "forge-local", Format: store.PuppetFormat, Mode: "hosted", Access: "tenant"})
+	if code, _ := source.request(p.replicaAdmin, "PUT", p.base+"/puppet/forge-local/v3/files/acme-base-1.0.0.tar.gz", localBase); code != "201" {
+		t.Fatal("publish to the hosted member", code)
+	}
+	members := []string{"forge-proxy", "forge-local"}
+	mavenRepositories(t, p.s, p.replica,
+		store.Repository{Name: "forge-all", Format: store.PuppetFormat, Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: members}},
+		store.Repository{Name: "forge-pinned", Format: store.PuppetFormat, Mode: "group", Access: "tenant",
+			Settings: store.RepositorySettings{Members: members, NamespaceOwners: map[string]string{"acme/motd/": "forge-local"}}},
+		store.Repository{Name: "forge-reviewed", Format: store.PuppetFormat, Mode: "group", Access: "tenant", RequireReview: true,
+			Settings: store.RepositorySettings{Members: []string{"forge-proxy"}}})
+	if got, err := source.install(p.replicaReader, p.base+"/puppet/forge-all"); err != nil || got != puppetMotd {
+		t.Fatal("install through a group listing the proxy before the hosted member", err, got)
+	}
+	if origin, err := os.ReadFile(filepath.Join(source.private, "install-"+strconv.Itoa(source.installs), "modules", "base", "files", "origin.txt")); err != nil || string(origin) != "local\n" {
+		t.Fatal("the proxy member shadowed the hosted member's module", err)
+	}
+	base := store.PuppetProxyFilePath(puppetmod.Coordinate{Owner: "acme", Name: "base", Version: "1.0.0"}, crypt.Digest(source.base))
+	if code, body := source.request(p.replicaReader, "GET", p.base+"/puppet/forge-all/v3/releases?module=acme-base", nil); code != "200" ||
+		!strings.Contains(body, "Private base fixture") || strings.Contains(body, base) {
+		t.Fatal("the group listed the proxy member's base", code, body)
+	}
+	if out, err := source.install(p.replicaReader, p.base+"/puppet/forge-pinned"); err == nil {
+		t.Fatal("a module pinned to the hosted member was served from the proxy", out)
+	}
+	if out, err := source.install(p.replicaReader, p.base+"/puppet/forge-reviewed"); err == nil {
+		t.Fatal("a reviewed group served an unreviewed proxy release", out)
+	}
+	decide(base, crypt.Digest(source.base), "allowed")
+	if got, err := source.install(p.replicaReader, p.base+"/puppet/forge-reviewed"); err != nil || got != puppetMotd {
+		t.Fatal("a reviewed group after the proxy releases were allowed", err, got)
+	}
 }
 
 // Stock puppet installs a public module and its dependency from the Puppet

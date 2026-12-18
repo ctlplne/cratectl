@@ -38,9 +38,12 @@ releases are not offered.
 
 ## Groups and replicas
 
-A `group` serves several hosted repositories under one `--module_repository`
-(ADR 0116); each module comes whole from the member that owns it. Members
-must be hosted repositories; a proxy is refused as a member. Hosted
+A `group` serves several hosted and proxy repositories under one
+`--module_repository` (ADR 0116); each module comes whole from the member
+that owns it. Hosted members own modules first, so a proxy member answers
+only for modules no hosted member holds, and a public module never replaces
+a private one of the same name. Pin modules to a member with
+`namespace_owners` keys `OWNER/` or `OWNER/NAME/`. Hosted
 Puppet repositories can be replicated (ADR 0109); replicas re-inspect every
 release. Search releases through `GET /api/v1/repositories/{repo}/artifacts?q=`.
 

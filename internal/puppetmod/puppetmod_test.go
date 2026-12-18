@@ -78,3 +78,12 @@ func TestIdentifyReadsTheCoordinateFromMetadata(t *testing.T) {
 		}
 	}
 }
+
+func TestValidOwnerPrefix(t *testing.T) {
+	for prefix, want := range map[string]bool{"acme/": true, "acme/motd/": true, "acme/motd_2/": true, "acme": false, "Acme/": false, "acme/Motd/": false,
+		"acme/motd": false, "acme/motd/x/": false, "v3/files/acme-motd-": false, "acme/2motd/": false, "/": false} {
+		if ValidOwnerPrefix(prefix) != want {
+			t.Fatal(prefix, !want)
+		}
+	}
+}

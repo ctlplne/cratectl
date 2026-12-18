@@ -18,6 +18,7 @@ import (
 	"ctlplne.dev/cratectl/internal/gomodule"
 	"ctlplne.dev/cratectl/internal/helmchart"
 	"ctlplne.dev/cratectl/internal/nuget"
+	"ctlplne.dev/cratectl/internal/puppetmod"
 	"ctlplne.dev/cratectl/internal/upstream"
 	"github.com/jackc/pgx/v5"
 )
@@ -423,6 +424,9 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 					return errors.New("Ansible namespace owners require NAMESPACE/ or NAMESPACE/NAME/")
 				}
 			}
+			if r.Format == PuppetFormat && !puppetmod.ValidOwnerPrefix(prefix) {
+				return errors.New("Puppet namespace owners require a lowercase OWNER/ or OWNER/NAME/")
+			}
 			if r.Format == SwiftFormat && !ValidSwiftOwnerPrefix(prefix) {
 				return errors.New("Swift namespace owners require a lowercase SCOPE/ or SCOPE/NAME/")
 			}
@@ -443,7 +447,7 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 // A proxy member there is refused when the group is configured, instead of
 // being accepted and failing every request.
 var hostedOnlyGroups = map[string]bool{"apt": true, APKFormat: true, ChefFormat: true, CocoaPodsFormat: true, HexFormat: true, NixFormat: true,
-	OPKGFormat: true, PuppetFormat: true, RPMFormat: true, SwiftFormat: true, VagrantFormat: true}
+	OPKGFormat: true, RPMFormat: true, SwiftFormat: true, VagrantFormat: true}
 
 func validGroupMember(group, member Repository) bool {
 	if group.Format != member.Format || member.Mode == "group" {

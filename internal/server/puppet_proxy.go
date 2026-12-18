@@ -88,6 +88,11 @@ func (s *Server) puppetProxy(w http.ResponseWriter, r *http.Request, i store.Ide
 		return
 	}
 	resolved.admissions = append(resolved.admissions, catalog.admissions...)
+	// Through a group, the group's review and revision are checked again
+	// when the release is served.
+	if group, ok := ctx.Value(puppetGroupKey{}).(store.Repository); ok {
+		resolved.groups, resolved.groupRevisions = []string{group.Name}, map[string]int64{group.Name: group.SourceRevision}
+	}
 	s.serveResolvedArtifact(w, r, i, resolved)
 }
 

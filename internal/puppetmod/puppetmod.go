@@ -40,6 +40,18 @@ type Coordinate struct{ Owner, Name, Version string }
 // Full is the Forge's OWNER-NAME form.
 func (c Coordinate) Full() string { return c.Owner + "-" + c.Name }
 
+// ValidOwnerPrefix reports a group namespace owner key: OWNER/ for every
+// module of an owner, or OWNER/NAME/ for one module.
+func ValidOwnerPrefix(prefix string) bool {
+	rest, ok := strings.CutSuffix(prefix, "/")
+	name, module, nested := strings.Cut(rest, "/")
+	return ok && owner.MatchString(name) && (!nested || ModuleName(module))
+}
+
+// ModuleName reports a module name: a lowercase letter, then lowercase
+// letters, digits and underscores.
+func ModuleName(name string) bool { return module.MatchString(name) }
+
 // FilePath is the release archive's path under the repository.
 func (c Coordinate) FilePath() string { return "v3/files/" + c.Full() + "-" + c.Version + ".tar.gz" }
 
