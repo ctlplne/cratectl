@@ -24,9 +24,10 @@ type NuGetGroupView struct {
 }
 
 type nugetGroupSelection struct {
-	source  Repository
-	review  bool
-	catalog NuGetProxyCatalog
+	source Repository
+	// review is the group's or the source's; groupReview the group's own.
+	review, groupReview bool
+	catalog             NuGetProxyCatalog
 }
 
 func nugetGroupSource(ctx context.Context, tx pgx.Tx, i Identity, group, id string, revision int64, limit int, byteLimit int64,
@@ -43,7 +44,7 @@ func nugetGroupSource(ctx context.Context, tx pgx.Tx, i Identity, group, id stri
 		if err != nil {
 			return nugetGroupSelection{}, err
 		}
-		selected := nugetGroupSelection{source: source, review: root.RequireReview || source.RequireReview}
+		selected := nugetGroupSelection{source: source, review: root.RequireReview || source.RequireReview, groupReview: root.RequireReview}
 		if source.Format != "nuget" {
 			return selected, ErrConflict
 		}
@@ -134,7 +135,7 @@ func (s *Store) NuGetGroupVersions(ctx context.Context, i Identity, group, id, v
 		}
 		if selected.source.Mode == "proxy" {
 			if len(selected.catalog.Versions) != 0 {
-				view.Versions, err = nugetProxyVersionsInTx(ctx, tx, i, selected.source, selected.catalog, selected.review)
+				view.Versions, err = nugetProxyVersionsInTx(ctx, tx, i, selected.source, selected.catalog, selected.review, selected.groupReview)
 			}
 		} else {
 			view.Versions, err = nugetHostedVersionsInTx(ctx, tx, selected.source.Name, id, selected.review, limit, byteLimit)

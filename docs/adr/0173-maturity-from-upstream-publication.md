@@ -31,7 +31,10 @@ assessed: review-required npm and PyPI proxies served nothing.
    states no times, so a RubyGems proxy reads a gem's `created_at` from the
    versions API rubygems.org serves (`api/v1/versions/NAME.json`) when it
    stores the gem. An upstream without that API states no time, and a time
-   before 2000 is ignored. The time is not part of a
+   before 2000 is ignored. A NuGet proxy configured with its upstream's
+   registration resource (`nuget_registration`, the `RegistrationsBaseUrl`)
+   reads a stored version's `published` from its registration leaf,
+   compressed or not; an unlisted version's 1900 is ignored. The time is not part of a
    source's identity or a crate's pin, so existing cached sources keep
    their keys.
 2. **An explicit clock.** A policy's `maturity_clock` is `"stored"` (the
@@ -41,7 +44,7 @@ assessed: review-required npm and PyPI proxies served nothing.
    The scheduled release (ADR 0164) uses the same clock.
 3. **Trust is opt-in.** A backdated publication time shortens a hold, so an
    operator opts in per policy for upstreams they trust for this.
-4. **First-request quarantine.** In a review-required npm, PyPI, Cargo or RubyGems proxy, a
+4. **First-request quarantine.** In a review-required npm, PyPI, Cargo, RubyGems or NuGet proxy, a
    version or file whose bytes are not yet stored is listed. Its first request stores the
    bytes for assessment and is refused. A version whose stored bytes are
    denied or not yet allowed is left out of package metadata, so clients
@@ -51,10 +54,12 @@ assessed: review-required npm and PyPI proxies served nothing.
 
 ## Consequences
 
-- npm, PyPI, Cargo and RubyGems record publication times so far. NuGet
-  and Maven can follow.
-- First-request quarantine is implemented for npm, PyPI, Cargo and RubyGems
-  proxies. A RubyGems proxy's `info` file lists a release never stored
+- npm, PyPI, Cargo, RubyGems and NuGet record publication times so far.
+  Maven can follow.
+- First-request quarantine is implemented for npm, PyPI, Cargo, RubyGems
+  and NuGet proxies. A NuGet proxy's flat-container index lists a version
+  never stored, under the proxy's own review; a group that requires review
+  still lists only allowed versions. A RubyGems proxy's `info` file lists a release never stored
   under any source revision. It serves the upstream `versions` index under
   review too, since stock gem needs it to use the compact index. Before
   this, a review-required RubyGems proxy refused that index, so stock gem

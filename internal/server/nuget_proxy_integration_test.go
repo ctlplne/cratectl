@@ -100,8 +100,12 @@ func TestNuGetProxyFlatContainerUsesCurrentPolicyAndImmutableArchives(t *testing
 	if requests.Load() != 0 {
 		t.Fatal("unauthorized requests reached the origin")
 	}
-	read(s, token, "GET", flat+"index.json", 404, nil)
+	// Under review, versions never stored are listed. The first request
+	// stores a package for review and is refused, and the version is then
+	// withheld until its bytes are allowed (first-request quarantine).
+	read(s, token, "GET", flat+"index.json", 200, []byte(`{"versions":["1.0.0","2.0.0"]}`))
 	read(s, token, "GET", packageURL, 403, nil)
+	read(s, token, "GET", flat+"index.json", 200, []byte(`{"versions":["2.0.0"]}`))
 	path, digest := store.NuGetPath(id, version), crypt.Digest(data)
 	decide := func(decision string) {
 		t.Helper()
@@ -114,7 +118,7 @@ func TestNuGetProxyFlatContainerUsesCurrentPolicyAndImmutableArchives(t *testing
 	}
 	decide("allowed")
 	before := requests.Load()
-	read(s, token, "GET", flat+"index.json", 200, []byte(`{"versions":["1.0.0"]}`))
+	read(s, token, "GET", flat+"index.json", 200, []byte(`{"versions":["1.0.0","2.0.0"]}`))
 	read(s, token, "GET", packageURL, 200, data)
 	read(s, token, "GET", manifestURL, 200, manifest)
 	read(s, token, "GET", packageURL, 206, data[1:8], "Range", "bytes=1-7")
@@ -125,7 +129,7 @@ func TestNuGetProxyFlatContainerUsesCurrentPolicyAndImmutableArchives(t *testing
 		t.Fatal("warm or derived manifest read contacted the origin", before, requests.Load())
 	}
 	decide("denied")
-	read(s, token, "GET", flat+"index.json", 404, nil)
+	read(s, token, "GET", flat+"index.json", 200, []byte(`{"versions":["2.0.0"]}`))
 	read(s, token, "GET", manifestURL, 403, nil)
 	decide("allowed")
 	for _, invalid := range []struct{ version, failure string }{

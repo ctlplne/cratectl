@@ -751,3 +751,138 @@ end
 	}
 	install("1.0.0", false)
 }
+
+// The same with a NuGet origin, whose flat container states no times: the
+// proxy reads each version's registration leaf ({RegistrationsBaseUrl}/
+// {id}/{version}.json), whose published time nuget.org states, from the
+// registration resource it is configured with. Matured.Words 1.0.0 was
+// published in 2020 and 2.0.0 a minute ago. The review-required proxy lists
+// both, never fetched, and stores each for review on its first request.
+// After both are found clean, stock dotnet restores 1.0.0 through the proxy
+// and cannot restore 2.0.0, which is held; the stored clock holds 1.0.0 too.
+func TestNuGetProxyMaturityFromUpstreamPublicationTimesWithStockDotnet(t *testing.T) {
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The project's pinned SDK locally; the runner's stock SDK on CI.
+	dotnet := filepath.Join(root, ".cache/cratectl-dotnet-sdk-10.0.403/install/dotnet")
+	if _, err := os.Stat(dotnet); err != nil {
+		if dotnet, err = exec.LookPath("dotnet"); err != nil {
+			t.Fatal("stock dotnet is required; integration never silently skips", err)
+		}
+	}
+	f, done := newMaturityFixtureWith(t, "maturity-nuget", false, "NuGet")
+	defer done()
+	p := f.p
+	const id, repo = "Matured.Words", "nuget-mature"
+	key := strings.ToLower(id)
+	packages := map[string][]byte{"1.0.0": nugetPackage(t, id, "1.0.0", "", "A matured release.\n"), "2.0.0": nugetPackage(t, id, "2.0.0", "", "A fresh release.\n")}
+	published := map[string]string{"1.0.0": "2020-01-01T00:00:00+00:00", "2.0.0": time.Now().UTC().Add(-time.Minute).Format("2006-01-02T15:04:05.000+00:00")}
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/flat/"+key+"/index.json" {
+			_, _ = w.Write([]byte(`{"versions":["1.0.0","2.0.0"]}`))
+			return
+		}
+		for version, data := range packages {
+			switch r.URL.Path {
+			case "/flat/" + key + "/" + version + "/" + key + "." + version + ".nupkg":
+				_, _ = w.Write(data)
+				return
+			case "/registration/" + key + "/" + version + ".json":
+				w.Header().Set("Content-Type", "application/json")
+				leaf, _ := json.Marshal(map[string]any{"@id": "http://" + r.Host + r.URL.Path, "listed": true, "published": published[version],
+					"packageContent": "http://" + r.Host + "/flat/" + key + "/" + version + "/" + key + "." + version + ".nupkg"})
+				_, _ = w.Write(leaf)
+				return
+			}
+		}
+		http.NotFound(w, r)
+	}))
+	defer origin.Close()
+	networks := p.s.PrivateUpstreamNetworks
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: "nuget", Mode: "proxy", Access: "tenant", RequireReview: true,
+		Settings: store.RepositorySettings{Upstream: &upstream.Config{URL: origin.URL + "/flat/", Networks: networks},
+			NuGetRegistration: &upstream.Config{URL: origin.URL + "/registration/", Networks: networks},
+			Cache:             store.CacheSettings{FreshSeconds: 3600, StaleSeconds: 86400, NegativeSeconds: 1}}})
+	f.policy(repo, "published")
+
+	// Both versions are listed, never fetched; the first request of each
+	// stores it for review and is refused.
+	flat := "/nuget/" + repo + "/flat/" + key + "/"
+	if w := mavenHTTP(t, p.s, f.reader, "GET", flat+"index.json", ""); w.Code != 200 || w.Body.String() != `{"versions":["1.0.0","2.0.0"]}` {
+		t.Fatal("the review proxy did not list versions never stored", w.Code, w.Body.String())
+	}
+	paths, projects := map[string]string{}, map[string]string{}
+	for version := range packages {
+		if w := mavenHTTP(t, p.s, f.reader, "GET", flat+version+"/"+key+"."+version+".nupkg", ""); w.Code != 403 {
+			t.Fatal("the first request of an unassessed package was not refused for review", version, w.Code, w.Body.String())
+		}
+		local := store.NuGetPath(key, version)
+		if _, err := p.s.DB.ArtifactState(context.Background(), p.source, repo, local); err != nil {
+			t.Fatal("the first request did not store", version, local, err)
+		}
+		dir := filepath.Join(f.private, "nuget-project-"+version)
+		os.MkdirAll(dir, 0700)
+		os.WriteFile(filepath.Join(dir, "packages.lock.json"), []byte(`{"version":1,"dependencies":{"net10.0":{"`+id+`":{"type":"Direct","requested":"[`+version+
+			`]","resolved":"`+version+`","contentHash":"`+strings.TrimPrefix(crypt.Integrity(packages[version]), "sha512-")+`"}}}}`), 0600)
+		paths[version], projects[local] = local, dir
+	}
+	f.assess(repo, projects)
+	if s := f.scan(repo, paths["1.0.0"]); s.Decision != "allowed" || len(s.Findings) != 0 {
+		t.Fatal("a version published in 2020 was held", s.Decision, s.Reasons)
+	}
+	if s := f.scan(repo, paths["2.0.0"]); !heldFor(s, "published upstream") {
+		t.Fatal("a version published a minute ago was not held for maturity", s.Decision, s.Reasons)
+	}
+
+	private := filepath.Join(f.private, "dotnet")
+	env := []string{"PATH=" + filepath.Dir(dotnet) + ":/usr/bin:/bin", "HOME=" + private, "TMPDIR=" + private, "DOTNET_CLI_HOME=" + filepath.Join(private, "home"),
+		"DOTNET_CLI_TELEMETRY_OPTOUT=1", "DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1", "DOTNET_NOLOGO=1", "NUGET_AUDIT_MODE=direct", "NO_PROXY=*", "no_proxy=*",
+		"MSBUILDDISABLENODEREUSE=1", "DOTNET_CLI_USE_MSBUILD_SERVER=0"}
+	config := filepath.Join(private, "NuGet.Config")
+	if os.MkdirAll(private, 0700) != nil || os.WriteFile(config, []byte(`<?xml version="1.0" encoding="utf-8"?><configuration><packageSources><clear /><add key="cratectl" value="`+
+		p.base+`/nuget/`+repo+`/index.json" allowInsecureConnections="true" /></packageSources><packageSourceCredentials><cratectl><add key="Username" value="token" />`+
+		`<add key="ClearTextPassword" value="`+f.reader+`" /></cratectl></packageSourceCredentials></configuration>`), 0600) != nil {
+		t.Fatal("NuGet.Config")
+	}
+	restores := 0
+	restore := func(version string) (string, error) {
+		t.Helper()
+		restores++
+		dir := filepath.Join(private, "consumer-"+strconv.Itoa(restores))
+		project := filepath.Join(dir, "Owned.csproj")
+		if os.MkdirAll(dir, 0700) != nil || os.WriteFile(project, []byte(`<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><NuGetAudit>false</NuGetAudit>`+
+			`<EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup><ItemGroup><PackageReference Include="`+id+`" Version="[`+version+`]" /></ItemGroup></Project>`), 0600) != nil {
+			t.Fatal("project")
+		}
+		packageRoot := filepath.Join(dir, "packages")
+		var out bytes.Buffer
+		cmd := exec.Command(dotnet, "restore", project, "--configfile", config, "--packages", packageRoot, "--no-http-cache", "--force", "--verbosity", "minimal")
+		cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &out
+		cmd.Env = append(append([]string{}, env...), "NUGET_PACKAGES="+packageRoot, "NUGET_HTTP_CACHE_PATH="+filepath.Join(dir, "http-cache"))
+		err := cmd.Run()
+		if err == nil {
+			got, readErr := os.ReadFile(filepath.Join(packageRoot, key, version, key+"."+version+".nupkg"))
+			if readErr != nil || !bytes.Equal(got, packages[version]) {
+				t.Fatal("restored package bytes", version, readErr)
+			}
+		}
+		return out.String(), err
+	}
+	if out, err := restore("1.0.0"); err != nil {
+		t.Fatal("dotnet restore of the matured version", err, out)
+	}
+	if out, err := restore("2.0.0"); err == nil {
+		t.Fatal("dotnet restored a version within its maturity period", out)
+	}
+
+	// Measured from the stored time, the same period holds 1.0.0.
+	f.policy(repo, "stored")
+	if s := f.scan(repo, paths["1.0.0"]); !heldFor(s, "stored ") {
+		t.Fatal("the stored clock did not hold the version", s.Decision, s.Reasons)
+	}
+	if out, err := restore("1.0.0"); err == nil {
+		t.Fatal("dotnet restored a version the stored clock holds", out)
+	}
+}

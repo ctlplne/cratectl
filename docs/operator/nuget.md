@@ -69,10 +69,22 @@ an attempt by the same source revision to replace an admitted coordinate blocks
 that transfer. An upstream checksum confirms content integrity for transport.
 Archive and checksum validation leave the digest unassessed for review.
 
-For a repository requiring review, request the exact native `.nupkg` URL to
-stage a cold package for review. The request is denied until an authorized
-operator approves that digest. A version is advertised only while its catalog
-and approved package receipts are current. Current cached denials, retired
+For a repository requiring review, the flat-container index lists a version
+never stored, and its first `.nupkg` request stores the package for review and
+is denied (first-request quarantine, ADR 0173). The version is then withheld
+until an authorized operator, or an assessment, allows that digest. An allowed
+version is advertised only while its catalog and approved package receipts are
+current.
+
+To hold new versions by their upstream publication time
+(`"maturity_clock": "published"` in the vulnerability policy), name the
+upstream's registration resource. The proxy then reads each stored version's
+`published` time from its registration leaf:
+
+```json
+{"settings": {"upstream": {"url": "https://api.nuget.org/v3-flatcontainer/", "networks": ["0.0.0.0/0", "::/0"]},
+              "nuget_registration": {"url": "https://api.nuget.org/v3/registration5-gz-semver2/", "networks": ["0.0.0.0/0", "::/0"]}}}
+``` Current cached denials, retired
 references and known failed or missing package coordinates are omitted from the
 projected index. The common cache and digest-decision APIs apply to proxy
 references.

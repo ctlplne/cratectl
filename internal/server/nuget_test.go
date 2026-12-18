@@ -4,15 +4,19 @@ package server
 import (
 	"archive/zip"
 	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"mime/multipart"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"ctlplne.dev/cratectl/internal/blob"
 	"ctlplne.dev/cratectl/internal/store"
+	"ctlplne.dev/cratectl/internal/upstream"
 )
 
 func nugetNupkgFixture(t *testing.T, id, version string) ([]byte, []byte) {
@@ -204,5 +208,58 @@ func TestNuGetMalformedPublicationCannotCommit(t *testing.T) {
 		if w.Code != tc.code {
 			t.Fatal("incomplete or oversized multipart publication accepted", w.Code, tc.code)
 		}
+	}
+}
+
+// A NuGet proxy reads a version's publication time from its registration
+// leaf, compressed or not, as nuget.org's gzip hives serve it. An unlisted
+// version's 1900, a missing leaf, an unknown encoding and a proxy without a
+// registration resource state no time.
+func TestNuGetPublishedReadsRegistrationLeaves(t *testing.T) {
+	leaf := func(published string) []byte {
+		raw, _ := json.Marshal(map[string]any{"listed": true, "published": published})
+		return raw
+	}
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/registration/words/1.0.0.json":
+			var compressed bytes.Buffer
+			z := gzip.NewWriter(&compressed)
+			z.Write(leaf("2020-01-01T00:00:00+00:00"))
+			z.Close()
+			w.Header().Set("Content-Encoding", "gzip")
+			w.Write(compressed.Bytes())
+		case "/registration/words/2.0.0.json":
+			w.Write(leaf("1900-01-01T00:00:00+00:00"))
+		case "/registration/words/3.0.0.json":
+			w.Header().Set("Content-Encoding", "br")
+			w.Write(leaf("2021-01-01T00:00:00+00:00"))
+		case "/registration/words/4.0.0.json":
+			w.Write(leaf("2022-06-01T12:30:00.123+02:00"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer origin.Close()
+	s := &Server{PrivateUpstreamNetworks: []string{"127.0.0.1/32"}, NativeMetadataBytes: 1 << 20}
+	repo := store.Repository{Name: "nuget-proxy", Format: "nuget", Mode: "proxy",
+		Settings: store.RepositorySettings{NuGetRegistration: &upstream.Config{URL: origin.URL + "/registration/", Networks: s.PrivateUpstreamNetworks}}}
+	at := func(version string) *time.Time {
+		return s.nugetPublished(context.Background(), store.Identity{Tenant: "t"}, repo, store.NuGetProxyCoordinate{ID: "words", Version: version})
+	}
+	if got := at("1.0.0"); got == nil || !got.Equal(time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)) {
+		t.Fatal("gzip leaf", got)
+	}
+	if got := at("4.0.0"); got == nil || !got.Equal(time.Date(2022, 6, 1, 10, 30, 0, 123e6, time.UTC)) || got.Location() != time.UTC {
+		t.Fatal("offset leaf", got)
+	}
+	for _, version := range []string{"2.0.0", "3.0.0", "5.0.0"} {
+		if got := at(version); got != nil {
+			t.Fatal("stated a time", version, got)
+		}
+	}
+	repo.Settings.NuGetRegistration = nil
+	if got := at("1.0.0"); got != nil {
+		t.Fatal("a proxy without a registration resource stated a time", got)
 	}
 }

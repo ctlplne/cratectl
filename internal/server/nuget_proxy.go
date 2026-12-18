@@ -3,12 +3,14 @@ package server
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/base64"
 	"encoding/json"
 	"io"
 	"net/http"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
@@ -118,6 +120,59 @@ func (s *Server) materializeNuGetProxy(ctx context.Context, i store.Identity, re
 		return
 	}
 	result.Object, result.Metadata, result.MediaType = &object, metadata, "application/octet-stream"
+	result.PublishedAt = s.nugetPublished(ctx, i, repo, coordinate)
+}
+
+// nugetPublished reads when the upstream published a version from its
+// registration leaf ({RegistrationsBaseUrl}/{id}/{version}.json), for the
+// published maturity clock (ADR 0173). A proxy without a registration
+// resource, or a leaf that cannot be read, states no time; an unlisted
+// version's 1900, like any time before 2009, is ignored.
+func (s *Server) nugetPublished(ctx context.Context, i store.Identity, repo store.Repository, coordinate store.NuGetProxyCoordinate) *time.Time {
+	config := repo.Settings.NuGetRegistration
+	if config == nil {
+		return nil
+	}
+	credential, err := s.credential(i.Tenant, *config)
+	if err != nil {
+		return nil
+	}
+	endpoint, err := upstream.New(*config, credential, s.PrivateUpstreamNetworks...)
+	if err != nil {
+		return nil
+	}
+	defer endpoint.Close()
+	response, err := endpoint.Get(ctx, coordinate.ID+"/"+coordinate.Version+".json", nil)
+	if err != nil {
+		return nil
+	}
+	defer response.Body.Close()
+	limit := min(s.NativeMetadataBytes, 1<<20)
+	if response.StatusCode != http.StatusOK || response.ContentLength > limit {
+		return nil
+	}
+	var body io.Reader = io.LimitReader(response.Body, limit+1)
+	switch response.Header.Get("Content-Encoding") {
+	case "", "identity":
+	case "gzip":
+		// nuget.org's registration hives compress every leaf.
+		unzipped, err := gzip.NewReader(body)
+		if err != nil {
+			return nil
+		}
+		defer unzipped.Close()
+		body = io.LimitReader(unzipped, limit+1)
+	default:
+		return nil
+	}
+	raw, err := io.ReadAll(body)
+	var leaf struct {
+		Published string `json:"published"`
+	}
+	if err != nil || int64(len(raw)) > limit || json.Unmarshal(raw, &leaf) != nil {
+		return nil
+	}
+	return cargoPublished(leaf.Published)
 }
 
 func nugetProxyChecksum(ctx context.Context, endpoint *upstream.Endpoint, path string) (crypt.SourceIntegrity, error) {

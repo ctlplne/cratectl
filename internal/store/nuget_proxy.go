@@ -142,7 +142,7 @@ func (s *Store) NuGetProxyVersions(ctx context.Context, i Identity, repo, id str
 		if state.SourceRevision != r.SourceRevision || state.State != "ready" || state.Generation != generation {
 			return ErrBusy
 		}
-		versions, err = nugetProxyVersionsInTx(ctx, tx, i, r, catalog, r.RequireReview)
+		versions, err = nugetProxyVersionsInTx(ctx, tx, i, r, catalog, r.RequireReview, false)
 		return err
 	})
 	if err != nil {
@@ -151,7 +151,13 @@ func (s *Store) NuGetProxyVersions(ctx context.Context, i Identity, repo, id str
 	return versions, nil
 }
 
-func nugetProxyVersionsInTx(ctx context.Context, tx pgx.Tx, i Identity, r Repository, catalog NuGetProxyCatalog, review bool) ([]string, error) {
+// nugetProxyVersionsInTx lists a proxy catalog's versions under current
+// decisions and lifecycle. Under review, allowed versions with fresh
+// validated bytes are listed, and so, under the proxy's own review, are
+// versions never stored under any source revision: the first request stores
+// one for review and is refused (first-request quarantine, ADR 0173). A
+// group's review (groupReview) lists allowed versions only.
+func nugetProxyVersionsInTx(ctx context.Context, tx pgx.Tx, i Identity, r Repository, catalog NuGetProxyCatalog, review, groupReview bool) ([]string, error) {
 	rows, err := tx.Query(ctx, `SELECT requested.version
 FROM unnest($1::text[]) WITH ORDINALITY AS requested(version,position)
 LEFT JOIN cratectl.artifacts a ON (a.tenant,a.repository,a.path,a.source_revision)=($2,$3,'nuget-packages/'||$4||'/'||requested.version||'.nupkg',$5)
@@ -161,8 +167,9 @@ LEFT JOIN cratectl.retrievals cached ON (cached.tenant,cached.repository,cached.
 WHERE NOT COALESCE(l.deleted,false) AND COALESCE(d.decision,a.decision,'unassessed')<>'denied'
  AND NOT COALESCE(cached.state IN ('negative','failed'),false)
  AND (NOT $6::boolean OR (COALESCE(d.decision,a.decision)='allowed' AND a.metadata->'archive_validated'='true'::jsonb
-  AND a.metadata->>'source_authority'=$7 AND cached.state='ready' AND cached.fresh_until>clock_timestamp()))
-ORDER BY requested.position`, catalog.Versions, i.Tenant, r.Name, catalog.ID, r.SourceRevision, review, catalog.Authority)
+  AND a.metadata->>'source_authority'=$7 AND cached.state='ready' AND cached.fresh_until>clock_timestamp())
+  OR NOT $8::boolean AND NOT EXISTS(SELECT 1 FROM cratectl.artifacts x WHERE x.tenant=$2 AND x.repository=$3 AND x.path='nuget-packages/'||$4||'/'||requested.version||'.nupkg'))
+ORDER BY requested.position`, catalog.Versions, i.Tenant, r.Name, catalog.ID, r.SourceRevision, review, catalog.Authority, groupReview)
 	if err != nil {
 		return nil, err
 	}

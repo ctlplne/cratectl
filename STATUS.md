@@ -11,6 +11,14 @@ Broad readiness, security and packaging remain unqualified.
 The ledger is unchanged at 409 capabilities implementing, 38 planned and 3
 implemented. None is verified until Linux CI replays the local evidence.
 
+- **RubyGems and NuGet publication times** (ADR 0173). RubyGems proxies read
+  release times from rubygems.org's versions API. NuGet proxies read them
+  from registration leaves. Both now quarantine on first request under
+  review, as npm, PyPI and Cargo do. Stock gem and stock dotnet each
+  installed a 2020 release and could not install a minute-old one under
+  the published clock. A review-required RubyGems proxy had refused its
+  own versions index, so stock gem could install nothing through it; the
+  index is now served.
 - **Notation COSE signatures and revocation lists** (ADR 0184). A Notation
   policy now accepts COSE envelopes as well as JWS. It can also carry the
   authority's revocation lists. Stock notation signed two images, one in

@@ -33,13 +33,17 @@ type CacheSettings struct {
 	AllowLegacyNPM  bool `json:"allow_legacy_npm_shasum"`
 }
 type RepositorySettings struct {
-	Upstream            *upstream.Config     `json:"upstream,omitempty"`
-	Cache               CacheSettings        `json:"cache"`
-	Members             []string             `json:"members,omitempty"`
-	NamespaceOwners     map[string]string    `json:"namespace_owners,omitempty"`
-	DownloadSources     []upstream.Config    `json:"download_sources,omitempty"`
-	PythonIndexFormat   string               `json:"python_index_format,omitempty"`
-	NuGetServiceIndex   bool                 `json:"nuget_service_index,omitempty"`
+	Upstream          *upstream.Config  `json:"upstream,omitempty"`
+	Cache             CacheSettings     `json:"cache"`
+	Members           []string          `json:"members,omitempty"`
+	NamespaceOwners   map[string]string `json:"namespace_owners,omitempty"`
+	DownloadSources   []upstream.Config `json:"download_sources,omitempty"`
+	PythonIndexFormat string            `json:"python_index_format,omitempty"`
+	NuGetServiceIndex bool              `json:"nuget_service_index,omitempty"`
+	// NuGetRegistration is a NuGet proxy's upstream registration resource
+	// (RegistrationsBaseUrl), whose leaves state when each version was
+	// published, for the published maturity clock (ADR 0173).
+	NuGetRegistration   *upstream.Config     `json:"nuget_registration,omitempty"`
 	DebianDistribution  *debian.Distribution `json:"debian_distribution,omitempty"`
 	OCITokenEndpoint    *upstream.Config     `json:"oci_token_endpoint,omitempty"`
 	OCITokenService     string               `json:"oci_token_service,omitempty"`
@@ -280,6 +284,16 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 	}
 	if r.Settings.NuGetServiceIndex && (r.Format != "nuget" || r.Mode != "proxy" || len(r.Settings.DownloadSources) != 1) {
 		return errors.New("NuGet service index discovery requires a NuGet proxy and one explicit package base address")
+	}
+	if registration := r.Settings.NuGetRegistration; registration != nil {
+		if r.Format != "nuget" || r.Mode != "proxy" || registration.CredentialRef != "" && !Name.MatchString(registration.CredentialRef) {
+			return errors.New("a NuGet registration resource requires a NuGet proxy")
+		}
+		endpoint, err := upstream.New(*registration, "")
+		if err != nil {
+			return err
+		}
+		endpoint.Close()
 	}
 	if !Name.MatchString(r.Name) {
 		return errors.New("invalid name")

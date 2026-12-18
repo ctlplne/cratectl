@@ -245,13 +245,16 @@ PyPI proxies record each file's `upload-time` from a JSON simple index
 index entry's `pubtime`, as crates.io publishes it. RubyGems proxies read
 each gem's `created_at` from the upstream's versions API
 (`api/v1/versions/NAME.json`, which rubygems.org serves). An upstream
-without it states no time. Other formats use the stored time until they
+without it states no time. NuGet proxies read each version's `published`
+from the registration resource named by `settings.nuget_registration` (the
+upstream's `RegistrationsBaseUrl`; for nuget.org,
+`https://api.nuget.org/v3/registration5-gz-semver2/`). Other formats use the stored time until they
 record one. Opting in trusts
 the upstream's clock: an upstream that backdates a version shortens its
 hold. Keep the default (`"stored"`) for an upstream you do not trust for
 this.
 
-With `require_review`, an npm, PyPI, Cargo or RubyGems proxy quarantines on first request,
+With `require_review`, an npm, PyPI, Cargo, RubyGems or NuGet proxy quarantines on first request,
 as a repository firewall does:
 
 - A version never fetched is listed, so a client's first request stores
