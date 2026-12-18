@@ -29,7 +29,10 @@ schedule.
    a sweep that finds an object corrupt forgets that object, so its next
    read is fully checked.
 5. **Bounds.** At most 65,536 objects are remembered per process, evicting
-   the least recently used. Without a change time (Windows and other
+   the least recently used. Each new verification also evicts, from the
+   least recently used end, entries past the TTL. The cache then holds
+   about the last ten minutes' verifications, rather than filling its bound
+   with expired entries when reads spread over many objects. Without a change time (Windows and other
    platforms), every read is fully checked.
 
 ## Consequences

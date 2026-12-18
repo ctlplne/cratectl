@@ -136,6 +136,19 @@ func TestVerifiedReadsExpireStayBoundedAndSkipRacyFiles(t *testing.T) {
 	if v.known("e", "1") {
 		t.Fatal("a forgotten verification was accepted")
 	}
+	// Remembering sweeps expired entries from the least recently used end,
+	// so the cache does not fill its bound with them.
+	sweep := newVerifiedReads(1000, time.Minute)
+	sweep.now = func() time.Time { return now }
+	for _, key := range []string{"p", "q", "r"} {
+		sweep.remember(key, "1", old)
+	}
+	now = now.Add(2 * time.Minute)
+	sweep.remember("s", "1", old)
+	if len(sweep.entries) != 1 || sweep.order.Len() != 1 || !sweep.known("s", "1") {
+		t.Fatalf("expired entries kept: %d", len(sweep.entries))
+	}
+
 	var none *verifiedReads
 	none.remember("x", "1", old)
 	if none.known("x", "1") {

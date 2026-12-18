@@ -80,11 +80,14 @@ func (v *verifiedReads) remember(key, identity string, changed time.Time) {
 	if el, ok := v.entries[key]; ok {
 		el.Value = &verifiedRead{key: key, identity: identity, at: now}
 		v.order.MoveToFront(el)
-		return
+	} else {
+		v.entries[key] = v.order.PushFront(&verifiedRead{key: key, identity: identity, at: now})
 	}
-	v.entries[key] = v.order.PushFront(&verifiedRead{key: key, identity: identity, at: now})
-	for v.order.Len() > v.max {
-		oldest := v.order.Back()
+	// Evict the least recently used entries beyond the bound, and those past
+	// the TTL, which can no longer vouch for a read: the cache then holds
+	// about the verifications of the last TTL rather than filling to its
+	// bound with expired ones.
+	for oldest := v.order.Back(); oldest != nil && (v.order.Len() > v.max || now.Sub(oldest.Value.(*verifiedRead).at) >= v.ttl); oldest = v.order.Back() {
 		v.order.Remove(oldest)
 		delete(v.entries, oldest.Value.(*verifiedRead).key)
 	}
