@@ -35,6 +35,17 @@ regexTarget = "line"
 paths = ['''(^|/)internal/hex/proxy_test\.go$''']
 regexes = ['''^\s*observed := "expires=1797614524; key=(a84b32586e50f0f5e15f13486d58e459)(273d62eb6ad9f65cdb02e26112fc609c); sig=[A-Za-z0-9+/=]+"\s*$''']
 
+# The Conan metadata journey hands its sign plugin the paths of a temporary
+# key pair through the environment. The detector reads the previous Go
+# variable and the next quoted variable name as a keyword and a value. Permit
+# only those two exact matches, in that one test.
+[[rules.allowlists]]
+description = "Environment variable names after test variables in the Conan metadata journey"
+condition = "AND"
+regexTarget = "match"
+paths = ['''(^|/)internal/server/conan_metadata_integration_test\.go$''']
+regexes = ['''^c\.token, "CRATECTL_SIGN_KEY="$''', '''^acmeKey, "CRATECTL_SIGN_PUB="$''']
+
 # Gitleaks 8.30.1 labels public 40-hex commit URLs in govulncheck's OSV
 # records as Sourcegraph tokens. Match only that rule, those two evidence
 # filenames, and a complete URL field without userinfo, query or fragment.

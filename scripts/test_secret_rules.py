@@ -83,6 +83,16 @@ generic_cases.extend([
  ('hex-freshness-other-key',hex_path,hex_header.replace(hex_key,(generic+generic)[:64]),True),
  ('hex-freshness-appended-token',hex_path,hex_header+' // api_key = "'+generic+'"',True),
 ])
+# The Conan metadata journey passes its key pair's paths to the sign plugin
+# through the environment; read that line from the source.
+conan_path='internal/server/conan_metadata_integration_test.go'
+conan_line=next(line for line in (root/conan_path).read_text().splitlines() if '"CRATECTL_SIGN_KEY=" + acmeKey' in line)
+generic_cases.extend([
+ ('conan-sign-environment',conan_path,conan_line,False),
+ ('conan-sign-environment-other-file','internal/server/another_integration_test.go',conan_line,True),
+ ('conan-sign-environment-appended-token',conan_path,conan_line+' // api_key = "'+generic+'"',True),
+ ('conan-sign-environment-token-value',conan_path,conan_line.replace('acmeKey, "CRATECTL_SIGN_PUB="','acmeKey, "'+generic+'"'),True),
+])
 cases.extend(generic_cases)
 generic_names={case[0]for case in generic_cases}
 for name,path,text,expected in cases:
