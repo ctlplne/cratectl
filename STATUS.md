@@ -41,6 +41,17 @@ implemented. None is verified until Linux CI replays the local evidence.
   22 supplies the numbers, under the schema gate. Against real PostgreSQL,
   the metric equalled both tenants' pending projections before and after a
   worker caught one up.
+- **Scheduled maturity release** (`e09ebae`, ADR 0164). Content held for a
+  policy's maturity period used to stay unserved until a policy change. The
+  worker now evaluates each held scan again when its period ends, and
+  journals the release. In the assessment journey, held clean content was
+  served 20.9 seconds after it was stored, with a 20-second period, and
+  scans unassessed for other reasons were left alone.
+- **LDAPS and nested directory groups** (`9ab186a`). Stock OpenLDAP served
+  `ldaps://` and StartTLS under a CA the tenant configured. Stock curl
+  signed in as a writer through a group two levels down and as a reader
+  through a membership cycle; both count only with `nested_groups`. A CA
+  that did not issue the directory's certificate refused every sign-in.
 - **npm registry signatures and provenance through proxies** (`2aac0ab`,
   ADR 0163). An npm proxy relays each version's registry signatures and
   serves its upstream's signing keys. It also serves each version's
