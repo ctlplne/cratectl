@@ -320,7 +320,7 @@ func (s *Store) CreateRelease(ctx context.Context, i Identity, name, version str
 			}
 			manifest = append(manifest, ReleaseArtifact{Repository: a.Repository, Path: p, Digest: stored.Digest, Size: stored.Size})
 		}
-		manifest, err := releaseBundlesInTx(ctx, tx, i, manifest)
+		manifest, err := releaseCompanionsInTx(ctx, tx, i, manifest)
 		if err != nil {
 			return nil, 0, err
 		}

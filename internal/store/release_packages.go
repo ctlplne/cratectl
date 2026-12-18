@@ -12,6 +12,7 @@ import (
 	"ctlplne.dev/cratectl/internal/composer"
 	"ctlplne.dev/cratectl/internal/gomodule"
 	"ctlplne.dev/cratectl/internal/helmchart"
+	"ctlplne.dev/cratectl/internal/luarock"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -52,10 +53,29 @@ var releasePackages = map[string]func(context.Context, Artifact) error{
 		_, err := ValidateNuGetArtifact(ctx, a)
 		return err
 	},
-	// One representation of a Go module version; releaseBundlesInTx adds the
-	// other two.
+	// One representation of a Go module version; releaseCompanionsInTx adds
+	// the other two.
 	"go": func(_ context.Context, a Artifact) error {
 		_, err := ValidateGoModuleArtifact(a)
+		return err
+	},
+	PubFormat: func(_ context.Context, a Artifact) error {
+		_, err := ValidatePubArtifact(a)
+		return err
+	},
+	// A collection; roles and collection signatures are not released yet.
+	AnsibleFormat: func(_ context.Context, a Artifact) error {
+		_, err := ValidateAnsibleArtifact(a)
+		return err
+	},
+	// A rockspec or a rock; releaseCompanionsInTx adds a rock's rockspec.
+	LuaRocksFormat: func(_ context.Context, a Artifact) error {
+		_, err := ValidateLuaRockArtifact(a)
+		return err
+	},
+	// A module archive; provider versions are not released yet.
+	TerraformFormat: func(_ context.Context, a Artifact) error {
+		_, err := ValidateTerraformModuleArtifact(a)
 		return err
 	},
 }
@@ -94,15 +114,32 @@ func releasePackageEvidenceInTx(ctx context.Context, tx pgx.Tx, r Repository, a 
 	return &ReleaseArtifact{Repository: a.Repository, Path: p, Digest: stored.Digest, Size: stored.Size, EvidenceFor: a.Path}, nil
 }
 
-// releaseBundlesInTx adds the other representations of each Go module
-// version named. A version's ZIP, go.mod and info are one unit the hosted
-// proxy serves together, so a release carries all three, each read under
-// current policy, and they must agree on the version's digests.
-func releaseBundlesInTx(ctx context.Context, tx pgx.Tx, i Identity, named []ReleaseArtifact) ([]ReleaseArtifact, error) {
+// releaseCompanionsInTx adds the files a named package needs beside it at a
+// stage, each read under current policy as an ordinary gated entry:
+//   - A Go module version's ZIP, go.mod and info are one unit the hosted
+//     proxy serves together, so a release carries all three, and they must
+//     agree on the version's digests.
+//   - A LuaRocks rock needs its version's rockspec, as hosted publication
+//     does; a proxied rock's recorded rockspec digest must match it.
+func releaseCompanionsInTx(ctx context.Context, tx pgx.Tx, i Identity, named []ReleaseArtifact) ([]ReleaseArtifact, error) {
 	out := slices.Clone(named)
 	have := map[string]bool{}
 	for _, a := range named {
 		have[a.Repository+"\x00"+a.Path] = true
+	}
+	add := func(repo, p string) (Artifact, error) {
+		stored, err := readReleaseArtifactInTx(ctx, tx, i, repo, p)
+		if errors.Is(err, ErrNotFound) {
+			return stored, fmt.Errorf("%w: %s/%s, which the release needs, is missing", ErrConflict, repo, p)
+		}
+		if err != nil {
+			return stored, err
+		}
+		if !have[repo+"\x00"+p] {
+			have[repo+"\x00"+p] = true
+			out = append(out, ReleaseArtifact{Repository: repo, Path: p, Digest: stored.Digest, Size: stored.Size})
+		}
+		return stored, nil
 	}
 	bundled := map[string]bool{}
 	for _, a := range named {
@@ -110,39 +147,48 @@ func releaseBundlesInTx(ctx context.Context, tx pgx.Tx, i Identity, named []Rele
 		if err != nil {
 			return nil, err
 		}
-		if r.Format != "go" {
-			continue
-		}
-		request, err := gomodule.ParseRequest(a.Path)
-		if err != nil || request.Version == "" {
-			return nil, fmt.Errorf("%w: %s is not a Go module version", ErrConflict, a.Path)
-		}
-		prefix := request.Coordinate.Prefix()
-		if prefix == "" {
-			return nil, fmt.Errorf("%w: %s is not a Go module version", ErrConflict, a.Path)
-		}
-		if bundled[a.Repository+"\x00"+prefix] {
-			continue
-		}
-		bundled[a.Repository+"\x00"+prefix] = true
-		bundle := make([]Artifact, 0, 3)
-		for _, kind := range []string{"info", "mod", "zip"} {
-			p := prefix + "." + kind
-			stored, err := readReleaseArtifactInTx(ctx, tx, i, a.Repository, p)
-			if errors.Is(err, ErrNotFound) {
-				return nil, fmt.Errorf("%w: %s/%s lacks its %s", ErrConflict, a.Repository, prefix, kind)
+		switch r.Format {
+		case "go":
+			request, err := gomodule.ParseRequest(a.Path)
+			prefix := request.Coordinate.Prefix()
+			if err != nil || request.Version == "" || prefix == "" {
+				return nil, fmt.Errorf("%w: %s is not a Go module version", ErrConflict, a.Path)
 			}
+			if bundled[a.Repository+"\x00"+prefix] {
+				continue
+			}
+			bundled[a.Repository+"\x00"+prefix] = true
+			bundle := make([]Artifact, 0, 3)
+			for _, kind := range []string{"info", "mod", "zip"} {
+				stored, err := add(a.Repository, prefix+"."+kind)
+				if err != nil {
+					return nil, err
+				}
+				bundle = append(bundle, stored)
+			}
+			if _, err := validateGoModuleBundle(bundle); err != nil {
+				return nil, fmt.Errorf("%w: %s/%s is not one complete module version", ErrConflict, a.Repository, prefix)
+			}
+		case LuaRocksFormat:
+			name, version, arch, ok := luarock.ParseFileName(a.Path)
+			if !ok || arch == luarock.ArchRockspec {
+				continue
+			}
+			stored, err := readReleaseArtifactInTx(ctx, tx, i, a.Repository, a.Path)
 			if err != nil {
 				return nil, err
 			}
-			bundle = append(bundle, stored)
-			if !have[a.Repository+"\x00"+p] {
-				have[a.Repository+"\x00"+p] = true
-				out = append(out, ReleaseArtifact{Repository: a.Repository, Path: p, Digest: stored.Digest, Size: stored.Size})
+			rock, err := ValidateLuaRockArtifact(stored)
+			if err != nil {
+				return nil, fmt.Errorf("%w: %s is not a rock", ErrConflict, a.Path)
 			}
-		}
-		if _, err := validateGoModuleBundle(bundle); err != nil {
-			return nil, fmt.Errorf("%w: %s/%s is not one complete module version", ErrConflict, a.Repository, prefix)
+			spec, err := add(a.Repository, luarock.FileName(name, version, luarock.ArchRockspec))
+			if err != nil {
+				return nil, err
+			}
+			if rock.Rockspec != "" && rock.Rockspec != spec.Digest {
+				return nil, fmt.Errorf("%w: %s carries a different rockspec", ErrConflict, a.Path)
+			}
 		}
 	}
 	return out, nil

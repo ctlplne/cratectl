@@ -6,15 +6,20 @@ package server
 import (
 	"bytes"
 	"encoding/json"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
 
 	"ctlplne.dev/cratectl/internal/cargo"
+	"ctlplne.dev/cratectl/internal/galaxy"
+	"ctlplne.dev/cratectl/internal/pubpkg"
 	"ctlplne.dev/cratectl/internal/store"
+	"ctlplne.dev/cratectl/internal/tfmodule"
 )
 
 // A release of Cargo crates: stock cargo publishes a crate and a dependent
@@ -385,5 +390,365 @@ func TestReleasesPromoteGoModulesWithStockGo(t *testing.T) {
 	out, err := resolve()
 	if err != nil || !strings.Contains(out, "Hello from a Go release") {
 		t.Fatal("go run through the stage", err, out)
+	}
+}
+
+// A release of Dart packages: stock dart publishes a package and a dependent
+// one to a hosted build repository. Before promotion the stage cannot
+// resolve them; promotion records both there, and stock dart resolves and
+// runs a program against the stage.
+func TestReleasesPromotePubPackagesWithStockDart(t *testing.T) {
+	dart, err := exec.LookPath("dart")
+	if err != nil {
+		t.Fatal("stock dart is required; integration never silently skips", err)
+	}
+	const builds, prod = "dart-builds", "dart-prod"
+	f, done := newReleaseFixture(t, "pub-releases", store.PubFormat, builds, prod)
+	defer done()
+	p := f.p
+	hosted := func(repo string) string { return p.base + "/pub/" + repo }
+	private := t.TempDir()
+	run := func(repo, token, dir string, args ...string) (string, error) {
+		t.Helper()
+		var out bytes.Buffer
+		cmd := exec.Command(dart, append([]string{"--suppress-analytics"}, args...)...)
+		cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &out
+		cmd.Env = []string{"PATH=" + filepath.Dir(dart) + ":/usr/bin:/bin", "HOME=" + private, "TMPDIR=" + private, "PUB_CACHE=" + filepath.Join(private, "pub-cache-"+repo),
+			"PUB_HOSTED_URL=" + hosted(repo), "CRATECTL_PUB_TOKEN=" + token, "NO_PROXY=*", "no_proxy=*", "DART_SUPPRESS_ANALYTICS=true", "CI=true"}
+		err := cmd.Run()
+		return out.String(), err
+	}
+	must := func(repo, token, dir string, args ...string) string {
+		t.Helper()
+		out, err := run(repo, token, dir, args...)
+		if err != nil {
+			t.Fatal("dart", args, err, out)
+		}
+		return out
+	}
+	t.Logf("stock %s", strings.TrimSpace(must(builds, f.builder, private, "--version")))
+	for _, repo := range []string{builds, prod} {
+		must(repo, f.builder, private, "pub", "token", "add", hosted(repo), "--env-var", "CRATECTL_PUB_TOKEN")
+	}
+	write := func(dir string, files map[string]string) {
+		t.Helper()
+		for name, body := range files {
+			if err := os.MkdirAll(filepath.Join(dir, filepath.Dir(name)), 0700); err != nil || os.WriteFile(filepath.Join(dir, name), []byte(body), 0600) != nil {
+				t.Fatal("write", name, err)
+			}
+		}
+	}
+	for _, pkg := range []struct{ name, dependencies, library string }{
+		{"words", "", "/// The salutation.\nString salutation() => 'Hello';\n"},
+		{"greeter", "dependencies:\n  words: ^1.0.0\n", "import 'package:words/words.dart';\n\n/// Greets [name].\nString greet(String name) => '${salutation()}, $name from a release';\n"},
+	} {
+		dir := filepath.Join(private, "src", pkg.name)
+		write(dir, map[string]string{
+			"pubspec.yaml": "name: " + pkg.name + "\nversion: 1.0.0\ndescription: An owned cratectl qualification package that exercises release promotion.\n" +
+				"repository: https://example.test/" + pkg.name + "\npublish_to: " + hosted(builds) + "\nenvironment:\n  sdk: ^3.0.0\n" + pkg.dependencies,
+			"LICENSE":                   "Owned test fixture; no rights are granted.\n",
+			"README.md":                 "# " + pkg.name + "\n\nAn owned cratectl qualification package.\n",
+			"CHANGELOG.md":              "## 1.0.0\n\n- Qualification release.\n",
+			"lib/" + pkg.name + ".dart": pkg.library,
+		})
+		if out := must(builds, f.builder, dir, "pub", "publish", "--force"); !strings.Contains(out, "Published") {
+			t.Fatal("dart pub publish to the build repository", pkg.name, out)
+		}
+	}
+	created := f.release("dart", "1.0.0", pubpkg.ArchivePath("words", "1.0.0"), pubpkg.ArchivePath("greeter", "1.0.0"))
+	if len(created.Manifest) != 2 {
+		t.Fatal("release manifest", created.Manifest)
+	}
+	app := filepath.Join(private, "app")
+	write(app, map[string]string{
+		"pubspec.yaml": "name: app\npublish_to: none\nenvironment:\n  sdk: ^3.0.0\ndependencies:\n  greeter: ^1.0.0\n",
+		"bin/app.dart": "import 'package:greeter/greeter.dart';\n\nvoid main() => print(greet('registry'));\n",
+	})
+	if out, err := run(prod, f.reader, app, "pub", "get"); err == nil {
+		t.Fatal("the stage resolved packages before promotion", out)
+	}
+	f.promote("dart", "1.0.0")
+	must(prod, f.reader, app, "pub", "get")
+	if out := strings.TrimSpace(must(prod, f.reader, app, "run", "bin/app.dart")); out != "Hello, registry from a release" {
+		t.Fatal("dart run against the stage", out)
+	}
+}
+
+// A release of Ansible collections: stock ansible-galaxy builds and
+// publishes a collection and a dependent one to a hosted build repository.
+// Before promotion the stage cannot install them; promotion records both
+// there, and stock ansible-galaxy installs the dependent collection and its
+// dependency from the stage with the published files.
+func TestReleasesPromoteAnsibleCollectionsWithStockGalaxy(t *testing.T) {
+	galaxyCLI, err := exec.LookPath("ansible-galaxy")
+	if err != nil {
+		t.Fatal("stock ansible-galaxy is required; integration never silently skips", err)
+	}
+	const builds, prod = "galaxy-builds", "galaxy-prod"
+	f, done := newReleaseFixture(t, "galaxy-releases", store.AnsibleFormat, builds, prod)
+	defer done()
+	p := f.p
+	private := t.TempDir()
+	write := func(path, body string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil || os.WriteFile(path, []byte(body), 0600) != nil {
+			t.Fatal("write", path, err)
+		}
+	}
+	run := func(dir, repo, token string, args ...string) (string, error) {
+		t.Helper()
+		config := filepath.Join(private, "ansible-"+repo+"-"+token[:8]+".cfg")
+		write(config, "[galaxy]\nserver_list = cratectl\n\n[galaxy_server.cratectl]\nurl = "+p.base+"/ansible/"+repo+"/\ntoken = "+token+"\n")
+		var out bytes.Buffer
+		cmd := exec.Command(galaxyCLI, args...)
+		cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &out
+		cmd.Env = []string{"PATH=" + filepath.Dir(galaxyCLI) + ":/usr/bin:/bin", "HOME=" + private, "ANSIBLE_CONFIG=" + config,
+			"ANSIBLE_HOME=" + filepath.Join(private, "ansible-home"), "ANSIBLE_LOCAL_TEMP=" + filepath.Join(private, "tmp"),
+			"ANSIBLE_GALAXY_DISPLAY_PROGRESS=false", "ANSIBLE_NOCOLOR=1", "NO_PROXY=*", "no_proxy=*", "LC_ALL=C.UTF-8"}
+		err := cmd.Run()
+		return out.String(), err
+	}
+	work := filepath.Join(private, "work")
+	artifacts := []string{}
+	for _, c := range []struct{ name, dependencies, file, body string }{
+		{"words", "{}", "files/words.txt", "hello\n"},
+		{"greeter", "{demo.words: '>=1.0.0'}", "files/greeting.txt", "Hello from a release\n"},
+	} {
+		dir := filepath.Join(work, c.name)
+		write(filepath.Join(dir, "galaxy.yml"), "namespace: demo\nname: "+c.name+"\nversion: 1.0.0\nreadme: README.md\nauthors:\n  - cratectl\nlicense:\n  - MIT\ndescription: cratectl "+c.name+" release proof\ndependencies: "+c.dependencies+"\n")
+		write(filepath.Join(dir, "README.md"), "# demo."+c.name+"\n")
+		write(filepath.Join(dir, "meta", "runtime.yml"), "requires_ansible: '>=2.15.0'\n")
+		write(filepath.Join(dir, c.file), c.body)
+		out := filepath.Join(work, "built")
+		if output, err := run(dir, builds, f.builder, "collection", "build", "--output-path", out); err != nil {
+			t.Fatal("ansible-galaxy collection build", c.name, err, output)
+		}
+		artifact := filepath.Join(out, galaxy.FileName("demo", c.name, "1.0.0"))
+		if output, err := run(private, builds, f.builder, "collection", "publish", artifact); err != nil {
+			t.Fatal("ansible-galaxy collection publish to the build repository", c.name, err, output)
+		}
+		artifacts = append(artifacts, galaxy.ArtifactPath("demo", c.name, "1.0.0"))
+	}
+	created := f.release("collections", "1.0.0", artifacts...)
+	if len(created.Manifest) != 2 {
+		t.Fatal("release manifest", created.Manifest)
+	}
+	installs := 0
+	install := func() (string, string, error) {
+		installs++
+		dest := filepath.Join(private, "installed", strconv.Itoa(installs))
+		out, err := run(private, prod, f.reader, "collection", "install", "-p", dest, "demo.greeter")
+		return out, filepath.Join(dest, "ansible_collections", "demo"), err
+	}
+	if out, _, err := install(); err == nil {
+		t.Fatal("the stage installed collections before promotion", out)
+	}
+	f.promote("collections", "1.0.0")
+	out, root, err := install()
+	if err != nil {
+		t.Fatal("ansible-galaxy collection install from the stage", err, out)
+	}
+	for file, want := range map[string]string{"greeter/files/greeting.txt": "Hello from a release\n", "words/files/words.txt": "hello\n"} {
+		if got, err := os.ReadFile(filepath.Join(root, file)); err != nil || string(got) != want {
+			t.Fatal("installed collection file", file, err, string(got))
+		}
+	}
+}
+
+// A release of LuaRocks rocks: stock luarocks uploads a rock and a dependent
+// one to a hosted build repository. A release that names each source rock
+// carries its rockspec too. Before promotion the stage cannot install them;
+// promotion records all four files there, and stock luarocks installs the
+// dependent rock and its dependency from the stage, which stock Lua runs.
+func TestReleasesPromoteLuaRocksWithStockLuaRocks(t *testing.T) {
+	luarocks, err := exec.LookPath("luarocks")
+	if err != nil {
+		t.Fatal("stock luarocks is required; integration never silently skips", err)
+	}
+	curl, err := exec.LookPath("curl")
+	if err != nil {
+		t.Fatal("curl is required by stock luarocks; integration never silently skips", err)
+	}
+	const builds, prod = "rocks-builds", "rocks-prod"
+	f, done := newReleaseFixture(t, "rocks-releases", store.LuaRocksFormat, builds, prod)
+	defer done()
+	p := f.p
+	endpoint := func(repo string) string { return p.base + "/luarocks/" + repo }
+	withToken := func(repo, token string) string {
+		u, err := url.Parse(endpoint(repo))
+		if err != nil {
+			t.Fatal(err)
+		}
+		u.User = url.UserPassword("rocks", token)
+		return u.String()
+	}
+	private := t.TempDir()
+	home := filepath.Join(private, "home")
+	if err := os.MkdirAll(filepath.Join(home, ".luarocks"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	configured := func(key string) string {
+		cmd := exec.Command(luarocks, "config", key)
+		cmd.Env = []string{"PATH=" + filepath.Dir(luarocks) + ":/usr/bin:/bin", "HOME=" + home}
+		out, err := cmd.Output()
+		if err != nil {
+			return ""
+		}
+		return strings.TrimSpace(string(out))
+	}
+	luaVersion := configured("lua_version")
+	lua := configured("variables.LUA")
+	if lua == "" {
+		lua = filepath.Join(configured("variables.LUA_BINDIR"), configured("lua_interpreter"))
+	}
+	if !regexp.MustCompile(`^5\.[1-9]$`).MatchString(luaVersion) || !filepath.IsAbs(lua) {
+		t.Fatal("stock luarocks names no Lua interpreter; integration never silently skips", luaVersion, lua)
+	}
+	pathEnv := "PATH=" + strings.Join([]string{filepath.Dir(luarocks), filepath.Dir(lua), filepath.Dir(curl), "/usr/bin", "/bin"}, ":")
+	runs := 0
+	run := func(dir string, args ...string) (string, error) {
+		t.Helper()
+		runs++
+		cache := filepath.Join(private, "cache", strconv.Itoa(runs))
+		config := "variables = { WGET = " + luaString(filepath.Join(private, "no-wget")) + ", CURL = " + luaString(curl) + " }\nlocal_cache = " + luaString(cache) + "\n"
+		if err := os.WriteFile(filepath.Join(home, ".luarocks", "config-"+luaVersion+".lua"), []byte(config), 0600); err != nil {
+			t.Fatal(err)
+		}
+		var out bytes.Buffer
+		cmd := exec.Command(luarocks, args...)
+		cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &out
+		cmd.Env = []string{pathEnv, "HOME=" + home, "TMPDIR=" + private, "XDG_CACHE_HOME=" + cache, "NO_PROXY=*", "no_proxy=*"}
+		err := cmd.Run()
+		return out.String(), err
+	}
+	work := filepath.Join(private, "work")
+	if err := os.MkdirAll(work, 0700); err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range []struct{ name, module, dependency string }{
+		{"words", "return { punct = \"!\" }\n", ""},
+		{"greeter", "local words = require(\"words\")\nreturn { greet = function() return \"Hello from a release\" .. words.punct end }\n", "words >= 1.0"},
+	} {
+		archive := filepath.Join(work, r.name+"-1.0.tar.gz")
+		writeTarGz(t, archive, map[string]string{r.name + "-1.0/src/" + r.name + ".lua": r.module})
+		dependencies := `"lua >= 5.1"`
+		if r.dependency != "" {
+			dependencies += `, "` + r.dependency + `"`
+		}
+		spec := filepath.Join(work, r.name+"-1.0-1.rockspec")
+		if err := os.WriteFile(spec, []byte("package = \""+r.name+"\"\nversion = \"1.0-1\"\nsource = {\n   url = \"file://"+archive+"\",\n   dir = \""+r.name+"-1.0\",\n}\n"+
+			"description = {\n   summary = \"cratectl "+r.name+" release proof\",\n   license = \"MIT\",\n}\ndependencies = {\n   "+dependencies+",\n}\n"+
+			"build = {\n   type = \"builtin\",\n   modules = {\n      "+r.name+" = \"src/"+r.name+".lua\",\n   },\n}\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if out, err := run(work, "upload", "--server="+endpoint(builds), "--temp-key="+f.builder, spec); err != nil || !strings.Contains(out, "Done: "+endpoint(builds)+"/") {
+			t.Fatal("luarocks upload to the build repository", r.name, err, out)
+		}
+	}
+	created := f.release("rocks", "1.0.0", "words-1.0-1.src.rock", "greeter-1.0-1.src.rock")
+	carried := map[string]bool{}
+	for _, a := range created.Manifest {
+		carried[a.Path] = a.EvidenceFor == ""
+	}
+	if len(created.Manifest) != 4 || !carried["words-1.0-1.rockspec"] || !carried["greeter-1.0-1.rockspec"] {
+		t.Fatal("the release does not carry the rockspecs", created.Manifest)
+	}
+	trees := 0
+	install := func() (string, string, error) {
+		trees++
+		tree := filepath.Join(private, "tree", strconv.Itoa(trees))
+		out, err := run(private, "--tree="+tree, "install", "--only-server="+withToken(prod, f.reader), "greeter")
+		return tree, out, err
+	}
+	if _, out, err := install(); err == nil {
+		t.Fatal("the stage installed rocks before promotion", out)
+	}
+	f.promote("rocks", "1.0.0")
+	tree, out, err := install()
+	if err != nil {
+		t.Fatal("luarocks install from the stage", err, out)
+	}
+	cmd := exec.Command(lua, "-e", `package.path = os.getenv("CRATECTL_ROCK_TREE") .. "/share/lua/" .. os.getenv("CRATECTL_LUA_VERSION") .. "/?.lua"; io.write(require("greeter").greet())`)
+	cmd.Env = []string{pathEnv, "HOME=" + home, "CRATECTL_ROCK_TREE=" + tree, "CRATECTL_LUA_VERSION=" + luaVersion, "LUA_PATH=", "LUA_CPATH="}
+	if got, err := cmd.CombinedOutput(); err != nil || string(got) != "Hello from a release!" {
+		t.Fatal("stock Lua runs the installed rocks", err, string(got))
+	}
+}
+
+// A release of a Terraform module: a module archive is published to a hosted
+// build registry. Before promotion stock OpenTofu (and Terraform when
+// present) cannot initialize a configuration that uses it from the stage;
+// promotion records it there, and the client initializes and applies the
+// configuration through the stage's module registry.
+func TestReleasesPromoteTerraformModulesWithStockOpenTofu(t *testing.T) {
+	clients := iacClients(t)
+	for _, client := range clients {
+		version, err := exec.Command(client.path, "version").CombinedOutput()
+		if err != nil {
+			t.Fatal(client.name, "version", err, string(version))
+		}
+		t.Logf("stock %s", strings.SplitN(string(version), "\n", 2)[0])
+	}
+	const builds, prod = "infra-builds", "infra-prod"
+	f, done := newReleaseFixture(t, "terraform-releases", store.TerraformFormat, builds, prod)
+	defer done()
+	p := f.p
+	private := t.TempDir()
+	archive := filepath.Join(private, "greeter.tar.gz")
+	writeTarGz(t, archive, map[string]string{
+		"main.tf":    "variable \"name\" {\n  type    = string\n  default = \"registry\"\n}\noutput \"greeting\" {\n  value = \"Hello, ${var.name}, from a release\"\n}\n",
+		"README.md":  "# greeter\n",
+		"outputs.tf": "output \"version\" {\n  value = \"1.0.0\"\n}\n",
+	})
+	if w := mavenHTTP(t, p.s, f.builder, "PUT", "/terraform/"+builds+"/v1/modules/example/greeter/null/1.0.0", string(mustRead(t, archive)), "Content-Type", "application/gzip"); w.Code != 201 {
+		t.Fatal("publish the module to the build registry", w.Code, w.Body.String())
+	}
+	address, ok := tfmodule.ParseAddress("example", "greeter", "null")
+	if !ok {
+		t.Fatal("module address")
+	}
+	created := f.release("modules", "1.0.0", tfmodule.ArchivePath(address, "1.0.0"))
+	if len(created.Manifest) != 1 {
+		t.Fatal("release manifest", created.Manifest)
+	}
+	host := strings.TrimPrefix(p.base, "http://")
+	config := filepath.Join(private, "tofurc")
+	if err := os.WriteFile(config, []byte("host \""+host+"\" {\n  services = {\n    \"modules.v1\" = \""+p.base+"/terraform/_/modules/\"\n  }\n}\n"+
+		"credentials \""+host+"\" {\n  token = \""+f.reader+"\"\n}\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	inits := 0
+	apply := func(client iacClient) (string, error) {
+		inits++
+		app := filepath.Join(private, "app-"+strconv.Itoa(inits))
+		if err := os.MkdirAll(app, 0700); err != nil || os.WriteFile(filepath.Join(app, "main.tf"), []byte("module \"greeter\" {\n  source  = \""+host+"/"+prod+
+			"__example/greeter/null\"\n  version = \"~> 1.0\"\n}\noutput \"greeting\" {\n  value = module.greeter.greeting\n}\n"), 0600) != nil {
+			t.Fatal("configuration", err)
+		}
+		out := ""
+		for _, args := range [][]string{{"init", "-input=false", "-no-color"}, {"apply", "-auto-approve", "-input=false", "-no-color"}, {"output", "-raw", "greeting"}} {
+			var buffer bytes.Buffer
+			cmd := exec.Command(client.path, args...)
+			cmd.Dir, cmd.Stdout, cmd.Stderr = app, &buffer, &buffer
+			cmd.Env = []string{"PATH=/usr/bin:/bin:" + filepath.Dir(client.path), "HOME=" + private, "TMPDIR=" + private, "TF_CLI_CONFIG_FILE=" + config,
+				"TF_IN_AUTOMATION=1", "CHECKPOINT_DISABLE=1", "NO_PROXY=*", "no_proxy=*"}
+			if err := cmd.Run(); err != nil {
+				return buffer.String(), err
+			}
+			out = buffer.String()
+		}
+		return out, nil
+	}
+	for _, client := range clients {
+		if out, err := apply(client); err == nil {
+			t.Fatal(client.name, "initialized the stage's module before promotion", out)
+		}
+	}
+	f.promote("modules", "1.0.0")
+	for _, client := range clients {
+		out, err := apply(client)
+		if err != nil || out != "Hello, registry, from a release" {
+			t.Fatal(client.name, "init and apply through the stage", err, out)
+		}
 	}
 }
