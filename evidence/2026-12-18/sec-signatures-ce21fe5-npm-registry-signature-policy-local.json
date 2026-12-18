@@ -1,0 +1,31 @@
+{
+ "candidate": "ce21fe5c6e50d74252a139c526ea36620a2e77be",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Two npm proxies pinned registry.npmjs.org's signing keys (key IDs and keys fetched from its -/npm/v1/keys). Through the proxy of the real registry, stock npm 11.16.0 installed semver 7.8.6, whose signatures cratectl verified. Through the proxy of an origin that lists 7.8.5's signature as the first of 7.8.6's two signatures, cratectl withheld 7.8.6 from the packument (no dist-tag named it) and npm's install of it failed, while 7.8.5, whose signatures verified, installed. Creating a hosted repository with npm signature keys was refused (400).",
+ "observed": [
+  "Two npm proxies pinned registry.npmjs.org's signing keys (key IDs and keys fetched from its -/npm/v1/keys). Through the proxy of the real registry, stock npm 11.16.0 installed semver 7.8.6, whose signatures cratectl verified. Through the proxy of an origin that lists 7.8.5's signature as the first of 7.8.6's two signatures, cratectl withheld 7.8.6 from the packument (no dist-tag named it) and npm's install of it failed, while 7.8.5, whose signatures verified, installed. Creating a hosted repository with npm signature keys was refused (400)."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock npm 11.16.0 (Node.js 26.0.0), public registry.npmjs.org"
+ },
+ "passes": [
+  {
+   "gate": "TestNPMProxyRelaysRegistrySignaturesAndProvenanceToStockNPM",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-kreqrndl/integration.log",
+   "raw_sha256": "f6ec8bfd1ffba28eeb4f31b87aa634e18266b244c61e52c0410e68a1bcb98b92"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
