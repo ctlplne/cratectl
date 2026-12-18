@@ -1,0 +1,31 @@
+{
+ "candidate": "313fef96c15bb9fc2dbd8bd6ab30c31de244b5cf",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "Under analyze_code with code_languages python and javascript and deny_code_severity high, the candidate scan agent ran stock ESLint 10.17.0 with eslint-plugin-security 4.2.1 on Node.js 26.0.0, installed with npm ci --ignore-scripts from the agent's own lockfile, over packages packed by stock npm 11.16.0. A non-literal exec() was denied as eslint-detect-child-process (high severity, medium confidence, CWE-78), including behind the package's own /* eslint-disable */. An eval in a type: module package parsed as a module and was denied. A non-literal RegExp was recorded at low severity and served. A file ESLint could not parse left its package unassessed and withheld. Stock Bandit 1.9.4 still denied a shell=True Python sdist under the same policy, and readers could download only the allowed packages. The agent refused to run without node and ESLint, and a policy naming languages without analyze_code was refused. Negative control: with the package's inline configuration honored, the eslint-disable package was allowed and the journey failed.",
+ "observed": [
+  "Under analyze_code with code_languages python and javascript and deny_code_severity high, the candidate scan agent ran stock ESLint 10.17.0 with eslint-plugin-security 4.2.1 on Node.js 26.0.0, installed with npm ci --ignore-scripts from the agent's own lockfile, over packages packed by stock npm 11.16.0. A non-literal exec() was denied as eslint-detect-child-process (high severity, medium confidence, CWE-78), including behind the package's own /* eslint-disable */. An eval in a type: module package parsed as a module and was denied. A non-literal RegExp was recorded at low severity and served. A file ESLint could not parse left its package unassessed and withheld. Stock Bandit 1.9.4 still denied a shell=True Python sdist under the same policy, and readers could download only the allowed packages. The agent refused to run without node and ESLint, and a policy naming languages without analyze_code was refused. Negative control: with the package's inline configuration honored, the eslint-disable package was allowed and the journey failed."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock ESLint 10.17.0, eslint-plugin-security 4.2.1, Node.js 26.0.0, npm 11.16.0, Bandit 1.9.4, curl"
+ },
+ "passes": [
+  {
+   "gate": "TestCodeAnalysisOfJavaScriptWithStockESLint",
+   "result": "pass: the named test passed; the raw log ran 2 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-880r_bhs/integration.log",
+   "raw_sha256": "89b743fd35ef902e2a9626212c581c5753fdb347ffdf308f75a77fe4d590cb67"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
