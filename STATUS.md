@@ -41,6 +41,9 @@ implemented. None is verified until Linux CI replays the local evidence.
   22 supplies the numbers, under the schema gate. Against real PostgreSQL,
   the metric equalled both tenants' pending projections before and after a
   worker caught one up.
+- **Swift release promotion** (`1b49b8b`, ADR 0172). Stock SwiftPM
+  resolves and runs promoted packages from the stage. Terraform providers
+  stay unpromotable: a provider's namespace is its repository's name.
 - **Dart, Galaxy, LuaRocks and Terraform module release promotion**
   (`f5f76c5`, ADR 0172). A rock brings its rockspec. Stock dart,
   ansible-galaxy, luarocks and OpenTofu resolve promoted packages from the

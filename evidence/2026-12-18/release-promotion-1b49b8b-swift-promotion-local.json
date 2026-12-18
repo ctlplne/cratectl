@@ -1,0 +1,31 @@
+{
+ "candidate": "1b49b8b968542eed48d0fecf9add47925383240c",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Stock SwiftPM (Swift 6.4, swift-driver 1.168.6) published example.words 1.0.0 and example.greeter 1.0.0, which depends on it, to a hosted build registry. A one-approval stage mapped it to a hosted production registry. Before promotion, swift package resolve of an application depending on example.greeter from production failed; after the release was approved and promoted, swift package resolve from production succeeded and swift run printed the greeting through both packages. Loopback HTTP registries with token credentials, as in the hosted Swift journeys.",
+ "observed": [
+  "Stock SwiftPM (Swift 6.4, swift-driver 1.168.6) published example.words 1.0.0 and example.greeter 1.0.0, which depends on it, to a hosted build registry. A one-approval stage mapped it to a hosted production registry. Before promotion, swift package resolve of an application depending on example.greeter from production failed; after the release was approved and promoted, swift package resolve from production succeeded and swift run printed the greeting through both packages. Loopback HTTP registries with token credentials, as in the hosted Swift journeys."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock SwiftPM (Swift 6.4), real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestReleasesPromoteSwiftPackagesWithStockSwiftPM",
+   "result": "pass: the named test passed; the raw log ran 18 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-41tirz3p/integration.log",
+   "raw_sha256": "95df3ea6b1efb456908a45904fb0509ff7c9bdc0a605a29f1af8f5848434cb9d"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
