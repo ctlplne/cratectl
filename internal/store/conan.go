@@ -6,6 +6,7 @@ import (
 	"encoding/json/v2"
 	"maps"
 	"slices"
+	"strings"
 	"time"
 
 	"ctlplne.dev/cratectl/internal/conanpkg"
@@ -220,4 +221,65 @@ WHERE a.repository=$1 AND a.media_type=ANY($2) AND NOT COALESCE(nl.deleted,false
 		return rows.Err()
 	})
 	return entries, more, err
+}
+
+// MaxConanRemovedFiles bounds the files one conan remove withdraws.
+const MaxConanRemovedFiles = 10000
+
+// RemoveConanFiles withdraws, through the artifact lifecycle, every current
+// file of a hosted Conan repository under one stored prefix: a reference, a
+// recipe revision, its packages, one package or one package revision, as
+// conan remove names them. Each file is soft-deleted with its digest and
+// revision checked, journaled and restorable within retention; a held file
+// refuses the whole removal. Writers only.
+func (s *Store) RemoveConanFiles(ctx context.Context, i Identity, repo, prefix string) (int, error) {
+	if _, ok := strings.CutPrefix(prefix, conanpkg.Directory); !ok || !strings.HasSuffix(prefix, "/") {
+		return 0, ErrNotFound
+	}
+	removed := 0
+	_, err := s.MutateRepository(ctx, i, repo, "", "", "conan.files.removed", func(tx pgx.Tx) (any, int, error) {
+		r, err := repositoryInTx(ctx, tx, i, repo, "write")
+		if err != nil {
+			return nil, 0, err
+		}
+		if r.Format != ConanFormat || r.Mode != "hosted" {
+			return nil, 0, ErrConflict
+		}
+		type stored struct{ path, digest string }
+		rows, err := tx.Query(ctx, `SELECT a.path,a.digest FROM cratectl.artifacts a `+nativeLifecycleJoin+`
+WHERE a.repository=$1 AND starts_with(a.path,$2) AND a.media_type=ANY($3) AND NOT COALESCE(nl.deleted,false) ORDER BY a.path COLLATE "C" LIMIT $4`,
+			repo, prefix, conanMediaTypes, MaxConanRemovedFiles+1)
+		if err != nil {
+			return nil, 0, err
+		}
+		files, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (stored, error) {
+			var f stored
+			return f, row.Scan(&f.path, &f.digest)
+		})
+		if err != nil {
+			return nil, 0, err
+		}
+		if len(files) == 0 {
+			return nil, 0, ErrNotFound
+		}
+		if len(files) > MaxConanRemovedFiles {
+			return nil, 0, ErrMetadataLimit
+		}
+		for _, f := range files {
+			state, err := artifactStateInTx(ctx, tx, repo, f.path)
+			if err != nil {
+				return nil, 0, err
+			}
+			if state.Held {
+				return nil, 0, ErrHeld
+			}
+			if _, _, err := changeArtifactState(ctx, tx, i, repo, ArtifactStateRequest{Path: f.path, Digest: f.digest, ExpectedRevision: state.Revision,
+				Action: "delete", Reason: "native conan remove"}, MaxConanRemovedFiles, nil); err != nil {
+				return nil, 0, err
+			}
+		}
+		removed = len(files)
+		return map[string]any{"repository": repo, "prefix": prefix, "removed": removed}, 200, nil
+	})
+	return removed, err
 }

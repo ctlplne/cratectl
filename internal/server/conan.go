@@ -60,8 +60,7 @@ func (s *Server) conan(w http.ResponseWriter, r *http.Request, i store.Identity,
 		return
 	}
 	if r.Method == http.MethodDelete {
-		w.Header().Set("Allow", "GET, HEAD, PUT")
-		fail(w, 405, "conan_remove_unsupported", "conan remove is not accepted. Withdraw a revision through the cratectl lifecycle API, which keeps audit, holds and retention.")
+		s.conanRemove(w, r, i, repo, p)
 		return
 	}
 	switch p {
@@ -163,6 +162,59 @@ func (s *Server) conan(w http.ResponseWriter, r *http.Request, i store.Identity,
 	default:
 		respondErr(w, store.ErrNotFound)
 	}
+}
+
+// conanRemove answers conan remove. A writer's DELETE of a reference, a
+// recipe revision, its packages, one package or one package revision
+// withdraws those files of a hosted repository through the artifact
+// lifecycle: each is soft-deleted, journaled and restorable within
+// retention, and a held file refuses the removal.
+func (s *Server) conanRemove(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, p string) {
+	if repo.Mode != "hosted" {
+		w.Header().Set("Allow", "GET, HEAD")
+		fail(w, 405, "conan_read_only", "A Conan group or proxy is read-only; remove from a hosted repository.")
+		return
+	}
+	rest, ok := strings.CutPrefix(p, "v2/conans/")
+	parts := strings.Split(rest, "/")
+	if !ok || len(parts) < 4 {
+		respondErr(w, store.ErrNotFound)
+		return
+	}
+	ref, ok := conanpkg.ParseReference(parts[0], parts[1], parts[2], parts[3])
+	if !ok {
+		respondErr(w, store.ErrNotFound)
+		return
+	}
+	prefix, ok := conanRemovePrefix(ref, parts[4:])
+	if !ok {
+		respondErr(w, store.ErrNotFound)
+		return
+	}
+	if _, err := s.DB.RemoveConanFiles(r.Context(), i, repo.Name, prefix); err != nil {
+		respondErr(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusOK)
+}
+
+// conanRemovePrefix is the stored prefix a conan remove route names.
+func conanRemovePrefix(ref conanpkg.Reference, route []string) (string, bool) {
+	revision := func(index int) bool { return len(route) > index && conanpkg.ValidRevision(route[index]) }
+	switch {
+	case len(route) == 0:
+		return ref.Prefix(), true
+	case len(route) == 2 && route[0] == "revisions" && revision(1):
+		return ref.Prefix() + route[1] + "/", true
+	case len(route) == 3 && route[0] == "revisions" && revision(1) && route[2] == "packages":
+		return ref.Prefix() + route[1] + "/package/", true
+	case len(route) == 4 && route[0] == "revisions" && revision(1) && route[2] == "packages" && conanpkg.ValidPackageID(route[3]):
+		return ref.Prefix() + route[1] + "/package/" + route[3] + "/", true
+	case len(route) == 6 && route[0] == "revisions" && revision(1) && route[2] == "packages" && conanpkg.ValidPackageID(route[3]) &&
+		route[4] == "revisions" && revision(5):
+		return ref.Prefix() + route[1] + "/package/" + route[3] + "/" + route[5] + "/", true
+	}
+	return "", false
 }
 
 // conanFileRoute recognizes .../revisions/RREV/files/NAME and

@@ -306,14 +306,42 @@ class Greeter(ConanFile):
 		t.Fatal("anonymous read", w.Code)
 	}
 	if out, err := run(consumer, private, "remove", "words/1.0", "-r", repo, "--confirm"); err == nil {
-		t.Fatal("conan remove accepted", out)
+		t.Fatal("a reader's conan remove was accepted", out)
 	}
-	if w := call("DELETE", base+"words/1.0/_/_/revisions/"+words.recipe, owner, nil, nil); w.Code != 405 {
-		t.Fatal("delete", w.Code)
+	if w := call("DELETE", base+"words/1.0/_/_/revisions/"+words.recipe, reader, nil, nil); w.Code != 403 {
+		t.Fatal("a reader's delete", w.Code)
 	}
 	if !held(repo, conanpkg.RecipePath(wordsRef, words.recipe, conanpkg.ManifestFile), recipeManifest) {
-		t.Fatal("remove changed the repository")
+		t.Fatal("a refused remove changed the repository")
 	}
+	// A writer's conan remove withdraws files through the artifact lifecycle:
+	// removing a recipe's packages keeps the recipe, removing the recipe
+	// hides it, and each removed file is a journaled, restorable deletion.
+	write(filepath.Join(recipes, "scratch", "conanfile.py"), "from conan import ConanFile\n\nclass Scratch(ConanFile):\n    name = \"scratch\"\n    version = \"1.0\"\n")
+	must(publisher, recipes, "create", "scratch")
+	must(publisher, private, "upload", "scratch/1.0", "-r", repo, "--confirm")
+	scratch := local(publisher, "scratch/1.0")
+	scratchRef, _ := conanpkg.ParseReference("scratch", "1.0", "_", "_")
+	must(publisher, private, "remove", "scratch/1.0:*", "-r", repo, "--confirm")
+	if w := call("GET", base+"scratch/1.0/_/_/revisions/"+scratch.recipe+"/packages/"+scratch.pkg+"/latest", reader, nil, nil); w.Code != 404 {
+		t.Fatal("a removed package stayed listed", w.Code)
+	}
+	if w := call("GET", base+"scratch/1.0/_/_/latest", reader, nil, nil); w.Code != 200 {
+		t.Fatal("removing the packages removed the recipe", w.Code)
+	}
+	must(publisher, private, "remove", "scratch/1.0", "-r", repo, "--confirm")
+	if w := call("GET", base+"scratch/1.0/_/_/latest", reader, nil, nil); w.Code != 404 {
+		t.Fatal("a removed recipe stayed listed", w.Code)
+	}
+	if state, err := s.DB.ArtifactState(ctx, admin, repo, conanpkg.RecipePath(scratchRef, scratch.recipe, conanpkg.ManifestFile)); err != nil || !state.Deleted || state.Reason != "native conan remove" {
+		t.Fatal("conan remove did not record a lifecycle deletion", state, err)
+	}
+	if !held(repo, conanpkg.RecipePath(wordsRef, words.recipe, conanpkg.ManifestFile), recipeManifest) {
+		t.Fatal("removing another recipe changed words")
+	}
+	// A removed revision is not republished until restored, so the publisher
+	// drops it from its own cache before uploading everything again.
+	must(publisher, private, "remove", "scratch/1.0", "--confirm")
 
 	// Identical bytes are accepted again; a revision's files never change.
 	if out, err := run(publisher, private, "upload", "words/1.0", "-r", repo, "--confirm", "--force"); err != nil {

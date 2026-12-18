@@ -4,7 +4,7 @@ Status: accepted. Hosted recipe and package revisions through the Conan 2
 REST API (revisions capability). Local macOS ARM64 evidence with stock
 Conan 2.35.0; Linux and CI replay pending. Groups follow in ADR 0099 and
 proxies in ADR 0101. Metadata and signature files were added later (see
-Consequences); `conan remove` is not implemented.
+Consequences), and so was `conan remove`, through the artifact lifecycle.
 
 ## Problem
 
@@ -98,5 +98,10 @@ Recipes are Python programs. The client runs them; cratectl must not.
   bytes outside the manifest, listed and served with their complete revision,
   and immutable like the revision's other files. cratectl never signs or
   verifies them; the client's verify plugin does.
-- `conan remove` and `checksum_deploy` deduplication remain. Groups are ADR
-  0099 and proxies ADR 0101.
+- `conan remove` maps onto the artifact lifecycle, as native OCI deletes do.
+  A writer's DELETE of a reference, recipe revision, its packages, one
+  package or one package revision soft-deletes each current file under that
+  prefix in one journaled mutation (reason `native conan remove`). A held
+  file refuses it, and a removed file is restorable within retention.
+- `checksum_deploy` deduplication remains. Groups are ADR 0099 and proxies
+  ADR 0101.

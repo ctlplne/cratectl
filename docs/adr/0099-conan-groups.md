@@ -32,8 +32,8 @@ would take it as the latest. A group also must not widen anyone's access.
    admitted again with the group's revision, so group and member review,
    decisions and grants are checked on every read.
 5. **Read-only.** A group refuses uploads with `405`, so `conan upload`
-   fails; upload to a hosted member. `conan remove` is refused as for a
-   hosted repository.
+   fails; upload to a hosted member. `conan remove` answers `405`; remove
+   from a hosted member.
 6. **Proxy members.** Ownership is decided among hosted members only. A
    proxy member serves a recipe only when no hosted member holds its name,
    so a remote never shadows a private recipe, whatever the member order.

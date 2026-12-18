@@ -63,9 +63,15 @@ conan search 'wor*' -r cpp
   stored and consumable. Interrupted uploads stay invisible; upload again.
 - Files never change. Uploading identical bytes again succeeds. Different
   bytes for an existing revision file are refused (409).
-- `conan remove` is refused (405). Approve, deny, delete and restore files
-  with the decision and lifecycle APIs. Paths look like
-  `conan/words/1.0/_/_/RREV/export/conanfile.py` and
+- A writer's `conan remove` withdraws the files it names through the
+  artifact lifecycle. It can name a reference, a recipe revision, a
+  revision's packages, one package or one package revision. Each file is
+  soft-deleted, journaled with the reason `native conan remove`, and
+  restorable within retention, and a held file refuses the removal (409). A
+  removed revision is not republished until it is restored. Readers are
+  refused (403).
+- Approve, deny, delete and restore files with the decision and lifecycle
+  APIs. Paths look like `conan/words/1.0/_/_/RREV/export/conanfile.py` and
   `conan/words/1.0/_/_/RREV/package/PKGID/PREV/conan_package.tgz`.
   Withdrawing any file withdraws its revision.
 - Limits: 1 MiB per text file, 512 MiB per archive, 50,000 archive members,
@@ -166,5 +172,5 @@ Conan 2.35 signs only on request: run `conan cache sign` before
 ## Limits
 
 Package search and revision lists through a proxy show only cached
-revisions. `conan remove` answers `405`, and
+revisions. Groups and proxies answer `conan remove` with `405`, and
 `checksum_deploy` deduplication is not implemented.
