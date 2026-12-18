@@ -1,0 +1,31 @@
+{
+ "candidate": "905d576966864f215ef12f0f144fc1ee8a83adbe",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Card filters: stock hf 2.5.0 listed models and a dataset by the card metadata of each main revision's README front matter: --filter matched card tags, the library, license:, a language and task_categories:, several --filter values all applied, --pipeline-tag matched the card's pipeline tag, and an unmatched filter listed nothing; huggingface_hub's list_models returned tags, pipeline_tag and cardData; denying a README withdrew its revision and so its card. --gated is still refused. The other Hugging Face journeys, including search, author and paging listings, passed in the same run.",
+ "observed": [
+  "Card filters: stock hf 2.5.0 listed models and a dataset by the card metadata of each main revision's README front matter: --filter matched card tags, the library, license:, a language and task_categories:, several --filter values all applied, --pipeline-tag matched the card's pipeline tag, and an unmatched filter listed nothing; huggingface_hub's list_models returned tags, pipeline_tag and cardData; denying a README withdrew its revision and so its card. --gated is still refused. The other Hugging Face journeys, including search, author and paging listings, passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock huggingface_hub hf CLI 2.5.0 and Python library"
+ },
+ "passes": [
+  {
+   "gate": "Hugging Face journeys (card filters, branches and tags, public Hub proxy, proxy with outage, hosted with listings, groups, restart, replication)",
+   "result": "pass: 10 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-w1q4rww_/integration.log",
+   "raw_sha256": "585950d1516942d4fece58d7ae40f2ccfb9c637ca2e1c0882f0e6f3f49edae22"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Cards are read from README.md front matter of at most 256 KiB; model_info does not yet return card metadata; gating, downloads and inference-provider filters are refused.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
