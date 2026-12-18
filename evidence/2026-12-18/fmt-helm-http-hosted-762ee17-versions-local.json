@@ -1,0 +1,31 @@
+{
+ "candidate": "762ee1744ba977d0702b910ced392208c61f02f5",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Stock Helm v4.2.2 packaged and signed tool v0.3.1, a version with the leading v stock Helm accepts, beside an unsigned tool 0.2.0; cratectl accepted both archives and the provenance file, the index listed v0.3.1 before 0.2.0, and stock helm pull --verify accepted v0.3.1 from the hosted repository, a group and a pull replica. Loose versions such as 1.2 and v1 stay refused.",
+ "observed": [
+  "Stock Helm v4.2.2 packaged and signed tool v0.3.1, a version with the leading v stock Helm accepts, beside an unsigned tool 0.2.0; cratectl accepted both archives and the provenance file, the index listed v0.3.1 before 0.2.0, and stock helm pull --verify accepted v0.3.1 from the hosted repository, a group and a pull replica. Loose versions such as 1.2 and v1 stay refused."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock Helm v4.2.2, GnuPG 2.5.24"
+ },
+ "passes": [
+  {
+   "gate": "TestHelmProvenanceWithStockHelmAndGnuPG",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-t4ae4bdl/integration.log",
+   "raw_sha256": "4602b94bac45d1f32fe2ec372b53a19c92fea519cc14c6255e1be7821e617b0e"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
