@@ -1,0 +1,31 @@
+{
+ "candidate": "c8cb3fdbd34749830c10cdec5690fd99f35343e8",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "An administrator defined, with stock curl, a restricted PyPI template that grants template-reader read, template-writer read and write, and makes template-owner an owner; a write grant without read, a duplicate grant, an invalid owner name and an unknown access field were refused with 400. A repository created from it reported the applied grants and owner as template_access. Stock twine published with the template's write grant and was refused with its read grant; stock pip installed with the read grant, while an actor without a grant and the owner (no content access) could not. The owner granted read to the other actor, who could then install, and was refused (403) on a repository it does not own.",
+ "observed": [
+  "An administrator defined, with stock curl, a restricted PyPI template that grants template-reader read, template-writer read and write, and makes template-owner an owner; a write grant without read, a duplicate grant, an invalid owner name and an unknown access field were refused with 400. A repository created from it reported the applied grants and owner as template_access. Stock twine published with the template's write grant and was refused with its read grant; stock pip installed with the read grant, while an actor without a grant and the owner (no content access) could not. The owner granted read to the other actor, who could then install, and was refused (403) on a repository it does not own."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock curl 8.7.1 (macOS), stock twine 7.0.0 and pip 26.1.2"
+ },
+ "passes": [
+  {
+   "gate": "TestRepositoryTemplatesCreateWorkingRepositoriesWithStockClients",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-l50guuh_/integration.log",
+   "raw_sha256": "3401648211c9041008baaa63f0133320ddb5c2021897d25ec285f6647af78e54"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
