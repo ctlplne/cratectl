@@ -279,6 +279,19 @@ if test "$client_set" = all; then
   rm -rf .cache/dart-3.14.2
   mkdir -p .cache/dart-3.14.2
   unzip -q ".cache/$dart_archive" -d .cache/dart-3.14.2
+  # The stock Flutter SDK at its reviewed 3.50.3 release commit. A shallow
+  # clone serves both architectures; Flutter's own bootstrap then fetches the
+  # Dart SDK and engine artifacts for this host. Only flutter is linked onto
+  # PATH, so the pinned Dart above stays the journeys' dart.
+  flutter_commit=493b58a7f990b9f69491a0116208c713946ece77
+  rm -rf .cache/flutter-3.50.3
+  git -c advice.detachedHead=false clone --quiet --depth 1 --branch 3.50.3 https://github.com/flutter/flutter.git .cache/flutter-3.50.3
+  if test "$(git -C .cache/flutter-3.50.3 rev-parse HEAD)" != "$flutter_commit"; then
+    echo 'The Flutter 3.50.3 tag no longer names the reviewed release commit.' >&2
+    exit 1
+  fi
+  CI=true BOT=true .cache/flutter-3.50.3/bin/flutter --suppress-analytics --version
+  ln -sf "$root/.cache/flutter-3.50.3/bin/flutter" .cache/bin/flutter
   : "${GITHUB_PATH:?Run this bootstrap in GitHub Actions}"
   printf '%s\n' "$root/.cache/dart-3.14.2/dart-sdk/bin" >> "$GITHUB_PATH"
   # The pinned tools above (cosign, notation, syft, osv-scanner, gitleaks,

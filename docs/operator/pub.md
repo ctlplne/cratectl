@@ -29,10 +29,30 @@ dependencies:
     version: ^1.0.0
 ```
 
+### Flutter
+
+A Flutter application also resolves the Flutter SDK's own hosted
+dependencies, such as `collection`, `meta` and `vector_math`, from
+`PUB_HOSTED_URL`. Point it at a group of your hosted repository and a proxy
+of pub.dev (see Group Pub repositories) rather than at the hosted repository
+alone:
+
+```bash
+flutter pub token add https://cratectl.example.test/pub/flutter --env-var CRATECTL_PUB_TOKEN
+export PUB_HOSTED_URL=https://cratectl.example.test/pub/flutter
+flutter pub get
+```
+
+Flutter packages are stored and served as published, with their `sdk:
+flutter` dependencies and `environment: flutter:` constraints, which the
+client resolves against its own Flutter release.
+
 ## Publish
 
 Set `publish_to: https://cratectl.example.test/pub/dart` in `pubspec.yaml`,
-then run `dart pub publish` with a writer token.
+then run `dart pub publish`, or `flutter pub publish` for a Flutter package,
+with a writer token. `flutter pub publish` resolves the package's own
+dependencies first, so it needs the same `PUB_HOSTED_URL` as consumption.
 
 The server refuses an archive in any of these cases:
 - links or other special members;

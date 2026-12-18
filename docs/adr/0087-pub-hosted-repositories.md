@@ -1,9 +1,9 @@
 # 0087: Serve hosted pub repositories to stock Dart and Flutter
 
 Status: accepted. Hosted packages through the hosted repository API (v2).
-Local macOS ARM64 evidence with stock Dart; Flutter, Linux and CI replay
-pending. Proxies, groups, replication, retraction and discontinuation are not
-implemented yet.
+Local macOS ARM64 evidence with stock Dart and stock Flutter 3.50.3; Linux
+replay with Dart. Proxies (ADR 0093) and groups (ADR 0094) followed;
+retraction and discontinuation are not implemented.
 
 ## Problem
 
@@ -55,5 +55,11 @@ The hosted repository specification defines what those clients call:
   one. Under required review a version is listed only after it is allowed.
 - pub's own validations run in the client before upload. The server repeats
   only those that protect the repository.
-- Retraction, discontinuation, security advisories, search (pub has no
-  search command), proxies of pub.dev, groups and replication remain.
+- Flutter packages need no special handling: their `sdk: flutter`
+  dependencies and `environment: flutter:` constraints are stored and served
+  as published. A Flutter application resolves the Flutter SDK's hosted
+  dependencies from `PUB_HOSTED_URL`, so Flutter teams point it at a group
+  with a pub.dev proxy (ADR 0094). Stock Flutter 3.50.3 published a widget
+  package, resolved, analyzed and tested an application through such a group.
+- Retraction, discontinuation, security advisories and search (pub has no
+  search command) remain.
