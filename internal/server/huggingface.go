@@ -293,11 +293,29 @@ func (s *Server) hfResolve(w http.ResponseWriter, r *http.Request, i store.Ident
 func (s *Server) hfList(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, kind, endpoint string) {
 	q := r.URL.Query()
 	for key, values := range q {
-		if !slices.Contains([]string{"search", "author", "limit", "cursor", "sort", "direction"}, key) || len(values) != 1 {
-			fail(w, 400, "unsupported_filter", "cratectl lists repositories by search, author, sort=lastModified, direction and limit, each given once; other Hub filters are not supported.")
+		repeated := key == "filter" || key == "expand"
+		if !repeated && !slices.Contains([]string{"search", "author", "limit", "cursor", "sort", "direction", "pipeline_tag", "full", "cardData"}, key) ||
+			!repeated && len(values) != 1 || len(values) > hfListFilters {
+			fail(w, 400, "unsupported_filter", "cratectl lists repositories by search, author, filter (card tags), pipeline_tag, sort=lastModified, direction and limit; other Hub filters are not supported.")
 			return
 		}
 	}
+	filters, pipeline := q["filter"], q.Get("pipeline_tag")
+	full, fullOK := hfFlag(q.Get("full"))
+	cardData, cardDataOK := hfFlag(q.Get("cardData"))
+	expand := q["expand"]
+	valid := fullOK && cardDataOK && (pipeline == "" || hfhub.ValidCardTag(pipeline))
+	for _, filter := range filters {
+		valid = valid && hfhub.ValidCardTag(filter)
+	}
+	for _, property := range expand {
+		valid = valid && hfListProperties[property]
+	}
+	if !valid {
+		fail(w, 400, "unsupported_filter", "Filter by card tags and pipeline_tag of at most 128 bytes, and expand only author, cardData, lastModified, library_name, pipeline_tag, private, sha or tags.")
+		return
+	}
+	withCards := len(filters) > 0 || pipeline != "" || full || cardData || len(expand) > 0
 	sortKey, direction := q.Get("sort"), q.Get("direction")
 	limit, offset := hfListPage, 0
 	var err error
@@ -323,6 +341,22 @@ func (s *Server) hfList(w http.ResponseWriter, r *http.Request, i store.Identity
 		respondErr(w, err)
 		return
 	}
+	cards := map[string]hfhub.Card{}
+	if withCards {
+		kept := listings[:0]
+		for _, l := range listings {
+			card, err := s.hfCard(r.Context(), i, l)
+			if err != nil {
+				respondErr(w, err)
+				return
+			}
+			if hfCardMatches(card, filters, pipeline) {
+				cards[l.ID] = card
+				kept = append(kept, l)
+			}
+		}
+		listings = kept
+	}
 	if sortKey == "lastModified" {
 		slices.SortStableFunc(listings, func(a, b store.HFListing) int {
 			if direction == "1" {
@@ -344,10 +378,78 @@ func (s *Server) hfList(w http.ResponseWriter, r *http.Request, i store.Identity
 	out := make([]map[string]any, 0, end-offset)
 	for _, l := range listings[offset:end] {
 		namespace, _, _ := strings.Cut(l.ID, "/")
-		out = append(out, map[string]any{"id": l.ID, "author": namespace, "sha": l.Revision.ID, "private": false,
-			"lastModified": l.Revision.Created.UTC().Format(hfTimeLayout)})
+		entry := map[string]any{"id": l.ID, "author": namespace, "sha": l.Revision.ID, "private": false,
+			"lastModified": l.Revision.Created.UTC().Format(hfTimeLayout)}
+		if withCards {
+			card := cards[l.ID]
+			entry["tags"] = append([]string{}, card.Tags...)
+			if card.PipelineTag != "" {
+				entry["pipeline_tag"] = card.PipelineTag
+			}
+			if card.LibraryName != "" {
+				entry["library_name"] = card.LibraryName
+			}
+			if (full || cardData || slices.Contains(expand, "cardData")) && card.Data != nil {
+				entry["cardData"] = card.Data
+			}
+		}
+		if len(expand) > 0 {
+			for key := range entry {
+				if key != "id" && !slices.Contains(expand, key) {
+					delete(entry, key)
+				}
+			}
+		}
+		out = append(out, entry)
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// hfListFilters bounds the values of one repeated listing parameter.
+const hfListFilters = 16
+
+// hfListProperties are the listing properties expand may name.
+var hfListProperties = map[string]bool{"author": true, "cardData": true, "lastModified": true, "library_name": true, "pipeline_tag": true,
+	"private": true, "sha": true, "tags": true}
+
+// hfFlag reads a boolean listing parameter as huggingface_hub sends it.
+func hfFlag(v string) (bool, bool) {
+	switch v {
+	case "":
+		return false, true
+	case "true", "True", "1":
+		return true, true
+	case "false", "False", "0":
+		return false, true
+	}
+	return false, false
+}
+
+// hfCard reads the card metadata of a listed revision: the front matter of
+// its README.md, which a consumable revision serves. A README over the card
+// bound has none.
+func (s *Server) hfCard(ctx context.Context, i store.Identity, l store.HFListing) (hfhub.Card, error) {
+	f, ok := l.Revision.Commit.Lookup("README.md")
+	if !ok || f.Size > hfhub.MaxCardBytes {
+		return hfhub.Card{}, nil
+	}
+	data, err := s.readSmallArtifact(ctx, i.Tenant, store.Artifact{Digest: f.SHA256, Size: f.Size}, hfhub.MaxCardBytes)
+	if err != nil {
+		return hfhub.Card{}, err
+	}
+	card, _ := hfhub.ParseCard(data)
+	return card, nil
+}
+
+// hfCardMatches reports a card carrying every filter tag and the pipeline
+// tag, when one is given.
+func hfCardMatches(card hfhub.Card, filters []string, pipeline string) bool {
+	for _, filter := range filters {
+		if !slices.Contains(card.Tags, filter) {
+			return false
+		}
+	}
+	return pipeline == "" || card.PipelineTag == pipeline
 }
 
 // hfValidateYAML answers the README metadata check huggingface_hub makes

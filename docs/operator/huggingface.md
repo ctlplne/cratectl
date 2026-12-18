@@ -77,7 +77,18 @@ hf datasets ls --search corpus
 
 Listings show only repositories whose `main` you can download, matching a
 case-insensitive substring of `NAMESPACE/NAME` and the author's namespace.
-Other Hub filters, such as `--filter`, `--pipeline-tag` and `--sort
+
+```bash
+hf models ls --filter transformers --filter license:mit
+hf models ls --pipeline-tag text-classification
+hf datasets ls --filter task_categories:text-classification
+```
+
+`--filter` and `--pipeline-tag` match the card of `main`: the YAML front
+matter of its `README.md` (up to 256 KiB). A card's tags are its `tags`, its
+`library_name` and `pipeline_tag`, `license:LICENSE`, its languages,
+`dataset:NAME`, `base_model:NAME` and `task_categories:TASK`. Several
+filters must all match. Other Hub filters, such as `--gated` and `--sort
 downloads`, are refused. Narrow listings that match more than 1,000
 repositories with `--search` or `--author`.
 

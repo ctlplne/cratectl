@@ -329,7 +329,12 @@ print(json.dumps({"sha": info.sha, "files": files, "tree": tree, "config": cfg, 
 			t.Fatal(label, ids(out), err, out)
 		}
 	}
-	if out, err := hf(repo, reader, "models", "ls", "--filter", "text-classification", "-q"); err == nil {
+	// No repository here has a card with that tag; a Hub filter cratectl does
+	// not implement is refused rather than ignored.
+	if out, err := hf(repo, reader, "models", "ls", "--filter", "text-classification", "-q"); err != nil || ids(out) != "" {
+		t.Fatal("a card filter", err, out)
+	}
+	if out, err := hf(repo, reader, "models", "ls", "--gated", "-q"); err == nil {
 		t.Fatal("an unsupported filter was ignored", out)
 	}
 	paged := `
@@ -790,5 +795,128 @@ HfApi().upload_file(path_or_fileobj=b"x", path_in_repo="x.txt", repo_id=sys.argv
 	}
 	if head("dev") != devStart || config("dev") != `{"v": 1}` {
 		t.Fatal("a denied commit still heads its branch")
+	}
+}
+
+// Stock hf lists models and datasets by their cards' metadata: --filter
+// matches tags derived from README front matter (tags, library, pipeline
+// tag, license, languages, task categories), several filters all apply, and
+// --pipeline-tag matches the card's pipeline tag. list_models returns tags,
+// pipeline_tag and cardData. Cards come from each repository's consumable
+// main revision, so denying a README withdraws its card.
+func TestHuggingFaceListingsFilterByCardMetadataWithStockHF(t *testing.T) {
+	hfCLI, err := exec.LookPath("hf")
+	if err != nil {
+		t.Fatal("stock hf (huggingface_hub) is required; integration never silently skips", err)
+	}
+	python := filepath.Join(filepath.Dir(hfCLI), "python3")
+	if _, err := os.Stat(python); err != nil {
+		t.Fatal("the python3 beside hf is required to run huggingface_hub", err)
+	}
+	s, database, owner, admin := schemaServer(t)
+	ctx := context.Background()
+	const repo = "models-cards"
+	reader, err := crypt.Token()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Provision(ctx, database.OwnerDSN, admin.Tenant, "hf-cards-reader", "reader", reader, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	mavenRepositories(t, s, admin, store.Repository{Name: repo, Format: store.HuggingFaceFormat, Mode: "hosted", Access: "tenant"})
+	listener, err := testnet.ListenOwned()
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: s}}
+	server.Start()
+	defer server.Close()
+	s.PublicURL = server.URL
+	private := t.TempDir()
+	runs := 0
+	command := func(token string, program string, args ...string) (string, error) {
+		t.Helper()
+		runs++
+		home := filepath.Join(private, "home", strconv.Itoa(runs))
+		var out bytes.Buffer
+		cmd := exec.Command(program, args...)
+		cmd.Dir, cmd.Stdout, cmd.Stderr = private, &out, &out
+		cmd.Env = []string{"PATH=" + filepath.Dir(hfCLI) + ":/usr/bin:/bin", "HOME=" + home, "HF_HOME=" + filepath.Join(home, "hf"),
+			"HF_ENDPOINT=" + server.URL + "/huggingface/" + repo, "HF_HUB_DISABLE_XET=1", "HF_HUB_DISABLE_TELEMETRY=1", "DO_NOT_TRACK=1",
+			"HF_HUB_DISABLE_UPDATE_CHECK=1", "HF_HUB_DISABLE_PROGRESS_BARS=1", "NO_PROXY=*", "no_proxy=*", "LC_ALL=C.UTF-8", "HF_TOKEN=" + token}
+		err := cmd.Run()
+		return out.String(), err
+	}
+	hf := func(token string, args ...string) (string, error) { return command(token, hfCLI, args...) }
+	cards := map[string]string{
+		"model:demo/clf":      "---\ntags:\n- demo\nlibrary_name: transformers\npipeline_tag: text-classification\nlicense: mit\nlanguage: en\n---\n# clf\n",
+		"model:demo/gen":      "---\ntags: [demo]\nlibrary_name: pytorch\npipeline_tag: text-generation\nlicense: apache-2.0\n---\n# gen\n",
+		"model:demo/plain":    "# plain\n",
+		"dataset:demo/corpus": "---\ntask_categories:\n- text-classification\nlanguage: en\n---\n# corpus\n",
+	}
+	for key, readme := range cards {
+		kind, id, _ := strings.Cut(key, ":")
+		dir := filepath.Join(private, "cards", strings.ReplaceAll(id, "/", "_"))
+		if err := os.MkdirAll(dir, 0700); err != nil || os.WriteFile(filepath.Join(dir, "README.md"), []byte(readme), 0600) != nil {
+			t.Fatal(err)
+		}
+		if out, err := hf(owner, "repos", "create", id, "--repo-type", kind); err != nil {
+			t.Fatal("create", id, err, out)
+		}
+		if out, err := hf(owner, "upload", id, dir, ".", "--repo-type", kind); err != nil {
+			t.Fatal("upload", id, err, out)
+		}
+	}
+	ids := func(out string) string {
+		var found []string
+		for line := range strings.Lines(out) {
+			if line = strings.TrimSpace(line); hfhub.ValidRepoID(line) {
+				found = append(found, line)
+			}
+		}
+		slices.Sort(found)
+		return strings.Join(found, ",")
+	}
+	for label, c := range map[string]struct {
+		args []string
+		want string
+	}{
+		"tag":             {[]string{"models", "ls", "--filter", "demo", "-q"}, "demo/clf,demo/gen"},
+		"tag and library": {[]string{"models", "ls", "--filter", "demo", "--filter", "transformers", "-q"}, "demo/clf"},
+		"license":         {[]string{"models", "ls", "--filter", "license:apache-2.0", "-q"}, "demo/gen"},
+		"language":        {[]string{"models", "ls", "--filter", "en", "-q"}, "demo/clf"},
+		"pipeline tag":    {[]string{"models", "ls", "--pipeline-tag", "text-classification", "-q"}, "demo/clf"},
+		"no match":        {[]string{"models", "ls", "--filter", "missing", "-q"}, ""},
+		"dataset task":    {[]string{"datasets", "ls", "--filter", "task_categories:text-classification", "-q"}, "demo/corpus"},
+	} {
+		if out, err := hf(reader, c.args...); err != nil || ids(out) != c.want {
+			t.Fatal(label, ids(out), err, out)
+		}
+	}
+	info, err := command(reader, python, "-I", "-c", `import json
+from huggingface_hub import HfApi
+api = HfApi()
+tagged = {m.id: [m.tags, m.pipeline_tag] for m in api.list_models(filter="demo", expand=["tags", "pipeline_tag"])}
+cards = {m.id: m.card_data.license for m in api.list_models(filter="transformers", cardData=True)}
+print(json.dumps({"tagged": tagged, "cards": cards}))`)
+	var listed struct {
+		Tagged map[string][2]any `json:"tagged"`
+		Cards  map[string]string `json:"cards"`
+	}
+	if err != nil || json.Unmarshal([]byte(strings.TrimSpace(info)), &listed) != nil || len(listed.Tagged) != 2 ||
+		listed.Tagged["demo/gen"][1] != "text-generation" || listed.Cards["demo/clf"] != "mit" || len(listed.Cards) != 1 {
+		t.Fatal("list_models with card data", err, info)
+	}
+	// Denying the README withdraws the revision that carries it, and so its card.
+	prefix, _ := store.HFPrefix("model", "demo/clf")
+	readme := []byte(cards["model:demo/clf"])
+	if err := s.DB.Tx(ctx, admin, true, func(tx pgx.Tx) error {
+		_, err := store.Decide(ctx, tx, admin, repo, store.HFObjectPath(prefix, crypt.Digest(readme)), crypt.Digest(readme), "denied")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := hf(reader, "models", "ls", "--filter", "transformers", "-q"); err != nil || ids(out) != "" {
+		t.Fatal("a denied card is still listed", ids(out), err, out)
 	}
 }

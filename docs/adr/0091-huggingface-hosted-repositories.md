@@ -91,8 +91,20 @@ otherwise deserialize them.
    `NAMESPACE/NAME` and `author` the namespace. Results are ordered by ID,
    or newest `main` first with `sort=lastModified`, and paged with the Hub's
    `Link: <...>; rel="next"` header and up to 1,000 entries a page. Each
-   entry gives the ID, author, `main` commit and its time. Other Hub
-   filters, such as tags, pipeline tags, gating and downloads, are refused
+   entry gives the ID, author, `main` commit and its time.
+
+   `filter` (repeatable, all must match) and `pipeline_tag` select by the
+   card of the `main` revision: the YAML front matter of its `README.md`,
+   read without interpreting the rest, when the README is at most 256 KiB.
+   A card's tags are its `tags` with its `library_name`, `pipeline_tag`,
+   `license:` values, languages, `dataset:` and `base_model:` values and
+   `task_categories:` values, as the Hub derives them. Filtered listings,
+   and those asking for `full`, `cardData` or `expand` (of `author`,
+   `cardData`, `lastModified`, `library_name`, `pipeline_tag`, `private`,
+   `sha` and `tags`), also give each entry's tags, pipeline tag, library
+   and, when asked, card data. Since the card is the served revision's
+   README, a denied README withdraws its card with its revision. Other Hub
+   filters, such as gating, downloads and inference providers, are refused
    with 400 rather than ignored. A listing that matches more than 1,000
    repositories fails with 422 rather than truncating.
 9. **Xet.** `huggingface_hub` uses Xet storage whenever `hf_xet` is
@@ -111,7 +123,8 @@ otherwise deserialize them.
 - Repository deletion, history rewrites and squashes are not offered; the
   decision and lifecycle APIs withdraw commits and objects instead, keeping
   audit, holds and retention.
-- Xet, pull requests, spaces and model card metadata in listings remain.
+- Xet, pull requests and spaces remain. `model_info` does not yet return
+  card metadata.
   Deleting a branch or tag through the Hub API is refused; the decision and
   lifecycle APIs withdraw a branch's commits or a tag instead.
 
