@@ -3,6 +3,7 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -316,6 +317,10 @@ func run() error {
 				Encryption *struct {
 					Current  string            `json:"current_key_id"`
 					KeyFiles map[string]string `json:"key_files"`
+					// Keys a customer's AWS KMS-compatible service wrapped,
+					// unwrapped through it at startup (ADR 0185).
+					KMS             *blob.KMSConfig   `json:"kms"`
+					WrappedKeyFiles map[string]string `json:"wrapped_key_files"`
 				} `json:"encryption"`
 			}
 			err = json.Unmarshal(data, &config)
@@ -338,8 +343,32 @@ func run() error {
 					}
 					sealing.Keys[id] = key
 				}
+				if (config.Encryption.KMS == nil) != (len(config.Encryption.WrappedKeyFiles) == 0) {
+					return errors.New("wrapped encryption keys need a key management service, and a key management service needs wrapped keys")
+				}
+				if config.Encryption.KMS != nil {
+					wrapped := map[string][]byte{}
+					for id, file := range config.Encryption.WrappedKeyFiles {
+						raw, err := configfile.ReadBytes(file, 16<<10, true)
+						if err != nil {
+							return errors.New("each wrapped encryption key must be a private regular file")
+						}
+						ciphertext, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(raw)))
+						if err != nil || sealing.Keys[id] != nil {
+							return errors.New("each wrapped key file must hold its key management service's base64 ciphertext, under a key ID no key file uses")
+						}
+						wrapped[id] = ciphertext
+					}
+					unwrapped, err := blob.UnwrapKeys(ctx, *config.Encryption.KMS, wrapped, nil)
+					if err != nil {
+						return err
+					}
+					for id, key := range unwrapped {
+						sealing.Keys[id] = key
+					}
+				}
 				if !sealing.Valid() {
-					return errors.New("encryption needs a current_key_id among key_files and key IDs of 1-64 letters, digits, '.', '_' or '-'")
+					return errors.New("encryption needs a current_key_id among key_files or wrapped_key_files, and key IDs of 1-64 letters, digits, '.', '_' or '-'")
 				}
 			}
 			remote, err := blob.NewS3(config.S3Config, nil)

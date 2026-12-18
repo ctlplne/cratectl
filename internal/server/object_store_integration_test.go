@@ -6,10 +6,14 @@ package server
 import (
 	"bytes"
 	"context"
+	"encoding/hex"
+	"encoding/json"
 	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -424,5 +428,279 @@ func TestObjectStoreTiersLocalCopies(t *testing.T) {
 	}
 	if _, err := os.Stat(f.Name()); err != nil {
 		t.Fatal("reading did not restore the local copy", err)
+	}
+}
+
+// localKMSImage is stock local-kms 3.11.7 (MIT), an AWS KMS-compatible
+// service, pinned by its multi-architecture index digest.
+const localKMSImage = "docker.io/nsmithuk/local-kms@sha256:360d7377b6f3687c89a622236791e4fa3f7316366267b437829edbdfa8a5fc60"
+
+// localKMS starts stock local-kms in a container published only on an
+// ephemeral loopback port. It returns the endpoint and a function that runs
+// stock AWS CLI 1.46.3 against it, answering stdout or, on failure, stderr.
+func localKMS(t *testing.T) (string, func(args ...string) (string, error)) {
+	t.Helper()
+	root, _ := filepath.Abs("../..")
+	aws := filepath.Join(root, ".cache/cratectl-awscli-1.46.3/bin/aws")
+	if _, err := os.Stat(aws); err != nil {
+		t.Fatal("stock AWS CLI 1.46.3 is required at", aws, err)
+	}
+	docker, err := exec.LookPath("docker")
+	if err != nil {
+		t.Fatal("stock docker is required to run local-kms; integration never silently skips", err)
+	}
+	run := func(args ...string) string {
+		t.Helper()
+		var stderr bytes.Buffer
+		cmd := exec.Command(docker, args...)
+		cmd.Stderr = &stderr
+		out, err := cmd.Output()
+		if err != nil {
+			t.Fatal("docker", args[:min(len(args), 2)], err, stderr.String())
+		}
+		return string(out)
+	}
+	if strings.TrimSpace(run("images", "-q", localKMSImage)) == "" {
+		run("pull", localKMSImage)
+	}
+	token, err := crypt.Token()
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := "cratectl-kms-" + strings.ToLower(token[:10])
+	run("run", "--detach", "--rm", "--name", name, "--publish", "127.0.0.1::8080",
+		"--env", "KMS_REGION=us-east-1", "--env", "KMS_ACCOUNT_ID=111122223333", localKMSImage)
+	t.Cleanup(func() { exec.Command(docker, "stop", "--time", "1", name).Run() })
+	address := strings.TrimSpace(strings.SplitN(run("port", name, "8080/tcp"), "\n", 2)[0])
+	if host, _, err := net.SplitHostPort(address); err != nil || host != "127.0.0.1" {
+		t.Fatal("local-kms must be published on loopback only", address)
+	}
+	endpoint, home := "http://"+address, t.TempDir()
+	cli := func(args ...string) (string, error) {
+		var stdout, stderr bytes.Buffer
+		cmd := exec.Command(aws, append([]string{"--endpoint-url", endpoint, "--region", "us-east-1", "--output", "text"}, args...)...)
+		cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + home, "AWS_ACCESS_KEY_ID=cratectl-kms-access",
+			"AWS_SECRET_ACCESS_KEY=cratectl-kms-secret", "AWS_EC2_METADATA_DISABLED=true"}
+		cmd.Stdout, cmd.Stderr = &stdout, &stderr
+		if err := cmd.Run(); err != nil {
+			return stderr.String(), err
+		}
+		return strings.TrimSpace(stdout.String()), nil
+	}
+	for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(200 * time.Millisecond) {
+		if _, err := cli("kms", "list-keys"); err == nil {
+			return endpoint, cli
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("local-kms did not answer", run("logs", name))
+		}
+	}
+}
+
+// Customer-managed keys held by a key management service (ADR 0185). The
+// customer wraps cratectl's keys with stock AWS CLI 1.46.3 against stock
+// local-kms 3.11.7, an AWS KMS-compatible service, and real cratectld
+// processes unwrap them at startup: a key migrated from a plaintext key file
+// still opens the bucket copy sealed under it, and a key generated inside
+// the service seals new copies. A disabled wrapping key, ciphertexts
+// swapped between key IDs and a configuration naming another wrapping key
+// each stop cratectld before it serves.
+func TestObjectStoreUnwrapsCustomerKeysThroughKMS(t *testing.T) {
+	const tenant = "kms-keys"
+	f := newReclaimProcesses(t, tenant)
+	const access, secret = "cratectl-test-access", "cratectl-test-secret-key-0123456789"
+	gateway, stop := objectStoreGateway(t, access, secret)
+	defer stop()
+	if code, body := s3curl(t, access, secret, "--request", "PUT", gateway+"/cratectl-kms"); code != "200" {
+		t.Fatal("create bucket", code, body)
+	}
+	remote, err := blob.NewS3(blob.S3Config{Endpoint: gateway, Bucket: "cratectl-kms", Region: "us-east-1", AccessKey: access, SecretKey: secret}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kms, aws := localKMS(t)
+	must := func(args ...string) string {
+		t.Helper()
+		out, err := aws(args...)
+		if err != nil {
+			t.Fatal("aws", args[:2], err, out)
+		}
+		return out
+	}
+	wrappingKey := must("kms", "create-key", "--description", "cratectl object keys", "--query", "KeyMetadata.Arn")
+	otherKey := must("kms", "create-key", "--description", "another team's key", "--query", "KeyMetadata.Arn")
+	private := func(name string, content []byte) string {
+		t.Helper()
+		path := filepath.Join(f.private, name)
+		if err := os.WriteFile(path, content, 0600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	configure := func(name string, encryption map[string]any) string {
+		raw, err := json.Marshal(map[string]any{"endpoint": gateway, "bucket": "cratectl-kms", "region": "us-east-1",
+			"access_key_id": access, "secret_access_key": secret, "encryption": encryption})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return private(name, raw)
+	}
+	type daemon struct {
+		log    string
+		cmd    *exec.Cmd
+		exited chan struct{}
+		err    error
+	}
+	// Each daemon gets an empty local directory, so every read of an older
+	// object restores its bucket copy by decrypting it.
+	started := 0
+	start := func(label, config string) *daemon {
+		t.Helper()
+		started++
+		d := &daemon{log: filepath.Join(f.private, label+".log"), exited: make(chan struct{})}
+		log, err := os.OpenFile(d.log, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+		if err != nil {
+			t.Fatal(err)
+		}
+		d.cmd = exec.Command(f.daemon, "serve", "--dev-loopback-http", "--listen", "127.0.0.1:38443", "--public-url", reclaimPublicURL,
+			"--objects", filepath.Join(f.private, "objects-"+strconv.Itoa(started)), "--pagination-key-file", filepath.Join(f.private, "pagination.key"),
+			"--object-store-config", config)
+		d.cmd.Env, d.cmd.Dir, d.cmd.Stdout, d.cmd.Stderr = f.environment, f.private, log, log
+		if err := d.cmd.Start(); err != nil {
+			t.Fatal("start owned cratectld process", label, err)
+		}
+		go func() {
+			d.err = d.cmd.Wait()
+			log.Close()
+			close(d.exited)
+		}()
+		t.Cleanup(func() {
+			_ = d.cmd.Process.Kill()
+			<-d.exited
+		})
+		return d
+	}
+	// ready reports whether the daemon serves, or false once it has exited.
+	ready := func(d *daemon) bool {
+		t.Helper()
+		probe := &http.Client{Timeout: time.Second, Transport: &http.Transport{Proxy: nil, DisableKeepAlives: true}}
+		for deadline := time.Now().Add(20 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+			select {
+			case <-d.exited:
+				return false
+			default:
+			}
+			if response, err := probe.Get(reclaimPublicURL + "/health/ready"); err == nil {
+				response.Body.Close()
+				if response.StatusCode == http.StatusOK {
+					return true
+				}
+			}
+		}
+		t.Fatal("cratectld neither became ready nor exited; inspect its private log", d.log)
+		return false
+	}
+	halt := func(d *daemon) {
+		_ = d.cmd.Process.Kill()
+		<-d.exited
+	}
+	logged := func(d *daemon) string {
+		raw, _ := os.ReadFile(d.log)
+		return string(raw)
+	}
+	sealed := func(body []byte, keyID string) {
+		t.Helper()
+		code, stored := s3curl(t, access, secret, gateway+"/cratectl-kms/"+remote.Key(tenant, crypt.Digest(body)))
+		if code != "200" || int64(len(stored)) != crypt.EnvelopeSize(int64(len(body)), keyID) || !strings.Contains(stored[:16], keyID) ||
+			strings.Contains(stored, string(body[:24])) {
+			t.Fatal("the bucket copy is not sealed under", keyID, code, len(stored))
+		}
+	}
+	read := func(name string, want []byte) {
+		t.Helper()
+		if code, out := f.hosted(http.MethodGet, "/r/files/"+name, nil); code != http.StatusOK || !bytes.Equal(out, want) {
+			t.Fatal("restore by decrypting", name, code, string(out))
+		}
+	}
+
+	// A plaintext key file, as ADR 0133 configured keys.
+	k1, err := hex.DecodeString(crypt.Digest([]byte("cratectl kms journey key k1")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	k1File := private("k1.key", []byte(hex.EncodeToString(k1)+"\n"))
+	first := start("cratectld-key-file", configure("key-file.json", map[string]any{"current_key_id": "k1", "key_files": map[string]string{"k1": k1File}}))
+	if !ready(first) {
+		t.Fatal("cratectld with a key file did not start", logged(first))
+	}
+	if code, raw := f.request("POST", "/api/v1/repositories", "kms-repository", store.Repository{Name: "files", Format: "generic", Mode: "hosted", Access: "tenant"}); code != 0 {
+		t.Fatal("CLI repository creation", string(raw))
+	}
+	before := []byte("sealed under a key file, later wrapped by the key management service\n")
+	if code, raw := f.hosted(http.MethodPut, "/r/files/before.txt", before); code/100 != 2 {
+		t.Fatal("publish", code, string(raw))
+	}
+	sealed(before, "k1")
+	halt(first)
+
+	// The customer wraps k1 and destroys the plaintext, and has the service
+	// generate k2, whose plaintext never leaves it except to cratectld.
+	raw := private("k1.bin", k1)
+	k1Wrapped := private("k1.wrapped", []byte(must("kms", "encrypt", "--key-id", wrappingKey, "--plaintext", "fileb://"+raw,
+		"--encryption-context", blob.KMSKeyContext+"=k1", "--query", "CiphertextBlob")+"\n"))
+	os.Remove(raw)
+	os.Remove(k1File)
+	k2Wrapped := private("k2.wrapped", []byte(must("kms", "generate-data-key-without-plaintext", "--key-id", wrappingKey, "--key-spec", "AES_256",
+		"--encryption-context", blob.KMSKeyContext+"=k2", "--query", "CiphertextBlob")+"\n"))
+	service := func(key string) map[string]string {
+		return map[string]string{"endpoint": kms, "region": "us-east-1", "key_id": key, "access_key_id": "cratectl-kms-access", "secret_access_key": "cratectl-kms-secret"}
+	}
+	wrapped := configure("kms.json", map[string]any{"current_key_id": "k2", "kms": service(wrappingKey),
+		"wrapped_key_files": map[string]string{"k1": k1Wrapped, "k2": k2Wrapped}})
+	second := start("cratectld-kms", wrapped)
+	if !ready(second) {
+		t.Fatal("cratectld did not start with keys from the key management service", logged(second))
+	}
+	read("before.txt", before)
+	after := []byte("sealed under a key the key management service generated\n")
+	if code, raw := f.hosted(http.MethodPut, "/r/files/after.txt", after); code/100 != 2 {
+		t.Fatal("publish", code, string(raw))
+	}
+	sealed(after, "k2")
+	halt(second)
+
+	refused := func(label, config, want string) {
+		t.Helper()
+		d := start(label, config)
+		if ready(d) {
+			t.Fatal("cratectld served without its keys", label)
+		}
+		if out := logged(d); d.err == nil || !strings.Contains(out, want) {
+			t.Fatal("cratectld did not refuse to start", label, d.err, out)
+		}
+	}
+	// Disabling the wrapping key in the service stops cratectld starting.
+	must("kms", "disable-key", "--key-id", wrappingKey)
+	refused("cratectld-disabled-key", wrapped, "the key management service refused: 400 DisabledException")
+	must("kms", "enable-key", "--key-id", wrappingKey)
+	// The encryption context binds each ciphertext to its key ID.
+	refused("cratectld-swapped-keys", configure("swapped.json", map[string]any{"current_key_id": "k2", "kms": service(wrappingKey),
+		"wrapped_key_files": map[string]string{"k1": k2Wrapped, "k2": k1Wrapped}}), "the key management service refused: 400 InvalidCiphertextException")
+	// Every unwrap names the configured wrapping key.
+	refused("cratectld-other-key", configure("other-key.json", map[string]any{"current_key_id": "k2", "kms": service(otherKey),
+		"wrapped_key_files": map[string]string{"k1": k1Wrapped, "k2": k2Wrapped}}), "the key management service refused: 400 InvalidCiphertextException")
+
+	// Re-enabled, the keys open both bucket copies again.
+	third := start("cratectld-kms-restored", wrapped)
+	if !ready(third) {
+		t.Fatal("cratectld did not start once the key was enabled", logged(third))
+	}
+	read("before.txt", before)
+	read("after.txt", after)
+	for _, label := range []string{"cratectld-kms", "cratectld-kms-restored"} {
+		out, _ := os.ReadFile(filepath.Join(f.private, label+".log"))
+		if strings.Contains(string(out), hex.EncodeToString(k1)) || bytes.Contains(out, k1) {
+			t.Fatal("a daemon logged key material", label)
+		}
 	}
 }

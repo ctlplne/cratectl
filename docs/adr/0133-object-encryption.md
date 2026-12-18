@@ -31,9 +31,8 @@ plaintext.
 4. **Scope.** The local filesystem cache stores plaintext. Protect it with
    operating-system disk encryption, as do PostgreSQL's data and cratectl's
    private files; the operator guide `data-at-rest.md` lists each location
-   and the requirement. External key management services
-   (KMS) are not integrated yet; the key files are the customer's
-   integration point.
+   and the requirement. Keys may instead be held by an AWS KMS-compatible
+   key management service and unwrapped through it at startup (ADR 0185).
 
 ## Consequences
 

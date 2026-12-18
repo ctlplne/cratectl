@@ -29,6 +29,34 @@ Add an `encryption` section to seal every bucket copy (ADR 0133):
 
 Each key file is private and holds 64 hexadecimal characters (a 256-bit key that you generate and keep). New objects are sealed under the current key, and every listed key opens older objects. To rotate, add a new key and make it current; keep older keys listed while any object still uses them. The local cache is plaintext, so use disk encryption on the host; [data at rest](data-at-rest.md) lists every plaintext location and the requirement for each.
 
+### Keys held by a key management service
+
+Instead of plaintext key files, keys can be wrapped by your AWS KMS-compatible key management service and unwrapped through it each time `cratectld serve` starts (ADR 0185). Generate a key inside the service, keeping only its ciphertext. The encryption context must name the key ID:
+
+```sh
+aws kms generate-data-key-without-plaintext --key-id alias/cratectl --key-spec AES_256 \
+  --encryption-context cratectl-key-id=2027-01 --query CiphertextBlob --output text > /private/keys/2027-01.wrapped
+```
+
+To move an existing key file into the service, convert its hexadecimal key to raw bytes, wrap it, then destroy both plaintext copies:
+
+```sh
+xxd -r -p /private/keys/2026-12.key > /private/keys/2026-12.bin
+aws kms encrypt --key-id alias/cratectl --plaintext fileb:///private/keys/2026-12.bin \
+  --encryption-context cratectl-key-id=2026-12 --query CiphertextBlob --output text > /private/keys/2026-12.wrapped
+```
+
+Then name the service and the wrapped key files:
+
+```json
+"encryption": {"current_key_id": "2027-01",
+  "kms": {"endpoint": "https://kms.eu-west-1.amazonaws.com", "region": "eu-west-1", "key_id": "arn:aws:kms:eu-west-1:111122223333:key/…",
+          "access_key_id": "…", "secret_access_key": "…"},
+  "wrapped_key_files": {"2027-01": "/private/keys/2027-01.wrapped", "2026-12": "/private/keys/2026-12.wrapped"}}
+```
+
+The credentials need only `kms:Decrypt` on the wrapping key. `key_id` is that key's ID, ARN or alias; cratectl refuses ciphertexts under any other key. Wrapped key files and key files can be combined, but not under the same key ID. If any key fails to unwrap (the key is disabled, the permission is revoked, or a ciphertext belongs to another key ID), cratectld does not start, and its error names the key ID and the service's exception. Running daemons keep their keys until they restart.
+
 ## Versioning and retention lock
 
 Add `"require_versioning": true` to require bucket versioning, or `"retention": {"mode": "COMPLIANCE", "days": 30}` to place S3 Object Lock retention on every object (ADR 0134). The bucket must be created with Object Lock enabled. `cratectld` refuses to start otherwise. With versioning, a tampered or overwritten bucket copy is recovered from the newest earlier version that verifies.

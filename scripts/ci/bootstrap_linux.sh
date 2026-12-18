@@ -219,6 +219,10 @@ if test "$client_set" = all; then
   find .cache/cratectl-versitygw-download -name versitygw -type f -exec mv {} .cache/cratectl-versitygw-1.12.0/versitygw \;
   chmod 755 .cache/cratectl-versitygw-1.12.0/versitygw
   rm -r .cache/cratectl-versitygw-download
+  # The KMS key journey wraps keys with stock AWS CLI 1.46.3 against stock
+  # local-kms, which it runs from a pinned image on a loopback port.
+  python -m venv "$root/.cache/cratectl-awscli-1.46.3"
+  "$root/.cache/cratectl-awscli-1.46.3/bin/python" -m pip install --disable-pip-version-check --quiet --only-binary :all: awscli==1.46.3
   # SAML journeys run stock Keycloak 26.8.3 on the runner's Java 21.
   mkdir -p .cache/cratectl-keycloak-dl .cache/cratectl-keycloak-26.8.3
   curl --disable --fail --silent --show-error --location --max-time 900 --max-filesize 250000000 \

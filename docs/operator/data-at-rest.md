@@ -15,7 +15,7 @@ location must sit on an encrypted volume that you manage.
 | Token files (`cratectld token --token-file`) and `--metrics-token-file` | Bearer credentials. |
 | `--pagination-key-file` | The shared cursor key. |
 | `--upstream-credentials` | Upstream tokens. |
-| `--object-store-config` and the `encryption` key files it names | Bucket credentials and the 256-bit keys that open bucket copies. |
+| `--object-store-config` and the `encryption` key files it names | Bucket and key management service credentials, and the 256-bit keys that open bucket copies. Wrapped key files hold only ciphertext that the key management service must unwrap (ADR 0185). |
 | `--otlp-metrics-file` | Exported process metrics. |
 | Exports and backups you write (journal exports, evidence bundles, offline media, database dumps) | Copies of the above. |
 
