@@ -1,0 +1,31 @@
+{
+ "candidate": "1ee1e6cd9a9cd9bfd5ff16b6994b40c75b196692",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Stock cosign 3.1.6 imported a P-256 key whose code-signing certificate (identity release@acme.test) a test root issued, then signed an image and attested SLSA provenance v1 and a custom in-toto predicate with --certificate and --certificate-chain. With a policy trusting only that root certificate and identity, reader pulls of the certified image were served directly and through an OCI group, including once the attestations were required; the report named identity release@acme.test for each of the three bundles. An unsigned image and an image signed with a certificate from another root naming the same identity were refused (403) directly and through the group, and the certified image was refused once the policy required another identity. Policies naming identities without roots, or a root that is not PEM, were refused. No transparency log or timestamp authority was used in signing or verifying.",
+ "observed": [
+  "Stock cosign 3.1.6 imported a P-256 key whose code-signing certificate (identity release@acme.test) a test root issued, then signed an image and attested SLSA provenance v1 and a custom in-toto predicate with --certificate and --certificate-chain. With a policy trusting only that root certificate and identity, reader pulls of the certified image were served directly and through an OCI group, including once the attestations were required; the report named identity release@acme.test for each of the three bundles. An unsigned image and an image signed with a certificate from another root naming the same identity were refused (403) directly and through the group, and the certified image was refused once the policy required another identity. Policies naming identities without roots, or a root that is not PEM, were refused. No transparency log or timestamp authority was used in signing or verifying."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock cosign 3.1.6, stock curl 8.7.1 (macOS)"
+ },
+ "passes": [
+  {
+   "gate": "TestCosignCertificateChainPolicyWithStockCosign",
+   "result": "pass: the named test passed; the raw log ran 3 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-w06c2mgk/integration.log",
+   "raw_sha256": "0c7a3603adbeb1cb44725a04e94dbe54970278ec1132fe31c878cb1c8d233d78"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
