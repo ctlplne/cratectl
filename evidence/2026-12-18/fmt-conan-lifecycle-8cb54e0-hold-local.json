@@ -1,0 +1,31 @@
+{
+ "candidate": "8cb54e0576718fa4bae1c8277507497daaad556d",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A hold on one of a recipe's files refused stock conan remove of the recipe with 409 and left it listed; after the hold was released, conan remove withdrew the recipe's packages and then the recipe through the lifecycle.",
+ "observed": [
+  "A hold on one of a recipe's files refused stock conan remove of the recipe with 409 and left it listed; after the hold was released, conan remove withdrew the recipe's packages and then the recipe through the lifecycle."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate binary serving 127.0.0.1:38443",
+  "clients": "stock Conan 2.35.0"
+ },
+ "passes": [
+  {
+   "gate": "TestConanWithStockClientAcrossPolicyLifecycleAndTenants",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-rd1t83ax/integration.log",
+   "raw_sha256": "58c2a43b3b985f1ca9918d95c15907ed1c85f6797ce70de13dbb7926b13c959a"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree of the preceding commit; this commit changes only the journey"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
