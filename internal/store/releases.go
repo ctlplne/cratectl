@@ -51,6 +51,23 @@ type ReleaseStage struct {
 	Position          int               `json:"position"`
 	RequiredApprovals int               `json:"required_approvals"`
 	Targets           map[string]string `json:"targets"`
+	// RequiredEvidence gates promotion to the stage on every manifest
+	// artifact's evidence: "assessment" needs its bytes allowed in their
+	// source repository, by review or scan; "build" needs a recorded build
+	// that produced those bytes.
+	RequiredEvidence []string `json:"required_evidence,omitempty"`
+}
+
+// releaseEvidence names the evidence a stage can require.
+var releaseEvidence = map[string]bool{"assessment": true, "build": true}
+
+func validEvidence(evidence []string) bool {
+	for n, kind := range evidence {
+		if !releaseEvidence[kind] || slices.Contains(evidence[:n], kind) {
+			return false
+		}
+	}
+	return true
 }
 
 // ReleaseArtifact is one exact manifest entry.
@@ -117,10 +134,18 @@ func (s *Store) SetReleaseStage(ctx context.Context, i Identity, stage ReleaseSt
 	if i.Role != "admin" {
 		return ErrDenied
 	}
-	if !Name.MatchString(stage.Name) || stage.Position < 1 || stage.Position > MaxReleaseStages || stage.RequiredApprovals < 0 || stage.RequiredApprovals > 16 || !validTargets(stage.Targets) {
+	if !Name.MatchString(stage.Name) || stage.Position < 1 || stage.Position > MaxReleaseStages || stage.RequiredApprovals < 0 || stage.RequiredApprovals > 16 || !validTargets(stage.Targets) ||
+		!validEvidence(stage.RequiredEvidence) {
 		return ErrConflict
 	}
 	targets, err := json.Marshal(stage.Targets)
+	if err != nil {
+		return err
+	}
+	if stage.RequiredEvidence == nil {
+		stage.RequiredEvidence = []string{}
+	}
+	evidence, err := json.Marshal(stage.RequiredEvidence)
 	if err != nil {
 		return err
 	}
@@ -145,8 +170,8 @@ func (s *Store) SetReleaseStage(ctx context.Context, i Identity, stage ReleaseSt
 		if taken {
 			return nil, 0, ErrConflict
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO cratectl.release_stages(tenant,name,position,required_approvals,targets) VALUES($1,$2,$3,$4,$5)
- ON CONFLICT(tenant,name) DO UPDATE SET position=excluded.position,required_approvals=excluded.required_approvals,targets=excluded.targets`, i.Tenant, stage.Name, stage.Position, stage.RequiredApprovals, targets); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO cratectl.release_stages(tenant,name,position,required_approvals,targets,required_evidence) VALUES($1,$2,$3,$4,$5,$6)
+ ON CONFLICT(tenant,name) DO UPDATE SET position=excluded.position,required_approvals=excluded.required_approvals,targets=excluded.targets,required_evidence=excluded.required_evidence`, i.Tenant, stage.Name, stage.Position, stage.RequiredApprovals, targets, evidence); err != nil {
 			return nil, 0, err
 		}
 		return stage, 200, nil
@@ -171,19 +196,22 @@ func (s *Store) ReleaseStages(ctx context.Context, i Identity) ([]ReleaseStage, 
 
 func releaseStagesInTx(ctx context.Context, tx pgx.Tx) ([]ReleaseStage, error) {
 	out := []ReleaseStage{}
-	rows, err := tx.Query(ctx, `SELECT name,position,required_approvals,targets FROM cratectl.release_stages ORDER BY position LIMIT $1`, MaxReleaseStages)
+	rows, err := tx.Query(ctx, `SELECT name,position,required_approvals,targets,required_evidence FROM cratectl.release_stages ORDER BY position LIMIT $1`, MaxReleaseStages)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
 		var stage ReleaseStage
-		var targets []byte
-		if err := rows.Scan(&stage.Name, &stage.Position, &stage.RequiredApprovals, &targets); err != nil {
+		var targets, evidence []byte
+		if err := rows.Scan(&stage.Name, &stage.Position, &stage.RequiredApprovals, &targets, &evidence); err != nil {
 			return nil, err
 		}
-		if json.Unmarshal(targets, &stage.Targets) != nil {
+		if json.Unmarshal(targets, &stage.Targets) != nil || json.Unmarshal(evidence, &stage.RequiredEvidence) != nil || !validEvidence(stage.RequiredEvidence) {
 			return nil, errors.New("invalid durable release stage")
+		}
+		if len(stage.RequiredEvidence) == 0 {
+			stage.RequiredEvidence = nil
 		}
 		out = append(out, stage)
 	}
@@ -440,6 +468,34 @@ func planPromotionInTx(ctx context.Context, tx pgx.Tx, i Identity, name, version
 	for _, a := range release.Manifest {
 		if _, ok := stages[at].Targets[a.Repository]; !ok {
 			return plan, fmt.Errorf("%w: stage %s has no target for %s", ErrConflict, stage, a.Repository)
+		}
+	}
+	// Evidence gates: missing evidence keeps the release pending until it
+	// exists; a denial of its bytes denies promotion.
+	for _, a := range release.Manifest {
+		for _, kind := range stages[at].RequiredEvidence {
+			switch kind {
+			case "assessment":
+				decision := "unassessed"
+				err := tx.QueryRow(ctx, `SELECT decision FROM cratectl.content_decisions WHERE repository=$1 AND digest=$2`, a.Repository, a.Digest).Scan(&decision)
+				if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+					return plan, err
+				}
+				if decision == "denied" {
+					return plan, fmt.Errorf("%w: %s/%s is denied in %s", ErrReleaseDenied, a.Repository, a.Path, a.Repository)
+				}
+				if decision != "allowed" {
+					return plan, fmt.Errorf("%w: stage %s requires an allowed assessment of %s/%s", ErrReleasePending, stage, a.Repository, a.Path)
+				}
+			case "build":
+				var built bool
+				if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM cratectl.build_artifacts WHERE role='output' AND digest=$1)`, a.Digest).Scan(&built); err != nil {
+					return plan, err
+				}
+				if !built {
+					return plan, fmt.Errorf("%w: stage %s requires a recorded build that produced %s/%s", ErrReleasePending, stage, a.Repository, a.Path)
+				}
+			}
 		}
 	}
 	return plan, nil

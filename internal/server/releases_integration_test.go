@@ -43,7 +43,8 @@ func TestReleasesPromoteApprovedBytesThroughStagesWithCurl(t *testing.T) {
 	mavenRepositories(t, p.s, p.source,
 		store.Repository{Name: "builds", Format: "generic", Mode: "hosted", Access: "tenant"},
 		store.Repository{Name: "staging-repo", Format: "generic", Mode: "hosted", Access: "tenant"},
-		store.Repository{Name: "prod-repo", Format: "generic", Mode: "hosted", Access: "tenant"})
+		store.Repository{Name: "prod-repo", Format: "generic", Mode: "hosted", Access: "tenant"},
+		store.Repository{Name: "audited-repo", Format: "generic", Mode: "hosted", Access: "tenant"})
 	provision := func(actor, role string) string {
 		token, err := crypt.Token()
 		if err != nil {
@@ -221,6 +222,35 @@ func TestReleasesPromoteApprovedBytesThroughStagesWithCurl(t *testing.T) {
 	}
 	if out := expect(200, reader, "GET", "/api/v1/releases/app/1.3", ""); !strings.Contains(out, `"stage":"staging","state":"failed"`) {
 		t.Fatal("failed promotion not recorded", out)
+	}
+	// Evidence gates: a stage can require every artifact's bytes to be
+	// allowed by review or scan, and produced by a recorded build.
+	if code, out := call(p.sourceOwner, "PUT", "/api/v1/release-stages/audited", `{"position": 3, "required_approvals": 0, "targets": {"builds": "audited-repo"}, "required_evidence": ["provenance"]}`); code < 400 {
+		t.Fatal("an unknown evidence kind was accepted", code, out)
+	}
+	expect(200, p.sourceOwner, "PUT", "/api/v1/release-stages/audited", `{"position": 3, "required_approvals": 0, "targets": {"builds": "audited-repo"}, "required_evidence": ["assessment", "build"]}`)
+	if out := expect(200, reader, "GET", "/api/v1/release-stages", ""); !strings.Contains(out, `"required_evidence":["assessment","build"]`) {
+		t.Fatal("stage evidence", out)
+	}
+	if code, out := promote(builder, "1.0", "audited"); code != 409 || !strings.Contains(out, "release_pending") || !strings.Contains(out, "allowed assessment") {
+		t.Fatal("promoted without an assessment", code, out)
+	}
+	expect(200, p.sourceOwner, "PUT", "/api/v1/repositories/builds/decisions", `{"path": "app/1.0/app.tar", "digest": "`+digest10+`", "decision": "allowed"}`)
+	if code, out := promote(builder, "1.0", "audited"); code != 409 || !strings.Contains(out, "release_pending") || !strings.Contains(out, "recorded build") {
+		t.Fatal("promoted without a recorded build", code, out)
+	}
+	expect(201, builder, "PUT", "/api/v1/builds", `{"name": "app", "number": "100", "vcs": [{"revision": "4b2a1c0"}], "modules": [{"id": "app:1.0", "artifacts": [{"name": "app.tar", "sha256": "`+digest10+`"}]}]}`)
+	if code, out := promote(builder, "1.0", "audited"); code != 200 || !strings.Contains(out, `"stage":"audited","state":"promoted"`) {
+		t.Fatal("promote with evidence", code, out)
+	}
+	if code, body := call(reader, "GET", "/r/audited-repo/app/1.0/app.tar", ""); code != 200 || body != "app 1.0\n" {
+		t.Fatal("promoted bytes at audited", code, body)
+	}
+	// A denial of the bytes denies promotion under an assessment gate.
+	approve(qa, "1.1", "audited", "approve")
+	p.deny("builds", "app/1.1/app.tar", digest11)
+	if code, out := promote(builder, "1.1", "audited"); code != 409 || !strings.Contains(out, "release_denied") {
+		t.Fatal("promoted denied bytes under an assessment gate", code, out)
 	}
 	// Another tenant sees none of it.
 	expect(404, p.replicaAdmin, "GET", "/api/v1/releases/app/1.0", "")

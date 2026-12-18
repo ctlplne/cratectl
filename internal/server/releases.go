@@ -38,7 +38,7 @@ func (s *Server) releases(w http.ResponseWriter, r *http.Request, i store.Identi
 	case len(parts) == 2 && parts[0] == "release-stages" && r.Method == http.MethodPut:
 		var stage store.ReleaseStage
 		if !read(&stage) || stage.Name != "" && stage.Name != parts[1] {
-			fail(w, 400, "invalid_release_stage", "Send {position, required_approvals, targets: {source: target}}.")
+			fail(w, 400, "invalid_release_stage", "Send {position, required_approvals, targets: {source: target}, required_evidence: [assessment, build]}.")
 			return true
 		}
 		stage.Name = parts[1]

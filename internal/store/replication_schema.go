@@ -102,6 +102,8 @@ CREATE TABLE cratectl.release_stages (
  position integer NOT NULL CHECK (position BETWEEN 1 AND 64),
  required_approvals integer NOT NULL CHECK (required_approvals BETWEEN 0 AND 16),
  targets jsonb NOT NULL CHECK (octet_length(targets::text) <= 65536),
+ -- Evidence every manifest artifact must have before promotion to the stage.
+ required_evidence jsonb NOT NULL DEFAULT '[]' CHECK (octet_length(required_evidence::text) <= 1024),
  PRIMARY KEY (tenant, name),
  UNIQUE (tenant, position)
 );

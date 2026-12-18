@@ -2,8 +2,8 @@
 
 A release is an immutable manifest of exact artifacts. Stages are ordered;
 each needs a number of approvals and maps source repositories to the hosted
-repositories that receive promoted bytes. Promotion supports generic and Maven
-artifact files.
+repositories that receive promoted bytes, and can require evidence. Promotion
+supports generic and Maven artifact files.
 
 1. An administrator defines stages:
    `PUT /api/v1/release-stages/staging {"position": 1, "required_approvals": 1, "targets": {"builds": "staging-repo"}}`.
@@ -27,6 +27,24 @@ artifact files.
 
 Promotion records bytes; it does not delete what an earlier promotion wrote,
 and rollback changes which version the stage reports as current.
+
+## Evidence gates
+
+A stage can require evidence for every artifact in a release:
+
+```json
+{"position": 3, "required_approvals": 0, "targets": {"builds": "audited-repo"},
+ "required_evidence": ["assessment", "build"]}
+```
+
+- `assessment`: the artifact's bytes are `allowed` in their source
+  repository, by an administrator's decision or by a scan under the
+  repository's vulnerability policy.
+- `build`: a recorded build (`PUT /api/v1/builds`) produced those bytes.
+
+Promotion stays `release_pending`, naming the missing evidence, until every
+artifact has it, and a denial of the bytes makes it `release_denied`.
+Evidence is checked when a release is promoted.
 
 ## Exporting and verifying release evidence
 
