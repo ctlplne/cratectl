@@ -41,6 +41,11 @@ implemented. None is verified until Linux CI replays the local evidence.
   22 supplies the numbers, under the schema gate. Against real PostgreSQL,
   the metric equalled both tenants' pending projections before and after a
   worker caught one up.
+- **Package metadata search** (`79b2bb0`). Tenant search can find a package by
+  the name its format's metadata gives it, optionally narrowed by version
+  and format, across 15 formats and with the usual access rules. Stock npm,
+  twine and gem publications were found by name, version and normalized
+  PyPI name.
 - **Scheduled CAS reclamation** (`1721235`, ADR 0170). The worker can reclaim
   unreferenced stored objects on an interval, as the administrator who
   consented. Each run inventories storage, then previews and applies a
