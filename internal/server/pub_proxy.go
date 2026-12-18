@@ -162,7 +162,12 @@ func (s *Server) fetchPubProxy(ctx context.Context, i store.Identity, repo store
 		validators.Set("Accept", pubMedia)
 		response, err = endpoint.Get(ctx, "api/packages/"+name, validators)
 	} else {
-		response, err = endpoint.GetURL(ctx, entry.URL, validators)
+		// An archive may redirect to a signed URL on its storage: each hop is
+		// followed only into the source or a configured download source.
+		var release func()
+		if response, release, err = s.getDelivery(ctx, i, repo, entry.URL, validators); err == nil {
+			defer release()
+		}
 	}
 	if err != nil {
 		return store.RetrievalResult{Failure: cargoTransportFailure(err)}

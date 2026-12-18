@@ -71,13 +71,28 @@ retracted.
 Deny or review versions by the pinned path and its digest. Cached versions
 are still served when the upstream is down, also after a restart.
 
-An upstream that serves archives from another host, or redirects archive
-downloads there, is not supported yet. See ADR 0093.
+If the upstream serves archives from another host, or redirects archive
+downloads there (often to signed object storage), add that host as a
+download source; set `allow_signed_query` when its URLs carry a signature.
+The proxy follows a redirect only into the upstream or a download source,
+and sends each its own credential, if any:
 
-## Group hosted Pub repositories
+```json
+{"name": "dart-upstream", "format": "pub", "mode": "proxy",
+ "settings": {"upstream": {"url": "https://pub.example.test/",
+   "networks": ["203.0.113.0/24"], "credential_ref": "pub-origin"},
+  "download_sources": [{"url": "https://storage.example.test/pub-archives/",
+   "networks": ["198.51.100.0/24"], "allow_signed_query": true}],
+  "cache": {"fresh_seconds": 600, "stale_seconds": 86400, "negative_seconds": 60}}}
+```
 
-A repository with `mode: group` gives clients one URL over ordered hosted Pub
-repositories. It is read-only.
+The public pub.dev serves its archives itself, so a proxy of it needs only
+the upstream `https://pub.dev/`. See ADR 0093.
+
+## Group Pub repositories
+
+A repository with `mode: group` gives clients one URL over ordered hosted and
+proxy Pub repositories. It is read-only.
 
 ```json
 {"name": "dart-all", "format": "pub", "mode": "group",
@@ -94,4 +109,11 @@ Archive URLs in group listings are pinned to the owner's digest as
 `sha256/DIGEST/NAME-VERSION.tar.gz`.
 
 Readers need access to the group and to the owning member. Review on the group
-or on the owner applies. See ADR 0094.
+or on the owner applies.
+
+Proxy members answer only for package names no hosted member owns, so a
+public package never replaces a private one of the same name, wherever the
+proxy sits in `members`. Such a name comes from the first proxy member whose
+source lists it; if that proxy's source cannot be read, the request fails
+rather than trying the next one. Pin a name to a hosted member with
+`namespace_owners` to keep it off every proxy. See ADR 0094.

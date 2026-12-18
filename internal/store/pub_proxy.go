@@ -122,6 +122,8 @@ func (s *Store) PubProxyVersions(ctx context.Context, i Identity, repo Repositor
 		if err != nil {
 			return err
 		}
+		// A group passes its proxy member with the group's review as well.
+		current.RequireReview = current.RequireReview || repo.RequireReview
 		if err := checkHelmProxyGeneration(ctx, tx, current, PubProxyCatalogPath(name), admissions); err != nil {
 			return err
 		}
@@ -264,6 +266,8 @@ func (s *Store) PubProxyArtifact(ctx context.Context, i Identity, repo Repositor
 		if err != nil {
 			return err
 		}
+		// A group passes its proxy member with the group's review as well.
+		current.RequireReview = current.RequireReview || repo.RequireReview
 		if err := checkHelmProxyGeneration(ctx, tx, current, path, admissions); err != nil {
 			return err
 		}

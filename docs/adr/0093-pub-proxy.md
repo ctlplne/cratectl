@@ -29,10 +29,13 @@ source is down.
    and the native version limit apply. The catalog is stored at
    `pub-catalog/NAME`.
 2. **Archive URLs.** A version is kept only when its archive URL lies inside
-   the configured source: the same scheme, host and path prefix, with no query
-   or fragment. Versions hosted elsewhere are not advertised, so the source
-   credential never leaves the configured source. A redirect that leaves the
-   source fails the fill.
+   the configured source or a configured download source: the same scheme,
+   host and path prefix, with no query or fragment. Versions hosted elsewhere
+   are not advertised. The archive is fetched through the shared delivery
+   path: a redirect is followed, at most five times, only into the source or
+   a download source, each with its own credential, and a redirect with a
+   query only into a source that allows signed queries. Any other redirect
+   fails the fill, so a credential never leaves its source.
 3. **Pinned locators.** The served listing has the hosted repository's shape.
    Every archive URL is rewritten to `sha256/DIGEST/NAME-VERSION.tar.gz` in
    the proxy repository, with the upstream SHA-256. `archive_sha256`,
@@ -60,8 +63,8 @@ source is down.
 
 ## Consequences
 
-- An origin whose archive URLs or archive redirects leave the configured
-  source is not usable until a separately authorized archive source is
-  designed for Pub. Proxying the public pub.dev repository is not qualified.
-- Pub proxies cannot be group members yet (ADR 0094 groups take hosted members only).
+- An origin whose archives live on, or redirect to, another host needs that
+  host as a download source. The public pub.dev serves its archives itself
+  and is proxied with only the upstream.
+- Pub proxies may be group members (ADR 0094).
 - Linux replay and replication remain planned.

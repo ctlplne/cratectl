@@ -13,10 +13,10 @@ also must not widen anyone's access.
 
 ## Decision
 
-1. **Members.** A Pub group's members are 1–32 hosted Pub repositories,
-   read in order. Groups, proxies and other formats are refused as members.
-   Each member is read with the requester's own grant, so a restricted member
-   stays restricted through the group.
+1. **Members.** A Pub group's members are 1–32 hosted or proxy Pub
+   repositories, read in order. Groups and other formats are refused as
+   members. Each member is read with the requester's own grant, so a
+   restricted member stays restricted through the group.
 2. **Ownership.** A package name belongs to its explicit namespace owner
    (`NAME/`), or else to the first member that holds any version of it,
    whatever its state. A denied, unreviewed or deleted version still holds
@@ -35,10 +35,17 @@ also must not widen anyone's access.
    checked again at admission.
 5. **Read-only.** A group refuses publication with `405`; publish to a hosted
    member.
+6. **Proxy members.** Ownership is decided among hosted members only, so a
+   remote never shadows a private package whatever the member order. A name
+   no hosted member owns comes from the first proxy member, in member order
+   or as its namespace owner names it, whose source lists it. That proxy
+   answers as it does on its own (ADR 0093), with the group's URLs and the
+   group's review as well as its own. A proxy whose source cannot be read
+   fails the request instead of passing the name to a later member, and a
+   name owned by a hosted member is never served from a proxy.
 
 ## Consequences
 
-- Pub proxies cannot be group members yet.
 - Ownership is by whole package name, so two members cannot contribute
   different versions of one package.
 - Replication remains planned.

@@ -158,8 +158,9 @@ func (s *Server) writePubEntries(w http.ResponseWriter, r *http.Request, name st
 }
 
 // pubGroup serves a read-only Pub group (ADR 0094): each package listing comes
-// from the member that owns the name, and every archive URL is a
-// digest-pinned locator in the group.
+// from the hosted member that owns the name, or, when no hosted member owns
+// it, from the first proxy member whose source lists it, and every archive
+// URL is a digest-pinned locator in the group.
 func (s *Server) pubGroup(w http.ResponseWriter, r *http.Request, i store.Identity, group store.Repository, base, p string) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.Header().Set("Allow", "GET, HEAD")
@@ -168,12 +169,24 @@ func (s *Server) pubGroup(w http.ResponseWriter, r *http.Request, i store.Identi
 	}
 	if name, ok := strings.CutPrefix(p, "api/packages/"); ok && !strings.Contains(name, "/") {
 		entries, err := s.DB.PubGroupVersions(r.Context(), i, group.Name, name, group.SourceRevision, s.NativeVersionLimit)
+		if errors.Is(err, store.ErrNotFound) {
+			if proxy, ok := s.pubGroupProxy(w, r, i, group, name); ok {
+				s.pubProxy(w, r, i, proxy, base, p)
+			}
+			return
+		}
 		s.writePubEntries(w, r, name, entries, err, func(e store.PubEntry) string {
 			return base + "/" + pubpkg.PinnedPath(name, e.Version.Version, e.Digest)
 		})
 		return
 	}
 	artifact, source, err := s.DB.PubGroupArtifact(r.Context(), i, group.Name, p, group.SourceRevision)
+	if name, _, _, pinned := pubpkg.ParsePinnedPath(p); pinned && errors.Is(err, store.ErrNotFound) {
+		if proxy, ok := s.pubGroupProxy(w, r, i, group, name); ok {
+			s.pubProxy(w, r, i, proxy, base, p)
+		}
+		return
+	}
 	if err != nil {
 		respondErr(w, err)
 		return
@@ -307,4 +320,26 @@ func (s *Server) pubFinalize(w http.ResponseWriter, r *http.Request, i store.Ide
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	s.writePubJSON(w, r, http.StatusOK, map[string]any{"success": map[string]string{"message": "Published " + name + " " + version + "."}})
+}
+
+// pubGroupProxy selects the proxy member that answers for a package name no
+// hosted member owns: the first, in member order or as the namespace owner
+// names it, whose source lists the name. A proxy that cannot answer fails
+// the request instead of passing the name to a later member. It writes the
+// response when it selects none.
+func (s *Server) pubGroupProxy(w http.ResponseWriter, r *http.Request, i store.Identity, group store.Repository, name string) (store.Repository, bool) {
+	proxies, err := s.DB.PubGroupProxies(r.Context(), i, group.Name, name, group.SourceRevision)
+	if err == nil {
+		err = store.ErrNotFound
+	}
+	for _, proxy := range proxies {
+		if _, err = s.resolveProxy(r.Context(), i, proxy, store.PubProxyCatalogPath(name), forceRefresh(r)); err == nil {
+			return proxy, true
+		}
+		if !errors.Is(err, store.ErrNotFound) {
+			break
+		}
+	}
+	respondErr(w, err)
+	return store.Repository{}, false
 }

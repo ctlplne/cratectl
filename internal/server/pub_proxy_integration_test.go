@@ -52,10 +52,12 @@ func TestPubProxyWithStockDartPinsUpstreamDigestsAcrossPolicyAndRestart(t *testi
 		"words-1.2.0":       "name: words\nversion: 1.2.0\ndescription: Owned cratectl qualification words.\nenvironment:\n  sdk: ^3.0.0\n",
 		"words-2.0.0-dev.1": "name: words\nversion: 2.0.0-dev.1\ndescription: Owned cratectl qualification words.\nenvironment:\n  sdk: ^3.0.0\ndependencies:\n  greeter: ^1.0.0\n",
 		"greeter-1.0.0":     "name: greeter\nversion: 1.0.0\ndescription: Owned cratectl qualification greeter.\nenvironment:\n  sdk: ^3.0.0\ndependencies:\n  words: ^1.0.0\n",
+		"stored-1.0.0":      "name: stored\nversion: 1.0.0\ndescription: Owned cratectl qualification package kept on separate storage.\nenvironment:\n  sdk: ^3.0.0\n",
 	}
 	libraries := map[string]string{
 		"words":   "/// The salutation.\nString salutation() => 'Hello';\n",
 		"greeter": "import 'package:words/words.dart';\n\n/// Greets [name].\nString greet(String name) => '${salutation()}, $name!';\n",
+		"stored":  "/// Kept on separate storage.\nconst stored = true;\n",
 	}
 	pack := func(key, readme string) []byte {
 		t.Helper()
@@ -126,6 +128,8 @@ func TestPubProxyWithStockDartPinsUpstreamDigestsAcrossPolicyAndRestart(t *testi
 			entry("words-1.2.0", "https://pub.invalid/archives/words-1.2.0.tar.gz", false),
 			entry("words-2.0.0-dev.1", address+originBase+"archives/words-2.0.0-dev.1.tar.gz", false)},
 		"greeter": {entry("greeter-1.0.0", address+originBase+"archives/greeter-1.0.0.tar.gz", false)},
+		// stored's archive redirects to signed storage outside the source.
+		"stored": {entry("stored-1.0.0", address+originBase+"archives/stored-1.0.0.tar.gz", false)},
 	} {
 		raw, err := json.Marshal(map[string]any{"name": name, "latest": versions[len(versions)-1], "versions": versions})
 		if err != nil {
@@ -139,10 +143,23 @@ func TestPubProxyWithStockDartPinsUpstreamDigestsAcrossPolicyAndRestart(t *testi
 		t.Fatal(err)
 	}
 	var offline, tamper atomic.Bool
-	var listingCalls, archiveCalls, foreignAuth atomic.Int64
+	var listingCalls, archiveCalls, foreignAuth, storageCalls, storageAuth atomic.Int64
 	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, "/pub/") {
 			s.ServeHTTP(w, r)
+			return
+		}
+		// Separate storage takes its own signed query and no credential.
+		if r.URL.Path == "/cratectl-pub-storage/stored-1.0.0.tar.gz" {
+			storageCalls.Add(1)
+			if r.Header.Get("Authorization") != "" {
+				storageAuth.Add(1)
+			}
+			if r.URL.RawQuery != "signature=owned" {
+				w.WriteHeader(http.StatusForbidden)
+				return
+			}
+			_, _ = w.Write(archives["stored-1.0.0"])
 			return
 		}
 		if offline.Load() {
@@ -165,6 +182,10 @@ func TestPubProxyWithStockDartPinsUpstreamDigestsAcrossPolicyAndRestart(t *testi
 		key, ok := strings.CutPrefix(strings.TrimSuffix(file, ".tar.gz"), "archives/")
 		if !ok || archives[key] == nil || key == "words-1.2.0" {
 			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		if key == "stored-1.0.0" {
+			http.Redirect(w, r, address+"/cratectl-pub-storage/stored-1.0.0.tar.gz?signature=owned", http.StatusFound)
 			return
 		}
 		archiveCalls.Add(1)
@@ -412,4 +433,85 @@ func TestPubProxyWithStockDartPinsUpstreamDigestsAcrossPolicyAndRestart(t *testi
 		t.Fatal("restarted offline proxy program output", out)
 	}
 	get(repo, pinned("words-1.1.0"), 502)
+
+	// An archive that redirects to signed storage outside the source is
+	// followed only into a configured download source, which receives no
+	// credential.
+	offline.Store(false)
+	get(repo, pinned("stored-1.0.0"), 502)
+	const sourced = "cratectl-pub-sourced"
+	mavenRepositories(t, s, admin, store.Repository{Name: sourced, Format: store.PubFormat, Mode: "proxy", Access: "restricted",
+		Settings: store.RepositorySettings{Upstream: &config, Cache: cache, DownloadSources: []upstream.Config{
+			{URL: address + "/cratectl-pub-storage/", Networks: s.PrivateUpstreamNetworks, AllowSignedQuery: true}}}})
+	if w := get(sourced, pinned("stored-1.0.0"), 200); !bytes.Equal(w.Body.Bytes(), archives["stored-1.0.0"]) || storageCalls.Load() != 1 || storageAuth.Load() != 0 {
+		t.Fatal("archive through a download source", storageCalls.Load(), storageAuth.Load())
+	}
+	proxy = server.URL + "/pub/" + sourced
+	must("pub-cache", private, "pub", "token", "add", proxy, "--env-var", "CRATECTL_PUB_TOKEN")
+	storedApp := app("sourced", "  stored: ^1.0.0\n")
+	must("pub-cache-sourced", storedApp, "pub", "get")
+	if lock := locked(storedApp); !strings.Contains(lock, "stored:") || !strings.Contains(lock, `version: "1.0.0"`) {
+		t.Fatal("stock dart resolved stored", lock)
+	}
+
+	// Groups: a proxy member answers only for a package no hosted member
+	// owns, so the remote never shadows a private package, whatever the
+	// member order; a namespace owner and the group's review bind it too.
+	const local = "cratectl-pub-local"
+	mavenRepositories(t, s, admin, store.Repository{Name: local, Format: store.PubFormat, Mode: "hosted", Access: "restricted"})
+	hosted := server.URL + "/pub/" + local
+	must("pub-cache", private, "pub", "token", "add", hosted, "--env-var", "CRATECTL_PUB_TOKEN")
+	words105 := filepath.Join(private, "src", "words-1.0.5")
+	for file, body := range map[string]string{
+		"pubspec.yaml": "name: words\nversion: 1.0.5\ndescription: An owned cratectl qualification package a hosted group member keeps private.\n" +
+			"repository: https://example.test/words\npublish_to: " + hosted + "\nenvironment:\n  sdk: ^3.0.0\n",
+		"LICENSE":        "Owned test fixture; no rights are granted.\n",
+		"README.md":      "# words\n\nAn owned cratectl qualification package.\n",
+		"CHANGELOG.md":   "## 1.0.5\n\n- Qualification release.\n",
+		"lib/words.dart": "/// The salutation.\nString salutation() => 'Howdy';\n",
+	} {
+		if err := os.MkdirAll(filepath.Join(words105, filepath.Dir(file)), 0700); err != nil || os.WriteFile(filepath.Join(words105, file), []byte(body), 0600) != nil {
+			t.Fatal("write", file, err)
+		}
+	}
+	if out := must("pub-cache", words105, "pub", "publish", "--force"); !strings.Contains(out, "Published") {
+		t.Fatal("publish to the hosted member", out)
+	}
+	members := []string{repo, local}
+	mavenRepositories(t, s, admin,
+		store.Repository{Name: "cratectl-pub-all", Format: store.PubFormat, Mode: "group", Access: "restricted", Settings: store.RepositorySettings{Members: members}},
+		store.Repository{Name: "cratectl-pub-pinned", Format: store.PubFormat, Mode: "group", Access: "restricted",
+			Settings: store.RepositorySettings{Members: members, NamespaceOwners: map[string]string{"greeter/": local}}},
+		store.Repository{Name: "cratectl-pub-reviewed", Format: store.PubFormat, Mode: "group", Access: "restricted", RequireReview: true,
+			Settings: store.RepositorySettings{Members: []string{repo}}})
+	through := func(group, consumer string) (string, error) {
+		t.Helper()
+		proxy = server.URL + "/pub/" + group
+		must("pub-cache", private, "pub", "token", "add", proxy, "--env-var", "CRATECTL_PUB_TOKEN")
+		dir := app(consumer, "  greeter: ^1.0.0\n")
+		if out, err := run("pub-cache-"+consumer, dir, "pub", "get"); err != nil {
+			return out, err
+		}
+		locked(dir)
+		return run("pub-cache-"+consumer, dir, "run", consumer+":app")
+	}
+	if out, err := through("cratectl-pub-all", "grouped"); err != nil || !strings.Contains(out, "Howdy, registry!") {
+		t.Fatal("stock dart through a group listing the proxy before the hosted member", err, out)
+	}
+	if got := advertised("cratectl-pub-all", "words"); got != "1.0.5" {
+		t.Fatal("the proxy member shadowed the hosted member's package", got)
+	}
+	if got := advertised("cratectl-pub-all", "greeter"); got != "1.0.0" {
+		t.Fatal("the group did not list the proxy member's package", got)
+	}
+	if out, err := through("cratectl-pub-pinned", "pinned"); err == nil {
+		t.Fatal("a package owned by the hosted member was served from the proxy", out)
+	}
+	if out, err := through("cratectl-pub-reviewed", "reviewed"); err == nil {
+		t.Fatal("a reviewed group served an unreviewed proxy version", out)
+	}
+	decide(repo, pinned("greeter-1.0.0"), crypt.Digest(archives["greeter-1.0.0"]), "allowed")
+	if out, err := through("cratectl-pub-reviewed", "approved"); err != nil || !strings.Contains(out, "Hello, registry!") {
+		t.Fatal("a reviewed group after the proxy version was allowed", err, out)
+	}
 }

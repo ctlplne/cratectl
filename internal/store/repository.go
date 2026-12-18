@@ -312,8 +312,8 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 			return e
 		}
 		endpoint.Close()
-		if len(r.Settings.DownloadSources) > 16 || (len(r.Settings.DownloadSources) > 0 && r.Format != "npm" && r.Format != "pypi" && r.Format != "oci" && r.Format != "cargo" && r.Format != "composer" && r.Format != GitLFSFormat && r.Format != BazelFormat && r.Format != SkillsFormat && r.Format != HuggingFaceFormat && r.Format != ChefFormat && r.Format != CocoaPodsFormat && r.Format != AnsibleFormat && !r.Settings.NuGetServiceIndex) {
-			return errors.New("download sources require npm, PyPI, OCI, Cargo, Composer, Git LFS, Bazel, Skills, Hugging Face, Chef, CocoaPods, Ansible or NuGet service index discovery and at most 16 explicit authorities")
+		if len(r.Settings.DownloadSources) > 16 || (len(r.Settings.DownloadSources) > 0 && r.Format != "npm" && r.Format != "pypi" && r.Format != "oci" && r.Format != "cargo" && r.Format != "composer" && r.Format != GitLFSFormat && r.Format != BazelFormat && r.Format != SkillsFormat && r.Format != HuggingFaceFormat && r.Format != ChefFormat && r.Format != CocoaPodsFormat && r.Format != AnsibleFormat && r.Format != PubFormat && !r.Settings.NuGetServiceIndex) {
+			return errors.New("download sources require npm, PyPI, OCI, Cargo, Composer, Git LFS, Bazel, Skills, Hugging Face, Chef, CocoaPods, Ansible, Pub or NuGet service index discovery and at most 16 explicit authorities")
 		}
 		authorities := map[string]bool{strings.TrimRight(r.Settings.Upstream.URL, "/") + "/": true}
 		for _, source := range r.Settings.DownloadSources {
@@ -323,11 +323,12 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 			if source.Authentication == "token" && r.Format != AnsibleFormat {
 				return errors.New("Token credentials require an Ansible proxy")
 			}
-			// A Bazel archive URL, a Skills download, a Hub file or a Galaxy
-			// artifact may redirect, as GitHub release downloads and the Hub's
-			// and Galaxy NG's storage do, to a signed URL on a configured host.
-			if source.AllowSignedQuery && r.Format != "oci" && r.Format != GitLFSFormat && r.Format != BazelFormat && r.Format != SkillsFormat && r.Format != HuggingFaceFormat && r.Format != ChefFormat && r.Format != AnsibleFormat {
-				return errors.New("signed query delivery requires an OCI, Git LFS, Bazel, Skills, Hugging Face, Chef or Ansible proxy")
+			// A Bazel archive URL, a Skills download, a Hub file, a Galaxy
+			// artifact or a Pub archive may redirect, as GitHub release
+			// downloads and the Hub's, Galaxy NG's and pub servers' storage do,
+			// to a signed URL on a configured host.
+			if source.AllowSignedQuery && r.Format != "oci" && r.Format != GitLFSFormat && r.Format != BazelFormat && r.Format != SkillsFormat && r.Format != HuggingFaceFormat && r.Format != ChefFormat && r.Format != AnsibleFormat && r.Format != PubFormat {
+				return errors.New("signed query delivery requires an OCI, Git LFS, Bazel, Skills, Hugging Face, Chef, Ansible or Pub proxy")
 			}
 			key := strings.TrimRight(source.URL, "/") + "/"
 			if authorities[key] {
@@ -444,7 +445,7 @@ func validGroupMember(group, member Repository) bool {
 	}
 	// Conda proxy members are admitted only through a pinned platform channel,
 	// which decides package ownership over that platform and noarch together.
-	return member.Mode == "hosted" || (group.Format != PubFormat && group.Format != SwiftFormat)
+	return member.Mode == "hosted" || group.Format != SwiftFormat
 }
 
 func CreateRepository(ctx context.Context, tx pgx.Tx, i Identity, r Repository) error {
