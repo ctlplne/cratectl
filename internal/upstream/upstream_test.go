@@ -178,8 +178,17 @@ func TestPageQueryIsChosenByTheEndpoint(t *testing.T) {
 	var seen []string
 	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		seen = append(seen, r.URL.RequestURI())
-		if r.URL.Query().Get("offset") == "1" {
+		switch r.URL.RawQuery {
+		case "limit=1&offset=3":
+			if r.URL.Path == "/base/list/" {
+				http.Redirect(w, r, "/base/moved/list/?limit=1&offset=3", 302)
+				return
+			}
+		case "limit=1&offset=1":
 			http.Redirect(w, r, "/base/list/?limit=1&offset=2", 302)
+			return
+		case "limit=1&offset=4":
+			http.Redirect(w, r, "/elsewhere/list/?limit=1&offset=4", 302)
 			return
 		}
 		io.WriteString(w, "page")
@@ -198,9 +207,19 @@ func TestPageQueryIsChosenByTheEndpoint(t *testing.T) {
 	if len(seen) != 1 || seen[0] != "/base/list/?limit=100&offset=0" {
 		t.Fatal("page request", seen)
 	}
-	// A redirect carrying a query is refused, so a source cannot choose one.
+	// A redirect carrying another query is refused, so a source cannot
+	// choose one; one inside the endpoint that keeps the query is followed.
 	if _, err := e.GetPage(context.Background(), "list", 1, 1, nil); err == nil {
 		t.Fatal("redirect with a query followed")
+	}
+	seen = nil
+	if response, err := e.GetPage(context.Background(), "list", 1, 3, nil); err != nil || len(seen) != 2 || seen[1] != "/base/moved/list/?limit=1&offset=3" {
+		t.Fatal("redirect keeping the page query", seen, err)
+	} else {
+		response.Body.Close()
+	}
+	if _, err := e.GetPage(context.Background(), "list", 1, 4, nil); err == nil {
+		t.Fatal("redirect outside the endpoint followed")
 	}
 	for _, bad := range []struct {
 		p             string

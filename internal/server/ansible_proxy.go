@@ -219,8 +219,14 @@ func (s *Server) fetchAnsibleProxy(ctx context.Context, i store.Identity, repo s
 	if version != "" {
 		response, err = endpoint.GetIndex(ctx, "v3/collections/"+namespace+"/"+name+"/versions/"+version, validators)
 	} else {
+		// Galaxy NG redirects an artifact to a signed URL on its content
+		// path and then to its object storage: each hop is followed only
+		// into the source or a configured download source.
 		validators.Del("Accept")
-		response, err = endpoint.GetURL(ctx, detail.URL, validators)
+		var release func()
+		if response, release, err = s.getDelivery(ctx, i, repo, detail.URL, validators); err == nil {
+			defer release()
+		}
 	}
 	if err != nil {
 		return store.RetrievalResult{Failure: cargoTransportFailure(err)}

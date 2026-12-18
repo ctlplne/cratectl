@@ -153,6 +153,30 @@ hosted repository.
 - The upstream credential is sent as `Authorization: Bearer`. Sources that
   accept only `Token` authentication are not supported yet. See ADR 0095.
 
+### Proxy galaxy.ansible.com
+
+Ansible Galaxy redirects its v3 listings to its distribution's path, and
+each artifact to a signed URL on its content path and then to object
+storage. Configure both as download sources that allow signed queries:
+
+```json
+{"name": "galaxy-public", "format": "ansible", "mode": "proxy",
+ "settings": {"upstream": {"url": "https://galaxy.ansible.com/api/",
+   "networks": ["0.0.0.0/0", "::/0"]},
+  "download_sources": [
+   {"url": "https://galaxy.ansible.com/api/pulp/content/published/",
+    "networks": ["0.0.0.0/0", "::/0"], "allow_signed_query": true},
+   {"url": "https://ansible-galaxy-ng.s3.dualstack.us-east-1.amazonaws.com/artifact/",
+    "networks": ["0.0.0.0/0", "::/0"], "allow_signed_query": true}],
+  "cache": {"fresh_seconds": 3600, "stale_seconds": 86400, "negative_seconds": 60}}}
+```
+
+- Narrow `networks` to the addresses your egress policy allows.
+- Listing redirects are followed only inside the upstream URL and only with
+  the proxy's own `limit` and `offset`.
+- If Galaxy moves its storage to another host, artifact downloads fail
+  with `502` until you add that host as a download source.
+
 ## Group hosted Ansible repositories
 
 A repository with `mode: group` gives clients one URL over ordered hosted

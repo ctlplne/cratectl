@@ -28,8 +28,10 @@ source is down.
    and cache policy.
    - It asks for each page with its own `limit=100` and an `offset` it
      computes. `upstream.Endpoint.GetPage` builds only that query. The
-     source's `links` are never followed, and a redirect with a query is
-     refused.
+     source's `links` are never followed. A redirect is followed, at most
+     three times, only inside the source and only when it keeps exactly that
+     query, as Galaxy NG (galaxy.ansible.com) moves `v3/collections/` to its
+     distribution's path; any other redirect fails the fill.
    - Each page is strict, bounded JSON (4 MiB). Every page must report the
      same `meta.count`, and an empty page before the count is reached fails
      the fill.
@@ -53,6 +55,14 @@ source is down.
    Otherwise the detail fill fails (`upstream_download_outside_source`). The
    version is then unavailable, and is hidden from the list for the failure
    retry window.
+
+   The artifact is fetched through the shared delivery path: a redirect is
+   followed, at most five times, only into the source or a configured
+   download source, each with its own credential, and a redirect with a
+   query only into a source that allows signed queries. Galaxy NG redirects
+   an artifact to a signed URL on its content path and then to object
+   storage; both are configured as download sources with
+   `allow_signed_query`, so the source itself never accepts a query.
 3. **Pinned locators.** The proxy answers with the hosted repository's
    shapes.
    - Each detail's `download_url` is rewritten to
@@ -92,7 +102,9 @@ source is down.
 ## Consequences
 
 - Sources whose download URLs leave the configured source need a configured
-  download source. Proxying public galaxy.ansible.com is not qualified.
+  download source. Public galaxy.ansible.com is proxied with its content
+  path and its object storage as signed-query download sources; its
+  storage host is Galaxy's to change, and the proxy then fails closed.
 - The upstream credential uses the existing `bearer` and `basic` schemes.
   Galaxy servers that accept only `Authorization: Token` cannot be proxied
   with a credential yet.

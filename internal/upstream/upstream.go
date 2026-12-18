@@ -259,7 +259,9 @@ func (e *Endpoint) GetURL(ctx context.Context, raw string, validators http.Heade
 
 // GetPage reads one page of a paginated collection at p/ with only the
 // integer limit and offset this endpoint chooses as the query. A source's own
-// pagination links are never followed, so no other query reaches it.
+// pagination links are never followed, so no other query reaches it. A
+// redirect is followed only inside this endpoint and only when it keeps that
+// exact query, as Galaxy NG moves its v3 listings to a distribution's path.
 func (e *Endpoint) GetPage(ctx context.Context, p string, limit, offset int, validators http.Header) (*http.Response, error) {
 	if !SafePath(p) || limit < 1 || limit > 1000 || offset < 0 || offset > 1<<20 {
 		return nil, ErrPath
@@ -267,7 +269,19 @@ func (e *Endpoint) GetPage(ctx context.Context, p string, limit, offset int, val
 	u := *e.base
 	u.Path += p + "/"
 	u.RawQuery = "limit=" + strconv.Itoa(limit) + "&offset=" + strconv.Itoa(offset)
-	return e.get(ctx, &u, validators)
+	client := *e.client
+	client.CheckRedirect = func(r *http.Request, via []*http.Request) error {
+		target := *r.URL
+		if len(via) > 3 || target.RawQuery != u.RawQuery {
+			return ErrRedirect
+		}
+		target.RawQuery = ""
+		if !e.permitted(&target) {
+			return ErrRedirect
+		}
+		return nil
+	}
+	return e.getUsing(ctx, &u, validators, &client)
 }
 
 func (e *Endpoint) GetPackage(ctx context.Context, name string, validators http.Header) (*http.Response, error) {
