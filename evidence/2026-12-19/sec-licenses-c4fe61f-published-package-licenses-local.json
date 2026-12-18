@@ -1,0 +1,31 @@
+{
+ "candidate": "c4fe61f8",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "Stock curl fetched lodash 4.17.21 and @wordpress/hooks 5.4.1 from registry.npmjs.org and the requests 2.32.3 and chardet 5.2.0 wheels from pypi.org (files.pythonhosted.org), each matching its pinned SHA-256, into a review-required repository. The scan agent generated their SBOMs with stock syft 1.57.2, which recorded the licenses the packages' own metadata declares: MIT, GPL-2.0-or-later, Apache-2.0 and, for chardet, the bare name LGPL. Under a policy denying GPL-2.0-or-later and LGPL, @wordpress/hooks and chardet were denied with reasons naming the license and refused to readers with 403, while lodash and requests were allowed and served with the registries' exact bytes, their generated CycloneDX SBOMs recording MIT and Apache-2.0. After LGPL was lifted from the policy and the scans re-evaluated, chardet was allowed and served, and @wordpress/hooks stayed denied. The signed intelligence snapshot held unrelated fixture records, since this journey concerns licenses.",
+ "observed": [
+  "Stock curl fetched lodash 4.17.21 and @wordpress/hooks 5.4.1 from registry.npmjs.org and the requests 2.32.3 and chardet 5.2.0 wheels from pypi.org (files.pythonhosted.org), each matching its pinned SHA-256, into a review-required repository. The scan agent generated their SBOMs with stock syft 1.57.2, which recorded the licenses the packages' own metadata declares: MIT, GPL-2.0-or-later, Apache-2.0 and, for chardet, the bare name LGPL. Under a policy denying GPL-2.0-or-later and LGPL, @wordpress/hooks and chardet were denied with reasons naming the license and refused to readers with 403, while lodash and requests were allowed and served with the registries' exact bytes, their generated CycloneDX SBOMs recording MIT and Apache-2.0. After LGPL was lifted from the policy and the scans re-evaluated, chardet was allowed and served, and @wordpress/hooks stayed denied. The signed intelligence snapshot held unrelated fixture records, since this journey concerns licenses."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock curl, syft 1.57.2, osv-scanner 2.7.1, OpenSSL, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestLicensePolicyOverPublishedPackagesWithStockSyft",
+   "result": "pass: the named test passed; the raw log ran 2 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-g7r576lh/integration.log",
+   "raw_sha256": "e79de79c01006218865bc1db214c370a064ef5909f16a4db65bbbdaa9c5337f3"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
