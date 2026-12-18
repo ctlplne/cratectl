@@ -1,0 +1,31 @@
+{
+ "candidate": "744684c4120d7c5ed21a7eda9c71671b53658c3f",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A request carrying a sampled W3C traceparent produced one SERVER span named GET npm in the caller's trace, with the caller's span as parent; the exporter pushed it as an OTLP/HTTP JSON traces request to the pinned stock OpenTelemetry Collector's otlp receiver on a loopback port, beside the metrics, and the collector's traces pipeline re-exported it with that trace, parent, name and kind. Unit tests at the candidate cover sampling by ratio and by parent flag, malformed or repeated traceparents, error spans, the absence of request paths and the 4096-span bound.",
+ "observed": [
+  "A request carrying a sampled W3C traceparent produced one SERVER span named GET npm in the caller's trace, with the caller's span as parent; the exporter pushed it as an OTLP/HTTP JSON traces request to the pinned stock OpenTelemetry Collector's otlp receiver on a loopback port, beside the metrics, and the collector's traces pipeline re-exported it with that trace, parent, name and kind. Unit tests at the candidate cover sampling by ratio and by parent flag, malformed or repeated traceparents, error spans, the absence of request paths and the 4096-span bound."
+ ],
+ "runtime": {
+  "postgresql": "not used by this journey",
+  "cratectld": "observability.Metrics and OTLPExporter at the candidate in the go test process",
+  "clients": "stock OpenTelemetry Collector contrib 0.167.0 (Docker)"
+ },
+ "passes": [
+  {
+   "gate": "TestOTLPExportPushesToTheStockCollector",
+   "result": "pass: the named test passed; the raw log ran 3 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-otel-traces-20261218T091807/integration.log",
+   "raw_sha256": "12d4a7ee1e375fccce20e8fedf40a68b58b046ffc8e50dcd92f214de9e75e82f"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
