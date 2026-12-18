@@ -1,0 +1,23 @@
+{
+  "candidate": "ed5d0dfe0f2950f1ea19e99cbf58e51b89b78271",
+  "observed_on": "2026-12-18",
+  "source": {
+    "workflow": "ci-identity.yml",
+    "run_id": 50333308677,
+    "job_id": 155266406237,
+    "job": "Live GitHub Actions identity exchange with real PostgreSQL",
+    "step": "Exchange this job's GitHub Actions identity token",
+    "runner": "GitHub-hosted Linux amd64 (ubuntu-24.04)"
+  },
+  "result": "failed: TestWorkloadIdentityExchangeWithALiveGitHubActionsToken reported 'exchange of the live token 401'; 0 passed, 1 failed, 0 skipped",
+  "findings": [
+    "The job obtained its OIDC token for audience cratectl-ci, and the trust policy pinned this repository and ref with discover_keys and no networks, as docs/operator/workload-identity.md documents for GitHub Actions.",
+    "Called locally against the real https://token.actions.githubusercontent.com with such a policy, cratectl's discoverWorkloadKeys returned 'upstream destination is outside the configured network authority': upstream.New refuses an endpoint without networks, so key discovery could never run for a policy without networks and every exchange was refused with 401.",
+    "GitHub's discovery document names the same issuer and a jwks_uri under it, and its key set holds four RS256 signing keys; nothing in the token or key set caused the refusal."
+  ],
+  "defect": "DEFECT.0204",
+  "limits": [
+    "Diagnostic interpretation of a CI failure, not a test pass.",
+    "The live token was never printed or retained; only the job log's test outcome is used."
+  ]
+}

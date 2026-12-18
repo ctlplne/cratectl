@@ -25,6 +25,12 @@ implemented. None is verified until Linux CI replays the local evidence.
     provider namespace. Stock OpenTofu 1.13.9 and Terraform 1.17.2
     installed it from the stage and locked the digests the publisher signed.
   - Release creation now says why it refused an entry.
+- **The first live GitHub Actions identity exchange failed, and why**
+  (`cb6b9f4`, DEFECT.0204). It answered 401, because key discovery for a
+  policy without networks never connected, although the guide documents
+  exactly such a policy for GitHub Actions. Such a policy now discovers
+  keys at public addresses only. Against GitHub's real issuer, discovery
+  reads its four keys. The identity workflow runs again on this change.
 - **The 24-hour soak at `8cb9ac7` failed, and why** (`b61014d`). It ran the
   full 24 hours. Reads and listings never failed (691,200 digest-verified
   reads, 17,280 pages), and memory stayed near 38 MiB.

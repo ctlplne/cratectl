@@ -1,0 +1,31 @@
+{
+ "candidate": "cb6b9f4dc78896460482623053e55d0d3669ce74",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "The first live GitHub Actions exchange (run 50333308677 at ed5d0df) answered 401: a discovering policy without networks never connected, because the upstream client refuses an endpoint without networks (DEFECT.0204). At cb6b9f4 a policy without networks discovers keys at public addresses only: a unit test shows a loopback issuer refused before any connection although the server allows loopback for named networks, and a policy's own networks stay within the server's private networks. Against the real token.actions.githubusercontent.com, cratectl's discovery read its four RS256 keys. The loopback discovery journeys passed again, including the refusal of a policy without the issuer's private network.",
+ "observed": [
+  "The first live GitHub Actions exchange (run 50333308677 at ed5d0df) answered 401: a discovering policy without networks never connected, because the upstream client refuses an endpoint without networks (DEFECT.0204). At cb6b9f4 a policy without networks discovers keys at public addresses only: a unit test shows a loopback issuer refused before any connection although the server allows loopback for named networks, and a policy's own networks stay within the server's private networks. Against the real token.actions.githubusercontent.com, cratectl's discovery read its four RS256 keys. The loopback discovery journeys passed again, including the refusal of a policy without the issuer's private network."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock curl 8.7.1, stock OpenSSL 4.1.1, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestWorkloadDiscoveryReachesPublicIssuersWithoutNetworks",
+   "result": "pass: the named test passed; the raw log ran 3 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-1m2grgv0/integration.log",
+   "raw_sha256": "943eecf91769ad80b753b46893489ca5824d30c90578b79bc81a12f48eaabb4d"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
