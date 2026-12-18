@@ -445,7 +445,7 @@ func TestCocoaPodsProxyOfThePublicCDNWithStockPod(t *testing.T) {
 	lock, err := e.install(source, p.replicaReader, map[string]string{"Moya": "15.0.0"})
 	alamofire := regexp.MustCompile(`(?m)^  - Alamofire \(([0-9.]+)\)`).FindStringSubmatch(lock)
 	if err != nil || !strings.Contains(lock, "  - Moya (15.0.0)") || alamofire == nil {
-		t.Fatal("pod install of public pods through the proxy", err, lock, podProxyFailures(t, p.s, p.replicaAdmin, proxy, source, lock))
+		t.Fatal("pod install of public pods through the proxy", err, lock, podProxyFailures(t, p.s, p.replicaAdmin, proxy, source, lock, &p.replica))
 	}
 	specPath := func(name, version string) string {
 		return "/Specs/" + strings.Join(podspec.Shard(name), "/") + "/" + name + "/" + version + "/" + name + ".podspec.json"
@@ -455,7 +455,7 @@ func TestCocoaPodsProxyOfThePublicCDNWithStockPod(t *testing.T) {
 		t.Fatal("the proxied podspec does not name the proxy's archive", w.Code, w.Body.String())
 	}
 	// The cache record the failure report reads: a filled podspec is ready.
-	if report := podProxyFailures(t, p.s, p.replicaAdmin, proxy, source, source+strings.TrimPrefix(specPath("Moya", "15.0.0"), "/")+" Response"); !strings.Contains(report, "cache 200 state=ready upstream_status=200 failure=") {
+	if report := podProxyFailures(t, p.s, p.replicaAdmin, proxy, source, source+strings.TrimPrefix(specPath("Moya", "15.0.0"), "/")+" Response", nil); !strings.Contains(report, "cache 200 state=ready upstream_status=200 failure=") {
 		t.Fatal("cache record of a filled podspec", report)
 	}
 	unchanged := mavenHTTP(t, p.s, p.replicaReader, "GET", "/cocoapods/cdn-public-git"+specPath("Moya", "15.0.0"), "")
@@ -518,7 +518,7 @@ func TestCocoaPodsProxyOfThePublicCDNWithStockPod(t *testing.T) {
 // podProxyFailures reports the proxy's cache record for each URL the client
 // could not download: its state, the upstream status and the failure class,
 // so a failure against a public source names its cause.
-func podProxyFailures(t *testing.T, s *Server, admin, repo, source, output string) string {
+func podProxyFailures(t *testing.T, s *Server, admin, repo, source, output string, identity *store.Identity) string {
 	t.Helper()
 	var report []string
 	// Podspecs and indexes are cached under their own paths; archives under
@@ -545,6 +545,20 @@ func podProxyFailures(t *testing.T, s *Server, admin, repo, source, output strin
 		// admitted sources: show where the public CDN sends this path now.
 		if record.LastError == "upstream_authority_failure" {
 			line += " upstream chain: " + redirectChain("https://cdn.cocoapods.org/"+m[1])
+			// Repeat cratectl's own delivery fetch through the proxy's sources
+			// and report its error, which the cache record keeps only as a class.
+			if identity != nil {
+				if r, err := s.DB.Repository(context.Background(), *identity, repo); err == nil {
+					response, release, err := s.getDelivery(context.Background(), *identity, r, "https://cdn.cocoapods.org/"+m[1], nil)
+					if err == nil {
+						line += fmt.Sprintf(" cratectl delivery now: %d", response.StatusCode)
+						response.Body.Close()
+						release()
+					} else {
+						line += " cratectl delivery now: " + err.Error()
+					}
+				}
+			}
 		}
 		report = append(report, line)
 	}
