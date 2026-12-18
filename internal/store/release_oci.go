@@ -89,6 +89,9 @@ func readReleaseGraphInTx(ctx context.Context, tx pgx.Tx, i Identity, repo, p st
 	b := repositoryReadBudget(r)
 	if r.Format != "oci" {
 		a, err := readArtifact(ctx, tx, repo, p, r.RequireReview, b)
+		if err == nil {
+			err = checkReleasePackage(r.Format, a)
+		}
 		return a, nil, err
 	}
 	if _, ref, ok := ociManifestPath(p); r.Mode != "hosted" || !ok || !strings.HasPrefix(ref, "sha256:") {
@@ -139,7 +142,8 @@ func ociGraph(root string, checked map[string]Artifact) ([]Artifact, error) {
 
 // releaseEvidenceInTx adds each named OCI manifest's evidence to a release:
 // its referrers and the manifests its cosign tags name, as readable under
-// current policy. Evidence policy withholds is not released.
+// current policy, and each Helm chart's provenance file. Evidence policy
+// withholds is not released.
 func releaseEvidenceInTx(ctx context.Context, tx pgx.Tx, i Identity, named []ReleaseArtifact) ([]ReleaseArtifact, error) {
 	out := slices.Clone(named)
 	have := map[string]bool{}
@@ -153,6 +157,14 @@ func releaseEvidenceInTx(ctx context.Context, tx pgx.Tx, i Identity, named []Rel
 			return nil, err
 		}
 		if r.Format != "oci" {
+			evidence, err := releasePackageEvidenceInTx(ctx, tx, r, a)
+			if err != nil {
+				return nil, err
+			}
+			if evidence != nil && !have[a.Repository+"\x00"+evidence.Path] {
+				have[a.Repository+"\x00"+evidence.Path] = true
+				out = append(out, *evidence)
+			}
 			continue
 		}
 		image, _, _ := ociManifestPath(a.Path)

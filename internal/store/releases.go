@@ -191,9 +191,9 @@ func (s *Store) SetReleaseStage(ctx context.Context, i Identity, stage ReleaseSt
 // Other index-derived formats need format-aware promotion.
 // An npm target also moves its latest dist-tag to the promoted version, so
 // npm installs the stage's current release. OCI releases are in
-// release_oci.go.
+// release_oci.go and the other index-derived formats in release_packages.go.
 func releaseFormat(format string) bool {
-	return format == "generic" || format == "maven" || format == "pypi" || format == "npm" || format == "oci"
+	return format == "generic" || format == "maven" || format == "pypi" || format == "npm" || format == "oci" || releasePackages[format] != nil
 }
 
 // releaseTagsInTx points each npm package of a release at its stage's
