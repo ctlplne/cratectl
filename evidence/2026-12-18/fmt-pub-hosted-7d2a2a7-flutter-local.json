@@ -8,7 +8,7 @@
  ],
  "runtime": {
   "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
-  "cratectld": "candidate binary serving 127.0.0.1:38443",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
   "clients": "stock Flutter 3.50.3, stock Dart 3.14.2"
  },
  "passes": [
@@ -28,5 +28,8 @@
  "limits": [
   "The Flutter journey reads pub.dev through the proxy for the Flutter SDK's hosted dependencies.",
   "macOS ARM64 local evidence; Linux CI replay pending."
+ ],
+ "corrections": [
+  "2026-12-18: runtime.cratectld previously read 'candidate binary serving 127.0.0.1:38443'; this journey runs the candidate server inside the integration test process, not the cratectld binary."
  ]
 }
