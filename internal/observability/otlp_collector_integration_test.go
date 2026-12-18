@@ -188,3 +188,131 @@ service:
 		}
 	}
 }
+
+// cratectl pushes OTLP/HTTP JSON to the stock OpenTelemetry Collector's otlp
+// receiver over a loopback port, as --otlp-metrics-endpoint does, and the
+// collector re-exports what it received, including the projection backlog
+// gauges, through its file exporter.
+func TestOTLPExportPushesToTheStockCollector(t *testing.T) {
+	docker, err := exec.LookPath("docker")
+	if err != nil {
+		t.Fatal("stock docker is required to run the stock OpenTelemetry Collector; integration never silently skips", err)
+	}
+	registry := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("package bytes")) })
+	metrics, err := NewCollector(registry, func() (int, int, uint64) { return 2, 16, 5 })
+	if err != nil {
+		t.Fatal(err)
+	}
+	metrics.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/npm/a", nil))
+	metrics.SetProjectionBacklog(func(context.Context) (int64, float64, error) { return 3, 12.5, nil })
+	root := t.TempDir()
+	out := filepath.Join(root, "out")
+	if err := os.MkdirAll(out, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// The collector runs as an unprivileged user inside its container.
+	if err := os.Chmod(out, 0o777); err != nil {
+		t.Fatal(err)
+	}
+	config := filepath.Join(root, "config.yaml")
+	if err := os.WriteFile(config, []byte(`receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+exporters:
+  file:
+    path: /out/received.jsonl
+service:
+  telemetry:
+    metrics:
+      level: none
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      exporters: [file]
+`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	name := "cratectl-otel-push-" + strconv.FormatInt(time.Now().UnixNano(), 36)
+	run := exec.Command(docker, "run", "--detach", "--name", name, "--publish", "127.0.0.1::4318",
+		"--volume", out+":/out", "--volume", config+":/etc/cratectl-otel.yaml:ro", collectorImage, "--config", "/etc/cratectl-otel.yaml")
+	if output, err := run.CombinedOutput(); err != nil {
+		t.Fatal("start the collector", err, string(output))
+	}
+	defer func() { _ = exec.Command(docker, "rm", "--force", name).Run() }()
+	mapped, err := exec.Command(docker, "port", name, "4318/tcp").Output()
+	address := strings.TrimSpace(strings.SplitN(string(mapped), "\n", 2)[0])
+	if err != nil || !strings.HasPrefix(address, "127.0.0.1:") {
+		t.Fatal("the collector's loopback port", err, string(mapped))
+	}
+	exporter := &OTLPExporter{Metrics: metrics, Endpoint: "http://" + address + "/v1/metrics", Interval: time.Second, Instance: "otlp-push-test"}
+	if err := exporter.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	// The collector takes a few seconds to open its receiver.
+	pushed := false
+	for deadline := time.Now().Add(90 * time.Second); time.Now().Before(deadline) && !pushed; time.Sleep(time.Second) {
+		pushed = exporter.Export(context.Background()) == nil
+	}
+	if !pushed {
+		logs, _ := exec.Command(docker, "logs", name).CombinedOutput()
+		t.Fatal("the collector never accepted an OTLP/HTTP push", exporter.Export(context.Background()), string(logs))
+	}
+	received := filepath.Join(out, "received.jsonl")
+	var data []byte
+	for deadline := time.Now().Add(90 * time.Second); time.Now().Before(deadline); time.Sleep(time.Second) {
+		if data, err = os.ReadFile(received); err == nil && bytes.Contains(data, []byte("cratectl.projection.pending")) {
+			break
+		}
+	}
+	gauges := map[string]string{}
+	scanner := bufio.NewScanner(bytes.NewReader(data))
+	scanner.Buffer(make([]byte, 1<<20), 16<<20)
+	for scanner.Scan() {
+		var request struct {
+			ResourceMetrics []struct {
+				Resource struct {
+					Attributes []otlpAttribute `json:"attributes"`
+				} `json:"resource"`
+				ScopeMetrics []struct {
+					Metrics []struct {
+						Name  string `json:"name"`
+						Gauge *struct {
+							DataPoints []struct {
+								AsInt string `json:"asInt"`
+							} `json:"dataPoints"`
+						} `json:"gauge"`
+					} `json:"metrics"`
+				} `json:"scopeMetrics"`
+			} `json:"resourceMetrics"`
+		}
+		if err := json.Unmarshal(scanner.Bytes(), &request); err != nil {
+			t.Fatal("collector output", err)
+		}
+		for _, resource := range request.ResourceMetrics {
+			for _, a := range resource.Resource.Attributes {
+				gauges["resource "+a.Key] = a.Value.StringValue
+			}
+			for _, scope := range resource.ScopeMetrics {
+				for _, m := range scope.Metrics {
+					if m.Gauge != nil && len(m.Gauge.DataPoints) == 1 {
+						gauges[m.Name] = m.Gauge.DataPoints[0].AsInt
+					}
+				}
+			}
+		}
+	}
+	for key, want := range map[string]string{
+		"resource service.instance.id": "otlp-push-test",
+		"cratectl.transfer.admitted":   "2",
+		"cratectl.transfer.capacity":   "16",
+		"cratectl.projection.pending":  "3",
+		"cratectl.projection.lag":      "12",
+	} {
+		if gauges[key] != want {
+			logs, _ := exec.Command(docker, "logs", name).CombinedOutput()
+			t.Fatal("collector value", key, gauges[key], "want", want, string(logs))
+		}
+	}
+}
