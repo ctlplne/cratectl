@@ -74,6 +74,15 @@ curl --fail --header @/private/path/admin.header -H 'Content-Type: application/j
 
 A later read restores the local copy and verifies it.
 
+To tier on a schedule, set the tenant's tier schedule; workers with `--object-store-config` run it as the administrator who set it, and disable it if that administrator's credential no longer works (ADR 0191):
+
+```bash
+curl --fail --header @/private/path/admin.header -H 'Content-Type: application/json' -H 'Idempotency-Key: tier-schedule-1' -X PUT \
+  -d '{"older_than_days": 30, "limit": 1000, "interval_seconds": 86400, "enabled": true, "expected_revision": 0}' https://REGISTRY/api/v1/maintenance/tier-schedule
+```
+
+`GET` on the same path shows the schedule's last run: what it moved, what it kept and any error.
+
 To free the local copies of an archived repository, name it. Its bytes then move whatever their age, except those an unarchived repository also references (ADR 0187):
 
 ```bash

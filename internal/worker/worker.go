@@ -93,6 +93,8 @@ func Run(ctx context.Context, db *store.Store, objects *blob.Local, o Options) e
 	go func() { defer all.Done(); runPurgeSchedules(ctx, db, o, emit) }()
 	all.Add(1)
 	go func() { defer all.Done(); runCASReclaimSchedules(ctx, db, objects, o, emit) }()
+	all.Add(1)
+	go func() { defer all.Done(); runTierSchedules(ctx, db, objects, o, emit) }()
 	for queue, count := range map[string]int{"events": o.EventConcurrency, "integrity": o.IntegrityConcurrency, "maintenance": o.MaintenanceConcurrency} {
 		lane := &lane{errors: map[string]string{}}
 		for n := 0; n < count; n++ {

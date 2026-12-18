@@ -144,3 +144,56 @@ func (s *Server) archivedTierCandidates(ctx context.Context, i store.Identity, r
 	}
 	return out, nil
 }
+
+// tierScheduleManagement reads (GET) or replaces (PUT) the tenant's
+// scheduled tiering (ADR 0191); administrators only. Workers that have the
+// object store run it.
+func (s *Server) tierScheduleManagement(w http.ResponseWriter, r *http.Request, i store.Identity) {
+	switch r.Method {
+	case http.MethodGet:
+		schedule, e := s.DB.TierScheduleOf(r.Context(), i)
+		if e != nil {
+			respondErr(w, e)
+			return
+		}
+		writeJSON(w, 200, schedule)
+	case http.MethodPut:
+		data, e := io.ReadAll(http.MaxBytesReader(w, r.Body, 4096))
+		if e != nil {
+			fail(w, 413, "request_limit", "Limit schedule JSON to 4 KiB.")
+			return
+		}
+		var input store.TierScheduleRequest
+		if !decodeManagement(data, &input) || input.Validate() != nil {
+			fail(w, 400, "invalid_tier_schedule", "Send older_than_days (1-36500), limit (1-10000), interval_seconds (3600-2592000), enabled and expected_revision.")
+			return
+		}
+		key := r.Header.Get("Idempotency-Key")
+		if len(key) < 8 || len(key) > 128 || strings.ContainsAny(key, "\r\n\x00") {
+			fail(w, 400, "idempotency_key_required", "Supply an 8–128 character Idempotency-Key; reuse it only for the identical request.")
+			return
+		}
+		fp := crypt.Digest(append([]byte(r.Method+"\n"+r.URL.Path+"\n"), data...))
+		prior, found, e := s.DB.ReplayMutation(r.Context(), i, key, fp)
+		if e != nil {
+			respondErr(w, e)
+			return
+		}
+		if found {
+			writeLifecycleResult(w, prior)
+			return
+		}
+		result, e := s.DB.SetTierSchedule(r.Context(), i, key, fp, input)
+		switch {
+		case errors.Is(e, store.ErrTierScheduleChanged):
+			fail(w, 409, "tier_schedule_changed", "The schedule changed since you read it. Read it again and send its current revision as expected_revision.")
+		case e != nil:
+			respondErr(w, e)
+		default:
+			writeLifecycleResult(w, result)
+		}
+	default:
+		w.Header().Set("Allow", "GET, PUT")
+		fail(w, 405, "method_not_allowed", "Read the schedule with GET; replace it with PUT.")
+	}
+}

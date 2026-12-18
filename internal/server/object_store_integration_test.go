@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -21,6 +22,7 @@ import (
 	"ctlplne.dev/cratectl/internal/blob"
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
+	"github.com/jackc/pgx/v5"
 )
 
 // objectStoreGateway starts stock Versity Gateway (an S3-compatible server)
@@ -1033,5 +1035,124 @@ func TestObjectStoreIntegritySweepReadsTieredObjects(t *testing.T) {
 		if _, err := os.Stat(path); !os.IsNotExist(err) {
 			t.Fatal("the sweep restored a local copy", name, err)
 		}
+	}
+}
+
+// Scheduled tiering (ADR 0191) runs in a worker that has the object store,
+// as the administrator who configured it. A schedule whose administrator's
+// credential lapsed is disabled rather than run; one re-enabled by a current
+// administrator moves only the local copy older than its age, once the
+// bucket holds it, and journals the run. A change against an old revision is
+// refused.
+func TestTierScheduleMovesLocalCopiesThroughTheWorker(t *testing.T) {
+	const access, secret = "cratectl-test-access", "cratectl-test-secret-key-0123456789"
+	endpoint, stop := objectStoreGateway(t, access, secret)
+	defer stop()
+	if code, body := s3curl(t, access, secret, "--request", "PUT", endpoint+"/cratectl-tier-schedule"); code != "200" {
+		t.Fatal("create bucket", code, body)
+	}
+	remote, err := blob.NewS3(blob.S3Config{Endpoint: endpoint, Bucket: "cratectl-tier-schedule", Region: "us-east-1", AccessKey: access, SecretKey: secret}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, d, token, i := schemaServer(t)
+	s.Blobs.SetRemote(remote, nil)
+	api := lifecycleHTTP(t, s, token)
+	if w := api("POST", "/api/v1/repositories", map[string]string{"name": "tier-repo", "format": "generic"}, "create-tier-repo"); w.Code != 201 {
+		t.Fatal(w.Body.String())
+	}
+	cold, hot := []byte("bytes the schedule moves to the object store\n"), []byte("bytes stored recently\n")
+	for name, body := range map[string][]byte{"cold.txt": cold, "hot.txt": hot} {
+		if w := repairBytes(t, s, token, "PUT", "/r/tier-repo/"+name, "", body); w.Code != 201 {
+			t.Fatal(w.Code, w.Body.String())
+		}
+	}
+	localCopy := func(body []byte) string {
+		f, err := s.Blobs.Open(i.Tenant, crypt.Digest(body))
+		if err != nil {
+			return ""
+		}
+		f.Close()
+		return f.Name()
+	}
+	old := time.Now().Add(-72 * time.Hour)
+	os.Chtimes(localCopy(cold), old, old)
+	if w := api("GET", "/api/v1/maintenance/tier-schedule", nil, ""); w.Code != 404 {
+		t.Fatal("a schedule existed", w.Code, w.Body.String())
+	}
+	schedule := func(as string, enabled bool, revision int64, key string) *httptest.ResponseRecorder {
+		return lifecycleHTTP(t, s, as)("PUT", "/api/v1/maintenance/tier-schedule", store.TierScheduleRequest{OlderThanDays: 2, Limit: 10, IntervalSeconds: 3600,
+			Enabled: enabled, ExpectedRevision: revision}, key)
+	}
+	read := func() store.TierSchedule {
+		t.Helper()
+		var out store.TierSchedule
+		if w := api("GET", "/api/v1/maintenance/tier-schedule", nil, ""); w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &out) != nil {
+			t.Fatal("read schedule", w.Code, w.Body.String())
+		}
+		return out
+	}
+	// An administrator whose credential lapses configures the schedule.
+	lapsing, err := crypt.Token()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Provision(context.Background(), d.OwnerDSN, i.Tenant, "tier-admin", "admin", lapsing, time.Now().Add(2*time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if w := schedule(lapsing, true, 0, "tier-schedule-lapsing"); w.Code != 200 {
+		t.Fatal("configure", w.Code, w.Body.String())
+	}
+	time.Sleep(time.Until(time.Now().Add(2500 * time.Millisecond)))
+	done := repairWorker(t, s, d)
+	defer done()
+	for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(100 * time.Millisecond) {
+		if current := read(); current.LastError == "schedule_authorization_unavailable" && !current.Enabled {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the schedule was not disabled", read())
+		}
+	}
+	if localCopy(cold) == "" {
+		t.Fatal("a schedule without authority moved a local copy")
+	}
+	if w := schedule(token, true, 0, "tier-schedule-stale"); w.Code != 409 || !strings.Contains(w.Body.String(), "tier_schedule_changed") {
+		t.Fatal("a change against an old revision", w.Code, w.Body.String())
+	}
+	if w := schedule(token, true, 1, "tier-schedule-current"); w.Code != 200 {
+		t.Fatal("re-enable", w.Code, w.Body.String())
+	}
+	var ran store.TierSchedule
+	for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(100 * time.Millisecond) {
+		if ran = read(); ran.LastRunAt != nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the schedule did not run", ran)
+		}
+	}
+	if ran.Revision != 2 || ran.LastEvicted != 1 || ran.LastKept != 0 || ran.LastError != "" || ran.NextDueAt == nil || ran.NextDueAt.Before(time.Now().Add(59*time.Minute)) {
+		t.Fatal("the run", ran)
+	}
+	if localCopy(cold) != "" || localCopy(hot) == "" {
+		t.Fatal("the schedule moved the wrong local copies")
+	}
+	if code, _ := s3curl(t, access, secret, "--head", endpoint+"/cratectl-tier-schedule/"+remote.Key(i.Tenant, crypt.Digest(cold))); code != "200" {
+		t.Fatal("the bucket lacks the moved object", code)
+	}
+	owner, err := pgx.Connect(context.Background(), d.OwnerDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer owner.Close(context.Background())
+	var revision, evicted int
+	var actor string
+	if err := owner.QueryRow(context.Background(), `SELECT (payload::jsonb->'data'->>'schedule_revision')::int,(payload::jsonb->'data'->>'evicted')::int,payload::jsonb->>'actor'
+ FROM cratectl.events WHERE tenant=$1 AND payload::jsonb->>'kind'='storage.tier.evicted'`, i.Tenant).Scan(&revision, &evicted, &actor); err != nil {
+		t.Fatal("journal", err)
+	}
+	if revision != 2 || evicted != 1 || actor != "repair-worker" {
+		t.Fatal("journaled run", revision, evicted, actor)
 	}
 }

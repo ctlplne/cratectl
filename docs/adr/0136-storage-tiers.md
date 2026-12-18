@@ -30,7 +30,7 @@ tier, an object-store tier, or both.
 Local disks hold the working set; the bucket holds everything. An archived
 repository's bytes can also move by repository, whatever their age
 (ADR 0187). Integrity checks read the bucket copies of tiered objects
-(ADR 0190). Provider
+(ADR 0190), and tiering can run on a schedule (ADR 0191). Provider
 storage-class transitions follow the provider's lifecycle rules. Versity
 Gateway's POSIX backend stores only the STANDARD class, so storage classes
 are not exercised locally.

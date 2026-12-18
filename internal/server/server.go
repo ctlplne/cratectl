@@ -812,6 +812,10 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request, i store.Iden
 		s.casReclaimScheduleManagement(w, r, i)
 		return
 	}
+	if p == "maintenance/tier-schedule" {
+		s.tierScheduleManagement(w, r, i)
+		return
+	}
 	if p == "maintenance/cas-reclamations" {
 		s.casReclaimManagement(w, r, i)
 		return

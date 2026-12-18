@@ -377,6 +377,25 @@ CREATE TABLE cratectl.cas_reclaim_schedules (
  last_reclaimed integer NOT NULL DEFAULT 0 CHECK (last_reclaimed >= 0),
  last_error text NOT NULL DEFAULT '' CHECK (octet_length(last_error) <= 128)
 );
+-- A tenant's scheduled tiering (ADR 0191) runs in a worker that has the
+-- object store, as the administrator who configured it.
+CREATE TABLE cratectl.tier_schedules (
+ tenant text NOT NULL PRIMARY KEY REFERENCES cratectl.tenants(tenant),
+ older_than_days integer NOT NULL CHECK (older_than_days BETWEEN 1 AND 36500),
+ batch_limit integer NOT NULL CHECK (batch_limit BETWEEN 1 AND 10000),
+ interval_seconds integer NOT NULL CHECK (interval_seconds BETWEEN 3600 AND 2592000),
+ enabled boolean NOT NULL,
+ requester_actor text NOT NULL CHECK (octet_length(requester_actor) <= 128),
+ requester_hash text NOT NULL CHECK (requester_hash ~ '^[a-f0-9]{64}$'),
+ revision bigint NOT NULL CHECK (revision > 0),
+ configured_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ next_due_at timestamptz NOT NULL,
+ last_run_at timestamptz,
+ last_evicted integer NOT NULL DEFAULT 0 CHECK (last_evicted >= 0),
+ last_kept integer NOT NULL DEFAULT 0 CHECK (last_kept >= 0),
+ last_bytes bigint NOT NULL DEFAULT 0 CHECK (last_bytes >= 0),
+ last_error text NOT NULL DEFAULT '' CHECK (octet_length(last_error) <= 128)
+);
 CREATE TABLE cratectl.artifact_vex (
  tenant text NOT NULL, repository text NOT NULL, path text NOT NULL,
  artifact_digest text NOT NULL CHECK (artifact_digest ~ '^[a-f0-9]{64}$'),
