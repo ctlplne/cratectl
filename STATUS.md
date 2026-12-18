@@ -46,6 +46,7 @@ implemented. None is verified until Linux CI replays the local evidence.
   policy's `maturity_clock: "published"` holds only recently published
   versions. A review-required npm proxy now lists never-fetched versions,
   so their first request brings them into review, and withholds held ones.
+  PyPI proxies do the same, from a JSON index's upload times (`cd2c14e`).
 - **Puppet release promotion** (`14bf7ad`, ADR 0172). Stock OpenVox installs
   promoted modules from the stage. Twenty-three formats now promote
   through releases.

@@ -1,0 +1,31 @@
+{
+ "candidate": "cd2c14ec001a39b58ed9600f5e1641f2651094ff",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A loopback PyPI origin's JSON simple index (PEP 691/700) listed matured-words 1.0 uploaded 2020-01-01 and 2.0 uploaded a minute before the run, with its files under a configured download source. A review-required cratectl PyPI proxy with min_age_seconds 86400 and maturity_clock published listed both files, never fetched, and each first file request stored the bytes for review and was refused with 403. Stock syft SBOMs, a signed OSV snapshot naming neither, and stock osv-scanner through the scan agent found both clean. 1.0 was allowed at once and stock pip 26.1.2 installed it through the proxy. 2.0 was held, 'published upstream ... within the 86400-second maturity period', and pip could not install it. On the stored clock the same policy held 1.0 and pip could not install it.",
+ "observed": [
+  "A loopback PyPI origin's JSON simple index (PEP 691/700) listed matured-words 1.0 uploaded 2020-01-01 and 2.0 uploaded a minute before the run, with its files under a configured download source. A review-required cratectl PyPI proxy with min_age_seconds 86400 and maturity_clock published listed both files, never fetched, and each first file request stored the bytes for review and was refused with 403. Stock syft SBOMs, a signed OSV snapshot naming neither, and stock osv-scanner through the scan agent found both clean. 1.0 was allowed at once and stock pip 26.1.2 installed it through the proxy. 2.0 was held, 'published upstream ... within the 86400-second maturity period', and pip could not install it. On the stored clock the same policy held 1.0 and pip could not install it."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock pip 26.1.2, syft 1.57.2, osv-scanner 2.7.1, OpenSSL, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestPyPIProxyMaturityFromUpstreamUploadTimesWithStockPip",
+   "result": "pass: the named test passed; the raw log ran 8 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-e6766z1c/integration.log",
+   "raw_sha256": "1e668b5457399eff8b64e0b4420361751b7aa905fd1dfb6f0c3a504656e9acb4"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

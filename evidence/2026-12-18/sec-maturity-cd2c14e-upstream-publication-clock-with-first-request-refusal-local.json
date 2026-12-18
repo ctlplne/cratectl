@@ -1,0 +1,31 @@
+{
+ "candidate": "cd2c14ec001a39b58ed9600f5e1641f2651094ff",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "The npm journey at this candidate also showed each first tarball request through the review-required proxy refused with 403 while storing the bytes for review, then the same results: 1.0.0 (registry time 2020) allowed and installed by stock npm 11.16.0, 2.0.0 (a minute old) held, and both held on the stored clock.",
+ "observed": [
+  "The npm journey at this candidate also showed each first tarball request through the review-required proxy refused with 403 while storing the bytes for review, then the same results: 1.0.0 (registry time 2020) allowed and installed by stock npm 11.16.0, 2.0.0 (a minute old) held, and both held on the stored clock."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock npm 11.16.0, syft 1.57.2, osv-scanner 2.7.1, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestNPMProxyMaturityFromUpstreamPublicationTimesWithStockNPM",
+   "result": "pass: the named test passed; the raw log ran 8 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-e6766z1c/integration.log",
+   "raw_sha256": "1e668b5457399eff8b64e0b4420361751b7aa905fd1dfb6f0c3a504656e9acb4"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
