@@ -1,0 +1,31 @@
+{
+ "candidate": "4d2d024bee45b98ca58285d12eb450cbb5337d88",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "An administrator added, with stock curl, an audited stage requiring assessment and build evidence (an unknown evidence kind was refused). Promotion of release app 1.0 to it stayed release_pending, naming a missing allowed assessment, until an administrator allowed the artifact's bytes in the source repository; then stayed release_pending, naming a missing recorded build, until a build listing those bytes was ingested; it was then promoted and the exact bytes were served from the audited repository. Release 1.1, whose bytes were denied in the source repository, was refused with release_denied under the assessment gate.",
+ "observed": [
+  "An administrator added, with stock curl, an audited stage requiring assessment and build evidence (an unknown evidence kind was refused). Promotion of release app 1.0 to it stayed release_pending, naming a missing allowed assessment, until an administrator allowed the artifact's bytes in the source repository; then stayed release_pending, naming a missing recorded build, until a build listing those bytes was ingested; it was then promoted and the exact bytes were served from the audited repository. Release 1.1, whose bytes were denied in the source repository, was refused with release_denied under the assessment gate."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock curl 8.7.1 (macOS)"
+ },
+ "passes": [
+  {
+   "gate": "TestReleasesPromoteApprovedBytesThroughStagesWithCurl",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-13jjki5m/integration.log",
+   "raw_sha256": "e55289d07c960960c421195ddc7cd68f4e2ad9fa365e1f8ac9d52d7f09469325"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
