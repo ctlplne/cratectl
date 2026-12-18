@@ -1,0 +1,31 @@
+{
+ "candidate": "1cd27d963f845b11a598b5f2698cd00ed210dcbe",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Stock twine 7.0.0 uploaded a wheel to a hosted PyPI repository and a writer recorded it as a release; after another writer's approval, promotion copied the wheel with its validated metadata to the stage's PyPI repository, from which stock pip 26.1.2, which could not find it there before promotion, installed and imported it. A denial of the source bytes after a second release was recorded denied that promotion (release_denied), and recording a release of the denied bytes was refused (403).",
+ "observed": [
+  "Stock twine 7.0.0 uploaded a wheel to a hosted PyPI repository and a writer recorded it as a release; after another writer's approval, promotion copied the wheel with its validated metadata to the stage's PyPI repository, from which stock pip 26.1.2, which could not find it there before promotion, installed and imported it. A denial of the source bytes after a second release was recorded denied that promotion (release_denied), and recording a release of the denied bytes was refused (403)."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock twine 7.0.0 and pip 26.1.2"
+ },
+ "passes": [
+  {
+   "gate": "TestReleasesPromotePythonDistributionsWithStockPip",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-myuxgmes/integration.log",
+   "raw_sha256": "82381ca62483362b665d3daaa209d5a0f1ed3d0a793928f0d44e451435919cbf"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
