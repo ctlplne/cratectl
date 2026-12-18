@@ -1,0 +1,31 @@
+{
+ "candidate": "dd2beba5381a44ff15b0910e860cce50d4e58931",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Two stock Conan 2.35.0 clients holding the same archives uploaded one recipe and package revision at once with --force, in three rounds: every upload succeeded, and the repository listed exactly one recipe revision with one package revision. A third client that packed the same revision into other archive bytes was refused with 409 for the stored archive, and its upload without --force skipped the revision already on the server. A consumer installed the stored payload.",
+ "observed": [
+  "Two stock Conan 2.35.0 clients holding the same archives uploaded one recipe and package revision at once with --force, in three rounds: every upload succeeded, and the repository listed exactly one recipe revision with one package revision. A third client that packed the same revision into other archive bytes was refused with 409 for the stored archive, and its upload without --force skipped the revision already on the server. A consumer installed the stored payload."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock Conan 2.35.0"
+ },
+ "passes": [
+  {
+   "gate": "TestConanConcurrentUploadsOfOneRevisionWithStockClient",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-yj9wr9yc/integration.log",
+   "raw_sha256": "89bccc4e4c3bb8ac112e39e12fac5d0c130c188e1079c2d0dc4e7444864e642d"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
