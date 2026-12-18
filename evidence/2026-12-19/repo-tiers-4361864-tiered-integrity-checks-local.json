@@ -1,0 +1,31 @@
+{
+ "candidate": "4361864ca0633014a54b602723090efedc51e21c",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "With stock Versity Gateway 1.12.0 as the object store, three objects were tiered out of the local tier through the tiering API. Stock curl then replaced one bucket copy with other bytes and deleted another. An integrity sweep run by a worker with the object store reported the intact tiered object verified (its bucket copy was read and hashed), the replaced one corrupt and the deleted one missing, and restored no local copy. Negative control: with the bucket check disabled, the intact tiered object was reported missing and the journey failed. Unit tests also cover sealed copies (verified, and corrupt once tampered), longer copies and the store without an object store.",
+ "observed": [
+  "With stock Versity Gateway 1.12.0 as the object store, three objects were tiered out of the local tier through the tiering API. Stock curl then replaced one bucket copy with other bytes and deleted another. An integrity sweep run by a worker with the object store reported the intact tiered object verified (its bucket copy was read and hashed), the replaced one corrupt and the deleted one missing, and restored no local copy. Negative control: with the bucket check disabled, the intact tiered object was reported missing and the journey failed. Unit tests also cover sealed copies (verified, and corrupt once tampered), longer copies and the store without an object store."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock curl, Versity Gateway 1.12.0"
+ },
+ "passes": [
+  {
+   "gate": "TestObjectStoreIntegritySweepReadsTieredObjects",
+   "result": "pass: the named test passed; the raw log ran 2 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-4pdiwkn3/integration.log",
+   "raw_sha256": "2bbec9683d8b4a049219f3694637e7c09fea8596ec99e94e0759908eced589d3"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
