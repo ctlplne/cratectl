@@ -1,0 +1,31 @@
+{
+ "candidate": "424640e0c5bed89c4b8fe204242c420e89042fce",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Stock GnuPG 2.5.24 signed dev.cratectl.signed:lib 1.0.0's jar and POM with a trusted Ed25519 key, left 1.1.0 unsigned, and signed 1.2.0 with a rogue key. Stock Maven 3.10.0 deployed all three to a hosted Maven repository pinning the trusted key, and stock curl uploaded the .asc files. As a reader, stock Maven resolved 1.0.0 and failed to resolve 1.1.0 and 1.2.0. curl GETs of the 1.1.0 jar (with a misplaced signature of 1.0.0's jar), the 1.2.0 jar and the 1.2.0 POM were refused with 403 maven_signature_required. The 1.0.0 jar was served with X-Cratectl-Signature-Key naming the trusted key, and its .asc and .sha1 and maven-metadata.xml were served. The writer read the unsigned 1.1.0 jar. A generic repository refused Maven signature keys (400).",
+ "observed": [
+  "Stock GnuPG 2.5.24 signed dev.cratectl.signed:lib 1.0.0's jar and POM with a trusted Ed25519 key, left 1.1.0 unsigned, and signed 1.2.0 with a rogue key. Stock Maven 3.10.0 deployed all three to a hosted Maven repository pinning the trusted key, and stock curl uploaded the .asc files. As a reader, stock Maven resolved 1.0.0 and failed to resolve 1.1.0 and 1.2.0. curl GETs of the 1.1.0 jar (with a misplaced signature of 1.0.0's jar), the 1.2.0 jar and the 1.2.0 POM were refused with 403 maven_signature_required. The 1.0.0 jar was served with X-Cratectl-Signature-Key naming the trusted key, and its .asc and .sha1 and maven-metadata.xml were served. The writer read the unsigned 1.1.0 jar. A generic repository refused Maven signature keys (400)."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock Maven 3.10.0, GnuPG 2.5.24, curl 8.7.1"
+ },
+ "passes": [
+  {
+   "gate": "TestMavenSignaturePolicyWithStockMavenAndGnuPG",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-g6g64jty/integration.log",
+   "raw_sha256": "4fc38aaf574d2f423b4779cfb3f7dfc39edfcb971f19759d28b73fe968f50ff5"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
