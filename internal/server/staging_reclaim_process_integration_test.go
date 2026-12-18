@@ -39,6 +39,8 @@ type reclaimProcesses struct {
 	identities       string
 	environment      []string
 	workers          int
+	// serveArgs and workerArgs are added to every daemon and worker.
+	serveArgs, workerArgs []string
 	// public and ca are set once serveTLS has issued the daemon a loopback
 	// certificate; until then requests use plain loopback HTTP.
 	public, ca string
@@ -175,9 +177,9 @@ func (f *reclaimProcesses) process(label string, args ...string) *exec.Cmd {
 func (f *reclaimProcesses) serve(label string) *exec.Cmd {
 	t := f.t
 	t.Helper()
-	cmd := f.process(label, "serve", "--dev-loopback-http", "--listen", "127.0.0.1:38443", "--public-url", reclaimPublicURL,
+	cmd := f.process(label, append([]string{"serve", "--dev-loopback-http", "--listen", "127.0.0.1:38443", "--public-url", reclaimPublicURL,
 		"--objects", f.objects, "--pagination-key-file", filepath.Join(f.private, "pagination.key"),
-		"--allow-private-upstreams", "::1/128", "--proxy-lease", "2s")
+		"--allow-private-upstreams", "::1/128", "--proxy-lease", "2s"}, f.serveArgs...)...)
 	probe := &http.Client{Timeout: time.Second, Transport: &http.Transport{Proxy: nil, DisableKeepAlives: true}}
 	for deadline := time.Now().Add(15 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
 		if response, err := probe.Get(reclaimPublicURL + "/health/ready"); err == nil {
@@ -196,8 +198,8 @@ func (f *reclaimProcesses) worker() *exec.Cmd {
 	if f.workers++; f.workers > 1 {
 		label += "-" + strconv.Itoa(f.workers)
 	}
-	return f.process(label, "worker", "--identities", f.identities, "--objects", f.objects, "--name", "reclaim-process-worker",
-		"--lease", "2s", "--poll", "50ms", "--job-timeout", "30s")
+	return f.process(label, append([]string{"worker", "--identities", f.identities, "--objects", f.objects, "--name", "reclaim-process-worker",
+		"--lease", "2s", "--poll", "50ms", "--job-timeout", "30s"}, f.workerArgs...)...)
 }
 
 // request runs the stock cratectl CLI. It returns 0 for a 2xx response.
@@ -911,4 +913,100 @@ func TestLegacyUploadReclamationThroughCLIAndSeparateDaemonProcesses(t *testing.
 	if err != nil || response.StatusCode != http.StatusOK || !bytes.Equal(got, whole) {
 		t.Fatal("finished blob does not download exactly", response.StatusCode, err)
 	}
+}
+
+// A separate cratectld worker process reclaims unreferenced bytes from the
+// object store too (DEFECT.0207): with both processes given the same object
+// store configuration, the replaced snapshot's bucket copy is removed with
+// its local copy, while the current snapshot's stays.
+func TestCASReclamationRemovesBucketCopiesThroughSeparateWorkerProcess(t *testing.T) {
+	const tenant = "cas-reclaim-bucket"
+	const access, secret = "cratectl-test-access", "cratectl-test-secret-key-0123456789"
+	f := newReclaimProcesses(t, tenant)
+	gateway, stop := objectStoreGateway(t, access, secret)
+	defer stop()
+	if code, body := s3curl(t, access, secret, "--request", "PUT", gateway+"/cratectl-reclaim"); code != "200" {
+		t.Fatal("create bucket", code, body)
+	}
+	remote, err := blob.NewS3(blob.S3Config{Endpoint: gateway, Bucket: "cratectl-reclaim", Region: "us-east-1", AccessKey: access, SecretKey: secret}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	config, _ := json.Marshal(map[string]any{"endpoint": gateway, "bucket": "cratectl-reclaim", "region": "us-east-1", "access_key_id": access, "secret_access_key": secret})
+	configFile := filepath.Join(f.private, "object-store.json")
+	if err := os.WriteFile(configFile, config, 0600); err != nil {
+		t.Fatal(err)
+	}
+	f.serveArgs = []string{"--object-store-config", configFile}
+	f.workerArgs = workerObjectStoreArgs(configFile)
+	first := f.serve("cratectld-first")
+	repository := store.Repository{Name: "snapshots", Format: "maven", Mode: "hosted", Settings: store.RepositorySettings{MavenSnapshotPolicy: store.MavenSnapshotRedeployNonunique}}
+	if code, raw := f.request("POST", "/api/v1/repositories", "cli-bucket-repository", repository); code != 0 {
+		t.Fatal("CLI repository creation", string(raw))
+	}
+	const jar = "/r/snapshots/org/example/app/1.0-SNAPSHOT/app-1.0-SNAPSHOT.jar"
+	replaced, current := []byte("first snapshot build "+strings.Repeat("c", 512)), []byte("second snapshot build "+strings.Repeat("d", 512))
+	for _, body := range [][]byte{replaced, current} {
+		if code, raw := f.hosted(http.MethodPut, jar, body); code/100 != 2 {
+			t.Fatal("snapshot deploy", code, string(raw))
+		}
+	}
+	bucketCopy := func(b []byte) string {
+		code, _ := s3curl(t, access, secret, "--head", gateway+"/cratectl-reclaim/"+remote.Key(tenant, crypt.Digest(b)))
+		return code
+	}
+	for _, b := range [][]byte{replaced, current} {
+		if code := bucketCopy(b); code != "200" {
+			t.Fatal("the bucket lacks a deployed snapshot", code)
+		}
+	}
+	local := func(b []byte) string {
+		d := crypt.Digest(b)
+		return filepath.Join(f.objects, tenant, "sha256", d[:2], d)
+	}
+	// The 24 hour 5 minute age rule cannot pass in real time here.
+	old := time.Now().Add(-48 * time.Hour)
+	for _, b := range [][]byte{replaced, current} {
+		if err := os.Chtimes(local(b), old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.worker()
+	inventory := f.inventory("cli-bucket-inventory")
+	reason := "remove bytes replaced by a snapshot redeploy"
+	code, raw := f.request("POST", "/api/v1/maintenance/cas-reclamations", "", map[string]any{"inventory": inventory, "reason": reason, "dry_run": true})
+	var preview struct {
+		Entries []struct {
+			Digest string `json:"digest"`
+		} `json:"entries"`
+		Digest string `json:"preview_digest"`
+	}
+	if code != 0 || json.Unmarshal(raw, &preview) != nil || len(preview.Entries) != 1 || preview.Entries[0].Digest != crypt.Digest(replaced) {
+		t.Fatal("CLI preview did not select exactly the replaced snapshot bytes", string(raw))
+	}
+	code, admitted := f.request("POST", "/api/v1/maintenance/cas-reclamations", "cli-bucket-apply", map[string]any{"inventory": inventory, "reason": reason, "dry_run": false, "preview_digest": preview.Digest})
+	if code != 0 {
+		t.Fatal("CLI apply", string(admitted))
+	}
+	if final := f.wait(f.job(admitted)); !strings.Contains(string(final), `"result":"removed"`) {
+		t.Fatal("unexpected reclamation job view", string(final))
+	}
+	if _, err := os.Lstat(local(replaced)); !os.IsNotExist(err) {
+		t.Fatal("replaced snapshot bytes are still present locally", err)
+	}
+	if code := bucketCopy(replaced); code != "404" {
+		t.Fatal("the separate worker left the reclaimed bytes in the bucket", code)
+	}
+	if code := bucketCopy(current); code != "200" {
+		t.Fatal("the current snapshot's bucket copy was removed", code)
+	}
+	if code, raw := f.hosted(http.MethodGet, jar, nil); code != 200 || !bytes.Equal(raw, current) {
+		t.Fatal("current snapshot did not survive reclamation", code)
+	}
+	_ = first
+}
+
+// workerObjectStoreArgs gives a worker process the registry's object store.
+func workerObjectStoreArgs(configFile string) []string {
+	return []string{"--object-store-config", configFile}
 }

@@ -11,7 +11,7 @@ Write a private file (mode 0600):
  "prefix": "site-a/", "access_key_id": "…", "secret_access_key": "…"}
 ```
 
-Start `cratectld` with `--object-store-config /private/path/object-store.json`. It refuses to start if the store is unreachable.
+Start `cratectld serve` with `--object-store-config /private/path/object-store.json`, and give every `cratectld worker` the same file. Workers reclaim unreferenced bytes; without the object store they would remove only the local copies and leave the bucket copies (DEFECT.0207). Both refuse to start if the store is unreachable.
 
 ## Behaviour
 

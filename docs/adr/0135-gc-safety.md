@@ -36,4 +36,7 @@ kept the bucket copies of reclaimed objects forever.
 ## Consequences
 
 Released bytes survive the purge of their artifact rows. The bucket
-shrinks with local reclamation, subject to Object Lock retention.
+shrinks with local reclamation, subject to Object Lock retention. Workers
+run reclamation, so a separate `cratectld worker` takes the registry's
+`--object-store-config`; until DEFECT.0207 it could not, and reclaimed bytes
+stayed in the bucket.

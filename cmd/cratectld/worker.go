@@ -49,6 +49,7 @@ func runWorker() error {
 	configuration := f.String("config", "", "private runtime JSON from cratectld init")
 	identities := f.String("identities", "", "private JSON object with a token_files array; one dedicated worker credential per tenant")
 	root := f.String("objects", ".private/objects", "same durable object directory as the registry")
+	objectStore := f.String("object-store-config", "", "the registry's private object store JSON file, when it has one: reclamation, repair and restores then reach the bucket too (DEFECT.0207)")
 	name := f.String("name", "cratectl-worker", "worker process name")
 	events := f.Int("event-concurrency", 1, "reserved event projection slots")
 	integrity := f.Int("integrity-concurrency", 1, "reserved integrity verification slots")
@@ -120,6 +121,13 @@ func runWorker() error {
 	objects, e := blob.New(*root, *maxBytes)
 	if e != nil {
 		return e
+	}
+	if *objectStore != "" {
+		remote, sealing, err := loadObjectStore(ctx, *objectStore)
+		if err != nil {
+			return err
+		}
+		objects.SetRemote(remote, sealing)
 	}
 	if *replication || *notifications {
 		if err := trustUpstreamCA(*upstreamCA); err != nil {
