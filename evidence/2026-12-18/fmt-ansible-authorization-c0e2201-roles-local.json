@@ -1,0 +1,31 @@
+{
+ "candidate": "c0e220119dbcf07afa73bfb4c89242d85cf2f481",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "Role authorization: anonymous role publication (401) and lookup (401) and a reader's publication (403) were refused; download grants carried the reader's identity and were redeemed under current policy; another tenant's equal repository could not install this tenant's role.",
+ "observed": [
+  "Role authorization: anonymous role publication (401) and lookup (401) and a reader's publication (403) were refused; download grants carried the reader's identity and were redeemed under current policy; another tenant's equal repository could not install this tenant's role."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "clients": "stock ansible-core 2.22.1 (ansible-galaxy), curl and tar"
+ },
+ "passes": [
+  {
+   "gate": "Ansible journeys (hosted collections and roles, signatures, proxy, group, restart, replication pull, push and two installations)",
+   "result": "pass: 9 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-sofmw9_e/integration.log",
+   "raw_sha256": "8cd107c1b9666ae2005ed31d785d34fa1eb1a5ec605c342ddd099a66efc69f92"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS ARM64 run; Linux replay pending. Roles are served by hosted repositories and replicas only; groups and proxies do not serve them, and GitHub role import is not offered.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

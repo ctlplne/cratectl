@@ -4093,7 +4093,8 @@
         "evidence/2026-12-04/ansible-8b23438-stock-galaxy-local.json",
         "evidence/2026-12-04/ansible-ed5634f-linux-ci.json",
         "evidence/2026-12-17/fmt-ansible-hosted-08c74bc-restart-local.json",
-        "evidence/2026-12-18/fmt-ansible-hosted-87ac7a5-signatures-local.json"
+        "evidence/2026-12-18/fmt-ansible-hosted-87ac7a5-signatures-local.json",
+        "evidence/2026-12-18/fmt-ansible-hosted-c0e2201-roles-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -4101,8 +4102,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock ansible-core 2.22.1 on macOS ARM64 with PostgreSQL 16 at 8b23438: ansible-galaxy collection publish published demo.words 1.0.0, 1.1.0 and 1.2.0 (a file and a relative symlink) and demo.greeter depending on demo.words, and the stored bytes equal the built artifacts; a reader's collection install resolved the dependency to the newest version, a pin and a range, with exact files and the symlink, and collection download returned identical bytes. Identical bytes were idempotent; changed bytes for a published version were refused (409); a wrong sha256 field (400), an unlisted member and a non-archive (422) never committed, and the refused import task reported failed. Roles, signatures, daemon restart and interrupted upload remain. Linux replay: CI run 47254198670 at ed5634f passed the journey on Ubuntu amd64 and arm64, plain and under the race detector. Restart at 08c74bc: Against a real cratectld process with stock ansible-galaxy [core 2.22.1]: demo.words 1.0.0 was built and published; an upload of 1.1.0 cut off midway left no artifact at its path; after a full publication of 1.1.0 the daemon was killed and restarted, stock ansible-galaxy installed 1.0.0 and 1.1.0 with their files and manifests, and republishing 1.1.0 with other content was refused. Signatures at 87ac7a5: Collection signatures: the customer's RSA key was generated and each version's MANIFEST.json signed with stock gpg; an administrator published the key and the signature, which cratectl verified against the version's current archive before keeping it; the Galaxy version detail listed it; stock ansible-galaxy with the customer's keyring installed the signed version requiring a valid signature, and refused an unsigned version (+1) and a keyring without the key. A signature before the key (409), over another version's manifest or by another key (422) and a writer's key (403) were refused, and denying the signature withdrew it. The other Ansible journeys passed in the same run.",
-      "next_action": "Add roles."
+      "limits": "Stock ansible-core 2.22.1 on macOS ARM64 with PostgreSQL 16 at 8b23438: ansible-galaxy collection publish published demo.words 1.0.0, 1.1.0 and 1.2.0 (a file and a relative symlink) and demo.greeter depending on demo.words, and the stored bytes equal the built artifacts; a reader's collection install resolved the dependency to the newest version, a pin and a range, with exact files and the symlink, and collection download returned identical bytes. Identical bytes were idempotent; changed bytes for a published version were refused (409); a wrong sha256 field (400), an unlisted member and a non-archive (422) never committed, and the refused import task reported failed. Roles, signatures, daemon restart and interrupted upload remain. Linux replay: CI run 47254198670 at ed5634f passed the journey on Ubuntu amd64 and arm64, plain and under the race detector. Restart at 08c74bc: Against a real cratectld process with stock ansible-galaxy [core 2.22.1]: demo.words 1.0.0 was built and published; an upload of 1.1.0 cut off midway left no artifact at its path; after a full publication of 1.1.0 the daemon was killed and restarted, stock ansible-galaxy installed 1.0.0 and 1.1.0 with their files and manifests, and republishing 1.1.0 with other content was refused. Signatures at 87ac7a5: Collection signatures: the customer's RSA key was generated and each version's MANIFEST.json signed with stock gpg; an administrator published the key and the signature, which cratectl verified against the version's current archive before keeping it; the Galaxy version detail listed it; stock ansible-galaxy with the customer's keyring installed the signed version requiring a valid signature, and refused an unsigned version (+1) and a keyring without the key. A signature before the key (409), over another version's manifest or by another key (422) and a writer's key (403) were refused, and denying the signature withdrew it. The other Ansible journeys passed in the same run. Roles at c0e2201: Hosted roles: a writer published role archives built by stock tar with stock curl (PUT roles/NS/NAME/VERSION.tar.gz), and stock ansible-galaxy role install resolved them through the Galaxy v1 role API: demo.web with its dependency demo.base at the newest version, a pinned older version, exact files and a relative symlink. Identical bytes were accepted again, other bytes for a published version conflicted (409), an archive without meta/main.yml (400) and a reader (403) never committed. Download URLs were grants redeemed without credentials for the exact bytes; a tampered grant was 404.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.ANSIBLE.PROXY",
@@ -4151,7 +4152,8 @@
         "evidence/2026-12-15/replication-formats-5137c87-local.json",
         "evidence/2026-12-17/fmt-ansible-replication-2e5e5db-push-local.json",
         "evidence/2026-12-17/fmt-ansible-replication-995ffab-two-installations-local.json",
-        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json"
+        "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
+        "evidence/2026-12-18/fmt-ansible-replication-c0e2201-roles-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -4159,8 +4161,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock ansible-galaxy published a collection and a dependent one to the source, installed the dependent collection with its dependency from a read-only replica, and could not publish to the replica; a source denial of the dependency failed a fresh install. At 5137c87 on macOS ARM64 with PostgreSQL 16, both tenants on one installation. Push, two-installation and Linux replay remain. Push replication proven at 2e5e5db: With push replication the source pushed its feed to a push replica in another tenant; stock ansible-galaxy consumed the replica's collections with the source's exact bytes, the replica refused uploads, and a source denial withdrew the artifact on the next push. The pull journey passed unchanged in the same run. Two installations at 995ffab: The format's replication journey ran across two installations: the replica tenant had its own server, database, object store and address and reached the source only over the network with a source-issued feed credential; stock ansible-galaxy consumed the replica at its own address with the replica installation's reader credential and got the source's exact content, the replica refused publication, and a source denial withdrew the content on the next pass. Linux CI at 4a2e8af (run 50180360869): the 39 journeys behind this row's local evidence (TestReplicationAcrossInstallationsAnsibleCollectionsWithStockGalaxy, TestReplicationAcrossInstallationsBazelModulesWithStockBazel, TestReplicationAcrossInstallationsCargoCratesWithStockCargo, TestReplicationAcrossInstallationsComposerPackagesWithStockComposer, TestReplicationAcrossInstallationsConanPackagesWithStockConan, TestReplicationAcrossInstallationsCondaPackagesWithStockMicromamba, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json.",
-      "next_action": "Verify in a whole qualification campaign at one candidate."
+      "limits": "Stock ansible-galaxy published a collection and a dependent one to the source, installed the dependent collection with its dependency from a read-only replica, and could not publish to the replica; a source denial of the dependency failed a fresh install. At 5137c87 on macOS ARM64 with PostgreSQL 16, both tenants on one installation. Push, two-installation and Linux replay remain. Push replication proven at 2e5e5db: With push replication the source pushed its feed to a push replica in another tenant; stock ansible-galaxy consumed the replica's collections with the source's exact bytes, the replica refused uploads, and a source denial withdrew the artifact on the next push. The pull journey passed unchanged in the same run. Two installations at 995ffab: The format's replication journey ran across two installations: the replica tenant had its own server, database, object store and address and reached the source only over the network with a source-issued feed credential; stock ansible-galaxy consumed the replica at its own address with the replica installation's reader credential and got the source's exact content, the replica refused publication, and a source denial withdrew the content on the next pass. Linux CI at 4a2e8af (run 50180360869): the 39 journeys behind this row's local evidence (TestReplicationAcrossInstallationsAnsibleCollectionsWithStockGalaxy, TestReplicationAcrossInstallationsBazelModulesWithStockBazel, TestReplicationAcrossInstallationsCargoCratesWithStockCargo, TestReplicationAcrossInstallationsComposerPackagesWithStockComposer, TestReplicationAcrossInstallationsConanPackagesWithStockConan, TestReplicationAcrossInstallationsCondaPackagesWithStockMicromamba, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Roles at c0e2201: Roles replicate: a role published at the source was copied by pull, push and two-installation replication, and stock ansible-galaxy role install fetched it from the replica through a grant the replica issued, with the source's exact file; the replica refused a role upload and a source denial withdrew the role so a fresh install failed.",
+      "next_action": "Replay on Linux."
     },
     {
       "id": "J.ANSIBLE.SEARCH",
@@ -4188,7 +4190,8 @@
       "evidence": [
         "evidence/2026-12-04/ansible-8b23438-stock-galaxy-local.json",
         "evidence/2026-12-04/ansible-ed5634f-linux-ci.json",
-        "evidence/2026-12-17/fmt-ansible-authorization-32ecca7-revocation-local.json"
+        "evidence/2026-12-17/fmt-ansible-authorization-32ecca7-revocation-local.json",
+        "evidence/2026-12-18/fmt-ansible-authorization-c0e2201-roles-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -4196,7 +4199,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock ansible-core 2.22.1 on macOS ARM64 with PostgreSQL 16 at 8b23438: Token credentials from a private ansible.cfg, anonymous discovery 401, a reader's publish refused, review hiding a version from install until it was allowed and another tenant's equal repository returning 404 and failing install. Revoked-token cases remain. Linux replay: CI run 47254198670 at ed5634f passed the journey on Ubuntu amd64 and arm64, plain and under the race detector. Revocation proven at 32ecca7: A credential issued through tenant credential administration and then revoked there: ansible-galaxy collection install succeeded with the issued reader credential and failed once it was revoked.",
+      "limits": "Stock ansible-core 2.22.1 on macOS ARM64 with PostgreSQL 16 at 8b23438: Token credentials from a private ansible.cfg, anonymous discovery 401, a reader's publish refused, review hiding a version from install until it was allowed and another tenant's equal repository returning 404 and failing install. Revoked-token cases remain. Linux replay: CI run 47254198670 at ed5634f passed the journey on Ubuntu amd64 and arm64, plain and under the race detector. Revocation proven at 32ecca7: A credential issued through tenant credential administration and then revoked there: ansible-galaxy collection install succeeded with the issued reader credential and failed once it was revoked. Roles at c0e2201: Role authorization: anonymous role publication (401) and lookup (401) and a reader's publication (403) were refused; download grants carried the reader's identity and were redeemed under current policy; another tenant's equal repository could not install this tenant's role.",
       "next_action": "Replay on Linux."
     },
     {
@@ -4207,7 +4210,8 @@
       "evidence": [
         "evidence/2026-12-04/ansible-8b23438-stock-galaxy-local.json",
         "evidence/2026-12-04/ansible-ed5634f-linux-ci.json",
-        "evidence/2026-12-17/fmt-ansible-lifecycle-b900ec4-retention-local.json"
+        "evidence/2026-12-17/fmt-ansible-lifecycle-b900ec4-retention-local.json",
+        "evidence/2026-12-18/fmt-ansible-lifecycle-c0e2201-roles-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -4215,7 +4219,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock ansible-core 2.22.1 on macOS ARM64 with PostgreSQL 16 at 8b23438: denying a version made its download 403 and install fall back to the previous version; denying an older version refreshed the client's cached version list so a range fell back past it; deleting the remaining version left versions 404 and install failing, and restore with allow made the newest installable again. Retention remains. Linux replay: CI run 47254198670 at ed5634f passed the journey on Ubuntu amd64 and arm64, plain and under the race detector. Retention at b900ec4: A retention policy keeping one version retired demo.keeper 1.0.0 and 1.1.0 of three: stock ansible-galaxy installed ==2.0.0, could not install ==1.1.0, and installed it again after restore.",
+      "limits": "Stock ansible-core 2.22.1 on macOS ARM64 with PostgreSQL 16 at 8b23438: denying a version made its download 403 and install fall back to the previous version; denying an older version refreshed the client's cached version list so a range fell back past it; deleting the remaining version left versions 404 and install failing, and restore with allow made the newest installable again. Retention remains. Linux replay: CI run 47254198670 at ed5634f passed the journey on Ubuntu amd64 and arm64, plain and under the race detector. Retention at b900ec4: A retention policy keeping one version retired demo.keeper 1.0.0 and 1.1.0 of three: stock ansible-galaxy installed ==2.0.0, could not install ==1.1.0, and installed it again after restore. Roles at c0e2201: Role lifecycle: denying a role version refused its already issued grant (403), withdrew it from the version list and made install fall back to the older version until it was allowed again; deleting every version failed a dependent install and restore brought it back; review hid a role until it was allowed; retention keeping one version retired only the older role version, ranked apart from a collection of the same name, and restore made it installable again.",
       "next_action": "Replay on Linux."
     },
     {
