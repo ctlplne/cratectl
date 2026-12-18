@@ -55,6 +55,14 @@ func (s *Server) npmRemote(w http.ResponseWriter, r *http.Request, i store.Ident
 	ctx, cancel := context.WithTimeout(r.Context(), 120*time.Second)
 	defer cancel()
 	r = r.WithContext(ctx)
+	if p == npmKeysRoute {
+		s.npmKeys(w, r, i, repo)
+		return
+	}
+	if rest, ok := strings.CutPrefix(p, npmAttestationsRoute); ok {
+		s.npmAttestations(w, r, i, repo, rest)
+		return
+	}
 	if marker := strings.Index(p, "/-/cratectl/"); marker >= 0 {
 		name := p[:marker]
 		parts := strings.Split(p[marker+len("/-/cratectl/"):], "/")
@@ -147,6 +155,9 @@ func (s *Server) npmRemote(w http.ResponseWriter, r *http.Request, i store.Ident
 			pkg["bin"] = npmGraphField(pkg, "bin")
 		}
 		dist["tarball"] = s.url(npmDownloadPath(repo.Name, name, selection))
+		if attestations, ok := dist["attestations"].(map[string]any); ok {
+			attestations["url"] = s.npmAttestationsURL(repo.Name, name, version)
+		}
 		versions[version] = pkg
 	}
 	if len(versions) == 0 {

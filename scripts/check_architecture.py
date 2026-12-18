@@ -94,6 +94,7 @@ SERVER_EXEC_TESTS={pathlib.Path('internal/server/go_module_export_collect_integr
                    pathlib.Path('internal/server/passkey_integration_test.go'),
                    pathlib.Path('internal/server/saml_integration_test.go'),
                    pathlib.Path('internal/server/oidc_keycloak_integration_test.go'),
+                   pathlib.Path('internal/server/npm_signatures_integration_test.go'),
                    pathlib.Path('internal/server/hex_integration_test.go'),
                    pathlib.Path('internal/server/cluster_process_integration_test.go'),
                    pathlib.Path('internal/server/edge_integration_test.go'),

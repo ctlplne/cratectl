@@ -16,6 +16,58 @@ const NPMCatalogMedia = "application/vnd.cratectl.npm-catalog+json"
 func NPMCatalogPath(name string) string   { return "npm-catalog/" + name }
 func NPMBlobPath(name, key string) string { return name + "/-/cratectl/" + key + ".tgz" }
 
+// An npm proxy keeps its upstream registry's signing keys and each version's
+// attestations beside the packages they describe (ADR 0163). Clients verify
+// them; cratectl binds the attestations to the version's tarball digest and
+// never signs.
+const (
+	NPMKeysMedia         = "application/vnd.cratectl.npm-keys+json"
+	NPMAttestationsMedia = "application/vnd.cratectl.npm-attestations+json"
+	NPMKeysPath          = "npm-keys/v1"
+	npmAttestationsRoot  = "npm-attestations/"
+)
+
+// NPMAttestationsPath names the attestations of the version whose source
+// descriptor is key. The key covers the tarball integrity they are bound to.
+func NPMAttestationsPath(name, key string) string { return npmAttestationsRoot + name + "/" + key }
+
+// ParseNPMAttestationsPath reverses NPMAttestationsPath. The caller validates
+// the package name.
+func ParseNPMAttestationsPath(p string) (name, key string, ok bool) {
+	rest, found := strings.CutPrefix(p, npmAttestationsRoot)
+	if !found {
+		return "", "", false
+	}
+	marker := strings.LastIndex(rest, "/")
+	if marker <= 0 || !sha256Hex.MatchString(rest[marker+1:]) {
+		return "", "", false
+	}
+	return rest[:marker], rest[marker+1:], true
+}
+
+// NPMProxyMetadataArtifact reads an npm proxy's signing keys or one
+// version's attestations. Like catalogs, they describe packages and are not
+// package content, so require-review does not gate them; the version they
+// describe is still gated where it is served.
+func (s *Store) NPMProxyMetadataArtifact(ctx context.Context, i Identity, repo, p, media string) (Artifact, error) {
+	var a Artifact
+	e := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		r, e := repositoryInTx(ctx, tx, i, repo, "read")
+		if e != nil {
+			return e
+		}
+		if r.Format != "npm" || r.Mode != "proxy" {
+			return ErrConflict
+		}
+		a, e = readArtifact(ctx, tx, repo, p, false, repositoryReadBudget(r))
+		if e == nil && a.MediaType != media {
+			return ErrConflict
+		}
+		return e
+	})
+	return a, e
+}
+
 type NPMSource struct {
 	Key       string          `json:"key"`
 	Name      string          `json:"name"`

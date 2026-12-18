@@ -53,6 +53,10 @@ func (s *Server) npm(w http.ResponseWriter, r *http.Request, i store.Identity, r
 		writeJSON(w, 200, map[string]string{})
 		return
 	}
+	if p == npmKeysRoute || strings.HasPrefix(p, npmAttestationsRoute) {
+		fail(w, 404, "npm_signatures_unavailable", "Hosted npm packages carry no registry signatures or attestations; cratectl does not sign.")
+		return
+	}
 	if strings.Contains(p, "/-/") {
 		if !ValidPath(p) {
 			fail(w, 400, "invalid_path", "Use a valid package path.")

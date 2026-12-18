@@ -93,7 +93,28 @@ API, or revalidate its retained pinned download URL. Active negative-cache entri
 hide unavailable tarballs until their configured deadline. Use inventory metadata
 and the cache API's last-error classification to distinguish these cases.
 
-This is early hosted/proxy/group proof. Unpublish, ownership, package signatures,
-cross-authority redirects, signed-query URLs, full npm/pnpm/Yarn compatibility,
-lifecycle and the complete fault campaign remain required. There is no full
-format or production-readiness verdict.
+## Registry signatures and provenance
+
+A proxy relays its upstream's registry signatures and provenance
+attestations so that `npm audit signatures` verifies them through cratectl
+(ADR 0163). Each version keeps the registry's `dist.signatures` beside its
+pinned integrity. The repository serves the upstream's signing keys at
+`/npm/REPOSITORY/-/npm/v1/keys`, and a version's attestations at
+`/npm/REPOSITORY/-/npm/v1/attestations/NAME@VERSION`. Before keeping
+attestations, cratectl checks that each names the version and its tarball's
+sha512 digest. Attestations for another version fail with
+`upstream_integrity_failure`. cratectl does not check the signatures; npm
+does.
+
+A group serves the keys of all its proxy members. Hosted packages carry no
+registry signature, because cratectl does not sign. Through a group that
+also serves upstream keys, `npm audit signatures` therefore reports hosted
+packages as missing a signature. A hosted repository serves no keys, so npm
+audits no registry signatures through it. npm 11 warns that it is
+"Fetching verification keys using TUF failed" before reading the
+repository's keys; the warning is expected.
+
+This is early hosted/proxy/group proof. Unpublish, ownership, signature and
+provenance policy, cross-authority redirects, signed-query URLs, full
+npm/pnpm/Yarn compatibility, lifecycle and the complete fault campaign remain
+required. There is no full format or production-readiness verdict.

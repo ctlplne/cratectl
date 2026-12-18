@@ -82,9 +82,15 @@ func (s *Server) parseNPMCatalog(data []byte, name string, repo store.Repository
 		if e != nil {
 			return catalog, nil, e
 		}
-		// The client receives a local tarball URL and the pinned integrity only.
-		// Upstream signature/attestation fields are not promoted into a verdict.
-		pkg["dist"] = map[string]any{"integrity": pin.Canonical}
+		// The client receives a local tarball URL, the pinned integrity and the
+		// registry's own signatures and attestations link, which it verifies.
+		// cratectl does not promote them into a verdict (ADR 0163).
+		kept, e := npmSignatureFields(repo, dist, integrity, pin.Canonical)
+		if e != nil {
+			return catalog, nil, e
+		}
+		kept["integrity"] = pin.Canonical
+		pkg["dist"] = kept
 		encoded, e := json.Marshal(pkg)
 		if e != nil {
 			return catalog, nil, e
@@ -122,9 +128,24 @@ func (s *Server) fillNPMProxy(parent context.Context, i store.Identity, repo sto
 		validators.Set("If-Modified-Since", lease.Modified)
 	}
 	catalogRequest := strings.HasPrefix(lease.Path, "npm-catalog/")
+	keysRequest := lease.Path == store.NPMKeysPath
+	attestedName, attestedKey, attestationsRequest := store.ParseNPMAttestationsPath(lease.Path)
 	var config upstream.Config
-	if catalogRequest {
+	var link string
+	if catalogRequest || keysRequest {
 		config = *repo.Settings.Upstream
+	} else if attestationsRequest {
+		if !npmName.MatchString(attestedName) {
+			return store.ErrConflict
+		}
+		source, e = s.DB.NPMSource(ctx, i, repo.Name, attestedKey, lease.SourceRevision)
+		if e != nil {
+			return e
+		}
+		if link = npmAttestationsLink(source.Package); source.Name != attestedName || link == "" {
+			return store.ErrNotFound
+		}
+		config, e = downloadSource(repo, link)
 	} else {
 		parts := strings.Split(lease.Path, "/-/cratectl/")
 		if len(parts) != 2 || !npmName.MatchString(parts[0]) || !strings.HasSuffix(parts[1], ".tgz") {
@@ -147,9 +168,14 @@ func (s *Server) fillNPMProxy(parent context.Context, i store.Identity, repo sto
 			endpoint, e = upstream.New(config, credential, s.PrivateUpstreamNetworks...)
 			if e == nil {
 				defer endpoint.Close()
-				if catalogRequest {
+				switch {
+				case catalogRequest:
 					response, e = endpoint.GetPackage(ctx, strings.TrimPrefix(lease.Path, "npm-catalog/"), validators)
-				} else {
+				case keysRequest:
+					response, e = endpoint.Get(ctx, npmKeysRoute, validators)
+				case attestationsRequest:
+					response, e = endpoint.GetURL(ctx, link, validators)
+				default:
 					response, e = endpoint.GetURL(ctx, source.Tarball, validators)
 				}
 			}
@@ -205,6 +231,38 @@ func (s *Server) fillNPMProxy(parent context.Context, i store.Identity, repo sto
 				}
 				result.Object, result.Metadata, result.MediaType = &object, encoded, store.NPMCatalogMedia
 				result.NPMCatalog, result.NPMSources = &catalog, sources
+			} else if keysRequest || attestationsRequest {
+				limit, media := int64(maxNPMKeysBytes), store.NPMKeysMedia
+				if attestationsRequest {
+					limit, media = maxNPMAttestationsBytes, store.NPMAttestationsMedia
+				}
+				data, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
+				if err != nil || int64(len(data)) > limit {
+					result.Failure = "upstream_metadata_budget"
+					break
+				}
+				var encoded []byte
+				if keysRequest {
+					var keys []npmKey
+					if keys, err = parseNPMKeys(data); err == nil {
+						encoded, err = json.Marshal(map[string]any{"keys": keys})
+					}
+				} else {
+					encoded, err = parseNPMAttestations(data, source.Name, source.Version, source.Integrity)
+				}
+				if err != nil {
+					result.Failure = "upstream_metadata_invalid"
+					if errors.Is(err, errNPMAttestationBinding) {
+						result.Failure = "upstream_integrity_failure"
+					}
+					break
+				}
+				object, err := s.Blobs.Put(ctx, i.Tenant, bytes.NewReader(encoded), "", int64(len(encoded)))
+				if err != nil {
+					result.Failure = "upstream_transfer_failure"
+					break
+				}
+				result.Object, result.Metadata, result.MediaType = &object, encoded, media
 			} else {
 				if response.ContentLength > s.NPMPublishBytes {
 					result.Failure = "upstream_archive_budget"
@@ -244,7 +302,9 @@ func (s *Server) fillNPMProxy(parent context.Context, i store.Identity, repo sto
 					result.Failure = "upstream_package_metadata_mismatch"
 					break
 				}
-				pkg["dist"] = map[string]any{"integrity": source.Integrity, "shasum": crypt.SHA1(data)}
+				dist := npmKeptSignatureFields(source.Package)
+				dist["integrity"], dist["shasum"] = source.Integrity, crypt.SHA1(data)
+				pkg["dist"] = dist
 				algorithm, _, _ := strings.Cut(pin.Canonical, "-")
 				result.Metadata, _ = json.Marshal(map[string]any{"name": source.Name, "version": source.Version, "package": pkg, "integrity": source.Integrity, "source_key": source.Key, "source_repository": repo.Name, "source_authority": config.URL, "source_url": source.Tarball, "upstream_checksum": algorithm + "_verified"})
 				result.Object = &object

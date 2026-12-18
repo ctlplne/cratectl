@@ -460,6 +460,12 @@ func (s *Server) proxyArtifact(ctx context.Context, i store.Identity, repo store
 	if repo.Format == "npm" && strings.HasPrefix(p, "npm-catalog/") {
 		return s.DB.NPMCatalogArtifact(ctx, i, repo.Name, strings.TrimPrefix(p, "npm-catalog/"))
 	}
+	if repo.Format == "npm" && p == store.NPMKeysPath {
+		return s.DB.NPMProxyMetadataArtifact(ctx, i, repo.Name, p, store.NPMKeysMedia)
+	}
+	if _, _, ok := store.ParseNPMAttestationsPath(p); ok && repo.Format == "npm" {
+		return s.DB.NPMProxyMetadataArtifact(ctx, i, repo.Name, p, store.NPMAttestationsMedia)
+	}
 	if repo.Format == "cargo" && strings.HasPrefix(p, "cargo-catalog/") {
 		return s.DB.NativeCatalogArtifact(ctx, i, repo.Name, strings.TrimPrefix(p, "cargo-catalog/"), "cargo", store.CargoCatalogMedia)
 	}
