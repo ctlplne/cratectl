@@ -17,6 +17,7 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"math/bits"
 	"strconv"
 	"strings"
 	"time"
@@ -201,8 +202,9 @@ type SigstoreSignature struct {
 //     identities;
 //   - the DSSE envelope's signature verifies under the certificate's key.
 //
-// Inclusion proofs and certificate transparency are not checked: the signed
-// entry timestamp is the log's promise of inclusion.
+// An entry's inclusion proof, when the bundle carries one, must also reach a
+// root hash that a checkpoint the log signed names. Certificate
+// transparency (SCTs) is not checked.
 func VerifySigstoreBundle(root *SigstoreTrustedRoot, bundle []byte, identities []SigstoreIdentity) (SigstoreSignature, error) {
 	var out SigstoreSignature
 	if root == nil || len(bundle) > MaxDSSEBytes || len(identities) == 0 {
@@ -232,7 +234,8 @@ func VerifySigstoreBundle(root *SigstoreTrustedRoot, bundle []byte, identities [
 				Promise        *struct {
 					SignedEntryTimestamp string `json:"signedEntryTimestamp"`
 				} `json:"inclusionPromise"`
-				Body string `json:"canonicalizedBody"`
+				Proof *inclusionProof `json:"inclusionProof"`
+				Body  string          `json:"canonicalizedBody"`
 			} `json:"tlogEntries"`
 		} `json:"verificationMaterial"`
 		Envelope         DSSEEnvelope `json:"dsseEnvelope"`
@@ -312,6 +315,10 @@ func VerifySigstoreBundle(root *SigstoreTrustedRoot, bundle []byte, identities [
 			bound = entryBinds(body, e.KindVersion.Kind, e.KindVersion.Version, payload, encodedSignature, leafDER)
 		}
 		if !within(at, log.start, log.end) || !verifyLogSignature(log.key, []byte(promised), set) || !bound {
+			continue
+		}
+		// An inclusion proof, when the bundle carries one, must verify too.
+		if e.Proof != nil && !e.Proof.verify(log.key, logID, body) {
 			continue
 		}
 		integrated, logIndex, recorded = at, index, true
@@ -432,6 +439,100 @@ func messageEntryBinds(body []byte, kind, version string, digest []byte, signatu
 	}
 	block, _ := pem.Decode(raw)
 	return block != nil && bytes.Equal(block.Bytes, leafDER)
+}
+
+// inclusionProof is a Rekor entry's Merkle inclusion proof and the signed
+// checkpoint of the tree it proves inclusion in.
+type inclusionProof struct {
+	LogIndex   string   `json:"logIndex"`
+	RootHash   string   `json:"rootHash"`
+	TreeSize   string   `json:"treeSize"`
+	Hashes     []string `json:"hashes"`
+	Checkpoint struct {
+		Envelope string `json:"envelope"`
+	} `json:"checkpoint"`
+}
+
+// verify checks that the entry body's leaf hash, along the proof's audit
+// path (RFC 6962), reaches the root hash, and that the log signed a
+// checkpoint naming that root and tree size.
+func (p *inclusionProof) verify(key any, logID, body []byte) bool {
+	index, err1 := strconv.ParseUint(p.LogIndex, 10, 64)
+	size, err2 := strconv.ParseUint(p.TreeSize, 10, 64)
+	root, err3 := base64.StdEncoding.DecodeString(p.RootHash)
+	if err1 != nil || err2 != nil || err3 != nil || index >= size || len(root) != sha256.Size || len(p.Hashes) > 64 {
+		return false
+	}
+	path := make([][]byte, 0, len(p.Hashes))
+	for _, h := range p.Hashes {
+		raw, err := base64.StdEncoding.DecodeString(h)
+		if err != nil || len(raw) != sha256.Size {
+			return false
+		}
+		path = append(path, raw)
+	}
+	leaf := sha256.Sum256(append([]byte{0}, body...))
+	computed, ok := merkleRoot(index, size, leaf[:], path)
+	if !ok || !bytes.Equal(computed, root) {
+		return false
+	}
+	return verifyCheckpoint(key, logID, p.Checkpoint.Envelope, size, root)
+}
+
+// merkleRoot computes a tree's root from a leaf hash and its inclusion
+// proof (RFC 6962 section 2.1.1, as RFC 9162 restates it).
+func merkleRoot(index, size uint64, leaf []byte, proof [][]byte) ([]byte, bool) {
+	inner := bits.Len64(index ^ (size - 1))
+	border := bits.OnesCount64(index >> uint(inner))
+	if len(proof) != inner+border {
+		return nil, false
+	}
+	hash := func(left, right []byte) []byte {
+		sum := sha256.Sum256(append(append([]byte{1}, left...), right...))
+		return sum[:]
+	}
+	seed := leaf
+	for i, h := range proof[:inner] {
+		if (index>>uint(i))&1 == 0 {
+			seed = hash(seed, h)
+		} else {
+			seed = hash(h, seed)
+		}
+	}
+	for _, h := range proof[inner:] {
+		seed = hash(h, seed)
+	}
+	return seed, true
+}
+
+// verifyCheckpoint verifies a signed note checkpoint: its first lines name
+// the log, the tree size and the root hash; a signature line by the log,
+// whose key hint is the log ID's first four bytes, signs the text before
+// the blank line.
+func verifyCheckpoint(key any, logID []byte, envelope string, size uint64, root []byte) bool {
+	text, signatures, found := strings.Cut(envelope, "\n\n")
+	if !found || len(envelope) > 8192 || len(logID) < 4 {
+		return false
+	}
+	text += "\n"
+	lines := strings.Split(strings.TrimSuffix(text, "\n"), "\n")
+	if len(lines) < 3 || lines[1] != strconv.FormatUint(size, 10) || lines[2] != base64.StdEncoding.EncodeToString(root) {
+		return false
+	}
+	for _, line := range strings.Split(strings.TrimSuffix(signatures, "\n"), "\n") {
+		fields := strings.Fields(strings.TrimPrefix(line, "\u2014 "))
+		if !strings.HasPrefix(line, "\u2014 ") || len(fields) != 2 {
+			continue
+		}
+		raw, err := base64.StdEncoding.DecodeString(fields[1])
+		if err != nil || len(raw) < 5 || !bytes.Equal(raw[:4], logID[:4]) {
+			continue
+		}
+		if verifyLogSignature(key, []byte(text), raw[4:]) {
+			return true
+		}
+	}
+	return false
 }
 
 // verifyLogSignature verifies a transparency log's signature.

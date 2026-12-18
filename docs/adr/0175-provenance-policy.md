@@ -62,9 +62,11 @@ particular publisher.
 
 ## Consequences
 
-- Inclusion proofs, checkpoints and SCTs are not verified. The signed entry
-  timestamp is Rekor's promise of inclusion, as for Sigstore v0.1 bundles.
-  Rekor v2 logs, which issue no such promise, are not supported yet.
+- The signed entry timestamp is required. An inclusion proof, when present,
+  must also verify (RFC 6962 path to the root of a checkpoint the log signed,
+  keyed by the log ID's first four bytes). SCTs are not verified. Rekor v2
+  logs issue no signed timestamp and rely on RFC 3161 timestamps, so they
+  are not supported yet.
 - The trusted root is configuration. Refreshing it when Sigstore rotates
   keys is the operator's task. A stale root refuses new signatures rather
   than accepting them.

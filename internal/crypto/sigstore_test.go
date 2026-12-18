@@ -89,6 +89,25 @@ func TestSigstoreBundleVerifiesPublishedProvenance(t *testing.T) {
 		"no entry timestamp": {nil, mutate(t, bundle, func(b map[string]any) {
 			delete(entry(b), "inclusionPromise")
 		}), repository},
+		"changed inclusion proof": {nil, mutate(t, bundle, func(b map[string]any) {
+			hashes := entry(b)["inclusionProof"].(map[string]any)["hashes"].([]any)
+			raw, _ := base64.StdEncoding.DecodeString(hashes[0].(string))
+			raw[0] ^= 1
+			hashes[0] = base64.StdEncoding.EncodeToString(raw)
+		}), repository},
+		"changed checkpoint signature": {nil, mutate(t, bundle, func(b map[string]any) {
+			checkpoint := entry(b)["inclusionProof"].(map[string]any)["checkpoint"].(map[string]any)
+			envelope := checkpoint["envelope"].(string)
+			text, signature, _ := strings.Cut(envelope, "\n\n\u2014 rekor.sigstore.dev ")
+			raw, _ := base64.StdEncoding.DecodeString(strings.TrimSuffix(signature, "\n"))
+			raw[len(raw)-1] ^= 1
+			checkpoint["envelope"] = text + "\n\n\u2014 rekor.sigstore.dev " + base64.StdEncoding.EncodeToString(raw) + "\n"
+		}), repository},
+		"checkpoint for another tree size": {nil, mutate(t, bundle, func(b map[string]any) {
+			proof := entry(b)["inclusionProof"].(map[string]any)
+			proof["treeSize"] = "1"
+			proof["logIndex"] = "0"
+		}), repository},
 		"changed envelope signature": {nil, mutate(t, bundle, func(b map[string]any) {
 			signature := b["dsseEnvelope"].(map[string]any)["signatures"].([]any)[0].(map[string]any)
 			raw, _ := base64.StdEncoding.DecodeString(signature["sig"].(string))

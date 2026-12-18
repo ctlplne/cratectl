@@ -163,8 +163,9 @@ workflow, issuer and log index that verified it.
 A version published before provenance existed carries none, so it is refused.
 A configuration change through `PUT .../configuration` lets refused
 versions be verified again under the new policy. Integrity failures stay
-refused. Inclusion proofs and certificate transparency are not checked:
-the signed entry timestamp is the log's promise of inclusion.
+refused. When the entry carries an inclusion proof, the proof must reach
+the root hash of a checkpoint Rekor signed. Certificate transparency is not
+checked.
 
 This is early hosted/proxy/group proof. Unpublish, ownership, signature and
 provenance policy beyond npm proxies, cross-authority redirects, signed-query URLs, full

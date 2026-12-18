@@ -44,5 +44,5 @@ crawlers share it.
   without bundles belong behind another repository of a group.
 - Ed25519 message signatures cannot be verified over a digest and are
   refused. Fulcio issues ECDSA certificates.
-- The DSSE and message forms share one verifier, so inclusion proofs and
-  SCTs are still not checked (ADR 0175).
+- The DSSE and message forms share one verifier: inclusion proofs are
+  checked when present, and SCTs are not (ADR 0175).
