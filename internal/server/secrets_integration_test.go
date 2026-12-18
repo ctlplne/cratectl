@@ -226,6 +226,8 @@ func TestSecretAndMaliciousPackagePolicyWithStockScanners(t *testing.T) {
 	defer receiver.Close()
 	endpoint, _ := json.Marshal(map[string]any{"upstream": map[string]any{"url": receiver.URL + "/hooks", "networks": []string{"127.0.0.1/32"}}, "events": []string{"artifact.quarantined"}})
 	expect(200, p.sourceOwner, "PUT", "/api/v1/notifications/endpoints/security", endpoint)
+	// The repository's owner is named in its notifications.
+	expect(200, p.sourceOwner, "PUT", "/api/v1/repositories/pkgs/owners", []byte(`{"owners": ["scan-bot"]}`))
 	workerToken, _ := crypt.Token()
 	if err := store.Provision(context.Background(), p.ownerDSN, p.source.Tenant, "notify-worker", "worker", workerToken, time.Now().Add(time.Hour)); err != nil {
 		t.Fatal(err)
@@ -270,11 +272,12 @@ func TestSecretAndMaliciousPackagePolicyWithStockScanners(t *testing.T) {
 			Repository, Path, Decision string
 			Reasons                    []string
 			Kinds                      []string `json:"finding_kinds"`
+			Owners                     []string
 		}
 	}
 	var leaky, evil quarantine
 	if len(bodies) != 2 || json.Unmarshal([]byte(bodies["leaky/1.0/leaky.tgz"]), &leaky) != nil || json.Unmarshal([]byte(bodies["evil/1.0/evil.tgz"]), &evil) != nil ||
-		leaky.Data.Repository != "pkgs" || leaky.Data.Decision != "denied" || !slices.Contains(leaky.Data.Kinds, "secret") || !strings.Contains(strings.Join(leaky.Data.Reasons, ";"), "github-pat") ||
+		leaky.Data.Repository != "pkgs" || leaky.Data.Decision != "denied" || !slices.Equal(leaky.Data.Owners, []string{"scan-bot"}) || !slices.Contains(leaky.Data.Kinds, "secret") || !strings.Contains(strings.Join(leaky.Data.Reasons, ";"), "github-pat") ||
 		strings.Contains(bodies["leaky/1.0/leaky.tgz"], token[4:]) || evil.Data.Decision != "denied" || !strings.Contains(strings.Join(evil.Data.Reasons, ";"), "MAL-2099-0001") {
 		t.Fatal("quarantine notifications", bodies)
 	}

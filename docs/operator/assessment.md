@@ -67,8 +67,9 @@ Manual decisions by administrators are never replaced by scans.
 When an evaluation newly denies content under the repository's policy, it
 journals `artifact.quarantined`. This covers a scan report and a
 re-evaluation after a policy or intelligence change. The event names the
-repository, path, digest, reasons (at most 16) and finding kinds
-(`secret`, `vulnerability`, `code`). It never includes a secret's value,
+repository, path, digest, reasons (at most 16), finding kinds (`secret`,
+`vulnerability`, `code`) and the repository's owners and owner teams, so
+the receiver can route it to them. It never includes a secret's value,
 because the scan agent redacts findings before reporting. A tenant's
 notification endpoints can receive the event, as they receive emergency
 grants (see [emergency access](emergency-access.md)):

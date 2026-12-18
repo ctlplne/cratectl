@@ -21,7 +21,9 @@ grants.
    `artifact.quarantined` in the same transaction. The evaluation may follow
    a scan report or a re-evaluation after a policy or intelligence change.
    The event names the repository, path, digest, feed, decision, up to 16
-   reasons, the finding count and the finding kinds.
+   reasons, the finding count, the finding kinds, and the repository's
+   owners and owner teams (REPO.OWNERSHIP). A receiver can route it to
+   them.
 2. **Routable.** `artifact.quarantined` joins the events a tenant's
    notification endpoints may receive. The delivery job is recorded with the
    denial (the outbox), and a worker run with `--notifications` posts it
@@ -35,7 +37,7 @@ grants.
 
 ## Consequences
 
-- Endpoints are tenant-wide. Routing a notification to a repository's
-  owners or owner teams (REPO.OWNERSHIP) is a later step.
+- Endpoints are tenant-wide. cratectl names the owners, and the receiving
+  system delivers to them: cratectl sends no email or chat itself.
 - Holds for review or maturity (`unassessed`) are not quarantine events.
   A release from a hold is journaled as `artifact.scan.matured`.

@@ -591,8 +591,33 @@ func quarantinedInTx(ctx context.Context, tx pgx.Tx, i Identity, scan Scan) erro
 			kinds = append(kinds, kind)
 		}
 	}
+	// The repository's owners and owner teams let a receiver route the
+	// notification to them (REPO.OWNERSHIP).
+	owners, teams := []string{}, []string{}
+	for _, q := range []struct {
+		sql string
+		out *[]string
+	}{{`SELECT actor FROM cratectl.repository_owners WHERE repository=$1 ORDER BY actor LIMIT $2`, &owners},
+		{`SELECT team_key FROM cratectl.repository_owner_teams WHERE repository=$1 ORDER BY team_key LIMIT $2`, &teams}} {
+		rows, err := tx.Query(ctx, q.sql, scan.Repository, MaxOwners)
+		if err != nil {
+			return err
+		}
+		for rows.Next() {
+			var name string
+			if err := rows.Scan(&name); err != nil {
+				rows.Close()
+				return err
+			}
+			*q.out = append(*q.out, name)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+	}
 	event := map[string]any{"repository": scan.Repository, "path": scan.Path, "artifact_digest": scan.ArtifactDigest, "feed": scan.Feed,
-		"decision": scan.Decision, "reasons": reasons, "finding_kinds": kinds, "findings": len(scan.Findings)}
+		"decision": scan.Decision, "reasons": reasons, "finding_kinds": kinds, "findings": len(scan.Findings), "owners": owners, "owner_teams": teams}
 	if err := appendEventIntent(ctx, tx, i, "artifact.quarantined", event, false); err != nil {
 		return err
 	}
