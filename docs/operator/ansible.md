@@ -186,10 +186,10 @@ storage. Configure both as download sources that allow signed queries:
 - If Galaxy moves its storage to another host, artifact downloads fail
   with `502` until you add that host as a download source.
 
-## Group hosted Ansible repositories
+## Group Ansible repositories
 
 A repository with `mode: group` gives clients one URL over ordered hosted
-Ansible repositories. It is read-only.
+and proxy Ansible repositories. It is read-only.
 
 ```json
 {"name": "galaxy-all", "format": "ansible", "mode": "group",
@@ -206,5 +206,10 @@ Ansible repositories. It is read-only.
 - Each version's download URL in the group is
   `sha256/DIGEST/NS-NAME-VERSION.tar.gz`, pinned to the owner's digest.
 - Readers need access to the group and to the owning member. Review on the
-  group or the owner applies. Proxy members are not supported yet. See ADR
-  0096.
+  group or the owner applies.
+- Proxy members answer only for collections no hosted member owns, so a
+  public collection never replaces a private one of the same name, wherever
+  the proxy sits in `members`. Such a collection comes from the first proxy
+  member whose source lists it; if that proxy's source cannot be read, the
+  request fails rather than trying the next one. Pin a namespace to a hosted
+  member with `namespace_owners` to keep it off every proxy. See ADR 0096.

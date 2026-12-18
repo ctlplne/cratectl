@@ -445,4 +445,44 @@ func TestAnsibleProxyWithStockGalaxyPinsUpstreamDigestsAcrossPolicyAndRestart(t 
 		lease, _ := s.DB.Retrieval(ctx, admin, "galaxy-token", "ansible-catalog/demo/greeter")
 		t.Fatal("install through a Token-only source", err, tokenCalls.Load(), foreignAuth.Load()-refused, lease.State, lease.LastError, out)
 	}
+
+	// Groups: a proxy member answers only for a collection no hosted member
+	// owns, so the remote never shadows a private collection, whatever the
+	// member order; a namespace owner and the group's review bind it too.
+	build("words", "1.0.5", "{}", map[string]string{}, "local\n")
+	mavenRepositories(t, s, admin, store.Repository{Name: "galaxy-local", Format: store.AnsibleFormat, Mode: "hosted", Access: "restricted"})
+	if out, err := run(private, "galaxy-local", owner, "collection", "publish", filepath.Join(work, "built", galaxy.FileName("demo", "words", "1.0.5"))); err != nil {
+		t.Fatal("publish to the hosted member", err, out)
+	}
+	members := []string{repo, "galaxy-local"}
+	mavenRepositories(t, s, admin,
+		store.Repository{Name: "galaxy-all", Format: store.AnsibleFormat, Mode: "group", Access: "restricted", Settings: store.RepositorySettings{Members: members}},
+		store.Repository{Name: "galaxy-pinned", Format: store.AnsibleFormat, Mode: "group", Access: "restricted",
+			Settings: store.RepositorySettings{Members: members, NamespaceOwners: map[string]string{"demo/greeter/": "galaxy-local"}}},
+		store.Repository{Name: "galaxy-reviewed", Format: store.AnsibleFormat, Mode: "group", Access: "restricted", RequireReview: true,
+			Settings: store.RepositorySettings{Members: []string{repo}}})
+	out, root, err = install("galaxy-all", owner, "demo.greeter")
+	if err != nil || installedVersion(root, "greeter") != "1.0.0" || installedText(root, "greeter") != "Hello, registry\n" ||
+		installedVersion(root, "words") != "1.0.5" || installedText(root, "words") != "local\n" {
+		t.Fatal("install through a group listing the proxy before the hosted member", err, out)
+	}
+	if got := advertised("galaxy-all", "words"); got != "1.0.5" {
+		t.Fatal("the proxy member shadowed the hosted member's collection", got)
+	}
+	if got := advertised("galaxy-all", "greeter"); got != "1.0.0" {
+		t.Fatal("the group did not list the proxy member's collection", got)
+	}
+	if w := call(owner, http.MethodGet, "/ansible/galaxy-all/"+pinned("greeter-1.0.0")); w.Code != 200 || !bytes.Equal(w.Body.Bytes(), archives["greeter-1.0.0"]) {
+		t.Fatal("the group's pinned download of the proxy member's artifact", w.Code)
+	}
+	if out, _, err := install("galaxy-pinned", owner, "demo.greeter"); err == nil {
+		t.Fatal("a collection owned by the hosted member was served from the proxy", out)
+	}
+	if out, _, err := install("galaxy-reviewed", owner, "demo.greeter"); err == nil {
+		t.Fatal("a reviewed group served an unreviewed proxy version", out)
+	}
+	decide(repo, pinned("greeter-1.0.0"), crypt.Digest(archives["greeter-1.0.0"]), "allowed")
+	if out, root, err := install("galaxy-reviewed", owner, "demo.greeter"); err != nil || installedVersion(root, "greeter") != "1.0.0" || installedVersion(root, "words") != "1.0.0" {
+		t.Fatal("a reviewed group after the proxy version was allowed", err, out)
+	}
 }

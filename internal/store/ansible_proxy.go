@@ -231,6 +231,8 @@ func (s *Store) AnsibleProxyVersions(ctx context.Context, i Identity, repo Repos
 		if err != nil {
 			return err
 		}
+		// A group passes its proxy member with the group's review as well.
+		current.RequireReview = current.RequireReview || repo.RequireReview
 		versions, err := ansibleProxyCatalog(ctx, tx, current, namespace, name, expected, limit, admissions)
 		if err != nil {
 			return err
@@ -251,6 +253,8 @@ func (s *Store) AnsibleProxyVersion(ctx context.Context, i Identity, repo Reposi
 		if err != nil {
 			return err
 		}
+		// A group passes its proxy member with the group's review as well.
+		current.RequireReview = current.RequireReview || repo.RequireReview
 		if detail, err = ansibleProxyDetail(ctx, tx, current, namespace, name, version, plan); err != nil {
 			return err
 		}
@@ -346,6 +350,8 @@ func (s *Store) AnsibleProxyArtifact(ctx context.Context, i Identity, repo Repos
 		if err != nil {
 			return err
 		}
+		// A group passes its proxy member with the group's review as well.
+		current.RequireReview = current.RequireReview || repo.RequireReview
 		if err := checkHelmProxyGeneration(ctx, tx, current, path, admissions); err != nil {
 			return err
 		}

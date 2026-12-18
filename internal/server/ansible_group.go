@@ -2,6 +2,7 @@
 package server
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 
@@ -10,8 +11,9 @@ import (
 )
 
 // ansibleGroup serves a read-only Ansible group (ADR 0096): each collection
-// comes from the hosted member that owns it, and every download URL is a
-// locator pinned to that member's digest.
+// comes from the hosted member that owns it, or, when no hosted member owns
+// it, from the first proxy member whose source lists it, and every download
+// URL is a locator pinned to that member's digest.
 func (s *Server) ansibleGroup(w http.ResponseWriter, r *http.Request, i store.Identity, group store.Repository, base, p string) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.Header().Set("Allow", "GET, HEAD")
@@ -30,6 +32,12 @@ func (s *Server) ansibleGroup(w http.ResponseWriter, r *http.Request, i store.Id
 			return
 		}
 		versions, err := s.DB.AnsibleGroupVersions(r.Context(), i, group.Name, namespace, name, group.SourceRevision, s.NativeVersionLimit)
+		if errors.Is(err, store.ErrNotFound) {
+			if proxy, ok := s.ansibleGroupProxy(w, r, i, group, namespace, name); ok {
+				s.ansibleProxy(w, r, i, proxy, base, p)
+			}
+			return
+		}
 		if err == nil && len(versions) == 0 {
 			err = store.ErrNotFound
 		}
@@ -61,6 +69,12 @@ func (s *Server) ansibleGroup(w http.ResponseWriter, r *http.Request, i store.Id
 		}
 	default:
 		artifact, source, err := s.DB.AnsibleGroupArtifact(r.Context(), i, group.Name, p, group.SourceRevision)
+		if namespace, name, _, _, pinned := galaxy.ParsePinnedPath(p); pinned && errors.Is(err, store.ErrNotFound) {
+			if proxy, ok := s.ansibleGroupProxy(w, r, i, group, namespace, name); ok {
+				s.ansibleProxy(w, r, i, proxy, base, p)
+			}
+			return
+		}
 		if err != nil {
 			respondErr(w, err)
 			return
@@ -68,4 +82,26 @@ func (s *Server) ansibleGroup(w http.ResponseWriter, r *http.Request, i store.Id
 		s.serveResolvedArtifact(w, r, i, resolvedArtifact{artifact: artifact, source: source,
 			groups: []string{group.Name}, groupRevisions: map[string]int64{group.Name: group.SourceRevision}})
 	}
+}
+
+// ansibleGroupProxy selects the proxy member that answers for a collection no
+// hosted member owns: the first, in member order or as the namespace owner
+// names it, whose source lists the collection. A proxy that cannot answer
+// fails the request instead of passing the collection to a later member. It
+// writes the response when it selects none.
+func (s *Server) ansibleGroupProxy(w http.ResponseWriter, r *http.Request, i store.Identity, group store.Repository, namespace, name string) (store.Repository, bool) {
+	proxies, err := s.DB.AnsibleGroupProxies(r.Context(), i, group.Name, namespace, name, group.SourceRevision)
+	if err == nil {
+		err = store.ErrNotFound
+	}
+	for _, proxy := range proxies {
+		if _, err = s.resolveProxy(r.Context(), i, proxy, store.AnsibleProxyCatalogPath(namespace, name), forceRefresh(r)); err == nil {
+			return proxy, true
+		}
+		if !errors.Is(err, store.ErrNotFound) {
+			break
+		}
+	}
+	respondErr(w, err)
+	return store.Repository{}, false
 }

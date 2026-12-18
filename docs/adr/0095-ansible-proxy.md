@@ -110,6 +110,6 @@ source is down.
   `Authorization: Token`, the `token` scheme. Like `cargo-token` for Cargo,
   `token` is accepted only on Ansible proxies, and the operator's credential
   binding must declare the same scheme.
-- Signatures, deprecation, roles (hosted repositories serve them, ADR
-  0090), proxy members of groups (ADR 0096), Linux replay and replication
+- Proxies may be group members (ADR 0096). Signatures, deprecation, roles
+  (hosted repositories serve them, ADR 0090), Linux replay and replication
   remain planned.
