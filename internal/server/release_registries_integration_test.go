@@ -4,6 +4,8 @@
 package server
 
 import (
+	"archive/tar"
+	"archive/zip"
 	"bytes"
 	"encoding/json"
 	"net/url"
@@ -11,17 +13,22 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"ctlplne.dev/cratectl/internal/cargo"
 	"ctlplne.dev/cratectl/internal/conanpkg"
+	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/galaxy"
 	"ctlplne.dev/cratectl/internal/pubpkg"
 	"ctlplne.dev/cratectl/internal/store"
 	"ctlplne.dev/cratectl/internal/swiftpkg"
 	"ctlplne.dev/cratectl/internal/tfmodule"
+	"ctlplne.dev/cratectl/internal/tfprovider"
 )
 
 // A release of Cargo crates: stock cargo publishes a crate and a dependent
@@ -752,6 +759,151 @@ func TestReleasesPromoteTerraformModulesWithStockOpenTofu(t *testing.T) {
 		if err != nil || out != "Hello, registry, from a release" {
 			t.Fatal(client.name, "init and apply through the stage", err, out)
 		}
+	}
+}
+
+// A release of a Terraform provider version: a publisher-signed provider
+// bundle for two platforms is published to a hosted build registry, whose
+// name is the provider's namespace there. A release names only its
+// SHA256SUMS and records the whole version. Before promotion stock OpenTofu
+// (and Terraform when present) cannot install the provider from the stage;
+// promotion records the same bytes under the stage's own namespace, and
+// the client installs the provider from there, verifying the publisher's
+// signature, and locks the zip digests the publisher signed. The stage's
+// current release is verified at the moved paths.
+func TestReleasesPromoteTerraformProvidersWithStockOpenTofu(t *testing.T) {
+	clients := iacClients(t)
+	for _, client := range clients {
+		version, err := exec.Command(client.path, "version").CombinedOutput()
+		if err != nil {
+			t.Fatal(client.name, "version", err, string(version))
+		}
+		t.Logf("stock %s", strings.SplitN(string(version), "\n", 2)[0])
+	}
+	const builds, prod, kind, version = "providers-builds", "providers-prod", "widget", "1.0.0"
+	f, done := newReleaseFixture(t, "provider-releases", store.TerraformFormat, builds, prod)
+	defer done()
+	p := f.p
+	private := t.TempDir()
+	created := time.Now().Add(-time.Hour).Truncate(time.Second)
+	seed := func(b byte) []byte { return bytes.Repeat([]byte{b}, 32) }
+	key, err := crypt.NewOpenPGPEd25519Fixture(seed(31), created, "cratectl release test publisher <provider@example.invalid>")
+	if err != nil || key.AddSigningSubkey(seed(32), created) != nil {
+		t.Fatal("publisher key", err)
+	}
+	// The host platform's zip carries an inert executable: installation
+	// verifies and unpacks it but never runs it.
+	other := "linux_amd64"
+	if runtime.GOOS+"_"+runtime.GOARCH == other {
+		other = "freebsd_amd64"
+	}
+	base := "terraform-provider-" + kind + "_" + version
+	type file struct {
+		name string
+		body []byte
+	}
+	files := []file{{base + "_manifest.json", []byte(`{"version":1,"metadata":{"protocol_versions":["6.0"]}}`)}}
+	zips := map[string][]byte{}
+	for _, platform := range []string{runtime.GOOS + "_" + runtime.GOARCH, other} {
+		var out bytes.Buffer
+		w := zip.NewWriter(&out)
+		h := &zip.FileHeader{Name: "terraform-provider-" + kind + "_v" + version, Method: zip.Deflate}
+		h.SetMode(0o755)
+		entry, err := w.CreateHeader(h)
+		if err == nil {
+			_, err = entry.Write([]byte("inert provider placeholder for " + platform + "\n"))
+		}
+		if err != nil || w.Close() != nil {
+			t.Fatal("provider zip", err)
+		}
+		zips[platform] = out.Bytes()
+		files = append(files, file{base + "_" + platform + ".zip", out.Bytes()})
+	}
+	slices.SortFunc(files, func(a, b file) int { return strings.Compare(a.name, b.name) })
+	var sums strings.Builder
+	for _, f := range files {
+		sums.WriteString(crypt.Digest(f.body) + "  " + f.name + "\n")
+	}
+	signature, err := key.DetachSign([]byte(sums.String()), created)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files = append(files, file{base + "_SHA256SUMS", []byte(sums.String())}, file{base + "_SHA256SUMS.sig", signature}, file{tfprovider.KeyFile, key.PublicKey()})
+	var bundle bytes.Buffer
+	tw := tar.NewWriter(&bundle)
+	for _, f := range files {
+		if err := tw.WriteHeader(&tar.Header{Name: f.name, Mode: 0o644, Size: int64(len(f.body)), Typeflag: tar.TypeReg}); err != nil {
+			t.Fatal(err)
+		}
+		tw.Write(f.body)
+	}
+	tw.Close()
+	if w := mavenHTTP(t, p.s, f.builder, "PUT", "/terraform/"+builds+"/v1/providers/"+builds+"/"+kind+"/"+version, bundle.String(), "Content-Type", "application/x-tar"); w.Code != 201 {
+		t.Fatal("publish the provider to the build registry", w.Code, w.Body.String())
+	}
+	source := tfprovider.Address{Namespace: builds, Type: kind}
+	release := f.release("providers", version, tfprovider.FilePath(source, version, base+"_SHA256SUMS"))
+	var recorded []string
+	for _, a := range release.Manifest {
+		recorded = append(recorded, a.Path)
+	}
+	var want []string
+	for _, f := range files {
+		want = append(want, tfprovider.FilePath(source, version, f.name))
+	}
+	slices.Sort(recorded)
+	slices.Sort(want)
+	if !slices.Equal(recorded, want) {
+		t.Fatal("the release did not record the whole provider version", recorded, want)
+	}
+	host := strings.TrimPrefix(p.base, "http://")
+	config := filepath.Join(private, "tofurc")
+	if err := os.WriteFile(config, []byte("host \""+host+"\" {\n  services = {\n    \"providers.v1\" = \""+p.base+"/terraform/_/providers/\"\n  }\n}\n"+
+		"credentials \""+host+"\" {\n  token = \""+f.reader+"\"\n}\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	inits := 0
+	install := func(client iacClient) (string, string, error) {
+		inits++
+		app := filepath.Join(private, "app-"+strconv.Itoa(inits))
+		if err := os.MkdirAll(app, 0700); err != nil || os.WriteFile(filepath.Join(app, "main.tf"), []byte("terraform {\n  required_providers {\n    "+kind+
+			" = {\n      source  = \""+host+"/"+prod+"/"+kind+"\"\n      version = \""+version+"\"\n    }\n  }\n}\n"), 0600) != nil {
+			t.Fatal("configuration", err)
+		}
+		var buffer bytes.Buffer
+		cmd := exec.Command(client.path, "init", "-input=false", "-no-color")
+		cmd.Dir, cmd.Stdout, cmd.Stderr = app, &buffer, &buffer
+		cmd.Env = []string{"PATH=/usr/bin:/bin:" + filepath.Dir(client.path), "HOME=" + private, "TMPDIR=" + private, "TF_CLI_CONFIG_FILE=" + config,
+			"TF_IN_AUTOMATION=1", "CHECKPOINT_DISABLE=1", "NO_PROXY=*", "no_proxy=*"}
+		err := cmd.Run()
+		lock, _ := os.ReadFile(filepath.Join(app, ".terraform.lock.hcl"))
+		return buffer.String(), string(lock), err
+	}
+	for _, client := range clients {
+		if out, _, err := install(client); err == nil {
+			t.Fatal(client.name, "installed the stage's provider before promotion", out)
+		}
+	}
+	f.promote("providers", version)
+	for _, client := range clients {
+		out, lock, err := install(client)
+		if err != nil {
+			t.Fatal(client.name, "init through the stage", err, out)
+		}
+		if !strings.Contains(lock, `provider "`+host+"/"+prod+"/"+kind+`"`) || !strings.Contains(lock, `version     = "`+version+`"`) {
+			t.Fatal(client.name, "lock file after init through the stage", lock)
+		}
+		for platform, body := range zips {
+			if !strings.Contains(lock, `"zh:`+crypt.Digest(body)+`"`) {
+				t.Fatal(client.name, "the lock file lacks the signed digest of", platform, lock)
+			}
+		}
+		t.Logf("%s installed %s/%s/%s %s from the stage", client.name, host, prod, kind, version)
+	}
+	var status store.ReleaseStatus
+	if code, out := f.call(f.reader, "GET", "/api/v1/releases/providers/stages/prod", ""); code != 200 || json.Unmarshal([]byte(out), &status) != nil ||
+		status.Version != version || status.State != "verified" {
+		t.Fatal("the stage's current provider release", code, out)
 	}
 }
 

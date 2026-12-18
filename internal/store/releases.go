@@ -641,7 +641,17 @@ func (s *Store) Promote(ctx context.Context, i Identity, name, version, stage st
 			if err := releasePackageTargetInTx(ctx, tx, i, source.Format, a.Repository, target, stored, spellings); err != nil {
 				return nil, 0, err
 			}
-			byTarget[target] = append(byTarget[target], Artifact{Path: a.Path, Digest: stored.Digest, Size: stored.Size, MediaType: stored.MediaType, Metadata: stored.Metadata})
+			at, err := releaseTargetPathInTx(ctx, tx, a.Repository, target, a.Path)
+			if err != nil {
+				return nil, 0, err
+			}
+			metadata := stored.Metadata
+			if at != a.Path {
+				if metadata, err = terraformProviderAt(stored, target); err != nil {
+					return nil, 0, err
+				}
+			}
+			byTarget[target] = append(byTarget[target], Artifact{Path: at, Digest: stored.Digest, Size: stored.Size, MediaType: stored.MediaType, Metadata: metadata})
 		}
 		targets := make([]string, 0, len(targetSet))
 		for target := range targetSet {
@@ -797,14 +807,18 @@ func releaseStatusInTx(ctx context.Context, tx pgx.Tx, i Identity, stage string,
 			out.Findings = append(out.Findings, a.Repository+"/"+a.Path+": the stage no longer targets this repository")
 			continue
 		}
-		served, err := readReleaseArtifactInTx(ctx, tx, i, target, a.Path)
+		at, err := releaseTargetPathInTx(ctx, tx, a.Repository, target, a.Path)
+		if err != nil {
+			return out, err
+		}
+		served, err := readReleaseArtifactInTx(ctx, tx, i, target, at)
 		switch {
 		case err != nil && (errors.Is(err, ErrDenied) || errors.Is(err, ErrNotFound) || errors.Is(err, ErrDeleted) || errors.Is(err, ErrRepositorySuspended) || errors.Is(err, ErrRepositoryRemoved)):
-			out.Findings = append(out.Findings, target+"/"+a.Path+": "+err.Error())
+			out.Findings = append(out.Findings, target+"/"+at+": "+err.Error())
 		case err != nil:
 			return out, err
 		case served.Digest != a.Digest:
-			out.Findings = append(out.Findings, target+"/"+a.Path+": serves different bytes")
+			out.Findings = append(out.Findings, target+"/"+at+": serves different bytes")
 		}
 	}
 	if len(out.Findings) > 0 {

@@ -6,7 +6,8 @@ repositories that receive promoted bytes, and can require evidence. Promotion
 supports generic and Maven artifact files, PyPI distributions, npm
 package versions, OCI images, Helm charts, RubyGems gems, Composer
 packages, conda packages, Cargo crates, NuGet packages, Go modules, Dart
-packages, Ansible collections, LuaRocks rocks, Terraform modules, Swift
+packages, Ansible collections, LuaRocks rocks, Terraform modules and
+provider versions, Swift
 packages, CRAN source and binary packages, CocoaPods pods, Bazel modules,
 Chef cookbooks, Conan packages, Puppet modules and Hugging Face model
 and dataset revisions. A promoted
@@ -22,7 +23,8 @@ index can list. Promotion copies it with its validated metadata, so the
 stage's index lists it: `index.yaml`, the gem index, Composer metadata,
 `repodata.json`, the sparse Cargo index, the NuGet registration, the Go
 version list, the Pub package listing, the Galaxy collection index, the
-LuaRocks manifest, the Terraform module versions, the Swift release list,
+LuaRocks manifest, the Terraform module and provider versions, the Swift
+release list,
 a CRAN `PACKAGES` index, the CocoaPods CDN index, the Bazel module
 metadata, the Supermarket universe, the Conan revision lists or the
 Forge's module releases. A Swift release keeps any publisher signature, and the stage's own
@@ -46,6 +48,14 @@ Some formats carry more than one file per version or keep state beside it:
   binds, with the digests it bound. A package revision also needs its recipe
   revision. A release that names any file of a package revision (for
   example its manifest) records both whole revisions.
+- A Terraform provider version is all of its files: every platform zip,
+  `SHA256SUMS`, its signature, the publisher's key and the registry
+  manifest. A release that names any of them records the whole version.
+  A hosted repository's name is its provider namespace, so promotion
+  records the same bytes under the stage's namespace (ADR 0179): a
+  provider released from `builds` installs from the stage `prod` as
+  `HOST/prod/TYPE`, with the digests the publisher signed. A proxied
+  provider keeps its upstream namespace and cannot be released.
 - A Hugging Face entry is one revision of a hosted model or dataset
   repository. Name it as `hf/models/NAMESPACE/NAME/revision/REVISION` (a
   branch, tag or commit ID), which resolves to its commit when the release
@@ -71,8 +81,6 @@ Some formats carry more than one file per version or keep state beside it:
 
 Some content is not promotable yet:
 
-- Terraform provider versions: a provider's namespace is its repository's
-  name, so its files cannot keep their paths at another repository.
 - Ansible roles and collection signatures.
 - The remaining formats (Git LFS, VCS, Bower, skills, Nix and Vagrant).
 - Debian, RPM and Alpine packages, whose signed package indexes are the

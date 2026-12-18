@@ -77,6 +77,17 @@ func ValidateTerraformProviderArtifact(a Artifact) (TerraformProviderFile, error
 	return f, nil
 }
 
+// terraformProviderAt is a provider file's metadata at another hosted
+// repository, whose name is its namespace there; the bytes are unchanged.
+func terraformProviderAt(a Artifact, namespace string) ([]byte, error) {
+	f, err := ValidateTerraformProviderArtifact(a)
+	if err != nil {
+		return nil, err
+	}
+	f.Namespace = namespace
+	return json.Marshal(f)
+}
+
 // PublishTerraformProvider commits every file of one provider version in one
 // journal transaction. A version never changes: identical files are accepted
 // again and different bytes at any file conflict.

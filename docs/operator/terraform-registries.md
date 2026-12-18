@@ -185,6 +185,15 @@ A proxy serves a remote registry's modules and one remote provider namespace
 - Version lists are served from cache within the stale window while the
   remote is down. Publication answers `405`. A proxy may be a group member.
 
+## Release promotion
+
+A release can carry module versions and provider versions from a hosted
+build registry to a stage ([Releases](releases.md)). Naming any file of a
+provider version, such as its `SHA256SUMS`, records the whole version.
+Promotion records the same bytes at the stage under the stage's own
+namespace (ADR 0179), so clients of `prod` install a provider released from
+`builds` as `HOST/prod/TYPE`, and modules as `HOST/prod__NAMESPACE/NAME/SYSTEM`.
+
 ## Limits
 
 Hosted modules and providers, groups of hosted and proxy members, proxies of

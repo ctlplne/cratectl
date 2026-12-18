@@ -15,6 +15,7 @@ import (
 	"ctlplne.dev/cratectl/internal/helmchart"
 	"ctlplne.dev/cratectl/internal/luarock"
 	"ctlplne.dev/cratectl/internal/podspec"
+	"ctlplne.dev/cratectl/internal/tfprovider"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -75,10 +76,14 @@ var releasePackages = map[string]func(context.Context, Artifact) error{
 		_, err := ValidateLuaRockArtifact(a)
 		return err
 	},
-	// A module archive. A provider's namespace is its repository's name, so
-	// a provider version cannot keep its paths at another repository.
+	// A module archive, or a file of a hosted provider version;
+	// releaseCompanionsInTx adds the rest of the provider version, and
+	// releaseTargetPathInTx moves it to the stage's namespace.
 	TerraformFormat: func(_ context.Context, a Artifact) error {
-		_, err := ValidateTerraformModuleArtifact(a)
+		if _, err := ValidateTerraformModuleArtifact(a); err == nil {
+			return nil
+		}
+		_, err := ValidateTerraformProviderArtifact(a)
 		return err
 	},
 	// A source archive with its manifests and any publisher signature; the
@@ -286,6 +291,43 @@ func releaseCompanionsInTx(ctx context.Context, tx pgx.Tx, i Identity, named []R
 					return nil, err
 				}
 			}
+		case TerraformFormat:
+			address, version, _, ok := tfprovider.ParseFilePath(a.Path)
+			if !ok {
+				continue
+			}
+			if address.Namespace != a.Repository {
+				return nil, fmt.Errorf("%w: %s keeps its upstream namespace %s; promote providers from the hosted repository that publishes them", ErrConflict, a.Path, address.Namespace)
+			}
+			directory := tfprovider.FilePath(address, version, "")
+			if bundled[a.Repository+"\x00"+directory] {
+				continue
+			}
+			bundled[a.Repository+"\x00"+directory] = true
+			rows, err := tx.Query(ctx, `SELECT path FROM cratectl.artifacts WHERE repository=$1 AND starts_with(path,$2) ORDER BY path COLLATE "C" LIMIT 65`, a.Repository, directory)
+			if err != nil {
+				return nil, err
+			}
+			files, err := pgx.CollectRows(rows, pgx.RowTo[string])
+			if err != nil {
+				return nil, err
+			}
+			roles := map[string]int{}
+			for _, p := range files {
+				stored, err := add(a.Repository, p)
+				if err != nil {
+					return nil, err
+				}
+				f, err := ValidateTerraformProviderArtifact(stored)
+				if err != nil {
+					return nil, fmt.Errorf("%w: %s is not a provider file", ErrConflict, p)
+				}
+				roles[f.Role]++
+			}
+			if len(files) > 64 || roles[tfprovider.RoleZip] == 0 || roles[tfprovider.RoleSums] != 1 || roles[tfprovider.RoleSignature] != 1 ||
+				roles[tfprovider.RoleKey] != 1 || roles[tfprovider.RoleManifest] != 1 {
+				return nil, fmt.Errorf("%w: %s %s is not one whole provider version", ErrConflict, address.Key(), version)
+			}
 		case HuggingFaceFormat:
 			stored, err := readReleaseArtifactInTx(ctx, tx, i, a.Repository, a.Path)
 			if err != nil {
@@ -359,11 +401,36 @@ ON CONFLICT(tenant,repository,crate_key,actor) DO UPDATE SET active=true`, i.Ten
 // Bazel module's yank state is one.
 func releasePropertiesInTx(ctx context.Context, tx pgx.Tx, stage ReleaseStage, release Release) error {
 	for _, a := range release.Manifest {
+		target := stage.Targets[a.Repository]
+		at, err := releaseTargetPathInTx(ctx, tx, a.Repository, target, a.Path)
+		if err != nil {
+			return err
+		}
 		if _, err := tx.Exec(ctx, `INSERT INTO cratectl.artifact_properties(tenant,repository,path,key,value)
-SELECT tenant,$2,path,key,value FROM cratectl.artifact_properties WHERE repository=$1 AND path=$3
-ON CONFLICT DO NOTHING`, a.Repository, stage.Targets[a.Repository], a.Path); err != nil {
+SELECT tenant,$2,$4,key,value FROM cratectl.artifact_properties WHERE repository=$1 AND path=$3
+ON CONFLICT DO NOTHING`, a.Repository, target, a.Path, at); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// releaseTargetPathInTx is where a manifest entry is recorded at a stage
+// target. A hosted Terraform provider's namespace is its repository's name,
+// so a provider file moves to the target's namespace with the same bytes
+// (ADR 0179); every other entry keeps its path.
+func releaseTargetPathInTx(ctx context.Context, tx pgx.Tx, source, target, p string) (string, error) {
+	address, version, file, ok := tfprovider.ParseFilePath(p)
+	if !ok || address.Namespace != source {
+		return p, nil
+	}
+	r, err := repositoryRowInTx(ctx, tx, target)
+	if err != nil {
+		return "", err
+	}
+	if r.Format != TerraformFormat {
+		return p, nil
+	}
+	address.Namespace = target
+	return tfprovider.FilePath(address, version, file), nil
 }
