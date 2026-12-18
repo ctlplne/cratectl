@@ -439,7 +439,19 @@ export function Packages(p:Common){
 function ReferenceDetail({artifact,repository,...p}:Common&{artifact:Artifact;repository:string}){
   const data=useResource<Artifact>(p.client,`/api/v1/repositories/${encodeURIComponent(repository)}/artifacts/reference?path=${encodeURIComponent(artifact.path)}`,p.revision);
   if(data.error?.status===403)return <ErrorBox error={data.error}retry={data.refresh}/>;
-  return <><p><strong>{repository}</strong></p><Details title="Observed reference summary"value={artifact}/><Freshness at={data.at}loading={data.loading}/>{data.error&&<ErrorBox error={data.error}retry={data.refresh}/>}<Details title="Current full reference and metadata"value={data.data??'Waiting for the current authorized reference.'}/><p>A manual allowance governs availability. It is separate from malware, vulnerability and signature evidence.</p></>;
+  return <><p><strong>{repository}</strong></p><Details title="Observed reference summary"value={artifact}/><Freshness at={data.at}loading={data.loading}/>{data.error&&<ErrorBox error={data.error}retry={data.refresh}/>}<Details title="Current full reference and metadata"value={data.data??'Waiting for the current authorized reference.'}/><p>A manual allowance governs availability. It is separate from malware, vulnerability and signature evidence.</p><ArtifactProperties artifact={artifact}repository={repository}{...p}/></>;
+}
+// ArtifactProperties shows a stored artifact's properties and lets a writer
+// replace them; search filters repositories' artifacts by them.
+function ArtifactProperties({artifact,repository,...p}:Common&{artifact:Artifact;repository:string}){
+  const data=useResource<{properties?:Record<string,string>}>(p.client,`/api/v1/repositories/${encodeURIComponent(repository)}/properties?path=${encodeURIComponent(artifact.path)}`,p.revision);
+  if(data.error?.status===404)return <><h3>Properties</h3><p className="small muted">This reference has no properties here.</p></>;
+  return <><h3>Properties</h3>{data.error&&<ErrorBox error={data.error}retry={data.refresh}stale={!!data.data}/>}{data.data&&(p.identity.role==='reader'?<Details title="Current properties"value={data.data.properties??{}}/>:<PropertiesForm artifact={artifact}repository={repository}current={data.data.properties??{}}{...p}/>)}</>;
+}
+function PropertiesForm({artifact,repository,current,...p}:Common&{artifact:Artifact;repository:string;current:Record<string,string>}){
+  const [text,setText]=useState(Object.entries(current).map(([k,v])=>k+'='+v).join('\n'));
+  const parsed=()=>Object.fromEntries(text.split('\n').map(line=>line.trim()).filter(Boolean).map(line=>{const at=line.indexOf('=');return at<0?[line,'']:[line.slice(0,at).trim(),line.slice(at+1).trim()]}));
+  return <MutationForm client={p.client}label="Save properties"onDone={p.done}build={()=>({method:'PUT',path:`/api/v1/repositories/${encodeURIComponent(repository)}/properties`,body:{path:artifact.path,properties:parsed()}})}><label htmlFor="artifact-properties">Properties, one KEY=VALUE per line</label><textarea id="artifact-properties"rows={4}value={text}onChange={e=>setText(e.target.value)}/><p className="field-help">Properties describe a stored artifact, for example its build, and search filters by them with property=KEY=VALUE. They grant nothing; an empty list removes them.</p></MutationForm>;
 }
 function ArtifactList({repository,format,mode,...p}:Common&{repository:string;format?:string;mode?:string}){
   const search=useSearchPage();const data=useResource<Page<Artifact>>(p.client,listURL(`/api/v1/repositories/${encodeURIComponent(repository)}/artifacts`,search,true),p.revision);const items=data.data?.items??[];
