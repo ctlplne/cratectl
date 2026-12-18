@@ -26,6 +26,16 @@ var (
 	roles    = map[string]int{"reader": 1, "writer": 2, "admin": 3}
 )
 
+const (
+	// maxGroups bounds the groups one sign-in may find, nested or not; a
+	// user in more is refused rather than given a partial role.
+	maxGroups = 256
+	// maxSearches bounds nested-group expansion to the user's own groups and
+	// seven levels of groups containing them. Membership nested deeper
+	// grants nothing, which can only lower a role.
+	maxSearches = 8
+)
+
 // Config is a tenant's directory.
 type Config struct {
 	URL            string            `json:"url"`
@@ -34,6 +44,10 @@ type Config struct {
 	GroupFilter    string            `json:"group_filter"`
 	RoleMappings   map[string]string `json:"role_mappings"`
 	CAPEM          string            `json:"ca_pem,omitempty"`
+	// NestedGroups also counts membership of a group that is itself a member
+	// of a mapped group, found with the same group_filter, through up to
+	// seven levels of nesting.
+	NestedGroups bool `json:"nested_groups,omitempty"`
 }
 
 // Validate requires an encrypted or local connection, a user DN template
@@ -116,22 +130,73 @@ func Authenticate(ctx context.Context, c Config, user, password string) (string,
 	if err := conn.Bind(dn, password); err != nil {
 		return "", ErrInvalid
 	}
-	search := ldap.NewSearchRequest(c.GroupBaseDN, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 256, 10, false,
-		strings.ReplaceAll(c.GroupFilter, "{dn}", ldap.EscapeFilter(dn)), []string{"dn"}, nil)
-	result, err := conn.Search(search)
+	groups, err := memberGroups(func(filter string, limit int) ([]string, error) {
+		search := ldap.NewSearchRequest(c.GroupBaseDN, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, limit, 10, false, filter, []string{"dn"}, nil)
+		result, err := conn.Search(search)
+		if err != nil {
+			return nil, err
+		}
+		found := make([]string, 0, len(result.Entries))
+		for _, entry := range result.Entries {
+			found = append(found, entry.DN)
+		}
+		return found, nil
+	}, c, dn)
 	if err != nil {
 		return "", ErrInvalid
 	}
 	best := ""
-	for _, entry := range result.Entries {
-		for group, role := range c.RoleMappings {
-			if strings.EqualFold(entry.DN, group) && roles[role] > roles[best] {
-				best = role
-			}
+	for group, role := range c.RoleMappings {
+		if groups[strings.ToLower(group)] && roles[role] > roles[best] {
+			best = role
 		}
 	}
 	if best == "" {
 		return "", ErrNoRole
 	}
 	return best, nil
+}
+
+// searchGroups returns the DNs of at most limit groups matching filter.
+type searchGroups func(filter string, limit int) ([]string, error)
+
+var errTooManyGroups = errors.New("the directory user is in too many groups")
+
+// memberGroups returns the lowercased DNs of the groups whose group_filter
+// matches member. With nested groups, each further level searches once for
+// the groups that have any newly found group as a member, so a cycle ends
+// and at most maxSearches searches run.
+func memberGroups(search searchGroups, c Config, member string) (map[string]bool, error) {
+	groups := map[string]bool{}
+	frontier := []string{member}
+	for searches := 0; len(frontier) > 0 && searches < maxSearches; searches++ {
+		filters := make([]string, 0, len(frontier))
+		for _, dn := range frontier {
+			filters = append(filters, strings.ReplaceAll(c.GroupFilter, "{dn}", ldap.EscapeFilter(dn)))
+		}
+		filter := filters[0]
+		if len(filters) > 1 {
+			filter = "(|" + strings.Join(filters, "") + ")"
+		}
+		found, err := search(filter, maxGroups)
+		if err != nil {
+			return nil, err
+		}
+		frontier = nil
+		for _, dn := range found {
+			key := strings.ToLower(dn)
+			if groups[key] {
+				continue
+			}
+			if len(groups) == maxGroups {
+				return nil, errTooManyGroups
+			}
+			groups[key] = true
+			frontier = append(frontier, dn)
+		}
+		if !c.NestedGroups {
+			break
+		}
+	}
+	return groups, nil
 }

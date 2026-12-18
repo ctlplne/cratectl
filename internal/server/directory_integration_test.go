@@ -7,21 +7,44 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"net"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
 )
 
 // slapd runs a stock OpenLDAP directory on a private Unix socket, with no TCP
 // port, loaded with test users and groups.
 func slapd(t *testing.T, ldif string) string {
+	t.Helper()
+	uri, _, _ := slapdServer(t, ldif, nil)
+	return uri
+}
+
+// freeLoopbackPort returns a loopback port that was free a moment ago.
+func freeLoopbackPort(t *testing.T) string {
+	t.Helper()
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	return strconv.Itoa(listener.Addr().(*net.TCPAddr).Port)
+}
+
+// slapdServer runs slapd as slapd does and, given a TLS identity, also on
+// ephemeral loopback ports: ldaps:// and ldap:// with StartTLS. It returns
+// the ldapi, ldaps and ldap URLs; the last two are empty without TLS.
+func slapdServer(t *testing.T, ldif string, identity *crypt.LocalTLS) (string, string, string) {
 	t.Helper()
 	// Homebrew keeps slapd out of PATH; Debian and Ubuntu install it in
 	// /usr/sbin, which may be on PATH. The client tools and schema follow
@@ -62,13 +85,24 @@ func slapd(t *testing.T, ldif string) string {
 			t.Fatal(err)
 		}
 	}
-	config := modules + "include " + schema + "/core.schema\ninclude " + schema + "/cosine.schema\ninclude " + schema + "/inetorgperson.schema\n" +
+	tlsConfig, listeners, ldaps, starttls := "", "", "", ""
+	if identity != nil {
+		for name, value := range map[string]string{"ca.pem": identity.CA, "cert.pem": identity.Certificate, "key.pem": identity.Key} {
+			if err := os.WriteFile(filepath.Join(dir, name), []byte(value), 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		tlsConfig = "TLSCACertificateFile " + dir + "/ca.pem\nTLSCertificateFile " + dir + "/cert.pem\nTLSCertificateKeyFile " + dir + "/key.pem\n"
+		ldaps, starttls = "ldaps://127.0.0.1:"+freeLoopbackPort(t), "ldap://127.0.0.1:"+freeLoopbackPort(t)
+		listeners = " " + ldaps + "/ " + starttls + "/"
+	}
+	config := modules + "include " + schema + "/core.schema\ninclude " + schema + "/cosine.schema\ninclude " + schema + "/inetorgperson.schema\n" + tlsConfig +
 		"pidfile " + dir + "/slapd.pid\ndatabase mdb\nmaxsize 10485760\nsuffix \"dc=acme,dc=test\"\nrootdn \"cn=admin,dc=acme,dc=test\"\nrootpw admin-secret\ndirectory " + dir + "/data\n"
 	os.WriteFile(filepath.Join(dir, "slapd.conf"), []byte(config), 0600)
 	socket := url.PathEscape(filepath.Join(dir, "s"))
 	socket = strings.ReplaceAll(socket, "/", "%2F")
 	uri := "ldapi://" + socket
-	cmd := exec.Command(server, "-f", filepath.Join(dir, "slapd.conf"), "-h", uri, "-d", "0")
+	cmd := exec.Command(server, "-f", filepath.Join(dir, "slapd.conf"), "-h", uri+listeners, "-d", "0")
 	var log bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &log, &log
 	if err := cmd.Start(); err != nil {
@@ -98,7 +132,7 @@ func slapd(t *testing.T, ldif string) string {
 		time.Sleep(200 * time.Millisecond)
 	}
 	// cratectl names the socket by its path.
-	return "ldapi://" + filepath.Join(dir, "s")
+	return "ldapi://" + filepath.Join(dir, "s"), ldaps, starttls
 }
 
 const directoryFixture = `dn: dc=acme,dc=test
@@ -280,4 +314,156 @@ func basicRequest(t *testing.T, s *Server, user, password, target string) int {
 	w := httptest.NewRecorder()
 	s.ServeHTTP(w, r)
 	return w.Code
+}
+
+const nestedDirectoryFixture = `dn: dc=acme,dc=test
+objectClass: dcObject
+objectClass: organization
+dc: acme
+o: Acme
+
+dn: ou=people,dc=acme,dc=test
+objectClass: organizationalUnit
+ou: people
+
+dn: ou=groups,dc=acme,dc=test
+objectClass: organizationalUnit
+ou: groups
+
+dn: uid=erin,ou=people,dc=acme,dc=test
+objectClass: inetOrgPerson
+uid: erin
+cn: Erin
+sn: Nested
+userPassword: erin-directory-pass
+
+dn: uid=frank,ou=people,dc=acme,dc=test
+objectClass: inetOrgPerson
+uid: frank
+cn: Frank
+sn: Cycle
+userPassword: frank-directory-pass
+
+dn: cn=release-engineers,ou=groups,dc=acme,dc=test
+objectClass: groupOfNames
+cn: release-engineers
+member: uid=erin,ou=people,dc=acme,dc=test
+
+dn: cn=platform,ou=groups,dc=acme,dc=test
+objectClass: groupOfNames
+cn: platform
+member: cn=release-engineers,ou=groups,dc=acme,dc=test
+
+dn: cn=artifact-writers,ou=groups,dc=acme,dc=test
+objectClass: groupOfNames
+cn: artifact-writers
+member: cn=platform,ou=groups,dc=acme,dc=test
+
+dn: cn=loop-a,ou=groups,dc=acme,dc=test
+objectClass: groupOfNames
+cn: loop-a
+member: uid=frank,ou=people,dc=acme,dc=test
+
+dn: cn=loop-b,ou=groups,dc=acme,dc=test
+objectClass: groupOfNames
+cn: loop-b
+member: cn=loop-a,ou=groups,dc=acme,dc=test
+
+dn: cn=artifact-readers,ou=groups,dc=acme,dc=test
+objectClass: groupOfNames
+cn: artifact-readers
+member: cn=loop-b,ou=groups,dc=acme,dc=test
+`
+
+// The directory is stock OpenLDAP serving ldaps:// and StartTLS on loopback
+// ports under a generated identity whose CA the tenant configures. Stock
+// curl, over HTTPS, signs in as directory users. erin's writer role comes
+// from a group two levels below the mapped writers group, and frank's reader
+// role through a membership cycle; both count only with nested_groups. A
+// directory whose certificate the configured CA did not issue refuses every
+// sign-in.
+func TestLDAPDirectoryOverTLSWithNestedGroupsAndStockCurl(t *testing.T) {
+	curl, err := exec.LookPath("curl")
+	if err != nil {
+		t.Fatal("stock curl is required; integration never silently skips", err)
+	}
+	identity, err := crypt.LocalIdentity("127.0.0.1", time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := crypt.LocalIdentity("127.0.0.1", time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, ldaps, starttls := slapdServer(t, nestedDirectoryFixture, &identity)
+	p, done := newReplicationPairWith(t, "ldaps-other", true)
+	defer done()
+	tenant := p.source.Tenant
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "files", Format: "generic", Mode: "hosted", Access: "tenant"})
+	configure := func(uri, ca string, nested bool) {
+		t.Helper()
+		raw, _ := json.Marshal(map[string]any{"enabled": true, "config": map[string]any{"url": uri, "ca_pem": ca, "nested_groups": nested,
+			"user_dn_template": "uid={user},ou=people,dc=acme,dc=test", "group_base_dn": "ou=groups,dc=acme,dc=test",
+			"group_filter":  "(&(objectClass=groupOfNames)(member={dn}))",
+			"role_mappings": map[string]string{"cn=artifact-writers,ou=groups,dc=acme,dc=test": "writer", "cn=artifact-readers,ou=groups,dc=acme,dc=test": "reader"}}})
+		if w := mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/api/v1/directory", string(raw)); w.Code != 200 {
+			t.Fatal("configure directory", uri, w.Code, w.Body.String())
+		}
+	}
+	private := t.TempDir()
+	upload := filepath.Join(private, "notes.txt")
+	if err := os.WriteFile(upload, []byte("released through a nested directory group\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	// request runs stock curl as USER@TENANT and returns the HTTP status.
+	request := func(user, password, method, path string) int {
+		t.Helper()
+		args := []string{"--silent", "--noproxy", "*", "--cacert", p.caFile, "--user", user + "@" + tenant + ":" + password, "--output", "/dev/null", "--write-out", "%{http_code}"}
+		if method == "PUT" {
+			args = append(args, "--upload-file", upload)
+		}
+		var out bytes.Buffer
+		cmd := exec.Command(curl, append(args, p.base+"/r/files/"+path)...)
+		cmd.Env, cmd.Stdout = []string{"PATH=/usr/bin:/bin", "HOME=" + private}, &out
+		if err := cmd.Run(); err != nil {
+			t.Fatal("curl", err, out.String())
+		}
+		code, _ := strconv.Atoi(out.String())
+		return code
+	}
+
+	// Over ldaps://, without nested groups, neither has a mapped role.
+	configure(ldaps, identity.CA, false)
+	if code := request("erin", "erin-directory-pass", "PUT", "notes/1.0/notes.txt"); code != 401 {
+		t.Fatal("a member of a nested group was granted a role without nested_groups", code)
+	}
+	if code := request("frank", "frank-directory-pass", "GET", "notes/1.0/notes.txt"); code != 401 {
+		t.Fatal("a member through a cycle was granted a role without nested_groups", code)
+	}
+	// With nested groups, erin writes and frank reads.
+	configure(ldaps, identity.CA, true)
+	if code := request("erin", "erin-directory-pass", "PUT", "notes/1.0/notes.txt"); code != 201 {
+		t.Fatal("a nested writer could not publish over ldaps://", code)
+	}
+	if code := request("frank", "frank-directory-pass", "GET", "notes/1.0/notes.txt"); code != 200 {
+		t.Fatal("a reader through a membership cycle could not read", code)
+	}
+	if code := request("frank", "frank-directory-pass", "PUT", "notes/1.1/notes.txt"); code != 403 {
+		t.Fatal("a reader published", code)
+	}
+	if code := request("erin", "wrong-pass", "GET", "notes/1.0/notes.txt"); code != 401 {
+		t.Fatal("a wrong password was accepted", code)
+	}
+	// ldap:// upgrades with StartTLS under the same CA.
+	configure(starttls, identity.CA, true)
+	if code := request("erin", "erin-directory-pass", "PUT", "notes/1.2/notes.txt"); code != 201 {
+		t.Fatal("a nested writer could not publish over StartTLS", code)
+	}
+	// Another CA does not trust the directory's certificate, on either URL.
+	for _, uri := range []string{ldaps, starttls} {
+		configure(uri, other.CA, true)
+		if code := request("erin", "erin-directory-pass", "GET", "notes/1.0/notes.txt"); code != 401 {
+			t.Fatal("signed in to a directory whose certificate the configured CA did not issue", uri, code)
+		}
+	}
 }

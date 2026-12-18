@@ -137,7 +137,7 @@ func (s *Server) directoryManagement(w http.ResponseWriter, r *http.Request, i s
 		var settings store.DirectorySettings
 		data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 256<<10))
 		if err != nil || json.Unmarshal(data, &settings) != nil {
-			fail(w, 400, "invalid_directory", "Send {config: {url, user_dn_template, group_base_dn, group_filter, role_mappings, ca_pem}, enabled}.")
+			fail(w, 400, "invalid_directory", "Send {config: {url, user_dn_template, group_base_dn, group_filter, role_mappings, ca_pem, nested_groups}, enabled}.")
 			return true
 		}
 		stored, err := s.DB.SetDirectory(r.Context(), i, settings)
