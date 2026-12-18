@@ -1,0 +1,32 @@
+{
+ "candidate": "374394f67513cea805995c6c954e5f7864c3f674",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "A CocoaPods proxy now serves as a group member, only for pods no hosted member owns and that the namespace owner does not pin elsewhere, under the group's URLs and review; stock CocoaPods 1.17.0 installed a graph drawn from a hosted member and the proxy through one group.",
+ "observed": [
+  "A CocoaPods proxy now serves as a group member, only for pods no hosted member owns and that the namespace owner does not pin elsewhere, under the group's URLs and review; stock CocoaPods 1.17.0 installed a graph drawn from a hosted member and the proxy through one group."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate binary serving 127.0.0.1:38443",
+  "clients": "stock CocoaPods 1.17.0"
+ },
+ "passes": [
+  {
+   "gate": "TestCocoaPodsProxyWithStockPod",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-3vxhl6g5/integration.log",
+   "raw_sha256": "b9beb45cffcffcb73ba3cfcfc918ca3d27b37a02a75f199e056c7bf84234981a"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Under a group's review, proxy pods stay listed from the proxy's shard while unassessed podspecs and archives are refused, as for the proxy itself.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
