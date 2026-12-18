@@ -29,7 +29,7 @@ function hasReferenceLifecycle(format:string|undefined,a:Artifact){
   if(format==='terraform')return a.path.startsWith('modules/')&&a.path.endsWith('.tar.gz')&&a.media_type==='application/gzip'||a.path.startsWith('providers/')&&a.path.split('/').length===5;
   if(format==='luarocks')return /\.rockspec$/.test(a.path)&&a.media_type==='text/x-lua; charset=utf-8'||/\.src\.rock$/.test(a.path)&&a.media_type==='application/zip';
   if(format==='huggingface')return /^hf\/(models|datasets)\/[^/]+\/[^/]+\/(objects\/[a-f0-9]{64}|commits\/[a-f0-9]{40}\.json)$/.test(a.path)&&(a.media_type==='application/octet-stream'&&a.path.endsWith(a.digest)||a.media_type==='application/vnd.cratectl.hf-commit+json');
-  if(format==='ansible')return /^(collections|sha256\/[a-f0-9]{64})\/[a-z][a-z0-9_]*-[a-z][a-z0-9_]*-[0-9][^/]*\.tar\.gz$/.test(a.path)&&a.media_type==='application/gzip';
+  if(format==='ansible')return (/^(collections|sha256\/[a-f0-9]{64})\/[a-z][a-z0-9_]*-[a-z][a-z0-9_]*-[0-9][^/]*\.tar\.gz$/.test(a.path)||/^roles\/[a-z][a-z0-9_]*\/[a-z0-9][a-z0-9_-]*\/[0-9][^/]*\.tar\.gz$/.test(a.path))&&a.media_type==='application/gzip';
   if(format==='conan')return /^conan\/([^/]+\/){4}[a-f0-9]{32}\/(export\/(conanfile\.py|conanmanifest\.txt|conan_export\.tgz|conan_sources\.tgz)|package\/[a-f0-9]{40}\/[a-f0-9]{32}\/(conaninfo\.txt|conanmanifest\.txt|conan_package\.tgz))$/.test(a.path)&&(a.media_type==='text/plain; charset=utf-8'||a.media_type==='application/gzip');
   if(format==='git-lfs')return /^objects\/[a-f0-9]{2}\/[a-f0-9]{2}\/[a-f0-9]{64}$/.test(a.path)&&a.path.endsWith(a.digest)&&a.media_type==='application/octet-stream';
   if(format==='pub')return (/^packages\/[a-z_][a-z0-9_]*\/versions\/[^/]+\.tar\.gz$/.test(a.path)||/^sha256\/[a-f0-9]{64}\/[a-z_][a-z0-9_]*-[^/]+\.tar\.gz$/.test(a.path))&&a.media_type==='application/gzip';
@@ -232,7 +232,13 @@ ansible-galaxy collection install NAMESPACE.NAME
 # A proxy is read-only: artifacts are pinned to the upstream SHA-256`:r.mode==='group'?`
 # A group is read-only: publish to a hosted member`:`
 # Publish with a writer token
-ansible-galaxy collection publish NAMESPACE-NAME-VERSION.tar.gz`);
+ansible-galaxy collection publish NAMESPACE-NAME-VERSION.tar.gz
+
+# Roles: install with a reader token
+ansible-galaxy role install NAMESPACE.NAME
+# Publish a role version: a gzip tar holding meta/main.yml at its root or under one top-level directory
+curl --fail --header @/private/path/writer.header --upload-file NAME-VERSION.tar.gz \\
+  '${endpoint}roles/NAMESPACE/NAME/VERSION.tar.gz'`);
   else if(r.format==='conan')snippet=`# Conan 2 asks for credentials when the server requires them; give it a token
 conan remote add ${r.name} '${endpoint.replace(/\/$/,'')}'
 export CONAN_LOGIN_USERNAME_${r.name.toUpperCase().replace(/-/g,'_')}=reader CONAN_PASSWORD_${r.name.toUpperCase().replace(/-/g,'_')}="$CRATECTL_TOKEN"
