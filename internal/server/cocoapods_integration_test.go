@@ -9,8 +9,10 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -379,7 +381,7 @@ func TestCocoaPodsProxyOfThePublicCDNWithStockPod(t *testing.T) {
 	lock, err := e.install(source, p.replicaReader, map[string]string{"Moya": "15.0.0"})
 	alamofire := regexp.MustCompile(`(?m)^  - Alamofire \(([0-9.]+)\)`).FindStringSubmatch(lock)
 	if err != nil || !strings.Contains(lock, "  - Moya (15.0.0)") || alamofire == nil {
-		t.Fatal("pod install of public pods through the proxy", err, lock)
+		t.Fatal("pod install of public pods through the proxy", err, lock, podProxyFailures(t, p.s, p.replicaAdmin, proxy, source, lock))
 	}
 	specPath := func(name, version string) string {
 		return "/Specs/" + strings.Join(podspec.Shard(name), "/") + "/" + name + "/" + version + "/" + name + ".podspec.json"
@@ -387,6 +389,10 @@ func TestCocoaPodsProxyOfThePublicCDNWithStockPod(t *testing.T) {
 	w := mavenHTTP(t, p.s, p.replicaReader, "GET", "/cocoapods/"+proxy+specPath("Moya", "15.0.0"), "")
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"source":{"http":"`+source+`pods/Moya/15.0.0/Moya-15.0.0.tar.gz","type":"tgz"}`) || strings.Contains(w.Body.String(), `"git":`) {
 		t.Fatal("the proxied podspec does not name the proxy's archive", w.Code, w.Body.String())
+	}
+	// The cache record the failure report reads: a filled podspec is ready.
+	if report := podProxyFailures(t, p.s, p.replicaAdmin, proxy, source, source+strings.TrimPrefix(specPath("Moya", "15.0.0"), "/")+" Response"); !strings.Contains(report, "cache 200 state=ready upstream_status=200 failure=") {
+		t.Fatal("cache record of a filled podspec", report)
 	}
 	unchanged := mavenHTTP(t, p.s, p.replicaReader, "GET", "/cocoapods/cdn-public-git"+specPath("Moya", "15.0.0"), "")
 	var kept struct {
@@ -443,4 +449,34 @@ func TestCocoaPodsProxyOfThePublicCDNWithStockPod(t *testing.T) {
 	if lock, err := e.install(source, p.replicaReader, map[string]string{"Moya": "15.0.0"}); err != nil || !strings.Contains(lock, "  - Moya (15.0.0)") {
 		t.Fatal("pod install after the denial was lifted", err, lock)
 	}
+}
+
+// podProxyFailures reports the proxy's cache record for each URL the client
+// could not download: its state, the upstream status and the failure class,
+// so a failure against a public source names its cause.
+func podProxyFailures(t *testing.T, s *Server, admin, repo, source, output string) string {
+	t.Helper()
+	var report []string
+	// Podspecs and indexes are cached under their own paths; archives under
+	// the path the client requests.
+	cachePath := func(p string) string {
+		if parts := strings.Split(p, "/"); len(parts) == 7 && parts[0] == "Specs" && parts[6] == parts[4]+".podspec.json" {
+			return store.PodProxySpecPath(podspec.Coordinate{Name: parts[4], Version: parts[5]})
+		}
+		if index, ok := store.PodProxyIndexPath(p); ok {
+			return index
+		}
+		return p
+	}
+	for _, m := range regexp.MustCompile(regexp.QuoteMeta(source)+`(\S+) Response`).FindAllStringSubmatch(output, 5) {
+		w := mavenHTTP(t, s, admin, "GET", "/api/v1/repositories/"+repo+"/cache?path="+url.QueryEscape(cachePath(m[1])), "")
+		var record struct {
+			State      string `json:"state"`
+			LastStatus int    `json:"last_status"`
+			LastError  string `json:"last_error"`
+		}
+		_ = json.Unmarshal(w.Body.Bytes(), &record)
+		report = append(report, fmt.Sprintf("%s: cache %d state=%s upstream_status=%d failure=%s", m[1], w.Code, record.State, record.LastStatus, record.LastError))
+	}
+	return strings.Join(report, "; ")
 }

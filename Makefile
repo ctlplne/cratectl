@@ -98,13 +98,14 @@ integration_skip = $(if $(value INTEGRATION_SKIP),-skip '$(value INTEGRATION_SKI
 # tests and packages that did not pass (scripts/ci/go_test_outcomes.py).
 integration: build
 	# Package suites share the owned loopback ports; never run their listeners concurrently.
-	# The server package exceeds go test's default 10-minute timeout on CI runners.
+	# The server package exceeds go test's default 10-minute timeout on CI runners;
+	# under the race detector on arm64 runners it now takes more than 45 minutes.
 	@mkdir -p .cache
-	$(GO) test -p=1 -count=1 -timeout=45m -tags=integration -json $(integration_skip) ./internal/store ./internal/server ./internal/conformance ./internal/observability > .cache/integration-tests.json; status=$$?; python3 scripts/ci/go_test_outcomes.py --packages .cache/integration-tests.json && exit $$status
+	$(GO) test -p=1 -count=1 -timeout=90m -tags=integration -json $(integration_skip) ./internal/store ./internal/server ./internal/conformance ./internal/observability > .cache/integration-tests.json; status=$$?; python3 scripts/ci/go_test_outcomes.py --packages .cache/integration-tests.json && exit $$status
 	python3 scripts/test_sql_timing.py
 integration-race:
 	@mkdir -p .cache
-	$(GO) test -p=1 -race -count=1 -timeout=45m -tags=integration -json $(integration_skip) ./internal/store ./internal/server ./internal/conformance ./internal/observability > .cache/integration-race-tests.json; status=$$?; python3 scripts/ci/go_test_outcomes.py --packages .cache/integration-race-tests.json && exit $$status
+	$(GO) test -p=1 -race -count=1 -timeout=90m -tags=integration -json $(integration_skip) ./internal/store ./internal/server ./internal/conformance ./internal/observability > .cache/integration-race-tests.json; status=$$?; python3 scripts/ci/go_test_outcomes.py --packages .cache/integration-race-tests.json && exit $$status
 conformance: build
 	python3 scripts/conformance.py all
 security:

@@ -188,7 +188,8 @@ jobs:
       cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
     name: Real PostgreSQL and stock clients (${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 120
+    # Plain and race integration runs each take about 45-55 minutes.
+    timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:
