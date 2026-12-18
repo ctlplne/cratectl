@@ -1,0 +1,31 @@
+{
+ "candidate": "a325523d0916698bc7a97b7fa48a344916fdba8b",
+ "observed_on": "2026-12-18",
+ "host": "Darwin arm64",
+ "result": "After a signed snapshot 2 naming a new advisory was imported, the scan agent run without any rescan request took every completed scan made against snapshot 1 from its queue. It rescanned them against snapshot 2 and denied acme-app 2.0, which the new advisory names. A further agent run found no scans against the current snapshot to redo. A rescan request then queued the content again. The worker's scheduled re-evaluations (maturity release, waiver expiry, staleness) ran as before in the same journey.",
+ "observed": [
+  "After a signed snapshot 2 naming a new advisory was imported, the scan agent run without any rescan request took every completed scan made against snapshot 1 from its queue. It rescanned them against snapshot 2 and denied acme-app 2.0, which the new advisory names. A further agent run found no scans against the current snapshot to redo. A rescan request then queued the content again. The worker's scheduled re-evaluations (maturity release, waiver expiry, staleness) ran as before in the same journey."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock syft, osv-scanner 2.7.1, OpenSSL and curl, real PostgreSQL 16"
+ },
+ "passes": [
+  {
+   "gate": "TestIntakeSecurityWorkflowWithStockScannerAndSigner",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-7nt5u_51/integration.log",
+   "raw_sha256": "3ca677c922ff49fa22f9db00ff9b83eb8a0052815745a32f8c0e770643ea9469"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

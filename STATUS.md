@@ -11,6 +11,11 @@ Broad readiness, security and packaging remain unqualified.
 The ledger is unchanged at 409 capabilities implementing, 38 planned and 3
 implemented. None is verified until Linux CI replays the local evidence.
 
+- **New snapshots rescan on their own** (`a325523`, ADR 0164). After a
+  snapshot import, the scan agent's queue offers every completed scan made
+  against an older snapshot. Running the agent applies the new
+  intelligence without a rescan request. Each scan keeps its decision
+  until its new result arrives.
 - **Landlock sandbox for the scan agent's analyzers** (`8843d8c`, ADR 0181).
   On Linux each analyzer runs through a launcher that confines it with
   Landlock. It may read system directories, its own installation and the
