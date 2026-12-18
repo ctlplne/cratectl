@@ -325,3 +325,27 @@ func TestAnExplicitDefaultPortIsTheSameAuthority(t *testing.T) {
 		e.Close()
 	}
 }
+
+// Upstream requests name cratectl rather than Go's default client, which
+// registries throttle.
+func TestUpstreamRequestsNameCratectl(t *testing.T) {
+	var seen string
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen = r.UserAgent()
+		io.WriteString(w, "fixture")
+	}))
+	defer origin.Close()
+	endpoint, e := New(Config{URL: origin.URL + "/", Networks: []string{"127.0.0.1/32"}}, "", "127.0.0.1/32")
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer endpoint.Close()
+	r, e := endpoint.Get(context.Background(), "file", nil)
+	if e != nil {
+		t.Fatal(e)
+	}
+	r.Body.Close()
+	if seen != UserAgent {
+		t.Fatal("upstream User-Agent", seen)
+	}
+}

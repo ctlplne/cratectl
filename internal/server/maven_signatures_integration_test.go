@@ -17,9 +17,11 @@ import (
 	"testing"
 	"time"
 
+	"ctlplne.dev/cratectl/internal/blob"
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
 	"ctlplne.dev/cratectl/internal/upstream"
+	"github.com/jackc/pgx/v5"
 )
 
 // A Maven signature policy (ADR 0171): stock GnuPG signs a library's jar and
@@ -252,5 +254,153 @@ func TestMavenSignaturePolicyWithStockMavenAndGnuPG(t *testing.T) {
 	if out, err := runMaven(settings("reader", readerToken), local, "org.apache.maven.plugins:maven-dependency-plugin:3.8.1:get",
 		"-Dartifact=dev.cratectl.signed:lib:1.0.0", "-DremoteRepositories=cratectl::default::"+p.base+"/r/signed-proxy/", "-Dtransitive=false"); err != nil {
 		t.Fatal("stock Maven resolution through the signature-pinning proxy", err, out)
+	}
+}
+
+// A Sigstore policy on proxies of Maven Central (ADR 0177): one accepts the
+// release workflows of sigstore-java and protobuf-specs, another accepts
+// only cosign's. Through the first, a reader is served sigstore-java 2.4.0's
+// POM and jar because each one's .sigstore.json, fetched from Central, signs
+// its exact bytes for that workflow, and the response names it. Stock Maven
+// resolves protobuf-specs 0.5.2 through it. gson 2.11.0, which Central holds without bundles, is
+// refused (403 maven_sigstore_required), and Maven cannot resolve it. The
+// second proxy refuses sigstore-java, whose bundles name another
+// publisher. A group cannot carry the policy.
+func TestMavenSigstorePolicyThroughCentralProxyWithStockMaven(t *testing.T) {
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mvn := filepath.Join(root, ".cache/apache-maven-3.10.0/bin/mvn")
+	java := filepath.Join(root, ".cache/jdk-21.0.13+9/Contents/Home")
+	if _, err := os.Stat(filepath.Join(java, "bin/java")); err != nil {
+		java = os.Getenv("JAVA_HOME")
+	}
+	if _, err := os.Stat(mvn); err != nil {
+		t.Fatal("pinned stock Maven 3.10.0 is required; integration never silently skips", err)
+	}
+	trustedRoot, err := os.ReadFile("../crypto/testdata/sigstore/trusted_root.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, done := newReplicationPair(t, "maven-sigstore-other")
+	defer done()
+	// sigstore-java's jar is larger than the shared fixture's object cap.
+	if p.s.Blobs, err = blob.New(t.TempDir(), 64<<20); err != nil {
+		t.Fatal(err)
+	}
+	public := []string{"0.0.0.0/0", "::/0"}
+	policy := func(prefixes ...string) *store.ProvenancePolicy {
+		identities := []crypt.SigstoreIdentity{}
+		for _, prefix := range prefixes {
+			identities = append(identities, crypt.SigstoreIdentity{Issuer: "https://token.actions.githubusercontent.com", SubjectPrefix: prefix})
+		}
+		return &store.ProvenancePolicy{TrustedRoot: string(trustedRoot), Identities: identities}
+	}
+	proxy := func(name string, prefixes ...string) store.Repository {
+		return store.Repository{Name: name, Format: "maven", Mode: "proxy", Access: "tenant", Settings: store.RepositorySettings{MavenSigstore: policy(prefixes...),
+			Upstream: &upstream.Config{URL: "https://repo1.maven.org/maven2/", Networks: public},
+			Cache:    store.CacheSettings{FreshSeconds: 3600, StaleSeconds: 86400, NegativeSeconds: 60}}}
+	}
+	group, _ := json.Marshal(store.Repository{Name: "sigstore-group", Format: "maven", Mode: "group", Access: "tenant",
+		Settings: store.RepositorySettings{Members: []string{"central-sigstore"}, MavenSigstore: policy("https://github.com/sigstore/sigstore-java/")}})
+	mavenRepositories(t, p.s, p.source, proxy("central-sigstore", "https://github.com/sigstore/sigstore-java/", "https://github.com/sigstore/protobuf-specs/"),
+		proxy("central-cosign", "https://github.com/sigstore/cosign/"))
+	if w := mavenHTTP(t, p.s, p.sourceOwner, "POST", "/api/v1/repositories", string(group), "Content-Type", "application/json"); w.Code != 400 {
+		t.Fatal("a group accepted a Sigstore policy", w.Code, w.Body.String())
+	}
+	reader := provisionReader(t, p, "maven-sigstore-reader")
+	// retrievals reports the proxies' recorded fetches when a check fails.
+	retrievals := func() string {
+		var out []string
+		_ = p.s.DB.Tx(context.Background(), p.source, false, func(tx pgx.Tx) error {
+			rows, err := tx.Query(context.Background(), `SELECT repository||' '||path||' '||state||' '||last_error FROM cratectl.retrievals ORDER BY repository,path LIMIT 50`)
+			if err != nil {
+				return err
+			}
+			defer rows.Close()
+			for rows.Next() {
+				var line string
+				if rows.Scan(&line) == nil {
+					out = append(out, line)
+				}
+			}
+			return rows.Err()
+		})
+		return strings.Join(out, "\n")
+	}
+	const base = "dev/sigstore/sigstore-java/2.4.0/sigstore-java-2.4.0"
+	for _, file := range []string{base + ".pom", base + ".jar"} {
+		w := mavenHTTP(t, p.s, reader, "GET", "/r/central-sigstore/"+file, "")
+		if w.Code != 200 || !strings.HasPrefix(w.Header().Get("X-Cratectl-Signature-Identity"), "https://github.com/sigstore/sigstore-java/.github/workflows/") {
+			t.Fatal("a file with an accepted bundle", file, w.Code, w.Header().Get("X-Cratectl-Signature-Identity"), w.Body.String(), retrievals())
+		}
+		if w := mavenHTTP(t, p.s, reader, "GET", "/r/central-cosign/"+file, ""); w.Code != 403 || !strings.Contains(w.Body.String(), "maven_sigstore_required") {
+			t.Fatal("a file whose bundle names another publisher", file, w.Code, w.Body.String())
+		}
+	}
+	if w := mavenHTTP(t, p.s, reader, "GET", "/r/central-sigstore/com/google/code/gson/gson/2.11.0/gson-2.11.0.jar", ""); w.Code != 403 || !strings.Contains(w.Body.String(), "maven_sigstore_required") {
+		t.Fatal("a file without a bundle", w.Code, w.Body.String())
+	}
+
+	work := t.TempDir()
+	settings := filepath.Join(work, "settings.xml")
+	// Every repository, Central included, is reached through the proxy, so
+	// nothing bypasses its policy; the plugin comes from the local cache.
+	if err := os.WriteFile(settings, []byte("<settings><mirrors><mirror><id>cratectl</id><mirrorOf>*</mirrorOf><url>"+p.base+"/r/central-sigstore/</url></mirror></mirrors>"+
+		"<servers><server><id>cratectl</id><username>token</username><password>"+reader+"</password></server></servers></settings>"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	// The dependency plugin is build infrastructure, not content under
+	// test: it is resolved first from Central (or the CI mirror) into a base
+	// local repository, outside the policy.
+	seeded := filepath.Join(work, "m2-base")
+	if err := os.CopyFS(seeded, os.DirFS(filepath.Join(root, ".cache/cratectl-maven-replication-m2"))); err != nil {
+		t.Fatal(err)
+	}
+	warm := filepath.Join(work, "warm-settings.xml")
+	if err := os.WriteFile(warm, []byte("<settings/>"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	var warmed bytes.Buffer
+	cmd := exec.Command(mvn, append(append([]string{"-B", "-ntp", "-s", warm, "-Dmaven.repo.local=" + seeded}, mavenCentralMirror(t, work)...), "org.apache.maven.plugins:maven-dependency-plugin:3.8.1:help")...)
+	cmd.Dir, cmd.Stdout, cmd.Stderr = work, &warmed, &warmed
+	cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + work, "JAVA_HOME=" + java, "MAVEN_OPTS=-Djava.net.useSystemProxies=false"}
+	if err := cmd.Run(); err != nil {
+		t.Fatal("resolve the dependency plugin from Central", err, warmed.String())
+	}
+	if _, err := os.Stat(filepath.Join(seeded, "com/google/code/gson/gson/2.11.0")); err == nil {
+		t.Fatal("the control artifact is already in the local repository")
+	}
+	// Maven records which repository each local file came from and will not
+	// use it for another; the warmed plugin is for any repository.
+	if err := filepath.WalkDir(seeded, func(path string, entry os.DirEntry, err error) error {
+		if err == nil && entry.Name() == "_remote.repositories" {
+			return os.Remove(path)
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	resolve := func(coordinate string) (string, error) {
+		local := filepath.Join(work, "m2-"+strings.ReplaceAll(coordinate, ":", "-"))
+		if err := os.CopyFS(local, os.DirFS(seeded)); err != nil {
+			t.Fatal(err)
+		}
+		var out bytes.Buffer
+		cmd := exec.Command(mvn, "-B", "-ntp", "-C", "-s", settings, "-Dmaven.repo.local="+local,
+			"org.apache.maven.plugins:maven-dependency-plugin:3.8.1:get", "-Dartifact="+coordinate, "-DremoteRepositories=cratectl::default::"+p.base+"/r/central-sigstore/", "-Dtransitive=false")
+		cmd.Dir, cmd.Stdout, cmd.Stderr = work, &out, &out
+		cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + work, "JAVA_HOME=" + java, "NO_PROXY=127.0.0.1", "MAVEN_OPTS=-Djava.net.useSystemProxies=false"}
+		err := cmd.Run()
+		return out.String(), err
+	}
+	// sigstore-java's POM imports BOMs that Central holds without bundles,
+	// which the policy refuses like any file; protobuf-specs needs none.
+	if out, err := resolve("dev.sigstore:protobuf-specs:0.5.2"); err != nil {
+		t.Fatal("stock Maven resolution of an artifact with accepted bundles", err, out)
+	}
+	if out, err := resolve("com.google.code.gson:gson:2.11.0"); err == nil {
+		t.Fatal("stock Maven resolved an artifact without bundles", out)
 	}
 }

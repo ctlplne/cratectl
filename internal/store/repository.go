@@ -80,6 +80,11 @@ type RepositorySettings struct {
 	// served an artifact file only when its signature verifies under one of
 	// them (ADR 0171).
 	MavenSignatureKeys []string `json:"maven_signature_keys,omitempty"`
+	// MavenSigstore requires each Maven artifact file a consumer reads to
+	// have a Sigstore bundle beside it (FILE.sigstore.json) that signs the
+	// file's exact bytes and verifies against a Sigstore trusted root for an
+	// accepted publisher identity (ADR 0177).
+	MavenSigstore *ProvenancePolicy `json:"maven_sigstore,omitempty"`
 }
 
 // NPMSignatureKey is one pinned npm registry signing key: its key ID and
@@ -255,12 +260,14 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 			}
 		}
 	}
-	for format, policy := range map[string]*ProvenancePolicy{"npm": r.Settings.NPMProvenance, "pypi": r.Settings.PyPIProvenance} {
+	for format, policy := range map[string]*ProvenancePolicy{"npm": r.Settings.NPMProvenance, "pypi": r.Settings.PyPIProvenance, "maven": r.Settings.MavenSigstore} {
 		if policy == nil {
 			continue
 		}
-		if r.Format != format || r.Mode != "proxy" || len(policy.Identities) == 0 || len(policy.Identities) > 16 {
-			return errors.New(format + " provenance requires a " + format + " proxy and one to 16 publisher identities")
+		// npm and PyPI policies verify what a proxy fetches; a Maven policy
+		// verifies what a hosted repository or a proxy serves.
+		if r.Format != format || (format == "maven" && r.Mode == "group") || (format != "maven" && r.Mode != "proxy") || len(policy.Identities) == 0 || len(policy.Identities) > 16 {
+			return errors.New(format + " provenance requires a " + format + " repository of a supported mode and one to 16 publisher identities")
 		}
 		for _, identity := range policy.Identities {
 			if !identity.Valid() {

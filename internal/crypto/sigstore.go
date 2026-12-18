@@ -3,9 +3,11 @@ package crypto
 
 import (
 	"bytes"
+	gocrypto "crypto"
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/elliptic"
+	"crypto/rsa"
 	"crypto/sha256"
 	"crypto/sha512"
 	"crypto/x509"
@@ -175,15 +177,17 @@ func (s SigstoreIdentity) Valid() bool {
 		!strings.ContainsAny(s.Issuer+s.SubjectPrefix, " \t\r\n\x00")
 }
 
-// SigstoreSignature is a verified bundle: its DSSE payload, the certificate
-// identity that matched, and when the transparency log recorded it.
+// SigstoreSignature is a verified bundle: its DSSE payload, or for a message
+// signature the SHA-256 of the signed bytes, the certificate identity that
+// matched, and when the transparency log recorded it.
 type SigstoreSignature struct {
-	PayloadType string
-	Payload     []byte
-	Subject     string
-	Issuer      string
-	Integrated  time.Time
-	LogIndex    int64
+	PayloadType   string
+	Payload       []byte
+	MessageSHA256 string
+	Subject       string
+	Issuer        string
+	Integrated    time.Time
+	LogIndex      int64
 }
 
 // VerifySigstoreBundle verifies, offline, a Sigstore bundle (v0.1 to v0.3)
@@ -231,10 +235,17 @@ func VerifySigstoreBundle(root *SigstoreTrustedRoot, bundle []byte, identities [
 				Body string `json:"canonicalizedBody"`
 			} `json:"tlogEntries"`
 		} `json:"verificationMaterial"`
-		Envelope DSSEEnvelope `json:"dsseEnvelope"`
+		Envelope         DSSEEnvelope `json:"dsseEnvelope"`
+		MessageSignature *struct {
+			MessageDigest struct {
+				Algorithm string `json:"algorithm"`
+				Digest    string `json:"digest"`
+			} `json:"messageDigest"`
+			Signature string `json:"signature"`
+		} `json:"messageSignature"`
 	}
 	if json.Unmarshal(bundle, &b) != nil || !strings.HasPrefix(b.MediaType, "application/vnd.dev.sigstore.bundle") ||
-		len(b.Envelope.Signatures) != 1 || len(b.VerificationMaterial.Entries) == 0 || len(b.VerificationMaterial.Entries) > 8 {
+		(len(b.Envelope.Signatures) == 1) == (b.MessageSignature != nil) || len(b.VerificationMaterial.Entries) == 0 || len(b.VerificationMaterial.Entries) > 8 {
 		return out, ErrSigstoreBundle
 	}
 	var leafRaw string
@@ -254,11 +265,23 @@ func VerifySigstoreBundle(root *SigstoreTrustedRoot, bundle []byte, identities [
 	if err != nil {
 		return out, ErrSigstoreBundle
 	}
-	payload, err := base64.StdEncoding.DecodeString(b.Envelope.Payload)
-	if err != nil || b.Envelope.PayloadType == "" {
-		return out, ErrSigstoreBundle
+	// What the certificate's key signed: a DSSE envelope's pre-authentication
+	// encoding, or the SHA-256 of a message.
+	var payload, signature, messageDigest []byte
+	var encodedSignature string
+	if b.MessageSignature != nil {
+		messageDigest, err = base64.StdEncoding.DecodeString(b.MessageSignature.MessageDigest.Digest)
+		if err != nil || b.MessageSignature.MessageDigest.Algorithm != "SHA2_256" || len(messageDigest) != sha256.Size {
+			return out, ErrSigstoreBundle
+		}
+		encodedSignature = b.MessageSignature.Signature
+	} else {
+		if payload, err = base64.StdEncoding.DecodeString(b.Envelope.Payload); err != nil || b.Envelope.PayloadType == "" {
+			return out, ErrSigstoreBundle
+		}
+		encodedSignature = b.Envelope.Signatures[0].Sig
 	}
-	signature, err := base64.StdEncoding.DecodeString(b.Envelope.Signatures[0].Sig)
+	signature, err = base64.StdEncoding.DecodeString(encodedSignature)
 	if err != nil || len(signature) == 0 {
 		return out, ErrSigstoreBundle
 	}
@@ -282,8 +305,13 @@ func VerifySigstoreBundle(root *SigstoreTrustedRoot, bundle []byte, identities [
 		// The promise signs the log's canonical JSON of the entry.
 		bodyJSON, _ := json.Marshal(e.Body)
 		promised := `{"body":` + string(bodyJSON) + `,"integratedTime":` + strconv.FormatInt(seconds, 10) + `,"logID":"` + hex.EncodeToString(logID) + `","logIndex":` + strconv.FormatInt(index, 10) + `}`
-		if !within(at, log.start, log.end) || !verifyLogSignature(log.key, []byte(promised), set) ||
-			!entryBinds(body, e.KindVersion.Kind, e.KindVersion.Version, payload, b.Envelope.Signatures[0].Sig, leafDER) {
+		bound := false
+		if messageDigest != nil {
+			bound = messageEntryBinds(body, e.KindVersion.Kind, e.KindVersion.Version, messageDigest, encodedSignature, leafDER)
+		} else {
+			bound = entryBinds(body, e.KindVersion.Kind, e.KindVersion.Version, payload, encodedSignature, leafDER)
+		}
+		if !within(at, log.start, log.end) || !verifyLogSignature(log.key, []byte(promised), set) || !bound {
 			continue
 		}
 		integrated, logIndex, recorded = at, index, true
@@ -345,10 +373,65 @@ func VerifySigstoreBundle(root *SigstoreTrustedRoot, bundle []byte, identities [
 		return out, ErrSigstoreBundle
 	}
 
+	if messageDigest != nil {
+		// A message signature signs the message's SHA-256 directly.
+		if !verifyDigestSignature(leaf.PublicKey, messageDigest, signature) {
+			return out, ErrSigstoreBundle
+		}
+		return SigstoreSignature{MessageSHA256: hex.EncodeToString(messageDigest), Subject: matched, Issuer: issuer, Integrated: integrated, LogIndex: logIndex}, nil
+	}
 	if !verifyCertificateKey(leaf.PublicKey, dssePAE(b.Envelope.PayloadType, payload), signature) {
 		return out, ErrSigstoreBundle
 	}
 	return SigstoreSignature{PayloadType: b.Envelope.PayloadType, Payload: payload, Subject: matched, Issuer: issuer, Integrated: integrated, LogIndex: logIndex}, nil
+}
+
+// verifyDigestSignature verifies a signature over a SHA-256 digest with an
+// ECDSA P-256 or RSA key, as message signatures are made.
+func verifyDigestSignature(key any, digest, signature []byte) bool {
+	switch k := key.(type) {
+	case *ecdsa.PublicKey:
+		return k.Curve == elliptic.P256() && ecdsa.VerifyASN1(k, digest, signature)
+	case *rsa.PublicKey:
+		return rsa.VerifyPKCS1v15(k, gocrypto.SHA256, digest, signature) == nil || rsa.VerifyPSS(k, gocrypto.SHA256, digest, signature, nil) == nil
+	}
+	return false
+}
+
+// messageEntryBinds checks that a hashedrekord 0.0.1 entry records this
+// message digest, this signature (base64, as the bundle carries it) and this
+// certificate.
+func messageEntryBinds(body []byte, kind, version string, digest []byte, signature string, leafDER []byte) bool {
+	if kind != "hashedrekord" || version != "0.0.1" {
+		return false
+	}
+	var e struct {
+		Kind, APIVersion string
+		Spec             struct {
+			Data struct {
+				Hash struct {
+					Algorithm string `json:"algorithm"`
+					Value     string `json:"value"`
+				} `json:"hash"`
+			} `json:"data"`
+			Signature struct {
+				Content   string `json:"content"`
+				PublicKey struct {
+					Content string `json:"content"`
+				} `json:"publicKey"`
+			} `json:"signature"`
+		} `json:"spec"`
+	}
+	if json.Unmarshal(body, &e) != nil || e.Kind != kind || e.APIVersion != version || e.Spec.Data.Hash.Algorithm != "sha256" ||
+		e.Spec.Data.Hash.Value != hex.EncodeToString(digest) || e.Spec.Signature.Content != signature {
+		return false
+	}
+	raw, err := base64.StdEncoding.DecodeString(e.Spec.Signature.PublicKey.Content)
+	if err != nil {
+		return false
+	}
+	block, _ := pem.Decode(raw)
+	return block != nil && bytes.Equal(block.Bytes, leafDER)
 }
 
 // verifyLogSignature verifies a transparency log's signature.

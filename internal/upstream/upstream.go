@@ -409,7 +409,15 @@ func (e *Endpoint) PostFormBasic(ctx context.Context, raw string, form url.Value
 // upstream as one client span, until the response headers arrive.
 type spanTransport struct{ next http.RoundTripper }
 
+// UserAgent names cratectl to upstreams. Registries throttle Go's default
+// User-Agent, which many crawlers share: Maven Central answers it with 429.
+const UserAgent = "cratectl"
+
 func (t spanTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.Header.Get("User-Agent") == "" {
+		r = r.Clone(r.Context())
+		r.Header.Set("User-Agent", UserAgent)
+	}
 	end := spans.Start(r.Context(), "upstream.request", spans.Client)
 	response, err := t.next.RoundTrip(r)
 	if err == nil && response.StatusCode >= 500 {

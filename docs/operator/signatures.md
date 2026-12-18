@@ -115,3 +115,33 @@ group applies the policy of the member that serves the file. Keys must be
 RSA or Ed25519 with SHA-2 signatures; signing subkeys bound to a pinned key
 count. cratectl remembers each verified file by its digest, its signature's
 digest and the pinned keys, so a file is hashed for verification once.
+
+### Sigstore bundles
+
+A Maven repository can instead, or also, require the Sigstore bundles that
+Maven Central publishes beside files (`FILE.sigstore.json`), verified
+offline against Sigstore's trusted root for the publishers you accept (ADR
+0177):
+
+```json
+{"settings": {"maven_sigstore": {"trusted_root": "<the contents of trusted_root.json>",
+  "identities": [{"issuer": "https://token.actions.githubusercontent.com",
+                  "subject_prefix": "https://github.com/sigstore/sigstore-java/"}]}}}
+```
+
+A consumer's GET of an artifact file is served only if the file's bundle in
+the same repository verifies. That means the bundle's Rekor signed timestamp
+and entry, its Fulcio certificate chain and publisher identity, and its
+signature, which must sign the file's exact SHA-256. Otherwise the request
+is refused with `403 maven_sigstore_required`. The response names the
+verifying workflow in `X-Cratectl-Signature-Identity`. As with OpenPGP keys:
+
+- writers read unsigned files;
+- HEAD, checksums, bundles and `maven-metadata.xml` are exempt;
+- a proxy fetches bundles from its upstream;
+- a group applies the policy of the member that serves the file.
+
+The policy covers every file a client reads, including parent POMs and
+imported BOMs. A project whose BOMs come from unsigned publishers cannot
+resolve through a strictly signed proxy. Put such publishers behind a
+separate repository in a group.

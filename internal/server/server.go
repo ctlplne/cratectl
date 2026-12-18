@@ -1122,6 +1122,18 @@ func (s *Server) serveArtifact(w http.ResponseWriter, r *http.Request, i store.I
 		if keyID != "" {
 			w.Header().Set("X-Cratectl-Signature-Key", keyID)
 		}
+		identity, err := s.checkMavenSigstore(r.Context(), i, resolved)
+		if errors.Is(err, errMavenSigstore) {
+			fail(w, 403, "maven_sigstore_required", "Publish the artifact's .sigstore.json bundle from a publisher this repository trusts.")
+			return
+		}
+		if err != nil {
+			respondErr(w, err)
+			return
+		}
+		if identity != "" {
+			w.Header().Set("X-Cratectl-Signature-Identity", identity)
+		}
 	}
 	s.serveResolvedArtifact(w, r, i, resolved)
 }

@@ -165,3 +165,47 @@ func TestPEP740AttestationVerifiesPyPIPublication(t *testing.T) {
 		t.Fatal("verified a changed statement", err)
 	}
 }
+
+// Maven Central's Sigstore bundle of sigstore-java 2.4.0's jar, a message
+// signature of the jar's SHA-256 that the project's release workflow made.
+func TestSigstoreMessageSignatureVerifiesMavenCentralBundle(t *testing.T) {
+	root, err := ParseSigstoreTrustedRoot(sigstoreFixture(t, "trusted_root.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	bundle := sigstoreFixture(t, "sigstore-java-2.4.0.jar.sigstore.json")
+	repository := []SigstoreIdentity{{Issuer: githubIssuer, SubjectPrefix: "https://github.com/sigstore/sigstore-java/"}}
+	signature, err := VerifySigstoreBundle(root, bundle, repository)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if signature.MessageSHA256 != "4ebf3c3c6d42e63e3599349a57588a861e09f0cef3bc4d426012f63a4f4a50e0" || signature.Payload != nil ||
+		!strings.HasPrefix(signature.Subject, "https://github.com/sigstore/sigstore-java/.github/workflows/") {
+		t.Fatal("verified message signature", signature.MessageSHA256, signature.Subject)
+	}
+	for name, c := range map[string]struct {
+		bundle     []byte
+		identities []SigstoreIdentity
+	}{
+		"another repository": {bundle, []SigstoreIdentity{{Issuer: githubIssuer, SubjectPrefix: "https://github.com/sigstore/cosign/"}}},
+		"another digest": {mutate(t, bundle, func(b map[string]any) {
+			digest := b["messageSignature"].(map[string]any)["messageDigest"].(map[string]any)
+			raw, _ := base64.StdEncoding.DecodeString(digest["digest"].(string))
+			raw[0] ^= 1
+			digest["digest"] = base64.StdEncoding.EncodeToString(raw)
+		}), repository},
+		"changed signature": {mutate(t, bundle, func(b map[string]any) {
+			message := b["messageSignature"].(map[string]any)
+			raw, _ := base64.StdEncoding.DecodeString(message["signature"].(string))
+			raw[len(raw)-1] ^= 1
+			message["signature"] = base64.StdEncoding.EncodeToString(raw)
+		}), repository},
+		"both an envelope and a message": {mutate(t, bundle, func(b map[string]any) {
+			b["dsseEnvelope"] = map[string]any{"payload": "e30=", "payloadType": "application/vnd.in-toto+json", "signatures": []any{map[string]any{"sig": "AA=="}}}
+		}), repository},
+	} {
+		if _, err := VerifySigstoreBundle(root, c.bundle, c.identities); !errors.Is(err, ErrSigstoreBundle) {
+			t.Fatal("verified a message signature with", name, err)
+		}
+	}
+}
