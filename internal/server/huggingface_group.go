@@ -44,7 +44,7 @@ func (s *Server) hfGroup(w http.ResponseWriter, r *http.Request, i store.Identit
 				revision = rest[1]
 			}
 			if rev, _, ok := s.hfGroupRevision(w, r, i, repo, target, revision); ok {
-				writeHFInfo(w, target, rev)
+				s.writeHFInfo(w, r, i, target, rev)
 			}
 		case len(rest) >= 2 && rest[0] == "tree":
 			dir := strings.Join(rest[2:], "/")

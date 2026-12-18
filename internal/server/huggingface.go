@@ -192,11 +192,17 @@ func (s *Server) hfInfo(w http.ResponseWriter, r *http.Request, i store.Identity
 	if !ok {
 		return
 	}
-	writeHFInfo(w, target, rev)
+	s.writeHFInfo(w, r, i, target, rev)
 }
 
-// writeHFInfo answers a repository's info at a resolved revision.
-func writeHFInfo(w http.ResponseWriter, target hfTarget, rev store.HFRevision) {
+// writeHFInfo answers a repository's info at a resolved revision, with the
+// metadata of that revision's card.
+func (s *Server) writeHFInfo(w http.ResponseWriter, r *http.Request, i store.Identity, target hfTarget, rev store.HFRevision) {
+	card, err := s.hfCard(r.Context(), i, rev)
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
 	siblings := make([]map[string]string, 0, len(rev.Commit.Files))
 	for _, f := range rev.Commit.Files {
 		siblings = append(siblings, map[string]string{"rfilename": f.Path})
@@ -204,9 +210,18 @@ func writeHFInfo(w http.ResponseWriter, target hfTarget, rev store.HFRevision) {
 	namespace, _, _ := strings.Cut(target.id, "/")
 	modified := rev.Created.UTC().Format(hfTimeLayout)
 	info := map[string]any{"_id": rev.ID, "id": target.id, "author": namespace, "sha": rev.ID, "lastModified": modified,
-		"private": false, "disabled": false, "gated": false, "tags": []string{}, "downloads": 0, "likes": 0, "siblings": siblings}
+		"private": false, "disabled": false, "gated": false, "tags": append([]string{}, card.Tags...), "downloads": 0, "likes": 0, "siblings": siblings}
 	if target.kind == "model" {
 		info["modelId"] = target.id
+	}
+	if card.PipelineTag != "" {
+		info["pipeline_tag"] = card.PipelineTag
+	}
+	if card.LibraryName != "" {
+		info["library_name"] = card.LibraryName
+	}
+	if card.Data != nil {
+		info["cardData"] = card.Data
 	}
 	writeJSON(w, http.StatusOK, info)
 }
@@ -345,7 +360,7 @@ func (s *Server) hfList(w http.ResponseWriter, r *http.Request, i store.Identity
 	if withCards {
 		kept := listings[:0]
 		for _, l := range listings {
-			card, err := s.hfCard(r.Context(), i, l)
+			card, err := s.hfCard(r.Context(), i, l.Revision)
 			if err != nil {
 				respondErr(w, err)
 				return
@@ -425,11 +440,11 @@ func hfFlag(v string) (bool, bool) {
 	return false, false
 }
 
-// hfCard reads the card metadata of a listed revision: the front matter of
-// its README.md, which a consumable revision serves. A README over the card
+// hfCard reads the card metadata of a revision: the front matter of its
+// README.md, which a consumable revision serves. A README over the card
 // bound has none.
-func (s *Server) hfCard(ctx context.Context, i store.Identity, l store.HFListing) (hfhub.Card, error) {
-	f, ok := l.Revision.Commit.Lookup("README.md")
+func (s *Server) hfCard(ctx context.Context, i store.Identity, rev store.HFRevision) (hfhub.Card, error) {
+	f, ok := rev.Commit.Lookup("README.md")
 	if !ok || f.Size > hfhub.MaxCardBytes {
 		return hfhub.Card{}, nil
 	}

@@ -801,8 +801,8 @@ HfApi().upload_file(path_or_fileobj=b"x", path_in_repo="x.txt", repo_id=sys.argv
 // Stock hf lists models and datasets by their cards' metadata: --filter
 // matches tags derived from README front matter (tags, library, pipeline
 // tag, license, languages, task categories), several filters all apply, and
-// --pipeline-tag matches the card's pipeline tag. list_models returns tags,
-// pipeline_tag and cardData. Cards come from each repository's consumable
+// --pipeline-tag matches the card's pipeline tag. list_models and model_info
+// return tags, pipeline_tag and cardData. Cards come from each repository's consumable
 // main revision, so denying a README withdraws its card.
 func TestHuggingFaceListingsFilterByCardMetadataWithStockHF(t *testing.T) {
 	hfCLI, err := exec.LookPath("hf")
@@ -898,14 +898,17 @@ from huggingface_hub import HfApi
 api = HfApi()
 tagged = {m.id: [m.tags, m.pipeline_tag] for m in api.list_models(filter="demo", expand=["tags", "pipeline_tag"])}
 cards = {m.id: m.card_data.license for m in api.list_models(filter="transformers", cardData=True)}
-print(json.dumps({"tagged": tagged, "cards": cards}))`)
+model = api.model_info("demo/clf")
+print(json.dumps({"tagged": tagged, "cards": cards, "info": [model.card_data.license, model.pipeline_tag, model.library_name, "license:mit" in model.tags]}))`)
 	var listed struct {
 		Tagged map[string][2]any `json:"tagged"`
 		Cards  map[string]string `json:"cards"`
+		Info   []any             `json:"info"`
 	}
 	if err != nil || json.Unmarshal([]byte(strings.TrimSpace(info)), &listed) != nil || len(listed.Tagged) != 2 ||
-		listed.Tagged["demo/gen"][1] != "text-generation" || listed.Cards["demo/clf"] != "mit" || len(listed.Cards) != 1 {
-		t.Fatal("list_models with card data", err, info)
+		listed.Tagged["demo/gen"][1] != "text-generation" || listed.Cards["demo/clf"] != "mit" || len(listed.Cards) != 1 ||
+		len(listed.Info) != 4 || listed.Info[0] != "mit" || listed.Info[1] != "text-classification" || listed.Info[2] != "transformers" || listed.Info[3] != true {
+		t.Fatal("list_models and model_info with card data", err, info)
 	}
 	// Denying the README withdraws the revision that carries it, and so its card.
 	prefix, _ := store.HFPrefix("model", "demo/clf")

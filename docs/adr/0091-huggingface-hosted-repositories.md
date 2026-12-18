@@ -102,7 +102,8 @@ otherwise deserialize them.
    and those asking for `full`, `cardData` or `expand` (of `author`,
    `cardData`, `lastModified`, `library_name`, `pipeline_tag`, `private`,
    `sha` and `tags`), also give each entry's tags, pipeline tag, library
-   and, when asked, card data. Since the card is the served revision's
+   and, when asked, card data; repository info at any revision gives that
+   revision's card the same way. Since the card is the served revision's
    README, a denied README withdraws its card with its revision. Other Hub
    filters, such as gating, downloads and inference providers, are refused
    with 400 rather than ignored. A listing that matches more than 1,000
@@ -123,8 +124,7 @@ otherwise deserialize them.
 - Repository deletion, history rewrites and squashes are not offered; the
   decision and lifecycle APIs withdraw commits and objects instead, keeping
   audit, holds and retention.
-- Xet, pull requests and spaces remain. `model_info` does not yet return
-  card metadata.
+- Xet, pull requests and spaces remain.
   Deleting a branch or tag through the Hub API is refused; the decision and
   lifecycle APIs withdraw a branch's commits or a tag instead.
 
