@@ -1,0 +1,31 @@
+{
+ "candidate": "c57504eae3d30d5f32f0571f755d8ab44c81a25c",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "With stock Versity Gateway 1.12.0 as the object store and stock curl damaging the bucket, the administrator's audit, two objects a page, reported every problem across the pages: an object stored before the object store was configured and two deleted copies as missing, a copy replaced with other bytes as mismatched, and an intact copy as present. Repair without an Idempotency-Key got 400. Applied, it restored the missing and mismatched copies from their hashed local copies (stock curl read back the original bytes) and kept the intact one. It refused to upload a corrupt local copy (local_copy_corrupt; the bucket still lacked it), reported an object whose local copy was gone (no_local_copy), and refused an unreferenced digest (not_referenced). A later audit found only those two. With encryption configured, a deleted sealed copy was repaired sealed under the current key. A reader's audit got 403, and without an object store the audit got 409. Negative control: without hashing the local copy first, the corrupt copy was sent and the repair failed (503), because the gateway checks the signed payload hash.",
+ "observed": [
+  "With stock Versity Gateway 1.12.0 as the object store and stock curl damaging the bucket, the administrator's audit, two objects a page, reported every problem across the pages: an object stored before the object store was configured and two deleted copies as missing, a copy replaced with other bytes as mismatched, and an intact copy as present. Repair without an Idempotency-Key got 400. Applied, it restored the missing and mismatched copies from their hashed local copies (stock curl read back the original bytes) and kept the intact one. It refused to upload a corrupt local copy (local_copy_corrupt; the bucket still lacked it), reported an object whose local copy was gone (no_local_copy), and refused an unreferenced digest (not_referenced). A later audit found only those two. With encryption configured, a deleted sealed copy was repaired sealed under the current key. A reader's audit got 403, and without an object store the audit got 409. Negative control: without hashing the local copy first, the corrupt copy was sent and the repair failed (503), because the gateway checks the signed payload hash."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock curl, Versity Gateway 1.12.0"
+ },
+ "passes": [
+  {
+   "gate": "TestObjectStoreAuditsAndRepairsBucketCopies",
+   "result": "pass: the named test passed; the raw log ran 3 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-864ppfof/integration.log",
+   "raw_sha256": "ca04b3b35cde2855440d769b50bf9d8c4a14a97078c0da176878ec1c8909ea8d"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
