@@ -1,0 +1,35 @@
+{
+ "candidate": "7f18ae5bbe292216d3966c59d2e5984fedb80725",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "runtime": {
+  "host": "the same workstation and soak, metadata phase only",
+  "report": "evidence/2026-12-19/qual-standard-profile-7f18ae5-pool32-report.json",
+  "configuration": {
+   "GOMAXPROCS": 8,
+   "transfer_concurrency": 512,
+   "transport": "loopback HTTP (dev profile)",
+   "storage": "local APFS SSD object directory",
+   "database": "PostgreSQL 16 on the same host",
+   "trace_ratio": 0.01,
+   "pool_max_conns": 32
+  }
+ },
+ "result": "Standard profile at 7f18ae5 (the same workstation and soak, metadata phase only): 1,000,300 artifact-version records across 100 tenants (80% 1 KiB, 18% 64 KiB, 2% 1 MiB), seeded in 35.0 s. Warm metadata resolution at an offered 1000/s achieved 777.3/s at 100% success, p50 556 ms, p95 1246 ms, p99 1656 ms with a database pool of 32. With 32 pooled connections instead of pgxpool's default, the traced HEAD median fell to 512 ms, again almost all in the three transactions, and throughput rose only to the figure above, which points to the host's CPU, shared by PostgreSQL, cratectld and the load generator, rather than the pool as the bound (not yet measured). Verdict: metadata resolution missed its target: 777.3/s, p95 1245.552449 ms, p99 1656.010513 ms, success 1; large-object phase skipped.",
+ "observed": [
+  "Standard profile at 7f18ae5 (the same workstation and soak, metadata phase only): 1,000,300 artifact-version records across 100 tenants (80% 1 KiB, 18% 64 KiB, 2% 1 MiB), seeded in 35.0 s. Warm metadata resolution at an offered 1000/s achieved 777.3/s at 100% success, p50 556 ms, p95 1246 ms, p99 1656 ms with a database pool of 32. With 32 pooled connections instead of pgxpool's default, the traced HEAD median fell to 512 ms, again almost all in the three transactions, and throughput rose only to the figure above, which points to the host's CPU, shared by PostgreSQL, cratectld and the load generator, rather than the pool as the bound (not yet measured). Verdict: metadata resolution missed its target: 777.3/s, p95 1245.552449 ms, p99 1656.010513 ms, success 1; large-object phase skipped."
+ ],
+ "passes": [
+  {
+   "gate": "scripts/profile_standard.py",
+   "result": "ran; targets reported, not all met",
+   "raw_log": "evidence/2026-12-19/qual-standard-profile-7f18ae5-pool32-report.json",
+   "raw_sha256": "8a169c3f9e29b07de968a791cf391836c5bfe96c540be0e181708c04351034b7"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "The host is not the profile's dedicated 8-vCPU/32-GiB application host with sized dependencies.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

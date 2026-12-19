@@ -10799,7 +10799,11 @@
       "candidate": "df8797485a29fe0c118e95bfa5efebefe6a90bf6",
       "evidence": [
         "evidence/2026-12-16/qual-standard-profile-df87974-local.json",
-        "evidence/2026-12-16/qual-standard-profile-df87974-report.json"
+        "evidence/2026-12-16/qual-standard-profile-df87974-report.json",
+        "evidence/2026-12-19/qual-standard-profile-7f18ae5-report.json",
+        "evidence/2026-12-19/qual-standard-profile-7f18ae5-local.json",
+        "evidence/2026-12-19/qual-standard-profile-7f18ae5-pool32-report.json",
+        "evidence/2026-12-19/qual-standard-profile-7f18ae5-pool32-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -10807,7 +10811,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Standard-profile dataset: 1000300 artifact-version records across 100 tenants (80% 1 KiB, 18% 64 KiB, 2% 1 MiB), seeded in 156 s. Warm metadata resolution (HEAD of random versions, each tenant with its own credential) at an offered 1,000/s with stock vegeta 12.13.0 achieved 68.4/s at 100% success, p95 12379 ms, p99 13061 ms: TARGET MISSED (1,000/s, p95 < 100 ms, p99 < 250 ms). Large-object transfer through cratectl reached 42% (1 GiB) and 72% (10 GiB) of stock python http.server serving the same stored file over loopback: TARGET MISSED (80%); cratectl verifies the object's full SHA-256 before every response. Peak daemon memory streaming 1 GiB was 23 MiB and 10 GiB 34 MiB (ratio 1.42): bounded. At df87974.",
+      "limits": "Standard-profile dataset: 1000300 artifact-version records across 100 tenants (80% 1 KiB, 18% 64 KiB, 2% 1 MiB), seeded in 156 s. Warm metadata resolution (HEAD of random versions, each tenant with its own credential) at an offered 1,000/s with stock vegeta 12.13.0 achieved 68.4/s at 100% success, p95 12379 ms, p99 13061 ms: TARGET MISSED (1,000/s, p95 < 100 ms, p99 < 250 ms). Large-object transfer through cratectl reached 42% (1 GiB) and 72% (10 GiB) of stock python http.server serving the same stored file over loopback: TARGET MISSED (80%); cratectl verifies the object's full SHA-256 before every response. Peak daemon memory streaming 1 GiB was 23 MiB and 10 GiB 34 MiB (ratio 1.42): bounded. At df87974. Standard profile at 7f18ae5 (shared M1 Max workstation, with the 24-hour soak (2 publications and 8 reads a second against its own PostgreSQL) running concurrently; PostgreSQL 16, cratectld and vegeta on the same host; the direct path is stock Python http.server): 1,000,300 artifact-version records across 100 tenants (80% 1 KiB, 18% 64 KiB, 2% 1 MiB), seeded in 35.6 s. Warm metadata resolution at an offered 1000/s achieved 681.8/s at 100% success, p50 700 ms, p95 1228 ms, p99 1606 ms. Large-object transfer through cratectl reached 59% (1 GiB) and 59% (10 GiB) of a direct HTTP read of the same stored file; peak daemon memory streaming them was 92 MiB and 92 MiB. A 1% sample of traced requests attributed a warm HEAD's median 691 ms almost entirely to its three gated database transactions (690 ms in all, including waits for one of the pool's connections); its stored-object check took 0.2 ms. Verdict: metadata resolution missed its target: 681.8/s, p95 1227.515288 ms, p99 1605.593822 ms, success 1; large-object transfer reached 59% of the direct HTTP path, below 80%. Standard profile at 7f18ae5 (the same workstation and soak, metadata phase only): 1,000,300 artifact-version records across 100 tenants (80% 1 KiB, 18% 64 KiB, 2% 1 MiB), seeded in 35.0 s. Warm metadata resolution at an offered 1000/s achieved 777.3/s at 100% success, p50 556 ms, p95 1246 ms, p99 1656 ms with a database pool of 32. With 32 pooled connections instead of pgxpool's default, the traced HEAD median fell to 512 ms, again almost all in the three transactions, and throughput rose only to the figure above, which points to the host's CPU, shared by PostgreSQL, cratectld and the load generator, rather than the pool as the bound (not yet measured). Verdict: metadata resolution missed its target: 777.3/s, p95 1245.552449 ms, p99 1656.010513 ms, success 1; large-object phase skipped.",
       "next_action": "Run on a dedicated sized host, remove the per-read full-object rehash where integrity sweeps already verify, and add format-specific budgets."
     },
     {
@@ -10857,7 +10861,9 @@
       "candidate": "df8797485a29fe0c118e95bfa5efebefe6a90bf6",
       "evidence": [
         "evidence/2026-12-16/qual-performance-cost-df87974-local.json",
-        "evidence/2026-12-16/qual-standard-profile-df87974-report.json"
+        "evidence/2026-12-16/qual-standard-profile-df87974-report.json",
+        "evidence/2026-12-19/qual-standard-profile-7f18ae5-report.json",
+        "evidence/2026-12-19/qual-standard-profile-7f18ae5-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -10865,7 +10871,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Empty install: 12 MB database after migration, 45 MB of binaries. Idle daemon: 17 MiB resident, 0.0% CPU. Database growth for the 1,000,000-record dataset: 727 MB. Peak memory under 1,000/s offered load: 85 MiB. At df87974.",
+      "limits": "Empty install: 12 MB database after migration, 45 MB of binaries. Idle daemon: 17 MiB resident, 0.0% CPU. Database growth for the 1,000,000-record dataset: 727 MB. Peak memory under 1,000/s offered load: 85 MiB. At df87974. Empty install: 13 MB database, 51 MB of binaries; idle daemon 31 MiB resident at 0.23% CPU; database growth for the dataset 734 MB; peak memory under the offered load 92 MiB. At 7f18ae5.",
       "next_action": "Measure restore duration, amplification and maintenance effort, and compare end-to-end customer cost."
     },
     {
