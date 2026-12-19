@@ -621,6 +621,16 @@ func TestClientConfigurationGoTemplateWorksWithStockGo(t *testing.T) {
 		cmd = exec.Command("/bin/sh", "-eu", "-c", script)
 		cmd.Dir = private
 		cmd.Env = []string{"PATH=" + filepath.Dir(goTool) + ":/usr/bin:/bin", "HOME=" + filepath.Join(private, "home"), "GOPATH=" + paths["gopath"], "GOTOOLCHAIN=local"}
+		// Go leaves its module cache read-only. Remove it as go does before
+		// the temporary directory is removed.
+		environment := cmd.Env
+		t.Cleanup(func() {
+			clean := exec.Command(goTool, "clean", "-modcache")
+			clean.Dir, clean.Env = private, environment
+			if output, err := clean.CombinedOutput(); err != nil {
+				t.Error("go clean -modcache", err, string(output))
+			}
+		})
 	}
 	cmd.Stdout, cmd.Stderr = &out, &out
 	if err := cmd.Run(); err != nil {
