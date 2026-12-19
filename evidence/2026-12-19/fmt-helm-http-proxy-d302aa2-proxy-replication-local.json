@@ -1,0 +1,32 @@
+{
+ "candidate": "d302aa2e43b1d0bbfba71433e0487aa9dcd45cb8",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "Stock helm pulled a GnuPG-signed chart with --verify through a source-tenant proxy. A replica in another tenant copied only the cached chart and its provenance from the proxy's feed, and helm pull --verify from the replica returned the origin's bytes. An uncached chart replicated only after a client pulled it through the proxy, and a denial at the proxy withdrew the chart and withheld its provenance on the replica.",
+ "observed": [
+  "Stock helm pulled a GnuPG-signed chart with --verify through a source-tenant proxy. A replica in another tenant copied only the cached chart and its provenance from the proxy's feed, and helm pull --verify from the replica returned the origin's bytes. An uncached chart replicated only after a client pulled it through the proxy, and a denial at the proxy withdrew the chart and withheld its provenance on the replica."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock Helm v4.2.2, GnuPG 2.5.24"
+ },
+ "passes": [
+  {
+   "gate": "TestReplicationPullsHelmProxyChartsWithStockHelm",
+   "result": "pass: the named test passed; the raw log ran 6 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-ij0v3740/integration.log",
+   "raw_sha256": "bf6ff4a4b822c2188a7f34746ba202dbc5fcda4631fe29effbce5eedbb09799c"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS ARM64 with PostgreSQL 16; no native Linux replay. Pull replication only; other proxy formats are not replication sources.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

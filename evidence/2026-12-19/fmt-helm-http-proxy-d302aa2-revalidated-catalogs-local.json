@@ -1,0 +1,32 @@
+{
+ "candidate": "d302aa2e43b1d0bbfba71433e0487aa9dcd45cb8",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "Stock helm pulled the same chart through four proxies over one origin, each read revalidated: one whose origin answers max-age=0 despite a 300-second fresh window, one with no fresh window, one with no stale window and one whose origin answers no-cache. With the origin offline the first two served the admitted index and cached archive within their stale windows, and the other two answered 502 and recovered after the failure retry window. Before the fix every never-fresh index read answered 503.",
+ "observed": [
+  "Stock helm pulled the same chart through four proxies over one origin, each read revalidated: one whose origin answers max-age=0 despite a 300-second fresh window, one with no fresh window, one with no stale window and one whose origin answers no-cache. With the origin offline the first two served the admitted index and cached archive within their stale windows, and the other two answered 502 and recovered after the failure retry window. Before the fix every never-fresh index read answered 503."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock Helm v4.2.2"
+ },
+ "passes": [
+  {
+   "gate": "TestHelmProxyServesRevalidatedAndStaleCatalogsWithStockHelm",
+   "result": "pass: the named test passed; the raw log ran 6 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-ij0v3740/integration.log",
+   "raw_sha256": "bf6ff4a4b822c2188a7f34746ba202dbc5fcda4631fe29effbce5eedbb09799c"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS ARM64 with PostgreSQL 16; no native Linux replay.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

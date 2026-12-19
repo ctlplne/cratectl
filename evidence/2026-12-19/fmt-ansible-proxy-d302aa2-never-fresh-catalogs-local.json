@@ -1,0 +1,32 @@
+{
+ "candidate": "d302aa2e43b1d0bbfba71433e0487aa9dcd45cb8",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "An Ansible proxy with no fresh window over the same origin served stock ansible-galaxy collection install twice from revalidated metadata and again, with the origin offline and the server restarted, from its admitted metadata and cached artifacts within the stale window. Before the fix the first install failed.",
+ "observed": [
+  "An Ansible proxy with no fresh window over the same origin served stock ansible-galaxy collection install twice from revalidated metadata and again, with the origin offline and the server restarted, from its admitted metadata and cached artifacts within the stale window. Before the fix the first install failed."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock ansible-galaxy core 2.22.1"
+ },
+ "passes": [
+  {
+   "gate": "TestAnsibleProxyWithStockGalaxyPinsUpstreamDigestsAcrossPolicyAndRestart",
+   "result": "pass: the named test passed; the raw log ran 6 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-ij0v3740/integration.log",
+   "raw_sha256": "bf6ff4a4b822c2188a7f34746ba202dbc5fcda4631fe29effbce5eedbb09799c"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS ARM64 with PostgreSQL 16; no native Linux replay.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
