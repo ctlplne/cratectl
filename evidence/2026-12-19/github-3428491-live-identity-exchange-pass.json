@@ -1,0 +1,60 @@
+{
+ "candidate": "3428491d09848af3d9f927d241f0182840509071",
+ "observed_on": "2026-12-19",
+ "source": {
+  "workflow": "ci-identity.yml",
+  "run_id": 50428015021,
+  "job_id": 155594260816,
+  "job": "Live GitHub Actions identity exchange with real PostgreSQL",
+  "step": "Exchange this job's GitHub Actions identity token",
+  "runner": "GitHub-hosted Linux amd64 (ubuntu-24.04)"
+ },
+ "result": "The live identity workflow passed at 4c930ed, 6a1c119 and 3428491, each including c7c9d2c, on GitHub-hosted Linux amd64 (ubuntu-24.04) with real PostgreSQL 16.16: TestWorkloadIdentityExchangeWithALiveGitHubActionsToken passed (1 passed, 0 failed, 0 skipped). In each run, stock curl obtained the job's own GitHub Actions OIDC token for cratectl's audience; a trust policy that discovered GitHub's signing keys at token.actions.githubusercontent.com and pinned this repository and ref exchanged it for a writer credential carrying the token's own subject, which published an artifact and recorded a build attributed to the job's identity; a policy pinning another repository refused the same token. This is the passing run the cb6b9f4 record (exchange 201, subject assertion corrected at c7c9d2c) required.",
+ "observed": [
+  "The live identity workflow passed at 4c930ed, 6a1c119 and 3428491, each including c7c9d2c, on GitHub-hosted Linux amd64 (ubuntu-24.04) with real PostgreSQL 16.16: TestWorkloadIdentityExchangeWithALiveGitHubActionsToken passed (1 passed, 0 failed, 0 skipped). In each run, stock curl obtained the job's own GitHub Actions OIDC token for cratectl's audience; a trust policy that discovered GitHub's signing keys at token.actions.githubusercontent.com and pinned this repository and ref exchanged it for a writer credential carrying the token's own subject, which published an artifact and recorded a build attributed to the job's identity; a policy pinning another repository refused the same token. This is the passing run the cb6b9f4 record (exchange 201, subject assertion corrected at c7c9d2c) required."
+ ],
+ "runs": [
+  {
+   "candidate": "4c930ed886f2e5958fa1f1bc65e3f796160d31ac",
+   "run_id": 50409723889,
+   "job_id": 155532806017,
+   "url": "https://github.com/ctlplne/cratectl/actions/runs/50409723889",
+   "job_window": "2026-12-19T00:36:55Z..2026-12-19T00:38:48Z",
+   "package_summary": "PASS ctlplne.dev/cratectl/internal/server (0.87s): 1 passed, 0 failed, 0 skipped",
+   "raw_log": ".private/ci-identity-live/job-155532806017.log",
+   "raw_sha256": "510d2cb42dd6ada3f09536439535f3dbc7d41659705cc1fe28d5aef36b676a13"
+  },
+  {
+   "candidate": "6a1c119f10d529280283f34b61d7ef847bb4d5a9",
+   "run_id": 50415086662,
+   "job_id": 155550918053,
+   "url": "https://github.com/ctlplne/cratectl/actions/runs/50415086662",
+   "job_window": "2026-12-19T02:15:31Z..2026-12-19T02:17:29Z",
+   "package_summary": "PASS ctlplne.dev/cratectl/internal/server (1.90s): 1 passed, 0 failed, 0 skipped",
+   "raw_log": ".private/ci-identity-live/job-155550918053.log",
+   "raw_sha256": "98fa67045d48598831a4b806ba6418a66507ae0dfc3cb2633fa57401768f0766"
+  },
+  {
+   "candidate": "3428491d09848af3d9f927d241f0182840509071",
+   "run_id": 50428015021,
+   "job_id": 155594260816,
+   "url": "https://github.com/ctlplne/cratectl/actions/runs/50428015021",
+   "job_window": "2026-12-19T03:15:27Z..2026-12-19T03:17:42Z",
+   "package_summary": "PASS ctlplne.dev/cratectl/internal/server (1.71s): 1 passed, 0 failed, 0 skipped",
+   "raw_log": ".private/ci-identity-live/job-155594260816.log",
+   "raw_sha256": "b2eebb2d369fac3262a3eea243563dfe8520d283e738d9d6cbb99c0f9b8bbd9f"
+  }
+ ],
+ "passes": [
+  {
+   "gate": "TestWorkloadIdentityExchangeWithALiveGitHubActionsToken (go test -tags integration,github_oidc)",
+   "result": "pass in all three runs"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "GitHub-hosted Linux amd64 only: GitHub issues the job token, so the journey runs only in this workflow, on one architecture.",
+  "The live token was never printed or retained; the saved job logs carry only the outcome, and contain no token.",
+  "Schema 22, which holds the trust policies, is not yet accepted in a whole Linux campaign."
+ ]
+}
