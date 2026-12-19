@@ -99,6 +99,14 @@ The delivery is recorded in the same transaction as the denial, and a
 worker run with `--notifications` posts it.
 `GET .../scans?path=` returns findings, reasons and the isolation used.
 
+In the console, **Inspect** on a package in **Packages** shows its security
+evidence: the decision, the scan's status, snapshot and scanner, the
+policy's reasons, and each finding (a vulnerability with its aliases, score
+and reachability trace, a secret's location, or a code-analysis rule with
+its file, line and ratings). A scan of other bytes than the path now holds,
+or one that failed, is marked so, never shown as clean. Writers and
+administrators request a new scan there.
+
 The worker (`cratectld worker`) evaluates scans again when time alone
 changes what the policy decides (ADR 0164):
 

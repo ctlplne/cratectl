@@ -402,6 +402,16 @@ try {
   out.refreshedSummary = await summary('CVE-2022-32149').innerText();
   out.refreshed = await artifacts.getByRole('row').allInnerTexts();
   await axe('impact after a waiver');
+  // The allowed executable's own security evidence, from Packages.
+  await page.getByRole('link', {name: 'Packages', exact: true}).click();
+  await page.getByRole('combobox', {name: /^Repository/}).selectOption('apps');
+  await page.getByRole('region', {name: 'Package references'}).getByRole('row').filter({hasText: 'imported/1.0/app'}).getByRole('button', {name: 'Inspect', exact: true}).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('heading', {name: 'Security evidence'}).waitFor();
+  await dialog.getByText('snapshot', {exact: false}).first().waitFor();
+  out.evidence = await dialog.innerText();
+  await axe('security evidence');
+  await dialog.getByRole('button', {name: 'Close dialog'}).click();
   out.storage = await page.evaluate(() => localStorage.length + sessionStorage.length);
   out.token = (await page.content()).includes(reader);
 } catch (e) {
@@ -417,7 +427,9 @@ console.log(JSON.stringify(out));
 // consoleImpact runs the browser half and checks what the reader saw: the
 // called executable first, with its call trace, the build that consumed it
 // and the release deployed at prod; the imported one resolved by its VEX
-// statement; and, after the waiver, the called one waived and allowed.
+// statement; and, after the waiver, the called one waived and allowed. The
+// imported executable's security evidence in Packages shows its
+// vulnerability with its alias, module and reachability trace.
 func consoleImpact(t *testing.T, base, reader, owner string, waiver []byte, called, bundle string) {
 	t.Helper()
 	node, err := exec.LookPath("node")
@@ -445,11 +457,11 @@ func consoleImpact(t *testing.T, base, reader, owner string, waiver []byte, call
 			State      string   `json:"state"`
 			Violations []string `json:"violations"`
 		} `json:"axe"`
-		Errors                                 []string `json:"errors"`
-		Empty, Summary, RefreshedSummary       string
-		Artifacts, Builds, Releases, Refreshed []string
-		Waiver, Storage                        int
-		Token                                  bool
+		Errors                                     []string `json:"errors"`
+		Empty, Summary, RefreshedSummary, Evidence string
+		Artifacts, Builds, Releases, Refreshed     []string
+		Waiver, Storage                            int
+		Token                                      bool
 	}
 	if err := json.Unmarshal(out.Bytes(), &seen); err != nil {
 		t.Fatal(err, out.String())
@@ -479,7 +491,8 @@ func consoleImpact(t *testing.T, base, reader, owner string, waiver []byte, call
 		len(seen.Releases) != 2 || !strings.Contains(seen.Releases[1], "rollout 1") || !strings.Contains(seen.Releases[1], "prod") || !strings.Contains(seen.Releases[1], "sha256:"+bundle) {
 		t.Fatal("builds and releases", seen.Builds, seen.Releases)
 	}
-	if seen.Waiver != 200 || len(seen.Errors) != 0 || seen.Storage != 0 || seen.Token || len(seen.Axe) != 4 {
+	row([]string{"", "", seen.Evidence}, 2, "Security evidence", "Allowed", "Vulnerability", "GO-2022-1059", "CVE-2022-32149", "golang.org/x/text", "imported", "govulncheck: golang.org/x/text/language")
+	if seen.Waiver != 200 || len(seen.Errors) != 0 || seen.Storage != 0 || seen.Token || len(seen.Axe) != 5 {
 		t.Fatal("browser state", seen.Waiver, seen.Errors, seen.Storage, seen.Token, seen.Axe)
 	}
 	for _, a := range seen.Axe {

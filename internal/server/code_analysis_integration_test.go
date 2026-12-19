@@ -454,6 +454,8 @@ func spotbugsTool(t *testing.T) (string, string, string) {
 // clean; a javadoc jar has no classes and no code findings; and a Python
 // package under the same policy is still analyzed by Bandit. The agent
 // refuses to run without the pinned analyzers the policy's languages need.
+// Stock Chromium then reads each package's decision, reasons and findings
+// in the console.
 func TestCodeAnalysisOfJVMBytecodeWithStockSpotBugs(t *testing.T) {
 	curl, err := exec.LookPath("curl")
 	if err != nil {
@@ -656,7 +658,84 @@ func TestCodeAnalysisOfJVMBytecodeWithStockSpotBugs(t *testing.T) {
 			t.Fatal("served", path, code)
 		}
 	}
+	// The console shows each package's security evidence.
+	var seen struct {
+		Axe []struct {
+			State      string   `json:"state"`
+			Violations []string `json:"violations"`
+		} `json:"axe"`
+		Errors                 []string
+		Runner, Hasher, Broken string
+	}
+	if err := json.Unmarshal(runBrowserScript(t, scanEvidenceBrowserScript, p.base, p.sourceOwner), &seen); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("console security evidence: %+v", seen)
+	has := func(label, text string, want ...string) {
+		t.Helper()
+		for _, w := range want {
+			if !strings.Contains(strings.ToLower(text), strings.ToLower(w)) {
+				t.Fatal(label, "lacks", w, text)
+			}
+		}
+	}
+	has("runner", seen.Runner, "Security evidence", "Denied", "scan complete", "spotbugs 4.10.5 with find-sec-bugs 1.14.0", "spotbugs-COMMAND_INJECTION", "CWE-78",
+		"com/example/runner/Runner.java", "line 8", "high severity, medium confidence", "code analysis found spotbugs-COMMAND_INJECTION")
+	has("hasher", seen.Hasher, "Allowed", "spotbugs-WEAK_MESSAGE_DIGEST_MD5", "medium severity, high confidence", "below the policy's code-analysis threshold")
+	has("broken", seen.Broken, "Unassessed", "scan failed", "The scan did not complete", "class file that could not be read", "not a clean result")
+	if len(seen.Errors) != 0 || len(seen.Axe) != 3 {
+		t.Fatal("browser state", seen.Errors, seen.Axe)
+	}
+	for _, a := range seen.Axe {
+		if len(a.Violations) != 0 {
+			t.Fatal("accessibility", a.State, a.Violations)
+		}
+	}
 }
+
+// The browser half of the JVM code-analysis journey: stock Chromium, as an
+// administrator, inspects packages and reads their security evidence.
+const scanEvidenceBrowserScript = `
+import {chromium} from 'PLAYWRIGHT';
+import AxeBuilder from 'AXE';
+const [base, admin] = process.argv.slice(2);
+const browser = await chromium.launch({headless: true});
+const out = {axe: [], errors: []};
+let step = 'start';
+try {
+  const page = await (await browser.newContext()).newPage();
+  page.on('pageerror', e => out.errors.push(e.message));
+  const axe = async state => { step = 'axe ' + state; const r = await new AxeBuilder({page}).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze(); out.axe.push({state, violations: r.violations.map(v => v.id)}); };
+  await page.goto(base + '/console/');
+  await page.getByLabel('Tenant credential').fill(admin);
+  await page.getByRole('button', {name: 'Connect to installation'}).click();
+  await page.getByRole('link', {name: 'Packages', exact: true}).click();
+  await page.getByRole('combobox', {name: /^Repository/}).selectOption('pkgs');
+  const references = page.getByRole('region', {name: 'Package references'});
+  const inspect = async path => {
+    step = 'inspect ' + path;
+    await references.getByRole('row').filter({hasText: path}).getByRole('button', {name: 'Inspect', exact: true}).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('heading', {name: 'Security evidence'}).waitFor();
+    await dialog.getByText('snapshot', {exact: false}).first().waitFor();
+    const text = await dialog.innerText();
+    await axe('security evidence of ' + path);
+    await dialog.getByRole('button', {name: 'Close dialog'}).click();
+    return text;
+  };
+  out.runner = await inspect('runner/1.0/runner-1.0.jar');
+  out.hasher = await inspect('hasher/1.0/hasher-1.0.jar');
+  out.broken = await inspect('broken/1.0/broken-1.0.jar');
+} catch (e) {
+  console.error('STEP:', step);
+  const pages = browser.contexts().flatMap(c => c.pages());
+  if (pages.length) console.error('PAGE:', (await pages[0].locator('body').innerText().catch(() => 'unreadable')).slice(0, 3000));
+  throw e;
+} finally {
+  await browser.close();
+}
+console.log(JSON.stringify(out));
+`
 
 // gosecTool is the pinned gosec and the project's stock go command, which
 // gosec loads packages with.

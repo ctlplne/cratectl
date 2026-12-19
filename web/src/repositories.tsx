@@ -9,6 +9,7 @@ import {Repair} from './repair';
 import {NuGetCatalog} from './nuget-catalog';
 import {GoChecksum} from './go-checksum';
 import {Badge,Copy,Details,Empty,ErrorBox,Freshness,Heading,MutationForm,Panel,bytes,useResource,keyValues} from './components';
+import {ArtifactScan} from './security';
 
 function hasReferenceLifecycle(format:string|undefined,a:Artifact){
   if(format==='oci')return /\/(manifests|blobs)\/sha256:[a-f0-9]{64}$/.test(a.path);
@@ -481,7 +482,7 @@ export function Packages(p:Common){
 function ReferenceDetail({artifact,repository,...p}:Common&{artifact:Artifact;repository:string}){
   const data=useResource<Artifact>(p.client,`/api/v1/repositories/${encodeURIComponent(repository)}/artifacts/reference?path=${encodeURIComponent(artifact.path)}`,p.revision);
   if(data.error?.status===403)return <ErrorBox error={data.error}retry={data.refresh}/>;
-  return <><p><strong>{repository}</strong></p><Details title="Observed reference summary"value={artifact}/><Freshness at={data.at}loading={data.loading}/>{data.error&&<ErrorBox error={data.error}retry={data.refresh}/>}<Details title="Current full reference and metadata"value={data.data??'Waiting for the current authorized reference.'}/><p>A manual allowance governs availability. It is separate from malware, vulnerability and signature evidence.</p><ArtifactProperties artifact={artifact}repository={repository}{...p}/></>;
+  return <><p><strong>{repository}</strong></p><Details title="Observed reference summary"value={artifact}/><Freshness at={data.at}loading={data.loading}/>{data.error&&<ErrorBox error={data.error}retry={data.refresh}/>}<Details title="Current full reference and metadata"value={data.data??'Waiting for the current authorized reference.'}/><p>A manual allowance governs availability. It is separate from malware, vulnerability and signature evidence.</p><ArtifactScan artifact={artifact}repository={repository}{...p}/><ArtifactProperties artifact={artifact}repository={repository}{...p}/></>;
 }
 // ArtifactProperties shows a stored artifact's properties and lets a writer
 // replace them; search filters repositories' artifacts by them.
