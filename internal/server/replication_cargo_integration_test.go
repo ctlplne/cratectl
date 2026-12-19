@@ -6,14 +6,17 @@ package server
 import (
 	"bytes"
 	"encoding/json"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
+	"ctlplne.dev/cratectl/internal/store"
 )
 
 // Stock cargo publishes a crate and a dependent one over HTTPS to a source
@@ -156,5 +159,117 @@ func replicationCargoJourney(t *testing.T, installations bool) {
 	}
 	if _, out, err := fetch(); err == nil {
 		t.Fatal("fetched a dependency withdrawn at the source", out)
+	}
+}
+
+// The Cargo template, copied from the console in stock Chromium, works as
+// written once its placeholders are filled: over HTTPS, a writer publishes a
+// crate with the template's config.toml and cargo publish line, the token
+// in the variable the template names, and a reader's project that depends
+// on it through registry "cratectl" fetches it with a reader's token. The
+// template's [http] cainfo is what lets cargo trust the operator's CA:
+// without it the same fetch is refused before any request reaches the
+// server.
+func TestClientConfigurationCargoTemplateWorksWithStockCargo(t *testing.T) {
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The project's pinned cargo locally; the runner's stock cargo on CI.
+	toolchain := filepath.Join(root, ".cache/cratectl-rust-1.100.0/stock/bin")
+	cargo := filepath.Join(toolchain, "cargo")
+	if _, err := os.Stat(cargo); err != nil {
+		if cargo, err = exec.LookPath("cargo"); err != nil {
+			t.Fatal("stock cargo is required; integration never silently skips", err)
+		}
+		toolchain = filepath.Dir(cargo)
+	}
+	rustup := os.Getenv("RUSTUP_HOME")
+	if home, err := os.UserHomeDir(); rustup == "" && err == nil {
+		rustup = filepath.Join(home, ".rustup")
+	}
+	if _, err := os.Stat(rustup); err != nil {
+		rustup = ""
+	}
+	p, done := newReplicationPairWith(t, "cargo-template-other", true)
+	defer done()
+	p.s.PublicURL = p.base
+	const repo = "cargo-tmpl"
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: "cargo", Mode: "hosted", Access: "tenant"})
+	reader := provisionReader(t, p, "template-reader")
+	var copied struct {
+		Templates map[string]string
+		Errors    []string
+		Page      string
+	}
+	if err := json.Unmarshal(runBrowserScript(t, clientTemplatesBrowserScript, p.base, p.sourceOwner, repo), &copied); err != nil {
+		t.Fatal(err)
+	}
+	template := copied.Templates[repo]
+	if len(copied.Errors) != 0 || strings.Contains(copied.Page, p.sourceOwner) || strings.Contains(template, p.sourceOwner) || strings.Contains(template, reader) {
+		t.Fatal("copied template", template, copied.Errors)
+	}
+	t.Logf("%s template:\n%s", repo, template)
+	config, rest, ok := strings.Cut(strings.TrimPrefix(template, "# Cargo config.toml\n"), "\n\n# Supply CARGO_REGISTRIES_CRATECTL_TOKEN")
+	lines := strings.Split(strings.TrimSpace(rest), "\n")
+	if !ok || !strings.Contains(config, "[http]\ncainfo = \"/private/path/ca.crt\"") || lines[len(lines)-1] != "cargo publish --registry cratectl" {
+		t.Fatal("the Cargo template changed shape", template)
+	}
+	config = strings.ReplaceAll(config, "/private/path/ca.crt", p.caFile) + "\n"
+	untrusted, _, _ := strings.Cut(config, "\n[http]")
+	private := t.TempDir()
+	homes := 0
+	run := func(token, config, dir, script string) (string, string, error) {
+		t.Helper()
+		homes++
+		home := filepath.Join(private, "cargo-home", strconv.Itoa(homes))
+		if err := os.MkdirAll(home, 0o700); err != nil || os.WriteFile(filepath.Join(home, "config.toml"), []byte(config), 0o600) != nil {
+			t.Fatal("cargo home", err)
+		}
+		var out bytes.Buffer
+		cmd := exec.Command("/bin/sh", "-eu", "-c", script)
+		cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &out
+		cmd.Env = []string{"PATH=" + toolchain + ":/usr/bin:/bin", "HOME=" + private, "CARGO_HOME=" + home, "CARGO_REGISTRIES_CRATECTL_TOKEN=" + token,
+			"CARGO_TARGET_DIR=" + filepath.Join(private, "target", strconv.Itoa(homes)), "CARGO_TERM_COLOR=never", "NO_PROXY=*", "no_proxy=*"}
+		if rustup != "" {
+			cmd.Env = append(cmd.Env, "RUSTUP_HOME="+rustup)
+		}
+		err := cmd.Run()
+		return home, out.String(), err
+	}
+	project := func(name, dependency string) string {
+		t.Helper()
+		dir := filepath.Join(private, "src", name)
+		manifest := "[package]\nname = \"" + name + "\"\nversion = \"1.0.0\"\nedition = \"2024\"\nlicense = \"MIT\"\ndescription = \"cratectl template fixture\"\n" + dependency
+		if err := os.MkdirAll(filepath.Join(dir, "src"), 0o700); err != nil || os.WriteFile(filepath.Join(dir, "Cargo.toml"), []byte(manifest), 0o600) != nil ||
+			os.WriteFile(filepath.Join(dir, "src", "lib.rs"), []byte("//! Inert template fixture.\n"), 0o600) != nil {
+			t.Fatal("crate source", err)
+		}
+		return dir
+	}
+	words := project("template-words", "")
+	if _, out, err := run(p.sourceOwner, config, words, lines[len(lines)-1]); err != nil {
+		t.Fatal("cargo publish through the template", err, out)
+	}
+	app := project("template-app", "[dependencies]\ntemplate-words = { version = \"1.0.0\", registry = \"cratectl\" }\n")
+	var reached atomic.Int64
+	count := func(w http.ResponseWriter, r *http.Request) bool {
+		if strings.HasPrefix(r.URL.Path, "/cargo/") {
+			reached.Add(1)
+		}
+		return false
+	}
+	p.intercept.Store(&count)
+	_, _, err = run(reader, untrusted, app, "cargo fetch")
+	p.intercept.Store(nil)
+	if err == nil || reached.Load() != 0 {
+		t.Fatal("cargo sent a request to a server it could not verify", err, reached.Load())
+	}
+	home, out, err := run(reader, config, app, "cargo fetch")
+	if err != nil {
+		t.Fatal("cargo fetch through the template", err, out)
+	}
+	if matches, _ := filepath.Glob(filepath.Join(home, "registry", "cache", "*", "template-words-1.0.0.crate")); len(matches) != 1 {
+		t.Fatal("cargo did not fetch the published crate", matches)
 	}
 }
