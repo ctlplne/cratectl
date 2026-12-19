@@ -1,0 +1,32 @@
+{
+ "candidate": "eb6773aaff2a51209a2dac836409450c4bbe811a",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "At the end of the assessment journey, after the osv feed's current snapshot (version 2) had aged beyond the feed's maximum age, stock Chromium (Playwright 1.64.1's build) drove the embedded console as the tenant administrator. The Intelligence page listed the osv feed as used by the apps repository's policy; its status showed the stale-snapshot warning, version 2, its publication time and age, the archives repository and the npm archive osv/v2/npm/all.zip with its digest. A feed with no snapshot, looked up by name, showed that scans under it cannot complete. axe found no WCAG 2.2 AA violations in two states; no page errors.",
+ "observed": [
+  "At the end of the assessment journey, after the osv feed's current snapshot (version 2) had aged beyond the feed's maximum age, stock Chromium (Playwright 1.64.1's build) drove the embedded console as the tenant administrator. The Intelligence page listed the osv feed as used by the apps repository's policy; its status showed the stale-snapshot warning, version 2, its publication time and age, the archives repository and the npm archive osv/v2/npm/all.zip with its digest. A feed with no snapshot, looked up by name, showed that scans under it cannot complete. axe found no WCAG 2.2 AA violations in two states; no page errors."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "Chromium (Playwright 1.64.1), axe-core 4.14.0, osv-scanner 2.7.1, OpenSSL"
+ },
+ "passes": [
+  {
+   "gate": "TestIntakeSecurityWorkflowWithStockScannerAndSigner",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-s5topxo7/integration.log",
+   "raw_sha256": "fcfe2adb81b2f14f434514990166168b3d0f2fad99114111277945ef432d9fe7"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS host; full WCAG conformance, assistive technologies and native browsers remain open.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
