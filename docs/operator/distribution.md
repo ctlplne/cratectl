@@ -27,3 +27,11 @@
 6. `POST .../distributions/site-b/withdraw {"reason": "..."}` stops serving
    that destination's bundle. Withdrawal does not reach copies already
    downloaded; destinations must act on the notice.
+
+In the console, **Find a release** on the **Releases** page shows the
+release's distributions: each destination's wave, state and last change,
+and the bundle download command for pending ones. Writers and
+administrators open a distribution, record an acknowledgment by choosing
+the destination's receipt file, and withdraw a distribution with a reason
+there. Signing the bundle document and downloading the bundle happen
+outside the console.

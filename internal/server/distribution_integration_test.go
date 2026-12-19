@@ -161,13 +161,44 @@ func releaseDistributionJourney(t *testing.T, installations bool) {
 	if w := mavenHTTP(t, p.s, p.sourceOwner, "POST", "/api/v1/releases/app/1.0/distributions/site-a/acknowledgment", forged, "Idempotency-Key", "ack-forged"); w.Code != 409 {
 		t.Fatal("a forged receipt was accepted", w.Code)
 	}
-	if w := mavenHTTP(t, p.s, p.sourceOwner, "POST", "/api/v1/releases/app/1.0/distributions/site-a/acknowledgment", string(receipt), "Idempotency-Key", "ack-real"); w.Code != 200 {
-		t.Fatal("acknowledge", w.Code, w.Body.String())
-	}
-	distribute("site-b", 2, 201)
-	// Withdrawal stops serving the bundle.
-	if w := mavenHTTP(t, p.s, p.sourceOwner, "POST", "/api/v1/releases/app/1.0/distributions/site-b/withdraw", `{"reason": "regression found in 1.0"}`, "Idempotency-Key", "withdraw-b"); w.Code != 200 {
-		t.Fatal("withdraw", w.Code, w.Body.String())
+	if installations {
+		if w := mavenHTTP(t, p.s, p.sourceOwner, "POST", "/api/v1/releases/app/1.0/distributions/site-a/acknowledgment", string(receipt), "Idempotency-Key", "ack-real"); w.Code != 200 {
+			t.Fatal("acknowledge", w.Code, w.Body.String())
+		}
+		distribute("site-b", 2, 201)
+		// Withdrawal stops serving the bundle.
+		if w := mavenHTTP(t, p.s, p.sourceOwner, "POST", "/api/v1/releases/app/1.0/distributions/site-b/withdraw", `{"reason": "regression found in 1.0"}`, "Idempotency-Key", "withdraw-b"); w.Code != 200 {
+			t.Fatal("withdraw", w.Code, w.Body.String())
+		}
+	} else {
+		// In the console: the receipt file acknowledges site-a, wave 2
+		// opens for site-b, and site-b is withdrawn.
+		var seen struct {
+			Axe []struct {
+				State      string   `json:"state"`
+				Violations []string `json:"violations"`
+			} `json:"axe"`
+			Errors        []string
+			Before, After []string
+		}
+		if err := json.Unmarshal(runBrowserScript(t, distributionBrowserScript, p.base, p.sourceOwner, path("receipt.json")), &seen); err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("console distribution: %+v", seen)
+		lower := func(rows []string) string { return strings.ToLower(strings.Join(rows, "\n")) }
+		if len(seen.Before) != 2 || !strings.Contains(lower(seen.Before), "site-a") || !strings.Contains(lower(seen.Before), "pending") ||
+			len(seen.After) != 3 || !strings.Contains(lower(seen.After[1:2]), "site-a") || !strings.Contains(lower(seen.After[1:2]), "acknowledged") ||
+			!strings.Contains(lower(seen.After[2:]), "site-b") || !strings.Contains(lower(seen.After[2:]), "withdrawn") {
+			t.Fatal("console distributions", seen.Before, seen.After)
+		}
+		if len(seen.Errors) != 0 || len(seen.Axe) != 2 {
+			t.Fatal("browser state", seen.Errors, seen.Axe)
+		}
+		for _, a := range seen.Axe {
+			if len(a.Violations) != 0 {
+				t.Fatal("accessibility", a.State, a.Violations)
+			}
+		}
 	}
 	if code := run(true, curl, "--silent", "--output", "/dev/null", "--write-out", "%{http_code}", "--header", "@"+header(p.sourceOwner), api+"bundle?destination=site-b"); code != "410" {
 		t.Fatal("a withdrawn bundle was served", code)
@@ -474,3 +505,62 @@ func TestReleaseDistributionCarriesVCSTagsWithStockGit(t *testing.T) {
 		t.Fatal("acknowledge", w.Code, w.Body.String())
 	}
 }
+
+// The browser half of the distribution journey: stock Chromium, as the
+// source's administrator, records a destination's acknowledgment from its
+// receipt file, opens the next wave and withdraws it.
+const distributionBrowserScript = `
+import {chromium} from 'PLAYWRIGHT';
+import AxeBuilder from 'AXE';
+const [base, admin, receipt] = process.argv.slice(2);
+const browser = await chromium.launch({headless: true});
+const out = {axe: [], errors: []};
+let step = 'start';
+try {
+  const page = await (await browser.newContext()).newPage();
+  page.on('pageerror', e => out.errors.push(e.message));
+  const axe = async state => { step = 'axe ' + state; const r = await new AxeBuilder({page}).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze(); out.axe.push({state, violations: r.violations.map(v => v.id)}); };
+  await page.goto(base + '/console/');
+  await page.getByLabel('Tenant credential').fill(admin);
+  await page.getByRole('button', {name: 'Connect to installation'}).click();
+  await page.getByRole('link', {name: 'Releases', exact: true}).click();
+  await page.getByLabel('Release name', {exact: true}).fill('app');
+  await page.getByLabel('Release version', {exact: true}).fill('1.0');
+  await page.getByRole('button', {name: 'Find release'}).click();
+  const table = page.getByRole('region', {name: 'Release distributions'});
+  const row = destination => table.getByRole('row').filter({hasText: destination});
+  await table.waitFor();
+  out.before = await table.getByRole('row').allInnerTexts();
+  await axe('pending distribution');
+  const dialog = page.getByRole('dialog');
+  step = 'acknowledge';
+  await page.getByRole('button', {name: 'Record acknowledgment from site-a'}).click();
+  await dialog.getByLabel('Import receipt from site-a').setInputFiles(receipt);
+  await dialog.getByRole('button', {name: 'Record acknowledgment'}).click();
+  await dialog.waitFor({state: 'detached'});
+  await row('site-a').getByText('acknowledged', {exact: false}).waitFor();
+  step = 'open';
+  await page.getByRole('button', {name: 'Open a distribution'}).click();
+  await dialog.getByLabel('Destination', {exact: true}).fill('site-b');
+  await dialog.getByLabel('Wave', {exact: true}).fill('2');
+  await dialog.getByRole('button', {name: 'Open distribution'}).click();
+  await dialog.waitFor({state: 'detached'});
+  await row('site-b').waitFor();
+  step = 'withdraw';
+  await page.getByRole('button', {name: 'Withdraw the distribution to site-b'}).click();
+  await dialog.getByLabel('Reason for withdrawing from site-b').fill('regression found in 1.0');
+  await dialog.getByRole('button', {name: 'Withdraw', exact: true}).click();
+  await dialog.waitFor({state: 'detached'});
+  await row('site-b').getByText('withdrawn', {exact: false}).waitFor();
+  out.after = await table.getByRole('row').allInnerTexts();
+  await axe('acknowledged and withdrawn');
+} catch (e) {
+  console.error('STEP:', step);
+  const pages = browser.contexts().flatMap(c => c.pages());
+  if (pages.length) console.error('PAGE:', (await pages[0].locator('body').innerText().catch(() => 'unreadable')).slice(0, 3000));
+  throw e;
+} finally {
+  await browser.close();
+}
+console.log(JSON.stringify(out));
+`

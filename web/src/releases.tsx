@@ -2,7 +2,7 @@
 import {useState} from 'react';
 import type {FormEvent} from 'react';
 import type {Common} from './view-types';
-import {Details,Empty,ErrorBox,Freshness,Heading,MutationForm,Panel,keyValues,useResource} from './components';
+import {Badge,Details,Empty,ErrorBox,Freshness,Heading,MutationForm,Panel,keyValues,useResource} from './components';
 
 // Releases (docs/operator/releases.md): ordered stages with approval counts
 // and target repositories, immutable releases of exact artifact digests,
@@ -40,7 +40,34 @@ function ReleaseEditor(p:Common){
 }
 function ReleaseDetail({name,version,writer,...p}:Common&{name:string;version:string;writer:boolean}){
   const path=`/api/v1/releases/${segment(name)}/${segment(version)}`;const data=useResource<Release>(p.client,path,p.revision);
-  return <>{data.error&&<ErrorBox error={data.error}retry={data.refresh}stale={!!data.data}/>}<Freshness at={data.at}loading={data.loading}/>{data.data&&<><p><strong>{data.data.name} {data.data.version}</strong> · recorded by {data.data.creator} · manifest {data.data.manifest_digest}</p><Details title="Manifest, approvals and promotions"value={data.data}/>{writer&&<div className="inline"><button onClick={()=>p.open(`Decide ${name} ${version}`,<Decision path={path}{...p}/>)}>Approve or reject</button><button onClick={()=>p.open(`Promote ${name} ${version}`,<Promotion path={path}{...p}/>)}>Promote</button></div>}</>}</>;
+  return <>{data.error&&<ErrorBox error={data.error}retry={data.refresh}stale={!!data.data}/>}<Freshness at={data.at}loading={data.loading}/>{data.data&&<><p><strong>{data.data.name} {data.data.version}</strong> · recorded by {data.data.creator} · manifest {data.data.manifest_digest}</p><Details title="Manifest, approvals and promotions"value={data.data}/>{writer&&<div className="inline"><button onClick={()=>p.open(`Decide ${name} ${version}`,<Decision path={path}{...p}/>)}>Approve or reject</button><button onClick={()=>p.open(`Promote ${name} ${version}`,<Promotion path={path}{...p}/>)}>Promote</button></div>}<Distributions path={path}name={name}version={version}writer={writer}{...p}/></>}</>;
+}
+
+// Distribution (docs/operator/distribution.md): a release's signed bundle
+// goes to destinations in waves; a wave opens once every destination of
+// earlier waves has acknowledged with its import receipt, and a withdrawal
+// stops serving that destination's bundle. Signing and the bundle download
+// happen outside the console.
+type Distribution={destination:string;wave:number;state:string;changed_at:string};
+function Distributions({path,name,version,writer,...p}:Common&{path:string;name:string;version:string;writer:boolean}){
+  const data=useResource<{items:Distribution[]}>(p.client,path+'/distributions',p.revision);const items=data.data?.items??[];
+  const open=()=>p.open(`Open a distribution · ${name} ${version}`,<OpenDistribution path={path}{...p}/>);
+  return <section aria-labelledby="release-distribution"><h3 id="release-distribution">Distribution</h3><Freshness at={data.at}loading={data.loading}/>{data.error&&<ErrorBox error={data.error}retry={data.refresh}stale={!!data.data}/>}
+    {data.data&&(!items.length?<p className="small muted">Not distributed. Sign the bundle document with your own key and attach the signature, then open a distribution for each destination, in waves.</p>:<div className="table-wrap"tabIndex={0}role="region"aria-label="Release distributions"><table><thead><tr><th>Wave</th><th>Destination</th><th>State</th><th>Changed</th><th><span className="sr-only">Actions</span></th></tr></thead><tbody>{items.map(d=><tr key={d.destination}><td>{d.wave}</td><td><strong>{d.destination}</strong></td><td><Badge value={d.state}/></td><td>{new Date(d.changed_at).toLocaleString()}</td><td>{writer&&d.state==='pending'&&<button onClick={()=>p.open(`Record acknowledgment · ${d.destination}`,<Acknowledgment path={`${path}/distributions/${segment(d.destination)}/acknowledgment`}destination={d.destination}{...p}/>)}aria-label={'Record acknowledgment from '+d.destination}>Record acknowledgment</button>}{writer&&d.state!=='withdrawn'&&<button onClick={()=>p.open(`Withdraw · ${d.destination}`,<Withdrawal path={`${path}/distributions/${segment(d.destination)}/withdraw`}destination={d.destination}{...p}/>)}aria-label={'Withdraw the distribution to '+d.destination}>Withdraw</button>}</td></tr>)}</tbody></table></div>)}
+    {items.some(d=>d.state==='pending')&&<p className="small muted break">A destination downloads its bundle, resuming if interrupted, with <code>curl --continue-at - --output {name}-{version}.tar '{p.identity.public_url.replace(/\/$/,'')}{path}/bundle?destination=DESTINATION'</code> and a private Authorization header, imports it with <code>cratectl dist-import</code>, and returns the receipt.</p>}
+    {writer&&<div className="inline"><button onClick={open}>Open a distribution</button></div>}</section>;
+}
+function OpenDistribution({path,...p}:Common&{path:string}){
+  const [destination,setDestination]=useState('');const [wave,setWave]=useState('1');
+  return <MutationForm client={p.client}label="Open distribution"onDone={p.done}build={()=>({method:'POST',path:path+'/distributions',body:{destination,wave:Number(wave)}})}><div className="form-grid"><div><label htmlFor="distribution-destination">Destination</label><input id="distribution-destination"required pattern="[a-z][a-z0-9-]{0,62}"value={destination}onChange={e=>setDestination(e.target.value)}/></div><div><label htmlFor="distribution-wave">Wave</label><input id="distribution-wave"type="number"min="1"step="1"required value={wave}onChange={e=>setWave(e.target.value)}/></div></div><p className="field-help">A wave opens only after every destination in earlier waves has acknowledged. The release's bundle must carry its signature.</p></MutationForm>;
+}
+function Acknowledgment({path,destination,...p}:Common&{path:string;destination:string}){
+  const [receipt,setReceipt]=useState<unknown>();const [problem,setProblem]=useState('');
+  return <MutationForm client={p.client}label="Record acknowledgment"onDone={p.done}build={()=>({method:'POST',path,body:receipt??{}})}><label htmlFor="distribution-receipt">Import receipt from {destination}</label><input id="distribution-receipt"type="file"accept="application/json,.json"required onChange={async e=>{const file=e.target.files?.[0];setReceipt(undefined);setProblem('');if(!file)return;if(file.size>1<<20){setProblem('Choose a receipt no larger than 1 MiB.');return}try{setReceipt(JSON.parse(await file.text()))}catch{setProblem('The file is not a JSON receipt.')}}}/>{problem&&<p role="alert"className="message error">{problem}</p>}<p className="field-help">cratectl dist-import writes the receipt after verifying the bundle's signature and every file. The source accepts only a receipt for exactly this release's files.</p></MutationForm>;
+}
+function Withdrawal({path,destination,...p}:Common&{path:string;destination:string}){
+  const [reason,setReason]=useState('');
+  return <MutationForm client={p.client}label="Withdraw"onDone={p.done}build={()=>({method:'POST',path,body:{reason}})}><label htmlFor="withdrawal-reason">Reason for withdrawing from {destination}</label><input id="withdrawal-reason"required maxLength={1024}value={reason}onChange={e=>setReason(e.target.value)}/><p className="field-help">The bundle is no longer served to this destination. Copies already downloaded are not reached; the destination must act on the notice.</p></MutationForm>;
 }
 function Decision({path,...p}:Common&{path:string}){
   const [stage,setStage]=useState('');const [decision,setDecision]=useState('approve');const [reason,setReason]=useState('');
