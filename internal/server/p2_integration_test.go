@@ -9,10 +9,12 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"ctlplne.dev/cratectl/internal/blob"
@@ -398,5 +400,139 @@ func TestP2ProxyOfTheEclipseUpdateSiteWithStockTycho(t *testing.T) {
 	repository = "eclipse-group"
 	if out, err := build(); err != nil {
 		t.Fatal("Tycho through a group with the proxy as its member", err, out)
+	}
+}
+
+// The p2 template, copied from the console in stock Chromium, works as
+// written once its placeholders are filled: over HTTPS, the template's loop
+// publishes a stock Tycho build's repository (artifacts first, then the
+// indexes) with a writer's header file, and a stock Tycho consumer whose
+// pom.xml declares the template's repository block, with a settings.xml
+// server "cratectl" carrying a reader's token, compiles against the bundle.
+// Maven trusts the operator's CA through the JVM's standard trust store
+// properties; without that CA the same build is refused before any request
+// reaches the server.
+func TestClientConfigurationP2TemplateWorksWithStockTycho(t *testing.T) {
+	curl, err := exec.LookPath("curl")
+	if err != nil {
+		t.Fatal("stock curl is required; integration never silently skips", err)
+	}
+	root, _ := filepath.Abs("../..")
+	mvn := filepath.Join(root, ".cache/apache-maven-3.10.0/bin/mvn")
+	java := filepath.Join(root, ".cache/jdk-21.0.13+9/Contents/Home")
+	if _, err := os.Stat(filepath.Join(java, "bin/java")); err != nil {
+		java = javaHome(t, root)
+	}
+	if _, err := os.Stat(mvn); err != nil {
+		t.Fatal("pinned stock Maven 3.10.0 is required; integration never silently skips", err)
+	}
+	local := filepath.Join(root, ".cache/cratectl-p2-m2")
+	work := t.TempDir()
+	// The JVM's trust store: the JDK's public roots, for Maven Central and
+	// Tycho's own downloads, and the operator's CA.
+	truststore := filepath.Join(work, "truststore.p12")
+	p, done := newReplicationPairWith(t, "p2-template-other", true)
+	defer done()
+	p.s.PublicURL = p.base
+	if err := os.WriteFile(truststore, mustRead(t, filepath.Join(java, "lib/security/cacerts")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command(filepath.Join(java, "bin/keytool"), "-importcert", "-noprompt", "-alias", "cratectl-operator", "-file", p.caFile,
+		"-keystore", truststore, "-storepass", "changeit").CombinedOutput(); err != nil {
+		t.Fatal("keytool", err, string(out))
+	}
+	maven := func(trusted bool, dir string, args ...string) (string, error) {
+		t.Helper()
+		var out bytes.Buffer
+		cmd := exec.Command(mvn, append(append([]string{"-B", "-Dmaven.repo.local=" + local}, mavenCentralMirror(t, t.TempDir())...), args...)...)
+		opts := "-Djava.net.useSystemProxies=false"
+		if trusted {
+			opts += " -Djavax.net.ssl.trustStore=" + truststore + " -Djavax.net.ssl.trustStorePassword=changeit"
+		}
+		cmd.Dir, cmd.Env, cmd.Stdout, cmd.Stderr = dir, []string{"PATH=/usr/bin:/bin", "HOME=" + t.TempDir(), "JAVA_HOME=" + java, "MAVEN_OPTS=" + opts}, &out, &out
+		err := cmd.Run()
+		text := out.String()
+		return text[max(0, len(text)-4000):], err
+	}
+	const repo = "p2-tmpl"
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: store.P2Format, Mode: "hosted", Access: "tenant"})
+	reader := provisionReader(t, p, "template-reader")
+	var copied struct {
+		Templates map[string]string
+		Errors    []string
+		Page      string
+	}
+	if err := json.Unmarshal(runBrowserScript(t, clientTemplatesBrowserScript, p.base, p.sourceOwner, repo), &copied); err != nil {
+		t.Fatal(err)
+	}
+	template := copied.Templates[repo]
+	if len(copied.Errors) != 0 || strings.Contains(copied.Page, p.sourceOwner) || strings.Contains(template, p.sourceOwner) || strings.Contains(template, reader) {
+		t.Fatal("copied template", template, copied.Errors)
+	}
+	t.Logf("%s template:\n%s", repo, template)
+	lines := strings.Split(template, "\n")
+	if len(lines) != 4 || !strings.HasPrefix(lines[1], "<repository><id>cratectl</id><layout>p2</layout>") || !strings.HasPrefix(lines[3], "for f in ") {
+		t.Fatal("the p2 template changed shape", template)
+	}
+
+	// A stock Tycho build produces the repository; the template's loop
+	// publishes it with a writer's header file.
+	producer := t.TempDir()
+	writeFiles(t, producer, bundleFiles("parent", "greeter", "cratectl.p2.greeter", "Export-Package: cratectl.p2.greeter\n", "cratectl/p2/greeter/Greeter.java",
+		"package cratectl.p2.greeter;\npublic final class Greeter { public static String greet() { return \"Hello from the p2 template\"; } }\n"))
+	writeFiles(t, producer, map[string]string{
+		"pom.xml":           strings.NewReplacer("PARENT", "parent", "MODULES", "<module>greeter</module><module>site</module>", "REPOSITORIES", "").Replace(tychoParent),
+		"site/pom.xml":      `<project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion><parent><groupId>cratectl.p2</groupId><artifactId>parent</artifactId><version>1.0.0-SNAPSHOT</version></parent><artifactId>site</artifactId><packaging>eclipse-repository</packaging></project>`,
+		"site/category.xml": `<?xml version="1.0" encoding="UTF-8"?><site><bundle id="cratectl.p2.greeter" version="0.0.0"/></site>`,
+	})
+	if out, err := maven(true, producer, "package"); err != nil {
+		t.Fatal("the Tycho producer build", err, out)
+	}
+	header := filepath.Join(work, "writer.header")
+	if err := os.WriteFile(header, []byte("Authorization: Bearer "+p.sourceOwner+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	cmd := exec.Command("/bin/sh", "-eu", "-c", strings.ReplaceAll(lines[3], "/private/path/writer.header", header))
+	cmd.Dir, cmd.Stdout, cmd.Stderr = filepath.Join(producer, "site/target/repository"), &out, &out
+	cmd.Env = []string{"PATH=" + filepath.Dir(curl) + ":/usr/bin:/bin", "HOME=" + work, "CURL_CA_BUNDLE=" + p.caFile}
+	if err := cmd.Run(); err != nil {
+		t.Fatal("publish with the template's loop", err, out.String())
+	}
+
+	// A Tycho consumer declares the template's repository block.
+	consume := func(trusted bool) (string, string, error) {
+		os.RemoveAll(filepath.Join(local, "p2"))
+		os.RemoveAll(filepath.Join(local, ".cache", "tycho"))
+		consumer := t.TempDir()
+		writeFiles(t, consumer, bundleFiles("consumer", "app", "cratectl.p2.app", "Import-Package: cratectl.p2.greeter\n", "cratectl/p2/app/App.java",
+			"package cratectl.p2.app;\npublic final class App { public static String run() { return cratectl.p2.greeter.Greeter.greet(); } }\n"))
+		writeFiles(t, consumer, map[string]string{
+			"pom.xml": strings.NewReplacer("PARENT", "consumer", "MODULES", "<module>app</module>",
+				"REPOSITORIES", "<repositories>"+lines[1]+"</repositories>").Replace(tychoParent),
+			"settings.xml": "<settings><servers><server><id>cratectl</id><username>token</username><password>" + reader + "</password></server></servers></settings>",
+		})
+		out, err := maven(trusted, consumer, "-s", filepath.Join(consumer, "settings.xml"), "verify")
+		return consumer, out, err
+	}
+	var reached atomic.Int64
+	count := func(w http.ResponseWriter, r *http.Request) bool {
+		if strings.HasPrefix(r.URL.Path, "/p2/") {
+			reached.Add(1)
+		}
+		return false
+	}
+	p.intercept.Store(&count)
+	_, text, err := consume(false)
+	p.intercept.Store(nil)
+	if err == nil || reached.Load() != 0 {
+		t.Fatal("Tycho sent a request to a server it could not verify", err, reached.Load(), text)
+	}
+	consumer, text, err := consume(true)
+	if err != nil {
+		t.Fatal("the Tycho consumer through the template", err, text)
+	}
+	if _, err := os.Stat(filepath.Join(consumer, "app/target/classes/cratectl/p2/app/App.class")); err != nil {
+		t.Fatal("the consumer did not compile against the bundle", err)
 	}
 }
