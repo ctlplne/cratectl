@@ -268,10 +268,22 @@ if test "$client_set" = all; then
   python3 -I -m zipfile -e .cache/cratectl-spotbugs-dl/spotbugs-4.10.5.zip .cache/cratectl-spotbugs-dl/
   mv .cache/cratectl-spotbugs-dl/spotbugs-4.10.5 .cache/cratectl-spotbugs-4.10.5
   rm -r .cache/cratectl-spotbugs-dl
-  curl --disable --fail --silent --show-error --location --max-time 600 --max-filesize 10000000 \
-    --proto '=https' --proto-redir '=https' --output .cache/cratectl-findsecbugs-1.14.0/findsecbugs-plugin-1.14.0.jar \
-    https://repo1.maven.org/maven2/com/h3xstream/findsecbugs/findsecbugs-plugin/1.14.0/findsecbugs-plugin-1.14.0.jar
-  printf '%s  %s\n' 6fa340344fa433ff46c2985dab1010e8bc739f9395c983594a5240095e92abc8 .cache/cratectl-findsecbugs-1.14.0/findsecbugs-plugin-1.14.0.jar | sha256sum --check --status
+  # Maven Central rate-limits shared runners (HTTP 429), so Google's mirror of
+  # it is the fallback. A completed download with the wrong digest fails at
+  # once; other bytes are never fetched from another host to hide it.
+  findsecbugs_jar=.cache/cratectl-findsecbugs-1.14.0/findsecbugs-plugin-1.14.0.jar
+  findsecbugs_downloaded=false
+  for central in https://repo1.maven.org/maven2 https://maven-central.storage-download.googleapis.com/maven2; do
+    if curl --disable --fail --silent --show-error --location --max-time 600 --max-filesize 10000000 \
+      --proto '=https' --proto-redir '=https' --output "$findsecbugs_jar" \
+      "$central/com/h3xstream/findsecbugs/findsecbugs-plugin/1.14.0/findsecbugs-plugin-1.14.0.jar"; then
+      printf '%s  %s\n' 6fa340344fa433ff46c2985dab1010e8bc739f9395c983594a5240095e92abc8 "$findsecbugs_jar" | sha256sum --check --status
+      findsecbugs_downloaded=true
+      break
+    fi
+    printf 'find-sec-bugs transfer failed from %s\n' "$central" >&2
+  done
+  test "$findsecbugs_downloaded" = true
   # The Go code-analysis journey runs gosec 2.30.0 with the stock go command
   # (ADR 0195).
   case "$architecture" in
