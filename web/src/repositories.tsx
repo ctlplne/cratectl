@@ -258,8 +258,11 @@ dart pub get
 # Publish with a writer token: set publish_to in pubspec.yaml to the same URL
 dart pub publish`);
   else if(r.format==='luarocks')snippet=`# luarocks checks no server certificate until told to; the downloader it runs
-# (curl or wget) must also trust the operator's CA, curl through CURL_CA_BUNDLE
-luarocks config check_certificates true
+# (curl or wget) must also trust the operator's CA, curl through CURL_CA_BUNDLE.
+# Add the setting to your user configuration: luarocks config cannot set it in
+# LuaRocks 3.8 (Ubuntu 24.04's)
+CONFIG=$(luarocks config config_files.user.file)
+mkdir -p "$(dirname "$CONFIG")" && echo 'check_certificates = true' >> "$CONFIG"
 
 # Install and search: a reader token in the server URL on a trusted machine only
 luarocks install NAME --only-server='https://reader:TOKEN@${endpoint.replace(/^https?:\/\//,'').replace(/\/$/,'')}'

@@ -830,7 +830,10 @@ func TestClientConfigurationBazelTemplateWorksWithStockBazel(t *testing.T) {
 		var out bytes.Buffer
 		cmd := exec.Command("/bin/sh", "-eu", "-c", command)
 		cmd.Dir, cmd.Stdout, cmd.Stderr = workspace, &out, &out
-		cmd.Env = []string{"PATH=" + bin + ":/usr/bin:/bin", "HOME=" + home, "TMPDIR=" + home,
+		// The launcher's own directory stays on PATH, as on a user's: the
+		// bazelisk that npm installs (as on GitHub's runners) is a node
+		// script, and node lives beside it.
+		cmd.Env = []string{"PATH=" + bin + ":" + filepath.Dir(bazelisk) + ":/usr/bin:/bin", "HOME=" + home, "TMPDIR=" + home,
 			"BAZELISK_HOME=" + filepath.Join(root, ".cache/cratectl-bazelisk"), "USE_BAZEL_VERSION=9.3.3"}
 		err := cmd.Run()
 		_ = exec.Command("chmod", "-R", "u+w", filepath.Join(home, "bazel-out")).Run()

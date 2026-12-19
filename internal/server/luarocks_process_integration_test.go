@@ -622,12 +622,14 @@ func writeTarGz(t *testing.T, path string, files map[string]string) {
 
 // The LuaRocks template, copied from the console in stock Chromium, works as
 // written once its placeholders are filled: over HTTPS, the template's
-// first line turns on stock luarocks' certificate checks, a writer packs a
-// rock and publishes its rockspec and source rock with the template's curl
-// lines, and a reader installs it with the template's luarocks install line
-// through curl trusting the operator's CA. With the checks on, the same
-// install refuses a server whose certificate the downloader cannot verify,
-// before any token is sent; luarocks would otherwise pass curl -k.
+// first lines turn on stock luarocks' certificate checks in the user's
+// configuration (luarocks config cannot set it in LuaRocks 3.8, Ubuntu
+// 24.04's), a writer packs a rock and publishes its rockspec and source rock
+// with the template's curl lines, and a reader installs it with the
+// template's luarocks install line through curl trusting the operator's CA.
+// With the checks on, the same install refuses a server whose certificate the
+// downloader cannot verify, before any token is sent; luarocks would
+// otherwise pass curl -k.
 func TestClientConfigurationLuaRocksTemplateWorksWithStockLuaRocks(t *testing.T) {
 	luarocks, err := exec.LookPath("luarocks")
 	if err != nil {
@@ -661,7 +663,7 @@ func TestClientConfigurationLuaRocksTemplateWorksWithStockLuaRocks(t *testing.T)
 	}
 	t.Logf("%s template:\n%s", repo, template)
 	sections := strings.Split(template, "\n\n")
-	if len(sections) != 3 || !strings.Contains(sections[0], "luarocks config check_certificates true") ||
+	if len(sections) != 3 || !strings.Contains(sections[0], `echo 'check_certificates = true' >> "$CONFIG"`) ||
 		!strings.Contains(sections[1], "luarocks install NAME") || !strings.Contains(sections[2], "luarocks pack NAME-VERSION.rockspec") {
 		t.Fatal("the LuaRocks template changed shape", template)
 	}
@@ -714,11 +716,14 @@ func TestClientConfigurationLuaRocksTemplateWorksWithStockLuaRocks(t *testing.T)
 		err := cmd.Run()
 		return out.String(), err
 	}
+	if got := configured("variables.CURLNOCERTFLAG"); got != "-k" {
+		t.Fatal("stock luarocks passes curl no -k before the template", got)
+	}
 	if out, err := run(sections[0], true); err != nil {
 		t.Fatal("turn on certificate checks with the template", err, out)
 	}
-	if got := configured("variables.CURLNOCERTFLAG"); got != "" {
-		t.Fatal("luarocks still passes curl", got)
+	if got, flag := configured("check_certificates"), configured("variables.CURLNOCERTFLAG"); got != "true" || flag != "" {
+		t.Fatal("luarocks still passes curl", got, flag)
 	}
 
 	// A writer packs words 1.0-1 and publishes it with the template's lines.

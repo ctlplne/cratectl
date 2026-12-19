@@ -11,11 +11,17 @@ proxies of a remote LuaRocks server are served the same way.
 ## Certificates
 
 luarocks checks no server certificate until `check_certificates` is on.
-Turn it on before sending any token:
+Turn it on in your user configuration before sending any token:
 
 ```bash
-luarocks config check_certificates true
+CONFIG=$(luarocks config config_files.user.file)
+mkdir -p "$(dirname "$CONFIG")" && echo 'check_certificates = true' >> "$CONFIG"
 ```
+
+Recent LuaRocks can also set it with `luarocks config check_certificates
+true`. LuaRocks 3.8, which Ubuntu 24.04 ships, cannot: on Lua 5.1 it saves
+the setting, then fails printing it and exits with status 99, and for a user
+without a `~/.luarocks` directory it cannot create the file.
 
 The downloader luarocks runs, curl or wget, must also trust the operator's
 CA. For curl, set `CURL_CA_BUNDLE` when the CA is not in the system store.
