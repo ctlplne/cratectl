@@ -2085,7 +2085,8 @@
       "first_failure": "evidence/2026-12-19/defect-0205-stdlib-version-first-failure-local.json",
       "replay": "evidence/2026-12-19/sec-reachability-6499afe-full-go-database-local.json",
       "repair": "The scan agent gives osv-scanner the standard library's version as its purl states it, in CycloneDX (nested components too) and SPDX documents; the stored SBOM is unchanged. Unit tests cover both formats and leave other components alone. Repaired at 6499afe; against the full database the journey denies the executable that calls the vulnerable function and allows the one that only imports it.",
-      "limits": "macOS ARM64 local evidence; Linux replay pending."
+      "limits": "macOS ARM64 local evidence. Replayed on native Linux at 2acf086 (run 50498956479): the 8 journeys of the repair's local run (TestCodeAnalysisPolicyWithStockBandit, TestIntakeSecurityWorkflowWithStockScannerAndSigner, TestLicensePolicyOverPublishedPackagesWithStockSyft, TestReachabilityAgainstTheFullGoVulnerabilityDatabase, TestReachabilityWithStockGovulncheck, TestScanAgentGeneratesSBOMsWithStockSyft, TestScanCorpusMeasuresStockScanners, TestSecretAndMaliciousPackagePolicyWithStockScanners) passed on Ubuntu amd64 and arm64, plain and under the race detector.",
+      "linux_replay": "evidence/2026-12-19/linux-ci-2acf086-integration.json"
     },
     {
       "id": "DEFECT.0206",
@@ -2094,7 +2095,8 @@
       "first_failure": "evidence/2026-12-19/defect-0206-bundle-signature-first-failure-local.json",
       "replay": "evidence/2026-12-19/dist-signed-bundles-fd30641-largest-release-local.json",
       "repair": "A bundle document is bounded at 4 MiB, its signature envelope at 6 MiB and a release manifest at 3 MiB, each refused as a conflict with its reason before the database is reached; the schema keeps 8 MiB backstops, the importer reads documents and envelopes up to the same bounds, and acknowledgments accept receipts as large as a document. Repaired at fd30641 (migration 22, still unaccepted, changed in place); the journey signs, imports and acknowledges a 1000-file release whose document, envelope and receipt each exceed 1 MiB.",
-      "limits": "macOS ARM64 local evidence; Linux replay pending."
+      "limits": "macOS ARM64 local evidence. Replayed on native Linux at 2acf086 (run 50498956479): the 5 journeys of the repair's local run (TestAcrossInstallationsReleaseDistributionToDisconnectedDestination, TestReleaseDistributionCarriesTheLargestRelease, TestReleaseDistributionCarriesVCSTagsWithStockGit, TestReleaseDistributionToDisconnectedDestination, TestReleasesPromoteVCSTagsWithStockGit) passed on Ubuntu amd64 and arm64, plain and under the race detector.",
+      "linux_replay": "evidence/2026-12-19/linux-ci-2acf086-integration.json"
     },
     {
       "id": "DEFECT.0207",
@@ -2103,16 +2105,27 @@
       "first_failure": "evidence/2026-12-19/defect-0207-worker-bucket-first-failure-local.json",
       "replay": "evidence/2026-12-19/store-gc-safety-f5a7390-worker-bucket-reclamation-local.json",
       "repair": "cratectld worker takes the registry's --object-store-config, loaded by the code cratectld serve uses (the bucket, its credentials and its keyring, with keys from files or a key management service). Repaired at f5a7390; with both processes configured, the separate worker removed the reclaimed bytes from the bucket and kept the current snapshot's copy. The operator guide now tells operators to give every worker the file.",
-      "limits": "macOS ARM64 local evidence; Linux replay pending."
+      "limits": "macOS ARM64 local evidence. Replayed on native Linux at 2acf086 (run 50498956479): the 2 journeys of the repair's local run (TestCASReclamationRemovesBucketCopiesThroughSeparateWorkerProcess, TestObjectStoreUnwrapsCustomerKeysThroughKMS) passed on Ubuntu amd64 and arm64, plain and under the race detector.",
+      "linux_replay": "evidence/2026-12-19/linux-ci-2acf086-integration.json"
     },
     {
       "id": "DEFECT.0208",
       "summary": "A cold proxy answers only after fetching and verifying the whole file, and a client that stops waiting cancels the fill: stock dnf5 on two amd64 CI runners could not load Fedora 43's 34.7 MB primary.xml.zck through an RPM proxy",
-      "state": "Repaired at ebe2663 (ADR 0198); native Linux replay pending. A fill now outlives the reader who started it, keeping its slot, lease and the tenant's fetch limit within a 30-minute limit, so a client's retry joins the fill instead of starting over.",
+      "state": "Repaired at ebe2663 (ADR 0198) and replayed on both native Linux architectures at 2acf086, where stock dnf again loaded the public Fedora mirror through an RPM proxy. A fill now outlives the reader who started it, keeping its slot, lease and the tenant's fetch limit within a 30-minute limit, so a client's retry joins the fill instead of starting over.",
       "first_failure": "evidence/2026-12-19/defect-0208-rpm-cold-fill-first-failure-ci.json",
-      "limits": "First failure on GitHub Actions Linux x86_64 runners at bcc7ef8 and b3e8244. The repair's stock-dnf journey (a mirror-like origin four seconds slow, dnf's timeout at two seconds) failed against the commit before the repair exactly as CI did and passed with it; the Go module and Conda journeys had the same negative controls. macOS ARM64 local evidence; native Linux replay pending.",
+      "limits": "First failure on GitHub Actions Linux x86_64 runners at bcc7ef8 and b3e8244. The repair's stock-dnf journey (a mirror-like origin four seconds slow, dnf's timeout at two seconds) failed against the commit before the repair exactly as CI did and passed with it; the Go module and Conda journeys had the same negative controls. macOS ARM64 local evidence. Replayed on native Linux at 2acf086 (run 50498956479): the 4 journeys of the repair's local run (TestCondaProxyInterruptedArchiveDoesNotPublishPartialBytes, TestGoModuleProxyFillOutlivesCancelledCaller, TestRPMProxyFillOutlivesAClientThatGaveUpWithStockDNF, TestRPMProxyOfThePublicFedoraMirrorWithStockDNF) passed on Ubuntu amd64 and arm64, plain and under the race detector.",
       "repair": "A reader waits for the fill it starts and returns at once when it stops waiting, while the fill goes on (internal/server/resolve.go fillOutlivingReader). The fill keeps the reader's fill slot until it ends, the lease it renews and the reader's context values but not its cancellation, and still publishes nothing partial. The public Fedora journey returned to dnf's default timeout, and the RPM guide now describes the behaviour.",
-      "replay": "evidence/2026-12-19/fmt-rpm-proxy-ebe2663-abandoned-fill-local.json"
+      "replay": "evidence/2026-12-19/fmt-rpm-proxy-ebe2663-abandoned-fill-local.json",
+      "linux_replay": "evidence/2026-12-19/linux-ci-2acf086-integration.json"
+    },
+    {
+      "id": "DEFECT.0209",
+      "summary": "The npm and PyPI conformance checks still required a review-required proxy to hide the versions it never fetched, which ADR 0173 changed, so Linux CI's stock-client conformance stopped at its first review check",
+      "state": "Linux CI at 2acf086 ran the stock-client conformance step for the first time since 762ee17 (an earlier failing step had skipped it until ci.yml changed at 6e80e06). It failed on both architectures at 'npm review-required proxy hides unfetched package versions', and no later mode ran. ADR 0173 (76d4c99, after 762ee17) lists a review-required proxy's never-fetched versions so that their first request is quarantined. Its integration journeys changed with it, but scripts/conformance.py did not. Repaired at e62beff; local replay passed; Linux replay pending.",
+      "first_failure": "evidence/2026-12-19/defect-0209-conformance-review-first-failure-ci.json",
+      "replay": "evidence/2026-12-19/conformance-b5ed57c0ed.json",
+      "repair": "The npm and PyPI checks now follow ADR 0173. A review-required proxy lists the versions and files it never fetched. The conventional route, and for npm the advertised tarball link, store the bytes for review and are refused. Held bytes leave the metadata until they are allowed, and then the allowed npm version, or the PyPI file with its PEP 658 sidecar, returns. Against the same server, the pre-correction script fails both checks (negative controls in the first-failure record). The pypiproxy replay is evidence/2026-12-19/conformance-e21c62c901.json.",
+      "limits": "macOS ARM64 local evidence from binaries built at the clean candidate e62beff: npmproxy passed 40 assertions and pypiproxy 30. A full run from the same binaries (evidence/2026-12-19/conformance-0d35cd2dd2.json) passed 402 checks through every mode before NuGet's, which stopped at its first check because this workstation has no .NET SDK installed. Linux replay pending."
     }
   ]
 }

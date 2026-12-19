@@ -9,7 +9,52 @@ Broad readiness, security and packaging remain unqualified.
 ## 2026-12-19 progress
 
 The ledger is unchanged at 409 capabilities implementing, 38 planned and 3
-implemented. None is verified until Linux CI replays the local evidence.
+implemented. None is verified. Linux CI has now replayed most rows' local
+evidence; verification waits on a whole qualification campaign at one
+candidate.
+
+- **Linux CI replayed 226 rows' local evidence** (`2acf086`, run
+  50498956479). This was the first run since `6e80e06` let the race leg and
+  the conformance journeys run after a failure. On amd64 all 970
+  integration tests passed, plain and under the race detector. On arm64 961
+  of 962 passed both ways; the Vagrant and Nexus journeys run on amd64
+  only, since that software publishes no Linux arm64 build. The arm64
+  failure was the packagist.org Composer journey: the runner's resolver
+  answered api.github.com with 127.0.0.2, and the proxy rightly refused a
+  loopback address. The same journey had passed on the same image three
+  times before. Every journey behind 226 rows' local evidence passed on all
+  four legs. Rows whose next action was a Linux replay now name a whole
+  qualification campaign, schema 22's acceptance or the work that remains;
+  35 rows still name a replay. The repairs of DEFECT.0205 to 0208 passed
+  too, including stock dnf against the public Fedora mirror through a cold
+  RPM proxy.
+- **Conformance follows first-request quarantine** (`e62beff`,
+  DEFECT.0209). The conformance journeys then failed on both architectures
+  at their first review check, and no later mode ran. The check still
+  expected a review-required npm proxy to hide versions it never fetched,
+  which ADR 0173 changed. The npm and PyPI checks now follow the ADR:
+  never-fetched versions are listed, a first request stores the bytes for
+  review and is refused, held bytes leave the metadata, and allowed ones
+  return. The old checks fail against the same server. From binaries built
+  at the clean candidate, the corrected modes pass, and a full local run
+  passed 402 checks before its NuGet mode, which needs the .NET SDK that
+  this workstation no longer has.
+- **The CLI reads every page** (`1418dba`, ADR 0201, UX.CLI). `cratectl
+  --all-pages` follows a management list's cursors and writes every item
+  as one document, within the response limit. It accepts only a list read.
+  The journey against a real server passed, also under the race detector,
+  and failed with a build that stopped after the first page.
+- **A second scanner accuracy corpus** (`c609039`, SEC.CORPUS-FP-FN). 110
+  advisories from the second half of 2025 scored precision and recall 1.0.
+  The first-half corpus, rebuilt from freshly fetched archives, scored as
+  before: precision 0.968 and recall 1.0. Its two false positives are Go
+  releases that the Go vulnerability database labels differently.
+- **Records.** Linux CI replays of the credential rotation and revocation,
+  RubyGems search and hosted, and five CocoaPods rows were recorded by
+  hand. DEFECT.0189 (the sbt 2 bootstrap) has not recurred in 19 runs since
+  its mitigation. The capacity guide said database pools default to 64
+  connections per node; they default to pgx's max(4, CPU count), set with
+  `pool_max_conns` (`a89e11a`).
 
 - **The 24-hour soak failed its memory criterion** (`b61014d`,
   QUAL.SOAK24H). A worker ran beside the server, as the install guide runs

@@ -1,0 +1,41 @@
+{
+  "candidate": "2acf0869d25177d90a77f0be9e501163d084ff8b",
+  "observed_on": "2026-12-19",
+  "defect": "DEFECT.0209",
+  "run_id": 50498956479,
+  "url": "https://github.com/ctlplne/cratectl/actions/runs/50498956479",
+  "result": "The stock-client conformance step (python scripts/conformance.py all --require-clean-build) failed on both GitHub-hosted Linux runners at its check 'npm review-required proxy hides unfetched package versions' (scripts/conformance.py line 339), which asserted that GET /npm/npm-reviewed/@crproxy/app answers 404 from a review-required proxy that has fetched nothing. No later conformance mode ran. Reproduced locally (macOS ARM64, native PostgreSQL 16.15): the proxy answered 200 listing 1.0.0, 2.0.0 and 3.0.0 with proxy tarball links, as ADR 0173 (76d4c99) specifies. The check predated that decision. The step had not run on Linux since 762ee17 because an earlier failing step skipped it, until ci.yml changed at 6e80e06.",
+  "observed": [
+    {
+      "architecture": "amd64",
+      "job": "Real PostgreSQL and stock clients (amd64)",
+      "job_id": 155825626067,
+      "failed_step": "Stock client compatibility on real registry",
+      "raw_log": ".private/ci-2acf086/155825626067.log",
+      "raw_sha256": "c7f60327f49aa2795a8130e018a16acdffc09549a6de97188cacf5b2fdf60099"
+    },
+    {
+      "architecture": "arm64",
+      "job": "Real PostgreSQL and stock clients (arm64)",
+      "job_id": 155825626109,
+      "failed_step": "Stock client compatibility on real registry",
+      "raw_log": ".private/ci-2acf086/155825626109.log",
+      "raw_sha256": "9c3331e8e031bb204fa98e2330e5bfde20bfd372e5a6d1caab79a359271b2dd6"
+    }
+  ],
+  "limits": [
+    "The CI evidence summaries and the conformance evidence written on the runners were not retained beyond the job logs.",
+    "The PyPI check of the same kind never ran on Linux, because the npm check stopped the run first; it failed locally against the same server (negative control).",
+    "The local negative controls ran a script that differs from the candidate, so their evidence records a dirty source scope."
+  ],
+  "negative_controls": [
+    {
+      "evidence": "evidence/2026-12-19/conformance-9a5f296b97.json",
+      "result": "The pre-correction script (scripts/conformance.py at d368ac45), mode npmproxy, run against binaries built at e62beff, whose server code equals d368ac45's, failed at 'npm review-required proxy hides unfetched package versions' after 20 checks."
+    },
+    {
+      "evidence": "evidence/2026-12-19/conformance-78e52bfee7.json",
+      "result": "The same pre-correction script, mode pypiproxy, failed at 'review-required Python proxy hides unfetched metadata' after 23 checks."
+    }
+  ]
+}
