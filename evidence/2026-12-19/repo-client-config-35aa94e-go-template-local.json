@@ -1,0 +1,32 @@
+{
+ "candidate": "35aa94eba8b9978db52b08f6e4e5ba8e56a6c1d9",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "The Go template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled: its cratectl line published a module ZIP over HTTPS with a writer's private configuration, and stock go 1.27.5 in a Linux arm64 container (ubuntu:24.04) downloaded the module through the GOPROXY, GOAUTH=netrc, NETRC and SSL_CERT_FILE the template exports, with a reader's token in the netrc entry the template names (host and port).",
+ "observed": [
+  "The Go template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled: its cratectl line published a module ZIP over HTTPS with a writer's private configuration, and stock go 1.27.5 in a Linux arm64 container (ubuntu:24.04) downloaded the module through the GOPROXY, GOAUTH=netrc, NETRC and SSL_CERT_FILE the template exports, with a reader's token in the netrc entry the template names (host and port)."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock go 1.27.5 (linux/arm64 in ubuntu:24.04), cratectl CLI at the candidate, Chromium (Playwright 1.64.1)"
+ },
+ "passes": [
+  {
+   "gate": "TestClientConfigurationGoTemplateWorksWithStockGo",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-26kygkrj/integration.log",
+   "raw_sha256": "11ccf20fcee432a29d3ad3ebe044db79c1ffd35ab1789fc0a5aa46a2c9b14c91"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS ARM64 host with PostgreSQL 16; go ran in a Linux container because macOS go trusts only the system keychain; native Linux CI replay pending.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
