@@ -1,0 +1,40 @@
+{
+ "candidate": "6e80e063f5a8499a36c0930725358cf53770cce5",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "The Bazel template, copied from the console in stock Chromium, ran as written through a bazelisk launcher like the one GitHub's Ubuntu runners install with npm: a node script (#!/usr/bin/env node) beside node, which runs the bazelisk binary. Linux CI failed this journey at 817411e on amd64 and arm64 with exit 127 because the journey's PATH named only its private bin, where the template's bazel is a link to the launcher, so env found no node. The journey now keeps the launcher's own directory on PATH, as a user's PATH does and the other Bazel journeys do: through the node launcher stock Bazel 9.3.3 refused the server it could not verify, then built the consumer of the published module through the template's registry and credential helper. A negative control with the journey's previous PATH failed as CI did (exit 127, env: node: No such file or directory).",
+ "observed": [
+  "The Bazel template, copied from the console in stock Chromium, ran as written through a bazelisk launcher like the one GitHub's Ubuntu runners install with npm: a node script (#!/usr/bin/env node) beside node, which runs the bazelisk binary. Linux CI failed this journey at 817411e on amd64 and arm64 with exit 127 because the journey's PATH named only its private bin, where the template's bazel is a link to the launcher, so env found no node. The journey now keeps the launcher's own directory on PATH, as a user's PATH does and the other Bazel journeys do: through the node launcher stock Bazel 9.3.3 refused the server it could not verify, then built the consumer of the published module through the template's registry and credential helper. A negative control with the journey's previous PATH failed as CI did (exit 127, env: node: No such file or directory)."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock Bazel 9.3.3 via bazelisk 1.31.0, run by a node launcher (node v26.0.0) standing in for npm's @bazel/bazelisk; curl, Chromium (Playwright 1.64.1)"
+ },
+ "passes": [
+  {
+   "gate": "TestClientConfigurationBazelTemplateWorksWithStockBazel",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-3wdi99ns/integration.log",
+   "raw_sha256": "7bf2cf4bb0739a71c34ba744e6097df408700e1abbf0bd09d0a05861e2f77a0f"
+  },
+  {
+   "gate": "make build test lint console-check",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "negative_controls": [
+  {
+   "gate": "TestClientConfigurationBazelTemplateWorksWithStockBazel with the previous PATH, through the node launcher",
+   "result": "failed as expected: bazel build through the template exit status 127, env: node: No such file or directory",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-u1p5qgtq/integration.log",
+   "raw_sha256": "04772da2eba88be342e775cbdce8917e110a377dd1eb22b563e864b57dd52a0d"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS ARM64 with PostgreSQL 16; the node launcher is a stand-in written for this check, not npm's @bazel/bazelisk package; Bazel's own modules from the public Bazel Central Registry.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

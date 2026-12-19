@@ -39,6 +39,35 @@ implemented. None is verified until Linux CI replays the local evidence.
   holds one for three gated transactions in turn. Other projects' load on
   this shared workstation made consecutive runs range from 377/s to
   1,000/s, so the target needs the dedicated sized host.
+- **A vouched warm read runs two gated transactions** (`cbe3f42`, ADR 0199,
+  QUAL.STANDARD-PROFILE). A warm hosted read ran three gated transactions
+  in turn: access, its selection, and a guard that read the selection again
+  after the bytes were checked. When the verified-read cache vouches for
+  the bytes without hashing them, and the read is a plain hosted selection
+  at the request's source snapshot, the selection itself now guards the
+  read. With every statement logged at 50 reads a second, a read runs 20.3
+  statements in 2.04 transactions instead of 31.3 in 3.04. Alternating runs
+  of both builds did about 32% less database work per read, measured in
+  each run's own fingerprint-gate median: about 2.8 ms down to 1.9 ms at
+  the quietest run's costs. A real-PostgreSQL test counts the transactions
+  and refuses a stale source snapshot; it fails when the guard always runs.
+  The full server suite passed apart from journeys that need native Linux
+  or a Flutter SDK on PATH. The 1,000/s profile is still to be re-run.
+- **Linux CI's template journeys** (`9626b42`, `a8b844e`, REPO.CLIENT-
+  CONFIG). At `817411e` four journeys failed on both architectures. Two
+  already had fixes: the Go checksum test (`1b07c62`) and the Go template,
+  whose read-only module cache broke cleanup (`9626b42`). Bazel: GitHub's
+  runners install bazelisk with npm, as a node script, and the journey's
+  PATH left out node. It now keeps the launcher's directory, as a user's
+  PATH does. LuaRocks: Ubuntu 24.04's LuaRocks 3.8.0 cannot run `luarocks
+  config check_certificates true`. On Lua 5.1 it saves the setting, then
+  fails printing it and exits with status 99. The template and the guide
+  now add the line to the user's configuration, which works with 3.8.0 in
+  an Ubuntu container and with 3.13.
+- **CI keeps a failed run's other evidence** (`6e80e06`). After a failed
+  plain integration step, CI skipped the race detector run and the
+  conformance journeys, so one failing test left a run with no race leg to
+  replay. They now run unless the run is cancelled; the job still fails.
 - **A Go checksum test expected the old cancellation** (`1b07c62`). Native
   Go CI at `817411e` failed because the test still expected a cancelled
   caller to end its fill. It now checks that the fill outlives the caller

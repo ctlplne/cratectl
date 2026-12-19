@@ -1,0 +1,32 @@
+{
+ "candidate": "6e80e063f5a8499a36c0930725358cf53770cce5",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64; Ubuntu 24.04 container (linux-aarch64) for the LuaRocks 3.8.0 commands",
+ "result": "The LuaRocks template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, over HTTPS. Its first lines now add check_certificates = true to the user's luarocks configuration, at the path `luarocks config config_files.user.file` reports, instead of running `luarocks config check_certificates true`, which Linux CI's stock LuaRocks 3.8.0 (Ubuntu 24.04's apt package, on Lua 5.1) cannot run: at 817411e it saved the setting, then failed formatting the boolean for its message and exited with status 99, on amd64 and arm64. Before the template's lines stock luarocks passed curl -k; after them it reported check_certificates as true and passed curl no -k. A writer then published a rock with the template's curl lines, a reader installed it through curl trusting the operator's CA, and the same install without the CA was refused before any request reached the server. In an Ubuntu 24.04 container with its luarocks 3.8.0+dfsg1-1, the template's old line reproduced CI's crash (status 99, the setting saved) when a user configuration existed, and for a user without ~/.luarocks it failed with 'Cannot create file'; the new lines printed /root/.luarocks/config-5.1.lua, and luarocks then reported check_certificates as true with an empty curl no-certificate flag.",
+ "observed": [
+  "The LuaRocks template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, over HTTPS. Its first lines now add check_certificates = true to the user's luarocks configuration, at the path `luarocks config config_files.user.file` reports, instead of running `luarocks config check_certificates true`, which Linux CI's stock LuaRocks 3.8.0 (Ubuntu 24.04's apt package, on Lua 5.1) cannot run: at 817411e it saved the setting, then failed formatting the boolean for its message and exited with status 99, on amd64 and arm64. Before the template's lines stock luarocks passed curl -k; after them it reported check_certificates as true and passed curl no -k. A writer then published a rock with the template's curl lines, a reader installed it through curl trusting the operator's CA, and the same install without the CA was refused before any request reached the server. In an Ubuntu 24.04 container with its luarocks 3.8.0+dfsg1-1, the template's old line reproduced CI's crash (status 99, the setting saved) when a user configuration existed, and for a user without ~/.luarocks it failed with 'Cannot create file'; the new lines printed /root/.luarocks/config-5.1.lua, and luarocks then reported check_certificates as true with an empty curl no-certificate flag."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock luarocks 3.13.0 with Lua 5.5.1, curl 8.7.1, jq-1.7.1-apple, Chromium (Playwright 1.64.1); in the container, Ubuntu luarocks 3.8.0+dfsg1-1 on Lua 5.1"
+ },
+ "passes": [
+  {
+   "gate": "TestClientConfigurationLuaRocksTemplateWorksWithStockLuaRocks",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-6ei1idt4/integration.log",
+   "raw_sha256": "c81a4327351b190516db68925904dcfc7a248a41331ff1c39a716d798c555272"
+  },
+  {
+   "gate": "make build test lint console-check",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "The full journey ran with LuaRocks 3.13 on macOS; with LuaRocks 3.8.0 only the template's configuration lines ran, in a container. Native Linux CI runs the full journey with 3.8.0.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

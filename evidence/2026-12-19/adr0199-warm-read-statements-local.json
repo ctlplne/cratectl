@@ -1,0 +1,154 @@
+{
+ "candidate": "9626b42 (cratectld) against a092bf5 (the commit before cbe3f42, ADR 0199); scripts/profile_standard.py as committed in e4b12c5",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64 (shared M1 Max workstation)",
+ "result": "Warm hosted HEADs of the standard dataset (1,000,000 versions, 100 tenants) at 50/s for 20 s after a 30 s warm-up, every PostgreSQL statement logged. Before ADR 0199 each read ran 31.3 statements in 3.04 gated transactions; at 9626b42 it runs 20.3 in 2.04, since a read the verified-read cache vouched for is guarded by its own selection. Every run served 1,000 of 1,000 reads with status 200. Per-call statement durations drifted with other projects' load (fingerprint gate median 0.67-1.02 ms; 1-minute load average 9-19), so database time per read is compared in units of the same run's gate median: 4.16-4.27 gate calls' worth before, 2.85-2.88 after, about 32% less database work per warm read. At the quietest run's per-call costs that is 2.80 ms before and about 1.93 ms after. Alternating runs (old1, new1, old2, new2) measured 3.64 vs 3.03 ms and 6.00 vs 4.39 ms of logged database time per read.",
+ "observed": [
+  "Warm hosted HEADs of the standard dataset (1,000,000 versions, 100 tenants) at 50/s for 20 s after a 30 s warm-up, every PostgreSQL statement logged. Before ADR 0199 each read ran 31.3 statements in 3.04 gated transactions; at 9626b42 it runs 20.3 in 2.04, since a read the verified-read cache vouched for is guarded by its own selection. Every run served 1,000 of 1,000 reads with status 200. Per-call statement durations drifted with other projects' load (fingerprint gate median 0.67-1.02 ms; 1-minute load average 9-19), so database time per read is compared in units of the same run's gate median: 4.16-4.27 gate calls' worth before, 2.85-2.88 after, about 32% less database work per warm read. At the quietest run's per-call costs that is 2.80 ms before and about 1.93 ms after. Alternating runs (old1, new1, old2, new2) measured 3.64 vs 3.03 ms and 6.00 vs 4.39 ms of logged database time per read."
+ ],
+ "method": "CRATECTL_PROFILE_LOG_MS=0 python3 -I scripts/profile_standard.py --bin DIR --vegeta .cache/cratectl-vegeta-12.13.0/vegeta --report PATH --skip-large --rate 50 --seconds 20 --diagnostics .private/DIR. Counted: PostgreSQL log entries (parse, bind, execute, simple statements) between the first measured request and the last response, divided by the 1,000 requests. Median-weighted time: for each statement and protocol phase, calls per request times the median duration per call.",
+ "runs": [
+  {
+   "run": "stmts",
+   "server": "before ADR 0199 (built at a092bf5)",
+   "load_average_1_5_15": "not recorded",
+   "requests": 1000,
+   "status_codes": {
+    "200": 1000
+   },
+   "statements_per_request": 31.28,
+   "gated_transactions_per_request": 3.04,
+   "database_ms_per_request_all_phases": 2.928,
+   "fingerprint_gate_calls_per_request": 3.04,
+   "median_weighted_database_ms_per_request": 2.801,
+   "fingerprint_gate_median_ms": 0.673,
+   "gate_call_equivalents_per_request": 4.16,
+   "client_p50_ms": 6.85,
+   "client_p95_ms": 18.73,
+   "client_p99_ms": 32.96
+  },
+  {
+   "run": "stmts2",
+   "server": "9626b42",
+   "load_average_1_5_15": "not recorded at start; 13.75 / 27.25 / 29.07 just after",
+   "requests": 1000,
+   "status_codes": {
+    "200": 1000
+   },
+   "statements_per_request": 20.29,
+   "gated_transactions_per_request": 2.04,
+   "database_ms_per_request_all_phases": 2.918,
+   "fingerprint_gate_calls_per_request": 2.04,
+   "median_weighted_database_ms_per_request": 2.433,
+   "fingerprint_gate_median_ms": 0.853,
+   "gate_call_equivalents_per_request": 2.85,
+   "client_p50_ms": 6.1,
+   "client_p95_ms": 21.09,
+   "client_p99_ms": 34.43
+  },
+  {
+   "run": "old1",
+   "server": "a092bf5",
+   "load_average_1_5_15": "11.04 / 23.93 / 27.69 at start, 9.01 / 18.52 / 24.92 at end",
+   "requests": 1000,
+   "status_codes": {
+    "200": 1000
+   },
+   "statements_per_request": 31.27,
+   "gated_transactions_per_request": 3.04,
+   "database_ms_per_request_all_phases": 3.643,
+   "fingerprint_gate_calls_per_request": 3.04,
+   "median_weighted_database_ms_per_request": 3.061,
+   "fingerprint_gate_median_ms": 0.734,
+   "gate_call_equivalents_per_request": 4.17,
+   "client_p50_ms": 8.26,
+   "client_p95_ms": 24.53,
+   "client_p99_ms": 34.36
+  },
+  {
+   "run": "new1",
+   "server": "9626b42",
+   "load_average_1_5_15": "9.01 / 18.52 / 24.92 at start, 9.48 / 15.84 / 22.93 at end",
+   "requests": 1000,
+   "status_codes": {
+    "200": 1000
+   },
+   "statements_per_request": 20.3,
+   "gated_transactions_per_request": 2.04,
+   "database_ms_per_request_all_phases": 3.034,
+   "fingerprint_gate_calls_per_request": 2.04,
+   "median_weighted_database_ms_per_request": 2.383,
+   "fingerprint_gate_median_ms": 0.827,
+   "gate_call_equivalents_per_request": 2.88,
+   "client_p50_ms": 6.73,
+   "client_p95_ms": 21.41,
+   "client_p99_ms": 47.76
+  },
+  {
+   "run": "old2",
+   "server": "a092bf5",
+   "load_average_1_5_15": "9.48 / 15.84 / 22.93 at start, 18.95 / 16.90 / 22.23 at end",
+   "requests": 1000,
+   "status_codes": {
+    "200": 1000
+   },
+   "statements_per_request": 31.3,
+   "gated_transactions_per_request": 3.04,
+   "database_ms_per_request_all_phases": 5.997,
+   "fingerprint_gate_calls_per_request": 3.04,
+   "median_weighted_database_ms_per_request": 3.877,
+   "fingerprint_gate_median_ms": 0.907,
+   "gate_call_equivalents_per_request": 4.27,
+   "client_p50_ms": 11.47,
+   "client_p95_ms": 253.45,
+   "client_p99_ms": 484.25
+  },
+  {
+   "run": "new2",
+   "server": "9626b42",
+   "load_average_1_5_15": "18.47 / 16.83 / 22.17 at start, 17.76 / 16.49 / 21.17 at end",
+   "requests": 1000,
+   "status_codes": {
+    "200": 1000
+   },
+   "statements_per_request": 20.29,
+   "gated_transactions_per_request": 2.04,
+   "database_ms_per_request_all_phases": 4.394,
+   "fingerprint_gate_calls_per_request": 2.04,
+   "median_weighted_database_ms_per_request": 2.911,
+   "fingerprint_gate_median_ms": 1.016,
+   "gate_call_equivalents_per_request": 2.87,
+   "client_p50_ms": 9.75,
+   "client_p95_ms": 38.28,
+   "client_p99_ms": 106.12
+  }
+ ],
+ "passes": [
+  {
+   "gate": "scripts/profile_standard.py --skip-large --rate 50 --diagnostics, all statements logged",
+   "result": "ran; 1,000 of 1,000 reads succeeded in every run"
+  }
+ ],
+ "regression_runs": [
+  {
+   "gate": "full internal/server integration suite at cbe3f42 (ADR 0199), go test -tags=integration -run ^Test",
+   "result": "did not pass as a whole: 623 of 627 top-level tests passed, 0 skipped, including every hosted format's journeys. The 4 failures were environmental: three Go export journeys (TestGoModuleRequirementNativeReplacementAndExclusionDifferentials, TestGoModuleRequirementCollectionNativeSignedCompetingVersionsAndOffline, TestGoModuleCommonSetOfflineNativeGraphAndUncertainAcknowledgement) require native ordinary-user Linux by design, and Linux CI passed them at 817411e; TestPubFlutterPackagesWithStockFlutter found no flutter on the run's PATH. With the project's Flutter 3.50.3 on PATH it then failed because that SDK's tool packages had been resolved into a temporary pub cache since deleted; after resolving them again from its lock file into the SDK's own cache it passed.",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-j31_wwzd/integration.log",
+   "raw_sha256": "6a796d7b4e28a33c17b5594325a6fcf627e07b0e8a2968b545417eb3d53c1594"
+  },
+  {
+   "gate": "TestPubFlutterPackagesWithStockFlutter at 9626b42, stock Flutter 3.50.3",
+   "result": "pass: the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-lcczzioo/integration.log",
+   "raw_sha256": "75171fd858036bfc0106ed7d97da451316bd28584b004ad928cc5f8c4749b4b1"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Low-rate diagnostic for statement counts and per-read database work, not the 1,000/s metadata target; the profile at that rate is still to be re-run.",
+  "Shared workstation with other projects' load (load average 9-19); absolute times are not comparable between runs, hence the gate-median normalization.",
+  "Logging every statement adds load of its own.",
+  "Kept diagnostics (PostgreSQL logs, server logs, OTLP metrics and vegeta results) stay under .private.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
