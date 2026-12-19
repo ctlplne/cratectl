@@ -1,0 +1,32 @@
+{
+ "candidate": "06c55ced667ff4e17ecdfa590672ed6ad19f8abf",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "The Chef template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, over HTTPS: the template's curl published a cookbook with a writer's header file, and stock Berkshelf, given the template's Berksfile with a reader's token in the environment variable it names, installed and vendored the cookbook, trusting the operator's CA from Ruby's standard environment; without that CA the same install was refused before any request reached the server. No Chef license was accepted.",
+ "observed": [
+  "The Chef template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, over HTTPS: the template's curl published a cookbook with a writer's header file, and stock Berkshelf, given the template's Berksfile with a reader's token in the environment variable it names, installed and vendored the cookbook, trusting the operator's CA from Ruby's standard environment; without that CA the same install was refused before any request reached the server. No Chef license was accepted."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock Berkshelf 8.1.31 (gems) on ruby 4.0.10, curl, Chromium (Playwright 1.64.1)"
+ },
+ "passes": [
+  {
+   "gate": "TestClientConfigurationChefTemplateWorksWithStockBerkshelf",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-n5p42l2y/integration.log",
+   "raw_sha256": "1b3a93c75e32d9dc5ce00afb3c6c5a41fa4aa4a1cf90b0278fdc3c1a0023f456"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS ARM64 with PostgreSQL 16; native Linux CI replay pending.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
