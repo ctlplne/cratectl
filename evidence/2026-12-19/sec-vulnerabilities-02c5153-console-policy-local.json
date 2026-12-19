@@ -1,0 +1,32 @@
+{
+ "candidate": "02c5153797f79e4bf77e2c507e4f546bb1ab3087",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "Stock Chromium (Playwright 1.64.1's build) drove the embedded console against real PostgreSQL and cratectld as a tenant administrator. The Settings dialog of a hosted repository without a policy said so. A policy whose denied license held a space was rejected by the server (Request rejected) while the form kept the request; after editing, the policy with the osv feed, CVSS 8.5, scanner actor scan-bot, denied GPL-3.0-only, secret and malicious-package denial, reachability with reachable-only denial, and code analysis of Python, JVM bytecode and Go modules denying high severity was saved, the API returned it exactly as entered, and the reopened settings summarized it. Removing it left the repository with no policy. axe found no WCAG 2.2 AA violations in three states; no page errors and nothing in browser storage. The intake security journey passed in the same run.",
+ "observed": [
+  "Stock Chromium (Playwright 1.64.1's build) drove the embedded console against real PostgreSQL and cratectld as a tenant administrator. The Settings dialog of a hosted repository without a policy said so. A policy whose denied license held a space was rejected by the server (Request rejected) while the form kept the request; after editing, the policy with the osv feed, CVSS 8.5, scanner actor scan-bot, denied GPL-3.0-only, secret and malicious-package denial, reachability with reachable-only denial, and code analysis of Python, JVM bytecode and Go modules denying high severity was saved, the API returned it exactly as entered, and the reopened settings summarized it. Removing it left the repository with no policy. axe found no WCAG 2.2 AA violations in three states; no page errors and nothing in browser storage. The intake security journey passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "Chromium (Playwright 1.64.1), axe-core 4.14.0"
+ },
+ "passes": [
+  {
+   "gate": "TestVulnerabilityPolicyInTheConsoleWithStockChromium",
+   "result": "pass: the named test passed; the raw log ran 2 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-i2tnn7ud/integration.log",
+   "raw_sha256": "6b2dbef495e89f9ff5bfc62152fd4dfca0a270b041f55894b8f676a07141c24a"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS host; full WCAG conformance, assistive technologies and native browsers remain open.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
