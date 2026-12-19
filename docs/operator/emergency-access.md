@@ -42,3 +42,7 @@ made silently.
 Endpoints can also receive `artifact.quarantined`, which is journaled when
 a scan evaluation denies content (see [assessment](assessment.md)).
 
+The console's **Notifications** page, for administrators, lists the
+endpoints with their events and adds, edits and removes them, and lists
+each delivery with its state, attempts and last error.
+

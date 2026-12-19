@@ -303,7 +303,114 @@ func TestSecretAndMaliciousPackagePolicyWithStockScanners(t *testing.T) {
 			t.Fatal("served", path, code)
 		}
 	}
+	// The console shows the endpoint and both deliveries, and an
+	// administrator adds and removes another endpoint there.
+	var seen struct {
+		Axe []struct {
+			State      string   `json:"state"`
+			Violations []string `json:"violations"`
+		} `json:"axe"`
+		Errors                       []string
+		Endpoints, Deliveries, Added []string
+		Stored, Reader               string
+	}
+	if err := json.Unmarshal(runBrowserScript(t, notificationBrowserScript, p.base, p.sourceOwner, reader), &seen); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("console notifications: %+v", seen)
+	if len(seen.Endpoints) != 2 || !strings.Contains(seen.Endpoints[1], "security") || !strings.Contains(seen.Endpoints[1], receiver.URL+"/hooks") || !strings.Contains(seen.Endpoints[1], "Quarantined content") {
+		t.Fatal("console endpoints", seen.Endpoints)
+	}
+	if len(seen.Deliveries) != 3 || !strings.Contains(strings.ToLower(seen.Deliveries[1]), "succeeded") || !strings.Contains(strings.ToLower(seen.Deliveries[2]), "succeeded") {
+		t.Fatal("console deliveries", seen.Deliveries)
+	}
+	var stored []store.NotificationEndpoint
+	if json.Unmarshal([]byte(seen.Stored), &stored) != nil || len(stored) != 2 || stored[0].Name != "audit-hook" || stored[0].Upstream.URL != "https://hooks.example.test/cratectl" ||
+		!slices.Equal(stored[0].Upstream.Networks, []string{"203.0.113.0/24"}) || !slices.Equal(stored[0].Events, []string{"identity.emergency_access"}) {
+		t.Fatal("endpoint added in the console", seen.Stored)
+	}
+	if len(seen.Added) != 3 || !strings.Contains(seen.Reader, "Administrator access required") {
+		t.Fatal("console states", seen.Added, seen.Reader)
+	}
+	var left struct{ Items []store.NotificationEndpoint }
+	if json.Unmarshal([]byte(expect(200, p.sourceOwner, "GET", "/api/v1/notifications/endpoints", nil)), &left) != nil || len(left.Items) != 1 || left.Items[0].Name != "security" {
+		t.Fatal("endpoint removed in the console", left)
+	}
+	if len(seen.Errors) != 0 || len(seen.Axe) != 3 {
+		t.Fatal("browser state", seen.Errors, seen.Axe)
+	}
+	for _, a := range seen.Axe {
+		if len(a.Violations) != 0 {
+			t.Fatal("accessibility", a.State, a.Violations)
+		}
+	}
 }
+
+// The browser half of the notification journey: stock Chromium reads the
+// tenant's endpoints and deliveries as an administrator, adds and removes
+// an endpoint, and finds the page closed to a reader.
+const notificationBrowserScript = `
+import {chromium} from 'PLAYWRIGHT';
+import AxeBuilder from 'AXE';
+const [base, admin, reader] = process.argv.slice(2);
+const browser = await chromium.launch({headless: true});
+const out = {axe: [], errors: []};
+let step = 'start';
+try {
+  const page = await (await browser.newContext()).newPage();
+  page.on('pageerror', e => out.errors.push(e.message));
+  const axe = async state => { step = 'axe ' + state; const r = await new AxeBuilder({page}).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze(); out.axe.push({state, violations: r.violations.map(v => v.id)}); };
+  const connect = async token => {
+    step = 'connect';
+    await page.goto(base + '/console/');
+    await page.getByLabel('Tenant credential').fill(token);
+    await page.getByRole('button', {name: 'Connect to installation'}).click();
+    await page.getByRole('link', {name: 'Notifications', exact: true}).click();
+    await page.getByRole('heading', {name: 'Notifications', exact: true}).waitFor();
+  };
+  await connect(admin);
+  const endpoints = page.getByRole('region', {name: 'Notification endpoints'});
+  const deliveries = page.getByRole('region', {name: 'Notification deliveries'});
+  await endpoints.waitFor();
+  await deliveries.waitFor();
+  out.endpoints = await endpoints.getByRole('row').allInnerTexts();
+  out.deliveries = await deliveries.getByRole('row').allInnerTexts();
+  await axe('endpoints and deliveries');
+  step = 'add';
+  await page.getByRole('button', {name: 'Add an endpoint'}).first().click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Endpoint name').fill('audit-hook');
+  await dialog.getByLabel('Webhook URL').fill('https://hooks.example.test/cratectl');
+  await dialog.getByLabel('Allowed networks, one CIDR per line').fill('203.0.113.0/24');
+  await dialog.getByLabel('Quarantined content: a scan evaluation denied it').uncheck();
+  await dialog.getByLabel('Emergency access granted to provider staff').check();
+  await axe('adding an endpoint');
+  await dialog.getByRole('button', {name: 'Add endpoint'}).click();
+  await dialog.waitFor({state: 'detached'});
+  await endpoints.getByRole('row').filter({hasText: 'audit-hook'}).waitFor();
+  out.added = await endpoints.getByRole('row').allInnerTexts();
+  const listed = await page.request.get(base + '/api/v1/notifications/endpoints', {headers: {Authorization: 'Bearer ' + admin}});
+  out.stored = JSON.stringify((await listed.json()).items);
+  step = 'remove';
+  await page.getByRole('button', {name: 'Remove endpoint audit-hook'}).click();
+  await dialog.getByRole('button', {name: 'Remove endpoint'}).click();
+  await dialog.waitFor({state: 'detached'});
+  await endpoints.getByRole('row').filter({hasText: 'audit-hook'}).waitFor({state: 'detached'});
+  step = 'reader';
+  await page.getByRole('button', {name: 'Disconnect'}).click();
+  await connect(reader);
+  out.reader = await page.locator('main').innerText();
+  await axe('a reader');
+} catch (e) {
+  console.error('STEP:', step);
+  const pages = browser.contexts().flatMap(c => c.pages());
+  if (pages.length) console.error('PAGE:', (await pages[0].locator('body').innerText().catch(() => 'unreadable')).slice(0, 3000));
+  throw e;
+} finally {
+  await browser.close();
+}
+console.log(JSON.stringify(out));
+`
 
 // maliciousSample is one OpenSSF malicious-package record sampled from the
 // OSV PyPI database, pinned at a version it marks as malicious.
