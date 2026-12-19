@@ -2,11 +2,13 @@
 package observability
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strconv"
 	"strings"
 	"testing"
@@ -276,5 +278,54 @@ func TestMetricsExportRuntimeMemory(t *testing.T) {
 		if !strings.Contains(string(export), name) {
 			t.Fatal("OTLP export lacks", name)
 		}
+	}
+}
+
+// readFromRecorder is a response writer with its own io.ReaderFrom, as
+// net/http's is: it records how much of the body arrived through it.
+type readFromRecorder struct {
+	*httptest.ResponseRecorder
+	readFrom int64
+	file     bool
+}
+
+func (w *readFromRecorder) ReadFrom(src io.Reader) (int64, error) {
+	if limited, ok := src.(*io.LimitedReader); ok {
+		_, w.file = limited.R.(*os.File)
+	} else {
+		_, w.file = src.(*os.File)
+	}
+	n, err := io.Copy(struct{ io.Writer }{w.ResponseRecorder}, src)
+	w.readFrom += n
+	return n, err
+}
+
+// A stored file served through the instrumented writer still reaches the
+// underlying writer's io.ReaderFrom, which is where net/http uses sendfile,
+// and its status and bytes are still counted.
+func TestObservedWriterKeepsTheFileCopyPath(t *testing.T) {
+	content := bytes.Repeat([]byte("cratectl"), 64<<10)
+	file, err := os.CreateTemp(t.TempDir(), "body")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	if _, err = file.Write(content); err != nil {
+		t.Fatal(err)
+	}
+	metrics, err := NewHTTP(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.ServeContent(w, r, "body.bin", time.Unix(0, 0), file)
+	}), []byte(fixtureToken), func() (int, int, uint64) { return 0, 1, 0 })
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := &readFromRecorder{ResponseRecorder: httptest.NewRecorder()}
+	metrics.ServeHTTP(w, httptest.NewRequest("GET", "/files/fixtures/body.bin", nil))
+	if w.Code != 200 || w.readFrom != int64(len(content)) || !w.file || !bytes.Equal(w.Body.Bytes(), content) {
+		t.Fatalf("status %d, %d of %d bytes through ReadFrom (file %v)", w.Code, w.readFrom, len(content), w.file)
+	}
+	got := metrics.protocols[protocol("/files/fixtures/body.bin")]
+	if got.sent != uint64(len(content)) || got.requests[outcome(200, true)] != 1 {
+		t.Fatalf("unexpected observations %+v", got)
 	}
 }

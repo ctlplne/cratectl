@@ -402,31 +402,42 @@ func respondErr(w http.ResponseWriter, e error) {
 		fail(w, 503, "dependency_failure", "Retry; ask the operator to inspect database and object storage health.")
 	}
 }
+
+// copyResponseBody gives w's own io.ReaderFrom the body copy when it has one.
+// The protocol writers below pass ReadFrom through with it, because io.Copy,
+// and so http.ServeContent, reaches net/http's sendfile path for a stored
+// file only when the writer it is given is an io.ReaderFrom.
+func copyResponseBody(w http.ResponseWriter, src io.Reader) (int64, error) {
+	if inner, ok := w.(io.ReaderFrom); ok {
+		return inner.ReadFrom(src)
+	}
+	return io.Copy(struct{ io.Writer }{w}, src)
+}
+
+// protocolWriter wraps w for the protocols whose errors take their own form.
+func protocolWriter(w http.ResponseWriter, p string) http.ResponseWriter {
+	switch {
+	case strings.HasPrefix(p, "/go/"):
+		return &goProtocolResponse{ResponseWriter: w}
+	case strings.HasPrefix(p, "/cargo/"):
+		return cargoProtocolResponse{ResponseWriter: w}
+	case strings.HasPrefix(p, "/pub/"):
+		return pubProtocolResponse{ResponseWriter: w}
+	case strings.HasPrefix(p, "/lfs/"):
+		return gitLFSProtocolResponse{ResponseWriter: w}
+	case strings.HasPrefix(p, "/luarocks/"):
+		return luaRocksProtocolResponse{ResponseWriter: w}
+	case strings.HasPrefix(p, "/ansible/"):
+		return ansibleProtocolResponse{ResponseWriter: w}
+	case strings.HasPrefix(p, "/skills/"):
+		return skillsProtocolResponse{ResponseWriter: w}
+	case strings.HasPrefix(p, "/huggingface/"):
+		return hfProtocolResponse{ResponseWriter: w}
+	}
+	return w
+}
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if strings.HasPrefix(r.URL.Path, "/go/") {
-		w = &goProtocolResponse{ResponseWriter: w}
-	}
-	if strings.HasPrefix(r.URL.Path, "/cargo/") {
-		w = cargoProtocolResponse{ResponseWriter: w}
-	}
-	if strings.HasPrefix(r.URL.Path, "/pub/") {
-		w = pubProtocolResponse{ResponseWriter: w}
-	}
-	if strings.HasPrefix(r.URL.Path, "/lfs/") {
-		w = gitLFSProtocolResponse{ResponseWriter: w}
-	}
-	if strings.HasPrefix(r.URL.Path, "/luarocks/") {
-		w = luaRocksProtocolResponse{ResponseWriter: w}
-	}
-	if strings.HasPrefix(r.URL.Path, "/ansible/") {
-		w = ansibleProtocolResponse{ResponseWriter: w}
-	}
-	if strings.HasPrefix(r.URL.Path, "/skills/") {
-		w = skillsProtocolResponse{ResponseWriter: w}
-	}
-	if strings.HasPrefix(r.URL.Path, "/huggingface/") {
-		w = hfProtocolResponse{ResponseWriter: w}
-	}
+	w = protocolWriter(w, r.URL.Path)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "private, no-store")
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")

@@ -25,6 +25,9 @@ var cargoToken = regexp.MustCompile(`^[A-Za-z0-9_-]{32,256}$`)
 type cargoProtocolResponse struct{ http.ResponseWriter }
 
 func (w cargoProtocolResponse) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+func (w cargoProtocolResponse) ReadFrom(src io.Reader) (int64, error) {
+	return copyResponseBody(w.ResponseWriter, src)
+}
 
 type cargoRead struct {
 	repository, name, version string

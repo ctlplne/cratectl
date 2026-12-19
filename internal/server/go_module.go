@@ -197,6 +197,18 @@ func (w *goProtocolResponse) WriteHeader(status int) {
 	}
 	w.ResponseWriter.WriteHeader(status)
 }
+
+// ReadFrom keeps the sendfile path for a successful body. An error body
+// still goes through Write, which rewrites it as text.
+func (w *goProtocolResponse) ReadFrom(src io.Reader) (int64, error) {
+	if w.status == 0 {
+		w.WriteHeader(http.StatusOK)
+	}
+	if w.status >= 400 {
+		return io.Copy(struct{ io.Writer }{w}, src)
+	}
+	return copyResponseBody(w.ResponseWriter, src)
+}
 func (w *goProtocolResponse) Write(p []byte) (int, error) {
 	if w.status == 0 {
 		w.WriteHeader(http.StatusOK)

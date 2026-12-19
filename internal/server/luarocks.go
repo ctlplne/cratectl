@@ -33,6 +33,9 @@ const (
 type luaRocksProtocolResponse struct{ http.ResponseWriter }
 
 func (w luaRocksProtocolResponse) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+func (w luaRocksProtocolResponse) ReadFrom(src io.Reader) (int64, error) {
+	return copyResponseBody(w.ResponseWriter, src)
+}
 
 var luaRocksToolVersion = regexp.MustCompile(`^[0-9]{1,4}(?:\.[0-9]{1,4}){0,3}$`)
 

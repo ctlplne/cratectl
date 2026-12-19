@@ -296,6 +296,24 @@ func (w *responseBody) Write(value []byte) (int, error) {
 	return n, err
 }
 
+// ReadFrom passes a body copy to the underlying writer. io.Copy, and so
+// http.ServeContent, reaches net/http's sendfile path for a stored file only
+// when the writer it is given is itself an io.ReaderFrom.
+func (w *responseBody) ReadFrom(src io.Reader) (int64, error) {
+	var n int64
+	var err error
+	if inner, ok := w.ResponseWriter.(io.ReaderFrom); ok {
+		n, err = inner.ReadFrom(src)
+	} else {
+		n, err = io.Copy(struct{ io.Writer }{w.ResponseWriter}, src)
+	}
+	if w.status == 0 {
+		w.status = http.StatusOK
+	}
+	w.bytes += uint64(n)
+	return n, err
+}
+
 func (m *Metrics) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == "/metrics" && m.scrape {
 		m.serveScrape(w, r)

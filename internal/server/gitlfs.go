@@ -31,6 +31,9 @@ const (
 type gitLFSProtocolResponse struct{ http.ResponseWriter }
 
 func (w gitLFSProtocolResponse) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+func (w gitLFSProtocolResponse) ReadFrom(src io.Reader) (int64, error) {
+	return copyResponseBody(w.ResponseWriter, src)
+}
 
 type gitLFSObject struct {
 	OID  string `json:"oid"`

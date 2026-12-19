@@ -35,6 +35,9 @@ const (
 type skillsProtocolResponse struct{ http.ResponseWriter }
 
 func (w skillsProtocolResponse) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+func (w skillsProtocolResponse) ReadFrom(src io.Reader) (int64, error) {
+	return copyResponseBody(w.ResponseWriter, src)
+}
 
 // skillsView is the set of consumable versions a request may see, each with
 // the repository that holds it: the hosted repository itself, or in a group

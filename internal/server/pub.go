@@ -30,6 +30,9 @@ const (
 type pubProtocolResponse struct{ http.ResponseWriter }
 
 func (w pubProtocolResponse) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+func (w pubProtocolResponse) ReadFrom(src io.Reader) (int64, error) {
+	return copyResponseBody(w.ResponseWriter, src)
+}
 
 // pub serves the hosted pub repository API (v2) at /pub/REPOSITORY: package
 // version listings, archives and publication by dart pub publish.

@@ -32,6 +32,9 @@ const (
 type ansibleProtocolResponse struct{ http.ResponseWriter }
 
 func (w ansibleProtocolResponse) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+func (w ansibleProtocolResponse) ReadFrom(src io.Reader) (int64, error) {
+	return copyResponseBody(w.ResponseWriter, src)
+}
 
 // ansible serves the Galaxy v3 API subset ansible-galaxy uses, for a hosted
 // repository at /ansible/REPOSITORY/: collection publication, version

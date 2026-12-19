@@ -45,6 +45,9 @@ const (
 type hfProtocolResponse struct{ http.ResponseWriter }
 
 func (w hfProtocolResponse) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+func (w hfProtocolResponse) ReadFrom(src io.Reader) (int64, error) {
+	return copyResponseBody(w.ResponseWriter, src)
+}
 
 func hfFail(w http.ResponseWriter, status int, code, hfCode, action string) {
 	if hfCode != "" {
