@@ -1,0 +1,24 @@
+{
+  "candidate": "bcc7ef8067e8f565665f44ae757a895b71069d40 and b3e8244842a2430752691bf47055bacdaa88572d",
+  "observed_on": "2026-12-19",
+  "host": "GitHub Actions Linux x86_64 runners (CI runs 50392829977 job 155530196191 and 50394433324 job 155537979667); local diagnosis on Darwin arm64",
+  "result": "failed: TestRPMProxyOfThePublicFedoraMirrorWithStockDNF; stock dnf5 in Fedora 43 could not load the repository's metadata through a cold RPM proxy of dl.fedoraproject.org",
+  "findings": [
+    "On both amd64 runners dnf reported four 502 responses for the proxy's repodata and 'No more mirrors to try'; the proxy's only failed retrieval was repodata/...-primary.xml.zck with failure retrieval_cancelled and no upstream status. The arm64 jobs of the same runs passed this journey.",
+    "A local run with every request to the proxy's repodata logged showed dnf's pattern: repomd.xml, then primary.xml.zck with Range: bytes=0-557673 (the zchunk header), then the rest of the file. The proxy answered the first range only after fetching and verifying the whole 34.7 MB file (4.7 seconds locally), as it does for every file it has not cached.",
+    "dnf abandons a transfer that receives fewer than minrate bytes a second for timeout seconds (1000 bytes and 30 seconds by default). A fill runs on the request that started it, so the abandoned request cancelled the fill (retrieval_cancelled), and dnf's immediate retries fell in the failed fill's two-second retry window and got 502. The journey's three install attempts followed at once and failed the same way. The inference that the remote was slow enough on those runners for the fill to pass 30 seconds is consistent with the timings (49 and 42 seconds in all) but is not measured."
+  ],
+  "raw_log": [
+    ".private/ci-logs/ci-job-155530196191.log",
+    ".private/ci-logs/ci-job-155537979667.log"
+  ],
+  "raw_sha256": [
+    "de8afca027ecdcfccad6379907aac1c1c49c34bcb8977d6cb25fd65be9296f5f",
+    "37bc88b3d5ce913ff337965ee672f13a01758b6c85c52c32bdfaad72b626f416"
+  ],
+  "defect": "DEFECT.0208",
+  "limits": [
+    "The CI logs show the client's view and the failed retrieval, not the fill's duration; the local diagnosis reproduced the request pattern, not the failure, since the local fill finished within dnf's limit.",
+    "The same shape applies to any proxy format whose client gives up while a large file fills; only RPM's has been observed."
+  ]
+}

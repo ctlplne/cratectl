@@ -2103,6 +2103,14 @@
       "replay": "evidence/2026-12-19/store-gc-safety-f5a7390-worker-bucket-reclamation-local.json",
       "repair": "cratectld worker takes the registry's --object-store-config, loaded by the code cratectld serve uses (the bucket, its credentials and its keyring, with keys from files or a key management service). Repaired at f5a7390; with both processes configured, the separate worker removed the reclaimed bytes from the bucket and kept the current snapshot's copy. The operator guide now tells operators to give every worker the file.",
       "limits": "macOS ARM64 local evidence; Linux replay pending."
+    },
+    {
+      "id": "DEFECT.0208",
+      "summary": "A cold proxy answers only after fetching and verifying the whole file, and a client that stops waiting cancels the fill: stock dnf5 on two amd64 CI runners could not load Fedora 43's 34.7 MB primary.xml.zck through an RPM proxy",
+      "state": "Open. A fill runs on the request that started it, so a client that abandons a slow cold fill (dnf after 30 seconds without data) cancels it, and its immediate retries meet the failed fill's retry window (502). Every retry restarts the fill from nothing, so with a remote slower than the client's limit the file never arrives. The public Fedora journey now raises dnf's timeout, and the RPM guide documents the limit and both workarounds; neither is a repair.",
+      "first_failure": "evidence/2026-12-19/defect-0208-rpm-cold-fill-first-failure-ci.json",
+      "plan": "Let a fill outlive a reader that stops waiting for it: it keeps its fill slot, lease and the tenant's fetch limit, runs under a fill time limit, still publishes nothing partial and stops with the server, so a retry joins the live lease instead of starting over (an ADR). Rework the Conda interruption journey, whose origin waits for the fill's cancellation, and add a journey in which a client gives up during a slow cold fill and its retry is served the verified file without a second remote fetch.",
+      "limits": "Observed on GitHub Actions Linux x86_64 runners at bcc7ef8 and b3e8244; the local run reproduced the request pattern, not the failure."
     }
   ]
 }

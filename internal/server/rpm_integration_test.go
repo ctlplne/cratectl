@@ -553,8 +553,13 @@ func TestRPMProxyOfThePublicFedoraMirrorWithStockDNF(t *testing.T) {
 	mavenRepositories(t, p.s, p.source, store.Repository{Name: "fedora-everything", Format: store.RPMFormat, Mode: "proxy", Access: "tenant",
 		Settings: store.RepositorySettings{Upstream: &upstream.Config{URL: "https://dl.fedoraproject.org/pub/fedora/linux/releases/43/Everything/" + strings.TrimSpace(arch) + "/os/",
 			Networks: []string{"0.0.0.0/0", "::/0"}}, Cache: store.CacheSettings{FreshSeconds: 3600, StaleSeconds: 86400, NegativeSeconds: 60}}})
+	// A cold proxy answers only after fetching and verifying a whole file, and
+	// a client that stops waiting cancels the fill (DEFECT.0208, open). dnf
+	// stops after 30 seconds without data by default, which Fedora's 35 MB
+	// primary.xml.zck can take from a slow remote, so the repository allows
+	// five minutes, as the RPM guide advises.
 	config := "[cratectl-fedora]\nname=cratectl fedora\nbaseurl=" + c.baseURL + "/rpm/fedora-everything/\nsslcacert=/opt/ca.pem\nusername=token\npassword=" + p.sourceOwner +
-		"\ngpgcheck=1\ngpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-43-" + strings.TrimSpace(arch) + "\nrepo_gpgcheck=0\nenabled=1\nmetadata_expire=0\nskip_if_unavailable=False\n"
+		"\ngpgcheck=1\ngpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-43-" + strings.TrimSpace(arch) + "\nrepo_gpgcheck=0\nenabled=1\nmetadata_expire=0\nskip_if_unavailable=False\ntimeout=300\n"
 	file := filepath.Join(c.private, "fedora.repo")
 	if err := os.WriteFile(file, []byte(config), 0o600); err != nil {
 		t.Fatal(err)
