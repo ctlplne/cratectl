@@ -142,7 +142,12 @@ func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.
 	result := resolvedArtifact{source: repo}
 	nugetCatalog := repo.Format == "nuget" && strings.HasPrefix(p, "nuget-catalog/")
 	needsFreshCatalog := repo.Format == "composer" || repo.Format == "cran" || repo.Format == "conda"
-	admitGeneration := repo.Format == "oci" || repo.Format == "go" || repo.Format == "cargo" || repo.Format == "nuget" || repo.Format == store.GitLFSFormat || needsFreshCatalog
+	// A proxy whose downloads bind to an admitted catalog (ADR 0081) admits
+	// the catalog and file generations a request observed, so one that is
+	// never fresh, as after an origin's no-cache, or that turns stale during
+	// the request still serves what the request was admitted from.
+	catalogBound := repo.Format == store.HelmFormat || repo.Format == store.PubFormat || repo.Format == store.RubyGemsFormat || repo.Format == store.AnsibleFormat
+	admitGeneration := repo.Format == "oci" || repo.Format == "go" || repo.Format == "cargo" || repo.Format == "nuget" || repo.Format == store.GitLFSFormat || needsFreshCatalog || catalogBound
 	allowStale := func(entry store.Retrieval) bool {
 		return !nugetCatalog && !needsFreshCatalog && entry.StalePermitted() && (repo.Format != "cargo" || entry.SourceStale > 0)
 	}
@@ -205,7 +210,7 @@ func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.
 		if e == nil && lease.State != "fetching" && (lease.Fresh() || lease.GitLFSVerifiedObject(repo)) && !force {
 			switch lease.State {
 			case "ready":
-				if repo.Format == "nuget" || repo.Format == store.GitLFSFormat || needsFreshCatalog {
+				if repo.Format == "nuget" || repo.Format == store.GitLFSFormat || needsFreshCatalog || catalogBound {
 					result.admissions = []store.NativeAdmission{{Repository: repo.Name, Path: p, Generation: lease.Generation}}
 				}
 				result.cache = "hit"

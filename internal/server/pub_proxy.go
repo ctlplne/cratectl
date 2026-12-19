@@ -176,7 +176,7 @@ func (s *Server) fetchPubProxy(ctx context.Context, i store.Identity, repo store
 	result := store.RetrievalResult{Status: response.StatusCode, PubProxy: plan}
 	switch response.StatusCode {
 	case http.StatusOK, http.StatusNotModified:
-		result.FreshSeconds, _, err = cachePolicy(response.Header, repo, lease, response.StatusCode)
+		result.FreshSeconds, result.StaleSeconds, err = cachePolicy(response.Header, repo, lease, response.StatusCode)
 		if err != nil {
 			result.Failure = "upstream_cache_policy_failure"
 			return result

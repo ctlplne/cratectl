@@ -175,8 +175,11 @@ fetches the archive on first download, checks the digest and Chart.yaml
 against the index and caches the exact bytes. Changed origin bytes fail with
 `502` and are not cached. Denials, deletion and review apply to proxied
 digests. When the source is down the admitted index and cached archives are
-served within the cache windows. Add the proxy with `helm repo add` like any
-repository; it refuses publication.
+served within the cache windows. An index or archive that is never fresh,
+because the fresh window is zero or the source answers `max-age=0`, is
+revalidated on every read and still served stale while the source fails;
+`no-cache` or `must-revalidate` from the source rules out stale use. Add the
+proxy with `helm repo add` like any repository; it refuses publication.
 
 ## Limits
 

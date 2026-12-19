@@ -416,6 +416,18 @@ func TestPubProxyWithStockDartPinsUpstreamDigestsAcrossPolicyAndRestart(t *testi
 		t.Fatal("another tenant read the cached archive", w.Code)
 	}
 
+	// A proxy over the same origin that keeps nothing fresh serves every
+	// read from a revalidated listing (ADR 0093).
+	unfresh := repo + "-unfresh"
+	mavenRepositories(t, s, admin, store.Repository{Name: unfresh, Format: store.PubFormat, Mode: "proxy", Access: "restricted",
+		Settings: store.RepositorySettings{Upstream: &config, Cache: store.CacheSettings{StaleSeconds: 600}}})
+	proxy = server.URL + "/pub/" + unfresh
+	must("pub-cache", private, "pub", "token", "add", proxy, "--env-var", "CRATECTL_PUB_TOKEN")
+	for _, name := range []string{"unfresh_first", "unfresh_second"} {
+		must("pub-cache-"+name, app(name, "  greeter: ^1.0.0\n"), "pub", "get")
+	}
+	proxy = server.URL + "/pub/" + repo
+
 	// An offline origin and a restarted server keep serving the admitted
 	// listing and exact cached archives to a fresh stock dart cache; an
 	// uncached archive stays unavailable.
@@ -433,6 +445,15 @@ func TestPubProxyWithStockDartPinsUpstreamDigestsAcrossPolicyAndRestart(t *testi
 		t.Fatal("restarted offline proxy program output", out)
 	}
 	get(repo, pinned("words-1.1.0"), 502)
+	// Within its stale window the never-fresh proxy serves its admitted
+	// listing and cached archives too.
+	proxy = server.URL + "/pub/" + unfresh
+	stale := app("unfresh_offline", "  greeter: ^1.0.0\n")
+	must("pub-cache-unfresh-offline", stale, "pub", "get")
+	if out := must("pub-cache-unfresh-offline", stale, "run", "unfresh_offline:app"); !strings.Contains(out, "Hello, registry!") {
+		t.Fatal("stale offline proxy program output", out)
+	}
+	proxy = server.URL + "/pub/" + repo
 
 	// An archive that redirects to signed storage outside the source is
 	// followed only into a configured download source, which receives no

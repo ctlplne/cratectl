@@ -550,6 +550,20 @@ WHERE repository=$1 AND path=$2 AND state='ready'`, repo, store.RubyGemsProxyCat
 		}
 	}
 
+	// A proxy over the same origin that keeps nothing fresh serves every
+	// read from revalidated metadata (ADR 0097).
+	unfresh := repo + "-unfresh"
+	mavenRepositories(t, s, admin, store.Repository{Name: unfresh, Format: store.RubyGemsFormat, Mode: "proxy", Access: "tenant",
+		Settings: store.RepositorySettings{Upstream: &config, Cache: store.CacheSettings{StaleSeconds: 600}}})
+	unfreshInstall := func(label string) {
+		t.Helper()
+		if out := must(filepath.Join(private, "home", "gem-"+label), consumer, gemTool, nil, "install", "greeter", "--remote", "--clear-sources", "--source", source(unfresh, reader), "--no-document"); !strings.Contains(out, "greeter-1.0.0") {
+			t.Fatal("gem install through a never-fresh proxy", label, out)
+		}
+	}
+	unfreshInstall("unfresh-first")
+	unfreshInstall("unfresh-second")
+
 	// An offline origin and a restarted server keep serving the admitted
 	// index, info files and exact cached archives to fresh stock clients; an
 	// uncached archive stays unavailable.
@@ -570,6 +584,9 @@ WHERE repository=$1 AND path=$2 AND state='ready'`, repo, store.RubyGemsProxyCat
 		t.Fatal("gem install from a restarted offline proxy", out)
 	}
 	get(reader, repo, "gems/words-2.0.0.pre1.gem", 502)
+	// Within its stale window the never-fresh proxy serves its admitted
+	// metadata and cached archives too.
+	unfreshInstall("unfresh-offline")
 	if foreignAuth.Load() != 0 {
 		t.Fatal("the origin saw another credential")
 	}

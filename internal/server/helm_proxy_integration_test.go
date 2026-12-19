@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -445,5 +446,144 @@ func TestHelmHTTPProxyWithStockHelmPinsUpstreamDigestsAcrossPolicyAndRestart(t *
 	}
 	if storageCalls.Load() != 2 || storageAuth.Load() != 0 {
 		t.Fatal("storage requests", storageCalls.Load(), storageAuth.Load())
+	}
+}
+
+// A Helm proxy whose admitted catalog is never fresh, because the origin
+// answers max-age=0 or the proxy configures no fresh window, serves the index
+// and archives revalidated on each request, and within the configured stale
+// window keeps serving them while the origin fails (ADR 0081). Without a
+// stale window, or after an origin's no-cache, which forbids any use without
+// revalidation, an offline origin is a gateway failure.
+func TestHelmProxyServesRevalidatedAndStaleCatalogsWithStockHelm(t *testing.T) {
+	helm, err := exec.LookPath("helm")
+	if err != nil {
+		t.Fatal("stock helm is required; integration never silently skips", err)
+	}
+	s, _, owner, admin := schemaServer(t)
+	s.PrivateUpstreamNetworks = []string{"127.0.0.1/32"}
+	private := t.TempDir()
+	run := func(args ...string) (string, error) {
+		t.Helper()
+		var out bytes.Buffer
+		cmd := exec.Command(helm, args...)
+		cmd.Env = []string{"PATH=/usr/bin:/bin:" + filepath.Dir(helm), "HOME=" + private, "HELM_CONFIG_HOME=" + filepath.Join(private, "config"),
+			"HELM_CACHE_HOME=" + filepath.Join(private, "cache"), "HELM_DATA_HOME=" + filepath.Join(private, "data"), "NO_PROXY=*", "no_proxy=*"}
+		cmd.Dir, cmd.Stdout, cmd.Stderr, cmd.Stdin = private, &out, &out, strings.NewReader(owner)
+		err := cmd.Run()
+		return out.String(), err
+	}
+	must := func(args ...string) string {
+		t.Helper()
+		out, err := run(args...)
+		if err != nil {
+			t.Fatal("helm", args, err, out)
+		}
+		return out
+	}
+	origin := filepath.Join(private, "origin")
+	chart := filepath.Join(private, "src", "web")
+	for file, body := range map[string]string{"Chart.yaml": "apiVersion: v2\nname: web\nversion: 1.0.0\ndescription: revalidated web\ntype: application\n", "values.yaml": "replicas: 1\n"} {
+		if err := os.MkdirAll(chart, 0700); err != nil || os.WriteFile(filepath.Join(chart, file), []byte(body), 0600) != nil {
+			t.Fatal("chart source", file, err)
+		}
+	}
+	must("package", chart, "--destination", origin)
+	must("repo", "index", origin)
+	web := mustRead(t, filepath.Join(origin, "web-1.0.0.tgz"))
+	listener, err := testnet.ListenOwned()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// One origin directory is served under three cache policies.
+	policies := map[string]string{"revalidate": "max-age=0", "plain": "", "nocache": "no-cache"}
+	var offline atomic.Bool
+	var originCalls atomic.Int64
+	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rest, ok := strings.CutPrefix(r.URL.Path, "/cratectl-helm-origin/")
+		if !ok {
+			s.ServeHTTP(w, r)
+			return
+		}
+		originCalls.Add(1)
+		mode, _, _ := strings.Cut(rest, "/")
+		policy, known := policies[mode]
+		if !known || offline.Load() {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		if policy != "" {
+			w.Header().Set("Cache-Control", policy)
+		}
+		http.StripPrefix("/cratectl-helm-origin/"+mode, http.FileServer(http.Dir(origin))).ServeHTTP(w, r)
+	})}}
+	s.PublicURL = "http://" + listener.Addr().String()
+	server.Start()
+	defer server.Close()
+	proxy := func(name, mode string, cache store.CacheSettings) store.Repository {
+		config := upstream.Config{URL: server.URL + "/cratectl-helm-origin/" + mode + "/", Networks: s.PrivateUpstreamNetworks}
+		return store.Repository{Name: name, Format: store.HelmFormat, Mode: "proxy", Access: "tenant",
+			Settings: store.RepositorySettings{Upstream: &config, Cache: cache}}
+	}
+	// The origin's max-age=0 overrides the first proxy's fresh window and the
+	// second configures none; both may serve a copy stale. The third has no
+	// stale window, and the fourth's origin forbids stale use.
+	mavenRepositories(t, s, admin, proxy("revalidated", "revalidate", store.CacheSettings{FreshSeconds: 300, StaleSeconds: 600}),
+		proxy("unfresh", "plain", store.CacheSettings{StaleSeconds: 600}), proxy("strict", "plain", store.CacheSettings{}),
+		proxy("uncacheable", "nocache", store.CacheSettings{FreshSeconds: 300, StaleSeconds: 600}))
+	pull := func(repo string) error {
+		t.Helper()
+		destination, err := os.MkdirTemp(private, "pull-*")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if out, err := run("pull", repo+"/web", "--version", "1.0.0", "--destination", destination); err != nil {
+			return errors.New(out)
+		}
+		if got := mustRead(t, filepath.Join(destination, "web-1.0.0.tgz")); !bytes.Equal(got, web) {
+			t.Fatal("pulled bytes differ", repo)
+		}
+		return nil
+	}
+	repos := []string{"revalidated", "unfresh", "strict", "uncacheable"}
+	for _, repo := range repos {
+		must("repo", "add", repo, server.URL+"/helm/"+repo, "--username", "token", "--password-stdin")
+		before := originCalls.Load()
+		for range 2 {
+			if err := pull(repo); err != nil {
+				t.Fatal("pull through a proxy whose catalog is never fresh", repo, err)
+			}
+		}
+		// Two pulls read the index and the archive twice; each read revalidates.
+		if got := originCalls.Load() - before; got < 4 {
+			t.Fatal("a never-fresh copy was served without revalidation", repo, got)
+		}
+	}
+	// Offline, the stale window serves the admitted catalog and the cached
+	// archive; otherwise the proxy fails as a gateway, never as a changed
+	// source configuration.
+	offline.Store(true)
+	for _, repo := range repos[:2] {
+		must("repo", "update", repo)
+		if err := pull(repo); err != nil {
+			t.Fatal("pull within the stale window with the origin offline", repo, err)
+		}
+	}
+	for _, repo := range repos[2:] {
+		if w := nugetHTTP(t, s, owner, "GET", "/helm/"+repo+"/index.yaml", nil, ""); w.Code != http.StatusBadGateway {
+			t.Fatal("an offline origin without a usable stale copy", repo, w.Code, w.Body.String())
+		}
+	}
+	// A failed fill is retried once its short retry window ends.
+	offline.Store(false)
+	for _, repo := range repos[2:] {
+		state, err := s.DB.Retrieval(context.Background(), admin, repo, store.HelmProxyCatalogPath)
+		if err != nil || state.State != "failed" || state.LastError != "transient_upstream_failure" {
+			t.Fatal("the offline catalog fill", repo, state.State, state.LastError, err)
+		}
+		time.Sleep(state.FreshUntil.Sub(state.Now) + 100*time.Millisecond)
+		if err := pull(repo); err != nil {
+			t.Fatal("pull after the origin returned", repo, err)
+		}
 	}
 }

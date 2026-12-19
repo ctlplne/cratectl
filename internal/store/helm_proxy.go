@@ -114,7 +114,12 @@ func checkHelmProxyGeneration(ctx context.Context, tx pgx.Tx, repo Repository, p
 	if err != nil {
 		return err
 	}
-	if state.State != "ready" || state.SourceRevision != repo.SourceRevision || (!state.Fresh() && !nativeGenerationAdmitted(state, admissions, false)) {
+	// A request may serve the generation it observed: a fresh one, one it
+	// filled or revalidated, or within the stale window one whose refresh
+	// failed transiently (ADR 0081).
+	ready := state.State == "ready" && (state.Fresh() || nativeGenerationAdmitted(state, admissions, false))
+	stale := state.State == "failed" && state.StalePermitted() && nativeGenerationAdmitted(state, admissions, true)
+	if state.SourceRevision != repo.SourceRevision || !ready && !stale {
 		return ErrSourceChanged
 	}
 	return nil

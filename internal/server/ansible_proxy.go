@@ -262,7 +262,7 @@ func (s *Server) ansibleProxyResponse(response *http.Response, repo store.Reposi
 	var err error
 	switch response.StatusCode {
 	case http.StatusOK, http.StatusNotModified:
-		if result.FreshSeconds, _, err = cachePolicy(response.Header, repo, lease, response.StatusCode); err != nil {
+		if result.FreshSeconds, result.StaleSeconds, err = cachePolicy(response.Header, repo, lease, response.StatusCode); err != nil {
 			return "upstream_cache_policy_failure"
 		}
 		if !cargoIdentityEncoding(response) {

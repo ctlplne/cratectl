@@ -428,6 +428,20 @@ func TestAnsibleProxyWithStockGalaxyPinsUpstreamDigestsAcrossPolicyAndRestart(t 
 		t.Fatal("another tenant listed the proxy", w.Code)
 	}
 
+	// A proxy over the same origin that keeps nothing fresh serves every
+	// read from revalidated metadata (ADR 0095).
+	unfresh := repo + "-unfresh"
+	mavenRepositories(t, s, admin, store.Repository{Name: unfresh, Format: store.AnsibleFormat, Mode: "proxy", Access: "restricted",
+		Settings: store.RepositorySettings{Upstream: &config, Cache: store.CacheSettings{StaleSeconds: 600}}})
+	unfreshInstall := func(when string) {
+		t.Helper()
+		if out, root, err := install(unfresh, owner, "demo.greeter"); err != nil || installedText(root, "greeter") != "Hello, registry\n" {
+			t.Fatal("install through a never-fresh proxy", when, err, out)
+		}
+	}
+	unfreshInstall("first")
+	unfreshInstall("second")
+
 	// An offline origin and a restarted server keep serving the admitted
 	// list, details and exact cached artifacts to a fresh stock client; an
 	// uncached artifact stays unavailable.
@@ -444,6 +458,9 @@ func TestAnsibleProxyWithStockGalaxyPinsUpstreamDigestsAcrossPolicyAndRestart(t 
 		t.Fatal("restarted offline proxy install", err, out)
 	}
 	get(repo, pinned("words-1.1.0"), 502)
+	// Within its stale window the never-fresh proxy serves its admitted
+	// metadata and cached artifacts too.
+	unfreshInstall("within the stale window offline")
 
 	// A Galaxy NG or Automation Hub source accepts only "Authorization:
 	// Token": a proxy configured with the token scheme sends its key that way.
