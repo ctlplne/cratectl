@@ -276,28 +276,36 @@ jobs:
           CRATECTL_MAVEN_CENTRAL_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
         run: make integration BINDIR=.cache/ci-build INTEGRATION_SKIP="$CRATECTL_INTEGRATION_NOT_NATIVE"
       - name: Real PostgreSQL integration with Go race detector
+        # Runs after an earlier step's failure too, for its own evidence; the job still fails.
+        if: ${{ !cancelled() }}
         env:
           CRATECTL_CONDA_MICROMAMBA: ${{ github.workspace }}/.cache/cratectl-conda-tools/micromamba
           CRATECTL_MAVEN_CENTRAL_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
         run: make integration-race INTEGRATION_SKIP="$CRATECTL_INTEGRATION_NOT_NATIVE"
       - name: Stock client compatibility on real registry
+        if: ${{ !cancelled() }}
         run: python scripts/conformance.py all --require-clean-build
       - name: Native lifecycle with curl, npm, pip, twine and Maven
+        if: ${{ !cancelled() }}
         run: python scripts/conformance_native_lifecycle.py --require-clean-build
       - name: Blank database initialization and trusted TLS client journey
+        if: ${{ !cancelled() }}
         run: python scripts/conformance_installation.py --require-clean-build
       - name: Durable jobs and interrupted upload leases
+        if: ${{ !cancelled() }}
         run: |
           python scripts/conformance_jobs.py --require-clean-build
           python scripts/conformance_leases.py --require-clean-build
       - name: Filesystem inventory and integrity sweeps
+        if: ${{ !cancelled() }}
         run: |
           python scripts/conformance_inventory.py --require-clean-build
           python scripts/conformance_sweeps.py --require-clean-build
       - name: Cross-reference legal-hold matters
+        if: ${{ !cancelled() }}
         run: python scripts/conformance_hold_matters.py --require-clean-build
       - name: Chromium console workflows and accessibility
-        if: matrix.arch == 'amd64'
+        if: ${{ !cancelled() && matrix.arch == 'amd64' }}
         run: |
           web/node_modules/.bin/playwright install --with-deps chromium
           python scripts/conformance_console.py --require-clean-build
