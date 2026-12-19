@@ -1,0 +1,32 @@
+{
+ "candidate": "2f6c8070050653087edab046958ce63b167f6a44",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "The Swift template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, with stock SwiftPM in the official Swift image over HTTPS, the operator's CA installed in the system trust store as the template asks: a writer set the registry, logged in at the login endpoint the template now names with a writer's token file and published an unsigned release, and a reader set the registry, logged in with a reader's token file and resolved a package depending on the release by identity; without the CA the resolution was refused before any request reached the server. The template's earlier login line (the registry URL, which SwiftPM posts as given) failed with 404, the defect this commit fixes.",
+ "observed": [
+  "The Swift template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, with stock SwiftPM in the official Swift image over HTTPS, the operator's CA installed in the system trust store as the template asks: a writer set the registry, logged in at the login endpoint the template now names with a writer's token file and published an unsigned release, and a reader set the registry, logged in with a reader's token file and resolved a package depending on the release by identity; without the CA the resolution was refused before any request reached the server. The template's earlier login line (the registry URL, which SwiftPM posts as given) failed with 404, the defect this commit fixes."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock SwiftPM 6.4.4 (official swift:6.4-noble image, pinned by digest), zip from Ubuntu for SwiftPM's archive, Chromium (Playwright 1.64.1)"
+ },
+ "passes": [
+  {
+   "gate": "TestClientConfigurationSwiftTemplateWorksWithStockSwiftPM",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-p5c6iqg8/integration.log",
+   "raw_sha256": "55e6056c47b39cb8f78c0fc518f5bcc3ad7d15ddcb55597b3493c62b0ca3ea57"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS ARM64 with PostgreSQL 16; SwiftPM ran in a Linux container because it trusts only the platform store; native Linux CI replay pending.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
