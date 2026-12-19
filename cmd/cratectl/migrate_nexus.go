@@ -160,7 +160,7 @@ type migrationPlan struct {
 	InventoryTook          string           `json:"inventory_duration"`
 }
 
-var nexusFormats = map[string]string{"raw": "generic", "maven2": "maven", "generic": "generic", "maven": "maven", "file": "generic", "npm": "npm", "pypi": "pypi", "docker": "oci", "rpm": "rpm", "python": "pypi"}
+var nexusFormats = map[string]string{"raw": "generic", "maven2": "maven", "generic": "generic", "maven": "maven", "file": "generic", "npm": "npm", "pypi": "pypi", "docker": "oci", "rpm": "rpm", "python": "pypi", "container": "oci"}
 
 // nexusOnlyFormats publish through native APIs that this importer reads
 // from Nexus Repository's layout only.
@@ -168,7 +168,7 @@ var nexusOnlyFormats = map[string]bool{"npm": true, "pypi": true, "docker": true
 
 // pulpOnlyFormats are Pulp repository types whose content this importer reads
 // through Pulp's content API (ADR 0200).
-var pulpOnlyFormats = map[string]bool{"rpm": true, "python": true}
+var pulpOnlyFormats = map[string]bool{"rpm": true, "python": true, "container": true}
 
 func runMigrateNexus(args []string, out io.Writer) error { return runMigrate("nexus", args, out) }
 
@@ -178,8 +178,8 @@ func runMigrateArtifactory(args []string, out io.Writer) error {
 	return runMigrate("artifactory", args, out)
 }
 
-// runMigratePulp migrates file, RPM and Python repositories from Pulp 3
-// (ADR 0138, ADR 0200).
+// runMigratePulp migrates file, RPM, Python and container repositories from
+// Pulp 3 (ADR 0138, ADR 0200).
 func runMigratePulp(args []string, out io.Writer) error { return runMigrate("pulp", args, out) }
 
 func runMigrate(kind string, args []string, out io.Writer) error {
@@ -220,7 +220,9 @@ func runMigrate(kind string, args []string, out io.Writer) error {
 	pairs := [][2]string{}
 	for _, m := range mappings {
 		src, dst, ok := strings.Cut(m, "=")
-		if !ok || src == "" || strings.ContainsAny(src, "/?#") || !store.Name.MatchString(dst) {
+		// Pulp names a pushed container repository by its image path, so a Pulp
+		// source name may hold slashes; it is only ever matched and escaped.
+		if !ok || src == "" || strings.ContainsAny(src, "?#\x00") || kind != "pulp" && strings.Contains(src, "/") || !store.Name.MatchString(dst) {
 			return fmt.Errorf("invalid mapping %q; use SOURCE=TARGET with an existing cratectl repository name", m)
 		}
 		pairs = append(pairs, [2]string{src, dst})
@@ -504,7 +506,7 @@ func buildMigrationPlan(ctx context.Context, n nexusSource, target agentClient, 
 		for _, a := range assets {
 			m.Assets++
 			m.Bytes += a.Size
-			if m.SourceFormat == "docker" {
+			if m.SourceFormat == "docker" || m.SourceFormat == "container" {
 				action := migrationAction{Source: pair[0], Target: pair[1], Path: a.Path, Size: a.Size, SHA256: a.SHA256, Format: m.SourceFormat}
 				action.Action = dockerAction(ctx, target, &action, existing)
 				switch action.Action {
@@ -667,7 +669,7 @@ func copyAsset(ctx context.Context, n nexusSource, target agentClient, a migrati
 	if path.Clean(a.Path) != a.Path || strings.HasPrefix(a.Path, "/") || strings.HasPrefix(a.Path, "../") {
 		return errors.New("unsafe asset path")
 	}
-	if a.Format == "docker" {
+	if a.Format == "docker" || a.Format == "container" {
 		return copyDockerAsset(ctx, n, target, a)
 	}
 	escaped := (&url.URL{Path: a.Path}).EscapedPath()
@@ -745,7 +747,7 @@ func verifyMigration(ctx context.Context, n nexusSource, target agentClient, pai
 			}
 		}
 		for _, a := range assets {
-			if format == "docker" {
+			if format == "docker" || format == "container" {
 				action := migrationAction{Source: pair[0], Target: pair[1], Path: a.Path, Size: a.Size, SHA256: a.SHA256, Format: format}
 				switch dockerAction(ctx, target, &action, existing) {
 				case "referenced":

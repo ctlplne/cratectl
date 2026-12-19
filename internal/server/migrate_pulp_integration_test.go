@@ -57,7 +57,13 @@ func startPulp(t *testing.T, p *replicationPair) *pulpFixture {
 	}
 	settings := filepath.Join(f.private, "pulp-settings")
 	os.MkdirAll(settings, 0755)
-	os.WriteFile(filepath.Join(settings, "settings.py"), []byte("CONTENT_ORIGIN='http://127.0.0.1'\nSECRET_KEY='cratectl-local-test-secret-key-0123456789abcdef'\nANALYTICS=False\n"), 0644)
+	// The registry authenticates with tokens, as a production Pulp does: the
+	// image's own openssl makes the token signing key.
+	f.run(true, "run", "--rm", "-v", settings+":/etc/pulp", "--entrypoint", "sh", pulpImage, "-c",
+		"mkdir -p /etc/pulp/certs && openssl ecparam -genkey -name prime256v1 -noout -out /etc/pulp/certs/token_private_key.pem && "+
+			"openssl ec -in /etc/pulp/certs/token_private_key.pem -pubout -out /etc/pulp/certs/token_public_key.pem 2>/dev/null && chmod 644 /etc/pulp/certs/*.pem")
+	os.WriteFile(filepath.Join(settings, "settings.py"), []byte("CONTENT_ORIGIN='http://127.0.0.1'\nSECRET_KEY='cratectl-local-test-secret-key-0123456789abcdef'\nANALYTICS=False\n"+
+		"TOKEN_SERVER='http://127.0.0.1/token/'\nTOKEN_SIGNATURE_ALGORITHM='ES256'\nPUBLIC_KEY_PATH='/etc/pulp/certs/token_public_key.pem'\nPRIVATE_KEY_PATH='/etc/pulp/certs/token_private_key.pem'\n"), 0644)
 	f.run(true, "run", "--detach", "--rm", "--name", f.name, "--add-host", "example.com:host-gateway", "-v", settings+":/etc/pulp", pulpImage)
 	t.Cleanup(func() { exec.Command(docker, "stop", "--time", "2", f.name).Run() })
 	// On Linux the container's root owns what it writes into the mounted
@@ -326,5 +332,101 @@ curl $A http://127.0.0.1$T | field '["created_resources"][0]'`)
 	}
 	if out = f.migrate(true, "sync", maps...); !strings.Contains(out, `"copied":0,`) {
 		t.Fatal("a second sync copied again", out)
+	}
+}
+
+// cratectl migrate-pulp moves a Pulp container repository (ADR 0200) whose
+// registry authenticates with tokens. Stock oras pushes an image into Pulp
+// under two tags; the plan copies its manifest and tags, carrying the blobs
+// they name, into a hosted OCI repository under the distribution's path;
+// verify is complete; stock oras pulls the same digest and bytes from
+// cratectl; a new tag pushed later is the only thing the next sync copies,
+// and a repeated sync copies nothing.
+func TestPulpMigrationOfContainersWithStockORAS(t *testing.T) {
+	root, _ := filepath.Abs("../..")
+	oras := filepath.Join(root, ".cache/bin/oras")
+	if _, err := os.Stat(oras); err != nil {
+		t.Fatal("stock oras is required at", oras, err)
+	}
+	p, done := newReplicationPairWith(t, "pulp-migrate-oci-other", true)
+	defer done()
+	// The importer reaches cratectl as example.com, so upload Locations name
+	// it; host clients resolve it to loopback.
+	public := strings.Replace(p.base, "127.0.0.1", "example.com", 1)
+	p.s.PublicURL = public
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "pulp-oci", Format: "oci", Mode: "hosted", Access: "tenant"})
+	f := startPulp(t, p)
+	fixtures := filepath.Join(f.private, "fixtures")
+	if err := os.MkdirAll(fixtures, 0755); err != nil {
+		t.Fatal(err)
+	}
+	push := func(text string, tags string) string {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(fixtures, "notes.txt"), []byte(text), 0644); err != nil {
+			t.Fatal(err)
+		}
+		out := f.run(true, "run", "--rm", "--network", "container:"+f.name, "-v", fixtures+":/work", "-w", "/work", harborOrasImage,
+			"push", "--plain-http", "-u", "admin", "-p", "cratectl-pulp-pass", "127.0.0.1/acme/words:"+tags, "notes.txt:text/plain")
+		for _, line := range strings.Split(out, "\n") {
+			if digest, ok := strings.CutPrefix(strings.TrimSpace(line), "Digest: "); ok {
+				return digest
+			}
+		}
+		t.Fatal("oras push printed no digest", out)
+		return ""
+	}
+	first := push("notes held in Pulp 1\n", "1.0,latest")
+	mapping := []string{"--map", "acme/words=pulp-oci"}
+	out := f.migrate(true, "plan", mapping...)
+	var plan struct {
+		Mappings []struct {
+			Supported                      bool
+			Assets, Copy, Referenced, Skip int
+		} `json:"mappings"`
+	}
+	if json.Unmarshal([]byte(out), &plan) != nil || len(plan.Mappings) != 1 || !plan.Mappings[0].Supported || plan.Mappings[0].Copy != 3 || plan.Mappings[0].Referenced != 2 {
+		t.Fatal("plan", out)
+	}
+	if out = f.migrate(true, "sync", mapping...); !strings.Contains(out, `"copied":3,`) {
+		t.Fatal("sync", out)
+	}
+	if out = f.migrate(true, "verify", mapping...); !strings.Contains(out, `"complete":true`) {
+		t.Fatal("verify", out)
+	}
+	host := strings.TrimPrefix(public, "https://")
+	orasHost := func(args ...string) string {
+		t.Helper()
+		var buf bytes.Buffer
+		cmd := exec.Command(oras, append(args, "--resolve", host+":127.0.0.1", "--ca-file", p.caFile, "--username", "token", "--password", p.sourceOwner)...)
+		cmd.Env, cmd.Stdout, cmd.Stderr = []string{"PATH=/usr/bin:/bin", "HOME=" + t.TempDir()}, &buf, &buf
+		if err := cmd.Run(); err != nil {
+			t.Fatal("oras", args, err, buf.String())
+		}
+		return buf.String()
+	}
+	pulled := func(tag string) (string, string) {
+		t.Helper()
+		dir := t.TempDir()
+		orasHost("pull", "--output", dir, host+"/pulp-oci/acme/words:"+tag)
+		got, err := os.ReadFile(filepath.Join(dir, "notes.txt"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(got), orasHost("manifest", "fetch", "--descriptor", host+"/pulp-oci/acme/words:"+tag)
+	}
+	for _, tag := range []string{"1.0", "latest"} {
+		if got, descriptor := pulled(tag); got != "notes held in Pulp 1\n" || !strings.Contains(descriptor, first) {
+			t.Fatal("the migrated image", tag, got, descriptor, first)
+		}
+	}
+	second := push("notes held in Pulp 2\n", "2.0")
+	if out = f.migrate(true, "sync", mapping...); !strings.Contains(out, `"copied":2,`) {
+		t.Fatal("incremental sync", out)
+	}
+	if got, descriptor := pulled("2.0"); got != "notes held in Pulp 2\n" || !strings.Contains(descriptor, second) {
+		t.Fatal("the incrementally migrated tag", got, descriptor, second)
+	}
+	if out = f.migrate(true, "sync", mapping...); !strings.Contains(out, `"copied":0,`) {
+		t.Fatal("a repeated sync copied again", out)
 	}
 }

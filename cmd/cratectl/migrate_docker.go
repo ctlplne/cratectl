@@ -97,7 +97,12 @@ func (r nexusRegistry) registry(ctx context.Context, image, kind, ref string) (*
 // every digest, then points its tag at it.
 func copyDockerAsset(ctx context.Context, n nexusSource, target agentClient, a migrationAction) error {
 	t := harborTarget{target}
-	media, body, err := copyManifest(ctx, nexusRegistry{n: n, repo: a.Source}, t, harborArtifact{Repository: a.Image, Image: a.Image, Target: a.Target}, "sha256:"+a.SHA256, 0)
+	var source manifestSource = nexusRegistry{n: n, repo: a.Source}
+	if n.kind == "pulp" {
+		// A Pulp distribution's registry name is its base path, the image.
+		source = &pulpRegistry{n: n, tokens: map[string]string{}}
+	}
+	media, body, err := copyManifest(ctx, source, t, harborArtifact{Repository: a.Image, Image: a.Image, Target: a.Target}, "sha256:"+a.SHA256, 0)
 	if err != nil || a.Tag == "" {
 		return err
 	}

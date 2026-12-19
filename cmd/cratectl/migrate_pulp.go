@@ -16,9 +16,9 @@ import (
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 )
 
-// Pulp sources (ADR 0138, ADR 0200) list repositories and the file, RPM and
-// Python content of each repository's latest version through the Pulp 3 API
-// and download through the distribution that serves the repository.
+// Pulp sources (ADR 0138, ADR 0200) list repositories and the file, RPM,
+// Python and container content of each repository's latest version through
+// the Pulp 3 API and download through the distribution that serves it.
 
 const pulpMaxAssets = 100000
 
@@ -126,6 +126,8 @@ func pulpAssets(ctx context.Context, n nexusSource, name string) ([]nexusAsset, 
 		return pulpRPMAssets(ctx, n, name, repo.LatestVersion)
 	case "python":
 		return pulpPythonAssets(ctx, n, name, repo.LatestVersion)
+	case "container":
+		return pulpContainerAssets(ctx, n, name, repo)
 	case "file":
 	default:
 		return out, nil
@@ -239,8 +241,8 @@ func pulpRPMAssets(ctx context.Context, n nexusSource, name, version string) ([]
 	layout := ""
 	served := "/pulp/api/v3/publications/rpm/rpm/?" + url.Values{"repository_version": {version}, "limit": {"1"}}.Encode()
 	if repo, err := pulpFind(ctx, n, name); err == nil {
-		if _, publication, err := pulpServing(ctx, n, repo); err == nil && publication != "" {
-			served = publication
+		if distribution, err := pulpServing(ctx, n, repo); err == nil && distribution.publication != "" {
+			served = distribution.publication
 		}
 	}
 	raw, _, status, err := n.get(ctx, served, 1<<20)
@@ -338,29 +340,33 @@ func pulpPythonAssets(ctx context.Context, n nexusSource, name, version string) 
 
 // pulpDistributions names each repository type's distribution and
 // publication endpoints.
-var pulpDistributions = map[string]string{"file": "file/file", "rpm": "rpm/rpm", "python": "python/pypi"}
+var pulpDistributions = map[string]string{"file": "file/file", "rpm": "rpm/rpm", "python": "python/pypi", "container": "container/container"}
+
+// pulpServed is the distribution serving a repository: its content URL
+// prefix, its base path and the publication it names, if any.
+type pulpServed struct{ content, basePath, publication string }
 
 // pulpServing finds the distribution that serves a repository, directly or
-// through one of the repository's publications, and returns its content URL
-// prefix and the publication it names, if any.
-func pulpServing(ctx context.Context, n nexusSource, repo pulpRepository) (string, string, error) {
+// through one of the repository's publications.
+func pulpServing(ctx context.Context, n nexusSource, repo pulpRepository) (pulpServed, error) {
 	endpoint, ok := pulpDistributions[pulpType(repo.Href)]
 	if !ok {
-		return "", "", fmt.Errorf("source repository %s has no distribution type this importer downloads from", repo.Name)
+		return pulpServed{}, fmt.Errorf("source repository %s has no distribution type this importer downloads from", repo.Name)
 	}
 	type distribution struct {
 		BasePath    string  `json:"base_path"`
 		Publication *string `json:"publication"`
 	}
-	serve := func(d distribution, publication string) (string, string, error) {
-		if strings.Trim(d.BasePath, "/") == "" {
-			return "", "", fmt.Errorf("source repository %s has no distribution to download from", repo.Name)
+	serve := func(d distribution, publication string) (pulpServed, error) {
+		base := strings.Trim(d.BasePath, "/")
+		if base == "" {
+			return pulpServed{}, fmt.Errorf("source repository %s has no distribution to download from", repo.Name)
 		}
-		return n.base + "/pulp/content/" + strings.Trim(d.BasePath, "/") + "/", publication, nil
+		return pulpServed{content: n.base + "/pulp/content/" + base + "/", basePath: base, publication: publication}, nil
 	}
 	direct, err := pulpPages[distribution](ctx, n, "/pulp/api/v3/distributions/"+endpoint+"/?"+url.Values{"repository": {repo.Href}, "limit": {"100"}}.Encode(), "distributions of "+repo.Name, 1000)
 	if err != nil {
-		return "", "", err
+		return pulpServed{}, err
 	}
 	if len(direct) > 0 {
 		return serve(direct[0], "")
@@ -370,7 +376,7 @@ func pulpServing(ctx context.Context, n nexusSource, repo pulpRepository) (strin
 	}
 	publications, err := pulpPages[publication](ctx, n, "/pulp/api/v3/publications/"+endpoint+"/?"+url.Values{"repository": {repo.Href}, "limit": {"100"}}.Encode(), "publications of "+repo.Name, 10000)
 	if err != nil {
-		return "", "", err
+		return pulpServed{}, err
 	}
 	mine := map[string]bool{}
 	for _, p := range publications {
@@ -379,7 +385,7 @@ func pulpServing(ctx context.Context, n nexusSource, repo pulpRepository) (strin
 	if len(mine) > 0 {
 		all, err := pulpPages[distribution](ctx, n, "/pulp/api/v3/distributions/"+endpoint+"/?limit=100", "distributions", 10000)
 		if err != nil {
-			return "", "", err
+			return pulpServed{}, err
 		}
 		for _, d := range all {
 			if d.Publication != nil && mine[*d.Publication] {
@@ -387,7 +393,7 @@ func pulpServing(ctx context.Context, n nexusSource, repo pulpRepository) (strin
 			}
 		}
 	}
-	return "", "", fmt.Errorf("source repository %s has no distribution to download from", repo.Name)
+	return pulpServed{}, fmt.Errorf("source repository %s has no distribution to download from", repo.Name)
 }
 
 // pulpDownloadBase returns the content app URL prefix of the distribution
@@ -397,8 +403,8 @@ func pulpDownloadBase(ctx context.Context, n nexusSource, name string) (string, 
 	if err != nil {
 		return "", err
 	}
-	base, _, err := pulpServing(ctx, n, repo)
-	return base, err
+	served, err := pulpServing(ctx, n, repo)
+	return served.content, err
 }
 
 // frozenSwitch records cutover and rollback for a source that cannot freeze
