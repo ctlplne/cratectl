@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"encoding/json"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -16,6 +17,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -1100,5 +1102,96 @@ func TestClientConfigurationTerraformTemplateWorksWithStockOpenTofu(t *testing.T
 	if got, err := os.ReadFile(filepath.Join(work, "project/.terraform/providers", host, repo, "cratectl/1.0.0/linux_"+runtime.GOARCH, "terraform-provider-cratectl_v1.0.0")); err != nil ||
 		!strings.Contains(string(got), "inert placeholder") {
 		t.Fatal("the installed provider", err, string(got))
+	}
+}
+
+// The generic template, copied from the console in stock Chromium, works as
+// written once its placeholders are filled: over HTTPS, stock curl reads a
+// reader's Authorization header from the private config file the template
+// names and downloads a published file with exactly its bytes, verifying
+// the server with the CA the template passes. Without that CA the same
+// download is refused before any request reaches the server, and a refused
+// credential fails the command rather than saving the error as the file.
+func TestClientConfigurationGenericTemplateWorksWithStockCurl(t *testing.T) {
+	curl, err := exec.LookPath("curl")
+	if err != nil {
+		t.Fatal("stock curl is required; integration never silently skips", err)
+	}
+	p, done := newReplicationPairWith(t, "generic-template-other", true)
+	defer done()
+	p.s.PublicURL = p.base
+	const repo = "generic-tmpl"
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: "generic", Mode: "hosted", Access: "tenant"})
+	reader := provisionReader(t, p, "template-reader")
+	content := bytes.Repeat([]byte("generic template bytes\n"), 200)
+	if w := nugetHTTP(t, p.s, p.sourceOwner, "PUT", "/r/"+repo+"/tools/release-1.0.0.bin", content, "application/octet-stream"); w.Code != 201 {
+		t.Fatal("publish the file", w.Code, w.Body.String())
+	}
+	var copied struct {
+		Templates map[string]string
+		Errors    []string
+		Page      string
+	}
+	if err := json.Unmarshal(runBrowserScript(t, clientTemplatesBrowserScript, p.base, p.sourceOwner, repo), &copied); err != nil {
+		t.Fatal(err)
+	}
+	template := copied.Templates[repo]
+	if len(copied.Errors) != 0 || strings.Contains(copied.Page, p.sourceOwner) || strings.Contains(template, p.sourceOwner) || strings.Contains(template, reader) {
+		t.Fatal("copied template", template, copied.Errors)
+	}
+	t.Logf("%s template:\n%s", repo, template)
+	private := t.TempDir()
+	config := filepath.Join(private, "reader.curl.conf")
+	if err := os.WriteFile(config, []byte("header = \"Authorization: Bearer "+reader+"\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	script := template
+	for _, pair := range [][2]string{{"/private/path/reader.curl.conf", config}, {"/private/path/ca.crt", p.caFile}, {"PATH'", "tools/release-1.0.0.bin'"}} {
+		if !strings.Contains(script, pair[0]) {
+			t.Fatal("the generic template has no placeholder", pair[0], template)
+		}
+		script = strings.ReplaceAll(script, pair[0], pair[1])
+	}
+	untrusted := strings.Replace(script, " --cacert "+p.caFile, "", 1)
+	run := func(label, script string) (string, string, error) {
+		t.Helper()
+		dir := filepath.Join(private, label)
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		var out bytes.Buffer
+		cmd := exec.Command("/bin/sh", "-eu", "-c", script)
+		cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &out
+		cmd.Env = []string{"PATH=" + filepath.Dir(curl) + ":/usr/bin:/bin", "HOME=" + dir}
+		err := cmd.Run()
+		return dir, out.String(), err
+	}
+	var reached atomic.Int64
+	count := func(w http.ResponseWriter, r *http.Request) bool {
+		if strings.HasPrefix(r.URL.Path, "/r/") {
+			reached.Add(1)
+		}
+		return false
+	}
+	p.intercept.Store(&count)
+	_, out, err := run("untrusted", untrusted)
+	p.intercept.Store(nil)
+	if err == nil || reached.Load() != 0 {
+		t.Fatal("curl sent a request to a server it could not verify", err, reached.Load(), out)
+	}
+	dir, out, err := run("trusted", script)
+	if err != nil {
+		t.Fatal("curl through the template", err, out)
+	}
+	if got, err := os.ReadFile(filepath.Join(dir, "artifact.bin")); err != nil || !bytes.Equal(got, content) {
+		t.Fatal("the downloaded file", err, out)
+	}
+	if err := os.WriteFile(config, []byte("header = \"Authorization: Bearer not-a-token\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if dir, out, err := run("refused", script); err == nil || !strings.Contains(out, "401") {
+		t.Fatal("curl reported success for a refused credential", err, out)
+	} else if _, statErr := os.Stat(filepath.Join(dir, "artifact.bin")); statErr == nil {
+		t.Fatal("curl saved the error response as the file")
 	}
 }
