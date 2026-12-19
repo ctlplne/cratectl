@@ -1,0 +1,32 @@
+{
+ "candidate": "b0a5de2ac294b938fbfe2839fbe72e3133d200a3",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "Stock Chromium (Playwright 1.64.1's build) drove the embedded console against real PostgreSQL and cratectld as the replica tenant's administrator. The Replication page listed the two replicating repositories, a pull replica re-homed from site A to site B (deletion retain, 300 seconds) and one whose source repository does not exist, with their source feed URLs. The latter showed its last error (upstream_rejected_request), no complete pass and a warning that it serves only what it holds. The re-homed replica showed its last complete pass, totals and one open conflict at release/app.txt with the replica's and the source's digests. Through the console the administrator adopted the source's bytes with a reason, recorded as by operator, and ran a pass, which reported 1 adopted; open conflicts became 0 and a reader then read the source's bytes from the replica. A reader, who is not shown repository settings, looked the replica up by name and saw its status with only a refresh action. axe found no WCAG 2.2 AA violations in five states; no page errors, and no credential in the page or in browser storage. The API conflict journey passed in the same run.",
+ "observed": [
+  "Stock Chromium (Playwright 1.64.1's build) drove the embedded console against real PostgreSQL and cratectld as the replica tenant's administrator. The Replication page listed the two replicating repositories, a pull replica re-homed from site A to site B (deletion retain, 300 seconds) and one whose source repository does not exist, with their source feed URLs. The latter showed its last error (upstream_rejected_request), no complete pass and a warning that it serves only what it holds. The re-homed replica showed its last complete pass, totals and one open conflict at release/app.txt with the replica's and the source's digests. Through the console the administrator adopted the source's bytes with a reason, recorded as by operator, and ran a pass, which reported 1 adopted; open conflicts became 0 and a reader then read the source's bytes from the replica. A reader, who is not shown repository settings, looked the replica up by name and saw its status with only a refresh action. axe found no WCAG 2.2 AA violations in five states; no page errors, and no credential in the page or in browser storage. The API conflict journey passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "Chromium (Playwright 1.64.1), axe-core 4.14.0"
+ },
+ "passes": [
+  {
+   "gate": "TestReplicationConsoleWithStockChromium",
+   "result": "pass: the named test passed; the raw log ran 3 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-zgxef84x/integration.log",
+   "raw_sha256": "27320b69f5556ea68f2f7ec36a5bbf01993da2fce3ae12fb207a31f11b44b766"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS host; a single installation hosting both tenants; full WCAG conformance, assistive technologies and native browsers remain open.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
