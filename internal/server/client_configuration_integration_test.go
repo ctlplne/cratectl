@@ -4,11 +4,13 @@
 package server
 
 import (
+	"archive/zip"
 	"bytes"
 	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -463,5 +465,142 @@ func TestClientConfigurationTemplatesWorkWithMoreStockClients(t *testing.T) {
 	conanInstall := section(conanTemplate, "conan install", "\n")
 	if out := sh("conan-install", filepath.Join(private, "conan-consumer"), conanSetup+fill(conanInstall, "NAME/VERSION", "templatepkg/1.0")+"\n", "", conanEnv("reader", reader)...); !strings.Contains(out, "templatepkg/1.0") {
 		t.Fatal("conan install through the template", out)
+	}
+}
+
+// The Go template, copied from the console in stock Chromium, works as
+// written once its placeholders are filled: the cratectl line it names
+// publishes a module with a writer's private configuration, and stock go
+// downloads it through the GOPROXY, NETRC, GOAUTH and SSL_CERT_FILE the
+// template exports, with a reader's token in the netrc entry the template
+// names. Go on macOS trusts only the system keychain, so there stock go runs
+// in a Linux container (CRATECTL_LINUX_GO names a Linux Go root for the
+// Docker host's architecture); on Linux it runs on the host.
+func TestClientConfigurationGoTemplateWorksWithStockGo(t *testing.T) {
+	root, _ := filepath.Abs("../..")
+	binaries := os.Getenv("CRATECTL_QUALIFICATION_BIN_DIR")
+	if binaries == "" {
+		t.Fatal("CRATECTL_QUALIFICATION_BIN_DIR must name the built cratectl; integration never silently skips")
+	}
+	if !filepath.IsAbs(binaries) {
+		binaries = filepath.Join(root, binaries)
+	}
+	cli := filepath.Join(binaries, "cratectl")
+	var docker, linuxGo, goTool string
+	var err error
+	if runtime.GOOS == "linux" {
+		if goTool, err = exec.LookPath("go"); err != nil {
+			t.Fatal("stock go is required; integration never silently skips", err)
+		}
+	} else {
+		if docker, err = exec.LookPath("docker"); err != nil {
+			t.Fatal("docker is required to run stock go on Linux; integration never silently skips", err)
+		}
+		linuxGo = os.Getenv("CRATECTL_LINUX_GO")
+		if _, err := os.Stat(filepath.Join(linuxGo, "bin", "go")); linuxGo == "" || err != nil {
+			t.Fatal("CRATECTL_LINUX_GO must name a Linux Go root for the Docker host; integration never silently skips", err)
+		}
+	}
+	p, done := newReplicationPairWith(t, "client-config-go", true)
+	defer done()
+	// A container reaches the installation as example.com, which the test
+	// certificate names; the host reaches it at its loopback address.
+	public := p.base
+	if docker != "" {
+		_, port, _ := strings.Cut(strings.TrimPrefix(p.base, "https://"), ":")
+		public = "https://example.com:" + port
+	}
+	p.s.PublicURL = public
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "go-libs", Format: "go", Mode: "hosted", Access: "tenant"})
+	reader := provisionReader(t, p, "template-reader")
+	private := t.TempDir()
+	file := func(name, body string) string {
+		path := filepath.Join(private, name)
+		os.MkdirAll(filepath.Dir(path), 0700)
+		if err := os.WriteFile(path, []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	var copied struct {
+		Templates map[string]string
+		Errors    []string
+		Page      string
+	}
+	if err := json.Unmarshal(runBrowserScript(t, clientTemplatesBrowserScript, p.base, p.sourceOwner, "go-libs"), &copied); err != nil {
+		t.Fatal(err)
+	}
+	template := copied.Templates["go-libs"]
+	if len(copied.Errors) != 0 || strings.Contains(copied.Page, p.sourceOwner) || strings.Contains(template, p.sourceOwner) || strings.Contains(template, reader) {
+		t.Fatal("copied template", template, copied.Errors)
+	}
+	t.Logf("go-libs template:\n%s", template)
+	fill := func(text string, pairs ...string) string {
+		for n := 0; n < len(pairs); n += 2 {
+			if !strings.Contains(text, pairs[n]) {
+				t.Fatal("the template has no placeholder", pairs[n], text)
+			}
+			text = strings.ReplaceAll(text, pairs[n], pairs[n+1])
+		}
+		return text
+	}
+	consume, publish, ok := strings.Cut(template, "\n\n# Publish a complete ZIP")
+	if !ok {
+		t.Fatal("the Go template lost its publication section", template)
+	}
+	publish = "# Publish a complete ZIP" + publish
+	// The module ZIP in Go's layout, published with the template's CLI line
+	// and a writer's private configuration.
+	var archive bytes.Buffer
+	zipped := zip.NewWriter(&archive)
+	for name, body := range map[string]string{"go.mod": "module example.test/tmpl\n\ngo 1.22\n", "tmpl.go": "package tmpl\n\n// Value is the template module's payload.\nconst Value = \"template module\"\n"} {
+		w, err := zipped.Create("example.test/tmpl@v1.0.0/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w.Write([]byte(body))
+	}
+	if err := zipped.Close(); err != nil {
+		t.Fatal(err)
+	}
+	moduleZip := file("tmpl.zip", archive.String())
+	writerToken := file("writer.token", p.sourceOwner)
+	writer, _ := json.Marshal(map[string]any{"version": 1, "url": p.base, "token_file": writerToken, "ca_file": p.caFile})
+	writerConfig := file("writer.json", string(writer))
+	var out bytes.Buffer
+	cmd := exec.Command("/bin/sh", "-eu", "-c", fill(publish, "/private/path/writer.json", writerConfig, "ESCAPED_MODULE", "example.test/tmpl",
+		"VERSION.zip", "v1.0.0.zip", "MODULE.zip", moduleZip, "COMMIT_TIME_RFC3339", "2026-01-01T00:00:00Z"))
+	cmd.Dir, cmd.Stdout, cmd.Stderr = private, &out, &out
+	cmd.Env = []string{"PATH=" + filepath.Dir(cli) + ":/usr/bin:/bin", "HOME=" + private}
+	if err := cmd.Run(); err != nil || !strings.Contains(out.String(), "v1.0.0") {
+		t.Fatal("publish with the template's CLI line", err, out.String())
+	}
+	// The netrc holds the entry the template names, with a reader's token.
+	machine := strings.TrimSpace(strings.TrimSuffix(strings.SplitN(strings.SplitN(consume, "machine ", 2)[1], ",", 2)[0], ","))
+	paths := map[string]string{"netrc": filepath.Join(private, "tenant.netrc"), "ca": filepath.Join(private, "ca.crt"), "gopath": filepath.Join(private, "gopath")}
+	if docker != "" {
+		paths = map[string]string{"netrc": "/work/tenant.netrc", "ca": "/work/ca.crt", "gopath": "/work/gopath"}
+	}
+	file("tenant.netrc", "machine "+machine+" login token password "+reader+"\n")
+	file("ca.crt", string(mustRead(t, p.caFile)))
+	script := fill(consume, "/private/path/tenant.netrc", paths["netrc"], "/private/path/ca.crt", paths["ca"],
+		"YOUR_PRIVATE_MODULE_PREFIX", "example.test", "MODULE@VERSION", "example.test/tmpl@v1.0.0") + "\n"
+	out.Reset()
+	if docker != "" {
+		cmd = exec.Command(docker, "run", "--rm", "--pull", "never", "--name", "cratectl-go-template", "--add-host", "example.com:host-gateway",
+			"-v", linuxGo+":/usr/local/go:ro", "-v", private+":/work", "-w", "/work",
+			"-e", "PATH=/usr/local/go/bin:/usr/bin:/bin", "-e", "HOME=/work/home", "-e", "GOPATH="+paths["gopath"], "-e", "GOTOOLCHAIN=local",
+			"ubuntu:24.04", "sh", "-eu", "-c", script)
+	} else {
+		cmd = exec.Command("/bin/sh", "-eu", "-c", script)
+		cmd.Dir = private
+		cmd.Env = []string{"PATH=" + filepath.Dir(goTool) + ":/usr/bin:/bin", "HOME=" + filepath.Join(private, "home"), "GOPATH=" + paths["gopath"], "GOTOOLCHAIN=local"}
+	}
+	cmd.Stdout, cmd.Stderr = &out, &out
+	if err := cmd.Run(); err != nil {
+		t.Fatal("go mod download through the template", err, out.String())
+	}
+	if got, err := os.ReadFile(filepath.Join(private, "gopath/pkg/mod/example.test/tmpl@v1.0.0/tmpl.go")); err != nil || !strings.Contains(string(got), "template module") {
+		t.Fatal("the downloaded module", err, string(got))
 	}
 }
