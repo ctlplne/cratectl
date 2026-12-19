@@ -29,6 +29,20 @@ candidate.
   4 KiB objects and an empty database on a shared Mac, so tenant starvation
   and the standard profile's dataset are untested, and it has not run on
   native Linux.
+- **The soak now runs on the standard profile, so it can catch tenant
+  starvation** (QUAL.SOAK24H). `scripts/soak.py` seeds 100 tenants and
+  1,000,000 version records over the standard size mix. It drives every
+  tenant with its own credential and pacing, and one tenant offers half of
+  every kind of operation; the worker holds one credential per tenant. A
+  tenant is starved, and the run fails, when its median response time,
+  counted from when each operation was due, is above three times the median
+  of all tenants plus 25 ms, or its 99th percentile is above three times
+  the overall one plus 250 ms. The same holds for its median integrity
+  delay, from requesting a publication to its integrity check finishing,
+  against three times the overall median plus 5 seconds. Every tenant's
+  queues must also drain within 10 minutes of the load stopping. 17 unit
+  tests cover the verdict and the dataset arithmetic, and a 4-minute check
+  with 4 tenants passed. The 2-hour run comes next.
 - **Linux CI replayed 228 rows' local evidence** (`2acf086`, run
   50498956479). This was the first run since `6e80e06` let the race leg and
   the conformance journeys run after a failure. On amd64 all 970

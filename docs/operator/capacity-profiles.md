@@ -29,6 +29,30 @@ clients spread over all tenants. Throughput must scale with serving nodes
 until the database is the limit, and the database's own HA and capacity
 must be declared.
 
+## The soak
+
+`scripts/soak.py` seeds the standard profile's dataset: 100 tenants and
+1,000,000 version records over 1 KiB, 64 KiB and 1 MiB objects (80, 18
+and 2 percent). It then publishes objects of the same mix, reads them back
+and lists them in every tenant for 2 hours, each tenant with its own
+credential and pacing. The worker holds one credential per tenant, as an installation
+does. One tenant offers half of every kind of operation and the other 99
+split the rest, so a tenant that a busy neighbour starves shows up. Every
+read verifies the object's SHA-256 digest.
+
+After a 10-minute warm-up it compares the run's first and last quarters
+(an hour each in runs of four hours or more). A run fails on any error or
+digest mismatch, a job that did not succeed, memory or live heap that grew
+more than 1.5 times, goroutines up by more than 256 or open files by more
+than 64, an events backlog held above 1,000, or queues that have not
+drained 10 minutes after the load stops. A tenant is starved, and the run
+fails, when its median response time, counted from each operation's
+scheduled start, is above three times the median over all tenants plus
+25 ms; when its 99th percentile is above three times the overall one plus
+250 ms; or when its median integrity delay, from requesting a publication
+to that object's integrity check finishing, is above three times the
+median over all tenants plus 5 seconds.
+
 ## Sizing the large profile
 
 Measured on one workstation (see the QUAL.LARGE-PROFILE evidence), the
