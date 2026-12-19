@@ -10,8 +10,10 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -286,6 +288,39 @@ func (p *replicationPair) deny(name, path, digest string) {
 	}); err != nil {
 		p.t.Fatal(err)
 	}
+}
+
+// feedPages reads a source's whole replication feed through its HTTP API,
+// limit entries a page, following each page's next path.
+func (p *replicationPair) feedPages(name string, limit int) []store.ReplicationEntry {
+	p.t.Helper()
+	var all []store.ReplicationEntry
+	after := ""
+	for range 10000 {
+		path := "/api/v1/repositories/" + name + "/replication/entries?limit=" + strconv.Itoa(limit)
+		if after != "" {
+			path += "&after=" + url.QueryEscape(after)
+		}
+		w := mavenHTTP(p.t, p.s, p.sourceOwner, "GET", path, "")
+		var page struct {
+			Entries []store.ReplicationEntry `json:"entries"`
+			More    bool                     `json:"more"`
+			Next    string                   `json:"next"`
+		}
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &page) != nil || len(page.Entries) > limit {
+			p.t.Fatal("replication feed page", name, w.Code, w.Body.String())
+		}
+		all = append(all, page.Entries...)
+		if !page.More {
+			return all
+		}
+		if page.Next <= after {
+			p.t.Fatal("a replication feed page did not advance", name, after, page.Next)
+		}
+		after = page.Next
+	}
+	p.t.Fatal("the replication feed did not end", name)
+	return nil
 }
 
 // artifacts lists a repository's paths and digests as the source sees them.

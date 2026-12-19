@@ -76,6 +76,15 @@ func (s *Server) replicationContent(w http.ResponseWriter, r *http.Request, i st
 		if stored, err = s.DB.ProxyStoredFile(r.Context(), i, repo.Name, values.Get("path")); err == nil {
 			resolved = resolvedArtifact{artifact: stored, source: repo}
 		}
+	} else if repo.Mode == "group" {
+		// A group's feed names the archives its hosted members own (ADR
+		// 0202): serve each from its owner, bound to the group's revision and
+		// review as the group's own download is.
+		var stored store.Artifact
+		var owner store.Repository
+		if stored, owner, err = s.DB.GroupReplicaArtifact(r.Context(), i, repo, values.Get("path")); err == nil {
+			resolved = resolvedArtifact{artifact: stored, source: owner, groups: []string{repo.Name}, groupRevisions: map[string]int64{repo.Name: repo.SourceRevision}}
+		}
 	} else {
 		resolved, err = s.resolve(r.Context(), i, repo, values.Get("path"), false)
 	}

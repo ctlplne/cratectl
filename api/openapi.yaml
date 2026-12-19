@@ -1014,7 +1014,7 @@ paths:
       - {$ref: '#/components/parameters/Repository'}
     get:
       operationId: listReplicationEntries
-      description: "Replication feed of a hosted generic or Maven repository (ADR 0109): every path in path order. Present entries carry digest, size, media type, metadata and origin; denied, unreviewed and deleted entries are withdrawn with a reason and no content identity."
+      description: "Replication feed of a replication source (ADR 0109): a hosted repository of a replicable format, every path in path order; a Helm, Pub, Ansible or Swift proxy, its cached files at their hosted paths (ADR 0197); or a Pub, Ansible or Swift group, each release archive from the member that owns its package (ADR 0202). Present entries carry digest, size, media type, metadata and origin; denied, unreviewed and deleted entries are withdrawn with a reason and no content identity."
       parameters:
         - {in: query, name: after, schema: {type: string, maxLength: 2048}}
         - {in: query, name: limit, schema: {type: integer, minimum: 1, maximum: 500, default: 200}}
@@ -1023,7 +1023,7 @@ paths:
         '400': {description: "Invalid, repeated or unknown query parameter."}
         '403': {description: Current repository grant denied.}
         '404': {description: Repository absent from caller tenant.}
-        '409': {description: The repository is not a hosted generic or Maven repository.}
+        '409': {description: The repository is not a replication source.}
         '503': {description: An entry's metadata exceeds the replication budget or a required service is unavailable.}
   /api/v1/repositories/{repository}/replication/state:
     parameters:
@@ -1047,11 +1047,11 @@ paths:
       parameters:
         - {in: query, name: path, required: true, schema: {type: string, maxLength: 2048}}
       responses:
-        '200': {description: "Exact bytes of a present entry, read through the shared policy path; X-Cratectl-Digest names their SHA-256."}
+        '200': {description: "Exact bytes of a present entry, read through the shared policy path (for a group, from the member that owns the package); X-Cratectl-Digest names their SHA-256."}
         '400': {description: Use exactly one canonical path query parameter.}
         '403': {description: Current repository grant or content policy denied.}
         '404': {description: Entry absent or deleted.}
-        '409': {description: The repository is not a hosted generic or Maven repository.}
+        '409': {description: The repository is not a replication source.}
   /api/v1/repositories/{repository}/replication/run:
     parameters:
       - {$ref: '#/components/parameters/Repository'}

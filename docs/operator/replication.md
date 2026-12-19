@@ -52,6 +52,18 @@ repository of the format like any other; a replica of a proxy pulls, since push
 requires a hosted source. Upstream retractions and publication times that no
 cached file carries do not reach it.
 
+Pub, Ansible and Swift groups serve a feed too (ADR 0202). It lists the
+release archives of the group's hosted members at their hosted paths, each
+only from the member that owns its package by the group's own rule (the
+explicit namespace owner, or else the first member holding any release of
+it), so a replica receives the bytes the group serves and never a lower
+member's copy of a package another member owns. Review required by the
+group or the owner, and the owner's denials and deletions, withdraw
+entries; content is read from the current owner. A proxy member's cache is
+not in its group's feed: replicate the proxy itself for that. A replica of
+a group pulls. The replica's credential must read the group and each of
+its members.
+
 Give the replica a reader credential of the source repository, not a writer.
 
 ## Create a replica

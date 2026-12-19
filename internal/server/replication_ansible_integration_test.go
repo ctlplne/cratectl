@@ -312,3 +312,122 @@ func TestReplicationPullsAnsibleProxyCollectionsWithStockGalaxy(t *testing.T) {
 		t.Fatal("installed a collection whose dependency was denied at the proxy", out)
 	}
 }
+
+// An Ansible group's owned collections replicate to a hosted replica (ADR
+// 0202). Both hosted members of a source-tenant group publish demo.words and
+// demo.greeter with different bytes. The group owns demo.words by its explicit
+// namespace owner, the second member, and demo.greeter by its first holder,
+// the first member; demo.extras lives only in the second. A replica in another
+// tenant pulls the group's feed, which names exactly the owners' collections,
+// read one entry a page as well as whole, and stock ansible-galaxy installs
+// the owners' bytes from the replica. A denial at an owner withdraws its
+// collection from the replica.
+func TestReplicationPullsAnsibleGroupCollectionsWithStockGalaxy(t *testing.T) {
+	galaxyCLI, err := exec.LookPath("ansible-galaxy")
+	if err != nil {
+		t.Fatal("stock ansible-galaxy is required; integration never silently skips", err)
+	}
+	p, done := newReplicationPairOn(t, "galaxy-group-replica", false, false)
+	defer done()
+	const team, shared, group, edge = "galaxy-team", "galaxy-shared", "galaxy-all", "galaxy-edge"
+	mavenRepositories(t, p.s, p.source,
+		store.Repository{Name: team, Format: store.AnsibleFormat, Mode: "hosted", Access: "tenant"},
+		store.Repository{Name: shared, Format: store.AnsibleFormat, Mode: "hosted", Access: "tenant"},
+		store.Repository{Name: group, Format: store.AnsibleFormat, Mode: "group", Access: "tenant",
+			Settings: store.RepositorySettings{Members: []string{team, shared}, NamespaceOwners: map[string]string{"demo/words/": shared}}})
+	mavenRepositories(t, p.rs, p.replica, store.Repository{Name: edge, Format: store.AnsibleFormat, Mode: "hosted", Access: "tenant",
+		Settings: store.RepositorySettings{Replication: &store.ReplicationSettings{IntervalSeconds: 300, Deletion: "mirror",
+			Source: upstream.Config{URL: p.base + "/api/v1/repositories/" + group + "/replication/", Networks: p.rs.PrivateUpstreamNetworks, CredentialRef: "source-feed"}}}})
+	private := t.TempDir()
+	write := func(path, body string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil || os.WriteFile(path, []byte(body), 0600) != nil {
+			t.Fatal("write", path, err)
+		}
+	}
+	runs := 0
+	run := func(server, token, dir string, args ...string) (string, error) {
+		t.Helper()
+		runs++
+		config := filepath.Join(private, "config", strconv.Itoa(runs)+".cfg")
+		write(config, "[galaxy]\nserver_list = cratectl\n\n[galaxy_server.cratectl]\nurl = "+server+"\ntoken = "+token+"\n")
+		var out bytes.Buffer
+		cmd := exec.Command(galaxyCLI, args...)
+		cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &out
+		cmd.Env = []string{"PATH=" + filepath.Dir(galaxyCLI) + ":/usr/bin:/bin", "HOME=" + private, "ANSIBLE_CONFIG=" + config,
+			"ANSIBLE_HOME=" + filepath.Join(private, "ansible-home"), "ANSIBLE_LOCAL_TEMP=" + filepath.Join(private, "tmp"),
+			"ANSIBLE_GALAXY_DISPLAY_PROGRESS=false", "ANSIBLE_NOCOLOR=1", "NO_PROXY=*", "no_proxy=*", "LC_ALL=C.UTF-8"}
+		err := cmd.Run()
+		return out.String(), err
+	}
+	// Each member publishes its own bytes; only the owners' reach the replica.
+	for _, c := range []struct{ member, name, dependencies, file, body string }{
+		{team, "words", "{}", "files/words.txt", "hello from a shadowed copy\n"},
+		{team, "greeter", "{demo.words: '>=1.0.0'}", "files/greeting.txt", "greetings from the first holder\n"},
+		{shared, "words", "{}", "files/words.txt", "hello from the namespace owner\n"},
+		{shared, "greeter", "{}", "files/greeting.txt", "a shadowed greeter\n"},
+		{shared, "extras", "{}", "files/extras.txt", "extras\n"},
+	} {
+		server := p.base + "/ansible/" + c.member + "/"
+		dir := filepath.Join(private, "work", c.member, c.name)
+		write(filepath.Join(dir, "galaxy.yml"), "namespace: demo\nname: "+c.name+"\nversion: 1.0.0\nreadme: README.md\nauthors:\n  - cratectl\nlicense:\n  - MIT\ndescription: "+c.name+" in "+c.member+"\ndependencies: "+c.dependencies+"\n")
+		write(filepath.Join(dir, "README.md"), "# demo."+c.name+"\n")
+		write(filepath.Join(dir, "meta", "runtime.yml"), "requires_ansible: '>=2.15.0'\n")
+		write(filepath.Join(dir, c.file), c.body)
+		built := filepath.Join(private, "built", c.member)
+		if out, err := run(server, p.sourceOwner, dir, "collection", "build", "--output-path", built); err != nil {
+			t.Fatal("build", c.member, c.name, err, out)
+		}
+		if out, err := run(server, p.sourceOwner, private, "collection", "publish", filepath.Join(built, galaxy.FileName("demo", c.name, "1.0.0"))); err != nil {
+			t.Fatal("publish to a member", c.member, c.name, err, out)
+		}
+	}
+	installs := 0
+	install := func(server, token, collection string) (string, string, error) {
+		installs++
+		dest := filepath.Join(private, "installed", strconv.Itoa(installs))
+		out, err := run(server, token, private, "collection", "install", "-p", dest, collection)
+		return out, filepath.Join(dest, "ansible_collections", "demo"), err
+	}
+	// The group's feed names the owners' collections only, whole or a page at
+	// a time across paths both members hold.
+	words, greeter, extras := galaxy.Directory+galaxy.FileName("demo", "words", "1.0.0"), galaxy.Directory+galaxy.FileName("demo", "greeter", "1.0.0"),
+		galaxy.Directory+galaxy.FileName("demo", "extras", "1.0.0")
+	teamFiles, sharedFiles := p.artifacts(team), p.artifacts(shared)
+	if teamFiles[words] == sharedFiles[words] || teamFiles[greeter] == sharedFiles[greeter] {
+		t.Fatal("the members' collections were meant to differ", teamFiles, sharedFiles)
+	}
+	owned := map[string]string{extras: sharedFiles[extras], greeter: teamFiles[greeter], words: sharedFiles[words]}
+	whole, paged := p.feedPages(group, store.ReplicationPageLimit), p.feedPages(group, 1)
+	if len(whole) != 3 || len(paged) != 3 {
+		t.Fatal("the group's feed does not name the three owned collections", whole, paged)
+	}
+	for n, e := range whole {
+		if e.State != "present" || owned[e.Path] == "" || e.Digest != owned[e.Path] || paged[n].Path != e.Path || paged[n].Digest != e.Digest {
+			t.Fatal("the group's feed names a collection its owner does not hold", n, e, paged[n], owned)
+		}
+	}
+	if got := p.replicate(edge); got["copied"] != 3 {
+		t.Fatal("first pass copies the owners' three collections", got)
+	}
+	edgeURL := p.rbase + "/ansible/" + edge + "/"
+	out, root, err := install(edgeURL, p.replicaReader, "demo.greeter")
+	if err != nil || string(mustRead(t, filepath.Join(root, "words", "files", "words.txt"))) != "hello from the namespace owner\n" ||
+		string(mustRead(t, filepath.Join(root, "greeter", "files", "greeting.txt"))) != "greetings from the first holder\n" {
+		t.Fatal("install from the replica of the group", err, out)
+	}
+	if out, root, err := install(edgeURL, p.replicaReader, "demo.extras"); err != nil || string(mustRead(t, filepath.Join(root, "extras", "files", "extras.txt"))) != "extras\n" {
+		t.Fatal("install a collection only the second member holds from the replica", err, out)
+	}
+	if got := p.replicate(edge); got["copied"] != 0 || got["unchanged"] != 3 {
+		t.Fatal("a second pass changed the replica", got)
+	}
+	// A denial at the owner withdraws its collection from the replica.
+	p.deny(shared, words, sharedFiles[words])
+	if got := p.replicate(edge); got["withdrawn"] != 1 {
+		t.Fatal("denial pass", got)
+	}
+	if out, _, err := install(edgeURL, p.replicaReader, "demo.greeter"); err == nil {
+		t.Fatal("installed a collection whose dependency was denied at its owner", out)
+	}
+}

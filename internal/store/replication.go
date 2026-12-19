@@ -170,10 +170,12 @@ type ReplicationYank struct {
 }
 
 // ReplicableSource reports whether a repository can be a replication source:
-// a hosted repository of a replicable format, or a Helm, Pub, Ansible or
-// Swift proxy, whose cached files a hosted replica receives (ADR 0197).
+// a hosted repository of a replicable format, a Helm, Pub, Ansible or Swift
+// proxy, whose cached files a hosted replica receives (ADR 0197), or a Pub,
+// Ansible or Swift group, whose owned archives it receives (ADR 0202).
 func ReplicableSource(r Repository) bool {
-	return r.Mode == "hosted" && ReplicableFormat(r.Format) || r.Mode == "proxy" && (proxyHostedPath[r.Format] != "" || r.Format == SwiftFormat)
+	return r.Mode == "hosted" && ReplicableFormat(r.Format) || r.Mode == "proxy" && (proxyHostedPath[r.Format] != "" || r.Format == SwiftFormat) ||
+		r.Mode == "group" && groupArchives[r.Format].media != ""
 }
 
 // proxyHostedPath maps the file name f that ends a catalog-bound proxy's
@@ -278,6 +280,10 @@ func (s *Store) ReplicationEntries(ctx context.Context, i Identity, repo, after 
 		if !ReplicableSource(r) {
 			return ErrConflict
 		}
+		if r.Mode == "group" {
+			out, more, err = groupFeed(ctx, tx, i, r, after, limit)
+			return err
+		}
 		query := `SELECT left(a.path,2049),left(a.digest,65),a.size,left(a.media_type,257),
  CASE WHEN octet_length(a.metadata::text)<=$4 THEN a.metadata ELSE NULL END,a.created_at,COALESCE(d.decision,a.decision),
  COALESCE(nl.deleted,false),COALESCE(e.origin,'[]'::jsonb),COALESCE(y.yanked,false),left(COALESCE(y.reason,''),4096)
@@ -311,27 +317,38 @@ WHERE a.repository=$1 AND a.path COLLATE "C" > $2 COLLATE "C" ORDER BY a.path CO
 			if json.Unmarshal(origin, &e.Origin) != nil || len(e.Origin) > ReplicationOriginHops {
 				return ErrConflict
 			}
-			e.State = "present"
-			switch {
-			case deleted:
-				e.State, e.Reason = "withdrawn", "deleted"
-			case decision == "denied" || r.RequireReview && decision != "allowed":
-				e.State, e.Reason = "withdrawn", "policy"
+			var yank *ReplicationYank
+			if yanked {
+				yank = &ReplicationYank{Reason: reason}
 			}
-			if e.State == "withdrawn" {
-				e.Digest, e.Size, e.MediaType, e.Metadata = "", 0, "", nil
-			} else {
-				e.Created = &created
-				if yanked {
-					e.Yank = &ReplicationYank{Reason: reason}
-				}
-			}
-			if e.State == "present" && e.Metadata == nil {
-				return ErrMetadataLimit
+			if err := settleReplicationEntry(&e, created, decision, deleted, r.RequireReview, yank); err != nil {
+				return err
 			}
 			out = append(out, e)
 		}
 		return rows.Err()
 	})
 	return out, more, err
+}
+
+// settleReplicationEntry completes a feed entry: withdrawn, without its
+// content identity, when its row is deleted or policy refuses it; otherwise
+// present, with its publication time and yank state.
+func settleReplicationEntry(e *ReplicationEntry, created time.Time, decision string, deleted, review bool, yank *ReplicationYank) error {
+	e.State = "present"
+	switch {
+	case deleted:
+		e.State, e.Reason = "withdrawn", "deleted"
+	case decision == "denied" || review && decision != "allowed":
+		e.State, e.Reason = "withdrawn", "policy"
+	}
+	if e.State == "withdrawn" {
+		e.Digest, e.Size, e.MediaType, e.Metadata = "", 0, "", nil
+		return nil
+	}
+	e.Created, e.Yank = &created, yank
+	if e.Metadata == nil {
+		return ErrMetadataLimit
+	}
+	return nil
 }
