@@ -6,6 +6,7 @@ package server
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"net/url"
 	"os"
 	"os/exec"
@@ -371,4 +372,112 @@ func TestOPKGProxyWithStockOpkg(t *testing.T) {
 			t.Fatal("opkg install through a never-fresh proxy", name, err, out)
 		}
 	})
+}
+
+// The opkg template, copied from the console in stock Chromium, works as
+// written once its placeholders are filled: in an OpenWrt container whose
+// system trust holds the operator's CA and whose opkg keys include the
+// publisher's, the template's curl publishes the ipk packages with a
+// writer's header file, its usign steps sign the live Packages and publish
+// the signature with an administrator's header file, and opkg installs
+// through the customfeeds.conf line the template gives, with a reader's
+// token.
+func TestClientConfigurationOPKGTemplateWorksWithStockOpkg(t *testing.T) {
+	docker, err := exec.LookPath("docker")
+	if err != nil {
+		t.Fatal("stock docker is required to run opkg; integration never silently skips", err)
+	}
+	p, done := newReplicationPairWith(t, "opkg-template-other", true)
+	defer done()
+	p.s.PublicURL = strings.Replace(p.base, "127.0.0.1", "example.com", 1)
+	const repo = "opkg-tmpl"
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: store.OPKGFormat, Mode: "hosted", Access: "tenant"})
+	reader := provisionReader(t, p, "template-reader")
+	var copied struct {
+		Templates map[string]string
+		Errors    []string
+		Page      string
+	}
+	if err := json.Unmarshal(runBrowserScript(t, clientTemplatesBrowserScript, p.base, p.sourceOwner, repo), &copied); err != nil {
+		t.Fatal(err)
+	}
+	template := copied.Templates[repo]
+	if len(copied.Errors) != 0 || strings.Contains(copied.Page, p.sourceOwner) || strings.Contains(template, p.sourceOwner) || strings.Contains(template, reader) {
+		t.Fatal("copied template", template, copied.Errors)
+	}
+	t.Logf("%s template:\n%s", repo, template)
+	fill := func(text string, pairs ...string) string {
+		for n := 0; n < len(pairs); n += 2 {
+			if !strings.Contains(text, pairs[n]) {
+				t.Fatal("the template has no placeholder", pairs[n], text)
+			}
+			text = strings.ReplaceAll(text, pairs[n], pairs[n+1])
+		}
+		return text
+	}
+	consume, rest, ok := strings.Cut(template, "\n\n# Sign the live Packages")
+	sign, publish, ok2 := strings.Cut("# Sign the live Packages"+rest, "\n# Publish a package")
+	if !ok || !ok2 {
+		t.Fatal("the opkg template lost its signing or publication section", template)
+	}
+	publish = "# Publish a package" + publish
+	var feedLine string
+	for _, line := range strings.Split(consume, "\n") {
+		if strings.HasPrefix(line, "src/gz ") {
+			feedLine = line
+		}
+	}
+	if feedLine == "" {
+		t.Fatal("the opkg template has no feed line", consume)
+	}
+	c, built := startOPKGClient(t, docker, p)
+	for name, body := range map[string]string{"writer.header": "Authorization: Bearer " + p.sourceOwner + "\n", "admin.header": "Authorization: Bearer " + p.sourceOwner + "\n"} {
+		local := filepath.Join(c.private, name)
+		if err := os.WriteFile(local, []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+		c.docker2(true, "cp", local, c.name+":/root/"+name)
+	}
+	// The fixture drops OpenWrt's own feeds; they return only while curl is
+	// installed from them.
+	feeds, err := exec.Command(docker, "run", "--rm", "--pull", "never", opkgClientImages[runtime.GOARCH], "cat", "/etc/opkg/distfeeds.conf").Output()
+	if err != nil {
+		t.Fatal("OpenWrt's feed configuration", err)
+	}
+	distfeeds := filepath.Join(c.private, "distfeeds.conf")
+	if err := os.WriteFile(distfeeds, feeds, 0600); err != nil {
+		t.Fatal(err)
+	}
+	c.docker2(true, "cp", distfeeds, c.name+":/etc/opkg/distfeeds.conf")
+	if out, err := c.exec("for attempt in 1 2 3; do command -v curl >/dev/null && break; opkg update >/dev/null 2>&1; opkg install curl 2>&1 | tail -2; sleep 2; done; rm -f /etc/opkg/distfeeds.conf; rm -rf /var/opkg-lists; command -v curl && " +
+		"cat /root/ca.pem >> /etc/ssl/certs/ca-certificates.crt"); err != nil {
+		t.Fatal("stock curl in the OpenWrt container", err, out)
+	}
+	packages, err := os.ReadDir(built)
+	if err != nil || len(packages) < 2 {
+		t.Fatal("built packages", err, len(packages))
+	}
+	for _, entry := range packages {
+		if !strings.HasSuffix(entry.Name(), ".ipk") || strings.Contains(entry.Name(), "unsigned") {
+			continue
+		}
+		script := fill(publish, "/private/path/writer.header", "/root/writer.header", "NAME_VERSION_ARCH.ipk", entry.Name())
+		if out, err := c.exec("set -eu\ncd /fx\n" + script); err != nil {
+			t.Fatal("publish with the template's curl", entry.Name(), err, out)
+		}
+	}
+	script := fill(sign, "/private/path/admin.header", "/root/admin.header", "KEY.sec", "/root/signer.sec")
+	if out, err := c.exec("set -eu\nmkdir -p /tmp/template-sign\ncd /tmp/template-sign\nrm -f Packages Packages.sig\n" + script); err != nil {
+		t.Fatal("sign with the template's usign steps", err, out)
+	}
+	local := filepath.Join(c.private, "customfeeds.conf")
+	if err := os.WriteFile(local, []byte(fill(feedLine, "READER_TOKEN", reader)+"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	c.docker2(true, "cp", local, c.name+":/etc/opkg/customfeeds.conf")
+	out, err := c.exec(`opkg remove --force-depends cratectl-opkg-hello cratectl-opkg-base >/dev/null 2>&1; rm -rf /var/opkg-lists;
+opkg update 2>&1 && opkg install cratectl-opkg-hello 2>&1 && cratectl-opkg-hello`)
+	if err != nil || !strings.Contains(out, "Hello from a governed opkg feed") {
+		t.Fatal("opkg install through the template", err, out)
+	}
 }
