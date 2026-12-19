@@ -1,0 +1,32 @@
+{
+ "candidate": "ff4772d061ba41c57e830d5319cf9bddc94ceed9",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "Six more hosted repositories' templates, copied from the console in stock Chromium (no credential in any template or page), ran as written over HTTPS with the operator's CA once their placeholders were filled: hf uploaded and downloaded a model; git pushed a release tag and cloned it through the netrc entry the template names; ansible-galaxy published and installed a collection from the template's ansible.cfg, and installed a role the template's curl published; gem pushed with credentials stored under the template's endpoint and installed through its source URL, and Bundler installed through the bundle config it sets; composer installed through its repository entry and auth.json; conan uploaded and installed through its remote and credential variables. The npm, PyPI, OCI and Helm templates passed again in the same run.",
+ "observed": [
+  "Six more hosted repositories' templates, copied from the console in stock Chromium (no credential in any template or page), ran as written over HTTPS with the operator's CA once their placeholders were filled: hf uploaded and downloaded a model; git pushed a release tag and cloned it through the netrc entry the template names; ansible-galaxy published and installed a collection from the template's ansible.cfg, and installed a role the template's curl published; gem pushed with credentials stored under the template's endpoint and installed through its source URL, and Bundler installed through the bundle config it sets; composer installed through its repository entry and auth.json; conan uploaded and installed through its remote and credential variables. The npm, PyPI, OCI and Helm templates passed again in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock hf (huggingface_hub 2.5.0), git 2.54.0, ansible-galaxy core 2.22.1, gem and Bundler 4.1.0, Composer 2.11.4, Conan 2.35.0, Chromium (Playwright 1.64.1)"
+ },
+ "passes": [
+  {
+   "gate": "TestClientConfigurationTemplatesWorkWithMoreStockClients",
+   "result": "pass: the named test passed; the raw log ran 2 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-h650fycn/integration.log",
+   "raw_sha256": "b5245bd6be74a4c8008557b280b48225b443ee6c8c0195390a2d313540ce10b7"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS ARM64 with PostgreSQL 16; no native Linux replay. Go and Pub templates need Linux: on macOS their clients trust only the system keychain.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
