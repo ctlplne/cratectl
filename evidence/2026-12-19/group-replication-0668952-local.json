@@ -1,0 +1,57 @@
+{
+  "candidate": "066895269096024724c46201e78e59cbd778f36a",
+  "observed_on": "2026-12-19",
+  "capabilities": [
+    "FMT.PUB.GROUP",
+    "FMT.ANSIBLE.GROUP",
+    "FMT.SWIFT.GROUP"
+  ],
+  "host": "Darwin arm64 (Apple M1 Max) workstation",
+  "runtime": "owned native PostgreSQL 16.15 on loopback 35432 as a nonowner, nonsuperuser runtime role without BYPASSRLS; the in-process cratectl server of the integration harness; source and replica in separate tenants",
+  "clients": {
+    "dart": "Dart SDK 3.14.2 (macos_arm64)",
+    "ansible-galaxy": "ansible-core 2.22.0",
+    "swift": "Apple Swift 6.4 (swift-driver 1.168.6), SwiftPM registry client"
+  },
+  "result": "A Pub, Ansible or Swift group is a replication source (ADR 0202). In each journey both hosted members of a source-tenant group published the same package names with different bytes; the group owned words by its explicit namespace owner, the second member, and greeter by its first holder, the first member, while extras lived only in the second. The group's feed, read whole and one entry a page, named exactly the three owners' archives with the owners' digests. A replica in another tenant copied the three on its first pass and changed nothing on its second. From the replica, stock dart resolved and ran an app printing the namespace owner's salutation with extras, stock ansible-galaxy installed the owners' collections and their files, and stock SwiftPM, requiring valid signatures from the publisher's root, resolved, built and ran the app. A denial at an owner withdrew its archive, and a fresh resolution from the replica then failed.",
+  "passes": [
+    {
+      "gate": "TestReplicationPullsPubGroupPackagesWithStockDart TestReplicationPullsAnsibleGroupCollectionsWithStockGalaxy TestReplicationPullsSwiftGroupPackagesWithStockSwiftPM",
+      "result": "pass: 3 tests, 0 failures, 0 skips",
+      "raw_log": ".private/group-replication-0668952-plain.log",
+      "raw_sha256": "29fc49013b09969aad2fa36cc7411091f57f84b7d1bfd070647fdad3c12187e1"
+    },
+    {
+      "gate": "TestReplicationPullsPubGroupPackagesWithStockDart TestReplicationPullsAnsibleGroupCollectionsWithStockGalaxy TestReplicationPullsSwiftGroupPackagesWithStockSwiftPM with the Go race detector",
+      "result": "pass: 3 tests, 0 failures, 0 skips",
+      "raw_log": ".private/group-replication-0668952-race.log",
+      "raw_sha256": "7f683c793fc8984ba26115a55b469199b77cfd229ff47fc431094c2385f116dd"
+    },
+    {
+      "gate": "every TestReplication journey in internal/server (74), plain",
+      "result": "pass: 70 in one run; the Conda and Hugging Face four failed there because this shell lacked CRATECTL_CONDA_MICROMAMBA and hf, then passed with the pinned micromamba 2.9.0 and hf 2.5.0",
+      "scope": "working tree identical to the candidate"
+    },
+    {
+      "gate": "make build test lint",
+      "result": "pass",
+      "scope": "candidate tree"
+    }
+  ],
+  "negative_controls": [
+    {
+      "mutation": "the feed lists every hosted member's archive regardless of ownership",
+      "outcome": "TestReplicationPullsPubGroupPackagesWithStockDart failed: the feed named five archives, two of them non-owners' copies"
+    },
+    {
+      "mutation": "content is read from the first member instead of the package's owner",
+      "outcome": "TestReplicationPullsPubGroupPackagesWithStockDart failed: the replication pass stopped with upstream_rejected_request"
+    }
+  ],
+  "failures": [],
+  "limits": [
+    "macOS ARM64 local evidence; Linux CI replay pending.",
+    "A proxy member's cache is not part of its group's feed; replicating the proxy itself covers it (ADR 0197).",
+    "Pull replication only: push replication requires a hosted source."
+  ]
+}

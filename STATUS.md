@@ -26,6 +26,20 @@ by one, since most rows' limits still name work besides it.
   same way. `460411f`, `7c6d0ae` and `900c2cc` repair it, each change with
   tests, and the same six runs were accepted unchanged. Migration 22 is now
   frozen; the next schema change starts migration 23.
+- **Pub, Ansible and Swift groups replicate** (`0668952`, ADR 0202;
+  FMT.PUB.GROUP, FMT.ANSIBLE.GROUP, FMT.SWIFT.GROUP). A group of these
+  formats now serves a replication feed of its hosted members' archives,
+  each only from the member that owns its package by the group's own rule,
+  so a replica receives exactly the bytes the group serves. In each
+  journey two members published the same names with different bytes; the
+  feed, read whole or one entry a page, named only the owners' archives,
+  and stock dart 3.14.2, ansible-galaxy 2.22.0 and SwiftPM (Swift 6.4,
+  requiring signatures) resolved the owners' bytes from a replica in
+  another tenant. A second pass changed nothing and a denial at an owner
+  withdrew its archive, plain and under the race detector. Two negative
+  controls failed the Pub journey: a feed ignoring ownership, and content
+  read from a non-owner. All 74 replication journeys still pass. Linux
+  replay is next.
 - **Every integration test passed at `72209eb`** (run 50528369873): 973 on
   amd64 and 965 on arm64, plain and under the race detector, with the
   Vagrant and Nexus journeys on amd64 only. Stock-client conformance passed
