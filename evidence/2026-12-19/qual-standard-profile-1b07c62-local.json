@@ -1,0 +1,35 @@
+{
+ "candidate": "1b07c62ded8cd84b0b6e265ea224300417b939f2",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "runtime": {
+  "host": "shared M1 Max workstation while another project's virtual machine used about 1.6 cores and its test suite more; the 24-hour soak ran alongside on its own PostgreSQL",
+  "report": "evidence/2026-12-19/qual-standard-profile-1b07c62-report.json",
+  "configuration": {
+   "GOMAXPROCS": 8,
+   "transfer_concurrency": 512,
+   "transport": "loopback HTTP (dev profile)",
+   "storage": "local APFS SSD object directory",
+   "database": "PostgreSQL 16 on the same host",
+   "trace_ratio": 0.01,
+   "pool_max_conns": "pgxpool default"
+  }
+ },
+ "result": "Standard profile at 1b07c62 (shared M1 Max workstation while another project's virtual machine used about 1.6 cores and its test suite more; the 24-hour soak ran alongside on its own PostgreSQL): 1,000,300 artifact-version records across 100 tenants (80% 1 KiB, 18% 64 KiB, 2% 1 MiB), seeded in 37.2 s. Warm metadata resolution at an offered 1000/s achieved 344.5/s at 100% success, p50 1397 ms, p95 2101 ms, p99 4364 ms. Large-object transfer through cratectl reached 108% (1 GiB) and 147% (10 GiB) of stock Python http.server serving the same stored file; peak daemon memory streaming them was 93 MiB and 93 MiB. Over the metadata phase PostgreSQL used 1.97 cores, cratectld 0.68 and other processes 2.27. Verdict: metadata resolution missed its target: 344.5/s, p95 2100.597418 ms, p99 4364.248738 ms, success 1.",
+ "observed": [
+  "Standard profile at 1b07c62 (shared M1 Max workstation while another project's virtual machine used about 1.6 cores and its test suite more; the 24-hour soak ran alongside on its own PostgreSQL): 1,000,300 artifact-version records across 100 tenants (80% 1 KiB, 18% 64 KiB, 2% 1 MiB), seeded in 37.2 s. Warm metadata resolution at an offered 1000/s achieved 344.5/s at 100% success, p50 1397 ms, p95 2101 ms, p99 4364 ms. Large-object transfer through cratectl reached 108% (1 GiB) and 147% (10 GiB) of stock Python http.server serving the same stored file; peak daemon memory streaming them was 93 MiB and 93 MiB. Over the metadata phase PostgreSQL used 1.97 cores, cratectld 0.68 and other processes 2.27. Verdict: metadata resolution missed its target: 344.5/s, p95 2100.597418 ms, p99 4364.248738 ms, success 1."
+ ],
+ "passes": [
+  {
+   "gate": "scripts/profile_standard.py",
+   "result": "ran; targets reported, not all met",
+   "raw_log": "evidence/2026-12-19/qual-standard-profile-1b07c62-report.json",
+   "raw_sha256": "2f75f52ce5c907ade9c5026378abfde99aa8855bb7cffe0a35f3771dcf67e709"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "The host is not the profile's dedicated 8-vCPU/32-GiB application host with sized dependencies.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

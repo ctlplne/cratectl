@@ -1,0 +1,36 @@
+{
+ "candidate": "4f005e7d45e9a1dc2263d229df05306a33096190",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "runtime": {
+  "host": "shared M1 Max workstation, quieter: other processes used 1.1 cores; the 24-hour soak ran alongside on its own PostgreSQL",
+  "report": "evidence/2026-12-19/qual-standard-profile-4f005e7-report.json",
+  "configuration": {
+   "GOMAXPROCS": 8,
+   "transfer_concurrency": 512,
+   "transport": "loopback HTTP (dev profile)",
+   "storage": "local APFS SSD object directory",
+   "database": "PostgreSQL 16 on the same host",
+   "trace_ratio": 0.01,
+   "pool_max_conns": "pgxpool default"
+  }
+ },
+ "result": "Standard profile at 4f005e7 (shared M1 Max workstation, quieter: other processes used 1.1 cores; the 24-hour soak ran alongside on its own PostgreSQL): 1,000,300 artifact-version records across 100 tenants (80% 1 KiB, 18% 64 KiB, 2% 1 MiB), seeded in 33.7 s. Warm metadata resolution at an offered 1000/s achieved 1000.0/s at 100% success, p50 5 ms, p95 579 ms, p99 1662 ms. Large-object transfer through cratectl, read in turn with both direct paths, reached 104% (1 GiB) and 103% (10 GiB) of a standard-library server sending the same stored file with sendfile, and 143% and 151% of stock Python http.server; peak daemon memory streaming them was 95 MiB and 95 MiB. Over the metadata phase PostgreSQL used 3.07 cores and cratectld 1.28, that is 3.1 ms and 1.3 ms of CPU a request. The slow requests came in episodes of a few seconds, after which a backlog drained at about 300 ms a request. Verdict: metadata resolution missed its target: 1000.0/s, p95 579.398046 ms, p99 1662.434244 ms, success 1.",
+ "observed": [
+  "Standard profile at 4f005e7 (shared M1 Max workstation, quieter: other processes used 1.1 cores; the 24-hour soak ran alongside on its own PostgreSQL): 1,000,300 artifact-version records across 100 tenants (80% 1 KiB, 18% 64 KiB, 2% 1 MiB), seeded in 33.7 s. Warm metadata resolution at an offered 1000/s achieved 1000.0/s at 100% success, p50 5 ms, p95 579 ms, p99 1662 ms. Large-object transfer through cratectl, read in turn with both direct paths, reached 104% (1 GiB) and 103% (10 GiB) of a standard-library server sending the same stored file with sendfile, and 143% and 151% of stock Python http.server; peak daemon memory streaming them was 95 MiB and 95 MiB. Over the metadata phase PostgreSQL used 3.07 cores and cratectld 1.28, that is 3.1 ms and 1.3 ms of CPU a request. The slow requests came in episodes of a few seconds, after which a backlog drained at about 300 ms a request. Verdict: metadata resolution missed its target: 1000.0/s, p95 579.398046 ms, p99 1662.434244 ms, success 1.",
+  "Empty install: 13 MB database, 51 MB of binaries; idle daemon 31 MiB resident at 0.14% CPU; database growth for the dataset 734 MB; peak memory under the offered load 95 MiB. At 4f005e7."
+ ],
+ "passes": [
+  {
+   "gate": "scripts/profile_standard.py",
+   "result": "ran; targets reported, not all met",
+   "raw_log": "evidence/2026-12-19/qual-standard-profile-4f005e7-report.json",
+   "raw_sha256": "2b4f96fe4a17b1e1e5c8ffdd6285ca5a895a4b19bc9e15e3f2654a00714fc017"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "The host is not the profile's dedicated 8-vCPU/32-GiB application host with sized dependencies.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

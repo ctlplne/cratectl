@@ -23,6 +23,26 @@ implemented. None is verified until Linux CI replays the local evidence.
   expired entries until it held 65,536, about 20 MB. A later commit,
   `f58d4c4`, already evicts them as new ones arrive. A new 24-hour soak
   runs at a candidate with that fix.
+- **Large objects meet their target on the workstation** (`22ff43d`,
+  `4f005e7`, QUAL.STANDARD-PROFILE). cratectl's metrics and protocol
+  response writers hid `io.ReaderFrom`. `http.ServeContent` therefore could
+  not use sendfile and copied every stored object through 32 KiB buffers.
+  The writers now pass it through. The profile now also reads the same
+  stored file from a standard-library server that sends with sendfile, in
+  turn with cratectl and stock `http.server`, and holds both sizes to 80%
+  of the faster path. cratectl reached 104% (1 GiB) and 103% (10 GiB) of
+  it, with daemon memory flat at 95 MiB.
+- **Warm metadata reaches 1,000/s, but its tail misses** (QUAL.STANDARD-
+  PROFILE). On a quiet host the median read took 4–6 ms, yet p99 stayed
+  at 0.36–1.7 s. The slow requests came in 2–3 second episodes in which
+  requests queued for the server's database connections, since each read
+  holds one for three gated transactions in turn. Other projects' load on
+  this shared workstation made consecutive runs range from 377/s to
+  1,000/s, so the target needs the dedicated sized host.
+- **A Go checksum test expected the old cancellation** (`1b07c62`). Native
+  Go CI at `817411e` failed because the test still expected a cancelled
+  caller to end its fill. It now checks that the fill outlives the caller
+  and completes with full trust.
 - **Proxy fills outlive their reader** (`ebe2663`, ADR 0198, DEFECT.0208).
   On two amd64 CI runners, stock dnf5 could not load Fedora's 35 MB
   primary metadata through a cold RPM proxy. A proxy answers only once it

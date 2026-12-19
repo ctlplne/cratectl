@@ -1,0 +1,133 @@
+{
+ "candidate": "4f005e7 (binaries); scripts/profile_standard.py as committed in e4b12c5",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64 (shared M1 Max workstation)",
+ "result": "Five metadata-only runs of the standard dataset with cratectld at 4f005e7 (profile script as committed in e4b12c5, --skip-large), one after another on the shared workstation, offered 1,000/s: diag1 (default pool, other load 1.65 cores (another project's VM 0.82)): 1000.0/s, p50 4 ms, p95 75 ms, p99 357 ms; def (default pool, other load 2.11 cores (VM 0.83, node 0.33)): 975.7/s, p50 6 ms, p95 602 ms, p99 794 ms; p32a (32 connections, other load 2.38 cores (VM 0.76, a Go compile 0.6)): 403.0/s, p50 1247 ms, p95 1625 ms, p99 1777 ms; def2 (default pool, other load 1.82 cores (VM 0.75)): 376.9/s, p50 1398 ms, p95 2011 ms, p99 2285 ms; p32b (32 connections, other load 3.11 cores (golangci-lint 2.27)): 795.1/s, p50 570 ms, p95 1020 ms, p99 1219 ms. Consecutive runs ranged from 377/s to 1,000/s; neither the pool size nor the average load of other processes explains that spread on its own. In the quietest run (diag1), the kept diagnostics show the slow requests came in episodes of 2\u20133 seconds. In each episode cratectld's in-flight requests rose from about 5 to over 300 within a second, while PostgreSQL logged no statement over 50 ms. Requests queued for the server's database connections, since each warm HEAD holds one for three gated transactions in turn. A short slowdown of PostgreSQL, such as autovacuum of the freshly seeded artifacts table or other projects' load, exhausts the default pool of max(4, CPU count) connections, and the backlog drains only at the spare capacity above 1,000/s.",
+ "observed": [
+  "Five metadata-only runs of the standard dataset with cratectld at 4f005e7 (profile script as committed in e4b12c5, --skip-large), one after another on the shared workstation, offered 1,000/s: diag1 (default pool, other load 1.65 cores (another project's VM 0.82)): 1000.0/s, p50 4 ms, p95 75 ms, p99 357 ms; def (default pool, other load 2.11 cores (VM 0.83, node 0.33)): 975.7/s, p50 6 ms, p95 602 ms, p99 794 ms; p32a (32 connections, other load 2.38 cores (VM 0.76, a Go compile 0.6)): 403.0/s, p50 1247 ms, p95 1625 ms, p99 1777 ms; def2 (default pool, other load 1.82 cores (VM 0.75)): 376.9/s, p50 1398 ms, p95 2011 ms, p99 2285 ms; p32b (32 connections, other load 3.11 cores (golangci-lint 2.27)): 795.1/s, p50 570 ms, p95 1020 ms, p99 1219 ms. Consecutive runs ranged from 377/s to 1,000/s; neither the pool size nor the average load of other processes explains that spread on its own. In the quietest run (diag1), the kept diagnostics show the slow requests came in episodes of 2\u20133 seconds. In each episode cratectld's in-flight requests rose from about 5 to over 300 within a second, while PostgreSQL logged no statement over 50 ms. Requests queued for the server's database connections, since each warm HEAD holds one for three gated transactions in turn. A short slowdown of PostgreSQL, such as autovacuum of the freshly seeded artifacts table or other projects' load, exhausts the default pool of max(4, CPU count) connections, and the backlog drains only at the spare capacity above 1,000/s."
+ ],
+ "runs": [
+  {
+   "run": "diag1",
+   "conditions": "default pool, other load 1.65 cores (another project's VM 0.82)",
+   "pool_max_conns": "pgxpool default",
+   "throughput": 1000.0,
+   "success": 1,
+   "p50_ms": 4.4,
+   "p95_ms": 74.9,
+   "p99_ms": 356.7,
+   "max_ms": 640.2,
+   "cores_busy": {
+    "cratectld": 1.33,
+    "other": 1.65,
+    "postgres": 3.03,
+    "python": 0.06,
+    "vegeta": 0.15
+   },
+   "report": ".private/profile-series-4f005e7/profile-diag1-report.json",
+   "report_sha256": "048d71c648cc7f28795c7f402cccaa79606a8322035a7d88c12b89e443db021e",
+   "cpu_split": ".private/profile-series-4f005e7/cpu-split-diag1.json",
+   "cpu_split_sha256": "78a4f59219bd57ec6f38177d421d0c3a296f5b699b80ba7462a947fb32f6a379"
+  },
+  {
+   "run": "def",
+   "conditions": "default pool, other load 2.11 cores (VM 0.83, node 0.33)",
+   "pool_max_conns": "pgxpool default",
+   "throughput": 975.7,
+   "success": 1,
+   "p50_ms": 5.9,
+   "p95_ms": 602.2,
+   "p99_ms": 793.5,
+   "max_ms": 1081.8,
+   "cores_busy": {
+    "cratectld": 1.36,
+    "other": 2.11,
+    "postgres": 3.23,
+    "python": 0.06,
+    "vegeta": 0.0
+   },
+   "report": ".private/profile-series-4f005e7/profile-def-report.json",
+   "report_sha256": "a644cef24f3ae055131c6513c8a6ef442ea4b78c7f9e7565f694b36eaf508b2e",
+   "cpu_split": ".private/profile-series-4f005e7/cpu-split-def.json",
+   "cpu_split_sha256": "bbb66d3fc17d299e73702380a7765f3b1d1d17c4ddee35af71f0188f68b26721"
+  },
+  {
+   "run": "p32a",
+   "conditions": "32 connections, other load 2.38 cores (VM 0.76, a Go compile 0.6)",
+   "pool_max_conns": 32,
+   "throughput": 403.0,
+   "success": 1,
+   "p50_ms": 1247.2,
+   "p95_ms": 1625.1,
+   "p99_ms": 1777.4,
+   "max_ms": 2204.6,
+   "cores_busy": {
+    "cratectld": 0.53,
+    "other": 2.38,
+    "postgres": 1.88,
+    "python": 0.05,
+    "vegeta": 0.0
+   },
+   "report": ".private/profile-series-4f005e7/profile-p32a-report.json",
+   "report_sha256": "d93d5db5b6b4d596d73cfbaca4c507f78926641213601cb5699295ddc4873c92",
+   "cpu_split": ".private/profile-series-4f005e7/cpu-split-p32a.json",
+   "cpu_split_sha256": "8d1234b944988d00f6c9af0813458c9d4568afff8e140412f86b99bcaddf5a90"
+  },
+  {
+   "run": "def2",
+   "conditions": "default pool, other load 1.82 cores (VM 0.75)",
+   "pool_max_conns": "pgxpool default",
+   "throughput": 376.9,
+   "success": 1,
+   "p50_ms": 1398.2,
+   "p95_ms": 2010.9,
+   "p99_ms": 2285.2,
+   "max_ms": 2550.6,
+   "cores_busy": {
+    "cratectld": 0.74,
+    "other": 1.82,
+    "postgres": 1.86,
+    "python": 0.04,
+    "vegeta": 0.0
+   },
+   "report": ".private/profile-series-4f005e7/profile-def2-report.json",
+   "report_sha256": "a5833aaa316e4bc5e1214b39d5461fa9d1a93c5a2b4765e560c4a93fb80f9f77",
+   "cpu_split": ".private/profile-series-4f005e7/cpu-split-def2.json",
+   "cpu_split_sha256": "e2550b19c844d53fb1cbc7ced6137afda094efb7892be7ee6f52da27d0b8fc53"
+  },
+  {
+   "run": "p32b",
+   "conditions": "32 connections, other load 3.11 cores (golangci-lint 2.27)",
+   "pool_max_conns": 32,
+   "throughput": 795.1,
+   "success": 1,
+   "p50_ms": 570.3,
+   "p95_ms": 1019.9,
+   "p99_ms": 1219.2,
+   "max_ms": 1650.5,
+   "cores_busy": {
+    "cratectld": 0.93,
+    "other": 3.11,
+    "postgres": 3.28,
+    "python": 0.06,
+    "vegeta": 0.0
+   },
+   "report": ".private/profile-series-4f005e7/profile-p32b-report.json",
+   "report_sha256": "2e15aca0dd578b4e0ed1d6fa6528b37fefa93fb5c10809ae51e7df912e55e365",
+   "cpu_split": ".private/profile-series-4f005e7/cpu-split-p32b.json",
+   "cpu_split_sha256": "00e799128cf6cb201e51a36f78b6fc76442ae06fa01c0fb80e07ad2908f07b4c"
+  }
+ ],
+ "passes": [
+  {
+   "gate": "scripts/profile_standard.py --skip-large --diagnostics",
+   "result": "ran; metadata target missed in every run"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Diagnostic series on a shared workstation whose other projects' load varied between runs; not the profile's dedicated 8-vCPU host with sized dependencies.",
+  "Kept diagnostics (PostgreSQL logs, server logs, OTLP metrics and vegeta results) stay under .private.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}

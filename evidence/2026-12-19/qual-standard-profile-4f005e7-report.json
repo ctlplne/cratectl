@@ -1,0 +1,123 @@
+{
+ "candidate": "4f005e7d45e9a1dc2263d229df05306a33096190",
+ "host": {
+  "cpu": "Apple M1 Max",
+  "logical_cpus": 10,
+  "memory_bytes": 68719476736
+ },
+ "configuration": {
+  "GOMAXPROCS": 8,
+  "transfer_concurrency": 512,
+  "transport": "loopback HTTP (dev profile)",
+  "storage": "local APFS SSD object directory",
+  "database": "PostgreSQL 16 on the same host",
+  "trace_ratio": 0.01,
+  "pool_max_conns": "pgxpool default"
+ },
+ "dataset_parameters": {
+  "tenants": 100,
+  "versions_per_tenant": 10000
+ },
+ "targets": {
+  "metadata_rate": 1000,
+  "p95_ms": 100,
+  "p99_ms": 250,
+  "large_object_ratio": 0.8,
+  "memory_growth_ratio_max": 2.0
+ },
+ "results": {
+  "empty_install": {
+   "database_bytes": 12835863,
+   "binaries_bytes": 51148836
+  },
+  "idle": {
+   "rss_bytes": 32636928,
+   "cpu_percent": 0.14
+  },
+  "dataset": {
+   "artifact_versions": 1000300,
+   "tenants": 100,
+   "seed_seconds": 33.7,
+   "size_mix": "80% 1 KiB, 18% 64 KiB, 2% 1 MiB",
+   "database_bytes": 746650647
+  },
+  "metadata_resolution": {
+   "rate_per_second": 1000.0,
+   "throughput": 1000.0,
+   "requests": 120000,
+   "success": 1,
+   "status_codes": {
+    "200": 120000
+   },
+   "p50_ms": 4.51446,
+   "p95_ms": 579.398046,
+   "p99_ms": 1662.434244,
+   "max_ms": 2964.48125,
+   "peak_rss_bytes": 100024320
+  },
+  "large_object": {
+   "one_gib": {
+    "gib": 1,
+    "publish_seconds": 1.1,
+    "through_cratectl_cold_mib_s": 1388,
+    "through_cratectl_mib_s": [
+     7219,
+     6105,
+     7258
+    ],
+    "direct_http_mib_s": [
+     5038,
+     4515,
+     5515
+    ],
+    "direct_sendfile_mib_s": [
+     7084,
+     6386,
+     6927
+    ],
+    "raw_file_read_mib_s": [
+     11258,
+     11277,
+     11548
+    ],
+    "ratio_median": 1.433,
+    "sendfile_ratio_median": 1.042,
+    "peak_rss_bytes": 100040704
+   },
+   "ten_gib": {
+    "gib": 10,
+    "publish_seconds": 14.1,
+    "through_cratectl_cold_mib_s": 1497,
+    "through_cratectl_mib_s": [
+     7808,
+     7908,
+     6667
+    ],
+    "direct_http_mib_s": [
+     5564,
+     4495,
+     5158
+    ],
+    "direct_sendfile_mib_s": [
+     8017,
+     6474,
+     7611
+    ],
+    "raw_file_read_mib_s": [
+     10134,
+     10105,
+     9024
+    ],
+    "ratio_median": 1.514,
+    "sendfile_ratio_median": 1.026,
+    "peak_rss_bytes": 100073472
+   },
+   "memory_growth_ratio": 1.0
+  },
+  "database_growth_bytes": 733814784
+ },
+ "verdict": [
+  "metadata resolution missed its target: 1000.0/s, p95 579.398046 ms, p99 1662.434244 ms, success 1"
+ ],
+ "passed": false
+}
