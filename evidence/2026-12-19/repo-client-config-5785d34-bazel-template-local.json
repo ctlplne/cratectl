@@ -1,0 +1,32 @@
+{
+ "candidate": "5785d345490a754bae3aa5e45d8da9c6245892b4",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "The Bazel template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, over HTTPS: the template's curl published a module version with a writer's header file, and stock Bazel 9.3.3 (through bazelisk 1.31.0) built a consumer of it with the template's bazel build line, reading a reader's token through the credential helper the template spells out and the Bazel Central Registry for its own modules; Bazel's JVM trusted the operator's CA through the standard trust store properties in the user's .bazelrc, and without that CA the same build was refused before any request reached the server.",
+ "observed": [
+  "The Bazel template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, over HTTPS: the template's curl published a module version with a writer's header file, and stock Bazel 9.3.3 (through bazelisk 1.31.0) built a consumer of it with the template's bazel build line, reading a reader's token through the credential helper the template spells out and the Bazel Central Registry for its own modules; Bazel's JVM trusted the operator's CA through the standard trust store properties in the user's .bazelrc, and without that CA the same build was refused before any request reached the server."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock Bazel 9.3.3 via bazelisk 1.31.0, curl, Chromium (Playwright 1.64.1)"
+ },
+ "passes": [
+  {
+   "gate": "TestClientConfigurationBazelTemplateWorksWithStockBazel",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-t5gc20d6/integration.log",
+   "raw_sha256": "733ec11e1e88a31d58f1cdc7f593a4163f4a18bddcfbc8404bfe4721dd24037b"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS ARM64 with PostgreSQL 16; Bazel's own modules from the public Bazel Central Registry; native Linux CI replay pending.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
