@@ -8,11 +8,14 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"encoding/json"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"ctlplne.dev/cratectl/internal/store"
@@ -262,5 +265,107 @@ func replicationCRANJourney(t *testing.T, installations bool) {
 	}
 	if out, err := download(); err == nil {
 		t.Fatal("downloaded a dependency withdrawn at the source", out)
+	}
+}
+
+// The CRAN template, copied from the console in stock Chromium, works as
+// written once its placeholders are filled: over HTTPS, stock R runs the
+// template's lines with a reader's token file, trusting the operator's CA
+// through the CURL_CA_BUNDLE the template sets, and downloads a published
+// source package with exactly its bytes. Without the template's CA line
+// the same download is refused before any request reaches the server, and
+// nothing is downloaded.
+func TestClientConfigurationCRANTemplateWorksWithStockR(t *testing.T) {
+	curl, err := exec.LookPath("curl")
+	if err != nil {
+		t.Fatal("stock curl is required; integration never silently skips", err)
+	}
+	rHome := stockRHome(t)
+	p, done := newReplicationPairWith(t, "cran-template-other", true)
+	defer done()
+	p.s.PublicURL = p.base
+	const repo = "cran-tmpl"
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: "cran", Mode: "hosted", Access: "tenant"})
+	reader := provisionReader(t, p, "template-reader")
+	private := t.TempDir()
+	archive := cranSource(t, "CratectlTemplate", "1.0.0", "", "Owned template package.\n")
+	upload := filepath.Join(private, "CratectlTemplate_1.0.0.tar.gz")
+	header := filepath.Join(private, "writer.header")
+	if os.WriteFile(upload, archive, 0o600) != nil || os.WriteFile(header, []byte("Authorization: Bearer "+p.sourceOwner+"\n"), 0o600) != nil {
+		t.Fatal("upload fixture")
+	}
+	var code bytes.Buffer
+	publish := exec.Command(curl, "--silent", "--noproxy", "*", "--cacert", p.caFile, "--output", "/dev/null", "--write-out", "%{http_code}",
+		"--header", "@"+header, "--upload-file", upload, p.base+"/cran/"+repo+"/src/contrib/CratectlTemplate_1.0.0.tar.gz")
+	publish.Env, publish.Stdout = []string{"PATH=/usr/bin:/bin"}, &code
+	if err := publish.Run(); err != nil || code.String() != "201" {
+		t.Fatal("publish the source package", err, code.String())
+	}
+	var copied struct {
+		Templates map[string]string
+		Errors    []string
+		Page      string
+	}
+	if err := json.Unmarshal(runBrowserScript(t, clientTemplatesBrowserScript, p.base, p.sourceOwner, repo), &copied); err != nil {
+		t.Fatal(err)
+	}
+	template := copied.Templates[repo]
+	if len(copied.Errors) != 0 || strings.Contains(copied.Page, p.sourceOwner) || strings.Contains(template, p.sourceOwner) || strings.Contains(template, reader) {
+		t.Fatal("copied template", template, copied.Errors)
+	}
+	t.Logf("%s template:\n%s", repo, template)
+	const caLine = "Sys.setenv(CURL_CA_BUNDLE = \"/private/path/ca.crt\")\n"
+	tokenFile := filepath.Join(private, "reader.token")
+	if !strings.Contains(template, caLine) || os.WriteFile(tokenFile, []byte(reader+"\n"), 0o600) != nil {
+		t.Fatal("the CRAN template changed shape", template)
+	}
+	fill := func(text string) string {
+		t.Helper()
+		for _, pair := range [][2]string{{"/private/path/ca.crt", p.caFile}, {"/private/path/reader.token", tokenFile}, {`"PACKAGE"`, `"CratectlTemplate"`}} {
+			if !strings.Contains(text, pair[0]) {
+				t.Fatal("the template has no placeholder", pair[0], text)
+			}
+			text = strings.ReplaceAll(text, pair[0], pair[1])
+		}
+		return text
+	}
+	script := fill(template)
+	untrusted := strings.Replace(template, caLine, "", 1)
+	untrusted = strings.ReplaceAll(strings.ReplaceAll(untrusted, "/private/path/reader.token", tokenFile), `"PACKAGE"`, `"CratectlTemplate"`)
+	run := func(label, script string) (string, string, error) {
+		t.Helper()
+		dir := filepath.Join(private, label)
+		if err := os.MkdirAll(filepath.Join(dir, "library"), 0o700); err != nil || os.WriteFile(filepath.Join(dir, "template.R"), []byte(script), 0o600) != nil {
+			t.Fatal("R script", err)
+		}
+		var out bytes.Buffer
+		cmd := exec.Command(filepath.Join(rHome, "bin/exec/R"), "--vanilla", "--slave", "--file=template.R")
+		cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &out
+		cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + dir, "TMPDIR=" + dir, "LC_ALL=C", "R_HOME=" + rHome, "R_SHARE_DIR=" + filepath.Join(rHome, "share"),
+			"R_INCLUDE_DIR=" + filepath.Join(rHome, "include"), "R_DOC_DIR=" + filepath.Join(rHome, "doc"), "LD_LIBRARY_PATH=" + filepath.Join(rHome, "lib"),
+			"DYLD_LIBRARY_PATH=" + filepath.Join(rHome, "lib"), "R_DEFAULT_PACKAGES=utils,tools", "R_LIBS_USER=" + filepath.Join(dir, "library")}
+		err := cmd.Run()
+		return dir, out.String(), err
+	}
+	var reached atomic.Int64
+	count := func(w http.ResponseWriter, r *http.Request) bool {
+		if strings.HasPrefix(r.URL.Path, "/cran/") {
+			reached.Add(1)
+		}
+		return false
+	}
+	p.intercept.Store(&count)
+	// R reports an unreadable index as a warning, not an error.
+	refused, out, _ := run("untrusted", untrusted)
+	p.intercept.Store(nil)
+	if _, err := os.Stat(filepath.Join(refused, "CratectlTemplate_1.0.0.tar.gz")); err == nil || reached.Load() != 0 || !strings.Contains(out, "unable to access index") {
+		t.Fatal("R sent a request to a server it could not verify", reached.Load(), out)
+	}
+	dir, out, err := run("trusted", script)
+	if err != nil {
+		t.Fatal("R through the template", err, out)
+	}
+	if got, err := os.ReadFile(filepath.Join(dir, "CratectlTemplate_1.0.0.tar.gz")); err != nil || !bytes.Equal(got, archive) {
+		t.Fatal("the downloaded package", err, out)
 	}
 }
