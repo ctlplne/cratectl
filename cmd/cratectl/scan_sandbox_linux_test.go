@@ -98,6 +98,24 @@ func TestScannerSandboxConfinesFilesAndNetwork(t *testing.T) {
 	}
 }
 
+// Landlock confines one thread: the launcher confines and execs on the same
+// locked thread, so every launch is confined however the Go scheduler moves
+// goroutines. A launcher that let exec run on another thread started the
+// analyzer unconfined on some launches, as one CI run on amd64 showed.
+func TestScannerSandboxConfinesEveryLaunch(t *testing.T) {
+	staging, secrets := t.TempDir(), t.TempDir()
+	work := filepath.Join(staging, "work")
+	if err := os.Mkdir(work, 0700); err != nil || os.WriteFile(filepath.Join(secrets, "token"), []byte("agent credential\n"), 0600) != nil {
+		t.Fatal("fixtures", err)
+	}
+	for launch := range 40 {
+		out, _ := sandboxedTestCommand(t, []string{staging}, work, "/bin/sh", "-c", "cat "+secrets+"/token && echo LEAKED; echo intrusion > "+secrets+"/written && echo WROTE-SECRETS; echo $CRATECTL_SCAN_SANDBOX")
+		if strings.Contains(out, "agent credential") || strings.Contains(out, "LEAKED") || strings.Contains(out, "WROTE-SECRETS") || !strings.Contains(out, "landlock") {
+			t.Fatal("launch", launch, "was not confined", out)
+		}
+	}
+}
+
 // The launcher refuses specifications it cannot apply exactly.
 func TestScannerSandboxLauncherRefusesUnclearSpecifications(t *testing.T) {
 	for _, args := range [][]string{

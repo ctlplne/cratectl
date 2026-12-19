@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 )
@@ -147,8 +148,18 @@ func runSandbox(args []string) error {
 			return errors.New("the sandbox specification names a path that is not absolute and clean")
 		}
 	}
+	// Landlock confines only the calling thread, and exec keeps the domain
+	// of the thread that calls it: confinement and exec run on one locked
+	// thread, never unlocked since exec replaces the process. Should the
+	// launcher ever reach exec on another thread, it refuses to start the
+	// analyzer unconfined.
+	runtime.LockOSThread()
+	confined := currentThread()
 	if err := restrictSelf(spec); err != nil {
 		return fmt.Errorf("cannot confine the analyzer: %w", err)
+	}
+	if currentThread() != confined {
+		return errors.New("cannot confine the analyzer: it would start on a thread the sandbox does not confine")
 	}
 	return syscall.Exec(args[2], args[2:], os.Environ())
 }

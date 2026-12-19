@@ -45,6 +45,9 @@ func landlockUDP() bool {
 // spec.Read, reads and writes beneath spec.Write, every other filesystem
 // access denied; from ABI 4 no TCP bind or connect, and from ABI 6 no
 // signals or abstract Unix sockets outside the sandbox.
+// currentThread identifies the OS thread the caller runs on.
+func currentThread() int { return unix.Gettid() }
+
 func restrictSelf(spec sandboxSpec) error {
 	abi := landlockABI()
 	if abi < 1 {

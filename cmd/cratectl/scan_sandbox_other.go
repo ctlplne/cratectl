@@ -12,3 +12,6 @@ func landlockABI() int { return 0 }
 func landlockUDP() bool { return false }
 
 func restrictSelf(sandboxSpec) error { return errors.New("Landlock is available only on Linux") }
+
+// currentThread has nothing to identify where no sandbox runs.
+func currentThread() int { return 0 }
