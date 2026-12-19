@@ -202,6 +202,21 @@ conflict. A decision for other digests than the recorded ones is refused
 (409), and a conflict over other bytes reopens. Each decision is journaled
 with its author and reason, and the status lists it.
 
+## Console
+
+The console's **Replication** page lists the replicas and push sources among
+a page of repositories, with each one's role, source or target, interval and
+deletion rule. **Show replication** reads its status: when its last pass
+completed and how long ago, the last attempt and last error, whether a pass
+is running, its generation and cursor, the schedule, totals and open
+conflicts. A replica that has never completed a pass, has a last error, or
+has not completed one within two intervals is marked as behind: it serves
+what it holds, and source changes, including policy withdrawals, reach it
+only through a complete pass. Administrators run a pass, push, enable or
+disable the schedule, and decide each conflict (keep, adopt or reopen, with
+a reason) there. Repository settings are shown to administrators, so other
+roles look a replica up by name and read its status without the actions.
+
 ## Limits
 
 Formats beyond those listed are not implemented yet. Except for the Composer, CRAN, Go module, NuGet and OCI metadata it
