@@ -17,6 +17,21 @@ import (
 	"ctlplne.dev/cratectl/internal/store"
 )
 
+// linuxClientImage runs Linux clients whose trust or toolchain the host
+// lacks: Ubuntu 24.04, pinned by its multi-architecture index.
+const linuxClientImage = "docker.io/library/ubuntu@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391"
+
+// linuxClientReady makes the pinned image available, pulling it once.
+func linuxClientReady(t *testing.T, docker string) {
+	t.Helper()
+	if out, err := exec.Command(docker, "images", "-q", linuxClientImage).Output(); err == nil && strings.TrimSpace(string(out)) != "" {
+		return
+	}
+	if out, err := exec.Command(docker, "pull", linuxClientImage).CombinedOutput(); err != nil {
+		t.Fatal("pull the pinned Linux client image", err, string(out))
+	}
+}
+
 // The browser half of the client-configuration journey: stock Chromium, as
 // an administrator, copies each repository's client configuration template
 // from the console.
@@ -587,10 +602,11 @@ func TestClientConfigurationGoTemplateWorksWithStockGo(t *testing.T) {
 		"YOUR_PRIVATE_MODULE_PREFIX", "example.test", "MODULE@VERSION", "example.test/tmpl@v1.0.0") + "\n"
 	out.Reset()
 	if docker != "" {
+		linuxClientReady(t, docker)
 		cmd = exec.Command(docker, "run", "--rm", "--pull", "never", "--name", "cratectl-go-template", "--add-host", "example.com:host-gateway",
 			"-v", linuxGo+":/usr/local/go:ro", "-v", private+":/work", "-w", "/work",
 			"-e", "PATH=/usr/local/go/bin:/usr/bin:/bin", "-e", "HOME=/work/home", "-e", "GOPATH="+paths["gopath"], "-e", "GOTOOLCHAIN=local",
-			"ubuntu:24.04", "sh", "-eu", "-c", script)
+			linuxClientImage, "sh", "-eu", "-c", script)
 	} else {
 		cmd = exec.Command("/bin/sh", "-eu", "-c", script)
 		cmd.Dir = private
@@ -632,6 +648,7 @@ func TestClientConfigurationPubTemplateWorksWithStockDart(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(linuxDart, "bin", "dart")); linuxDart == "" || err != nil {
 		t.Fatal("a Linux Dart SDK for the Docker host is required (CRATECTL_LINUX_DART off Linux); integration never silently skips", err)
 	}
+	linuxClientReady(t, docker)
 	p, done := newReplicationPairWith(t, "client-config-pub", true)
 	defer done()
 	_, port, _ := strings.Cut(strings.TrimPrefix(p.base, "https://"), ":")
@@ -687,7 +704,7 @@ func TestClientConfigurationPubTemplateWorksWithStockDart(t *testing.T) {
 			"-v", linuxDart+":/usr/lib/dart:ro", "-v", private+":/work", "-w", "/work/"+dir,
 			"-e", "PATH=/usr/lib/dart/bin:/usr/bin:/bin", "-e", "HOME=/work/home", "-e", "PUB_CACHE=/work/pub-cache-"+label,
 			"-e", "CRATECTL_PUB_TOKEN="+token, "-e", "DART_SUPPRESS_ANALYTICS=true", "-e", "CI=true",
-			"ubuntu:24.04", "sh", "-eu", "-c", "mkdir -p /etc/ssl/certs && cp /work/ca.crt /etc/ssl/certs/ca-certificates.crt\n"+script)
+			linuxClientImage, "sh", "-eu", "-c", "mkdir -p /etc/ssl/certs && cp /work/ca.crt /etc/ssl/certs/ca-certificates.crt\n"+script)
 		cmd.Stdout, cmd.Stderr, cmd.Stdin = &out, &out, strings.NewReader(stdin)
 		if err := cmd.Run(); err != nil {
 			t.Fatal(label, err, out.String(), script)
