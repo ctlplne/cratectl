@@ -12,6 +12,7 @@ import (
 	"ctlplne.dev/cratectl/internal/galaxy"
 	"ctlplne.dev/cratectl/internal/helmchart"
 	"ctlplne.dev/cratectl/internal/pubpkg"
+	"ctlplne.dev/cratectl/internal/swiftpkg"
 	"ctlplne.dev/cratectl/internal/upstream"
 	"github.com/jackc/pgx/v5"
 )
@@ -169,10 +170,10 @@ type ReplicationYank struct {
 }
 
 // ReplicableSource reports whether a repository can be a replication source:
-// a hosted repository of a replicable format, or a Helm, Pub or Ansible
-// proxy, whose cached files a hosted replica receives (ADR 0197).
+// a hosted repository of a replicable format, or a Helm, Pub, Ansible or
+// Swift proxy, whose cached files a hosted replica receives (ADR 0197).
 func ReplicableSource(r Repository) bool {
-	return r.Mode == "hosted" && ReplicableFormat(r.Format) || r.Mode == "proxy" && proxyHostedPath[r.Format] != ""
+	return r.Mode == "hosted" && ReplicableFormat(r.Format) || r.Mode == "proxy" && (proxyHostedPath[r.Format] != "" || r.Format == SwiftFormat)
 }
 
 // proxyHostedPath maps the file name f that ends a catalog-bound proxy's
@@ -186,9 +187,17 @@ var proxyHostedPath = map[string]string{
 	PubFormat:     `'` + pubpkg.ArchiveDirectory + `'||split_part(f,'-',1)||'/versions/'||substr(f,length(split_part(f,'-',1))+2)`,
 }
 
-// proxyFeed lists a catalog-bound proxy's cached files at their hosted
-// paths, the newest stored copy of each.
+// proxyFeed lists a proxy's cached files at their hosted paths, the newest
+// stored copy of each. A Swift proxy keeps each release archive at its
+// hosted path already, beside catalogs no hosted repository holds.
 func proxyFeed(format string) string {
+	if format == SwiftFormat {
+		return `SELECT left(a.path,2049),left(a.digest,65),a.size,left(a.media_type,257),
+ CASE WHEN octet_length(a.metadata::text)<=$4 THEN a.metadata ELSE NULL END,a.created_at,COALESCE(d.decision,a.decision),
+ COALESCE(nl.deleted,false),'[]'::jsonb,false,''
+FROM cratectl.artifacts a ` + decisionJoin + nativeLifecycleJoin + `
+WHERE a.repository=$1 AND a.path LIKE '` + swiftpkg.ArchiveDirectory + `%' AND a.path COLLATE "C" > $2 COLLATE "C" ORDER BY a.path COLLATE "C" LIMIT $3`
+	}
 	return `SELECT p.hosted,p.digest,p.size,p.media_type,p.metadata,p.created_at,p.decision,p.deleted,'[]'::jsonb,false,''
 FROM (SELECT DISTINCT ON (hosted) ` + proxyHostedPath[format] + ` AS hosted,left(a.digest,65) AS digest,a.size,left(a.media_type,257) AS media_type,
  CASE WHEN octet_length(a.metadata::text)<=$4 THEN a.metadata ELSE NULL END AS metadata,a.created_at,COALESCE(d.decision,a.decision) AS decision,COALESCE(nl.deleted,false) AS deleted
@@ -217,6 +226,18 @@ func proxyPinnedFile(format, hosted string) (string, bool) {
 	return "", false
 }
 
+// proxyStoredQuery finds the newest stored copy of a proxy's file at a
+// hosted path: by its pinned locator, or for Swift at the path itself.
+func proxyStoredQuery(format, hosted string) (string, string, bool) {
+	if format == SwiftFormat {
+		_, _, ok := swiftpkg.ParseArchivePath(hosted)
+		return `SELECT path,digest,size,media_type,created_at FROM cratectl.artifacts WHERE repository=$1 AND path=$2`, hosted, ok
+	}
+	file, ok := proxyPinnedFile(format, hosted)
+	return `SELECT path,digest,size,media_type,created_at FROM cratectl.artifacts WHERE repository=$1 AND path ~ $2 ORDER BY created_at DESC LIMIT 1`,
+		`^sha256/[0-9a-f]{64}/` + regexp.QuoteMeta(file) + `$`, ok
+}
+
 // ProxyStoredFile is the newest stored copy of a catalog-bound proxy's file
 // at its hosted path, for a replica's fetch.
 func (s *Store) ProxyStoredFile(ctx context.Context, i Identity, repo, hosted string) (Artifact, error) {
@@ -229,12 +250,11 @@ func (s *Store) ProxyStoredFile(ctx context.Context, i Identity, repo, hosted st
 		if r.Mode != "proxy" || !ReplicableSource(r) {
 			return ErrConflict
 		}
-		file, ok := proxyPinnedFile(r.Format, hosted)
+		query, match, ok := proxyStoredQuery(r.Format, hosted)
 		if !ok {
 			return ErrNotFound
 		}
-		return tx.QueryRow(ctx, `SELECT path,digest,size,media_type,created_at FROM cratectl.artifacts WHERE repository=$1 AND path ~ $2 ORDER BY created_at DESC LIMIT 1`,
-			repo, `^sha256/[0-9a-f]{64}/`+regexp.QuoteMeta(file)+`$`).Scan(&a.Path, &a.Digest, &a.Size, &a.MediaType, &a.Created)
+		return tx.QueryRow(ctx, query, repo, match).Scan(&a.Path, &a.Digest, &a.Size, &a.MediaType, &a.Created)
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = ErrNotFound

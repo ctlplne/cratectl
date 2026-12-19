@@ -118,6 +118,9 @@ it for assessment. When the remote is down, catalogs are served within the
 stale window and list only cached releases. Identifier lookup answers from
 cached releases. See ADR 0104.
 
+Hosted Swift replicas can pull the releases a proxy has cached, with their
+signatures, never its catalogs (ADR 0197; see [replication](replication.md)).
+
 ## Signed releases
 
 Publishers sign releases with their own code signing certificate, and

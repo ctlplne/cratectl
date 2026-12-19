@@ -15,6 +15,7 @@ import (
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
+	"ctlplne.dev/cratectl/internal/upstream"
 )
 
 // Stock SwiftPM publishes a package and a dependent one to a source tenant's
@@ -178,5 +179,151 @@ func replicationSwiftJourney(t *testing.T, installations bool) {
 	}
 	if _, out, err := resolve(); err == nil {
 		t.Fatal("resolved a dependency withdrawn at the source", out)
+	}
+}
+
+// A Swift proxy's cached releases replicate to a hosted replica (ADR 0197).
+// Stock SwiftPM resolves an application through a source-tenant proxy of a
+// hosted origin whose releases the publisher signed; the proxy, trusting the
+// publisher's root, caches the two releases it fetched with their
+// signatures. A replica in another tenant pulls the proxy's feed, and stock
+// SwiftPM, requiring valid signatures, resolves, builds and runs the
+// application from the replica. A package no client fetched through the
+// proxy is not replicated, and a denial at the proxy withdraws the
+// dependency from the replica.
+func TestReplicationPullsSwiftProxyPackagesWithStockSwiftPM(t *testing.T) {
+	swift, err := exec.LookPath("swift")
+	if err != nil {
+		t.Fatal("stock swift is required; integration never silently skips", err)
+	}
+	p, done := newReplicationPairOn(t, "swift-proxy-replica", false, false)
+	defer done()
+	const origin, mirror, edge = "swift-origin", "swift-mirror", "swift-edge"
+	private := t.TempDir()
+	write := func(dir string, files map[string]string) {
+		t.Helper()
+		for file, body := range files {
+			path := filepath.Join(dir, file)
+			if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil || os.WriteFile(path, []byte(body), 0600) != nil {
+				t.Fatal("write", path, err)
+			}
+		}
+	}
+	fixture, err := crypt.NewCodeSigningFixture("Proxy Replica Publisher")
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys := filepath.Join(private, "keys")
+	write(keys, map[string]string{"key.p8.der": string(fixture.KeyPKCS8), "leaf.der": string(fixture.LeafDER), "root.der": string(fixture.RootDER), "trust/root.cer": string(fixture.RootDER)})
+	trusted := &store.SignaturePolicy{RequiredPredicates: []string{}, SwiftCertificates: []string{fixture.RootPEM}, RequireSigned: true}
+	originURL := p.base + "/swift/" + origin + "/"
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: origin, Format: store.SwiftFormat, Mode: "hosted", Access: "tenant", Settings: store.RepositorySettings{SignaturePolicy: trusted}})
+	p.s.UpstreamCredentials[p.source.Tenant+"/swift-origin"] = UpstreamCredential{Value: p.sourceOwner, AllowedURL: originURL}
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: mirror, Format: store.SwiftFormat, Mode: "proxy", Access: "tenant",
+		Settings: store.RepositorySettings{Upstream: &upstream.Config{URL: originURL, Networks: p.s.PrivateUpstreamNetworks, CredentialRef: "swift-origin"},
+			// A cratectl origin marks downloads no-store.
+			Cache: store.CacheSettings{FreshSeconds: 180, StaleSeconds: 120, NegativeSeconds: 20, AllowNoStore: true}, SignaturePolicy: trusted}})
+	mavenRepositories(t, p.rs, p.replica, store.Repository{Name: edge, Format: store.SwiftFormat, Mode: "hosted", Access: "tenant",
+		Settings: store.RepositorySettings{Replication: &store.ReplicationSettings{IntervalSeconds: 300, Deletion: "mirror",
+			Source: upstream.Config{URL: p.base + "/api/v1/repositories/" + mirror + "/replication/", Networks: p.rs.PrivateUpstreamNetworks, CredentialRef: "source-feed"}}}})
+	registries := map[string]string{"publisher": p.base + "/swift/" + origin, "prober": p.base + "/swift/" + mirror, "consumer": p.rbase + "/swift/" + edge}
+	tokens := map[string]string{"publisher": p.sourceOwner, "prober": p.sourceOwner, "consumer": p.replicaReader}
+	home := func(user string) string { return filepath.Join(private, "home", user) }
+	global := func(user string) []string {
+		return []string{"--disable-keychain", "--netrc", "--netrc-file", filepath.Join(home(user), ".netrc"), "--config-path", filepath.Join(home(user), "config"),
+			"--security-path", filepath.Join(home(user), "security"), "--cache-path", filepath.Join(home(user), "cache")}
+	}
+	run := func(user, dir string, args ...string) (string, error) {
+		t.Helper()
+		var out bytes.Buffer
+		cmd := exec.Command(swift, args...)
+		cmd.Env = []string{"PATH=/usr/bin:/bin:" + filepath.Dir(swift), "HOME=" + home(user), "TMPDIR=" + filepath.Join(private, "tmp"), "NO_PROXY=*", "no_proxy=*"}
+		cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &out
+		err := cmd.Run()
+		return out.String(), err
+	}
+	if err := os.MkdirAll(filepath.Join(private, "tmp"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	// Stock login refuses a non-HTTPS registry, so each user gets what login
+	// records for a token credential; the prober and the consumer require
+	// valid signatures from the publisher's root.
+	for user, token := range tokens {
+		settings := map[string]any{"version": 1,
+			"registries":     map[string]any{"[default]": map[string]any{"url": registries[user], "supportsAvailability": false}},
+			"authentication": map[string]any{"127.0.0.1": map[string]any{"type": "token"}}}
+		if user != "publisher" {
+			settings["security"] = map[string]any{"default": map[string]any{"signing": map[string]any{
+				"onUnsigned": "error", "onUntrustedCertificate": "error", "trustedRootCertificatesPath": filepath.Join(keys, "trust"), "includeDefaultTrustedRootCertificates": false,
+				"validationChecks": map[string]any{"certificateExpiration": "enabled", "certificateRevocation": "disabled"}}}}
+		}
+		config, err := json.Marshal(settings)
+		if err != nil {
+			t.Fatal(err)
+		}
+		write(home(user), map[string]string{"config/registries.json": string(config), ".netrc": "machine 127.0.0.1 login token password " + token + "\n"})
+	}
+	source := func(name, body, dependency string) string {
+		dir := filepath.Join(private, "source", name)
+		files := map[string]string{"Sources/" + name + "/" + name + ".swift": body}
+		if dependency == "" {
+			files["Package.swift"] = "// swift-tools-version:5.9\nimport PackageDescription\nlet package = Package(name: \"" + name + "\", products: [.library(name: \"" + name + "\", targets: [\"" + name + "\"])], targets: [.target(name: \"" + name + "\")])\n"
+		} else {
+			files["Package.swift"] = "// swift-tools-version:5.9\nimport PackageDescription\nlet package = Package(name: \"" + name + "\", products: [.library(name: \"" + name + "\", targets: [\"" + name + "\"])],\n  dependencies: [.package(id: \"" + dependency + "\", from: \"1.0.0\")],\n  targets: [.target(name: \"" + name + "\", dependencies: [.product(name: \"Words\", package: \"" + dependency + "\")])])\n"
+		}
+		write(dir, files)
+		return dir
+	}
+	for id, dir := range map[string]string{"example.words": source("Words", "public let salutation = \"Hello through a proxy replica\"\n", ""),
+		"example.greeter": source("Greeter", "import Words\npublic func greet() -> String { salutation }\n", "example.words"),
+		"example.unused":  source("Unused", "public let unused = true\n", "")} {
+		scratch := filepath.Join(private, "scratch", id)
+		if err := os.MkdirAll(scratch, 0700); err != nil {
+			t.Fatal(err)
+		}
+		args := append(append([]string{"package-registry"}, global("publisher")...), "publish", id, "1.0.0", "--url", registries["publisher"], "--scratch-directory", scratch, "--allow-insecure-http",
+			"--private-key-path", filepath.Join(keys, "key.p8.der"), "--cert-chain-paths", filepath.Join(keys, "leaf.der"), filepath.Join(keys, "root.der"))
+		if out, err := run("publisher", dir, args...); err != nil {
+			t.Fatal("publish to the origin", id, err, out)
+		}
+	}
+	apps := 0
+	resolve := func(user string) (string, error) {
+		apps++
+		app := filepath.Join(private, "app", strings.Repeat("x", apps))
+		write(app, map[string]string{
+			"Package.swift":          "// swift-tools-version:5.9\nimport PackageDescription\nlet package = Package(name: \"App\",\n  dependencies: [.package(id: \"example.greeter\", from: \"1.0.0\")],\n  targets: [.executableTarget(name: \"App\", dependencies: [.product(name: \"Greeter\", package: \"example.greeter\")])])\n",
+			"Sources/App/main.swift": "import Greeter\nprint(greet())\n",
+		})
+		if out, err := run(user, app, append(append([]string{"package"}, global(user)...), "resolve")...); err != nil {
+			return out, err
+		}
+		return run(user, app, append(append([]string{"run"}, global(user)...), "App")...)
+	}
+	// Stock SwiftPM fills the proxy's cache with greeter and words only.
+	if out, err := resolve("prober"); err != nil || !strings.Contains(out, "Hello through a proxy replica") {
+		t.Fatal("resolve and run through the proxy", err, out)
+	}
+	if got := p.replicate(edge); got["copied"] != 2 {
+		t.Fatal("first pass copies the two cached releases", got)
+	}
+	if out, err := resolve("consumer"); err != nil || !strings.Contains(out, "Hello through a proxy replica") {
+		t.Fatal("resolve, verify and run from the replica", err, out)
+	}
+	if w := nugetHTTP(t, p.rs, p.replicaReader, http.MethodGet, "/swift/"+edge+"/example/unused", nil, "application/vnd.swift.registry.v1+json"); w.Code != 404 {
+		t.Fatal("a package no client fetched through the proxy reached the replica", w.Code)
+	}
+	// A denial at the proxy withdraws the dependency from the replica.
+	const words = "packages/example/words/1.0.0.zip"
+	digest := p.artifacts(mirror)[words]
+	if digest == "" {
+		t.Fatal("the proxy's feed lacks the cached words release", p.artifacts(mirror))
+	}
+	p.deny(mirror, words, digest)
+	if got := p.replicate(edge); got["withdrawn"] != 1 {
+		t.Fatal("denial pass", got)
+	}
+	if out, err := resolve("consumer"); err == nil {
+		t.Fatal("resolved a dependency denied at the proxy from the replica", out)
 	}
 }
