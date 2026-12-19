@@ -4,6 +4,7 @@ import pathlib,re,sys
 # This exact integration-only test invokes owned candidate CLI/external tools.
 # It is excluded from every product binary; no production HTTP file is exempt.
 SERVER_EXEC_TESTS={pathlib.Path('internal/server/go_module_export_collect_integration_test.go'),
+                   pathlib.Path('internal/server/client_configuration_integration_test.go'),
                    pathlib.Path('internal/server/conda_proxy_integration_test.go'),
                    pathlib.Path('internal/server/release_oci_integration_test.go'),
                    pathlib.Path('internal/server/release_packages_integration_test.go'),
