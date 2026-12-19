@@ -68,8 +68,10 @@ CONTRACTS = {'maven_cache_contract': safe_maven_cache_contract, 'gradle_contract
              'go_requirement_export_portability_contract': safe_go_requirement_export_portability_contract}
 # The console's assertion count when CI runs it with --require-clean-build.
 # A console change updates this reviewed count; retained historical reports,
-# checked without a candidate source, keep their original 151.
-CONSOLE_CHECKS = 183
+# checked without a candidate source, keep their original 151. The browser
+# proofs of the console work of 2026-12-15 to 2026-12-18 add 15 checks and
+# drop 2 (183 before).
+CONSOLE_CHECKS = 196
 BROWSER_TEST = re.compile(rb'^test\(', re.M)
 
 
@@ -87,6 +89,12 @@ def browser_tests(source):
 SECRET_RULE_CASES = 342
 NATIVE_COUNTS = {'conformance': 683, 'hold-matters': 31, 'installation': 30,
                  'inventory': 67, 'jobs': 71, 'leases': 63, 'native-lifecycle': 335, 'sweeps': 80}
+# The stock-client conformance count when CI runs it for a candidate. A
+# conformance change updates this reviewed count; retained historical
+# reports, checked without a candidate source, keep their original 683.
+# e62beff's npm and PyPI checks for first-request quarantine (ADR 0173,
+# DEFECT.0209) add three.
+CONFORMANCE_CHECKS = 686
 HASH = re.compile('[a-f0-9]{64}')
 BASE_FIELDS = {'report', 'raw_report_sha256', 'status', 'checks', 'cases', 'source_dirty', 'build_source_matches_candidate'}
 EXTRA_FIELDS = {'artifacts', 'browser', 'workflow', 'client_versions', 'client_binary_sha256', 'client_packages',
@@ -420,6 +428,8 @@ def validate_summary(summary, candidate, run_id, spec, baselines, source=None):
         require(len(observed) == 1 and observed[0]['report'] == 'gitleaks-rule-fixtures.json' and observed[0]['cases'] == SECRET_RULE_CASES, 'security_report_inventory')
     elif kind == 'native':
         expected = dict(NATIVE_COUNTS)
+        if source is not None:
+            expected['conformance'] = CONFORMANCE_CHECKS
         if arch == 'amd64':
             expected['console'] = 151 if source is None else CONSOLE_CHECKS
         counts = {}

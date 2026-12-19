@@ -821,7 +821,7 @@ class CampaignReports(unittest.TestCase):
             self.validate('ci-summary-amd64', report)
 
     def test_current_browser_and_console_counts_follow_the_candidate_source(self):
-        from campaign_reports import CONSOLE_CHECKS, browser_tests
+        from campaign_reports import CONFORMANCE_CHECKS, CONSOLE_CHECKS, browser_tests
 
         class Specs:
             def __init__(self, tests):
@@ -847,6 +847,12 @@ class CampaignReports(unittest.TestCase):
         with self.assertRaisesRegex(EvidenceError, 'native_report_counts'):
             validate_summary(report, report['candidate'], int(report['run_id']), SPECS[name], self.baselines, Specs(19))
         console['checks'] = CONSOLE_CHECKS
+        # A candidate's conformance report carries the current reviewed count.
+        conformance = next(x for x in report['records'] if x['report'].startswith('conformance-'))
+        self.assertEqual(conformance['checks'], 683)
+        with self.assertRaisesRegex(EvidenceError, 'native_report_counts'):
+            validate_summary(report, report['candidate'], int(report['run_id']), SPECS[name], self.baselines, Specs(19))
+        conformance['checks'] = CONFORMANCE_CHECKS
         validate_summary(report, report['candidate'], int(report['run_id']), SPECS[name], self.baselines, Specs(19))
         console['browser']['expected'] = 22
         validate_summary(report, report['candidate'], int(report['run_id']), SPECS[name], self.baselines, Specs(22))
