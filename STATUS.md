@@ -22,7 +22,7 @@ candidate.
   flat: the last hour's peak was 0.99 times the first hour's, and the live
   heap's 1.01 times, so the verified-read cache's growth at `b61014d` did
   not recur. A 2-hour soak runs at `e62beff`.
-- **Linux CI replayed 226 rows' local evidence** (`2acf086`, run
+- **Linux CI replayed 228 rows' local evidence** (`2acf086`, run
   50498956479). This was the first run since `6e80e06` let the race leg and
   the conformance journeys run after a failure. On amd64 all 970
   integration tests passed, plain and under the race detector. On arm64 961
@@ -31,12 +31,14 @@ candidate.
   failure was the packagist.org Composer journey: the runner's resolver
   answered api.github.com with 127.0.0.2, and the proxy rightly refused a
   loopback address. The same journey had passed on the same image three
-  times before. Every journey behind 226 rows' local evidence passed on all
-  four legs. Rows whose next action was a Linux replay now name a whole
-  qualification campaign, schema 22's acceptance or the work that remains;
-  35 rows still name a replay. The repairs of DEFECT.0205 to 0208 passed
-  too, including stock dnf against the public Fedora mirror through a cold
-  RPM proxy.
+  times before, and passed again at `445b2c8` (run 50499578376), where every
+  integration test passed on both architectures. With that run the two
+  Composer rows replayed too, so every journey behind 228 rows' local
+  evidence has passed on all four legs. Rows whose next action was a Linux
+  replay now name a whole qualification campaign, schema 22's acceptance or
+  the work that remains; 33 rows still name a replay. The repairs of
+  DEFECT.0205 to 0208 passed too, including stock dnf against the public
+  Fedora mirror through a cold RPM proxy.
 - **Conformance follows first-request quarantine** (`e62beff`,
   DEFECT.0209). The conformance journeys then failed on both architectures
   at their first review check, and no later mode ran. The check still
