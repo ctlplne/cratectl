@@ -92,6 +92,9 @@ type nexusAsset struct {
 	Size     int64  `json:"size"`
 	SHA256   string `json:"sha256"`
 	Modified string `json:"last_modified"`
+	// Download is where the source serves the asset when that differs from
+	// Path, as for a Pulp publication's RPM layout or a Python file name.
+	Download string `json:"download_path,omitempty"`
 }
 
 type migrationMapping struct {
@@ -131,6 +134,8 @@ type migrationAction struct {
 	Image   string `json:"image,omitempty"`
 	Tag     string `json:"tag,omitempty"`
 	Present string `json:"present,omitempty"`
+	// Download is the asset's source path when it differs from Path.
+	Download string `json:"download_path,omitempty"`
 }
 
 type migrationPlan struct {
@@ -155,11 +160,15 @@ type migrationPlan struct {
 	InventoryTook          string           `json:"inventory_duration"`
 }
 
-var nexusFormats = map[string]string{"raw": "generic", "maven2": "maven", "generic": "generic", "maven": "maven", "file": "generic", "npm": "npm", "pypi": "pypi", "docker": "oci"}
+var nexusFormats = map[string]string{"raw": "generic", "maven2": "maven", "generic": "generic", "maven": "maven", "file": "generic", "npm": "npm", "pypi": "pypi", "docker": "oci", "rpm": "rpm", "python": "pypi"}
 
 // nexusOnlyFormats publish through native APIs that this importer reads
 // from Nexus Repository's layout only.
 var nexusOnlyFormats = map[string]bool{"npm": true, "pypi": true, "docker": true}
+
+// pulpOnlyFormats are Pulp repository types whose content this importer reads
+// through Pulp's content API (ADR 0200).
+var pulpOnlyFormats = map[string]bool{"rpm": true, "python": true}
 
 func runMigrateNexus(args []string, out io.Writer) error { return runMigrate("nexus", args, out) }
 
@@ -169,7 +178,8 @@ func runMigrateArtifactory(args []string, out io.Writer) error {
 	return runMigrate("artifactory", args, out)
 }
 
-// runMigratePulp migrates file repositories from Pulp 3 (ADR 0138).
+// runMigratePulp migrates file, RPM and Python repositories from Pulp 3
+// (ADR 0138, ADR 0200).
 func runMigratePulp(args []string, out io.Writer) error { return runMigrate("pulp", args, out) }
 
 func runMigrate(kind string, args []string, out io.Writer) error {
@@ -474,7 +484,7 @@ func buildMigrationPlan(ctx context.Context, n nexusSource, target agentClient, 
 			m.Reason = "the source repository does not exist"
 		case m.SourceType != "hosted":
 			m.Reason = "only hosted source repositories are migrated; recreate " + m.SourceType + " repositories in cratectl"
-		case nexusFormats[m.SourceFormat] == "" || nexusOnlyFormats[m.SourceFormat] && n.kind != "nexus":
+		case nexusFormats[m.SourceFormat] == "" || nexusOnlyFormats[m.SourceFormat] && n.kind != "nexus" || pulpOnlyFormats[m.SourceFormat] && n.kind != "pulp":
 			m.Reason = "the " + m.SourceFormat + " format is not yet supported by this importer"
 		case nexusFormats[m.SourceFormat] != format:
 			m.Reason = "target format " + format + " does not match source format " + m.SourceFormat
@@ -515,12 +525,15 @@ func buildMigrationPlan(ctx context.Context, n nexusSource, target agentClient, 
 				continue
 			}
 			targetPath, derived := migrationTarget(m.SourceFormat, a.Path)
-			action := migrationAction{Source: pair[0], Target: pair[1], Path: a.Path, Size: a.Size, SHA256: a.SHA256, Format: m.SourceFormat, TargetPath: targetPath}
+			action := migrationAction{Source: pair[0], Target: pair[1], Path: a.Path, Size: a.Size, SHA256: a.SHA256, Format: m.SourceFormat, TargetPath: targetPath, Download: a.Download}
 			digest, present := existing[targetPath]
 			switch {
 			case derived:
 				action.Action = "derived"
 				m.Derived++
+			case targetPath == "":
+				action.Action = "unsupported"
+				plan.Unsupported = append(plan.Unsupported, pair[0]+"/"+a.Path+": no location in cratectl's "+format+" layout")
 			case len(a.SHA256) != 64 || a.Size < 0 || a.Size > maxAssetBytes:
 				action.Action = "unsupported"
 				plan.Unsupported = append(plan.Unsupported, pair[0]+"/"+a.Path+": no SHA-256 or too large")
@@ -666,6 +679,12 @@ func copyAsset(ctx context.Context, n nexusSource, target agentClient, a migrati
 		base, err := pulpDownloadBase(ctx, n, a.Source)
 		if err != nil {
 			return err
+		}
+		if a.Download != "" {
+			if path.Clean(a.Download) != a.Download || strings.HasPrefix(a.Download, "/") || strings.HasPrefix(a.Download, "../") {
+				return errors.New("unsafe asset download path")
+			}
+			escaped = (&url.URL{Path: a.Download}).EscapedPath()
 		}
 		download = base + escaped
 	}

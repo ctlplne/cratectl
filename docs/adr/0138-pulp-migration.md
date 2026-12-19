@@ -28,3 +28,4 @@ GOAL section 9 requires migration from Pulp (MIGRATE.PULP).
 
 Pulp file content migrates with digest verification. Other Pulp content
 types (RPM, container, Python and others) need their own mappings.
+ADR 0200 adds RPM and Python repositories.
