@@ -265,7 +265,9 @@ func TestMavenSignaturePolicyWithStockMavenAndGnuPG(t *testing.T) {
 // resolves protobuf-specs 0.5.2 through it. gson 2.11.0, which Central holds without bundles, is
 // refused (403 maven_sigstore_required), and Maven cannot resolve it. The
 // second proxy refuses sigstore-java, whose bundles name another
-// publisher. A group cannot carry the policy.
+// publisher. A group cannot carry the policy. The proxies' remote is the
+// mirror of Central that CRATECTL_MAVEN_CENTRAL_MIRROR names when set (CI
+// sets Google's, since Central refuses shared runners), else Central.
 func TestMavenSigstorePolicyThroughCentralProxyWithStockMaven(t *testing.T) {
 	root, err := filepath.Abs("../..")
 	if err != nil {
@@ -297,9 +299,11 @@ func TestMavenSigstorePolicyThroughCentralProxyWithStockMaven(t *testing.T) {
 		}
 		return &store.ProvenancePolicy{TrustedRoot: string(trustedRoot), Identities: identities}
 	}
+	central := mavenCentralURL(t)
+	t.Logf("Maven Central remote: %s", central)
 	proxy := func(name string, prefixes ...string) store.Repository {
 		return store.Repository{Name: name, Format: "maven", Mode: "proxy", Access: "tenant", Settings: store.RepositorySettings{MavenSigstore: policy(prefixes...),
-			Upstream: &upstream.Config{URL: "https://repo1.maven.org/maven2/", Networks: public},
+			Upstream: &upstream.Config{URL: central, Networks: public},
 			Cache:    store.CacheSettings{FreshSeconds: 3600, StaleSeconds: 86400, NegativeSeconds: 60}}}
 	}
 	group, _ := json.Marshal(store.Repository{Name: "sigstore-group", Format: "maven", Mode: "group", Access: "tenant",

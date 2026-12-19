@@ -208,6 +208,22 @@ func replicationMavenJourney(t *testing.T, push, installations bool) {
 	}
 }
 
+// mavenCentralURL is the Maven Central a proxy journey uses as its remote:
+// the mirror CRATECTL_MAVEN_CENTRAL_MIRROR names when set, which holds the
+// same files, else Central itself.
+func mavenCentralURL(t *testing.T) string {
+	t.Helper()
+	mirror := os.Getenv("CRATECTL_MAVEN_CENTRAL_MIRROR")
+	if mirror == "" {
+		return "https://repo1.maven.org/maven2/"
+	}
+	u, err := url.Parse(mirror)
+	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || !strings.HasSuffix(u.Path, "/") {
+		t.Fatal("CRATECTL_MAVEN_CENTRAL_MIRROR must be an https URL ending in /", mirror)
+	}
+	return mirror
+}
+
 // mavenCentralMirror returns the global-settings arguments that make Maven
 // resolve Maven Central through the mirror CRATECTL_MAVEN_CENTRAL_MIRROR
 // names, or none when it is unset. CI sets it to Google's mirror of Central,
