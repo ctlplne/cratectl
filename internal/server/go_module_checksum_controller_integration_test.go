@@ -507,7 +507,7 @@ func TestGoModuleChecksumControllerRenewsLeaseWhileProofTransferIsBlocked(t *tes
 }
 
 func TestGoModuleChecksumControllerFailuresNeverPublishPartialTrust(t *testing.T) {
-	for _, scenario := range []string{"corrupt-proof", "checksum-mismatch", "authority-unavailable", "origin-absent", "cancelled", "source-changed", "review-required", "integrity-capacity"} {
+	for _, scenario := range []string{"corrupt-proof", "checksum-mismatch", "authority-unavailable", "origin-absent", "source-changed", "review-required", "integrity-capacity"} {
 		t.Run(scenario, func(t *testing.T) {
 			s, _, _, i := schemaServer(t)
 			base := context.Background()
@@ -541,8 +541,6 @@ func TestGoModuleChecksumControllerFailuresNeverPublishPartialTrust(t *testing.T
 				if path, ok := strings.CutPrefix(r.URL.Path, "/checksum"); ok {
 					once.Do(func() {
 						switch scenario {
-						case "cancelled":
-							cancel()
 						case "source-changed":
 							if err := s.DB.Tx(base, i, true, func(tx pgx.Tx) error {
 								_, err := tx.Exec(base, `UPDATE cratectl.repositories SET source_revision=source_revision+1 WHERE name='source'`)
@@ -601,9 +599,6 @@ func TestGoModuleChecksumControllerFailuresNeverPublishPartialTrust(t *testing.T
 			if scenario == "source-changed" && !errors.Is(err, store.ErrSourceChanged) {
 				t.Fatal("proof transfer ignored changed source epoch", err)
 			}
-			if scenario == "cancelled" && !errors.Is(err, context.Canceled) {
-				t.Fatal("cancelled proof fill lost context", err)
-			}
 			wantRefs := 0
 			if scenario == "review-required" {
 				wantRefs = 4
@@ -626,5 +621,83 @@ func TestGoModuleChecksumControllerFailuresNeverPublishPartialTrust(t *testing.T
 				t.Fatal(err)
 			}
 		})
+	}
+}
+
+// A caller that stops waiting during the proof transfer does not end the fill
+// it started (ADR 0198). It returns context.Canceled while the checksum
+// database is held, and the fill keeps its transfer slot. Once the lookup
+// answers, the fill completes with full trust: the bundle, and the signed
+// checkpoint behind its receipt. A later caller is served those bytes, with
+// their proof, without contacting the origin or the checksum database again.
+func TestGoModuleChecksumControllerFillOutlivesCancelledCaller(t *testing.T) {
+	s, _, _, i := schemaServer(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	c, files := goOriginBytes(t)
+	f := goChecksumPublic(t)
+	var calls atomic.Int32
+	held, release := make(chan struct{}), make(chan struct{})
+	var once sync.Once
+	origin := goOriginStandIn(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		w.Header().Set("Cache-Control", "max-age=60")
+		if path, ok := strings.CutPrefix(r.URL.Path, "/checksum"); ok {
+			// The first proof request stops its caller and holds until released.
+			once.Do(func() {
+				cancel()
+				close(held)
+				<-release
+			})
+			data, found := f.Responses[path]
+			if !found {
+				w.WriteHeader(404)
+				return
+			}
+			w.Write(data)
+			return
+		}
+		kind := strings.TrimPrefix(r.URL.Path, "/go/source/"+c.Prefix()+".")
+		data, ok := files[kind]
+		if !ok {
+			w.WriteHeader(404)
+			return
+		}
+		w.Write(data)
+	}))
+	defer close(release)
+	repo := goChecksumCallerRepository(t, s, i, origin.URL, f, false)
+	if resolved, err := s.resolve(ctx, i, repo, c.Prefix()+".zip", false); !errors.Is(err, context.Canceled) || resolved.artifact.Digest != "" {
+		t.Fatal("a cancelled caller was not released", err)
+	}
+	<-held
+	if len(s.fillSlots) != 1 {
+		t.Fatal("the proof fill did not keep its transfer slot after its caller left", len(s.fillSlots))
+	}
+	release <- struct{}{}
+	for deadline := time.Now().Add(10 * time.Second); ; {
+		state, err := s.DB.Retrieval(context.Background(), i, "source", c.Prefix()+".zip")
+		if err == nil && state.State == "ready" && len(s.fillSlots) == 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the proof fill did not complete after its caller left", state.State, err, len(s.fillSlots))
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	goCallerCounts(t, s, i, 4)
+	checkpoint, err := s.DB.GoModuleChecksumCheckpoint(context.Background(), i, repo.Name, repo.SourceRevision)
+	if err != nil || checkpoint.Revision != 2 || !bytes.Equal(checkpoint.Checkpoint, f.Advanced) {
+		t.Fatal("the completed fill did not durably admit the signed head", err)
+	}
+	fetched := calls.Load()
+	for _, kind := range []string{"info", "mod", "zip"} {
+		resolved, err := s.resolve(context.Background(), i, repo, c.Prefix()+"."+kind, false)
+		if err != nil || resolved.artifact.Digest != crypt.Digest(files[kind]) || len(resolved.admissions) != 1 || resolved.admissions[0].GoChecksum == nil {
+			t.Fatal("a later caller was not served the completed, proven fill", kind, err)
+		}
+	}
+	if calls.Load() != fetched {
+		t.Fatal("a later caller contacted the origin or the checksum database again", fetched, calls.Load())
 	}
 }
