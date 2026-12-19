@@ -294,3 +294,92 @@ func TestBowerRepositoriesWithStockBower(t *testing.T) {
 		t.Fatal("bower install from the replica", got)
 	}
 }
+
+// The Bower template, copied from the console in stock Chromium, works as
+// written once its placeholders are filled: over HTTPS with the operator's
+// CA, the template's curl publishes a version with a writer's header file,
+// and stock bower installs it through the .bowerrc registry the template
+// gives, with a reader's token, while git reads the same token from the
+// netrc entry the template names.
+func TestClientConfigurationBowerTemplateWorksWithStockBower(t *testing.T) {
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal("stock git is required; integration never silently skips", err)
+	}
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Fatal("stock Node.js is required to run bower; integration never silently skips", err)
+	}
+	curl, err := exec.LookPath("curl")
+	if err != nil {
+		t.Fatal("stock curl is required; integration never silently skips", err)
+	}
+	root, _ := filepath.Abs("../..")
+	bowerCLI := filepath.Join(root, ".cache/cratectl-bower-1.8.14/node_modules/bower/bin/bower")
+	if _, err := os.Stat(bowerCLI); err != nil {
+		t.Fatal("stock bower 1.8.14 is required at", bowerCLI, err)
+	}
+	p, done := newReplicationPairWith(t, "bower-template-other", true)
+	defer done()
+	p.s.PublicURL = p.base
+	const repo = "bower-tmpl"
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: store.BowerFormat, Mode: "hosted", Access: "tenant"})
+	reader := provisionReader(t, p, "template-reader")
+	var copied struct {
+		Templates map[string]string
+		Errors    []string
+		Page      string
+	}
+	if err := json.Unmarshal(runBrowserScript(t, clientTemplatesBrowserScript, p.base, p.sourceOwner, repo), &copied); err != nil {
+		t.Fatal(err)
+	}
+	template := copied.Templates[repo]
+	if len(copied.Errors) != 0 || strings.Contains(copied.Page, p.sourceOwner) || strings.Contains(template, p.sourceOwner) || strings.Contains(template, reader) {
+		t.Fatal("copied template", template, copied.Errors)
+	}
+	t.Logf("%s template:\n%s", repo, template)
+	lines := strings.Split(template, "\n")
+	if len(lines) < 4 || !strings.HasPrefix(lines[1], `{"registry"`) || !strings.HasPrefix(lines[3], "curl ") {
+		t.Fatal("the Bower template changed shape", template)
+	}
+	_, netrcEntry, ok := strings.Cut(lines[0], "(machine ")
+	if !ok {
+		t.Fatal("the Bower template names no netrc entry", lines[0])
+	}
+	netrcEntry = "machine " + strings.TrimSuffix(netrcEntry, ")")
+	private := t.TempDir()
+	write := func(name, body string) string {
+		t.Helper()
+		path := filepath.Join(private, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil || os.WriteFile(path, []byte(body), 0600) != nil {
+			t.Fatal("write", name, err)
+		}
+		return path
+	}
+	// A writer publishes greet 1.0.0 with the template's curl.
+	write("publish/greet-1.0.0.tar.gz", string(bowerTarball(t, map[string]string{"greet-1.0.0/bower.json": `{"name":"greet","main":"greet.js"}`, "greet-1.0.0/greet.js": "module.exports = 'template greet'\n"})))
+	header := write("writer.header", "Authorization: Bearer "+p.sourceOwner+"\n")
+	var out bytes.Buffer
+	cmd := exec.Command("/bin/sh", "-eu", "-c", strings.ReplaceAll(lines[3], "/private/path/writer.header", header))
+	cmd.Dir, cmd.Stdout, cmd.Stderr = filepath.Join(private, "publish"), &out, &out
+	cmd.Env = []string{"PATH=" + filepath.Dir(curl) + ":/usr/bin:/bin", "HOME=" + private, "CURL_CA_BUNDLE=" + p.caFile}
+	if err := cmd.Run(); err != nil {
+		t.Fatal("publish with the template's curl", err, out.String())
+	}
+	// A reader installs through the template's .bowerrc and netrc entry.
+	home := filepath.Join(private, "home")
+	write("home/.netrc", strings.ReplaceAll(netrcEntry, "READER_TOKEN", reader)+"\n")
+	write("app/.bowerrc", strings.ReplaceAll(lines[1], "READER_TOKEN", url.QueryEscape(reader)))
+	write("app/bower.json", `{"name":"app","dependencies":{"greet":"^1.0.0"}}`)
+	out.Reset()
+	cmd = exec.Command(node, bowerCLI, "install", "--config.interactive=false")
+	cmd.Dir, cmd.Stdout, cmd.Stderr = filepath.Join(private, "app"), &out, &out
+	cmd.Env = []string{"PATH=" + filepath.Dir(git) + ":" + filepath.Dir(node) + ":/usr/bin:/bin", "HOME=" + home, "GIT_TERMINAL_PROMPT=0", "GIT_CONFIG_NOSYSTEM=1",
+		"NODE_EXTRA_CA_CERTS=" + p.caFile, "GIT_SSL_CAINFO=" + p.caFile}
+	if err := cmd.Run(); err != nil {
+		t.Fatal("bower install through the template", err, out.String())
+	}
+	if got, err := os.ReadFile(filepath.Join(private, "app/bower_components/greet/greet.js")); err != nil || string(got) != "module.exports = 'template greet'\n" {
+		t.Fatal("the installed component", err, string(got))
+	}
+}
