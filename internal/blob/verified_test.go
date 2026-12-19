@@ -99,6 +99,55 @@ func TestOpenVerifiedSkipsOnlyUnchangedFiles(t *testing.T) {
 	}
 }
 
+// OpenVerifiedHashed reports a read as unhashed only when the verified-read
+// cache vouched for the unchanged file (ADR 0199). A just-written file, the
+// first full check and a changed file each report that they were hashed.
+func TestOpenVerifiedHashedReportsOnlyAVouchedRead(t *testing.T) {
+	s, err := New(t.TempDir(), 1<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	const content = "hashed or vouched"
+	o, err := s.Put(ctx, "tenant-a", strings.NewReader(content), "", int64(len(content)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	hashed := func() bool {
+		t.Helper()
+		f, h, err := s.OpenVerifiedHashed(ctx, "tenant-a", o.Digest, o.Size)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.Close()
+		return h
+	}
+	if !hashed() {
+		t.Fatal("a just-written file's read reported no hashing")
+	}
+	s.verified.now = func() time.Time { return time.Now().Add(time.Minute) }
+	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
+		// Without a change time every read is hashed.
+		if !hashed() || !hashed() {
+			t.Fatal("a read without a change time reported no hashing")
+		}
+		return
+	}
+	if !hashed() {
+		t.Fatal("the first full check reported no hashing")
+	}
+	if hashed() {
+		t.Fatal("a read the cache vouched for reported hashing")
+	}
+	path := filepath.Join(s.root, "tenant-a", "sha256", o.Digest[:2], o.Digest)
+	if err := os.Chmod(path, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if !hashed() {
+		t.Fatal("a changed file's read reported no hashing")
+	}
+}
+
 func mustOpen(t *testing.T, s *Local, digest string) *os.File {
 	t.Helper()
 	f, err := s.Open("tenant-a", digest)

@@ -166,30 +166,38 @@ func (s *Local) Open(tenant, digest string) (*os.File, error) {
 // matched within the TTL is not hashed again (ADR 0154).
 // OpenVerified is one child span of a traced request ("blob.read").
 func (s *Local) OpenVerified(ctx context.Context, tenant, digest string, size int64) (*os.File, error) {
-	end := spans.Start(ctx, "blob.read", spans.Internal)
-	f, err := s.openVerified(ctx, tenant, digest, size)
-	end(err)
+	f, _, err := s.OpenVerifiedHashed(ctx, tenant, digest, size)
 	return f, err
 }
 
-func (s *Local) openVerified(ctx context.Context, tenant, digest string, size int64) (*os.File, error) {
+// OpenVerifiedHashed is OpenVerified that also reports whether it hashed the
+// bytes now. It reports false only when the verified-read cache vouched for
+// the unchanged file, so that no time was spent hashing (ADR 0199).
+func (s *Local) OpenVerifiedHashed(ctx context.Context, tenant, digest string, size int64) (*os.File, bool, error) {
+	end := spans.Start(ctx, "blob.read", spans.Internal)
+	f, hashed, err := s.openVerified(ctx, tenant, digest, size)
+	end(err)
+	return f, hashed, err
+}
+
+func (s *Local) openVerified(ctx context.Context, tenant, digest string, size int64) (*os.File, bool, error) {
 	if size < 0 || size >= 1<<62 {
-		return nil, ErrIntegrity
+		return nil, true, ErrIntegrity
 	}
 	f, err := s.Open(tenant, digest)
 	if errors.Is(err, fs.ErrNotExist) && s.remote != nil {
 		if err = s.restore(ctx, tenant, digest, size); err != nil {
-			return nil, err
+			return nil, true, err
 		}
 		f, err = s.Open(tenant, digest)
 	}
 	if err != nil {
-		return nil, err
+		return nil, true, err
 	}
 	key := tenant + "/" + digest
 	before, changed, identified := verifiedIdentity(f)
 	if identified && s.verified.known(key, before) {
-		return f, nil
+		return f, false, nil
 	}
 	s.verified.counted()
 	h := crypt.SHA256()
@@ -197,7 +205,7 @@ func (s *Local) openVerified(ctx context.Context, tenant, digest string, size in
 	if err != nil || n != size || hex.EncodeToString(h.Sum(nil)) != digest {
 		s.verified.forget(key)
 		f.Close()
-		return nil, ErrIntegrity
+		return nil, true, ErrIntegrity
 	}
 	// Remember only a file that did not change while it was hashed.
 	if after, _, ok := verifiedIdentity(f); identified && ok && after == before {
@@ -205,9 +213,9 @@ func (s *Local) openVerified(ctx context.Context, tenant, digest string, size in
 	}
 	if _, err = f.Seek(0, io.SeekStart); err != nil {
 		f.Close()
-		return nil, err
+		return nil, true, err
 	}
-	return f, nil
+	return f, true, nil
 }
 
 type contextReader struct {

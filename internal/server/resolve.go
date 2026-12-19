@@ -43,6 +43,29 @@ type resolvedArtifact struct {
 	condaProxy           *store.CondaProxyAdmission
 	condaProxyChannel    *store.CondaProxyChannel
 	condaGroupView       store.CondaSnapshot
+	// selectedAtSnapshot marks a hosted read selected at the request's own
+	// source snapshot by resolveServed (ADR 0199).
+	selectedAtSnapshot bool
+}
+
+// guardedBySelection reports whether the read's own selection is the check
+// the response guard would repeat: a hosted read other than Go, through no
+// group and no OCI tag, selected at the request's source snapshot (ADR 0199).
+func (a resolvedArtifact) guardedBySelection() bool {
+	return a.selectedAtSnapshot && a.source.Mode == "hosted" && a.source.Format != "go" && len(a.groups) == 0 && a.ociRef == "" &&
+		a.cargo == nil && a.composerProxy == nil && a.cranProxy == nil && a.helmProxy == nil && a.pubProxy == nil && a.ansibleProxy == nil &&
+		a.rubyGemsProxy == nil && a.condaProxy == nil && a.condaGroupView.Digest == ""
+}
+
+// resolveServed resolves a path for a response. A hosted read other than Go
+// is selected at the request's own source snapshot: the check the response
+// guard repeats after the bytes are verified (ADR 0199).
+func (s *Server) resolveServed(ctx context.Context, i store.Identity, repo store.Repository, p string, force bool) (resolvedArtifact, error) {
+	if repo.Mode != "hosted" || repo.Format == "go" {
+		return s.resolve(ctx, i, repo, p, force)
+	}
+	a, e := s.DB.ArtifactSelection(ctx, i, repo.Name, p, store.SourceSnapshot{Repository: repo.Name, Revision: repo.SourceRevision})
+	return resolvedArtifact{artifact: a, source: repo, selectedAtSnapshot: true}, e
 }
 
 func (s *Server) resolve(ctx context.Context, i store.Identity, repo store.Repository, p string, force bool) (resolvedArtifact, error) {

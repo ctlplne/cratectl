@@ -69,4 +69,4 @@ own read, and the response guard still binds the source revision. A repository r
 repository in one transaction, scoped by the credential's tenant as before.
 A credential failure still answers 401 first, and directory sign-ins keep
 the separate steps. A warm read now takes three gated transactions instead
-of five.
+of five. ADR 0199 takes a warm hosted read the verified-read cache vouches for down to two: its own selection, made at the request's source snapshot, stands in for the response guard when nothing was hashed.

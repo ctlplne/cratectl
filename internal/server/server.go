@@ -1126,7 +1126,7 @@ func (s *Server) management(w http.ResponseWriter, r *http.Request, i store.Iden
 // serveArtifact serves a path of the repository this request already read;
 // the response guard re-checks it is still that source revision.
 func (s *Server) serveArtifact(w http.ResponseWriter, r *http.Request, i store.Identity, repository store.Repository, p string) {
-	resolved, e := s.resolve(r.Context(), i, repository, p, forceRefresh(r))
+	resolved, e := s.resolveServed(r.Context(), i, repository, p, forceRefresh(r))
 	if e != nil {
 		respondErr(w, e)
 		return
@@ -1162,7 +1162,7 @@ func (s *Server) serveArtifact(w http.ResponseWriter, r *http.Request, i store.I
 func (s *Server) serveResolvedArtifact(w http.ResponseWriter, r *http.Request, i store.Identity, resolved resolvedArtifact) {
 	a := resolved.artifact
 	p := a.Path
-	f, e := s.Blobs.OpenVerified(r.Context(), i.Tenant, a.Digest, a.Size)
+	f, hashed, e := s.Blobs.OpenVerifiedHashed(r.Context(), i.Tenant, a.Digest, a.Size)
 	if e != nil {
 		respondErr(w, e)
 		return
@@ -1170,11 +1170,17 @@ func (s *Server) serveResolvedArtifact(w http.ResponseWriter, r *http.Request, i
 	defer f.Close()
 	// Hashing a large object may take time. Re-check policy and a mutable
 	// reference immediately before committing response headers. Authorization
-	// admits this transfer; later policy changes affect new requests.
-	current, e := s.guardResolved(r.Context(), i, resolved)
-	if e != nil {
-		respondErr(w, e)
-		return
+	// admits this transfer; later policy changes affect new requests. When the
+	// verified-read cache vouched for the bytes, no time was spent hashing, and
+	// a plain hosted read's own selection at the request's source snapshot is
+	// that check (ADR 0199).
+	current := a
+	if hashed || !resolved.guardedBySelection() {
+		current, e = s.guardResolved(r.Context(), i, resolved)
+		if e != nil {
+			respondErr(w, e)
+			return
+		}
 	}
 	if current.Digest != a.Digest {
 		respondErr(w, store.ErrConflict)
