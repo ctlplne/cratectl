@@ -604,3 +604,101 @@ func TestClientConfigurationGoTemplateWorksWithStockGo(t *testing.T) {
 		t.Fatal("the downloaded module", err, string(got))
 	}
 }
+
+// The Pub template, copied from the console in stock Chromium, works as
+// written once its placeholders are filled: dart registers the token
+// variable the template names, a writer publishes with the template's dart
+// pub publish, and a reader resolves an application through the
+// PUB_HOSTED_URL it exports. Dart trusts only the system's roots, never a
+// CA named in the environment, so stock dart runs in a Linux container whose
+// system bundle holds the operator's CA, as trusting it on Linux means; the
+// SDK is the host's on Linux and CRATECTL_LINUX_DART elsewhere, for the
+// Docker host's architecture.
+func TestClientConfigurationPubTemplateWorksWithStockDart(t *testing.T) {
+	docker, err := exec.LookPath("docker")
+	if err != nil {
+		t.Fatal("docker is required to run stock dart on Linux; integration never silently skips", err)
+	}
+	linuxDart := os.Getenv("CRATECTL_LINUX_DART")
+	if runtime.GOOS == "linux" {
+		dart, err := exec.LookPath("dart")
+		if err != nil {
+			t.Fatal("stock dart is required; integration never silently skips", err)
+		}
+		if resolved, err := filepath.EvalSymlinks(dart); err == nil {
+			linuxDart = filepath.Dir(filepath.Dir(resolved))
+		}
+	}
+	if _, err := os.Stat(filepath.Join(linuxDart, "bin", "dart")); linuxDart == "" || err != nil {
+		t.Fatal("a Linux Dart SDK for the Docker host is required (CRATECTL_LINUX_DART off Linux); integration never silently skips", err)
+	}
+	p, done := newReplicationPairWith(t, "client-config-pub", true)
+	defer done()
+	_, port, _ := strings.Cut(strings.TrimPrefix(p.base, "https://"), ":")
+	p.s.PublicURL = "https://example.com:" + port
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "dart-libs", Format: store.PubFormat, Mode: "hosted", Access: "tenant"})
+	reader := provisionReader(t, p, "template-reader")
+	private := t.TempDir()
+	file := func(name, body string) string {
+		path := filepath.Join(private, name)
+		os.MkdirAll(filepath.Dir(path), 0700)
+		if err := os.WriteFile(path, []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	var copied struct {
+		Templates map[string]string
+		Errors    []string
+		Page      string
+	}
+	if err := json.Unmarshal(runBrowserScript(t, clientTemplatesBrowserScript, p.base, p.sourceOwner, "dart-libs"), &copied); err != nil {
+		t.Fatal(err)
+	}
+	template := copied.Templates["dart-libs"]
+	if len(copied.Errors) != 0 || strings.Contains(copied.Page, p.sourceOwner) || strings.Contains(template, p.sourceOwner) || strings.Contains(template, reader) {
+		t.Fatal("copied template", template, copied.Errors)
+	}
+	t.Logf("dart-libs template:\n%s", template)
+	line := func(prefix string) string {
+		t.Helper()
+		for _, l := range strings.Split(template, "\n") {
+			if strings.HasPrefix(l, prefix) {
+				return l
+			}
+		}
+		t.Fatal("the Pub template has no line", prefix, template)
+		return ""
+	}
+	tokenAdd, hosted, publish, get := line("dart pub token add"), line("export PUB_HOSTED_URL="), line("dart pub publish"), line("dart pub get")
+	url := strings.Trim(strings.TrimPrefix(hosted, "export PUB_HOSTED_URL="), "'")
+	file("ca.crt", string(mustRead(t, p.caFile)))
+	file("pkg/pubspec.yaml", "name: templatepub\nversion: 1.0.0\ndescription: A cratectl client template fixture for Pub publication.\nrepository: https://example.test/templatepub\npublish_to: "+url+"\nenvironment:\n  sdk: ^3.0.0\n")
+	file("pkg/lib/templatepub.dart", "/// The value.\nString value() => 'template pub';\n")
+	file("pkg/LICENSE", "Owned test fixture; no rights are granted.\n")
+	file("pkg/README.md", "# templatepub\n")
+	file("pkg/CHANGELOG.md", "## 1.0.0\n")
+	file("app/pubspec.yaml", "name: templateapp\npublish_to: none\nenvironment:\n  sdk: ^3.0.0\ndependencies:\n  templatepub: ^1.0.0\n")
+	file("app/bin/templateapp.dart", "import 'package:templatepub/templatepub.dart';\n\nvoid main() => print(value());\n")
+	run := func(label, dir, script, stdin, token string) string {
+		t.Helper()
+		var out bytes.Buffer
+		cmd := exec.Command(docker, "run", "--rm", "-i", "--pull", "never", "--name", "cratectl-pub-template-"+label, "--add-host", "example.com:host-gateway",
+			"-v", linuxDart+":/usr/lib/dart:ro", "-v", private+":/work", "-w", "/work/"+dir,
+			"-e", "PATH=/usr/lib/dart/bin:/usr/bin:/bin", "-e", "HOME=/work/home", "-e", "PUB_CACHE=/work/pub-cache-"+label,
+			"-e", "CRATECTL_PUB_TOKEN="+token, "-e", "DART_SUPPRESS_ANALYTICS=true", "-e", "CI=true",
+			"ubuntu:24.04", "sh", "-eu", "-c", "mkdir -p /etc/ssl/certs && cp /work/ca.crt /etc/ssl/certs/ca-certificates.crt\n"+script)
+		cmd.Stdout, cmd.Stderr, cmd.Stdin = &out, &out, strings.NewReader(stdin)
+		if err := cmd.Run(); err != nil {
+			t.Fatal(label, err, out.String(), script)
+		}
+		return out.String()
+	}
+	// A writer publishes, confirming as dart asks; a reader resolves and runs.
+	if out := run("publish", "pkg", tokenAdd+"\n"+publish+"\n", "y\n", p.sourceOwner); !strings.Contains(out, "Successfully uploaded") && !strings.Contains(out, "Published") {
+		t.Fatal("dart pub publish through the template", out)
+	}
+	if out := run("get", "app", tokenAdd+"\n"+hosted+"\n"+get+"\ndart run bin/templateapp.dart\n", "", reader); !strings.Contains(out, "template pub") {
+		t.Fatal("dart pub get through the template", out)
+	}
+}
