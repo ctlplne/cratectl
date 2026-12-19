@@ -515,3 +515,67 @@ rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*.deb; apt-get -q update 2>&
 		t.Fatal("apt install jq after the denial was lifted", err, out)
 	}
 }
+
+// The APT template, copied from the console in stock Chromium, works as
+// written once its placeholders are filled: in a Debian container trusting
+// the operator's CA, apt installs a signed repository's package through the
+// deb822 source and the scoped auth.conf entry the template gives, with the
+// publisher's keyring and a reader's token.
+func TestClientConfigurationAPTTemplateWorksWithStockAPT(t *testing.T) {
+	docker, err := exec.LookPath("docker")
+	if err != nil {
+		t.Fatal("stock docker is required to run apt; integration never silently skips", err)
+	}
+	p, done := newReplicationPairWith(t, "apt-template-other", true)
+	defer done()
+	p.s.PublicURL = strings.Replace(p.base, "127.0.0.1", "example.com", 1)
+	const repo = "apt-tmpl"
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: "apt", Mode: "hosted", Access: "tenant"})
+	reader := provisionReader(t, p, "template-reader")
+	var copied struct {
+		Templates map[string]string
+		Errors    []string
+		Page      string
+	}
+	if err := json.Unmarshal(runBrowserScript(t, clientTemplatesBrowserScript, p.base, p.sourceOwner, repo), &copied); err != nil {
+		t.Fatal(err)
+	}
+	template := copied.Templates[repo]
+	if len(copied.Errors) != 0 || strings.Contains(copied.Page, p.sourceOwner) || strings.Contains(template, p.sourceOwner) || strings.Contains(template, reader) {
+		t.Fatal("copied template", template, copied.Errors)
+	}
+	t.Logf("%s template:\n%s", repo, template)
+	source, auth, ok := strings.Cut(template, "\n\n# Trust the registry CA")
+	if !ok {
+		t.Fatal("the APT template lost its auth.conf section", template)
+	}
+	_, source, _ = strings.Cut(source, "\n")
+	_, auth, _ = strings.Cut(auth, "\n")
+	if !strings.HasPrefix(source, "Types: deb") || !strings.HasPrefix(auth, "machine ") || !strings.Contains(source, "/private/path/signer.gpg") || !strings.Contains(auth, "READER_TOKEN") {
+		t.Fatal("the APT template's source or auth.conf entry changed", template)
+	}
+	c, built := startAPTClient(t, docker, p)
+	for path, file := range map[string]string{"pool/cratectl-apt-base/1.0-1/all/cratectl-apt-base.deb": "cratectl-apt-base.deb", "pool/cratectl-apt-hello/2.0-1/all/cratectl-apt-hello.deb": "cratectl-apt-hello.deb"} {
+		if w := mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/apt/"+repo+"/"+path, string(mustRead(t, filepath.Join(built, file)))); w.Code != 201 {
+			t.Fatal("publish", path, w.Code, w.Body.String())
+		}
+	}
+	if code := c.sign(p, repo, "signer"); code != 201 {
+		t.Fatal("sign the repository", code)
+	}
+	files := map[string]string{"/etc/apt/sources.list.d/cratectl.sources": strings.ReplaceAll(source, "/private/path/signer.gpg", "/opt/signer.gpg") + "\n",
+		"/etc/apt/auth.conf.d/cratectl.conf": strings.ReplaceAll(auth, "READER_TOKEN", reader) + "\n",
+		"/etc/apt/apt.conf.d/99cratectl":     "Acquire::https::CaInfo \"/opt/ca.pem\";\n"}
+	for target, content := range files {
+		local := filepath.Join(c.private, filepath.Base(target))
+		if err := os.WriteFile(local, []byte(content), 0600); err != nil {
+			t.Fatal(err)
+		}
+		c.docker2(true, "cp", local, c.name+":"+target)
+	}
+	out, err := c.exec(`chmod 600 /etc/apt/auth.conf.d/cratectl.conf; chmod 644 /opt/ca.pem /opt/signer.gpg; rm -f /etc/apt/sources.list.d/cratectl.list; rm -rf /var/lib/apt/lists/*;
+apt-get -q update 2>&1 && apt-get -y -q install --no-install-recommends cratectl-apt-hello 2>&1 && cratectl-apt-hello`)
+	if err != nil || !strings.Contains(out, "Hello from a governed APT repository") {
+		t.Fatal("apt install through the template", err, out)
+	}
+}
