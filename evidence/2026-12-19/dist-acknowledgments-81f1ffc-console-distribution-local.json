@@ -1,0 +1,32 @@
+{
+ "candidate": "81f1ffc60ee19220b41072bd3a1cbfdfe8d1dd3d",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "In the disconnected-destination distribution journey on one installation, after the bundle was signed outside cratectl, site-a's wave-1 distribution was opened, its bundle downloaded with resume under the bandwidth limit and imported by cratectl dist-import, and a forged receipt refused, stock Chromium (Playwright 1.64.1's build) drove the embedded console as the source tenant's administrator. The release found on the Releases page listed site-a pending in wave 1. Choosing site-a's real receipt file recorded its acknowledgment; wave 2 then opened for site-b; and site-b was withdrawn with a reason, after which the API refused site-b's bundle (410) and reported site-a acknowledged and site-b withdrawn. axe found no WCAG 2.2 AA violations in two states after a label-in-name violation it reported was fixed. The journey across two installations passed by the API in the same run.",
+ "observed": [
+  "In the disconnected-destination distribution journey on one installation, after the bundle was signed outside cratectl, site-a's wave-1 distribution was opened, its bundle downloaded with resume under the bandwidth limit and imported by cratectl dist-import, and a forged receipt refused, stock Chromium (Playwright 1.64.1's build) drove the embedded console as the source tenant's administrator. The release found on the Releases page listed site-a pending in wave 1. Choosing site-a's real receipt file recorded its acknowledgment; wave 2 then opened for site-b; and site-b was withdrawn with a reason, after which the API refused site-b's bundle (410) and reported site-a acknowledged and site-b withdrawn. axe found no WCAG 2.2 AA violations in two states after a label-in-name violation it reported was fixed. The journey across two installations passed by the API in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "Chromium (Playwright 1.64.1), axe-core 4.14.0, cratectl dist-import, OpenSSL, curl"
+ },
+ "passes": [
+  {
+   "gate": "TestReleaseDistributionToDisconnectedDestination",
+   "result": "pass: the named test passed; the raw log ran 2 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-fi_t57sc/integration.log",
+   "raw_sha256": "9f03323b46712508245086b73278da09d8290c917632af732487589006f24f15"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS host; full WCAG conformance, assistive technologies and native browsers remain open.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
