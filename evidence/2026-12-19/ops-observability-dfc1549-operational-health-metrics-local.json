@@ -1,0 +1,32 @@
+{
+ "candidate": "dfc154976bbb32ad622175e6ed685ceb30d16ab0",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "Against real PostgreSQL, cratectl.operations_health(), run by the nonowner runtime role, reported what the replication console journey added: two replicas, one failing (its source missing) and without a complete pass, and one open conflict; a real scrape of the metrics endpoint returned cratectl_operations_health_readable 1, the replica and conflict counts and per-queue waiting jobs, and named no tenant or repository. In the assessment journey, after the osv feed's current snapshot aged beyond its maximum age, the function reported the stale feed, a current-snapshot age of at least 86401 seconds and the content it left unassessed. Unit tests cover the Prometheus and OTLP series, unknown queues folding into other and an unreadable scrape reporting itself. The projection lag journey passed in the same run.",
+ "observed": [
+  "Against real PostgreSQL, cratectl.operations_health(), run by the nonowner runtime role, reported what the replication console journey added: two replicas, one failing (its source missing) and without a complete pass, and one open conflict; a real scrape of the metrics endpoint returned cratectl_operations_health_readable 1, the replica and conflict counts and per-queue waiting jobs, and named no tenant or repository. In the assessment journey, after the osv feed's current snapshot aged beyond its maximum age, the function reported the stale feed, a current-snapshot age of at least 86401 seconds and the content it left unassessed. Unit tests cover the Prometheus and OTLP series, unknown queues folding into other and an unreadable scrape reporting itself. The projection lag journey passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "PostgreSQL 16, curl, Chromium (Playwright 1.64.1)"
+ },
+ "passes": [
+  {
+   "gate": "TestReplicationConsoleWithStockChromium",
+   "result": "pass: the named test passed; the raw log ran 3 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-2zkw_ayz/integration.log",
+   "raw_sha256": "1d946fc7f897e63367d34546d76cf48ddfa89747924186879befacbf93751d28"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS host; integrity failures and denied scans are not exported, lacking indexes for a per-scrape read; schema 22 is not yet accepted.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
