@@ -13,7 +13,9 @@ Selection is deterministic: per ecosystem, reviewed advisories published in
 the window, oldest first, the first PER_ECOSYSTEM usable ones. The GitHub
 Advisory Database is CC-BY-4.0 licensed; each case cites its advisory.
 
-Usage: python3 -I scripts/build_scan_corpus.py OUTPUT.json
+Usage: python3 -I scripts/build_scan_corpus.py OUTPUT.json [--window FROM..TO --name NAME]
+
+The default window and name rebuild the first corpus, 2025-H1.
 """
 import json
 import re
@@ -37,8 +39,8 @@ ECOSYSTEMS = {
 VERSION = re.compile(r'^v?[0-9][0-9A-Za-z.+-]{0,63}$')
 
 
-def fetch(ecosystem):
-    query = urllib.parse.urlencode({'ecosystem': ecosystem, 'type': 'reviewed', 'published': WINDOW[0] + '..' + WINDOW[1],
+def fetch(ecosystem, window=WINDOW):
+    query = urllib.parse.urlencode({'ecosystem': ecosystem, 'type': 'reviewed', 'published': window[0] + '..' + window[1],
                                     'per_page': 100, 'sort': 'published', 'direction': 'asc'})
     request = urllib.request.Request('https://api.github.com/advisories?' + query,
                                      headers={'Accept': 'application/vnd.github+json', 'User-Agent': 'cratectl-corpus-builder'})
@@ -69,12 +71,17 @@ def purl(kind, ecosystem, name, version):
 
 
 def main():
-    if len(sys.argv) != 2:
+    args = sys.argv[1:]
+    window, corpus_name = WINDOW, 'github-reviewed-advisories-2025-h1'
+    if len(args) == 5 and args[1] == '--window' and args[3] == '--name' and re.fullmatch(r'\d{4}-\d\d-\d\d\.\.\d{4}-\d\d-\d\d', args[2]) \
+            and re.fullmatch(r'[a-z0-9][a-z0-9-]{0,63}', args[4]):
+        window, corpus_name = tuple(args[2].split('..')), args[4]
+    elif len(args) != 1:
         sys.exit(__doc__)
     cases = []
     for github, (ecosystem, kind) in ECOSYSTEMS.items():
         chosen = 0
-        for advisory in fetch(github):
+        for advisory in fetch(github, window):
             if chosen >= PER_ECOSYSTEM:
                 break
             vulns = advisory.get('vulnerabilities') or []
@@ -92,11 +99,11 @@ def main():
             cases.append({**base, 'id': ghsa + '/vulnerable', 'purl': purl(kind, ecosystem, name, bad), 'version': bad, 'expect': 'present'})
             cases.append({**base, 'id': ghsa + '/patched', 'purl': purl(kind, ecosystem, name, fixed), 'version': fixed, 'expect': 'absent'})
             chosen += 1
-    corpus = {'version': 1, 'name': 'github-reviewed-advisories-2025-h1',
+    corpus = {'version': 1, 'name': corpus_name,
               'label_source': 'GitHub Advisory Database reviewed advisories via https://api.github.com/advisories (CC-BY-4.0)',
-              'selection': f'per ecosystem, reviewed advisories published {WINDOW[0]}..{WINDOW[1]}, oldest first, first {PER_ECOSYSTEM} affecting one package with an inclusive vulnerable bound and a first patched version',
+              'selection': f'per ecosystem, reviewed advisories published {window[0]}..{window[1]}, oldest first, first {PER_ECOSYSTEM} affecting one package with an inclusive vulnerable bound and a first patched version',
               'cases': cases}
-    with open(sys.argv[1], 'w') as f:
+    with open(args[0], 'w') as f:
         json.dump(corpus, f, indent=1)
         f.write('\n')
     print(len(cases), 'cases')
