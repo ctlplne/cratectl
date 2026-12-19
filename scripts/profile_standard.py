@@ -9,8 +9,11 @@ tenants with mixed sizes, then measures against GOAL section 17:
 - warm authorized metadata resolution (HEAD of random versions across all
   tenants, each with its own credential) at 1,000 requests/second with
   stock vegeta: p95 < 100 ms and p99 < 250 ms on loopback;
-- large-object transfer of a 1 GiB object through cratectl against a direct
-  read of the same stored file: at least 80 percent;
+- large-object transfer of a 1 GiB and a 10 GiB object through cratectl
+  against two direct HTTP paths to the same stored file, read in turn with
+  the same curl: stock Python http.server, which copies through user space,
+  and a standard-library Python server that sends with sendfile. Each size
+  must reach at least 80 percent of the faster of the two;
 - peak daemon memory while streaming a 1 GiB and a 10 GiB object: the larger
   object must not grow memory proportionally;
 - empty-install size, idle memory and CPU, and database growth.
@@ -33,6 +36,7 @@ import sys
 import tempfile
 import threading
 import time
+import urllib.error
 import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -67,6 +71,48 @@ class Peak:
     def __exit__(self, *exc):
         self.stop.set()
         self.thread.join()
+
+
+# A direct path that sends the stored file with sendfile, as cratectld does
+# (net/http's ServeContent), built only from Python's standard library. Run
+# as: python3 -I -c DIRECT_SENDFILE PORT DIRECTORY.
+DIRECT_SENDFILE = r"""
+import http.server, os, sys
+root = sys.argv[2]
+class Handler(http.server.BaseHTTPRequestHandler):
+    protocol_version = 'HTTP/1.1'
+    def do_GET(self):
+        name = self.path.lstrip('/')
+        if not name or '/' in name or name.startswith('.'):
+            self.send_error(404)
+            return
+        try:
+            f = open(os.path.join(root, name), 'rb')
+        except OSError:
+            self.send_error(404)
+            return
+        with f:
+            self.send_response(200)
+            self.send_header('Content-Length', str(os.fstat(f.fileno()).st_size))
+            self.end_headers()
+            self.connection.sendfile(f)
+    def log_message(self, *args):
+        pass
+http.server.ThreadingHTTPServer(('127.0.0.1', int(sys.argv[1])), Handler).serve_forever()
+"""
+
+
+def wait_http(port):
+    """Wait until something answers HTTP on the loopback port."""
+    for _ in range(100):
+        try:
+            urllib.request.urlopen(f'http://127.0.0.1:{port}/', timeout=1)
+            return
+        except urllib.error.HTTPError:
+            return
+        except OSError:
+            time.sleep(0.1)
+    raise SystemExit(f'nothing answered on port {port}')
 
 
 def main():
@@ -212,40 +258,38 @@ FROM generate_series(0,{VERSIONS - 1}) g; COMMIT;""")
             publish = time.time() - t0
             path.unlink()
             stored = objects / 'tenant-000' / 'sha256' / digest[:2] / digest
-            through, direct = [], []
+            through, direct, sendfile = [], [], []
             # The first read fully verifies the stored object; later reads of
             # the unchanged file are the cache-hit path GOAL section 17
-            # measures (ADR 0154). Both are reported; the ratio uses the
+            # measures (ADR 0154). Both are reported; the ratios use the
             # warm reads. Wait out the read cache's racy window first.
             time.sleep(2.5)
-            with Peak(server.pid) as peak:
-                cold = None
-                for n in range(4):
-                    t0 = time.time()
-                    subprocess.run(['curl', '--silent', '--fail', '--noproxy', '*', '--header', 'Authorization: Bearer ' + tokens[0], '--output', '/dev/null', f'{base}/r/pkgs/large/{gib}.bin'], check=True)
-                    rate = (gib << 30) / (time.time() - t0)
-                    if n == 0:
-                        cold = rate
-                    else:
-                        through.append(rate)
-            # The equivalent direct path: stock Python http.server serving the
-            # same stored file over loopback HTTP to the same curl.
-            port = free_port()
-            files = subprocess.Popen([sys.executable, '-I', '-m', 'http.server', str(port), '--bind', '127.0.0.1', '--directory', str(stored.parent)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            # The equivalent direct paths serve the same stored file over
+            # loopback HTTP to the same curl: stock Python http.server, and
+            # a standard-library server that sends with sendfile. Reads take
+            # turns, so a change in background load touches every path.
+            stock_port, sendfile_port = free_port(), free_port()
+            servers = [subprocess.Popen([sys.executable, '-I', '-m', 'http.server', str(stock_port), '--bind', '127.0.0.1', '--directory', str(stored.parent)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL),
+                       subprocess.Popen([sys.executable, '-I', '-c', DIRECT_SENDFILE, str(sendfile_port), str(stored.parent)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)]
+
+            def read(url, headers=()):
+                t0 = time.time()
+                subprocess.run(['curl', '--silent', '--fail', '--noproxy', '*', *headers, '--output', '/dev/null', url], check=True)
+                return (gib << 30) / (time.time() - t0)
             try:
-                for _ in range(100):
-                    try:
-                        urllib.request.urlopen(f'http://127.0.0.1:{port}/', timeout=1)
-                        break
-                    except OSError:
-                        time.sleep(0.1)
-                for _ in range(3):
-                    t0 = time.time()
-                    subprocess.run(['curl', '--silent', '--fail', '--noproxy', '*', '--output', '/dev/null', f'http://127.0.0.1:{port}/{digest}'], check=True)
-                    direct.append((gib << 30) / (time.time() - t0))
+                wait_http(stock_port)
+                wait_http(sendfile_port)
+                authorized = ('--header', 'Authorization: Bearer ' + tokens[0])
+                with Peak(server.pid) as peak:
+                    cold = read(f'{base}/r/pkgs/large/{gib}.bin', authorized)
+                    for _ in range(3):
+                        through.append(read(f'{base}/r/pkgs/large/{gib}.bin', authorized))
+                        direct.append(read(f'http://127.0.0.1:{stock_port}/{digest}'))
+                        sendfile.append(read(f'http://127.0.0.1:{sendfile_port}/{digest}'))
             finally:
-                files.terminate()
-                files.wait()
+                for files in servers:
+                    files.terminate()
+                    files.wait()
             raw = []
             for _ in range(3):
                 t0 = time.time()
@@ -254,7 +298,9 @@ FROM generate_series(0,{VERSIONS - 1}) g; COMMIT;""")
                         pass
                 raw.append((gib << 30) / (time.time() - t0))
             return {'gib': gib, 'publish_seconds': round(publish, 1), 'through_cratectl_cold_mib_s': round(cold / (1 << 20)), 'through_cratectl_mib_s': [round(x / (1 << 20)) for x in through],
-                    'direct_http_mib_s': [round(x / (1 << 20)) for x in direct], 'raw_file_read_mib_s': [round(x / (1 << 20)) for x in raw], 'ratio_median': round(sorted(through)[1] / sorted(direct)[1], 3), 'peak_rss_bytes': peak.peak}
+                    'direct_http_mib_s': [round(x / (1 << 20)) for x in direct], 'direct_sendfile_mib_s': [round(x / (1 << 20)) for x in sendfile],
+                    'raw_file_read_mib_s': [round(x / (1 << 20)) for x in raw], 'ratio_median': round(sorted(through)[1] / sorted(direct)[1], 3),
+                    'sendfile_ratio_median': round(sorted(through)[1] / sorted(sendfile)[1], 3), 'peak_rss_bytes': peak.peak}
         if args.skip_large:
             report['passed'] = False
             report['verdict'].append('large-object phase skipped')
@@ -262,8 +308,10 @@ FROM generate_series(0,{VERSIONS - 1}) g; COMMIT;""")
         one = large(1)
         ten = large(10)
         report['results']['large_object'] = {'one_gib': one, 'ten_gib': ten, 'memory_growth_ratio': round(ten['peak_rss_bytes'] / max(one['peak_rss_bytes'], 1), 2)}
-        if one['ratio_median'] < 0.8:
-            report['verdict'].append(f"large-object transfer reached {one['ratio_median']:.0%} of the direct HTTP path, below 80%")
+        for size in (one, ten):
+            ratio = min(size['ratio_median'], size['sendfile_ratio_median'])
+            if ratio < 0.8:
+                report['verdict'].append(f"large-object transfer of {size['gib']} GiB reached {ratio:.0%} of the faster direct HTTP path, below 80%")
         if report['results']['large_object']['memory_growth_ratio'] > 2.0:
             report['verdict'].append('memory grew with object size')
         report['results']['database_growth_bytes'] = int(sql("SELECT pg_database_size('postgres')")) - report['results']['empty_install']['database_bytes']
