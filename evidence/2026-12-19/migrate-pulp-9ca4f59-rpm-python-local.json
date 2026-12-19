@@ -1,0 +1,47 @@
+{
+ "candidate": "9ca4f59d77030d661f3da1b593b67d708d0774a4",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "cratectl migrate-pulp moved RPM and Python repositories from a real Pulp 3 server (ADR 0200). From an autopublished RPM repository (Pulp's default nested layout) with two stock-built RPMs, from a repository published by hand with the flat layout and served through that publication, and from a Python repository with a wheel, the plan counted 2, 1 and 1 copies and changed nothing in cratectl; one sync copied all 4, each downloaded from where its publication serves it and checked against Pulp's SHA-256 and size; verify was complete with 4 verified. cratectl served each RPM's exact bytes at its canonical location in hosted RPM repositories, with repodata; stock dnf 4.20.0 in the Pulp container (CentOS Stream 10) installed cratectl-hello from cratectl over HTTPS; stock pip 26.1.2 downloaded the migrated wheel byte for byte from the hosted PyPI repository; a second sync copied nothing. The file journey passed unchanged on the shared Pulp setup. Negative controls: without the lookup of a distribution serving one of the repository's publications, sync failed with 'no distribution to download from'; with the publication's layout ignored, the flat package's download answered HTTP 404.",
+ "observed": [
+  "cratectl migrate-pulp moved RPM and Python repositories from a real Pulp 3 server (ADR 0200). From an autopublished RPM repository (Pulp's default nested layout) with two stock-built RPMs, from a repository published by hand with the flat layout and served through that publication, and from a Python repository with a wheel, the plan counted 2, 1 and 1 copies and changed nothing in cratectl; one sync copied all 4, each downloaded from where its publication serves it and checked against Pulp's SHA-256 and size; verify was complete with 4 verified. cratectl served each RPM's exact bytes at its canonical location in hosted RPM repositories, with repodata; stock dnf 4.20.0 in the Pulp container (CentOS Stream 10) installed cratectl-hello from cratectl over HTTPS; stock pip 26.1.2 downloaded the migrated wheel byte for byte from the hosted PyPI repository; a second sync copied nothing. The file journey passed unchanged on the shared Pulp setup. Negative controls: without the lookup of a distribution serving one of the repository's publications, sync failed with 'no distribution to download from'; with the publication's layout ignored, the flat package's download answered HTTP 404."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "source": "Pulp 3 all-in-one image docker.io/pulp/pulp@sha256:451c344b8c469570c151c36259c67f6e26c93cfae4855df74b4431842a7e97c3 (pulpcore 3.126.0, pulp_rpm 3.39.5, pulp_python 3.38.3)",
+  "clients": "Linux cratectl CLI inside the Pulp container; stock dnf 4.20.0 (CentOS Stream 10, in the Pulp container); stock pip 26.1.2 on the host"
+ },
+ "passes": [
+  {
+   "gate": "TestPulpMigrationOfRPMAndPythonWithRealPulp, TestPulpMigrationWithRealPulp",
+   "result": "pass: both named tests passed; the raw log ran 2 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-i_udcuxm/integration.log",
+   "raw_sha256": "d1d4c95c59ed9c3e34257c8e4a4e95bd4123e3bd93ab99b08f5084a6e817f8f4"
+  },
+  {
+   "gate": "make build test lint, scripts/check_architecture.py",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "negative_controls": [
+  {
+   "gate": "the RPM and Python journey before distributions serving a publication were found",
+   "result": "failed as expected: copy rpms-flat/Packages/c/cratectl-base-1.0-1.noarch.rpm: source repository rpms-flat has no distribution to download from",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-1akf_18g/integration.log",
+   "raw_sha256": "d37cedc0c1243adc6320a7704716b2f4db0415955c7e9a380c46cf15d3bd0afc"
+  },
+  {
+   "gate": "the RPM and Python journey with the publication's layout ignored",
+   "result": "failed as expected: copy rpms-flat/Packages/c/cratectl-base-1.0-1.noarch.rpm: source answered HTTP 404",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-78464wwo/integration.log",
+   "raw_sha256": "64f53f22b015e1e5ebc858e4a01bf3d57aef33aca9aed8bfbaf2d0c6f790c20e"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Pulp container content and other Pulp plugins (Debian, Ansible, Maven, npm, gems) are not migrated yet.",
+  "Local macOS ARM64 with PostgreSQL 16 and Pulp in a Linux container; native Linux CI replay pending."
+ ]
+}
