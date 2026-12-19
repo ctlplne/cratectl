@@ -130,8 +130,15 @@ def main():
     parser.add_argument('--traces', help='export sampled request spans (OTLP JSON, one request per line) to this absolute path, for a breakdown of request time')
     parser.add_argument('--trace-ratio', type=float, default=0.02, help='share of requests traced with --traces')
     parser.add_argument('--pool-max-conns', type=int, help="the server's PostgreSQL pool size (pgxpool's pool_max_conns); default: pgxpool's, max(4, CPU count)")
+    parser.add_argument('--diagnostics', help="keep, in this new directory under .private, the PostgreSQL log (statements over 50 ms, autovacuum, checkpoints, lock waits), the server's log with Go GC traces, its OTLP metrics each second, and vegeta's per-request results as CSV")
     args = parser.parse_args()
     TENANTS, VERSIONS = args.tenants, args.versions_per_tenant
+    diagnostics = None
+    if args.diagnostics:
+        diagnostics = pathlib.Path(args.diagnostics).resolve()
+        if not diagnostics.is_relative_to(ROOT / '.private'):
+            raise SystemExit('--diagnostics must name a new directory under .private')
+        diagnostics.mkdir(mode=0o700)
     bindir, vegeta = pathlib.Path(args.bin).resolve(), pathlib.Path(args.vegeta).resolve()
     os.umask(0o077)
     private = pathlib.Path(tempfile.mkdtemp(prefix='cratectl-profile-', dir=ROOT / '.private'))
@@ -171,7 +178,8 @@ def main():
         pw.write_text(owner_key + '\n')
         run('init', [PG / 'initdb', '-D', data, '--username=cratectl_owner', '--auth=scram-sha-256', '--locale=C', '--encoding=UTF8', '--pwfile=' + str(pw)])
         pw.unlink()
-        run('start', [PG / 'pg_ctl', '-D', data, '-l', private / 'postgres.log', '-o', f"-h 127.0.0.1 -p {pg_port} -c unix_socket_directories='' -c max_connections=64 -c shared_buffers=1GB" + (" -c log_min_duration_statement=" + os.environ.get('CRATECTL_PROFILE_LOG_MS', '50') if args.slow_query_log else ""), 'start', '-w'])
+        run('start', [PG / 'pg_ctl', '-D', data, '-l', private / 'postgres.log', '-o', f"-h 127.0.0.1 -p {pg_port} -c unix_socket_directories='' -c max_connections=64 -c shared_buffers=1GB" + (" -c log_min_duration_statement=" + os.environ.get('CRATECTL_PROFILE_LOG_MS', '50') if args.slow_query_log or diagnostics else "")
+                      + (" -c log_autovacuum_min_duration=0 -c log_lock_waits=on -c log_checkpoints=on" if diagnostics else ""), 'start', '-w'])
         sql(f"CREATE ROLE cratectl_app LOGIN NOSUPERUSER NOINHERIT NOBYPASSRLS PASSWORD '{runtime_key}';\n")
         run('migrate', [bindir / 'cratectld', 'migrate'])
         report['results']['empty_install'] = {'database_bytes': int(sql("SELECT pg_database_size('postgres')")), 'binaries_bytes': sum((bindir / b).stat().st_size for b in ('cratectld', 'cratectl'))}
@@ -184,8 +192,9 @@ def main():
         server = subprocess.Popen([bindir / 'cratectld', 'serve', '--dev-loopback-http', '--listen', f'127.0.0.1:{http_port}', '--public-url', base, '--objects', objects,
                                    '--pagination-key-file', private / 'pagination.key', '--max-object-bytes', str(11 << 30), '--transfer-timeout', '30m',
                                    '--transfer-concurrency', str(args.transfer_concurrency)] +
-                                  (['--otlp-traces-file', str(pathlib.Path(args.traces).resolve()), '--otlp-trace-ratio', str(args.trace_ratio), '--otlp-interval', '1s'] if args.traces else []),
-                                  env={**{k: v for k, v in env.items() if k != 'CRATECTL_OWNER_DSN'}, 'GOMAXPROCS': '8',
+                                  (['--otlp-traces-file', str(pathlib.Path(args.traces).resolve()), '--otlp-trace-ratio', str(args.trace_ratio), '--otlp-interval', '1s'] if args.traces else []) +
+                                  (['--otlp-metrics-file', str(private / 'otlp-metrics.jsonl'), '--otlp-interval', '1s'] if diagnostics else []),
+                                  env={**{k: v for k, v in env.items() if k != 'CRATECTL_OWNER_DSN'}, 'GOMAXPROCS': '8', **({'GODEBUG': 'gctrace=1'} if diagnostics else {}),
                                        **({'CRATECTL_DSN': env['CRATECTL_DSN'] + f'&pool_max_conns={args.pool_max_conns}'} if args.pool_max_conns else {})},
                                   stdout=log, stderr=subprocess.STDOUT, cwd=private)
         for _ in range(200):
@@ -230,13 +239,15 @@ FROM generate_series(0,{VERSIONS - 1}) g; COMMIT;""")
                 n, g = rnd.randrange(TENANTS), rnd.randrange(VERSIONS)
                 f.write(f'HEAD {base}/r/pkgs/pkg-{g // 10}/1.{g % 10}/artifact.bin\nAuthorization: Bearer {tokens[n]}\n\n')
 
-        def attack(seconds):
+        def attack(seconds, results=None):
             out = subprocess.run([vegeta, 'attack', '-targets', targets, '-rate', f'{args.rate}/s', '-duration', f'{seconds}s', '-workers', '64', '-max-workers', '512', '-keepalive=true'],
                                  capture_output=True, check=True).stdout
+            if results:
+                results.write_bytes(subprocess.run([vegeta, 'encode', '--to', 'csv'], input=out, capture_output=True, check=True).stdout)
             return json.loads(subprocess.run([vegeta, 'report', '-type', 'json'], input=out, capture_output=True, check=True).stdout)
         attack(30)
         with Peak(server.pid) as peak:
-            result = attack(args.seconds)
+            result = attack(args.seconds, diagnostics / 'vegeta-results.csv' if diagnostics else None)
         lat = result['latencies']
         report['results']['metadata_resolution'] = {'rate_per_second': round(result['rate'], 1), 'throughput': round(result['throughput'], 1), 'requests': result['requests'],
                                                     'success': result['success'], 'status_codes': result['status_codes'], 'p50_ms': lat['50th'] / 1e6, 'p95_ms': lat['95th'] / 1e6,
@@ -328,6 +339,10 @@ FROM generate_series(0,{VERSIONS - 1}) g; COMMIT;""")
         pathlib.Path(args.report).write_text(json.dumps(report, indent=1) + '\n')
         if args.slow_query_log and (private / 'postgres.log').exists():
             shutil.copyfile(private / 'postgres.log', args.slow_query_log)
+        if diagnostics:
+            for name in ('postgres.log', 'cratectld.log', 'otlp-metrics.jsonl'):
+                if (private / name).exists():
+                    shutil.copyfile(private / name, diagnostics / name)
         shutil.rmtree(private, ignore_errors=True)
     print(json.dumps({'passed': report.get('passed'), 'verdict': report['verdict']}))
     return 0 if report.get('passed') else 1
