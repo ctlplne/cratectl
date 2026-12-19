@@ -67,7 +67,8 @@ implemented. None is verified until Linux CI replays the local evidence.
   fails printing it and exits with status 99. The template and the guide
   now add the line to the user's configuration, which works with 3.8.0 in
   an Ubuntu container and with 3.13.
-- **Pulp RPM and Python repositories migrate** (`9ca4f59`, ADR 0200,
+- **Pulp RPM, Python and container repositories migrate** (`9ca4f59`,
+  `a7999b2`, ADR 0200,
   MIGRATE.PULP). `cratectl migrate-pulp` moved only file repositories. It
   now maps RPM repositories to hosted RPM repositories and Python
   repositories to hosted PyPI repositories. An RPM is published at its
@@ -75,7 +76,10 @@ implemented. None is verified until Linux CI replays the local evidence.
   layout serves it. Against a real Pulp 3, two stock-built RPMs, one from a
   flat publication and a wheel migrated with digest checks. Stock dnf then
   installed a migrated package from cratectl, and stock pip downloaded the
-  wheel. Pulp container content is next.
+  wheel. A container repository maps to a hosted OCI repository under its
+  distribution's path. The importer answers Pulp's registry token challenge,
+  only from Pulp's own host, and follows its blob redirects. Stock oras
+  pulled the migrated tags from cratectl with the pushed digests.
 - **CI keeps a failed run's other evidence** (`6e80e06`). After a failed
   plain integration step, CI skipped the race detector run and the
   conformance journeys, so one failing test left a run with no race leg to

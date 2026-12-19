@@ -1,0 +1,49 @@
+{
+ "candidate": "a7999b280aa53f70b059b3eb741a1e4e70343a69",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "candidate_note": "The container journey ran on the uncommitted tree that became a7999b28; it differed from a7999b28 only in two source comments and ADR text. The file and RPM/Python journeys ran at a7999b28 itself.",
+ "result": "cratectl migrate-pulp moved a Pulp container repository whose registry authenticates with tokens (ADR 0200). Stock oras pushed an image (a text layer and an empty config) into Pulp as acme/words under the tags 1.0 and latest; the plan counted 3 copies (the manifest by digest and both tags) and 2 referenced blobs; one sync copied all 3 into a hosted OCI repository under acme/words, the importer answering Pulp's Bearer challenge with a token from Pulp's own realm and following the 302 redirects Pulp answers blob reads with; verify was complete; stock oras pulled both tags from cratectl with the pushed manifest digest and the same bytes. A tag 2.0 pushed later with new content was the only thing the next sync copied (its manifest and tag), stock oras pulled it, and a repeated sync copied nothing. Before redirects were followed, the first sync failed on Pulp's 302 for a blob. With the registry's token authentication on, the file and the RPM and Python journeys passed again at a7999b28.",
+ "observed": [
+  "cratectl migrate-pulp moved a Pulp container repository whose registry authenticates with tokens (ADR 0200). Stock oras pushed an image (a text layer and an empty config) into Pulp as acme/words under the tags 1.0 and latest; the plan counted 3 copies (the manifest by digest and both tags) and 2 referenced blobs; one sync copied all 3 into a hosted OCI repository under acme/words, the importer answering Pulp's Bearer challenge with a token from Pulp's own realm and following the 302 redirects Pulp answers blob reads with; verify was complete; stock oras pulled both tags from cratectl with the pushed manifest digest and the same bytes. A tag 2.0 pushed later with new content was the only thing the next sync copied (its manifest and tag), stock oras pulled it, and a repeated sync copied nothing. Before redirects were followed, the first sync failed on Pulp's 302 for a blob. With the registry's token authentication on, the file and the RPM and Python journeys passed again at a7999b28."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "source": "Pulp 3 all-in-one image docker.io/pulp/pulp@sha256:451c344b8c469570c151c36259c67f6e26c93cfae4855df74b4431842a7e97c3 (pulpcore 3.126.0, pulp_container 2.30.2) with registry token authentication (ES256 keys made by the image's openssl)",
+  "clients": "stock oras (ghcr.io/oras-project/oras@sha256:5fabb4e523de1781443c227fca62782a51aeacd044413c07f54dc64935d7f013) pushing into Pulp in its network namespace; stock oras on the host pulling from cratectl; the Linux cratectl CLI inside the Pulp container"
+ },
+ "passes": [
+  {
+   "gate": "TestPulpMigrationOfContainersWithStockORAS",
+   "result": "pass: the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-epmacolz/integration.log",
+   "raw_sha256": "3cf15f95bde646b02e2731994f3dff239a068d8e05664f9b78b40c1499c3fd23"
+  },
+  {
+   "gate": "TestPulpMigrationWithRealPulp and TestPulpMigrationOfRPMAndPythonWithRealPulp at a7999b28, registry token authentication on",
+   "result": "both passed; the run was cut off in the container journey when Docker Desktop stopped after the host disk filled, so this log does not count for the container journey",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-7u3y5ak6/integration.log",
+   "raw_sha256": "006553548655277e47b882f8b845a6a8560addf13db4b5ffee2d14acaa6a24d9"
+  },
+  {
+   "gate": "make build test lint; go test ./cmd/cratectl (challenge parser, own-realm rule, redirect following)",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "negative_controls": [
+  {
+   "gate": "the container journey before registry redirects were followed",
+   "result": "failed as expected: the source registry answered HTTP 302 for blobs sha256:736029e5\u2026",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-fesaqred/integration.log",
+   "raw_sha256": "f35eb65307827fa048931c613e6112a7929115a471977c2d7cc239f1fb9b6a8f"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Other Pulp plugins (Debian, Ansible, Maven, npm, gems, Hugging Face) are not migrated.",
+  "One image with a text layer; no multi-architecture index was migrated from Pulp, though the shared copier handles indexes for Nexus and Harbor.",
+  "Local macOS ARM64 with PostgreSQL 16 and Pulp in a Linux container; native Linux CI replay pending."
+ ]
+}
