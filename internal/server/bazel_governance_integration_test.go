@@ -696,3 +696,164 @@ func TestBazelProxyOfTheBazelCentralRegistryWithStockBazel(t *testing.T) {
 		t.Fatal("build after the denial was lifted", err, got)
 	}
 }
+
+// The Bazel template, copied from the console in stock Chromium, works as
+// written once its placeholders are filled: over HTTPS, the template's curl
+// publishes a module version with a writer's header file, and stock Bazel
+// (bazelisk running Bazel 9.3.3) builds a consumer of it with the
+// template's bazel build line, reading a reader's token through the
+// credential helper the template spells out. Bazel's JVM trusts the
+// operator's CA through the standard trust store properties in the user's
+// .bazelrc; without that CA the same build is refused before any request
+// reaches the server.
+func TestClientConfigurationBazelTemplateWorksWithStockBazel(t *testing.T) {
+	curl, err := exec.LookPath("curl")
+	if err != nil {
+		t.Fatal("stock curl is required; integration never silently skips", err)
+	}
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bazelisk, err := exec.LookPath("bazelisk")
+	if err != nil {
+		if _, statErr := os.Stat(filepath.Join(root, ".cache/bin/bazelisk")); statErr == nil {
+			bazelisk, err = filepath.Join(root, ".cache/bin/bazelisk"), nil
+		} else if bazelisk, err = exec.LookPath("bazel"); err != nil {
+			t.Fatal("stock bazel or bazelisk is required; integration never silently skips", err)
+		}
+	}
+	java := filepath.Join(root, ".cache/jdk-21.0.13+9/Contents/Home")
+	if _, err := os.Stat(filepath.Join(java, "bin/keytool")); err != nil {
+		t.Fatal("pinned JDK 21 is required for its trust store tools; integration never silently skips", err)
+	}
+	p, done := newReplicationPairWith(t, "bazel-template-other", true)
+	defer done()
+	p.s.PublicURL = p.base
+	const repo = "bazel-tmpl"
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: store.BazelFormat, Mode: "hosted", Access: "tenant"})
+	reader := provisionReader(t, p, "template-reader")
+	var copied struct {
+		Templates map[string]string
+		Errors    []string
+		Page      string
+	}
+	if err := json.Unmarshal(runBrowserScript(t, clientTemplatesBrowserScript, p.base, p.sourceOwner, repo), &copied); err != nil {
+		t.Fatal(err)
+	}
+	template := copied.Templates[repo]
+	if len(copied.Errors) != 0 || strings.Contains(copied.Page, p.sourceOwner) || strings.Contains(template, p.sourceOwner) || strings.Contains(template, reader) {
+		t.Fatal("copied template", template, copied.Errors)
+	}
+	t.Logf("%s template:\n%s", repo, template)
+	consume, publish, ok := strings.Cut(template, "\n\n# Publish a module version")
+	if !ok {
+		t.Fatal("the Bazel template lost its publication", template)
+	}
+	publish = "# Publish a module version" + publish
+	var helperLines []string
+	command, inHelper := "", false
+	for _, line := range strings.Split(consume, "\n") {
+		switch {
+		case strings.HasSuffix(line, "(chmod 700):"):
+			inHelper = true
+		case inHelper && strings.HasPrefix(line, "#   "):
+			helperLines = append(helperLines, strings.TrimPrefix(line, "#   "))
+		case strings.HasPrefix(line, "bazel build ") || strings.HasPrefix(line, "  --"):
+			inHelper = false
+			command += line + "\n"
+		}
+	}
+	if len(helperLines) != 3 || helperLines[0] != "#!/bin/sh" || !strings.Contains(command, "--credential_helper=") {
+		t.Fatal("the Bazel template changed shape", template)
+	}
+	private := t.TempDir()
+	write := func(name string, body []byte, mode os.FileMode) string {
+		t.Helper()
+		path := filepath.Join(private, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil || os.WriteFile(path, body, mode) != nil {
+			t.Fatal("write", name, err)
+		}
+		return path
+	}
+	// A writer publishes greet 1.0.0 with the template's curl.
+	greeting := "Hello from the Bazel template\n"
+	write("publish/greet-1.0.0.tar.gz", bazelModuleArchive(t, "greet-1.0.0", map[string]string{
+		"MODULE.bazel": "module(name = \"greet\", version = \"1.0.0\")\n",
+		"BUILD.bazel":  "exports_files([\"greeting.txt\"])\n",
+		"greeting.txt": greeting,
+	}), 0o600)
+	header := write("writer.header", []byte("Authorization: Bearer "+p.sourceOwner+"\n"), 0o600)
+	var out bytes.Buffer
+	cmd := exec.Command("/bin/sh", "-eu", "-c", strings.NewReplacer("NAME-VERSION", "greet-1.0.0", "NAME/VERSION", "greet/1.0.0", "/private/path/writer.header", header).Replace(publish))
+	cmd.Dir, cmd.Stdout, cmd.Stderr = filepath.Join(private, "publish"), &out, &out
+	cmd.Env = []string{"PATH=" + filepath.Dir(curl) + ":/usr/bin:/bin", "HOME=" + private, "CURL_CA_BUNDLE=" + p.caFile}
+	if err := cmd.Run(); err != nil {
+		t.Fatal("publish with the template's curl", err, out.String())
+	}
+	// The reader's credential helper is the template's, with a token file.
+	tokenFile := write("reader.token", []byte(reader), 0o600)
+	helper := write("credential-helper", []byte(strings.ReplaceAll(strings.Join(helperLines, "\n")+"\n", "/private/path/reader.token", tokenFile)), 0o700)
+	command = strings.ReplaceAll(command, "/private/path/credential-helper", helper)
+	// The JVM trust store: the JDK's public roots, for the Bazel Central
+	// Registry, and the operator's CA.
+	truststore := write("truststore.p12", mustRead(t, filepath.Join(java, "lib/security/cacerts")), 0o600)
+	if out, err := exec.Command(filepath.Join(java, "bin/keytool"), "-importcert", "-noprompt", "-alias", "cratectl-operator", "-file", p.caFile,
+		"-keystore", truststore, "-storepass", "changeit").CombinedOutput(); err != nil {
+		t.Fatal("keytool", err, string(out))
+	}
+	bin := filepath.Join(private, "bin")
+	if err := os.MkdirAll(bin, 0o700); err != nil || os.Symlink(bazelisk, filepath.Join(bin, "bazel")) != nil {
+		t.Fatal("bazel on PATH", err)
+	}
+	build := func(label string, trusted bool) (string, string, error) {
+		t.Helper()
+		home := filepath.Join(private, label)
+		workspace := filepath.Join(home, "consumer")
+		if err := os.MkdirAll(workspace, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		rc := "startup --batch\nstartup --output_user_root=" + filepath.Join(home, "bazel-out") + "\n" +
+			"common --lockfile_mode=off\ncommon --repository_cache=" + filepath.Join(home, "repository-cache") + "\n"
+		if trusted {
+			rc += "startup --host_jvm_args=-Djavax.net.ssl.trustStore=" + truststore + "\nstartup --host_jvm_args=-Djavax.net.ssl.trustStorePassword=changeit\n"
+		}
+		for name, body := range map[string]string{
+			".bazelrc":              rc,
+			"consumer/MODULE.bazel": "module(name = \"consumer\")\nbazel_dep(name = \"greet\", version = \"1.0.0\")\n",
+			"consumer/BUILD.bazel":  "genrule(name = \"out\", srcs = [\"@greet//:greeting.txt\"], outs = [\"out.txt\"], cmd = \"cp $< $@\")\n",
+		} {
+			if err := os.WriteFile(filepath.Join(home, name), []byte(body), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		var out bytes.Buffer
+		cmd := exec.Command("/bin/sh", "-eu", "-c", command)
+		cmd.Dir, cmd.Stdout, cmd.Stderr = workspace, &out, &out
+		cmd.Env = []string{"PATH=" + bin + ":/usr/bin:/bin", "HOME=" + home, "TMPDIR=" + home,
+			"BAZELISK_HOME=" + filepath.Join(root, ".cache/cratectl-bazelisk"), "USE_BAZEL_VERSION=9.3.3"}
+		err := cmd.Run()
+		_ = exec.Command("chmod", "-R", "u+w", filepath.Join(home, "bazel-out")).Run()
+		return workspace, out.String(), err
+	}
+	var reached atomic.Int64
+	count := func(w http.ResponseWriter, r *http.Request) bool {
+		if strings.HasPrefix(r.URL.Path, "/bazel/") {
+			reached.Add(1)
+		}
+		return false
+	}
+	p.intercept.Store(&count)
+	_, out2, err := build("untrusted", false)
+	p.intercept.Store(nil)
+	if err == nil || reached.Load() != 0 {
+		t.Fatal("Bazel sent a request to a server it could not verify", err, reached.Load(), out2)
+	}
+	workspace, out2, err := build("trusted", true)
+	if err != nil {
+		t.Fatal("bazel build through the template", err, out2)
+	}
+	if got, err := os.ReadFile(filepath.Join(workspace, "bazel-bin", "out.txt")); err != nil || string(got) != greeting {
+		t.Fatal("the built output", err, string(got))
+	}
+}
