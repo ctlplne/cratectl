@@ -7,6 +7,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
+	"mime"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +16,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -450,15 +453,51 @@ func TestHelmChartMuseumUploadsWithStockHelmPushPlugin(t *testing.T) {
 		t.Fatal("index serverInfo", w.Code, w.Body.String())
 	}
 
-	// cm-push uploads a packaged archive's exact bytes, packages a chart
-	// directory itself, and overrides the version on request, including a
-	// version with a leading v.
+	// cratectl keeps exactly the bytes cm-push sends, which the source
+	// address records. Those need not be the archive on disk: under Helm 3
+	// on CI, two pushes of one packaged archive sent different bytes, and
+	// the second was refused as other content at a published coordinate.
+	// The plugin packages a chart directory too and overrides the version
+	// on request, including a version with a leading v.
+	var pushed [][]byte
+	var pushedLock sync.Mutex
+	record := func(w http.ResponseWriter, r *http.Request) bool {
+		if r.Method != http.MethodPost || r.URL.Path != "/helm/"+repo+"/api/charts" {
+			return false
+		}
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			return false
+		}
+		r.Body = io.NopCloser(bytes.NewReader(body))
+		if _, params, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err == nil && params["boundary"] != "" {
+			parts := multipart.NewReader(bytes.NewReader(body), params["boundary"])
+			for part, err := parts.NextPart(); err == nil; part, err = parts.NextPart() {
+				if part.FormName() == "chart" {
+					data, _ := io.ReadAll(part)
+					pushedLock.Lock()
+					pushed = append(pushed, data)
+					pushedLock.Unlock()
+				}
+			}
+		}
+		return false
+	}
+	p.intercept.Store(&record)
 	api := pack(source("api", "1.0.0", "replicas: 1\n"))
-	for _, args := range [][]string{{api}, {api}, {source("api", "1.0.0", "replicas: 1\n"), "--version", "1.1.0"},
+	for _, args := range [][]string{{api}, {source("api", "1.0.0", "replicas: 1\n"), "--version", "1.1.0"},
 		{source("api", "1.0.0", "replicas: 1\n"), "--version", "v2.0.0"}} {
 		if out, err := runHelm("", append([]string{"cm-push"}, append(args, "museum")...)...); err != nil || !strings.Contains(out, "Done.") {
 			t.Fatal("helm cm-push", args, err, out)
 		}
+	}
+	p.intercept.Store(nil)
+	if len(pushed) != 3 {
+		t.Fatal("the source address saw", len(pushed), "chart uploads")
+	}
+	// The exact bytes again are an idempotent upload.
+	if w := nugetHTTP(t, p.s, p.sourceOwner, "POST", "/helm/"+repo+"/api/charts", pushed[0], "application/octet-stream"); w.Code != 201 || strings.TrimSpace(w.Body.String()) != `{"saved":true}` {
+		t.Fatal("re-upload of the same bytes", w.Code, w.Body.String())
 	}
 	mustHelm("repo", "update", "museum")
 	for _, version := range []string{"1.0.0", "1.1.0", "v2.0.0"} {
@@ -467,8 +506,8 @@ func TestHelmChartMuseumUploadsWithStockHelmPushPlugin(t *testing.T) {
 			t.Fatal(err)
 		}
 		mustHelm("pull", "museum/api", "--version", version, "--destination", destination)
-		if version == "1.0.0" && !bytes.Equal(mustRead(t, filepath.Join(destination, "api-1.0.0.tgz")), mustRead(t, api)) {
-			t.Fatal("cm-push changed the archive's bytes")
+		if version == "1.0.0" && !bytes.Equal(mustRead(t, filepath.Join(destination, "api-1.0.0.tgz")), pushed[0]) {
+			t.Fatal("cratectl changed the bytes cm-push sent")
 		}
 	}
 	// Other bytes at a published coordinate, a group and a reader are refused.
