@@ -857,6 +857,46 @@ class CampaignReports(unittest.TestCase):
         console['browser']['expected'] = 22
         validate_summary(report, report['candidate'], int(report['run_id']), SPECS[name], self.baselines, Specs(22))
 
+    def test_journeys_not_native_to_arm64_are_bound_to_the_candidate_workflow(self):
+        from campaign_reports import CONFORMANCE_CHECKS, declared_not_native
+
+        class Workflow:
+            paths = {'.github/workflows/ci.yml', 'scripts/conformance_go.py'}
+
+            def __init__(self, ci=None):
+                self.ci = ci
+
+            def __call__(self, path):
+                if path == '.github/workflows/ci.yml' and self.ci is not None:
+                    return self.ci
+                return (ROOT / path).read_bytes()
+
+        current = Workflow()
+        declared = declared_not_native(current, 'arm64')
+        self.assertEqual(len(declared), 8)
+        self.assertIn('TestVagrantBoxesWithStockVagrant', declared)
+        self.assertEqual(declared_not_native(current, 'amd64'), [])
+        name = 'ci-summary-arm64'
+        report = self.report(name)
+        next(x for x in report['records'] if x['report'].startswith('conformance-'))['checks'] = CONFORMANCE_CHECKS
+        validate_summary(report, report['candidate'], int(report['run_id']), SPECS[name], self.baselines, current)
+        report['not_run'] = list(declared)
+        validate_summary(report, report['candidate'], int(report['run_id']), SPECS[name], self.baselines, current)
+        for variant, source in [(declared[:-1], current), (declared[::-1], current), (declared + ['TestOwned'], current), ([], current),
+                                (declared, None), (declared, Workflow(b'jobs: {}\n'))]:
+            with self.subTest(variant=len(variant), source=source is not None):
+                changed = {**report, 'not_run': variant}
+                with self.assertRaises(EvidenceError):
+                    validate_summary(changed, changed['candidate'], int(changed['run_id']), SPECS[name], self.baselines, source)
+        amd64 = self.report('ci-summary-amd64')
+        amd64['not_run'] = list(declared)
+        with self.assertRaisesRegex(EvidenceError, 'summary_not_run'):
+            validate_summary(amd64, amd64['candidate'], int(amd64['run_id']), SPECS['ci-summary-amd64'], self.baselines, current)
+        go = self.report('ci-summary-go-module-arm64')
+        go['not_run'] = list(declared)
+        with self.assertRaisesRegex(EvidenceError, 'summary_not_run'):
+            validate_summary(go, go['candidate'], int(go['run_id']), SPECS['ci-summary-go-module-arm64'], self.baselines, current)
+
     def test_historical_browser_and_native_report_inventories_are_complete(self):
         pinned = {row['binary'] for row in self.baselines}
         for name, mutation in [

@@ -96,6 +96,7 @@ NATIVE_COUNTS = {'conformance': 683, 'hold-matters': 31, 'installation': 30,
 # DEFECT.0209) add three.
 CONFORMANCE_CHECKS = 686
 HASH = re.compile('[a-f0-9]{64}')
+NOT_NATIVE_DECLARATION = re.compile(rb"^ +- arch: (amd64|arm64)\n +runner: [a-z0-9.-]+\n +not_native: '([^'\n]{0,4096})'$", re.M)
 BASE_FIELDS = {'report', 'raw_report_sha256', 'status', 'checks', 'cases', 'source_dirty', 'build_source_matches_candidate'}
 EXTRA_FIELDS = {'artifacts', 'browser', 'workflow', 'client_versions', 'client_binary_sha256', 'client_packages',
                 'fixture_sha256', 'phase', 'subjects', 'baseline_version', 'expected_schema', 'baselines',
@@ -294,9 +295,32 @@ def validate_custom(report, candidate, run_id, spec, source):
     return {'checks': 7, 'records': 1}
 
 
+def declared_not_native(source, arch):
+    """The journeys the candidate's own CI workflow declares not native to a
+    Linux architecture (783e341), read from its matrix, never executed."""
+    entries = NOT_NATIVE_DECLARATION.findall(source('.github/workflows/ci.yml'))
+    declared = {a.decode(): p.decode() for a, p in entries}
+    require(len(entries) == 2 and set(declared) == {'amd64', 'arm64'}, 'not_native_declaration')
+    if not declared[arch]:
+        return []
+    match = re.fullmatch(r'\^\(((?:Test[A-Za-z0-9_]+\|){0,63}Test[A-Za-z0-9_]+)\)\$', declared[arch])
+    require(match is not None, 'not_native_declaration')
+    return match.group(1).split('|')
+
+
 def validate_summary(summary, candidate, run_id, spec, baselines, source=None):
     identity(summary, candidate, run_id, spec)
-    require(set(summary) == {'candidate', 'run_id', 'runner_os', 'runner_arch', 'generated_at', 'records', 'limits'}, 'summary_fields')
+    _, os_name, arch_name = spec['platform']
+    arch = {'X64': 'amd64', 'ARM64': 'arm64'}[arch_name]
+    fields = {'candidate', 'run_id', 'runner_os', 'runner_arch', 'generated_at', 'records', 'limits'}
+    if 'not_run' in summary:
+        # Journeys whose stock tools have no build for this architecture are
+        # recorded as not run, never as passes, exactly as the candidate's own
+        # workflow declares them for it.
+        require(spec['kind'] == 'native' and source is not None and summary['not_run']
+                and summary['not_run'] == declared_not_native(source, arch), 'summary_not_run')
+        fields.add('not_run')
+    require(set(summary) == fields, 'summary_fields')
     records = summary['records']
     require(isinstance(records, list) and 0 < len(records) <= 100, 'summary_record_inventory')
     observed = []
@@ -306,8 +330,6 @@ def validate_summary(summary, candidate, run_id, spec, baselines, source=None):
     candidate_binaries = None
     pins = {row['binary']: row['source'] for row in baselines}
     expected_baselines = {(row['schema'], row['source']) for row in baselines}
-    _, os_name, arch_name = spec['platform']
-    arch = {'X64': 'amd64', 'ARM64': 'arm64'}[arch_name]
     for record in records:
         require(isinstance(record, dict) and BASE_FIELDS <= set(record)
                 and not set(record) - BASE_FIELDS - EXTRA_FIELDS, 'record_fields')
