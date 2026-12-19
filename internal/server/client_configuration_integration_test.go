@@ -721,3 +721,69 @@ func TestClientConfigurationPubTemplateWorksWithStockDart(t *testing.T) {
 		t.Fatal("dart pub get through the template", out)
 	}
 }
+
+// The Conda template, copied from the console in stock Chromium, works as
+// written once its placeholders are filled: over HTTPS, stock micromamba
+// stores a reader's token for the channel the template names and downloads
+// a published package through it, verifying the server with the CA the
+// template passes to --ssl-verify.
+func TestClientConfigurationCondaTemplateWorksWithStockMicromamba(t *testing.T) {
+	micromamba := os.Getenv("CRATECTL_CONDA_MICROMAMBA")
+	if micromamba == "" {
+		t.Fatal("CRATECTL_CONDA_MICROMAMBA must name the pinned stock micromamba; integration never silently skips")
+	}
+	p, done := newReplicationPairWith(t, "conda-template-other", true)
+	defer done()
+	p.s.PublicURL = p.base
+	const repo = "conda-tmpl"
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: "conda", Mode: "hosted", Access: "tenant"})
+	reader := provisionReader(t, p, "template-reader")
+	path, archive := condaModernFixture(t, "noarch", "cratectl-template", "1.0.0", "h0_0", 0, "template package\n")
+	if w := nugetHTTP(t, p.s, p.sourceOwner, "PUT", "/conda/"+repo+"/"+path, archive, "application/octet-stream"); w.Code != 201 {
+		t.Fatal("publish the Conda package", w.Code, w.Body.String())
+	}
+	var copied struct {
+		Templates map[string]string
+		Errors    []string
+		Page      string
+	}
+	if err := json.Unmarshal(runBrowserScript(t, clientTemplatesBrowserScript, p.base, p.sourceOwner, repo), &copied); err != nil {
+		t.Fatal(err)
+	}
+	template := copied.Templates[repo]
+	if len(copied.Errors) != 0 || strings.Contains(copied.Page, p.sourceOwner) || strings.Contains(template, p.sourceOwner) || strings.Contains(template, reader) {
+		t.Fatal("copied template", template, copied.Errors)
+	}
+	t.Logf("%s template:\n%s", repo, template)
+	private := t.TempDir()
+	token := filepath.Join(private, "reader.token")
+	if err := os.WriteFile(token, []byte(reader), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, placeholder := range []string{"/private/path/reader.token", "/private/path/ca.crt", "PACKAGE"} {
+		if !strings.Contains(template, placeholder) {
+			t.Fatal("the Conda template has no placeholder", placeholder, template)
+		}
+	}
+	script := strings.NewReplacer("/private/path/reader.token", token, "/private/path/ca.crt", p.caFile, "PACKAGE", "cratectl-template").Replace(template)
+	var out bytes.Buffer
+	cmd := exec.Command("/bin/sh", "-eu", "-c", script)
+	cmd.Dir, cmd.Stdout, cmd.Stderr, cmd.Stdin = private, &out, &out, strings.NewReader("y\n")
+	cmd.Env = []string{"PATH=" + filepath.Dir(micromamba) + ":/usr/bin:/bin", "HOME=" + private, "MAMBA_ROOT_PREFIX=" + filepath.Join(private, "root"),
+		"XDG_CONFIG_HOME=" + filepath.Join(private, "config"), "XDG_CACHE_HOME=" + filepath.Join(private, "cache"), "LC_ALL=C"}
+	if err := cmd.Run(); err != nil {
+		t.Fatal("micromamba through the template", err, out.String())
+	}
+	// micromamba keeps the download in its package cache.
+	cached := ""
+	filepath.WalkDir(private, func(name string, entry os.DirEntry, err error) error {
+		if err == nil && !entry.IsDir() && filepath.Base(name) == filepath.Base(path) && bytes.Equal(mustRead(t, name), archive) {
+			cached = name
+		}
+		return nil
+	})
+	if cached == "" {
+		t.Fatal("micromamba did not download the published package", out.String())
+	}
+	t.Log("downloaded", strings.TrimPrefix(cached, private))
+}
