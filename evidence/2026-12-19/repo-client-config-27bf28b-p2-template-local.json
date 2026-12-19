@@ -1,0 +1,32 @@
+{
+ "candidate": "27bf28b8c0f13c79ce522cb595d8ad9d751d6fab",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "The p2 template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, over HTTPS: the template's loop published a stock Tycho build's repository (artifacts first, then the indexes) with a writer's header file, and a stock Tycho consumer whose pom.xml declared the template's repository block, with a settings.xml server cratectl carrying a reader's token, compiled against the bundle; Maven trusted the operator's CA through the JVM's standard trust store properties, and without that CA the same build was refused before any request reached the server.",
+ "observed": [
+  "The p2 template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, over HTTPS: the template's loop published a stock Tycho build's repository (artifacts first, then the indexes) with a writer's header file, and a stock Tycho consumer whose pom.xml declared the template's repository block, with a settings.xml server cratectl carrying a reader's token, compiled against the bundle; Maven trusted the operator's CA through the JVM's standard trust store properties, and without that CA the same build was refused before any request reached the server."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock Maven 3.10.0 with Tycho 5.0.4 on Temurin JDK 21.0.13 (pinned), curl, Chromium (Playwright 1.64.1)"
+ },
+ "passes": [
+  {
+   "gate": "TestClientConfigurationP2TemplateWorksWithStockTycho",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-wnvyz_y9/integration.log",
+   "raw_sha256": "857a726117df54c2de5daf732f0ab31c7c580f9d0188f2030cd80c29d53d0ba4"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS ARM64 with PostgreSQL 16; Tycho's own bundles from Maven Central; native Linux CI replay pending.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
