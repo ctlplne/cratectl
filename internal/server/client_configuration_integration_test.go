@@ -4,16 +4,22 @@
 package server
 
 import (
+	"archive/tar"
 	"archive/zip"
 	"bytes"
+	"compress/gzip"
 	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
+	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
 )
 
@@ -880,4 +886,219 @@ func mustReadString(t *testing.T, root string) string {
 		return nil
 	})
 	return all.String()
+}
+
+// The Terraform template, copied from the console in stock Chromium, works
+// as written once its placeholders are filled: over HTTPS, the template's
+// curl lines publish a module and a signed provider release with a writer's
+// token file, and stock OpenTofu, given the template's credentials block
+// with a reader's token, discovers the registry at the template's host and
+// installs both with the template's tofu init. Only on Linux does a Go
+// program trust a test CA, so elsewhere OpenTofu runs in a Linux container
+// that reaches the installation as example.com, which the test certificate
+// names; the host's curl reaches it at its loopback address through the
+// resolve line of its own .curlrc.
+func TestClientConfigurationTerraformTemplateWorksWithStockOpenTofu(t *testing.T) {
+	var tofu, docker string
+	for _, client := range linuxIaCClients(t) {
+		if client.name == "tofu" {
+			tofu = client.path
+		}
+	}
+	if tofu == "" {
+		t.Fatal("stock OpenTofu is required; integration never silently skips")
+	}
+	curl, err := exec.LookPath("curl")
+	if err != nil {
+		t.Fatal("stock curl is required; integration never silently skips", err)
+	}
+	if runtime.GOOS != "linux" {
+		if docker, err = exec.LookPath("docker"); err != nil {
+			t.Fatal("docker is required to run stock OpenTofu on Linux; integration never silently skips", err)
+		}
+	}
+	p, done := newReplicationPairWith(t, "terraform-template-other", true)
+	defer done()
+	_, port, _ := strings.Cut(strings.TrimPrefix(p.base, "https://"), ":")
+	public := p.base
+	if docker != "" {
+		public = "https://example.com:" + port
+	}
+	p.s.PublicURL = public
+	const repo = "tf-tmpl"
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: store.TerraformFormat, Mode: "hosted", Access: "tenant"})
+	reader := provisionReader(t, p, "template-reader")
+	var copied struct {
+		Templates map[string]string
+		Errors    []string
+		Page      string
+	}
+	if err := json.Unmarshal(runBrowserScript(t, clientTemplatesBrowserScript, p.base, p.sourceOwner, repo), &copied); err != nil {
+		t.Fatal(err)
+	}
+	template := copied.Templates[repo]
+	if len(copied.Errors) != 0 || strings.Contains(copied.Page, p.sourceOwner) || strings.Contains(template, p.sourceOwner) || strings.Contains(template, reader) {
+		t.Fatal("copied template", template, copied.Errors)
+	}
+	t.Logf("%s template:\n%s", repo, template)
+	consume, publish, ok := strings.Cut(template, "\n\n# Publish a version")
+	if !ok {
+		t.Fatal("the Terraform template lost its module publication", template)
+	}
+	modulePublish, providerPublish, ok := strings.Cut("# Publish a version"+publish, "\n\n# Provider source:")
+	if !ok {
+		t.Fatal("the Terraform template lost its provider publication", template)
+	}
+	fill := func(text string, pairs ...string) string {
+		t.Helper()
+		for n := 0; n < len(pairs); n += 2 {
+			if !strings.Contains(text, pairs[n]) {
+				t.Fatal("the template has no placeholder", pairs[n], text)
+			}
+			text = strings.ReplaceAll(text, pairs[n], pairs[n+1])
+		}
+		return text
+	}
+	// The consumer section: the credentials block for the CLI configuration,
+	// the commented module block for the configuration, then the command.
+	var credentials, module, command []string
+	inCredentials := false
+	for _, line := range strings.Split(consume, "\n") {
+		switch {
+		case strings.HasPrefix(line, "credentials "):
+			inCredentials = true
+			credentials = append(credentials, line)
+		case inCredentials:
+			credentials = append(credentials, line)
+			inCredentials = line != "}"
+		case strings.HasPrefix(line, "# module ") || strings.HasPrefix(line, "#   ") || line == "# }":
+			module = append(module, strings.TrimPrefix(line, "# "))
+		case line != "" && !strings.HasPrefix(line, "#"):
+			command = append(command, line)
+		}
+	}
+	if len(credentials) != 3 || len(module) != 4 || !slices.Equal(command, []string{"tofu init"}) {
+		t.Fatal("the Terraform template changed shape", credentials, module, command)
+	}
+	host := strings.TrimSuffix(strings.TrimPrefix(credentials[0], `credentials "`), `" {`)
+
+	private := t.TempDir()
+	write := func(name string, body []byte) string {
+		t.Helper()
+		path := filepath.Join(private, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil || os.WriteFile(path, body, 0o644) != nil {
+			t.Fatal("write", name, err)
+		}
+		return path
+	}
+	// A writer publishes greeter 1.0.0 and a signed cratectl provider 1.0.0
+	// with the template's curl lines; the host's curl trusts the CA (and, for
+	// a container's name, resolves it to loopback) through its .curlrc.
+	var archive bytes.Buffer
+	zipped := gzip.NewWriter(&archive)
+	tarred := tar.NewWriter(zipped)
+	main := []byte("output \"greeting\" {\n  value = \"template module\"\n}\n")
+	tarred.WriteHeader(&tar.Header{Name: "main.tf", Mode: 0o644, Size: int64(len(main)), Typeflag: tar.TypeReg})
+	tarred.Write(main)
+	if tarred.Close() != nil || zipped.Close() != nil {
+		t.Fatal("module archive")
+	}
+	write("publish/module.tar.gz", archive.Bytes())
+	created := time.Now().Add(-time.Hour).Truncate(time.Second)
+	key, err := crypt.NewOpenPGPEd25519Fixture(bytes.Repeat([]byte{7}, 32), created, "cratectl template publisher <template@example.invalid>")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var plugin bytes.Buffer
+	pluginZip := zip.NewWriter(&plugin)
+	header := &zip.FileHeader{Name: "terraform-provider-cratectl_v1.0.0", Method: zip.Deflate}
+	header.SetMode(0o755)
+	if f, err := pluginZip.CreateHeader(header); err != nil {
+		t.Fatal(err)
+	} else {
+		f.Write([]byte("#!/bin/sh\n# tofu init installs this inert placeholder without running it\nexit 1\n"))
+	}
+	if pluginZip.Close() != nil {
+		t.Fatal("provider archive")
+	}
+	type file struct {
+		name string
+		body []byte
+	}
+	stem := "terraform-provider-cratectl_1.0.0"
+	files := []file{{stem + "_linux_" + runtime.GOARCH + ".zip", plugin.Bytes()}, {stem + "_manifest.json", []byte(`{"version":1,"metadata":{"protocol_versions":["6.0"]}}`)}}
+	var sums strings.Builder
+	for _, f := range files {
+		sums.WriteString(crypt.Digest(f.body) + "  " + f.name + "\n")
+	}
+	signature, err := key.DetachSign([]byte(sums.String()), created)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files = append(files, file{stem + "_SHA256SUMS", []byte(sums.String())}, file{stem + "_SHA256SUMS.sig", signature}, file{"signing-key.asc", key.PublicKey()})
+	var release bytes.Buffer
+	releaseTar := tar.NewWriter(&release)
+	for _, f := range files {
+		releaseTar.WriteHeader(&tar.Header{Name: f.name, Mode: 0o644, Size: int64(len(f.body)), Typeflag: tar.TypeReg})
+		releaseTar.Write(f.body)
+	}
+	if releaseTar.Close() != nil {
+		t.Fatal("release archive")
+	}
+	write("publish/release.tar", release.Bytes())
+	writerToken := write("private/writer.token", []byte(p.sourceOwner))
+	curlrc := "cacert = \"" + p.caFile + "\"\n"
+	if docker != "" {
+		curlrc += "resolve = \"example.com:" + port + ":127.0.0.1\"\n"
+	}
+	write("curl-home/.curlrc", []byte(curlrc))
+	for _, step := range []struct{ label, script string }{
+		{"module", fill(modulePublish, "/private/path/writer.token", writerToken, "NAMESPACE/NAME/SYSTEM/VERSION", "example/greeter/null/1.0.0")},
+		{"provider", fill("# Provider source:"+providerPublish, "/private/path/writer.token", writerToken, "TYPE/VERSION", "cratectl/1.0.0")},
+	} {
+		var out bytes.Buffer
+		cmd := exec.Command("/bin/sh", "-eu", "-c", step.script)
+		cmd.Dir, cmd.Stdout, cmd.Stderr = filepath.Join(private, "publish"), &out, &out
+		cmd.Env = []string{"PATH=" + filepath.Dir(curl) + ":/usr/bin:/bin", "HOME=" + filepath.Join(private, "curl-home")}
+		if err := cmd.Run(); err != nil {
+			t.Fatal("publish the "+step.label+" with the template's curl", err, out.String())
+		}
+	}
+	// A reader's CLI configuration is the template's credentials block; the
+	// configuration uses its module block and the provider source it names.
+	write("work/tofurc", []byte(fill(strings.Join(credentials, "\n")+"\n", "READER_TOKEN", reader)))
+	write("work/ca.crt", mustRead(t, p.caFile))
+	write("work/project/main.tf", []byte(fill(strings.Join(module, "\n")+"\n", "NAMESPACE/NAME/SYSTEM", "example/greeter/null")+
+		"terraform {\n  required_providers {\n    cratectl = {\n      source  = \""+host+"/"+repo+"/cratectl\"\n      version = \"1.0.0\"\n    }\n  }\n}\n"))
+	work := filepath.Join(private, "work")
+	var out bytes.Buffer
+	var cmd *exec.Cmd
+	if docker != "" {
+		linuxClientReady(t, docker)
+		cmd = exec.Command(docker, "run", "--rm", "--pull", "never", "--name", "cratectl-terraform-template", "--user", strconv.Itoa(os.Getuid())+":"+strconv.Itoa(os.Getgid()),
+			"--add-host", "example.com:host-gateway", "-v", work+":/work", "-v", tofu+":/usr/local/bin/tofu:ro", "-w", "/work/project",
+			"-e", "PATH=/usr/local/bin:/usr/bin:/bin", "-e", "HOME=/work", "-e", "TF_CLI_CONFIG_FILE=/work/tofurc", "-e", "SSL_CERT_FILE=/work/ca.crt",
+			"-e", "TF_IN_AUTOMATION=1", "-e", "CHECKPOINT_DISABLE=1", linuxClientImage, "sh", "-eu", "-c", command[0])
+	} else {
+		cmd = exec.Command("/bin/sh", "-eu", "-c", command[0])
+		cmd.Dir = filepath.Join(work, "project")
+		cmd.Env = []string{"PATH=" + filepath.Dir(tofu) + ":/usr/bin:/bin", "HOME=" + work, "TF_CLI_CONFIG_FILE=" + filepath.Join(work, "tofurc"),
+			"SSL_CERT_FILE=" + filepath.Join(work, "ca.crt"), "TF_IN_AUTOMATION=1", "CHECKPOINT_DISABLE=1"}
+	}
+	cmd.Stdout, cmd.Stderr = &out, &out
+	if err := cmd.Run(); err != nil {
+		t.Fatal("tofu init through the template", err, out.String())
+	}
+	t.Log(out.String())
+	installed := "Installed " + host + "/" + repo + "/cratectl v1.0.0 (signed"
+	if !strings.Contains(out.String(), installed) {
+		t.Fatal("OpenTofu did not install the signed provider", out.String())
+	}
+	if got, err := os.ReadFile(filepath.Join(work, "project/.terraform/modules/example/main.tf")); err != nil || !bytes.Equal(got, main) {
+		t.Fatal("the installed module", err, string(got))
+	}
+	if got, err := os.ReadFile(filepath.Join(work, "project/.terraform/providers", host, repo, "cratectl/1.0.0/linux_"+runtime.GOARCH, "terraform-provider-cratectl_v1.0.0")); err != nil ||
+		!strings.Contains(string(got), "inert placeholder") {
+		t.Fatal("the installed provider", err, string(got))
+	}
 }
