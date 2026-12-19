@@ -1,0 +1,32 @@
+{
+ "candidate": "00ccd94ef5aaeb5a7f1d90d1c74940226a55ba71",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "The CRAN template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, over HTTPS: stock R ran the template's lines with a reader's token file, trusting the operator's CA through the CURL_CA_BUNDLE the template sets, and downloaded a published source package with exactly its bytes; without the template's CA line the same download was refused (unknown certificate authority) before any request reached the server and nothing was downloaded, R reporting the unreadable index as a warning.",
+ "observed": [
+  "The CRAN template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, over HTTPS: stock R ran the template's lines with a reader's token file, trusting the operator's CA through the CURL_CA_BUNDLE the template sets, and downloaded a published source package with exactly its bytes; without the template's CA line the same download was refused (unknown certificate authority) before any request reached the server and nothing was downloaded, R reporting the unreadable index as a warning."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock R 4.6.2 (pinned macOS framework), curl, Chromium (Playwright 1.64.1)"
+ },
+ "passes": [
+  {
+   "gate": "TestClientConfigurationCRANTemplateWorksWithStockR",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-gusug99j/integration.log",
+   "raw_sha256": "54fb803e0a6a3ddb7a55706a6791318571ecc066d7068493864e18e187065e6e"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS ARM64 with PostgreSQL 16; native Linux CI replay pending.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
