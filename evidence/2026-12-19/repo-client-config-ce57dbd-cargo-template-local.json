@@ -1,0 +1,32 @@
+{
+ "candidate": "ce57dbde228db965a50820c95a4897f54039b11c",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "The Cargo template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, over HTTPS: a writer published a crate with the template's config.toml and cargo publish line, the token in the variable the template names, and a reader's project depending on it through registry cratectl fetched it with a reader's token; without the template's [http] cainfo the same fetch was refused (unknown certificate authority) before any request reached the server.",
+ "observed": [
+  "The Cargo template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, over HTTPS: a writer published a crate with the template's config.toml and cargo publish line, the token in the variable the template names, and a reader's project depending on it through registry cratectl fetched it with a reader's token; without the template's [http] cainfo the same fetch was refused (unknown certificate authority) before any request reached the server."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock cargo 1.100.0 (3acc79c0c 2026-11-05) (pinned toolchain), Chromium (Playwright 1.64.1)"
+ },
+ "passes": [
+  {
+   "gate": "TestClientConfigurationCargoTemplateWorksWithStockCargo",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-1g8frz3l/integration.log",
+   "raw_sha256": "f5f6bfbe5ef672efa284677eb72bd924af1e81ce9b34c38f38f0d933d9b30f65"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS ARM64 with PostgreSQL 16; native Linux CI replay pending.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
