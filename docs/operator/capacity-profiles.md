@@ -37,7 +37,7 @@ growth, WAL and backups. Provision:
 
 - **PostgreSQL:** a dedicated primary with 16 vCPU, 64 GiB, 200 GB of NVMe,
   a synchronous standby for failover, and connection capacity for every
-  node's pool (64 per node by default).
+  node's and worker's pool (see below).
 - **Object store:** an S3-compatible bucket in the same region with
   versioning, sized for the content plus versions.
 - **Serving nodes:** three or more, each 16 vCPU and 64 GiB, behind a load
@@ -48,6 +48,35 @@ growth, WAL and backups. Provision:
 This capacity is not available on the development workstation, which is
 shared and runs every tier on one host. Large-profile qualification waits
 for it, while the dataset and harness are ready.
+
+## Database connection pools
+
+Each cratectld process, server or worker, keeps its own PostgreSQL pool.
+Its size is pgx's default, the larger of 4 and the process's CPU count,
+unless the runtime DSN sets `pool_max_conns`, for example
+`postgres://...?sslmode=verify-full&pool_max_conns=32`. A warm read holds
+one connection for each of its two gated transactions in turn (ADR 0199);
+on the standard profile's workstation runs a read used about 2.7 ms of
+PostgreSQL CPU.
+
+Size the pool for bursts, not for the average:
+
+- At 1,000 reads a second the average busy count is only a few connections.
+  But when PostgreSQL slows briefly, from autovacuum, a checkpoint or other
+  load on its host, requests queue for connections. The backlog then
+  drains only at the capacity left above the offered rate. On the shared
+  workstation such episodes, lasting from 2 to 16 seconds, set the
+  profile's p95 and p99.
+- More connections do not help when the database host itself has no CPU to
+  spare. On the shared workstation, 32 connections instead of the default
+  10 raised throughput from 682/s to 777/s, and both runs missed the tail
+  target. Give PostgreSQL its own sized host, as the profiles require.
+- Keep the sum of every server's and worker's `pool_max_conns`, plus
+  maintenance and replication connections, below PostgreSQL's
+  `max_connections`.
+
+`scripts/profile_standard.py --pool-max-conns N` measures a pool size
+against the same dataset.
 
 ## Run
 
