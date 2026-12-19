@@ -1,0 +1,32 @@
+{
+ "candidate": "f6e5520729ecf52f573b1bc31f9e5c6a16414418",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "The Nix template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, in a Nix container whose CA bundle held the operator's CA: the template's nix copy uploaded a signed closure with a writer's netrc, and with the nix.conf lines the template gives (netrc-file, substituters, trusted-public-keys) and a reader's netrc entry as the template names it, stock nix-store substituted the closure from the cache.",
+ "observed": [
+  "The Nix template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, in a Nix container whose CA bundle held the operator's CA: the template's nix copy uploaded a signed closure with a writer's netrc, and with the nix.conf lines the template gives (netrc-file, substituters, trusted-public-keys) and a reader's netrc entry as the template names it, stock nix-store substituted the closure from the cache."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock nix 2.32.4 (nixos/nix image), Chromium (Playwright 1.64.1)"
+ },
+ "passes": [
+  {
+   "gate": "TestClientConfigurationNixTemplateWorksWithStockNix",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-2d1fxiq2/integration.log",
+   "raw_sha256": "0df46e0ab878ffa5678ebd370dfb9955ac66a6090c012281a9042ce571fd58f4"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS ARM64 host with PostgreSQL 16; native Linux CI replay pending.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
