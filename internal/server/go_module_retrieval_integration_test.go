@@ -132,8 +132,73 @@ func TestGoModuleProxyCallerCoalescesRepresentationsUnderOneLease(t *testing.T) 
 	}
 }
 
+// A caller that stops waiting does not end the bundle fill it started (ADR
+// 0198): it returns context.Canceled while the origin is held, the fill
+// keeps its transfer slot and lease, and once the origin answers it
+// completes and publishes the exact bundle. A later caller is served those
+// bytes without contacting the origin again.
+func TestGoModuleProxyFillOutlivesCancelledCaller(t *testing.T) {
+	s, _, _, i := schemaServer(t)
+	c, files := goOriginBytes(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	var calls atomic.Int32
+	held, release := make(chan struct{}), make(chan struct{})
+	var once sync.Once
+	origin := goOriginStandIn(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		kind := strings.TrimPrefix(r.URL.Path, "/go/source/"+c.Prefix()+".")
+		data, ok := files[kind]
+		if !ok {
+			t.Error("unexpected caller representation")
+			w.WriteHeader(400)
+			return
+		}
+		// The first request stops its caller and holds until released.
+		once.Do(func() {
+			cancel()
+			close(held)
+			<-release
+		})
+		w.Write(data)
+	}))
+	defer close(release)
+	repo := goCallerRepository(t, s, i, origin.URL, store.CacheSettings{FreshSeconds: 60, StaleSeconds: 60}, false)
+	if a, e := s.resolve(ctx, i, repo, c.Prefix()+".mod", false); !errors.Is(e, context.Canceled) || a.artifact.Digest != "" {
+		t.Fatal("a cancelled caller was not released", e)
+	}
+	<-held
+	if len(s.fillSlots) != 1 {
+		t.Fatal("the fill did not keep its transfer slot after its caller left", len(s.fillSlots))
+	}
+	release <- struct{}{}
+	var state store.Retrieval
+	for deadline := time.Now().Add(10 * time.Second); ; {
+		var e error
+		state, e = s.DB.Retrieval(context.Background(), i, "source", c.Prefix()+".zip")
+		if e == nil && state.State == "ready" && len(s.fillSlots) == 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the fill did not complete after its caller left", state.State, e, len(s.fillSlots))
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	goCallerCounts(t, s, i, 3)
+	fetched := calls.Load()
+	for _, kind := range []string{"info", "mod", "zip"} {
+		a, e := s.resolve(context.Background(), i, repo, c.Prefix()+"."+kind, false)
+		if e != nil || a.artifact.Digest != crypt.Digest(files[kind]) {
+			t.Fatal("a later caller was not served the completed fill", kind, e)
+		}
+	}
+	if calls.Load() != fetched {
+		t.Fatal("a later caller contacted the origin again", fetched, calls.Load())
+	}
+}
+
 func TestGoModuleProxyCallerRecordsFailuresWithoutPartialPublication(t *testing.T) {
-	for _, scenario := range []string{"missing", "gone-zero", "missing-mod", "invalid-info", "transient", "auth", "checksum", "queue", "source", "lease", "grant", "cancel"} {
+	for _, scenario := range []string{"missing", "gone-zero", "missing-mod", "invalid-info", "transient", "auth", "checksum", "queue", "source", "lease", "grant"} {
 		t.Run(scenario, func(t *testing.T) {
 			s, d, token, admin := schemaServer(t)
 			i := admin
@@ -166,10 +231,6 @@ func TestGoModuleProxyCallerRecordsFailuresWithoutPartialPublication(t *testing.
 					return
 				case "auth":
 					w.WriteHeader(401)
-					return
-				case "cancel":
-					cancel()
-					<-r.Context().Done()
 					return
 				}
 				if kind == "zip" && (scenario == "source" || scenario == "lease" || scenario == "grant") {
@@ -231,8 +292,6 @@ func TestGoModuleProxyCallerRecordsFailuresWithoutPartialPublication(t *testing.
 				want = store.ErrDenied
 			case "queue":
 				want = store.ErrQueueFull
-			case "cancel":
-				want = context.Canceled
 			}
 			if !errors.Is(e, want) || a.artifact.Digest != "" {
 				t.Fatal("caller failure became success or wrong boundary", scenario, e, want)

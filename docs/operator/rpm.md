@@ -69,9 +69,8 @@ A proxy repository names an upstream repository base URL in `settings.upstream`,
 - A file the proxy has not cached is answered only once the proxy has
   fetched and verified all of it. dnf abandons a transfer that receives
   fewer than `minrate` bytes a second for `timeout` seconds (1000 bytes
-  and 30 seconds by default). An abandoned request currently cancels the
-  fill (DEFECT.0208), and dnf's retries then fail too. With a slow remote
-  and large metadata, such as Fedora's 35 MB `primary.xml.zck`, raise
-  `timeout` in the `.repo` file above the time the remote takes to send its
-  largest metadata file. Alternatively, fetch the metadata through the
-  proxy once before clients use it.
+  and 30 seconds by default). The fill goes on after dnf gives up, and
+  dnf's retries wait for it (ADR 0198). With a remote too slow for a large
+  file, such as Fedora's 35 MB `primary.xml.zck`, to arrive within dnf's
+  retries, raise `timeout` in the `.repo` file. Alternatively, fetch the
+  metadata through the proxy once before clients use it.

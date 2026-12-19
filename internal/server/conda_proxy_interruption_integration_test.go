@@ -66,6 +66,12 @@ func (w condaCutResponse) Write(body []byte) (int, error) {
 	return n, w.request.Err()
 }
 
+// An interrupted Conda proxy archive transfer publishes nothing partial. An
+// origin that stops mid-archive fails the fill and nothing is kept. A client
+// that stops waiting does not end the fill it started (ADR 0198): the fill
+// completes when the origin finishes and serves later requests without
+// another origin transfer. Range requests and a dropped downstream response
+// resume from the cached bytes.
 func TestCondaProxyInterruptedArchiveDoesNotPublishPartialBytes(t *testing.T) {
 	s, _, owner, admin := schemaServer(t)
 	root := t.TempDir()
@@ -111,8 +117,17 @@ func TestCondaProxyInterruptedArchiveDoesNotPublishPartialBytes(t *testing.T) {
 		t.Fatal(err)
 	}
 	started := make(chan struct{}, 1)
-	var interrupt atomic.Bool
-	interrupt.Store(true)
+	// interrupt is how the origin sends the archive: abort ends the response
+	// after half of it, hold pauses after half until released, and complete
+	// sends it all.
+	const (
+		complete int32 = iota
+		abort
+		hold
+	)
+	var interrupt atomic.Int32
+	interrupt.Store(abort)
+	releaseArchive := make(chan struct{})
 	var archiveCalls atomic.Int64
 	var cutDownstream atomic.Bool
 	var cutStockDownstream atomic.Bool
@@ -160,11 +175,21 @@ func TestCondaProxyInterruptedArchiveDoesNotPublishPartialBytes(t *testing.T) {
 		case originBase + coordinate.Path():
 			archiveCalls.Add(1)
 			w.Header().Set("Content-Length", strconv.Itoa(len(archive)))
-			if interrupt.Load() {
+			switch interrupt.Load() {
+			case abort:
+				_, _ = w.Write(archive[:len(archive)/2])
+				w.(http.Flusher).Flush()
+				panic(http.ErrAbortHandler)
+			case hold:
 				_, _ = w.Write(archive[:len(archive)/2])
 				w.(http.Flusher).Flush()
 				started <- struct{}{}
-				<-r.Context().Done()
+				select {
+				case <-releaseArchive:
+				case <-r.Context().Done():
+					return
+				}
+				_, _ = w.Write(archive[len(archive)/2:])
 				return
 			}
 			_, _ = w.Write(archive)
@@ -196,9 +221,35 @@ func TestCondaProxyInterruptedArchiveDoesNotPublishPartialBytes(t *testing.T) {
 		t.Fatal("Conda proxy did not advertise a pinned channel", err)
 	}
 	path := strings.TrimPrefix(snapshot.Channel, origin.URL+"/conda/"+repo+"/") + coordinate.Path()
+	pinned, valid := store.CondaProxyPinnedPath(snapshot.NativeSHA256, coordinate.Path())
+	if !valid {
+		t.Fatal("invalid pinned Conda path")
+	}
+	// An origin that stops mid-archive fails the fill, which publishes and
+	// keeps nothing partial.
+	if w := nugetHTTP(t, s, owner, http.MethodGet, "/conda/"+repo+"/"+path, nil, ""); w.Code < 500 || bytes.Equal(w.Body.Bytes(), archive) {
+		t.Fatal("an interrupted origin transfer was served", w.Code)
+	}
+	state, err := s.DB.Retrieval(context.Background(), admin, repo, pinned)
+	if err != nil || state.State != "failed" || state.LastError == "" {
+		t.Fatal("an interrupted origin transfer retained a live or successful retrieval", state.State, state.LastError, err)
+	}
+	if _, err := s.DB.Artifact(context.Background(), admin, repo, pinned); !errors.Is(err, store.ErrNotFound) {
+		t.Fatal("an interrupted origin transfer published an archive reference", err)
+	}
+	staged, err := os.ReadDir(filepath.Join(root, admin.Tenant, "staged"))
+	if err != nil || len(staged) != 0 {
+		t.Fatal("an interrupted origin transfer retained partial staged bytes", len(staged), err)
+	}
+	// A client that stops waiting does not end the fill it started (ADR
+	// 0198). Its request returns at once while the fill keeps going, and once
+	// the origin finishes, the archive is ready for the next request without
+	// another origin transfer.
+	interrupt.Store(hold)
 	ctx, cancel := context.WithCancel(context.Background())
 	request := httptest.NewRequest(http.MethodGet, "/conda/"+repo+"/"+path, nil).WithContext(ctx)
 	request.Header.Set("Authorization", "Bearer "+owner)
+	request.Header.Set("Cache-Control", "no-cache")
 	done := make(chan *httptest.ResponseRecorder, 1)
 	go func() {
 		w := httptest.NewRecorder()
@@ -209,39 +260,41 @@ func TestCondaProxyInterruptedArchiveDoesNotPublishPartialBytes(t *testing.T) {
 	case <-started:
 	case <-time.After(10 * time.Second):
 		cancel()
-		t.Fatal("Conda proxy did not begin the interrupted upstream archive transfer")
+		t.Fatal("Conda proxy did not begin the held upstream archive transfer")
 	}
 	cancel()
 	select {
 	case w := <-done:
 		if bytes.Equal(w.Body.Bytes(), archive) {
-			t.Fatal("cancelled Conda request received complete archive bytes")
+			t.Fatal("a cancelled Conda request received complete archive bytes")
 		}
 	case <-time.After(10 * time.Second):
-		t.Fatal("cancelled Conda transfer did not release its request")
+		t.Fatal("a cancelled Conda request was held until its fill ended")
 	}
-	pinned, valid := store.CondaProxyPinnedPath(snapshot.NativeSHA256, coordinate.Path())
-	if !valid {
-		t.Fatal("invalid pinned Conda path")
-	}
-	state, err := s.DB.Retrieval(context.Background(), admin, repo, pinned)
-	if err != nil || state.State != "failed" || state.LastError != "retrieval_cancelled" {
-		t.Fatal("cancelled Conda transfer retained a live or successful retrieval", state.State, state.LastError, err)
+	if held, err := s.DB.Retrieval(context.Background(), admin, repo, pinned); err != nil || held.State != "fetching" {
+		t.Fatal("the fill ended with its client", held.State, held.LastError, err)
 	}
 	if _, err := s.DB.Artifact(context.Background(), admin, repo, pinned); !errors.Is(err, store.ErrNotFound) {
-		t.Fatal("cancelled Conda transfer published an archive reference", err)
+		t.Fatal("a held fill published an archive reference before it completed", err)
 	}
-	staged, err := os.ReadDir(filepath.Join(root, admin.Tenant, "staged"))
-	if err != nil || len(staged) != 0 {
-		t.Fatal("cancelled Conda transfer retained partial staged bytes", len(staged), err)
+	interrupt.Store(complete)
+	close(releaseArchive)
+	var retried store.Retrieval
+	for deadline := time.Now().Add(10 * time.Second); ; {
+		retried, err = s.DB.Retrieval(context.Background(), admin, repo, pinned)
+		if err == nil && retried.State == "ready" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the fill did not complete after its client left", retried.State, retried.LastError, err)
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
-	interrupt.Store(false)
-	if w := get(path, 200, "Cache-Control", "no-cache"); !bytes.Equal(w.Body.Bytes(), archive) {
-		t.Fatal("retry did not serve exact Conda archive bytes")
+	if retried.Generation <= state.Generation || retried.LastStatus != http.StatusOK || archiveCalls.Load() != 2 {
+		t.Fatal("the outliving fill did not commit a fresh complete archive", retried.Generation, retried.LastStatus, archiveCalls.Load())
 	}
-	retried, err := s.DB.Retrieval(context.Background(), admin, repo, pinned)
-	if err != nil || retried.State != "ready" || retried.Generation <= state.Generation || retried.LastStatus != http.StatusOK || archiveCalls.Load() != 2 {
-		t.Fatal("Conda retry did not commit a fresh complete archive", retried.State, retried.Generation, retried.LastStatus, archiveCalls.Load(), err)
+	if w := get(path, 200); !bytes.Equal(w.Body.Bytes(), archive) || archiveCalls.Load() != 2 {
+		t.Fatal("the completed fill did not serve the exact Conda archive without the origin", archiveCalls.Load())
 	}
 	// A consumer that kept only the first part of a completed download can
 	// resume from the next byte. Neither request may fetch the origin again,

@@ -339,9 +339,7 @@ func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.
 			force = false
 			continue
 		}
-		e = s.fillProxy(ctx, i, repo, lease)
-		<-s.fillSlots
-		if e != nil {
+		if e = s.fillOutlivingReader(ctx, i, repo, lease); e != nil {
 			return result, e
 		}
 		refreshed, e := s.DB.Retrieval(ctx, i, repo.Name, p, repo.SourceRevision)
@@ -616,6 +614,36 @@ func cachePolicy(h http.Header, repo store.Repository, lease store.Retrieval, st
 	}
 	return fresh, stale, nil
 }
+
+// proxyFillLimit bounds a proxy fill that has outlived its reader (ADR 0198).
+const proxyFillLimit = 30 * time.Minute
+
+// fillOutlivingReader runs a proxy fill that outlives the reader who started
+// it (ADR 0198). The reader waits for the fill and returns at once when it
+// stops waiting. The fill keeps the reader's fill slot, which it releases
+// when it ends, the lease it renews and its context's values, but not the
+// reader's cancellation, and runs to completion within proxyFillLimit. A
+// reader that gives up on a slow remote, as dnf does after 30 seconds
+// without data, therefore finds the fill still running when it retries, and
+// joins its lease instead of starting over. A fill still publishes nothing
+// partial, and failed or abandoned remote transfers are recorded as before.
+func (s *Server) fillOutlivingReader(ctx context.Context, i store.Identity, repo store.Repository, lease store.Retrieval) error {
+	ended := make(chan error, 1)
+	go func() {
+		fill, cancel := context.WithTimeout(context.WithoutCancel(ctx), proxyFillLimit)
+		defer cancel()
+		e := s.fillProxy(fill, i, repo, lease)
+		<-s.fillSlots
+		ended <- e
+	}()
+	select {
+	case e := <-ended:
+		return e
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
 func (s *Server) fillProxy(parent context.Context, i store.Identity, repo store.Repository, lease store.Retrieval) error {
 	ctx, stop, closeLease := keepLease(parent, s.ProxyLease, func(ctx context.Context) error { return s.DB.RenewRetrieval(ctx, i, lease, s.ProxyLease) }, nil)
 	defer closeLease()

@@ -7,12 +7,17 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"ctlplne.dev/cratectl/internal/blob"
 	crypt "ctlplne.dev/cratectl/internal/crypto"
@@ -99,6 +104,8 @@ type rpmClient struct {
 	private, baseURL string
 	// repoGPGCheck makes dnf verify repomd.xml.asc with the fixture key.
 	repoGPGCheck bool
+	// dnfOptions are added to dnf's install command line.
+	dnfOptions string
 }
 
 func (c *rpmClient) run(want bool, args ...string) string {
@@ -139,7 +146,7 @@ func (c *rpmClient) install(token, pkg string, repos ...string) (string, error) 
 	c.run(true, "cp", file, c.name+":/etc/yum.repos.d/cratectl.repo")
 	return c.exec(`for p in cratectl-hello cratectl-base cratectl-unsigned; do rpm -q $p >/dev/null && rpm -e --nodeps $p; done; dnf -q clean all >/dev/null 2>&1;
 if rpm -q cratectl-hello >/dev/null; then echo 'fixture still installed'; exit 3; fi;
-dnf -y --disablerepo='*' --enablerepo='cratectl-*' --setopt=install_weak_deps=False install ` + pkg + ` 2>&1 && if rpm -q cratectl-hello >/dev/null; then cratectl-hello; fi`)
+dnf -y ` + c.dnfOptions + ` --disablerepo='*' --enablerepo='cratectl-*' --setopt=install_weak_deps=False install ` + pkg + ` 2>&1 && if rpm -q cratectl-hello >/dev/null; then cratectl-hello; fi`)
 }
 
 // Stock rpmbuild, rpmsign and dnf use hosted and group RPM repositories:
@@ -532,6 +539,73 @@ func TestRPMProxyWithStockDNF(t *testing.T) {
 // package's signature with the image's Fedora key; the proxy caches
 // repomd.xml, the data files it names and the packages, and a denial of the
 // cached jq package refuses it until the denial is lifted.
+// A client that gives up on a slow cold fill does not end it (ADR 0198,
+// DEFECT.0208). A mirror-like origin serves a repository cacheably but takes
+// four seconds to answer every request for its primary metadata. With
+// dnf's timeout at two seconds, dnf's first transfer gives up while the
+// proxy's fill keeps going; dnf's retries join that fill, so dnf installs
+// the package, and the origin is read once for the file.
+func TestRPMProxyFillOutlivesAClientThatGaveUpWithStockDNF(t *testing.T) {
+	docker, err := exec.LookPath("docker")
+	if err != nil {
+		t.Fatal("stock docker is required to run dnf; integration never silently skips", err)
+	}
+	p, done := newReplicationPairWith(t, "rpm-slow-other", true)
+	defer done()
+	c, built := startRPMClient(t, docker, p)
+	// The hosted repository builds the repodata the mirror serves.
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "rpm-slow-up", Format: store.RPMFormat, Mode: "hosted", Access: "tenant"})
+	files := map[string][]byte{}
+	for _, name := range []string{"cratectl-base-1.0-1.noarch.rpm", "cratectl-hello-2.1-3.noarch.rpm"} {
+		body, err := os.ReadFile(filepath.Join(built, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if w := mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/rpm/rpm-slow-up/Packages/c/"+name, string(body)); w.Code != 201 {
+			t.Fatal("publish upstream", name, w.Code, w.Body.String())
+		}
+		files["Packages/c/"+name] = body
+	}
+	read := func(path string) []byte {
+		t.Helper()
+		w := mavenHTTP(t, p.s, p.sourceOwner, "GET", "/rpm/rpm-slow-up/"+path, "")
+		if w.Code != 200 {
+			t.Fatal("read the hosted repository", path, w.Code)
+		}
+		return w.Body.Bytes()
+	}
+	files["repodata/repomd.xml"] = read("repodata/repomd.xml")
+	for _, m := range regexp.MustCompile(`<location href="(repodata/[^"]+)"`).FindAllStringSubmatch(string(files["repodata/repomd.xml"]), -1) {
+		files[m[1]] = read(m[1])
+	}
+	var primaryReads atomic.Int32
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path := strings.TrimPrefix(r.URL.Path, "/")
+		body, ok := files[path]
+		if !ok {
+			w.WriteHeader(404)
+			return
+		}
+		if strings.Contains(path, "primary") {
+			primaryReads.Add(1)
+			time.Sleep(4 * time.Second)
+		}
+		w.Header().Set("Cache-Control", "max-age=3600")
+		w.Write(body)
+	}))
+	defer origin.Close()
+	mavenRepositories(t, p.s, p.replica, store.Repository{Name: "rpm-slow", Format: store.RPMFormat, Mode: "proxy", Access: "tenant",
+		Settings: store.RepositorySettings{Upstream: &upstream.Config{URL: origin.URL + "/", Networks: p.s.PrivateUpstreamNetworks},
+			Cache: store.CacheSettings{FreshSeconds: 3600, StaleSeconds: 3600, NegativeSeconds: 1}}})
+	c.dnfOptions = "--setopt=timeout=2"
+	if out, err := c.install(p.replicaReader, "cratectl-hello", "rpm-slow"); err != nil || !strings.Contains(out, "Hello from a governed RPM repository") {
+		t.Fatal("dnf install through a slow cold proxy", err, out, failedRetrievals(t, p.ownerDSN, p.replica.Tenant, "rpm-slow"))
+	}
+	if n := primaryReads.Load(); n != 1 {
+		t.Fatal("the proxy restarted the primary metadata fill", n)
+	}
+}
+
 func TestRPMProxyOfThePublicFedoraMirrorWithStockDNF(t *testing.T) {
 	docker, err := exec.LookPath("docker")
 	if err != nil {
@@ -553,13 +627,10 @@ func TestRPMProxyOfThePublicFedoraMirrorWithStockDNF(t *testing.T) {
 	mavenRepositories(t, p.s, p.source, store.Repository{Name: "fedora-everything", Format: store.RPMFormat, Mode: "proxy", Access: "tenant",
 		Settings: store.RepositorySettings{Upstream: &upstream.Config{URL: "https://dl.fedoraproject.org/pub/fedora/linux/releases/43/Everything/" + strings.TrimSpace(arch) + "/os/",
 			Networks: []string{"0.0.0.0/0", "::/0"}}, Cache: store.CacheSettings{FreshSeconds: 3600, StaleSeconds: 86400, NegativeSeconds: 60}}})
-	// A cold proxy answers only after fetching and verifying a whole file, and
-	// a client that stops waiting cancels the fill (DEFECT.0208, open). dnf
-	// stops after 30 seconds without data by default, which Fedora's 35 MB
-	// primary.xml.zck can take from a slow remote, so the repository allows
-	// five minutes, as the RPM guide advises.
+	// dnf keeps its default 30-second timeout: a fill it gives up on goes on,
+	// and its retries wait for it (ADR 0198, DEFECT.0208).
 	config := "[cratectl-fedora]\nname=cratectl fedora\nbaseurl=" + c.baseURL + "/rpm/fedora-everything/\nsslcacert=/opt/ca.pem\nusername=token\npassword=" + p.sourceOwner +
-		"\ngpgcheck=1\ngpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-43-" + strings.TrimSpace(arch) + "\nrepo_gpgcheck=0\nenabled=1\nmetadata_expire=0\nskip_if_unavailable=False\ntimeout=300\n"
+		"\ngpgcheck=1\ngpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-fedora-43-" + strings.TrimSpace(arch) + "\nrepo_gpgcheck=0\nenabled=1\nmetadata_expire=0\nskip_if_unavailable=False\n"
 	file := filepath.Join(c.private, "fedora.repo")
 	if err := os.WriteFile(file, []byte(config), 0o600); err != nil {
 		t.Fatal(err)
