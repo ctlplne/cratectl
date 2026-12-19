@@ -465,6 +465,12 @@ func run() error {
 		}
 		if metrics != nil {
 			metrics.SetProjectionBacklog(db.ProjectionBacklog)
+			metrics.SetOperationsHealth(func(ctx context.Context) (observability.OperationsHealth, error) {
+				h, err := db.OperationsHealth(ctx)
+				return observability.OperationsHealth{Replicas: h.Replicas, ReplicasFailing: h.ReplicasFailing, ReplicasWithoutPass: h.ReplicasWithoutPass,
+					ReplicationLagSeconds: h.ReplicationLagSeconds, ReplicationConflicts: h.ReplicationConflicts, Feeds: h.Feeds, FeedsStale: h.FeedsStale,
+					FeedAgeSeconds: h.FeedAgeSeconds, ScansUnassessed: h.ScansUnassessed, Queues: h.Queues}, err
+			})
 		}
 		srv := &http.Server{Addr: *listen, Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: *transferTimeout, WriteTimeout: *transferTimeout, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32 << 10}
 		stop, cancel := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM)

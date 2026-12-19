@@ -7,15 +7,18 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
+	"ctlplne.dev/cratectl/internal/observability"
 	"ctlplne.dev/cratectl/internal/store"
 	"ctlplne.dev/cratectl/internal/upstream"
 	"github.com/jackc/pgx/v5"
@@ -333,6 +336,11 @@ func TestReplicationConsoleWithStockChromium(t *testing.T) {
 	p, done := newReplicationPairOn(t, "console-site", false, false)
 	defer done()
 	ctx := context.Background()
+	// Operational health counts every tenant; this journey checks what it adds.
+	before, err := p.rs.DB.OperationsHealth(ctx)
+	if err != nil {
+		t.Fatal("operations health", err)
+	}
 	feed := func(name string) upstream.Config {
 		return upstream.Config{URL: p.base + "/api/v1/repositories/" + name + "/replication/", Networks: p.rs.PrivateUpstreamNetworks, CredentialRef: "source-feed"}
 	}
@@ -367,6 +375,43 @@ func TestReplicationConsoleWithStockChromium(t *testing.T) {
 	}
 	if w := run("orphan"); w.Code == 200 && !strings.Contains(w.Body.String(), "failure") {
 		t.Fatal("a pass from a missing source succeeded", w.Body.String())
+	}
+	// The metrics endpoint reports the two replicas, the failing one without
+	// a complete pass and the open conflict (ADR 0196).
+	after, err := p.rs.DB.OperationsHealth(ctx)
+	if err != nil || after.Replicas-before.Replicas != 2 || after.ReplicasFailing-before.ReplicasFailing != 1 || after.ReplicasWithoutPass-before.ReplicasWithoutPass != 1 ||
+		after.ReplicationConflicts-before.ReplicationConflicts != 1 || after.ReplicationLagSeconds < 0 {
+		t.Fatal("operations health", err, before, after)
+	}
+	metricsToken, _ := crypt.Token()
+	metrics, err := observability.NewHTTP(p.rs, []byte(metricsToken), p.rs.TransferAdmission)
+	if err != nil {
+		t.Fatal(err)
+	}
+	metrics.SetOperationsHealth(func(ctx context.Context) (observability.OperationsHealth, error) {
+		h, err := p.rs.DB.OperationsHealth(ctx)
+		return observability.OperationsHealth{Replicas: h.Replicas, ReplicasFailing: h.ReplicasFailing, ReplicasWithoutPass: h.ReplicasWithoutPass,
+			ReplicationLagSeconds: h.ReplicationLagSeconds, ReplicationConflicts: h.ReplicationConflicts, Feeds: h.Feeds, FeedsStale: h.FeedsStale,
+			FeedAgeSeconds: h.FeedAgeSeconds, ScansUnassessed: h.ScansUnassessed, Queues: h.Queues}, err
+	})
+	scrape := httptest.NewTLSServer(metrics)
+	defer scrape.Close()
+	request, _ := http.NewRequest("GET", scrape.URL+"/metrics", nil)
+	request.Header.Set("Authorization", "Bearer "+metricsToken)
+	response, err := scrape.Client().Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	exposition, _ := io.ReadAll(response.Body)
+	response.Body.Close()
+	for _, series := range []string{"cratectl_operations_health_readable 1\n", "cratectl_replication_replicas " + strconv.FormatInt(after.Replicas, 10) + "\n",
+		"cratectl_replication_conflicts_open " + strconv.FormatInt(after.ReplicationConflicts, 10) + "\n", `cratectl_jobs_waiting{queue="replication"} `} {
+		if !strings.Contains(string(exposition), series) {
+			t.Fatal("metrics lack", series, string(exposition))
+		}
+	}
+	if strings.Contains(string(exposition), "console-site") || strings.Contains(string(exposition), "federated") {
+		t.Fatal("metrics named a tenant or repository", string(exposition))
 	}
 	var seen struct {
 		Axe []struct {

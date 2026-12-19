@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -49,6 +50,8 @@ type Metrics struct {
 	protocols [len(protocols)]traffic
 	// projection reads the installation's projection backlog, when set.
 	projection ProjectionBacklog
+	// health reads the installation's operational state, when set.
+	health OperationsHealthReader
 	// trace holds sampled request spans when tracing is enabled.
 	trace *tracer
 	// logs holds refusal and failure events when logs are enabled.
@@ -79,6 +82,80 @@ func (m *Metrics) projectionBacklog() (pending int64, lagSeconds float64, config
 	defer cancel()
 	pending, lagSeconds, err := read(ctx)
 	return pending, lagSeconds, true, err == nil && pending >= 0 && lagSeconds >= 0
+}
+
+// OperationsHealth is the installation's operational state across tenants
+// (ADR 0196): replicas, replication conflicts, intelligence feeds, content
+// awaiting assessment and waiting jobs. It names no tenant.
+type OperationsHealth struct {
+	Replicas, ReplicasFailing, ReplicasWithoutPass int64
+	ReplicationLagSeconds                          float64
+	ReplicationConflicts                           int64
+	Feeds, FeedsStale                              int64
+	FeedAgeSeconds                                 float64
+	ScansUnassessed                                int64
+	Queues                                         map[string]int64
+}
+
+// OperationsHealthReader reads the operational state.
+type OperationsHealthReader func(context.Context) (OperationsHealth, error)
+
+// SetOperationsHealth adds the operational state to the exported series.
+func (m *Metrics) SetOperationsHealth(read OperationsHealthReader) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.health = read
+}
+
+// healthQueues are the job queues reported by name; any other is "other",
+// so the label set stays fixed.
+var healthQueues = []string{"events", "integrity", "journal", "maintenance", "replication", "other"}
+
+// operationsHealth reads the state within five seconds. configured is false
+// when no reader is set; readable is false when the read failed.
+func (m *Metrics) operationsHealth() (OperationsHealth, bool, bool) {
+	m.mu.Lock()
+	read := m.health
+	m.mu.Unlock()
+	if read == nil {
+		return OperationsHealth{}, false, false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	h, err := read(ctx)
+	if err != nil || h.ReplicationLagSeconds < 0 || h.FeedAgeSeconds < 0 {
+		return OperationsHealth{}, true, false
+	}
+	waiting := map[string]int64{}
+	for queue, n := range h.Queues {
+		if !slices.Contains(healthQueues, queue) {
+			queue = "other"
+		}
+		waiting[queue] += n
+	}
+	h.Queues = waiting
+	return h, true, true
+}
+
+// healthGauges are the operational gauges with their help text, in order.
+func healthGauges(h OperationsHealth) []struct {
+	name, help string
+	value      float64
+} {
+	return []struct {
+		name, help string
+		value      float64
+	}{
+		{"replication_replicas", "Repositories configured as replicas, across tenants.", float64(h.Replicas)},
+		{"replication_failing", "Replicas and push sources whose last pass failed.", float64(h.ReplicasFailing)},
+		{"replication_without_complete_pass", "Replicas that never completed a pass.", float64(h.ReplicasWithoutPass)},
+		{"replication_lag_seconds", "Age of the oldest last complete replication pass; 0 without one.", h.ReplicationLagSeconds},
+		{"replication_conflicts_open", "Replication conflicts not decided as keep.", float64(h.ReplicationConflicts)},
+		{"intelligence_feeds", "Configured intelligence feeds.", float64(h.Feeds)},
+		{"intelligence_feeds_stale", "Feeds whose current snapshot is older than their maximum age, or that have none.", float64(h.FeedsStale)},
+		{"intelligence_snapshot_age_seconds", "Age of the oldest current feed snapshot; 0 without one.", h.FeedAgeSeconds},
+		{"scans_unassessed", "Scanned paths whose decision is unassessed, withheld where review is required.", float64(h.ScansUnassessed)},
+	}
 }
 
 func NewHTTP(next http.Handler, token []byte, admission func() (int, int, uint64)) (*Metrics, error) {
@@ -320,6 +397,23 @@ func (m *Metrics) serveScrape(w http.ResponseWriter, r *http.Request) {
 		if readable {
 			fmt.Fprintf(body, "# HELP cratectl_projection_pending_events Event projection jobs not yet applied, across tenants.\n# TYPE cratectl_projection_pending_events gauge\ncratectl_projection_pending_events %d\n", pending)
 			fmt.Fprintf(body, "# HELP cratectl_projection_lag_seconds Age of the oldest event awaiting projection; 0 when projections are current.\n# TYPE cratectl_projection_lag_seconds gauge\ncratectl_projection_lag_seconds %g\n", lag)
+		}
+	}
+	if h, configured, readable := m.operationsHealth(); configured {
+		state := 0
+		if readable {
+			state = 1
+		}
+		fmt.Fprintf(body, "# HELP cratectl_operations_health_readable Whether this scrape read the operational health.\n# TYPE cratectl_operations_health_readable gauge\ncratectl_operations_health_readable %d\n", state)
+		if readable {
+			for _, g := range healthGauges(h) {
+				fmt.Fprintf(body, "# HELP cratectl_%s %s\n# TYPE cratectl_%s gauge\ncratectl_%s %g\n", g.name, g.help, g.name, g.name, g.value)
+			}
+			fmt.Fprintln(body, "# HELP cratectl_jobs_waiting Jobs waiting to run, by queue, across tenants.")
+			fmt.Fprintln(body, "# TYPE cratectl_jobs_waiting gauge")
+			for _, queue := range healthQueues {
+				fmt.Fprintf(body, "cratectl_jobs_waiting{queue=%q} %d\n", queue, h.Queues[queue])
+			}
 		}
 	}
 	_, _ = io.WriteString(w, body.String())

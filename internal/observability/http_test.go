@@ -177,3 +177,58 @@ func TestMetricsExportProjectionBacklog(t *testing.T) {
 		t.Fatal("an unreadable backlog was reported as values", text)
 	}
 }
+
+func TestMetricsExportOperationsHealth(t *testing.T) {
+	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {})
+	metrics, err := NewHTTP(next, []byte(fixtureToken), func() (int, int, uint64) { return 0, 16, 0 })
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewTLSServer(metrics)
+	defer server.Close()
+	scrape := func() string {
+		t.Helper()
+		request, _ := http.NewRequest("GET", server.URL+"/metrics", nil)
+		request.Header.Set("Authorization", "Bearer "+fixtureToken)
+		response, err := server.Client().Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		data, _ := io.ReadAll(response.Body)
+		return string(data)
+	}
+	if text := scrape(); strings.Contains(text, "cratectl_operations_health_readable") || strings.Contains(text, "cratectl_jobs_waiting") {
+		t.Fatal("health series without a reader", text)
+	}
+	failing := false
+	metrics.SetOperationsHealth(func(context.Context) (OperationsHealth, error) {
+		if failing {
+			return OperationsHealth{}, errors.New("database unavailable")
+		}
+		return OperationsHealth{Replicas: 3, ReplicasFailing: 1, ReplicasWithoutPass: 1, ReplicationLagSeconds: 90.5, ReplicationConflicts: 2, Feeds: 2, FeedsStale: 1,
+			FeedAgeSeconds: 86401, ScansUnassessed: 7, Queues: map[string]int64{"events": 4, "replication": 1, "future-queue": 5}}, nil
+	})
+	text := scrape()
+	for _, expected := range []string{"cratectl_operations_health_readable 1", "cratectl_replication_replicas 3", "cratectl_replication_failing 1",
+		"cratectl_replication_without_complete_pass 1", "cratectl_replication_lag_seconds 90.5", "cratectl_replication_conflicts_open 2", "cratectl_intelligence_feeds 2",
+		"cratectl_intelligence_feeds_stale 1", "cratectl_intelligence_snapshot_age_seconds 86401", "cratectl_scans_unassessed 7",
+		`cratectl_jobs_waiting{queue="events"} 4`, `cratectl_jobs_waiting{queue="replication"} 1`, `cratectl_jobs_waiting{queue="integrity"} 0`, `cratectl_jobs_waiting{queue="other"} 5`} {
+		if !strings.Contains(text, expected+"\n") {
+			t.Errorf("missing %s in %s", expected, text)
+		}
+	}
+	if strings.Contains(text, "future-queue") {
+		t.Fatal("an unknown queue named a label", text)
+	}
+	request, err := metrics.OTLPRequest(time.Now(), "test:1")
+	if err != nil || !strings.Contains(string(request), `"cratectl.replication.lag"`) || !strings.Contains(string(request), `"cratectl.intelligence.feeds.stale"`) ||
+		!strings.Contains(string(request), `"cratectl.jobs.waiting"`) || !strings.Contains(string(request), `"asInt":"86401"`) {
+		t.Fatal("OTLP health gauges", err, string(request))
+	}
+	failing = true
+	text = scrape()
+	if !strings.Contains(text, "cratectl_operations_health_readable 0\n") || strings.Contains(text, "cratectl_replication_replicas") || strings.Contains(text, "cratectl_jobs_waiting") {
+		t.Fatal("an unreadable health was reported as values", text)
+	}
+}

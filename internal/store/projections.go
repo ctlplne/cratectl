@@ -3,6 +3,8 @@ package store
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -86,4 +88,50 @@ func (s *Store) RebuildProjections(ctx context.Context, i Identity) (int64, erro
 		return map[string]any{"requeued": requeued}, 200, nil
 	})
 	return requeued, err
+}
+
+// OperationsHealth is the installation's operational state for the metrics
+// endpoint (ADR 0196), across tenants and naming none of them.
+type OperationsHealth struct {
+	// Replicas counts repositories configured as replicas; ReplicasFailing
+	// counts replicas and push sources whose last pass failed, and
+	// ReplicasWithoutPass the replicas that never completed a pass.
+	Replicas, ReplicasFailing, ReplicasWithoutPass int64
+	// ReplicationLagSeconds is the age of the oldest last complete pass.
+	ReplicationLagSeconds float64
+	// ReplicationConflicts counts conflicts not decided as keep.
+	ReplicationConflicts int64
+	// Feeds counts intelligence feeds; FeedsStale those whose current
+	// snapshot is older than the feed's maximum age, or that have none.
+	Feeds, FeedsStale int64
+	// FeedAgeSeconds is the age of the oldest current snapshot.
+	FeedAgeSeconds float64
+	// ScansUnassessed counts scanned paths whose decision is unassessed.
+	ScansUnassessed int64
+	// Queues counts waiting jobs by queue.
+	Queues map[string]int64
+}
+
+// OperationsHealth reads the operational state within the caller's deadline;
+// it runs under the schema gate without a tenant, and the SECURITY DEFINER
+// function returns only counts and ages.
+func (s *Store) OperationsHealth(ctx context.Context) (OperationsHealth, error) {
+	var h OperationsHealth
+	tx, release, err := s.schemaTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
+	if err != nil {
+		return h, err
+	}
+	defer release()
+	defer tx.Rollback(ctx)
+	if _, err = tx.Exec(ctx, `SELECT set_config('statement_timeout','5s',true)`); err != nil {
+		return h, err
+	}
+	var queues []byte
+	err = tx.QueryRow(ctx, `SELECT replicas,replicas_failing,replicas_without_pass,replication_lag_seconds,replication_conflicts,feeds,feeds_stale,feed_age_seconds,scans_unassessed,queues
+ FROM cratectl.operations_health()`).Scan(&h.Replicas, &h.ReplicasFailing, &h.ReplicasWithoutPass, &h.ReplicationLagSeconds, &h.ReplicationConflicts,
+		&h.Feeds, &h.FeedsStale, &h.FeedAgeSeconds, &h.ScansUnassessed, &queues)
+	if err == nil && json.Unmarshal(queues, &h.Queues) != nil {
+		err = errors.New("invalid operations health")
+	}
+	return h, err
 }

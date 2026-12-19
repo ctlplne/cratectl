@@ -51,6 +51,33 @@ tenant administrator's `GET /api/v1/projections` shows that tenant's failed
 jobs, and `POST /api/v1/projections/rebuild` requeues them. Projections
 never gate downloads.
 
+Operational health is read the same way, at each scrape and across all
+tenants, naming none (ADR 0196):
+
+- `cratectl_operations_health_readable`: 1 when the scrape read it, 0 when
+  the database did not answer within five seconds (the gauges below are
+  then omitted);
+- `cratectl_replication_replicas`, `cratectl_replication_failing` (replicas
+  and push sources whose last pass failed),
+  `cratectl_replication_without_complete_pass` and
+  `cratectl_replication_lag_seconds` (the age of the oldest last complete
+  pass);
+- `cratectl_replication_conflicts_open`: conflicts not decided as keep;
+- `cratectl_intelligence_feeds`, `cratectl_intelligence_feeds_stale` (feeds
+  whose current snapshot is older than their maximum age, or that have none)
+  and `cratectl_intelligence_snapshot_age_seconds` (the oldest current
+  snapshot's age);
+- `cratectl_scans_unassessed`: scanned paths whose decision is unassessed,
+  withheld wherever review is required;
+- `cratectl_jobs_waiting{queue}`: jobs waiting to run in the events,
+  integrity, journal, maintenance and replication queues, and `other`.
+
+A growing replication lag or failing count means a replica cannot reach its
+source; a stale feed leaves content it allowed unassessed until a newer
+snapshot is imported; waiting jobs that keep growing mean too few workers.
+The console's Replication and Intelligence pages show which repository or
+feed.
+
 ## OpenTelemetry export
 
 cratectld can export the same fixed series through OTLP/HTTP (JSON) to any

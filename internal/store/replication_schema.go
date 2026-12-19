@@ -698,6 +698,33 @@ CREATE FUNCTION cratectl.projection_backlog() RETURNS TABLE(pending bigint, lag_
  SELECT count(*), COALESCE(GREATEST(extract(epoch FROM clock_timestamp()-min(j.available_at))::double precision,0),0)
  FROM cratectl.jobs j WHERE j.queue='events' AND j.state IN ('pending','retry','running','cancel_requested')
 $$;
+-- The metrics endpoint's operational health across tenants (ADR 0196): counts
+-- and ages of replicas, replication conflicts, intelligence feeds (each by its
+-- current, highest-version snapshot), content awaiting assessment and waiting
+-- jobs per queue; no tenant, repository or path leaves the function.
+-- Unassessed scans and waiting jobs are read through their partial indexes.
+CREATE FUNCTION cratectl.operations_health() RETURNS TABLE(replicas bigint, replicas_failing bigint, replicas_without_pass bigint,
+ replication_lag_seconds double precision, replication_conflicts bigint, feeds bigint, feeds_stale bigint, feed_age_seconds double precision,
+ scans_unassessed bigint, queues jsonb)
+ LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog AS $$
+ SELECT
+  (SELECT count(*) FROM cratectl.repositories r WHERE r.settings ? 'replication'),
+  (SELECT count(*) FROM cratectl.replication_state s WHERE s.last_error <> ''),
+  (SELECT count(*) FROM cratectl.repositories r WHERE r.settings ? 'replication' AND NOT EXISTS
+   (SELECT 1 FROM cratectl.replication_state s WHERE s.tenant=r.tenant AND s.repository=r.name AND s.last_complete_at IS NOT NULL)),
+  (SELECT COALESCE(GREATEST(extract(epoch FROM clock_timestamp()-min(s.last_complete_at))::double precision,0),0)
+   FROM cratectl.replication_state s JOIN cratectl.repositories r ON r.tenant=s.tenant AND r.name=s.repository WHERE r.settings ? 'replication'),
+  (SELECT count(*) FROM cratectl.replication_conflicts c WHERE c.resolution <> 'keep'),
+  (SELECT count(*) FROM cratectl.intelligence_feeds),
+  (SELECT count(*) FROM cratectl.intelligence_feeds f LEFT JOIN LATERAL (SELECT n.published_at FROM cratectl.intelligence_snapshots n
+   WHERE n.tenant=f.tenant AND n.feed=f.name ORDER BY n.version DESC LIMIT 1) c ON true
+   WHERE c.published_at IS NULL OR c.published_at < clock_timestamp()-make_interval(secs => f.max_age_seconds)),
+  (SELECT COALESCE(GREATEST(max(extract(epoch FROM clock_timestamp()-c.published_at))::double precision,0),0) FROM cratectl.intelligence_feeds f
+   JOIN LATERAL (SELECT n.published_at FROM cratectl.intelligence_snapshots n WHERE n.tenant=f.tenant AND n.feed=f.name ORDER BY n.version DESC LIMIT 1) c ON true),
+  (SELECT count(*) FROM cratectl.artifact_scans WHERE decision='unassessed'),
+  (SELECT COALESCE(jsonb_object_agg(q.queue, q.waiting),'{}'::jsonb) FROM (SELECT j.queue, count(*) AS waiting FROM cratectl.jobs j
+   WHERE j.state IN ('pending','retry') GROUP BY j.queue) q)
+$$;
 -- Release evidence (ADR 0167) selects a release's journal events, and the
 -- assessment events of its artifacts, through these partial expression
 -- indexes rather than by reading the whole journal.
@@ -722,7 +749,7 @@ func replicationGrants() string {
 	b.WriteString(`GRANT DELETE ON cratectl.git_lfs_locks,cratectl.replication_conflicts,cratectl.repository_labels,cratectl.artifact_properties,cratectl.repository_owners,cratectl.repository_path_grants,cratectl.repository_templates,cratectl.vulnerability_waivers,cratectl.scim_resources,cratectl.scim_role_mappings,cratectl.passkeys,cratectl.notification_endpoints,cratectl.workload_credentials,cratectl.repository_owner_teams TO cratectl_app;`)
 	b.WriteString(`REVOKE ALL ON FUNCTION cratectl.cas_release_fence() FROM PUBLIC; GRANT EXECUTE ON FUNCTION cratectl.cas_release_fence() TO cratectl_app;`)
 	for _, f := range []string{exchangeFunction, scimRevokeFunction, oidcIssueFunction, passkeyIssueFunction, samlIssueFunction, challengeFunction, fingerprintFunction, provisionerFunction,
-		projectionBacklogFunction} {
+		projectionBacklogFunction, operationsHealthFunction} {
 		b.WriteString(`REVOKE ALL ON FUNCTION ` + f + ` FROM PUBLIC; GRANT EXECUTE ON FUNCTION ` + f + ` TO cratectl_app;`)
 	}
 	return b.String()
@@ -745,6 +772,8 @@ const fingerprintFunction = "cratectl.schema_fingerprint()"
 const provisionerFunction = "cratectl.authenticate_provisioner(text)"
 
 const projectionBacklogFunction = "cratectl.projection_backlog()"
+
+const operationsHealthFunction = "cratectl.operations_health()"
 
 // schemaFingerprintQuery is the query schema_fingerprint returns.
 const schemaFingerprintQuery = `SELECT concat_ws('|',
@@ -787,5 +816,6 @@ func replicationSafetySQL() string {
  has_function_privilege('cratectl_app','` + fingerprintFunction + `','EXECUTE') AND EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid='` + fingerprintFunction + `'::regprocedure AND p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog']) AND
  has_function_privilege('cratectl_app','` + provisionerFunction + `','EXECUTE') AND EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid='` + provisionerFunction + `'::regprocedure AND p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog']) AND
  has_function_privilege('cratectl_app','` + projectionBacklogFunction + `','EXECUTE') AND EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid='` + projectionBacklogFunction + `'::regprocedure AND p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog']) AND
+ has_function_privilege('cratectl_app','` + operationsHealthFunction + `','EXECUTE') AND EXISTS (SELECT 1 FROM pg_proc p WHERE p.oid='` + operationsHealthFunction + `'::regprocedure AND p.prosecdef AND p.proconfig=ARRAY['search_path=pg_catalog']) AND
  ` + strings.Join(checks, " AND\n ")
 }

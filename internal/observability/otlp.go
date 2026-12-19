@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -146,6 +147,21 @@ func (m *Metrics) OTLPRequest(now time.Time, instance string) ([]byte, error) {
 				[]otlpNumber{{TimeUnixNano: at, AsInt: strconv.FormatInt(pending, 10)}}),
 			gauge("cratectl.projection.lag", "Age in whole seconds of the oldest event awaiting projection; 0 when projections are current.", "s",
 				[]otlpNumber{{TimeUnixNano: at, AsInt: strconv.FormatInt(int64(lag), 10)}}))
+	}
+	if h, configured, readable := m.operationsHealth(); configured && readable {
+		for _, g := range healthGauges(h) {
+			unit := "1"
+			if strings.HasSuffix(g.name, "_seconds") {
+				unit = "s"
+			}
+			metrics = append(metrics, gauge("cratectl."+strings.ReplaceAll(strings.TrimSuffix(g.name, "_seconds"), "_", "."), g.help, unit,
+				[]otlpNumber{{TimeUnixNano: at, AsInt: strconv.FormatInt(int64(g.value), 10)}}))
+		}
+		var waiting []otlpNumber
+		for _, queue := range healthQueues {
+			waiting = append(waiting, otlpNumber{Attributes: attributes("queue", queue), TimeUnixNano: at, AsInt: strconv.FormatInt(h.Queues[queue], 10)})
+		}
+		metrics = append(metrics, gauge("cratectl.jobs.waiting", "Jobs waiting to run, by queue, across tenants.", "{job}", waiting))
 	}
 	request := map[string]any{"resourceMetrics": []any{map[string]any{
 		"resource":     map[string]any{"attributes": attributes("service.name", "cratectld", "service.instance.id", instance)},

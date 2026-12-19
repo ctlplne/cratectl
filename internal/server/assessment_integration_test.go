@@ -648,6 +648,12 @@ WHERE tenant=$1 AND feed='osv' AND version=(SELECT max(version) FROM cratectl.in
 		t.Fatal("the evidence's journal events", kinds)
 	}
 
+	// Operational health reports the stale feed, its snapshot's age and the
+	// content it left unassessed (ADR 0196).
+	if h, err := p.s.DB.OperationsHealth(context.Background()); err != nil || h.FeedsStale < 1 || h.FeedAgeSeconds < 86401 || h.ScansUnassessed < 2 {
+		t.Fatal("operations health of a stale feed", err, h)
+	}
+
 	// The console shows the stale feed and a feed with no snapshot.
 	var console struct {
 		Axe []struct {
