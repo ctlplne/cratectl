@@ -76,7 +76,10 @@ func TestAnsibleProxyOfThePublicGalaxyWithStockGalaxy(t *testing.T) {
 		cmd.Dir, cmd.Stdout, cmd.Stderr = home, &out, &out
 		cmd.Env = []string{"PATH=" + filepath.Dir(galaxyCLI) + ":/usr/bin:/bin", "HOME=" + home, "ANSIBLE_CONFIG=" + config,
 			"ANSIBLE_HOME=" + filepath.Join(home, "ansible-home"), "ANSIBLE_LOCAL_TEMP=" + filepath.Join(home, "tmp"),
-			"ANSIBLE_GALAXY_DISPLAY_PROGRESS=false", "ANSIBLE_NOCOLOR=1", "NO_PROXY=*", "no_proxy=*", "LC_ALL=C.UTF-8"}
+			"ANSIBLE_GALAXY_DISPLAY_PROGRESS=false", "ANSIBLE_NOCOLOR=1", "NO_PROXY=*", "no_proxy=*", "LC_ALL=C.UTF-8",
+			// The full ansible package bundles collections in site-packages;
+			// the client must fetch every dependency through the proxy.
+			"ANSIBLE_COLLECTIONS_SCAN_SYS_PATH=False"}
 		err := cmd.Run()
 		return out.String(), filepath.Join(dest, "ansible_collections"), err
 	}
