@@ -1,0 +1,32 @@
+{
+ "candidate": "23de66be7eefba56eabf7d738594b4e67e5d3a38",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "The APT template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, in a Debian container trusting the operator's CA: stock apt installed a package and its dependency from a signed hosted repository through the template's deb822 source, with the publisher's keyring as Signed-By, and its scoped auth.conf entry (scheme, host, port and path) with a reader's token.",
+ "observed": [
+  "The APT template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, in a Debian container trusting the operator's CA: stock apt installed a package and its dependency from a signed hosted repository through the template's deb822 source, with the publisher's keyring as Signed-By, and its scoped auth.conf entry (scheme, host, port and path) with a reader's token."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock apt 3.0.4 (Debian 13.8 image), Chromium (Playwright 1.64.1)"
+ },
+ "passes": [
+  {
+   "gate": "TestClientConfigurationAPTTemplateWorksWithStockAPT",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-qk6lpyad/integration.log",
+   "raw_sha256": "50966937881ca8e466fce1bbb12f885a25616766f286a61c766aa57ba24d829a"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS ARM64 host with PostgreSQL 16; native Linux CI replay pending.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
