@@ -81,6 +81,8 @@ def main():
     parser.add_argument('--tenants', type=int, default=100, help='standard profile: 100; large profile: 1000')
     parser.add_argument('--versions-per-tenant', type=int, default=10000, help='standard: 10000 (1M total); large: 10000 with 1000 tenants (10M)')
     parser.add_argument('--slow-query-log', help='copy statements slower than 50 ms to this file')
+    parser.add_argument('--traces', help='export sampled request spans (OTLP JSON, one request per line) to this absolute path, for a breakdown of request time')
+    parser.add_argument('--trace-ratio', type=float, default=0.02, help='share of requests traced with --traces')
     args = parser.parse_args()
     TENANTS, VERSIONS = args.tenants, args.versions_per_tenant
     bindir, vegeta = pathlib.Path(args.bin).resolve(), pathlib.Path(args.vegeta).resolve()
@@ -98,7 +100,8 @@ def main():
     report = {'candidate': subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=ROOT, capture_output=True, text=True).stdout.strip(),
               'host': {'cpu': subprocess.run(['sysctl', '-n', 'machdep.cpu.brand_string'], capture_output=True, text=True).stdout.strip(),
                        'logical_cpus': os.cpu_count(), 'memory_bytes': int(subprocess.run(['sysctl', '-n', 'hw.memsize'], capture_output=True, text=True).stdout)},
-              'configuration': {'GOMAXPROCS': 8, 'transfer_concurrency': args.transfer_concurrency, 'transport': 'loopback HTTP (dev profile)', 'storage': 'local APFS SSD object directory', 'database': 'PostgreSQL 16 on the same host'},
+              'configuration': {'GOMAXPROCS': 8, 'transfer_concurrency': args.transfer_concurrency, 'transport': 'loopback HTTP (dev profile)', 'storage': 'local APFS SSD object directory', 'database': 'PostgreSQL 16 on the same host',
+                                'trace_ratio': args.trace_ratio if args.traces else 0},
               'dataset_parameters': {'tenants': args.tenants, 'versions_per_tenant': args.versions_per_tenant},
               'targets': {'metadata_rate': args.rate, 'p95_ms': 100, 'p99_ms': 250, 'large_object_ratio': 0.8, 'memory_growth_ratio_max': 2.0}, 'results': {}, 'verdict': []}
 
@@ -133,7 +136,8 @@ def main():
         log = (private / 'cratectld.log').open('xb')
         server = subprocess.Popen([bindir / 'cratectld', 'serve', '--dev-loopback-http', '--listen', f'127.0.0.1:{http_port}', '--public-url', base, '--objects', objects,
                                    '--pagination-key-file', private / 'pagination.key', '--max-object-bytes', str(11 << 30), '--transfer-timeout', '30m',
-                                   '--transfer-concurrency', str(args.transfer_concurrency)],
+                                   '--transfer-concurrency', str(args.transfer_concurrency)] +
+                                  (['--otlp-traces-file', str(pathlib.Path(args.traces).resolve()), '--otlp-trace-ratio', str(args.trace_ratio), '--otlp-interval', '1s'] if args.traces else []),
                                   env={**{k: v for k, v in env.items() if k != 'CRATECTL_OWNER_DSN'}, 'GOMAXPROCS': '8'}, stdout=log, stderr=subprocess.STDOUT, cwd=private)
         for _ in range(200):
             try:
