@@ -1,0 +1,39 @@
+{
+  "candidate": "b0908e7330b21a501b5e057d862d5a17b7dc002a",
+  "observed_on": "2026-12-19",
+  "host": "Darwin arm64 host; tests ran in a Linux arm64 container",
+  "result": "On Linux 7.0.14 (Landlock ABI 8, arm64) in an ubuntu:24.04 container, the scan agent's gosec 2.30.0 with the go command 1.27.5 ran confined by the agent's launcher, the go command it starts inheriting the confinement, and found the command injection in a Go module archive (CODE:gosec-G702, high, in example.test/shell@v1.0.0/shell.go, with CODE:gosec-G204). In the same run, stock syft, osv-scanner, gitleaks, ESLint and SpotBugs ran confined as before, a sandboxed TCP connection was refused, and the launcher refused unclear specifications.",
+  "observed": [
+    "On Linux 7.0.14 (Landlock ABI 8, arm64) in an ubuntu:24.04 container, the scan agent's gosec 2.30.0 with the go command 1.27.5 ran confined by the agent's launcher, the go command it starts inheriting the confinement, and found the command injection in a Go module archive (CODE:gosec-G702, high, in example.test/shell@v1.0.0/shell.go, with CODE:gosec-G204). In the same run, stock syft, osv-scanner, gitleaks, ESLint and SpotBugs ran confined as before, a sandboxed TCP connection was refused, and the launcher refused unclear specifications."
+  ],
+  "runtime": {
+    "kernel": "Linux 7.0.14-linuxkit (Docker Desktop), Landlock ABI 8, no UDP restriction",
+    "container": "ubuntu:24.04 arm64 with libatomic1 installed, tests and tools copied to the container filesystem",
+    "launcher": "the cratectl test binary at the candidate, cross-compiled for linux/arm64 with -tags sandbox_tools, re-executed as the __scan-sandbox launcher",
+    "clients": "gosec 2.30.0 linux-arm64 (release tarball sha256 0867994920453070a5d6a713e35921a3058473e5c3bf777fdd5a2d6f95313fda from GitHub's release digest), go1.27.5 linux-arm64 (tarball sha256 6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb from go.dev), and the JDK, SpotBugs, node, ESLint, syft, osv-scanner and gitleaks of the earlier runs"
+  },
+  "passes": [
+    {
+      "gate": "TestScannerSandboxConfinesFilesAndNetwork",
+      "result": "pass",
+      "raw_log": ".private/sandbox-gosec-b0908e7.log",
+      "raw_sha256": "69560aee6b3a67d1700b9789cb5b0f2997560afacc7beee929f8b8855c399f30"
+    },
+    {
+      "gate": "TestScannerSandboxLauncherRefusesUnclearSpecifications",
+      "result": "pass",
+      "raw_log": ".private/sandbox-gosec-b0908e7.log",
+      "raw_sha256": "69560aee6b3a67d1700b9789cb5b0f2997560afacc7beee929f8b8855c399f30"
+    },
+    {
+      "gate": "TestScannerSandboxRunsStockAnalyzers (-tags sandbox_tools)",
+      "result": "pass",
+      "raw_log": ".private/sandbox-gosec-b0908e7.log",
+      "raw_sha256": "69560aee6b3a67d1700b9789cb5b0f2997560afacc7beee929f8b8855c399f30"
+    }
+  ],
+  "failures": [],
+  "limits": [
+    "A local Linux container on Docker Desktop, not a CI runner; Bandit and govulncheck were not run confined here; the Linux CI unit and journey replay is pending."
+  ]
+}

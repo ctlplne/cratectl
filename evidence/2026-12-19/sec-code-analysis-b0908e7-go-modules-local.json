@@ -1,0 +1,32 @@
+{
+ "candidate": "b0908e7330b21a501b5e057d862d5a17b7dc002a",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "With stock gosec 2.30.0 (checksum-pinned) and the stock go command 1.27.5, run by the scan agent under analyze_code with code_languages go and deny_code_severity high, over Go module archives published to a reviewed hosted Go repository (each module's zip, .mod and .info scanned): a module whose HTTP handler passes a request parameter to sh -c was denied for gosec-G702 (command injection by taint analysis) in example.test/shell@v1.0.0/shell.go at line 10 (high severity, high confidence); the same code behind //gosec:disable and #nosec annotations was denied identically; a SQL query concatenated from a request in a file built only for Windows was denied for gosec-G701 in example.test/winonly@v1.0.0/lookup_windows.go at line 12; an MD5 digest was recorded as gosec-G401 (medium severity, high confidence) below the threshold and served; a module requiring an unresolvable dependency was still analyzed, its variable sh -c command recorded as gosec-G204 (medium) below the threshold and served; and a module with a syntax error failed the scan as unassessed and was withheld. The agent refused to run without gosec. In negative controls, without -nosec the annotated module was allowed, and with the Linux build alone the Windows-only injection was missed; both failed the journey. The Bandit, ESLint and SpotBugs journeys passed in the same run.",
+ "observed": [
+  "With stock gosec 2.30.0 (checksum-pinned) and the stock go command 1.27.5, run by the scan agent under analyze_code with code_languages go and deny_code_severity high, over Go module archives published to a reviewed hosted Go repository (each module's zip, .mod and .info scanned): a module whose HTTP handler passes a request parameter to sh -c was denied for gosec-G702 (command injection by taint analysis) in example.test/shell@v1.0.0/shell.go at line 10 (high severity, high confidence); the same code behind //gosec:disable and #nosec annotations was denied identically; a SQL query concatenated from a request in a file built only for Windows was denied for gosec-G701 in example.test/winonly@v1.0.0/lookup_windows.go at line 12; an MD5 digest was recorded as gosec-G401 (medium severity, high confidence) below the threshold and served; a module requiring an unresolvable dependency was still analyzed, its variable sh -c command recorded as gosec-G204 (medium) below the threshold and served; and a module with a syntax error failed the scan as unassessed and was withheld. The agent refused to run without gosec. In negative controls, without -nosec the annotated module was allowed, and with the Linux build alone the Windows-only injection was missed; both failed the journey. The Bandit, ESLint and SpotBugs journeys passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "gosec 2.30.0, go 1.27.5, syft, osv-scanner, OpenSSL, curl"
+ },
+ "passes": [
+  {
+   "gate": "TestCodeAnalysisOfGoModulesWithStockGosec",
+   "result": "pass: the named test passed; the raw log ran 4 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-s_2wwydz/integration.log",
+   "raw_sha256": "1563e8d992eb89c72a9d1a2a0b623f83d51e8bf2a477352f6662dbaf49f55b38"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS host; without dependencies, taint rules analyze only packages that import the standard library alone; cgo files and files for other platforms or custom build tags are not analyzed; gosec's rules find risky code, not proven exploitable flaws.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
