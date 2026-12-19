@@ -1,0 +1,35 @@
+{
+ "candidate": "c609039cd98731c9e7e33bdde909c9d09cdfdc86",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "A second labeled corpus, 110 cases from 55 more GitHub reviewed advisories published 2025-07-01..2025-12-31 (16 cases each for npm, PyPI, Go, Maven, crates.io and Packagist, 8 RubyGems, 6 NuGet; each a version the advisory names vulnerable and its first patched version), scored with stock osv-scanner 2.7.1 through the candidate CLI against osv.dev archives fetched the same hour: 55 true positives, 0 false negatives, 0 false positives, 55 true negatives, precision and recall 1.0. Against those fresh archives the first-half corpus scored as on 2026-12-16: 61 true positives, 0 false negatives, 2 false positives and 59 true negatives (precision 0.968, recall 1.0); the two false positives are the same Go patched versions, wg-portal v2.0.0-alpha.3 and rancher v2.9.4, which the Go vulnerability database's ranges still cover. Its secret cases scored 20 true positives, 1 false positive (Slack's documented example webhook) and 10 true negatives. Across both vulnerability corpora: 232 cases, precision 0.983, recall 1.0.",
+ "observed": [
+  "A second labeled corpus, 110 cases from 55 more GitHub reviewed advisories published 2025-07-01..2025-12-31 (16 cases each for npm, PyPI, Go, Maven, crates.io and Packagist, 8 RubyGems, 6 NuGet; each a version the advisory names vulnerable and its first patched version), scored with stock osv-scanner 2.7.1 through the candidate CLI against osv.dev archives fetched the same hour: 55 true positives, 0 false negatives, 0 false positives, 55 true negatives, precision and recall 1.0. Against those fresh archives the first-half corpus scored as on 2026-12-16: 61 true positives, 0 false negatives, 2 false positives and 59 true negatives (precision 0.968, recall 1.0); the two false positives are the same Go patched versions, wg-portal v2.0.0-alpha.3 and rancher v2.9.4, which the Go vulnerability database's ranges still cover. Its secret cases scored 20 true positives, 1 false positive (Slack's documented example webhook) and 10 true negatives. Across both vulnerability corpora: 232 cases, precision 0.983, recall 1.0."
+ ],
+ "runtime": {
+  "scanner": "stock osv-scanner 2.7.1 (sha256 b22c02877a811c8f78956e8643efa554932b7378f590d13f8e97d4e9448a29f3), offline",
+  "secrets": "stock gitleaks 8.30.1 (sha256 ba52fb1bfabbcde42f032afad3d6e0b19dff8ed105229a16e7caa338bbc0e84f)",
+  "archives": "osv.dev all.zip per ecosystem, fetched 2026-12-19 into .private/osv-db-20261219; each archive's SHA-256, entry count and newest modification are in the reports",
+  "cli": "candidate cratectl scan-corpus"
+ },
+ "passes": [
+  {
+   "gate": "cratectl scan-corpus, corpus 2025-h1",
+   "result": "measured",
+   "report": "evidence/2026-12-19/sec-corpus-c609039-h1-fresh-report.json",
+   "report_sha256": "db22d7129f93da2538fffdd2f8e5c2640408edd5b9d500078a2acbd850c281d8"
+  },
+  {
+   "gate": "cratectl scan-corpus, corpus 2025-h2",
+   "result": "measured",
+   "report": "evidence/2026-12-19/sec-corpus-c609039-h2-report.json",
+   "report_sha256": "bbf9ac646b20413fd979c73d731b2f3f600b85273b87c734320b1b3986b497ae"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Packages are matched by purl and version, not by fetching archives; the Linux CI replay with freshly fetched archives is pending.",
+  "The second-half corpus has fewer NuGet (3) and RubyGems (4) advisories, since fewer qualified in the window.",
+  "macOS ARM64 local evidence."
+ ]
+}
