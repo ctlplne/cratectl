@@ -1,0 +1,32 @@
+{
+ "candidate": "ebe2663abacc63813092d44354705a625a3fa031",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "An origin that stopped mid-archive failed the Conda proxy fill, which left no archive reference or staged bytes; a held archive transfer whose client cancelled stayed fetching and completed when the origin finished, and a later request received the exact archive without another origin transfer (ADR 0198); stock micromamba then recovered a dropped cached response from the cache. Against the commit before this one the cancelled client's fill was recorded retrieval_cancelled.",
+ "observed": [
+  "An origin that stopped mid-archive failed the Conda proxy fill, which left no archive reference or staged bytes; a held archive transfer whose client cancelled stayed fetching and completed when the origin finished, and a later request received the exact archive without another origin transfer (ADR 0198); stock micromamba then recovered a dropped cached response from the cache. Against the commit before this one the cancelled client's fill was recorded retrieval_cancelled."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "in-process candidate server, stock micromamba 2.9.0"
+ },
+ "passes": [
+  {
+   "gate": "TestCondaProxyInterruptedArchiveDoesNotPublishPartialBytes",
+   "result": "pass: the named test passed; the raw log ran 4 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-h0ibzizd/integration.log",
+   "raw_sha256": "c50cee6e16ca2a820948adc49733c91edd88ca788c246f0d58d98afd4be99cef"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS ARM64 with PostgreSQL 16; native Linux CI replay pending.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

@@ -1,0 +1,32 @@
+{
+ "candidate": "ebe2663abacc63813092d44354705a625a3fa031",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "A Go module proxy caller cancelled while the origin was held returned context.Canceled; its bundle fill kept its transfer slot, completed once the origin answered and published the exact info, mod and zip, and a later caller received them without contacting the origin again (ADR 0198). Against the commit before this one the slot was released with the caller.",
+ "observed": [
+  "A Go module proxy caller cancelled while the origin was held returned context.Canceled; its bundle fill kept its transfer slot, completed once the origin answered and published the exact info, mod and zip, and a later caller received them without contacting the origin again (ADR 0198). Against the commit before this one the slot was released with the caller."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "in-process candidate server with a loopback origin stand-in"
+ },
+ "passes": [
+  {
+   "gate": "TestGoModuleProxyFillOutlivesCancelledCaller",
+   "result": "pass: the named test passed; the raw log ran 4 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-h0ibzizd/integration.log",
+   "raw_sha256": "c50cee6e16ca2a820948adc49733c91edd88ca788c246f0d58d98afd4be99cef"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS ARM64 with PostgreSQL 16; native Linux CI replay pending.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
