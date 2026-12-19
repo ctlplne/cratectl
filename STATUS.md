@@ -13,15 +13,22 @@ implemented. None is verified. Linux CI has now replayed most rows' local
 evidence; verification waits on a whole qualification campaign at one
 candidate.
 
-- **The soak runs for 2 hours, by owner decision** (QUAL.SOAK24H, GOAL.md
-  section 17). The owner converted the soak from 24 hours to 2 hours,
-  because the compute for 24 hours is not available now; its other
-  criteria stand. The worker-enabled 24-hour soak at `7f18ae5` was stopped
-  after 9.1 hours. Its 44 errors were publications answered 503 while the
-  host disk was full, so it could not have passed. Server memory stayed
-  flat: the last hour's peak was 0.99 times the first hour's, and the live
-  heap's 1.01 times, so the verified-read cache's growth at `b61014d` did
-  not recur. A 2-hour soak runs at `e62beff`.
+- **The 2-hour soak passed at `e62beff`** (QUAL.SOAK24H, GOAL.md section
+  17). The owner converted the soak from 24 hours to 2 hours, because the
+  compute for 24 hours is not available now; its other criteria stand.
+  With a worker beside the server, it published 14,401 objects, verified
+  57,600 random reads by digest and listed 1,440 pages without an error.
+  Over its first and last 30-minute windows, server memory was 1.04 times
+  the first window's, the live heap 1.14 times and the worker 1.02 times,
+  against a 1.5 limit. No queue ever held more than one job, and every
+  worker job succeeded the first time. Server memory was still rising about
+  1.2 MiB an hour at the end; the stopped 9.1-hour run at `7f18ae5` rose
+  the same way for three and a half hours, then levelled at about 43 MiB.
+  That run's 44 errors were publications answered 503 while the host disk
+  was full. The row stays implementing: the 2-hour run used one tenant,
+  4 KiB objects and an empty database on a shared Mac, so tenant starvation
+  and the standard profile's dataset are untested, and it has not run on
+  native Linux.
 - **Linux CI replayed 228 rows' local evidence** (`2acf086`, run
   50498956479). This was the first run since `6e80e06` let the race leg and
   the conformance journeys run after a failure. On amd64 all 970

@@ -1,0 +1,113 @@
+{
+  "candidate": "e62beffa667215219fb7e21f8a35dfa93eccb150",
+  "observed_on": "2026-12-19",
+  "capability": "QUAL.SOAK24H",
+  "report": "evidence/2026-12-19/qual-soak2h-e62beff-report.json",
+  "report_sha256": "081ab3e217db913d9ec04b76b5a89547e3920b98a5c68b7eaa3296ca12b2c3cd",
+  "binaries": "cratectl and cratectld built at e62beff from a clean worktree (vcs.modified=false), Go 1.27.5",
+  "host": "one Apple M1 Max workstation (10 cores, 64 GiB, macOS 27.2) shared with other projects",
+  "started_at": "2026-12-19T19:07:55Z",
+  "finished_at": "2026-12-19T21:08:01Z",
+  "planned_seconds": 7200,
+  "ran_seconds": 7200,
+  "topology": "one candidate cratectld serve (dev loopback HTTP) and cratectld worker, as the install guide runs them, and a private PostgreSQL 16, ephemeral loopback ports, one macOS ARM64 host",
+  "load": {
+    "publish_per_second": 2.0,
+    "reads_per_second": 8.0,
+    "object_bytes": 4096,
+    "list_every_seconds": 5
+  },
+  "totals": {
+    "publish": 14401,
+    "read": 57600,
+    "list": 1440
+  },
+  "operation_errors": 0,
+  "harness_verdict": {
+    "passed": true,
+    "failures": []
+  },
+  "result": "The worker-enabled 2-hour soak at e62beff passed its harness criteria. In 7,200 seconds it published 14,401 objects, read back 57,600 random earlier objects with every SHA-256 digest matching, and listed 1,440 pages, with no operation error. Each window is 1,800 seconds, a quarter of the run, after a 10-minute warm-up. Between the first and last windows server resident memory rose 1.04 times, the live heap 1.14 times and the worker 1.02 times, against the 1.5 limit; goroutines stayed at 23 and open files between 14 and 24. The events and integrity queues never held more than one outstanding job. The worker ran each of 14,402 event jobs and 14,401 integrity jobs once, and all succeeded. PostgreSQL's log holds only its start, timed checkpoints and shutdown.",
+  "windows_seconds": {
+    "warm_up": 600,
+    "window": 1800,
+    "first": [
+      602,
+      2354,
+      30
+    ],
+    "last": [
+      5427,
+      7200,
+      31
+    ]
+  },
+  "memory_first_and_last_window": {
+    "rss_bytes": {
+      "first_window_max": 45023232,
+      "last_window_max": 46710784,
+      "ratio": 1.037
+    },
+    "go_heap_objects_bytes": {
+      "first_window_max": 12928232,
+      "last_window_max": 14747240,
+      "ratio": 1.141
+    },
+    "go_memory_bytes": {
+      "first_window_max": 33081608,
+      "last_window_max": 37275912,
+      "ratio": 1.127
+    },
+    "footprint_bytes": {
+      "first_window_max": 28311552,
+      "last_window_max": 29360128,
+      "ratio": 1.037
+    },
+    "worker_rss_bytes": {
+      "first_window_max": 42991616,
+      "last_window_max": 43696128,
+      "ratio": 1.016
+    }
+  },
+  "goroutines": {
+    "first_window_max": 23,
+    "last_window_max": 23,
+    "run_min": 23,
+    "run_max": 23
+  },
+  "open_files": {
+    "first_window_max": 23,
+    "last_window_max": 16,
+    "run_min": 14,
+    "run_max": 24
+  },
+  "queues_outstanding_max": {
+    "events": 1,
+    "integrity": 1,
+    "maintenance": 0
+  },
+  "worker_jobs": {
+    "events_succeeded": 14402,
+    "integrity_succeeded": 14401,
+    "failed_or_retried": 0
+  },
+  "postgres_log": "start, 24 timed checkpoints and the shutdown; no ERROR, FATAL, PANIC or WARNING line",
+  "latency_per_minute_ms": {
+    "p50_min": 5.3,
+    "p50_max": 87.9,
+    "p99_min": 24.0,
+    "p99_max": 496.0,
+    "final_minute": [
+      10.6,
+      84.9
+    ]
+  },
+  "trend": "Server resident memory rose steadily, from a 41.3 MiB peak in the first ten minutes to 44.5 MiB in the last ten; a line fitted to the samples after the warm-up rises 1.2 MiB an hour. The live heap peak rose from 11.0 to 14.1 MiB. A 2-hour run cannot show whether that levels off. The stopped 9.1-hour run at 7f18ae5, which has the same verified-read cache bound (f58d4c4e), rose the same way for about three and a half hours, to a 44.3 MiB peak, then held between 42.9 and 43.1 MiB hourly peaks until it stopped, with the live heap between 13.1 and 14.3 MiB (evidence/2026-12-19/qual-soak24h-7f18ae5-report.json).",
+  "latency_note": "22 one-minute samples had p99 above 150 ms: 9 between 4 and 30 minutes in, and 13 between 80 and 112 minutes in. Every queue held at most one job throughout, and the run does not identify their cause. Latency is not one of the soak criteria.",
+  "limits": [
+    "GOAL section 17 sets the soak on the standard profile: an 8-vCPU, 32-GiB host with at least 1,000,000 version records, 100 tenants and mixed package sizes. This run started from an empty database with one tenant and one generic hosted repository of 4 KiB objects, so it does not exercise tenant starvation or the standard dataset.",
+    "The mix is publication, digest-verified reads and listing, with the worker's event and integrity jobs; it has no scanning, proxying, replication or maintenance load.",
+    "One shared macOS ARM64 workstation, dev loopback HTTP; not native Linux.",
+    "One run; the harness keeps a one-minute sample, and its first and last windows are 30 minutes each."
+  ]
+}
