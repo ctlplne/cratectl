@@ -1,0 +1,43 @@
+{
+ "candidate": "35bb80bb2f1c7470653ae87eb663dae093d21eae",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "runtime": {
+  "host": {
+   "cpu": "Apple M1 Max",
+   "logical_cpus": 10,
+   "memory_bytes": 68719476736
+  },
+  "configuration": {
+   "GOMAXPROCS": 8,
+   "transport": "loopback HTTP (dev profile)",
+   "database": "PostgreSQL 16 on the same host, shared_buffers 1GB",
+   "page_limit": 100,
+   "samples_per_query": 15
+  },
+  "dataset": {
+   "tenants": 1,
+   "repositories": 100,
+   "artifacts_per_repository": 10000,
+   "restricted_repositories": 10,
+   "reader_grants": 5
+  }
+ },
+ "result": "Search profile at 35bb80b (shared M1 Max workstation, with the 24-hour soak running alongside on its own PostgreSQL; PostgreSQL 16 and cratectld on the same host): one tenant with 1,000,004 artifacts across 100 hosted repositories, ten restricted and five of those granted to the reader, so 950,001 readable by it; seeded in 33.0 s, 969 MB of database. GET /api/v1/search with pages of 100, 15 samples a query, as the reader: a term matching one artifact p50 353 ms (p95 418), a term matching none, so every readable artifact is examined, 330 ms, a common term 347 ms, a term matching every artifact 965 ms (p95 1113), a digest prefix 488 ms; ten consecutive pages of the broadest term took 922\u20131038 ms each, and walking all 1,055 pages of the common term's 105,450 matches took 250 s. As an administrator: 341, 321, 351, 815 and 441 ms, and 770\u2013842 ms a page. Each query's first page held exactly what it should, and the reader's walk of the common term found exactly the 105,450 matches in the 95 repositories it may read, none from the five restricted repositories it was not granted. GOAL sets no search latency target; every sample is kept.",
+ "observed": [
+  "Search profile at 35bb80b (shared M1 Max workstation, with the 24-hour soak running alongside on its own PostgreSQL; PostgreSQL 16 and cratectld on the same host): one tenant with 1,000,004 artifacts across 100 hosted repositories, ten restricted and five of those granted to the reader, so 950,001 readable by it; seeded in 33.0 s, 969 MB of database. GET /api/v1/search with pages of 100, 15 samples a query, as the reader: a term matching one artifact p50 353 ms (p95 418), a term matching none, so every readable artifact is examined, 330 ms, a common term 347 ms, a term matching every artifact 965 ms (p95 1113), a digest prefix 488 ms; ten consecutive pages of the broadest term took 922\u20131038 ms each, and walking all 1,055 pages of the common term's 105,450 matches took 250 s. As an administrator: 341, 321, 351, 815 and 441 ms, and 770\u2013842 ms a page. Each query's first page held exactly what it should, and the reader's walk of the common term found exactly the 105,450 matches in the 95 repositories it may read, none from the five restricted repositories it was not granted. GOAL sets no search latency target; every sample is kept."
+ ],
+ "passes": [
+  {
+   "gate": "scripts/profile_search.py",
+   "result": "ran; every sample kept",
+   "raw_log": "evidence/2026-12-19/repo-search-35bb80b-profile-report.json",
+   "raw_sha256": "fddceb05246240dee05b461616ed15d2cdd75b9acacf41cc21e3a7942436afc4"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Shared workstation, not a dedicated host; the 24-hour soak ran alongside.",
+  "One large tenant; macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
