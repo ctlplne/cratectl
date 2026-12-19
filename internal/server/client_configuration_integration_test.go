@@ -235,13 +235,19 @@ func TestClientConfigurationTemplatesWorkWithStockClients(t *testing.T) {
 // option the template omits.
 func TestClientConfigurationTemplatesWorkWithMoreStockClients(t *testing.T) {
 	root, _ := filepath.Abs("../..")
-	venv := filepath.Join(root, ".cache/cratectl-clients-venv/bin")
-	hf, galaxyCLI := filepath.Join(venv, "hf"), filepath.Join(venv, "ansible-galaxy")
-	for _, tool := range []string{hf, galaxyCLI} {
-		if _, err := os.Stat(tool); err != nil {
-			t.Fatal("a stock client is required; integration never silently skips", tool, err)
+	// Python clients come from PATH, or locally from the clients' venv.
+	tool := func(name string) string {
+		t.Helper()
+		if path, err := exec.LookPath(name); err == nil {
+			return path
 		}
+		path := filepath.Join(root, ".cache/cratectl-clients-venv/bin", name)
+		if _, err := os.Stat(path); err != nil {
+			t.Fatal("stock "+name+" is required; integration never silently skips", err)
+		}
+		return path
 	}
+	hf, galaxyCLI, conan := tool("hf"), tool("ansible-galaxy"), tool("conan")
 	git, err := exec.LookPath("git")
 	if err != nil {
 		t.Fatal("stock git is required; integration never silently skips", err)
@@ -265,10 +271,6 @@ func TestClientConfigurationTemplatesWorkWithMoreStockClients(t *testing.T) {
 	php, err := exec.LookPath("php")
 	if err != nil {
 		t.Fatal("stock php is required; integration never silently skips", err)
-	}
-	conan := filepath.Join(venv, "conan")
-	if _, err := os.Stat(conan); err != nil {
-		t.Fatal("stock conan is required; integration never silently skips", err)
 	}
 	p, done := newReplicationPairWith(t, "client-config-more", true)
 	defer done()
@@ -347,7 +349,7 @@ func TestClientConfigurationTemplatesWorkWithMoreStockClients(t *testing.T) {
 	// line with a writer's token and its download line with a reader's.
 	hfTemplate := copied.Templates["models"]
 	hfEnv := section(hfTemplate, "# huggingface_hub", "# Download")
-	hfPath := "PATH=" + venv + ":/usr/bin:/bin"
+	hfPath := "PATH=" + filepath.Dir(hf) + ":/usr/bin:/bin"
 	file("hf-up/model/config.json", "{\"model_type\": \"template\"}\n")
 	file("hf-up/model/weights.bin", "template weights\n")
 	upload := section(hfTemplate, "hf upload", "")
@@ -384,7 +386,7 @@ func TestClientConfigurationTemplatesWorkWithMoreStockClients(t *testing.T) {
 	config := section(ansibleTemplate, "[galaxy]", "\n\n# Install")
 	galaxyEnv := func(token string) []string {
 		cfg := file("ansible-"+token[:6]+".cfg", fill(config, "TOKEN", token)+"\n")
-		return []string{"PATH=" + venv + ":" + filepath.Dir(curl) + ":/usr/bin:/bin", "ANSIBLE_CONFIG=" + cfg, "ANSIBLE_HOME=" + filepath.Join(private, "ansible-home-"+token[:6]),
+		return []string{"PATH=" + filepath.Dir(galaxyCLI) + ":" + filepath.Dir(curl) + ":/usr/bin:/bin", "ANSIBLE_CONFIG=" + cfg, "ANSIBLE_HOME=" + filepath.Join(private, "ansible-home-"+token[:6]),
 			"ANSIBLE_LOCAL_TEMP=" + filepath.Join(private, "ansible-tmp"), "ANSIBLE_GALAXY_DISPLAY_PROGRESS=false", "ANSIBLE_NOCOLOR=1"}
 	}
 	collection := filepath.Join(private, "collection-src")
@@ -472,7 +474,7 @@ func TestClientConfigurationTemplatesWorkWithMoreStockClients(t *testing.T) {
 		home := filepath.Join(private, "conan-"+label)
 		file("conan-"+label+"/profiles/default", "[settings]\nos=Linux\narch=x86_64\n")
 		file("conan-"+label+"/global.conf", "core:non_interactive=True\n")
-		return []string{"PATH=" + venv + ":/usr/bin:/bin", "CONAN_HOME=" + home, "NO_COLOR=1", "CRATECTL_TOKEN=" + token}
+		return []string{"PATH=" + filepath.Dir(conan) + ":/usr/bin:/bin", "CONAN_HOME=" + home, "NO_COLOR=1", "CRATECTL_TOKEN=" + token}
 	}
 	file("conan-recipe/conanfile.py", "from conan import ConanFile\nfrom conan.tools.files import save\nimport os\n\nclass Template(ConanFile):\n    name = \"templatepkg\"\n    version = \"1.0\"\n\n    def package(self):\n        save(self, os.path.join(self.package_folder, \"share\", \"template.txt\"), \"template package\\n\")\n")
 	conanUpload := section(conanTemplate, "conan upload", "\n")
