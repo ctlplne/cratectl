@@ -640,3 +640,78 @@ func failedRetrievals(t *testing.T, ownerDSN, tenant, repo string) string {
 	}
 	return "failed retrievals: " + strings.Join(report, "; ")
 }
+
+// The RPM template, copied from the console in stock Chromium, works as
+// written once its placeholders are filled. In a Fedora container whose
+// system trust holds the operator's CA, the template's curl publishes the
+// signed packages rpmbuild produced, with a writer's header file, and dnf
+// installs through the .repo file the template names, with a reader's token
+// and the publisher's key.
+func TestClientConfigurationRPMTemplateWorksWithStockDNF(t *testing.T) {
+	docker, err := exec.LookPath("docker")
+	if err != nil {
+		t.Fatal("stock docker is required to run dnf; integration never silently skips", err)
+	}
+	p, done := newReplicationPairWith(t, "rpm-template-other", true)
+	defer done()
+	p.s.PublicURL = strings.Replace(p.base, "127.0.0.1", "example.com", 1)
+	const repo = "rpm-tmpl"
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: store.RPMFormat, Mode: "hosted", Access: "tenant"})
+	reader := provisionReader(t, p, "template-reader")
+	var copied struct {
+		Templates map[string]string
+		Errors    []string
+		Page      string
+	}
+	if err := json.Unmarshal(runBrowserScript(t, clientTemplatesBrowserScript, p.base, p.sourceOwner, repo), &copied); err != nil {
+		t.Fatal(err)
+	}
+	template := copied.Templates[repo]
+	if len(copied.Errors) != 0 || strings.Contains(copied.Page, p.sourceOwner) || strings.Contains(template, p.sourceOwner) || strings.Contains(template, reader) {
+		t.Fatal("copied template", template, copied.Errors)
+	}
+	t.Logf("%s template:\n%s", repo, template)
+	fill := func(text string, pairs ...string) string {
+		for n := 0; n < len(pairs); n += 2 {
+			if !strings.Contains(text, pairs[n]) {
+				t.Fatal("the template has no placeholder", pairs[n], text)
+			}
+			text = strings.ReplaceAll(text, pairs[n], pairs[n+1])
+		}
+		return text
+	}
+	repoBlock, publish, ok := strings.Cut(template, "\n\n# Publish a package")
+	if !ok {
+		t.Fatal("the RPM template lost its publication section", template)
+	}
+	publish = "# Publish a package" + publish
+	first, repoFile, _ := strings.Cut(repoBlock, "\n")
+	repoPath, _, ok := strings.Cut(strings.TrimPrefix(first, "# "), " ")
+	if !ok || !strings.HasPrefix(repoPath, "/etc/yum.repos.d/") {
+		t.Fatal("the RPM template names no .repo file", first)
+	}
+	c, _ := startRPMClient(t, docker, p)
+	if out, err := c.exec("cp /opt/ca.pem /etc/pki/ca-trust/source/anchors/cratectl.pem && update-ca-trust"); err != nil {
+		t.Fatal("trust the operator's CA", err, out)
+	}
+	header := filepath.Join(c.private, "writer.header")
+	if err := os.WriteFile(header, []byte("Authorization: Bearer "+p.sourceOwner+"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	c.run(true, "cp", header, c.name+":/opt/writer.header")
+	for _, rpm := range []string{"cratectl-base-1.0-1.noarch.rpm", "cratectl-hello-2.1-3.noarch.rpm"} {
+		script := fill(publish, "/private/path/writer.header", "/opt/writer.header", "NAME-VERSION-RELEASE.ARCH.rpm", rpm, "FIRST-LETTER", rpm[:1])
+		if out, err := c.exec("set -eu\ncd /root/rpmbuild/RPMS/noarch\n" + script); err != nil {
+			t.Fatal("publish with the template's curl", rpm, err, out)
+		}
+	}
+	local := filepath.Join(c.private, "template.repo")
+	if err := os.WriteFile(local, []byte(fill(repoFile, "/private/path/ca.crt", "/opt/ca.pem", "READER_TOKEN", reader, "/private/path/package-signing-key.asc", "/opt/key.pub")+"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	c.run(true, "cp", local, c.name+":"+repoPath)
+	out, err := c.exec("chmod 0600 " + repoPath + " && dnf -q clean all >/dev/null 2>&1; dnf -y --disablerepo='*' --enablerepo='cratectl-" + repo + "' --setopt=install_weak_deps=False install cratectl-hello 2>&1 && cratectl-hello")
+	if err != nil || !strings.Contains(out, "Hello from a governed RPM repository") {
+		t.Fatal("dnf install through the template", err, out)
+	}
+}
