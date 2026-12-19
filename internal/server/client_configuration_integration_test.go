@@ -787,3 +787,97 @@ func TestClientConfigurationCondaTemplateWorksWithStockMicromamba(t *testing.T) 
 	}
 	t.Log("downloaded", strings.TrimPrefix(cached, private))
 }
+
+// The Git LFS template, copied from the console in stock Chromium, works as
+// written: over HTTPS with the operator's CA, a writer commits the
+// .lfsconfig the template writes and pushes a tracked file to its own Git
+// remote, git-lfs uploading the object to cratectl with a writer's token
+// from Git's credential helper; a reader's clone of that remote fetches the
+// object from cratectl with a reader's token the same way.
+func TestClientConfigurationGitLFSTemplateWorksWithStockGitLFS(t *testing.T) {
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal("stock git is required; integration never silently skips", err)
+	}
+	lfs, err := exec.LookPath("git-lfs")
+	if err != nil {
+		t.Fatal("stock git-lfs is required; integration never silently skips", err)
+	}
+	p, done := newReplicationPairWith(t, "lfs-template-other", true)
+	defer done()
+	p.s.PublicURL = p.base
+	const repo = "lfs-tmpl"
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: store.GitLFSFormat, Mode: "hosted", Access: "tenant"})
+	reader := provisionReader(t, p, "template-reader")
+	var copied struct {
+		Templates map[string]string
+		Errors    []string
+		Page      string
+	}
+	if err := json.Unmarshal(runBrowserScript(t, clientTemplatesBrowserScript, p.base, p.sourceOwner, repo), &copied); err != nil {
+		t.Fatal(err)
+	}
+	template := copied.Templates[repo]
+	if len(copied.Errors) != 0 || strings.Contains(copied.Page, p.sourceOwner) || strings.Contains(template, p.sourceOwner) || strings.Contains(template, reader) {
+		t.Fatal("copied template", template, copied.Errors)
+	}
+	t.Logf("%s template:\n%s", repo, template)
+	private := t.TempDir()
+	run := func(label, dir, token, script string) string {
+		t.Helper()
+		home := filepath.Join(private, "home-"+label)
+		if err := os.MkdirAll(home, 0700); err != nil {
+			t.Fatal(err)
+		}
+		// Git's credential helper holds the token for the installation.
+		if err := os.WriteFile(filepath.Join(home, ".git-credentials"), []byte(strings.Replace(p.base, "https://", "https://token:"+token+"@", 1)+"\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(home, ".gitconfig"), []byte("[credential]\n\thelper = store\n[user]\n\tname = Template\n\temail = template@example.invalid\n[init]\n\tdefaultBranch = main\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		var out bytes.Buffer
+		cmd := exec.Command("/bin/sh", "-eu", "-c", script)
+		cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &out
+		cmd.Env = []string{"PATH=" + filepath.Dir(git) + ":" + filepath.Dir(lfs) + ":/usr/bin:/bin", "HOME=" + home, "GIT_TERMINAL_PROMPT=0", "GIT_CONFIG_NOSYSTEM=1", "GIT_SSL_CAINFO=" + p.caFile}
+		if err := cmd.Run(); err != nil {
+			t.Fatal(label, err, out.String(), script)
+		}
+		return out.String()
+	}
+	origin := filepath.Join(private, "origin.git")
+	work := filepath.Join(private, "work")
+	if err := os.MkdirAll(work, 0700); err != nil {
+		t.Fatal(err)
+	}
+	run("setup", private, p.sourceOwner, "git init -q --bare "+origin+"\ngit -C work init -q\ngit -C work lfs install --local >/dev/null\ngit -C work remote add origin "+origin+"\n")
+	if err := os.WriteFile(filepath.Join(work, "model.bin"), []byte("template large object\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	// The template's lines, then committing the tracked file it names.
+	script := strings.Replace(template, "git push origin main", "git add .gitattributes model.bin\ngit commit -q -m 'template object'\ngit push -q origin main", 1)
+	run("push", work, p.sourceOwner, script)
+	// The reader has installed Git LFS's filters once, as every user does.
+	clone := run("clone", private, reader, "git lfs install --skip-repo >/dev/null\ngit clone -q "+origin+" clone && cat clone/model.bin")
+	if !strings.Contains(clone, "template large object") {
+		t.Fatal("the reader's clone did not fetch the object from cratectl", clone)
+	}
+	if strings.Contains(mustReadString(t, filepath.Join(origin, "objects")), "template large object") {
+		t.Fatal("the object went to the Git remote rather than cratectl")
+	}
+}
+
+// mustReadString lists a directory tree's file contents, for checks that a
+// value is absent from it.
+func mustReadString(t *testing.T, root string) string {
+	t.Helper()
+	var all strings.Builder
+	filepath.WalkDir(root, func(name string, entry os.DirEntry, err error) error {
+		if err == nil && !entry.IsDir() {
+			data, _ := os.ReadFile(name)
+			all.Write(data)
+		}
+		return nil
+	})
+	return all.String()
+}
