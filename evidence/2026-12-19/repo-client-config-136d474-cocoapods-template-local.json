@@ -1,0 +1,32 @@
+{
+ "candidate": "136d474474f7308ed8572209b60ba64c240c4d36",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "The CocoaPods template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, over HTTPS: the template's curl lines published a pod's source archive and then its JSON podspec with a writer's header file, and stock CocoaPods installed the pod for a Podfile holding the template's source and pod lines, reading a reader's token from the netrc entry the template spells out, the published source landing in Pods; CocoaPods ran in the official Ruby image as an unprivileged user after the operator's CA was installed in the system trust store, and without that CA the same install was refused before any request reached the server.",
+ "observed": [
+  "The CocoaPods template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, over HTTPS: the template's curl lines published a pod's source archive and then its JSON podspec with a writer's header file, and stock CocoaPods installed the pod for a Podfile holding the template's source and pod lines, reading a reader's token from the netrc entry the template spells out, the published source landing in Pods; CocoaPods ran in the official Ruby image as an unprivileged user after the operator's CA was installed in the system trust store, and without that CA the same install was refused before any request reached the server."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock CocoaPods 1.17.0 (gems for Linux) on the official ruby:3.4-bookworm image (pinned by digest), rsync from Debian, curl, Chromium (Playwright 1.64.1)"
+ },
+ "passes": [
+  {
+   "gate": "TestClientConfigurationCocoaPodsTemplateWorksWithStockCocoaPods",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-lp1qzwwo/integration.log",
+   "raw_sha256": "c42e8dcda0a920894d8a1bd7080ced905fe6a87eca8cda2bdfa4fbecdc96e07a"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS ARM64 with PostgreSQL 16; CocoaPods ran in a Linux container because it trusts only the platform store; native Linux CI replay pending.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
