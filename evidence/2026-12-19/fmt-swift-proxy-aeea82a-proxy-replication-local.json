@@ -1,0 +1,32 @@
+{
+ "candidate": "aeea82a374fd6468bd3590eea28552af08954cda",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "A publisher signed three releases at a hosted origin; stock SwiftPM resolved and ran an app through a source-tenant Swift proxy whose signature policy trusts the publisher's root. A replica in another tenant copied exactly the two releases the proxy cached, with their signatures, and stock SwiftPM, requiring valid signatures from that root, resolved, built and ran the app from the replica. The package no client fetched stayed absent from the replica, and a denial at the proxy withdrew the dependency so resolution from the replica failed. The hosted Swift replication journey passed in the same run.",
+ "observed": [
+  "A publisher signed three releases at a hosted origin; stock SwiftPM resolved and ran an app through a source-tenant Swift proxy whose signature policy trusts the publisher's root. A replica in another tenant copied exactly the two releases the proxy cached, with their signatures, and stock SwiftPM, requiring valid signatures from that root, resolved, built and ran the app from the replica. The package no client fetched stayed absent from the replica, and a denial at the proxy withdrew the dependency so resolution from the replica failed. The hosted Swift replication journey passed in the same run."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock SwiftPM (Apple Swift 6.4)"
+ },
+ "passes": [
+  {
+   "gate": "TestReplicationPullsSwiftProxyPackagesWithStockSwiftPM",
+   "result": "pass: the named test passed; the raw log ran 5 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-ieh3i8ql/integration.log",
+   "raw_sha256": "5ce66349ebde602f9395af0fae7c7ddc426bf3e64f887eac8db1554a8c9603ce"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS ARM64 with PostgreSQL 16 over HTTP; no native Linux replay. Pull replication only; upstream catalog state that no cached release carries does not reach a replica.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

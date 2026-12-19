@@ -1,0 +1,32 @@
+{
+ "candidate": "aeea82a374fd6468bd3590eea28552af08954cda",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "A hosted Swift replica pulled from a Swift proxy's feed (ADR 0197): only the two signed releases stock SwiftPM had fetched through the proxy, which SwiftPM then verified against the publisher's root, built and ran from the replica, with withdrawal after a denial at the proxy.",
+ "observed": [
+  "A hosted Swift replica pulled from a Swift proxy's feed (ADR 0197): only the two signed releases stock SwiftPM had fetched through the proxy, which SwiftPM then verified against the publisher's root, built and ran from the replica, with withdrawal after a denial at the proxy."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock SwiftPM (Apple Swift 6.4)"
+ },
+ "passes": [
+  {
+   "gate": "TestReplicationPullsSwiftProxyPackagesWithStockSwiftPM",
+   "result": "pass: the named test passed; the raw log ran 5 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-ieh3i8ql/integration.log",
+   "raw_sha256": "5ce66349ebde602f9395af0fae7c7ddc426bf3e64f887eac8db1554a8c9603ce"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS ARM64 with PostgreSQL 16 over HTTP; no native Linux replay. Pull replication only; upstream catalog state that no cached release carries does not reach a replica.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
