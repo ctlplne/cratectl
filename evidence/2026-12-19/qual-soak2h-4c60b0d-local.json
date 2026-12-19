@@ -1,0 +1,200 @@
+{
+  "candidate": "4c60b0d170dc4bbb739a24b6b233a5b8b5f240b6",
+  "observed_on": "2026-12-19",
+  "capability": "QUAL.SOAK24H",
+  "report": "evidence/2026-12-19/qual-soak2h-4c60b0d-report.json",
+  "report_sha256": "91592d73bc6e8cac30eb1a54d10fbd764d732f3570bb6df6c40272c094784f51",
+  "binaries": "cratectl and cratectld built at 4c60b0d from a clean worktree (vcs.modified=false), Go 1.27.5",
+  "host": {
+    "platform": "Darwin arm64",
+    "logical_cpus": 10,
+    "cpu": "Apple M1 Max",
+    "memory_bytes": 68719476736
+  },
+  "topology": "one candidate cratectld serve (dev loopback HTTP) and cratectld worker with one credential per tenant, as the install guide runs them, each with GOMAXPROCS=8 (the standard profile's vCPUs), and a private PostgreSQL 16 (shared_buffers 1 GB, 64 connections) on ephemeral loopback ports, all on one host",
+  "started_at": "2026-12-19T21:35:51Z",
+  "finished_at": "2026-12-19T23:36:55Z",
+  "planned_seconds": 7200,
+  "warm_up_seconds": 600,
+  "dataset": {
+    "artifact_versions": 1000300,
+    "tenants": 100,
+    "versions_per_tenant": 10000,
+    "size_mix": "80% 1 KiB, 18% 64 KiB, 2% 1 MiB",
+    "seed_seconds": 48.9,
+    "database_bytes": 737877015
+  },
+  "load": {
+    "tenants": 100,
+    "heavy_tenant": "tenant-000",
+    "heavy_share": 0.5,
+    "publish_per_second": 2.0,
+    "reads_per_second": 8.0,
+    "list_every_seconds": 5.0,
+    "object_bytes": "standard mix: 80% 1 KiB, 18% 64 KiB, 2% 1 MiB",
+    "reads": "random earlier publications of the tenant and, half the time when seeded, random seeded versions; every digest verified"
+  },
+  "totals": {
+    "publish": 14407,
+    "read": 57603,
+    "list": 1435
+  },
+  "operation_errors": 0,
+  "harness_verdict": {
+    "passed": true,
+    "failures": []
+  },
+  "result": "The 2-hour soak on the standard profile's dataset passed every harness criterion. 100 tenants, each with its own credential and pacing, published 14,407 objects of the standard size mix, read back 57,603 random publications and seeded versions with every SHA-256 digest matching, and listed 1,435 pages, with no operation error; tenant-000 offered half of every kind of operation. No tenant was starved: every tenant's median response time, counted from each operation's scheduled start, was between 10.1 and 13.9 ms against an overall 11.8 ms, and every quiet tenant's integrity checks finished within 4.5 seconds of their publication requests. Between the first and last 30-minute windows, server resident memory was 0.97 times, the live heap 1.03 times and the worker 0.97 times the first window's. Every tenant's queues drained 0.4 seconds after the load stopped, and the worker ran each of 29,514 jobs once, all succeeding.",
+  "memory_first_and_last_window": {
+    "rss_bytes": {
+      "first_window_max": 44204032,
+      "last_window_max": 43073536,
+      "ratio": 0.974
+    },
+    "go_heap_objects_bytes": {
+      "first_window_max": 13845256,
+      "last_window_max": 14296168,
+      "ratio": 1.033
+    },
+    "go_memory_bytes": {
+      "first_window_max": 32262408,
+      "last_window_max": 36718856,
+      "ratio": 1.138
+    },
+    "footprint_bytes": {
+      "first_window_max": 28311552,
+      "last_window_max": 29360128,
+      "ratio": 1.037
+    },
+    "worker_rss_bytes": {
+      "first_window_max": 44122112,
+      "last_window_max": 42598400,
+      "ratio": 0.965
+    }
+  },
+  "goroutines": {
+    "first_window_max": 22,
+    "last_window_max": 25,
+    "run_min": 21,
+    "run_max": 26
+  },
+  "open_files": {
+    "first_window_max": 17,
+    "last_window_max": 25,
+    "run_min": 12,
+    "run_max": 25
+  },
+  "starvation": {
+    "limits": {
+      "median_response_ms": 60.4,
+      "p99_response_ms": 666.7,
+      "median_integrity_delay_s": 5.9
+    },
+    "overall": {
+      "response_ms": {
+        "n": 67333,
+        "p50": 11.8,
+        "p95": 69.6,
+        "p99": 138.9,
+        "max": 412.0
+      },
+      "integrity_delay_s": {
+        "n": 13207,
+        "p50": 0.3,
+        "p95": 7.8,
+        "p99": 68.9,
+        "max": 108.4
+      }
+    },
+    "heavy_tenant": {
+      "tenant": "tenant-000",
+      "operations": {
+        "publish": 6600,
+        "read": 26401,
+        "list": 660
+      },
+      "response_ms": {
+        "n": 33661,
+        "p50": 11.8,
+        "p95": 70.8,
+        "p99": 143.9,
+        "max": 412.0
+      },
+      "integrity_delay_s": {
+        "n": 6600,
+        "p50": 0.3,
+        "p95": 34.0,
+        "p99": 80.2,
+        "max": 108.4
+      },
+      "job_states": {
+        "succeeded": 14407
+      }
+    },
+    "quiet_tenants": {
+      "count": 99,
+      "operations_each": [
+        338,
+        341
+      ],
+      "median_response_ms": [
+        10.1,
+        13.9
+      ],
+      "p99_response_ms": [
+        93.1,
+        192.4
+      ],
+      "median_integrity_delay_s": [
+        0.1,
+        0.3
+      ],
+      "max_integrity_delay_s": [
+        1.0,
+        4.5
+      ]
+    }
+  },
+  "heavy_backlog_episodes": [
+    {
+      "from_seconds": 4342,
+      "peak_integrity": 85,
+      "peak_events": 84,
+      "to_seconds": 4586,
+      "from_utc": "22:48:13Z",
+      "to_utc": "22:52:17Z"
+    },
+    {
+      "from_seconds": 4829,
+      "peak_integrity": 16,
+      "peak_events": 15,
+      "to_seconds": 4829,
+      "from_utc": "22:56:20Z",
+      "to_utc": "22:56:20Z"
+    },
+    {
+      "from_seconds": 6821,
+      "peak_integrity": 80,
+      "peak_events": 80,
+      "to_seconds": 7004,
+      "from_utc": "23:29:32Z",
+      "to_utc": "23:32:35Z"
+    }
+  ],
+  "backlog_note": "The heavy tenant's events and integrity queues rose to 85 jobs between 22:48 and 22:52Z and to 80 between 23:29 and 23:32Z, reached 16 once at 22:56Z, and drained each time. The ten quiet tenants sampled each minute never held more than one job, so the worker's per-tenant round-robin kept their integrity checks prompt while the heavy tenant absorbed its own backlog, whose integrity delays reached 108 seconds. The 23:29Z episode overlapped secret scans and campaign checks run on the same host; the run does not identify the cause of the others.",
+  "drain": {
+    "seconds": 0.4,
+    "undrained": {}
+  },
+  "worker_notices": {
+    "running": 29514,
+    "succeeded": 29514
+  },
+  "postgres_log": "One ERROR line, 'canceling autovacuum task' on cratectl.artifacts at 21:36:54Z, as the dataset seed finished with ANALYZE of that table and before the load began; PostgreSQL cancels an automatic vacuum when another session requests a conflicting lock, as ANALYZE does.",
+  "limits": [
+    "One shared macOS ARM64 workstation (Apple M1 Max, 10 cores, 64 GiB) hosting every tier, with the server and worker held to GOMAXPROCS=8; not the standard profile's dedicated 8-vCPU host, and not native Linux.",
+    "Dev loopback HTTP; one run; one-minute samples; queue backlogs sampled each minute for the heavy tenant and ten other tenants in turn, and for every tenant only at the drain.",
+    "The mix is publication, digest-verified reads and listing in generic hosted repositories, with the worker's event and integrity jobs; no scanning, proxying, replication or maintenance load.",
+    "Seeded version records were inserted by SQL as scripts/profile_standard.py inserts them, not published through the API."
+  ]
+}

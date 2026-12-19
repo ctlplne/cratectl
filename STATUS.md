@@ -9,9 +9,44 @@ Broad readiness, security and packaging remain unqualified.
 ## 2026-12-19 progress
 
 The ledger is unchanged at 409 capabilities implementing, 38 planned and 3
-implemented. None is verified. Linux CI has now replayed most rows' local
-evidence; verification waits on a whole qualification campaign at one
-candidate.
+implemented. None is verified. A whole qualification campaign at one
+candidate is now accepted: `72209eb`, which carries schema 22. The 249 rows
+whose remaining step was such a campaign are next reviewed against it, one
+by one, since most rows' limits still name work besides it.
+
+- **Schema 22 is whole-campaign accepted at `72209eb`** (run 50554197403).
+  All six workflows that its push selected passed: CI, the JVM, Go module,
+  Go export and OCI clients, and controlled upgrades. The exact-source
+  verifier accepted their 26 original jobs, and each job log, downloaded
+  separately, matched its SHA-256. The first dispatch at `4c60b0d` was
+  refused (DEFECT.0210). The verifier had not followed three CI changes of
+  2026-12-17 and 18: the integration targets' new package summaries, the
+  arm64 record of journeys not run there, and the conformance and console
+  check counts. Every campaign since `e6ab856` would have been refused the
+  same way. `460411f`, `7c6d0ae` and `900c2cc` repair it, each change with
+  tests, and the same six runs were accepted unchanged. Migration 22 is now
+  frozen; the next schema change starts migration 23.
+- **Every integration test passed at `72209eb`** (run 50528369873): 973 on
+  amd64 and 965 on arm64, plain and under the race detector, with the
+  Vagrant and Nexus journeys on amd64 only. Stock-client conformance passed
+  686 assertions through every mode on both architectures, so DEFECT.0209's
+  repair is replayed on Linux. The Pulp migration journeys and `cratectl
+  --all-pages` passed on all four legs, so MIGRATE.PULP and UX.CLI replay
+  too.
+- **The 2-hour soak passed on the standard profile at `4c60b0d`**
+  (QUAL.SOAK24H). 100 tenants with 1,000,300 seeded version records
+  published 14,407 objects of the standard size mix, verified 57,603 reads
+  by digest and listed 1,435 pages without an error, one tenant offering
+  half of every kind of operation. No tenant was starved: each tenant's
+  median response time, counted from when each operation was due, was 10.1
+  to 13.9 ms against 11.8 ms overall, and the other tenants' integrity
+  checks finished within 4.5 seconds while the busy tenant's own backlog
+  twice reached about 85 jobs and drained. Memory held: server 0.97 times
+  its first window, live heap 1.03 times, worker 0.97 times. Every tenant's
+  queues drained in 0.4 seconds after the load stopped, and all 29,514
+  worker jobs succeeded the first time. It ran on a shared Mac with every
+  tier on one host and no scanning, replication or maintenance load; a
+  native Linux host of the profile's size is next.
 
 - **The 2-hour soak passed at `e62beff`** (QUAL.SOAK24H, GOAL.md section
   17). The owner converted the soak from 24 hours to 2 hours, because the
@@ -42,7 +77,7 @@ candidate.
   against three times the overall median plus 5 seconds. Every tenant's
   queues must also drain within 10 minutes of the load stopping. 17 unit
   tests cover the verdict and the dataset arithmetic, and a 4-minute check
-  with 4 tenants passed. The 2-hour run comes next.
+  with 4 tenants passed before the 2-hour run above.
 - **Linux CI replayed 228 rows' local evidence** (`2acf086`, run
   50498956479). This was the first run since `6e80e06` let the race leg and
   the conformance journeys run after a failure. On amd64 all 970

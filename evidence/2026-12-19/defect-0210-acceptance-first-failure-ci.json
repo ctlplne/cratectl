@@ -1,0 +1,77 @@
+{
+  "id": "DEFECT.0210",
+  "observed_on": "2026-12-19",
+  "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+  "verifier": "4c60b0d170dc4bbb739a24b6b233a5b8b5f240b6",
+  "run_ids": [
+    50528369867,
+    50528369873,
+    50528369890,
+    50528369907,
+    50528369916,
+    50528369964
+  ],
+  "acceptance_run": {
+    "id": 50552555766,
+    "url": "https://github.com/ctlplne/cratectl/actions/runs/50552555766",
+    "verdict": {
+      "status": "not_accepted",
+      "category": "native_package_success_inventory"
+    }
+  },
+  "result": "All six workflows that 72209eb selected passed, but the exact-source acceptance refused the campaign with native_package_success_inventory. The verifier counted go test ok lines for the store, server and conformance packages in each native job log, six expected. Since e6ab856 (2026-12-17) the integration targets summarize each package through scripts/ci/go_test_outcomes.py instead, so each log holds no ok line and two PASS summaries per package.",
+  "native_logs": {
+    "amd64": {
+      "job_id": 155912317552,
+      "log_sha256": "9b7aae6079488cd39420cf865cb70a66ac6ab5e7dc24707b97068ab24fc6dac0",
+      "go_test_ok_lines": 0,
+      "package_summary_lines": [
+        "PASS store: 307 passed, 0 failed, 0 skipped",
+        "PASS server: 650 passed, 0 failed, 0 skipped",
+        "PASS conformance: 3 passed, 0 failed, 0 skipped",
+        "PASS observability: 13 passed, 0 failed, 0 skipped",
+        "PASS store: 307 passed, 0 failed, 0 skipped",
+        "PASS server: 650 passed, 0 failed, 0 skipped",
+        "PASS conformance: 3 passed, 0 failed, 0 skipped",
+        "PASS observability: 13 passed, 0 failed, 0 skipped"
+      ]
+    },
+    "arm64": {
+      "job_id": 155912317595,
+      "log_sha256": "c4271ad7005e847012bf8ed9d620037db58a39bd397540e848361369e959ea62",
+      "go_test_ok_lines": 0,
+      "package_summary_lines": [
+        "PASS store: 307 passed, 0 failed, 0 skipped",
+        "PASS server: 642 passed, 0 failed, 0 skipped",
+        "PASS conformance: 3 passed, 0 failed, 0 skipped",
+        "PASS observability: 13 passed, 0 failed, 0 skipped",
+        "PASS store: 307 passed, 0 failed, 0 skipped",
+        "PASS server: 642 passed, 0 failed, 0 skipped",
+        "PASS conformance: 3 passed, 0 failed, 0 skipped",
+        "PASS observability: 13 passed, 0 failed, 0 skipped"
+      ]
+    }
+  },
+  "local_verification": [
+    {
+      "verifier": "460411fdd235affeef625553bbe8d79c37fa0e28",
+      "change": "accept the package summaries, each package exactly twice, never mixed with ok lines",
+      "outcome": "refused: native_report_counts"
+    },
+    {
+      "verifier": "7c6d0ae2",
+      "change": "reviewed counts: conformance 686 (e62beff's three npm and PyPI checks), console 196 (15 browser proof checks added and 2 dropped by the console work of 2026-12-15 to 2026-12-18)",
+      "outcome": "refused: summary_fields"
+    },
+    {
+      "verifier": "900c2ccbba8afea914f4258a15fd0f57d2a6f565",
+      "change": "accept the arm64 summary's not_run list (783e341) only when it equals the candidate workflow's declared list",
+      "outcome": "passed: 26 jobs"
+    }
+  ],
+  "method": "Each local verification ran the verifier's accept() from a clean detached worktree of the verifier commit against the six original runs through the GitHub API, read-only. main() requires a GitHub dispatch context and is not used locally.",
+  "limits": [
+    "Local verification establishes the verifier behaviour only; the accepted campaign is the dispatched acceptance run on main.",
+    "Every campaign from e6ab856 on would have been refused the same way; none was dispatched between 9601b37 and this one."
+  ]
+}

@@ -1,0 +1,314 @@
+{
+  "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+  "observed_at": "2026-12-19T23:37:18+00:00",
+  "state": "accepted",
+  "source_schema": 22,
+  "runs": {
+    "main": 50528369873,
+    "go": 50528369916,
+    "jvm": 50528369890,
+    "oci": 50528369867,
+    "upgrades": 50528369907,
+    "portable": 50528369964
+  },
+  "job_count": 26,
+  "source_inventory": {
+    "integration_functions": 709,
+    "named_go_functions": 120,
+    "fuzz_targets": 72,
+    "inventory_sha256": "e8cd0c0b54e6cfc24a7c7fc33566572328afdc5c0b0a9bc3d68233938606da3a"
+  },
+  "acceptance": {
+    "run_id": 50554197403,
+    "job_id": 155989819073,
+    "verifier": "900c2ccbba8afea914f4258a15fd0f57d2a6f565",
+    "url": "https://github.com/ctlplne/cratectl/actions/runs/50554197403",
+    "github_artifact_id": 17336393651,
+    "github_artifact_digest": "sha256:7a36ccd25aca4c7d9d3581a9a849c250bf93c7f8cff7b4b0e8ef2be9a1c9ffba",
+    "original_verdict": {
+      "path": "evidence/2026-12-19/ci-campaign-verdict-72209eb-900c2cc.json",
+      "sha256": "0874b9063b0b27e2957f72edd0aeff7c358e74839fe25bd7006ea804b9348a0a"
+    }
+  },
+  "refused_first": {
+    "run_id": 50552555766,
+    "verifier": "4c60b0d170dc4bbb739a24b6b233a5b8b5f240b6",
+    "category": "native_package_success_inventory",
+    "original_verdict": {
+      "path": "evidence/2026-12-19/ci-campaign-verdict-72209eb-4c60b0d-refused.json",
+      "sha256": "170a4b34750943412548890c5833d92b6b93dc9c932afa354f3424d398ab4acd"
+    },
+    "defect": "DEFECT.0210"
+  },
+  "independent_log_comparison": [
+    {
+      "family": "oci",
+      "run_id": 50528369867,
+      "job_id": 155909045778,
+      "name": "Docker, Podman and Helm (amd64)",
+      "log_sha256": "8c8ac434c5a1e9719f0861ba169c66f92e7fa18e8fa068087252a41b58ba1805",
+      "log_bytes": 75219,
+      "matches_verifier": true
+    },
+    {
+      "family": "oci",
+      "run_id": 50528369867,
+      "job_id": 155909046062,
+      "name": "Docker, Podman and Helm (arm64)",
+      "log_sha256": "4921bc9b5e1ccaf86c1b208d1187f7456a6dc7a318d404b08f339e2f99c61d8d",
+      "log_bytes": 74418,
+      "matches_verifier": true
+    },
+    {
+      "family": "main",
+      "run_id": 50528369873,
+      "job_id": 155909045592,
+      "name": "Select runtime qualification inputs",
+      "log_sha256": "dbea0fbf50a55b2e09b8c4fd5d3c431642ad93b3668fa78a1148b2834ca6f566",
+      "log_bytes": 20316,
+      "matches_verifier": true
+    },
+    {
+      "family": "main",
+      "run_id": 50528369873,
+      "job_id": 155909045862,
+      "name": "Scoped source, binary and history scans",
+      "log_sha256": "a55cd82f7a4bec28e9863548829eb8b41d8d0a07704cf647784e3d929575acfb",
+      "log_bytes": 32465,
+      "matches_verifier": true
+    },
+    {
+      "family": "main",
+      "run_id": 50528369873,
+      "job_id": 155912317552,
+      "name": "Real PostgreSQL and stock clients (amd64)",
+      "log_sha256": "9b7aae6079488cd39420cf865cb70a66ac6ab5e7dc24707b97068ab24fc6dac0",
+      "log_bytes": 1559154,
+      "matches_verifier": true
+    },
+    {
+      "family": "main",
+      "run_id": 50528369873,
+      "job_id": 155912317572,
+      "name": "Source and unit (amd64)",
+      "log_sha256": "5b2cf91efee9c16bafc0e1271d48150c2d7d7b54b95ee09d426cf5f787a5e398",
+      "log_bytes": 63959,
+      "matches_verifier": true
+    },
+    {
+      "family": "main",
+      "run_id": 50528369873,
+      "job_id": 155912317588,
+      "name": "Bounded native Go fuzz (arm64)",
+      "log_sha256": "73ecc6d218c607ac195c39e3aa2bd17dc6711d6e3b8bb7b6a83a189c64106f78",
+      "log_bytes": 65207,
+      "matches_verifier": true
+    },
+    {
+      "family": "main",
+      "run_id": 50528369873,
+      "job_id": 155912317593,
+      "name": "Source and unit (darwin-arm64)",
+      "log_sha256": "0124e083ff88bcc84a294f7676556cb2e07120bd447d40b5eb7edbab22bcf99d",
+      "log_bytes": 65952,
+      "matches_verifier": true
+    },
+    {
+      "family": "main",
+      "run_id": 50528369873,
+      "job_id": 155912317595,
+      "name": "Real PostgreSQL and stock clients (arm64)",
+      "log_sha256": "c4271ad7005e847012bf8ed9d620037db58a39bd397540e848361369e959ea62",
+      "log_bytes": 1544616,
+      "matches_verifier": true
+    },
+    {
+      "family": "main",
+      "run_id": 50528369873,
+      "job_id": 155912317596,
+      "name": "Bounded native Go fuzz (amd64)",
+      "log_sha256": "c2d1054bcbe70310227d6687ccaf94b050ea6e7169983b1d603637d99dd32022",
+      "log_bytes": 65918,
+      "matches_verifier": true
+    },
+    {
+      "family": "main",
+      "run_id": 50528369873,
+      "job_id": 155912317622,
+      "name": "Source and unit (arm64)",
+      "log_sha256": "9b69bbd51088cc88d8f6bb063eac1750a9ada3ee13f223a395308c0d082e284a",
+      "log_bytes": 63343,
+      "matches_verifier": true
+    },
+    {
+      "family": "main",
+      "run_id": 50528369873,
+      "job_id": 155912317655,
+      "name": "Bounded native Go fuzz (darwin-arm64)",
+      "log_sha256": "2d640e11276e6163df24b7189d14baf5bc361316c28e88d97988b5473cccd4b2",
+      "log_bytes": 66131,
+      "matches_verifier": true
+    },
+    {
+      "family": "jvm",
+      "run_id": 50528369890,
+      "job_id": 155909045919,
+      "name": "Real Gradle publication and resolution (amd64)",
+      "log_sha256": "dcdedb15143ce8267d516d6ecb49fc44ec05ab7d1083fbb321cc2fe0e546bf55",
+      "log_bytes": 54080,
+      "matches_verifier": true
+    },
+    {
+      "family": "jvm",
+      "run_id": 50528369890,
+      "job_id": 155909046116,
+      "name": "Real Ant and Ivy publication and resolution (amd64)",
+      "log_sha256": "d4e5140956446bdb3daf88bbdceb28064dbe8a1b8866e96f6a4d6e5b860ac5f1",
+      "log_bytes": 57360,
+      "matches_verifier": true
+    },
+    {
+      "family": "jvm",
+      "run_id": 50528369890,
+      "job_id": 155909046135,
+      "name": "Real Gradle publication and resolution (arm64)",
+      "log_sha256": "581fddc18db05b1c778d577ba6ead1ecffd0baca06131a6ca5cff4f4c25002eb",
+      "log_bytes": 53364,
+      "matches_verifier": true
+    },
+    {
+      "family": "jvm",
+      "run_id": 50528369890,
+      "job_id": 155909046165,
+      "name": "Real SBT publication and resolution (sbt2 amd64)",
+      "log_sha256": "fe88221cd325e038ddf719bb79ffa74959871a06056434efb38c38a65d3b9775",
+      "log_bytes": 55266,
+      "matches_verifier": true
+    },
+    {
+      "family": "jvm",
+      "run_id": 50528369890,
+      "job_id": 155909046191,
+      "name": "Real Ant and Ivy publication and resolution (arm64)",
+      "log_sha256": "a6aeb5d2763ddf120845ae6347efbee938128179a3bc10ac6cdafe5fa754067c",
+      "log_bytes": 56525,
+      "matches_verifier": true
+    },
+    {
+      "family": "jvm",
+      "run_id": 50528369890,
+      "job_id": 155909046265,
+      "name": "Real SBT publication and resolution (sbt1 amd64)",
+      "log_sha256": "d611b8e9c679e5cdc535992c2b43d45fe03ac7e1e482a3145d07d7308f8ca126",
+      "log_bytes": 54376,
+      "matches_verifier": true
+    },
+    {
+      "family": "jvm",
+      "run_id": 50528369890,
+      "job_id": 155909046295,
+      "name": "Real SBT publication and resolution (sbt2 arm64)",
+      "log_sha256": "df660211637ee4ba39d1563fe79495e61110ab6f950e6ac3e5a588823a55bfd2",
+      "log_bytes": 53663,
+      "matches_verifier": true
+    },
+    {
+      "family": "jvm",
+      "run_id": 50528369890,
+      "job_id": 155909046305,
+      "name": "Real SBT publication and resolution (sbt1 arm64)",
+      "log_sha256": "c99a0f8ee7e05e991011406168746dfffb806e26b0ac72644138eec80c42fbfa",
+      "log_bytes": 53652,
+      "matches_verifier": true
+    },
+    {
+      "family": "upgrades",
+      "run_id": 50528369907,
+      "job_id": 155909045895,
+      "name": "Real PostgreSQL controlled upgrades (amd64)",
+      "log_sha256": "819ca66bce0887f039ea6885b029c7fd7db12d93a1124fa8cfb6b3365121dc1e",
+      "log_bytes": 83927,
+      "matches_verifier": true
+    },
+    {
+      "family": "upgrades",
+      "run_id": 50528369907,
+      "job_id": 155909046120,
+      "name": "Real PostgreSQL controlled upgrades (arm64)",
+      "log_sha256": "53ed8fe9e93d7f4cbd270315fa8a80f57ede4b34ccdec6c55b067c284de9ed81",
+      "log_bytes": 82673,
+      "matches_verifier": true
+    },
+    {
+      "family": "go",
+      "run_id": 50528369916,
+      "job_id": 155909046089,
+      "name": "Stock Go hosted and group modules (amd64)",
+      "log_sha256": "23f136004d5487be30438121fdfb470e7b5a1c72f6c1fe47e38ada6053d502a2",
+      "log_bytes": 448134,
+      "matches_verifier": true
+    },
+    {
+      "family": "go",
+      "run_id": 50528369916,
+      "job_id": 155909046212,
+      "name": "Stock Go hosted and group modules (arm64)",
+      "log_sha256": "e9ab9a7e9e4efdc417a0bedec698092e31d5154b7f65f261bfba698a866dd248",
+      "log_bytes": 447640,
+      "matches_verifier": true
+    },
+    {
+      "family": "portable",
+      "run_id": 50528369964,
+      "job_id": 155909046249,
+      "name": "Real PostgreSQL signed export source (amd64)",
+      "log_sha256": "edf64a1c4a25462832c26d91d139e2b6c9f5df0f592872c8b6a21464707a6acf",
+      "log_bytes": 63832,
+      "matches_verifier": true
+    },
+    {
+      "family": "portable",
+      "run_id": 50528369964,
+      "job_id": 155912244637,
+      "name": "Independent signed export consumer (arm64)",
+      "log_sha256": "d59bed800a6c950c8422fd7980290914219ef8cf5462df559389f49aaa086b22",
+      "log_bytes": 57073,
+      "matches_verifier": true
+    }
+  ],
+  "original_job_logs_verified": 26,
+  "unselected_runtime": [],
+  "unselected_workflows": [
+    "browser",
+    "cargo",
+    "cargo-public",
+    "compose",
+    "composer-hosted",
+    "conda-hosted",
+    "conda-proxy",
+    "cran-hosted",
+    "debian-apt",
+    "library",
+    "linux-install",
+    "maven-index",
+    "npm-search",
+    "nuget-proxy",
+    "nuget-public",
+    "oci-catalog",
+    "offline-media",
+    "python-search",
+    "strict",
+    "terraform-provider",
+    "windows"
+  ],
+  "whole_accepted": true,
+  "limits": [
+    "Only the exact observed run inventory and required job/report contracts are accepted. Newly dispatched runs require another verdict.",
+    "Unselected and skipped lanes are not passes; original failures and independently reviewed native records retain their scope.",
+    "This is not full450capabilities/41families/laterGOAL readiness, security, packaging or release approval.",
+    "The same six original runs were first refused at verifier 4c60b0d because the verifier had not followed CI changes of 2026-12-17 and 2026-12-18 (DEFECT.0210); the runs themselves were not repeated or changed.",
+    "Each of the 26 original job logs was downloaded independently through the GitHub API and matched the verifier's SHA-256 and byte count."
+  ],
+  "goal_complete": false,
+  "broad_readiness": false
+}
