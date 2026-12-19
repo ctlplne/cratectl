@@ -1,0 +1,32 @@
+{
+ "candidate": "4085afedaab26374e7a826f011363ae59e651098",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "The NuGet template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, over HTTPS: a writer pushed a package through the template's NuGet.Config (its credentials reading the service index) with the writer token as the API key, and a reader restored a project through the same NuGet.Config with its dotnet restore line, receiving exactly the package's bytes; without the operator's CA the restore was refused before any request reached the server. The template's earlier push line (feed URL as --source) failed with 401 as a negative control, the defect this commit fixes.",
+ "observed": [
+  "The NuGet template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, over HTTPS: a writer pushed a package through the template's NuGet.Config (its credentials reading the service index) with the writer token as the API key, and a reader restored a project through the same NuGet.Config with its dotnet restore line, receiving exactly the package's bytes; without the operator's CA the restore was refused before any request reached the server. The template's earlier push line (feed URL as --source) failed with 401 as a negative control, the defect this commit fixes."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock .NET SDK 10.0.403 (Microsoft linux-arm64 build, SHA-512 checked) in an Ubuntu 24.04 container, Chromium (Playwright 1.64.1)"
+ },
+ "passes": [
+  {
+   "gate": "TestClientConfigurationNuGetTemplateWorksWithStockDotnet",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-g1sfo2mz/integration.log",
+   "raw_sha256": "769bd5835d9b9e0d3dc897571a6698cfa070595ad082a53a7a0e9c2785504b5c"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS ARM64 with PostgreSQL 16; dotnet ran in a Linux container with invariant globalization because only Linux builds read SSL_CERT_FILE; native Linux CI replay pending.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
