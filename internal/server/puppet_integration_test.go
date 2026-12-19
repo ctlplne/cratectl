@@ -7,11 +7,14 @@ import (
 	"archive/tar"
 	"bytes"
 	"compress/gzip"
+	"encoding/json"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
@@ -158,5 +161,119 @@ func TestPuppetModuleRepositoryWithStockPuppet(t *testing.T) {
 	p.deny(repo, "v3/files/acme-base-1.0.0.tar.gz", crypt.Digest(base))
 	if _, out, err := install(reader); err == nil || !strings.Contains(out, "acme-base") && !strings.Contains(out, "acme/base") {
 		t.Fatal("installed a module whose dependency is denied, or failed for another reason", err, out)
+	}
+}
+
+// The Puppet template, copied from the console in stock Chromium, works as
+// written once its placeholders are filled: over HTTPS, the template's curl
+// publishes a release with a writer's header file, and stock puppet module
+// install fetches it with the template's line and a reader's token file,
+// trusting the operator's CA from Ruby's standard environment. Without that
+// CA the same install is refused before any request reaches the server.
+func TestClientConfigurationPuppetTemplateWorksWithStockPuppet(t *testing.T) {
+	curl, err := exec.LookPath("curl")
+	if err != nil {
+		t.Fatal("stock curl is required; integration never silently skips", err)
+	}
+	puppet, puppetEnv := puppetClient(t)
+	p, done := newReplicationPairWith(t, "puppet-template-other", true)
+	defer done()
+	p.s.PublicURL = p.base
+	const repo = "puppet-tmpl"
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: store.PuppetFormat, Mode: "hosted", Access: "tenant"})
+	reader := provisionReader(t, p, "template-reader")
+	var copied struct {
+		Templates map[string]string
+		Errors    []string
+		Page      string
+	}
+	if err := json.Unmarshal(runBrowserScript(t, clientTemplatesBrowserScript, p.base, p.sourceOwner, repo), &copied); err != nil {
+		t.Fatal(err)
+	}
+	template := copied.Templates[repo]
+	if len(copied.Errors) != 0 || strings.Contains(copied.Page, p.sourceOwner) || strings.Contains(template, p.sourceOwner) || strings.Contains(template, reader) {
+		t.Fatal("copied template", template, copied.Errors)
+	}
+	t.Logf("%s template:\n%s", repo, template)
+	install, publish, ok := strings.Cut(template, "\n\n# Publish a release")
+	if !ok {
+		t.Fatal("the Puppet template lost its publication", template)
+	}
+	publish = "# Publish a release" + publish
+	fill := func(text string, pairs ...string) string {
+		t.Helper()
+		for n := 0; n < len(pairs); n += 2 {
+			if !strings.Contains(text, pairs[n]) {
+				t.Fatal("the template has no placeholder", pairs[n], text)
+			}
+			text = strings.ReplaceAll(text, pairs[n], pairs[n+1])
+		}
+		return text
+	}
+	private := t.TempDir()
+	write := func(name string, body []byte) string {
+		t.Helper()
+		path := filepath.Join(private, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil || os.WriteFile(path, body, 0o600) != nil {
+			t.Fatal("write", name, err)
+		}
+		return path
+	}
+	write("publish/acme-motd-1.2.0.tar.gz", puppetRelease(t, "acme-motd-1.2.0", map[string]string{
+		"metadata.json":     `{"name": "acme-motd", "version": "1.2.0", "author": "acme", "license": "Apache-2.0", "summary": "Template fixture", "source": "https://example.test/motd", "dependencies": []}`,
+		"manifests/init.pp": "class motd {}\n",
+		"files/motd.txt":    "Hello from the Puppet template\n",
+	}))
+	header := write("writer.header", []byte("Authorization: Bearer "+p.sourceOwner+"\n"))
+	var out bytes.Buffer
+	cmd := exec.Command("/bin/sh", "-eu", "-c", fill(publish, "OWNER-NAME-VERSION", "acme-motd-1.2.0", "/private/path/writer.header", header))
+	cmd.Dir, cmd.Stdout, cmd.Stderr = filepath.Join(private, "publish"), &out, &out
+	cmd.Env = []string{"PATH=" + filepath.Dir(curl) + ":/usr/bin:/bin", "HOME=" + private, "CURL_CA_BUNDLE=" + p.caFile}
+	if err := cmd.Run(); err != nil {
+		t.Fatal("publish with the template's curl", err, out.String())
+	}
+	tokenFile := write("reader.token", []byte(reader))
+	script := fill(install, "OWNER-NAME", "acme-motd", "/private/path/reader.token", tokenFile)
+	run := func(label string, trusted bool) (string, error) {
+		t.Helper()
+		home := filepath.Join(private, label)
+		if err := os.MkdirAll(home, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		var out bytes.Buffer
+		cmd := exec.Command("/bin/sh", "-eu", "-c", script)
+		cmd.Dir, cmd.Stdout, cmd.Stderr = home, &out, &out
+		cmd.Env = []string{"HOME=" + home, "TMPDIR=" + private, "NO_PROXY=*", "no_proxy=*", "LC_ALL=C"}
+		for _, entry := range puppetEnv {
+			if rest, ok := strings.CutPrefix(entry, "PATH="); ok {
+				entry = "PATH=" + filepath.Dir(puppet) + ":" + rest
+			}
+			cmd.Env = append(cmd.Env, entry)
+		}
+		if trusted {
+			cmd.Env = append(cmd.Env, "SSL_CERT_FILE="+p.caFile)
+		}
+		err := cmd.Run()
+		return home, err
+	}
+	var reached atomic.Int64
+	count := func(w http.ResponseWriter, r *http.Request) bool {
+		if strings.HasPrefix(r.URL.Path, "/puppet/") {
+			reached.Add(1)
+		}
+		return false
+	}
+	p.intercept.Store(&count)
+	_, err = run("untrusted", false)
+	p.intercept.Store(nil)
+	if err == nil || reached.Load() != 0 {
+		t.Fatal("puppet sent a request to a server it could not verify", err, reached.Load())
+	}
+	home, err := run("trusted", true)
+	if err != nil {
+		t.Fatal("puppet module install through the template", err)
+	}
+	if got, err := os.ReadFile(filepath.Join(home, ".puppetlabs/etc/code/modules/motd/files/motd.txt")); err != nil || string(got) != "Hello from the Puppet template\n" {
+		t.Fatal("the installed module", err, string(got))
 	}
 }
