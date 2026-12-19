@@ -1,0 +1,32 @@
+{
+ "candidate": "09bb5b46ddbf0d699440402b66cf4c1d54bb3efd",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "The Pub template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, with stock dart 3.14.2 in a Linux arm64 container (ubuntu:24.04) whose system bundle held the operator's CA: dart registered the token variable the template names, a writer published with the template's dart pub publish, and a reader resolved and ran an app through the PUB_HOSTED_URL it exports.",
+ "observed": [
+  "The Pub template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, with stock dart 3.14.2 in a Linux arm64 container (ubuntu:24.04) whose system bundle held the operator's CA: dart registered the token variable the template names, a writer published with the template's dart pub publish, and a reader resolved and ran an app through the PUB_HOSTED_URL it exports."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock Dart SDK 3.14.2 (linux/arm64 in ubuntu:24.04), Chromium (Playwright 1.64.1)"
+ },
+ "passes": [
+  {
+   "gate": "TestClientConfigurationPubTemplateWorksWithStockDart",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-bm1hburd/integration.log",
+   "raw_sha256": "d3fe7ce005559673cd9260e51475a3dba11e0da09dd271cd23a420f5b28682ca"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS ARM64 host with PostgreSQL 16; dart ran in a Linux container because dart trusts only the system's roots; native Linux CI replay pending.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
