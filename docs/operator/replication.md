@@ -41,6 +41,12 @@ OCI manifest it copies and publishes it with the descriptors it derived,
 never the source's. A Python distribution's yank state travels
 with its feed entry, by pull or push, and a replica keeps it.
 
+A Helm proxy serves a feed too (ADR 0197). It lists the charts and provenance
+files the proxy has cached, at the paths a hosted repository serves them
+(`charts/NAME-VERSION.tgz`), the newest copy of each, and never the upstream
+catalog or charts no client fetched. Its replica is a hosted Helm repository
+like any other; a replica of a proxy pulls, since push requires a hosted source.
+
 Give the replica a reader credential of the source repository, not a writer.
 
 ## Create a replica

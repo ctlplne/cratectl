@@ -5,9 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"strings"
 	"time"
 
+	"ctlplne.dev/cratectl/internal/helmchart"
 	"ctlplne.dev/cratectl/internal/upstream"
 	"github.com/jackc/pgx/v5"
 )
@@ -164,8 +166,53 @@ type ReplicationYank struct {
 	Reason string `json:"reason"`
 }
 
-// ReplicationEntries reads one page of a replicable hosted repository's
-// feed, ordered by path after the given path.
+// ReplicableSource reports whether a repository can be a replication source:
+// a hosted repository of a replicable format, or a Helm proxy, whose cached
+// charts and provenance a hosted replica receives (ADR 0197).
+func ReplicableSource(r Repository) bool {
+	return r.Mode == "hosted" && ReplicableFormat(r.Format) || r.Mode == "proxy" && r.Format == HelmFormat
+}
+
+// helmProxyFeed lists a Helm proxy's cached archives and provenance files at
+// their hosted paths, the newest stored copy of each: a proxy stores them at
+// sha256/DIGEST/FILE, which a hosted repository serves as charts/FILE.
+const helmProxyFeed = `SELECT p.hosted,p.digest,p.size,p.media_type,p.metadata,p.created_at,p.decision,p.deleted,'[]'::jsonb,false,''
+FROM (SELECT DISTINCT ON (hosted) '` + helmchart.ChartDirectory + `'||split_part(a.path,'/',3) AS hosted,left(a.digest,65) AS digest,a.size,left(a.media_type,257) AS media_type,
+ CASE WHEN octet_length(a.metadata::text)<=$4 THEN a.metadata ELSE NULL END AS metadata,a.created_at,COALESCE(d.decision,a.decision) AS decision,COALESCE(nl.deleted,false) AS deleted
+ FROM cratectl.artifacts a ` + decisionJoin + nativeLifecycleJoin + `
+ WHERE a.repository=$1 AND a.path ~ '^` + helmchart.DigestDirectory + `[0-9a-f]{64}/[^/]+$'
+ ORDER BY hosted, a.created_at DESC) p
+WHERE p.hosted COLLATE "C" > $2 COLLATE "C" ORDER BY p.hosted COLLATE "C" LIMIT $3`
+
+// HelmProxyStoredFile is the newest stored copy of a Helm proxy's archive or
+// provenance file at its hosted path, for a replica's fetch.
+func (s *Store) HelmProxyStoredFile(ctx context.Context, i Identity, repo, hosted string) (Artifact, error) {
+	var a Artifact
+	_, archive := helmchart.ParsePath(hosted)
+	_, provenance := helmchart.ParseProvenancePath(hosted)
+	if !archive && !provenance {
+		return a, ErrNotFound
+	}
+	file := strings.TrimPrefix(hosted, helmchart.ChartDirectory)
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		r, err := repositoryInTx(ctx, tx, i, repo, "read")
+		if err != nil {
+			return err
+		}
+		if r.Mode != "proxy" || r.Format != HelmFormat {
+			return ErrConflict
+		}
+		return tx.QueryRow(ctx, `SELECT path,digest,size,media_type,created_at FROM cratectl.artifacts WHERE repository=$1 AND path ~ $2 ORDER BY created_at DESC LIMIT 1`,
+			repo, `^`+regexp.QuoteMeta(helmchart.DigestDirectory)+`[0-9a-f]{64}/`+regexp.QuoteMeta(file)+`$`).Scan(&a.Path, &a.Digest, &a.Size, &a.MediaType, &a.Created)
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = ErrNotFound
+	}
+	return a, err
+}
+
+// ReplicationEntries reads one page of a replication source's feed, ordered
+// by path after the given path.
 func (s *Store) ReplicationEntries(ctx context.Context, i Identity, repo, after string, limit int) ([]ReplicationEntry, bool, error) {
 	if limit < 1 || limit > ReplicationPageLimit || len(after) > 2048 || strings.ContainsRune(after, 0) {
 		return nil, false, ErrConflict
@@ -177,16 +224,20 @@ func (s *Store) ReplicationEntries(ctx context.Context, i Identity, repo, after 
 		if err != nil {
 			return err
 		}
-		if r.Mode != "hosted" || !ReplicableFormat(r.Format) {
+		if !ReplicableSource(r) {
 			return ErrConflict
 		}
-		rows, err := tx.Query(ctx, `SELECT left(a.path,2049),left(a.digest,65),a.size,left(a.media_type,257),
+		query := `SELECT left(a.path,2049),left(a.digest,65),a.size,left(a.media_type,257),
  CASE WHEN octet_length(a.metadata::text)<=$4 THEN a.metadata ELSE NULL END,a.created_at,COALESCE(d.decision,a.decision),
  COALESCE(nl.deleted,false),COALESCE(e.origin,'[]'::jsonb),COALESCE(y.yanked,false),left(COALESCE(y.reason,''),4096)
-FROM cratectl.artifacts a `+decisionJoin+nativeLifecycleJoin+`
+FROM cratectl.artifacts a ` + decisionJoin + nativeLifecycleJoin + `
 LEFT JOIN cratectl.replication_entries e ON (e.tenant,e.repository,e.path)=(a.tenant,a.repository,a.path)
 LEFT JOIN cratectl.python_yanks y ON (y.tenant,y.repository,y.filename)=(a.tenant,a.repository,a.path)
-WHERE a.repository=$1 AND a.path COLLATE "C" > $2 COLLATE "C" ORDER BY a.path COLLATE "C" LIMIT $3`, repo, after, limit+1, replicationMetadataLimit)
+WHERE a.repository=$1 AND a.path COLLATE "C" > $2 COLLATE "C" ORDER BY a.path COLLATE "C" LIMIT $3`
+		if r.Mode == "proxy" {
+			query = helmProxyFeed
+		}
+		rows, err := tx.Query(ctx, query, repo, after, limit+1, replicationMetadataLimit)
 		if err != nil {
 			return err
 		}

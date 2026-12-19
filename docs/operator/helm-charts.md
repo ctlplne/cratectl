@@ -181,8 +181,13 @@ revalidated on every read and still served stale while the source fails;
 `no-cache` or `must-revalidate` from the source rules out stale use. Add the
 proxy with `helm repo add` like any repository; it refuses publication.
 
+Hosted Helm replicas can pull the charts and provenance files a proxy has
+cached, never its catalog (ADR 0197; see [replication](replication.md)).
+
 ## Limits
 
 Proxies take archives only from the configured source. Search uses
 `helm search repo` over the index or the management listing API. There is no
-ChartMuseum API or `helm push` plugin endpoint; replication is ADR 0109.
+`helm push` endpoint for OCI-style chart uploads to these repositories; use an
+OCI repository for those. Replication is ADR 0109 for hosted repositories and
+ADR 0197 for proxies.

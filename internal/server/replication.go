@@ -60,14 +60,25 @@ func (s *Server) replicationContent(w http.ResponseWriter, r *http.Request, i st
 		return
 	}
 	repo, err := s.DB.Repository(r.Context(), i, name)
-	if err == nil && (repo.Mode != "hosted" || !store.ReplicableFormat(repo.Format)) {
+	if err == nil && !store.ReplicableSource(repo) {
 		err = store.ErrConflict
 	}
 	if err != nil {
 		respondErr(w, err)
 		return
 	}
-	resolved, err := s.resolve(r.Context(), i, repo, values.Get("path"), false)
+	var resolved resolvedArtifact
+	if repo.Mode == "proxy" {
+		// A Helm proxy's feed names its cached files at their hosted paths
+		// (ADR 0197): serve the stored copy under the proxy's current policy,
+		// never fetching from its upstream.
+		var stored store.Artifact
+		if stored, err = s.DB.HelmProxyStoredFile(r.Context(), i, repo.Name, values.Get("path")); err == nil {
+			resolved = resolvedArtifact{artifact: stored, source: repo}
+		}
+	} else {
+		resolved, err = s.resolve(r.Context(), i, repo, values.Get("path"), false)
+	}
 	if err != nil {
 		respondErr(w, err)
 		return
