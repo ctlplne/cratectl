@@ -647,4 +647,77 @@ WHERE tenant=$1 AND feed='osv' AND version=(SELECT max(version) FROM cratectl.in
 	if kinds["release.created"] != 1 || kinds["artifact.scanned"] != 1 || kinds["artifact.sbom.attached"] != 1 {
 		t.Fatal("the evidence's journal events", kinds)
 	}
+
+	// The console shows the stale feed and a feed with no snapshot.
+	var console struct {
+		Axe []struct {
+			State      string   `json:"state"`
+			Violations []string `json:"violations"`
+		} `json:"axe"`
+		Errors                []string
+		Feeds                 []string
+		Status, Absent, Facts string
+	}
+	if err := json.Unmarshal(runBrowserScript(t, intelligenceBrowserScript, p.base, p.sourceOwner), &console); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("console intelligence: %+v", console)
+	if len(console.Feeds) != 2 || !strings.Contains(console.Feeds[1], "osv") || !strings.Contains(console.Feeds[1], "apps") ||
+		!strings.Contains(console.Status, "Stale snapshot") || !strings.Contains(console.Facts, "Version 2") || !strings.Contains(console.Facts, "Stale") ||
+		!strings.Contains(console.Status, "npm") || !strings.Contains(console.Status, "osv/v2/npm/all.zip") || !strings.Contains(console.Absent, "No current snapshot") {
+		t.Fatal("console intelligence", console)
+	}
+	if len(console.Errors) != 0 || len(console.Axe) != 2 {
+		t.Fatal("browser state", console.Errors, console.Axe)
+	}
+	for _, a := range console.Axe {
+		if len(a.Violations) != 0 {
+			t.Fatal("accessibility", a.State, a.Violations)
+		}
+	}
 }
+
+// The browser half of the intelligence check: stock Chromium, as an
+// administrator, reads the feeds the repositories' policies name, a stale
+// feed's snapshot and a feed without one.
+const intelligenceBrowserScript = `
+import {chromium} from 'PLAYWRIGHT';
+import AxeBuilder from 'AXE';
+const [base, admin] = process.argv.slice(2);
+const browser = await chromium.launch({headless: true});
+const out = {axe: [], errors: []};
+let step = 'start';
+try {
+  const page = await (await browser.newContext()).newPage();
+  page.on('pageerror', e => out.errors.push(e.message));
+  const axe = async state => { step = 'axe ' + state; const r = await new AxeBuilder({page}).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze(); out.axe.push({state, violations: r.violations.map(v => v.id)}); };
+  await page.goto(base + '/console/');
+  await page.getByLabel('Tenant credential').fill(admin);
+  await page.getByRole('button', {name: 'Connect to installation'}).click();
+  await page.getByRole('link', {name: 'Intelligence', exact: true}).click();
+  const feeds = page.getByRole('region', {name: 'Feeds in use'});
+  await feeds.waitFor();
+  out.feeds = await feeds.getByRole('row').allInnerTexts();
+  step = 'osv';
+  await page.getByRole('button', {name: 'Show feed osv'}).click();
+  const panel = name => page.locator('section.panel').filter({has: page.getByRole('heading', {name: 'Feed · ' + name, exact: true})});
+  await panel('osv').getByRole('region', {name: 'Snapshot archives'}).waitFor();
+  out.status = await panel('osv').innerText();
+  out.facts = await panel('osv').locator('dl').innerText();
+  await axe('a stale feed');
+  step = 'absent';
+  await page.getByLabel('Look up a feed by name').fill('absent');
+  await page.getByRole('button', {name: 'Show feed status'}).click();
+  await panel('absent').getByRole('alert').waitFor();
+  out.absent = await panel('absent').innerText();
+  await axe('a feed without a snapshot');
+} catch (e) {
+  console.error('STEP:', step);
+  const pages = browser.contexts().flatMap(c => c.pages());
+  if (pages.length) console.error('PAGE:', (await pages[0].locator('body').innerText().catch(() => 'unreadable')).slice(0, 3000));
+  throw e;
+} finally {
+  await browser.close();
+}
+console.log(JSON.stringify(out));
+`

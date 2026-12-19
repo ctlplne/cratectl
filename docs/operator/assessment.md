@@ -20,6 +20,13 @@ archive must already be stored with the manifest digest.
 `GET /api/v1/intelligence/feeds/osv` reports the current version, age and
 whether it is stale.
 
+The console's **Intelligence** page lists, for administrators, the feeds the
+vulnerability policies on a page of repositories name, and shows a feed's
+current snapshot: its version, publication time and age, its archives and
+their digests, and whether it is stale. Anyone can look a feed up by name. A
+stale snapshot, or none, is marked, since content it would assess stays
+unassessed.
+
 ## Policy and scans
 
 Set a repository policy:
