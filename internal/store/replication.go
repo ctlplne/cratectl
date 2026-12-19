@@ -9,7 +9,9 @@ import (
 	"strings"
 	"time"
 
+	"ctlplne.dev/cratectl/internal/galaxy"
 	"ctlplne.dev/cratectl/internal/helmchart"
+	"ctlplne.dev/cratectl/internal/pubpkg"
 	"ctlplne.dev/cratectl/internal/upstream"
 	"github.com/jackc/pgx/v5"
 )
@@ -167,43 +169,72 @@ type ReplicationYank struct {
 }
 
 // ReplicableSource reports whether a repository can be a replication source:
-// a hosted repository of a replicable format, or a Helm proxy, whose cached
-// charts and provenance a hosted replica receives (ADR 0197).
+// a hosted repository of a replicable format, or a Helm, Pub or Ansible
+// proxy, whose cached files a hosted replica receives (ADR 0197).
 func ReplicableSource(r Repository) bool {
-	return r.Mode == "hosted" && ReplicableFormat(r.Format) || r.Mode == "proxy" && r.Format == HelmFormat
+	return r.Mode == "hosted" && ReplicableFormat(r.Format) || r.Mode == "proxy" && proxyHostedPath[r.Format] != ""
 }
 
-// helmProxyFeed lists a Helm proxy's cached archives and provenance files at
-// their hosted paths, the newest stored copy of each: a proxy stores them at
-// sha256/DIGEST/FILE, which a hosted repository serves as charts/FILE.
-const helmProxyFeed = `SELECT p.hosted,p.digest,p.size,p.media_type,p.metadata,p.created_at,p.decision,p.deleted,'[]'::jsonb,false,''
-FROM (SELECT DISTINCT ON (hosted) '` + helmchart.ChartDirectory + `'||split_part(a.path,'/',3) AS hosted,left(a.digest,65) AS digest,a.size,left(a.media_type,257) AS media_type,
+// proxyHostedPath maps the file name f that ends a catalog-bound proxy's
+// pinned locator, sha256/DIGEST/f, to the path a hosted repository of its
+// format serves it at, as a SQL expression: Helm charts and provenance files
+// and Ansible collections keep their file names under their directories, and
+// a Pub archive NAME-VERSION.tar.gz moves to packages/NAME/versions/.
+var proxyHostedPath = map[string]string{
+	HelmFormat:    `'` + helmchart.ChartDirectory + `'||f`,
+	AnsibleFormat: `'` + galaxy.Directory + `'||f`,
+	PubFormat:     `'` + pubpkg.ArchiveDirectory + `'||split_part(f,'-',1)||'/versions/'||substr(f,length(split_part(f,'-',1))+2)`,
+}
+
+// proxyFeed lists a catalog-bound proxy's cached files at their hosted
+// paths, the newest stored copy of each.
+func proxyFeed(format string) string {
+	return `SELECT p.hosted,p.digest,p.size,p.media_type,p.metadata,p.created_at,p.decision,p.deleted,'[]'::jsonb,false,''
+FROM (SELECT DISTINCT ON (hosted) ` + proxyHostedPath[format] + ` AS hosted,left(a.digest,65) AS digest,a.size,left(a.media_type,257) AS media_type,
  CASE WHEN octet_length(a.metadata::text)<=$4 THEN a.metadata ELSE NULL END AS metadata,a.created_at,COALESCE(d.decision,a.decision) AS decision,COALESCE(nl.deleted,false) AS deleted
  FROM cratectl.artifacts a ` + decisionJoin + nativeLifecycleJoin + `
- WHERE a.repository=$1 AND a.path ~ '^` + helmchart.DigestDirectory + `[0-9a-f]{64}/[^/]+$'
+ CROSS JOIN LATERAL (SELECT split_part(a.path,'/',3) AS f) file
+ WHERE a.repository=$1 AND a.path ~ '^sha256/[0-9a-f]{64}/[^/]+$'
  ORDER BY hosted, a.created_at DESC) p
 WHERE p.hosted COLLATE "C" > $2 COLLATE "C" ORDER BY p.hosted COLLATE "C" LIMIT $3`
+}
 
-// HelmProxyStoredFile is the newest stored copy of a Helm proxy's archive or
-// provenance file at its hosted path, for a replica's fetch.
-func (s *Store) HelmProxyStoredFile(ctx context.Context, i Identity, repo, hosted string) (Artifact, error) {
-	var a Artifact
-	_, archive := helmchart.ParsePath(hosted)
-	_, provenance := helmchart.ParseProvenancePath(hosted)
-	if !archive && !provenance {
-		return a, ErrNotFound
+// proxyPinnedFile reverses proxyHostedPath: the file name a hosted path's
+// pinned locators end in.
+func proxyPinnedFile(format, hosted string) (string, bool) {
+	switch format {
+	case HelmFormat:
+		_, archive := helmchart.ParsePath(hosted)
+		_, provenance := helmchart.ParseProvenancePath(hosted)
+		return strings.TrimPrefix(hosted, helmchart.ChartDirectory), archive || provenance
+	case AnsibleFormat:
+		namespace, name, version, ok := galaxy.ParseArtifactPath(hosted)
+		return galaxy.FileName(namespace, name, version), ok
+	case PubFormat:
+		name, version, ok := pubpkg.ParseArchivePath(hosted)
+		return name + "-" + version + ".tar.gz", ok
 	}
-	file := strings.TrimPrefix(hosted, helmchart.ChartDirectory)
+	return "", false
+}
+
+// ProxyStoredFile is the newest stored copy of a catalog-bound proxy's file
+// at its hosted path, for a replica's fetch.
+func (s *Store) ProxyStoredFile(ctx context.Context, i Identity, repo, hosted string) (Artifact, error) {
+	var a Artifact
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
 		r, err := repositoryInTx(ctx, tx, i, repo, "read")
 		if err != nil {
 			return err
 		}
-		if r.Mode != "proxy" || r.Format != HelmFormat {
+		if r.Mode != "proxy" || !ReplicableSource(r) {
 			return ErrConflict
 		}
+		file, ok := proxyPinnedFile(r.Format, hosted)
+		if !ok {
+			return ErrNotFound
+		}
 		return tx.QueryRow(ctx, `SELECT path,digest,size,media_type,created_at FROM cratectl.artifacts WHERE repository=$1 AND path ~ $2 ORDER BY created_at DESC LIMIT 1`,
-			repo, `^`+regexp.QuoteMeta(helmchart.DigestDirectory)+`[0-9a-f]{64}/`+regexp.QuoteMeta(file)+`$`).Scan(&a.Path, &a.Digest, &a.Size, &a.MediaType, &a.Created)
+			repo, `^sha256/[0-9a-f]{64}/`+regexp.QuoteMeta(file)+`$`).Scan(&a.Path, &a.Digest, &a.Size, &a.MediaType, &a.Created)
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = ErrNotFound
@@ -235,7 +266,7 @@ LEFT JOIN cratectl.replication_entries e ON (e.tenant,e.repository,e.path)=(a.te
 LEFT JOIN cratectl.python_yanks y ON (y.tenant,y.repository,y.filename)=(a.tenant,a.repository,a.path)
 WHERE a.repository=$1 AND a.path COLLATE "C" > $2 COLLATE "C" ORDER BY a.path COLLATE "C" LIMIT $3`
 		if r.Mode == "proxy" {
-			query = helmProxyFeed
+			query = proxyFeed(r.Format)
 		}
 		rows, err := tx.Query(ctx, query, repo, after, limit+1, replicationMetadataLimit)
 		if err != nil {

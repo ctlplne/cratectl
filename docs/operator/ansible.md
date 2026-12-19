@@ -188,6 +188,8 @@ storage. Configure both as download sources that allow signed queries:
   the proxy's own `limit` and `offset`.
 - If Galaxy moves its storage to another host, artifact downloads fail
   with `502` until you add that host as a download source.
+- Hosted replicas can pull the collections a proxy has cached, never its
+  listings (ADR 0197; see [replication](replication.md)).
 
 ## Group Ansible repositories
 

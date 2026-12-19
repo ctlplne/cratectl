@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"ctlplne.dev/cratectl/internal/store"
+	"ctlplne.dev/cratectl/internal/upstream"
 )
 
 // Stock dart publishes a package and a dependent one to a source tenant; a
@@ -148,5 +149,123 @@ func replicationPubPackagesJourney(t *testing.T, push, installations bool) {
 	}
 	if out, err := resolve(); err == nil {
 		t.Fatal("resolved a dependency withdrawn at the source", out)
+	}
+}
+
+// A Pub proxy's cached archives replicate to a hosted replica (ADR 0197).
+// Stock dart resolves an app through a source-tenant proxy of a hosted
+// origin, which caches the archives it fetched at digest-pinned paths; a
+// replica in another tenant pulls the proxy's feed, which names them at their
+// hosted paths, and stock dart resolves and runs the app from the replica. A
+// package no client fetched through the proxy is not replicated, and a denial
+// at the proxy withdraws an archive from the replica.
+func TestReplicationPullsPubProxyPackagesWithStockDart(t *testing.T) {
+	dart, err := exec.LookPath("dart")
+	if err != nil {
+		t.Fatal("stock dart is required; integration never silently skips", err)
+	}
+	p, done := newReplicationPairOn(t, "pub-proxy-replica", false, false)
+	defer done()
+	const origin, mirror, edge = "pub-origin", "pub-mirror", "pub-edge"
+	originURL, mirrorURL, edgeURL := p.base+"/pub/"+origin, p.base+"/pub/"+mirror, p.rbase+"/pub/"+edge
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: origin, Format: store.PubFormat, Mode: "hosted", Access: "tenant"})
+	p.s.UpstreamCredentials[p.source.Tenant+"/pub-origin"] = UpstreamCredential{Value: p.sourceOwner, AllowedURL: originURL + "/"}
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: mirror, Format: store.PubFormat, Mode: "proxy", Access: "tenant",
+		Settings: store.RepositorySettings{Upstream: &upstream.Config{URL: originURL + "/", Networks: p.s.PrivateUpstreamNetworks, CredentialRef: "pub-origin"},
+			// A cratectl origin marks downloads no-store.
+			Cache: store.CacheSettings{FreshSeconds: 180, StaleSeconds: 120, NegativeSeconds: 20, AllowNoStore: true}}})
+	mavenRepositories(t, p.rs, p.replica, store.Repository{Name: edge, Format: store.PubFormat, Mode: "hosted", Access: "tenant",
+		Settings: store.RepositorySettings{Replication: &store.ReplicationSettings{IntervalSeconds: 300, Deletion: "mirror",
+			Source: upstream.Config{URL: p.base + "/api/v1/repositories/" + mirror + "/replication/", Networks: p.rs.PrivateUpstreamNetworks, CredentialRef: "source-feed"}}}})
+	private := t.TempDir()
+	caches := 0
+	run := func(hosted, token, dir string, args ...string) (string, error) {
+		t.Helper()
+		caches++
+		var out bytes.Buffer
+		cmd := exec.Command(dart, append([]string{"--suppress-analytics"}, args...)...)
+		cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &out
+		cmd.Env = []string{"PATH=" + filepath.Dir(dart) + ":/usr/bin:/bin", "HOME=" + private, "TMPDIR=" + private, "PUB_CACHE=" + filepath.Join(private, "pub-cache-"+strconv.Itoa(caches)),
+			"PUB_HOSTED_URL=" + hosted, "CRATECTL_PUB_TOKEN=" + token, "NO_PROXY=*", "no_proxy=*", "DART_SUPPRESS_ANALYTICS=true", "CI=true"}
+		err := cmd.Run()
+		return out.String(), err
+	}
+	must := func(hosted, token, dir string, args ...string) string {
+		t.Helper()
+		out, err := run(hosted, token, dir, args...)
+		if err != nil {
+			t.Fatal("dart", args, err, out)
+		}
+		return out
+	}
+	for _, hosted := range []string{originURL, mirrorURL, edgeURL} {
+		must(hosted, p.sourceOwner, private, "pub", "token", "add", hosted, "--env-var", "CRATECTL_PUB_TOKEN")
+	}
+	write := func(dir string, files map[string]string) {
+		t.Helper()
+		for name, body := range files {
+			if err := os.MkdirAll(filepath.Join(dir, filepath.Dir(name)), 0700); err != nil || os.WriteFile(filepath.Join(dir, name), []byte(body), 0600) != nil {
+				t.Fatal("write", name, err)
+			}
+		}
+	}
+	// The origin holds two packages an app needs and one it does not.
+	for _, pkg := range []struct{ name, dependencies, library string }{
+		{"words", "", "/// The salutation.\nString salutation() => 'Hello through a proxy replica';\n"},
+		{"greeter", "dependencies:\n  words: ^1.0.0\n", "import 'package:words/words.dart';\n\n/// Greets.\nString greet() => salutation();\n"},
+		{"unused", "", "/// Never fetched.\nconst unused = true;\n"},
+	} {
+		dir := filepath.Join(private, "src", pkg.name)
+		write(dir, map[string]string{
+			"pubspec.yaml": "name: " + pkg.name + "\nversion: 1.0.0\ndescription: An owned cratectl package that proves Pub proxy replication.\n" +
+				"repository: https://example.test/" + pkg.name + "\npublish_to: " + originURL + "\nenvironment:\n  sdk: ^3.0.0\n" + pkg.dependencies,
+			"LICENSE": "Owned test fixture; no rights are granted.\n", "README.md": "# " + pkg.name + "\n", "CHANGELOG.md": "## 1.0.0\n",
+			"lib/" + pkg.name + ".dart": pkg.library,
+		})
+		if out := must(originURL, p.sourceOwner, dir, "pub", "publish", "--force"); !strings.Contains(out, "Published") {
+			t.Fatal("publish to the origin", pkg.name, out)
+		}
+	}
+	app := filepath.Join(private, "app")
+	write(app, map[string]string{
+		"pubspec.yaml": "name: app\npublish_to: none\nenvironment:\n  sdk: ^3.0.0\ndependencies:\n  greeter: ^1.0.0\n",
+		"bin/app.dart": "import 'package:greeter/greeter.dart';\n\nvoid main() => print(greet());\n",
+	})
+	resolve := func(hosted, token string) (string, error) {
+		_ = os.Remove(filepath.Join(app, "pubspec.lock"))
+		if out, err := run(hosted, token, app, "pub", "get"); err != nil {
+			return out, err
+		}
+		return run(hosted, token, app, "run", "bin/app.dart")
+	}
+	// Stock dart fills the proxy's cache with greeter and words only.
+	if out, err := resolve(mirrorURL, p.sourceOwner); err != nil || strings.TrimSpace(out) != "Hello through a proxy replica" {
+		t.Fatal("resolve through the proxy", err, out)
+	}
+	if got := p.replicate(edge); got["copied"] != 2 {
+		t.Fatal("first pass copies the two cached archives", got)
+	}
+	if out, err := resolve(edgeURL, p.replicaReader); err != nil || strings.TrimSpace(out) != "Hello through a proxy replica" {
+		t.Fatal("resolve from the replica", err, out)
+	}
+	if w := nugetHTTP(t, p.rs, p.replicaReader, "GET", "/pub/"+edge+"/api/packages/unused", nil, ""); w.Code != 404 {
+		t.Fatal("a package no client fetched through the proxy reached the replica", w.Code)
+	}
+	for path := range p.artifacts(mirror) {
+		if !strings.HasPrefix(path, "packages/") || !strings.Contains(path, "/versions/") {
+			t.Fatal("the proxy's feed names a path a hosted repository would not serve", path)
+		}
+	}
+	// A denial at the proxy withdraws the archive from the replica.
+	digest := p.artifacts(mirror)["packages/words/versions/1.0.0.tar.gz"]
+	if digest == "" {
+		t.Fatal("the proxy's feed lacks the cached words archive", p.artifacts(mirror))
+	}
+	p.deny(mirror, "sha256/"+digest+"/words-1.0.0.tar.gz", digest)
+	if got := p.replicate(edge); got["withdrawn"] != 1 {
+		t.Fatal("denial pass", got)
+	}
+	if out, err := resolve(edgeURL, p.replicaReader); err == nil {
+		t.Fatal("resolved a dependency denied at the proxy from the replica", out)
 	}
 }

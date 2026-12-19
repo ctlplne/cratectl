@@ -109,6 +109,10 @@ and sends each its own credential, if any:
 The public pub.dev serves its archives itself, so a proxy of it needs only
 the upstream `https://pub.dev/`. See ADR 0093.
 
+Hosted Pub replicas can pull the archives a proxy has cached, never its
+listings: they serve those versions without upstream retractions (ADR 0197; see
+[replication](replication.md)).
+
 ## Group Pub repositories
 
 A repository with `mode: group` gives clients one URL over ordered hosted and

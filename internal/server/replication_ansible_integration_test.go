@@ -19,6 +19,7 @@ import (
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/galaxy"
 	"ctlplne.dev/cratectl/internal/store"
+	"ctlplne.dev/cratectl/internal/upstream"
 )
 
 // Stock ansible-galaxy builds and publishes a collection and a dependent one
@@ -201,4 +202,113 @@ func ansibleRoleArchive(t *testing.T, name string, files map[string]string) []by
 		t.Fatal("role archive", err)
 	}
 	return b.Bytes()
+}
+
+// An Ansible proxy's cached collections replicate to a hosted replica (ADR
+// 0197). Stock ansible-galaxy installs a collection and its dependency
+// through a source-tenant proxy of a hosted origin, which caches both at
+// digest-pinned paths; a replica in another tenant pulls the proxy's feed,
+// which names them at their hosted paths, and stock ansible-galaxy installs
+// them from the replica. A collection no client fetched through the proxy is
+// not replicated, and a denial at the proxy withdraws it from the replica.
+func TestReplicationPullsAnsibleProxyCollectionsWithStockGalaxy(t *testing.T) {
+	galaxyCLI, err := exec.LookPath("ansible-galaxy")
+	if err != nil {
+		t.Fatal("stock ansible-galaxy is required; integration never silently skips", err)
+	}
+	p, done := newReplicationPairOn(t, "galaxy-proxy-replica", false, false)
+	defer done()
+	const origin, mirror, edge = "galaxy-origin", "galaxy-mirror", "galaxy-edge"
+	originURL := p.base + "/ansible/" + origin + "/"
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: origin, Format: store.AnsibleFormat, Mode: "hosted", Access: "tenant"})
+	p.s.UpstreamCredentials[p.source.Tenant+"/galaxy-origin"] = UpstreamCredential{Value: p.sourceOwner, AllowedURL: originURL}
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: mirror, Format: store.AnsibleFormat, Mode: "proxy", Access: "tenant",
+		Settings: store.RepositorySettings{Upstream: &upstream.Config{URL: originURL, Networks: p.s.PrivateUpstreamNetworks, CredentialRef: "galaxy-origin"},
+			// A cratectl origin marks downloads no-store.
+			Cache: store.CacheSettings{FreshSeconds: 180, StaleSeconds: 120, NegativeSeconds: 20, AllowNoStore: true}}})
+	mavenRepositories(t, p.rs, p.replica, store.Repository{Name: edge, Format: store.AnsibleFormat, Mode: "hosted", Access: "tenant",
+		Settings: store.RepositorySettings{Replication: &store.ReplicationSettings{IntervalSeconds: 300, Deletion: "mirror",
+			Source: upstream.Config{URL: p.base + "/api/v1/repositories/" + mirror + "/replication/", Networks: p.rs.PrivateUpstreamNetworks, CredentialRef: "source-feed"}}}})
+	private := t.TempDir()
+	write := func(path, body string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil || os.WriteFile(path, []byte(body), 0600) != nil {
+			t.Fatal("write", path, err)
+		}
+	}
+	runs := 0
+	run := func(server, token, dir string, args ...string) (string, error) {
+		t.Helper()
+		runs++
+		config := filepath.Join(private, "config", strconv.Itoa(runs)+".cfg")
+		write(config, "[galaxy]\nserver_list = cratectl\n\n[galaxy_server.cratectl]\nurl = "+server+"\ntoken = "+token+"\n")
+		var out bytes.Buffer
+		cmd := exec.Command(galaxyCLI, args...)
+		cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &out
+		cmd.Env = []string{"PATH=" + filepath.Dir(galaxyCLI) + ":/usr/bin:/bin", "HOME=" + private, "ANSIBLE_CONFIG=" + config,
+			"ANSIBLE_HOME=" + filepath.Join(private, "ansible-home"), "ANSIBLE_LOCAL_TEMP=" + filepath.Join(private, "tmp"),
+			"ANSIBLE_GALAXY_DISPLAY_PROGRESS=false", "ANSIBLE_NOCOLOR=1", "NO_PROXY=*", "no_proxy=*", "LC_ALL=C.UTF-8"}
+		err := cmd.Run()
+		return out.String(), err
+	}
+	// The origin holds two collections a play needs and one it does not.
+	work := filepath.Join(private, "work")
+	for _, c := range []struct{ name, dependencies, file, body string }{
+		{"words", "{}", "files/words.txt", "hello through a proxy replica\n"},
+		{"greeter", "{demo.words: '>=1.0.0'}", "files/greeting.txt", "greetings\n"},
+		{"unused", "{}", "files/unused.txt", "never fetched\n"},
+	} {
+		dir := filepath.Join(work, c.name)
+		write(filepath.Join(dir, "galaxy.yml"), "namespace: demo\nname: "+c.name+"\nversion: 1.0.0\nreadme: README.md\nauthors:\n  - cratectl\nlicense:\n  - MIT\ndescription: proxied "+c.name+"\ndependencies: "+c.dependencies+"\n")
+		write(filepath.Join(dir, "README.md"), "# demo."+c.name+"\n")
+		write(filepath.Join(dir, "meta", "runtime.yml"), "requires_ansible: '>=2.15.0'\n")
+		write(filepath.Join(dir, c.file), c.body)
+		built := filepath.Join(work, "built")
+		if out, err := run(originURL, p.sourceOwner, dir, "collection", "build", "--output-path", built); err != nil {
+			t.Fatal("build", c.name, err, out)
+		}
+		if out, err := run(originURL, p.sourceOwner, private, "collection", "publish", filepath.Join(built, galaxy.FileName("demo", c.name, "1.0.0"))); err != nil {
+			t.Fatal("publish to the origin", c.name, err, out)
+		}
+	}
+	installs := 0
+	install := func(server, token, collection string) (string, string, error) {
+		installs++
+		dest := filepath.Join(private, "installed", strconv.Itoa(installs))
+		out, err := run(server, token, private, "collection", "install", "-p", dest, collection)
+		return out, filepath.Join(dest, "ansible_collections", "demo"), err
+	}
+	// Stock ansible-galaxy fills the proxy's cache with greeter and words.
+	if out, _, err := install(p.base+"/ansible/"+mirror+"/", p.sourceOwner, "demo.greeter"); err != nil {
+		t.Fatal("install through the proxy", err, out)
+	}
+	if got := p.replicate(edge); got["copied"] != 2 {
+		t.Fatal("first pass copies the two cached collections", got)
+	}
+	edgeURL := p.rbase + "/ansible/" + edge + "/"
+	out, root, err := install(edgeURL, p.replicaReader, "demo.greeter")
+	if err != nil || string(mustRead(t, filepath.Join(root, "words", "files", "words.txt"))) != "hello through a proxy replica\n" {
+		t.Fatal("install from the replica", err, out)
+	}
+	if out, _, err := install(edgeURL, p.replicaReader, "demo.unused"); err == nil {
+		t.Fatal("a collection no client fetched through the proxy reached the replica", out)
+	}
+	for path := range p.artifacts(mirror) {
+		if !strings.HasPrefix(path, galaxy.Directory) {
+			t.Fatal("the proxy's feed names a path a hosted repository would not serve", path)
+		}
+	}
+	// A denial at the proxy withdraws the collection from the replica.
+	file := galaxy.FileName("demo", "words", "1.0.0")
+	digest := p.artifacts(mirror)[galaxy.Directory+file]
+	if digest == "" {
+		t.Fatal("the proxy's feed lacks the cached words collection", p.artifacts(mirror))
+	}
+	p.deny(mirror, "sha256/"+digest+"/"+file, digest)
+	if got := p.replicate(edge); got["withdrawn"] != 1 {
+		t.Fatal("denial pass", got)
+	}
+	if out, _, err := install(edgeURL, p.replicaReader, "demo.greeter"); err == nil {
+		t.Fatal("installed a collection whose dependency was denied at the proxy", out)
+	}
 }

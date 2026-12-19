@@ -69,11 +69,11 @@ func (s *Server) replicationContent(w http.ResponseWriter, r *http.Request, i st
 	}
 	var resolved resolvedArtifact
 	if repo.Mode == "proxy" {
-		// A Helm proxy's feed names its cached files at their hosted paths
-		// (ADR 0197): serve the stored copy under the proxy's current policy,
-		// never fetching from its upstream.
+		// A proxy's feed names its cached files at their hosted paths (ADR
+		// 0197): serve the stored copy under the proxy's current policy, never
+		// fetching from its upstream.
 		var stored store.Artifact
-		if stored, err = s.DB.HelmProxyStoredFile(r.Context(), i, repo.Name, values.Get("path")); err == nil {
+		if stored, err = s.DB.ProxyStoredFile(r.Context(), i, repo.Name, values.Get("path")); err == nil {
 			resolved = resolvedArtifact{artifact: stored, source: repo}
 		}
 	} else {
