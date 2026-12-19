@@ -349,6 +349,13 @@ func TestPuppetProxyServesVerifiedUpstreamReleasesWithStockPuppet(t *testing.T) 
 	if code, _ := source.request(p.replicaAdmin, "PUT", proxy+"/v3/files/acme-motd-1.2.0.tar.gz", source.motd); code != "405" {
 		t.Fatal("the proxy accepted a publication", code)
 	}
+	// A proxy that keeps nothing fresh installs from revalidated releases,
+	// and with its source offline from its stale window.
+	staleWindowCheck(t, p, "forge-proxy", func(name string) {
+		if got, err := source.install(p.replicaReader, p.base+"/puppet/"+name); err != nil || got != puppetMotd {
+			t.Fatal("install through a never-fresh proxy", name, err, got)
+		}
+	})
 	ctx := context.Background()
 	if err := p.s.DB.Tx(ctx, p.replica, true, func(tx pgx.Tx) error {
 		_, err := store.Decide(ctx, tx, p.replica, "forge-proxy", locator, digest, "denied")

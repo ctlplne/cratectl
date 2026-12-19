@@ -421,6 +421,19 @@ func TestBazelProxyServesVerifiedUpstreamModulesWithStockBazel(t *testing.T) {
 	if code, _ := proxy.request(p.replicaAdmin, "PUT", proxy.registry+source.archive, source.greet); code != "405" {
 		t.Fatal("the proxy accepted a publication", code)
 	}
+	// A proxy that keeps nothing fresh builds from revalidated registry
+	// files, and with its source offline from its stale window; each build
+	// starts from an empty repository cache.
+	builds := 0
+	staleWindowCheck(t, p, "bzl-proxy", func(name string) {
+		builds++
+		unfresh := proxy
+		unfresh.registry = p.base + "/bazel/" + name + "/"
+		unfresh.repositoryCache = filepath.Join(proxy.private, name+"-repository-cache-"+strconv.Itoa(builds))
+		if got, err := unfresh.build(p.replicaReader); err != nil || got != bazelGreeting {
+			t.Fatal("build through a never-fresh proxy", name, err, got)
+		}
+	})
 	ctx := context.Background()
 	if err := p.s.DB.Tx(ctx, p.replica, true, func(tx pgx.Tx) error {
 		_, err := store.Decide(ctx, tx, p.replica, "bzl-proxy", store.BazelProxyPrefix+locator, digest, "denied")

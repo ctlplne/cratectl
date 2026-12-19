@@ -427,7 +427,7 @@ func (s *Server) fetchHFProxyCatalog(ctx context.Context, i store.Identity, repo
 		result.Failure = "upstream_transfer_failure"
 		return result
 	}
-	result.FreshSeconds, _, err = cachePolicy(response.Header, repo, lease, http.StatusOK)
+	result.FreshSeconds, result.StaleSeconds, err = cachePolicy(response.Header, repo, lease, http.StatusOK)
 	if err != nil {
 		result.Failure = "upstream_cache_policy_failure"
 		return result

@@ -218,7 +218,7 @@ func (s *Server) fetchCocoaPodsProxy(ctx context.Context, i store.Identity, repo
 		return puppetRetrievalStatus(response, repo, lease)
 	}
 	result := store.RetrievalResult{Status: http.StatusOK, StaleSeconds: repo.Settings.Cache.StaleSeconds}
-	if result.FreshSeconds, _, err = cachePolicy(response.Header, repo, lease, http.StatusOK); err != nil {
+	if result.FreshSeconds, result.StaleSeconds, err = cachePolicy(response.Header, repo, lease, http.StatusOK); err != nil {
 		return store.RetrievalResult{Failure: "upstream_cache_policy_failure"}
 	}
 	if !cargoIdentityEncoding(response) {

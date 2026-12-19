@@ -408,21 +408,22 @@ type vcsFetch struct {
 	haves []string
 }
 
-// vcsUpstreamRefs reads a proxied repository's cached branches and tags.
-func (s *Server) vcsUpstreamRefs(ctx context.Context, i store.Identity, repo store.Repository, name string, force bool) (vcs.Advertisement, error) {
+// vcsUpstreamRefs reads a proxied repository's cached branches and tags,
+// with the cache outcome (hit, filled, revalidated or stale).
+func (s *Server) vcsUpstreamRefs(ctx context.Context, i store.Identity, repo store.Repository, name string, force bool) (vcs.Advertisement, string, error) {
 	var adv vcs.Advertisement
 	resolved, err := s.resolveProxy(ctx, i, repo, vcs.RefsPath(name), force)
 	if err != nil {
-		return adv, err
+		return adv, "", err
 	}
 	raw, err := s.readArtifactBytes(ctx, i, resolved.artifact, 4<<20)
 	if err != nil {
-		return adv, err
+		return adv, "", err
 	}
 	if json.Unmarshal(raw, &adv) != nil {
-		return adv, store.ErrConflict
+		return adv, "", store.ErrConflict
 	}
-	return adv, nil
+	return adv, resolved.cache, nil
 }
 
 // vcsProxy serves a read-only mirror of upstream git repositories reached
@@ -441,7 +442,7 @@ func (s *Server) vcsProxy(w http.ResponseWriter, r *http.Request, i store.Identi
 			respondErr(w, err)
 			return
 		}
-		adv, err := s.vcsUpstreamRefs(ctx, i, repo, name, false)
+		adv, _, err := s.vcsUpstreamRefs(ctx, i, repo, name, false)
 		if err != nil {
 			respondErr(w, err)
 			return
@@ -491,10 +492,13 @@ func (s *Server) vcsProxy(w http.ResponseWriter, r *http.Request, i store.Identi
 	}
 	switch rest {
 	case "info/refs", "HEAD":
-		adv, err := s.vcsUpstreamRefs(ctx, i, repo, name, forceRefresh(r))
+		adv, cache, err := s.vcsUpstreamRefs(ctx, i, repo, name, forceRefresh(r))
 		if err != nil {
 			respondErr(w, err)
 			return
+		}
+		if cache != "" {
+			w.Header().Set("X-Cratectl-Cache", cache)
 		}
 		if len(adv.Refs) == 0 {
 			respondErr(w, store.ErrNotFound)
@@ -555,7 +559,7 @@ func (s *Server) fetchVCSProxy(ctx context.Context, i store.Identity, repo store
 			return puppetRetrievalStatus(response, repo, lease)
 		}
 		result := store.RetrievalResult{Status: http.StatusOK, StaleSeconds: repo.Settings.Cache.StaleSeconds}
-		if result.FreshSeconds, _, err = cachePolicy(response.Header, repo, lease, http.StatusOK); err != nil {
+		if result.FreshSeconds, result.StaleSeconds, err = cachePolicy(response.Header, repo, lease, http.StatusOK); err != nil {
 			return store.RetrievalResult{Failure: "upstream_cache_policy_failure"}
 		}
 		// Only the smart protocol is mirrored.
@@ -656,7 +660,7 @@ func (s *Server) vcsGroup(w http.ResponseWriter, r *http.Request, i store.Identi
 			s.vcsHosted(w, r, i, owner, name, rest)
 			return
 		case "proxy":
-			if adv, err := s.vcsUpstreamRefs(ctx, i, owner, name, false); err != nil || len(adv.Refs) == 0 {
+			if adv, _, err := s.vcsUpstreamRefs(ctx, i, owner, name, false); err != nil || len(adv.Refs) == 0 {
 				continue
 			}
 			s.vcsProxy(w, r, i, owner, name, rest)

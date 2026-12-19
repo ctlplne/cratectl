@@ -404,4 +404,11 @@ func TestVagrantProxyWithStockVagrant(t *testing.T) {
 	if out, err := c.add(p.replicaReader, "boxes-proxy", "hello", "--box-version", "1.0.0"); err != nil || !strings.Contains(out, "acme/hello (virtualbox, 1.0.0") {
 		t.Fatal("vagrant after the denial was lifted", err, out)
 	}
+	// A proxy that keeps nothing fresh adds the box from revalidated
+	// metadata, and with its source offline from its stale window.
+	staleWindowCheck(t, p, "boxes-proxy", func(name string) {
+		if out, err := c.add(p.replicaReader, name, "hello", "--box-version", "1.0.0"); err != nil || !strings.Contains(out, "acme/hello (virtualbox, 1.0.0") {
+			t.Fatal("vagrant box add through a never-fresh proxy", name, err, out)
+		}
+	})
 }

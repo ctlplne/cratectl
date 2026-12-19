@@ -399,6 +399,13 @@ func TestAPKProxyWithStockApk(t *testing.T) {
 	if out, err := c.install(p.replicaReader, "cratectl-apk-hello", "apk-proxy"); err != nil || !strings.Contains(out, "Hello from a governed APK repository") {
 		t.Fatal("apk add after the denial was lifted", err, out)
 	}
+	// A proxy that keeps nothing fresh installs from a revalidated index,
+	// and with its source offline from its stale window.
+	staleWindowCheck(t, p, "apk-proxy", func(name string) {
+		if out, err := c.install(p.replicaReader, "cratectl-apk-hello", name); err != nil || !strings.Contains(out, "Hello from a governed APK repository") {
+			t.Fatal("apk add through a never-fresh proxy", name, err, out)
+		}
+	})
 }
 
 // Stock apk installs jq and its dependency from the public Alpine main

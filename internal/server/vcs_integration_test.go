@@ -233,6 +233,13 @@ func TestVCSRepositoriesWithStockGit(t *testing.T) {
 	if w := <-commitDone; w.Code != 200 || w.Body.Len() == 0 {
 		t.Fatal("an object stored by a concurrent fill", w.Code, w.Body.String())
 	}
+	// A proxy that keeps nothing fresh clones revalidated refs, and with its
+	// source offline the stale window serves the cached release.
+	staleWindowCheck(t, p, "vcs-proxy", func(name string) {
+		if got := clone(replicaReader, p.base+"/vcs/"+name+"/upstream/lib.git", "v2"); got != "echo lib 2\n" {
+			t.Fatal("clone through a never-fresh proxy", name, got)
+		}
+	})
 	// Retention keeps each git repository's newest release tag (ADR 0155):
 	// older tags are retired and leave the refs, until restored.
 	mavenRepositories(t, p.s, p.source, store.Repository{Name: "vcs-retained", Format: store.VCSFormat, Mode: "hosted", Access: "tenant"})

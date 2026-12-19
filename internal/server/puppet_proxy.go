@@ -257,7 +257,7 @@ func (s *Server) fetchPuppetProxy(ctx context.Context, i store.Identity, repo st
 		return store.RetrievalResult{Failure: "upstream_metadata_invalid"}
 	}
 	result := store.RetrievalResult{Status: http.StatusOK}
-	if result.FreshSeconds, _, err = cachePolicy(first.Header, repo, lease, http.StatusOK); err != nil {
+	if result.FreshSeconds, result.StaleSeconds, err = cachePolicy(first.Header, repo, lease, http.StatusOK); err != nil {
 		return store.RetrievalResult{Failure: "upstream_cache_policy_failure"}
 	}
 	result.StaleSeconds = repo.Settings.Cache.StaleSeconds
@@ -281,7 +281,10 @@ func (s *Server) fetchPuppetProxyArchive(ctx context.Context, i store.Identity, 
 	if response.StatusCode != http.StatusOK {
 		return puppetRetrievalStatus(response, repo, lease)
 	}
-	result := store.RetrievalResult{Status: http.StatusOK, FreshSeconds: repo.Settings.Cache.FreshSeconds, StaleSeconds: repo.Settings.Cache.StaleSeconds}
+	result := store.RetrievalResult{Status: http.StatusOK}
+	if result.FreshSeconds, result.StaleSeconds, err = cachePolicy(response.Header, repo, lease, http.StatusOK); err != nil {
+		return store.RetrievalResult{Failure: "upstream_cache_policy_failure"}
+	}
 	if !cargoIdentityEncoding(response) {
 		result.Failure = "unexpected_upstream_encoding"
 		return result

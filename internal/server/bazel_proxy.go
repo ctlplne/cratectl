@@ -226,12 +226,12 @@ func (s *Server) fetchBazelProxy(ctx context.Context, i store.Identity, repo sto
 		result.Object, result.MediaType = &object, store.BazelProxyFileMedia
 		return result
 	}
-	fresh, _, err := cachePolicy(response.Header, repo, lease, http.StatusOK)
+	fresh, stale, err := cachePolicy(response.Header, repo, lease, http.StatusOK)
 	if err != nil {
 		result.Failure = "upstream_cache_policy_failure"
 		return result
 	}
-	result.FreshSeconds = fresh
+	result.FreshSeconds, result.StaleSeconds = fresh, stale
 	data, err := io.ReadAll(io.LimitReader(response.Body, bazelreg.MaxRegistryBytes+1))
 	if err != nil || len(data) > bazelreg.MaxRegistryBytes {
 		result.Failure = "upstream_metadata_budget"

@@ -414,6 +414,13 @@ func TestAPTProxyWithStockAPT(t *testing.T) {
 	if out, err := c.install(p.replicaReader, "cratectl-apt-hello", "apt-proxy"); err != nil || !strings.Contains(out, "Hello from a governed APT repository") {
 		t.Fatal("apt install after the denial was lifted", err, out)
 	}
+	// A proxy that keeps nothing fresh installs from revalidated release
+	// files, and with its source offline from its stale window.
+	staleWindowCheck(t, p, "apt-proxy", func(name string) {
+		if out, err := c.install(p.replicaReader, "cratectl-apt-hello", name); err != nil || !strings.Contains(out, "Hello from a governed APT repository") {
+			t.Fatal("apt install through a never-fresh proxy", name, err, out)
+		}
+	})
 }
 
 // Stock apt installs jq and its dependency from the public Debian trixie

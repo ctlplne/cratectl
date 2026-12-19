@@ -279,6 +279,13 @@ func TestBowerRepositoriesWithStockBower(t *testing.T) {
 	if w := mavenHTTP(t, p.s, p.replicaAdmin, "PUT", "/bower/bower-proxy/greet/2.0.0.tar.gz", string(version("2.0.0", "x"))); w.Code < 400 {
 		t.Fatal("a proxy accepted a publication", w.Code)
 	}
+	// A proxy that keeps nothing fresh installs from revalidated metadata,
+	// and with its source offline from its stale window.
+	staleWindowCheck(t, p, "bower-proxy", func(name string) {
+		if got := install(true, p.replicaReader, name, "^1.0.0"); got != "module.exports = 'greet 1.1.0'\n" {
+			t.Fatal("bower install through a never-fresh proxy", name, got)
+		}
+	})
 	// Replication carries the packages and their git objects.
 	if got := p.replicate("bower-a"); got["copied"] < 4 {
 		t.Fatal("replication", got)

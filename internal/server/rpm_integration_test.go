@@ -518,6 +518,13 @@ func TestRPMProxyWithStockDNF(t *testing.T) {
 	if out, err := c.install(p.replicaReader, "cratectl-hello", "rpm-proxy"); err != nil || !strings.Contains(out, "Hello from a governed RPM repository") {
 		t.Fatal("dnf install after the denial was lifted", err, out)
 	}
+	// A proxy that keeps nothing fresh installs from revalidated repository
+	// metadata, and with its source offline from its stale window.
+	staleWindowCheck(t, p, "rpm-proxy", func(name string) {
+		if out, err := c.install(p.replicaReader, "cratectl-hello", name); err != nil || !strings.Contains(out, "Hello from a governed RPM repository") {
+			t.Fatal("dnf install through a never-fresh proxy", name, err, out)
+		}
+	})
 }
 
 // Stock dnf installs jq and its dependency from the public Fedora 43

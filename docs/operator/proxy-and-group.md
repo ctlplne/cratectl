@@ -195,7 +195,11 @@ curl --get --header @/private/auth.header \
   `X-Cratectl-Repository` identifies the selected authority within the tenant.
 - Stale serving requires a configured window and an observed transient failure.
   Current denial or required review still wins. Authentication rejection, authority
-  violations and known checksum mismatch cannot use stale bytes.
+  violations and known checksum mismatch cannot use stale bytes. A source's
+  `no-cache`, `must-revalidate` or `Vary: *` rules out stale use of that response
+  in every format. Verified files a format never revalidates (Git LFS objects and
+  LuaRocks, Skills, Swift and Terraform archives) are not withdrawn by an outage,
+  and Composer, CRAN and Conda catalogs are never served stale.
 - HTTP 403: inspect both repository grants and the exact digest decision. HTTP 502:
   inspect the cache state, approved source, credential binding and checksums.
   HTTP 503 with Retry-After: wait for the bounded retrieval/admission lane.

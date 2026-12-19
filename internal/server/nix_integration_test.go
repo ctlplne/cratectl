@@ -363,4 +363,11 @@ func TestNixProxyWithStockNix(t *testing.T) {
 	if out, err := c.realise(p.replicaReader, "nix-proxy"); err != nil || !strings.Contains(out, "Hello from a governed Nix cache") {
 		t.Fatal("nix-store -r after the denial was lifted", err, out)
 	}
+	// A proxy that keeps nothing fresh substitutes from revalidated narinfo,
+	// and with its source offline from its stale window.
+	staleWindowCheck(t, p, "nix-proxy", func(name string) {
+		if out, err := c.realise(p.replicaReader, name); err != nil || !strings.Contains(out, "Hello from a governed Nix cache") {
+			t.Fatal("nix-store -r through a never-fresh proxy", name, err, out)
+		}
+	})
 }

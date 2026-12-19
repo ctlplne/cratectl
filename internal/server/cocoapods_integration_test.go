@@ -340,6 +340,14 @@ func TestCocoaPodsProxyWithStockPod(t *testing.T) {
 	if err != nil || !strings.Contains(lock, "AcmeKit (1.0.0)") {
 		t.Fatal("second install", err, lock)
 	}
+	// A proxy that keeps nothing fresh installs from revalidated specs, and
+	// with its source offline from its stale window.
+	staleWindowCheck(t, p, "pods-proxy", func(name string) {
+		lock, err := e.install(p.base+"/cocoapods/"+name+"/", p.replicaReader, map[string]string{"AcmeKit": "~> 1.0"})
+		if err != nil || !strings.Contains(lock, "AcmeKit (1.0.0)") || !strings.Contains(lock, "AcmeCore (1.0.0)") {
+			t.Fatal("pod install through a never-fresh proxy", name, err, lock)
+		}
+	})
 
 	// Groups admit the proxy as a member next to a hosted repository. The
 	// hosted member owns the pods it holds, so its AcmeCore replaces the
