@@ -207,3 +207,261 @@ func TestClientConfigurationTemplatesWorkWithStockClients(t *testing.T) {
 		t.Fatal("helm pull through the template", err)
 	}
 }
+
+// More hosted repositories' templates, copied from the console in stock
+// Chromium, work with their stock clients over HTTPS with the operator's CA
+// once their placeholders are filled in: hf uploads and downloads a model,
+// git pushes a release tag and clones it, and ansible-galaxy publishes and
+// installs a collection and a role, gem and Bundler push and install a gem,
+// composer installs a library, and conan uploads and installs a package.
+// The CA reaches each client through its standard environment, never an
+// option the template omits.
+func TestClientConfigurationTemplatesWorkWithMoreStockClients(t *testing.T) {
+	root, _ := filepath.Abs("../..")
+	venv := filepath.Join(root, ".cache/cratectl-clients-venv/bin")
+	hf, galaxyCLI := filepath.Join(venv, "hf"), filepath.Join(venv, "ansible-galaxy")
+	for _, tool := range []string{hf, galaxyCLI} {
+		if _, err := os.Stat(tool); err != nil {
+			t.Fatal("a stock client is required; integration never silently skips", tool, err)
+		}
+	}
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal("stock git is required; integration never silently skips", err)
+	}
+	curl, err := exec.LookPath("curl")
+	if err != nil {
+		t.Fatal("stock curl is required; integration never silently skips", err)
+	}
+	gemTool, err := exec.LookPath("gem")
+	if err != nil {
+		t.Fatal("stock gem is required; integration never silently skips", err)
+	}
+	bundle, err := exec.LookPath("bundle")
+	if err != nil {
+		t.Fatal("stock bundler is required; integration never silently skips", err)
+	}
+	composer, err := exec.LookPath("composer")
+	if err != nil {
+		t.Fatal("stock composer is required; integration never silently skips", err)
+	}
+	php, err := exec.LookPath("php")
+	if err != nil {
+		t.Fatal("stock php is required; integration never silently skips", err)
+	}
+	conan := filepath.Join(venv, "conan")
+	if _, err := os.Stat(conan); err != nil {
+		t.Fatal("stock conan is required; integration never silently skips", err)
+	}
+	p, done := newReplicationPairWith(t, "client-config-more", true)
+	defer done()
+	p.s.PublicURL = p.base
+	repos := map[string]string{"models": store.HuggingFaceFormat, "sources": store.VCSFormat, "playbooks": store.AnsibleFormat, "gems": store.RubyGemsFormat, "php-libs": "composer", "cpp-libs": store.ConanFormat}
+	for name, format := range repos {
+		mavenRepositories(t, p.s, p.source, store.Repository{Name: name, Format: format, Mode: "hosted", Access: "tenant"})
+	}
+	reader := provisionReader(t, p, "template-reader")
+	private := t.TempDir()
+	file := func(name, body string) string {
+		path := filepath.Join(private, name)
+		os.MkdirAll(filepath.Dir(path), 0700)
+		if err := os.WriteFile(path, []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	var copied struct {
+		Templates map[string]string
+		Errors    []string
+		Page      string
+	}
+	if err := json.Unmarshal(runBrowserScript(t, clientTemplatesBrowserScript, p.base, p.sourceOwner, "models", "sources", "playbooks", "gems", "php-libs", "cpp-libs"), &copied); err != nil {
+		t.Fatal(err)
+	}
+	if len(copied.Templates) != 6 || len(copied.Errors) != 0 || strings.Contains(copied.Page, p.sourceOwner) {
+		t.Fatal("copied templates", copied.Templates, copied.Errors)
+	}
+	for name, template := range copied.Templates {
+		if strings.Contains(template, p.sourceOwner) || strings.Contains(template, reader) {
+			t.Fatal("a template carried a credential", name)
+		}
+		t.Logf("%s template:\n%s", name, template)
+	}
+	host := strings.TrimPrefix(p.base, "https://")
+	hostname, _, _ := strings.Cut(host, ":")
+	trust := []string{"SSL_CERT_FILE=" + p.caFile, "REQUESTS_CA_BUNDLE=" + p.caFile, "GIT_SSL_CAINFO=" + p.caFile, "COMPOSER_CAFILE=" + p.caFile}
+	sh := func(label, dir, script, stdin string, env ...string) string {
+		t.Helper()
+		os.MkdirAll(dir, 0700)
+		var out bytes.Buffer
+		cmd := exec.Command("/bin/sh", "-eu", file(label+".sh", script))
+		cmd.Dir, cmd.Stdout, cmd.Stderr, cmd.Stdin = dir, &out, &out, strings.NewReader(stdin)
+		cmd.Env = append(append([]string{"HOME=" + filepath.Join(private, "home-"+label), "NO_PROXY=*", "no_proxy=*", "LC_ALL=C.UTF-8"}, trust...), env...)
+		if err := cmd.Run(); err != nil {
+			t.Fatal(label, err, out.String(), script)
+		}
+		return out.String()
+	}
+	fill := func(template string, pairs ...string) string {
+		for n := 0; n < len(pairs); n += 2 {
+			if !strings.Contains(template, pairs[n]) {
+				t.Fatal("the template has no placeholder", pairs[n], template)
+			}
+			template = strings.ReplaceAll(template, pairs[n], pairs[n+1])
+		}
+		return template
+	}
+	section := func(template, from, to string) string {
+		t.Helper()
+		start := strings.Index(template, from)
+		if start < 0 {
+			t.Fatal("the template lost a section", from, template)
+		}
+		rest := template[start:]
+		if to != "" {
+			if end := strings.Index(rest, to); end > 0 {
+				rest = rest[:end]
+			}
+		}
+		return rest
+	}
+
+	// Hugging Face: the environment the template exports, then its upload
+	// line with a writer's token and its download line with a reader's.
+	hfTemplate := copied.Templates["models"]
+	hfEnv := section(hfTemplate, "# huggingface_hub", "# Download")
+	hfPath := "PATH=" + venv + ":/usr/bin:/bin"
+	file("hf-up/model/config.json", "{\"model_type\": \"template\"}\n")
+	file("hf-up/model/weights.bin", "template weights\n")
+	upload := section(hfTemplate, "hf upload", "")
+	sh("hf-upload", filepath.Join(private, "hf-up"), hfEnv+fill(upload, "NAMESPACE/NAME", "demo/tiny"), "", hfPath, "HF_HOME="+filepath.Join(private, "hf-writer"), "CRATECTL_TOKEN="+p.sourceOwner)
+	download := section(hfTemplate, "hf download", "\n")
+	sh("hf-download", filepath.Join(private, "hf-down"), hfEnv+fill(download, "NAMESPACE/NAME", "demo/tiny")+"\n", "", hfPath, "HF_HOME="+filepath.Join(private, "hf-reader"), "CRATECTL_TOKEN="+reader)
+	if got, err := os.ReadFile(filepath.Join(private, "hf-down/model/weights.bin")); err != nil || string(got) != "template weights\n" {
+		t.Fatal("hf download through the template", err, string(got))
+	}
+
+	// VCS: git reads the token from the netrc the template describes; a
+	// writer pushes the release tag and a reader clones it.
+	vcsTemplate := copied.Templates["sources"]
+	if !strings.Contains(vcsTemplate, "machine "+hostname+" login git password TOKEN") {
+		t.Fatal("the VCS template names another netrc entry", vcsTemplate)
+	}
+	gitEnv := []string{"PATH=" + filepath.Dir(git) + ":/usr/bin:/bin", "GIT_TERMINAL_PROMPT=0", "GIT_CONFIG_NOSYSTEM=1", "GIT_AUTHOR_NAME=Template", "GIT_AUTHOR_EMAIL=template@example.invalid",
+		"GIT_COMMITTER_NAME=Template", "GIT_COMMITTER_EMAIL=template@example.invalid"}
+	file("home-vcs-push/.netrc", "machine "+hostname+" login git password "+p.sourceOwner+"\n")
+	file("home-vcs-clone/.netrc", "machine "+hostname+" login git password "+reader+"\n")
+	file("vcs-work/tool.sh", "echo template release\n")
+	push := section(vcsTemplate, "git push", "")
+	sh("vcs-push", filepath.Join(private, "vcs-work"), "git init -q -b main\ngit add tool.sh\ngit commit -q -m 'template release'\ngit tag -a v1.0.0 -m 'template release'\n"+fill(push, "OWNER/PROJECT", "team/tool")+"\n", "", gitEnv...)
+	clone := section(vcsTemplate, "git clone", "\n")
+	sh("vcs-clone", filepath.Join(private, "vcs-clone"), fill(clone, "OWNER/PROJECT", "team/tool")+"\n", "", gitEnv...)
+	if got, err := os.ReadFile(filepath.Join(private, "vcs-clone/tool/tool.sh")); err != nil || string(got) != "echo template release\n" {
+		t.Fatal("git clone through the template", err, string(got))
+	}
+
+	// Ansible: the template's ansible.cfg with a writer's token publishes a
+	// collection and its curl publishes a role; with a reader's token its
+	// commands install both.
+	ansibleTemplate := copied.Templates["playbooks"]
+	config := section(ansibleTemplate, "[galaxy]", "\n\n# Install")
+	galaxyEnv := func(token string) []string {
+		cfg := file("ansible-"+token[:6]+".cfg", fill(config, "TOKEN", token)+"\n")
+		return []string{"PATH=" + venv + ":" + filepath.Dir(curl) + ":/usr/bin:/bin", "ANSIBLE_CONFIG=" + cfg, "ANSIBLE_HOME=" + filepath.Join(private, "ansible-home-"+token[:6]),
+			"ANSIBLE_LOCAL_TEMP=" + filepath.Join(private, "ansible-tmp"), "ANSIBLE_GALAXY_DISPLAY_PROGRESS=false", "ANSIBLE_NOCOLOR=1"}
+	}
+	collection := filepath.Join(private, "collection-src")
+	file("collection-src/galaxy.yml", "namespace: demo\nname: words\nversion: 1.0.0\nreadme: README.md\nauthors:\n  - cratectl\nlicense:\n  - MIT\ndescription: template collection\n")
+	file("collection-src/README.md", "# demo.words\n")
+	file("collection-src/meta/runtime.yml", "requires_ansible: '>=2.15.0'\n")
+	file("collection-src/files/words.txt", "template collection\n")
+	sh("galaxy-build", collection, "ansible-galaxy collection build --output-path ..\n", "", galaxyEnv(p.sourceOwner)...)
+	publishCollection := section(ansibleTemplate, "ansible-galaxy collection publish", "\n")
+	sh("galaxy-publish", private, fill(publishCollection, "NAMESPACE-NAME-VERSION", "demo-words-1.0.0")+"\n", "", galaxyEnv(p.sourceOwner)...)
+	writerHeader := file("writer.header", "Authorization: Bearer "+p.sourceOwner+"\n")
+	file("role/greeter-1.0.0.tar.gz", string(ansibleRoleArchive(t, "greeter", map[string]string{"tasks/main.yml": "- debug:\n    msg: template role\n"})))
+	publishRole := section(ansibleTemplate, "curl --fail", "")
+	sh("role-publish", filepath.Join(private, "role"), fill(publishRole, "/private/path/writer.header", writerHeader, "NAMESPACE/NAME/VERSION", "demo/greeter/1.0.0", "NAME-VERSION", "greeter-1.0.0")+"\n", "", galaxyEnv(p.sourceOwner)...)
+	installCollection := section(ansibleTemplate, "ansible-galaxy collection install", "\n")
+	sh("galaxy-install", private, fill(installCollection, "NAMESPACE.NAME", "demo.words")+" -p "+filepath.Join(private, "installed")+"\n", "", galaxyEnv(reader)...)
+	if got, err := os.ReadFile(filepath.Join(private, "installed/ansible_collections/demo/words/files/words.txt")); err != nil || string(got) != "template collection\n" {
+		t.Fatal("collection install through the template", err, string(got))
+	}
+	installRole := section(ansibleTemplate, "ansible-galaxy role install", "\n")
+	sh("role-install", private, fill(installRole, "NAMESPACE.NAME", "demo.greeter")+" -p "+filepath.Join(private, "roles")+"\n", "", galaxyEnv(reader)...)
+	if got, err := os.ReadFile(filepath.Join(private, "roles/demo.greeter/tasks/main.yml")); err != nil || !strings.Contains(string(got), "template role") {
+		t.Fatal("role install through the template", err, string(got))
+	}
+
+	// RubyGems: gem push reads a writer's token from ~/.gem/credentials
+	// under the endpoint the template names; gem install takes a reader's
+	// token in its source URL, and Bundler from the bundle config it sets.
+	gemsTemplate := copied.Templates["gems"]
+	endpoint := strings.TrimPrefix(section(gemsTemplate, "source '", "\n"), "source '")
+	endpoint = strings.TrimSuffix(strings.TrimSpace(endpoint), "'")
+	rubyEnv := func(label string) []string {
+		home := filepath.Join(private, "home-"+label)
+		return []string{"PATH=" + filepath.Dir(gemTool) + ":" + filepath.Dir(bundle) + ":/usr/bin:/bin", "GEM_HOME=" + filepath.Join(home, "gems"), "GEM_PATH=" + filepath.Join(home, "gems"),
+			"BUNDLE_USER_HOME=" + filepath.Join(home, "bundle"), "BUNDLE_PATH=" + filepath.Join(home, "bundle-path"), "BUNDLE_DISABLE_SHARED_GEMS=1"}
+	}
+	file("gem-src/templategem.gemspec", "Gem::Specification.new do |s|\n  s.name = 'templategem'\n  s.version = '1.0.0'\n  s.summary = 'client template fixture'\n  s.authors = ['cratectl']\n  s.license = 'MIT'\n  s.files = ['lib/templategem.rb']\nend\n")
+	file("gem-src/lib/templategem.rb", "module Templategem\n  VALUE = 'template gem'\nend\n")
+	sh("gem-build", filepath.Join(private, "gem-src"), "gem build templategem.gemspec\n", "", rubyEnv("gem-push")...)
+	file("home-gem-push/.gem/credentials", "---\n"+strings.TrimSuffix(endpoint, "/")+": "+p.sourceOwner+"\n")
+	os.Chmod(filepath.Join(private, "home-gem-push/.gem/credentials"), 0600)
+	gemPush := section(gemsTemplate, "gem push", "\n")
+	sh("gem-push", filepath.Join(private, "gem-src"), fill(gemPush, "NAME-VERSION", "templategem-1.0.0")+"\n", "", rubyEnv("gem-push")...)
+	gemInstall := section(gemsTemplate, "gem install", "\n")
+	sh("gem-install", private, fill(gemInstall, "install NAME", "install templategem", "TOKEN", reader)+"\n", "", rubyEnv("gem-install")...)
+	if out := sh("gem-run", private, "ruby -e \"require 'templategem'; puts Templategem::VALUE\"\n", "", rubyEnv("gem-install")...); strings.TrimSpace(out) != "template gem" {
+		t.Fatal("gem install through the template", out)
+	}
+	readerTokenFile := file("reader.token", reader)
+	bundleConfig := section(gemsTemplate, "bundle config set", "\n")
+	file("bundle-app/Gemfile", section(gemsTemplate, "source '", "\n")+"\ngem 'templategem', '1.0.0'\n")
+	sh("bundle-install", filepath.Join(private, "bundle-app"), fill(bundleConfig, "/private/path/reader.token", readerTokenFile)+"\nbundle install\nbundle exec ruby -e \"require 'templategem'; puts Templategem::VALUE\"\n", "", rubyEnv("bundle")...)
+
+	// Composer: the template's repository entry joins a project's
+	// composer.json and its auth.json carries a reader's token; composer
+	// installs the library a writer uploaded.
+	composerTemplate := copied.Templates["php-libs"]
+	if w := nugetHTTP(t, p.s, p.sourceOwner, "PUT", "/composer/php-libs/dist/cratectl/template-lib/1.0.0.zip", composerArchive(t, "cratectl/template-lib", "1.0.0", "", "Template library.\n"), "application/zip"); w.Code != 201 {
+		t.Fatal("publish the Composer library", w.Code, w.Body.String())
+	}
+	var entry, auth map[string]any
+	if err := json.Unmarshal([]byte(strings.TrimSpace(section(composerTemplate, "{\"type\"", "\n"))), &entry); err != nil {
+		t.Fatal("the Composer repository entry", err, composerTemplate)
+	}
+	if err := json.Unmarshal([]byte(strings.TrimSpace(fill(section(composerTemplate, "{\"http-basic\"", "\n"), "READER_TOKEN", reader))), &auth); err != nil {
+		t.Fatal("the Composer auth.json", err)
+	}
+	project, _ := json.Marshal(map[string]any{"name": "cratectl/template-app", "require": map[string]string{"cratectl/template-lib": "^1.0"},
+		"repositories": []any{entry, map[string]bool{"packagist.org": false}}, "config": map[string]any{"allow-plugins": false}})
+	file("composer-app/composer.json", string(project))
+	authJSON, _ := json.Marshal(auth)
+	file("composer-app/auth.json", string(authJSON))
+	composerInstall := section(composerTemplate, "composer install", "\n")
+	sh("composer-install", filepath.Join(private, "composer-app"), composerInstall+"\n", "", "PATH="+filepath.Dir(composer)+":"+filepath.Dir(php)+":/usr/bin:/bin",
+		"COMPOSER_HOME="+filepath.Join(private, "composer-home"), "COMPOSER_CACHE_DIR="+filepath.Join(private, "composer-cache"), "COMPOSER_NO_INTERACTION=1")
+	if got, err := os.ReadFile(filepath.Join(private, "composer-app/vendor/cratectl/template-lib/src/owned.txt")); err != nil || string(got) != "Template library.\n" {
+		t.Fatal("composer install through the template", err, string(got))
+	}
+
+	// Conan: the template adds the remote and exports its credentials; a
+	// writer uploads a recipe and its binary, and a reader installs them.
+	conanTemplate := copied.Templates["cpp-libs"]
+	conanSetup := section(conanTemplate, "conan remote add", "conan install")
+	conanEnv := func(label, token string) []string {
+		home := filepath.Join(private, "conan-"+label)
+		file("conan-"+label+"/profiles/default", "[settings]\nos=Linux\narch=x86_64\n")
+		file("conan-"+label+"/global.conf", "core:non_interactive=True\n")
+		return []string{"PATH=" + venv + ":/usr/bin:/bin", "CONAN_HOME=" + home, "NO_COLOR=1", "CRATECTL_TOKEN=" + token}
+	}
+	file("conan-recipe/conanfile.py", "from conan import ConanFile\nfrom conan.tools.files import save\nimport os\n\nclass Template(ConanFile):\n    name = \"templatepkg\"\n    version = \"1.0\"\n\n    def package(self):\n        save(self, os.path.join(self.package_folder, \"share\", \"template.txt\"), \"template package\\n\")\n")
+	conanUpload := section(conanTemplate, "conan upload", "\n")
+	sh("conan-upload", filepath.Join(private, "conan-recipe"), conanSetup+"conan create .\n"+fill(conanUpload, "NAME/VERSION", "templatepkg/1.0")+"\n", "", conanEnv("writer", p.sourceOwner)...)
+	conanInstall := section(conanTemplate, "conan install", "\n")
+	if out := sh("conan-install", filepath.Join(private, "conan-consumer"), conanSetup+fill(conanInstall, "NAME/VERSION", "templatepkg/1.0")+"\n", "", conanEnv("reader", reader)...); !strings.Contains(out, "templatepkg/1.0") {
+		t.Fatal("conan install through the template", out)
+	}
+}
