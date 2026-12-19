@@ -1903,6 +1903,142 @@
    "rule": "",
    "expect": "absent",
    "source": "https://github.blog/engineering/platform-security/behind-githubs-new-authentication-token-formats/"
+  },
+  {
+   "id": "secret/stripe-live-secret-key",
+   "file": "settings.py",
+   "template": "stripe.api_key = \"sk_live_{{base62:24}}\"\n",
+   "rule": "stripe-access-token",
+   "expect": "present",
+   "source": "https://docs.stripe.com/keys"
+  },
+  {
+   "id": "secret/pypi-api-token",
+   "file": ".pypirc",
+   "template": "[pypi]\nusername = __token__\npassword = pypi-AgEIcHlwaS5vcmc{{base62:120}}\n",
+   "rule": "pypi-upload-token",
+   "expect": "present",
+   "source": "https://pypi.org/help/#apitoken"
+  },
+  {
+   "id": "secret/sendgrid-api-key",
+   "file": ".env",
+   "template": "SENDGRID_API_KEY=SG.{{base62:22}}.{{base62:43}}\n",
+   "rule": "sendgrid-api-token",
+   "expect": "present",
+   "source": "https://www.twilio.com/docs/sendgrid/ui/account-and-settings/api-keys"
+  },
+  {
+   "id": "secret/twilio-api-key",
+   "file": ".env",
+   "template": "TWILIO_API_KEY_SID=SK{{hex:32}}\n",
+   "rule": "twilio-api-key",
+   "expect": "present",
+   "source": "https://www.twilio.com/docs/iam/api-keys"
+  },
+  {
+   "id": "secret/shopify-admin-token",
+   "file": ".env",
+   "template": "SHOPIFY_ACCESS_TOKEN=shpat_{{hex:32}}\n",
+   "rule": "shopify-access-token",
+   "expect": "present",
+   "source": "https://shopify.dev/docs/apps/build/authentication-authorization/access-tokens"
+  },
+  {
+   "id": "secret/digitalocean-pat",
+   "file": "deploy.sh",
+   "template": "export DIGITALOCEAN_TOKEN=dop_v1_{{hex:64}}\n",
+   "rule": "digitalocean-pat",
+   "expect": "present",
+   "source": "https://docs.digitalocean.com/reference/api/create-personal-access-token/"
+  },
+  {
+   "id": "secret/google-api-key",
+   "file": "maps.js",
+   "template": "const mapsKey = \"AIza{{base62:35}}\";\n",
+   "rule": "gcp-api-key",
+   "expect": "present",
+   "source": "https://cloud.google.com/docs/authentication/api-keys"
+  },
+  {
+   "id": "secret/slack-webhook",
+   "file": ".env",
+   "template": "SLACK_WEBHOOK=https://hooks.slack.com/services/T{{upper32:8}}/B{{upper32:10}}/{{base62:24}}\n",
+   "rule": "slack-webhook-url",
+   "expect": "present",
+   "source": "https://api.slack.com/messaging/webhooks"
+  },
+  {
+   "id": "secret/openai-project-key",
+   "file": ".env",
+   "template": "OPENAI_API_KEY=sk-proj-{{base62:74}}T3BlbkFJ{{base62:74}}\n",
+   "rule": "openai-api-key",
+   "expect": "present",
+   "source": "https://platform.openai.com/docs/api-reference/authentication"
+  },
+  {
+   "id": "secret/terraform-cloud-token",
+   "file": "credentials.tfrc.json",
+   "template": "credentials \"app.terraform.io\" {\n  token = \"{{lower:14}}.atlasv1.{{base62:67}}\"\n}\n",
+   "rule": "hashicorp-tf-api-token",
+   "expect": "present",
+   "source": "https://developer.hashicorp.com/terraform/cloud-docs/users-teams-organizations/api-tokens"
+  },
+  {
+   "id": "secret/doppler-service-token",
+   "file": ".env",
+   "template": "DOPPLER_TOKEN=dp.pt.{{base62:43}}\n",
+   "rule": "doppler-api-token",
+   "expect": "present",
+   "source": "https://docs.doppler.com/reference/auth-token-formats"
+  },
+  {
+   "id": "secret/github-app-installation-token",
+   "file": ".env",
+   "template": "GITHUB_TOKEN=ghs_{{base62:36}}\n",
+   "rule": "github-app-token",
+   "expect": "present",
+   "source": "https://github.blog/engineering/platform-security/behind-githubs-new-authentication-token-formats/"
+  },
+  {
+   "id": "secret/stripe-documentation-placeholder",
+   "file": "README.md",
+   "template": "Set STRIPE_SECRET_KEY to a key like sk_test_XXXXXXX{{dash:0}}XXXXXXXXXXXXXXXXX before running.\n",
+   "rule": "",
+   "expect": "absent",
+   "source": "https://docs.stripe.com/keys"
+  },
+  {
+   "id": "secret/google-key-placeholder",
+   "file": "config.yaml",
+   "template": "maps:\n  api_key: AIza<your API key>\n",
+   "rule": "",
+   "expect": "absent",
+   "source": "https://cloud.google.com/docs/authentication/api-keys"
+  },
+  {
+   "id": "secret/slack-documented-webhook-example",
+   "file": "docs/webhooks.md",
+   "template": "POST https://hooks.slack.com/services/T00000000/B00000000/XXXX{{dash:0}}XXXXXXXXXXXXXXXXXXXX\n",
+   "rule": "",
+   "expect": "absent",
+   "source": "https://api.slack.com/messaging/webhooks"
+  },
+  {
+   "id": "secret/data-url-image",
+   "file": "index.html",
+   "template": "<img src=\"data:image/png;base64,{{base62:200}}\">\n",
+   "rule": "",
+   "expect": "absent",
+   "source": "https://www.rfc-editor.org/rfc/rfc2397"
+  },
+  {
+   "id": "secret/go-sum-line",
+   "file": "go.sum",
+   "template": "golang.org/x/text v0.3.7 h1:{{base62:43}}=\ngolang.org/x/text v0.3.7/go.mod h1:{{base62:43}}=\n",
+   "rule": "",
+   "expect": "absent",
+   "source": "https://go.dev/ref/mod#go-sum-files"
   }
  ]
 }
