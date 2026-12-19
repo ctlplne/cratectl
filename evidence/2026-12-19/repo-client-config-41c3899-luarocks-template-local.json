@@ -1,0 +1,32 @@
+{
+ "candidate": "41c38994eb6c9ad162cba42b5d5fe05206698408",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "The LuaRocks template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, over HTTPS: its first line turned on stock luarocks' certificate checks, a writer packed a rock and published its rockspec and source rock with the template's curl lines (each keyed URL read from standard input), and a reader installed it with the template's luarocks install line through curl trusting the operator's CA. With the checks on, the same install without the CA was refused before any request reached the server; a negative control without the template's first line showed stock luarocks installing from that unverifiable server with requests carrying the reader's token, the flaw this commit's template and guide fix.",
+ "observed": [
+  "The LuaRocks template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, over HTTPS: its first line turned on stock luarocks' certificate checks, a writer packed a rock and published its rockspec and source rock with the template's curl lines (each keyed URL read from standard input), and a reader installed it with the template's luarocks install line through curl trusting the operator's CA. With the checks on, the same install without the CA was refused before any request reached the server; a negative control without the template's first line showed stock luarocks installing from that unverifiable server with requests carrying the reader's token, the flaw this commit's template and guide fix."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock luarocks 3.13.0 with Lua 5.5.1, curl 8.7.1, jq-1.7.1-apple, Chromium (Playwright 1.64.1)"
+ },
+ "passes": [
+  {
+   "gate": "TestClientConfigurationLuaRocksTemplateWorksWithStockLuaRocks",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-9rltts3c/integration.log",
+   "raw_sha256": "0c228b7c06415da2ca33c8629048188557e778a830f278f56a24013febc39457"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS ARM64 with PostgreSQL 16; luarocks upload itself is not used by the template because it checks no certificate (LuaSec skips the check; LuaSocket without LuaSec sends plain HTTP); native Linux CI replay pending.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
