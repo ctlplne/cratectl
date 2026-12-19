@@ -20,6 +20,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -616,5 +617,144 @@ func writeTarGz(t *testing.T, path string, files map[string]string) {
 	}
 	if err := os.WriteFile(path, out.Bytes(), 0600); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// The LuaRocks template, copied from the console in stock Chromium, works as
+// written once its placeholders are filled: over HTTPS, the template's
+// first line turns on stock luarocks' certificate checks, a writer packs a
+// rock and publishes its rockspec and source rock with the template's curl
+// lines, and a reader installs it with the template's luarocks install line
+// through curl trusting the operator's CA. With the checks on, the same
+// install refuses a server whose certificate the downloader cannot verify,
+// before any token is sent; luarocks would otherwise pass curl -k.
+func TestClientConfigurationLuaRocksTemplateWorksWithStockLuaRocks(t *testing.T) {
+	luarocks, err := exec.LookPath("luarocks")
+	if err != nil {
+		t.Fatal("stock luarocks is required; integration never silently skips", err)
+	}
+	curl, err := exec.LookPath("curl")
+	if err != nil {
+		t.Fatal("curl is required by stock luarocks; integration never silently skips", err)
+	}
+	jq, err := exec.LookPath("jq")
+	if err != nil {
+		t.Fatal("stock jq is required by the template; integration never silently skips", err)
+	}
+	p, done := newReplicationPairWith(t, "luarocks-template-other", true)
+	defer done()
+	p.s.PublicURL = p.base
+	const repo = "rocks-tmpl"
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: store.LuaRocksFormat, Mode: "hosted", Access: "tenant"})
+	reader := provisionReader(t, p, "template-reader")
+	var copied struct {
+		Templates map[string]string
+		Errors    []string
+		Page      string
+	}
+	if err := json.Unmarshal(runBrowserScript(t, clientTemplatesBrowserScript, p.base, p.sourceOwner, repo), &copied); err != nil {
+		t.Fatal(err)
+	}
+	template := copied.Templates[repo]
+	if len(copied.Errors) != 0 || strings.Contains(copied.Page, p.sourceOwner) || strings.Contains(template, p.sourceOwner) || strings.Contains(template, reader) {
+		t.Fatal("copied template", template, copied.Errors)
+	}
+	t.Logf("%s template:\n%s", repo, template)
+	sections := strings.Split(template, "\n\n")
+	if len(sections) != 3 || !strings.Contains(sections[0], "luarocks config check_certificates true") ||
+		!strings.Contains(sections[1], "luarocks install NAME") || !strings.Contains(sections[2], "luarocks pack NAME-VERSION.rockspec") {
+		t.Fatal("the LuaRocks template changed shape", template)
+	}
+	fill := func(text string, pairs ...string) string {
+		t.Helper()
+		for n := 0; n < len(pairs); n += 2 {
+			if !strings.Contains(text, pairs[n]) {
+				t.Fatal("the template has no placeholder", pairs[n], text)
+			}
+			text = strings.ReplaceAll(text, pairs[n], pairs[n+1])
+		}
+		return text
+	}
+
+	private := t.TempDir()
+	home := filepath.Join(private, "home")
+	work := filepath.Join(private, "work")
+	for _, dir := range []string{filepath.Join(home, ".luarocks"), work} {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	configured := func(key string) string {
+		t.Helper()
+		cmd := exec.Command(luarocks, "config", key)
+		cmd.Env = []string{"PATH=" + filepath.Dir(luarocks) + ":/usr/bin:/bin", "HOME=" + home}
+		out, _ := cmd.Output()
+		return strings.TrimSpace(string(out))
+	}
+	luaVersion, lua := configured("lua_version"), configured("variables.LUA")
+	if !regexp.MustCompile(`^5\.[1-9]$`).MatchString(luaVersion) || !filepath.IsAbs(lua) {
+		t.Fatal("stock luarocks names no Lua interpreter; integration never silently skips", luaVersion, lua)
+	}
+	// The installation's own luarocks configuration: curl as the downloader
+	// and the user's tree, never the system's. The template adds its line.
+	if err := os.WriteFile(filepath.Join(home, ".luarocks", "config-"+luaVersion+".lua"), []byte("variables = { WGET = "+
+		luaString(filepath.Join(private, "no-wget"))+", CURL = "+luaString(curl)+" }\nlocal_by_default = true\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	pathEnv := "PATH=" + strings.Join([]string{filepath.Dir(luarocks), filepath.Dir(lua), filepath.Dir(curl), filepath.Dir(jq), "/usr/bin", "/bin"}, ":")
+	run := func(script string, trusted bool) (string, error) {
+		t.Helper()
+		var out bytes.Buffer
+		cmd := exec.Command("/bin/sh", "-eu", "-c", script)
+		cmd.Dir, cmd.Stdout, cmd.Stderr = work, &out, &out
+		cmd.Env = []string{pathEnv, "HOME=" + home, "TMPDIR=" + private, "XDG_CACHE_HOME=" + filepath.Join(private, "cache"), "NO_PROXY=*", "no_proxy=*"}
+		if trusted {
+			cmd.Env = append(cmd.Env, "CURL_CA_BUNDLE="+p.caFile)
+		}
+		err := cmd.Run()
+		return out.String(), err
+	}
+	if out, err := run(sections[0], true); err != nil {
+		t.Fatal("turn on certificate checks with the template", err, out)
+	}
+	if got := configured("variables.CURLNOCERTFLAG"); got != "" {
+		t.Fatal("luarocks still passes curl", got)
+	}
+
+	// A writer packs words 1.0-1 and publishes it with the template's lines.
+	archive := filepath.Join(work, "words-1.0.tar.gz")
+	writeTarGz(t, archive, map[string]string{"words-1.0/src/words.lua": "return \"template words\"\n"})
+	spec := "package = \"words\"\nversion = \"1.0-1\"\nsource = {\n   url = \"file://" + archive + "\",\n   dir = \"words-1.0\",\n}\n" +
+		"description = {\n   summary = \"cratectl template proof\",\n   license = \"MIT\",\n}\ndependencies = {\n   \"lua >= 5.1\",\n}\n" +
+		"build = {\n   type = \"builtin\",\n   modules = {\n      words = \"src/words.lua\",\n   },\n}\n"
+	writerToken := filepath.Join(private, "writer.token")
+	if os.WriteFile(filepath.Join(work, "words-1.0-1.rockspec"), []byte(spec), 0o600) != nil || os.WriteFile(writerToken, []byte(p.sourceOwner), 0o600) != nil {
+		t.Fatal("rock fixture")
+	}
+	if out, err := run(fill(sections[2], "NAME-VERSION", "words-1.0-1", "/private/path/writer.token", writerToken), true); err != nil {
+		t.Fatal("publish with the template's lines", err, out)
+	}
+
+	// A reader installs it with the template's line: refused while the
+	// downloader cannot verify the server, installed once it trusts the CA.
+	install := fill(sections[1], "NAME", "words", "TOKEN", url.QueryEscape(reader))
+	var reached atomic.Int64
+	count := func(w http.ResponseWriter, r *http.Request) bool {
+		if strings.HasPrefix(r.URL.Path, "/luarocks/") {
+			reached.Add(1)
+		}
+		return false
+	}
+	p.intercept.Store(&count)
+	out, err := run(install, false)
+	p.intercept.Store(nil)
+	if err == nil || !strings.Contains(out, "Failed downloading") || reached.Load() != 0 {
+		t.Fatal("luarocks sent a request to a server it could not verify", err, reached.Load(), out)
+	}
+	if out, err := run(install, true); err != nil {
+		t.Fatal("install with the template's line", err, out)
+	}
+	if got, err := os.ReadFile(filepath.Join(home, ".luarocks", "share", "lua", luaVersion, "words.lua")); err != nil || string(got) != "return \"template words\"\n" {
+		t.Fatal("the installed module", err, string(got))
 	}
 }

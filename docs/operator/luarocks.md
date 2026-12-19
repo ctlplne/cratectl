@@ -8,10 +8,28 @@ proxies of a remote LuaRocks server are served the same way.
 {"name": "rocks", "format": "luarocks", "mode": "hosted", "require_review": false}
 ```
 
+## Certificates
+
+luarocks checks no server certificate until `check_certificates` is on.
+Turn it on before sending any token:
+
+```bash
+luarocks config check_certificates true
+```
+
+The downloader luarocks runs, curl or wget, must also trust the operator's
+CA. For curl, set `CURL_CA_BUNDLE` when the CA is not in the system store.
+
+`luarocks upload` checks no certificate even then. With LuaSec it skips the
+check, and with LuaSocket but no LuaSec it sends the request, API key
+included, over plain HTTP. Only without LuaSocket does it run curl under the
+setting. Use `luarocks upload` only on a trusted network; elsewhere, publish
+with curl as shown below.
+
 ## Publish
 
-Upload a rockspec with a writer token as the API key. The client packs and
-sends the source rock for the same version:
+On a trusted network, upload a rockspec with a writer token as the API key.
+The client packs and sends the source rock for the same version:
 
 ```bash
 luarocks upload words-1.0-1.rockspec --server=https://cratectl.example.test/luarocks/rocks --temp-key="$CRATECTL_WRITER_TOKEN"
@@ -20,15 +38,25 @@ luarocks upload words-1.0-1.rockspec --server=https://cratectl.example.test/luar
 Use `--temp-key` so the key is not saved to the client's upload
 configuration. `--sign` is not supported.
 
-The client uploads only source rocks. Upload a binary rock that `luarocks
-pack` built (`NAME-VERSION.ARCH.rock`, for example
-`hello-1.0-1.linux-x86_64.rock` or a pure-Lua `.all.rock`) to the same API
-after the rockspec, keeping its file name. ID is the version ID the rockspec
-upload returned:
+Elsewhere, pack the source rock, then send the rockspec and the rock with
+curl, which checks the certificate. The rock goes under the version ID that
+cratectl returns for the rockspec. curl reads each URL, key included, from
+standard input, so the key stays out of process listings:
 
 ```bash
-curl --fail --form rock_file=@hello-1.0-1.linux-x86_64.rock \
-  "https://cratectl.example.test/luarocks/rocks/api/1/$CRATECTL_WRITER_TOKEN/upload_rock/ID"
+luarocks pack words-1.0-1.rockspec
+API="https://cratectl.example.test/luarocks/rocks/api/1/$(cat /private/path/writer.token)"
+ID=$(printf 'url = "%s/upload"\n' "$API" | curl --fail --silent --show-error --config - --form rockspec_file=@words-1.0-1.rockspec | jq -er .version.id)
+printf 'url = "%s/upload_rock/%s"\n' "$API" "$ID" | curl --fail --silent --show-error --config - --form rock_file=@words-1.0-1.src.rock
+```
+
+luarocks uploads only source rocks. Upload a binary rock that `luarocks
+pack` built (`NAME-VERSION.ARCH.rock`, for example
+`hello-1.0-1.linux-x86_64.rock` or a pure-Lua `.all.rock`) to the same API
+after the rockspec, under the same version ID and keeping its file name:
+
+```bash
+printf 'url = "%s/upload_rock/%s"\n' "$API" "$ID" | curl --fail --silent --show-error --config - --form rock_file=@hello-1.0-1.linux-x86_64.rock
 ```
 
 luarocks then installs that binary rock on matching platforms instead of
@@ -42,7 +70,8 @@ Readers pass the repository with a token in the URL:
 luarocks install greeter --only-server="https://rocks:$CRATECTL_READER_TOKEN@cratectl.example.test/luarocks/rocks"
 ```
 
-Keep that URL in private configuration on trusted machines only.
+Keep that URL in private configuration on trusted machines only, and turn
+on certificate checks first (see Certificates).
 
 ## Behaviour
 

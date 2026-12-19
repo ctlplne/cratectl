@@ -255,13 +255,22 @@ dart pub get
 # A proxy is read-only: archives are pinned to the upstream SHA-256`:`
 # Publish with a writer token: set publish_to in pubspec.yaml to the same URL
 dart pub publish`);
-  else if(r.format==='luarocks')snippet=`# Install and search: a reader token in the server URL on a trusted machine only
+  else if(r.format==='luarocks')snippet=`# luarocks checks no server certificate until told to; the downloader it runs
+# (curl or wget) must also trust the operator's CA, curl through CURL_CA_BUNDLE
+luarocks config check_certificates true
+
+# Install and search: a reader token in the server URL on a trusted machine only
 luarocks install NAME --only-server='https://reader:TOKEN@${endpoint.replace(/^https?:\/\//,'').replace(/\/$/,'')}'
 `+(r.mode==='proxy'?`
 # A proxy is read-only: a source rock is cached only when it carries its cached rockspec, and cached rocks never change`:r.mode==='group'?`
 # A group is read-only: each rock name comes from the member that owns it; upload to a hosted member`:`
-# Publish a rockspec and its source rock with a writer token as the API key
-luarocks upload NAME-VERSION.rockspec --server='${endpoint.replace(/\/$/,'')}' --api-key=TOKEN`);
+# Publish with a writer token. luarocks upload checks no certificate even so (LuaSec
+# skips the check; LuaSocket without LuaSec sends plain HTTP), so send the rockspec,
+# then its packed source rock under the version ID cratectl returns, with curl
+luarocks pack NAME-VERSION.rockspec
+API="${endpoint}api/1/$(cat /private/path/writer.token)"
+ID=$(printf 'url = "%s/upload"\\n' "$API" | curl --fail --silent --show-error --config - --form rockspec_file=@NAME-VERSION.rockspec | jq -er .version.id)
+printf 'url = "%s/upload_rock/%s"\\n' "$API" "$ID" | curl --fail --silent --show-error --config - --form rock_file=@NAME-VERSION.src.rock`);
   else if(r.format==='huggingface')snippet=`# huggingface_hub: keep the token private; HTTP LFS uploads need Xet disabled
 export HF_ENDPOINT='${endpoint.replace(/\/$/,'')}'
 export HF_TOKEN="$CRATECTL_TOKEN" HF_HUB_DISABLE_XET=1
