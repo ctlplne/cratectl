@@ -1,0 +1,32 @@
+{
+ "candidate": "0b8e9afa882d0f7dd8cdd9faa9264dee64544a05",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "Stock Chromium (Playwright 1.64.1's build) drove the embedded console as an administrator and inspected three packages in Packages. The command-injection jar showed Denied, a complete scan by osv-scanner, Bandit and SpotBugs with find-sec-bugs, the policy's reason, and the finding spotbugs-COMMAND_INJECTION (CWE-78) in com/example/runner/Runner.java at line 8, high severity and medium confidence. The MD5 jar showed Allowed with spotbugs-WEAK_MESSAGE_DIGEST_MD5 (medium severity, high confidence) below the code-analysis threshold. The jar with an unreadable class file showed Unassessed, a failed scan with its error, and no findings marked as not a clean result. axe found no WCAG 2.2 AA violations in the three dialogs; no page errors.",
+ "observed": [
+  "Stock Chromium (Playwright 1.64.1's build) drove the embedded console as an administrator and inspected three packages in Packages. The command-injection jar showed Denied, a complete scan by osv-scanner, Bandit and SpotBugs with find-sec-bugs, the policy's reason, and the finding spotbugs-COMMAND_INJECTION (CWE-78) in com/example/runner/Runner.java at line 8, high severity and medium confidence. The MD5 jar showed Allowed with spotbugs-WEAK_MESSAGE_DIGEST_MD5 (medium severity, high confidence) below the code-analysis threshold. The jar with an unreadable class file showed Unassessed, a failed scan with its error, and no findings marked as not a clean result. axe found no WCAG 2.2 AA violations in the three dialogs; no page errors."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "Chromium (Playwright 1.64.1), axe-core 4.14.0, SpotBugs 4.10.5, find-sec-bugs 1.14.0"
+ },
+ "passes": [
+  {
+   "gate": "TestCodeAnalysisOfJVMBytecodeWithStockSpotBugs",
+   "result": "pass: the named test passed; the raw log ran 2 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-u2xgyi8t/integration.log",
+   "raw_sha256": "941913785e9178a22a271b8d26cd230969f08b8e8c2cac075993901e16373325"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS host; full WCAG conformance, assistive technologies and native browsers remain open.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
