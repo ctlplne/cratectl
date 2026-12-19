@@ -52,7 +52,10 @@ implemented. None is verified until Linux CI replays the local evidence.
   the quietest run's costs. A real-PostgreSQL test counts the transactions
   and refuses a stale source snapshot; it fails when the guard always runs.
   The full server suite passed apart from journeys that need native Linux
-  or a Flutter SDK on PATH. The 1,000/s profile is still to be re-run.
+  or a Flutter SDK on PATH. Re-run at 1,000/s (`42c9be9`), the workstation
+  served 992/s with a 5 ms median, but p95 598 ms and p99 732 ms: other
+  load starved PostgreSQL of CPU in four episodes. PostgreSQL used about
+  2.7 ms of CPU per read, down from 3.1 ms.
 - **Linux CI's template journeys** (`9626b42`, `a8b844e`, REPO.CLIENT-
   CONFIG). At `817411e` four journeys failed on both architectures. Two
   already had fixes: the Go checksum test (`1b07c62`) and the Go template,

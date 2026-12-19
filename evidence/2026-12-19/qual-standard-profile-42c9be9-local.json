@@ -1,0 +1,35 @@
+{
+ "candidate": "42c9be93b90c69f26372669f3572e6c8d191334d",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "runtime": {
+  "host": "shared M1 Max workstation; PostgreSQL 16, cratectld and vegeta on the same host, with the 24-hour soak (2 publications and 8 reads a second against its own PostgreSQL) running alongside; other projects used 1.77 cores during the attacks (another project's VM 0.44, a Go compile 0.33); metadata phase only",
+  "report": "evidence/2026-12-19/qual-standard-profile-42c9be9-report.json",
+  "configuration": {
+   "GOMAXPROCS": 8,
+   "transfer_concurrency": 512,
+   "transport": "loopback HTTP (dev profile)",
+   "storage": "local APFS SSD object directory",
+   "database": "PostgreSQL 16 on the same host",
+   "trace_ratio": 0,
+   "pool_max_conns": "pgxpool default"
+  }
+ },
+ "result": "Standard profile at 42c9be9 (shared M1 Max workstation; PostgreSQL 16, cratectld and vegeta on the same host, with the 24-hour soak (2 publications and 8 reads a second against its own PostgreSQL) running alongside; other projects used 1.77 cores during the attacks (another project's VM 0.44, a Go compile 0.33); metadata phase only): 1,000,300 artifact-version records across 100 tenants (80% 1 KiB, 18% 64 KiB, 2% 1 MiB), seeded in 41.5 s. Warm metadata resolution at an offered 1000/s achieved 992.3/s at 100% success, p50 5 ms, p95 598 ms, p99 732 ms. Each warm read now runs two gated transactions (ADR 0199). During both attacks PostgreSQL used 2.63 cores and cratectld 1.14, about 2.7 ms and 1.2 ms of CPU per read (3.07 ms and 1.28 ms at 4f005e7). The slow requests came in four episodes of 5-16 s in which the server completed fewer than the offered 1,000 reads a second and a queue built. In those episodes PostgreSQL logged 66 statements over 50 ms (at most 131 ms) of every kind, the schema gate, authentication, the advisory lock and commit, in several connections at the same instant: its processes waiting for CPU rather than a slow query. The one autovacuum of the artifacts table, 16 s into the attack, caused no episode. Verdict: metadata resolution missed its target: 992.3/s, p95 597.792206 ms, p99 731.50713 ms, success 1; large-object phase skipped.",
+ "observed": [
+  "Standard profile at 42c9be9 (shared M1 Max workstation; PostgreSQL 16, cratectld and vegeta on the same host, with the 24-hour soak (2 publications and 8 reads a second against its own PostgreSQL) running alongside; other projects used 1.77 cores during the attacks (another project's VM 0.44, a Go compile 0.33); metadata phase only): 1,000,300 artifact-version records across 100 tenants (80% 1 KiB, 18% 64 KiB, 2% 1 MiB), seeded in 41.5 s. Warm metadata resolution at an offered 1000/s achieved 992.3/s at 100% success, p50 5 ms, p95 598 ms, p99 732 ms. Each warm read now runs two gated transactions (ADR 0199). During both attacks PostgreSQL used 2.63 cores and cratectld 1.14, about 2.7 ms and 1.2 ms of CPU per read (3.07 ms and 1.28 ms at 4f005e7). The slow requests came in four episodes of 5-16 s in which the server completed fewer than the offered 1,000 reads a second and a queue built. In those episodes PostgreSQL logged 66 statements over 50 ms (at most 131 ms) of every kind, the schema gate, authentication, the advisory lock and commit, in several connections at the same instant: its processes waiting for CPU rather than a slow query. The one autovacuum of the artifacts table, 16 s into the attack, caused no episode. Verdict: metadata resolution missed its target: 992.3/s, p95 597.792206 ms, p99 731.50713 ms, success 1; large-object phase skipped."
+ ],
+ "passes": [
+  {
+   "gate": "scripts/profile_standard.py",
+   "result": "ran; targets reported, not all met",
+   "raw_log": "evidence/2026-12-19/qual-standard-profile-42c9be9-report.json",
+   "raw_sha256": "8c4c03edd459383205913852f0abc24fef38c6c7dae34103b62c09749ea577da"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "The host is not the profile's dedicated 8-vCPU/32-GiB application host with sized dependencies.",
+  "macOS ARM64 local evidence; Linux replay pending."
+ ]
+}
