@@ -141,6 +141,10 @@ func (m *Metrics) OTLPRequest(now time.Time, instance string) ([]byte, error) {
 		gauge("cratectl.transfer.capacity", "Configured registry admission slots.", "{request}", []otlpNumber{{TimeUnixNano: at, AsInt: strconv.Itoa(capacity)}}),
 		sum("cratectl.transfer.rejected", "Registry requests refused because all admission slots were in use.", "{request}", []otlpNumber{{StartTimeUnixNano: start, TimeUnixNano: at, AsInt: strconv.FormatUint(rejected, 10)}}),
 	}
+	for _, g := range runtimeGauges() {
+		metrics = append(metrics, gauge("cratectl."+strings.ReplaceAll(strings.TrimSuffix(g.name, "_bytes"), "_", "."), g.help, g.unit,
+			[]otlpNumber{{TimeUnixNano: at, AsInt: strconv.FormatInt(int64(g.value), 10)}}))
+	}
 	if pending, lag, configured, readable := m.projectionBacklog(); configured && readable {
 		metrics = append(metrics,
 			gauge("cratectl.projection.pending", "Event projection jobs not yet applied, across tenants.", "{event}",

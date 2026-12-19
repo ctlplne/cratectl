@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -230,5 +231,50 @@ func TestMetricsExportOperationsHealth(t *testing.T) {
 	text = scrape()
 	if !strings.Contains(text, "cratectl_operations_health_readable 0\n") || strings.Contains(text, "cratectl_replication_replicas") || strings.Contains(text, "cratectl_jobs_waiting") {
 		t.Fatal("an unreadable health was reported as values", text)
+	}
+}
+
+// The Go runtime's memory and goroutine gauges appear on every scrape and in
+// OTLP exports, with values the running test process makes plausible: some
+// live heap, a runtime total at least that large, and live goroutines.
+func TestMetricsExportRuntimeMemory(t *testing.T) {
+	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {})
+	metrics, err := NewHTTP(next, []byte(fixtureToken), func() (int, int, uint64) { return 0, 16, 0 })
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewTLSServer(metrics)
+	defer server.Close()
+	request, _ := http.NewRequest("GET", server.URL+"/metrics", nil)
+	request.Header.Set("Authorization", "Bearer "+fixtureToken)
+	response, err := server.Client().Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, _ := io.ReadAll(response.Body)
+	response.Body.Close()
+	values := map[string]float64{}
+	for _, line := range strings.Split(string(data), "\n") {
+		name, raw, ok := strings.Cut(line, " ")
+		if ok && strings.HasPrefix(name, "cratectl_go_") {
+			value, err := strconv.ParseFloat(raw, 64)
+			if err != nil {
+				t.Fatal("unparsable runtime gauge", line)
+			}
+			values[name] = value
+		}
+	}
+	if len(values) != 5 || values["cratectl_go_heap_objects_bytes"] <= 0 || values["cratectl_go_memory_bytes"] < values["cratectl_go_heap_objects_bytes"] ||
+		values["cratectl_go_goroutines"] < 1 || !strings.Contains(string(data), "# TYPE cratectl_go_heap_released_bytes gauge") {
+		t.Fatal("runtime gauges", values)
+	}
+	export, err := metrics.OTLPRequest(time.Now(), "test-instance")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{`"cratectl.go.heap.objects"`, `"cratectl.go.heap.free"`, `"cratectl.go.heap.released"`, `"cratectl.go.memory"`, `"cratectl.go.goroutines"`} {
+		if !strings.Contains(string(export), name) {
+			t.Fatal("OTLP export lacks", name)
+		}
 	}
 }

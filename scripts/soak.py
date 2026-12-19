@@ -7,9 +7,11 @@ loopback ports (so ordinary integration runs on 35432/38443 stay free),
 then drives a bounded mix for --duration: publishing small unique objects,
 reading back and verifying random earlier ones, and paging the listing.
 Every minute it samples the daemon's resident memory and open files and
-checkpoints a JSON report. It fails on any operation error, a resident
+checkpoints a JSON report, with the Go runtime's memory gauges from the
+daemon's OTLP metrics file. It fails on any operation error, a resident
 memory high-water in the final hour above 1.5x the first hour's (after a
-10-minute warm-up), or open files growing by more than 64. Private data,
+10-minute warm-up), the same for the live heap, goroutines growing by more
+than 256, or open files growing by more than 64. Private data,
 the database and objects are removed afterwards; the report remains.
 
 Usage: python3 -I scripts/soak.py --bin DIR --duration 24h --report PATH
@@ -140,6 +142,32 @@ def sample(pid):
     return rss, max(fds, 0)
 
 
+# The runtime gauges cratectld exports through OTLP, by sample key.
+RUNTIME_GAUGES = {'cratectl.go.heap.objects': 'go_heap_objects_bytes', 'cratectl.go.heap.free': 'go_heap_free_bytes',
+                  'cratectl.go.heap.released': 'go_heap_released_bytes', 'cratectl.go.memory': 'go_memory_bytes', 'cratectl.go.goroutines': 'goroutines'}
+
+
+def latest_runtime_gauges(path):
+    """Return the runtime gauges of the newest OTLP export in path, or none."""
+    try:
+        with open(path, 'rb') as f:
+            f.seek(0, os.SEEK_END)
+            f.seek(max(0, f.tell() - (256 << 10)))
+            lines = f.read().splitlines()
+        request = json.loads(lines[-1])
+    except (OSError, ValueError, IndexError):
+        return {}
+    gauges = {}
+    for resource in request.get('resourceMetrics', []):
+        for scope in resource.get('scopeMetrics', []):
+            for metric in scope.get('metrics', []):
+                key = RUNTIME_GAUGES.get(metric.get('name'))
+                points = (metric.get('gauge') or {}).get('dataPoints') or []
+                if key and points and str(points[-1].get('asInt', '')).isdigit():
+                    gauges[key] = int(points[-1]['asInt'])
+    return gauges
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--bin', required=True)
@@ -194,8 +222,13 @@ def main():
         (private / 'identities.json').write_text(json.dumps({'token_files': [str(private / 'worker.token')]}) + '\n')
         log = (private / 'cratectld.log').open('xb')
         serve_env = {k: v for k, v in env.items() if k != 'CRATECTL_OWNER_DSN'}
+        # The OTLP metrics file carries the Go runtime's memory gauges each
+        # minute, so the report can tell live heap from memory the runtime
+        # holds or has returned, which resident size alone cannot.
+        otlp_metrics = private / 'otlp-metrics.jsonl'
         server = subprocess.Popen([bindir / 'cratectld', 'serve', '--dev-loopback-http', '--listen', f'127.0.0.1:{http_port}', '--public-url', f'http://127.0.0.1:{http_port}',
-                                   '--objects', private / 'objects', '--pagination-key-file', private / 'pagination.key'], env=serve_env, stdout=log, stderr=subprocess.STDOUT, cwd=private)
+                                   '--objects', private / 'objects', '--pagination-key-file', private / 'pagination.key',
+                                   '--otlp-metrics-file', otlp_metrics, '--otlp-interval', '1m'], env=serve_env, stdout=log, stderr=subprocess.STDOUT, cwd=private)
         worker = subprocess.Popen([bindir / 'cratectld', 'worker', '--identities', private / 'identities.json', '--objects', private / 'objects'],
                                   env=serve_env, stdout=(private / 'worker.log').open('xb'), stderr=subprocess.STDOUT, cwd=private)
         load = Load(http_port, admin, 1)
@@ -235,6 +268,7 @@ def main():
                 break
             rss, fds = sample(server.pid)
             worker_rss, _ = sample(worker.pid)
+            runtime_gauges = latest_runtime_gauges(otlp_metrics)
             backlog = None
             try:
                 status, body, _ = load.request('GET', '/api/v1/jobs/queues')
@@ -247,7 +281,7 @@ def main():
                 load.latency.clear()
                 counts, errors = dict(load.counts), len(load.errors)
             report['samples'].append({'elapsed_seconds': round(time.monotonic() - began), 'rss_bytes': rss, 'open_files': fds, 'worker_rss_bytes': worker_rss,
-                                      'queue_outstanding': backlog, 'counts': counts, 'errors': errors,
+                                      'queue_outstanding': backlog, 'counts': counts, 'errors': errors, **runtime_gauges,
                                       'p50_ms': round(lat[len(lat) // 2] * 1000, 1) if lat else None, 'p99_ms': round(lat[int(len(lat) * 0.99)] * 1000, 1) if lat else None})
             report['errors'] = load.errors
             checkpoint()
@@ -263,6 +297,14 @@ def main():
             verdict.append(f'{len(load.errors)} operation errors')
         if first and last and max(s['rss_bytes'] for s in last) > 1.5 * max(s['rss_bytes'] for s in first):
             verdict.append('resident memory grew more than 1.5x between the first and last windows')
+        heap_first = [s['go_heap_objects_bytes'] for s in first if 'go_heap_objects_bytes' in s]
+        heap_last = [s['go_heap_objects_bytes'] for s in last if 'go_heap_objects_bytes' in s]
+        if heap_first and heap_last and max(heap_last) > 1.5 * max(heap_first):
+            verdict.append('live heap grew more than 1.5x between the first and last windows')
+        goroutines_first = [s['goroutines'] for s in first if 'goroutines' in s]
+        goroutines_last = [s['goroutines'] for s in last if 'goroutines' in s]
+        if goroutines_first and goroutines_last and max(goroutines_last) > max(goroutines_first) + 256:
+            verdict.append('goroutines grew by more than 256 between the first and last windows')
         if first and last and max(s['open_files'] for s in last) > max(s['open_files'] for s in first) + 64:
             verdict.append('open files grew by more than 64')
         if not samples:

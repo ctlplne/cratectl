@@ -35,6 +35,22 @@ They identify protocol groups and broad HTTP outcomes. The counters reset
 with the registry process. Body totals reflect application I/O, and audit
 or delivery receipts establish what a receiver actually obtained.
 
+The Go runtime's memory and scheduler state is read at each scrape:
+
+- `cratectl_go_heap_objects_bytes`: heap memory held by live objects and
+  by objects not yet collected;
+- `cratectl_go_heap_free_bytes`: heap memory the runtime holds free for
+  reuse;
+- `cratectl_go_heap_released_bytes`: heap memory returned to the operating
+  system;
+- `cratectl_go_memory_bytes`: all memory the runtime has mapped;
+- `cratectl_go_goroutines`: live goroutines.
+
+A process's resident size also counts memory the runtime keeps for reuse
+and, on some systems, memory it returned that the kernel has not yet
+reclaimed. Under a steady load, growth in the live heap or in goroutines
+indicates a leak; growth in resident size alone does not.
+
 Projection lag is read from the database at each scrape, across all tenants
 and without naming any:
 
@@ -96,7 +112,10 @@ receiver reads that file. Counters are cumulative from process start, and
 logged and retried at the next interval. No vendor backend is required.
 
 OTLP carries the projection gauges as `cratectl.projection.pending` and
-`cratectl.projection.lag` (whole seconds). These are deployment-level
+`cratectl.projection.lag` (whole seconds), and the runtime gauges as
+`cratectl.go.heap.objects`, `cratectl.go.heap.free`,
+`cratectl.go.heap.released`, `cratectl.go.memory` and
+`cratectl.go.goroutines`. These are deployment-level
 metrics. Queue fairness, cache diagnostics, feed health and replication lag
 remain separate observability work.
 
