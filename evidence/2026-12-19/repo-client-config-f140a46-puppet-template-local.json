@@ -1,0 +1,32 @@
+{
+ "candidate": "f140a46c818491869351181e13eb90d3bde6a561",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "The Puppet template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, over HTTPS: the template's curl published a release with a writer's header file, and stock puppet module install fetched it with the template's line and a reader's token file, trusting the operator's CA from Ruby's standard environment; without that CA the same install was refused before any request reached the server.",
+ "observed": [
+  "The Puppet template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, over HTTPS: the template's curl published a release with a writer's header file, and stock puppet module install fetched it with the template's line and a reader's token file, trusting the operator's CA from Ruby's standard environment; without that CA the same install was refused before any request reached the server."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock OpenVox puppet 9.5.0 (gems) on ruby 4.0.10, curl, Chromium (Playwright 1.64.1)"
+ },
+ "passes": [
+  {
+   "gate": "TestClientConfigurationPuppetTemplateWorksWithStockPuppet",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-a4uhb3h4/integration.log",
+   "raw_sha256": "44007ce656de57012102b15610685fafcbffc19b70c3719702e593115b9e053c"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS ARM64 with PostgreSQL 16; native Linux CI replay pending.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
