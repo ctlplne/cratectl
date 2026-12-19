@@ -489,6 +489,25 @@ class CampaignAcceptance(unittest.TestCase):
             with self.assertRaises(EvidenceError):
                 acceptance.check_log(raw.encode(), spec, source)
 
+    def test_native_package_passes_are_counted_per_package_in_either_form(self):
+        source = Source()
+        spec = next(s for s in jobs('main').values() if s['kind'] == 'native')
+        legacy = ''.join(f'ok  \tctlplne.dev/cratectl/internal/{p}\t1.0s\n' for p in ('store', 'server', 'conformance', 'observability')) * 2
+        summarized = ''.join(f'2026-12-19T23:02:11.0Z PASS ctlplne.dev/cratectl/internal/{p} ({s}s): {n} passed, 0 failed, 0 skipped\n'
+                             for p, s, n in (('store', '528.46', 307), ('server', '5323.09', 650), ('conformance', '24.73', 3),
+                                             ('observability', '6.64', 13))) * 2
+        acceptance.check_log(legacy.encode(), spec, source)
+        acceptance.check_log(summarized.encode(), spec, source)
+        store_line = summarized.splitlines(keepends=True)[0]
+        for raw in [summarized.replace('650 passed, 0 failed', '649 passed, 1 failed', 1),
+                    summarized.replace('307 passed, 0 failed, 0 skipped', '306 passed, 0 failed, 1 skipped', 1),
+                    summarized.replace('PASS ctlplne.dev/cratectl/internal/conformance', 'FAIL ctlplne.dev/cratectl/internal/conformance', 1),
+                    summarized.replace('): 3 passed', '): 0 passed', 1),
+                    summarized + legacy, store_line * 6, summarized.split('PASS ctlplne.dev/cratectl/internal/server', 1)[0],
+                    legacy.replace('internal/server', 'internal/servers', 1), legacy + store_line]:
+            with self.subTest(raw=raw[:120]), self.assertRaises(EvidenceError):
+                acceptance.check_log(raw.encode(), spec, source)
+
     def test_portable_transfer_requires_bounded_exact_source_metadata(self):
         artifact = {'id': 301, 'size_in_bytes': 5000, 'expired': False,
                     'workflow_run': {'id': 11, 'head_sha': CANDIDATE}, 'digest': 'sha256:' + 'c' * 64}

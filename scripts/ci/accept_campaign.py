@@ -334,8 +334,16 @@ def check_log(raw, spec, source):
             require(text.count(f'PASS: {len(CRAN_PROXY_CHECKS)} stock R checksum-bound CRAN proxy checks') == 1,
                     'cran_checksum_proxy_inventory')
     if kind in ('native', 'go'):
-        pattern = r'\bok\s+ctlplne.dev/cratectl/internal/(?:server|store' + ('|conformance' if kind == 'native' else '') + r')\s'
-        require(len(re.findall(pattern, text)) == (6 if kind == 'native' else 4), 'native_package_success_inventory')
+        # Each package passes twice, plainly and under the race detector. From
+        # e6ab856 the native integration targets summarize each package through
+        # scripts/ci/go_test_outcomes.py instead of go test's ok line; a log
+        # proves one form exactly, and a mix or a missing pass refuses.
+        packages = ('server', 'store') + (('conformance',) if kind == 'native' else ())
+        legacy = [len(re.findall(r'\bok\s+ctlplne\.dev/cratectl/internal/' + p + r'\s', text)) for p in packages]
+        summarized = [len(re.findall(r'(?m)\bPASS ctlplne\.dev/cratectl/internal/' + p + r' \([0-9.]+s\): [1-9][0-9]{0,5} passed, 0 failed, 0 skipped$', text))
+                      for p in packages]
+        require(legacy == [2] * len(packages) and not any(summarized) or summarized == [2] * len(packages) and not any(legacy),
+                'native_package_success_inventory')
     if kind == 'fuzz':
         count = source.inventory['fuzz_targets']
         system = 'Darwin' if spec['platform'][1] == 'macOS' else 'Linux'
