@@ -1,0 +1,32 @@
+{
+ "candidate": "7cd591c595af6f7f57539a46ef70e49c92c6a8bd",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "The Maven template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, over HTTPS: a writer deployed an artifact to the template's URL under its server id, and a reader's project declaring the template's repository block, with a settings.xml server of the same id, username token and a reader's token as the password, resolved the artifact with exactly its bytes, Maven trusting the operator's CA through the JVM's standard trust store properties; without that CA the same resolution was refused before any request reached the server.",
+ "observed": [
+  "The Maven template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, over HTTPS: a writer deployed an artifact to the template's URL under its server id, and a reader's project declaring the template's repository block, with a settings.xml server of the same id, username token and a reader's token as the password, resolved the artifact with exactly its bytes, Maven trusting the operator's CA through the JVM's standard trust store properties; without that CA the same resolution was refused before any request reached the server."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock Maven 3.10.0 on Temurin JDK 21.0.13 (pinned), Chromium (Playwright 1.64.1)"
+ },
+ "passes": [
+  {
+   "gate": "TestClientConfigurationMavenTemplateWorksWithStockMaven",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-djqlcu_c/integration.log",
+   "raw_sha256": "5cb6bd186ebe9072750e301e9f9c5097c4fb238fb4334ef5a02fb3ba86859c0d"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS ARM64 with PostgreSQL 16; Maven's own plugins from Maven Central; native Linux CI replay pending.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
