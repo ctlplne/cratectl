@@ -1,0 +1,32 @@
+{
+ "candidate": "52082908814171f72263e2960a75ffb58646ece8",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "The Git LFS template, copied from the console in stock Chromium (no credential in the template or page), ran as written over HTTPS with the operator's CA: a writer committed the template's .lfsconfig, tracked its pattern and pushed to the writer's own Git remote, git-lfs uploading the object to cratectl with a writer's token from Git's credential helper; a reader's clone of that remote fetched the object from cratectl with a reader's token the same way, and the object never reached the Git remote.",
+ "observed": [
+  "The Git LFS template, copied from the console in stock Chromium (no credential in the template or page), ran as written over HTTPS with the operator's CA: a writer committed the template's .lfsconfig, tracked its pattern and pushed to the writer's own Git remote, git-lfs uploading the object to cratectl with a writer's token from Git's credential helper; a reader's clone of that remote fetched the object from cratectl with a reader's token the same way, and the object never reached the Git remote."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock git 2.54.0 and git-lfs/3.8.1 (GitHub; darwin arm64; go 1.27.3), Chromium (Playwright 1.64.1)"
+ },
+ "passes": [
+  {
+   "gate": "TestClientConfigurationGitLFSTemplateWorksWithStockGitLFS",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-r90rq6up/integration.log",
+   "raw_sha256": "0fb5392198f6ee9e2d2aa8544a44ac9cf5f19ede32674b3d9b9b2b4a3e8469af"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS ARM64 with PostgreSQL 16; native Linux CI replay pending.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
