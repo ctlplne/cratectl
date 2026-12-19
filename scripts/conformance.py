@@ -335,12 +335,21 @@ def npmproxy():
  check('npm proxy denial hides metadata and blocks locked bytes','2.0.0' not in json.loads(req('/npm/npm-remote/@crproxy/app','reader')[1])['versions'] and req(pinned,'reader')[0]==403)
  rejection=run(['npm','ci','--ignore-scripts','--no-audit','--no-fund','--cache',str(work/'denied-cache')],consumer,proxy,expect_failure=True)
  check('stock npm fresh-cache lockfile install cannot bypass denial','403' in rejection)
+ # First-request quarantine (ADR 0173): a review-required proxy lists versions
+ # it never fetched; a request for one stores its bytes for review and is
+ # refused, and held bytes leave the metadata until they are allowed.
  repository('npm-reviewed','npm',review=True,mode='proxy',settings=settings)
- check('npm review-required proxy hides unfetched package versions',req('/npm/npm-reviewed/@crproxy/app','reader')[0]==404)
+ def reviewed_versions():
+  code,body,_=req('/npm/npm-reviewed/@crproxy/app','reader')
+  return json.loads(body)['versions'] if code==200 else {}
+ offered=reviewed_versions()
+ check('npm review-required proxy lists never-fetched versions for first-request quarantine',set(offered)=={'1.0.0','2.0.0','3.0.0'})
  check('npm conventional tarball route performs quarantined intake',req('/npm/npm-reviewed/@crproxy/app/-/@crproxy/app-2.0.0.tgz','reader')[0]==403)
+ check('npm advertised tarball of a never-fetched version performs quarantined intake','3.0.0' in offered and req(offered['3.0.0']['dist']['tarball'].replace(BASE,''),'reader')[0]==403)
+ check('npm review withholds held unassessed versions from metadata',set(reviewed_versions())=={'1.0.0'})
  intake=next(a for a in json.loads(req('/api/v1/repositories/npm-reviewed/artifacts')[1])['items'] if a['metadata'].get('version')=='2.0.0')
  req('/api/v1/repositories/npm-reviewed/decisions',method='PUT',data={'path':intake['path'],'digest':intake['digest'],'decision':'allowed'},key=uuid.uuid4().hex)
- check('npm reviewed bytes become visible after explicit approval',set(json.loads(req('/npm/npm-reviewed/@crproxy/app','reader')[1])['versions'])=={'2.0.0'})
+ check('npm reviewed bytes become visible after explicit approval',set(reviewed_versions())=={'1.0.0','2.0.0'})
  repository('npm-meta','generic','other',access='restricted');repository('npm-files','generic','other',access='restricted')
  for source,actor in [('npm-meta','npm-meta-origin'),('npm-files','npm-files-origin')]:
   req('/api/v1/repositories/'+source+'/grants','other','PUT',{'actor':actor,'read':True,'write':False},uuid.uuid4().hex)
@@ -457,12 +466,18 @@ def pypiproxy():
  req('/api/v1/repositories/python-proxy/decisions',method='PUT',data={'path':cached['path'],'digest':cached['digest'],'decision':'denied'},key=uuid.uuid4().hex)
  check('Python denial governs package, sidecar and metadata index',req(link,'reader')[0]==403 and req(link+'.metadata','reader')[0]==403 and v2.name not in [f['filename'] for f in json.loads(req('/pypi/python-proxy/simple/cratectl-py-proxy-app/','reader',headers={'Accept':'application/vnd.pypi.simple.v1+json'})[1])['files']])
  rejected=install('python-proxy',work/'denied','cratectl-py-proxy-app==2.0.0',expect_failure=True);check('stock pip cannot resolve denied exact version','No matching distribution' in rejected or 'Could not find a version' in rejected)
+ # First-request quarantine (ADR 0173), as for npm above.
  repository('python-reviewed','pypi',review=True,mode='proxy',settings=settings)
- check('review-required Python proxy hides unfetched metadata',req('/pypi/python-reviewed/simple/cratectl-py-proxy-app/','reader')[0]==404)
+ def reviewed_files():
+  code,body,_=req('/pypi/python-reviewed/simple/cratectl-py-proxy-app/','reader',headers={'Accept':'application/vnd.pypi.simple.v1+json'})
+  return {f['filename']:f for f in json.loads(body)['files']} if code==200 else {}
+ check('review-required Python proxy lists never-fetched files for first-request quarantine',set(reviewed_files())=={v1.name,v2.name,v3.name})
  check('Python conventional download performs quarantined intake',req('/pypi/python-reviewed/files/'+v2.name,'reader')[0]==403)
+ check('Python review withholds held unassessed files from the index',set(reviewed_files())=={v1.name,v3.name})
  intake=next(a for a in json.loads(req('/api/v1/repositories/python-reviewed/artifacts')[1])['items'] if a['metadata'].get('filename')==v2.name)
  req('/api/v1/repositories/python-reviewed/decisions',method='PUT',data={'path':intake['path'],'digest':intake['digest'],'decision':'allowed'},key=uuid.uuid4().hex)
- check('approved Python digest becomes visible with governed sidecar',len(json.loads(req('/pypi/python-reviewed/simple/cratectl-py-proxy-app/','reader',headers={'Accept':'application/vnd.pypi.simple.v1+json'})[1])['files'])==1)
+ approved=reviewed_files()
+ check('approved Python digest becomes visible with governed sidecar',set(approved)=={v1.name,v2.name,v3.name} and req(approved[v2.name]['url'].replace(BASE,'')+'.metadata','reader')[0]==200)
  # A benign PEP 517 backend executes only inside the explicitly owned pip
  # consumer. The registry reads PKG-INFO and never invokes this backend.
  source_name='cratectl_py_source_app';source_version='1.0.0';source_core=f'Metadata-Version: 2.4\nName: {source_name.replace("_","-")}\nVersion: {source_version}\nRequires-Python: >=3.10\nRequires-Dist: cratectl-py-proxy-dep==1.0.0\n\n'
