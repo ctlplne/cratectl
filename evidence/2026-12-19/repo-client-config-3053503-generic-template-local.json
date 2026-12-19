@@ -1,0 +1,32 @@
+{
+ "candidate": "30535032ff6ace1a71fbb535ca6adc341ef05998",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "The generic template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, over HTTPS: stock curl read a reader's Authorization header from the private config file the template names and downloaded a published file with exactly its bytes, verifying the server with the CA the template passes; without that CA the download was refused before any request reached the server, and with the template's new --fail a refused credential failed the command and left no file rather than saving the error response as the artifact.",
+ "observed": [
+  "The generic template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, over HTTPS: stock curl read a reader's Authorization header from the private config file the template names and downloaded a published file with exactly its bytes, verifying the server with the CA the template passes; without that CA the download was refused before any request reached the server, and with the template's new --fail a refused credential failed the command and left no file rather than saving the error response as the artifact."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock curl 8.7.1, Chromium (Playwright 1.64.1)"
+ },
+ "passes": [
+  {
+   "gate": "TestClientConfigurationGenericTemplateWorksWithStockCurl",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-fm5xkucl/integration.log",
+   "raw_sha256": "36fcca1729fc7c664cba4906aa944922e637dc03dfa35714653d73ef0e46329f"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS ARM64 with PostgreSQL 16; native Linux CI replay pending.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
