@@ -18,7 +18,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
+	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -640,4 +643,183 @@ func redirectChain(target string) string {
 		target = next.String()
 	}
 	return strings.Join(hops, " -> ")
+}
+
+// cocoaPodsClientImage is the official Ruby 3.4 image (Debian bookworm) that
+// runs stock CocoaPods 1.17.0 from a project-owned gem home. CocoaPods
+// fetches specs through libcurl, which trusts only the platform's store,
+// so journeys that need the operator's CA run it here.
+const cocoaPodsClientImage = "docker.io/library/ruby@sha256:8b4e620562223c4b0e97fc2b6c2ba4251c9f932c8c19c9f1c64056970188bd0c"
+
+// The CocoaPods template, copied from the console in stock Chromium, works
+// as written once its placeholders are filled: over HTTPS, the template's
+// curl lines publish a pod's source archive and then its JSON podspec with
+// a writer's header file, and stock CocoaPods installs the pod for a
+// Podfile holding the template's source and pod lines, reading a reader's
+// token from the netrc entry the template spells out. CocoaPods runs in the
+// official Ruby image (as an unprivileged user, as it requires) after the
+// operator's CA is installed in the system trust store; the container
+// reaches the installation as example.com, which the test certificate
+// names. Without that CA the same install is refused before any request
+// reaches the server.
+func TestClientConfigurationCocoaPodsTemplateWorksWithStockCocoaPods(t *testing.T) {
+	docker, err := exec.LookPath("docker")
+	if err != nil {
+		t.Fatal("docker is required to run stock CocoaPods with the operator's CA; integration never silently skips", err)
+	}
+	curl, err := exec.LookPath("curl")
+	if err != nil {
+		t.Fatal("stock curl is required; integration never silently skips", err)
+	}
+	root, _ := filepath.Abs("../..")
+	user := strconv.Itoa(os.Getuid()) + ":" + strconv.Itoa(os.Getgid())
+	if out, err := exec.Command(docker, "images", "-q", cocoaPodsClientImage).Output(); err != nil || strings.TrimSpace(string(out)) == "" {
+		if out, err := exec.Command(docker, "pull", cocoaPodsClientImage).CombinedOutput(); err != nil {
+			t.Fatal("docker pull", err, string(out))
+		}
+	}
+	// Stock CocoaPods 1.17.0 for Linux, installed once into a project-owned
+	// gem home, as CI installs it for the host.
+	gems := filepath.Join(root, ".cache", "cratectl-cocoapods-linux-"+runtime.GOARCH)
+	if _, err := os.Stat(filepath.Join(gems, "bin", "pod")); err != nil {
+		if err := os.MkdirAll(gems, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if out, err := exec.Command(docker, "run", "--rm", "--pull", "never", "--name", "cratectl-cocoapods-install", "--user", user, "-v", gems+":/gems",
+			"-e", "GEM_HOME=/gems", "-e", "GEM_PATH=/gems", "-e", "HOME=/tmp", cocoaPodsClientImage,
+			"gem", "install", "--no-document", "--quiet", "cocoapods:1.17.0").CombinedOutput(); err != nil {
+			t.Fatal("install stock CocoaPods 1.17.0 for Linux", err, string(out))
+		}
+	}
+	p, done := newReplicationPairWith(t, "cocoapods-template-other", true)
+	defer done()
+	_, port, _ := strings.Cut(strings.TrimPrefix(p.base, "https://"), ":")
+	p.s.PublicURL = "https://example.com:" + port
+	const repo = "pods-tmpl"
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: store.CocoaPodsFormat, Mode: "hosted", Access: "tenant"})
+	reader := provisionReader(t, p, "template-reader")
+	var copied struct {
+		Templates map[string]string
+		Errors    []string
+		Page      string
+	}
+	if err := json.Unmarshal(runBrowserScript(t, clientTemplatesBrowserScript, p.base, p.sourceOwner, repo), &copied); err != nil {
+		t.Fatal(err)
+	}
+	template := copied.Templates[repo]
+	if len(copied.Errors) != 0 || strings.Contains(copied.Page, p.sourceOwner) || strings.Contains(template, p.sourceOwner) || strings.Contains(template, reader) {
+		t.Fatal("copied template", template, copied.Errors)
+	}
+	t.Logf("%s template:\n%s", repo, template)
+	consume, publish, ok := strings.Cut(template, "\n\n# Publish a pod")
+	if !ok {
+		t.Fatal("the CocoaPods template lost its publication", template)
+	}
+	publish = "# Publish a pod" + publish
+	var netrc, source, pod string
+	for _, line := range strings.Split(consume, "\n") {
+		switch {
+		case strings.HasPrefix(line, "#   machine "):
+			netrc = strings.TrimPrefix(line, "#   ")
+		case strings.HasPrefix(line, "source '"):
+			source = line
+		case strings.HasPrefix(line, "pod '"):
+			pod = line
+		}
+	}
+	if netrc == "" || source == "" || pod == "" {
+		t.Fatal("the CocoaPods template changed shape", template)
+	}
+	private := t.TempDir()
+	work := filepath.Join(private, "work")
+	write := func(name string, body []byte, mode os.FileMode) string {
+		t.Helper()
+		path := filepath.Join(private, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil || os.WriteFile(path, body, mode) != nil {
+			t.Fatal("write", name, err)
+		}
+		return path
+	}
+	// A writer publishes Greeter 1.0.0 with the template's curl lines; the
+	// host's curl trusts the CA and resolves example.com to loopback
+	// through its own .curlrc.
+	greeting := "public let greeting = \"Hello from the CocoaPods template\"\n"
+	write("publish/Greeter-1.0.0.tar.gz", podArchive(t, "Greeter", greeting), 0o600)
+	// CocoaPods flattens an archive's single top-level directory, so the
+	// podspec names its sources from inside it.
+	var spec map[string]any
+	if err := json.Unmarshal(podSpecJSON("Greeter", "1.0.0", nil), &spec); err != nil {
+		t.Fatal(err)
+	}
+	spec["source_files"] = "Sources/**/*.swift"
+	specJSON, _ := json.Marshal(spec)
+	write("publish/Greeter.podspec.json", specJSON, 0o600)
+	header := write("writer.header", []byte("Authorization: Bearer "+p.sourceOwner+"\n"), 0o600)
+	write("curl-home/.curlrc", []byte("cacert = \""+p.caFile+"\"\nresolve = \"example.com:"+port+":127.0.0.1\"\n"), 0o600)
+	var out bytes.Buffer
+	cmd := exec.Command("/bin/sh", "-eu", "-c", strings.NewReplacer("NAME-VERSION", "Greeter-1.0.0", "NAME/VERSION", "Greeter/1.0.0", "NAME.podspec.json", "Greeter.podspec.json",
+		"/private/path/writer.header", header).Replace(publish))
+	cmd.Dir, cmd.Stdout, cmd.Stderr = filepath.Join(private, "publish"), &out, &out
+	cmd.Env = []string{"PATH=" + filepath.Dir(curl) + ":/usr/bin:/bin", "HOME=" + filepath.Join(private, "curl-home")}
+	if err := cmd.Run(); err != nil {
+		t.Fatal("publish with the template's curl lines", err, out.String())
+	}
+	// A reader's Podfile holds the template's source and pod lines; the
+	// reader's netrc holds the entry the template spells out.
+	write("work/ca.crt", mustRead(t, p.caFile), 0o644)
+	install := func(label string, trusted bool) (string, string, error) {
+		t.Helper()
+		app := "app-" + label
+		write("work/"+app+"/home/.netrc", []byte(strings.ReplaceAll(netrc, "READER_TOKEN", reader)+"\n"), 0o600)
+		write("work/"+app+"/Podfile", []byte(source+"\nplatform :ios, '13.0'\ninstall! 'cocoapods', :integrate_targets => false\ntarget 'App' do\n  "+
+			strings.NewReplacer("NAME", "Greeter", "VERSION", "1.0").Replace(pod)+"\nend\n"), 0o644)
+		script := "setpriv --reuid=" + strconv.Itoa(os.Getuid()) + " --regid=" + strconv.Itoa(os.Getgid()) + " --clear-groups sh -euc '" +
+			"ruby -e \"require %q(xcodeproj); p = Xcodeproj::Project.new(%q(App.xcodeproj)); p.new_target(:application, %q(App), :ios, %q(13.0)); p.save\"\n" +
+			"/gems/bin/pod install --no-ansi'\n"
+		if trusted {
+			// CocoaPods copies a pod's files with rsync, which the official
+			// image leaves out.
+			script = "apt-get update -qq >/dev/null && apt-get install -y -qq --no-install-recommends rsync >/dev/null\n" +
+				"cp /work/ca.crt /usr/local/share/ca-certificates/cratectl-operator.crt\nupdate-ca-certificates >/dev/null 2>&1\n" + script
+		}
+		var out bytes.Buffer
+		cmd := exec.Command(docker, "run", "--rm", "--pull", "never", "--name", "cratectl-cocoapods-template-"+label, "--add-host", "example.com:host-gateway",
+			"-v", gems+":/gems:ro", "-v", work+":/work", "-w", "/work/"+app, "-e", "GEM_HOME=/gems", "-e", "GEM_PATH=/gems", "-e", "HOME=/work/"+app+"/home",
+			"-e", "LANG=C.UTF-8", "-e", "CP_HOME_DIR=/work/"+app+"/cocoapods", "-e", "COCOAPODS_DISABLE_STATS=true", "-e", "NO_PROXY=*", "-e", "no_proxy=*",
+			cocoaPodsClientImage, "sh", "-eu", "-c", script)
+		cmd.Stdout, cmd.Stderr = &out, &out
+		err := cmd.Run()
+		return filepath.Join(work, app), out.String(), err
+	}
+	var reached atomic.Int64
+	count := func(w http.ResponseWriter, r *http.Request) bool {
+		if strings.HasPrefix(r.URL.Path, "/cocoapods/") {
+			reached.Add(1)
+		}
+		return false
+	}
+	p.intercept.Store(&count)
+	_, text, err := install("untrusted", false)
+	p.intercept.Store(nil)
+	if err == nil || reached.Load() != 0 {
+		t.Fatal("CocoaPods sent a request to a server it could not verify", err, reached.Load(), text)
+	}
+	app, text, err := install("trusted", true)
+	if err != nil {
+		t.Fatal("pod install through the template", err, text)
+	}
+	if lock, err := os.ReadFile(filepath.Join(app, "Podfile.lock")); err != nil || !strings.Contains(string(lock), "Greeter (1.0.0)") {
+		t.Fatal("the Podfile.lock", err, string(lock), text)
+	}
+	installed := ""
+	filepath.WalkDir(filepath.Join(app, "Pods"), func(name string, entry os.DirEntry, err error) error {
+		if err == nil && !entry.IsDir() && entry.Name() == "Greeter.swift" && string(mustRead(t, name)) == greeting {
+			installed = name
+		}
+		return nil
+	})
+	if installed == "" {
+		t.Fatal("CocoaPods did not install the published source", text)
+	}
+	t.Log("installed", strings.TrimPrefix(installed, app))
 }
