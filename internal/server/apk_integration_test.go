@@ -479,3 +479,89 @@ func TestAPKProxyOfThePublicAlpineMirrorWithStockApk(t *testing.T) {
 		t.Fatal("apk add jq after the denial was lifted", err, out)
 	}
 }
+
+// The APK template, copied from the console in stock Chromium, works as
+// written once its placeholders are filled: in an Alpine container whose
+// system trust holds the operator's CA and whose keys include the
+// publisher's, the template's curl publishes the abuild packages with a
+// writer's header file, its abuild-sign steps sign and publish the live
+// index with an administrator's header file, and apk installs through the
+// /etc/apk/repositories line the template gives, with a reader's token.
+func TestClientConfigurationAPKTemplateWorksWithStockApk(t *testing.T) {
+	docker, err := exec.LookPath("docker")
+	if err != nil {
+		t.Fatal("stock docker is required to run apk; integration never silently skips", err)
+	}
+	p, done := newReplicationPairWith(t, "apk-template-other", true)
+	defer done()
+	p.s.PublicURL = strings.Replace(p.base, "127.0.0.1", "example.com", 1)
+	const repo = "apk-tmpl"
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: store.APKFormat, Mode: "hosted", Access: "tenant"})
+	reader := provisionReader(t, p, "template-reader")
+	var copied struct {
+		Templates map[string]string
+		Errors    []string
+		Page      string
+	}
+	if err := json.Unmarshal(runBrowserScript(t, clientTemplatesBrowserScript, p.base, p.sourceOwner, repo), &copied); err != nil {
+		t.Fatal(err)
+	}
+	template := copied.Templates[repo]
+	if len(copied.Errors) != 0 || strings.Contains(copied.Page, p.sourceOwner) || strings.Contains(template, p.sourceOwner) || strings.Contains(template, reader) {
+		t.Fatal("copied template", template, copied.Errors)
+	}
+	t.Logf("%s template:\n%s", repo, template)
+	fill := func(text string, pairs ...string) string {
+		for n := 0; n < len(pairs); n += 2 {
+			if !strings.Contains(text, pairs[n]) {
+				t.Fatal("the template has no placeholder", pairs[n], text)
+			}
+			text = strings.ReplaceAll(text, pairs[n], pairs[n+1])
+		}
+		return text
+	}
+	consume, rest, ok := strings.Cut(template, "\n\n# Sign the live index")
+	sign, publish, ok2 := strings.Cut("# Sign the live index"+rest, "\n# Publish a package")
+	if !ok || !ok2 {
+		t.Fatal("the APK template lost its signing or publication section", template)
+	}
+	publish = "# Publish a package" + publish
+	var repositoriesLine string
+	for _, line := range strings.Split(consume, "\n") {
+		if strings.HasPrefix(line, "https://") {
+			repositoriesLine = line
+		}
+	}
+	if repositoriesLine == "" {
+		t.Fatal("the APK template has no repositories line", consume)
+	}
+	c, built := startAPKClient(t, docker, p)
+	for name, body := range map[string]string{"writer.header": "Authorization: Bearer " + p.sourceOwner + "\n", "admin.header": "Authorization: Bearer " + p.sourceOwner + "\n"} {
+		local := filepath.Join(c.private, name)
+		if err := os.WriteFile(local, []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+		c.docker2(true, "cp", local, c.name+":/root/"+name)
+	}
+	if out, err := c.exec("for attempt in 1 2 3; do command -v curl >/dev/null && break; apk add -q curl >/dev/null 2>&1; sleep 2; done; command -v curl"); err != nil {
+		t.Fatal("stock curl in the Alpine container", err, out)
+	}
+	packages, err := os.ReadDir(built)
+	if err != nil || len(packages) != 2 {
+		t.Fatal("built packages", err, len(packages))
+	}
+	for _, entry := range packages {
+		script := fill(publish, "/private/path/writer.header", "/root/writer.header", "NAME-VERSION.apk", entry.Name(), "ARCH", "noarch")
+		if out, err := c.exec("set -eu\ncd /fx\n" + script); err != nil {
+			t.Fatal("publish with the template's curl", entry.Name(), err, out)
+		}
+	}
+	script := fill(sign, "/private/path/admin.header", "/root/admin.header", "ARCH", c.arch, "KEYNAME.rsa", "/home/builder/cratectl-signer.rsa")
+	if out, err := c.exec("set -eu\nmkdir -p /tmp/template-sign\ncd /tmp/template-sign\n" + script); err != nil {
+		t.Fatal("sign with the template's abuild-sign steps", err, out)
+	}
+	out, err := c.exec("set -eu\necho '" + fill(repositoriesLine, "READER_TOKEN", reader) + "' >> /etc/apk/repositories\napk del -q cratectl-apk-hello cratectl-apk-base >/dev/null 2>&1 || true\napk add -q cratectl-apk-hello 2>&1 && cratectl-apk-hello")
+	if err != nil || !strings.Contains(out, "Hello from a governed APK repository") {
+		t.Fatal("apk add through the template", err, out)
+	}
+}
