@@ -1948,11 +1948,12 @@
     {
       "id": "DEFECT.0189",
       "summary": "Original Linux x64 SBT2 launcher cannot resolve its pinned Maven Central POM",
-      "state": "SBT 2.0.11 reported the pinned launcher dependency as missing and exited before its owned tool bootstrap on original 541ea5d, 0d5908c and ab8e5cf Linux x64 jobs. Other exact runs passed. Root cause remains open.",
+      "state": "SBT 2.0.11 reported the pinned launcher dependency as missing and exited before its owned tool bootstrap on original 541ea5d, 0d5908c and ab8e5cf Linux x64 jobs. Other exact runs passed. Root cause remains open. Since aeaa30da (2026-12-17), which moves the stock sbt bootstrap's tool resolution to Maven Central's verbatim Google mirror after Central refuses a run with HTTP 429, the SBT 2 amd64 journey on GitHub-hosted Linux x64 passed in all 19 JVM workflow runs that reached it (others were cancelled by later pushes); none failed. The 2026-11 failure reported the pinned org.scala-sbt:sbt:2.0.11 POM as not found; its full output was retained only in an encrypted diagnostic that is no longer available, so whether Central had refused the run is not confirmed.",
       "first_failure": "evidence/2026-11-19/jvm-541ea5d-sbt2-amd64-bootstrap-first-failure.json",
       "latest_observation": "evidence/2026-11-19/jvm-ab8e5cf-sbt2-amd64-bootstrap-first-failure.json",
-      "replay": null,
-      "repair": null
+      "replay": "evidence/2026-12-19/defect-0189-sbt2-nonrecurrence.json",
+      "repair": "Mitigated at aeaa30da: after two HTTP 429 refusals the sbt bootstrap resolves all tools from Central's verbatim mirror, from an empty seed. The original cause stays unconfirmed.",
+      "limits": "Non-recurrence in 19 later Linux x64 runs after a mitigation; the 2026-11 output is not available to confirm the cause."
     },
     {
       "id": "DEFECT.0190",

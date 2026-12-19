@@ -1,0 +1,167 @@
+{
+ "definition": "DEFECT.0189",
+ "observed_on": "2026-12-19",
+ "result": "Since aeaa30da (2026-12-17), which moves the stock sbt bootstrap's tool resolution to Maven Central's verbatim Google mirror after Central refuses a run with HTTP 429, the SBT 2 amd64 journey on GitHub-hosted Linux x64 passed in all 19 JVM workflow runs that reached it (others were cancelled by later pushes); none failed. The 2026-11 failure reported the pinned org.scala-sbt:sbt:2.0.11 POM as not found; its full output was retained only in an encrypted diagnostic that is no longer available, so whether Central had refused the run is not confirmed.",
+ "observed": [
+  "Since aeaa30da (2026-12-17), which moves the stock sbt bootstrap's tool resolution to Maven Central's verbatim Google mirror after Central refuses a run with HTTP 429, the SBT 2 amd64 journey on GitHub-hosted Linux x64 passed in all 19 JVM workflow runs that reached it (others were cancelled by later pushes); none failed. The 2026-11 failure reported the pinned org.scala-sbt:sbt:2.0.11 POM as not found; its full output was retained only in an encrypted diagnostic that is no longer available, so whether Central had refused the run is not confirmed."
+ ],
+ "mitigation": "aeaa30da",
+ "runs": [
+  {
+   "run_id": 50499578465,
+   "job_id": 155819705208,
+   "candidate": "445b2c8367cff98a61d423f90a33be489cd6b2a1",
+   "completed_at": "2026-12-19T15:15:59Z",
+   "job": "Real SBT publication and resolution (sbt2 amd64)",
+   "conclusion": "success"
+  },
+  {
+   "run_id": 50495474757,
+   "job_id": 155807173841,
+   "candidate": "9626b4276d0a46c9b874199d30ccd6eca896dfa2",
+   "completed_at": "2026-12-19T14:34:30Z",
+   "job": "Real SBT publication and resolution (sbt2 amd64)",
+   "conclusion": "success"
+  },
+  {
+   "run_id": 50484195798,
+   "job_id": 155772589056,
+   "candidate": "35bb80bb2f1c7470653ae87eb663dae093d21eae",
+   "completed_at": "2026-12-19T12:45:21Z",
+   "job": "Real SBT publication and resolution (sbt2 amd64)",
+   "conclusion": "success"
+  },
+  {
+   "run_id": 50474027593,
+   "job_id": 155741284671,
+   "candidate": "7f18ae5bbe292216d3966c59d2e5984fedb80725",
+   "completed_at": "2026-12-19T11:37:04Z",
+   "job": "Real SBT publication and resolution (sbt2 amd64)",
+   "conclusion": "success"
+  },
+  {
+   "run_id": 50456804546,
+   "job_id": 155687101733,
+   "candidate": "817411eb42b71a5b725ee28839d670a361425397",
+   "completed_at": "2026-12-19T09:01:15Z",
+   "job": "Real SBT publication and resolution (sbt2 amd64)",
+   "conclusion": "success"
+  },
+  {
+   "run_id": 50450782240,
+   "job_id": 155668194909,
+   "candidate": "362c6f264197bf4c4bc3b9a9d9115f9f24e7a5bc",
+   "completed_at": "2026-12-19T08:25:15Z",
+   "job": "Real SBT publication and resolution (sbt2 amd64)",
+   "conclusion": "success"
+  },
+  {
+   "run_id": 50449046726,
+   "job_id": 155662770727,
+   "candidate": "79466f79004c2fee1ab259554cc66a0d81f90b43",
+   "completed_at": "2026-12-19T06:46:47Z",
+   "job": "Real SBT publication and resolution (sbt2 amd64)",
+   "conclusion": "success"
+  },
+  {
+   "run_id": 50441179889,
+   "job_id": 155637574379,
+   "candidate": "334dcdd565b3c1a38722080b0d7e28262d197c20",
+   "completed_at": "2026-12-19T05:39:26Z",
+   "job": "Real SBT publication and resolution (sbt2 amd64)",
+   "conclusion": "success"
+  },
+  {
+   "run_id": 50439215858,
+   "job_id": 155631177153,
+   "candidate": "9393ff4cc45c7eb252681fe0287579b1e964f34c",
+   "completed_at": "2026-12-19T04:40:06Z",
+   "job": "Real SBT publication and resolution (sbt2 amd64)",
+   "conclusion": "success"
+  },
+  {
+   "run_id": 50436762693,
+   "job_id": 155623147058,
+   "candidate": "0e227657edf7a4242615ada885dd9d9ae9a525e8",
+   "completed_at": "2026-12-19T03:45:59Z",
+   "job": "Real SBT publication and resolution (sbt2 amd64)",
+   "conclusion": "success"
+  },
+  {
+   "run_id": 50421732983,
+   "job_id": 155573447994,
+   "candidate": "46dc58d773f38a57395b4b137b2aabfb17da96ef",
+   "completed_at": "2026-12-19T03:25:09Z",
+   "job": "Real SBT publication and resolution (sbt2 amd64)",
+   "conclusion": "success"
+  },
+  {
+   "run_id": 50411165510,
+   "job_id": 155537672674,
+   "candidate": "8439653766593670eb1c18055ff8765a80869874",
+   "completed_at": "2026-12-19T01:38:33Z",
+   "job": "Real SBT publication and resolution (sbt2 amd64)",
+   "conclusion": "success"
+  },
+  {
+   "run_id": 50401573438,
+   "job_id": 155505133308,
+   "candidate": "9c2b454275113db436934d297d52be0bd027601f",
+   "completed_at": "2026-12-19T00:01:49Z",
+   "job": "Real SBT publication and resolution (sbt2 amd64)",
+   "conclusion": "success"
+  },
+  {
+   "run_id": 50399498175,
+   "job_id": 155497976402,
+   "candidate": "3e975df75be530467918c8a3b8c0ecde26843d73",
+   "completed_at": "2026-12-18T22:35:18Z",
+   "job": "Real SBT publication and resolution (sbt2 amd64)",
+   "conclusion": "success"
+  },
+  {
+   "run_id": 50392830183,
+   "job_id": 155475023219,
+   "candidate": "bcc7ef8067e8f565665f44ae757a895b71069d40",
+   "completed_at": "2026-12-18T22:16:57Z",
+   "job": "Real SBT publication and resolution (sbt2 amd64)",
+   "conclusion": "success"
+  },
+  {
+   "run_id": 50373573437,
+   "job_id": 155406523962,
+   "candidate": "e6e48d1b70bac3b11c7f9a73845491d2f7a08f90",
+   "completed_at": "2026-12-18T21:41:49Z",
+   "job": "Real SBT publication and resolution (sbt2 amd64)",
+   "conclusion": "success"
+  },
+  {
+   "run_id": 50343465472,
+   "job_id": 155301866203,
+   "candidate": "cb6b9f4dc78896460482623053e55d0d3669ce74",
+   "completed_at": "2026-12-18T19:50:51Z",
+   "job": "Real SBT publication and resolution (sbt2 amd64)",
+   "conclusion": "success"
+  },
+  {
+   "run_id": 50333308318,
+   "job_id": 155266405876,
+   "candidate": "ed5d0dfe0f2950f1ea19e99cbf58e51b89b78271",
+   "completed_at": "2026-12-18T16:57:40Z",
+   "job": "Real SBT publication and resolution (sbt2 amd64)",
+   "conclusion": "success"
+  },
+  {
+   "run_id": 50322332326,
+   "job_id": 155228166232,
+   "candidate": "607d55f1b6b3d5c475d1a0a6539cd827865ac88f",
+   "completed_at": "2026-12-18T16:05:16Z",
+   "job": "Real SBT publication and resolution (sbt2 amd64)",
+   "conclusion": "success"
+  }
+ ],
+ "limits": [
+  "Non-recurrence after a mitigation, not a confirmed root cause.",
+  "Linux x64 only; the arm64 and sbt1 jobs never showed the failure."
+ ]
+}
