@@ -1,0 +1,32 @@
+{
+ "candidate": "f4357f8fa915635b3c048e8b108943373562f99c",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "The APK template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, in an Alpine container whose system trust held the operator's CA and whose apk keys included the publisher's: the template's curl published two abuild packages with a writer's header file, its abuild-sign steps fetched, signed and published the live index with an administrator's header file, and stock apk installed a package and its dependency through the /etc/apk/repositories line the template gives, with a reader's token.",
+ "observed": [
+  "The APK template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, in an Alpine container whose system trust held the operator's CA and whose apk keys included the publisher's: the template's curl published two abuild packages with a writer's header file, its abuild-sign steps fetched, signed and published the live index with an administrator's header file, and stock apk installed a package and its dependency through the /etc/apk/repositories line the template gives, with a reader's token."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock apk-tools 3.0.9, abuild and curl (Alpine 3.23.8 image), Chromium (Playwright 1.64.1)"
+ },
+ "passes": [
+  {
+   "gate": "TestClientConfigurationAPKTemplateWorksWithStockApk",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-jp71788f/integration.log",
+   "raw_sha256": "d55f2ae5773651c4965c035e8ced72be826488ed3c1fdde1e2ebf399317419ef"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS ARM64 host with PostgreSQL 16; native Linux CI replay pending.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
