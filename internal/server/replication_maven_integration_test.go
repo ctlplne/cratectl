@@ -6,13 +6,16 @@ package server
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"html"
+	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -227,4 +230,142 @@ func mavenCentralMirror(t *testing.T, dir string) []string {
 		t.Fatal(err)
 	}
 	return []string{"-gs", file}
+}
+
+// The Maven template, copied from the console in stock Chromium, works as
+// written once its placeholders are filled: over HTTPS, a writer deploys an
+// artifact to the template's URL under its server id, and a reader's
+// project that declares the template's repository block, with a
+// settings.xml server of the same id, username token and a reader's token
+// as the password, resolves the artifact with exactly its bytes. Maven
+// trusts the operator's CA through the JVM's standard trust store
+// properties; without that CA the same resolution is refused before any
+// request reaches the server.
+func TestClientConfigurationMavenTemplateWorksWithStockMaven(t *testing.T) {
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mvn := filepath.Join(root, ".cache/apache-maven-3.10.0/bin/mvn")
+	java := filepath.Join(root, ".cache/jdk-21.0.13+9/Contents/Home")
+	if _, err := os.Stat(mvn); err != nil {
+		t.Fatal("pinned stock Maven 3.10.0 is required; integration never silently skips", err)
+	}
+	if _, err := os.Stat(filepath.Join(java, "bin/java")); err != nil {
+		t.Fatal("pinned JDK 21 is required; integration never silently skips", err)
+	}
+	plugins := filepath.Join(root, ".cache/cratectl-maven-replication-m2")
+	p, done := newReplicationPairWith(t, "maven-template-other", true)
+	defer done()
+	p.s.PublicURL = p.base
+	const repo = "maven-tmpl"
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: "maven", Mode: "hosted", Access: "tenant"})
+	reader := provisionReader(t, p, "template-reader")
+	var copied struct {
+		Templates map[string]string
+		Errors    []string
+		Page      string
+	}
+	if err := json.Unmarshal(runBrowserScript(t, clientTemplatesBrowserScript, p.base, p.sourceOwner, repo), &copied); err != nil {
+		t.Fatal(err)
+	}
+	template := copied.Templates[repo]
+	if len(copied.Errors) != 0 || strings.Contains(copied.Page, p.sourceOwner) || strings.Contains(template, p.sourceOwner) || strings.Contains(template, reader) {
+		t.Fatal("copied template", template, copied.Errors)
+	}
+	t.Logf("%s template:\n%s", repo, template)
+	block, note, ok := strings.Cut(template, "\n\n<!--")
+	between := func(open, close string) string {
+		_, rest, _ := strings.Cut(block, open)
+		value, _, _ := strings.Cut(rest, close)
+		return value
+	}
+	id, endpoint := between("<id>", "</id>"), between("<url>", "</url>")
+	if !ok || !strings.HasPrefix(block, "<repository>") || !strings.HasSuffix(block, "</repository>") || id == "" || !strings.HasPrefix(endpoint, p.base+"/") ||
+		!strings.Contains(note, "same server id, username token") {
+		t.Fatal("the Maven template changed shape", template)
+	}
+	work := t.TempDir()
+	settings := func(name, token string) string {
+		t.Helper()
+		path := filepath.Join(work, name+"-settings.xml")
+		body := "<settings><servers><server><id>" + id + "</id><username>token</username><password>" + token + "</password></server></servers></settings>"
+		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	// The JVM's trust store: the JDK's public roots, for Maven Central's
+	// plugins, and the operator's CA.
+	truststore := filepath.Join(work, "truststore.p12")
+	if err := os.WriteFile(truststore, mustRead(t, filepath.Join(java, "lib/security/cacerts")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command(filepath.Join(java, "bin/keytool"), "-importcert", "-noprompt", "-alias", "cratectl-operator", "-file", p.caFile,
+		"-keystore", truststore, "-storepass", "changeit").CombinedOutput(); err != nil {
+		t.Fatal("keytool", err, string(out))
+	}
+	mirror := mavenCentralMirror(t, work)
+	run := func(dir, settingsFile, local string, trusted bool, args ...string) (string, error) {
+		t.Helper()
+		var out bytes.Buffer
+		cmd := exec.Command(mvn, append(append([]string{"-B", "-ntp", "-s", settingsFile, "-Dmaven.repo.local=" + local}, mirror...), args...)...)
+		cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &out
+		opts := "-Djava.net.useSystemProxies=false"
+		if trusted {
+			opts += " -Djavax.net.ssl.trustStore=" + truststore + " -Djavax.net.ssl.trustStorePassword=changeit"
+		}
+		cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + work, "JAVA_HOME=" + java, "NO_PROXY=127.0.0.1", "MAVEN_OPTS=" + opts}
+		err := cmd.Run()
+		return out.String(), err
+	}
+	// A writer deploys proof-template 1.0.0 to the template's URL.
+	pom := `<project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion><groupId>dev.cratectl.template</groupId>` +
+		`<artifactId>proof-template</artifactId><version>1.0.0</version><packaging>jar</packaging></project>`
+	jar := bytes.Repeat([]byte("template artifact bytes\n"), 300)
+	if os.WriteFile(filepath.Join(work, "proof-template.pom"), []byte(pom), 0o600) != nil || os.WriteFile(filepath.Join(work, "proof-template.jar"), jar, 0o600) != nil {
+		t.Fatal("artifact fixture")
+	}
+	if out, err := run(work, settings("writer", p.sourceOwner), plugins, true, "org.apache.maven.plugins:maven-deploy-plugin:3.1.4:deploy-file",
+		"-Dfile=proof-template.jar", "-DpomFile=proof-template.pom", "-DrepositoryId="+id, "-Durl="+endpoint); err != nil {
+		t.Fatal("mvn deploy-file to the template's repository", err, out)
+	}
+	// A reader's project declares the template's repository block.
+	project := filepath.Join(work, "app")
+	if err := os.MkdirAll(project, 0o700); err != nil || os.WriteFile(filepath.Join(project, "pom.xml"), []byte(`<project xmlns="http://maven.apache.org/POM/4.0.0">`+
+		`<modelVersion>4.0.0</modelVersion><groupId>dev.cratectl.template</groupId><artifactId>app</artifactId><version>1.0.0</version>`+
+		`<repositories>`+block+`</repositories><dependencies><dependency><groupId>dev.cratectl.template</groupId><artifactId>proof-template</artifactId>`+
+		`<version>1.0.0</version></dependency></dependencies></project>`), 0o600) != nil {
+		t.Fatal("project", err)
+	}
+	resolve := func(label string, trusted bool) (string, string, error) {
+		t.Helper()
+		local := filepath.Join(work, "local-"+label)
+		if err := os.CopyFS(local, os.DirFS(plugins)); err != nil {
+			t.Fatal(err)
+		}
+		out, err := run(project, settings("reader", reader), local, trusted, "org.apache.maven.plugins:maven-dependency-plugin:3.8.1:resolve")
+		return local, out, err
+	}
+	var reached atomic.Int64
+	path := strings.TrimPrefix(endpoint, p.base)
+	count := func(w http.ResponseWriter, r *http.Request) bool {
+		if strings.HasPrefix(r.URL.Path, path) {
+			reached.Add(1)
+		}
+		return false
+	}
+	p.intercept.Store(&count)
+	_, out, err := resolve("untrusted", false)
+	p.intercept.Store(nil)
+	if err == nil || reached.Load() != 0 {
+		t.Fatal("Maven sent a request to a server it could not verify", err, reached.Load(), out)
+	}
+	local, out, err := resolve("trusted", true)
+	if err != nil {
+		t.Fatal("Maven resolution through the template", err, out)
+	}
+	if got, err := os.ReadFile(filepath.Join(local, "dev/cratectl/template/proof-template/1.0.0/proof-template-1.0.0.jar")); err != nil || !bytes.Equal(got, jar) {
+		t.Fatal("the resolved artifact", err, out)
+	}
 }
