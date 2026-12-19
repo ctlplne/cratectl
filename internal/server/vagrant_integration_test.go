@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -411,4 +412,88 @@ func TestVagrantProxyWithStockVagrant(t *testing.T) {
 			t.Fatal("vagrant box add through a never-fresh proxy", name, err, out)
 		}
 	})
+}
+
+// The Vagrant template, copied from the console in stock Chromium, works as
+// written once its placeholders are filled: in a Debian container whose
+// system trust holds the operator's CA, the template's curl publishes a box
+// with a writer's header file, and stock Vagrant adds it through the
+// VAGRANT_SERVER_URL and VAGRANT_CLOUD_TOKEN the template exports, with a
+// reader's token file and the CA the template names.
+func TestClientConfigurationVagrantTemplateWorksWithStockVagrant(t *testing.T) {
+	docker, err := exec.LookPath("docker")
+	if err != nil {
+		t.Fatal("stock docker is required to run vagrant; integration never silently skips", err)
+	}
+	root, _ := filepath.Abs("../..")
+	deb := filepath.Join(root, ".cache/cratectl-vagrant-2.4.9", vagrantPackage)
+	raw, err := os.ReadFile(deb)
+	if err != nil || crypt.Digest(raw) != vagrantPackageSHA256 {
+		t.Fatal("the pinned stock Vagrant package is required at", deb, err)
+	}
+	p, done := newReplicationPairWith(t, "vagrant-template-other", true)
+	defer done()
+	p.s.PublicURL = strings.Replace(p.base, "127.0.0.1", "example.com", 1)
+	const repo = "boxes-tmpl"
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: store.VagrantFormat, Mode: "hosted", Access: "tenant"})
+	reader := provisionReader(t, p, "template-reader")
+	var copied struct {
+		Templates map[string]string
+		Errors    []string
+		Page      string
+	}
+	if err := json.Unmarshal(runBrowserScript(t, clientTemplatesBrowserScript, p.base, p.sourceOwner, repo), &copied); err != nil {
+		t.Fatal(err)
+	}
+	template := copied.Templates[repo]
+	if len(copied.Errors) != 0 || strings.Contains(copied.Page, p.sourceOwner) || strings.Contains(template, p.sourceOwner) || strings.Contains(template, reader) {
+		t.Fatal("copied template", template, copied.Errors)
+	}
+	t.Logf("%s template:\n%s", repo, template)
+	fill := func(text string, pairs ...string) string {
+		for n := 0; n < len(pairs); n += 2 {
+			if !strings.Contains(text, pairs[n]) {
+				t.Fatal("the template has no placeholder", pairs[n], text)
+			}
+			text = strings.ReplaceAll(text, pairs[n], pairs[n+1])
+		}
+		return text
+	}
+	consume, publish, ok := strings.Cut(template, "\n\n# Publish a box")
+	if !ok {
+		t.Fatal("the Vagrant template lost its publication section", template)
+	}
+	publish = "# Publish a box" + publish
+	token, err := crypt.Token()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := &vagrantClient{t: t, docker: docker, name: "cratectl-vagrant-" + strings.ToLower(token[:10]), private: t.TempDir()}
+	if strings.TrimSpace(c.docker2(true, "images", "-q", vagrantClientImage)) == "" {
+		c.docker2(true, "pull", "--platform", "linux/amd64", vagrantClientImage)
+	}
+	c.docker2(true, "run", "--detach", "--rm", "--platform", "linux/amd64", "--name", c.name, "--add-host", "example.com:host-gateway", vagrantClientImage, "sleep", "3600")
+	defer exec.Command(docker, "stop", "--time", "1", c.name).Run()
+	c.docker2(true, "cp", deb, c.name+":/root/"+vagrantPackage)
+	c.docker2(true, "cp", p.caFile, c.name+":/root/ca.pem")
+	if out, err := c.exec("dpkg -i /root/" + vagrantPackage + " >/dev/null 2>&1 && vagrant --version && " +
+		"for attempt in 1 2 3; do apt-get -q update >/dev/null 2>&1; DEBIAN_FRONTEND=noninteractive apt-get -y -q install curl ca-certificates >/dev/null 2>&1; command -v curl >/dev/null && break; sleep 5; done; " +
+		"cp /root/ca.pem /usr/local/share/ca-certificates/cratectl.crt && update-ca-certificates >/dev/null 2>&1 && command -v curl"); err != nil {
+		t.Fatal("prepare stock Vagrant and curl", err, out)
+	}
+	files := map[string][]byte{"writer.header": []byte("Authorization: Bearer " + p.sourceOwner + "\n"), "reader.token": []byte(reader), "package.box": vagrantBox(t, "virtualbox", "template")}
+	for name, body := range files {
+		local := filepath.Join(c.private, name)
+		if err := os.WriteFile(local, body, 0600); err != nil {
+			t.Fatal(err)
+		}
+		c.docker2(true, "cp", local, c.name+":/root/"+name)
+	}
+	if out, err := c.exec("set -eu\ncd /root\n" + fill(publish, "/private/path/writer.header", "/root/writer.header", "ORG/BOX/VERSION/PROVIDER", "acme/hello/1.0.0/virtualbox")); err != nil {
+		t.Fatal("publish with the template's curl", err, out)
+	}
+	out, err := c.exec("set -eu\ncd /root\n" + fill(consume, "/private/path/reader.token", "/root/reader.token", "/private/path/ca.crt", "/root/ca.pem", "ORG/BOX", "acme/hello") + "\nvagrant box list")
+	if err != nil || !strings.Contains(out, "acme/hello (virtualbox, 1.0.0") {
+		t.Fatal("vagrant box add through the template", err, out)
+	}
 }
