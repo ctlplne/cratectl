@@ -40,8 +40,14 @@ SDK can read the publish key directly from `NUGET_API_KEY`.
 ```sh
 dotnet restore --configfile /private/path/NuGet.Config
 NUGET_API_KEY="$CRATECTL_WRITER_TOKEN" dotnet nuget push PACKAGE.nupkg \
-  --source https://REGISTRY/nuget/REPOSITORY/index.json --skip-duplicate
+  --source cratectl --configfile /private/path/NuGet.Config --skip-duplicate
 ```
+
+Push through the configured source. `dotnet nuget push` reads the service
+index before it sends the package, and only a configured source's
+credentials reach that read. A feed URL as `--source` with no matching
+configuration reads the index anonymously, and cratectl refuses that read
+with 401. A writer token in `CRATECTL_READER_TOKEN` serves for the read.
 
 ## Flat-container proxy
 

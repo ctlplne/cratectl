@@ -204,8 +204,9 @@ download.packages("PACKAGE", destdir = ".", available = index, repos = repo,
 </configuration>
 
 dotnet restore --configfile /private/path/NuGet.Config
-# Hosted push uses the writer API key as its publication identity.
-dotnet nuget push PACKAGE.nupkg --source '${endpoint}' --api-key="$CRATECTL_WRITER_TOKEN" --skip-duplicate`;
+# Hosted push reads the service index with the source's credentials (a writer token
+# in CRATECTL_READER_TOKEN serves), then publishes with the writer API key.
+dotnet nuget push PACKAGE.nupkg --source cratectl --configfile /private/path/NuGet.Config --api-key="$CRATECTL_WRITER_TOKEN" --skip-duplicate`;
   else if(r.format==='swift')snippet=`# Use this registry for packages resolved by identifier (scope.name)
 # Trust the operator CA in the system trust store first
 swift package-registry set '${endpoint}'

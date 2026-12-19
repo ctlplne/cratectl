@@ -8,12 +8,15 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"ctlplne.dev/cratectl/internal/store"
@@ -246,5 +249,153 @@ func replicationNuGetJourney(t *testing.T, installations bool) {
 	}
 	if out, err := restore(); err == nil {
 		t.Fatal("restored a dependency withdrawn at the source", out)
+	}
+}
+
+// The NuGet template, copied from the console in stock Chromium, works as
+// written once its placeholders are filled: over HTTPS, a writer pushes a
+// package with the template's dotnet nuget push line, through the
+// template's NuGet.Config for the service index and with the writer token
+// as the API key, and a reader restores a project through the same
+// NuGet.Config, whose password comes from the variable the template names,
+// with its dotnet restore line. dotnet trusts the
+// operator's CA through OpenSSL's standard SSL_CERT_FILE, which only Linux
+// builds read, so elsewhere stock dotnet runs in a Linux container
+// (CRATECTL_LINUX_DOTNET names a Linux SDK for the Docker host) that
+// reaches the installation as example.com, which the test certificate
+// names. Without that CA the same restore is refused before any request
+// reaches the server.
+func TestClientConfigurationNuGetTemplateWorksWithStockDotnet(t *testing.T) {
+	var docker, dotnet, sdk string
+	var err error
+	if runtime.GOOS == "linux" {
+		if dotnet, err = exec.LookPath("dotnet"); err != nil {
+			t.Fatal("stock dotnet is required; integration never silently skips", err)
+		}
+	} else {
+		if docker, err = exec.LookPath("docker"); err != nil {
+			t.Fatal("docker is required to run stock dotnet on Linux; integration never silently skips", err)
+		}
+		sdk = os.Getenv("CRATECTL_LINUX_DOTNET")
+		if _, err := os.Stat(filepath.Join(sdk, "dotnet")); sdk == "" || err != nil {
+			t.Fatal("CRATECTL_LINUX_DOTNET must name a Linux .NET SDK for the Docker host; integration never silently skips", err)
+		}
+	}
+	p, done := newReplicationPairWith(t, "nuget-template-other", true)
+	defer done()
+	public := p.base
+	if docker != "" {
+		_, port, _ := strings.Cut(strings.TrimPrefix(p.base, "https://"), ":")
+		public = "https://example.com:" + port
+	}
+	p.s.PublicURL = public
+	const repo = "nuget-tmpl"
+	const id = "Cratectl.Template.Package"
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: "nuget", Mode: "hosted", Access: "tenant"})
+	reader := provisionReader(t, p, "template-reader")
+	var copied struct {
+		Templates map[string]string
+		Errors    []string
+		Page      string
+	}
+	if err := json.Unmarshal(runBrowserScript(t, clientTemplatesBrowserScript, p.base, p.sourceOwner, repo), &copied); err != nil {
+		t.Fatal(err)
+	}
+	template := copied.Templates[repo]
+	if len(copied.Errors) != 0 || strings.Contains(copied.Page, p.sourceOwner) || strings.Contains(template, p.sourceOwner) || strings.Contains(template, reader) {
+		t.Fatal("copied template", template, copied.Errors)
+	}
+	t.Logf("%s template:\n%s", repo, template)
+	_, config, ok := strings.Cut(template, "-->\n")
+	config, commands, ok2 := strings.Cut(config, "\n\n")
+	var restore, push string
+	for _, line := range strings.Split(commands, "\n") {
+		switch {
+		case strings.HasPrefix(line, "dotnet restore "):
+			restore = line
+		case strings.HasPrefix(line, "dotnet nuget push "):
+			push = line
+		}
+	}
+	if !ok || !ok2 || !strings.HasPrefix(config, "<configuration>") || restore == "" || push == "" {
+		t.Fatal("the NuGet template changed shape", template)
+	}
+	private := t.TempDir()
+	work := filepath.Join(private, "work")
+	// The configuration lives apart from the working directories, so only
+	// a command that names it reads it.
+	for name, body := range map[string][]byte{
+		"private/NuGet.Config":           []byte(config + "\n"),
+		"publish/" + id + ".1.0.0.nupkg": nugetPackage(t, id, "1.0.0", "", "Owned template package.\n"),
+		"ca.crt":                         mustRead(t, p.caFile),
+		"consumer/Owned.csproj": []byte(`<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><NuGetAudit>false</NuGetAudit>` +
+			`<EnableDefaultCompileItems>false</EnableDefaultCompileItems></PropertyGroup><ItemGroup><PackageReference Include="` + id + `" Version="[1.0.0]" /></ItemGroup></Project>`),
+	} {
+		path := filepath.Join(work, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil || os.WriteFile(path, body, 0o644) != nil {
+			t.Fatal("write", name, err)
+		}
+	}
+	// paths are as dotnet sees them: the host's on Linux, the container's
+	// mount elsewhere.
+	at := work
+	if docker != "" {
+		at = "/work"
+	}
+	run := func(label, dir, script string, trusted bool, extra ...string) (string, error) {
+		t.Helper()
+		env := []string{"HOME=" + at + "/home-" + label, "DOTNET_CLI_HOME=" + at + "/home-" + label, "DOTNET_CLI_TELEMETRY_OPTOUT=1", "DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1",
+			"DOTNET_NOLOGO=1", "NUGET_PACKAGES=" + at + "/packages-" + label, "NUGET_HTTP_CACHE_PATH=" + at + "/http-cache-" + label,
+			"MSBUILDDISABLENODEREUSE=1", "DOTNET_CLI_USE_MSBUILD_SERVER=0", "NO_PROXY=*", "no_proxy=*"}
+		if trusted {
+			env = append(env, "SSL_CERT_FILE="+at+"/ca.crt")
+		}
+		env = append(env, extra...)
+		var out bytes.Buffer
+		var cmd *exec.Cmd
+		if docker != "" {
+			args := []string{"run", "--rm", "--pull", "never", "--name", "cratectl-nuget-template-" + label, "--user", strconv.Itoa(os.Getuid()) + ":" + strconv.Itoa(os.Getgid()),
+				"--add-host", "example.com:host-gateway", "-v", sdk + ":/usr/share/dotnet:ro", "-v", work + ":/work", "-w", "/work/" + dir,
+				"-e", "PATH=/usr/share/dotnet:/usr/bin:/bin", "-e", "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1"}
+			for _, e := range env {
+				args = append(args, "-e", e)
+			}
+			cmd = exec.Command(docker, append(args, linuxClientImage, "sh", "-eu", "-c", script)...)
+		} else {
+			cmd = exec.Command("/bin/sh", "-eu", "-c", script)
+			cmd.Dir = filepath.Join(work, dir)
+			cmd.Env = append([]string{"PATH=" + filepath.Dir(dotnet) + ":/usr/bin:/bin", "TMPDIR=" + private}, env...)
+		}
+		cmd.Stdout, cmd.Stderr = &out, &out
+		err := cmd.Run()
+		return out.String(), err
+	}
+	if docker != "" {
+		linuxClientReady(t, docker)
+	}
+	configured := strings.NewReplacer("/private/path/NuGet.Config", at+"/private/NuGet.Config", "PACKAGE.nupkg", id+".1.0.0.nupkg")
+	if out, err := run("writer", "publish", configured.Replace(push), true, "CRATECTL_WRITER_TOKEN="+p.sourceOwner, "CRATECTL_READER_TOKEN="+p.sourceOwner); err != nil {
+		t.Fatal("dotnet nuget push through the template", err, out)
+	}
+	script := configured.Replace(restore)
+	var reached atomic.Int64
+	count := func(w http.ResponseWriter, r *http.Request) bool {
+		if strings.HasPrefix(r.URL.Path, "/nuget/") {
+			reached.Add(1)
+		}
+		return false
+	}
+	p.intercept.Store(&count)
+	out, err := run("untrusted", "consumer", script, false, "CRATECTL_READER_TOKEN="+reader)
+	p.intercept.Store(nil)
+	if err == nil || reached.Load() != 0 {
+		t.Fatal("dotnet sent a request to a server it could not verify", err, reached.Load(), out)
+	}
+	if out, err := run("reader", "consumer", script, true, "CRATECTL_READER_TOKEN="+reader); err != nil {
+		t.Fatal("dotnet restore through the template", err, out)
+	}
+	key := strings.ToLower(id)
+	if got, err := os.ReadFile(filepath.Join(work, "packages-reader", key, "1.0.0", key+".1.0.0.nupkg")); err != nil || !bytes.Equal(got, mustRead(t, filepath.Join(work, "publish", id+".1.0.0.nupkg"))) {
+		t.Fatal("the restored package", err)
 	}
 }
