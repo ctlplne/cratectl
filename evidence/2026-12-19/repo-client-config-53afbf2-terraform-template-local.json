@@ -1,0 +1,32 @@
+{
+ "candidate": "53afbf2a3b9c2f8d7ce6ebe3b794e2e184a2108b",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "The Terraform template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, over HTTPS: the template's curl lines published a module and a signed provider release with a writer's token file, and stock OpenTofu, given the template's credentials block with a reader's token, discovered the registry at the template's host through /.well-known/terraform.json and installed both with the template's tofu init, reporting the provider as signed.",
+ "observed": [
+  "The Terraform template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, over HTTPS: the template's curl lines published a module and a signed provider release with a writer's token file, and stock OpenTofu, given the template's credentials block with a reader's token, discovered the registry at the template's host through /.well-known/terraform.json and installed both with the template's tofu init, reporting the provider as signed."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock OpenTofu 1.13.9 (pinned linux_arm64 release) in an Ubuntu 24.04 container, curl 8.7.1, Chromium (Playwright 1.64.1)"
+ },
+ "passes": [
+  {
+   "gate": "TestClientConfigurationTerraformTemplateWorksWithStockOpenTofu",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-xvbldk9k/integration.log",
+   "raw_sha256": "15a45f5f9ea322e312813a8c53752bd234456e3bad8a6bd21ce10973a3d1d54c"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS ARM64 with PostgreSQL 16; OpenTofu ran in a Linux container because Go on macOS ignores a test CA; the provider executable was an inert placeholder that tofu init installs without running; native Linux CI replay pending.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
