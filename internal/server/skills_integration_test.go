@@ -697,3 +697,71 @@ func TestSkillsGroupWithProxyMembersWithStockClawHub(t *testing.T) {
 		t.Fatal("the group served a version its proxy member denied", out)
 	}
 }
+
+// The skills template, copied from the console in stock Chromium, works as
+// written once its placeholders are filled: over HTTPS with the operator's
+// CA, a writer logs clawhub in to the registry the template exports and
+// publishes a skill folder with the template's line, and a reader logs in
+// with a reader's token, then searches for and installs the skill with the
+// template's lines.
+func TestClientConfigurationSkillsTemplateWorksWithStockClawHub(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Fatal("stock Node.js is required to run clawhub; integration never silently skips", err)
+	}
+	root, _ := filepath.Abs("../..")
+	bin := filepath.Join(root, ".cache/cratectl-clawhub-0.28.0/node_modules/.bin")
+	if _, err := os.Stat(filepath.Join(bin, "clawhub")); err != nil {
+		t.Fatal("stock clawhub 0.28.0 is required at", bin, err)
+	}
+	p, done := newReplicationPairWith(t, "skills-template-other", true)
+	defer done()
+	p.s.PublicURL = p.base
+	const repo = "skills-tmpl"
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: store.SkillsFormat, Mode: "hosted", Access: "tenant"})
+	reader := provisionReader(t, p, "template-reader")
+	var copied struct {
+		Templates map[string]string
+		Errors    []string
+		Page      string
+	}
+	if err := json.Unmarshal(runBrowserScript(t, clientTemplatesBrowserScript, p.base, p.sourceOwner, repo), &copied); err != nil {
+		t.Fatal(err)
+	}
+	template := copied.Templates[repo]
+	if len(copied.Errors) != 0 || strings.Contains(copied.Page, p.sourceOwner) || strings.Contains(template, p.sourceOwner) || strings.Contains(template, reader) {
+		t.Fatal("copied template", template, copied.Errors)
+	}
+	t.Logf("%s template:\n%s", repo, template)
+	consume, publish, ok := strings.Cut(template, "\n# Publish a skill folder")
+	if !ok {
+		t.Fatal("the skills template lost its publication", template)
+	}
+	login, use, ok := strings.Cut(consume, "\nclawhub search ")
+	if !ok || !strings.Contains(login, "clawhub login --token READER_TOKEN") {
+		t.Fatal("the skills template changed shape", template)
+	}
+	use = "clawhub search " + use
+	run := func(label, token, script string) string {
+		t.Helper()
+		home := filepath.Join(t.TempDir(), label)
+		if err := os.MkdirAll(filepath.Join(home, "work"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		var out bytes.Buffer
+		cmd := exec.Command("/bin/sh", "-eu", "-c", strings.ReplaceAll(login, "READER_TOKEN", token)+"\n"+script)
+		cmd.Dir, cmd.Stdout, cmd.Stderr = filepath.Join(home, "work"), &out, &out
+		cmd.Env = []string{"PATH=" + bin + ":" + filepath.Dir(node) + ":/usr/bin:/bin", "HOME=" + home, "XDG_CONFIG_HOME=" + filepath.Join(home, ".config"),
+			"CLAWHUB_DISABLE_TELEMETRY=1", "NO_COLOR=1", "NODE_EXTRA_CA_CERTS=" + p.caFile, "NO_PROXY=*", "no_proxy=*"}
+		if err := cmd.Run(); err != nil {
+			t.Fatal(label, "through the template", err, out.String())
+		}
+		return filepath.Join(home, "work")
+	}
+	folder := skillFolder(t, "weather", "1.0.0", "template sunshine")
+	run("writer", p.sourceOwner, "cp -R "+folder+" ./weather\n"+strings.TrimSpace(strings.SplitN(publish, "\n", 2)[1]))
+	work := run("reader", reader, use)
+	if got, err := os.ReadFile(filepath.Join(work, "skills", "weather", "scripts", "forecast.sh")); err != nil || !strings.Contains(string(got), "template sunshine") {
+		t.Fatal("the installed skill", err, string(got))
+	}
+}
