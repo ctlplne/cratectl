@@ -470,6 +470,17 @@ func (s *Server) vcsProxy(w http.ResponseWriter, r *http.Request, i store.Identi
 			}
 		}
 		sort.Strings(fetch.haves)
+		// A concurrent fill may have stored this object since the check
+		// above, with a tip that reaches it; the haves now name that tip, so
+		// the upstream would leave the object out of the pack. A fill stores
+		// a tip with everything it reaches, so the object is held: serve it.
+		if a, err := s.DB.Artifact(ctx, i, repo.Name, p); err == nil {
+			s.serveResolvedArtifact(w, r, i, resolvedArtifact{artifact: a, source: repo})
+			return
+		} else if !errors.Is(err, store.ErrNotFound) {
+			respondErr(w, err)
+			return
+		}
 		resolved, err := s.resolveProxy(context.WithValue(ctx, vcsFetchKey{}, fetch), i, repo, p, false)
 		if err != nil {
 			respondErr(w, err)

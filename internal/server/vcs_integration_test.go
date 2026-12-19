@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -183,6 +184,54 @@ func TestVCSRepositoriesWithStockGit(t *testing.T) {
 	}
 	if w := mavenHTTP(t, p.s, p.replicaAdmin, "GET", "/vcs/vcs-proxy/upstream/lib.git/info/refs?service=git-receive-pack", ""); w.Code != http.StatusForbidden {
 		t.Fatal("a proxy offered pushes", w.Code)
+	}
+	// Two objects of one release requested at once: while the second request
+	// rereads the refs, the first fill stores the release's tag with the
+	// commit it reaches. The second must then serve the stored commit, not
+	// fetch a pack that its new haves leave empty.
+	tagID := strings.TrimSpace(run(writer, lib, true, "rev-parse", "v2"))
+	commitID := strings.TrimSpace(run(writer, lib, true, "rev-parse", "v2^{commit}"))
+	// The gate orders the two requests: the first fill's pack waits until
+	// the second request has missed the cache and is rereading the refs,
+	// which wait until the first fill is stored.
+	var refsReads, packs atomic.Int64
+	firstRefs, secondRefs, releaseSecond := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	gate := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/info/refs") {
+			switch refsReads.Add(1) {
+			case 1:
+				close(firstRefs)
+			case 2:
+				close(secondRefs)
+				<-releaseSecond
+			}
+		}
+		if strings.HasSuffix(r.URL.Path, "/git-upload-pack") && packs.Add(1) == 1 {
+			<-secondRefs
+		}
+		backend.Config.Handler.ServeHTTP(w, r)
+	}))
+	defer gate.Close()
+	mavenRepositories(t, p.s, p.replica, store.Repository{Name: "vcs-race", Format: store.VCSFormat, Mode: "proxy", Access: "tenant", Settings: store.RepositorySettings{
+		Upstream: &upstream.Config{URL: gate.URL + "/git/", Networks: p.s.PrivateUpstreamNetworks},
+		Cache:    store.CacheSettings{AllowNoStore: true}}})
+	object := func(id string, done chan<- *httptest.ResponseRecorder) {
+		r := httptest.NewRequest("GET", "/vcs/vcs-race/upstream/lib.git/objects/"+id[:2]+"/"+id[2:], nil)
+		r.Header.Set("Authorization", "Bearer "+p.replicaReader)
+		w := httptest.NewRecorder()
+		p.s.ServeHTTP(w, r)
+		done <- w
+	}
+	tagDone, commitDone := make(chan *httptest.ResponseRecorder, 1), make(chan *httptest.ResponseRecorder, 1)
+	go object(tagID, tagDone)
+	<-firstRefs
+	go object(commitID, commitDone)
+	if w := <-tagDone; w.Code != 200 {
+		t.Fatal("the tag object through the proxy", w.Code, w.Body.String())
+	}
+	close(releaseSecond)
+	if w := <-commitDone; w.Code != 200 || w.Body.Len() == 0 {
+		t.Fatal("an object stored by a concurrent fill", w.Code, w.Body.String())
 	}
 	// Retention keeps each git repository's newest release tag (ADR 0155):
 	// older tags are retired and leave the refs, until restored.
