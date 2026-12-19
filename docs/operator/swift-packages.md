@@ -17,7 +17,7 @@ keychain or, with `--disable-keychain`, in a netrc file.
 
 ```sh
 swift package-registry set https://cratectl.example.test/swift/swift-packages/
-swift package-registry login https://cratectl.example.test/swift/swift-packages/ \
+swift package-registry login https://cratectl.example.test/swift/swift-packages/login \
   --token-file /private/path/reader.token --no-confirm
 swift package resolve
 ```
@@ -175,7 +175,10 @@ serve releases with their signatures. See ADR 0160.
 
 `POST /swift/REPOSITORY/login` only confirms a credential, so stock
 `swift package-registry login` works with a reader token against hosted
-repositories, groups and proxies.
+repositories, groups and proxies. SwiftPM appends `/login` only to a bare
+host. It posts a login URL that has a path exactly as given, so name the
+login endpoint: the registry URL followed by `login`. Given the registry URL
+alone, SwiftPM posts to the registry root, and cratectl answers 404.
 
 ## Limits
 

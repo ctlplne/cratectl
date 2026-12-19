@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -432,4 +433,134 @@ func TestSwiftRegistryWithStockSwiftPMAcrossPolicyLifecycleAndTenants(t *testing
 		t.Fatal("another tenant saw this tenant's releases", got)
 	}
 	get(other, repo, "example/greeter/1.1.0.zip", 404)
+}
+
+// swiftClientImage is the official Swift 6.4 image (Ubuntu 24.04). Stock
+// SwiftPM trusts only the platform's trust store (the keychain on macOS, the
+// system bundle on Linux, with no variable to name another CA), so journeys
+// that need the operator's CA run it in this image.
+const swiftClientImage = "docker.io/library/swift@sha256:bebbd782deedca01bba833c13bc9c59fdedfe021d6ef297d257e2ea316998a64"
+
+// The Swift template, copied from the console in stock Chromium, works as
+// written once its placeholders are filled: over HTTPS, a writer sets the
+// registry, logs in with a writer's token file and publishes an unsigned
+// release with the template's lines, and a reader sets the registry, logs
+// in with a reader's token file and resolves a package that depends on the
+// release by identity. The template asks for the operator's CA in the
+// system trust store, so SwiftPM runs in the official Swift image, whose
+// script installs the CA there first; the container reaches the
+// installation as example.com, which the test certificate names. Without
+// that CA the same resolution is refused before any request reaches the
+// server.
+func TestClientConfigurationSwiftTemplateWorksWithStockSwiftPM(t *testing.T) {
+	docker, err := exec.LookPath("docker")
+	if err != nil {
+		t.Fatal("docker is required to run stock SwiftPM with the operator's CA; integration never silently skips", err)
+	}
+	p, done := newReplicationPairWith(t, "swift-template-other", true)
+	defer done()
+	_, port, _ := strings.Cut(strings.TrimPrefix(p.base, "https://"), ":")
+	p.s.PublicURL = "https://example.com:" + port
+	const repo = "swift-tmpl"
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: store.SwiftFormat, Mode: "hosted", Access: "tenant"})
+	reader := provisionReader(t, p, "template-reader")
+	var copied struct {
+		Templates map[string]string
+		Errors    []string
+		Page      string
+	}
+	if err := json.Unmarshal(runBrowserScript(t, clientTemplatesBrowserScript, p.base, p.sourceOwner, repo), &copied); err != nil {
+		t.Fatal(err)
+	}
+	template := copied.Templates[repo]
+	if len(copied.Errors) != 0 || strings.Contains(copied.Page, p.sourceOwner) || strings.Contains(template, p.sourceOwner) || strings.Contains(template, reader) {
+		t.Fatal("copied template", template, copied.Errors)
+	}
+	t.Logf("%s template:\n%s", repo, template)
+	var set, login, resolve, publish string
+	for _, line := range strings.Split(template, "\n") {
+		switch {
+		case strings.HasPrefix(line, "swift package-registry set "):
+			set = line
+		case strings.HasPrefix(line, "swift package-registry login "):
+			login = line
+		case line == "swift package resolve":
+			resolve = line
+		case strings.HasPrefix(line, "swift package-registry publish "):
+			publish = line
+		}
+	}
+	if set == "" || login == "" || resolve == "" || publish == "" || !strings.Contains(template, "Trust the operator CA in the system trust store first") {
+		t.Fatal("the Swift template changed shape", template)
+	}
+	work := filepath.Join(t.TempDir(), "work")
+	for name, body := range map[string]string{
+		"ca.crt":                          string(mustRead(t, p.caFile)),
+		"writer.token":                    p.sourceOwner,
+		"reader.token":                    reader,
+		"words/Package.swift":             "// swift-tools-version:5.9\nimport PackageDescription\nlet package = Package(name: \"Words\", products: [.library(name: \"Words\", targets: [\"Words\"])], targets: [.target(name: \"Words\")])\n",
+		"words/Sources/Words/Words.swift": "public let salutation = \"Hello from the Swift template\"\n",
+		"app/Package.swift": "// swift-tools-version:5.9\nimport PackageDescription\nlet package = Package(name: \"App\", dependencies: [.package(id: \"example.words\", from: \"1.0.0\")],\n" +
+			"  targets: [.target(name: \"App\", dependencies: [.product(name: \"Words\", package: \"example.words\")])])\n",
+		"app/Sources/App/App.swift": "import Words\npublic let message = salutation\n",
+	} {
+		path := filepath.Join(work, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil || os.WriteFile(path, []byte(body), 0o644) != nil {
+			t.Fatal("write", name, err)
+		}
+	}
+	run := func(label, dir, token, last string, trusted bool) (string, error) {
+		t.Helper()
+		script := "mkdir -p \"$HOME\"\n" + set + "\n" + strings.ReplaceAll(login, "/private/path/reader.token", "/work/"+token) + "\n" + last + "\n"
+		if trusted {
+			script = "cp /work/ca.crt /usr/local/share/ca-certificates/cratectl-operator.crt\nupdate-ca-certificates >/dev/null\n" + script
+		}
+		// SwiftPM on Linux builds a release's source archive with zip, which
+		// the official image leaves out.
+		if strings.Contains(last, "package-registry publish") {
+			script = "apt-get update -qq >/dev/null && apt-get install -y -qq --no-install-recommends zip >/dev/null\n" + script
+		}
+		var out bytes.Buffer
+		cmd := exec.Command(docker, "run", "--rm", "--pull", "never", "--name", "cratectl-swift-template-"+label, "--add-host", "example.com:host-gateway",
+			"-v", work+":/work", "-w", "/work/"+dir, "-e", "HOME=/work/home-"+label, "-e", "NO_PROXY=*", "-e", "no_proxy=*",
+			swiftClientImage, "sh", "-eu", "-c", script)
+		cmd.Stdout, cmd.Stderr = &out, &out
+		err := cmd.Run()
+		return out.String(), err
+	}
+	if out, err := exec.Command(docker, "images", "-q", swiftClientImage).Output(); err != nil || strings.TrimSpace(string(out)) == "" {
+		if out, err := exec.Command(docker, "pull", swiftClientImage).CombinedOutput(); err != nil {
+			t.Fatal("docker pull", err, string(out))
+		}
+	}
+	if out, err := run("writer", "words", "writer.token", strings.NewReplacer("SCOPE.NAME", "example.words", "VERSION", "1.0.0").Replace(publish), true); err != nil {
+		t.Fatal("swift package-registry publish through the template", err, out)
+	}
+	var reached atomic.Int64
+	count := func(w http.ResponseWriter, r *http.Request) bool {
+		if strings.HasPrefix(r.URL.Path, "/swift/") {
+			reached.Add(1)
+		}
+		return false
+	}
+	p.intercept.Store(&count)
+	out, err := run("untrusted", "app", "reader.token", resolve, false)
+	p.intercept.Store(nil)
+	if err == nil || reached.Load() != 0 {
+		t.Fatal("SwiftPM sent a request to a server it could not verify", err, reached.Load(), out)
+	}
+	os.RemoveAll(filepath.Join(work, "app", ".build"))
+	if out, err := run("reader", "app", "reader.token", resolve, true); err != nil {
+		t.Fatal("swift package resolve through the template", err, out)
+	}
+	found := false
+	filepath.WalkDir(filepath.Join(work, "app", ".build"), func(name string, entry os.DirEntry, err error) error {
+		if err == nil && !entry.IsDir() && entry.Name() == "Words.swift" && strings.Contains(string(mustRead(t, name)), "Hello from the Swift template") {
+			found = true
+		}
+		return nil
+	})
+	if !found {
+		t.Fatal("SwiftPM did not fetch the published release")
+	}
 }

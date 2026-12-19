@@ -210,7 +210,8 @@ dotnet nuget push PACKAGE.nupkg --source cratectl --configfile /private/path/NuG
   else if(r.format==='swift')snippet=`# Use this registry for packages resolved by identifier (scope.name)
 # Trust the operator CA in the system trust store first
 swift package-registry set '${endpoint}'
-swift package-registry login '${endpoint}' --token-file /private/path/reader.token --no-confirm
+# SwiftPM posts a login URL that has a path as given: name the registry's login endpoint
+swift package-registry login '${endpoint}login' --token-file /private/path/reader.token --no-confirm
 # Package.swift: .package(id: "SCOPE.NAME", from: "VERSION")
 swift package resolve
 `+(r.mode==='proxy'?`

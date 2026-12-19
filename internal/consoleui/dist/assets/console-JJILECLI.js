@@ -108,7 +108,8 @@ dotnet restore --configfile /private/path/NuGet.Config
 dotnet nuget push PACKAGE.nupkg --source cratectl --configfile /private/path/NuGet.Config --api-key="$CRATECTL_WRITER_TOKEN" --skip-duplicate`:e.format==="swift"?r=`# Use this registry for packages resolved by identifier (scope.name)
 # Trust the operator CA in the system trust store first
 swift package-registry set '${n}'
-swift package-registry login '${n}' --token-file /private/path/reader.token --no-confirm
+# SwiftPM posts a login URL that has a path as given: name the registry's login endpoint
+swift package-registry login '${n}login' --token-file /private/path/reader.token --no-confirm
 # Package.swift: .package(id: "SCOPE.NAME", from: "VERSION")
 swift package resolve
 `+(e.mode==="proxy"?`
