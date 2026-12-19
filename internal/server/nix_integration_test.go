@@ -371,3 +371,96 @@ func TestNixProxyWithStockNix(t *testing.T) {
 		}
 	})
 }
+
+// The Nix template, copied from the console in stock Chromium, works as
+// written once its placeholders are filled: in a Nix container whose CA
+// bundle holds the operator's CA, the template's nix copy uploads a signed
+// closure with a writer's netrc, and with the nix.conf lines the template
+// gives (netrc-file, substituters and trusted-public-keys) and a reader's
+// netrc, stock nix-store substitutes the closure from the cache.
+func TestClientConfigurationNixTemplateWorksWithStockNix(t *testing.T) {
+	docker, err := exec.LookPath("docker")
+	if err != nil {
+		t.Fatal("stock docker is required to run nix; integration never silently skips", err)
+	}
+	p, done := newReplicationPairWith(t, "nix-template-other", true)
+	defer done()
+	p.s.PublicURL = strings.Replace(p.base, "127.0.0.1", "example.com", 1)
+	const repo = "nix-tmpl"
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: store.NixFormat, Mode: "hosted", Access: "tenant"})
+	reader := provisionReader(t, p, "template-reader")
+	var copied struct {
+		Templates map[string]string
+		Errors    []string
+		Page      string
+	}
+	if err := json.Unmarshal(runBrowserScript(t, clientTemplatesBrowserScript, p.base, p.sourceOwner, repo), &copied); err != nil {
+		t.Fatal(err)
+	}
+	template := copied.Templates[repo]
+	if len(copied.Errors) != 0 || strings.Contains(copied.Page, p.sourceOwner) || strings.Contains(template, p.sourceOwner) || strings.Contains(template, reader) {
+		t.Fatal("copied template", template, copied.Errors)
+	}
+	t.Logf("%s template:\n%s", repo, template)
+	fill := func(text string, pairs ...string) string {
+		for n := 0; n < len(pairs); n += 2 {
+			if !strings.Contains(text, pairs[n]) {
+				t.Fatal("the template has no placeholder", pairs[n], text)
+			}
+			text = strings.ReplaceAll(text, pairs[n], pairs[n+1])
+		}
+		return text
+	}
+	consume, upload, ok := strings.Cut(template, "\n\n# Upload a closure")
+	if !ok {
+		t.Fatal("the Nix template lost its upload section", template)
+	}
+	upload = "# Upload a closure" + upload
+	c := startNixClient(t, docker, p)
+	// The template's netrc entry, from its comment, and its nix.conf lines.
+	entry := ""
+	var conf []string
+	for _, line := range strings.Split(consume, "\n") {
+		if value, ok := strings.CutPrefix(line, "#   machine "); ok {
+			entry = "machine " + value
+		} else if line != "" && !strings.HasPrefix(line, "#") {
+			conf = append(conf, line)
+		}
+	}
+	if entry == "" || len(conf) != 3 {
+		t.Fatal("the Nix template's netrc entry or nix.conf lines changed", consume)
+	}
+	nixConf := fill(strings.Join(conf, "\n"), "/private/path/netrc", "/root/template.netrc", "YOUR-SIGNING-KEY-NAME:PUBLIC-KEY", c.pub) + "\n"
+	local := filepath.Join(c.private, "template.conf")
+	if err := os.WriteFile(local, []byte(nixConf), 0600); err != nil {
+		t.Fatal(err)
+	}
+	c.docker2(true, "cp", local, c.name+":/root/template.conf")
+	netrc := func(token string) {
+		t.Helper()
+		local := filepath.Join(c.private, "template.netrc")
+		if err := os.WriteFile(local, []byte(fill(entry, "READER_TOKEN", token)+"\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		c.docker2(true, "cp", local, c.name+":/root/template.netrc")
+	}
+	run := func(script string) (string, error) {
+		var out bytes.Buffer
+		cmd := exec.Command(docker, "exec", "-e", "NIX_CONFIG=experimental-features = nix-command", c.name, "sh", "-c", script)
+		cmd.Stdout, cmd.Stderr = &out, &out
+		err := cmd.Run()
+		return out.String(), err
+	}
+	if out, err := run(`set -e; bundle="${NIX_SSL_CERT_FILE:-/etc/ssl/certs/ca-bundle.crt}"; cat /root/ca.pem >> "$(readlink -f "$bundle")"; mkdir -p /etc/nix; cat /root/template.conf >> /etc/nix/nix.conf`); err != nil {
+		t.Fatal("trust the CA and apply the template's nix.conf", err, out)
+	}
+	netrc(p.sourceOwner)
+	if out, err := run(fill(upload, "/private/path/signing.sec", "/root/signer.sec", "STORE-PATH", c.out) + " 2>&1"); err != nil {
+		t.Fatal("nix copy with the template", err, out)
+	}
+	netrc(reader)
+	out, err := run(`nix-store --delete ` + c.out + ` ` + c.drv + ` ` + c.dep + ` >/dev/null 2>&1; rm -rf /root/.cache/nix; test ! -e ` + c.out + ` && nix-store -r ` + c.out + ` 2>&1 && cat ` + c.out)
+	if err != nil || !strings.Contains(out, "Hello from a governed Nix cache") {
+		t.Fatal("nix-store -r through the template's nix.conf", err, out)
+	}
+}
