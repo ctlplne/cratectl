@@ -1,0 +1,32 @@
+{
+ "candidate": "41c0a8b22d9160896c025c1bfeccd3a33f4a618b",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "A hosted Pub replica pulled from a Pub proxy's feed (ADR 0197): only the two archives stock dart had fetched through the proxy, from which stock dart resolved and ran an app, with withdrawal after a denial at the proxy.",
+ "observed": [
+  "A hosted Pub replica pulled from a Pub proxy's feed (ADR 0197): only the two archives stock dart had fetched through the proxy, from which stock dart resolved and ran an app, with withdrawal after a denial at the proxy."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock Dart SDK 3.14.2"
+ },
+ "passes": [
+  {
+   "gate": "TestReplicationPullsPubProxyPackagesWithStockDart",
+   "result": "pass: the named test passed; the raw log ran 3 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-o64t1lgz/integration.log",
+   "raw_sha256": "008038705b47a36a0dea4093faa83d82f5ca3735f738406b5982066521e5c0c8"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS ARM64 with PostgreSQL 16; no native Linux replay. Pull replication only; upstream retractions and publication times do not reach a replica.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
