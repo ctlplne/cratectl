@@ -99,11 +99,14 @@ retrieval state, restore the configured upstream, and resolve a new channel.
 If the origin confirms both catalogs unchanged with conditional `304`
 responses, the original catalog digests and pinned channel remain valid. If
 either catalog changes, use the new channel returned by `snapshot.json`.
-If a client cancels an archive fetch mid-transfer, cratectl discards staged
-partial bytes and leaves no successful package reference. A failed retrieval
-can return `502` during its short retry backoff. After the source is healthy,
-retry the pinned URL; an authorized request with `Cache-Control: no-cache`
-forces revalidation immediately. Keep using the same pinned channel only while
+If a client cancels an archive fetch mid-transfer, the fill it started goes
+on (ADR 0198). The archive is verified and cached when the origin finishes,
+and a retry joins the fill or reads the cached archive. If the origin stops
+mid-transfer instead, cratectl discards staged partial bytes and leaves no
+package reference. That failed retrieval can return `502` during its short
+retry backoff. After the source is healthy, retry the pinned URL; an
+authorized request with `Cache-Control: no-cache` forces revalidation
+immediately. Keep using the same pinned channel only while
 both catalogs still match; otherwise resolve a new one.
 After a complete archive is cached and verified, ordinary HTTP byte ranges
 allow a client to resume its download from a known offset. The two responses
