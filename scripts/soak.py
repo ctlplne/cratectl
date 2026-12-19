@@ -9,12 +9,16 @@ reading back and verifying random earlier ones, and paging the listing.
 Every minute it samples the daemon's resident memory and open files and
 checkpoints a JSON report, with the Go runtime's memory gauges from the
 daemon's OTLP metrics file. It fails on any operation error, a resident
-memory high-water in the final hour above 1.5x the first hour's (after a
-10-minute warm-up), the same for the live heap, goroutines growing by more
+memory high-water in the final window above 1.5x the first window's (after
+a 10-minute warm-up; each window is an hour, or a quarter of a run shorter
+than four hours), the same for the live heap, goroutines growing by more
 than 256, or open files growing by more than 64. Private data,
 the database and objects are removed afterwards; the report remains.
 
-Usage: python3 -I scripts/soak.py --bin DIR --duration 24h --report PATH
+The soak runs for 2 hours: on 2026-12-19 the owner converted it from 24
+hours (GOAL.md section 17), for want of compute.
+
+Usage: python3 -I scripts/soak.py --bin DIR --duration 2h --report PATH
 """
 import argparse
 import hashlib
@@ -194,7 +198,7 @@ def latest_runtime_gauges(path):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--bin', required=True)
-    parser.add_argument('--duration', type=duration, default=duration('24h'))
+    parser.add_argument('--duration', type=duration, default=duration('2h'))
     parser.add_argument('--report', required=True)
     parser.add_argument('--publish-per-second', type=float, default=2.0)
     parser.add_argument('--reads-per-second', type=float, default=8.0)

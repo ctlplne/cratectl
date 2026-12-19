@@ -20,8 +20,9 @@ Standard profile, on the declared network:
   the same storage backend;
 - memory bounded by buffers, concurrency and metadata budgets: streaming a
   10 GiB object must not grow memory in proportion to a 1 GiB one;
-- a 24-hour mixed soak (`scripts/soak.py`) with no unexplained errors,
-  corruption, unbounded backlog, tenant starvation or resource growth.
+- a 2-hour mixed soak (`scripts/soak.py`) with no unexplained errors,
+  corruption, unbounded backlog, tenant starvation or resource growth. The
+  owner converted it from 24 hours on 2026-12-19, for want of compute.
 
 Large profile: the same latency and success targets at 1,000 concurrent
 clients spread over all tenants. Throughput must scale with serving nodes

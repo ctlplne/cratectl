@@ -13,6 +13,15 @@ implemented. None is verified. Linux CI has now replayed most rows' local
 evidence; verification waits on a whole qualification campaign at one
 candidate.
 
+- **The soak runs for 2 hours, by owner decision** (QUAL.SOAK24H, GOAL.md
+  section 17). The owner converted the soak from 24 hours to 2 hours,
+  because the compute for 24 hours is not available now; its other
+  criteria stand. The worker-enabled 24-hour soak at `7f18ae5` was stopped
+  after 9.1 hours. Its 44 errors were publications answered 503 while the
+  host disk was full, so it could not have passed. Server memory stayed
+  flat: the last hour's peak was 0.99 times the first hour's, and the live
+  heap's 1.01 times, so the verified-read cache's growth at `b61014d` did
+  not recur. A 2-hour soak runs at `e62beff`.
 - **Linux CI replayed 226 rows' local evidence** (`2acf086`, run
   50498956479). This was the first run since `6e80e06` let the race leg and
   the conformance journeys run after a failure. On amd64 all 970

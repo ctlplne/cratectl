@@ -356,7 +356,7 @@ On that profile, target:
 - Warm authorized metadata resolution at 1,000 requests/second with p95 below 100 ms and p99 below 250 ms on the declared network.
 - Large-object transfer at least 80 percent of the measured throughput of an equivalent direct authenticated path to the same storage backend, with scanner/intake work outside the already-approved cache-hit path.
 - Memory bounded by configured buffers, concurrency and metadata budgets rather than total artifact size. Increasing one streamed object from 1 GiB to 10 GiB must not cause proportional application-memory growth.
-- A 24-hour mixed-workload soak without unexplained errors, object corruption, unbounded backlog, tenant starvation or resource growth.
+- A 2-hour mixed-workload soak without unexplained errors, object corruption, unbounded backlog, tenant starvation or resource growth. On 2026-12-19 the owner converted this target from 24 hours to 2 hours, because the compute for a 24-hour run is not available now; its other criteria are unchanged.
 - Concurrent publish, install, scan, replication and maintenance with documented fair-share and admission behavior.
 
 Define large-profile targets and sizing before implementing the clustered path: at least 10 million version records, 1,000 tenants and 1,000 concurrent clients, exercised across independent serving nodes and durable dependencies. Record the external capacity required when it is unavailable locally.

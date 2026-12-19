@@ -1,0 +1,50 @@
+{
+  "candidate": "7f18ae5bbe292216d3966c59d2e5984fedb80725",
+  "observed_on": "2026-12-19",
+  "capability": "QUAL.SOAK24H",
+  "report": "evidence/2026-12-19/qual-soak24h-7f18ae5-report.json",
+  "report_sha256": "275ef00f65a1dc7b472cf16f924da4681e2f2871a3e182e56a008ae61077b40f",
+  "started_at": "2026-12-19T10:00:33Z",
+  "planned_seconds": 86400,
+  "ran_seconds": 32777,
+  "result": "Stopped at the owner's direction after 9.1 of 24 hours, when the owner converted the soak to 2 hours because the compute for 24 hours is not available now. The harness was ended with SIGTERM, since it ran in the background with SIGINT ignored, and its cleanup was done by hand in its own order: worker, server, then PostgreSQL (pg_ctl stop -m fast), then the private database and objects. Its last checkpoint is the report. In 32777 seconds it published 65511 objects, verified 262218 reads and listed 6555 pages. All 44 errors are publications answered HTTP 503 between 2026-12-19T14:59:56Z and 2026-12-19T15:43:10Z, while the host disk was full: other projects' writes and a local build filled it twice, and Docker Desktop stopped in the second episode. Applied to this run's first and last hours, the harness's memory criteria held.",
+  "memory_first_and_last_hour": {
+    "rss_bytes": {
+      "first_hour_max": 45580288,
+      "last_hour_max": 45170688,
+      "ratio": 0.991
+    },
+    "go_heap_objects_bytes": {
+      "first_hour_max": 14463040,
+      "last_hour_max": 14556056,
+      "ratio": 1.006
+    },
+    "footprint_bytes": {
+      "first_hour_max": 29360128,
+      "last_hour_max": 31457280,
+      "ratio": 1.071
+    },
+    "worker_rss_bytes": {
+      "first_hour_max": 43204608,
+      "last_hour_max": 40665088,
+      "ratio": 0.941
+    },
+    "goroutines": {
+      "first_hour_max": 27,
+      "last_hour_max": 29
+    },
+    "open_files": {
+      "first_hour_max": 24,
+      "last_hour_max": 23
+    }
+  },
+  "events_backlog_last_hour_max": 13,
+  "verdict": "none: the run neither completed its 24 hours nor ran the converted 2-hour soak; its 44 operation errors would fail the zero-error criterion of either",
+  "limits": [
+    "One macOS ARM64 workstation shared with other projects; not the standard profile host.",
+    "Ratios compare the first hour after the 10-minute warm-up with the run's last hour, as the harness does at its planned end; the harness gave no verdict.",
+    "The 2-hour soak at e62beff runs separately (evidence/2026-12-19/qual-soak2h-e62beff-report.json)."
+  ],
+  "last_checkpoint_at": "2026-12-19T19:06:53Z",
+  "stopped_at_about": "2026-12-19T19:07Z"
+}
