@@ -1,0 +1,32 @@
+{
+ "candidate": "c49dc1511e41c48a07011f1eabb3f24f44302f6c",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "The skills template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, over HTTPS with the operator's CA: a writer logged clawhub in to the registry the template exports and published a skill folder with the template's line, and a reader logged in with a reader's token, then searched for and installed the skill with the template's lines.",
+ "observed": [
+  "The skills template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, over HTTPS with the operator's CA: a writer logged clawhub in to the registry the template exports and published a skill folder with the template's line, and a reader logged in with a reader's token, then searched for and installed the skill with the template's lines."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock clawhub 0.28.0 (npm, scripts disabled) on Node.js v26.0.0, Chromium (Playwright 1.64.1)"
+ },
+ "passes": [
+  {
+   "gate": "TestClientConfigurationSkillsTemplateWorksWithStockClawHub",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-4ixjla60/integration.log",
+   "raw_sha256": "4e49cb5ee184f82de5280044d2e0fc05b36f9ffb3b1ffe25368e3190c6d96279"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS ARM64 with PostgreSQL 16; clawhub telemetry disabled by its environment variable; native Linux CI replay pending.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
