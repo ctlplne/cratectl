@@ -3,6 +3,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -120,6 +121,7 @@ func run() error {
 	rawResponse := f.Bool("raw-response", false, "write exact response bytes without an added newline; use for hashed evidence downloads")
 	key := f.String("idempotency-key", "", "durable mutation key")
 	tokenOutput := f.String("token-output", "", "new private file for the token a credential issue or rotation returns")
+	allPages := f.Bool("all-pages", false, "GET every page of a list endpoint: follow its next cursors and write one document with all items and the page count, within --response-limit")
 	if e := f.Parse(os.Args[1:]); e != nil {
 		return e
 	}
@@ -154,6 +156,9 @@ func run() error {
 	}
 	if e := checkTokenOutput(*method, *p, *tokenOutput); e != nil {
 		return e
+	}
+	if *allPages && (*method != "GET" || *file != "" || *upload != "" || *tokenOutput != "" || *moduleTime != "") {
+		return errors.New("--all-pages reads a list endpoint with GET only, without a body, upload or token output")
 	}
 	u, e := url.Parse(*base)
 	if e != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || strings.Trim(u.Path, "/") != "" || (u.Scheme != "https" && u.Scheme != "http") {
@@ -191,6 +196,28 @@ func run() error {
 		}
 		reader = source
 		length = info.Size()
+	}
+	if *allPages {
+		client, closeIdle, e := managementClient(*caFile, *timeout)
+		if e != nil {
+			return e
+		}
+		defer closeIdle()
+		first, e := url.Parse(strings.TrimRight(*base, "/") + *p)
+		if e != nil {
+			return e
+		}
+		e = readAllPages(client, first, func(target string) (*http.Request, error) {
+			req, e := http.NewRequest("GET", target, nil)
+			if e == nil {
+				req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(string(token)))
+			}
+			return req, e
+		}, os.Stdout, *responseLimit)
+		if e == nil && !*rawResponse {
+			fmt.Println()
+		}
+		return e
 	}
 	req, e := http.NewRequest(*method, strings.TrimRight(*base, "/")+*p, reader)
 	if e != nil {
@@ -265,6 +292,85 @@ func validateClientPath(p, method, upload, moduleTime string) error {
 		return invalid
 	}
 	return nil
+}
+
+// maxListPages bounds how many pages --all-pages follows.
+const maxListPages = 100000
+
+// managementClient is the management HTTP client: TLS verification stays on,
+// with the operator's CA when one is given, and redirects are not followed.
+func managementClient(caFile string, timeout time.Duration) (*http.Client, func(), error) {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	if caFile != "" {
+		data, e := configfile.ReadBytes(caFile, 1<<20, false)
+		if e != nil {
+			return nil, nil, e
+		}
+		transport.TLSClientConfig, e = crypt.TLSWithCA(data)
+		if e != nil {
+			return nil, nil, e
+		}
+	}
+	client := &http.Client{Transport: transport, Timeout: timeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	return client, transport.CloseIdleConnections, nil
+}
+
+// readAllPages follows a list endpoint's next cursors from the first page
+// (ADR 0201) and writes one document with every page's items and the page
+// count. The pages together stay within limit bytes. A response that is not
+// a list page (an items array and a next cursor) is refused, and an error
+// page is written as the server sent it.
+func readAllPages(client *http.Client, first *url.URL, request func(string) (*http.Request, error), out io.Writer, limit int64) error {
+	items := []json.RawMessage{}
+	var total int64
+	target := *first
+	for pages := 1; ; pages++ {
+		if pages > maxListPages {
+			return fmt.Errorf("the list exceeds %d pages", maxListPages)
+		}
+		req, e := request(target.String())
+		if e != nil {
+			return e
+		}
+		res, e := client.Do(req)
+		if e != nil {
+			return errors.New("request failed; check the URL and configured TLS trust")
+		}
+		body, e := io.ReadAll(io.LimitReader(res.Body, limit-total+1))
+		res.Body.Close()
+		if e != nil {
+			return e
+		}
+		if res.StatusCode != 200 {
+			out.Write(body)
+			return fmt.Errorf("management request returned HTTP %d on page %d", res.StatusCode, pages)
+		}
+		if total += int64(len(body)); total > limit {
+			return managementResponseLimit(limit)
+		}
+		var page struct {
+			Items *[]json.RawMessage `json:"items"`
+			Next  string             `json:"next"`
+		}
+		if json.Unmarshal(body, &page) != nil || page.Items == nil {
+			return errors.New("--all-pages needs a list page with items and a next cursor; this endpoint answered something else")
+		}
+		items = append(items, *page.Items...)
+		if page.Next == "" {
+			document, e := json.Marshal(map[string]any{"items": items, "pages": pages})
+			if e != nil {
+				return e
+			}
+			_, e = out.Write(document)
+			return e
+		}
+		q := target.Query()
+		if q.Get("cursor") == page.Next {
+			return errors.New("the list returned the same cursor again")
+		}
+		q.Set("cursor", page.Next)
+		target.RawQuery = q.Encode()
+	}
 }
 
 func managementResponseLimit(limit int64) error {
