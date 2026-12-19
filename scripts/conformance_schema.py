@@ -110,6 +110,9 @@ try:
     expected=json.loads(state)
     for table in ['repositories','artifacts']:
         for row in expected[table]:row['source_revision']=0
+    # Schema 22 records each artifact's upstream publication time (ADR 0173);
+    # adopted legacy artifacts have none.
+    for row in expected['artifacts']:row['published_at']=None
     adopted=json.loads(after);ids=[];added=[]
     # Migration 21 gives every existing token a random public ID and empty
     # administration fields; every original token field is unchanged.
