@@ -115,7 +115,7 @@ func (f *chefFixture) install(token, market string) (string, error) {
 		cmd := exec.Command(f.berks, args...)
 		cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &out
 		cmd.Env = append([]string{"HOME=" + dir, "TMPDIR=" + f.private, "BERKSHELF_PATH=" + filepath.Join(dir, "berkshelf"), "CRATECTL_TOKEN=" + token,
-			"NO_PROXY=*", "no_proxy=*", "LC_ALL=C.UTF-8", "CHEF_LICENSE=accept-silent"}, f.env...)
+			"NO_PROXY=*", "no_proxy=*", "LC_ALL=C.UTF-8"}, f.env...)
 		return cmd.Run()
 	}
 	vendor := filepath.Join(dir, "vendor")

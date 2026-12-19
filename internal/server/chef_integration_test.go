@@ -120,7 +120,7 @@ func TestChefCookbookRepositoryWithStockBerkshelf(t *testing.T) {
 			cmd := exec.Command(berks, args...)
 			cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &out
 			cmd.Env = append([]string{"HOME=" + dir, "TMPDIR=" + private, "BERKSHELF_PATH=" + filepath.Join(dir, "berkshelf"), "CRATECTL_TOKEN=" + token,
-				"NO_PROXY=*", "no_proxy=*", "LC_ALL=C.UTF-8", "CHEF_LICENSE=accept-silent"}, env...)
+				"NO_PROXY=*", "no_proxy=*", "LC_ALL=C.UTF-8"}, env...)
 			return cmd.Run()
 		}
 		if err := run("install"); err != nil {
