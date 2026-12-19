@@ -1,0 +1,27 @@
+{
+ "candidate": "b61014d8f191eea9bda6721a7ecc9380eed0a62a",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "24-hour soak with a worker at b61014d failed its own criterion (resident memory grew more than 1.5x between the first and last windows): server resident memory peaked at 78.8 MiB in the final hour against 42.0 MiB in the first hour after warm-up (1.88 times; the limit is 1.5). It rose about 3.8 MiB an hour until hour 11, then stayed between 78 and 80 MiB for the rest of the run. With a worker beside the server, under about 2 publications/s of 4 KiB objects, 8 digest-verified reads/s and a listing page every 5 s on one macOS ARM64 host, the run lasted the full 86,400 s with no operation error: 172,801 publications, 691,202 reads and 17,280 listing pages. The worker kept every queue under 50 jobs and its memory stayed flat (40.1 MiB in the first window, 36.7 MiB in the last); open files stayed between 14 and 27; the median minute's p99 was 136.1 ms over the first six hours and 137.6 ms over the last six.",
+ "observed": [
+  "24-hour soak with a worker at b61014d failed its own criterion (resident memory grew more than 1.5x between the first and last windows): server resident memory peaked at 78.8 MiB in the final hour against 42.0 MiB in the first hour after warm-up (1.88 times; the limit is 1.5). It rose about 3.8 MiB an hour until hour 11, then stayed between 78 and 80 MiB for the rest of the run. With a worker beside the server, under about 2 publications/s of 4 KiB objects, 8 digest-verified reads/s and a listing page every 5 s on one macOS ARM64 host, the run lasted the full 86,400 s with no operation error: 172,801 publications, 691,202 reads and 17,280 listing pages. The worker kept every queue under 50 jobs and its memory stayed flat (40.1 MiB in the first window, 36.7 MiB in the last); open files stayed between 14 and 27; the median minute's p99 was 136.1 ms over the first six hours and 137.6 ms over the last six."
+ ],
+ "runtime": {
+  "postgresql": "private PostgreSQL 16 started by scripts/soak.py",
+  "cratectld": "candidate cratectld serve and cratectld worker processes",
+  "load_generator": "scripts/soak.py (stdlib HTTP client, 30 s request timeout)"
+ },
+ "passes": [],
+ "failures": [
+  {
+   "gate": "scripts/soak.py",
+   "result": "failed: resident memory grew more than 1.5x between the first and last windows",
+   "raw_log": "evidence/2026-12-18/qual-soak24h-b61014d-report.json",
+   "raw_sha256": "12105160c182db2c9f3b37b6b7e63dd699e116bd558192aa12820e57a4c57053"
+  }
+ ],
+ "limits": [
+  "One macOS ARM64 host shared with other local integration work throughout; a native Linux soak is pending.",
+  "Steady synthetic load of small objects; no large objects, replication, scanning or proxy fills in the mix."
+ ]
+}

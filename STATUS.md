@@ -6,6 +6,97 @@ environments and every later stage. Both commit identities must be
 imfeelingtheagi on main. The owner authorized GitHub CI for this work.
 Broad readiness, security and packaging remain unqualified.
 
+## 2026-12-19 progress
+
+The ledger is unchanged at 409 capabilities implementing, 38 planned and 3
+implemented. None is verified until Linux CI replays the local evidence.
+
+- **The 24-hour soak failed its memory criterion** (`b61014d`,
+  QUAL.SOAK24H). A worker ran beside the server, as the install guide runs
+  them. The full 24 hours ran with no operation error: 172,801
+  publications, 691,202 digest-verified reads and 17,280 listing pages. The
+  worker kept every queue under 50 jobs. But server memory rose about
+  3.8 MiB an hour for eleven hours, from 42 MiB to a plateau of 78–80 MiB.
+  The harness fails a final hour above 1.5 times the first, and this run
+  reached 1.88 times. The cause is not yet established.
+- **Proxy fills outlive their reader** (`ebe2663`, ADR 0198, DEFECT.0208).
+  On two amd64 CI runners, stock dnf5 could not load Fedora's 35 MB
+  primary metadata through a cold RPM proxy. A proxy answers only once it
+  has the whole verified file. dnf gave up after 30 seconds without data,
+  that cancelled the fill, and its retries got 502. A fill now goes on
+  after its reader leaves, within its slot, lease and a 30-minute limit,
+  and retries join it. A stock-dnf journey against an origin slower than
+  dnf's timeout failed as CI did without the change, and passes with it.
+  The public Fedora journey uses dnf's default timeout again.
+- **Every console client template runs as copied** (REPO.CLIENT-CONFIG).
+  Stock Chromium copied each format's template from the console, and it ran
+  as written with its stock client over HTTPS. That covers every format
+  except Hex, which stays owner-gated. Clients that trust only the
+  platform's store ran in Linux containers with the operator's CA
+  installed: SwiftPM, CocoaPods and dart everywhere, and Go and dotnet off
+  Linux. The journeys exposed five faults:
+  - stock luarocks checks no certificate by default, so the template sent
+    tokens over unverified TLS. It now turns the check on and publishes
+    with curl, since `luarocks upload` never checks one (`41c3899`).
+  - the generic download had no `--fail`, so a refused credential was
+    saved as the artifact (`3053503`).
+  - NuGet's push named the feed URL. It read the service index without
+    credentials and got 401; it now pushes through the configured source
+    (`4085afe`).
+  - Swift's login named the registry URL, which SwiftPM posts to as given
+    (404); it now names the login endpoint (`2f6c807`).
+  - the Berkshelf journeys accepted the Chef license, which Berkshelf
+    never needs (`e519e65`).
+- **Every analyzer launch is confined** (`18a0d8e`). Landlock confines one
+  thread, and exec keeps that thread's domain. The launcher could confine
+  one OS thread and exec from another, so about one analyzer in a thousand
+  started unconfined. It now confines and execs on one locked thread and
+  refuses to run if the thread changed.
+- **Proxy freshness** (`8de9dc9`, `309a9ee`, `03f51c9`). Helm, Pub, Ansible
+  and RubyGems proxies now serve catalogs that are never fresh or have
+  turned stale. Fourteen fills that dropped the stale window keep it,
+  honouring an origin's `no-cache`, `must-revalidate` and `Vary: *`. A
+  VCS fill now serves an object a concurrent fill stored, instead of
+  failing with 502.
+- **Proxy replication** (ADR 0197, `d302aa2`, `41c0a8b`, `aeea82a`). Helm,
+  Pub, Ansible and Swift proxies serve replication feeds of what they
+  cached. Stock helm, dart, ansible-galaxy and SwiftPM pull it from
+  replicas.
+- **Object store and tiering.** Object keys can be unwrapped through an
+  AWS KMS-compatible service (`f22b49c`). An archived repository's bytes
+  can move to the object store (`eb54edc`), and tiering can run on a
+  schedule (`ab1da18`, ADR 0191). Administrators can audit bucket copies
+  and repair them from verified local copies (`c57504e`, ADR 0189).
+  Integrity sweeps now check tiered copies in the bucket (`4361864`, ADR
+  0190). A separate worker now has the object store, so its reclamation
+  removes bucket copies too (`f5a7390`, DEFECT.0207).
+- **Releases** (`fd30641`, ADR 0186, DEFECT.0206). Bundles carry VCS tags,
+  and releases of up to 4 MiB documents. Above about 250 files a release
+  could not be signed or imported before.
+- **Code analysis and impact.** The scan agent analyzes JavaScript with
+  ESLint and eslint-plugin-security (`313fef9`), JVM bytecode with
+  SpotBugs and find-sec-bugs (`f294828`, ADR 0194), and Go modules with
+  gosec (`b0908e7`, ADR 0195). Reverse impact carries each artifact's
+  reachability, VEX and waiver evidence (`2dbfd59`, ADR 0192). The secret
+  corpus covers twenty token formats (`30515be`).
+- **Terraform provider network mirrors** (`cfe82bd`, ADR 0193). Stock
+  OpenTofu and Terraform install providers through a hosted or proxy
+  repository's mirror with their source addresses unchanged.
+- **Console** (`7043fc9`, `b0a5de2`, `0b8e9af`, `02c5153`, `861bd85`,
+  `eb6773a`, `81f1ffc`). The console now has Impact, Replication,
+  Intelligence and Notifications pages, and the Releases page shows and
+  manages distributions. Package inspection shows security evidence, and
+  repository settings set vulnerability policies.
+- **Operational health metrics** (`dfc1549`, ADR 0196). These cover
+  replica lag, stale feeds, unassessed scans and queue depth.
+- **CI repairs.** These fixed the controlled-upgrade gate (`387fe44`), the
+  four Go export upgrade tests (`3b7606c`) and the Helm cm-push flake
+  (`2b8bddc`). The Maven Sigstore journey now proxies CI's Central mirror,
+  since Central refused a shared runner (`cc748e1`). The public Galaxy
+  journey no longer counts bundled collections as installed (`817411e`).
+  The Vagrant template journey is recorded as not native on arm64
+  (`1c5597b`).
+
 ## 2026-12-17 to 2026-12-18 progress
 
 The ledger is unchanged at 409 capabilities implementing, 38 planned and 3
