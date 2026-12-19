@@ -1,0 +1,32 @@
+{
+ "candidate": "436f4f960629c4663770fe875435af21b51058a2",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "The RPM template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, in a Fedora container whose system trust held the operator's CA: the template's curl published two rpmsign-signed packages with a writer's header file at their canonical locations, and stock dnf installed one with its dependency through the .repo file the template names (mode 0600), with a reader's token and the publisher's key.",
+ "observed": [
+  "The RPM template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, in a Fedora container whose system trust held the operator's CA: the template's curl published two rpmsign-signed packages with a writer's header file at their canonical locations, and stock dnf installed one with its dependency through the .repo file the template names (mode 0600), with a reader's token and the publisher's key."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock dnf5 5.2.18 and curl (Fedora 43 image), Chromium (Playwright 1.64.1)"
+ },
+ "passes": [
+  {
+   "gate": "TestClientConfigurationRPMTemplateWorksWithStockDNF",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-owdoq_j8/integration.log",
+   "raw_sha256": "07a2200469c16eeea94b1de0a9afc46bc7632b878cb681a0141327e4a8ead8fd"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS ARM64 host with PostgreSQL 16; native Linux CI replay pending.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
