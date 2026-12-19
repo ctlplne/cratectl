@@ -107,6 +107,13 @@ its file, line and ratings). A scan of other bytes than the path now holds,
 or one that failed, is marked so, never shown as clean. Writers and
 administrators request a new scan there.
 
+Administrators set, review and remove a hosted repository's vulnerability
+policy in the console, under **Settings** on the repository: the feed and
+threshold, scanner actors, denied licenses, maturity, secret and
+malicious-package denial, reachability, code-analysis languages and
+threshold, and SBOM generation. Saving replaces the whole policy, which the
+server validates as it does through the API.
+
 The worker (`cratectld worker`) evaluates scans again when time alone
 changes what the policy decides (ADR 0164):
 

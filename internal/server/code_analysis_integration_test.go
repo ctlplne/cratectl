@@ -948,3 +948,118 @@ func TestCodeAnalysisOfGoModulesWithStockGosec(t *testing.T) {
 		}
 	}
 }
+
+// The browser half of the policy journey: stock Chromium, as an
+// administrator, sets, reads back and removes a repository's vulnerability
+// policy in the console.
+const policyBrowserScript = `
+import {chromium} from 'PLAYWRIGHT';
+import AxeBuilder from 'AXE';
+const [base, admin] = process.argv.slice(2);
+const browser = await chromium.launch({headless: true});
+const out = {axe: [], errors: []};
+let step = 'start';
+try {
+  const page = await (await browser.newContext()).newPage();
+  page.on('pageerror', e => out.errors.push(e.message));
+  const axe = async state => { step = 'axe ' + state; const r = await new AxeBuilder({page}).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze(); out.axe.push({state, violations: r.violations.map(v => v.id)}); };
+  await page.goto(base + '/console/');
+  await page.getByLabel('Tenant credential').fill(admin);
+  await page.getByRole('button', {name: 'Connect to installation'}).click();
+  const dialog = page.getByRole('dialog');
+  const policy = dialog.locator('section').filter({has: page.getByRole('heading', {name: 'Vulnerability policy', exact: true})});
+  const settings = async () => {
+    step = 'settings';
+    await page.getByRole('region', {name: 'Repository list'}).getByRole('row').filter({hasText: 'guarded'}).getByRole('button', {name: 'Settings', exact: true}).click();
+    await policy.waitFor();
+    return (await policy.locator('p').first().innerText());
+  };
+  out.before = await settings();
+  await axe('no policy');
+  step = 'invalid';
+  await policy.getByLabel('Deny scores above CVSS').fill('8.5');
+  await policy.getByLabel('Scanner actors, one per line').fill('scan-bot');
+  await policy.getByLabel('Denied licenses, one SPDX identifier per line').fill('GPL 3.0');
+  await policy.getByRole('button', {name: 'Save vulnerability policy'}).click();
+  await policy.getByRole('alert').waitFor();
+  out.rejected = await policy.getByRole('alert').innerText();
+  await axe('a rejected policy');
+  step = 'valid';
+  await policy.getByRole('button', {name: 'Edit as a new request'}).click();
+  await policy.getByLabel('Denied licenses, one SPDX identifier per line').fill('GPL-3.0-only');
+  for (const label of ['Deny content holding secrets', 'Deny packages named by malicious-package advisories', 'Analyze reachability in Go executables',
+    'Deny only vulnerabilities the analysis finds reachable', 'Analyze package source and bytecode', 'JVM bytecode, with SpotBugs', 'Go modules, with gosec'])
+    await policy.getByLabel(label, {exact: true}).check();
+  await policy.getByLabel('Deny code-analysis findings of at least').selectOption('high');
+  await policy.getByRole('button', {name: 'Save vulnerability policy'}).click();
+  await dialog.waitFor({state: 'detached'});
+  const saved = await page.request.get(base + '/api/v1/repositories/guarded', {headers: {Authorization: 'Bearer ' + admin}});
+  out.saved = JSON.stringify((await saved.json()).settings.vulnerability_policy ?? null);
+  out.after = await settings();
+  await axe('an enforced policy');
+  step = 'remove';
+  await policy.getByRole('button', {name: 'Remove vulnerability policy'}).click();
+  await dialog.waitFor({state: 'detached'});
+  out.removed = await settings();
+  out.storage = await page.evaluate(() => localStorage.length + sessionStorage.length);
+} catch (e) {
+  console.error('STEP:', step);
+  const pages = browser.contexts().flatMap(c => c.pages());
+  if (pages.length) console.error('PAGE:', (await pages[0].locator('body').innerText().catch(() => 'unreadable')).slice(0, 3000));
+  throw e;
+} finally {
+  await browser.close();
+}
+console.log(JSON.stringify(out));
+`
+
+// An administrator sets a hosted repository's vulnerability policy in the
+// console with stock Chromium: a license identifier with a space is
+// rejected by the server and the form keeps the request, the corrected
+// policy (secrets, malicious packages, reachability, and code analysis of
+// JVM bytecode and Go modules denying high severity) is stored exactly as
+// entered and summarized when the settings reopen, and removing it leaves
+// no policy. axe finds no WCAG violations.
+func TestVulnerabilityPolicyInTheConsoleWithStockChromium(t *testing.T) {
+	p, done := newReplicationPair(t, "policy-console-other")
+	defer done()
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "guarded", Format: "generic", Mode: "hosted", Access: "tenant"})
+	var seen struct {
+		Axe []struct {
+			State      string   `json:"state"`
+			Violations []string `json:"violations"`
+		} `json:"axe"`
+		Errors                                  []string
+		Before, Rejected, Saved, After, Removed string
+		Storage                                 int
+	}
+	if err := json.Unmarshal(runBrowserScript(t, policyBrowserScript, p.base, p.sourceOwner), &seen); err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("console vulnerability policy: %+v", seen)
+	var saved store.VulnerabilityPolicy
+	if err := json.Unmarshal([]byte(seen.Saved), &saved); err != nil {
+		t.Fatal("saved policy", seen.Saved, err)
+	}
+	want := store.VulnerabilityPolicy{Feed: "osv", MaxCVSS: 8.5, DeniedLicenses: []string{"GPL-3.0-only"}, ScannerActors: []string{"scan-bot"}, DenySecrets: true, DenyMalicious: true,
+		AnalyzeReachability: true, DenyReachableOnly: true, AnalyzeCode: true, CodeLanguages: []string{"python", "jvm", "go"}, DenyCodeSeverity: "high"}
+	if got, _ := json.Marshal(saved); string(got) != func() string { raw, _ := json.Marshal(want); return string(raw) }() {
+		t.Fatal("stored policy", string(got))
+	}
+	if !strings.Contains(seen.Before, "No vulnerability policy") || !strings.Contains(seen.Rejected, "Request rejected") ||
+		seen.After != "Enforced: the osv feed, scores above CVSS 8.5 denied, scanned by scan-bot." || !strings.Contains(seen.Removed, "No vulnerability policy") {
+		t.Fatal("console states", seen.Before, seen.Rejected, seen.After, seen.Removed)
+	}
+	repo, err := p.s.DB.Repository(context.Background(), p.source, "guarded")
+	if err != nil || repo.Settings.VulnerabilityPolicy != nil {
+		t.Fatal("the policy was not removed", err, repo.Settings.VulnerabilityPolicy)
+	}
+	if len(seen.Errors) != 0 || seen.Storage != 0 || len(seen.Axe) != 3 {
+		t.Fatal("browser state", seen.Errors, seen.Storage, seen.Axe)
+	}
+	for _, a := range seen.Axe {
+		if len(a.Violations) != 0 {
+			t.Fatal("accessibility", a.State, a.Violations)
+		}
+	}
+}
