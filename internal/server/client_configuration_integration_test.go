@@ -707,6 +707,9 @@ func TestClientConfigurationPubTemplateWorksWithStockDart(t *testing.T) {
 	file("pkg/CHANGELOG.md", "## 1.0.0\n")
 	file("app/pubspec.yaml", "name: templateapp\npublish_to: none\nenvironment:\n  sdk: ^3.0.0\ndependencies:\n  templatepub: ^1.0.0\n")
 	file("app/bin/templateapp.dart", "import 'package:templatepub/templatepub.dart';\n\nvoid main() => print(value());\n")
+	// The container runs as root to write its trust store; on exit it hands
+	// what it wrote back to the test's user, who removes it afterwards.
+	handBack := "trap 'chown -R " + strconv.Itoa(os.Getuid()) + ":" + strconv.Itoa(os.Getgid()) + " /work 2>/dev/null || true' EXIT\n"
 	run := func(label, dir, script, stdin, token string) string {
 		t.Helper()
 		var out bytes.Buffer
@@ -714,7 +717,7 @@ func TestClientConfigurationPubTemplateWorksWithStockDart(t *testing.T) {
 			"-v", linuxDart+":/usr/lib/dart:ro", "-v", private+":/work", "-w", "/work/"+dir,
 			"-e", "PATH=/usr/lib/dart/bin:/usr/bin:/bin", "-e", "HOME=/work/home", "-e", "PUB_CACHE=/work/pub-cache-"+label,
 			"-e", "CRATECTL_PUB_TOKEN="+token, "-e", "DART_SUPPRESS_ANALYTICS=true", "-e", "CI=true",
-			linuxClientImage, "sh", "-eu", "-c", "mkdir -p /etc/ssl/certs && cp /work/ca.crt /etc/ssl/certs/ca-certificates.crt\n"+script)
+			linuxClientImage, "sh", "-eu", "-c", handBack+"mkdir -p /etc/ssl/certs && cp /work/ca.crt /etc/ssl/certs/ca-certificates.crt\n"+script)
 		cmd.Stdout, cmd.Stderr, cmd.Stdin = &out, &out, strings.NewReader(stdin)
 		if err := cmd.Run(); err != nil {
 			t.Fatal(label, err, out.String(), script)

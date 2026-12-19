@@ -520,6 +520,10 @@ func TestClientConfigurationSwiftTemplateWorksWithStockSwiftPM(t *testing.T) {
 		if strings.Contains(last, "package-registry publish") {
 			script = "apt-get update -qq >/dev/null && apt-get install -y -qq --no-install-recommends zip >/dev/null\n" + script
 		}
+		// The container runs as root to change its trust store; on exit it
+		// hands what it wrote back to the test's user, who removes it
+		// afterwards.
+		script = "trap 'chown -R " + strconv.Itoa(os.Getuid()) + ":" + strconv.Itoa(os.Getgid()) + " /work 2>/dev/null || true' EXIT\n" + script
 		var out bytes.Buffer
 		cmd := exec.Command(docker, "run", "--rm", "--pull", "never", "--name", "cratectl-swift-template-"+label, "--add-host", "example.com:host-gateway",
 			"-v", work+":/work", "-w", "/work/"+dir, "-e", "HOME=/work/home-"+label, "-e", "NO_PROXY=*", "-e", "no_proxy=*",
