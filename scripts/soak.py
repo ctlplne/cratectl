@@ -142,6 +142,29 @@ def sample(pid):
     return rss, max(fds, 0)
 
 
+def footprint(pid):
+    """Return the process's physical footprint in bytes, or None.
+
+    Resident size also counts clean file pages and, on macOS, memory the
+    Go runtime has released (MADV_FREE_REUSABLE) that the kernel has not
+    reclaimed. macOS's footprint and Linux's anonymous resident memory
+    exclude both."""
+    if sys.platform == 'darwin':
+        out = subprocess.run(['footprint', '-p', str(pid)], capture_output=True, text=True).stdout
+        m = re.search(r'Footprint: ([0-9.]+) ([KMG]?B)', out)
+        if not m:
+            return None
+        return int(float(m.group(1)) * {'B': 1, 'KB': 1 << 10, 'MB': 1 << 20, 'GB': 1 << 30}[m.group(2)])
+    try:
+        with open(f'/proc/{pid}/status') as f:
+            for line in f:
+                if line.startswith('RssAnon:'):
+                    return int(line.split()[1]) * 1024
+    except OSError:
+        pass
+    return None
+
+
 # The runtime gauges cratectld exports through OTLP, by sample key.
 RUNTIME_GAUGES = {'cratectl.go.heap.objects': 'go_heap_objects_bytes', 'cratectl.go.heap.free': 'go_heap_free_bytes',
                   'cratectl.go.heap.released': 'go_heap_released_bytes', 'cratectl.go.memory': 'go_memory_bytes', 'cratectl.go.goroutines': 'goroutines'}
@@ -267,6 +290,7 @@ def main():
                 load.error(f'cratectld worker exited with status {worker.returncode}')
                 break
             rss, fds = sample(server.pid)
+            physical = footprint(server.pid)
             worker_rss, _ = sample(worker.pid)
             runtime_gauges = latest_runtime_gauges(otlp_metrics)
             backlog = None
@@ -281,7 +305,7 @@ def main():
                 load.latency.clear()
                 counts, errors = dict(load.counts), len(load.errors)
             report['samples'].append({'elapsed_seconds': round(time.monotonic() - began), 'rss_bytes': rss, 'open_files': fds, 'worker_rss_bytes': worker_rss,
-                                      'queue_outstanding': backlog, 'counts': counts, 'errors': errors, **runtime_gauges,
+                                      'footprint_bytes': physical, 'queue_outstanding': backlog, 'counts': counts, 'errors': errors, **runtime_gauges,
                                       'p50_ms': round(lat[len(lat) // 2] * 1000, 1) if lat else None, 'p99_ms': round(lat[int(len(lat) * 0.99)] * 1000, 1) if lat else None})
             report['errors'] = load.errors
             checkpoint()
