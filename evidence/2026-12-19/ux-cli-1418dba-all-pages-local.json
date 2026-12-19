@@ -1,0 +1,49 @@
+{
+ "candidate": "1418dba9331ee1ea88eeac9b1f897270df345483",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "The candidate cratectl CLI reads every page of a management list with --all-pages (ADR 0201). Against a real server and PostgreSQL 16 it read seven repositories matching a search two at a time, following the list's encrypted next cursors with the same credential and query, and returned each exactly once with the search kept on every page, in one document with the page count; the same passed under the race detector. It refused a single resource as not a list page and another method; a list beyond --response-limit failed without a partial result; a tampered cursor failed with the server's HTTP 400 on page 1. A build that stopped after the first page failed the journey. The credential list, which pages with after=ID, is refused rather than guessed at.",
+ "observed": [
+  "The candidate cratectl CLI reads every page of a management list with --all-pages (ADR 0201). Against a real server and PostgreSQL 16 it read seven repositories matching a search two at a time, following the list's encrypted next cursors with the same credential and query, and returned each exactly once with the search kept on every page, in one document with the page count; the same passed under the race detector. It refused a single resource as not a list page and another method; a list beyond --response-limit failed without a partial result; a tampered cursor failed with the server's HTTP 400 on page 1. A build that stopped after the first page failed the journey. The credential list, which pages with after=ID, is refused rather than guessed at."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432; nonsuperuser, nonowner, NOBYPASSRLS runtime role",
+  "server": "in-process cratectl server on a project-owned loopback listener",
+  "clients": {
+   "cratectl": "candidate CLI built from the candidate tree"
+  },
+  "test": "TestCLIReadsEveryPageOfAManagementList"
+ },
+ "passes": [
+  {
+   "gate": "TestCLIReadsEveryPageOfAManagementList",
+   "result": "pass: the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-gafl4nz3/integration.log",
+   "raw_sha256": "ea10996a9bff326e9247689d11014cc89c19720158dc9ff198c6fcabaedd6945"
+  },
+  {
+   "gate": "TestCLIReadsEveryPageOfAManagementList with the Go race detector",
+   "result": "pass: the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-1ljpde43/integration.log",
+   "raw_sha256": "a510d981c952fab398c24f36a49ca5a557f2f58426e3c90b76bf50c2d0b41313"
+  },
+  {
+   "gate": "make build test lint; go test ./cmd/cratectl -run TestReadAllPagesFollowsCursors",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "negative_controls": [
+  {
+   "gate": "the journey with a CLI that stops after the first page",
+   "result": "failed as expected: 2 of 7 repositories over 1 page",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-ugwkl8iu/integration.log",
+   "raw_sha256": "01473223d84cf42a65b67f9182482840bd7105b637ff893b910e10f8d9af51ec"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Lists that answer items and next only; the credential list (after=ID) is followed by hand.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}

@@ -10153,7 +10153,8 @@
         "evidence/2026-10-29/console-2e695cc1ff.json",
         "evidence/2026-10-29/console-f5bd63f36c.json",
         "evidence/2026-10-31/hold-checkpoint.json",
-        "evidence/2026-10-31/hold-clean-postgres-race.txt"
+        "evidence/2026-10-31/hold-clean-postgres-race.txt",
+        "evidence/2026-12-19/ux-cli-1418dba-all-pages-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -10161,8 +10162,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Verified basic console subset: empty tenant, repository creation and immutable response-loss replay, templates without active credentials, native npm review/approve/install/deny, jobs and completed storage inventory, sweep/lease previews and page-scoped audit export. Permission removal clears data, late prior-tenant responses are fenced, actual credential revocation and non-JSON 401 responses clear sessions, hostile paths render as text. Fourteen named automated accessibility states and keyboard focus/Escape/return actions pass in production and race replays. Full console, management pagination, all WCAG/AT/native-browser behavior and broader product remain required.",
-      "next_action": "Complete full management pagination and remaining operator workflows, native-browser/assistive-technology testing, production PKI/credential/identity lifecycle and packaging; retain every broader goal requirement.",
+      "limits": "Verified basic console subset: empty tenant, repository creation and immutable response-loss replay, templates without active credentials, native npm review/approve/install/deny, jobs and completed storage inventory, sweep/lease previews and page-scoped audit export. Permission removal clears data, late prior-tenant responses are fenced, actual credential revocation and non-JSON 401 responses clear sessions, hostile paths render as text. Fourteen named automated accessibility states and keyboard focus/Escape/return actions pass in production and race replays. Full console, management pagination, all WCAG/AT/native-browser behavior and broader product remain required. The candidate cratectl CLI reads every page of a management list with --all-pages (ADR 0201). Against a real server and PostgreSQL 16 it read seven repositories matching a search two at a time, following the list's encrypted next cursors with the same credential and query, and returned each exactly once with the search kept on every page, in one document with the page count; the same passed under the race detector. It refused a single resource as not a list page and another method; a list beyond --response-limit failed without a partial result; a tampered cursor failed with the server's HTTP 400 on page 1. A build that stopped after the first page failed the journey. The credential list, which pages with after=ID, is refused rather than guessed at.",
+      "next_action": "Complete remaining operator workflows, native-browser/assistive-technology testing, production PKI/credential/identity lifecycle and packaging; retain every broader goal requirement.",
       "scoped_hold_regression": {
         "candidate": "ab28ee966077f7e96a9d96a8898eb389200e30e4",
         "evidence": "evidence/2026-10-31/hold-checkpoint.json",
