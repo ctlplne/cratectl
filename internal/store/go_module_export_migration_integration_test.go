@@ -123,6 +123,14 @@ func testGoExportOldSchemaUpgrade(t *testing.T, baseline int) {
 			if after && baseline == 14 && name == "inventory_entries" {
 				expr += "-'export_references'"
 			}
+			// Schema 22 adds upstream publication times (ADR 0173) and
+			// provenance locators (ADR 0175), empty for every old row.
+			if after && name == "artifacts" {
+				expr += "-'published_at'"
+			}
+			if after && name == "native_sources" {
+				expr += "-'published_at'-'provenance_url'"
+			}
 			var raw string
 			if err := tx.QueryRow(ctx, `SELECT COALESCE(jsonb_agg(`+expr+` ORDER BY `+expr+`),'[]'::jsonb)::text FROM cratectl.`+name+` x`).Scan(&raw); err != nil {
 				t.Fatal(err)
