@@ -1,0 +1,32 @@
+{
+ "candidate": "3cb694db7bf709bc53a1d4d24879614a61a8cb04",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "The opkg template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, in an OpenWrt container whose system trust held the operator's CA and whose opkg keys included the publisher's: the template's curl published the ipk packages with a writer's header file, its usign steps fetched and signed the live Packages and published the signature with an administrator's header file, and stock opkg installed a package and its dependency through the customfeeds.conf line the template gives, with a reader's token.",
+ "observed": [
+  "The opkg template, copied from the console in stock Chromium (no credential in the template or page), ran as written once its placeholders were filled, in an OpenWrt container whose system trust held the operator's CA and whose opkg keys included the publisher's: the template's curl published the ipk packages with a writer's header file, its usign steps fetched and signed the live Packages and published the signature with an administrator's header file, and stock opkg installed a package and its dependency through the customfeeds.conf line the template gives, with a reader's token."
+ ],
+ "runtime": {
+  "postgresql": "isolated project-owned PostgreSQL 16 on 127.0.0.1:35432",
+  "cratectld": "candidate server (internal/server at the candidate) in the integration test process on project-owned loopback listeners",
+  "clients": "stock opkg 2024-10-16, usign and curl (OpenWrt 24.10.5 rootfs), Chromium (Playwright 1.64.1)"
+ },
+ "passes": [
+  {
+   "gate": "TestClientConfigurationOPKGTemplateWorksWithStockOpkg",
+   "result": "pass: the named test passed; the raw log ran 1 tests with 0 failures and 0 skips",
+   "raw_log": ".private/cratectl-conda-group-proxy-pg-ci16z619/integration.log",
+   "raw_sha256": "bc90014c4ba71d450849ad961bfdb78b8a5f3be19547b6689323d9825ef28e2c"
+  },
+  {
+   "gate": "make build test lint",
+   "result": "pass",
+   "scope": "candidate tree"
+  }
+ ],
+ "failures": [],
+ "limits": [
+  "Local macOS ARM64 host with PostgreSQL 16; native Linux CI replay pending.",
+  "macOS ARM64 local evidence; Linux CI replay pending."
+ ]
+}
