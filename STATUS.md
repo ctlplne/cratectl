@@ -18,7 +18,11 @@ implemented. None is verified until Linux CI replays the local evidence.
   worker kept every queue under 50 jobs. But server memory rose about
   3.8 MiB an hour for eleven hours, from 42 MiB to a plateau of 78–80 MiB.
   The harness fails a final hour above 1.5 times the first, and this run
-  reached 1.88 times. The cause is not yet established.
+  reached 1.88 times. Heap profiles of the real server under the soak's mix
+  traced the growth to the verified-read cache. At that commit it kept
+  expired entries until it held 65,536, about 20 MB. A later commit,
+  `f58d4c4`, already evicts them as new ones arrive. A new 24-hour soak
+  runs at a candidate with that fix.
 - **Proxy fills outlive their reader** (`ebe2663`, ADR 0198, DEFECT.0208).
   On two amd64 CI runners, stock dnf5 could not load Fedora's 35 MB
   primary metadata through a cold RPM proxy. A proxy answers only once it

@@ -1,0 +1,29 @@
+{
+ "candidate": "6015f87f, with b61014d's cache code read from history",
+ "observed_on": "2026-12-19",
+ "host": "Darwin arm64",
+ "result": "Diagnosis of the b61014d soak's memory growth: the verified-read cache (ADR 0154) kept expired entries until its 65,536-entry bound; f58d4c4e, committed after the soak started, bounds it by its TTL.",
+ "findings": [
+  "In-process, the soak's operations (65,000 publications and 220,000 reads) left a flat live heap: 7.5 MiB after a forced GC at 5,000 objects and 6.6 MiB at 65,000.",
+  "A 45-minute soak of a real cratectld serve at four times the soak's rates, with GODEBUG=gctrace=1, showed the live heap after each GC rising from about 7 MB to 10 MB. Its physical footprint rose from 28 MB to 33 MB and its resident size from 43.1 MiB to 48.7 MiB.",
+  "Heap profiles of a real cratectld serve under the same mix, taken at minutes 3 and 17 from a throwaway build with net/http/pprof on loopback (never committed), attributed all live-heap growth between them to the verified-read cache: blob.(*verifiedReads).remember with its list elements and identity strings.",
+  "At b61014d that cache dropped an expired entry only when its object was read again, or when it passed 65,536 entries. Random reads over the soak's growing pool rarely revisit an object, so expired entries accumulated until the bound. That fills once about 65,000 distinct objects have been read, around hours 10-11 at two publications a second, and holds about 20 MB at roughly 300 bytes an entry. This matches the soak's growth of about 3.8 MiB an hour and its plateau from hour 11.",
+  "f58d4c4e, committed about 11 hours into the soak, evicts expired entries from the least recently used end as new ones are remembered. The cache now holds about the last TTL's (10 minutes') verifications, and at HEAD it is the only structure the profiles show growing."
+ ],
+ "raw_log": [
+  ".private/soak-diagnosis/real-early.pb.gz",
+  ".private/soak-diagnosis/real-late.pb.gz",
+  ".private/soak-diagnosis/gctrace-cratectld.log",
+  ".private/soak-diagnosis/footprint-diag.tsv"
+ ],
+ "raw_sha256": [
+  "4fd06d0f5f30fcfc137cdc9039966abb05d3d6c90ed2b06eda649b666a4b92f2",
+  "f4ea0fb55a989b2ff91b6cedb4cd9550d8d8a92396c250c97bc840d4ffdd55fc",
+  "96d16eed8f27ee93a8aa397287611cdaa67c3dc34db77efe6549d43b1e20103b",
+  "73410790e8d818bef9da64208db60188d07773b089142e61b38caee4f902d5a1"
+ ],
+ "limits": [
+  "The diagnosis ran at four times the soak's rates for 17 to 45 minutes, not 24 hours. A new 24-hour soak at a candidate with f58d4c4e has to confirm the bound.",
+  "macOS ARM64 local evidence."
+ ]
+}
