@@ -1,0 +1,32 @@
+{
+  "candidate": "2b8bddc607d008d0e8d1e0273f1152778d60ce93",
+  "observed_on": "2026-12-19",
+  "host": "Darwin arm64 running a Linux arm64 container",
+  "result": "In a Linux container (ubuntu:24.04 arm64, Docker Desktop kernel 7.0.14-linuxkit, Landlock ABI 8), the scan agent's launcher built at this candidate confined every analyzer launch: five rounds each of the forty-launch test and of the file and network confinement test passed, 210 confined launches in this log and 713 in the same day's earlier runs with the fixed launcher. None read the agent credential or wrote outside the work directory, and TCP connections were refused. A launcher built without the thread lock leaked the credential on one of about a thousand launches in the same container, and the same leak failed one CI run on amd64 at b86fa49: Landlock confines only the calling thread, and exec could run on another.",
+  "observed": [
+    "In a Linux container (ubuntu:24.04 arm64, Docker Desktop kernel 7.0.14-linuxkit, Landlock ABI 8), the scan agent's launcher built at this candidate confined every analyzer launch: five rounds each of the forty-launch test and of the file and network confinement test passed, 210 confined launches in this log and 713 in the same day's earlier runs with the fixed launcher. None read the agent credential or wrote outside the work directory, and TCP connections were refused. A launcher built without the thread lock leaked the credential on one of about a thousand launches in the same container, and the same leak failed one CI run on amd64 at b86fa49: Landlock confines only the calling thread, and exec could run on another."
+  ],
+  "runtime": {
+    "container": "docker.io/library/ubuntu:24.04 (arm64, pre-existing image, --pull never)",
+    "kernel": "7.0.14-linuxkit, Landlock ABI 8, UDP rules unsupported",
+    "test_binary": "go test -c ./cmd/cratectl for linux/arm64 at the candidate, run from the container's own filesystem"
+  },
+  "passes": [
+    {
+      "gate": "TestScannerSandboxConfinesEveryLaunch, TestScannerSandboxConfinesFilesAndNetwork, TestScannerSandboxLauncherRefusesUnclearSpecifications (-test.count=5)",
+      "result": "pass: 15 passes, 0 failures",
+      "raw_log": ".private/cratectl-sandbox-landlock-2b8bddc/test.log",
+      "raw_sha256": "8d94754ea94c2d5a54eb0ed5ef5cb43505e4fb5455fb534e70015605a15d2ea1"
+    },
+    {
+      "gate": "make build test lint console-check",
+      "result": "pass",
+      "scope": "candidate tree"
+    }
+  ],
+  "failures": [],
+  "limits": [
+    "Linux container on a macOS host; native Linux CI replay pending.",
+    "A thread migration cannot be forced, so the regression test catches a fail-open launcher only probabilistically; the launcher also refuses to exec off the confined thread."
+  ]
+}
