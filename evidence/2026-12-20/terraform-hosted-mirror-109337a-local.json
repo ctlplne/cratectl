@@ -1,0 +1,24 @@
+{
+  "candidate": "109337a530c0e951d3dd5baa237f16b4b539e74d",
+  "observed_on": "2026-12-20",
+  "capabilities": [
+    "FMT.TERRAFORM.HOSTED"
+  ],
+  "decision": "docs/adr/0193-terraform-network-mirrors.md",
+  "host": "Darwin arm64 (Apple M1 Max) workstation; clients in Linux arm64 containers (alpine@sha256:469c9ea4...)",
+  "runtime": "owned native PostgreSQL 16.15 on loopback 35432 as a nonowner, nonsuperuser runtime role without BYPASSRLS; the mirror served over TLS on the owned port 38443",
+  "clients": {
+    "tofu": "the Linux build of stock OpenTofu 1.13.9 (checksum-pinned)",
+    "terraform": "the Linux build of stock HashiCorp Terraform 1.17.2 (checksum-pinned)"
+  },
+  "result": "A provider release signed with an OpenPGP key (cratectl 1.0.0 for linux_arm64, built from integrations/terraform) was published to a hosted repository. Stock OpenTofu and Terraform, in Linux containers trusting the test CA, installed registry.example.test/tf-mirror-origin/cratectl 1.0.0 from the hosted repository's own network mirror, as they did through the proxy's; OpenTofu's lock file recorded the mirror's zh: hash and Terraform's its h1: hash, and each installed plugin matched the published bytes. After the archive was denied at the hosted repository, its mirror no longer listed the version (404) and both installs failed.",
+  "passes": [
+    {
+      "gate": "TestTerraformNetworkMirrorWithStockOpenTofuAndTerraform at the commit",
+      "result": "pass: 1 test, 0 failures, 0 skips",
+      "raw_log": ".private/terraform-hosted-mirror-109337a-pass.log",
+      "raw_sha256": "18b26cc43447917722f9044fb796d0fa70f7d6155a55982443e9c40f0e10e985"
+    }
+  ],
+  "limits": "Local macOS ARM64 host with the clients in Linux arm64 containers; native Linux replay pending. The journey change is test-only: the hosted mirror has been served since cfe82bd."
+}
