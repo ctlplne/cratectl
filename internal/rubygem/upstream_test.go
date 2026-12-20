@@ -162,3 +162,34 @@ func TestFilterVersionsIndexKeepsAcceptedNamesWithBoundedLines(t *testing.T) {
 		t.Fatal("an over-long line was accepted", err)
 	}
 }
+
+// rubygems.org states each release's publication time in its info lines; the
+// attribute is read, validated and passed on, never a reason to drop the
+// release, while an invalid time still drops it.
+func TestParseInfoReadsAndRendersCreatedAt(t *testing.T) {
+	data := "---\n" +
+		"3.0.3 ruby2_keywords:~> 0.0.1|checksum:" + sumA + ",ruby:>= 2.6.0,created_at:2024-09-03T10:11:34Z\n" +
+		"0.0.5 |checksum:" + sumB + ",created_at:2021-07-16T04:36:27Z\n" +
+		"0.0.6 |checksum:" + sumB + ",created_at:yesterday\n" +
+		"0.0.7 |checksum:" + sumB + ",created_at:2021-07-16T04:36:27Z,created_at:2021-07-16T04:36:28Z\n"
+	entries, err := ParseInfo([]byte(data), 100)
+	if err != nil || len(entries) != 2 || entries[0].CreatedAt != "2024-09-03T10:11:34Z" || entries[1].CreatedAt != "2021-07-16T04:36:27Z" ||
+		entries[0].RequiredRuby.String() != ">= 2.6.0" || len(entries[0].Dependencies) != 1 {
+		t.Fatal(entries, err)
+	}
+	rendered := InfoFile("mustermann", "cratectl", entries)
+	if rendered != "cratectl\n---\n3.0.3 ruby2_keywords:~> 0.0.1|checksum:"+sumA+",ruby:>= 2.6.0,created_at:2024-09-03T10:11:34Z\n"+
+		"0.0.5 |checksum:"+sumB+",created_at:2021-07-16T04:36:27Z\n" {
+		t.Fatal("rendered", rendered)
+	}
+	if again, err := ParseInfo([]byte(rendered), 100); err != nil || len(again) != 2 || again[0].CreatedAt != entries[0].CreatedAt {
+		t.Fatal("rendered info does not parse back", again, err)
+	}
+	for _, bad := range []string{"yesterday", "2024-09-03 10:11:34", strings.Repeat("9", 50)} {
+		entry := entries[1]
+		entry.CreatedAt = bad
+		if entry.Valid() {
+			t.Fatal("stored entry with created_at", bad, "is valid")
+		}
+	}
+}

@@ -89,8 +89,12 @@ Bundler.
 - `versions` is the upstream index, passed through unchanged after it is
   checked line by line. It is discovery only.
 - `info/NAME` is rebuilt from the upstream info file under current policy and
-  carries the upstream SHA-256 of each archive. Lines that are malformed or
-  carry unknown attributes are never advertised.
+  carries the upstream SHA-256 of each archive and, when the upstream states
+  it, the release's `created_at` time, as rubygems.org does. Lines that are
+  malformed or carry unknown attributes are never advertised.
+- A proxy of `https://rubygems.org/` reads its whole `versions` index (about
+  25 MB in December 2026; 64 MiB at most), so its object store must accept
+  objects that large.
 - Archives are stored under the advertised SHA-256 at
   `sha256/DIGEST/NAME/FULL_NAME.gem`, and their specification must match the
   info line. Different bytes answer `502`; a different specification answers

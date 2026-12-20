@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -33,6 +34,16 @@ type InfoEntry struct {
 	RequiredRuby     Requirement  `json:"required_ruby_version"`
 	RequiredRubyGems Requirement  `json:"required_rubygems_version"`
 	Checksum         string       `json:"checksum"`
+	// CreatedAt is when the upstream says it published the release, as
+	// rubygems.org states it in each info line (RFC 3339). It does not take
+	// part in resolution and is passed on as stated.
+	CreatedAt string `json:"created_at,omitempty"`
+}
+
+// validCreatedAt checks an info line's created_at: an RFC 3339 time.
+func validCreatedAt(value string) bool {
+	_, err := time.Parse(time.RFC3339, value)
+	return err == nil && len(value) <= 40
 }
 
 // Tuple identifies the release the entry describes.
@@ -51,7 +62,7 @@ func (e InfoEntry) Spec(name string) Spec {
 func (e InfoEntry) Valid() bool {
 	if !ValidVersion(e.Version) || e.Platform != "" && (e.Platform == "ruby" || !platformPattern.MatchString(e.Platform)) ||
 		!checksumPattern.MatchString(e.Checksum) || !e.RequiredRuby.valid() || !e.RequiredRubyGems.valid() ||
-		len(e.Dependencies) > maxInfoDependencies {
+		len(e.Dependencies) > maxInfoDependencies || e.CreatedAt != "" && !validCreatedAt(e.CreatedAt) {
 		return false
 	}
 	for _, dependency := range e.Dependencies {
@@ -166,6 +177,12 @@ func parseInfoLine(line string) (InfoEntry, bool) {
 			} else {
 				entry.RequiredRubyGems = parsed
 			}
+		case "created_at":
+			// rubygems.org states each release's publication time.
+			if !validCreatedAt(value) {
+				return InfoEntry{}, false
+			}
+			entry.CreatedAt = value
 		default:
 			// An unknown attribute could change resolution, so the release
 			// is not advertised.
@@ -203,7 +220,11 @@ func InfoFile(name, preamble string, entries []InfoEntry) string {
 	var body strings.Builder
 	body.WriteString(preamble + "\n---\n")
 	for _, entry := range entries {
-		body.WriteString(entry.Spec(name).CompactInfoLine(entry.Checksum))
+		line := entry.Spec(name).CompactInfoLine(entry.Checksum)
+		if entry.CreatedAt != "" {
+			line = strings.TrimSuffix(line, "\n") + ",created_at:" + entry.CreatedAt + "\n"
+		}
+		body.WriteString(line)
 	}
 	return body.String()
 }

@@ -42,10 +42,14 @@ name missing from `versions` is never fetched. Stock `gem install` probes
    - its version and platform are canonical and appear once;
    - its dependencies have valid names and requirements with an operator;
    - its attributes are exactly a lowercase SHA-256 `checksum` and optional
-     `ruby` and `rubygems` requirements.
+     `ruby` and `rubygems` requirements and `created_at` time.
 
    Any other line, including one with an unknown attribute, is skipped and
-   never advertised.
+   never advertised. rubygems.org states each release's publication time as
+   `created_at`; it is kept when it is an RFC 3339 time, passed on in the
+   rebuilt line, and takes no part in resolution. Before it was read,
+   every rubygems.org release was skipped and a proxy of rubygems.org
+   installed nothing.
 3. **Rebuilt info files.** The served `info/NAME` is rebuilt from the
    admitted catalog under current policy. It begins with a
    `cratectl-catalog: sha256:DIGEST` line before `---`. Clients ignore lines

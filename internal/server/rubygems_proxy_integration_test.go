@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -20,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"ctlplne.dev/cratectl/internal/blob"
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/rubygem"
 	"ctlplne.dev/cratectl/internal/store"
@@ -589,5 +591,177 @@ WHERE repository=$1 AND path=$2 AND state='ready'`, repo, store.RubyGemsProxyCat
 	unfreshInstall("unfresh-offline")
 	if foreignAuth.Load() != 0 {
 		t.Fatal("the origin saw another credential")
+	}
+}
+
+// Stock Bundler resolves and installs mustermann 3.0.3 with the
+// ruby2_keywords it depends on from https://rubygems.org through a cratectl
+// proxy of the public source, and stock gem installs it too. The proxy reads
+// rubygems.org's whole compact index versions file (about 25 MB, within the
+// 64 MiB bound) and checks it line by line, and rebuilds each info file under
+// current policy; the archives it caches carry rubygems.org's advertised
+// SHA-256 and equal rubygems.org's own bytes. A local denial of mustermann
+// stops a fresh install until it is lifted. (ruby2_keywords ships with Ruby,
+// which Bundler falls back to when the source withholds it.)
+func TestRubyGemsProxyOfRubyGemsOrgWithStockBundler(t *testing.T) {
+	gemTool, err := exec.LookPath("gem")
+	if err != nil {
+		t.Fatal("stock gem is required; integration never silently skips", err)
+	}
+	bundle, err := exec.LookPath("bundle")
+	if err != nil {
+		t.Fatal("stock bundler is required; integration never silently skips", err)
+	}
+	ruby, err := exec.LookPath("ruby")
+	if err != nil {
+		t.Fatal("stock ruby is required; integration never silently skips", err)
+	}
+	s, database, _, admin := schemaServer(t)
+	ctx := context.Background()
+	// The public versions index is about 25 MB; the shared fixture keeps at
+	// most 1 MiB an object.
+	if s.Blobs, err = blob.New(t.TempDir(), 96<<20); err != nil {
+		t.Fatal(err)
+	}
+	reader, err := crypt.Token()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Provision(ctx, database.OwnerDSN, admin.Tenant, "gems-public-reader", "reader", reader, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	listener, err := testnet.ListenOwned()
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := &httptest.Server{Listener: listener, Config: &http.Server{Handler: s}}
+	s.PublicURL = "http://" + listener.Addr().String()
+	server.Start()
+	defer server.Close()
+	const proxy = "cratectl-gems-public"
+	mavenRepositories(t, s, admin, store.Repository{Name: proxy, Format: store.RubyGemsFormat, Mode: "proxy", Access: "tenant",
+		Settings: store.RepositorySettings{Upstream: &upstream.Config{URL: "https://rubygems.org/", Networks: []string{"0.0.0.0/0", "::/0"}},
+			Cache: store.CacheSettings{FreshSeconds: 3600, StaleSeconds: 86400, NegativeSeconds: 60}}})
+	host := server.URL + "/rubygems/" + proxy + "/"
+
+	private := t.TempDir()
+	env := func(home string, extra ...string) []string {
+		return append([]string{"PATH=" + filepath.Dir(ruby) + ":" + filepath.Dir(gemTool) + ":" + filepath.Dir(bundle) + ":/usr/bin:/bin",
+			"HOME=" + home, "TMPDIR=" + filepath.Join(private, "tmp"), "LANG=C.UTF-8", "NO_PROXY=*", "no_proxy=*",
+			"GEM_HOME=" + filepath.Join(home, "gems"), "GEM_PATH=" + filepath.Join(home, "gems")}, extra...)
+	}
+	run := func(home, dir, tool string, extra []string, args ...string) (string, error) {
+		t.Helper()
+		for _, path := range []string{home, dir, filepath.Join(private, "tmp")} {
+			if err := os.MkdirAll(path, 0700); err != nil {
+				t.Fatal(err)
+			}
+		}
+		var out bytes.Buffer
+		cmd := exec.Command(tool, args...)
+		cmd.Env, cmd.Dir, cmd.Stdout, cmd.Stderr = env(home, extra...), dir, &out, &out
+		err := cmd.Run()
+		return out.String(), err
+	}
+	t.Log("stock", strings.TrimSpace(func() string {
+		out, _ := run(filepath.Join(private, "home", "v"), private, bundle, nil, "--version")
+		return out
+	}()))
+
+	// The archives rubygems.org serves, fetched directly for comparison.
+	advertised := map[string]string{"mustermann-3.0.3": "d1f8e9ba2ddaed47150ddf81f6a7ea046826b64c672fbc92d83bce6b70657e88",
+		"ruby2_keywords-0.0.5": "ffd13740c573b7301cf7a2e61fc857b2a8e3d3aff32545d6f8300d8bae10e3ef"}
+	public := map[string][]byte{}
+	for name, checksum := range advertised {
+		response, err := http.Get("https://rubygems.org/gems/" + name + ".gem")
+		if err != nil {
+			t.Fatal("rubygems.org", name, err)
+		}
+		data, err := io.ReadAll(io.LimitReader(response.Body, 8<<20))
+		response.Body.Close()
+		if err != nil || response.StatusCode != 200 || crypt.Digest(data) != checksum {
+			t.Fatal("rubygems.org archive", name, response.StatusCode, err)
+		}
+		public[name] = data
+	}
+
+	installs := 0
+	bundled := func() (string, error) {
+		t.Helper()
+		installs++
+		label := "app-" + strings.Repeat("x", installs)
+		home, app := filepath.Join(private, "home", label), filepath.Join(private, label)
+		if err := os.MkdirAll(app, 0700); err != nil || os.WriteFile(filepath.Join(app, "Gemfile"), []byte("source \""+host+"\"\ngem \"mustermann\", \"3.0.3\"\n"), 0600) != nil {
+			t.Fatal("Gemfile", err)
+		}
+		extra := []string{"BUNDLE_PATH=" + filepath.Join(app, "vendor"), "BUNDLE_GEMFILE=" + filepath.Join(app, "Gemfile"), "BUNDLE_USER_HOME=" + filepath.Join(home, "bundle")}
+		if out, err := run(home, app, bundle, extra, "config", host, "reader:"+reader); err != nil {
+			t.Fatal("bundle config", err, out)
+		}
+		out, err := run(home, app, bundle, extra, "install")
+		if err != nil {
+			return out, err
+		}
+		lock, _ := os.ReadFile(filepath.Join(app, "Gemfile.lock"))
+		if !strings.Contains(string(lock), "mustermann (3.0.3)") || !strings.Contains(string(lock), "ruby2_keywords (0.0.5)") || !strings.Contains(string(lock), "remote: "+host) {
+			t.Fatal("Gemfile.lock", string(lock))
+		}
+		said, err := run(home, app, bundle, extra, "exec", "ruby", "-e", `require "mustermann"; print Mustermann.new("/:name").params("/words")["name"]`)
+		if err != nil || strings.TrimSpace(said) != "words" {
+			t.Fatal("bundle exec", err, said)
+		}
+		for name, data := range public {
+			cached, err := filepath.Glob(filepath.Join(app, "vendor", "ruby", "*", "cache", name+".gem"))
+			if err != nil || len(cached) != 1 || !bytes.Equal(mustRead(t, cached[0]), data) {
+				t.Fatal("Bundler's cached archive differs from rubygems.org's", name, cached, err)
+			}
+		}
+		return out, nil
+	}
+	if out, err := bundled(); err != nil {
+		t.Fatal("bundle install through a proxy of rubygems.org", err, out)
+	}
+	w := nugetHTTP(t, s, reader, http.MethodGet, "/rubygems/"+proxy+"/versions", nil, "")
+	if w.Code != 200 || w.Body.Len() < 16<<20 || w.Body.Len() > rubygem.MaxVersionsBytes || !bytes.Contains(w.Body.Bytes(), []byte("\nmustermann ")) {
+		t.Fatal("the proxy's versions index", w.Code, w.Body.Len())
+	}
+	t.Logf("rubygems.org versions index through the proxy: %d bytes", w.Body.Len())
+	for name, data := range public {
+		tuple := strings.SplitN(name, "-", 2)
+		if got := nugetHTTP(t, s, reader, http.MethodGet, "/rubygems/"+proxy+"/gems/"+name+".gem", nil, ""); got.Code != 200 || !bytes.Equal(got.Body.Bytes(), data) {
+			t.Fatal("cached archive", name, got.Code)
+		}
+		if _, err := s.DB.ArtifactState(ctx, admin, proxy, rubygem.PinnedPath(rubygem.NameTuple{Name: tuple[0], Version: tuple[1]}, advertised[name])); err != nil {
+			t.Fatal("the proxy did not cache", name, "at its advertised digest", err)
+		}
+	}
+	gemHome := filepath.Join(private, "home", "gem")
+	source, err := url.Parse(host)
+	if err != nil {
+		t.Fatal(err)
+	}
+	source.User = url.UserPassword("reader", reader)
+	if out, err := run(gemHome, private, gemTool, nil, "install", "mustermann", "-v", "3.0.3", "--clear-sources", "--source", source.String(), "--no-document"); err != nil {
+		t.Fatal("gem install through a proxy of rubygems.org", err, out)
+	}
+
+	// Policy: a denial of mustermann stops a fresh install until lifted.
+	decide := func(decision string) {
+		t.Helper()
+		if err := s.DB.Tx(ctx, admin, true, func(tx pgx.Tx) error {
+			_, err := store.Decide(ctx, tx, admin, proxy, rubygem.PinnedPath(rubygem.NameTuple{Name: "mustermann", Version: "3.0.3"}, advertised["mustermann-3.0.3"]),
+				advertised["mustermann-3.0.3"], decision)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	decide("denied")
+	if out, err := bundled(); err == nil {
+		t.Fatal("Bundler installed a denied dependency through the proxy", out)
+	}
+	decide("allowed")
+	if out, err := bundled(); err != nil {
+		t.Fatal("bundle install after the denial was lifted", err, out)
 	}
 }
