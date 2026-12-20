@@ -4,6 +4,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"net/http/httptest"
 	"os"
@@ -26,13 +27,16 @@ import (
 // it is published, and its push is refused, as are a podspec whose archive
 // is missing, a changed podspec for a published version and a push to a
 // group; the receipt location reads without credentials, and a tampered one
-// is refused.
+// is refused. The pushed pod is then found by tenant search, copied by a
+// replica in another tenant that serves pod install, and retired, which
+// fences installs, and restored.
 func TestCocoaPodsTrunkPushWithStockPod(t *testing.T) {
 	pod, ruby, gemHome := podTool(t)
 	p, done := newReplicationPair(t, "cocoapods-trunk-other")
 	defer done()
 	const repo, group = "pods-trunk", "pods-trunk-all"
-	mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: store.CocoaPodsFormat, Mode: "hosted", Access: "tenant"})
+	// The hosted repository has a replica of the same name in another tenant.
+	p.repositories(repo, store.CocoaPodsFormat)
 	mavenRepositories(t, p.s, p.source, store.Repository{Name: group, Format: store.CocoaPodsFormat, Mode: "group", Access: "tenant",
 		Settings: store.RepositorySettings{Members: []string{repo}}})
 	reader := provisionReader(t, p, "pod-trunk-reader")
@@ -110,6 +114,44 @@ func TestCocoaPodsTrunkPushWithStockPod(t *testing.T) {
 		if lock, err := e.installFor("osx", "11.0", p.base+"/cocoapods/"+source+"/", reader, map[string]string{"TrunkKit": "1.0.0"}); err != nil || !strings.Contains(lock, "TrunkKit (1.0.0)") {
 			t.Fatal("pod install of the pushed pod", source, err, lock)
 		}
+	}
+
+	// The pushed pod is a hosted pod like any other: tenant search finds it,
+	// the replica in another tenant copies it and serves pod install, and
+	// retiring it fences installs until it is restored.
+	const podspecPath = "pods/TrunkKit/1.0.0/TrunkKit.podspec.json"
+	if w := mavenHTTP(t, p.s, reader, "GET", "/api/v1/search?q=TrunkKit", ""); w.Code != 200 || !strings.Contains(w.Body.String(), podspecPath) {
+		t.Fatal("search for the pushed pod", w.Code, w.Body.String())
+	}
+	if got := p.replicate(repo); got["copied"] < 2 {
+		t.Fatal("replication of the pushed pod", got)
+	}
+	if lock, err := e.installFor("osx", "11.0", p.base+"/cocoapods/"+repo+"/", p.replicaReader, map[string]string{"TrunkKit": "1.0.0"}); err != nil || !strings.Contains(lock, "TrunkKit (1.0.0)") {
+		t.Fatal("pod install of the pushed pod from the replica", err, lock)
+	}
+	ctx := context.Background()
+	state, err := p.s.DB.ArtifactState(ctx, p.source, repo, podspecPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	api := lifecycleHTTP(t, p.s, p.sourceOwner)
+	endpoint := "/api/v1/repositories/" + repo + "/artifacts/lifecycle"
+	retire := store.ArtifactStateRequest{Path: podspecPath, Digest: state.Digest, Action: "delete", ExpectedRevision: state.Revision, Reason: "Retire the pushed pod"}
+	if w := api("PUT", endpoint, retire, "trunk-pod-delete"); w.Code != 200 {
+		t.Fatal("retire the pushed pod", w.Code, w.Body.String())
+	}
+	if out, err := e.installFor("osx", "11.0", p.base+"/cocoapods/"+repo+"/", reader, map[string]string{"TrunkKit": "1.0.0"}); err == nil {
+		t.Fatal("installed a retired pushed pod", out)
+	}
+	if state, err = p.s.DB.ArtifactState(ctx, p.source, repo, podspecPath); err != nil || !state.Deleted {
+		t.Fatal("retirement state", state, err)
+	}
+	retire.Action, retire.ExpectedRevision, retire.Reason = "restore", state.Revision, "Return the pushed pod"
+	if w := api("PUT", endpoint, retire, "trunk-pod-restore"); w.Code != 200 {
+		t.Fatal("restore the pushed pod", w.Code, w.Body.String())
+	}
+	if lock, err := e.installFor("osx", "11.0", p.base+"/cocoapods/"+repo+"/", reader, map[string]string{"TrunkKit": "1.0.0"}); err != nil || !strings.Contains(lock, "TrunkKit (1.0.0)") {
+		t.Fatal("pod install after restoring the pushed pod", err, lock)
 	}
 
 	// The endpoint refuses what a push cannot publish.
