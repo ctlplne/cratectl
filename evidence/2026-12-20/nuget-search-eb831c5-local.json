@@ -1,0 +1,43 @@
+{
+ "candidate": "eb831c5fde1ba5bacccfd06309738051ba1bf996",
+ "observed_on": "2026-12-20",
+ "capabilities": [
+  "FMT.NUGET.PROXY",
+  "FMT.NUGET.GROUP",
+  "FMT.NUGET.SEARCH"
+ ],
+ "decision": "docs/adr/0216-nuget-search-through-proxies-and-groups.md",
+ "host": "Darwin arm64 (Apple M1 Max) workstation, macOS 27 (Darwin 27.2.0)",
+ "runtime": "owned native PostgreSQL 16.15 on loopback 35432 as a nonowner, nonsuperuser runtime role without BYPASSRLS; the dotnet pair served over plain HTTP on loopback",
+ "clients": {
+  "dotnet": "stock .NET SDK 10.0.403 (the global.json pin), dotnet package search"
+ },
+ "result": "Stock dotnet package search found Fixture.Words 2.0.0 and Shared.Words 1.0.0 through a NuGet proxy of a hosted repository, which forwarded the search to that repository's search resource, and Fixture.Words 2.0.0, Local.Words 1.0.0 and Shared.Words 9.0.0 through a group over a second hosted repository and the proxy, Shared.Words from the hosted member that owns it; --exact-match listed Fixture.Words 1.0.0 and 2.0.0 through the proxy's and the group's registrations. After Fixture.Words 2.0.0 was denied in the proxy, both searches and the exact match showed 1.0.0 only. Another tenant's credential found nothing through either, and while the origin's search answered 503 the proxy's search failed, then succeeded again. A PostgreSQL journey with a fake origin showed the proxy advertising SearchQueryService, forwarding exactly q, skip, take, prerelease and semVerLevel (dropping other client hints), dropping the remote's download counts and an unsafe icon URL, naming itself in every URL, dropping a result whose only version was denied, the group listing each ID once from its owner (the hosted member's description, not the remote's) and paging across members, a remote outage or invalid result failing the proxy and the group with 502, and a reader without a grant reaching neither search nor the origin.",
+ "passes": [
+  {
+   "gate": "all 37 NuGet tests (internal/server, internal/store and internal/upstream), with TestNuGetSearchThroughProxiesAndGroupsWithStockDotnet, TestNuGetSearchThroughProxiesAndGroups, TestNuGetRepositoriesWithStockPowerShell and TestNuGetProxyRegistrationsFromRemoteAndStoredPackages, on the committed tree",
+   "result": "pass: 37 tests, 0 failures, 0 skips",
+   "raw_log": ".private/nuget-search-eb831c5-pass.log",
+   "raw_sha256": "707b2331eb0c99b8e2352a431ed6ed4836881ec62e9d264b0545373d6a64567c"
+  },
+  {
+   "gate": "scripts/conformance.py nugetgroup, nugetproxy and nugetsource with stock dotnet 10.0.403 and the binaries built at the commit",
+   "result": "pass: 54, 28 and 67 assertions",
+   "raw_log": ".private/nuget-search-eb831c5-dotnet.log",
+   "raw_sha256": "39e9b53a6d2a0205086f3990e62625a3fc1e35946c00e771627abee02802cfb1"
+  },
+  {
+   "gate": "make lint and go test ./... on the committed tree",
+   "result": "pass"
+  }
+ ],
+ "negative_controls": [
+  {
+   "mutation": "both search journeys at the parent ed1a6c0, with the proxy configured as the parent allows (no search resource)",
+   "outcome": "stock dotnet reported 'The source does not have a Search service!' through the proxy, and the proxy's service index listed only its flat container and registrations",
+   "raw_log": ".private/nuget-search-eb831c5-neg.log",
+   "raw_sha256": "9cdb46629dacba2d6242dfe53a0802b81c69d5c3f6814e5ffcf577f774de61fb"
+  }
+ ],
+ "limits": "Local macOS ARM64 host with dotnet over plain HTTP on loopback; Linux replay pending. Totals through proxies and groups are approximate, group paging covers the first 1,000 results, and searches are not cached. Chocolatey and nuget.exe remain unexercised."
+}

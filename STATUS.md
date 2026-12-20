@@ -329,6 +329,10 @@ Broad readiness, security and packaging remain unqualified.
     the first member holding an id owns it. A denial at the owner failed a
     group build closed. At the parent it fell through to the other
     member's copy.
+- **NuGet search through proxies and groups** (`eb831c5`, ADR 0216, `evidence/2026-12-20/nuget-search-eb831c5-local.json`).
+  Stock dotnet package search finds packages through NuGet proxies, which
+  forward to their remote's search under current policy, and groups, which
+  list each package from the member that owns it.
 - **NuGet registrations through proxies and groups** (`7e2b667`, ADR 0215, `evidence/2026-12-20/nuget-registrations-7e2b667-local.json`).
   Stock PowerShell finds and installs modules through NuGet proxies and
   groups. A proxy describes stored versions from their own nuspec, so they
