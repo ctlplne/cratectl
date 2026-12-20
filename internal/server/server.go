@@ -42,7 +42,9 @@ type Server struct {
 	// workloadKeys caches discovered workload issuer keys.
 	workloadKeys workloadKeyCache
 	// mavenSignatures remembers verified Maven artifact signatures.
-	mavenSignatures         mavenSignatureCache
+	mavenSignatures mavenSignatureCache
+	// rubyGemsFiltered remembers filtered RubyGems proxy indexes' digests.
+	rubyGemsFiltered        rubyGemsVersionsCache
 	DB                      *store.Store
 	PaginationKey           *crypt.CursorKey
 	ManagementMetadataBytes int

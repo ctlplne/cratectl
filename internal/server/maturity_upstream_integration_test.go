@@ -714,9 +714,10 @@ end
 	}
 	f.assess(repo, projects)
 	// The versions index is metadata, served under review: stock gem needs it
-	// to use the compact index.
-	if w := mavenHTTP(t, p.s, f.reader, "GET", "/rubygems/"+repo+"/versions", ""); w.Code != 200 || w.Body.String() != versions {
-		t.Fatal("the review proxy withheld its versions index", w.Code, w.Body.String())
+	// to use the compact index. It withholds 2.0.0, stored for review and
+	// held for its maturity, as the info file does (ADR 0217).
+	if w := mavenHTTP(t, p.s, f.reader, "GET", "/rubygems/"+repo+"/versions", ""); w.Code != 200 || w.Body.String() != strings.Replace(versions, " 1.0.0,2.0.0 ", " 1.0.0 ", 1) {
+		t.Fatal("the review proxy's versions index", w.Code, w.Body.String())
 	}
 	if s := f.scan(repo, paths["1.0.0"]); s.Decision != "allowed" || len(s.Findings) != 0 {
 		t.Fatal("a release published in 2020 was held", s.Decision, s.Reasons)

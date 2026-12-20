@@ -86,8 +86,11 @@ value.
 Clients use the proxy URL exactly as a hosted source for `gem install` and
 Bundler.
 
-- `versions` is the upstream index, passed through unchanged after it is
-  checked line by line. It is discovery only.
+- `versions` is the upstream index, checked line by line. It is discovery
+  only, and stock `gem search -r` reads it. Releases the proxy withholds for
+  what it holds (denied, deleted, failed, or under review stored but not yet
+  allowed) leave it, so a search lists what the proxy would install; with
+  nothing withheld it is passed through unchanged (ADR 0217).
 - `info/NAME` is rebuilt from the upstream info file under current policy and
   carries the upstream SHA-256 of each archive and, when the upstream states
   it, the release's `created_at` time, as rubygems.org does. Lines that are
@@ -143,6 +146,5 @@ A group gives clients one source over RubyGems repositories in order
 ## Limits
 
 A group's merged `versions` index is rebuilt on each request and sent
-whole. The registry stores gem
-signatures but does not verify them. A proxy's `gem search` reads the
-unfiltered upstream index.
+whole, and takes each proxy member's upstream index unfiltered. The registry
+stores gem signatures but does not verify them.

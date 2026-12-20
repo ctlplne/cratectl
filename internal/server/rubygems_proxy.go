@@ -49,6 +49,16 @@ func (s *Server) rubyGemsProxy(w http.ResponseWriter, r *http.Request, i store.I
 			respondErr(w, err)
 			return
 		}
+		// Releases the proxy withholds leave the index too (ADR 0217).
+		withheld, err := s.DB.RubyGemsProxyWithheld(ctx, i, repo)
+		if err != nil {
+			respondErr(w, err)
+			return
+		}
+		if len(withheld) > 0 {
+			s.serveRubyGemsWithheldVersions(w, r, i, resolved, withheld)
+			return
+		}
 		digest, err := hex.DecodeString(resolved.artifact.Digest)
 		if err != nil {
 			respondErr(w, store.ErrConflict)

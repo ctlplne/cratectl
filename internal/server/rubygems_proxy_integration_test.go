@@ -6,6 +6,7 @@ package server
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -16,6 +17,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -601,7 +603,8 @@ WHERE repository=$1 AND path=$2 AND state='ready'`, repo, store.RubyGemsProxyCat
 // 64 MiB bound) and checks it line by line, and rebuilds each info file under
 // current policy; the archives it caches carry rubygems.org's advertised
 // SHA-256 and equal rubygems.org's own bytes. A local denial of mustermann
-// stops a fresh install until it is lifted. (ruby2_keywords ships with Ruby,
+// stops a fresh install until it is lifted, and stock gem search, which
+// reads the proxy's versions index, omits the denied release meanwhile. (ruby2_keywords ships with Ruby,
 // which Bundler falls back to when the source withholds it.)
 func TestRubyGemsProxyOfRubyGemsOrgWithStockBundler(t *testing.T) {
 	gemTool, err := exec.LookPath("gem")
@@ -756,12 +759,185 @@ func TestRubyGemsProxyOfRubyGemsOrgWithStockBundler(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// gem search reads the proxy's versions index, which withholds the
+	// denied release (ADR 0217): the 25 MB index is filtered on the way out.
+	searched := func() string {
+		t.Helper()
+		out, err := run(filepath.Join(private, "home", "search"), private, gemTool, nil, "search", "-r", "-a", "--clear-sources", "--source", source.String(), "^mustermann$")
+		if err != nil {
+			t.Fatal("gem search through a proxy of rubygems.org", err, out)
+		}
+		return out
+	}
+	if out := searched(); !strings.Contains(out, " 3.0.3,") || !strings.Contains(out, " 3.0.4,") {
+		t.Fatal("gem search before the denial", out)
+	}
 	decide("denied")
 	if out, err := bundled(); err == nil {
 		t.Fatal("Bundler installed a denied dependency through the proxy", out)
 	}
+	if out := searched(); strings.Contains(out, " 3.0.3,") || !strings.Contains(out, " 3.0.4,") {
+		t.Fatal("gem search listed the denied release", out)
+	}
 	decide("allowed")
 	if out, err := bundled(); err != nil {
 		t.Fatal("bundle install after the denial was lifted", err, out)
+	}
+	if out := searched(); !strings.Contains(out, " 3.0.3,") {
+		t.Fatal("gem search after the denial was lifted", out)
+	}
+}
+
+// Stock gem's search reads a source's compact index versions file, so a
+// RubyGems proxy's versions index leaves out the releases its info files
+// withhold for what it holds (ADR 0217): a release denied in the proxy, and
+// under review one stored but not yet allowed, leave stock gem search -r,
+// while releases the proxy holds nothing for are listed as the upstream
+// lists them. The filtered index carries its own representation digest and
+// answers an appending range, a matching ETag and HEAD; lifting the denial
+// restores the upstream index byte for byte.
+func TestRubyGemsProxyVersionsWithholdWhatPolicyWithholdsWithStockGem(t *testing.T) {
+	ruby, err := exec.LookPath("ruby")
+	if err != nil {
+		t.Fatal("stock ruby is required; integration never silently skips", err)
+	}
+	gemTool, err := exec.LookPath("gem")
+	if err != nil {
+		t.Fatal("stock gem is required; integration never silently skips", err)
+	}
+	p, done := newReplicationPairOn(t, "gems-withheld-other", false, false)
+	defer done()
+	const origin, mirror, review = "gems-withheld-origin", "gems-withheld-mirror", "gems-withheld-review"
+	originURL := p.base + "/rubygems/" + origin + "/"
+	p.s.UpstreamCredentials[p.source.Tenant+"/gems-withheld-origin"] = UpstreamCredential{Value: p.sourceOwner, AllowedURL: originURL}
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: origin, Format: store.RubyGemsFormat, Mode: "hosted", Access: "tenant"})
+	for _, proxy := range []struct {
+		name   string
+		review bool
+	}{{mirror, false}, {review, true}} {
+		mavenRepositories(t, p.s, p.source, store.Repository{Name: proxy.name, Format: store.RubyGemsFormat, Mode: "proxy", Access: "tenant", RequireReview: proxy.review,
+			Settings: store.RepositorySettings{Upstream: &upstream.Config{URL: originURL, Networks: p.s.PrivateUpstreamNetworks, CredentialRef: "gems-withheld-origin"},
+				Cache: store.CacheSettings{FreshSeconds: 600, StaleSeconds: 600, NegativeSeconds: 1, AllowNoStore: true}}})
+	}
+	reader := provisionReader(t, p, "gems-withheld-reader")
+	private := t.TempDir()
+	env := func(home string) []string {
+		return []string{"PATH=" + filepath.Dir(ruby) + ":" + filepath.Dir(gemTool) + ":/usr/bin:/bin", "HOME=" + home, "TMPDIR=" + filepath.Join(private, "tmp"),
+			"LANG=C.UTF-8", "NO_PROXY=*", "no_proxy=*", "GEM_HOME=" + filepath.Join(home, "gems"), "GEM_PATH=" + filepath.Join(home, "gems")}
+	}
+	runs := 0
+	run := func(dir string, args ...string) (string, error) {
+		t.Helper()
+		runs++
+		home := filepath.Join(private, "home", strconv.Itoa(runs))
+		for _, path := range []string{filepath.Join(home, ".gem"), filepath.Join(private, "tmp"), dir} {
+			if err := os.MkdirAll(path, 0700); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := os.WriteFile(filepath.Join(home, ".gem", "credentials"), []byte("---\n:rubygems_api_key: "+p.sourceOwner+"\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		var out bytes.Buffer
+		cmd := exec.Command(gemTool, args...)
+		cmd.Env, cmd.Dir, cmd.Stdout, cmd.Stderr = env(home), dir, &out, &out
+		err := cmd.Run()
+		return out.String(), err
+	}
+	gems := map[string][]byte{}
+	for _, version := range []string{"1.0.0", "1.1.0"} {
+		dir := filepath.Join(private, "source", version)
+		if err := os.MkdirAll(filepath.Join(dir, "lib"), 0700); err != nil || os.WriteFile(filepath.Join(dir, "lib", "words.rb"), []byte("module Words\nend\n"), 0600) != nil ||
+			os.WriteFile(filepath.Join(dir, "words.gemspec"), []byte("Gem::Specification.new do |s|\n  s.name = \"words\"; s.version = \""+version+
+				"\"; s.summary = \"Withheld words\"; s.authors = [\"Owned platform\"]\n  s.files = [\"lib/words.rb\"]; s.license = \"MIT\"\nend\n"), 0600) != nil {
+			t.Fatal("gem source")
+		}
+		if out, err := run(dir, "build", "words.gemspec"); err != nil {
+			t.Fatal("gem build", err, out)
+		}
+		file := filepath.Join(dir, "words-"+version+".gem")
+		if out, err := run(private, "push", file, "--host", p.base+"/rubygems/"+origin); err != nil {
+			t.Fatal("gem push", err, out)
+		}
+		gems[version] = mustRead(t, file)
+	}
+	search := func(repo string) string {
+		t.Helper()
+		source, err := url.Parse(p.base + "/rubygems/" + repo + "/")
+		if err != nil {
+			t.Fatal(err)
+		}
+		source.User = url.UserPassword("reader", reader)
+		out, err := run(private, "search", "-r", "-a", "--clear-sources", "--source", source.String(), "^words$")
+		if err != nil {
+			t.Fatal("gem search", repo, err, out)
+		}
+		out = strings.TrimSpace(out)
+		return out[strings.LastIndex(out, "\n")+1:]
+	}
+	if got := search(mirror); got != "words (1.1.0, 1.0.0)" {
+		t.Fatal("gem search through the proxy", got)
+	}
+	versions := func(repo string, headers ...string) *httptest.ResponseRecorder {
+		t.Helper()
+		return nugetHTTP(t, p.s, reader, http.MethodGet, "/rubygems/"+repo+"/versions", nil, "", headers...)
+	}
+	upstreamIndex := versions(mirror).Body.String()
+
+	// A denial in the proxy withholds the release from its index.
+	if w := nugetHTTP(t, p.s, reader, http.MethodGet, "/rubygems/"+mirror+"/gems/words-1.1.0.gem", nil, ""); w.Code != 200 || !bytes.Equal(w.Body.Bytes(), gems["1.1.0"]) {
+		t.Fatal("fetch through the proxy", w.Code)
+	}
+	words := rubygem.PinnedPath(rubygem.NameTuple{Name: "words", Version: "1.1.0"}, crypt.Digest(gems["1.1.0"]))
+	ctx := context.Background()
+	decide := func(decision string) {
+		t.Helper()
+		if err := p.s.DB.Tx(ctx, p.source, true, func(tx pgx.Tx) error {
+			_, err := store.Decide(ctx, tx, p.source, mirror, words, crypt.Digest(gems["1.1.0"]), decision)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	decide("denied")
+	if got := search(mirror); got != "words (1.0.0)" {
+		t.Fatal("gem search listed a release the proxy denies", got)
+	}
+	w := versions(mirror)
+	filtered := w.Body.String()
+	sum, _ := hex.DecodeString(crypt.Digest(w.Body.Bytes()))
+	if w.Code != 200 || filtered != strings.Replace(upstreamIndex, "words 1.0.0,1.1.0 ", "words 1.0.0 ", 1) ||
+		w.Header().Get("Repr-Digest") != "sha-256=:"+base64.StdEncoding.EncodeToString(sum)+":" || w.Header().Get("Content-Length") != strconv.Itoa(len(filtered)) {
+		t.Fatalf("filtered index %d %q %v", w.Code, filtered, w.Header())
+	}
+	if ranged := versions(mirror, "Range", "bytes=5-"); ranged.Code != 206 || ranged.Body.String() != filtered[5:] ||
+		ranged.Header().Get("Content-Range") != "bytes 5-"+strconv.Itoa(len(filtered)-1)+"/"+strconv.Itoa(len(filtered)) {
+		t.Fatal("appending range", ranged.Code, ranged.Header())
+	}
+	if past := versions(mirror, "Range", "bytes="+strconv.Itoa(len(filtered))+"-"); past.Code != 416 {
+		t.Fatal("a range past the end", past.Code)
+	}
+	if cached := versions(mirror, "If-None-Match", w.Header().Get("ETag")); cached.Code != 304 || cached.Body.Len() != 0 {
+		t.Fatal("a current ETag", cached.Code)
+	}
+	if head := nugetHTTP(t, p.s, reader, http.MethodHead, "/rubygems/"+mirror+"/versions", nil, ""); head.Code != 200 || head.Body.Len() != 0 ||
+		head.Header().Get("Content-Length") != strconv.Itoa(len(filtered)) {
+		t.Fatal("HEAD", head.Code, head.Header())
+	}
+	decide("allowed")
+	if got := search(mirror); got != "words (1.1.0, 1.0.0)" {
+		t.Fatal("gem search after the denial was lifted", got)
+	}
+	if got := versions(mirror).Body.String(); got != upstreamIndex {
+		t.Fatal("the index did not return to the upstream's", got)
+	}
+
+	// Under review, a release stored but not yet allowed is withheld; one
+	// never stored is listed until its first request stores it.
+	if w := nugetHTTP(t, p.s, reader, http.MethodGet, "/rubygems/"+review+"/gems/words-1.0.0.gem", nil, ""); w.Code != 403 {
+		t.Fatal("the first request under review was not refused for review", w.Code)
+	}
+	if got := search(review); got != "words (1.1.0)" {
+		t.Fatal("gem search listed a release under review", got)
 	}
 }

@@ -187,6 +187,72 @@ ORDER BY requested.position`, paths, digests, i.Tenant, current.Name, current.So
 	return listed, err
 }
 
+// maxRubyGemsProxyWithheld bounds the releases one versions index can
+// withhold.
+const maxRubyGemsProxyWithheld = 100000
+
+// RubyGemsProxyWithheld lists the releases a proxy's info files withhold
+// because of what it holds, keyed by gem name and VERSION or
+// VERSION-PLATFORM: those whose pinned archive was deleted, whose digest is
+// denied, whose last fill failed within its window, whose stored bytes are
+// not the validated advertised archive, or, under review, that are stored
+// but not allowed. It applies RubyGemsProxyReleases' rule to every pinned
+// locator the proxy holds a row for; a release it holds nothing for is
+// listed as the upstream lists it (ADR 0217).
+func (s *Store) RubyGemsProxyWithheld(ctx context.Context, i Identity, repo Repository) (map[string]map[string]bool, error) {
+	withheld := map[string]map[string]bool{}
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		clear(withheld)
+		current, err := checkRubyGemsProxySource(ctx, tx, i, repo)
+		if err != nil {
+			return err
+		}
+		const pinned = `'^sha256/[0-9a-f]{64}/[^/]+/[^/]+\.gem$'`
+		rows, err := tx.Query(ctx, `WITH candidates AS (
+ SELECT path FROM cratectl.artifacts WHERE tenant=$1 AND repository=$2 AND path ~ `+pinned+`
+ UNION SELECT path FROM cratectl.artifact_lifecycle WHERE tenant=$1 AND repository=$2 AND deleted AND path ~ `+pinned+`
+ UNION SELECT path FROM cratectl.retrievals WHERE tenant=$1 AND repository=$2 AND source_revision=$3 AND state IN ('negative','failed') AND path ~ `+pinned+`)
+SELECT left(c.path,2049) FROM candidates c
+LEFT JOIN cratectl.artifacts a ON (a.tenant,a.repository,a.path,a.source_revision)=($1,$2,c.path,$3)
+LEFT JOIN cratectl.content_decisions d ON (d.tenant,d.repository,d.digest)=($1,$2,split_part(c.path,'/',2))
+LEFT JOIN cratectl.artifact_lifecycle l ON (l.tenant,l.repository,l.path)=($1,$2,c.path)
+LEFT JOIN cratectl.retrievals cached ON (cached.tenant,cached.repository,cached.path,cached.source_revision)=($1,$2,c.path,$3)
+WHERE NOT (NOT COALESCE(l.deleted,false) AND COALESCE(d.decision,a.decision,'unassessed')<>'denied'
+ AND NOT COALESCE(cached.state IN ('negative','failed') AND cached.fresh_until>clock_timestamp(),false)
+ AND (a.path IS NULL OR (a.digest=split_part(c.path,'/',2) AND a.metadata->>'archive_validated'='true'))
+ AND (NOT $4::boolean OR (COALESCE(d.decision,a.decision)='allowed' AND a.path IS NOT NULL AND cached.state='ready')
+  OR NOT EXISTS(SELECT 1 FROM cratectl.artifacts x WHERE x.tenant=$1 AND x.repository=$2 AND x.path=c.path)))
+ORDER BY c.path COLLATE "C" LIMIT $5`, i.Tenant, current.Name, current.SourceRevision, current.RequireReview, maxRubyGemsProxyWithheld+1)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		count := 0
+		for rows.Next() {
+			var path string
+			if err := rows.Scan(&path); err != nil {
+				return err
+			}
+			if count++; count > maxRubyGemsProxyWithheld {
+				return ErrMetadataLimit
+			}
+			tuple, _, ok := rubygem.ParsePinnedPath(path)
+			if !ok {
+				continue
+			}
+			if withheld[tuple.Name] == nil {
+				withheld[tuple.Name] = map[string]bool{}
+			}
+			withheld[tuple.Name][RubyGemsReleaseKey(tuple)] = true
+		}
+		return rows.Err()
+	})
+	if err != nil {
+		return nil, err
+	}
+	return withheld, nil
+}
+
 func rubyGemsProxyBinding(ctx context.Context, tx pgx.Tx, repo Repository, path, expected string, admissions []NativeAdmission) (rubygem.InfoEntry, error) {
 	tuple, digest, valid := rubygem.ParsePinnedPath(path)
 	if !valid {

@@ -193,3 +193,28 @@ func TestParseInfoReadsAndRendersCreatedAt(t *testing.T) {
 		}
 	}
 }
+
+// A proxy's versions index leaves out the releases it withholds: each
+// leaves every line of its gem, a line left empty is dropped, and yank
+// markers, other gems and the header pass unchanged.
+func TestWithholdVersionsIndexRemovesWithheldReleases(t *testing.T) {
+	md5 := strings.Repeat("c", 32)
+	index := "created_at: 2026-12-20T00:00:00Z\n---\n" +
+		"words 1.0.0,1.1.0,1.1.0-x86_64-linux " + md5 + "\n" +
+		"other 2.0.0 " + md5 + "\n" +
+		"gone 1.0.0 " + md5 + "\n" +
+		"words 1.2.0,-1.0.0 " + md5 + "\n"
+	var out strings.Builder
+	err := WithholdVersionsIndex(strings.NewReader(index), &out, map[string]map[string]bool{
+		"words": {"1.1.0": true, "1.2.0": true}, "gone": {"1.0.0": true}, "absent": {"9.0.0": true}})
+	want := "created_at: 2026-12-20T00:00:00Z\n---\n" +
+		"words 1.0.0,1.1.0-x86_64-linux " + md5 + "\n" +
+		"other 2.0.0 " + md5 + "\n" +
+		"words -1.0.0 " + md5 + "\n"
+	if err != nil || out.String() != want {
+		t.Fatalf("%v\n%s", err, out.String())
+	}
+	if err := WithholdVersionsIndex(strings.NewReader("words 1.0.0 "+md5+"\n"), &out, nil); err == nil {
+		t.Fatal("an index without its header was copied")
+	}
+}

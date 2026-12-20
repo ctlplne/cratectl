@@ -314,6 +314,50 @@ func FilterVersionsIndex(r io.Reader, out io.Writer, header bool, keep func(name
 	return nil
 }
 
+// WithholdVersionsIndex copies a checked versions index to out without the
+// releases withheld names for each gem, keyed VERSION or VERSION-PLATFORM:
+// they leave each line of that gem, and a line left with no releases is
+// dropped. Yank markers (-VERSION) and every other line pass unchanged. It
+// reads one bounded line at a time.
+func WithholdVersionsIndex(r io.Reader, out io.Writer, withheld map[string]map[string]bool) error {
+	scanner := bufio.NewScanner(io.LimitReader(r, MaxVersionsBytes+1))
+	scanner.Buffer(make([]byte, 0, 64<<10), maxVersionsLineBytes)
+	scanner.Split(func(data []byte, atEOF bool) (int, []byte, error) {
+		if index := bytes.IndexByte(data, '\n'); index >= 0 {
+			return index + 1, data[:index], nil
+		}
+		if atEOF && len(data) > 0 {
+			return len(data), data, nil
+		}
+		return 0, nil, nil
+	})
+	body := false
+	for scanner.Scan() {
+		line := scanner.Bytes()
+		if !body {
+			body = string(line) == "---"
+		} else if fields := strings.Split(string(line), " "); len(fields) == 3 && withheld[fields[0]] != nil {
+			kept := []string{}
+			for _, release := range strings.Split(fields[1], ",") {
+				if !withheld[fields[0]][release] {
+					kept = append(kept, release)
+				}
+			}
+			if len(kept) == 0 {
+				continue
+			}
+			line = []byte(fields[0] + " " + strings.Join(kept, ",") + " " + fields[2])
+		}
+		if _, err := out.Write(append(line, '\n')); err != nil {
+			return err
+		}
+	}
+	if err := scanner.Err(); err != nil || !body {
+		return ErrPackage
+	}
+	return nil
+}
+
 // ArchiveCandidates reads a .gem file name the way RubyGems builds it,
 // NAME-VERSION or NAME-VERSION-PLATFORM. Names may contain '-', so every
 // split whose remainder starts with a valid version is a candidate.
