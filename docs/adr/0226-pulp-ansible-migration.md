@@ -35,4 +35,4 @@ signatures, marks and deprecations.
   dependencies, and migrated roles, from cratectl.
 - A Pulp Ansible repository with signatures, marks or deprecations needs
   them removed, or another path, before it migrates.
-- Pulp's Hugging Face content remains to be migrated.
+- Pulp's Hugging Face caches are replaced by proxies (ADR 0227).

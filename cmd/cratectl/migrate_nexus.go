@@ -172,6 +172,16 @@ var formatSources = map[string]map[string]bool{
 	"ansible": {"pulp": true},
 }
 
+// unreadReason says why the importer does not read a source format. A Pulp
+// Hugging Face repository only caches the Hub, so its cratectl counterpart
+// is a proxy of the same Hub rather than a copy (ADR 0227).
+func unreadReason(kind, format string) string {
+	if kind == "pulp" && format == "hugging_face" {
+		return "a Pulp Hugging Face repository caches the Hub; create a cratectl Hugging Face proxy of the same Hub instead of copying it"
+	}
+	return "the " + format + " format is not yet supported by this importer"
+}
+
 // readsFormat reports whether the importer reads a source format from a
 // kind of source: a format with a cratectl counterpart, from the sources
 // formatSources names for it, or from any source when it names none.
@@ -500,7 +510,7 @@ func buildMigrationPlan(ctx context.Context, n nexusSource, target agentClient, 
 		case m.SourceType != "hosted":
 			m.Reason = "only hosted source repositories are migrated; recreate " + m.SourceType + " repositories in cratectl"
 		case !readsFormat(n.kind, m.SourceFormat):
-			m.Reason = "the " + m.SourceFormat + " format is not yet supported by this importer"
+			m.Reason = unreadReason(n.kind, m.SourceFormat)
 		case nexusFormats[m.SourceFormat] != format:
 			m.Reason = "target format " + format + " does not match source format " + m.SourceFormat
 		default:

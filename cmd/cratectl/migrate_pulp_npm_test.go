@@ -30,6 +30,17 @@ func TestReadsFormatPerSource(t *testing.T) {
 	}
 }
 
+// A Pulp Hugging Face repository only caches the Hub; the plan says to
+// proxy the Hub instead (ADR 0227).
+func TestUnreadReasonNamesTheHuggingFaceProxy(t *testing.T) {
+	if got := unreadReason("pulp", "hugging_face"); !strings.Contains(got, "Hugging Face proxy") {
+		t.Fatal(got)
+	}
+	if got := unreadReason("artifactory", "npm"); got != "the npm format is not yet supported by this importer" {
+		t.Fatal(got)
+	}
+}
+
 func TestPulpNPMAssetsUseTarballPathsAndArtifactDigests(t *testing.T) {
 	pkg := func(name, version, relative, href string) map[string]any {
 		return map[string]any{"name": name, "version": version, "relative_path": relative, "artifact": href, "pulp_created": "2026-12-20T00:00:00Z"}

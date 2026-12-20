@@ -112,7 +112,7 @@ the checkpoint resumes where each pass stopped.
 - Gem repositories migrate to RubyGems repositories through the push API (ADR 0224). Distribute a publication of the repository's latest version first.
 - npm repositories migrate to npm repositories (ADR 0225), each tarball with the dist-tags Pulp's package document gives its version.
 - Ansible repositories migrate to Ansible repositories (ADR 0226): collections through the Galaxy upload API and roles at their role paths. A repository holding collection signatures, marks or deprecations is refused, since they do not migrate.
-- Hugging Face repositories are not yet migrated; the plan lists them as unsupported, and verify refuses a mapping of one.
+- Hugging Face repositories only cache the Hub, so they are not copied (ADR 0227): create a cratectl Hugging Face proxy of the same Hub instead. The plan says so, and verify refuses a mapping of one.
 - Pulp cannot freeze a repository, so freeze writes by hand and add `--source-frozen` to `cutover` and `rollback`.
 
 ## From Harbor

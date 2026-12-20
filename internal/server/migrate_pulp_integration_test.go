@@ -998,3 +998,35 @@ T=$(curl $A -X POST -H "Content-Type: application/json" http://127.0.0.1` + sour
 		t.Fatal("a second sync copied again", out)
 	}
 }
+
+// A Pulp Hugging Face repository only caches the Hub: Pulp refuses to
+// create its content directly (501), so cratectl migrate-pulp does not copy
+// it. The plan names a cratectl Hugging Face proxy of the same Hub instead,
+// and verify refuses the mapping (ADR 0227).
+func TestPulpHuggingFaceRepositoriesPlanAsProxies(t *testing.T) {
+	p, done := newReplicationPairWith(t, "pulp-migrate-hf-other", true)
+	defer done()
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "pulp-models", Format: store.HuggingFaceFormat, Mode: "hosted", Access: "tenant"})
+	f := startPulp(t, p)
+	source := f.api(`curl $A -X POST -H "Content-Type: application/json" $B/repositories/hugging_face/hugging-face/ -d '{"name":"hf-src"}' | field '["pulp_href"]'`)
+	f.distribution("hugging_face/hugging-face", "hf-src", `"repository":"`+source+`"`)
+	created := f.api(`printf '{"model_type":"fixture"}' > /tmp/config.json; ART=$(curl $A -X POST -F file=@/tmp/config.json $B/artifacts/ | field '["pulp_href"]');
+curl $A -o /dev/null -w "%{http_code}" -X POST -H "Content-Type: application/json" $B/content/hugging_face/hugging-face/ -d "{\"artifact\":\"$ART\",\"relative_path\":\"config.json\",\"repo_id\":\"acme/tiny\"}"`)
+	if created != "501" {
+		t.Fatal("Pulp created Hugging Face content directly", created)
+	}
+	maps := []string{"--map", "hf-src=pulp-models"}
+	out := f.migrate(true, "plan", maps...)
+	var plan struct {
+		Mappings []struct {
+			Supported bool
+			Reason    string
+		} `json:"mappings"`
+	}
+	if json.Unmarshal([]byte(out), &plan) != nil || len(plan.Mappings) != 1 || plan.Mappings[0].Supported || !strings.Contains(plan.Mappings[0].Reason, "Hugging Face proxy") {
+		t.Fatal("plan", out)
+	}
+	if out = f.migrate(false, "verify", maps...); !strings.Contains(out, "hugging_face content") {
+		t.Fatal("verify accepted a Hugging Face mapping", out)
+	}
+}
