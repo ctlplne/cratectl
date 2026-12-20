@@ -94,9 +94,15 @@ type podEnvironment struct {
 	runs                 int
 }
 
-// install runs stock pod install for a fresh project against one source and
-// returns the Podfile.lock, or the failure output.
+// install runs stock pod install for a fresh iOS project against one source
+// and returns the Podfile.lock, or the failure output.
 func (e *podEnvironment) install(source, token string, pods map[string]string) (string, error) {
+	e.t.Helper()
+	return e.installFor("ios", "13.0", source, token, pods)
+}
+
+// installFor runs stock pod install for a fresh project of the platform.
+func (e *podEnvironment) installFor(platform, version, source, token string, pods map[string]string) (string, error) {
 	e.t.Helper()
 	e.runs++
 	dir := filepath.Join(e.private, "app-"+strings.Repeat("x", e.runs))
@@ -108,13 +114,13 @@ func (e *podEnvironment) install(source, token string, pods map[string]string) (
 	if err := os.WriteFile(filepath.Join(home, ".netrc"), []byte(netrc), 0600); err != nil {
 		e.t.Fatal(err)
 	}
-	generate := exec.Command(e.ruby, "-e", `require "xcodeproj"; p = Xcodeproj::Project.new(ARGV[0]); p.new_target(:application, "App", :ios, "13.0"); p.save`, filepath.Join(dir, "App.xcodeproj"))
+	generate := exec.Command(e.ruby, "-e", `require "xcodeproj"; p = Xcodeproj::Project.new(ARGV[0]); p.new_target(:application, "App", ARGV[1].to_sym, ARGV[2]); p.save`, filepath.Join(dir, "App.xcodeproj"), platform, version)
 	generate.Env = []string{"GEM_HOME=" + e.gemHome, "PATH=/usr/bin:/bin", "HOME=" + home}
 	if out, err := generate.CombinedOutput(); err != nil {
 		e.t.Fatal("xcodeproj", err, string(out))
 	}
 	var podfile strings.Builder
-	podfile.WriteString("source '" + source + "'\nplatform :ios, '13.0'\ninstall! 'cocoapods', :integrate_targets => false\ntarget 'App' do\n")
+	podfile.WriteString("source '" + source + "'\nplatform :" + platform + ", '" + version + "'\ninstall! 'cocoapods', :integrate_targets => false\ntarget 'App' do\n")
 	for name, requirement := range pods {
 		podfile.WriteString("  pod '" + name + "', '" + requirement + "'\n")
 	}

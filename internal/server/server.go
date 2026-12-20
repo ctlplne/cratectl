@@ -533,6 +533,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.serveAnsibleRoleGrant(w, r, rest)
 		return
 	}
+	if rest, receipt := strings.CutPrefix(r.URL.Path, "/cocoapods/_trunk/"); receipt {
+		s.serveCocoaPodsTrunkReceipt(w, r, rest)
+		return
+	}
 	if parts := strings.SplitN(strings.TrimPrefix(r.URL.Path, "/"), "/", 3); len(parts) == 3 && parts[0] == "luarocks" &&
 		store.Name.MatchString(parts[1]) && parts[2] == "api/tool_version" && r.Method == http.MethodGet {
 		serveLuaRocksToolVersion(w, r)

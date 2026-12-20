@@ -22,6 +22,10 @@ import (
 // all_pods_versions files, JSON podspecs under Specs/ pointing at stored
 // archives, and the archives under pods/.
 func (s *Server) cocoapods(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, p string) {
+	if p == podTrunkPushPath {
+		s.podTrunkPush(w, r, i, repo)
+		return
+	}
 	if repo.Mode == "proxy" {
 		s.cocoapodsProxy(w, r, i, repo, p)
 		return
@@ -148,6 +152,14 @@ func (s *Server) cocoapods(w http.ResponseWriter, r *http.Request, i store.Ident
 		}
 	} else {
 		spec, file, err = s.DB.PodVersion(r.Context(), i, repo.Name, c)
+		// A version's archive is published before its podspec, and pod
+		// trunk push lints the podspec by downloading that archive, so a
+		// writer reads back an archive whose podspec has not been published
+		// yet; readers see the version only once its podspec is (ADR 0207).
+		if errors.Is(err, store.ErrNotFound) && archive && s.DB.AuthorizeWrite(r.Context(), i, repo.Name) == nil {
+			s.serveArtifact(w, r, i, repo, c.ArchivePath())
+			return
+		}
 	}
 	if err != nil {
 		respondErr(w, err)
@@ -288,30 +300,58 @@ func (s *Server) podProxyIndexLines(ctx context.Context, i store.Identity, proxy
 // names the path's pod and version once its archive exists.
 func (s *Server) publishPod(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, c podspec.Coordinate, kind, p string) {
 	limit := int64(podspec.MaxArchiveBytes)
-	media := store.PodArchiveMedia
 	if kind == "spec" {
-		limit, media = podspec.MaxSpecBytes, store.PodSpecMedia
-	}
-	if r.ContentLength > limit {
-		fail(w, 413, "cocoapods_budget", "Reduce the pod file within the upload limit.")
-		return
+		limit = podspec.MaxSpecBytes
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Minute)
 	defer cancel()
-	object, err := s.Blobs.Put(ctx, i.Tenant, http.MaxBytesReader(w, r.Body, limit), "", r.ContentLength)
-	if err != nil {
-		var tooLarge *http.MaxBytesError
-		if errors.As(err, &tooLarge) {
-			fail(w, 413, "cocoapods_budget", "Reduce the pod file within the upload limit.")
+	if err := s.storePod(ctx, i, repo, c, kind, p, http.MaxBytesReader(w, r.Body, limit), r.ContentLength); err != nil {
+		var refusal podRefusal
+		if errors.As(err, &refusal) {
+			fail(w, refusal.status, refusal.code, refusal.action)
 			return
 		}
 		respondErr(w, err)
 		return
 	}
+	w.WriteHeader(http.StatusCreated)
+}
+
+// podRefusal is a publication refused for its content or size.
+type podRefusal struct {
+	status       int
+	code, action string
+}
+
+func (e podRefusal) Error() string { return e.code }
+
+var (
+	errPodBudget  = podRefusal{413, "cocoapods_budget", "Reduce the pod file within the upload limit."}
+	errPodInvalid = podRefusal{400, "invalid_cocoapods_pod", "Upload a gzip tar of safe relative files, then a JSON podspec naming this pod and version."}
+)
+
+// storePod checks a pod archive or JSON podspec read from body, which the
+// caller bounds, and publishes it at p; a podspec needs its archive first.
+func (s *Server) storePod(ctx context.Context, i store.Identity, repo store.Repository, c podspec.Coordinate, kind, p string, body io.Reader, size int64) error {
+	limit := int64(podspec.MaxArchiveBytes)
+	media := store.PodArchiveMedia
+	if kind == "spec" {
+		limit, media = podspec.MaxSpecBytes, store.PodSpecMedia
+	}
+	if size > limit {
+		return errPodBudget
+	}
+	object, err := s.Blobs.Put(ctx, i.Tenant, body, "", size)
+	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			return errPodBudget
+		}
+		return err
+	}
 	file, err := s.Blobs.OpenVerified(ctx, i.Tenant, object.Digest, object.Size)
 	if err != nil {
-		respondErr(w, err)
-		return
+		return err
 	}
 	metadata := store.PodArtifact{Validated: true}
 	if kind == "archive" {
@@ -326,21 +366,14 @@ func (s *Server) publishPod(w http.ResponseWriter, r *http.Request, i store.Iden
 	}
 	file.Close()
 	if ctx.Err() != nil {
-		respondErr(w, ctx.Err())
-		return
+		return ctx.Err()
 	}
 	if err != nil {
-		fail(w, 400, "invalid_cocoapods_pod", "Upload a gzip tar of safe relative files, then a JSON podspec naming this pod and version.")
-		return
+		return errPodInvalid
 	}
 	encoded, err := json.Marshal(metadata)
 	if err != nil {
-		respondErr(w, err)
-		return
+		return err
 	}
-	if err := s.DB.PublishPod(ctx, i, repo.Name, store.Artifact{Path: p, Digest: object.Digest, Size: object.Size, MediaType: media, Metadata: encoded}); err != nil {
-		respondErr(w, err)
-		return
-	}
-	w.WriteHeader(http.StatusCreated)
+	return s.DB.PublishPod(ctx, i, repo.Name, store.Artifact{Path: p, Digest: object.Digest, Size: object.Size, MediaType: media, Metadata: encoded})
 }

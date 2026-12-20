@@ -18,6 +18,25 @@ curl --fail --header @/private/writer.header --upload-file AcmeKit.podspec.json 
   https://cratectl.example.test/cocoapods/pods/pods/AcmeKit/1.0.0/AcmeKit.podspec.json
 ```
 
+Stock `pod trunk push` publishes the podspec instead (ADR 0207). Upload the
+archive with curl as above, point the podspec's source at it, and name the
+repository's trunk endpoint and a writer token:
+
+```sh
+TRUNK_SCHEME_AND_HOST=https://cratectl.example.test/cocoapods/pods/trunk \
+COCOAPODS_TRUNK_TOKEN="$WRITER_TOKEN" pod trunk push AcmeKit.podspec.json
+```
+
+`pod trunk push` lints the podspec first, downloading the archive with the
+writer's `~/.netrc` entry: a writer reads back an archive whose podspec is
+not yet published, while readers see the version only once it is. The lint
+builds the pod where Xcode can, and resolves dependencies from the public
+CocoaPods trunk only, so a pod that depends on another private pod is
+published with curl. `pod trunk register`, sessions and owners are not
+emulated; cratectl's own grants decide who may push. The push prints a
+receipt from a location that reads without credentials for an hour; the
+pusher's identity is checked again when it is read.
+
 Name the repository as a Podfile source. CocoaPods reads credentials for both
 the CDN files and the archives from `~/.netrc`:
 
