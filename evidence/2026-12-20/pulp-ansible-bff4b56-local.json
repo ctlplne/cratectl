@@ -1,0 +1,36 @@
+{
+ "candidate": "bff4b56c356c8372503a3f05c7d80ab98d803240",
+ "observed_on": "2026-12-20",
+ "capabilities": [
+  "MIGRATE.PULP"
+ ],
+ "decision": "docs/adr/0226-pulp-ansible-migration.md",
+ "host": "Darwin arm64 (Apple M1 Max) workstation, macOS 27 (Darwin 27.2.0), Docker Desktop",
+ "runtime": "owned native PostgreSQL 16.15 on loopback 35432 as a nonowner, nonsuperuser runtime role without BYPASSRLS; the registry served over TLS, reached from the Pulp container as example.com",
+ "source": "a real Pulp 3 server (docker.io/pulp/pulp@sha256:451c344b8c469570c151c36259c67f6e26c93cfae4855df74b4431842a7e97c3: pulpcore 3.126.0, pulp_ansible 0.31.0) with the Linux cratectl CLI running inside it",
+ "clients": {
+  "ansible-galaxy": "stock ansible-galaxy (ansible-core 2.22.0, Homebrew), which also built the collections"
+ },
+ "result": "Two collections built by stock ansible-galaxy, pulpns.words 1.0.0 and pulpns.greeter 1.0.0 depending on it, were uploaded to a Pulp Ansible repository, and a role pulpns.base 1.0.0 was added from an artifact. The plan counted three, sync published the collections through cratectl's Galaxy upload API and put the role at its role path, verify was complete (every stored digest matched Pulp's SHA-256), the collections downloaded from cratectl with exact bytes, stock ansible-galaxy installed pulpns.greeter with pulpns.words and the role pulpns.base from cratectl over HTTPS with a reader's token, and a repeated sync copied nothing. The seven other Pulp journeys passed in the same run, in a clean checkout of the commit.",
+ "passes": [
+  {
+   "gate": "the eight Pulp migration journeys (file; RPM and Python; containers; Debian; Maven; gems; npm; Ansible) in a clean checkout of the committed tree",
+   "result": "pass: 8 tests, 0 failures, 0 skips",
+   "raw_log": ".private/pulp-ansible-bff4b56-pass.log",
+   "raw_sha256": "8bf69367126b0961d165af29475e9fde0f16b16950b28c452deeb43c30911335"
+  },
+  {
+   "gate": "cmd/cratectl unit tests (TestPulpAnsibleAssetsPlaceCollectionsAndRoles: signatures refused, names and paths bounded), make lint and go test ./... on the committed tree",
+   "result": "pass"
+  }
+ ],
+ "negative_controls": [
+  {
+   "mutation": "TestPulpMigrationOfAnsibleWithStockGalaxy at the parent 24b4e10",
+   "outcome": "the plan reported the Ansible mapping unsupported (\"the ansible format is not yet supported by this importer\")",
+   "raw_log": ".private/pulp-ansible-bff4b56-neg.log",
+   "raw_sha256": "e11dc121cfd8ff2d9280b53025fdb22f278bde5150e12a23c055c09754b17c7c"
+  }
+ ],
+ "limits": "Local macOS ARM64 host; Linux replay pending. Collection signatures, marks and deprecations do not migrate; a repository holding any is refused (unit-tested, not run against Pulp)."
+}

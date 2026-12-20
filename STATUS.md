@@ -329,6 +329,7 @@ Broad readiness, security and packaging remain unqualified.
     the first member holding an id owns it. A denial at the owner failed a
     group build closed. At the parent it fell through to the other
     member's copy.
+- **Pulp Ansible migration** (`bff4b56`, ADR 0226, `evidence/2026-12-20/pulp-ansible-bff4b56-local.json`).
 - **Pulp npm migration** (`32834ac`, ADR 0225, `evidence/2026-12-20/pulp-npm-32834ac-local.json`).
 - **Pulp gem migration** (`3804d1c`, ADR 0224, `evidence/2026-12-20/pulp-gem-3804d1c-local.json`).
 - **Pulp Debian and Maven migration** (`fb8e442`, ADRs 0222 and 0223, DEFECT.0218, `evidence/2026-12-20/pulp-debian-maven-fb8e442-local.json`).
