@@ -329,6 +329,10 @@ Broad readiness, security and packaging remain unqualified.
     the first member holding an id owns it. A denial at the owner failed a
     group build closed. At the parent it fell through to the other
     member's copy.
+- **Hosted Bazel module patches** (`664d6fb`, ADR 0211, `evidence/2026-12-20/bazel-patches-664d6fb-local.json`).
+  Patches uploaded before a version's archive are sealed by it; stock Bazel
+  applies them through hosted, group and replica repositories, and a denied
+  patch withholds the version.
 - **Terraform proxies serve modules kept in git** (`8d2f306`, ADR 0210,
   `evidence/2026-12-20/terraform-git-modules-8d2f306-local.json`). With `module_git_archives`, a proxy caches a git
   location's commit or tag as the host's archive. Stock OpenTofu applied

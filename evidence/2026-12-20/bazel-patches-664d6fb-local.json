@@ -1,0 +1,41 @@
+{
+  "candidate": "664d6fb35be18e46b130357dd76fa61e384890fa",
+  "observed_on": "2026-12-20",
+  "capabilities": [
+    "FMT.BAZEL.HOSTED",
+    "FMT.BAZEL.GROUP",
+    "FMT.BAZEL.REPLICATION",
+    "FMT.BAZEL.LIFECYCLE"
+  ],
+  "decision": "docs/adr/0211-hosted-bazel-module-patches.md",
+  "host": "Darwin arm64 (Apple M1 Max) workstation",
+  "runtime": "owned native PostgreSQL 16.15 on loopback 35432 as a nonowner, nonsuperuser runtime role without BYPASSRLS; the integration harness's in-process source and replica servers",
+  "clients": {
+    "bazel": "stock Bazel 9.3.3 through bazelisk",
+    "curl": "stock curl"
+  },
+  "result": "A writer uploaded two unified-diff patches for greet 1.0.0 with stock curl, then its archive with patch_strip=1, which sealed them. source.json named both patches with the sha256- integrity of their exact bytes and patch_strip 1, and each patch was served with its uploaded bytes. Stock Bazel built a consumer with greet's greeting patched by both patches in name order, from the hosted registry, through a group over it, and from a replica in another tenant after a pass that copied the archive and both patches (each with its own empty repository cache). Controls: re-uploading a patch with the same bytes was accepted and with other bytes refused (409); a patch that is not a diff and one touching MODULE.bazel were refused (400), as was patch_strip=one (400); a patch for the published version was refused (409). After one patch was denied, source.json and both patches were withheld and a fresh build failed; the next replication pass withdrew the patch and a fresh build from the replica failed.",
+  "passes": [
+    {
+      "gate": "TestBazelHostedPatchesWithStockBazel at the commit",
+      "result": "pass: 1 test, 0 failures, 0 skips",
+      "raw_log": ".private/bazel-patches-664d6fb-pass.log",
+      "raw_sha256": "60279ff0243db8ab567513463715b83bccfdb45968d2e50daf25939a9bc0d3b0"
+    },
+    {
+      "gate": "every TestBazel* journey, the Bazel replication journeys and the Bazel client configuration journey on the same tree before the commit, including the Bazel Central Registry proxy",
+      "result": "pass: 13 tests, 0 failures, 0 skips",
+      "raw_log": ".private/bazel-patches-664d6fb-regress.log",
+      "raw_sha256": "5b6ff61be3eebac726783cce63f16e4776be03246f79de38eef0f6bd5aecef42"
+    }
+  ],
+  "negative_controls": [
+    {
+      "mutation": "a patch upload against the parent 1a3d174",
+      "outcome": "refused with 405: registry files were read-only",
+      "raw_log": ".private/bazel-patches-664d6fb-neg.log",
+      "raw_sha256": "f4a66c6b18d6fcedb1ea34f4b246228388ed77679f37cfea03eb60cea04d7d4c"
+    }
+  ],
+  "limits": "Local macOS ARM64, plain runs; Linux and the race detector are left to CI. Hosted overlays remain unimplemented."
+}
