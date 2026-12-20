@@ -329,6 +329,10 @@ Broad readiness, security and packaging remain unqualified.
     the first member holding an id owns it. A denial at the owner failed a
     group build closed. At the parent it fell through to the other
     member's copy.
+- **RubyGems signatures under a signature policy** (`2585248`, ADR 0218, `evidence/2026-12-20/rubygems-signatures-2585248-local.json`).
+  Hosted, proxy and replica RubyGems repositories verify gem signatures as
+  `gem install -P HighSecurity` does, and stop serving a gem whose root is
+  no longer trusted.
 - **RubyGems proxy search withholds what policy withholds** (`24f8429`, ADR 0217, `evidence/2026-12-20/rubygems-withheld-24f8429-local.json`).
   Stock gem search through a proxy no longer lists a release the proxy
   denies or holds for review.

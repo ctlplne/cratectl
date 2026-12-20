@@ -1,0 +1,39 @@
+{
+ "candidate": "2585248dd5180e0ecdd63d2090e14107ec670504",
+ "observed_on": "2026-12-20",
+ "capabilities": [
+  "FMT.RUBYGEMS.PROXY",
+  "FMT.RUBYGEMS.HOSTED",
+  "FMT.RUBYGEMS.REPLICATION",
+  "SEC.SIGNATURES"
+ ],
+ "decision": "docs/adr/0218-rubygems-signatures.md",
+ "host": "Darwin arm64 (Apple M1 Max) workstation, macOS 27 (Darwin 27.2.0)",
+ "runtime": "owned native PostgreSQL 16.15 on loopback 35432 as a nonowner, nonsuperuser runtime role without BYPASSRLS; source and replica tenants on one installation",
+ "clients": {
+  "gem": "stock RubyGems 4.1.0 (gem cert, gem build, gem push, gem install -P HighSecurity)",
+  "openssl": "the host's OpenSSL, for the 3072-bit RSA signing keys"
+ },
+ "result": "Two publishers' certificates were issued by stock gem cert --build, and stock gem build signed words 1.0.0 with the trusted publisher's key and words 1.1.0 with the other's, and built plain 1.0.0 unsigned. A hosted repository whose signature policy trusted the first certificate and required signatures refused the unsigned gem (422 rubygems_signature_required) and the gem signed under the other root (422 rubygems_signature_invalid), and accepted the trusted one, which stock gem install -P HighSecurity, trusting the certificate through gem cert --add, installed and ran. With the policy trusting only the other root, the gem's download answered 403 rubygems_signature_policy_unsatisfied, its info file 404 and stock gem install failed; trusting the root again restored the install. A proxy under the same policy of an origin without one installed the trusted gem with -P HighSecurity and refused to serve the other two (502). A hosted replica in another tenant under the policy pulled the trusted gem, verifying it itself, and served it to gem install -P HighSecurity; a pass carrying the unsigned gem failed with upstream_signature_required.",
+ "passes": [
+  {
+   "gate": "the RubyGems, signature policy (Swift, OCI, Notation, Cosign, Sigstore), gem signature and inspector tests (72), with TestRubyGemsSignaturesWithStockGem and TestVerifyGemSignaturesAppliesHighSecurityRules, on the committed tree",
+   "result": "pass: 72 tests, 0 failures, 0 skips",
+   "raw_log": ".private/rubygems-signatures-2585248-pass.log",
+   "raw_sha256": "62960e1aed5ca7dbcd974d9b85fc4f5f7a3267a17216fedcf8bd3a48d03b6ed2"
+  },
+  {
+   "gate": "make lint and go test ./... on the committed tree",
+   "result": "pass"
+  }
+ ],
+ "negative_controls": [
+  {
+   "mutation": "TestRubyGemsSignaturesWithStockGem at the parent 655b1d0",
+   "outcome": "the RubyGems signature policy was refused (400 invalid_signature_policy): RubyGems repositories had no signature policy",
+   "raw_log": ".private/rubygems-signatures-2585248-neg.log",
+   "raw_sha256": "d94106d1b189155c4f1331ada340ba9de9febd4b3bdfb41f29b999348a0a8b2a"
+  }
+ ],
+ "limits": "Local macOS ARM64 host; Linux replay pending. RSA signing keys only in the stock journey (ECDSA and Ed25519 signers covered by unit vectors). Gems stored before a policy count as unsigned under it."
+}
