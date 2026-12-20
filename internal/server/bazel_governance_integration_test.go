@@ -53,6 +53,19 @@ func newBazelFixture(t *testing.T, p *replicationPair, repo string, access strin
 // newUnpublishedBazelFixture prepares the fixture without publishing greet.
 func newUnpublishedBazelFixture(t *testing.T, p *replicationPair, repo string, access string) *bazelFixture {
 	t.Helper()
+	// An empty access means the caller created the repository.
+	if access != "" {
+		mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: store.BazelFormat, Mode: "hosted", Access: access})
+	}
+	f := newBazelClients(t, p.base+"/bazel/"+repo+"/")
+	f.p, f.repo = p, repo
+	return f
+}
+
+// newBazelClients finds stock curl and Bazel for a registry at the given
+// address, with the unpublished greet@1.0.0 module.
+func newBazelClients(t *testing.T, registry string) *bazelFixture {
+	t.Helper()
 	curl, err := exec.LookPath("curl")
 	if err != nil {
 		t.Fatal("stock curl is required; integration never silently skips", err)
@@ -69,11 +82,7 @@ func newUnpublishedBazelFixture(t *testing.T, p *replicationPair, repo string, a
 			t.Fatal("stock bazel or bazelisk is required; integration never silently skips", err)
 		}
 	}
-	// An empty access means the caller created the repository.
-	if access != "" {
-		mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: store.BazelFormat, Mode: "hosted", Access: access})
-	}
-	f := &bazelFixture{t: t, p: p, repo: repo, registry: p.base + "/bazel/" + repo + "/", private: t.TempDir(), curl: curl, bazel: bazel, root: root,
+	f := &bazelFixture{t: t, registry: registry, private: t.TempDir(), curl: curl, bazel: bazel, root: root,
 		archive: "archives/greet/1.0.0/greet-1.0.0.tar.gz"}
 	f.greet = bazelModuleArchive(t, "greet-1.0.0", map[string]string{
 		"MODULE.bazel": "module(name = \"greet\", version = \"1.0.0\")\n",
