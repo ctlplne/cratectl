@@ -329,6 +329,10 @@ Broad readiness, security and packaging remain unqualified.
     the first member holding an id owns it. A denial at the owner failed a
     group build closed. At the parent it fell through to the other
     member's copy.
+- **Conan proxies replicate what they cached** (`f28a1bf`, ADR 0197,
+  `evidence/2026-12-20/conan-proxy-replication-f28a1bf-local.json`). Stock Conan deployed greeter with words' exact files from a
+  replica of a proxy; a recipe no client fetched stayed away, and a denial
+  at the proxy withdrew words. At the parent the replica's pass was refused.
 - **CRAN replication verified at `72209eb`, correcting the review**
   (149 verified).
   - The review had held the row for DEFECT.0195, a Linux stock R

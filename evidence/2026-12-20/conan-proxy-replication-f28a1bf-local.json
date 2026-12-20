@@ -1,0 +1,31 @@
+{
+  "candidate": "f28a1bfcc7300838063f4c3534dead043d4aa06a",
+  "observed_on": "2026-12-20",
+  "capabilities": [
+    "FMT.CONAN.PROXY"
+  ],
+  "decision": "docs/adr/0197-proxy-replication.md",
+  "host": "Darwin arm64 (Apple M1 Max) workstation",
+  "runtime": "owned native PostgreSQL 16.15 on loopback 35432 as a nonowner, nonsuperuser runtime role without BYPASSRLS; the integration harness's in-process source and replica servers",
+  "clients": {
+    "conan": "stock Conan 2.35.0"
+  },
+  "result": "Stock Conan uploaded words, greeter (requiring words) and an unused recipe to an origin; a consumer installed greeter through a Conan proxy of the origin, which cached greeter's and words' recipe and package files; a replica in another tenant pulled the proxy's feed and stock Conan installed and deployed greeter from it with words' exact files. The recipe no client fetched never reached the replica, and a denial at the proxy withdrew words from the replica on its next pass, after which the install failed.",
+  "passes": [
+    {
+      "gate": "TestReplicationPullsConanProxyPackagesWithStockConan",
+      "result": "pass: 1 test, 0 failures, 0 skips",
+      "raw_log": ".private/conan-proxy-replication-f28a1bf-pass.log",
+      "raw_sha256": "8b0c9bb2e996a950d66f89a3227a63f752bad3629d39a5062861fad89853c571"
+    }
+  ],
+  "negative_controls": [
+    {
+      "mutation": "the journey against the parent a56e40a",
+      "outcome": "the replica's first pass was refused: upstream_rejected_request, since Conan proxies were not replication sources",
+      "raw_log": ".private/conan-proxy-replication-f28a1bf-neg.log",
+      "raw_sha256": "824c29792e95dc8f32da9fce80d7616f12eb8849c7b0d282bedfbf8f2fa3b4a8"
+    }
+  ],
+  "limits": "Local macOS ARM64, plain runs; Linux and the race detector are left to CI."
+}
