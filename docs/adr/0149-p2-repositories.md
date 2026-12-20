@@ -35,6 +35,8 @@ repositories.
    children are its members' URLs. Clients read each member directly,
    under that member's own grants, so a group cannot widen access.
    Loading is not atomic, so a member that cannot be read is skipped.
+   ADR 0208 names each hosted member through the group's view of it, which
+   leaves out the ids an earlier member owns.
 
 5. **Proxies.** A p2 proxy serves the upstream's root and each composite
    child below it as a location, at the same relative path:

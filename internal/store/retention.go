@@ -263,6 +263,13 @@ var retentionUnitsByFormat = map[string]retentionUnits{
 		key:       `split_part(a.path,'/',2)`,
 		validated: `COALESCE((a.metadata->>'archive_validated')='true',false)`,
 	},
+	// p2 bundles, features and binaries: each id's versions, by kind. A
+	// retired version leaves the indexes the repository serves (ADR 0208).
+	P2Format: {
+		where:     `a.media_type='` + P2Media + `' AND a.metadata->>'p2_kind' IN ('plugin','feature','binary')`,
+		key:       `split_part(a.path,'/',1)||'/'||(a.metadata->>'id')`,
+		validated: `COALESCE((a.metadata->>'p2_validated')='true',false)`,
+	},
 	// Generic files have no package identity: each directory's files are
 	// the versions of one package, newest first.
 	"generic": {

@@ -120,3 +120,69 @@ func ValidateP2ProxyArtifact(a Artifact) error {
 	}
 	return nil
 }
+
+// P2Withheld returns which of the paths a hosted p2 repository's artifacts
+// index lists a reader cannot read now: missing, retired, denied, or not yet
+// allowed where review is required. Served indexes leave them out (ADR 0208).
+func (s *Store) P2Withheld(ctx context.Context, i Identity, repo string, paths []string) (map[string]bool, error) {
+	withheld := map[string]bool{}
+	if len(paths) > 100000 {
+		return nil, ErrMetadataLimit
+	}
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		r, err := repositoryInTx(ctx, tx, i, repo, "read")
+		if err != nil {
+			return err
+		}
+		if r.Format != P2Format || r.Mode != "hosted" {
+			return ErrConflict
+		}
+		rows, err := tx.Query(ctx, `SELECT p FROM unnest($2::text[]) p WHERE NOT EXISTS (SELECT 1 FROM cratectl.artifacts a`+decisionJoin+nativeLifecycleJoin+
+			`WHERE a.repository=$1 AND a.path=p AND NOT COALESCE(nl.deleted,false) AND COALESCE(d.decision,a.decision)<>'denied' AND (NOT $3 OR COALESCE(d.decision,a.decision)='allowed'))`,
+			repo, paths, r.RequireReview)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var path string
+			if err := rows.Scan(&path); err != nil {
+				return err
+			}
+			withheld[path] = true
+		}
+		return rows.Err()
+	})
+	return withheld, err
+}
+
+// P2HeldIDs returns the artifacts the named hosted p2 repositories hold in
+// any state, as their kind's directory and id ("plugins/ID"): in a group the
+// first member holding an id owns it, as ADR 0094 settled for Pub, so a
+// later member's copy is never offered (ADR 0208).
+func (s *Store) P2HeldIDs(ctx context.Context, i Identity, repos []string) (map[string]bool, error) {
+	held := map[string]bool{}
+	if len(repos) == 0 {
+		return held, nil
+	}
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `SELECT DISTINCT split_part(a.path,'/',1)||'/'||(a.metadata->>'id') FROM cratectl.artifacts a JOIN cratectl.repositories r ON (r.tenant,r.name)=(a.tenant,a.repository)
+WHERE a.repository=ANY($1::text[]) AND r.format=$2 AND r.mode='hosted' AND a.media_type=$3 AND a.metadata->>'p2_kind' IN ('plugin','feature','binary') LIMIT 100001`, repos, P2Format, P2Media)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var key string
+			if err := rows.Scan(&key); err != nil {
+				return err
+			}
+			held[key] = true
+		}
+		if len(held) > 100000 {
+			return ErrMetadataLimit
+		}
+		return rows.Err()
+	})
+	return held, err
+}

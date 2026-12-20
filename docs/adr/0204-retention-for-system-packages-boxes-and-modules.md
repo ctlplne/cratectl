@@ -47,4 +47,6 @@ retention units. A keep-newest policy could not be applied to them.
 - Each format's journey publishes an older and a newer version, retires
   the older one under a keep-one policy, and shows with the stock client
   that only the kept version resolves until the retired one is restored.
-- Nix and p2 lifecycle rows keep retention as a named gap.
+- Nix and p2 lifecycle rows keep retention as a named gap. ADR 0208 later
+  gives p2 retention units, with served indexes that leave retired
+  versions out.

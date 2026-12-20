@@ -58,7 +58,8 @@ endpoints.
    each member itself and merges them. The group decides no owner, so this
    rule cannot apply there. A member's own denial withholds its copy from
    that member's metadata, and the other members' copies are separately
-   governed.
+   governed. ADR 0208 later applies this rule to p2 groups' hosted members
+   through the group's view of each.
 
 ## Consequences
 
