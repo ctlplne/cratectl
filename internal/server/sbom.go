@@ -36,7 +36,7 @@ func (s *Server) sbomManagement(w http.ResponseWriter, r *http.Request, i store.
 		}
 		sbom, err := s.DB.AttachSBOM(r.Context(), i, repo, path, raw)
 		if err == store.ErrSBOM {
-			fail(w, 400, "invalid_sbom", "Send an SPDX 2.x or CycloneDX 1.x JSON SBOM with at most 20000 components.")
+			fail(w, 400, "invalid_sbom", "Send an SPDX 2.x JSON, SPDX 3.0 JSON-LD or CycloneDX 1.x JSON SBOM with at most 20000 components.")
 			return true
 		}
 		if err != nil {

@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -14,9 +15,9 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// SBOMs in SPDX 2.x JSON or CycloneDX 1.x JSON attach to one artifact's
-// exact bytes. cratectl keeps the original document and a normalized
-// component list that scanning and policy evaluate.
+// SBOMs in SPDX 2.x JSON, SPDX 3.0 JSON-LD or CycloneDX 1.x JSON attach to
+// one artifact's exact bytes. cratectl keeps the original document and a
+// normalized component list that scanning and policy evaluate.
 
 const (
 	MaxSBOMBytes      = 16 << 20
@@ -24,7 +25,7 @@ const (
 )
 
 // ErrSBOM reports a document that is not a supported, bounded SBOM.
-var ErrSBOM = errors.New("not a supported SPDX 2.x or CycloneDX 1.x JSON SBOM within limits")
+var ErrSBOM = errors.New("not a supported SPDX 2.x, SPDX 3.0 or CycloneDX 1.x JSON SBOM within limits")
 
 // Component is one normalized SBOM component.
 type Component struct {
@@ -53,16 +54,17 @@ func boundedText(s string, limit int) string {
 	return s
 }
 
-// ParseSBOM detects and normalizes an SPDX 2.x or CycloneDX 1.x JSON
-// document.
+// ParseSBOM detects and normalizes an SPDX 2.x JSON, SPDX 3.0 JSON-LD or
+// CycloneDX 1.x JSON document.
 func ParseSBOM(raw []byte) (format, spec string, components []Component, err error) {
 	if len(raw) == 0 || len(raw) > MaxSBOMBytes || !json.Valid(raw) {
 		return "", "", nil, ErrSBOM
 	}
 	var probe struct {
-		SPDXVersion string `json:"spdxVersion"`
-		BOMFormat   string `json:"bomFormat"`
-		SpecVersion string `json:"specVersion"`
+		SPDXVersion string          `json:"spdxVersion"`
+		BOMFormat   string          `json:"bomFormat"`
+		SpecVersion string          `json:"specVersion"`
+		Context     json.RawMessage `json:"@context"`
 	}
 	if json.Unmarshal(raw, &probe) != nil {
 		return "", "", nil, ErrSBOM
@@ -71,6 +73,9 @@ func ParseSBOM(raw []byte) (format, spec string, components []Component, err err
 	case strings.HasPrefix(probe.SPDXVersion, "SPDX-2."):
 		components, err = parseSPDX(raw)
 		format, spec = "spdx", probe.SPDXVersion
+	case probe.SPDXVersion == "" && probe.BOMFormat == "" && spdx3Context(probe.Context):
+		components, spec, err = parseSPDX3(raw)
+		format = "spdx"
 	case probe.BOMFormat == "CycloneDX" && strings.HasPrefix(probe.SpecVersion, "1."):
 		components, err = parseCycloneDX(raw)
 		format, spec = "cyclonedx", probe.SpecVersion
@@ -130,6 +135,156 @@ func parseSPDX(raw []byte) ([]Component, error) {
 		out = append(out, c)
 	}
 	return out, nil
+}
+
+var spdx3ContextURL = regexp.MustCompile(`^https://spdx\.org/rdf/3\.0\.[0-9]{1,3}/spdx-context\.jsonld$`)
+
+// spdx3Context reports whether a JSON-LD @context, a string or a list, names
+// the SPDX 3.0 context.
+func spdx3Context(raw json.RawMessage) bool {
+	var one string
+	if json.Unmarshal(raw, &one) == nil {
+		return spdx3ContextURL.MatchString(one)
+	}
+	var many []json.RawMessage
+	if json.Unmarshal(raw, &many) != nil || len(many) > 16 {
+		return false
+	}
+	for _, item := range many {
+		if json.Unmarshal(item, &one) == nil && spdx3ContextURL.MatchString(one) {
+			return true
+		}
+	}
+	return false
+}
+
+// spdx3Element is the part of an SPDX 3.0 element that normalization reads.
+type spdx3Element struct {
+	Type        string   `json:"type"`
+	ID          string   `json:"spdxId"`
+	NodeID      string   `json:"@id"`
+	Name        string   `json:"name"`
+	Version     string   `json:"software_packageVersion"`
+	PURL        string   `json:"software_packageUrl"`
+	SpecVersion string   `json:"specVersion"`
+	Expression  string   `json:"simplelicensing_licenseExpression"`
+	Relation    string   `json:"relationshipType"`
+	From        string   `json:"from"`
+	To          []string `json:"to"`
+	Roots       []string `json:"rootElement"`
+	External    []struct {
+		Type       string `json:"externalIdentifierType"`
+		Identifier string `json:"identifier"`
+	} `json:"externalIdentifier"`
+}
+
+// maxSPDX3Elements bounds an SPDX 3.0 graph: each package brings a few
+// relationships and licenses.
+const maxSPDX3Elements = 8 * MaxSBOMComponents
+
+// parseSPDX3 normalizes an SPDX 3.0 JSON-LD document: each software package
+// with its version, package URL (software_packageUrl, or a packageUrl
+// external identifier) and its concluded, else declared, license, read
+// through its license relationships. A root element of the SBOM without a
+// package URL describes the scanned source and is not a component.
+func parseSPDX3(raw []byte) ([]Component, string, error) {
+	var doc struct {
+		Graph []spdx3Element `json:"@graph"`
+	}
+	if json.Unmarshal(raw, &doc) != nil || len(doc.Graph) == 0 || len(doc.Graph) > maxSPDX3Elements {
+		return nil, "", ErrSBOM
+	}
+	byID := map[string]*spdx3Element{}
+	roots := map[string]bool{}
+	spec := ""
+	packages := 0
+	for n := range doc.Graph {
+		e := &doc.Graph[n]
+		if len(e.To) > MaxSBOMComponents || len(e.Roots) > MaxSBOMComponents || len(e.External) > 64 {
+			return nil, "", ErrSBOM
+		}
+		if e.ID != "" {
+			byID[e.ID] = e
+		}
+		switch e.Type {
+		case "CreationInfo":
+			if spec == "" && strings.HasPrefix(e.SpecVersion, "3.") {
+				spec = "SPDX-" + e.SpecVersion
+			}
+		case "software_Sbom":
+			for _, root := range e.Roots {
+				roots[root] = true
+			}
+		case "software_Package":
+			if packages++; packages > MaxSBOMComponents {
+				return nil, "", ErrSBOM
+			}
+		}
+	}
+	if spec == "" {
+		return nil, "", ErrSBOM
+	}
+	license := func(id string) string {
+		e := byID[id]
+		if e == nil || strings.HasSuffix(id, "/NoAssertionLicense") || strings.HasSuffix(id, "/NoneLicense") {
+			return ""
+		}
+		switch e.Type {
+		case "simplelicensing_LicenseExpression":
+			return e.Expression
+		case "expandedlicensing_ListedLicense":
+			if listed, ok := strings.CutPrefix(id, "https://spdx.org/licenses/"); ok {
+				return listed
+			}
+			return e.Name
+		case "expandedlicensing_CustomLicense":
+			return e.Name
+		}
+		return ""
+	}
+	concluded, declared := map[string]string{}, map[string]string{}
+	for n := range doc.Graph {
+		e := &doc.Graph[n]
+		if e.Type != "Relationship" || e.Relation != "hasConcludedLicense" && e.Relation != "hasDeclaredLicense" {
+			continue
+		}
+		into := concluded
+		if e.Relation == "hasDeclaredLicense" {
+			into = declared
+		}
+		for _, to := range e.To {
+			if text := license(to); text != "" && into[e.From] == "" {
+				into[e.From] = text
+			}
+		}
+	}
+	out := []Component{}
+	for n := range doc.Graph {
+		e := &doc.Graph[n]
+		if e.Type != "software_Package" {
+			continue
+		}
+		c := Component{Name: boundedText(e.Name, 512), Version: boundedText(e.Version, 256)}
+		if strings.HasPrefix(e.PURL, "pkg:") {
+			c.PURL = boundedText(e.PURL, 1024)
+		}
+		for _, ref := range e.External {
+			if c.PURL == "" && ref.Type == "packageUrl" && strings.HasPrefix(ref.Identifier, "pkg:") {
+				c.PURL = boundedText(ref.Identifier, 1024)
+			}
+		}
+		for _, text := range []string{concluded[e.ID], declared[e.ID]} {
+			if text != "" {
+				c.Licenses = append(c.Licenses, boundedText(text, 256))
+				break
+			}
+		}
+		if c.Name == "" || c.PURL == "" && roots[e.ID] {
+			continue
+		}
+		out = append(out, c)
+	}
+	return out, boundedText(spec, 32), nil
 }
 
 type cycloneDXComponent struct {

@@ -1467,7 +1467,7 @@ paths:
       - {name: path, in: query, required: true, schema: {type: string}}
     put:
       operationId: attachSBOM
-      description: "Attaches an SPDX 2.x or CycloneDX 1.x JSON SBOM (at most 16 MiB and 20000 components) to the artifact's exact bytes, replacing an earlier SBOM in the same format. Writers only."
+      description: "Attaches an SPDX 2.x JSON, SPDX 3.0 JSON-LD or CycloneDX 1.x JSON SBOM (at most 16 MiB and 20000 components) to the artifact's exact bytes, replacing an earlier SBOM in the same format; SPDX 2.x and 3.0 are both the spdx format, told apart by spec_version. Writers only."
       requestBody:
         required: true
         content:

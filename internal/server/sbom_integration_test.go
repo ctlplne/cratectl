@@ -62,10 +62,11 @@ func npmProject(t *testing.T, dir string, deps map[string]string, licenses ...ma
 	}
 }
 
-// Stock syft generates SPDX and CycloneDX SBOMs for an npm project offline;
-// stock curl attaches both to the published artifact's exact bytes and reads
-// back the normalized components and the original documents. Readers cannot
-// attach, malformed documents are refused, and another tenant sees nothing.
+// Stock syft generates SPDX 2.3, SPDX 3.0 JSON-LD and CycloneDX SBOMs for an
+// npm project offline; stock curl attaches each to a published artifact's
+// exact bytes and reads back the normalized components and the original
+// documents. Readers cannot attach, malformed documents are refused, and
+// another tenant sees nothing.
 func TestSBOMsFromStockSyftAttachToArtifacts(t *testing.T) {
 	curl, err := exec.LookPath("curl")
 	if err != nil {
@@ -76,12 +77,14 @@ func TestSBOMsFromStockSyftAttachToArtifacts(t *testing.T) {
 	defer done()
 	mavenRepositories(t, p.s, p.source, store.Repository{Name: "apps", Format: "generic", Mode: "hosted", Access: "tenant"})
 	mavenPut(t, p.s, p.sourceOwner, "apps", "acme-app/1.0.0/acme-app.tgz", "acme app bundle\n")
+	mavenPut(t, p.s, p.sourceOwner, "apps", "acme-app/1.1.0/acme-app.tgz", "acme app bundle 1.1\n")
 	reader := provisionReader(t, p, "sbom-reader")
 	private := t.TempDir()
 	project := filepath.Join(private, "project")
 	npmProject(t, project, map[string]string{"lodash": "4.17.20", "minimist": "1.2.5"})
 	var out bytes.Buffer
-	cmd := exec.Command(syft, "scan", "dir:"+project, "-o", "spdx-json="+filepath.Join(private, "sbom.spdx.json"), "-o", "cyclonedx-json="+filepath.Join(private, "sbom.cdx.json"))
+	cmd := exec.Command(syft, "scan", "dir:"+project, "-o", "spdx-json="+filepath.Join(private, "sbom.spdx.json"), "-o", "cyclonedx-json="+filepath.Join(private, "sbom.cdx.json"),
+		"-o", "spdx-json@3.0="+filepath.Join(private, "sbom.spdx3.json"))
 	cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + private, "SYFT_CHECK_FOR_APP_UPDATE=false", "XDG_CACHE_HOME=" + filepath.Join(private, "cache")}
 	cmd.Stdout, cmd.Stderr = &out, &out
 	if err := cmd.Run(); err != nil {
@@ -122,16 +125,23 @@ func TestSBOMsFromStockSyftAttachToArtifacts(t *testing.T) {
 	if code, _ := call(p.sourceOwner, "PUT", "/api/v1/repositories/apps/sbom?path="+url.QueryEscape("missing/1.0/x.tgz"), filepath.Join(private, "sbom.spdx.json")); code != 404 {
 		t.Fatal("an SBOM attached to a missing artifact", code)
 	}
-	digest := crypt.Digest([]byte("acme app bundle\n"))
-	for _, f := range []struct{ file, format string }{{"sbom.spdx.json", "spdx"}, {"sbom.cdx.json", "cyclonedx"}} {
+	// SPDX 3.0 JSON-LD attaches to a second artifact, so each format's
+	// SBOM of the first stays as attached.
+	target3 := "/api/v1/repositories/apps/sbom?path=" + url.QueryEscape("acme-app/1.1.0/acme-app.tgz")
+	for _, f := range []struct{ file, format, target, artifact, spec string }{
+		{"sbom.spdx.json", "spdx", target, "acme app bundle\n", "SPDX-2.3"},
+		{"sbom.cdx.json", "cyclonedx", target, "acme app bundle\n", ""},
+		{"sbom.spdx3.json", "spdx", target3, "acme app bundle 1.1\n", "SPDX-3.0.1"},
+	} {
+		target, digest := f.target, crypt.Digest([]byte(f.artifact))
 		code, body := call(p.sourceOwner, "PUT", target, filepath.Join(private, f.file))
 		if code != 201 || !strings.Contains(body, `"format":"`+f.format+`"`) || !strings.Contains(body, digest) {
-			t.Fatal("attach", f.format, code, body)
+			t.Fatal("attach", f.file, code, body)
 		}
 		code, body = call(reader, "GET", target+"&format="+f.format, "")
 		var sbom store.SBOM
-		if code != 200 || json.Unmarshal([]byte(body), &sbom) != nil {
-			t.Fatal("read", f.format, code, body)
+		if code != 200 || json.Unmarshal([]byte(body), &sbom) != nil || f.spec != "" && sbom.SpecVersion != f.spec {
+			t.Fatal("read", f.file, code, body)
 		}
 		found := map[string]bool{}
 		for _, c := range sbom.Components {
@@ -141,7 +151,7 @@ func TestSBOMsFromStockSyftAttachToArtifacts(t *testing.T) {
 			}
 		}
 		if !found["pkg:npm/lodash@4.17.20"] || !found["pkg:npm/minimist@1.2.5"] || sbom.ArtifactDigest != digest {
-			t.Fatal("components", f.format, sbom.Components, sbom.ArtifactDigest)
+			t.Fatal("components", f.file, sbom.Components, sbom.ArtifactDigest)
 		}
 		original, err := os.ReadFile(filepath.Join(private, f.file))
 		if err != nil {
