@@ -1,0 +1,41 @@
+{
+ "candidate": "955895b823c9542eb6c7ea36cbae70ecabbecaa6",
+ "observed_on": "2026-12-20",
+ "capabilities": [
+  "FMT.GIT-LFS.PROXY",
+  "FMT.GIT-LFS.GROUP"
+ ],
+ "decision": "docs/adr/0221-git-lfs-lock-listing-through-proxies-and-groups.md",
+ "host": "Darwin arm64 (Apple M1 Max) workstation, macOS 27 (Darwin 27.2.0)",
+ "runtime": "owned native PostgreSQL 16.15 on loopback 35432 as a nonowner, nonsuperuser runtime role without BYPASSRLS",
+ "clients": {
+  "git-lfs": "git-lfs/3.8.1 (GitHub; darwin arm64; go 1.27.3)",
+  "git": "git version 2.54.0 (Apple Git-157)"
+ },
+ "result": "A proxy whose remote is a hosted repository holding two locks, and a group of a hosted member holding one lock and that proxy (restricted, read granted to the reader). Through the proxy, stock `git lfs locks` listed the remote's two locks with their owner, and one by --path; through the group it listed all three, and one by --id; both paged with limit 1 (the proxy with the remote's cursor, the group by lock ID). A reader without access to the proxy listed only the hosted member's lock through the group and was refused at the proxy. `git lfs lock` through the proxy and the group was refused and the remote held no such lock. While the remote answered 503 both listings failed (502) rather than listing fewer locks; while it answered 404 (no locking) the group listed its hosted member's lock. After an unlock at the remote the proxy no longer listed that lock, and another tenant's administrator listed neither (404).",
+ "passes": [
+  {
+   "gate": "every Git LFS test (16), with TestGitLFSLocksThroughProxyAndGroupWithStockGitLFS, TestGitLFSLocksWithStockGitLFS and the proxy, group, replication, recovery and restart journeys, on the committed tree",
+   "result": "pass: 16 tests, 0 failures, 0 skips",
+   "raw_log": ".private/gitlfs-lock-listing-955895b-pass.log",
+   "raw_sha256": "f3a1c4c8cf65a46f515d236632c70e0f565535e5dc09bb7992afa207eccc64ee"
+  },
+  {
+   "gate": "internal/upstream unit tests (TestGitLFSLocksSendsOnlyTheListingQueryToLocks), make lint and go test ./... on the committed tree",
+   "result": "pass"
+  }
+ ],
+ "negative_controls": [
+  {
+   "mutation": "TestGitLFSLocksThroughProxyAndGroupWithStockGitLFS at the parent 7c74abf",
+   "outcome": "stock git-lfs listed no locks through the proxy (an empty JSON list, exit 0) while the remote held two: it read the proxy's 404 as an empty listing",
+   "raw_log": ".private/gitlfs-lock-listing-955895b-neg.log",
+   "raw_sha256": "4ae4f3a7ca988d645f5717a4d4ba5344bd02958461024661ab7b1b5e3061e4bd"
+  }
+ ],
+ "observations": [
+  "git-lfs sends lock listings to the download endpoint and lock, unlock and verify requests to the upload endpoint (git-lfs locking/api.go).",
+  "The remote in this journey is a cratectl hosted repository on the same installation, reached over HTTP on loopback with the proxy's credential."
+ ],
+ "limits": "Local macOS ARM64 host; Linux replay pending. The remote is cratectl itself; a public Git host's locking API was not replayed."
+}
