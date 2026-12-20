@@ -2242,6 +2242,17 @@
       "repair": "The APK template journey checks the built fixtures by name and publishes every one; apk add still installs the newer hello.",
       "limits": "No candidate from 7887e4a to eede5de's parent can be accepted; the next accepted campaign must be at eede5de or later. The fixture change was not followed by a local run of every journey that reads the fixtures.",
       "next_action": "Replay TestClientConfigurationAPKTemplateWorksWithStockApk on Linux CI at the next pushed candidate."
+    },
+    {
+      "id": "DEFECT.0221",
+      "candidate": "52d32847d67fbe0fcdaa1dd590a395515e563014",
+      "summary": "The public Cargo job of run 50632735751 at c3a3c5b failed on amd64 (arm64 passed): the fixture had set the networks of index.crates.io and static.crates.io to the addresses of one lookup of its own, while their CDN answers lookups from a changing pool, and cratectl's dialer refuses a lookup holding any address outside the configured networks. cratectl's lookup drew another address, the index fill failed as upstream_authority_failure, and stock cargo got 502 at its first resolution.",
+      "state": "Repaired at 52d3284: the fixture allows any global address, which cratectl's dialer still narrows to global unicast. The fixture passed locally with all 11 public-origin checks, and a throwaway control pinning one of the eight addresses failed exactly as CI did. Linux replay pending.",
+      "first_failure": "evidence/2026-12-20/ci-cargo-public-dns.json",
+      "replay": "evidence/2026-12-20/ci-cargo-public-dns.json",
+      "repair": "scripts/cargo_public_fixture.py configures 0.0.0.0/0 and ::/0 for the crates.io index and download hosts instead of one lookup's addresses.",
+      "limits": "c3a3c5b cannot be accepted, and any earlier candidate can fail this job whenever the two lookups differ. The local resolver answered the same eight addresses every time, so the rotation was reproduced by pinning rather than observed. DEFECT.0182's unexplained first failure stopped at the same resolution step and may share this cause; its logs predate the diagnostics that would show it.",
+      "next_action": "Replay the public Cargo job on Linux CI at the next pushed candidate."
     }
   ]
 }

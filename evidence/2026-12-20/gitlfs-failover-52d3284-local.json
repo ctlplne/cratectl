@@ -1,0 +1,32 @@
+{
+ "candidate": "52d32847d67fbe0fcdaa1dd590a395515e563014",
+ "observed_on": "2026-12-20",
+ "change": "473dde35df7a6f270203288eabec8186be8c059d (ADR 0228)",
+ "capabilities": [
+  "FMT.GIT-LFS.GROUP",
+  "FMT.GIT-LFS.PROXY"
+ ],
+ "host": "Darwin arm64 (Apple M1 Max) workstation, with internet access to https://huggingface.co and its signed storage",
+ "runtime": "cratectl server in the test process with real PostgreSQL 16.15 (owned native cluster on loopback 35432, runtime role without BYPASSRLS), serving on 127.0.0.1:38443",
+ "clients": {
+  "git": "git version 2.54.0 (Apple Git-157)",
+  "git-lfs": "git-lfs/3.8.1 (GitHub; darwin arm64; go 1.27.3)"
+ },
+ "public_host": "https://huggingface.co/hf-internal-testing/tiny-random-BertModel (its Git LFS batch API answered anonymously with download actions on its signed CDN)",
+ "result": "Failover: stock git-lfs cloned through a Git LFS group with git_lfs_failover whose first proxy member's remote was down (503), with every object from the next proxy member, whose remote held the same objects, while a group without the setting failed the same clone; the first member held none of them. A group whose first member requires review did not fail over. With both remotes down a new object failed the clone, and once the second remote was back (after the two-second failure cache) it came from there. With both up the first member served a new object; after it was denied there, the clone failed with that remote down instead of taking the second remote's copy, and passed once the denial was lifted. Proxies and other formats refuse the setting. Public host: stock git cloned the Hub repository while stock git-lfs fetched its LFS objects through a cratectl proxy of the Hub's LFS server, following its download actions only to the configured storage hosts; every LFS file hashed to its pointer, the proxy held each object and a second clone read them. A group of a proxy of a local remote holding the same objects and the Hub's proxy failed over to the Hub's copies while the local remote was down, and served from the local member with it up. A denial at the Hub's proxy failed a fresh clone until lifted. The existing Git LFS journeys, including the group's 502 when its first remote is down without the setting, passed unchanged.",
+ "passes": [
+  {
+   "gate": "TestGitLFSGroupFailsOverBetweenRemotesWithStockGitLFS TestGitLFSProxyOfAPublicGitHostWithStockGitLFS and every other TestGitLFS and Git LFS replication journey (15 in all)",
+   "result": "pass: 15 tests, 0 failures, 0 skips",
+   "raw_log": ".private/evidence-52d3284/journeys-pass.log",
+   "raw_sha256": "7d6f78f2b9153688d23719f59d6b4e78895afe0dc369a00a9d760f5441c4b34b"
+  }
+ ],
+ "negative_controls": [
+  {
+   "mutation": "the same group without git_lfs_failover, in the failover journey",
+   "outcome": "the clone failed while the first remote was down"
+  }
+ ],
+ "limits": "Local macOS ARM64 host, plain runs; Linux and the race detector are left to CI. The public host is one Hugging Face Hub repository; its CDN hosts are configured as download sources."
+}

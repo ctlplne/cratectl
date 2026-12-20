@@ -329,6 +329,11 @@ Broad readiness, security and packaging remain unqualified.
     the first member holding an id owns it. A denial at the owner failed a
     group build closed. At the parent it fell through to the other
     member's copy.
+- **DEFECT.0221: the public Cargo fixture pinned one DNS lookup** (repaired at `52d3284`, `evidence/2026-12-20/ci-cargo-public-dns.json`).
+  The amd64 job at c3a3c5b failed when cratectl's own lookup of crates.io's CDN drew an address outside the pinned list, so c3a3c5b cannot be accepted.
+- **Git LFS groups fail over between remotes** (`473dde3`, ADR 0228, `evidence/2026-12-20/gitlfs-failover-52d3284-local.json`).
+  With `git_lfs_failover`, a group passes over a proxy whose remote is down when that proxy would serve any verified object on arrival. A proxy of the Hugging Face Hub serves a public Git host's LFS objects.
+- **Hosted Puppet, Bazel and CocoaPods repositories survive restarts** (`30dcbda`, `evidence/2026-12-20/hosted-restart-52d3284-local.json`).
 - **DEFECT.0220: every CI run since 7887e4a failed the APK template journey** (repaired at `eede5de`, `evidence/2026-12-20/ci-apk-template-fixtures.json`).
   Candidates from 7887e4a to eede5de's parent cannot be accepted; the next campaign must be at eede5de or later.
 - **CocoaPods trunk pushes followed through search, replication and retirement** (`6488b87`, `evidence/2026-12-20/cocoapods-trunk-6488b87-local.json`).

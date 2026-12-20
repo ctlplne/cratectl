@@ -1,0 +1,32 @@
+{
+ "candidate": "52d32847d67fbe0fcdaa1dd590a395515e563014",
+ "observed_on": "2026-12-20",
+ "defect": "DEFECT.0221",
+ "repair": "52d32847d67fbe0fcdaa1dd590a395515e563014",
+ "first_failure": {
+  "ci_run": "https://github.com/ctlplne/cratectl/actions/runs/50632735751",
+  "job": "Stock Cargo canonical lockfile replacement (amd64)",
+  "head": "c3a3c5b41b02cb48009d40e22228a803aa952397",
+  "result": "Public Cargo failure {\"cached_catalogs\": {\"form_urlencoded\": {\"last_error\": \"upstream_authority_failure\", \"last_status\": null, \"state\": \"failed\"}}, \"categories\": [\"http_502\"], \"exit_status\": 101, \"phase\": \"resolve-initial\"}; the arm64 job of the same run passed.",
+  "raw_log": ".private/evidence-52d3284/ci-c3a3c5b-cargo-public-amd64.log",
+  "raw_sha256": "24072f8989a9e455302f71a78706169d3ded5fd8ea939f3fc8076efb96984ac5"
+ },
+ "cause": "scripts/cargo_public_fixture.py set the networks of index.crates.io and static.crates.io to the addresses of one lookup made by the fixture. Their CDN answers lookups from a changing pool, and cratectl's dialer refuses a lookup holding any address outside the configured networks (ErrDestination, recorded as upstream_authority_failure), so a later lookup by cratectl that drew another address failed the index fill and stock cargo got 502.",
+ "passes": [
+  {
+   "gate": "scripts/conformance_repository_manifest.py --cargo-public-origin at the candidate, with stock cargo 1.100.0 (3acc79c0c 2026-11-05)",
+   "result": "PASS: 19 native declarative repository checks, 80 scoped stock Cargo checks, 11 stock Cargo public-origin checks",
+   "raw_log": ".private/evidence-52d3284/cargo-public-pass.log",
+   "raw_sha256": "e093aad0a4dd2f1d86502599240578400c043303156a725df0e99da0fce4ce21"
+  }
+ ],
+ "negative_controls": [
+  {
+   "mutation": "a throwaway commit atop the candidate (77229da, never pushed) pinning the networks to one of the eight addresses index.crates.io resolved to, 151.101.2.137/32, with binaries rebuilt at it",
+   "outcome": "failed exactly as CI: form_urlencoded upstream_authority_failure with no status, http_502, cargo exit 101 at resolve-initial",
+   "raw_log": ".private/evidence-52d3284/cargo-public-pinned-neg.log",
+   "raw_sha256": "c36bce1519d6aa7ac5a33b728dc44c8ccb527b2094fff1c9a5933b6dfc45cc97"
+  }
+ ],
+ "limits": "Local macOS ARM64; the local resolver answered the same eight addresses every time, so the original rotation was reproduced by pinning, not observed. Every candidate before the repair can fail this job whenever the lookups differ; c3a3c5b cannot be accepted. Linux replay pending at the next pushed candidate."
+}

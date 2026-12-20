@@ -1,0 +1,28 @@
+{
+ "candidate": "52d32847d67fbe0fcdaa1dd590a395515e563014",
+ "observed_on": "2026-12-20",
+ "journeys_added_at": "30dcbda73c54902e5c89208218f50a4d860576bf",
+ "capabilities": [
+  "FMT.PUPPET.HOSTED",
+  "FMT.BAZEL.HOSTED",
+  "FMT.COCOAPODS.HOSTED"
+ ],
+ "host": "Darwin arm64 (Apple M1 Max) workstation",
+ "runtime": "candidate cratectld and cratectl built from a clean checkout at the candidate (go version -m: vcs.revision 52d32847d67fbe0fcdaa1dd590a395515e563014, vcs.modified=false), serving over loopback HTTP on 127.0.0.1:38443; owned native PostgreSQL 16.15 on loopback 35432 as a nonowner, nonsuperuser runtime role without BYPASSRLS",
+ "clients": {
+  "puppet": "stock OpenVox puppet 9.5.0 (puppet module install)",
+  "bazel": "stock Bazel 9.3.3 through bazelisk",
+  "pod": "stock CocoaPods 1.17.0 (pod install, integrate_targets false)"
+ },
+ "result": "For each format a real cratectld process published a first version. An upload of the next version was cut off midway: nothing was published (Puppet and Bazel listed only the first version; CocoaPods refused the version's podspec for want of its archive, 409). After a full publication the daemon was killed and started again: puppet module install installed acme-motd 1.1.0 with its acme-base dependency and 1.0.0 by --version, stock Bazel built against greet 1.1.0 and 1.0.0 with their exact files, and pod install installed AcmeCore 1.1.0 for ~> 1.0 and 1.0.0 exactly, each with the published source file. The restarted daemon served the same archive bytes, and a published version was refused other bytes (409); Puppet also refused a release at another coordinate (400).",
+ "passes": [
+  {
+   "gate": "TestPuppetSurviveDaemonRestartAndInterruptedPublication TestBazelSurviveDaemonRestartAndInterruptedPublication TestCocoaPodsSurviveDaemonRestartAndInterruptedPublication",
+   "result": "pass: 3 tests, 0 failures, 0 skips",
+   "raw_log": ".private/evidence-52d3284/journeys-pass.log",
+   "raw_sha256": "7d6f78f2b9153688d23719f59d6b4e78895afe0dc369a00a9d760f5441c4b34b"
+  }
+ ],
+ "regressions": "Every Bazel journey (16 with the new one) passed on the development tree after the shared client finder was introduced.",
+ "limits": "Local macOS ARM64 host, plain runs; Linux and the race detector are left to CI, and CocoaPods also to the macOS workflow. The journeys exercise existing behaviour; no defect was found, so there is no negative control."
+}
