@@ -548,7 +548,9 @@ func TestClientConfigurationOPKGTemplateWorksWithStockOpkg(t *testing.T) {
 		c.docker2(true, "cp", local, c.name+":/root/"+name)
 	}
 	// The fixture drops OpenWrt's own feeds; they return only while curl is
-	// installed from them.
+	// installed from them. The public mirror can fail for tens of seconds,
+	// as it did for every attempt within six seconds on a CI runner, so
+	// attempts back off for over a minute in all.
 	feeds, err := exec.Command(docker, "run", "--rm", "--pull", "never", opkgClientImages[runtime.GOARCH], "cat", "/etc/opkg/distfeeds.conf").Output()
 	if err != nil {
 		t.Fatal("OpenWrt's feed configuration", err)
@@ -558,7 +560,7 @@ func TestClientConfigurationOPKGTemplateWorksWithStockOpkg(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.docker2(true, "cp", distfeeds, c.name+":/etc/opkg/distfeeds.conf")
-	if out, err := c.exec("for attempt in 1 2 3; do command -v curl >/dev/null && break; opkg update >/dev/null 2>&1; opkg install curl 2>&1 | tail -2; sleep 2; done; rm -f /etc/opkg/distfeeds.conf; rm -rf /var/opkg-lists; command -v curl && " +
+	if out, err := c.exec("for attempt in 1 2 3 4 5 6; do command -v curl >/dev/null && break; opkg update >/dev/null 2>&1; opkg install curl 2>&1 | tail -2; sleep $((attempt * 5)); done; rm -f /etc/opkg/distfeeds.conf; rm -rf /var/opkg-lists; command -v curl && " +
 		"cat /root/ca.pem >> /etc/ssl/certs/ca-certificates.crt"); err != nil {
 		t.Fatal("stock curl in the OpenWrt container", err, out)
 	}
