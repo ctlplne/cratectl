@@ -1894,7 +1894,8 @@
       "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
       "decision": "not verified",
       "reasons": [
-        "JWKS discovery has no later evidence, and the live CI identity exchange runs in a workflow the 72209eb campaign did not select"
+        "corrected on review: JWKS discovery has later evidence (discover_keys at 8d14676; TestWorkloadIdentityExchangeWithDiscoveredIssuerKeys and TestWorkloadDiscoveryReachesPublicIssuersWithoutNetworks passed at 72209eb on Linux amd64 and arm64, plainly and under the race detector)",
+        "the live CI identity exchange runs in a workflow the 72209eb campaign did not select"
       ]
     },
     {
