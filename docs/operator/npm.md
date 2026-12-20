@@ -20,6 +20,18 @@ digest hides every alias of those bytes within the repository, including tags,
 and blocks direct tarball reads. Repository inventory lets an administrator
 inspect quarantined references and issue an explicit manual decision.
 
+Full metadata carries a `time` object dating each listed version: hosted
+versions by their publication to the repository, proxy versions by the
+upstream's own time, and group versions by the member that answers for them
+(ADR 0205). Stock pnpm and Yarn read it for their release-age gates. Yarn
+4.19 and pnpm 12 hold back a version younger than a day by default. To
+install a version published moments ago, set `npmMinimalAgeGate: 0` in
+`.yarnrc.yml` or `minimumReleaseAge: 0` in `pnpm-workspace.yaml`, or name
+the package in the client's own exclusion list. Configure pnpm like npm,
+with the registry and token in `.npmrc`. Configure Yarn with
+`npmRegistryServer` and `npmAuthToken` in `.yarnrc.yml`, and publish with
+`yarn npm publish`.
+
 Use `npm search NAME --json` with the same configuration to find visible
 packages in a hosted repository. Search matches case-insensitive terms in
 package names. It returns the visible `latest` tag target or, when that

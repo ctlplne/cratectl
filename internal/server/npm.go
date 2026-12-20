@@ -187,7 +187,7 @@ func (s *Server) npm(w http.ResponseWriter, r *http.Request, i store.Identity, r
 		respondErr(w, store.ErrNotFound)
 		return
 	}
-	versions := map[string]any{}
+	versions, published := map[string]any{}, map[string]time.Time{}
 	for _, a := range as {
 		var meta struct {
 			Name     string            `json:"name"`
@@ -207,13 +207,14 @@ func (s *Server) npm(w http.ResponseWriter, r *http.Request, i store.Identity, r
 			meta.Package["bin"] = npmGraphField(meta.Package, "bin")
 		}
 		versions[meta.Version] = meta.Package
+		published[meta.Version] = a.Created
 	}
 	for t, v := range tags {
 		if versions[v] == nil {
 			delete(tags, t)
 		}
 	}
-	var response any = map[string]any{"name": name, "versions": versions, "dist-tags": tags}
+	var response any = npmPackument(name, versions, tags, published)
 	if selector != "" {
 		version := selector
 		if selected, exists := tags[selector]; exists {
@@ -308,4 +309,37 @@ func npmCoordinate(p string) (string, string, bool) {
 		}
 	}
 	return name, selector, npmName.MatchString(name) && len(name) <= 214
+}
+
+// npmTimeLayout is the npm registry's time format: UTC to the millisecond.
+const npmTimeLayout = "2006-01-02T15:04:05.000Z"
+
+// npmPackument is a package's metadata document. Its time object dates each
+// listed version, with created and modified as the earliest and latest of
+// those times: stock Yarn 4 quarantines a version its packument does not date
+// for a day by default, and pnpm's minimumReleaseAge reads the same object
+// (ADR 0205). A version without a known time is left undated.
+func npmPackument(name string, versions map[string]any, tags map[string]string, published map[string]time.Time) map[string]any {
+	packument := map[string]any{"name": name, "versions": versions, "dist-tags": tags}
+	times := map[string]string{}
+	var first, last time.Time
+	for version := range versions {
+		at := published[version]
+		if at.IsZero() {
+			continue
+		}
+		at = at.UTC()
+		times[version] = at.Format(npmTimeLayout)
+		if first.IsZero() || at.Before(first) {
+			first = at
+		}
+		if at.After(last) {
+			last = at
+		}
+	}
+	if len(times) > 0 {
+		times["created"], times["modified"] = first.Format(npmTimeLayout), last.Format(npmTimeLayout)
+		packument["time"] = times
+	}
+	return packument
 }

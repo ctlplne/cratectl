@@ -137,7 +137,11 @@ type NPMVersion struct {
 	Key     string
 	Package json.RawMessage
 	Blocked bool
-	created time.Time
+	// Published is when the version was published: to this repository for
+	// hosted content, and the upstream's recorded time for a proxy's. It is
+	// zero when a proxy's upstream gave none (ADR 0205).
+	Published time.Time
+	created   time.Time
 }
 type NPMMember struct {
 	Repository Repository
@@ -250,7 +254,7 @@ func npmViewInTx(ctx context.Context, tx pgx.Tx, i Identity, repo, name string, 
 				integrityDecisions[m.Integrity] = a.Decision
 			}
 			if r.Mode == "hosted" {
-				member.Versions = append(member.Versions, NPMVersion{Version: m.Version, Path: a.Path, Package: m.Package, created: a.Created, Blocked: a.Deleted || a.Decision == "denied" || ((r.RequireReview || group.RequireReview) && a.Decision != "allowed")})
+				member.Versions = append(member.Versions, NPMVersion{Version: m.Version, Path: a.Path, Package: m.Package, Published: a.Created, created: a.Created, Blocked: a.Deleted || a.Decision == "denied" || ((r.RequireReview || group.RequireReview) && a.Decision != "allowed")})
 			}
 		}
 		rows.Close()
@@ -309,13 +313,13 @@ func npmViewInTx(ctx context.Context, tx pgx.Tx, i Identity, repo, name string, 
 			for _, key := range catalog.Versions {
 				keys = append(keys, key)
 			}
-			sources, e := tx.Query(ctx, `SELECT key,package,version,url,integrity,metadata FROM cratectl.native_sources WHERE format='npm' AND repository=$1 AND key=ANY($2::text[]) AND source_revision=$4 LIMIT $3`, r.Name, keys, maxVersions+1, r.SourceRevision)
+			sources, e := tx.Query(ctx, `SELECT key,package,version,url,integrity,metadata,published_at FROM cratectl.native_sources WHERE format='npm' AND repository=$1 AND key=ANY($2::text[]) AND source_revision=$4 LIMIT $3`, r.Name, keys, maxVersions+1, r.SourceRevision)
 			if e != nil {
 				return out, e
 			}
 			for sources.Next() {
 				var source NPMSource
-				if e = sources.Scan(&source.Key, &source.Name, &source.Version, &source.Tarball, &source.Integrity, &source.Package); e != nil {
+				if e = sources.Scan(&source.Key, &source.Name, &source.Version, &source.Tarball, &source.Integrity, &source.Package, &source.Published); e != nil {
 					sources.Close()
 					return out, e
 				}
@@ -329,6 +333,9 @@ func npmViewInTx(ctx context.Context, tx pgx.Tx, i Identity, repo, name string, 
 					return out, ErrMetadataLimit
 				}
 				v := NPMVersion{Version: source.Version, Key: source.Key, Path: NPMBlobPath(name, source.Key), Package: source.Package}
+				if source.Published != nil {
+					v.Published = source.Published.UTC()
+				}
 				// A known denial may block aliases before retrieval. Approval
 				// requires this descriptor's archive/metadata binding to have
 				// been validated, even if another URL has the same SRI set.

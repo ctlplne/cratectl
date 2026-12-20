@@ -136,7 +136,7 @@ func (s *Server) npmRemote(w http.ResponseWriter, r *http.Request, i store.Ident
 		return
 	}
 	selected, tags := store.MergeNPMMembers(members)
-	versions := map[string]any{}
+	versions, published := map[string]any{}, map[string]time.Time{}
 	for version, selection := range selected {
 		if selection.Version.Blocked {
 			continue
@@ -159,12 +159,13 @@ func (s *Server) npmRemote(w http.ResponseWriter, r *http.Request, i store.Ident
 			attestations["url"] = s.npmAttestationsURL(repo.Name, name, version)
 		}
 		versions[version] = pkg
+		published[version] = selection.Version.Published
 	}
 	if len(versions) == 0 {
 		respondErr(w, store.ErrNotFound)
 		return
 	}
-	var response any = map[string]any{"name": name, "versions": versions, "dist-tags": tags}
+	var response any = npmPackument(name, versions, tags, published)
 	if tagsOnly {
 		response = tags
 	} else if selector != "" {

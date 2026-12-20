@@ -3,6 +3,7 @@ package server
 
 import (
 	"testing"
+	"time"
 )
 
 func TestNativeNPMCoordinatesAndTags(t *testing.T) {
@@ -41,4 +42,30 @@ func FuzzNPMCoordinate(f *testing.F) {
 			t.Fatal("invalid coordinate escaped parser")
 		}
 	})
+}
+
+// A packument dates each listed version in the registry's format, takes
+// created and modified from the earliest and latest of them, leaves an
+// undated version out, and has no time object when nothing is dated.
+func TestNPMPackumentDatesListedVersions(t *testing.T) {
+	versions := map[string]any{"1.0.0": map[string]any{}, "1.1.0": map[string]any{}, "2.0.0": map[string]any{}}
+	first := time.Date(2026, 12, 18, 9, 30, 1, 250_000_000, time.FixedZone("IST", 19800))
+	published := map[string]time.Time{"1.0.0": first, "1.1.0": first.Add(26 * time.Hour), "3.0.0": first.Add(48 * time.Hour)}
+	times, ok := npmPackument("words", versions, map[string]string{"latest": "1.1.0"}, published)["time"].(map[string]string)
+	if !ok {
+		t.Fatal("packument has no time object")
+	}
+	want := map[string]string{"1.0.0": "2026-12-18T04:00:01.250Z", "1.1.0": "2026-12-19T06:00:01.250Z",
+		"created": "2026-12-18T04:00:01.250Z", "modified": "2026-12-19T06:00:01.250Z"}
+	if len(times) != len(want) {
+		t.Fatal("time object", times)
+	}
+	for key, value := range want {
+		if times[key] != value {
+			t.Fatal("time object", key, times[key], value)
+		}
+	}
+	if _, dated := npmPackument("words", versions, nil, nil)["time"]; dated {
+		t.Fatal("a packument with no known times carries a time object")
+	}
 }

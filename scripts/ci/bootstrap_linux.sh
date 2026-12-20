@@ -347,6 +347,19 @@ if test "$client_set" = all; then
   # scripts disabled and the published tarball's integrity checked.
   npm install --prefix .cache/cratectl-clawhub-0.28.0 --ignore-scripts --no-audit --no-fund --silent clawhub@0.28.0
   grep -q '"integrity": "sha512-of1IHTV2ZLDJkwsnnhRvfpvoTv4uUqbCQZMkLZCKDcoOByLx5GY8vhr9rsGkQT6GQKzfU/NDeOUNOIz83ZtJaQ=="' .cache/cratectl-clawhub-0.28.0/package-lock.json
+  # Stock pnpm 12.30.1, with its native binary for this architecture, and
+  # Yarn 4.19.0 for the JavaScript client journeys (ADR 0205), with package
+  # scripts disabled and the published tarballs' integrity checked.
+  case "$architecture" in
+    amd64) pnpm_exe=exe.linux-x64 pnpm_exe_integrity='sha512-WMPwIwsKex7d1yHcJt+cbaDV3cgqG26kVf3+0D4lk0UbjdPwi2OpTh2lj7XaeC9yLvcY4ymwwDaK6P+TLrP5aQ==' ;;
+    arm64) pnpm_exe=exe.linux-arm64 pnpm_exe_integrity='sha512-3SiAKy6D4+Fs7jy3xNIdL1bt1Ag9DD8K5FGBhEV5ouMZXJ8XBcBEdqZrdypwoU3r58m/nd9qy9pRkaMwnapeRg==' ;;
+  esac
+  npm install --prefix .cache/cratectl-pnpm-12.30.1 --ignore-scripts --no-audit --no-fund --silent pnpm@12.30.1
+  grep -q '"integrity": "sha512-0JdxXTt7A5M0KP4GdNvOvY/rpz0IoF2eAoATiEa0rv7PVti/gJ/KDNfnNi8o4Wy1/dX82e/9W0QmnamJXUrHqQ=="' .cache/cratectl-pnpm-12.30.1/package-lock.json
+  grep -q "\"integrity\": \"$pnpm_exe_integrity\"" .cache/cratectl-pnpm-12.30.1/package-lock.json
+  test -x ".cache/cratectl-pnpm-12.30.1/node_modules/@pnpm/$pnpm_exe/pnpm"
+  npm install --prefix .cache/cratectl-yarn-4.19.0 --ignore-scripts --no-audit --no-fund --silent @yarnpkg/cli-dist@4.19.0
+  grep -q '"integrity": "sha512-jjv4NIPlz974CUxGIdQDuK7mRb1f26BFIdkCkuFcM/64LT9tTRVj7/UqEv9bcB8DKFvtUw680CVo71bEBsHjuA=="' .cache/cratectl-yarn-4.19.0/package-lock.json
   # The Harbor 2.16.0 online installer for the Harbor migration journey
   # (ADR 0150); its images are pulled by digest during the test.
   case "$architecture" in
