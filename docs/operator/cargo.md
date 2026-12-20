@@ -55,8 +55,8 @@ authority and review checks as downloads. It omits a name while an earlier
 proxy needs revalidation. A search does not contact an upstream registry.
 Fetch a known coordinate first to populate a proxy's search results.
 
-The current profile covers a single hosted sparse registry and same-registry
-dependencies. The writer who publishes a new crate becomes its first owner.
+The current profile covers a single hosted registry, read through its sparse
+or git index, and same-registry dependencies. The writer who publishes a new crate becomes its first owner.
 Use `cargo owner --registry cratectl --list example-lib` to read the owner
 list. Add or remove a tenant actor with `--add ACTOR` or `--remove ACTOR`.
 The last owner remains protected. Each co-owner also needs a current
@@ -73,6 +73,31 @@ has an explicit owner mapping, the group reads only that member for the
 crate. A current upstream absence permits fallback when the earlier proxy has
 never retained the crate. A withdrawal after retention or an upstream failure
 blocks substitution with a lower source. Publish to the hosted repository.
+
+## Legacy git index
+
+A hosted repository also serves its index as a git repository, for Cargo
+configurations that name a git index (ADR 0219):
+
+```toml
+[registries.cratectl]
+index = "https://packages.example.com/cargo/rust-releases/index.git"
+credential-provider = "cargo:token"
+
+[net]
+git-fetch-with-cli = true
+```
+
+The git index holds the same `config.json` and crate files as the sparse
+index, under the same grants and policy, as one commit rebuilt for each
+fetch. git authenticates with Basic credentials whose password is the token:
+give it a credential helper, and trust the registry's certificate authority
+in git (`http.sslCAInfo`) as well as in Cargo. With a private authority,
+Cargo's built-in git transport cannot answer the registry's authentication
+challenge, so set `net.git-fetch-with-cli` as above; with the authority in
+the system's trust, the built-in transport works with a credential helper.
+Publish and download as with the sparse index; a dependency may name either
+index. Proxies and groups serve only sparse indexes.
 
 ## Sparse proxy
 

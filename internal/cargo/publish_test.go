@@ -132,6 +132,14 @@ cratectl-build = "^0.4"
 	if _, err = ReadArchive(t.Context(), bytes.NewReader(data), pkg, "sparse+https://example.invalid/index/"); !errors.Is(err, ErrInput) {
 		t.Fatalf("archive pointing to a different dependency authority accepted: %v", err)
 	}
+	// A registry has two index URLs, its sparse index and its git index
+	// (ADR 0219); a dependency may name either.
+	if _, err = ReadArchive(t.Context(), bytes.NewReader(data), pkg, "https://127.0.0.1:38443/cargo/packages/index.git", index); err != nil {
+		t.Fatalf("a dependency naming one of the registry's indexes was refused: %v", err)
+	}
+	if _, err = ReadArchive(t.Context(), bytes.NewReader(data), pkg); !errors.Is(err, ErrInput) {
+		t.Fatalf("a registry-index dependency was accepted with no index of the registry: %v", err)
+	}
 	if _, err = ReadArchive(t.Context(), bytes.NewReader(append(data, ' ')), pkg, index); !errors.Is(err, ErrInput) {
 		t.Fatalf("trailing archive data accepted: %v", err)
 	}

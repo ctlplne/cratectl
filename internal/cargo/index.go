@@ -51,7 +51,7 @@ type manifestDependencies struct {
 	LegacyBuild dependencyTable `toml:"build_dependencies"`
 }
 
-func parseManifest(data []byte, c Coordinate, sparseIndex string) (Entry, error) {
+func parseManifest(data []byte, c Coordinate, indexes []string) (Entry, error) {
 	var m struct {
 		Package struct {
 			Name        string `toml:"name"`
@@ -84,21 +84,21 @@ func parseManifest(data []byte, c Coordinate, sparseIndex string) (Entry, error)
 	entry := Entry{Name: c.Name, Version: c.Version, Features: m.Features, Links: m.Package.Links,
 		RustVersion: m.Package.RustVersion, Dependencies: []Dependency{},
 		Description: searchDescription(m.Package.Description)}
-	if err := addDependencies(&entry, m.manifestDependencies, "", sparseIndex); err != nil {
+	if err := addDependencies(&entry, m.manifestDependencies, "", indexes); err != nil {
 		return Entry{}, err
 	}
 	for _, target := range slices.Sorted(maps.Keys(m.Target)) {
 		if target == "" || !cleanText(target, 512) {
 			return Entry{}, ErrInput
 		}
-		if err := addDependencies(&entry, m.Target[target], target, sparseIndex); err != nil {
+		if err := addDependencies(&entry, m.Target[target], target, indexes); err != nil {
 			return Entry{}, err
 		}
 	}
 	return entry, nil
 }
 
-func addDependencies(entry *Entry, tables manifestDependencies, target, index string) error {
+func addDependencies(entry *Entry, tables manifestDependencies, target string, indexes []string) error {
 	if tables.LegacyDev != nil && tables.Dev != nil || tables.LegacyBuild != nil && tables.Build != nil {
 		return ErrInput
 	}
@@ -113,7 +113,7 @@ func addDependencies(entry *Entry, tables manifestDependencies, target, index st
 			return ErrLimit
 		}
 		for _, name := range slices.Sorted(maps.Keys(group.table)) {
-			dep, err := parseDependency(name, target, group.kind, index, group.table[name])
+			dep, err := parseDependency(name, target, group.kind, indexes, group.table[name])
 			if err != nil {
 				return err
 			}
@@ -123,7 +123,10 @@ func addDependencies(entry *Entry, tables manifestDependencies, target, index st
 	return nil
 }
 
-func parseDependency(name, target, kind, sparseIndex string, data any) (Dependency, error) {
+// parseDependency reads one dependency. A registry-index must be one of
+// indexes, this registry's own index URLs: its sparse index, or its git
+// index (ADR 0219).
+func parseDependency(name, target, kind string, indexes []string, data any) (Dependency, error) {
 	if _, err := NameKey(name); err != nil {
 		return Dependency{}, err
 	}
@@ -161,7 +164,7 @@ func parseDependency(name, target, kind, sparseIndex string, data any) (Dependen
 				}
 			case "registry-index":
 				source, valid := field.(string)
-				ok = valid && sparseIndex != "" && source == sparseIndex
+				ok = valid && source != "" && slices.Contains(indexes, source)
 			}
 			// Workspace and non-registry sources need their own reviewed profile.
 			if !ok {

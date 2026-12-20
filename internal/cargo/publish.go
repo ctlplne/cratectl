@@ -105,7 +105,9 @@ func (r archiveReader) Read(p []byte) (int, error) {
 
 // ReadArchive inspects the normalized Cargo.toml in the staged archive. Package
 // source is never written to an extraction directory.
-func ReadArchive(ctx context.Context, archive io.Reader, c Coordinate, sparseIndex string) (Entry, error) {
+// ReadArchive reads a published crate archive. indexes are the registry's
+// own index URLs, which a dependency's registry-index may name.
+func ReadArchive(ctx context.Context, archive io.Reader, c Coordinate, indexes ...string) (Entry, error) {
 	if _, err := ArtifactPath(c.Name, c.Version); err != nil {
 		return Entry{}, err
 	}
@@ -174,7 +176,7 @@ func ReadArchive(ctx context.Context, archive io.Reader, c Coordinate, sparseInd
 	if _, err := compressed.Peek(1); err != io.EOF || manifest == nil {
 		return Entry{}, ErrInput
 	}
-	return parseManifest(manifest, c, sparseIndex)
+	return parseManifest(manifest, c, indexes)
 }
 
 func safeMember(name, root string, kind byte) bool {

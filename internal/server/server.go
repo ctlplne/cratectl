@@ -627,7 +627,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		(r.Method == "POST" && repo.Format == "pypi" && p == "search") ||
 		// Swift login only confirms the credential; it changes nothing.
 		(r.Method == "POST" && repo.Format == store.SwiftFormat && p == "login") ||
-		(r.Method == "POST" && repo.Format == store.GitLFSFormat && p == "objects/batch")
+		(r.Method == "POST" && repo.Format == store.GitLFSFormat && p == "objects/batch") ||
+		// git fetches the Cargo git index with upload-pack, a read (ADR 0219).
+		(r.Method == "POST" && repo.Format == "cargo" && p == "index.git/git-upload-pack")
 	if !readOnly && !i.CanWrite() {
 		fail(w, 403, "forbidden", "A repository writer or administrator token is required.")
 		return

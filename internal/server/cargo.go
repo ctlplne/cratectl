@@ -55,7 +55,8 @@ func (s *Server) cargo(w http.ResponseWriter, r *http.Request, i store.Identity,
 		if !s.cargoPublicAuthority(w) {
 			return
 		}
-		s.cargoPublish(w, r, i, repo, "sparse+"+root+"/index/")
+		// A dependency on this registry names its sparse or its git index.
+		s.cargoPublish(w, r, i, repo, "sparse+"+root+"/index/", root+"/index.git")
 	case strings.HasPrefix(p, "api/v1/crates/"):
 		if repo.Mode != "hosted" {
 			fail(w, 405, "cargo_read_only", "Manage crates through their hosted repository.")
@@ -67,6 +68,8 @@ func (s *Server) cargo(w http.ResponseWriter, r *http.Request, i store.Identity,
 			return
 		}
 		s.cargoYank(w, r, i, repo, action)
+	case strings.HasPrefix(p, "index.git/"):
+		s.cargoGitIndex(w, r, i, repo, root, strings.TrimPrefix(p, "index.git/"))
 	case r.Method != http.MethodGet && r.Method != http.MethodHead:
 		w.Header().Set("Allow", "GET, HEAD")
 		fail(w, 405, "method_not_allowed", "Read the sparse index and crate archives with GET or HEAD.")
@@ -248,7 +251,7 @@ func (s *Server) cargoDownload(w http.ResponseWriter, r *http.Request, i store.I
 		cargo: &cargoRead{repository: repo.Name, name: name, version: version, group: route}})
 }
 
-func (s *Server) cargoPublish(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, sparseIndex string) {
+func (s *Server) cargoPublish(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, indexes ...string) {
 	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || media != "application/octet-stream" {
 		fail(w, 415, "cargo_content_type", "Send a Cargo publish frame as application/octet-stream.")
@@ -284,7 +287,7 @@ func (s *Server) cargoPublish(w http.ResponseWriter, r *http.Request, i store.Id
 		return
 	}
 	defer staged.Close()
-	entry, err := cargo.ReadArchive(ctx, staged, coordinate, sparseIndex)
+	entry, err := cargo.ReadArchive(ctx, staged, coordinate, indexes...)
 	if err != nil {
 		s.cargoInputError(w, err)
 		return

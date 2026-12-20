@@ -35,6 +35,14 @@ func nugetListingCoordinate(p string) (string, string, bool) {
 func requestCredential(r *http.Request) (string, error) {
 	parts := strings.SplitN(strings.TrimPrefix(r.URL.Path, "/"), "/", 3)
 	if len(parts) >= 2 && parts[0] == "cargo" && store.Name.MatchString(parts[1]) {
+		// git fetches the legacy git index with Basic credentials, the token
+		// as the password (ADR 0219).
+		if len(parts) == 3 && strings.HasPrefix(parts[2], "index.git/") {
+			if _, password, ok := r.BasicAuth(); ok {
+				return password, nil
+			}
+			return "", store.ErrUnauthenticated
+		}
 		return cargoCredential(r)
 	}
 	if key, ok := luaRocksAPIKey(parts); ok {

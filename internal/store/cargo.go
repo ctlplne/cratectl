@@ -163,6 +163,49 @@ AND (NOT $4::boolean OR COALESCE(d.decision,a.decision)='allowed') ORDER BY a.pa
 	return out, nil
 }
 
+// CargoIndexNames lists, in order, the lowercase names of a hosted Cargo
+// repository's crates that hold a version the caller may consume: the files
+// of its git index (ADR 0219). More than limit is refused, never truncated.
+func (s *Store) CargoIndexNames(ctx context.Context, i Identity, repo string, limit int) ([]string, error) {
+	if limit < 1 || limit > 100000 {
+		return nil, ErrMetadataLimit
+	}
+	var names []string
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		names = names[:0]
+		r, err := repositoryInTx(ctx, tx, i, repo, "read")
+		if err != nil {
+			return err
+		}
+		if r.Format != "cargo" || r.Mode != "hosted" {
+			return ErrConflict
+		}
+		rows, err := tx.Query(ctx, `SELECT DISTINCT lower(left(a.metadata->>'name',65)) FROM cratectl.artifacts a `+decisionJoin+nativeLifecycleJoin+`
+WHERE a.tenant=$1 AND a.repository=$2 AND starts_with(a.path,'crates/') AND a.media_type=$3
+AND NOT COALESCE(nl.deleted,false) AND COALESCE(d.decision,a.decision)<>'denied'
+AND (NOT $4::boolean OR COALESCE(d.decision,a.decision)='allowed') ORDER BY 1 LIMIT $5`, i.Tenant, r.Name, cargo.MediaType, r.RequireReview, limit+1)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var name string
+			if err := rows.Scan(&name); err != nil {
+				return err
+			}
+			if len(names) == limit {
+				return ErrMetadataLimit
+			}
+			names = append(names, name)
+		}
+		return rows.Err()
+	})
+	if err != nil {
+		return nil, err
+	}
+	return names, nil
+}
+
 // SetCargoYanked changes resolution metadata while retaining the exact archive.
 // Cargo lockfiles can still fetch a yanked version through normal byte policy.
 func (s *Store) SetCargoYanked(ctx context.Context, i Identity, repo, name, version string, yanked bool) error {
