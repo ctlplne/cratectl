@@ -257,6 +257,23 @@ Broad readiness, security and packaging remain unqualified.
   - The Pub, Ansible and Swift group and group-replication journeys are
     among them, so those three group rows now await an accepted campaign.
     Swift is the runner image's 6.4.3, recorded rather than pinned.
+- **PyPI repositories work with stock uv and Poetry** (`276c538`,
+  ADR 0206, DEFECT.0214 and DEFECT.0215,
+  `evidence/2026-12-20/pypi-clients-276c538-local.json`).
+  - **Defects.** GOAL section 6 requires uv and Poetry beside pip and
+    twine, and no journey ran them. Their builds of a project without a
+    readme carry metadata of headers alone, which cratectl refused. The
+    JSON index claimed PEP 700's version 1.1 without its `versions` key
+    and dated no file, so uv's `--exclude-newer` found nothing and pip's
+    `--uploaded-prior-to` refused the index.
+  - **Repair.** Headers alone are complete metadata. Each JSON project
+    page lists its versions and dates each file: hosted by upload, proxy
+    by the upstream's recorded time, group by the answering member.
+  - **Journey.** uv and Poetry built and published; uv's and pip's
+    cutoffs, uv and Poetry locks and reinstalls ran hosted, through a
+    group and through a proxy in another tenant. A reader, a wrong token,
+    another tenant and a denied version were refused.
+  - The four PyPI rows it covers now wait for a Linux replay.
 
 ## 2026-12-19 progress
 

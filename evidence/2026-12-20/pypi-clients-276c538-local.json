@@ -1,0 +1,59 @@
+{
+  "candidate": "276c538685960aebcc9e2399934e9627d99fc690",
+  "observed_on": "2026-12-20",
+  "capabilities": [
+    "FMT.PYPI.HOSTED",
+    "FMT.PYPI.PROXY",
+    "FMT.PYPI.GROUP",
+    "FMT.PYPI.AUTHORIZATION"
+  ],
+  "defects": [
+    "DEFECT.0214",
+    "DEFECT.0215"
+  ],
+  "decision": "docs/adr/0206-python-metadata-without-descriptions-and-upload-times.md",
+  "host": "Darwin arm64 (Apple M1 Max) workstation",
+  "runtime": "owned native PostgreSQL 16.15 on loopback 35432 as a nonowner, nonsuperuser runtime role without BYPASSRLS; the integration harness's in-process server",
+  "clients": {
+    "uv": "stock uv 0.14.0 from PyPI (wheel, no build), building with its own uv_build backend offline",
+    "poetry": "stock Poetry 2.5.3 from PyPI (wheels only), building with its bundled poetry-core",
+    "pip": "stock pip 26.2.2",
+    "python": "CPython 3.15.2 (Homebrew)"
+  },
+  "result": "uv built and published words 1.0.0 and greeter 1.0.0 after refusing a reader's publication, and Poetry built and published words 1.1.0 and greeter 1.1.0. The JSON project page reported API version 1.1 with versions 1.0.0 and 1.1.0 and an upload time on each file. With the 1.0.0 files two days old, uv's --exclude-newer and pip's --uploaded-prior-to with a cutoff a day back took 1.0.0 of both, hosted, through a group and through a proxy in another tenant. uv and Poetry locked greeter with its dependency, recorded the index's hashes (and uv the upload times), reinstalled from their lockfiles into new environments, and installed the same graph through the group and the proxy. A wrong token resolved nothing; another tenant's repository of the same name served only that tenant's words; denying words 1.1.0 left fresh resolutions on 1.0.0 and failed a frozen install naming it.",
+  "passes": [
+    {
+      "gate": "TestPyPIRepositoriesWithStockUVAndPoetry",
+      "result": "pass: 1 test, 0 failures, 0 skips",
+      "raw_log": ".private/pypi-clients-276c538-pass.log",
+      "raw_sha256": "20b6e2a5edb964a407734ef483bff604684b667388d4ae0cc5e74af3475b8cab"
+    }
+  ],
+  "negative_controls": [
+    {
+      "mutation": "the journey against f9c94b9, whose server code the parent 05c9139 shares",
+      "outcome": "stock uv's publication of its own build of words 1.0.0, whose METADATA holds headers alone, was refused: 400 python_archive_mismatch",
+      "raw_log": ".private/pypi-clients-276c538-neg-uv.log",
+      "raw_sha256": "204e5eb4bf81b8998d16956c3fcb16b506332fea2be1d12a3d32153f3ed532c6"
+    },
+    {
+      "mutation": "the journey against the parent 05c9139, with readmes in the uv fixtures so that uv's uploads carry a description",
+      "outcome": "stock Poetry's publication of words 1.1.0, built by poetry-core without a readme, was refused: 400 python_archive_mismatch",
+      "raw_log": ".private/pypi-clients-276c538-neg-poetry.log",
+      "raw_sha256": "b5fa235d2b0602997cabc66b231ef76e7c3f831ff5d7fa2311c6b4f682624270"
+    },
+    {
+      "mutation": "the journey against f9c94b9, with readmes in every fixture and the PEP 700 page check removed",
+      "outcome": "stock uv's --exclude-newer with a cutoff a day back found no version of greeter, since the index dated no file",
+      "raw_log": ".private/pypi-clients-276c538-neg-uv-cutoff.log",
+      "raw_sha256": "61646ac0902880311319ed915811d07b54c218c56c53c2f4bd8d9b49351f2b18"
+    },
+    {
+      "mutation": "the journey against the parent 05c9139, as the previous mutation with pip's cutoff first",
+      "outcome": "stock pip 26.2.2's --uploaded-prior-to refused the index: it does not provide upload-time metadata",
+      "raw_log": ".private/pypi-clients-276c538-neg-pip-cutoff.log",
+      "raw_sha256": "bf9bfd501ea43fe7bde9b9aa4028cbe4c5047f1185dd968fd6df385c0fbaffc4"
+    }
+  ],
+  "limits": "Local macOS ARM64, plain runs; Linux and the race detector are left to CI."
+}

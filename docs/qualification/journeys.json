@@ -874,7 +874,8 @@
         "evidence/2026-10-28/conformance-122db557f4.json",
         "evidence/2026-10-28/conformance-7fecdeccdf.json",
         "evidence/2026-10-29/source-configuration-checkpoint.json",
-        "evidence/2026-10-29/source-clean-postgres-race.txt"
+        "evidence/2026-10-29/source-clean-postgres-race.txt",
+        "evidence/2026-12-20/pypi-clients-276c538-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -882,8 +883,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required.",
-      "next_action": "Complete broader source/grant/fault/scale/client/provider outcomes and supported repair/retention/GC; retain every later-stage requirement."
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. uv and Poetry at 276c538 (DEFECT.0214, DEFECT.0215, ADR 0206): stock uv 0.14.0 and Poetry 2.5.3 built and published (uv refused a reader's publication); the JSON project page reported API version 1.1 with its versions and an upload time on each file; with the older files two days old, uv's --exclude-newer and pip 26.2.2's --uploaded-prior-to took them, hosted, through a group and through a proxy in another tenant; uv and Poetry locked a project with its dependency, recorded the index's hashes, reinstalled from their lockfiles into new environments, and installed through the group and the proxy; a wrong token resolved nothing, another tenant's repository of the same name served only its own project, and denying a version left fresh resolutions on the older one and failed a frozen install naming it. Before the repair, uv's and Poetry's builds of projects without a readme were refused, uv's cutoff found no version and pip refused the index. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/pypi-clients-276c538-local.json.",
+      "next_action": "Replay TestPyPIRepositoriesWithStockUVAndPoetry on Linux CI, then review the row against an accepted campaign that includes it."
     },
     {
       "id": "J.PYPI.PROXY",
@@ -895,7 +896,8 @@
         "evidence/2026-10-29/source-configuration-checkpoint.json",
         "evidence/2026-10-29/source-clean-postgres-race.txt",
         "evidence/2026-12-19/conformance-e21c62c901.json",
-        "evidence/2026-12-19/defect-0209-conformance-review-first-failure-ci.json"
+        "evidence/2026-12-19/defect-0209-conformance-review-first-failure-ci.json",
+        "evidence/2026-12-20/pypi-clients-276c538-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -903,8 +905,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. Conformance at e62beff (macOS ARM64, native PostgreSQL 16.15, binaries built from the clean candidate): the pypiproxy mode's 30 assertions passed, its review-required checks corrected to ADR 0173's first-request quarantine (DEFECT.0209). A review-required proxy lists files it never fetched; a download stores the bytes for review and is refused; held files leave the index; and an allowed file returns with its PEP 658 sidecar. The corrected check has not yet run on Linux.",
-      "next_action": "Complete broader source/grant/fault/scale/client/provider outcomes and supported repair/retention/GC; retain every later-stage requirement."
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. Conformance at e62beff (macOS ARM64, native PostgreSQL 16.15, binaries built from the clean candidate): the pypiproxy mode's 30 assertions passed, its review-required checks corrected to ADR 0173's first-request quarantine (DEFECT.0209). A review-required proxy lists files it never fetched; a download stores the bytes for review and is refused; held files leave the index; and an allowed file returns with its PEP 658 sidecar. The corrected check has not yet run on Linux. uv and Poetry at 276c538 (DEFECT.0214, DEFECT.0215, ADR 0206): stock uv 0.14.0 and Poetry 2.5.3 built and published (uv refused a reader's publication); the JSON project page reported API version 1.1 with its versions and an upload time on each file; with the older files two days old, uv's --exclude-newer and pip 26.2.2's --uploaded-prior-to took them, hosted, through a group and through a proxy in another tenant; uv and Poetry locked a project with its dependency, recorded the index's hashes, reinstalled from their lockfiles into new environments, and installed through the group and the proxy; a wrong token resolved nothing, another tenant's repository of the same name served only its own project, and denying a version left fresh resolutions on the older one and failed a frozen install naming it. Before the repair, uv's and Poetry's builds of projects without a readme were refused, uv's cutoff found no version and pip refused the index. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/pypi-clients-276c538-local.json.",
+      "next_action": "Replay TestPyPIRepositoriesWithStockUVAndPoetry on Linux CI, then review the row against an accepted campaign that includes it."
     },
     {
       "id": "J.PYPI.GROUP",
@@ -914,7 +916,8 @@
       "evidence": [
         "evidence/2026-10-28/conformance-7fecdeccdf.json",
         "evidence/2026-10-29/source-configuration-checkpoint.json",
-        "evidence/2026-10-29/source-clean-postgres-race.txt"
+        "evidence/2026-10-29/source-clean-postgres-race.txt",
+        "evidence/2026-12-20/pypi-clients-276c538-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -922,8 +925,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required.",
-      "next_action": "Complete broader source/grant/fault/scale/client/provider outcomes and supported repair/retention/GC; retain every later-stage requirement."
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. uv and Poetry at 276c538 (DEFECT.0214, DEFECT.0215, ADR 0206): stock uv 0.14.0 and Poetry 2.5.3 built and published (uv refused a reader's publication); the JSON project page reported API version 1.1 with its versions and an upload time on each file; with the older files two days old, uv's --exclude-newer and pip 26.2.2's --uploaded-prior-to took them, hosted, through a group and through a proxy in another tenant; uv and Poetry locked a project with its dependency, recorded the index's hashes, reinstalled from their lockfiles into new environments, and installed through the group and the proxy; a wrong token resolved nothing, another tenant's repository of the same name served only its own project, and denying a version left fresh resolutions on the older one and failed a frozen install naming it. Before the repair, uv's and Poetry's builds of projects without a readme were refused, uv's cutoff found no version and pip refused the index. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/pypi-clients-276c538-local.json.",
+      "next_action": "Replay TestPyPIRepositoriesWithStockUVAndPoetry on Linux CI, then review the row against an accepted campaign that includes it."
     },
     {
       "id": "J.PYPI.REPLICATION",
@@ -976,7 +979,8 @@
         "evidence/2026-10-28/conformance-122db557f4.json",
         "evidence/2026-10-28/conformance-7fecdeccdf.json",
         "evidence/2026-10-29/source-configuration-checkpoint.json",
-        "evidence/2026-10-29/source-clean-postgres-race.txt"
+        "evidence/2026-10-29/source-clean-postgres-race.txt",
+        "evidence/2026-12-20/pypi-clients-276c538-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -984,8 +988,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required.",
-      "next_action": "Complete broader source/grant/fault/scale/client/provider outcomes and supported repair/retention/GC; retain every later-stage requirement."
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. uv and Poetry at 276c538 (DEFECT.0214, DEFECT.0215, ADR 0206): stock uv 0.14.0 and Poetry 2.5.3 built and published (uv refused a reader's publication); the JSON project page reported API version 1.1 with its versions and an upload time on each file; with the older files two days old, uv's --exclude-newer and pip 26.2.2's --uploaded-prior-to took them, hosted, through a group and through a proxy in another tenant; uv and Poetry locked a project with its dependency, recorded the index's hashes, reinstalled from their lockfiles into new environments, and installed through the group and the proxy; a wrong token resolved nothing, another tenant's repository of the same name served only its own project, and denying a version left fresh resolutions on the older one and failed a frozen install naming it. Before the repair, uv's and Poetry's builds of projects without a readme were refused, uv's cutoff found no version and pip refused the index. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/pypi-clients-276c538-local.json.",
+      "next_action": "Replay TestPyPIRepositoriesWithStockUVAndPoetry on Linux CI, then review the row against an accepted campaign that includes it."
     },
     {
       "id": "J.PYPI.LIFECYCLE",
