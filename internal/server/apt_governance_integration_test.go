@@ -30,7 +30,7 @@ import (
 const aptClientImage = "docker.io/library/debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0"
 
 const aptFixtures = `set -e
-mkdir -p /fx/base/DEBIAN /fx/base/usr/share/cratectl-apt-base /fx/hello/DEBIAN /fx/hello/usr/bin
+mkdir -p /fx/base/DEBIAN /fx/base/usr/share/cratectl-apt-base /fx/hello/DEBIAN /fx/hello/usr/bin /fx/hello-old/DEBIAN /fx/hello-old/usr/bin
 cat > /fx/base/DEBIAN/control <<'C'
 Package: cratectl-apt-base
 Version: 1.0-1
@@ -49,7 +49,18 @@ Description: Hello fixture for cratectl APT repositories
 C
 printf '#!/bin/sh\necho Hello from a governed APT repository\n' > /fx/hello/usr/bin/cratectl-apt-hello
 chmod 755 /fx/hello/usr/bin/cratectl-apt-hello
+cat > /fx/hello-old/DEBIAN/control <<'C'
+Package: cratectl-apt-hello
+Version: 1.0-1
+Architecture: all
+Depends: cratectl-apt-base (>= 1.0)
+Maintainer: cratectl fixtures <fixtures@example.com>
+Description: Hello fixture for cratectl APT repositories
+C
+printf '#!/bin/sh\necho Hello 1.0 from a governed APT repository\n' > /fx/hello-old/usr/bin/cratectl-apt-hello
+chmod 755 /fx/hello-old/usr/bin/cratectl-apt-hello
 dpkg-deb --root-owner-group -Zxz --build /fx/base /fx/cratectl-apt-base.deb >/dev/null
+dpkg-deb --root-owner-group -Zxz --build /fx/hello-old /fx/cratectl-apt-hello-1.0.deb >/dev/null
 dpkg-deb --root-owner-group -Zzstd --build /fx/hello /fx/cratectl-apt-hello.deb >/dev/null
 for name in signer other; do
 cat > /tmp/$name.batch <<KEY
@@ -202,8 +213,9 @@ rm -rf /var/lib/apt/lists/*; apt-get -q update 2>&1 && apt-get -y -q install --n
 // copy; apt refuses a Release signed by another key and bad credentials, installs from replicas in another tenant,
 // honours a restricted repository's grant and revocation, and a denial or
 // retirement fences the signed Release until it is re-signed without the
-// package; restoring and re-signing installs it again, and search hides the
-// denied package.
+// package; restoring and re-signing installs it again, search hides the
+// denied package, and a keep-one retention policy leaves only the newest
+// version installable until a restore.
 func TestAPTGovernanceWithStockAPT(t *testing.T) {
 	docker, err := exec.LookPath("docker")
 	if err != nil {
@@ -372,6 +384,48 @@ func TestAPTGovernanceWithStockAPT(t *testing.T) {
 	}
 	if out, err := c.install(secure, "cratectl-apt-hello", "apt-private"); err != nil || !strings.Contains(out, "Hello from a governed APT repository") {
 		t.Fatal("install after restore", err, out)
+	}
+	// Retention keeps each package's newest version per architecture (ADR
+	// 0204): the older hello leaves the re-signed index, and apt cannot
+	// install it, until it is restored.
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "apt-retained", Format: "apt", Mode: "hosted", Access: "tenant"})
+	oldPath := "pool/cratectl-apt-hello/1.0-1/all/cratectl-apt-hello.deb"
+	for _, f := range []struct {
+		path string
+		body []byte
+	}{{basePath, base}, {oldPath, read("cratectl-apt-hello-1.0.deb")}, {helloPath, hello}} {
+		if w := mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/apt/apt-retained/"+f.path, string(f.body)); w.Code != 201 {
+			t.Fatal("publish", f.path, w.Code, w.Body.String())
+		}
+	}
+	if code := sign("apt-retained", "signer"); code != 201 {
+		t.Fatal("sign the retained repository", code)
+	}
+	if out, err := c.install(reader, "cratectl-apt-hello=1.0-1", "apt-retained"); err != nil || !strings.Contains(out, "Hello 1.0 from a governed APT repository") {
+		t.Fatal("apt install of the older version", err, out)
+	}
+	items, progress := retainNewest(t, p.s, p.ownerDSN, p.sourceOwner, p.source, "apt-retained", 1)
+	if progress["retired"] != int64(1) || items[oldPath].Status != "eligible" || items[helloPath].Status != "newest" || items[basePath].Status != "newest" {
+		t.Fatal("package retention", progress, items)
+	}
+	if w := mavenHTTP(t, p.s, reader, "GET", "/apt/apt-retained/InRelease", ""); w.Code != 409 {
+		t.Fatal("a Release naming a retired package was served", w.Code)
+	}
+	if code := sign("apt-retained", "signer"); code != 201 {
+		t.Fatal("re-sign after retention", code)
+	}
+	if out, err := c.install(reader, "cratectl-apt-hello=1.0-1", "apt-retained"); err == nil {
+		t.Fatal("apt installed a retired version", out)
+	}
+	if out, err := c.install(reader, "cratectl-apt-hello", "apt-retained"); err != nil || !strings.Contains(out, "Hello from a governed APT repository") {
+		t.Fatal("apt install of the kept version", err, out)
+	}
+	restoreRetired(t, p.s, p.sourceOwner, "apt-retained", items[oldPath])
+	if code := sign("apt-retained", "signer"); code != 201 {
+		t.Fatal("re-sign after the restore", code)
+	}
+	if out, err := c.install(reader, "cratectl-apt-hello=1.0-1", "apt-retained"); err != nil || !strings.Contains(out, "Hello 1.0 from a governed APT repository") {
+		t.Fatal("apt install of the restored version", err, out)
 	}
 	if w := mavenHTTP(t, p.s, p.replicaAdmin, "GET", "/apt/apt-private/InRelease", ""); w.Code != 404 {
 		t.Fatal("another tenant read the repository", w.Code)

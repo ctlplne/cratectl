@@ -66,6 +66,26 @@ chmod 755 %{buildroot}/usr/bin/cratectl-hello
 /usr/bin/cratectl-hello
 /usr/share/cratectl-hello/hello.txt
 SPEC
+cat > hello-old.spec <<'SPEC'
+Name: cratectl-hello
+Version: 2.0
+Release: 1
+Epoch: 1
+Summary: Hello fixture for cratectl RPM repositories
+License: Apache-2.0
+BuildArch: noarch
+Requires: cratectl-base >= 1.0
+%description
+Prints an older greeting.
+%install
+mkdir -p %{buildroot}/usr/share/cratectl-hello %{buildroot}/usr/bin
+echo 'Hello 2.0 from a governed RPM repository' > %{buildroot}/usr/share/cratectl-hello/hello.txt
+printf '#!/bin/sh\ncat /usr/share/cratectl-hello/hello.txt\n' > %{buildroot}/usr/bin/cratectl-hello
+chmod 755 %{buildroot}/usr/bin/cratectl-hello
+%files
+/usr/bin/cratectl-hello
+/usr/share/cratectl-hello/hello.txt
+SPEC
 cat > unsigned.spec <<'SPEC'
 Name: cratectl-unsigned
 Version: 1.0
@@ -81,7 +101,7 @@ echo unsigned > %{buildroot}/usr/share/cratectl-unsigned/u.txt
 %files
 /usr/share/cratectl-unsigned/u.txt
 SPEC
-rpmbuild -bb --quiet base.spec hello.spec unsigned.spec
+rpmbuild -bb --quiet base.spec hello.spec hello-old.spec unsigned.spec
 cat > /tmp/key.batch <<'KEY'
 %no-protection
 Key-Type: RSA
@@ -93,9 +113,9 @@ Expire-Date: 0
 KEY
 gpg --batch --quiet --gen-key /tmp/key.batch
 gpg --export -a signer@example.com > /opt/key.pub
-rpmsign --define '_gpg_name signer@example.com' --addsign /root/rpmbuild/RPMS/noarch/cratectl-base-1.0-1.noarch.rpm /root/rpmbuild/RPMS/noarch/cratectl-hello-2.1-3.noarch.rpm
+rpmsign --define '_gpg_name signer@example.com' --addsign /root/rpmbuild/RPMS/noarch/cratectl-base-1.0-1.noarch.rpm /root/rpmbuild/RPMS/noarch/cratectl-hello-2.1-3.noarch.rpm /root/rpmbuild/RPMS/noarch/cratectl-hello-2.0-1.noarch.rpm
 rpm --import /opt/key.pub
-rpm -K /root/rpmbuild/RPMS/noarch/cratectl-base-1.0-1.noarch.rpm /root/rpmbuild/RPMS/noarch/cratectl-hello-2.1-3.noarch.rpm
+rpm -K /root/rpmbuild/RPMS/noarch/cratectl-base-1.0-1.noarch.rpm /root/rpmbuild/RPMS/noarch/cratectl-hello-2.1-3.noarch.rpm /root/rpmbuild/RPMS/noarch/cratectl-hello-2.0-1.noarch.rpm
 `
 
 type rpmClient struct {
@@ -169,7 +189,9 @@ dnf -y ` + c.dnfOptions + ` --disablerepo='*' --enablerepo='cratectl-*' --setopt
 // listing a lower member's copy; dnf refuses an unsigned package under
 // gpgcheck, installs from a replica in another tenant, honours grants and
 // revocation on a restricted repository, stops installing a denied or
-// retired package until it is restored, and search hides a denied package.
+// retired package until it is restored, search hides a denied package, and
+// a keep-one retention policy leaves only the newest version installable
+// until a restore.
 func TestRPMRepositoriesWithStockDNF(t *testing.T) {
 	docker, err := exec.LookPath("docker")
 	if err != nil {
@@ -447,6 +469,32 @@ func TestRPMRepositoriesWithStockDNF(t *testing.T) {
 		t.Fatal("dnf install with the restored signature", err, out)
 	}
 	c.repoGPGCheck = false
+	// Retention keeps each package's newest version per architecture (ADR
+	// 0204): dnf cannot install the older hello until it is restored.
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "rpm-retained", Format: store.RPMFormat, Mode: "hosted", Access: "tenant"})
+	oldPath := "Packages/c/cratectl-hello-2.0-1.noarch.rpm"
+	for _, file := range []string{"cratectl-base-1.0-1.noarch.rpm", "cratectl-hello-2.0-1.noarch.rpm", "cratectl-hello-2.1-3.noarch.rpm"} {
+		if code := publish("rpm-retained", "Packages/c/"+file, file); code != "201" {
+			t.Fatal("publish", file, code)
+		}
+	}
+	if out, err := c.install(reader, "cratectl-hello-1:2.0-1.noarch", "rpm-retained"); err != nil || !strings.Contains(out, "Hello 2.0 from a governed RPM repository") {
+		t.Fatal("dnf install of the older version", err, out)
+	}
+	items, progress := retainNewest(t, p.s, p.ownerDSN, p.sourceOwner, p.source, "rpm-retained", 1)
+	if progress["retired"] != int64(1) || items[oldPath].Status != "eligible" || items[path].Status != "newest" || items["Packages/c/cratectl-base-1.0-1.noarch.rpm"].Status != "newest" {
+		t.Fatal("package retention", progress, items)
+	}
+	if out, err := c.install(reader, "cratectl-hello-1:2.0-1.noarch", "rpm-retained"); err == nil {
+		t.Fatal("dnf installed a retired version", out)
+	}
+	if out, err := c.install(reader, "cratectl-hello", "rpm-retained"); err != nil || !strings.Contains(out, "Hello from a governed RPM repository") {
+		t.Fatal("dnf install of the kept version", err, out)
+	}
+	restoreRetired(t, p.s, p.sourceOwner, "rpm-retained", items[oldPath])
+	if out, err := c.install(reader, "cratectl-hello-1:2.0-1.noarch", "rpm-retained"); err != nil || !strings.Contains(out, "Hello 2.0 from a governed RPM repository") {
+		t.Fatal("dnf install of the restored version", err, out)
+	}
 	if w := mavenHTTP(t, p.s, p.replicaAdmin, "GET", "/rpm/rpm-private/repodata/repomd.xml", ""); w.Code != 404 {
 		t.Fatal("another tenant read the repository", w.Code)
 	}

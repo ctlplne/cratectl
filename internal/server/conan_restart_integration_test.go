@@ -23,7 +23,8 @@ import (
 // Stock conan against a real cratectld process: an upload of a recipe file
 // cut off midway leaves no revision of that version; after a full upload the
 // daemon is killed and restarted, and stock conan installs both versions
-// with their packaged files.
+// with their packaged files, and the same package through a group as
+// before the restart.
 func TestConanSurviveDaemonRestartAndInterruptedUpload(t *testing.T) {
 	conan, err := exec.LookPath("conan")
 	if err != nil {
@@ -34,6 +35,10 @@ func TestConanSurviveDaemonRestartAndInterruptedUpload(t *testing.T) {
 	serve := f.serve("cratectld-conan")
 	if code, out := f.request("POST", "/api/v1/repositories", "conan-process-repository", map[string]any{"name": repo, "format": "conan", "mode": "hosted"}); code != 0 {
 		t.Fatal("create the Conan repository", string(out))
+	}
+	if code, out := f.request("POST", "/api/v1/repositories", "conan-process-group", map[string]any{"name": "conan-all", "format": "conan", "mode": "group",
+		"settings": map[string]any{"members": []string{repo}}}); code != 0 {
+		t.Fatal("create the Conan group", string(out))
 	}
 	reader, err := crypt.Token()
 	if err != nil {
@@ -75,6 +80,15 @@ func TestConanSurviveDaemonRestartAndInterruptedUpload(t *testing.T) {
 		return out
 	}
 	publisher, consumer := newClient("publisher", f.admin), newClient("consumer", reader)
+	// Group consumers resolve through the group alone, each with its own
+	// cache: one before the restart, one after it.
+	groupBefore, groupAfter := newClient("group-before", reader), newClient("group-after", reader)
+	for _, c := range []client{groupBefore, groupAfter} {
+		must(c, private, "remote", "add", "conan-all", reclaimPublicURL+"/conan/conan-all")
+		if out, err := run(c, private, "remote", "remove", "conancenter"); err != nil && !strings.Contains(out, "not found") {
+			t.Fatal("remove default remote", err, out)
+		}
+	}
 	for _, c := range []client{publisher, consumer} {
 		must(c, private, "remote", "add", repo, reclaimPublicURL+"/conan/"+repo)
 		if out, err := run(c, private, "remote", "remove", "conancenter"); err != nil && !strings.Contains(out, "not found") {
@@ -122,8 +136,23 @@ class Words(ConanFile):
 		t.Fatal("an interrupted upload made a revision visible", out)
 	}
 
-	// A full upload, then the daemon restarts.
+	// A full upload; the group serves it; then the daemon restarts.
 	must(publisher, private, "upload", "words/1.1", "-r", repo, "--confirm")
+	deployThroughGroup := func(c client, name string) string {
+		t.Helper()
+		folder := filepath.Join(private, "group-deploy-"+name)
+		if out, err := run(c, private, "install", "--requires=words/1.1", "-r", "conan-all", "--deployer=full_deploy", "--deployer-folder="+folder); err != nil {
+			t.Fatal("install through the group", name, err, out)
+		}
+		got, err := os.ReadFile(filepath.Join(folder, "full_deploy", "host", "words", "1.1", "share", "words.txt"))
+		if err != nil {
+			t.Fatal("deployed file through the group", name, err)
+		}
+		return string(got)
+	}
+	if got := deployThroughGroup(groupBefore, "before"); got != "hello 1.1\n" {
+		t.Fatal("the group before the restart", got)
+	}
 	_ = serve.Process.Kill()
 	_ = serve.Wait()
 	f.serve("cratectld-conan-restarted")
@@ -136,5 +165,10 @@ class Words(ConanFile):
 		if err != nil || string(got) != "hello "+v+"\n" {
 			t.Fatal("deployed file after restart", v, err, string(got))
 		}
+	}
+	// A fresh client resolves the same package through the group after the
+	// restart.
+	if got := deployThroughGroup(groupAfter, "after"); got != "hello 1.1\n" {
+		t.Fatal("the group after the restart", got)
 	}
 }

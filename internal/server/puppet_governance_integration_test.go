@@ -37,6 +37,9 @@ type puppetFixture struct {
 	env           []string
 	base, motd    []byte
 	installs      int
+	// version pins the acme-motd release an install asks for; empty
+	// installs the newest.
+	version string
 }
 
 func puppetReleases(t *testing.T, motdText string) ([]byte, []byte) {
@@ -115,9 +118,13 @@ func (f *puppetFixture) install(token, forge string) (string, error) {
 	dir := filepath.Join(f.private, "install-"+strconv.Itoa(f.installs))
 	target := filepath.Join(dir, "modules")
 	var out bytes.Buffer
-	cmd := exec.Command(f.puppet, "module", "install", "acme-motd", "--module_repository", forge, "--target-dir", target,
+	args := []string{"module", "install", "acme-motd", "--module_repository", forge, "--target-dir", target,
 		"--confdir", filepath.Join(dir, "conf"), "--vardir", filepath.Join(dir, "var"), "--codedir", filepath.Join(dir, "code"),
-		"--logdir", filepath.Join(dir, "log"), "--rundir", filepath.Join(dir, "run"), "--forge_authorization", "Bearer "+token)
+		"--logdir", filepath.Join(dir, "log"), "--rundir", filepath.Join(dir, "run"), "--forge_authorization", "Bearer " + token}
+	if f.version != "" {
+		args = append(args, "--version", f.version)
+	}
+	cmd := exec.Command(f.puppet, args...)
 	cmd.Dir, cmd.Stdout, cmd.Stderr = f.private, &out, &out
 	cmd.Env = append([]string{"HOME=" + dir, "TMPDIR=" + f.private, "NO_PROXY=*", "no_proxy=*", "LC_ALL=C"}, f.env...)
 	if err := cmd.Run(); err != nil {
@@ -133,8 +140,8 @@ func (f *puppetFixture) install(token, forge string) (string, error) {
 // A restricted Puppet repository serves stock puppet only with a current
 // grant; anonymous, ungranted and unknown credentials are refused, a reader
 // cannot publish, revoking the grant refuses the next install until it is
-// restored, and another tenant's repository of the same name holds only its
-// own modules.
+// restored, revoking the credential refuses it for good, and another
+// tenant's repository of the same name holds only its own modules.
 func TestPuppetRepositoryAuthorizationWithStockPuppet(t *testing.T) {
 	p, done := newReplicationPair(t, "puppet-authz-other")
 	defer done()
@@ -165,6 +172,14 @@ func TestPuppetRepositoryAuthorizationWithStockPuppet(t *testing.T) {
 	grant(true, "puppet-grant-restore")
 	if got, err := f.install(granted, f.forge); err != nil || got != puppetMotd {
 		t.Fatal("install after the grant was restored", err, got)
+	}
+	// Revoking the credential itself stops stock puppet at once, whatever
+	// its grant.
+	if err := store.Revoke(context.Background(), p.ownerDSN, granted); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := f.install(granted, f.forge); err == nil {
+		t.Fatal("installed with a revoked credential", out)
 	}
 	mavenRepositories(t, p.s, p.replica, store.Repository{Name: f.repo, Format: store.PuppetFormat, Mode: "hosted", Access: "tenant"})
 	if code, body := f.request(p.replicaReader, "GET", f.forge+"/v3/releases?module=acme-motd", nil); code != "404" {
@@ -208,7 +223,8 @@ func TestPuppetRepositorySearchWithCurl(t *testing.T) {
 }
 
 // Retiring a release removes it from stock puppet's view; restoring needs the
-// retained bytes and returns it.
+// retained bytes and returns it. A keep-one retention policy leaves only each
+// module's newest release until a restore.
 func TestPuppetRepositoryLifecycleWithStockPuppet(t *testing.T) {
 	p, done := newReplicationPair(t, "puppet-life-other")
 	defer done()
@@ -264,13 +280,53 @@ func TestPuppetRepositoryLifecycleWithStockPuppet(t *testing.T) {
 	if got, err := f.install(p.sourceOwner, f.forge); err != nil || got != puppetMotd {
 		t.Fatal("install after restoration", err, got)
 	}
+	// Retention keeps each module's newest release (ADR 0204): acme-motd
+	// 1.2.0 and 1.1.0 leave the releases listing, stock puppet installs
+	// 2.0.0 and cannot install 1.2.0, until it is restored.
+	for _, v := range []string{"1.1.0", "2.0.0"} {
+		release := puppetRelease(t, "acme-motd-"+v, map[string]string{
+			"metadata.json":     `{"name": "acme-motd", "version": "` + v + `", "author": "acme", "license": "Apache-2.0", "summary": "Owned motd fixture", "source": "https://example.test/motd", "dependencies": [{"name": "acme/base", "version_requirement": ">= 1.0.0 < 2.0.0"}]}`,
+			"manifests/init.pp": "class motd {}\n",
+			"files/motd.txt":    "motd " + v + "\n",
+		})
+		if code, _ := f.request(p.sourceOwner, "PUT", f.forge+"/v3/files/acme-motd-"+v+".tar.gz", release); code != "201" {
+			t.Fatal("publish", v, code)
+		}
+	}
+	items, progress := retainNewest(t, p.s, p.ownerDSN, p.sourceOwner, p.source, f.repo, 1)
+	if progress["retired"] != int64(2) || items["v3/files/acme-motd-2.0.0.tar.gz"].Status != "newest" || items[path].Status != "eligible" ||
+		items["v3/files/acme-base-1.0.0.tar.gz"].Status != "newest" {
+		t.Fatal("release retention", progress, items)
+	}
+	if got, err := f.install(p.sourceOwner, f.forge); err != nil || got != "motd 2.0.0\n" {
+		t.Fatal("install after retention", err, got)
+	}
+	f.version = "1.2.0"
+	if out, err := f.install(p.sourceOwner, f.forge); err == nil {
+		t.Fatal("installed a retired release", out)
+	}
+	restoreRetired(t, p.s, p.sourceOwner, f.repo, items[path])
+	if got, err := f.install(p.sourceOwner, f.forge); err != nil || got != puppetMotd {
+		t.Fatal("install after a retired release was restored", err, got)
+	}
 }
 
 // A replica in another tenant pulls the releases, inspecting each itself, and
 // stock puppet installs from it; a source denial withdraws a release so a
 // fresh install fails.
 func TestReplicationPullsPuppetModulesWithStockPuppet(t *testing.T) {
-	p, done := newReplicationPair(t, "puppet-replica")
+	replicationPuppetJourney(t, false)
+}
+
+// The same journey across two installations: the replica is its own server,
+// database, object store and address, reaching the source only over the
+// network with the source's feed credential.
+func TestReplicationAcrossInstallationsPuppetModulesWithStockPuppet(t *testing.T) {
+	replicationPuppetJourney(t, true)
+}
+
+func replicationPuppetJourney(t *testing.T, installations bool) {
+	p, done := newReplicationPairOn(t, "puppet-replica", false, installations)
 	defer done()
 	const repo = "forgerepl"
 	p.repositories(repo, store.PuppetFormat)
@@ -278,17 +334,18 @@ func TestReplicationPullsPuppetModulesWithStockPuppet(t *testing.T) {
 	if got := p.replicate(repo); got["copied"] != 2 {
 		t.Fatal("first pass", got)
 	}
-	if got, err := f.install(p.replicaReader, f.forge); err != nil || got != puppetMotd {
+	replica := p.rbase + "/puppet/" + repo
+	if got, err := f.install(p.replicaReader, replica); err != nil || got != puppetMotd {
 		t.Fatal("install from the replica", err, got)
 	}
-	if code, _ := f.request(p.replicaAdmin, "PUT", f.forge+"/v3/files/acme-base-1.1.0.tar.gz", f.base); code != "405" {
+	if code, _ := f.request(p.replicaAdmin, "PUT", replica+"/v3/files/acme-base-1.1.0.tar.gz", f.base); code != "405" {
 		t.Fatal("the replica accepted a publication", code)
 	}
 	p.deny(repo, "v3/files/acme-base-1.0.0.tar.gz", crypt.Digest(f.base))
 	if got := p.replicate(repo); got["withdrawn"] != 1 {
 		t.Fatal("denial pass", got)
 	}
-	if out, err := f.install(p.replicaReader, f.forge); err == nil {
+	if out, err := f.install(p.replicaReader, replica); err == nil {
 		t.Fatal("installed a dependency withdrawn at the source", out)
 	}
 }

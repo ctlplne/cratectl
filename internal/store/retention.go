@@ -214,6 +214,55 @@ var retentionUnitsByFormat = map[string]retentionUnits{
 		version:   `a.metadata->'package'->>'version'`,
 		validated: `COALESCE((a.metadata->>'archive_validated')='true',false)`,
 	},
+	// A Debian version is one pool file; each package and architecture
+	// ranks apart (ADR 0204).
+	"apt": {
+		where:     `a.media_type='` + DebianMedia + `' AND starts_with(a.path,'pool/')`,
+		key:       `split_part(a.path,'/',2)||' '||split_part(a.path,'/',4)`,
+		validated: `COALESCE((a.metadata->>'archive_validated')='true',false)`,
+	},
+	// An RPM version is one package file; NAME-EPOCH:VERSION-RELEASE.ARCH
+	// gives the package name and architecture, which rank apart.
+	RPMFormat: {
+		where:     `a.media_type='` + RPMMedia + `' AND (a.metadata->>'nevra') ~ '^.+-[0-9]+:[^:]+-[^-]+\.[^.]+$'`,
+		key:       `regexp_replace(a.metadata->>'nevra','-[0-9]+:[^:]*$','')||' '||regexp_replace(a.metadata->>'nevra','^.*\.','')`,
+		validated: `COALESCE((a.metadata->>'rpm_validated')='true',false)`,
+	},
+	// An Alpine version is one package file; its index stanza names the
+	// package, and each architecture directory ranks apart.
+	APKFormat: {
+		where:     `a.media_type='` + APKMedia + `' AND (regexp_match(a.metadata->>'stanza','(?:^|\n)P:([^\n]+)'))[1] IS NOT NULL`,
+		key:       `(regexp_match(a.metadata->>'stanza','(?:^|\n)P:([^\n]+)'))[1]||' '||split_part(a.path,'/',1)`,
+		validated: `COALESCE((a.metadata->>'apk_validated')='true',false)`,
+	},
+	OPKGFormat: {
+		where:     `a.media_type='` + OPKGMedia + `' AND a.metadata->>'name' IS NOT NULL`,
+		key:       `(a.metadata->>'name')||' '||COALESCE(a.metadata->>'arch','')`,
+		validated: `COALESCE((a.metadata->>'opkg_validated')='true',false)`,
+	},
+	// A box version is one file per provider; each provider ranks apart.
+	VagrantFormat: {
+		where:     `a.media_type='` + VagrantMedia + `' AND array_length(string_to_array(a.path,'/'),1)=4`,
+		key:       `split_part(a.path,'/',1)||'/'||split_part(a.path,'/',2)||' '||split_part(a.path,'/',4)`,
+		validated: `COALESCE((a.metadata->>'vagrant_validated')='true',false)`,
+	},
+	ChefFormat: {
+		where:     `a.media_type='` + ChefArchiveMedia + `' AND starts_with(a.path,'cookbooks/')`,
+		key:       `split_part(a.path,'/',2)`,
+		validated: `COALESCE((a.metadata->>'archive_validated')='true',false)`,
+	},
+	// A Forge release is OWNER-NAME-VERSION.tar.gz; owner and name carry
+	// no hyphen, so the first two hyphens bound them.
+	PuppetFormat: {
+		where:     `a.media_type='` + PuppetArchiveMedia + `' AND a.path ~ '^v3/files/[a-z0-9]+-[a-z][a-z0-9_]*-'`,
+		key:       `(regexp_match(a.path,'^v3/files/([a-z0-9]+-[a-z][a-z0-9_]*)-'))[1]`,
+		validated: `COALESCE((a.metadata->>'archive_validated')='true',false)`,
+	},
+	BazelFormat: {
+		where:     `a.media_type='` + BazelArchiveMedia + `' AND starts_with(a.path,'archives/')`,
+		key:       `split_part(a.path,'/',2)`,
+		validated: `COALESCE((a.metadata->>'archive_validated')='true',false)`,
+	},
 	// Generic files have no package identity: each directory's files are
 	// the versions of one package, newest first.
 	"generic": {

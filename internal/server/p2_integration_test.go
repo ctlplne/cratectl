@@ -58,7 +58,9 @@ func bundleFiles(parent, dir, id, extra, class, source string) map[string]string
 // another bundle resolves and compiles against it through cratectl with
 // credentials from settings.xml, and from its replica in another tenant.
 // Publishing out of order, an index naming unverified xz files, a bundle
-// under another name and a wrong credential are refused.
+// under another name, a wrong or revoked credential and another tenant's
+// reader are refused, and a proxy that keeps nothing fresh serves its stale
+// window with its source offline.
 func TestP2RepositoriesWithStockTycho(t *testing.T) {
 	root, _ := filepath.Abs("../..")
 	mvn := filepath.Join(root, ".cache/apache-maven-3.10.0/bin/mvn")
@@ -153,6 +155,19 @@ func TestP2RepositoriesWithStockTycho(t *testing.T) {
 	reader := provisionReader(t, p, "p2-consumer")
 	consume(true, reader)
 	consume(false, "not-a-valid-token-for-this-registry-0000")
+	// A revoked credential stops Tycho at once.
+	revoked := provisionReader(t, p, "p2-revoked")
+	consume(true, revoked)
+	if err := store.Revoke(context.Background(), p.ownerDSN, revoked); err != nil {
+		t.Fatal(err)
+	}
+	consume(false, revoked)
+	// Another tenant's repository of the same name holds nothing of this
+	// tenant's: its reader's build cannot resolve the bundle there.
+	consume(false, p.replicaReader)
+	if w := mavenHTTP(t, p.s, p.replicaReader, "GET", "/p2/p2-a/"+plugin, ""); w.Code != 404 {
+		t.Fatal("another tenant read this tenant's bundle", w.Code)
+	}
 	// Search finds the bundle; a restricted repository is hidden from an
 	// ungranted reader.
 	if w := mavenHTTP(t, p.s, reader, "GET", "/api/v1/search?q=cratectl.p2.greeter", ""); w.Code != 200 || !strings.Contains(w.Body.String(), plugin) {
@@ -206,6 +221,12 @@ func TestP2RepositoriesWithStockTycho(t *testing.T) {
 	}
 	repository = "p2-proxy"
 	consume(true, p.replicaReader)
+	// A proxy that keeps nothing fresh resolves from revalidated metadata,
+	// and with its source offline from its stale window.
+	staleWindowCheck(t, p, "p2-proxy", func(name string) {
+		repository = name
+		consume(true, p.replicaReader)
+	})
 	repository = "p2-a"
 	// Replication carries the repository to the replica tenant.
 	if got := p.replicate("p2-a"); got["copied"] != float64(len(published)) {

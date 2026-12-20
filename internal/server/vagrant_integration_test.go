@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -158,7 +159,8 @@ func TestVagrantReleasePromotionWithStockVagrant(t *testing.T) {
 // another tenant, honours a restricted repository's grant and revocation,
 // and a denied or retired version leaves the catalog until restored; a
 // version denied at the group member holding it first leaves the group's
-// catalog rather than giving way to a lower member's copy.
+// catalog rather than giving way to a lower member's copy; a keep-one
+// retention policy leaves only each box's newest version until a restore.
 func TestVagrantBoxesWithStockVagrant(t *testing.T) {
 	docker, err := exec.LookPath("docker")
 	if err != nil {
@@ -347,6 +349,39 @@ func TestVagrantBoxesWithStockVagrant(t *testing.T) {
 	}
 	if out, err := c.add(secure, "boxes-private", "secure"); err != nil || !strings.Contains(out, "acme/secure (virtualbox, 2.0.0") {
 		t.Fatal("vagrant after restore", err, out)
+	}
+	// Retention keeps each box's newest version per provider (ADR 0204):
+	// older versions leave the catalog, and vagrant cannot add them, until
+	// one is restored.
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "boxes-retained", Format: store.VagrantFormat, Mode: "hosted", Access: "tenant"})
+	for _, f := range []struct {
+		path string
+		body []byte
+	}{{"acme/kept/1.0.0/virtualbox.box", v1}, {"acme/kept/1.1.0/virtualbox.box", v2}, {"acme/kept/2.0.0/virtualbox.box", other}} {
+		if code := put(p.sourceOwner, "boxes-retained", f.path, f.body); code != 201 {
+			t.Fatal("publish", f.path, code)
+		}
+	}
+	// vagrant box list pads names to the longest installed one.
+	listed := func(out, version string) bool {
+		return regexp.MustCompile(`acme/kept\s+\(virtualbox, ` + regexp.QuoteMeta(version)).MatchString(out)
+	}
+	items, progress := retainNewest(t, p.s, p.ownerDSN, p.sourceOwner, p.source, "boxes-retained", 1)
+	if progress["retired"] != int64(2) || items["acme/kept/2.0.0/virtualbox.box"].Status != "newest" || items["acme/kept/1.1.0/virtualbox.box"].Status != "eligible" {
+		t.Fatal("box retention", progress, items)
+	}
+	if out, err := c.add(reader, "boxes-retained", "kept"); err != nil || !listed(out, "2.0.0") {
+		t.Fatal("vagrant after retention", err, out)
+	}
+	if out, err := c.add(reader, "boxes-retained", "kept", "--box-version", "1.1.0"); err == nil {
+		t.Fatal("vagrant added a retired version", out)
+	}
+	restoreRetired(t, p.s, p.sourceOwner, "boxes-retained", items["acme/kept/1.1.0/virtualbox.box"])
+	if out, err := c.add(reader, "boxes-retained", "kept", "--box-version", "1.1.0"); err != nil || !listed(out, "1.1.0") {
+		t.Fatal("vagrant after a retired version was restored", err, out)
+	}
+	if out, err := c.add(reader, "boxes-retained", "kept", "--box-version", "1.0.0"); err == nil {
+		t.Fatal("vagrant added a version still retired", out)
 	}
 	if w := mavenHTTP(t, p.s, p.replicaAdmin, "GET", "/vagrant/boxes-private/acme/secure", ""); w.Code != 404 {
 		t.Fatal("another tenant read the repository", w.Code)

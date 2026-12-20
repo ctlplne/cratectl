@@ -40,6 +40,10 @@ func terraformRestartJourney(t *testing.T, tofu string) {
 	if code, out := f.request("POST", "/api/v1/repositories", "tf-process-repository", map[string]any{"name": repo, "format": "terraform", "mode": "hosted"}); code != 0 {
 		t.Fatal("create the Terraform repository", string(out))
 	}
+	if code, out := f.request("POST", "/api/v1/repositories", "tf-process-group", map[string]any{"name": repo + "-all", "format": "terraform", "mode": "group",
+		"settings": map[string]any{"members": []string{repo}}}); code != 0 {
+		t.Fatal("create the Terraform group", string(out))
+	}
 	reader, err := crypt.Token()
 	if err != nil {
 		t.Fatal(err)
@@ -113,16 +117,21 @@ func terraformRestartJourney(t *testing.T, tofu string) {
 		"credentials \""+host+"\" {\n  token = \""+reader+"\"\n}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	app := filepath.Join(private, "app")
-	if err := os.MkdirAll(app, 0o700); err != nil || os.WriteFile(filepath.Join(app, "main.tf"), []byte("module \"words\" {\n  source  = \""+host+"/"+repo+
-		"__example/words/null\"\n  version = \"~> 1.0\"\n}\noutput \"salutation\" {\n  value = module.words.salutation\n}\n"), 0o600) != nil {
-		t.Fatal("configuration", err)
+	configure := func(name, source string) string {
+		t.Helper()
+		dir := filepath.Join(private, name)
+		if err := os.MkdirAll(dir, 0o700); err != nil || os.WriteFile(filepath.Join(dir, "main.tf"), []byte("module \"words\" {\n  source  = \""+host+"/"+source+
+			"__example/words/null\"\n  version = \"~> 1.0\"\n}\noutput \"salutation\" {\n  value = module.words.salutation\n}\n"), 0o600) != nil {
+			t.Fatal("configuration", err)
+		}
+		return dir
 	}
-	runTofu := func(args ...string) string {
+	app := configure("app", repo)
+	runTofuIn := func(dir string, args ...string) string {
 		t.Helper()
 		var out bytes.Buffer
 		cmd := exec.Command(tofu, args...)
-		cmd.Dir, cmd.Stdout, cmd.Stderr = app, &out, &out
+		cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &out
 		cmd.Env = []string{"PATH=/usr/bin:/bin:" + filepath.Dir(tofu), "HOME=" + private, "TMPDIR=" + private, "TF_CLI_CONFIG_FILE=" + config,
 			"TF_IN_AUTOMATION=1", "CHECKPOINT_DISABLE=1", "NO_PROXY=*", "no_proxy=*"}
 		if err := cmd.Run(); err != nil {
@@ -130,10 +139,19 @@ func terraformRestartJourney(t *testing.T, tofu string) {
 		}
 		return out.String()
 	}
+	runTofu := func(args ...string) string { t.Helper(); return runTofuIn(app, args...) }
 	runTofu("init", "-input=false", "-no-color")
 	runTofu("apply", "-auto-approve", "-input=false", "-no-color")
 	if got := strings.TrimSpace(runTofu("output", "-raw", "salutation")); got != "Hello from 1.1.0" {
 		t.Fatal("tofu output after restart", got)
+	}
+	// The group over the repository serves the same module after the
+	// restart.
+	grouped := configure("group-app", repo+"-all")
+	runTofuIn(grouped, "init", "-input=false", "-no-color")
+	runTofuIn(grouped, "apply", "-auto-approve", "-input=false", "-no-color")
+	if got := strings.TrimSpace(runTofuIn(grouped, "output", "-raw", "salutation")); got != "Hello from 1.1.0" {
+		t.Fatal("tofu output through the group after restart", got)
 	}
 	if code := publish("1.1.0", archive("Replaced")); code < 400 {
 		t.Fatal("a different archive replaced a published version after restart", code)

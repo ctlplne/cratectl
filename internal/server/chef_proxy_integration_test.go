@@ -27,8 +27,9 @@ import (
 // Stock Berkshelf installs cookbooks through a Chef proxy of another
 // tenant's hosted Supermarket: the proxy caches the universe and each
 // cookbook archive (checked against its metadata.json), refuses
-// publication, and a denial in the proxy's tenant refuses the archive until
-// it is lifted.
+// publication, a denial in the proxy's tenant refuses the archive until it
+// is lifted, and a proxy that keeps nothing fresh revalidates and, with its
+// source offline, serves its stale window.
 func TestChefProxyWithStockBerkshelf(t *testing.T) {
 	p, done := newReplicationPair(t, "chef-proxy-other")
 	defer done()
@@ -69,6 +70,13 @@ func TestChefProxyWithStockBerkshelf(t *testing.T) {
 	if got, err := f.install(p.replicaReader, market); err != nil || got != chefMotd {
 		t.Fatal("berks install after the denial was lifted", err, got)
 	}
+	// A proxy that keeps nothing fresh installs from revalidated metadata,
+	// and with its source offline from its stale window.
+	staleWindowCheck(t, p, "chef-proxy", func(name string) {
+		if got, err := f.install(p.replicaReader, p.base+"/chef/"+name); err != nil || got != chefMotd {
+			t.Fatal("berks install through a never-fresh proxy", name, err, got)
+		}
+	})
 
 	// Groups admit the proxy as a member next to a hosted repository. The
 	// hosted member owns the cookbooks it holds, so its base replaces the

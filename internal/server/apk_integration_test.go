@@ -28,7 +28,7 @@ const apkFixtures = `set -e
 for attempt in 1 2 3; do apk add -q abuild >/dev/null 2>&1; command -v abuild >/dev/null && break; sleep 5; done
 command -v abuild >/dev/null
 adduser -D builder; addgroup builder abuild
-for name in base hello; do mkdir -p /home/builder/$name; done
+for name in base hello hello-old; do mkdir -p /home/builder/$name; done
 cat > /home/builder/base/APKBUILD <<'B'
 pkgname=cratectl-apk-base
 pkgver=1.0
@@ -59,9 +59,25 @@ package() {
 	chmod 755 "$pkgdir"/usr/bin/cratectl-apk-hello
 }
 B
+cat > /home/builder/hello-old/APKBUILD <<'B'
+pkgname=cratectl-apk-hello
+pkgver=1.0
+pkgrel=0
+pkgdesc="Hello fixture for cratectl APK repositories"
+url="https://example.com/hello"
+arch="noarch"
+license="MIT"
+depends="cratectl-apk-base"
+options="!check"
+package() {
+	mkdir -p "$pkgdir"/usr/bin
+	printf '#!/bin/sh\necho Hello 1.0 from a governed APK repository\n' > "$pkgdir"/usr/bin/cratectl-apk-hello
+	chmod 755 "$pkgdir"/usr/bin/cratectl-apk-hello
+}
+B
 chown -R builder /home/builder
 su builder -c 'cd && abuild-keygen -n -q >/dev/null 2>&1 && mv ~/.abuild/*.rsa.pub ~/cratectl-signer.rsa.pub && mv ~/.abuild/*.rsa ~/cratectl-signer.rsa && abuild-keygen -n -q >/dev/null 2>&1 && mv ~/.abuild/*.rsa.pub ~/other.rsa.pub && mv ~/.abuild/*.rsa ~/other.rsa'
-su builder -c 'echo PACKAGER_PRIVKEY=/home/builder/cratectl-signer.rsa > ~/.abuild/abuild.conf; for p in base hello; do (cd ~/$p && abuild -P /home/builder/packages -d >/tmp/abuild-$p.log 2>&1) || true; done'
+su builder -c 'echo PACKAGER_PRIVKEY=/home/builder/cratectl-signer.rsa > ~/.abuild/abuild.conf; for p in base hello hello-old; do (cd ~/$p && abuild -P /home/builder/packages -d >/tmp/abuild-$p.log 2>&1) || true; done'
 mkdir -p /fx && cp /home/builder/packages/builder/*/*.apk /fx/
 ls /fx
 cp /home/builder/cratectl-signer.rsa.pub /etc/apk/keys/cratectl-signer.rsa.pub
@@ -155,8 +171,9 @@ func (c *apkClient) sign(p *replicationPair, repo, key string) int {
 // untrusted key and bad credentials, installs from replicas in another
 // tenant, honours a restricted repository's grant and revocation, and a
 // denial or retirement fences the signed index until it is re-signed without
-// the package; restoring and re-signing installs it again, and search hides
-// the denied package.
+// the package; restoring and re-signing installs it again, search hides the
+// denied package, and a keep-one retention policy leaves only the newest
+// version installable until a restore.
 func TestAPKRepositoriesWithStockApk(t *testing.T) {
 	docker, err := exec.LookPath("docker")
 	if err != nil {
@@ -324,6 +341,48 @@ func TestAPKRepositoriesWithStockApk(t *testing.T) {
 	}
 	if out, err := c.install(secure, "cratectl-apk-hello", "apk-private"); err != nil || !strings.Contains(out, "Hello from a governed APK repository") {
 		t.Fatal("install after restore", err, out)
+	}
+	// Retention keeps each package's newest version per architecture (ADR
+	// 0204): the older hello leaves the re-signed index, and apk cannot add
+	// it, until it is restored.
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "apk-retained", Format: store.APKFormat, Mode: "hosted", Access: "tenant"})
+	oldPath := "noarch/cratectl-apk-hello-1.0-r0.apk"
+	for _, f := range []struct {
+		path string
+		body []byte
+	}{{basePath, basePkg}, {oldPath, read("cratectl-apk-hello-1.0-r0.apk")}, {helloPath, hello}} {
+		if w := mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/apk/apk-retained/"+f.path, string(f.body)); w.Code != 201 {
+			t.Fatal("publish", f.path, w.Code, w.Body.String())
+		}
+	}
+	if code := c.sign(p, "apk-retained", "signer"); code != 201 {
+		t.Fatal("sign the retained repository", code)
+	}
+	if out, err := c.install(reader, "cratectl-apk-hello=1.0-r0", "apk-retained"); err != nil || !strings.Contains(out, "Hello 1.0 from a governed APK repository") {
+		t.Fatal("apk add of the older version", err, out)
+	}
+	items, progress := retainNewest(t, p.s, p.ownerDSN, p.sourceOwner, p.source, "apk-retained", 1)
+	if progress["retired"] != int64(1) || items[oldPath].Status != "eligible" || items[helloPath].Status != "newest" || items[basePath].Status != "newest" {
+		t.Fatal("package retention", progress, items)
+	}
+	if w := mavenHTTP(t, p.s, reader, "GET", "/apk/apk-retained/"+c.arch+"/APKINDEX.tar.gz", ""); w.Code != 409 {
+		t.Fatal("an index naming a retired package was served", w.Code)
+	}
+	if code := c.sign(p, "apk-retained", "signer"); code != 201 {
+		t.Fatal("re-sign after retention", code)
+	}
+	if out, err := c.install(reader, "cratectl-apk-hello=1.0-r0", "apk-retained"); err == nil {
+		t.Fatal("apk added a retired version", out)
+	}
+	if out, err := c.install(reader, "cratectl-apk-hello", "apk-retained"); err != nil || !strings.Contains(out, "Hello from a governed APK repository") {
+		t.Fatal("apk add of the kept version", err, out)
+	}
+	restoreRetired(t, p.s, p.sourceOwner, "apk-retained", items[oldPath])
+	if code := c.sign(p, "apk-retained", "signer"); code != 201 {
+		t.Fatal("re-sign after the restore", code)
+	}
+	if out, err := c.install(reader, "cratectl-apk-hello=1.0-r0", "apk-retained"); err != nil || !strings.Contains(out, "Hello 1.0 from a governed APK repository") {
+		t.Fatal("apk add of the restored version", err, out)
 	}
 	if w := mavenHTTP(t, p.s, p.replicaAdmin, "GET", "/apk/apk-private/"+c.arch+"/APKINDEX.tar.gz", ""); w.Code != 404 {
 		t.Fatal("another tenant read the repository", w.Code)

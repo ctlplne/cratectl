@@ -165,8 +165,8 @@ const bazelGreeting = "Hello from a governed Bazel registry\n"
 // A restricted Bazel registry serves stock Bazel only with a current grant:
 // anonymous, ungranted and unknown credentials are refused, a granted reader
 // cannot publish, revoking the grant refuses the next build until it is
-// restored, and another tenant's registry of the same name holds only its own
-// module.
+// restored, revoking the credential refuses it for good, and another tenant's
+// registry of the same name holds only its own module.
 func TestBazelRegistryAuthorizationWithStockBazel(t *testing.T) {
 	p, done := newReplicationPair(t, "bazel-authz-other")
 	defer done()
@@ -197,6 +197,14 @@ func TestBazelRegistryAuthorizationWithStockBazel(t *testing.T) {
 	grant(true, "bazel-grant-restore")
 	if got, err := f.build(granted); err != nil || got != bazelGreeting {
 		t.Fatal("build after the grant was restored", err, got)
+	}
+	// Revoking the credential itself stops stock Bazel at once, whatever
+	// its grant.
+	if err := store.Revoke(context.Background(), p.ownerDSN, granted); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := f.build(granted); err == nil {
+		t.Fatal("built with a revoked credential", out)
 	}
 	// Another tenant's registry with the same name holds only its own module.
 	mavenRepositories(t, p.s, p.replica, store.Repository{Name: f.repo, Format: store.BazelFormat, Mode: "hosted", Access: "tenant"})
@@ -244,7 +252,8 @@ func TestBazelRegistrySearchWithCurl(t *testing.T) {
 }
 
 // Retiring a module's archive removes the version from stock Bazel's view;
-// restoring needs the retained bytes and returns the version.
+// restoring needs the retained bytes and returns the version. A keep-one
+// retention policy leaves only the newest version until a restore.
 func TestBazelRegistryLifecycleWithStockBazel(t *testing.T) {
 	p, done := newReplicationPair(t, "bazel-life-other")
 	defer done()
@@ -298,6 +307,34 @@ func TestBazelRegistryLifecycleWithStockBazel(t *testing.T) {
 	}
 	if got, err := f.build(p.sourceOwner); err != nil || got != bazelGreeting {
 		t.Fatal("build after restoration", err, got)
+	}
+	// Retention keeps each module's newest version (ADR 0204): older
+	// versions leave metadata.json, and stock Bazel cannot build against
+	// them, until one is restored.
+	for _, v := range []string{"1.1.0", "2.0.0"} {
+		archive := bazelModuleArchive(t, "greet-"+v, map[string]string{
+			"MODULE.bazel": "module(name = \"greet\", version = \"" + v + "\")\n",
+			"BUILD.bazel":  "exports_files([\"greeting.txt\"])\n",
+			"greeting.txt": "Hello from greet " + v + "\n",
+		})
+		if code, _ := f.request(p.sourceOwner, "PUT", f.registry+"archives/greet/"+v+"/greet-"+v+".tar.gz", archive); code != "201" {
+			t.Fatal("publish", v, code)
+		}
+	}
+	items, progress := retainNewest(t, p.s, p.ownerDSN, p.sourceOwner, p.source, f.repo, 1)
+	if progress["retired"] != int64(2) || items["archives/greet/2.0.0/greet-2.0.0.tar.gz"].Status != "newest" || items["archives/greet/1.1.0/greet-1.1.0.tar.gz"].Status != "eligible" {
+		t.Fatal("module retention", progress, items)
+	}
+	if code, body := f.request(p.sourceOwner, "GET", f.registry+"modules/greet/metadata.json", nil); code != "200" || !strings.Contains(body, `"2.0.0"`) || strings.Contains(body, `"1.1.0"`) || strings.Contains(body, `"1.0.0"`) {
+		t.Fatal("metadata after retention", code, body)
+	}
+	f.module, f.version, f.file = "greet", "1.1.0", "greeting.txt"
+	if out, err := f.build(p.sourceOwner); err == nil {
+		t.Fatal("built against a retired version", out)
+	}
+	restoreRetired(t, p.s, p.sourceOwner, f.repo, items["archives/greet/1.1.0/greet-1.1.0.tar.gz"])
+	if got, err := f.build(p.sourceOwner); err != nil || got != "Hello from greet 1.1.0\n" {
+		t.Fatal("build after a retired version was restored", err, got)
 	}
 }
 

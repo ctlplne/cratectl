@@ -35,13 +35,14 @@ mkdir -p /fx /var/lock
 build() {
   d=/tmp/build-$1; rm -rf $d; mkdir -p $d/control $d/data/usr/bin
   { echo "Package: $1"; echo "Version: $2"; [ -n "$3" ] && echo "Depends: $3"; echo "License: MIT"; echo "Section: utils"; echo "Architecture: all"; echo "Installed-Size: 1"; echo "Description: $1 fixture for cratectl opkg feeds"; } > $d/control/control
-  printf '#!/bin/sh\necho Hello from a governed opkg feed\n' > $d/data/usr/bin/$1; chmod 755 $d/data/usr/bin/$1
+  printf '#!/bin/sh\necho %s\n' "${4:-Hello from a governed opkg feed}" > $d/data/usr/bin/$1; chmod 755 $d/data/usr/bin/$1
   echo 2.0 > $d/debian-binary
   (cd $d/data && tar -czf ../data.tar.gz .); (cd $d/control && tar -czf ../control.tar.gz .)
   (cd $d && tar -czf /fx/$1_$2_all.ipk ./debian-binary ./data.tar.gz ./control.tar.gz)
 }
 build cratectl-opkg-base 1.0-r1 ""
 build cratectl-opkg-hello 2.0-r1 "cratectl-opkg-base"
+build cratectl-opkg-hello 1.0-r1 "cratectl-opkg-base" "Hello 1.0 from a governed opkg feed"
 usign -G -s /root/signer.sec -p /root/signer.pub -c "cratectl signer"
 usign -G -s /root/other.sec -p /root/other.pub -c "cratectl other"
 opkg-key add /root/signer.pub >/dev/null
@@ -81,6 +82,17 @@ func (c *opkgClient) available(token, pkg string, repos ...string) (string, erro
 	c.t.Helper()
 	c.configure(token, repos...)
 	return c.exec(`rm -rf /var/opkg-lists; opkg update 2>&1 && opkg list ` + pkg + ` 2>&1`)
+}
+
+// installFile installs one package file of a feed by its URL with opkg,
+// resolving its dependencies from that feed, after removing earlier
+// fixtures; opkg pins no version from a feed, so this is how a client takes
+// an older one.
+func (c *opkgClient) installFile(token, repo, file string) (string, error) {
+	c.t.Helper()
+	c.configure(token, repo)
+	return c.exec(`opkg remove --force-depends cratectl-opkg-hello cratectl-opkg-base >/dev/null 2>&1; rm -rf /var/opkg-lists;
+opkg update 2>&1 && opkg install ` + c.scheme + "://token:" + url.PathEscape(token) + "@" + c.host + "/opkg/" + repo + "/" + file + ` 2>&1 && cratectl-opkg-hello`)
 }
 
 // configure points opkg at the named feeds alone with the token as Basic
@@ -169,7 +181,8 @@ func startOPKGClient(t *testing.T, docker string, p *replicationPair) (*opkgClie
 // replicas in another tenant, honours a restricted feed's grant and
 // revocation, and a denial or retirement fences Packages.sig until it is
 // re-signed without the package; restoring and re-signing installs it
-// again, and search hides the denied package.
+// again, search hides the denied package, and a keep-one retention policy
+// leaves only the newest version installable until a restore.
 func TestOPKGFeedsWithStockOpkg(t *testing.T) {
 	docker, err := exec.LookPath("docker")
 	if err != nil {
@@ -330,6 +343,51 @@ func TestOPKGFeedsWithStockOpkg(t *testing.T) {
 	}
 	if out, err := c.install(secure, "cratectl-opkg-hello", "opkg-private"); err != nil || !strings.Contains(out, "Hello from a governed opkg feed") {
 		t.Fatal("install after restore", err, out)
+	}
+	// Retention keeps each package's newest version per architecture (ADR
+	// 0204): the older hello leaves the re-signed Packages, and opkg cannot
+	// install it, until it is restored.
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "opkg-retained", Format: store.OPKGFormat, Mode: "hosted", Access: "tenant"})
+	oldPath := "cratectl-opkg-hello_1.0-r1_all.ipk"
+	for _, f := range []struct {
+		path string
+		body []byte
+	}{{basePath, base}, {oldPath, read(oldPath)}, {helloPath, hello}} {
+		if w := mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/opkg/opkg-retained/"+f.path, string(f.body)); w.Code != 201 {
+			t.Fatal("publish", f.path, w.Code, w.Body.String())
+		}
+	}
+	if code := c.sign(p, "opkg-retained", "signer"); code != 201 {
+		t.Fatal("sign the retained feed", code)
+	}
+	if out, err := c.installFile(reader, "opkg-retained", oldPath); err != nil || !strings.Contains(out, "Hello 1.0 from a governed opkg feed") {
+		t.Fatal("opkg install of the older version", err, out)
+	}
+	items, progress := retainNewest(t, p.s, p.ownerDSN, p.sourceOwner, p.source, "opkg-retained", 1)
+	if progress["retired"] != int64(1) || items[oldPath].Status != "eligible" || items[helloPath].Status != "newest" || items[basePath].Status != "newest" {
+		t.Fatal("package retention", progress, items)
+	}
+	if w := mavenHTTP(t, p.s, reader, "GET", "/opkg/opkg-retained/Packages.sig", ""); w.Code != 409 {
+		t.Fatal("a signature over a retired package was served", w.Code)
+	}
+	if code := c.sign(p, "opkg-retained", "signer"); code != 201 {
+		t.Fatal("re-sign after retention", code)
+	}
+	if out, err := c.available(reader, "cratectl-opkg-hello", "opkg-retained"); err != nil || strings.Contains(out, "1.0-r1") || !strings.Contains(out, "cratectl-opkg-hello - 2.0-r1") {
+		t.Fatal("opkg list after retention", err, out)
+	}
+	if out, err := c.installFile(reader, "opkg-retained", oldPath); err == nil {
+		t.Fatal("opkg installed a retired version", out)
+	}
+	if out, err := c.install(reader, "cratectl-opkg-hello", "opkg-retained"); err != nil || !strings.Contains(out, "Hello from a governed opkg feed") {
+		t.Fatal("opkg install of the kept version", err, out)
+	}
+	restoreRetired(t, p.s, p.sourceOwner, "opkg-retained", items[oldPath])
+	if code := c.sign(p, "opkg-retained", "signer"); code != 201 {
+		t.Fatal("re-sign after the restore", code)
+	}
+	if out, err := c.installFile(reader, "opkg-retained", oldPath); err != nil || !strings.Contains(out, "Hello 1.0 from a governed opkg feed") {
+		t.Fatal("opkg install of the restored version", err, out)
 	}
 	if w := mavenHTTP(t, p.s, p.replicaAdmin, "GET", "/opkg/opkg-private/Packages.sig", ""); w.Code != 404 {
 		t.Fatal("another tenant read the feed", w.Code)

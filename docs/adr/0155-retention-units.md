@@ -42,6 +42,8 @@ already hides retired artifacts.
    | Conda | every build in every subdir | name |
    | Generic | file | its directory |
 
+   ADR 0204 adds APT, RPM, APK, opkg, Vagrant, Chef, Puppet and Bazel.
+
 2. **Versions that span several files.** A version is ordered among its
    package's versions by its first file's publication, counting retired
    files. Retiring part of a version therefore never makes it newer. Only

@@ -42,6 +42,10 @@ func TestLuaRocksSurviveDaemonRestartAndInterruptedUpload(t *testing.T) {
 	if code, out := f.request("POST", "/api/v1/repositories", "rocks-process-repository", map[string]any{"name": "rocks", "format": "luarocks", "mode": "hosted"}); code != 0 {
 		t.Fatal("create the LuaRocks repository", string(out))
 	}
+	if code, out := f.request("POST", "/api/v1/repositories", "rocks-process-group", map[string]any{"name": "rocks-all", "format": "luarocks", "mode": "group",
+		"settings": map[string]any{"members": []string{"rocks"}}}); code != 0 {
+		t.Fatal("create the LuaRocks group", string(out))
+	}
 	reader, err := crypt.Token()
 	if err != nil {
 		t.Fatal(err)
@@ -52,6 +56,11 @@ func TestLuaRocksSurviveDaemonRestartAndInterruptedUpload(t *testing.T) {
 	endpoint := reclaimPublicURL + "/luarocks/rocks"
 	withToken := func() string {
 		u, _ := url.Parse(endpoint)
+		u.User = url.UserPassword("rocks", reader)
+		return u.String()
+	}
+	groupWithToken := func() string {
+		u, _ := url.Parse(reclaimPublicURL + "/luarocks/rocks-all")
 		u.User = url.UserPassword("rocks", reader)
 		return u.String()
 	}
@@ -160,6 +169,21 @@ func TestLuaRocksSurviveDaemonRestartAndInterruptedUpload(t *testing.T) {
 	}
 	if code, after := f.hosted("GET", "/luarocks/rocks/words-1.1-1.src.rock", nil); code != 200 || !bytes.Equal(after, before) {
 		t.Fatal("the restarted daemon changed a rock's bytes", code)
+	}
+	// The group over the repository serves the same rock after the restart,
+	// and stock luarocks installs it from the group.
+	if code, after := f.hosted("GET", "/luarocks/rocks-all/words-1.1-1.src.rock", nil); code != 200 || !bytes.Equal(after, before) {
+		t.Fatal("the group served other bytes after the restart", code)
+	}
+	trees++
+	groupTree := filepath.Join(private, "tree", strconv.Itoa(trees))
+	if out, err := run(private, "--tree="+groupTree, "install", "--only-server="+groupWithToken(), "words", "1.1-1"); err != nil {
+		t.Fatal("install through the group after restart", err, out)
+	}
+	groupLua := exec.Command(lua, "-e", `package.path = os.getenv("CRATECTL_ROCK_TREE") .. "/share/lua/" .. os.getenv("CRATECTL_LUA_VERSION") .. "/?.lua"; io.write(require("words").punct)`)
+	groupLua.Env = []string{pathEnv, "HOME=" + home, "CRATECTL_ROCK_TREE=" + groupTree, "CRATECTL_LUA_VERSION=" + luaVersion, "LUA_PATH=", "LUA_CPATH="}
+	if out, err := groupLua.CombinedOutput(); err != nil || string(out) != "!!" {
+		t.Fatal("lua through the group after restart", err, string(out))
 	}
 	if local, err := os.ReadFile(filepath.Join(work, "words-1.1-1.src.rock")); err != nil || !bytes.Equal(local, before) {
 		t.Fatal("the stored rock differs from the client's", err)

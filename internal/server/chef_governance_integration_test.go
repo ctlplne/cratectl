@@ -135,7 +135,8 @@ func (f *chefFixture) install(token, market string) (string, error) {
 // A restricted Chef repository serves stock Berkshelf only with a current
 // grant; anonymous, ungranted and unknown credentials are refused, a reader
 // cannot publish, revoking the grant refuses the next install until it is
-// restored, and another tenant's repository of the same name is separate.
+// restored, revoking the credential refuses it for good, and another
+// tenant's repository of the same name is separate.
 func TestChefRepositoryAuthorizationWithStockBerkshelf(t *testing.T) {
 	p, done := newReplicationPair(t, "chef-authz-other")
 	defer done()
@@ -166,6 +167,14 @@ func TestChefRepositoryAuthorizationWithStockBerkshelf(t *testing.T) {
 	grant(true, "chef-grant-restore")
 	if got, err := f.install(granted, f.market); err != nil || got != chefMotd {
 		t.Fatal("install after the grant was restored", err, got)
+	}
+	// Revoking the credential itself stops stock Berkshelf at once,
+	// whatever its grant.
+	if err := store.Revoke(context.Background(), p.ownerDSN, granted); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := f.install(granted, f.market); err == nil {
+		t.Fatal("installed with a revoked credential", out)
 	}
 	mavenRepositories(t, p.s, p.replica, store.Repository{Name: f.repo, Format: store.ChefFormat, Mode: "hosted", Access: "tenant"})
 	if code, body := f.request(p.replicaReader, "GET", f.market+"/universe", nil); code != "200" || strings.TrimSpace(body) != "{}" {
@@ -208,7 +217,8 @@ func TestChefRepositorySearchWithCurl(t *testing.T) {
 }
 
 // Retiring a cookbook version removes it from Berkshelf's view; restoring
-// needs the retained bytes and returns it.
+// needs the retained bytes and returns it. A keep-one retention policy leaves
+// only each cookbook's newest version until a restore.
 func TestChefRepositoryLifecycleWithStockBerkshelf(t *testing.T) {
 	p, done := newReplicationPair(t, "chef-life-other")
 	defer done()
@@ -264,13 +274,52 @@ func TestChefRepositoryLifecycleWithStockBerkshelf(t *testing.T) {
 	if got, err := f.install(p.sourceOwner, f.market); err != nil || got != chefMotd {
 		t.Fatal("install after restoration", err, got)
 	}
+	// Retention keeps each cookbook's newest version (ADR 0204): app 1.2.0,
+	// which the Berksfile pins, and 1.1.0 leave universe, and Berkshelf
+	// cannot install the pinned version, until it is restored.
+	for _, v := range []string{"1.1.0", "2.0.0"} {
+		app := puppetRelease(t, "app", map[string]string{
+			"metadata.json":      `{"name": "app", "version": "` + v + `", "dependencies": {"base": ">= 1.0"}}`,
+			"recipes/default.rb": "log 'app'\n",
+			"files/motd.txt":     "app " + v + "\n",
+		})
+		if code, _ := f.request(p.sourceOwner, "PUT", f.market+"/cookbooks/app/"+v+"/app-"+v+".tar.gz", app); code != "201" {
+			t.Fatal("publish", v, code)
+		}
+	}
+	items, progress := retainNewest(t, p.s, p.ownerDSN, p.sourceOwner, p.source, f.repo, 1)
+	if progress["retired"] != int64(2) || items["cookbooks/app/2.0.0/app-2.0.0.tar.gz"].Status != "newest" || items[path].Status != "eligible" ||
+		items["cookbooks/base/1.0.0/base-1.0.0.tar.gz"].Status != "newest" {
+		t.Fatal("cookbook retention", progress, items)
+	}
+	if code, body := f.request(p.sourceOwner, "GET", f.market+"/universe", nil); code != "200" || !strings.Contains(body, `"2.0.0"`) || strings.Contains(body, `"1.2.0"`) || strings.Contains(body, `"1.1.0"`) {
+		t.Fatal("universe after retention", code, body)
+	}
+	if out, err := f.install(p.sourceOwner, f.market); err == nil {
+		t.Fatal("installed a retired cookbook version", out)
+	}
+	restoreRetired(t, p.s, p.sourceOwner, f.repo, items[path])
+	if got, err := f.install(p.sourceOwner, f.market); err != nil || got != chefMotd {
+		t.Fatal("install after a retired version was restored", err, got)
+	}
 }
 
 // A replica in another tenant pulls the cookbooks, inspecting each itself,
 // and stock Berkshelf installs from it; a source denial withdraws a cookbook
 // so a fresh install fails.
 func TestReplicationPullsChefCookbooksWithStockBerkshelf(t *testing.T) {
-	p, done := newReplicationPair(t, "chef-replica")
+	replicationChefJourney(t, false)
+}
+
+// The same journey across two installations: the replica is its own server,
+// database, object store and address, reaching the source only over the
+// network with the source's feed credential.
+func TestReplicationAcrossInstallationsChefCookbooksWithStockBerkshelf(t *testing.T) {
+	replicationChefJourney(t, true)
+}
+
+func replicationChefJourney(t *testing.T, installations bool) {
+	p, done := newReplicationPairOn(t, "chef-replica", false, installations)
 	defer done()
 	const repo = "marketrepl"
 	p.repositories(repo, store.ChefFormat)
@@ -278,17 +327,18 @@ func TestReplicationPullsChefCookbooksWithStockBerkshelf(t *testing.T) {
 	if got := p.replicate(repo); got["copied"] != 2 {
 		t.Fatal("first pass", got)
 	}
-	if got, err := f.install(p.replicaReader, f.market); err != nil || got != chefMotd {
+	replica := p.rbase + "/chef/" + repo
+	if got, err := f.install(p.replicaReader, replica); err != nil || got != chefMotd {
 		t.Fatal("install from the replica", err, got)
 	}
-	if code, _ := f.request(p.replicaAdmin, "PUT", f.market+"/cookbooks/base/1.1.0/base-1.1.0.tar.gz", f.base); code != "405" {
+	if code, _ := f.request(p.replicaAdmin, "PUT", replica+"/cookbooks/base/1.1.0/base-1.1.0.tar.gz", f.base); code != "405" {
 		t.Fatal("the replica accepted a publication", code)
 	}
 	p.deny(repo, "cookbooks/base/1.0.0/base-1.0.0.tar.gz", crypt.Digest(f.base))
 	if got := p.replicate(repo); got["withdrawn"] != 1 {
 		t.Fatal("denial pass", got)
 	}
-	if out, err := f.install(p.replicaReader, f.market); err == nil {
+	if out, err := f.install(p.replicaReader, replica); err == nil {
 		t.Fatal("installed a dependency withdrawn at the source", out)
 	}
 }
