@@ -1,9 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: BUSL-1.1
 """Check a pinned public Cargo dependency graph through an owned registry."""
-import ipaddress
 import json
-import socket
 import ssl
 import tomllib
 import urllib.error
@@ -22,12 +20,12 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def exact_public_networks(host):
-    addresses = {ipaddress.ip_address(result[4][0])
-                 for result in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)}
-    if not addresses or len(addresses) > 64 or any(not addr.is_global for addr in addresses):
-        raise ValueError(f'public Cargo fixture received unsupported addresses for {host}')
-    return [f'{address}/{address.max_prefixlen}' for address in sorted(addresses, key=str)]
+# crates.io's CDN answers each lookup from a changing pool of addresses, so
+# networks pinned to one lookup refused cratectl's own lookup whenever it
+# drew another address (DEFECT.0221). The global ranges keep the origin's
+# host and path authority, and cratectl's dialer still refuses private,
+# loopback, link-local and other non-global addresses.
+PUBLIC_NETWORKS = ['0.0.0.0/0', '::/0']
 
 
 def evaluate_public_origin(work, installation, authority, toolchain, environment, call, api, restart, sha):
@@ -63,8 +61,8 @@ def evaluate_public_origin(work, installation, authority, toolchain, environment
 
     management = '/api/v1/repositories/' + REPOSITORY
     settings = {
-        'upstream': {'url': INDEX, 'networks': exact_public_networks('index.crates.io')},
-        'download_sources': [{'url': DOWNLOAD, 'networks': exact_public_networks('static.crates.io')}],
+        'upstream': {'url': INDEX, 'networks': PUBLIC_NETWORKS},
+        'download_sources': [{'url': DOWNLOAD, 'networks': PUBLIC_NETWORKS}],
         'cache': {'fresh_seconds': 300, 'negative_seconds': 30, 'stale_seconds': 0},
     }
     api('cargo-public-create', '/api/v1/repositories', 'POST',
