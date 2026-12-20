@@ -8,7 +8,7 @@ Broad readiness, security and packaging remain unqualified.
 
 ## 2026-12-20 progress
 
-119 capabilities are verified, the ledger's first: 290 are implementing,
+139 capabilities are verified, the ledger's first: 270 are implementing,
 38 planned and 3 implemented.
 
 - **The first verification review** (`docs/qualification/verification-review.md`).
@@ -53,10 +53,13 @@ Broad readiness, security and packaging remain unqualified.
   need that and another tenant's refusal, as the other formats show each
   per format; CocoaPods and Hex are as before.
 - **10 format lifecycle rows are verified at `72209eb`**: Helm, Conan,
-  RubyGems, Swift, Pub, Terraform, Ansible, Bower, Hugging Face and
-  LuaRocks. With each stock client a denied version is withdrawn, a retired
+  RubyGems, Swift, Pub, Terraform, Ansible, Hugging Face, LuaRocks and
+  Skills. With each stock client a denied version is withdrawn, a retired
   one stops resolving until restored, and a keep-one retention policy
-  leaves only the versions it keeps. APT, RPM, APK, opkg, Nix, p2 and
+  leaves only the versions it keeps. Bower's lifecycle row was first
+  marked verified and then corrected back: no Bower journey shows a denied
+  version withdrawn from bower's version listing, and neither does VCS's
+  for git, so both now name it. APT, RPM, APK, opkg, Nix, p2 and
   Vagrant show denial, retirement and restore but no retention policy,
   which the other formats show per format, so they now name it; Chef,
   Puppet and Bazel still need retention policies, and Go needs safe
@@ -105,8 +108,22 @@ Broad readiness, security and packaging remain unqualified.
   Vulnerabilities, VEX, waivers, rescans, licenses and offline intelligence
   wait on the scanner sandbox's stock-analyzer test running on Linux CI;
   the SBOM rows also need SPDX 3.0; malicious content and secrets need
-  full feeds and broader detectors. The migration, distribution and
-  operations rows are reviewed next.
+  full feeds and broader detectors.
+- **20 more rows are verified at `72209eb`**: repository templates,
+  properties, labels, ownership and archive; LDAP sign-in, emergency
+  access and provider exceptions; edge distribution; projections; quotas,
+  encryption at rest, customer keys and collection safety; pull and push
+  replication, federation conflicts, loop protection and OpenTelemetry
+  export; and Harbor migration. Each row's note says which cases apply:
+  policy denial does not apply to projections, encryption or key custody,
+  nor permission cases to telemetry. Selectors (selected index access),
+  repository collection (retention-driven deletion, scheduling and object
+  stores), SAML (other providers), SCIM (an identity-provider product's
+  client), seven distribution rows (destination-side withdrawal and more
+  formats), and the Nexus, Pulp and generic migration rows (more formats,
+  permission translation and other Pulp content types) name what remains.
+  Every row that awaited a whole campaign is now reviewed except the seven
+  Hex rows, which stay owner-gated.
 
 ## 2026-12-19 progress
 

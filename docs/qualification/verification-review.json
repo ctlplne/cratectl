@@ -983,12 +983,9 @@
     {
       "id": "FMT.BOWER.LIFECYCLE",
       "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
-      "decision": "verified",
+      "decision": "not verified",
       "reasons": [
-        "every remaining item in the row's limits has later evidence, retention included",
-        "all journeys behind the row passed at 72209eb on Linux amd64 and arm64, plainly and under the race detector",
-        "denial, retirement, restore and a keep-one retention policy shown with the stock client",
-        "no open defect affects the row"
+        "corrected on review: no Bower journey shows a denied version withdrawn from bower's version listing; retirement, restore and retention are shown"
       ]
     },
     {
@@ -2022,6 +2019,405 @@
       "decision": "not verified",
       "reasons": [
         "full feeds and broader detectors have no later evidence"
+      ]
+    },
+    {
+      "id": "REPO.TEMPLATES",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "verified",
+      "reasons": [
+        "every remaining item in the row's limits has later evidence, schema 22 acceptance included",
+        "all journeys behind the row passed at 72209eb on Linux amd64 and arm64, plainly and under the race detector (Nexus and Vagrant on amd64 only, as declared)",
+        "the row's journeys show its permission, tenant, policy and recovery cases",
+        "no open defect affects the row"
+      ]
+    },
+    {
+      "id": "REPO.PROPERTIES",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "verified",
+      "reasons": [
+        "every remaining item in the row's limits has later evidence, schema 22 acceptance included",
+        "all journeys behind the row passed at 72209eb on Linux amd64 and arm64, plainly and under the race detector (Nexus and Vagrant on amd64 only, as declared)",
+        "the row's journeys show its permission, tenant, policy and recovery cases",
+        "no open defect affects the row"
+      ]
+    },
+    {
+      "id": "REPO.LABELS",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "verified",
+      "reasons": [
+        "every remaining item in the row's limits has later evidence, schema 22 acceptance included",
+        "all journeys behind the row passed at 72209eb on Linux amd64 and arm64, plainly and under the race detector (Nexus and Vagrant on amd64 only, as declared)",
+        "the row's journeys show its permission, tenant, policy and recovery cases",
+        "no open defect affects the row"
+      ]
+    },
+    {
+      "id": "REPO.OWNERSHIP",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "verified",
+      "reasons": [
+        "every remaining item in the row's limits has later evidence, schema 22 acceptance included",
+        "all journeys behind the row passed at 72209eb on Linux amd64 and arm64, plainly and under the race detector (Nexus and Vagrant on amd64 only, as declared)",
+        "the row's journeys show its permission, tenant, policy and recovery cases",
+        "no open defect affects the row"
+      ]
+    },
+    {
+      "id": "REPO.ARCHIVE",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "verified",
+      "reasons": [
+        "every remaining item in the row's limits has later evidence, schema 22 acceptance included",
+        "all journeys behind the row passed at 72209eb on Linux amd64 and arm64, plainly and under the race detector (Nexus and Vagrant on amd64 only, as declared)",
+        "the row's journeys show its permission, tenant, policy and recovery cases",
+        "no open defect affects the row"
+      ]
+    },
+    {
+      "id": "AUTH.LDAP",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "verified",
+      "reasons": [
+        "every remaining item in the row's limits has later evidence, schema 22 acceptance included",
+        "all journeys behind the row passed at 72209eb on Linux amd64 and arm64, plainly and under the race detector (Nexus and Vagrant on amd64 only, as declared)",
+        "Directory users sign in with their groups' roles over LDAPS and StartTLS with nested groups; a reader is refused uploads, wrong passwords, unmapped users and another tenant's users are refused, and repeated failures are throttled.",
+        "no open defect affects the row"
+      ]
+    },
+    {
+      "id": "AUTH.EMERGENCY-ACCESS",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "verified",
+      "reasons": [
+        "every remaining item in the row's limits has later evidence, schema 22 acceptance included",
+        "all journeys behind the row passed at 72209eb on Linux amd64 and arm64, plainly and under the race detector (Nexus and Vagrant on amd64 only, as declared)",
+        "Emergency credentials need a reason and a short expiry, appear only in their own tenant's record and journal, notify that tenant, and stop working when revoked.",
+        "no open defect affects the row"
+      ]
+    },
+    {
+      "id": "AUTH.PROVIDER-EXCEPTION",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "verified",
+      "reasons": [
+        "every remaining item in the row's limits has later evidence, schema 22 acceptance included",
+        "all journeys behind the row passed at 72209eb on Linux amd64 and arm64, plainly and under the race detector (Nexus and Vagrant on amd64 only, as declared)",
+        "Provider-side exceptional access needs the owner authority, a named operator, a reason and a deadline of at most four hours, leaves a record and journal event the tenant can review and revoke, notifies the tenant, and stays invisible to other tenants.",
+        "no open defect affects the row"
+      ]
+    },
+    {
+      "id": "DIST.EDGE",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "verified",
+      "reasons": [
+        "every remaining item in the row's limits has later evidence, schema 22 acceptance included",
+        "all journeys behind the row passed at 72209eb on Linux amd64 and arm64, plainly and under the race detector (Nexus and Vagrant on amd64 only, as declared)",
+        "An interrupted pass resumes and verifies the assembled bundle, the edge imports only releases signed by the trusted key and acknowledges them, a release signed by another key stays pending, and a withdrawal at the source retires the edge's copy.",
+        "no open defect affects the row"
+      ]
+    },
+    {
+      "id": "STATE.PROJECTIONS",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "verified",
+      "reasons": [
+        "every remaining item in the row's limits has later evidence, schema 22 acceptance included",
+        "all journeys behind the row passed at 72209eb on Linux amd64 and arm64, plainly and under the race detector (Nexus and Vagrant on amd64 only, as declared)",
+        "Projection lag never gates downloads, a stalled projection is reported and brought current after a rebuild, and the lag metrics equal each tenant's pending projections; policy denial does not apply to projection state.",
+        "no open defect affects the row"
+      ]
+    },
+    {
+      "id": "STORE.QUOTAS",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "verified",
+      "reasons": [
+        "every remaining item in the row's limits has later evidence, schema 22 acceptance included",
+        "all journeys behind the row passed at 72209eb on Linux amd64 and arm64, plainly and under the race detector (Nexus and Vagrant on amd64 only, as declared)",
+        "Uploads stop at the quota with 507 and nothing stored, two uploads racing for the last slot store exactly one, a reader cannot set a quota, and removing or raising it admits the next upload with stock curl and npm.",
+        "no open defect affects the row"
+      ]
+    },
+    {
+      "id": "STORE.ENCRYPTION",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "verified",
+      "reasons": [
+        "every remaining item in the row's limits has later evidence, schema 22 acceptance included",
+        "all journeys behind the row passed at 72209eb on Linux amd64 and arm64, plainly and under the race detector (Nexus and Vagrant on amd64 only, as declared)",
+        "The bucket holds only ciphertext, lost local copies are restored by decrypting and verifying, and flipped ciphertext is refused rather than served; policy denial does not apply to encryption at rest.",
+        "no open defect affects the row"
+      ]
+    },
+    {
+      "id": "STORE.CUSTOMER-KEYS",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "verified",
+      "reasons": [
+        "every remaining item in the row's limits has later evidence, schema 22 acceptance included",
+        "all journeys behind the row passed at 72209eb on Linux amd64 and arm64, plainly and under the race detector (Nexus and Vagrant on amd64 only, as declared)",
+        "Bucket copies are sealed under the current customer key, objects sealed under an earlier key still restore after rotation, an unrelated key serves nothing, and keys can be held by a KMS-compatible service; policy denial does not apply to key custody.",
+        "no open defect affects the row"
+      ]
+    },
+    {
+      "id": "STORE.GC-SAFETY",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "verified",
+      "reasons": [
+        "every remaining item in the row's limits has later evidence, schema 22 acceptance included",
+        "all journeys behind the row passed at 72209eb on Linux amd64 and arm64, plainly and under the race detector (Nexus and Vagrant on amd64 only, as declared)",
+        "Reclamation keeps the bytes a release references and removes only unreferenced objects, locally and in the bucket, and a release insert racing the reclamation fails rather than losing bytes.",
+        "no open defect affects the row"
+      ]
+    },
+    {
+      "id": "OPS.REPLICATION-PUSH",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "verified",
+      "reasons": [
+        "every remaining item in the row's limits has later evidence, schema 22 acceptance included",
+        "all journeys behind the row passed at 72209eb on Linux amd64 and arm64, plainly and under the race detector (Nexus and Vagrant on amd64 only, as declared)",
+        "the row's journeys show its permission, tenant, policy and recovery cases",
+        "no open defect affects the row"
+      ]
+    },
+    {
+      "id": "OPS.REPLICATION-PULL",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "verified",
+      "reasons": [
+        "every remaining item in the row's limits has later evidence, schema 22 acceptance included",
+        "all journeys behind the row passed at 72209eb on Linux amd64 and arm64, plainly and under the race detector (Nexus and Vagrant on amd64 only, as declared)",
+        "the row's journeys show its permission, tenant, policy and recovery cases",
+        "no open defect affects the row"
+      ]
+    },
+    {
+      "id": "OPS.FEDERATION-CONFLICTS",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "verified",
+      "reasons": [
+        "every remaining item in the row's limits has later evidence, schema 22 acceptance included",
+        "all journeys behind the row passed at 72209eb on Linux amd64 and arm64, plainly and under the race detector (Nexus and Vagrant on amd64 only, as declared)",
+        "the row's journeys show its permission, tenant, policy and recovery cases",
+        "no open defect affects the row"
+      ]
+    },
+    {
+      "id": "OPS.LOOP-PROTECTION",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "verified",
+      "reasons": [
+        "every remaining item in the row's limits has later evidence, schema 22 acceptance included",
+        "all journeys behind the row passed at 72209eb on Linux amd64 and arm64, plainly and under the race detector (Nexus and Vagrant on amd64 only, as declared)",
+        "the row's journeys show its permission, tenant, policy and recovery cases",
+        "no open defect affects the row"
+      ]
+    },
+    {
+      "id": "OPS.OTEL",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "verified",
+      "reasons": [
+        "every remaining item in the row's limits has later evidence, schema 22 acceptance included",
+        "all journeys behind the row passed at 72209eb on Linux amd64 and arm64, plainly and under the race detector (Nexus and Vagrant on amd64 only, as declared)",
+        "The stock OpenTelemetry Collector ingests cratectl's metrics, traces and logs, which carry no request paths, from a file export and from live OTLP/HTTP pushes; permission and policy cases do not apply to telemetry export.",
+        "no open defect affects the row"
+      ]
+    },
+    {
+      "id": "MIGRATE.HARBOR",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "verified",
+      "reasons": [
+        "every remaining item in the row's limits has later evidence, schema 22 acceptance included",
+        "all journeys behind the row passed at 72209eb on Linux amd64 and arm64, plainly and under the race detector (Nexus and Vagrant on amd64 only, as declared)",
+        "Stock Harbor's artifacts migrate with every digest and tag verified, a second sync copies nothing, an unnamed reader is refused, and verification, cutover and rollback behave as recorded above.",
+        "no open defect affects the row"
+      ]
+    },
+    {
+      "id": "REPO.SELECTORS",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "not verified",
+      "reasons": [
+        "selected index access has no later evidence"
+      ]
+    },
+    {
+      "id": "REPO.GC",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "not verified",
+      "reasons": [
+        "its limits name retention-driven deletion, scheduling and S3 as not implemented"
+      ]
+    },
+    {
+      "id": "AUTH.SAML",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "not verified",
+      "reasons": [
+        "other providers have no later evidence"
+      ]
+    },
+    {
+      "id": "AUTH.SCIM",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "not verified",
+      "reasons": [
+        "an identity-provider product run has no later evidence"
+      ]
+    },
+    {
+      "id": "DIST.SIGNED-BUNDLES",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "not verified",
+      "reasons": [
+        "destination-side withdrawal and more formats have no later evidence"
+      ]
+    },
+    {
+      "id": "DIST.RESUMABLE",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "not verified",
+      "reasons": [
+        "destination-side withdrawal and more formats have no later evidence"
+      ]
+    },
+    {
+      "id": "DIST.INTEGRITY",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "not verified",
+      "reasons": [
+        "destination-side withdrawal and more formats have no later evidence"
+      ]
+    },
+    {
+      "id": "DIST.ACKNOWLEDGMENTS",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "not verified",
+      "reasons": [
+        "destination-side withdrawal and more formats have no later evidence"
+      ]
+    },
+    {
+      "id": "DIST.RATE-LIMITS",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "not verified",
+      "reasons": [
+        "destination-side withdrawal and more formats have no later evidence"
+      ]
+    },
+    {
+      "id": "DIST.ROLLOUT",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "not verified",
+      "reasons": [
+        "destination-side withdrawal and more formats have no later evidence"
+      ]
+    },
+    {
+      "id": "DIST.WITHDRAWAL",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "not verified",
+      "reasons": [
+        "destination-side withdrawal and more formats have no later evidence"
+      ]
+    },
+    {
+      "id": "MIGRATE.NEXUS",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "not verified",
+      "reasons": [
+        "more formats and permission translation have no later evidence"
+      ]
+    },
+    {
+      "id": "MIGRATE.INVENTORY",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "not verified",
+      "reasons": [
+        "more formats and permission translation have no later evidence"
+      ]
+    },
+    {
+      "id": "MIGRATE.DRY-RUN",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "not verified",
+      "reasons": [
+        "more formats and permission translation have no later evidence"
+      ]
+    },
+    {
+      "id": "MIGRATE.INCREMENTAL",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "not verified",
+      "reasons": [
+        "more formats and permission translation have no later evidence"
+      ]
+    },
+    {
+      "id": "MIGRATE.CHECKPOINTS",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "not verified",
+      "reasons": [
+        "more formats and permission translation have no later evidence"
+      ]
+    },
+    {
+      "id": "MIGRATE.CUTOVER",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "not verified",
+      "reasons": [
+        "more formats and permission translation have no later evidence"
+      ]
+    },
+    {
+      "id": "MIGRATE.ROLLBACK",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "not verified",
+      "reasons": [
+        "more formats and permission translation have no later evidence"
+      ]
+    },
+    {
+      "id": "MIGRATE.INVENTORY-VERIFICATION",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "not verified",
+      "reasons": [
+        "more formats and permission translation have no later evidence"
+      ]
+    },
+    {
+      "id": "MIGRATE.PULP",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "not verified",
+      "reasons": [
+        "other Pulp content types have no later evidence"
+      ]
+    },
+    {
+      "id": "FMT.VCS.LIFECYCLE",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "not verified",
+      "reasons": [
+        "retirement, restore and retention are shown, but no journey shows a denied tag withdrawn from git clients"
+      ]
+    },
+    {
+      "id": "FMT.SKILLS.LIFECYCLE",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "verified",
+      "reasons": [
+        "every remaining item in the row's limits has later evidence",
+        "all journeys behind the row passed at 72209eb on Linux amd64 and arm64, plainly and under the race detector",
+        "denial with fall-back, delete and undelete, and keep-one retention with stock clawhub",
+        "no open defect affects the row"
       ]
     }
   ]
