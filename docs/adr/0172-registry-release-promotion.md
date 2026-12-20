@@ -100,6 +100,10 @@ have something a plain copy would get wrong:
    never released, because publishing it is an administrator's act at
    each repository. So the stage serves the signature only once its own
    administrators publish a key with the same ID.
+   A LuaRocks file's detached signature joins the release the same way,
+   as the file's evidence, while the source serves it bound to the file's
+   bytes (ADR 0209). The stage serves it beside the file, with no key to
+   publish: LuaRocks clients verify with their own keyrings.
 6. **Skill owners.** A version promoted to a stage where another owner
    holds its slug is refused. A version new to the stage brings its source
    owner, so only that owner publishes the slug there.

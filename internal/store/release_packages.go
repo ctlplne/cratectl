@@ -85,10 +85,13 @@ var releasePackages = map[string]func(context.Context, Artifact) error{
 		}
 		return ErrConflict
 	},
-	// A rockspec or a rock; releaseCompanionsInTx adds a rock's rockspec.
+	// A rockspec or a rock; releaseCompanionsInTx adds a rock's rockspec,
+	// and releasePackageEvidenceInTx each file's signature.
 	LuaRocksFormat: func(_ context.Context, a Artifact) error {
-		_, err := ValidateLuaRockArtifact(a)
-		return err
+		if !ValidLuaRocksFile(a) {
+			return ErrConflict
+		}
+		return nil
 	},
 	// A module archive, or a file of a hosted provider version;
 	// releaseCompanionsInTx adds the rest of the provider version, and
@@ -185,12 +188,15 @@ func checkReleasePackage(ctx context.Context, format string, a Artifact) error {
 	return nil
 }
 
-// releasePackageEvidenceInTx adds a Helm chart's provenance file, or an
-// Ansible collection's signature, readable under current policy, as
-// evidence of the package.
+// releasePackageEvidenceInTx adds a Helm chart's provenance file, an
+// Ansible collection's signature, or a LuaRocks file's signature, readable
+// under current policy, as evidence of the package.
 func releasePackageEvidenceInTx(ctx context.Context, tx pgx.Tx, r Repository, a ReleaseArtifact) (*ReleaseArtifact, error) {
 	if r.Format == AnsibleFormat {
 		return releaseAnsibleSignatureInTx(ctx, tx, r, a)
+	}
+	if r.Format == LuaRocksFormat {
+		return releaseLuaRockSignatureInTx(ctx, tx, r, a)
 	}
 	if r.Format != HelmFormat || strings.HasSuffix(a.Path, helmchart.ProvenanceSuffix) {
 		return nil, nil
@@ -205,6 +211,28 @@ func releasePackageEvidenceInTx(ctx context.Context, tx pgx.Tx, r Repository, a 
 	}
 	provenance, err := ValidateHelmProvenanceArtifact(stored)
 	if err != nil || provenance.ChartDigest != a.Digest {
+		return nil, nil
+	}
+	return &ReleaseArtifact{Repository: a.Repository, Path: p, Digest: stored.Digest, Size: stored.Size, EvidenceFor: a.Path}, nil
+}
+
+// releaseLuaRockSignatureInTx adds a rockspec's or rock's detached
+// signature as evidence while the repository serves it: readable under
+// current policy and bound to the file's bytes. A stage serves it beside the
+// file it signs, as the source does.
+func releaseLuaRockSignatureInTx(ctx context.Context, tx pgx.Tx, r Repository, a ReleaseArtifact) (*ReleaseArtifact, error) {
+	if strings.HasSuffix(a.Path, LuaRockSignatureSuffix) {
+		return nil, nil
+	}
+	p := a.Path + LuaRockSignatureSuffix
+	stored, err := readArtifact(ctx, tx, r.Name, p, r.RequireReview, repositoryReadBudget(r))
+	if errors.Is(err, ErrDenied) || errors.Is(err, ErrNotFound) || errors.Is(err, ErrDeleted) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if sig, err := ValidateLuaRockSignatureArtifact(stored); err != nil || sig.Signs != a.Digest {
 		return nil, nil
 	}
 	return &ReleaseArtifact{Repository: a.Repository, Path: p, Digest: stored.Digest, Size: stored.Size, EvidenceFor: a.Path}, nil

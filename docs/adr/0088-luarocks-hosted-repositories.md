@@ -2,9 +2,9 @@
 
 Status: accepted. Hosted rockspecs, source rocks and binary rocks through the
 LuaRocks upload API and generated manifests. Local macOS ARM64 evidence with
-stock luarocks and Lua; Linux and CI replay pending. Signatures (`--sign`)
-are not implemented. Groups are ADR 0105, proxies ADR 0106 and replication
-ADR 0109.
+stock luarocks and Lua; Linux and CI replay pending. Signatures (`--sign`
+and `--verify`) are ADR 0209. Groups are ADR 0105, proxies ADR 0106 and
+replication ADR 0109.
 
 ## Problem
 
@@ -98,5 +98,5 @@ must not.
 - Denying a binary rock withdraws only that arch: clients then build from
   the source rock, which needs a compiler for C modules.
 - The stock client uploads only source rocks; binary rocks are uploaded to
-  the same API with curl. Signature upload remains. Groups are ADR 0105;
+  the same API with curl. Signatures are ADR 0209. Groups are ADR 0105;
   proxies are ADR 0106.

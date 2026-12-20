@@ -93,28 +93,14 @@ func (s *Server) luaRocks(w http.ResponseWriter, r *http.Request, i store.Identi
 	case p == "manifest" || strings.HasPrefix(p, "manifest-5.") && luaRocksToolVersion.MatchString(strings.TrimPrefix(p, "manifest-")):
 		s.luaRocksManifest(w, r, i, repo)
 	default:
-		if _, _, _, ok := luarock.ParseFileName(p); !ok {
+		file, signature := strings.CutSuffix(p, store.LuaRockSignatureSuffix)
+		if _, _, _, ok := luarock.ParseFileName(file); !ok {
 			respondErr(w, store.ErrNotFound)
 			return
 		}
-		var resolved resolvedArtifact
-		var err error
-		switch repo.Mode {
-		case "group":
-			resolved.artifact, resolved.source, err = s.DB.LuaRocksGroupArtifact(r.Context(), i, repo.Name, p, repo.SourceRevision)
-			resolved.groups, resolved.groupRevisions = []string{repo.Name}, map[string]int64{repo.Name: repo.SourceRevision}
-			if errors.Is(err, store.ErrNotFound) {
-				if fromProxy, ok, proxyErr := s.luaRocksGroupProxyFile(r.Context(), i, repo, p, forceRefresh(r)); ok || proxyErr != nil {
-					resolved, err = fromProxy, proxyErr
-				}
-			}
-		case "proxy":
-			resolved, err = s.luaRocksProxyFile(r.Context(), i, repo, p, forceRefresh(r))
-		default:
-			resolved, err = s.resolve(r.Context(), i, repo, p, false)
-		}
-		if err == nil {
-			_, err = store.ValidateLuaRockArtifact(resolved.artifact)
+		resolved, err := s.luaRocksFile(r, i, repo, p)
+		if err == nil && signature {
+			err = s.luaRocksSignatureBinds(r, i, repo, file, resolved)
 		}
 		if err != nil {
 			respondErr(w, err)
@@ -122,6 +108,64 @@ func (s *Server) luaRocks(w http.ResponseWriter, r *http.Request, i store.Identi
 		}
 		s.serveResolvedArtifact(w, r, i, resolved)
 	}
+}
+
+// luaRocksFile reads one rockspec, rock or signature as the repository's
+// mode serves it: hosted, from the member that owns its rock name, or
+// filled through a proxy.
+func (s *Server) luaRocksFile(r *http.Request, i store.Identity, repo store.Repository, p string) (resolvedArtifact, error) {
+	var resolved resolvedArtifact
+	var err error
+	switch repo.Mode {
+	case "group":
+		resolved.artifact, resolved.source, err = s.DB.LuaRocksGroupArtifact(r.Context(), i, repo.Name, p, repo.SourceRevision)
+		resolved.groups, resolved.groupRevisions = []string{repo.Name}, map[string]int64{repo.Name: repo.SourceRevision}
+		if errors.Is(err, store.ErrNotFound) {
+			if fromProxy, ok, proxyErr := s.luaRocksGroupProxyFile(r.Context(), i, repo, p, forceRefresh(r)); ok || proxyErr != nil {
+				resolved, err = fromProxy, proxyErr
+			}
+		}
+	case "proxy":
+		resolved, err = s.luaRocksProxyFile(r.Context(), i, repo, p, forceRefresh(r))
+	default:
+		resolved, err = s.resolve(r.Context(), i, repo, p, false)
+	}
+	if err == nil && (resolved.artifact.Path != p || !store.ValidLuaRocksFile(resolved.artifact)) {
+		err = store.ErrConflict
+	}
+	return resolved, err
+}
+
+// luaRocksSignatureBinds lets a signature be served only while the file it
+// signs is served, from the same repository, with the bytes it signs (ADR
+// 0209): luarocks install --verify fetches FILE.asc after FILE.
+func (s *Server) luaRocksSignatureBinds(r *http.Request, i store.Identity, repo store.Repository, file string, signature resolvedArtifact) error {
+	sig, err := store.ValidateLuaRockSignatureArtifact(signature.artifact)
+	if err != nil {
+		return err
+	}
+	signed, err := s.luaRocksFile(r, i, repo, file)
+	if err != nil {
+		return err
+	}
+	if signed.source.Name != signature.source.Name || sig.Signs != signed.artifact.Digest {
+		return store.ErrNotFound
+	}
+	return nil
+}
+
+// luaRocksSignatureAction says what a refused signature needs.
+const luaRocksSignatureAction = "Upload the detached signature luarocks upload --sign makes (gpg --armor --detach-sign) over this exact file, with an RSA or Ed25519 key and a SHA-2 digest."
+
+// luaRocksSignatureCovers checks that a detached signature names the stored
+// bytes of the file it signs, and returns the key ID it names.
+func (s *Server) luaRocksSignatureCovers(ctx context.Context, tenant string, signature []byte, digest string, size int64) (string, error) {
+	file, err := s.Blobs.OpenVerified(ctx, tenant, digest, size)
+	if err != nil {
+		return "", err
+	}
+	defer file.Close()
+	return crypt.OpenPGPDetachedSignatureCovers(signature, file)
 }
 
 // luaRocksManifest renders the manifest from current, consumable files, so
@@ -254,8 +298,12 @@ func (s *Server) luaRocksAPI(w http.ResponseWriter, r *http.Request, i store.Ide
 		}
 		writeJSON(w, http.StatusOK, out)
 	case method == "upload" && r.Method == http.MethodPost:
-		body, ok := s.luaRocksFormFile(w, r, i, "rockspec_file", luarock.MaxRockspecBytes)
-		if !ok {
+		var body, signature []byte
+		if err := s.luaRocksForm(w, r, "rockspec_file", map[string]func(io.Reader, string) error{
+			"rockspec_file": luaRocksFormBytes(&body, luarock.MaxRockspecBytes),
+			"rockspec_sig":  luaRocksFormBytes(&signature, crypt.MaxOpenPGPSignatureBytes),
+		}); err != nil {
+			s.luaRocksFormError(w, err)
 			return
 		}
 		spec, err := luarock.ParseRockspec(body)
@@ -264,7 +312,7 @@ func (s *Server) luaRocksAPI(w http.ResponseWriter, r *http.Request, i store.Ide
 			return
 		}
 		name := luarock.FileName(spec.Package, spec.Version, luarock.ArchRockspec)
-		if !s.luaRocksPublish(w, r, i, repo, name, spec, luarock.ArchRockspec, bytes.NewReader(body), int64(len(body)), "") {
+		if !s.luaRocksPublish(w, r, i, repo, name, spec, luarock.ArchRockspec, bytes.NewReader(body), int64(len(body)), "", signature) {
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"is_new": true, "manifests": []string{"root"},
@@ -276,28 +324,25 @@ func (s *Server) luaRocksAPI(w http.ResponseWriter, r *http.Request, i store.Ide
 	}
 }
 
-// luaRocksFormFile reads one bounded file field of a multipart upload into
-// memory; rockspecs are small.
-func (s *Server) luaRocksFormFile(w http.ResponseWriter, r *http.Request, i store.Identity, field string, limit int) ([]byte, bool) {
-	var body []byte
-	err := s.luaRocksForm(w, r, field, func(part io.Reader, _ string) error {
+// luaRocksFormBytes reads one bounded file field of a multipart upload into
+// memory; rockspecs and signatures are small.
+func luaRocksFormBytes(body *[]byte, limit int) func(io.Reader, string) error {
+	return func(part io.Reader, _ string) error {
 		var err error
-		body, err = io.ReadAll(io.LimitReader(part, int64(limit)+1))
-		if err == nil && len(body) > limit {
+		*body, err = io.ReadAll(io.LimitReader(part, int64(limit)+1))
+		if err == nil && len(*body) > limit {
 			err = store.ErrMetadataLimit
 		}
 		return err
-	})
-	if err != nil {
-		s.luaRocksFormError(w, err)
-		return nil, false
 	}
-	return body, true
 }
 
 var errLuaRocksForm = errors.New("invalid luarocks upload form")
 
-func (s *Server) luaRocksForm(w http.ResponseWriter, r *http.Request, field string, read func(part io.Reader, file string) error) error {
+// luaRocksForm reads the fields of a luarocks upload form, each at most
+// once and in whatever order the client sent them, and requires one of
+// them. Other parts are discarded within a bound.
+func (s *Server) luaRocksForm(w http.ResponseWriter, r *http.Request, required string, fields map[string]func(part io.Reader, file string) error) error {
 	media, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || media != "multipart/form-data" {
 		return errLuaRocksForm
@@ -307,7 +352,7 @@ func (s *Server) luaRocksForm(w http.ResponseWriter, r *http.Request, field stri
 	if err != nil {
 		return errLuaRocksForm
 	}
-	found := false
+	seen := map[string]bool{}
 	for parts := 0; ; parts++ {
 		part, err := reader.NextPart()
 		if errors.Is(err, io.EOF) {
@@ -316,18 +361,19 @@ func (s *Server) luaRocksForm(w http.ResponseWriter, r *http.Request, field stri
 		if err != nil || parts == luaRocksFormParts {
 			return errLuaRocksForm
 		}
-		if part.FormName() != field || found {
+		read := fields[part.FormName()]
+		if read == nil || seen[part.FormName()] {
 			if _, err := io.Copy(io.Discard, io.LimitReader(part, 64<<10)); err != nil {
 				return errLuaRocksForm
 			}
 			continue
 		}
-		found = true
+		seen[part.FormName()] = true
 		if err := read(part, part.FileName()); err != nil {
 			return err
 		}
 	}
-	if !found {
+	if !seen[required] {
 		return errLuaRocksForm
 	}
 	return nil
@@ -337,7 +383,7 @@ func (s *Server) luaRocksFormError(w http.ResponseWriter, err error) {
 	var tooLarge *http.MaxBytesError
 	switch {
 	case errors.As(err, &tooLarge), errors.Is(err, store.ErrMetadataLimit), errors.Is(err, blob.ErrLimit):
-		fail(w, 413, "luarocks_upload_budget", "Reduce the rockspec or source rock within the upload limit.")
+		fail(w, 413, "luarocks_upload_budget", "Reduce the rockspec, rock or signature within the upload limit.")
 	case errors.Is(err, errLuaRocksForm):
 		fail(w, 400, "invalid_luarocks_upload", "Upload the file as a multipart/form-data field, as luarocks upload does.")
 	default:
@@ -353,14 +399,18 @@ func (s *Server) luaRocksUploadRock(w http.ResponseWriter, r *http.Request, i st
 	defer cancel()
 	var object blob.Object
 	var uploaded string
-	err := s.luaRocksForm(w, r, "rock_file", func(part io.Reader, file string) error {
-		uploaded = file
-		var err error
-		object, err = s.Blobs.Put(ctx, i.Tenant, io.LimitReader(part, luarock.MaxRockBytes+1), "", -1)
-		if err == nil && object.Size > luarock.MaxRockBytes {
-			err = blob.ErrLimit
-		}
-		return err
+	var signature []byte
+	err := s.luaRocksForm(w, r, "rock_file", map[string]func(io.Reader, string) error{
+		"rock_file": func(part io.Reader, file string) error {
+			uploaded = file
+			var err error
+			object, err = s.Blobs.Put(ctx, i.Tenant, io.LimitReader(part, luarock.MaxRockBytes+1), "", -1)
+			if err == nil && object.Size > luarock.MaxRockBytes {
+				err = blob.ErrLimit
+			}
+			return err
+		},
+		"rock_sig": luaRocksFormBytes(&signature, crypt.MaxOpenPGPSignatureBytes),
 	})
 	if err != nil {
 		s.luaRocksFormError(w, err)
@@ -388,7 +438,7 @@ func (s *Server) luaRocksUploadRock(w http.ResponseWriter, r *http.Request, i st
 		return
 	}
 	spec := luarock.Rockspec{Package: name, Version: version}
-	if !s.luaRocksPublish(w, r, i, repo, luarock.FileName(name, version, arch), spec, arch, file, object.Size, rockspec.Digest) {
+	if !s.luaRocksPublish(w, r, i, repo, luarock.FileName(name, version, arch), spec, arch, file, object.Size, rockspec.Digest, signature) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"module_url": s.url(base + "/" + luarock.FileName(name, version, arch))})
@@ -419,12 +469,36 @@ func (s *Server) luaRocksSourceIdentity(ctx context.Context, i store.Identity, r
 	return "", "", store.Artifact{}, false
 }
 
+// luaRocksPublish stores and publishes one rockspec or rock, with the
+// detached signature uploaded beside it if any. A signature must name the
+// file's bytes, or neither is published.
 func (s *Server) luaRocksPublish(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, file string, spec luarock.Rockspec,
-	arch string, body io.Reader, size int64, rockspecDigest string) bool {
+	arch string, body io.Reader, size int64, rockspecDigest string, signature []byte) bool {
 	object, err := s.Blobs.Put(r.Context(), i.Tenant, body, "", size)
 	if err != nil {
 		respondErr(w, err)
 		return false
+	}
+	var signed *store.Artifact
+	if signature != nil {
+		keyID, err := s.luaRocksSignatureCovers(r.Context(), i.Tenant, signature, object.Digest, object.Size)
+		if errors.Is(err, crypt.ErrOpenPGP) {
+			fail(w, 422, "invalid_luarocks_signature", luaRocksSignatureAction)
+			return false
+		}
+		var stored blob.Object
+		if err == nil {
+			stored, err = s.Blobs.Put(r.Context(), i.Tenant, bytes.NewReader(signature), "", int64(len(signature)))
+		}
+		var metadata []byte
+		if err == nil {
+			metadata, err = json.Marshal(store.LuaRockSignature{Package: spec.Package, Version: spec.Version, Arch: arch, Signs: object.Digest, KeyID: keyID, Validated: true})
+		}
+		if err != nil {
+			respondErr(w, err)
+			return false
+		}
+		signed = &store.Artifact{Path: file + store.LuaRockSignatureSuffix, Digest: stored.Digest, Size: stored.Size, MediaType: store.LuaRockSignatureMedia, Metadata: metadata}
 	}
 	metadata, err := json.Marshal(store.LuaRock{Package: spec.Package, Version: spec.Version, Arch: arch, Validated: true})
 	if err == nil {
@@ -432,7 +506,7 @@ func (s *Server) luaRocksPublish(w http.ResponseWriter, r *http.Request, i store
 		if arch == luarock.ArchRockspec {
 			media = store.LuaRockspecMedia
 		}
-		err = s.DB.PublishLuaRock(r.Context(), i, repo.Name, store.Artifact{Path: file, Digest: object.Digest, Size: object.Size, MediaType: media, Metadata: metadata}, rockspecDigest)
+		err = s.DB.PublishLuaRock(r.Context(), i, repo.Name, store.Artifact{Path: file, Digest: object.Digest, Size: object.Size, MediaType: media, Metadata: metadata}, rockspecDigest, signed)
 	}
 	if err != nil {
 		respondErr(w, err)
@@ -479,12 +553,12 @@ func (s *Server) luaRocksGroupProxyRocks(r *http.Request, i store.Identity, grou
 	return nil
 }
 
-// luaRocksGroupProxyFile reads a rockspec or source rock of a group whose
-// rock name no hosted member owns from the first proxy member that serves
-// it, under the group's policy as well as the proxy's. ok is false when no
+// luaRocksGroupProxyFile reads a rockspec, rock or signature of a group
+// whose rock name no hosted member owns from the first proxy member that
+// serves it, under the group's policy as well as the proxy's. ok is false when no
 // proxy member serves it.
 func (s *Server) luaRocksGroupProxyFile(ctx context.Context, i store.Identity, group store.Repository, p string, force bool) (resolvedArtifact, bool, error) {
-	name, _, _, ok := luarock.ParseFileName(p)
+	name, _, _, ok := luarock.ParseFileName(strings.TrimSuffix(p, store.LuaRockSignatureSuffix))
 	if !ok {
 		return resolvedArtifact{}, false, nil
 	}

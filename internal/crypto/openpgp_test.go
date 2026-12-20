@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/iotest"
 )
 
 func openPGPVector(t *testing.T, name string) []byte {
@@ -121,5 +122,52 @@ func TestVerifyOpenPGPDetachedReaderReadsOnceForAnyKey(t *testing.T) {
 	}
 	if _, err := VerifyOpenPGPDetachedReader(keys, []byte("not a signature"), bytes.NewReader(message)); !errors.Is(err, ErrOpenPGP) {
 		t.Fatal("garbage signature", err)
+	}
+}
+
+func TestOpenPGPDetachedSignatureCoversBindsBytesWithoutAKey(t *testing.T) {
+	message := openPGPVector(t, "SHA256SUMS")
+	var ids map[string]string
+	if err := json.Unmarshal(openPGPVector(t, "key-ids.json"), &ids); err != nil {
+		t.Fatal(err)
+	}
+	for name, sig := range map[string]string{"ed25519": "ed25519.sig", "rsa": "rsa.sig.asc", "subkey": "subkey.sig"} {
+		id, err := OpenPGPDetachedSignatureCovers(openPGPVector(t, sig), bytes.NewReader(message))
+		if err != nil || len(id) != 16 || strings.ToUpper(id) != id || name != "subkey" && id != ids[name] {
+			t.Fatal(name, id, err)
+		}
+	}
+	sig := openPGPVector(t, "ed25519.sig")
+	// Binding is not verification: a signature whose value was altered still
+	// names these bytes, and the client's own check refuses it.
+	flipped := bytes.Clone(sig)
+	flipped[len(flipped)-1] ^= 1
+	if _, err := OpenPGPDetachedSignatureCovers(flipped, bytes.NewReader(message)); err != nil {
+		t.Fatal("the digest prefix of an altered signature value", err)
+	}
+	weakHash := bytes.Clone(sig)
+	weakHash[2+3] = 2
+	textMode := bytes.Clone(sig)
+	textMode[2+1] = 1
+	changed := bytes.Replace(message, []byte("linux_amd64"), []byte("linux_arm64"), 1)
+	for name, c := range map[string][2][]byte{
+		"changed message":     {sig, changed},
+		"empty message":       {sig, nil},
+		"SHA-1 digest":        {weakHash, message},
+		"text-mode signature": {textMode, message},
+		"two signatures":      {append(bytes.Clone(sig), sig...), message},
+		"truncated":           {sig[:len(sig)-10], message},
+		"oversized":           {bytes.Repeat([]byte{0x88}, MaxOpenPGPSignatureBytes+1), message},
+		"public key block":    {openPGPVector(t, "ed25519-key.asc"), message},
+		"garbage":             {[]byte("not a signature"), message},
+		"empty":               {nil, message},
+	} {
+		if id, err := OpenPGPDetachedSignatureCovers(c[0], bytes.NewReader(c[1])); !errors.Is(err, ErrOpenPGP) || id != "" {
+			t.Fatal(name, id, err)
+		}
+	}
+	failed := errors.New("read failed")
+	if _, err := OpenPGPDetachedSignatureCovers(sig, iotest.ErrReader(failed)); !errors.Is(err, failed) {
+		t.Fatal("a message read error", err)
 	}
 }

@@ -94,11 +94,11 @@ ORDER BY m.position,a.path COLLATE "C" LIMIT $4`, hostedMembers(group.Settings.M
 	return entries, err
 }
 
-// LuaRocksGroupArtifact reads one rockspec or source rock of a LuaRocks group
-// from the member that owns its rock name, under current group and member
-// policy.
+// LuaRocksGroupArtifact reads one rockspec or rock of a LuaRocks group, or a
+// file's signature, from the member that owns its rock name, under current
+// group and member policy.
 func (s *Store) LuaRocksGroupArtifact(ctx context.Context, i Identity, repo, path string, revision int64) (Artifact, Repository, error) {
-	name, _, _, ok := luarock.ParseFileName(path)
+	name, _, _, ok := luarock.ParseFileName(strings.TrimSuffix(path, LuaRockSignatureSuffix))
 	if !ok {
 		return Artifact{}, Repository{}, ErrNotFound
 	}
@@ -120,8 +120,10 @@ func (s *Store) LuaRocksGroupArtifact(ctx context.Context, i Identity, repo, pat
 		if err != nil {
 			return err
 		}
-		_, err = ValidateLuaRockArtifact(a)
-		return err
+		if !ValidLuaRocksFile(a) {
+			return ErrConflict
+		}
+		return nil
 	})
 	return a, selected, err
 }

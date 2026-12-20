@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"errors"
+	"strings"
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/luarock"
@@ -87,10 +88,10 @@ func (s *Store) LuaRocksProxyWithdrawn(ctx context.Context, i Identity, repo str
 	return s.proxyWithdrawn(ctx, i, repo, LuaRocksFormat, "", luaRocksProxyUnverified, limit)
 }
 
-// LuaRocksProxyCached reads a cached rockspec or source rock of a proxy
+// LuaRocksProxyCached reads a cached rockspec, rock or signature of a proxy
 // whatever its decision, review or lifecycle state. A fill uses it so a
-// cached file is never fetched again and a source rock binds its rockspec;
-// it is never served.
+// cached file is never fetched again, a source rock binds its rockspec and a
+// signature the file it signs; it is never served.
 func (s *Store) LuaRocksProxyCached(ctx context.Context, i Identity, repo, path string) (Artifact, error) {
 	var a Artifact
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
@@ -117,13 +118,16 @@ FROM cratectl.artifacts WHERE repository=$1 AND path=$2`, repo, path, luaRocksMe
 	if err != nil {
 		return a, err
 	}
-	_, err = ValidateLuaRockArtifact(a)
-	return a, err
+	if !ValidLuaRocksFile(a) {
+		return a, ErrConflict
+	}
+	return a, nil
 }
 
-// validateLuaRocksRetrieval checks a filled catalog, rockspec or source rock
-// in the completing transaction. A cached file never changes, and a source
-// rock must bind the rockspec of its version that the proxy holds.
+// validateLuaRocksRetrieval checks a filled catalog, rockspec, rock or
+// signature in the completing transaction. A cached file never changes, a
+// source rock must bind the rockspec of its version that the proxy holds,
+// and a signature the cached bytes of the file it signs.
 func validateLuaRocksRetrieval(ctx context.Context, tx pgx.Tx, repo Repository, lease Retrieval, result RetrievalResult) error {
 	if repo.Mode != "proxy" || result.Failure != "" || result.Status != 200 {
 		return nil
@@ -139,15 +143,26 @@ func validateLuaRocksRetrieval(ctx context.Context, tx pgx.Tx, repo Repository, 
 		_, err := DecodeLuaRocksProxyCatalog(a, LuaRocksProxyCatalogVersions)
 		return err
 	}
-	rock, err := ValidateLuaRockArtifact(a)
-	if err != nil {
-		return err
-	}
 	cached, err := luaRocksProxyCachedInTx(ctx, tx, repo.Name, lease.Path)
 	switch {
 	case err == nil && cached.Digest != a.Digest:
 		return ErrConflict
 	case err != nil && !errors.Is(err, ErrNotFound):
+		return err
+	}
+	if file, ok := strings.CutSuffix(lease.Path, LuaRockSignatureSuffix); ok {
+		sig, err := ValidateLuaRockSignatureArtifact(a)
+		if err != nil {
+			return err
+		}
+		signed, err := luaRocksProxyCachedInTx(ctx, tx, repo.Name, file)
+		if err != nil || signed.Digest != sig.Signs {
+			return ErrConflict
+		}
+		return nil
+	}
+	rock, err := ValidateLuaRockArtifact(a)
+	if err != nil {
 		return err
 	}
 	if rock.Arch == luarock.ArchRockspec {

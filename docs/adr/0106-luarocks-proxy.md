@@ -73,5 +73,6 @@ rockspecs are Lua programs, which cratectl must not execute (ADR 0088).
   the manifest.
 - A listed version also lists the binary rocks the catalog offers for it,
   except those denied, deleted or unverified; under review or while stale,
-  only binary rocks cached and consumable. Signature files remain planned;
-  replication is ADR 0109.
+  only binary rocks cached and consumable. Signature files are filled after
+  the files they sign and bound to their bytes (ADR 0209); replication is
+  ADR 0109.

@@ -63,3 +63,51 @@ func TestLuaRockRockspecBindingIsForSourceRocks(t *testing.T) {
 		t.Fatal("a rockspec bound to a rockspec")
 	}
 }
+
+func TestLuaRockSignatureRecordsNameTheFileTheySign(t *testing.T) {
+	file, signs := strings.Repeat("a", 64), strings.Repeat("b", 64)
+	record := func(change func(*LuaRockSignature, *Artifact)) Artifact {
+		sig := LuaRockSignature{Package: "words", Version: "1.0-1", Arch: "src", Signs: signs, KeyID: "0123456789ABCDEF", Validated: true}
+		a := Artifact{Path: "words-1.0-1.src.rock.asc", Digest: file, Size: 228, MediaType: LuaRockSignatureMedia}
+		change(&sig, &a)
+		a.Metadata, _ = json.Marshal(sig)
+		return a
+	}
+	if sig, err := ValidateLuaRockSignatureArtifact(record(func(*LuaRockSignature, *Artifact) {})); err != nil || sig.Signs != signs || !ValidLuaRocksFile(record(func(*LuaRockSignature, *Artifact) {})) {
+		t.Fatal("a rock's signature record", sig, err)
+	}
+	unsigned := record(func(s *LuaRockSignature, a *Artifact) {
+		s.KeyID, s.Arch, a.Path = "", "rockspec", "words-1.0-1.rockspec.asc"
+	})
+	if _, err := ValidateLuaRockSignatureArtifact(unsigned); err != nil {
+		t.Fatal("a rockspec's signature naming no key", err)
+	}
+	for name, change := range map[string]func(*LuaRockSignature, *Artifact){
+		"no suffix":        func(_ *LuaRockSignature, a *Artifact) { a.Path = "words-1.0-1.src.rock" },
+		"not a rock":       func(_ *LuaRockSignature, a *Artifact) { a.Path = "manifest.asc" },
+		"other package":    func(s *LuaRockSignature, _ *Artifact) { s.Package = "greeter" },
+		"other version":    func(s *LuaRockSignature, _ *Artifact) { s.Version = "1.0-2" },
+		"other arch":       func(s *LuaRockSignature, _ *Artifact) { s.Arch = "all" },
+		"rock media":       func(_ *LuaRockSignature, a *Artifact) { a.MediaType = LuaSourceRockMedia },
+		"oversized":        func(_ *LuaRockSignature, a *Artifact) { a.Size = 16<<10 + 1 },
+		"empty":            func(_ *LuaRockSignature, a *Artifact) { a.Size = 0 },
+		"bad digest":       func(_ *LuaRockSignature, a *Artifact) { a.Digest = "sha256:" + file },
+		"signs nothing":    func(s *LuaRockSignature, _ *Artifact) { s.Signs = "" },
+		"lowercase key ID": func(s *LuaRockSignature, _ *Artifact) { s.KeyID = "0123456789abcdef" },
+		"short key ID":     func(s *LuaRockSignature, _ *Artifact) { s.KeyID = "89ABCDEF" },
+		"unvalidated":      func(s *LuaRockSignature, _ *Artifact) { s.Validated = false },
+		"double suffix":    func(_ *LuaRockSignature, a *Artifact) { a.Path = "words-1.0-1.src.rock.asc.asc" },
+		"rock as a signature": func(s *LuaRockSignature, a *Artifact) {
+			a.Path, a.MediaType = "words-1.0-1.src.rock", LuaSourceRockMedia
+		},
+		"signature of a group": func(s *LuaRockSignature, a *Artifact) { a.Path = "words/1.0-1.src.rock.asc" },
+	} {
+		a := record(change)
+		if _, err := ValidateLuaRockSignatureArtifact(a); err == nil {
+			t.Fatal(name, "accepted", a)
+		}
+		if strings.HasSuffix(a.Path, LuaRockSignatureSuffix) && ValidLuaRocksFile(a) {
+			t.Fatal(name, "is a LuaRocks file", a)
+		}
+	}
+}

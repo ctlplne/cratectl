@@ -8,6 +8,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/json"
+	"maps"
 	"net/url"
 	"os"
 	"os/exec"
@@ -565,10 +566,12 @@ func TestReleasesPromoteAnsibleCollectionsWithStockGalaxy(t *testing.T) {
 }
 
 // A release of LuaRocks rocks: stock luarocks uploads a rock and a dependent
-// one to a hosted build repository. A release that names each source rock
-// carries its rockspec too. Before promotion the stage cannot install them;
-// promotion records all four files there, and stock luarocks installs the
-// dependent rock and its dependency from the stage, which stock Lua runs.
+// one, signed with gpg, to a hosted build repository. A release that names
+// each source rock carries its rockspec too, and each file's signature as
+// its evidence (ADR 0209). Before promotion the stage cannot install them;
+// promotion records all four files and their signatures there, and stock
+// luarocks installs the dependent rock and its dependency from the stage,
+// verifying both signatures, which stock Lua runs.
 func TestReleasesPromoteLuaRocksWithStockLuaRocks(t *testing.T) {
 	luarocks, err := exec.LookPath("luarocks")
 	if err != nil {
@@ -578,6 +581,11 @@ func TestReleasesPromoteLuaRocksWithStockLuaRocks(t *testing.T) {
 	if err != nil {
 		t.Fatal("curl is required by stock luarocks; integration never silently skips", err)
 	}
+	gpg, err := exec.LookPath("gpg")
+	if err != nil {
+		t.Fatal("stock gpg is required by luarocks --sign and --verify; integration never silently skips", err)
+	}
+	publisher, verifier, _ := luaRocksSigningKeys(t, gpg)
 	const builds, prod = "rocks-builds", "rocks-prod"
 	f, done := newReleaseFixture(t, "rocks-releases", store.LuaRocksFormat, builds, prod)
 	defer done()
@@ -613,20 +621,20 @@ func TestReleasesPromoteLuaRocksWithStockLuaRocks(t *testing.T) {
 	if !regexp.MustCompile(`^5\.[1-9]$`).MatchString(luaVersion) || !filepath.IsAbs(lua) {
 		t.Fatal("stock luarocks names no Lua interpreter; integration never silently skips", luaVersion, lua)
 	}
-	pathEnv := "PATH=" + strings.Join([]string{filepath.Dir(luarocks), filepath.Dir(lua), filepath.Dir(curl), "/usr/bin", "/bin"}, ":")
+	pathEnv := "PATH=" + strings.Join([]string{filepath.Dir(luarocks), filepath.Dir(lua), filepath.Dir(curl), filepath.Dir(gpg), "/usr/bin", "/bin"}, ":")
 	runs := 0
-	run := func(dir string, args ...string) (string, error) {
+	run := func(keyring, dir string, args ...string) (string, error) {
 		t.Helper()
 		runs++
 		cache := filepath.Join(private, "cache", strconv.Itoa(runs))
-		config := "variables = { WGET = " + luaString(filepath.Join(private, "no-wget")) + ", CURL = " + luaString(curl) + " }\nlocal_cache = " + luaString(cache) + "\n"
+		config := "variables = { WGET = " + luaString(filepath.Join(private, "no-wget")) + ", CURL = " + luaString(curl) + ", GPG = " + luaString(gpg) + " }\nlocal_cache = " + luaString(cache) + "\n"
 		if err := os.WriteFile(filepath.Join(home, ".luarocks", "config-"+luaVersion+".lua"), []byte(config), 0600); err != nil {
 			t.Fatal(err)
 		}
 		var out bytes.Buffer
 		cmd := exec.Command(luarocks, args...)
 		cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &out
-		cmd.Env = []string{pathEnv, "HOME=" + home, "TMPDIR=" + private, "XDG_CACHE_HOME=" + cache, "NO_PROXY=*", "no_proxy=*"}
+		cmd.Env = []string{pathEnv, "HOME=" + home, "GNUPGHOME=" + keyring, "TMPDIR=" + private, "XDG_CACHE_HOME=" + cache, "NO_PROXY=*", "no_proxy=*"}
 		err := cmd.Run()
 		return out.String(), err
 	}
@@ -650,23 +658,27 @@ func TestReleasesPromoteLuaRocksWithStockLuaRocks(t *testing.T) {
 			"build = {\n   type = \"builtin\",\n   modules = {\n      "+r.name+" = \"src/"+r.name+".lua\",\n   },\n}\n"), 0600); err != nil {
 			t.Fatal(err)
 		}
-		if out, err := run(work, "upload", "--server="+endpoint(builds), "--temp-key="+f.builder, spec); err != nil || !strings.Contains(out, "Done: "+endpoint(builds)+"/") {
-			t.Fatal("luarocks upload to the build repository", r.name, err, out)
+		if out, err := run(publisher, work, "upload", "--sign", "--server="+endpoint(builds), "--temp-key="+f.builder, spec); err != nil || !strings.Contains(out, "Done: "+endpoint(builds)+"/") {
+			t.Fatal("luarocks upload --sign to the build repository", r.name, err, out)
 		}
 	}
 	created := f.release("rocks", "1.0.0", "words-1.0-1.src.rock", "greeter-1.0-1.src.rock")
-	carried := map[string]bool{}
+	evidenceFor := map[string]string{}
 	for _, a := range created.Manifest {
-		carried[a.Path] = a.EvidenceFor == ""
+		evidenceFor[a.Path] = a.EvidenceFor
 	}
-	if len(created.Manifest) != 4 || !carried["words-1.0-1.rockspec"] || !carried["greeter-1.0-1.rockspec"] {
-		t.Fatal("the release does not carry the rockspecs", created.Manifest)
+	want := map[string]string{"words-1.0-1.rockspec": "", "words-1.0-1.src.rock": "", "greeter-1.0-1.rockspec": "", "greeter-1.0-1.src.rock": ""}
+	for file := range maps.Clone(want) {
+		want[file+".asc"] = file
+	}
+	if !maps.Equal(evidenceFor, want) {
+		t.Fatal("the release does not carry the rockspecs and every signature", created.Manifest)
 	}
 	trees := 0
 	install := func() (string, string, error) {
 		trees++
 		tree := filepath.Join(private, "tree", strconv.Itoa(trees))
-		out, err := run(private, "--tree="+tree, "install", "--only-server="+withToken(prod, f.reader), "greeter")
+		out, err := run(verifier, private, "--tree="+tree, "install", "--verify", "--only-server="+withToken(prod, f.reader), "greeter")
 		return tree, out, err
 	}
 	if _, out, err := install(); err == nil {
@@ -674,8 +686,8 @@ func TestReleasesPromoteLuaRocksWithStockLuaRocks(t *testing.T) {
 	}
 	f.promote("rocks", "1.0.0")
 	tree, out, err := install()
-	if err != nil {
-		t.Fatal("luarocks install from the stage", err, out)
+	if err != nil || strings.Count(out, "Good signature") < 2 {
+		t.Fatal("luarocks install --verify from the stage", err, out)
 	}
 	cmd := exec.Command(lua, "-e", `package.path = os.getenv("CRATECTL_ROCK_TREE") .. "/share/lua/" .. os.getenv("CRATECTL_LUA_VERSION") .. "/?.lua"; io.write(require("greeter").greet())`)
 	cmd.Env = []string{pathEnv, "HOME=" + home, "CRATECTL_ROCK_TREE=" + tree, "CRATECTL_LUA_VERSION=" + luaVersion, "LUA_PATH=", "LUA_CPATH="}

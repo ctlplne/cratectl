@@ -4,8 +4,10 @@ package store
 import (
 	"context"
 	"encoding/json/v2"
+	"strings"
 	"time"
 
+	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/luarock"
 	"github.com/jackc/pgx/v5"
 )
@@ -14,6 +16,56 @@ const LuaRocksFormat = "luarocks"
 const LuaRockspecMedia = "text/x-lua; charset=utf-8"
 const LuaSourceRockMedia = "application/zip"
 const luaRocksMetadataLimit = 4096
+
+// LuaRockSignatureMedia is a detached OpenPGP signature of a rockspec or
+// rock, as luarocks upload --sign sends it, kept at the signed file's path
+// with LuaRockSignatureSuffix appended, where luarocks install --verify
+// fetches it (ADR 0209).
+const LuaRockSignatureMedia = "application/pgp-signature"
+
+// LuaRockSignatureSuffix names a file's detached signature.
+const LuaRockSignatureSuffix = ".asc"
+
+// LuaRockSignature binds a detached signature to the exact bytes it signs:
+// Signs is the signed file's digest, and the signature's digest prefix
+// matched those bytes when it was accepted. KeyID is the key the signature
+// names. Consumers verify the signature with their own keyring.
+type LuaRockSignature struct {
+	Package   string `json:"package"`
+	Version   string `json:"version"`
+	Arch      string `json:"arch"`
+	Signs     string `json:"signs"`
+	KeyID     string `json:"key_id,omitempty"`
+	Validated bool   `json:"validated"`
+}
+
+// ValidateLuaRockSignatureArtifact checks a stored signature: an armored or
+// binary detached signature within the OpenPGP bound, at FILE.asc for a
+// valid rockspec or rock file name, whose metadata names that file and the
+// digest it signs.
+func ValidateLuaRockSignatureArtifact(a Artifact) (LuaRockSignature, error) {
+	var sig LuaRockSignature
+	file, signature := strings.CutSuffix(a.Path, LuaRockSignatureSuffix)
+	name, version, arch, ok := luarock.ParseFileName(file)
+	if !signature || !ok || a.MediaType != LuaRockSignatureMedia || a.Size < 1 || a.Size > crypt.MaxOpenPGPSignatureBytes || !uploadDigest.MatchString(a.Digest) ||
+		len(a.Metadata) > luaRocksMetadataLimit || json.Unmarshal(a.Metadata, &sig) != nil || !sig.Validated ||
+		sig.Package != name || sig.Version != version || sig.Arch != arch || !uploadDigest.MatchString(sig.Signs) ||
+		sig.KeyID != "" && !openPGPKeyID.MatchString(sig.KeyID) {
+		return LuaRockSignature{}, ErrConflict
+	}
+	return sig, nil
+}
+
+// ValidLuaRocksFile reports whether a is a stored rockspec, rock or rock
+// signature.
+func ValidLuaRocksFile(a Artifact) bool {
+	if strings.HasSuffix(a.Path, LuaRockSignatureSuffix) {
+		_, err := ValidateLuaRockSignatureArtifact(a)
+		return err == nil
+	}
+	_, err := ValidateLuaRockArtifact(a)
+	return err == nil
+}
 
 // LuaRock is the registry view of one rockspec or source rock: the identity
 // its file name and rockspec declare, checked without running Lua.
@@ -57,14 +109,24 @@ func ValidateLuaRockArtifact(a Artifact) (LuaRock, error) {
 	return rock, nil
 }
 
-// PublishLuaRock commits one inspected rockspec or source rock through the
-// mutation journal. A source rock needs its rockspec already published with
-// the exact bytes it carries. A file never changes: identical bytes are
-// accepted again and different bytes conflict.
-func (s *Store) PublishLuaRock(ctx context.Context, i Identity, repo string, a Artifact, rockspecDigest string) error {
+// PublishLuaRock commits one inspected rockspec or source rock, with the
+// detached signature uploaded beside it if any, through the mutation
+// journal. A source rock needs its rockspec already published with the exact
+// bytes it carries. A file never changes: identical bytes are accepted again
+// and different bytes conflict. A signature binds the file's bytes and never
+// changes either, so a file published unsigned can be signed later, once.
+func (s *Store) PublishLuaRock(ctx context.Context, i Identity, repo string, a Artifact, rockspecDigest string, signature *Artifact) error {
 	rock, err := ValidateLuaRockArtifact(a)
 	if err != nil || rock.Arch != luarock.ArchRockspec && !uploadDigest.MatchString(rockspecDigest) {
 		return ErrConflict
+	}
+	published := []Artifact{a}
+	if signature != nil {
+		sig, err := ValidateLuaRockSignatureArtifact(*signature)
+		if err != nil || signature.Path != a.Path+LuaRockSignatureSuffix || sig.Signs != a.Digest {
+			return ErrConflict
+		}
+		published = append(published, *signature)
 	}
 	_, err = s.MutateRepository(ctx, i, repo, "", "", "luarocks.rock.published", func(tx pgx.Tx) (any, int, error) {
 		r, err := repositoryInTx(ctx, tx, i, repo, "write")
@@ -82,10 +144,14 @@ func (s *Store) PublishLuaRock(ctx context.Context, i Identity, repo string, a A
 				return nil, 0, ErrConflict
 			}
 		}
-		if err := InsertArtifacts(ctx, tx, i, repo, []Artifact{a}); err != nil {
+		if err := InsertArtifacts(ctx, tx, i, repo, published); err != nil {
 			return nil, 0, err
 		}
-		return map[string]any{"repository": repo, "path": a.Path, "digest": a.Digest, "size": a.Size}, 201, nil
+		out := map[string]any{"repository": repo, "path": a.Path, "digest": a.Digest, "size": a.Size}
+		if signature != nil {
+			out["signature"] = map[string]any{"path": signature.Path, "digest": signature.Digest, "size": signature.Size}
+		}
+		return out, 201, nil
 	})
 	return err
 }

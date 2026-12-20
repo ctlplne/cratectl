@@ -107,6 +107,38 @@ func VerifyOpenPGPDetachedReader(armoredKeys [][]byte, signature []byte, message
 	return "", ErrOpenPGP
 }
 
+// OpenPGPDetachedSignatureCovers checks, without a key, that a
+// binary-document detached signature, armored or not, was made over the
+// bytes message yields: the two digest octets the signature carries must
+// match the digest of message and the signature's hashed trailer. This binds
+// a signature to a file, not to a signer: a signature over other bytes
+// passes with probability 2^-16, and whether it verifies is for the
+// consuming client to decide with its own keyring. The signature must be one
+// that VerifyOpenPGPDetached could check: an RSA or Ed25519 signature with a
+// SHA-2 digest. It returns the key ID the signature names, from its issuer
+// fingerprint or issuer subpacket, in uppercase hexadecimal, or "" when it
+// names none.
+func OpenPGPDetachedSignatureCovers(signature []byte, message io.Reader) (string, error) {
+	sig, err := parseDetachedSignature(signature)
+	if err != nil {
+		return "", err
+	}
+	h := sig.hash.New()
+	if _, err := io.Copy(h, message); err != nil {
+		return "", err
+	}
+	if !bytes.Equal(sig.digest(h)[:2], sig.left16) {
+		return "", ErrOpenPGP
+	}
+	switch {
+	case len(sig.issuerFPR) == 20:
+		return strings.ToUpper(hex.EncodeToString(sig.issuerFPR[12:])), nil
+	case len(sig.issuer) == 8:
+		return strings.ToUpper(hex.EncodeToString(sig.issuer)), nil
+	}
+	return "", nil
+}
+
 // parseDetachedSignature reads one binary-document signature, armored or not.
 func parseDetachedSignature(signature []byte) (*pgpSignature, error) {
 	if len(signature) > MaxOpenPGPSignatureBytes {

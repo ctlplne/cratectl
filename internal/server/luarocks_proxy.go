@@ -9,9 +9,11 @@ import (
 	"io"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"ctlplne.dev/cratectl/internal/blob"
+	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/luarock"
 	"ctlplne.dev/cratectl/internal/store"
 )
@@ -74,12 +76,14 @@ func (s *Server) luaRocksProxyRocks(ctx context.Context, i store.Identity, repo 
 	return visible, nil
 }
 
-// luaRocksProxyFile fills one file of a version the catalog offers, then reads
-// it through the shared resolution path as a hosted file is read. A source or
-// binary rock needs the rockspec of its version first, because it must carry
-// exactly those bytes.
+// luaRocksProxyFile fills one file of a version the catalog offers, or that
+// file's signature, then reads it through the shared resolution path as a
+// hosted file is read. A source or binary rock needs the rockspec of its
+// version first, because it must carry exactly those bytes; a signature
+// needs the file it signs, which binds it (ADR 0209).
 func (s *Server) luaRocksProxyFile(ctx context.Context, i store.Identity, repo store.Repository, p string, force bool) (resolvedArtifact, error) {
-	name, version, arch, ok := luarock.ParseFileName(p)
+	file, signature := strings.CutSuffix(p, store.LuaRockSignatureSuffix)
+	name, version, arch, ok := luarock.ParseFileName(file)
 	if !ok {
 		return resolvedArtifact{}, store.ErrNotFound
 	}
@@ -102,7 +106,13 @@ func (s *Server) luaRocksProxyFile(ctx context.Context, i store.Identity, repo s
 		}
 		return resolvedArtifact{}, store.ErrNotFound
 	}
-	if arch != luarock.ArchRockspec {
+	switch {
+	case signature:
+		// A signature is read only while the file it signs is.
+		if _, err := s.luaRocksProxyFile(ctx, i, repo, file, force); err != nil {
+			return resolvedArtifact{}, err
+		}
+	case arch != luarock.ArchRockspec:
 		// Filling the rockspec is what matters here; its own decision governs
 		// its own reads, as a hosted rockspec's does, so an unreviewed or
 		// denied rockspec does not stop the rock from filling.
@@ -135,9 +145,12 @@ func (s *Server) fetchLuaRocksProxy(ctx context.Context, i store.Identity, repo 
 		return store.RetrievalResult{Failure: "upstream_authority_failure"}
 	}
 	var name, version, arch string
+	var signature bool
 	if lease.Path != store.LuaRocksProxyCatalogPath {
+		var file string
+		file, signature = strings.CutSuffix(lease.Path, store.LuaRockSignatureSuffix)
 		var ok bool
-		if name, version, arch, ok = luarock.ParseFileName(lease.Path); !ok {
+		if name, version, arch, ok = luarock.ParseFileName(file); !ok {
 			return store.RetrievalResult{Failure: "upstream_metadata_invalid"}
 		}
 		// A cached file is verified bytes and never changes: a refresh keeps
@@ -159,6 +172,8 @@ func (s *Server) fetchLuaRocksProxy(ctx context.Context, i store.Identity, repo 
 	switch {
 	case lease.Path == store.LuaRocksProxyCatalogPath:
 		return t.manifest(ctx, lease)
+	case signature:
+		return t.signature(ctx, lease, name, version, arch)
 	case arch == luarock.ArchRockspec:
 		return t.rockspec(ctx, lease, name, version)
 	default:
@@ -288,5 +303,52 @@ func (t luaRocksRemote) rock(ctx context.Context, lease store.Retrieval, name, v
 		return store.RetrievalResult{Failure: "upstream_metadata_invalid"}
 	}
 	result.Object, result.MediaType, result.Metadata = &object, store.LuaSourceRockMedia, metadata
+	return result
+}
+
+// signature fills the detached signature of a cached rockspec or rock: a
+// bounded OpenPGP signature whose digest prefix matches the cached file's
+// bytes. A remote that serves no signature answers 404, which the proxy
+// keeps as a negative answer; an invalid one is refused as unverified.
+func (t luaRocksRemote) signature(ctx context.Context, lease store.Retrieval, name, version, arch string) store.RetrievalResult {
+	signed, err := t.s.DB.LuaRocksProxyCached(ctx, t.i, t.repo.Name, luarock.FileName(name, version, arch))
+	if err != nil {
+		return store.RetrievalResult{Failure: "upstream_luarocks_signed_file_unavailable"}
+	}
+	response, failure := t.get(ctx, lease.Path, "*/*")
+	if failure != "" {
+		return store.RetrievalResult{Failure: failure}
+	}
+	defer response.Body.Close()
+	if response.StatusCode == http.StatusNotFound {
+		return t.negative(response, lease)
+	}
+	result, ok := t.policy(response, lease)
+	if !ok {
+		return result
+	}
+	body, err := io.ReadAll(io.LimitReader(response.Body, crypt.MaxOpenPGPSignatureBytes+1))
+	if err != nil {
+		return store.RetrievalResult{Failure: "upstream_transfer_failure"}
+	}
+	if len(body) > crypt.MaxOpenPGPSignatureBytes {
+		return store.RetrievalResult{Failure: "upstream_metadata_budget"}
+	}
+	keyID, err := t.s.luaRocksSignatureCovers(ctx, t.i.Tenant, body, signed.Digest, signed.Size)
+	if errors.Is(err, crypt.ErrOpenPGP) {
+		return store.RetrievalResult{Failure: "upstream_metadata_invalid"}
+	}
+	if err != nil {
+		return store.RetrievalResult{Failure: "upstream_integrity_failure"}
+	}
+	object, err := t.s.Blobs.Put(ctx, t.i.Tenant, bytes.NewReader(body), "", int64(len(body)))
+	if err != nil {
+		return store.RetrievalResult{Failure: "upstream_transfer_failure"}
+	}
+	metadata, err := json.Marshal(store.LuaRockSignature{Package: name, Version: version, Arch: arch, Signs: signed.Digest, KeyID: keyID, Validated: true})
+	if err != nil {
+		return store.RetrievalResult{Failure: "upstream_metadata_invalid"}
+	}
+	result.Object, result.MediaType, result.Metadata = &object, store.LuaRockSignatureMedia, metadata
 	return result
 }

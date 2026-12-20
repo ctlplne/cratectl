@@ -42,7 +42,8 @@ luarocks upload words-1.0-1.rockspec --server=https://cratectl.example.test/luar
 ```
 
 Use `--temp-key` so the key is not saved to the client's upload
-configuration. `--sign` is not supported.
+configuration. Add `--sign` to sign the rockspec and the source rock with
+your default gpg key; see Signatures.
 
 Elsewhere, pack the source rock, then send the rockspec and the rock with
 curl, which checks the certificate. The rock goes under the version ID that
@@ -67,6 +68,40 @@ printf 'url = "%s/upload_rock/%s"\n' "$API" "$ID" | curl --fail --silent --show-
 
 luarocks then installs that binary rock on matching platforms instead of
 building from the source rock.
+
+## Signatures
+
+`luarocks upload --sign` sends a detached gpg signature with each file, and
+`luarocks install --verify` checks the signature of every rock it installs
+against the client's own keyring:
+
+```bash
+luarocks upload --sign words-1.0-1.rockspec --server=https://cratectl.example.test/luarocks/rocks --temp-key="$CRATECTL_WRITER_TOKEN"
+gpg --import publisher.asc
+luarocks install --verify greeter --only-server="https://rocks:$CRATECTL_READER_TOKEN@cratectl.example.test/luarocks/rocks"
+```
+
+With curl, add the signature as `rockspec_sig` or `rock_sig` beside the
+file it signs, for example `--form rock_sig=@words-1.0-1.src.rock.asc`.
+
+- cratectl keeps a signature at its file's path with `.asc` appended. It
+  must be an armored or binary detached OpenPGP signature of at most
+  16 KiB, made with an RSA or Ed25519 key and a SHA-2 digest, over exactly
+  the file's bytes. A signature over other bytes refuses the whole upload
+  (`422`), so neither file nor signature is published.
+- cratectl does not check who signed. The consuming client's keyring
+  decides that.
+- A file published unsigned can be signed later by uploading the same
+  bytes with a signature. A signature never changes: a different one for a
+  signed file is refused (`409`).
+- A signature is served only while its file is. Denying, deleting or
+  retiring a file withdraws its signature too. Denying only
+  `NAME-VERSION.src.rock.asc` makes `--verify` installs fail and leaves
+  plain installs working.
+- Groups serve a signature from the member that serves its file. Proxies
+  fetch it from the remote after the file and keep it only when it names the
+  cached bytes. Replicas, retention and releases carry signatures with
+  their files.
 
 ## Install and search
 
@@ -96,7 +131,8 @@ on certificate checks first (see Certificates).
   are consumable. Deny either file to withdraw the version.
 - Approve, deny, delete and restore files with the usual decision and
   lifecycle APIs. Their paths are `NAME-VERSION.rockspec`,
-  `NAME-VERSION.src.rock` and `NAME-VERSION.ARCH.rock`.
+  `NAME-VERSION.src.rock` and `NAME-VERSION.ARCH.rock`, each with `.asc`
+  appended for its signature.
 - A binary rock must carry the published rockspec of its version. Denying it
   withdraws only that arch; clients then build from the source rock.
 
@@ -156,6 +192,10 @@ object limit must admit it.
   from the proxy's manifest.
 - Binary rocks the remote lists for a version are proxied and verified as
   source rocks are.
+- A file's signature, `FILE.asc`, is fetched after the file. It is kept
+  only when it names the cached file's bytes, and never fetched again. A
+  remote without one answers `404`, so `luarocks install --verify` fails as
+  it would against the remote.
 - LuaRocks servers publish no checksums, so the first bytes that verify are
   kept and never fetched again. Use review on the proxy to approve rocks
   before anyone installs them.

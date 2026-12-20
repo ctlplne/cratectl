@@ -170,9 +170,9 @@ var retentionUnitsByFormat = map[string]retentionUnits{
 		version:   `a.metadata->>'version'`,
 		validated: `true`,
 	},
-	// A LuaRocks version is its rockspec and rocks.
+	// A LuaRocks version is its rockspec and rocks, with their signatures.
 	LuaRocksFormat: {
-		where:     `a.media_type IN('` + LuaRockspecMedia + `','` + LuaSourceRockMedia + `') AND a.metadata->>'package' IS NOT NULL AND a.metadata->>'version' IS NOT NULL`,
+		where:     `a.media_type IN('` + LuaRockspecMedia + `','` + LuaSourceRockMedia + `','` + LuaRockSignatureMedia + `') AND a.metadata->>'package' IS NOT NULL AND a.metadata->>'version' IS NOT NULL`,
 		key:       `a.metadata->>'package'`,
 		version:   `a.metadata->>'version'`,
 		validated: `COALESCE((a.metadata->>'validated')='true',false)`,
