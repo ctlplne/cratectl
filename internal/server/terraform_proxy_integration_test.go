@@ -802,8 +802,9 @@ func linuxIaCClients(t *testing.T) []iacClient {
 // archive and zh: hash at VERSION.json; the archive fills as a registry
 // download does and is served under current policy. Each client, in a Linux
 // container trusting the test CA, records the mirror's hash in its lock
-// file. A denied archive is refused, as are a namespace the repository does
-// not serve, a group and a caller without a credential.
+// file, and installs the same provider from the hosted origin repository's
+// own mirror. A denied archive is refused, as are a namespace the repository
+// does not serve, a group and a caller without a credential.
 func TestTerraformNetworkMirrorWithStockOpenTofuAndTerraform(t *testing.T) {
 	clients := linuxIaCClients(t)
 	docker, err := exec.LookPath("docker")
@@ -1002,31 +1003,44 @@ func TestTerraformNetworkMirrorWithStockOpenTofuAndTerraform(t *testing.T) {
 		t.Fatal(err)
 	}
 	os.WriteFile(filepath.Join(work, "ca.pem"), mustRead(t, ca), 0o644)
-	os.WriteFile(filepath.Join(work, "clirc"), []byte("provider_installation {\n  network_mirror {\n    url = \"https://example.com:"+port+"/terraform/"+proxy+"/mirror/\"\n  }\n}\n"+
-		"credentials \"example.com:"+port+"\" {\n  token = \""+reader+"\"\n}\n"), 0o644)
+	for _, repo := range []string{proxy, origin} {
+		os.WriteFile(filepath.Join(work, "clirc-"+repo), []byte("provider_installation {\n  network_mirror {\n    url = \"https://example.com:"+port+"/terraform/"+repo+"/mirror/\"\n  }\n}\n"+
+			"credentials \"example.com:"+port+"\" {\n  token = \""+reader+"\"\n}\n"), 0o644)
+	}
 	if out, err := exec.Command(docker, "images", "-q", apkClientImage).Output(); err != nil || strings.TrimSpace(string(out)) == "" {
 		if out, err := exec.Command(docker, "pull", apkClientImage).CombinedOutput(); err != nil {
 			t.Fatal("docker pull", err, string(out))
 		}
 	}
-	initProject := func(client iacClient) (string, string, error) {
-		project := filepath.Join(work, client.name)
+	initProject := func(client iacClient, repo string) (string, string, error) {
+		project := filepath.Join(work, client.name+"-"+repo)
 		os.RemoveAll(project)
 		if err := os.MkdirAll(project, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		os.WriteFile(filepath.Join(project, "main.tf"), []byte("terraform {\n  required_providers {\n    cratectl = {\n      source  = \"registry.example.test/"+proxy+"/cratectl\"\n      version = \"1.0.0\"\n    }\n  }\n}\n"), 0o644)
+		os.WriteFile(filepath.Join(project, "main.tf"), []byte("terraform {\n  required_providers {\n    cratectl = {\n      source  = \"registry.example.test/"+repo+"/cratectl\"\n      version = \"1.0.0\"\n    }\n  }\n}\n"), 0o644)
 		cmd := exec.Command(docker, "run", "--rm", "--user", strconv.Itoa(os.Getuid())+":"+strconv.Itoa(os.Getgid()), "--add-host", "example.com:host-gateway",
-			"-v", work+":/work", "-v", client.path+":/opt/client:ro", "-w", "/work/"+client.name,
-			"-e", "HOME=/work", "-e", "TF_CLI_CONFIG_FILE=/work/clirc", "-e", "SSL_CERT_FILE=/work/ca.pem", "-e", "TF_IN_AUTOMATION=1", "-e", "CHECKPOINT_DISABLE=1",
+			"-v", work+":/work", "-v", client.path+":/opt/client:ro", "-w", "/work/"+client.name+"-"+repo,
+			"-e", "HOME=/work", "-e", "TF_CLI_CONFIG_FILE=/work/clirc-"+repo, "-e", "SSL_CERT_FILE=/work/ca.pem", "-e", "TF_IN_AUTOMATION=1", "-e", "CHECKPOINT_DISABLE=1",
 			apkClientImage, "/opt/client", "init", "-no-color", "-input=false")
 		out, err := cmd.CombinedOutput()
 		return project, string(out), err
 	}
-	for _, client := range clients {
-		project, out, err := initProject(client)
-		if err != nil || !strings.Contains(out, "Installed registry.example.test/"+proxy+"/cratectl v1.0.0") {
-			t.Fatal(client.name, "init through the network mirror", err, out)
+	type mirrored struct {
+		repo   string
+		client iacClient
+	}
+	var installs []mirrored
+	for _, repo := range []string{proxy, origin} {
+		for _, client := range clients {
+			installs = append(installs, mirrored{repo, client})
+		}
+	}
+	for _, install := range installs {
+		client := install.client
+		project, out, err := initProject(client, install.repo)
+		if err != nil || !strings.Contains(out, "Installed registry.example.test/"+install.repo+"/cratectl v1.0.0") {
+			t.Fatal(client.name, "init through the network mirror of", install.repo, err, out)
 		}
 		// OpenTofu records the mirror's zh: hash; Terraform records only the
 		// h1: hash it computes once the archive matched the mirror's.
@@ -1038,11 +1052,11 @@ func TestTerraformNetworkMirrorWithStockOpenTofuAndTerraform(t *testing.T) {
 		if err != nil || !strings.Contains(string(lock), recorded) {
 			t.Fatal(client.name, "lock file does not record the package's hash", err, string(lock))
 		}
-		installed := filepath.Join(project, ".terraform", "providers", "registry.example.test", proxy, "cratectl", "1.0.0", platform, "terraform-provider-cratectl_v1.0.0")
+		installed := filepath.Join(project, ".terraform", "providers", "registry.example.test", install.repo, "cratectl", "1.0.0", platform, "terraform-provider-cratectl_v1.0.0")
 		if got, err := os.ReadFile(installed); err != nil || !bytes.Equal(got, executable) {
-			t.Fatal(client.name, "installed provider differs", err)
+			t.Fatal(client.name, "installed provider differs", install.repo, err)
 		}
-		t.Log("installed through the network mirror with", client.name)
+		t.Log("installed through the network mirror of", install.repo, "with", client.name)
 	}
 
 	// A denied archive is withdrawn from the mirror, a grant issued before is
@@ -1065,8 +1079,25 @@ func TestTerraformNetworkMirrorWithStockOpenTofuAndTerraform(t *testing.T) {
 		t.Fatal("the mirror still lists a version whose only archive is denied", w.Code, w.Body.String())
 	}
 	for _, client := range clients {
-		if _, out, err := initProject(client); err == nil {
+		if _, out, err := initProject(client, proxy); err == nil {
 			t.Fatal(client.name, "installed a denied provider", out)
+		}
+	}
+	// The hosted repository's mirror withdraws its own denied archive.
+	hosted, err := s.DB.Artifact(ctx, admin, origin, tfprovider.FilePath(tfprovider.Address{Namespace: origin, Type: "cratectl"}, "1.0.0", zipName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	decision, _ = json.Marshal(map[string]string{"path": hosted.Path, "digest": hosted.Digest, "decision": "denied"})
+	if w := nugetHTTP(t, s, owner, http.MethodPut, "/api/v1/repositories/"+origin+"/decisions", decision, "application/json", "Idempotency-Key", "tf-mirror-origin-deny"); w.Code != 200 {
+		t.Fatal("deny at the origin", w.Code, w.Body.String())
+	}
+	if w := get(reader, "/terraform/"+origin+"/mirror/registry.example.test/"+origin+"/cratectl/index.json"); w.Code != 404 {
+		t.Fatal("the hosted mirror still lists a version whose only archive is denied", w.Code, w.Body.String())
+	}
+	for _, client := range clients {
+		if _, out, err := initProject(client, origin); err == nil {
+			t.Fatal(client.name, "installed a denied provider from the hosted mirror", out)
 		}
 	}
 }
