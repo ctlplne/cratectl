@@ -1,0 +1,36 @@
+{
+ "candidate": "3804d1c28863106d060fe293e2a868f74f28bbd7",
+ "observed_on": "2026-12-20",
+ "capabilities": [
+  "MIGRATE.PULP"
+ ],
+ "decision": "docs/adr/0224-pulp-gem-migration.md",
+ "host": "Darwin arm64 (Apple M1 Max) workstation, macOS 27 (Darwin 27.2.0), Docker Desktop",
+ "runtime": "owned native PostgreSQL 16.15 on loopback 35432 as a nonowner, nonsuperuser runtime role without BYPASSRLS; the registry served over TLS, reached from the Pulp container as example.com",
+ "source": "a real Pulp 3 server (docker.io/pulp/pulp@sha256:451c344b8c469570c151c36259c67f6e26c93cfae4855df74b4431842a7e97c3: pulpcore 3.126.0, pulp_gem 0.9.0) with the Linux cratectl CLI running inside it",
+ "clients": {
+  "gem": "stock RubyGems 4.1.0 (Homebrew Ruby 4.0.10), which also built the fixtures"
+ },
+ "result": "Two gems built by stock gem build, pulp-words 1.0.0 and pulp-greeter 1.0.0 depending on it, were uploaded to a Pulp gem repository and published. The plan counted two, sync pushed both through cratectl's RubyGems push API to gems/NAME-VERSION.gem with exact bytes, verify was complete, stock gem installed pulp-greeter with pulp-words from cratectl over HTTPS with a reader's token (the installed gem files had the exact bytes), and a repeated sync copied nothing. The file, RPM and Python, container, Debian and Maven journeys passed in the same run.",
+ "passes": [
+  {
+   "gate": "TestPulpMigrationWithRealPulp, TestPulpMigrationOfRPMAndPythonWithRealPulp, TestPulpMigrationOfContainersWithStockORAS, TestPulpMigrationOfDebianWithStockAPT, TestPulpMigrationOfMavenWithStockMaven and TestPulpMigrationOfRubyGemsWithStockGem on the committed tree",
+   "result": "pass: 6 tests, 0 failures, 0 skips",
+   "raw_log": ".private/pulp-gem-3804d1c-pass.log",
+   "raw_sha256": "70cd71cf9804e3a71dfc9260843908c7691dd4d907e9dad6006be51f813c677a"
+  },
+  {
+   "gate": "cmd/cratectl unit tests (TestPulpGemAssetsFollowTheServedPublication), make lint and go test ./... on the committed tree",
+   "result": "pass"
+  }
+ ],
+ "negative_controls": [
+  {
+   "mutation": "TestPulpMigrationOfRubyGemsWithStockGem at the parent 558b60c",
+   "outcome": "the plan reported the gem mapping unsupported (\"the gem format is not yet supported by this importer\")",
+   "raw_log": ".private/pulp-gem-3804d1c-neg.log",
+   "raw_sha256": "e2b7746fa72af981002839ba0eed28180edf7ee3f9871dd3efb7e80af85049ae"
+  }
+ ],
+ "limits": "Local macOS ARM64 host; Linux replay pending. Pulp's ansible, npm and Hugging Face content remain unmigrated."
+}
