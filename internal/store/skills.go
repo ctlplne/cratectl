@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -289,7 +290,9 @@ func (s *Store) SkillsGroupVersions(ctx context.Context, i Identity, repo, slug 
 }
 
 // SkillsGroupArtifact reads one version from the member that owns its slug,
-// under the group's and the member's review policy.
+// under the group's and the member's review policy. The owner is returned
+// whenever one holds the slug, even when the version cannot be read there,
+// so callers can tell an owned slug from one no hosted member holds.
 func (s *Store) SkillsGroupArtifact(ctx context.Context, i Identity, repo, slug, version string, revision int64) (Artifact, Repository, error) {
 	if !skills.ValidSlug(slug) || !skills.ValidVersion(version) {
 		return Artifact{}, Repository{}, ErrNotFound
@@ -339,6 +342,54 @@ func (s *Store) SkillsGroupProxies(ctx context.Context, i Identity, repo, slug s
 			}
 		}
 		return nil
+	})
+	return out, err
+}
+
+// SkillsGroupHostedSlugs reports which of slugs a hosted member of a Skills
+// group owns: a member the slug's namespace owner allows that retains any
+// version of it, in any decision, review or lifecycle state. A proxy member
+// never answers for such a slug, even while none of the owner's versions is
+// consumable (ADR 0094).
+func (s *Store) SkillsGroupHostedSlugs(ctx context.Context, i Identity, repo string, revision int64, slugs []string) (map[string]bool, error) {
+	out := map[string]bool{}
+	if len(slugs) == 0 {
+		return out, nil
+	}
+	if len(slugs) > 50000 {
+		return nil, ErrMetadataLimit
+	}
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		group, sources, err := groupInTx(ctx, tx, i, repo, SkillsFormat, revision, true)
+		if err != nil {
+			return err
+		}
+		hosted := []string{}
+		for _, member := range group.Settings.Members {
+			if sources[member].Mode == "hosted" {
+				hosted = append(hosted, member)
+			}
+		}
+		if len(hosted) == 0 {
+			return nil
+		}
+		rows, err := tx.Query(ctx, `SELECT DISTINCT repository,split_part(path,'/',1) FROM cratectl.artifacts
+WHERE tenant=$1 AND repository=ANY($2::text[]) AND media_type=$3 AND split_part(path,'/',1)=ANY($4::text[])`,
+			i.Tenant, hosted, SkillsPackageMedia, slugs)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var member, slug string
+			if err := rows.Scan(&member, &slug); err != nil {
+				return err
+			}
+			if slices.Contains(MembersForPath(group, slug+"/"), member) {
+				out[slug] = true
+			}
+		}
+		return rows.Err()
 	})
 	return out, err
 }

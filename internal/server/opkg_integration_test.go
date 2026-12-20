@@ -75,9 +75,17 @@ func (c *opkgClient) exec(script string) (string, error) {
 	return out.String(), err
 }
 
-// install points opkg at the named feeds alone with the token as Basic
-// credentials, then installs pkg after removing earlier fixtures.
-func (c *opkgClient) install(token, pkg string, repos ...string) (string, error) {
+// available updates opkg's lists from the named feeds and lists pkg; the
+// output names pkg only when a feed offers it.
+func (c *opkgClient) available(token, pkg string, repos ...string) (string, error) {
+	c.t.Helper()
+	c.configure(token, repos...)
+	return c.exec(`rm -rf /var/opkg-lists; opkg update 2>&1 && opkg list ` + pkg + ` 2>&1`)
+}
+
+// configure points opkg at the named feeds alone with the token as Basic
+// credentials.
+func (c *opkgClient) configure(token string, repos ...string) {
 	c.t.Helper()
 	var feeds strings.Builder
 	for _, repo := range repos {
@@ -88,6 +96,13 @@ func (c *opkgClient) install(token, pkg string, repos ...string) (string, error)
 		c.t.Fatal(err)
 	}
 	c.docker2(true, "cp", local, c.name+":/etc/opkg/customfeeds.conf")
+}
+
+// install points opkg at the named feeds alone with the token as Basic
+// credentials, then installs pkg after removing earlier fixtures.
+func (c *opkgClient) install(token, pkg string, repos ...string) (string, error) {
+	c.t.Helper()
+	c.configure(token, repos...)
 	return c.exec(`opkg remove --force-depends cratectl-opkg-hello cratectl-opkg-base >/dev/null 2>&1; rm -rf /var/opkg-lists;
 opkg update 2>&1 && opkg install ` + pkg + ` 2>&1 && test -x /usr/bin/cratectl-opkg-hello && cratectl-opkg-hello`)
 }
@@ -147,8 +162,10 @@ func startOPKGClient(t *testing.T, docker string, p *replicationPair) (*opkgClie
 
 // Stock opkg (OpenWrt 24.10) with signature checking installs from hosted
 // and group feeds whose Packages each tenant administrator signs with usign:
-// opkg installs a package and its dependency through a group, refuses a
-// Packages.sig made by another key and bad credentials, installs from
+// opkg installs a package and its dependency through a group, which keeps a
+// package its owning member denies out of its Packages rather than listing a
+// lower member's copy; opkg refuses a Packages.sig made by another key and
+// bad credentials, installs from
 // replicas in another tenant, honours a restricted feed's grant and
 // revocation, and a denial or retirement fences Packages.sig until it is
 // re-signed without the package; restoring and re-signing installs it
@@ -247,6 +264,19 @@ func TestOPKGFeedsWithStockOpkg(t *testing.T) {
 	}
 	grant(true, "opkg-regrant")
 
+	// The first member holding a package file owns it through the group:
+	// opkg-b's copy of hello is not listed while opkg-a holds it, so a
+	// denial at opkg-a withdraws hello from the group rather than releasing
+	// it to opkg-b (ADR 0094).
+	if w := mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/opkg/opkg-b/"+helloPath, string(hello)); w.Code != 201 {
+		t.Fatal("publish hello to the second member", w.Code, w.Body.String())
+	}
+	if code := c.sign(p, "opkg-b", "signer"); code != 201 {
+		t.Fatal("sign the second member", code)
+	}
+	if out, err := c.available(reader, "cratectl-opkg-hello", "opkg-all"); err != nil || !strings.Contains(out, "cratectl-opkg-hello - 2.0-r1") {
+		t.Fatal("opkg list through the group", err, out)
+	}
 	p.deny("opkg-a", helloPath, crypt.Digest(hello))
 	if w := mavenHTTP(t, p.s, reader, "GET", "/opkg/opkg-all/Packages.sig", ""); w.Code != 409 {
 		t.Fatal("a signature over a denied package was served", w.Code)
@@ -256,6 +286,12 @@ func TestOPKGFeedsWithStockOpkg(t *testing.T) {
 	}
 	if out, err := c.install(reader, "cratectl-opkg-hello", "opkg-all"); err == nil {
 		t.Fatal("opkg installed a denied package", out)
+	}
+	if out, err := c.available(reader, "cratectl-opkg-hello", "opkg-all"); err != nil || strings.Contains(out, "cratectl-opkg-hello - 2.0-r1") {
+		t.Fatal("the group listed the second member's copy of a package its owner denies", err, out)
+	}
+	if out, err := c.available(reader, "cratectl-opkg-hello", "opkg-b"); err != nil || !strings.Contains(out, "cratectl-opkg-hello - 2.0-r1") {
+		t.Fatal("opkg list of the second member's own copy", err, out)
 	}
 	w := mavenHTTP(t, p.s, secure, "GET", "/api/v1/search?q=cratectl-opkg-hello", "")
 	if w.Code != 200 || strings.Contains(w.Body.String(), `"repository":"opkg-a"`) || !strings.Contains(w.Body.String(), "opkg-private") {

@@ -64,10 +64,12 @@ func (s *Store) PublishRPM(ctx context.Context, i Identity, repo string, a Artif
 	return err
 }
 
-func rpmEntriesInTx(ctx context.Context, tx pgx.Tx, repo string, review bool, limit int, byteLimit int64, seen map[string]bool, out []RPMEntry, used *int64) ([]RPMEntry, error) {
+// rpmEntriesInTx appends a repository's consumable packages; earlier names
+// the group members before it, whose held locations it leaves to them.
+func rpmEntriesInTx(ctx context.Context, tx pgx.Tx, repo string, earlier []string, review bool, limit int, byteLimit int64, seen map[string]bool, out []RPMEntry, used *int64) ([]RPMEntry, error) {
 	rows, err := tx.Query(ctx, `SELECT a.path,a.digest,a.size,a.created_at,CASE WHEN octet_length(a.metadata::text)<=$5 THEN a.metadata ELSE NULL END FROM cratectl.artifacts a `+decisionJoin+nativeLifecycleJoin+`
  WHERE a.repository=$1 AND a.media_type=$2 AND NOT COALESCE(nl.deleted,false) AND COALESCE(d.decision,a.decision)<>'denied'
- AND (NOT $3::boolean OR COALESCE(d.decision,a.decision)='allowed') ORDER BY a.path COLLATE "C" LIMIT $4`, repo, RPMMedia, review, limit+1, rpmMetadataLimit)
+ AND (NOT $3::boolean OR COALESCE(d.decision,a.decision)='allowed')`+heldByEarlierMember(6)+` ORDER BY a.path COLLATE "C" LIMIT $4`, repo, RPMMedia, review, limit+1, rpmMetadataLimit, earlier)
 	if err != nil {
 		return nil, err
 	}
@@ -100,7 +102,8 @@ func rpmEntriesInTx(ctx context.Context, tx pgx.Tx, repo string, review bool, li
 
 // RPMIndex lists a hosted or group repository's consumable packages under
 // current decisions, review and lifecycle. A group lists each location
-// once, from the first member that holds it.
+// once, from the first member that holds it in any state: a withheld copy
+// there is not replaced by a lower member's.
 func (s *Store) RPMIndex(ctx context.Context, i Identity, repo string, groupRevision int64, limit int, byteLimit int64) ([]RPMEntry, error) {
 	if limit < 1 || byteLimit < 1 {
 		return nil, ErrMetadataLimit
@@ -118,15 +121,15 @@ func (s *Store) RPMIndex(ctx context.Context, i Identity, repo string, groupRevi
 		seen := map[string]bool{}
 		var used int64
 		if r.Mode == "hosted" {
-			out, err = rpmEntriesInTx(ctx, tx, r.Name, r.RequireReview, limit, byteLimit, seen, out, &used)
+			out, err = rpmEntriesInTx(ctx, tx, r.Name, []string{}, r.RequireReview, limit, byteLimit, seen, out, &used)
 			return err
 		}
 		g, sources, err := hostedGroupInTx(ctx, tx, i, repo, RPMFormat, groupRevision)
 		if err != nil {
 			return err
 		}
-		for _, member := range g.Settings.Members {
-			if out, err = rpmEntriesInTx(ctx, tx, member, g.RequireReview || sources[member].RequireReview, limit, byteLimit, seen, out, &used); err != nil {
+		for n, member := range g.Settings.Members {
+			if out, err = rpmEntriesInTx(ctx, tx, member, g.Settings.Members[:n], g.RequireReview || sources[member].RequireReview, limit, byteLimit, seen, out, &used); err != nil {
 				return err
 			}
 		}
@@ -136,7 +139,7 @@ func (s *Store) RPMIndex(ctx context.Context, i Identity, repo string, groupRevi
 }
 
 // RPMGroupPackage reads a package location from the first group member that
-// holds it consumably.
+// holds it; a withheld copy there fails closed.
 func (s *Store) RPMGroupPackage(ctx context.Context, i Identity, group, path string, groupRevision int64) (Artifact, Repository, error) {
 	return s.groupMemberArtifact(ctx, i, group, RPMFormat, path, groupRevision, rpmMetadataLimit, func(a Artifact) error {
 		_, err := ValidateRPMArtifact(a)

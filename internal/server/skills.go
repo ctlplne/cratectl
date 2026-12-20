@@ -45,6 +45,9 @@ func (w skillsProtocolResponse) ReadFrom(src io.Reader) (int64, error) {
 type skillsView struct {
 	entries []store.SkillsEntry
 	holder  map[string]string
+	// cache is the cache outcome of the proxy catalog one slug's view was
+	// read from; empty for hosted views and listings.
+	cache string
 }
 
 // skillsRegistry serves a Skills repository (ADR 0158) at /skills/REPO as a
@@ -160,7 +163,7 @@ func (s *Server) skillsView(ctx context.Context, i store.Identity, repo store.Re
 		if slug == "" {
 			view.entries, err = s.skillsProxyCatalogEntries(ctx, i, repo)
 		} else {
-			view.entries, err = s.skillsProxyEntries(ctx, i, repo, slug, force)
+			view.entries, view.cache, err = s.skillsProxyEntries(ctx, i, repo, slug, force)
 		}
 		for _, e := range view.entries {
 			view.holder[e.Version.Slug] = repo.Name
@@ -179,23 +182,26 @@ func (s *Server) skillsView(ctx context.Context, i store.Identity, repo store.Re
 			}
 		}
 		// Proxy members, in member order, answer only for slugs no hosted
-		// member holds.
+		// member holds. A hosted owner keeps its slug even while none of its
+		// versions is consumable, so a denial there is never answered by a
+		// proxy's copy (ADR 0094).
 		proxies, err := s.DB.SkillsGroupProxies(ctx, i, repo.Name, slug, repo.SourceRevision)
 		if err != nil {
 			return view, err
 		}
 		for _, proxy := range proxies {
 			if slug != "" {
-				if len(view.entries) > 0 {
+				if len(view.entries) > 0 || len(byMember) > 0 {
 					break
 				}
-				entries, err := s.skillsProxyEntries(ctx, i, proxy, slug, force)
+				entries, cache, err := s.skillsProxyEntries(ctx, i, proxy, slug, force)
 				if errors.Is(err, store.ErrNotFound) {
 					continue
 				}
 				if err != nil {
 					return view, err
 				}
+				view.cache = cache
 				for _, e := range entries {
 					view.entries = append(view.entries, e)
 					view.holder[e.Version.Slug] = proxy.Name
@@ -206,8 +212,16 @@ func (s *Server) skillsView(ctx context.Context, i store.Identity, repo store.Re
 			if err != nil {
 				return view, err
 			}
+			slugs := make([]string, 0, len(entries))
 			for _, e := range entries {
-				if _, held := view.holder[e.Version.Slug]; held && view.holder[e.Version.Slug] != proxy.Name {
+				slugs = append(slugs, e.Version.Slug)
+			}
+			owned, err := s.DB.SkillsGroupHostedSlugs(ctx, i, repo.Name, repo.SourceRevision, slugs)
+			if err != nil {
+				return view, err
+			}
+			for _, e := range entries {
+				if _, held := view.holder[e.Version.Slug]; held && view.holder[e.Version.Slug] != proxy.Name || owned[e.Version.Slug] {
 					continue
 				}
 				// A namespace owner confines a slug to its member.
@@ -334,12 +348,21 @@ func (s *Server) skillsFind(ctx context.Context, i store.Identity, repo store.Re
 	return all[0], view, nil
 }
 
+// labelSkillsCache reports, on a response rendered from a proxy catalog,
+// that catalog's cache outcome, as other proxied metadata does.
+func labelSkillsCache(w http.ResponseWriter, view skillsView) {
+	if view.cache != "" {
+		w.Header().Set("X-Cratectl-Cache", view.cache)
+	}
+}
+
 func (s *Server) skillsDetail(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, slug string) {
-	sum, _, err := s.skillsFind(r.Context(), i, repo, slug, r.URL.Query().Get("ownerHandle"), forceRefresh(r))
+	sum, view, err := s.skillsFind(r.Context(), i, repo, slug, r.URL.Query().Get("ownerHandle"), forceRefresh(r))
 	if err != nil {
 		respondErr(w, err)
 		return
 	}
+	labelSkillsCache(w, view)
 	s.writeSkillsJSON(w, r, map[string]any{"skill": sum.skillJSON(), "latestVersion": skillsVersionJSON(sum.latest), "metadata": nil,
 		"owner": skillsOwnerJSON(sum.owner()), "moderation": nil})
 }
@@ -348,11 +371,12 @@ func (s *Server) skillsDetail(w http.ResponseWriter, r *http.Request, i store.Id
 // pages of at most 200; the cursor is the last version of the page.
 func (s *Server) skillsVersions(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, slug string) {
 	q := r.URL.Query()
-	sum, _, err := s.skillsFind(r.Context(), i, repo, slug, q.Get("ownerHandle"), forceRefresh(r))
+	sum, view, err := s.skillsFind(r.Context(), i, repo, slug, q.Get("ownerHandle"), forceRefresh(r))
 	if err != nil {
 		respondErr(w, err)
 		return
 	}
+	labelSkillsCache(w, view)
 	limit, ok := skillsLimit(q.Get("limit"), 50)
 	if !ok {
 		fail(w, 400, "invalid_limit", "Ask for 1 to 200 items.")
@@ -380,11 +404,12 @@ func (s *Server) skillsVersions(w http.ResponseWriter, r *http.Request, i store.
 }
 
 func (s *Server) skillsVersion(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, slug, version string) {
-	sum, _, err := s.skillsFind(r.Context(), i, repo, slug, r.URL.Query().Get("ownerHandle"), forceRefresh(r))
+	sum, view, err := s.skillsFind(r.Context(), i, repo, slug, r.URL.Query().Get("ownerHandle"), forceRefresh(r))
 	if err != nil {
 		respondErr(w, err)
 		return
 	}
+	labelSkillsCache(w, view)
 	for _, e := range sum.versions {
 		if e.Version.Version == version {
 			detail := skillsVersionJSON(e)
@@ -506,11 +531,12 @@ func (s *Server) skillsList(w http.ResponseWriter, r *http.Request, i store.Iden
 // client can tell an installed skill from a locally changed one.
 func (s *Server) skillsResolve(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository) {
 	q := r.URL.Query()
-	sum, _, err := s.skillsFind(r.Context(), i, repo, q.Get("slug"), q.Get("ownerHandle"), forceRefresh(r))
+	sum, view, err := s.skillsFind(r.Context(), i, repo, q.Get("slug"), q.Get("ownerHandle"), forceRefresh(r))
 	if err != nil {
 		respondErr(w, err)
 		return
 	}
+	labelSkillsCache(w, view)
 	var match any
 	for _, e := range sum.versions {
 		if e.Version.Fingerprint == q.Get("hash") {
@@ -562,9 +588,11 @@ func (s *Server) skillsDownload(w http.ResponseWriter, r *http.Request, i store.
 	}
 	if repo.Mode == "group" {
 		artifact, source, err := s.DB.SkillsGroupArtifact(r.Context(), i, repo.Name, slug, version, repo.SourceRevision)
-		if errors.Is(err, store.ErrNotFound) {
+		if errors.Is(err, store.ErrNotFound) && source.Name == "" {
 			// No hosted member holds the slug: the first proxy member that
-			// offers it serves the version, under the group's policy too.
+			// offers it serves the version, under the group's policy too. A
+			// hosted owner lacking the version answers for it, so a proxy
+			// never supplies a version of a slug a hosted member owns.
 			if resolved, ok, perr := s.skillsGroupProxyFile(r, i, repo, slug, version); ok || perr != nil {
 				if perr != nil {
 					respondErr(w, perr)
@@ -604,7 +632,7 @@ func (s *Server) skillsGroupProxyFile(r *http.Request, i store.Identity, group s
 		return resolvedArtifact{}, false, err
 	}
 	for _, proxy := range proxies {
-		entries, err := s.skillsProxyEntries(r.Context(), i, proxy, slug, forceRefresh(r))
+		entries, _, err := s.skillsProxyEntries(r.Context(), i, proxy, slug, forceRefresh(r))
 		if errors.Is(err, store.ErrNotFound) || err == nil && len(entries) == 0 {
 			continue
 		}

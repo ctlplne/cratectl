@@ -115,7 +115,8 @@ func apkSources(ctx context.Context, tx pgx.Tx, i Identity, r Repository) ([]str
 
 // apkUnsignedIndexInTx builds an architecture's unsigned index from the
 // consumable packages of that architecture and noarch. A group lists each
-// file name once, from the first member holding it.
+// file name once, from the first member holding it; a path an earlier member
+// holds in any state, withheld or not, is not listed from a lower member.
 func apkUnsignedIndexInTx(ctx context.Context, tx pgx.Tx, i Identity, r Repository, arch string, limit int, byteLimit int64) ([]byte, error) {
 	if limit < 1 || byteLimit < 1 || arch == "noarch" || !apk.ValidArch(arch) {
 		return nil, ErrNotFound
@@ -130,8 +131,8 @@ func apkUnsignedIndexInTx(ctx context.Context, tx pgx.Tx, i Identity, r Reposito
 	for n, source := range sources {
 		rows, err := tx.Query(ctx, `SELECT a.path,a.digest,a.size,a.media_type,CASE WHEN octet_length(a.metadata::text)<=$5 THEN a.metadata ELSE NULL END FROM cratectl.artifacts a `+decisionJoin+nativeLifecycleJoin+`
  WHERE a.repository=$1 AND a.media_type=$2 AND (starts_with(a.path,$6) OR starts_with(a.path,'noarch/')) AND NOT COALESCE(nl.deleted,false)
- AND COALESCE(d.decision,a.decision)<>'denied' AND (NOT $3::boolean OR COALESCE(d.decision,a.decision)='allowed') ORDER BY a.path COLLATE "C" LIMIT $4`,
-			source, APKMedia, reviews[n], limit+1, apkMetadataSize, arch+"/")
+ AND COALESCE(d.decision,a.decision)<>'denied' AND (NOT $3::boolean OR COALESCE(d.decision,a.decision)='allowed')`+heldByEarlierMember(7)+` ORDER BY a.path COLLATE "C" LIMIT $4`,
+			source, APKMedia, reviews[n], limit+1, apkMetadataSize, arch+"/", sources[:n])
 		if err != nil {
 			return nil, err
 		}
@@ -270,7 +271,7 @@ func (s *Store) APKIndex(ctx context.Context, i Identity, repo, arch string, lim
 }
 
 // APKGroupPackage reads a package from the first group member holding it
-// under the architecture or noarch.
+// under the architecture or noarch; a withheld copy there fails closed.
 func (s *Store) APKGroupPackage(ctx context.Context, i Identity, group, arch, file string, groupRevision int64) (Artifact, Repository, error) {
 	validate := func(a Artifact) error { return ValidateAPKArtifact(a) }
 	a, owner, err := s.groupMemberArtifact(ctx, i, group, APKFormat, arch+"/"+file, groupRevision, apkMetadataSize, validate)

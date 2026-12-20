@@ -86,7 +86,10 @@ func (s *Store) PublishNix(ctx context.Context, i Identity, repo string, a Artif
 }
 
 // NixNarInfo reads HASH.narinfo from a hosted cache or the first group
-// member holding it, and only while its NAR is consumable there too.
+// member holding it, and only while its NAR is consumable there too. A
+// member holding the narinfo owns the store path: when its narinfo or NAR is
+// withheld the path is absent from the group, as Nix expects of a missing
+// path, rather than served from a lower member's copy (ADR 0094).
 func (s *Store) NixNarInfo(ctx context.Context, i Identity, repo, hash string, groupRevision int64) (Artifact, Repository, error) {
 	var a Artifact
 	var owner Repository
@@ -115,11 +118,15 @@ func (s *Store) NixNarInfo(ctx context.Context, i Identity, repo, hash string, g
 			review := groupReview || source.RequireReview
 			budget := repositoryReadBudget(source)
 			budget.sqlMetadataBytes = 4096
-			// A missing or denied object is absent here: Nix then asks
-			// its next substituter, as it does for any 404.
+			// A missing narinfo leaves the path to the next member. A denied
+			// one is absent from the cache: Nix then asks its next
+			// substituter, as it does for any 404.
 			info, err := readArtifact(ctx, tx, name, hash+".narinfo", review, budget)
-			if errors.Is(err, ErrNotFound) || errors.Is(err, ErrDenied) {
+			if errors.Is(err, ErrNotFound) {
 				continue
+			}
+			if errors.Is(err, ErrDenied) {
+				return ErrNotFound
 			}
 			if err != nil {
 				return err
@@ -131,7 +138,7 @@ func (s *Store) NixNarInfo(ctx context.Context, i Identity, repo, hash string, g
 			json.Unmarshal(info.Metadata, &m)
 			if _, err := readArtifact(ctx, tx, name, m.NarPath, review, repositoryReadBudget(source)); err != nil {
 				if errors.Is(err, ErrNotFound) || errors.Is(err, ErrDenied) {
-					continue
+					return ErrNotFound
 				}
 				return err
 			}

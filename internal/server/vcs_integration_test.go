@@ -28,11 +28,14 @@ import (
 // HTTP protocol and cloned over the dumb HTTP protocol, with the token in
 // git's .netrc. Branches, moved tags and atomic pushes containing them are
 // refused; a wrong token, a reader pushing and an ungranted reader of a
-// restricted repository are refused; search finds the tags; retiring a
-// tag hides it until it is restored; a group resolves the repository from
-// its holding member; a proxy mirrors a stock git http-backend upstream,
-// including tags added later; replication carries the repository to
-// another tenant.
+// restricted repository are refused, as is a revoked credential, and
+// another tenant's repository of the same name holds nothing of this
+// tenant's; search finds the tags; retiring a tag hides it until it is
+// restored, and a denied tag leaves the refs until the denial is lifted; a
+// group resolves the repository from its holding member, and a denial there
+// fails closed rather than falling through to a lower member's copy; a
+// proxy mirrors a stock git http-backend upstream, including tags added
+// later; replication carries the repository to another tenant.
 func TestVCSRepositoriesWithStockGit(t *testing.T) {
 	git, err := exec.LookPath("git")
 	if err != nil {
@@ -118,6 +121,20 @@ func TestVCSRepositoriesWithStockGit(t *testing.T) {
 	run(reader, work, false, "push", remote, "v2.0.0")
 	outsider := newClient(provisionReader(t, p, "vcs-outsider"))
 	run(outsider, t.TempDir(), false, "ls-remote", newPrivate(p.base))
+	// Another tenant's repository of the same name holds nothing of this
+	// tenant's: its reader finds no tags at the same address.
+	if out, err := tryGit(git, newClient(p.replicaReader).home, t.TempDir(), "ls-remote", "--tags", remote); err == nil && strings.Contains(out, "refs/tags/") {
+		t.Fatal("another tenant listed this tenant's tags", out)
+	}
+	// A revoked credential stops git at once.
+	revoked := provisionReader(t, p, "vcs-revoked")
+	if out := run(newClient(revoked), t.TempDir(), true, "ls-remote", remote); !strings.Contains(out, "refs/tags/v1.0.0") {
+		t.Fatal("ls-remote before revocation", out)
+	}
+	if err := store.Revoke(context.Background(), p.ownerDSN, revoked); err != nil {
+		t.Fatal(err)
+	}
+	run(newClient(revoked), t.TempDir(), false, "ls-remote", remote)
 	if w := mavenHTTP(t, p.s, p.sourceOwner, "GET", "/api/v1/search?q=tool", ""); w.Code != 200 || !strings.Contains(w.Body.String(), "team/tool.git/refs/tags/v1.1.0") {
 		t.Fatal("search", w.Code, w.Body.String())
 	}
@@ -147,6 +164,20 @@ func TestVCSRepositoriesWithStockGit(t *testing.T) {
 	if got := clone(reader, remote, "v1.1.0"); got != "echo 1.1.0\n" {
 		t.Fatal("the restored tag", got)
 	}
+	// Policy: a denied tag leaves the refs, and main falls back to the
+	// remaining release, until the denial is lifted.
+	pairDecide(t, p, "vcs-a", tagPath, "denied")
+	if out := run(reader, t.TempDir(), true, "ls-remote", remote); strings.Contains(out, "v1.1.0") || !strings.Contains(out, "refs/tags/v1.0.0") {
+		t.Fatal("a denied tag is still listed", out)
+	}
+	if got := clone(reader, remote, ""); got != "echo 1.0.0\n" {
+		t.Fatal("main did not fall back from the denied release", got)
+	}
+	run(reader, t.TempDir(), false, "clone", "-q", "--branch", "v1.1.0", remote, filepath.Join(t.TempDir(), "denied"))
+	pairDecide(t, p, "vcs-a", tagPath, "allowed")
+	if got := clone(reader, remote, "v1.1.0"); got != "echo 1.1.0\n" {
+		t.Fatal("the allowed tag", got)
+	}
 	// A group resolves the repository from the member holding it.
 	mavenRepositories(t, p.s, p.source, store.Repository{Name: "vcs-empty", Format: store.VCSFormat, Mode: "hosted", Access: "tenant"},
 		store.Repository{Name: "vcs-all", Format: store.VCSFormat, Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{"vcs-empty", "vcs-a"}}})
@@ -154,6 +185,34 @@ func TestVCSRepositoriesWithStockGit(t *testing.T) {
 		t.Fatal("clone through the group", got)
 	}
 	run(writer, work, false, "push", p.base+"/vcs/vcs-all/team/tool.git", "v2.0.0")
+	// The first member holding a repository owns it through a group even
+	// while all its tags are denied: the group then offers none of them,
+	// never a lower member's copy, until the denial is lifted (ADR 0094).
+	// vcs-b's v1.0.0 is the moved tag, whose tree differs from vcs-a's.
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "vcs-b", Format: store.VCSFormat, Mode: "hosted", Access: "tenant"},
+		store.Repository{Name: "vcs-owned", Format: store.VCSFormat, Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{"vcs-a", "vcs-b"}}})
+	run(writer, work, true, "push", p.base+"/vcs/vcs-b/team/tool.git", "v1.0.0")
+	if got := clone(reader, p.base+"/vcs/vcs-b/team/tool.git", "v1.0.0"); got != "echo 1.1.0\n" {
+		t.Fatal("the lower member's own copy", got)
+	}
+	owned := p.base + "/vcs/vcs-owned/team/tool.git"
+	if got := clone(reader, owned, "v1.0.0"); got != "echo 1.0.0\n" {
+		t.Fatal("the group did not serve its owning member's tag", got)
+	}
+	ownedTags := []string{vcs.TagPath("team/tool", "v1.0.0"), tagPath}
+	for _, path := range ownedTags {
+		pairDecide(t, p, "vcs-a", path, "denied")
+	}
+	if out, _ := tryGit(git, reader.home, t.TempDir(), "ls-remote", "--tags", owned); strings.Contains(out, "refs/tags/v1.") {
+		t.Fatal("the group listed tags its owning member withholds", out)
+	}
+	run(reader, t.TempDir(), false, "clone", "-q", "--branch", "v1.0.0", owned, filepath.Join(t.TempDir(), "fell-through"))
+	for _, path := range ownedTags {
+		pairDecide(t, p, "vcs-a", path, "allowed")
+	}
+	if got := clone(reader, owned, "v1.0.0"); got != "echo 1.0.0\n" {
+		t.Fatal("the group after the denial was lifted", got)
+	}
 	// A proxy mirrors a stock git http-backend upstream.
 	upstreamRoot := t.TempDir()
 	bare := filepath.Join(upstreamRoot, "upstream", "lib.git")
@@ -269,6 +328,16 @@ func TestVCSRepositoriesWithStockGit(t *testing.T) {
 }
 
 func newPrivate(base string) string { return base + "/vcs/vcs-private/team/tool.git" }
+
+// tryGit runs stock git with a client's HOME and reports its outcome
+// without judging it.
+func tryGit(git, home, dir string, args ...string) (string, error) {
+	cmd := exec.Command(git, append([]string{"-c", "credential.helper="}, args...)...)
+	cmd.Dir = dir
+	cmd.Env = []string{"PATH=" + filepath.Dir(git) + ":/usr/bin:/bin", "HOME=" + home, "GIT_TERMINAL_PROMPT=0", "GIT_CONFIG_NOSYSTEM=1"}
+	out, err := cmd.CombinedOutput()
+	return string(out), err
+}
 
 // remote2 is the replica's copy, in the other tenant, at the same path.
 func remote2(base string) string { return base + "/vcs/vcs-a/team/tool.git" }

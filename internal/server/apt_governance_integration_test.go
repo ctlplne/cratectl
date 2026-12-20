@@ -154,9 +154,17 @@ func (c *aptClient) exec(script string) (string, error) {
 	return out.String(), err
 }
 
-// install points apt at the named repositories with the token, then
-// installs pkg from them after purging earlier fixture installations.
-func (c *aptClient) install(token, pkg string, repos ...string) (string, error) {
+// available updates apt's lists from the named repositories and shows pkg;
+// it fails when no repository offers it.
+func (c *aptClient) available(token, pkg string, repos ...string) (string, error) {
+	c.t.Helper()
+	c.configure(token, repos...)
+	return c.exec(`chmod 600 /etc/apt/auth.conf.d/cratectl.conf; chmod 644 /opt/ca.pem /opt/signer.gpg;
+rm -rf /var/lib/apt/lists/*; apt-get -q update 2>&1 && apt-cache show ` + pkg + ` 2>&1`)
+}
+
+// configure points apt at the named repositories with the token.
+func (c *aptClient) configure(token string, repos ...string) {
 	c.t.Helper()
 	u, err := url.Parse(c.baseURL)
 	if err != nil {
@@ -176,14 +184,22 @@ func (c *aptClient) install(token, pkg string, repos ...string) (string, error) 
 		}
 		c.docker2(true, "cp", local, c.name+":"+target)
 	}
+}
+
+// install points apt at the named repositories with the token, then
+// installs pkg from them after purging earlier fixture installations.
+func (c *aptClient) install(token, pkg string, repos ...string) (string, error) {
+	c.t.Helper()
+	c.configure(token, repos...)
 	return c.exec(`chmod 600 /etc/apt/auth.conf.d/cratectl.conf; chmod 644 /opt/ca.pem /opt/signer.gpg; dpkg --purge cratectl-apt-hello cratectl-apt-base >/dev/null 2>&1;
 rm -rf /var/lib/apt/lists/*; apt-get -q update 2>&1 && apt-get -y -q install --no-install-recommends ` + pkg + ` 2>&1 && cratectl-apt-hello`)
 }
 
 // Stock dpkg-deb, gpg and apt use hosted and group APT repositories whose
 // InRelease each tenant administrator signs with their own key: apt installs
-// a package and its dependency through a group, refuses a Release signed by
-// another key and bad credentials, installs from replicas in another tenant,
+// a package and its dependency through a group, which keeps a package its
+// owning member denies out of its index rather than listing a lower member's
+// copy; apt refuses a Release signed by another key and bad credentials, installs from replicas in another tenant,
 // honours a restricted repository's grant and revocation, and a denial or
 // retirement fences the signed Release until it is re-signed without the
 // package; restoring and re-signing installs it again, and search hides the
@@ -286,6 +302,19 @@ func TestAPTGovernanceWithStockAPT(t *testing.T) {
 	}
 	grant(true, "apt-regrant")
 
+	// The first member holding a pool file owns it through the group:
+	// apt-b's copy of hello is not listed while apt-a holds it, so a denial
+	// at apt-a withdraws hello from the group rather than releasing it to
+	// apt-b (ADR 0094).
+	if w := mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/apt/apt-b/"+helloPath, string(hello)); w.Code != 201 {
+		t.Fatal("publish hello to the second member", w.Code, w.Body.String())
+	}
+	if code := sign("apt-b", "signer"); code != 201 {
+		t.Fatal("sign the second member", code)
+	}
+	if out, err := c.available(reader, "cratectl-apt-hello", "apt-all"); err != nil || !strings.Contains(out, "Package: cratectl-apt-hello") {
+		t.Fatal("apt-cache show through the group", err, out)
+	}
 	// A denial fences the group's signed Release until it is re-signed
 	// without the package.
 	p.deny("apt-a", helloPath, crypt.Digest(hello))
@@ -297,6 +326,12 @@ func TestAPTGovernanceWithStockAPT(t *testing.T) {
 	}
 	if out, err := c.install(reader, "cratectl-apt-hello", "apt-all"); err == nil || !strings.Contains(out, "cratectl-apt-hello") {
 		t.Fatal("apt installed a denied package", err, out)
+	}
+	if out, err := c.available(reader, "cratectl-apt-hello", "apt-all"); err == nil || strings.Contains(out, "Package: cratectl-apt-hello") {
+		t.Fatal("the group listed the second member's copy of a package its owner denies", err, out)
+	}
+	if out, err := c.available(reader, "cratectl-apt-hello", "apt-b"); err != nil || !strings.Contains(out, "Package: cratectl-apt-hello") {
+		t.Fatal("apt-cache show of the second member's own copy", err, out)
 	}
 	w := mavenHTTP(t, p.s, secure, "GET", "/api/v1/search?q=cratectl-apt-hello", "")
 	if w.Code != 200 || strings.Contains(w.Body.String(), `"repository":"apt-a"`) || !strings.Contains(w.Body.String(), "apt-private") {

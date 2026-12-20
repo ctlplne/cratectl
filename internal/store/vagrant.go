@@ -81,10 +81,12 @@ func (s *Store) VagrantFiles(ctx context.Context, i Identity, repo, org, box str
 			return ErrConflict
 		}
 		for n, source := range sources {
+			// A box file an earlier member holds, in any state, is that
+			// member's: a lower member never lists its own copy of it.
 			rows, err := tx.Query(ctx, `SELECT a.path,a.digest,a.size,a.media_type,a.metadata FROM cratectl.artifacts a `+decisionJoin+nativeLifecycleJoin+`
  WHERE a.repository=$1 AND a.media_type=$2 AND starts_with(a.path,$5) AND NOT COALESCE(nl.deleted,false) AND octet_length(a.metadata::text)<=1024
- AND COALESCE(d.decision,a.decision)<>'denied' AND (NOT $3::boolean OR COALESCE(d.decision,a.decision)='allowed') ORDER BY a.path COLLATE "C" LIMIT $4`,
-				source, VagrantMedia, reviews[n], limit+1, org+"/"+box+"/")
+ AND COALESCE(d.decision,a.decision)<>'denied' AND (NOT $3::boolean OR COALESCE(d.decision,a.decision)='allowed')`+heldByEarlierMember(6)+` ORDER BY a.path COLLATE "C" LIMIT $4`,
+				source, VagrantMedia, reviews[n], limit+1, org+"/"+box+"/", sources[:n])
 			if err != nil {
 				return err
 			}
@@ -115,7 +117,8 @@ func (s *Store) VagrantFiles(ctx context.Context, i Identity, repo, org, box str
 	return out, err
 }
 
-// VagrantGroupBox reads a box file from the first group member holding it.
+// VagrantGroupBox reads a box file from the first group member holding it;
+// a withheld copy there fails closed.
 func (s *Store) VagrantGroupBox(ctx context.Context, i Identity, group, path string, groupRevision int64) (Artifact, Repository, error) {
 	return s.groupMemberArtifact(ctx, i, group, VagrantFormat, path, groupRevision, 1024, ValidateVagrantArtifact)
 }

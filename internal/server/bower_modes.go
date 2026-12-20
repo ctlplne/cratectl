@@ -36,7 +36,10 @@ func bowerName(p string) (string, bool) {
 
 // bowerGroup serves a Bower group (ADR 0151): each package resolves from
 // the first member holding it, under that member's grants, while the
-// registry URL keeps clients on the group.
+// registry URL keeps clients on the group. A hosted member holding any
+// version of the package owns it even while none of its versions is
+// consumable: a denied, unreviewed or retired version still retains the
+// name, so a lower member never substitutes its own copy (ADR 0094).
 func (s *Server) bowerGroup(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, p string) {
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.Header().Set("Allow", "GET, HEAD")
@@ -54,8 +57,7 @@ func (s *Server) bowerGroup(w http.ResponseWriter, r *http.Request, i store.Iden
 			continue
 		}
 		if owner.Mode == "hosted" {
-			versions, err := s.DB.BowerVersions(r.Context(), i, member, name)
-			if err != nil || len(versions) == 0 {
+			if held, err := s.DB.Retains(r.Context(), i, member, name+"/", store.BowerPackageMedia); err != nil || !held {
 				continue
 			}
 		}

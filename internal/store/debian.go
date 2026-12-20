@@ -119,14 +119,15 @@ func debianPackageIndexInTx(ctx context.Context, tx pgx.Tx, i Identity, r Reposi
 	var output strings.Builder
 	seen := map[string]bool{}
 	count := 0
+	earlier := []string{}
 	for n, source := range sources {
 		rows, err := tx.Query(ctx, `SELECT left(a.path,2049),left(a.digest,65),a.size,
 CASE WHEN octet_length(a.metadata::text)<=$6 THEN a.metadata ELSE NULL END
 FROM cratectl.artifacts a `+decisionJoin+nativeLifecycleJoin+`
 WHERE a.tenant=$1 AND a.repository=$2 AND a.media_type=$3 AND NOT COALESCE(nl.deleted,false)
  AND COALESCE(d.decision,a.decision)<>'denied' AND (NOT $4::boolean OR COALESCE(d.decision,a.decision)='allowed')
- AND ($7='' OR split_part(a.path,'/',4) IN ($7,'all'))
-ORDER BY a.path COLLATE "C" LIMIT $5`, i.Tenant, source.Name, DebianMedia, reviews[n], limit+1, debianMetadataLimit, arch)
+ AND ($7='' OR split_part(a.path,'/',4) IN ($7,'all'))`+heldByEarlierMember(8)+`
+ORDER BY a.path COLLATE "C" LIMIT $5`, i.Tenant, source.Name, DebianMedia, reviews[n], limit+1, debianMetadataLimit, arch, earlier)
 		if err != nil {
 			return nil, err
 		}
@@ -162,12 +163,14 @@ ORDER BY a.path COLLATE "C" LIMIT $5`, i.Tenant, source.Name, DebianMedia, revie
 		if err := rows.Err(); err != nil {
 			return nil, err
 		}
+		earlier = append(earlier, source.Name)
 	}
 	return []byte(output.String()), nil
 }
 
 // DebianGroupPackage reads a pool file from the first group member holding
-// it consumably.
+// it; a denied, unreviewed or retired copy there fails closed rather than
+// falling through to a lower member's copy.
 func (s *Store) DebianGroupPackage(ctx context.Context, i Identity, group, path string, groupRevision int64) (Artifact, Repository, error) {
 	return s.groupMemberArtifact(ctx, i, group, "apt", path, groupRevision, debianMetadataLimit, func(a Artifact) error {
 		_, err := ValidateDebianArtifact(a)

@@ -644,7 +644,10 @@ func (s *Server) fetchVCSProxy(ctx context.Context, i store.Identity, repo store
 }
 
 // vcsGroup serves a VCS group: each repository resolves from the first
-// member holding it, under that member's grants.
+// member holding it, under that member's grants. A hosted member holding any
+// tag of the repository owns it even while none of its tags is consumable:
+// a denied, unreviewed or retired tag still retains the repository, so a
+// lower member never substitutes its own copy (ADR 0094).
 func (s *Server) vcsGroup(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, name, rest string) {
 	ctx := r.Context()
 	for _, member := range repo.Settings.Members {
@@ -654,7 +657,10 @@ func (s *Server) vcsGroup(w http.ResponseWriter, r *http.Request, i store.Identi
 		}
 		switch owner.Mode {
 		case "hosted":
-			if tags, err := s.DB.VCSTags(ctx, i, member, name, true); err != nil || len(tags) == 0 {
+			if !vcs.ValidName(name) {
+				continue
+			}
+			if held, err := s.DB.Retains(ctx, i, member, name+".git/refs/tags/", store.VCSRefMedia); err != nil || !held {
 				continue
 			}
 			s.vcsHosted(w, r, i, owner, name, rest)

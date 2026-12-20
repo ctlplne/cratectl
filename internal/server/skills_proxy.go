@@ -29,26 +29,28 @@ const (
 // within the retry window. Under review, and while the catalog is served
 // stale, only cached and consumable versions are offered, so a client never
 // picks a version the proxy cannot serve. A cached version carries its
-// fingerprint, so clawhub update recognizes it.
-func (s *Server) skillsProxyEntries(ctx context.Context, i store.Identity, repo store.Repository, slug string, force bool) ([]store.SkillsEntry, error) {
+// fingerprint, so clawhub update recognizes it. The catalog's cache outcome
+// (hit, revalidated, stale and so on) is returned for the response that
+// renders it.
+func (s *Server) skillsProxyEntries(ctx context.Context, i store.Identity, repo store.Repository, slug string, force bool) ([]store.SkillsEntry, string, error) {
 	if !skills.ValidSlug(slug) {
-		return nil, store.ErrNotFound
+		return nil, "", store.ErrNotFound
 	}
 	resolved, err := s.resolveProxy(ctx, i, repo, store.SkillsProxyCatalogPath(slug), force)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	catalog, err := store.DecodeSkillsProxyCatalog(resolved.artifact)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	withdrawn, err := s.DB.SkillsProxyWithdrawn(ctx, i, repo.Name, slug, s.NativeVersionLimit)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	cached, err := s.DB.SkillsProxyConsumable(ctx, i, repo.Name, slug, s.NativeVersionLimit)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	entries := []store.SkillsEntry{}
 	for version := range catalog.Versions {
@@ -70,9 +72,9 @@ func (s *Server) skillsProxyEntries(ctx context.Context, i store.Identity, repo 
 		entries = append(entries, store.SkillsEntry{Version: v})
 	}
 	if len(entries) == 0 {
-		return nil, store.ErrNotFound
+		return nil, resolved.cache, store.ErrNotFound
 	}
-	return entries, nil
+	return entries, resolved.cache, nil
 }
 
 // skillsProxyCatalogEntries lists the versions of every catalog the proxy
@@ -102,7 +104,7 @@ func (s *Server) skillsProxyCatalogEntries(ctx context.Context, i store.Identity
 // skillsProxyFile fills a version the catalog offers, then reads it through
 // the shared resolution path, so lifecycle, review and policy apply.
 func (s *Server) skillsProxyFile(ctx context.Context, i store.Identity, repo store.Repository, slug, version string, force bool) (resolvedArtifact, error) {
-	entries, err := s.skillsProxyEntries(ctx, i, repo, slug, force)
+	entries, _, err := s.skillsProxyEntries(ctx, i, repo, slug, force)
 	if err != nil {
 		return resolvedArtifact{}, err
 	}

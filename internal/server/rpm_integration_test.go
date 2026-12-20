@@ -128,10 +128,8 @@ func (c *rpmClient) exec(script string) (string, error) {
 	return out.String(), err
 }
 
-// install configures dnf with the named repositories and token, then
-// installs pkg from them alone after clearing every cache and earlier
-// fixture installation.
-func (c *rpmClient) install(token, pkg string, repos ...string) (string, error) {
+// configure points dnf at the named repositories with the token.
+func (c *rpmClient) configure(token string, repos ...string) {
 	c.t.Helper()
 	var config strings.Builder
 	repoGPGCheck := map[bool]string{true: "1", false: "0"}[c.repoGPGCheck]
@@ -144,17 +142,34 @@ func (c *rpmClient) install(token, pkg string, repos ...string) (string, error) 
 		c.t.Fatal(err)
 	}
 	c.run(true, "cp", file, c.name+":/etc/yum.repos.d/cratectl.repo")
+}
+
+// available lists pkg among the named repositories' available packages
+// with dnf, after clearing every cache; it fails when none offers it.
+func (c *rpmClient) available(token, pkg string, repos ...string) (string, error) {
+	c.t.Helper()
+	c.configure(token, repos...)
+	return c.exec(`dnf -q clean all >/dev/null 2>&1; dnf -q --disablerepo='*' --enablerepo='cratectl-*' list --available ` + pkg)
+}
+
+// install configures dnf with the named repositories and token, then
+// installs pkg from them alone after clearing every cache and earlier
+// fixture installation.
+func (c *rpmClient) install(token, pkg string, repos ...string) (string, error) {
+	c.t.Helper()
+	c.configure(token, repos...)
 	return c.exec(`for p in cratectl-hello cratectl-base cratectl-unsigned; do rpm -q $p >/dev/null && rpm -e --nodeps $p; done; dnf -q clean all >/dev/null 2>&1;
 if rpm -q cratectl-hello >/dev/null; then echo 'fixture still installed'; exit 3; fi;
 dnf -y ` + c.dnfOptions + ` --disablerepo='*' --enablerepo='cratectl-*' --setopt=install_weak_deps=False install ` + pkg + ` 2>&1 && if rpm -q cratectl-hello >/dev/null; then cratectl-hello; fi`)
 }
 
 // Stock rpmbuild, rpmsign and dnf use hosted and group RPM repositories:
-// dnf installs a signed package and its dependency through a group, refuses
-// an unsigned package under gpgcheck, installs from a replica in another
-// tenant, honours grants and revocation on a restricted repository, stops
-// installing a denied or retired package until it is restored, and search
-// hides a denied package.
+// dnf installs a signed package and its dependency through a group, which
+// keeps a package its owning member denies out of its repodata rather than
+// listing a lower member's copy; dnf refuses an unsigned package under
+// gpgcheck, installs from a replica in another tenant, honours grants and
+// revocation on a restricted repository, stops installing a denied or
+// retired package until it is restored, and search hides a denied package.
 func TestRPMRepositoriesWithStockDNF(t *testing.T) {
 	docker, err := exec.LookPath("docker")
 	if err != nil {
@@ -364,11 +379,26 @@ func TestRPMRepositoriesWithStockDNF(t *testing.T) {
 	}
 	c.repoGPGCheck = false
 
-	// A denied package leaves repodata and search.
+	// A denied package leaves repodata and search. The first member holding
+	// a package location owns it through the group: rpm-b's copy of hello
+	// is not listed while rpm-a holds it, so the denial at rpm-a withdraws
+	// hello from the group rather than releasing it to rpm-b (ADR 0094).
 	path := "Packages/c/cratectl-hello-2.1-3.noarch.rpm"
+	if code := publish("rpm-b", path, "cratectl-hello-2.1-3.noarch.rpm"); code != "201" {
+		t.Fatal("publish hello to the second member", code)
+	}
+	if out, err := c.available(reader, "cratectl-hello", "rpm-all"); err != nil || !strings.Contains(out, "cratectl-hello") {
+		t.Fatal("dnf list through the group", err, out)
+	}
 	p.deny("rpm-a", path, crypt.Digest(hello))
 	if out, err := c.install(reader, "cratectl-hello", "rpm-all"); err == nil {
 		t.Fatal("dnf installed a denied package", out)
+	}
+	if out, err := c.available(reader, "cratectl-hello", "rpm-all"); err == nil {
+		t.Fatal("the group listed the second member's copy of a package its owner denies", out)
+	}
+	if out, err := c.available(reader, "cratectl-hello", "rpm-b"); err != nil || !strings.Contains(out, "cratectl-hello") {
+		t.Fatal("dnf list of the second member's own copy", err, out)
 	}
 	w := mavenHTTP(t, p.s, secure, "GET", "/api/v1/search?q=cratectl-hello", "")
 	if w.Code != 200 || strings.Contains(w.Body.String(), `"repository":"rpm-a"`) || !strings.Contains(w.Body.String(), "rpm-private") {

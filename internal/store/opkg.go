@@ -109,7 +109,8 @@ func opkgSources(ctx context.Context, tx pgx.Tx, i Identity, r Repository) ([]st
 }
 
 // opkgIndexInTx renders the live Packages text from consumable packages; a
-// group lists each file name once, from the first member holding it.
+// group lists each file name once, from the first member holding it in any
+// state, so a withheld copy there is not replaced by a lower member's.
 func opkgIndexInTx(ctx context.Context, tx pgx.Tx, i Identity, r Repository, limit int, byteLimit int64) ([]byte, error) {
 	if limit < 1 || byteLimit < 1 {
 		return nil, ErrMetadataLimit
@@ -124,8 +125,8 @@ func opkgIndexInTx(ctx context.Context, tx pgx.Tx, i Identity, r Repository, lim
 	for n, source := range sources {
 		rows, err := tx.Query(ctx, `SELECT a.path,a.digest,a.size,a.media_type,CASE WHEN octet_length(a.metadata::text)<=$5 THEN a.metadata ELSE NULL END FROM cratectl.artifacts a `+decisionJoin+nativeLifecycleJoin+`
  WHERE a.repository=$1 AND a.media_type=$2 AND NOT COALESCE(nl.deleted,false)
- AND COALESCE(d.decision,a.decision)<>'denied' AND (NOT $3::boolean OR COALESCE(d.decision,a.decision)='allowed') ORDER BY a.path COLLATE "C" LIMIT $4`,
-			source, OPKGMedia, reviews[n], limit+1, opkgMetadataSize)
+ AND COALESCE(d.decision,a.decision)<>'denied' AND (NOT $3::boolean OR COALESCE(d.decision,a.decision)='allowed')`+heldByEarlierMember(6)+` ORDER BY a.path COLLATE "C" LIMIT $4`,
+			source, OPKGMedia, reviews[n], limit+1, opkgMetadataSize, sources[:n])
 		if err != nil {
 			return nil, err
 		}

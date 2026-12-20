@@ -156,7 +156,9 @@ func TestVagrantReleasePromotionWithStockVagrant(t *testing.T) {
 // newest version through a group (and a pinned one), refuses bad
 // credentials and a box whose checksum differs, adds from a replica in
 // another tenant, honours a restricted repository's grant and revocation,
-// and a denied or retired version leaves the catalog until restored.
+// and a denied or retired version leaves the catalog until restored; a
+// version denied at the group member holding it first leaves the group's
+// catalog rather than giving way to a lower member's copy.
 func TestVagrantBoxesWithStockVagrant(t *testing.T) {
 	docker, err := exec.LookPath("docker")
 	if err != nil {
@@ -274,6 +276,50 @@ func TestVagrantBoxesWithStockVagrant(t *testing.T) {
 	w := mavenHTTP(t, p.s, secure, "GET", "/api/v1/search?q=acme", "")
 	if w.Code != 200 || strings.Contains(w.Body.String(), "hello/1.1.0") || !strings.Contains(w.Body.String(), "acme/secure/2.0.0/virtualbox.box") {
 		t.Fatal("search", w.Code, w.Body.String())
+	}
+	// boxes-a, which holds hello 1.0.0 first, owns it through the group:
+	// denying it there leaves no 1.0.0 in the group's catalog rather than
+	// boxes-b's shadow copy, and vagrant adds no hello at all until the
+	// denial is lifted (ADR 0094).
+	catalog := func() map[string]string {
+		t.Helper()
+		w := mavenHTTP(t, p.s, reader, "GET", "/vagrant/boxes/acme/hello", "")
+		var metadata struct {
+			Versions []struct {
+				Version   string
+				Providers []struct{ Name, Checksum string }
+			}
+		}
+		if w.Code == 404 {
+			return map[string]string{}
+		}
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &metadata) != nil {
+			t.Fatal("group catalog", w.Code, w.Body.String())
+		}
+		versions := map[string]string{}
+		for _, v := range metadata.Versions {
+			for _, provider := range v.Providers {
+				versions[v.Version] = provider.Checksum
+			}
+		}
+		return versions
+	}
+	if got := catalog(); len(got) != 1 || got["1.0.0"] != crypt.Digest(v1) {
+		t.Fatal("the group catalog before the owner's denial", got)
+	}
+	pairDecide(t, p, "boxes-a", "acme/hello/1.0.0/virtualbox.box", "denied")
+	if got := catalog(); len(got) != 0 {
+		t.Fatal("the group catalog listed a lower member's copy of a version its owner denies", got)
+	}
+	if out, err := c.add(reader, "boxes", "hello"); err == nil {
+		t.Fatal("vagrant added a box version its owning member denies", out)
+	}
+	if out, err := c.add(reader, "boxes-b", "hello", "--box-version", "1.0.0"); err != nil || !strings.Contains(out, "acme/hello (virtualbox, 1.0.0") {
+		t.Fatal("the second member's own copy", err, out)
+	}
+	pairDecide(t, p, "boxes-a", "acme/hello/1.0.0/virtualbox.box", "allowed")
+	if out, err := c.add(reader, "boxes", "hello"); err != nil || !strings.Contains(out, "acme/hello (virtualbox, 1.0.0") {
+		t.Fatal("vagrant after the denial was lifted", err, out)
 	}
 
 	// Lifecycle: retire the newest secure version, then restore it.

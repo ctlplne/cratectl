@@ -45,10 +45,14 @@ func bowerTarball(t *testing.T, files map[string]string) []byte {
 // through the registry endpoint and git's dumb HTTP protocol, with the
 // credential in bower's registry URL and git's .netrc. Version ranges
 // resolve to the right tags; a wrong credential, a package naming another
-// name, a republished version and an ungranted reader of a restricted
-// repository are refused; search finds the package; retiring a version
-// removes its tag until it is restored; replication carries the repository
-// to another tenant.
+// name, a republished version, an ungranted reader of a restricted
+// repository and a revoked credential are refused, and another tenant's
+// repository of the same name holds nothing of this tenant's; search finds
+// the package; retiring a version removes its tag until it is restored, and
+// a denied version leaves the resolution until the denial is lifted; a
+// group's owning member keeps a package whose versions it withholds rather
+// than releasing it to a lower member's copy; replication carries the
+// repository to another tenant.
 // A release of a Bower package: two versions are published to a hosted
 // build repository. A release naming the first version's tarball records it
 // with the git objects of its commit, and no others. Before promotion stock
@@ -209,6 +213,21 @@ func TestBowerRepositoriesWithStockBower(t *testing.T) {
 		t.Fatal("^1.0.0 resolved", got)
 	}
 	install(false, "not-a-valid-token-for-this-registry-0000", "bower-a", "^1.0.0")
+	// A revoked credential stops bower at once.
+	revoked := provisionReader(t, p, "bower-revoked")
+	if got := install(true, revoked, "bower-a", "^1.0.0"); got != "module.exports = 'greet 1.1.0'\n" {
+		t.Fatal("install before revocation", got)
+	}
+	if err := store.Revoke(context.Background(), p.ownerDSN, revoked); err != nil {
+		t.Fatal(err)
+	}
+	install(false, revoked, "bower-a", "^1.0.0")
+	// Another tenant's repository of the same name holds nothing of this
+	// tenant's: its reader cannot install the package from it.
+	install(false, p.replicaReader, "bower-a", "^1.0.0")
+	if w := mavenHTTP(t, p.s, p.replicaReader, "GET", "/bower/bower-a/packages/greet", ""); w.Code != 404 {
+		t.Fatal("another tenant looked up this tenant's package", w.Code, w.Body.String())
+	}
 	outsider := provisionReader(t, p, "bower-outsider")
 	if w := mavenHTTP(t, p.s, outsider, "GET", "/bower/bower-private/packages/greet", ""); w.Code != 403 && w.Code != 404 {
 		t.Fatal("an ungranted reader looked up a restricted Bower package", w.Code)
@@ -239,6 +258,17 @@ func TestBowerRepositoriesWithStockBower(t *testing.T) {
 	if got := install(true, reader, "bower-a", "^1.0.0"); got != "module.exports = 'greet 1.1.0'\n" {
 		t.Fatal("the restored version was not resolved", got)
 	}
+	// Policy: a denied version leaves the resolution until the denial is
+	// lifted.
+	pairDecide(t, p, "bower-a", "greet/1.1.0.tar.gz", "denied")
+	if got := install(true, reader, "bower-a", "^1.0.0"); got != "module.exports = 'greet 1.0.0'\n" {
+		t.Fatal("a denied version was still resolved", got)
+	}
+	install(false, reader, "bower-a", "~1.1.0")
+	pairDecide(t, p, "bower-a", "greet/1.1.0.tar.gz", "allowed")
+	if got := install(true, reader, "bower-a", "~1.1.0"); got != "module.exports = 'greet 1.1.0'\n" {
+		t.Fatal("the allowed version was not resolved", got)
+	}
 	// Retention keeps each package's newest version (ADR 0155): older
 	// versions are retired and leave the tags, until restored.
 	mavenRepositories(t, p.s, p.source, store.Repository{Name: "bower-retained", Format: store.BowerFormat, Mode: "hosted", Access: "tenant"})
@@ -268,6 +298,28 @@ func TestBowerRepositoriesWithStockBower(t *testing.T) {
 		t.Fatal("bower install through the group", got)
 	}
 	put(405, "bower-all", "greet/2.0.0.tar.gz", version("2.0.0", "x"))
+	// The first member holding a package owns it through a group even while
+	// all its versions are denied: the group then resolves none of them,
+	// never a lower member's copy, until the denial is lifted (ADR 0094).
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "bower-b", Format: store.BowerFormat, Mode: "hosted", Access: "tenant"},
+		store.Repository{Name: "bower-owned", Format: store.BowerFormat, Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{"bower-a", "bower-b"}}})
+	put(201, "bower-b", "greet/1.0.0.tar.gz", version("1.0.0", "module.exports = 'greet from b'\n"))
+	if got := install(true, reader, "bower-owned", "^1.0.0"); got != "module.exports = 'greet 1.1.0'\n" {
+		t.Fatal("the group did not resolve its owning member's version", got)
+	}
+	owned := []string{"greet/1.0.0.tar.gz", "greet/1.1.0.tar.gz"}
+	for _, path := range owned {
+		pairDecide(t, p, "bower-a", path, "denied")
+	}
+	if got := install(false, reader, "bower-owned", "^1.0.0"); got != "" {
+		t.Fatal("the group fell through to a lower member's copy", got)
+	}
+	for _, path := range owned {
+		pairDecide(t, p, "bower-a", path, "allowed")
+	}
+	if got := install(true, reader, "bower-owned", "~1.0.0"); got != "module.exports = 'greet 1.0.0'\n" {
+		t.Fatal("the group after the denial was lifted", got)
+	}
 	// A proxy in another tenant serves the hosted repository; each object is
 	// admitted only when its content matches its name.
 	mavenRepositories(t, p.s, p.replica, store.Repository{Name: "bower-proxy", Format: store.BowerFormat, Mode: "proxy", Access: "tenant", Settings: store.RepositorySettings{

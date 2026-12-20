@@ -191,7 +191,8 @@ func TestNixReleasePromotionWithStockNix(t *testing.T) {
 // closure, refusing paths signed by an untrusted key and bad credentials,
 // from a replica in another tenant, and from a restricted cache only while
 // granted. A denied or retired NAR makes its path unavailable until
-// allowed or restored.
+// allowed or restored; through a group, a NAR denied at the member holding
+// the path first leaves it absent rather than served from a lower member.
 func TestNixCachesWithStockNix(t *testing.T) {
 	docker, err := exec.LookPath("docker")
 	if err != nil {
@@ -262,8 +263,20 @@ func TestNixCachesWithStockNix(t *testing.T) {
 	}
 	grant(true, "nix-regrant")
 
-	// Denying the path's NAR in nix-a makes the group unable to serve it
-	// (nix-b lacks it).
+	// nix-b now holds the whole closure too. nix-a, which holds the path
+	// first, owns it through the group: denying its NAR there makes the
+	// path absent from the group rather than served from nix-b's copy
+	// (ADR 0094), while nix-b still serves its own. The path is substituted
+	// from nix-a first, since earlier substitutions deleted it locally.
+	if out, err := c.realise(reader, "nix-a"); err != nil || !strings.Contains(out, "Hello from a governed Nix cache") {
+		t.Fatal("nix-store -r from the first member", err, out)
+	}
+	if out, err := c.upload(p.sourceOwner, "nix-b", "signer", c.out); err != nil {
+		t.Fatal("nix copy to the second member", err, out)
+	}
+	if out, err := c.realise(reader, "nix-b"); err != nil || !strings.Contains(out, "Hello from a governed Nix cache") {
+		t.Fatal("nix-store -r from the second member", err, out)
+	}
 	stored := mavenHTTP(t, p.s, p.sourceOwner, "GET", "/nix/nix-a/"+narInfoPath(c.out), "")
 	parsed, err := nix.ParseNarInfo(stored.Body.Bytes())
 	if err != nil {
@@ -275,6 +288,9 @@ func TestNixCachesWithStockNix(t *testing.T) {
 	}
 	if out, err := c.realise(reader, "nix-all"); err == nil {
 		t.Fatal("nix substituted a path whose NAR is denied", out)
+	}
+	if out, err := c.realise(reader, "nix-b"); err != nil || !strings.Contains(out, "Hello from a governed Nix cache") {
+		t.Fatal("the second member's own copy", err, out)
 	}
 
 	// Lifecycle: retire the .narinfo, then restore it.

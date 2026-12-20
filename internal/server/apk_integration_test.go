@@ -94,9 +94,17 @@ func (c *apkClient) exec(script string) (string, error) {
 	return out.String(), err
 }
 
-// install points apk at the named repositories alone with the token as
-// Basic credentials, then installs pkg after removing earlier fixtures.
-func (c *apkClient) install(token, pkg string, repos ...string) (string, error) {
+// available searches the named repositories' indexes for pkg with apk,
+// without a cache; the output names pkg only when an index offers it.
+func (c *apkClient) available(token, pkg string, repos ...string) (string, error) {
+	c.t.Helper()
+	c.configure(token, repos...)
+	return c.exec(`apk search --no-cache --repositories-file /etc/apk/cratectl-repositories ` + pkg + ` 2>&1`)
+}
+
+// configure points apk at the named repositories alone with the token as
+// Basic credentials.
+func (c *apkClient) configure(token string, repos ...string) {
 	c.t.Helper()
 	var lines strings.Builder
 	for _, repo := range repos {
@@ -107,6 +115,13 @@ func (c *apkClient) install(token, pkg string, repos ...string) (string, error) 
 		c.t.Fatal(err)
 	}
 	c.docker2(true, "cp", local, c.name+":/etc/apk/cratectl-repositories")
+}
+
+// install points apk at the named repositories alone with the token as
+// Basic credentials, then installs pkg after removing earlier fixtures.
+func (c *apkClient) install(token, pkg string, repos ...string) (string, error) {
+	c.t.Helper()
+	c.configure(token, repos...)
 	return c.exec(`apk del -q cratectl-apk-hello cratectl-apk-base >/dev/null 2>&1; rm -rf /var/cache/apk/*;
 apk add --no-cache --repositories-file /etc/apk/cratectl-repositories ` + pkg + ` 2>&1 && cratectl-apk-hello`)
 }
@@ -134,7 +149,9 @@ func (c *apkClient) sign(p *replicationPair, repo, key string) int {
 
 // Stock abuild and apk use hosted and group Alpine repositories whose
 // indexes each tenant administrator signs with abuild-sign: apk installs a
-// package and its dependency through a group, refuses an index signed by an
+// package and its dependency through a group, which keeps a package its
+// owning member denies out of its index rather than listing a lower
+// member's copy; apk refuses an index signed by an
 // untrusted key and bad credentials, installs from replicas in another
 // tenant, honours a restricted repository's grant and revocation, and a
 // denial or retirement fences the signed index until it is re-signed without
@@ -239,6 +256,19 @@ func TestAPKRepositoriesWithStockApk(t *testing.T) {
 	}
 	grant(true, "apk-regrant")
 
+	// The first member holding a package path owns it through the group:
+	// apk-b's copy of hello is not listed while apk-a holds it, so a denial
+	// at apk-a withdraws hello from the group rather than releasing it to
+	// apk-b (ADR 0094).
+	if w := mavenHTTP(t, p.s, p.sourceOwner, "PUT", "/apk/apk-b/"+helloPath, string(hello)); w.Code != 201 {
+		t.Fatal("publish hello to the second member", w.Code, w.Body.String())
+	}
+	if code := c.sign(p, "apk-b", "signer"); code != 201 {
+		t.Fatal("sign the second member", code)
+	}
+	if out, err := c.available(reader, "cratectl-apk-hello", "apk-all"); err != nil || !strings.Contains(out, "cratectl-apk-hello-2.0-r1") {
+		t.Fatal("apk search through the group", err, out)
+	}
 	// A denial fences the group's signed index until it is re-signed.
 	p.deny("apk-a", helloPath, crypt.Digest(hello))
 	if w := mavenHTTP(t, p.s, reader, "GET", "/apk/apk-all/"+c.arch+"/APKINDEX.tar.gz", ""); w.Code != 409 {
@@ -249,6 +279,12 @@ func TestAPKRepositoriesWithStockApk(t *testing.T) {
 	}
 	if out, err := c.install(reader, "cratectl-apk-hello", "apk-all"); err == nil || !strings.Contains(out, "cratectl-apk-hello") {
 		t.Fatal("apk installed a denied package", err, out)
+	}
+	if out, err := c.available(reader, "cratectl-apk-hello", "apk-all"); err != nil || strings.Contains(out, "cratectl-apk-hello-2.0-r1") {
+		t.Fatal("the group listed the second member's copy of a package its owner denies", err, out)
+	}
+	if out, err := c.available(reader, "cratectl-apk-hello", "apk-b"); err != nil || !strings.Contains(out, "cratectl-apk-hello-2.0-r1") {
+		t.Fatal("apk search of the second member's own copy", err, out)
 	}
 	w := mavenHTTP(t, p.s, secure, "GET", "/api/v1/search?q=cratectl-apk-hello", "")
 	if w.Code != 200 || strings.Contains(w.Body.String(), `"repository":"apk-a"`) || !strings.Contains(w.Body.String(), "apk-private") {

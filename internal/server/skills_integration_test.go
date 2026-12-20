@@ -390,8 +390,9 @@ func TestSkillsRepositoriesWithStockClawHub(t *testing.T) {
 // A Skills proxy in another tenant serves a hosted repository with stock
 // clawhub 0.28.0: each version's ZIP is fetched once, inspected and checked
 // against the fingerprint the remote states; latest follows the remote; a
-// local denial withdraws a cached version; and the proxy refuses
-// publication.
+// proxy that keeps nothing fresh revalidates and, with its source offline,
+// serves its stale window; a local denial withdraws a cached version; and
+// the proxy refuses publication.
 func TestSkillsProxyWithStockClawHub(t *testing.T) {
 	p, done := newReplicationPairWith(t, "skills-proxy-other", true)
 	defer done()
@@ -435,6 +436,15 @@ func TestSkillsProxyWithStockClawHub(t *testing.T) {
 	if out, err := admin.run("skill", "publish", skillFolder(t, "weather", "9.0.0", "local"), "--slug", "weather", "--name", "Weather", "--version", "9.0.0"); err == nil {
 		t.Fatal("published to a proxy", out)
 	}
+	// A proxy that keeps nothing fresh installs from revalidated metadata,
+	// and with its source offline from its stale window.
+	staleWindowCheck(t, p, "skills-proxy", func(name string) {
+		u := clawHub{t: t, node: claw.node, cli: claw.cli, base: p.rbase, ca: p.caFile}.user(p.replicaReader, name)
+		u.must("install", "weather", "--version", "1.1.0")
+		if got := u.installed("weather", "scripts/forecast.sh"); got != "#!/bin/sh\necho 'rain'\n" {
+			t.Fatal("install through a never-fresh proxy", name, got)
+		}
+	})
 
 	// latest follows the remote once the catalog refreshes.
 	publish("1.2.0", "hail")
@@ -621,8 +631,9 @@ func TestSkillsProxyOfClawHubWithStockClawHub(t *testing.T) {
 
 // A Skills group may list proxy members. Hosted members own the slugs they
 // hold whatever the member order, so a remote never shadows a private
-// skill; a proxy member answers, in member order, only for slugs no hosted
-// member holds, and its local denials apply through the group.
+// skill, even while the hosted member withholds every version of it; a
+// proxy member answers, in member order, only for slugs no hosted member
+// holds, and its local denials apply through the group.
 func TestSkillsGroupWithProxyMembersWithStockClawHub(t *testing.T) {
 	p, done := newReplicationPairWith(t, "skills-mixed-other", true)
 	defer done()
@@ -657,6 +668,11 @@ func TestSkillsGroupWithProxyMembersWithStockClawHub(t *testing.T) {
 	if out, err := replica.user(p.replicaReader, "skills-mix").run("install", "weather", "--version", "1.0.0"); err == nil {
 		t.Fatal("the group served the remote version of a slug a hosted member owns", out)
 	}
+	// Nor does a direct download of that version, which the hosted owner
+	// lacks, reach the proxy's copy.
+	if w := mavenHTTP(t, p.rs, p.replicaReader, "GET", "/skills/skills-mix/api/v1/download?slug=weather&version=1.0.0", ""); w.Code != 404 {
+		t.Fatal("a direct download took the proxy's version of a slug a hosted member owns", w.Code, w.Body.Len())
+	}
 	// forecast, which no hosted member holds, comes through the proxy.
 	fresh := replica.user(p.replicaReader, "skills-mix")
 	fresh.must("install", "forecast", "--version", "2.0.0")
@@ -680,6 +696,37 @@ func TestSkillsGroupWithProxyMembersWithStockClawHub(t *testing.T) {
 	}
 	if out := fresh.must("search", "e"); !strings.Contains(out, "weather") || !strings.Contains(out, "forecast") {
 		t.Fatal("search through the group", out)
+	}
+	// The hosted member owns weather even while its only version is denied:
+	// the group then offers no weather, neither the hosted version nor the
+	// proxy's copy, and lists none, until the denial is lifted (ADR 0094).
+	localAPI := lifecycleHTTP(t, p.rs, p.replicaAdmin)
+	localWeather := skills.PackagePath("weather", "5.0.0")
+	localState := localAPI("GET", "/api/v1/repositories/skills-local/artifacts/lifecycle?path="+url.QueryEscape(localWeather), nil, "")
+	var localCurrent struct {
+		Digest string `json:"digest"`
+	}
+	if json.Unmarshal(localState.Body.Bytes(), &localCurrent) != nil || localCurrent.Digest == "" {
+		t.Fatal("hosted state", localState.Code, localState.Body.String())
+	}
+	decideLocal := func(decision string) {
+		t.Helper()
+		if w := localAPI("PUT", "/api/v1/repositories/skills-local/decisions", map[string]any{"path": localWeather, "digest": localCurrent.Digest, "decision": decision}, "skills-local-"+decision); w.Code != 200 {
+			t.Fatal("decide", decision, w.Code, w.Body.String())
+		}
+	}
+	decideLocal("denied")
+	if out, err := replica.user(p.replicaReader, "skills-mix").run("install", "weather"); err == nil {
+		t.Fatal("the group fell through to the proxy's copy of a slug its hosted member owns", out)
+	}
+	if out := replica.user(p.replicaReader, "skills-mix").must("search", "e"); strings.Contains(out, "weather") || !strings.Contains(out, "forecast") {
+		t.Fatal("the group listed the proxy's copy of a slug its hosted member owns", out)
+	}
+	decideLocal("allowed")
+	again := replica.user(p.replicaReader, "skills-mix")
+	again.must("install", "weather")
+	if got := again.installed("weather", "scripts/forecast.sh"); got != "#!/bin/sh\necho 'local weather'\n" {
+		t.Fatal("the group after the denial was lifted", got)
 	}
 	// A denial of the proxy's cached version applies through the group.
 	api := lifecycleHTTP(t, p.rs, p.replicaAdmin)
