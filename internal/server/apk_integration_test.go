@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -656,9 +657,15 @@ func TestClientConfigurationAPKTemplateWorksWithStockApk(t *testing.T) {
 	if out, err := c.exec("for attempt in 1 2 3; do command -v curl >/dev/null && break; apk add -q curl >/dev/null 2>&1; sleep 2; done; command -v curl"); err != nil {
 		t.Fatal("stock curl in the Alpine container", err, out)
 	}
+	// The fixtures are a base package and two versions of a hello package
+	// that depends on it; apk installs the newer hello.
 	packages, err := os.ReadDir(built)
-	if err != nil || len(packages) != 2 {
-		t.Fatal("built packages", err, len(packages))
+	names := []string{}
+	for _, entry := range packages {
+		names = append(names, entry.Name())
+	}
+	if err != nil || !slices.Equal(names, []string{"cratectl-apk-base-1.0-r0.apk", "cratectl-apk-hello-1.0-r0.apk", "cratectl-apk-hello-2.0-r1.apk"}) {
+		t.Fatal("built packages", err, names)
 	}
 	for _, entry := range packages {
 		script := fill(publish, "/private/path/writer.header", "/root/writer.header", "NAME-VERSION.apk", entry.Name(), "ARCH", "noarch")
