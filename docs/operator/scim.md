@@ -37,3 +37,21 @@ An account whose `userName` is a valid cratectl actor (lowercase letter first; l
 | Issue a credential above the account's role | Refused with `credential_account_role`. |
 
 The credential the connector uses is never revoked by its own requests.
+
+## Authentik
+
+Authentik's SCIM provider provisions cratectl directly:
+
+1. Issue a provisioning credential, as above.
+2. In Authentik, create a SCIM provider. Set the URL to `https://REGISTRY/scim/v2` and the token to the credential. Keep **Verify certificates** on.
+3. Create an application and add the provider as a backchannel provider.
+
+If cratectl's certificate is issued by a private CA, set `REQUESTS_CA_BUNDLE` on Authentik's worker to a file holding that CA. The worker sends the SCIM requests.
+
+Authentik's default mapping sends each user's username as `userName`, so an Authentik user governs the credentials of the cratectl actor with that name. Authentik also provisions its own groups, such as `authentik Admins`; a group grants a role only if you map it.
+
+These changes in Authentik take effect in cratectl:
+
+- Deactivating, ungrouping or deleting a user.
+- Renaming a group.
+

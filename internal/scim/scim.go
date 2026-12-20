@@ -253,7 +253,9 @@ type Operation struct {
 	Value any    `json:"value"`
 }
 
-// ParsePatch validates a PatchOp request body.
+// ParsePatch validates a PatchOp request body. A body that names no schema
+// is read as a PatchOp message, as Authentik sends its attribute changes
+// (ADR 0220); one that names schemas must name PatchSchema.
 func ParsePatch(raw []byte) ([]Operation, error) {
 	if len(raw) > MaxDocument {
 		return nil, &Error{Status: 413, Detail: "the patch is too large"}
@@ -265,7 +267,7 @@ func ParsePatch(raw []byte) ([]Operation, error) {
 	if err := json.Unmarshal(raw, &in); err != nil {
 		return nil, invalid("invalidSyntax", "the patch is not a PatchOp message")
 	}
-	if !contains(in.Schemas, PatchSchema) || len(in.Operations) == 0 || len(in.Operations) > 1000 {
+	if len(in.Schemas) > 0 && !contains(in.Schemas, PatchSchema) || len(in.Operations) == 0 || len(in.Operations) > 1000 {
 		return nil, invalid("invalidSyntax", "a PatchOp message names its schema and carries 1-1000 operations")
 	}
 	for i := range in.Operations {

@@ -23,6 +23,34 @@ func TestParseDropsReadOnlyAndUnknownAttributes(t *testing.T) {
 	}
 }
 
+// Authentik 2026.11.1 sends its attribute changes as a PatchOp message
+// without the schemas member (ADR 0220): it is read as one, while a body
+// naming another schema, or carrying no operations, is still refused.
+func TestParsePatchWithoutSchemas(t *testing.T) {
+	ops, err := ParsePatch([]byte(`{"Operations": [{"op": "replace", "value": {"displayName": "Platform", "schemas": ["` + GroupSchema + `"], "externalId": "d74a85fb"}}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := Group.Apply(Document{"displayName": "Engineering", "members": []any{map[string]any{"value": "a"}}}, ops)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (Document{"displayName": "Platform", "externalId": "d74a85fb", "members": []any{map[string]any{"value": "a"}}}); !reflect.DeepEqual(out, want) {
+		t.Fatal(out)
+	}
+	for _, body := range []string{
+		`{"schemas":["` + GroupSchema + `"],"Operations":[{"op":"replace","value":{"displayName":"x"}}]}`,
+		`{"Operations":[]}`,
+		`{"schemas":[],"Operations":[]}`,
+		`{"displayName":"x"}`,
+	} {
+		var se *Error
+		if _, err := ParsePatch([]byte(body)); !errors.As(err, &se) || se.Status != 400 {
+			t.Fatal("accepted", body, err)
+		}
+	}
+}
+
 func TestPatchMembers(t *testing.T) {
 	d := Document{"displayName": "eng", "members": []any{map[string]any{"value": "a"}, map[string]any{"value": "b"}}}
 	ops, err := ParsePatch([]byte(`{"schemas":["` + PatchSchema + `"],"Operations":[
@@ -61,7 +89,7 @@ func TestPatchMembers(t *testing.T) {
 	if _, err := User.parsePath("groups"); err == nil {
 		t.Fatal("patched a read-only attribute")
 	}
-	for _, body := range []string{`{"Operations":[{"op":"add","path":"x","value":1}]}`, `{"schemas":["` + PatchSchema + `"],"Operations":[{"op":"move","path":"x"}]}`,
+	for _, body := range []string{`{"schemas":["urn:example:other"],"Operations":[{"op":"add","path":"members","value":[]}]}`, `{"schemas":["` + PatchSchema + `"],"Operations":[{"op":"move","path":"x"}]}`,
 		`{"schemas":["` + PatchSchema + `"],"Operations":[{"op":"remove"}]}`} {
 		if _, err := ParsePatch([]byte(body)); err == nil {
 			t.Fatal("parsed", body)
