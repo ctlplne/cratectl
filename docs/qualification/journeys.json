@@ -1848,13 +1848,14 @@
     {
       "id": "J.GO.SEARCH",
       "capability": "FMT.GO.SEARCH",
-      "state": "implementing",
-      "candidate": "6d5f9f2086342224cf3e5d40b48281d1edcdc10e",
+      "state": "verified",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
       "evidence": [
         "evidence/2026-12-15/go-search-6d5f9f2-stock-curl-go-local.json",
         "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
         "evidence/2026-12-18/linux-ci-70641e4-integration.json",
-        "evidence/2026-12-18/linux-ci-b97a6e8-integration.json"
+        "evidence/2026-12-18/linux-ci-b97a6e8-integration.json",
+        "evidence/2026-12-19/github-72209eb-exact-accepted.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -1862,8 +1863,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "next_action": "Verify in a whole qualification campaign at one candidate.",
-      "limits": "Stock curl 8.7.1 searched a hosted Go repository through the management API over HTTPS: a module path found each version's ZIP, go.mod and info, matching was case-insensitive, a scoped cursor paged nine representations as four, four and one without repeats, a denied version was not found by a reader, and another tenant's equal repository name found nothing. The stock go command (go1.27.5) listed v1.0.0 and v1.1.0, then only v1.0.0 after the denial, matching search. At 6d5f9f2 on macOS ARM64 with PostgreSQL 16. Linux replay remains. Linux CI at 4a2e8af (run 50180360869): the 1 journeys behind this row's local evidence (TestGoModuleSearchWithCurlAndStockGo) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 1 journeys behind this row's local evidence (TestGoModuleSearchWithCurlAndStockGo) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 1 journeys behind this row's local evidence (TestGoModuleSearchWithCurlAndStockGo) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json."
+      "next_action": "Re-verify in the next accepted campaign after a change to this format's search.",
+      "limits": "Stock curl 8.7.1 searched a hosted Go repository through the management API over HTTPS: a module path found each version's ZIP, go.mod and info, matching was case-insensitive, a scoped cursor paged nine representations as four, four and one without repeats, a denied version was not found by a reader, and another tenant's equal repository name found nothing. The stock go command (go1.27.5) listed v1.0.0 and v1.1.0, then only v1.0.0 after the denial, matching search. At 6d5f9f2 on macOS ARM64 with PostgreSQL 16. Linux replay remains. Linux CI at 4a2e8af (run 50180360869): the 1 journeys behind this row's local evidence (TestGoModuleSearchWithCurlAndStockGo) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 1 journeys behind this row's local evidence (TestGoModuleSearchWithCurlAndStockGo) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 1 journeys behind this row's local evidence (TestGoModuleSearchWithCurlAndStockGo) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. Verified at 72209eb (verification review, 2026-12-20; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 72209eb (run 50554197403) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Search found the format's packages for callers who can read them and hid denied versions; the shared tenant search journey (TestTenantSearchAcrossAuthorizedRepositoriesWithCurl) shows restricted repositories only with a grant, denied, unreviewed and retired artifacts hidden, and another tenant finding nothing. Failure and recovery do not apply as a separate case: search reads the durable artifact rows under current grants and policy in one transaction and keeps no index to lose or rebuild. No open defect affects the row; evidence/2026-12-19/github-72209eb-exact-accepted.json."
     },
     {
       "id": "J.GO.AUTHORIZATION",
@@ -2260,13 +2261,14 @@
     {
       "id": "J.APT.SEARCH",
       "capability": "FMT.APT.SEARCH",
-      "state": "implementing",
-      "candidate": "eefe41d29ff7ce3f2a81b9a6514dd42515b01b6c",
+      "state": "verified",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
       "evidence": [
         "evidence/2026-12-16/fmt-apt-eefe41d-apt-local.json",
         "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
         "evidence/2026-12-18/linux-ci-70641e4-integration.json",
-        "evidence/2026-12-18/linux-ci-b97a6e8-integration.json"
+        "evidence/2026-12-18/linux-ci-b97a6e8-integration.json",
+        "evidence/2026-12-19/github-72209eb-exact-accepted.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -2274,8 +2276,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "next_action": "Verify in a whole qualification campaign at one candidate.",
-      "limits": "Tenant search for cratectl-apt-hello returned the restricted repository's package to a granted reader and hid the denied copy. At eefe41d; local macOS with a Debian 13 container. Linux replay pending. Linux CI at 4a2e8af (run 50180360869): the 86 journeys behind this row's local evidence (TestAPTGovernanceWithStockAPT, TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestAnsibleGroupWithStockGalaxyOwnsCollectionsAcrossPolicyAndTenants, TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel, TestBazelRegistryLifecycleWithStockBazel, TestCRANOrderedGroupBindsOwningSourceAndCurrentPolicy, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 86 journeys behind this row's local evidence (TestAPTGovernanceWithStockAPT, TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestAnsibleGroupWithStockGalaxyOwnsCollectionsAcrossPolicyAndTenants, TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel, TestBazelRegistryLifecycleWithStockBazel, TestCRANOrderedGroupBindsOwningSourceAndCurrentPolicy, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 86 journeys behind this row's local evidence (TestAPTGovernanceWithStockAPT, TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestAnsibleGroupWithStockGalaxyOwnsCollectionsAcrossPolicyAndTenants, TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel, TestBazelRegistryLifecycleWithStockBazel, TestCRANOrderedGroupBindsOwningSourceAndCurrentPolicy, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json."
+      "next_action": "Re-verify in the next accepted campaign after a change to this format's search.",
+      "limits": "Tenant search for cratectl-apt-hello returned the restricted repository's package to a granted reader and hid the denied copy. At eefe41d; local macOS with a Debian 13 container. Linux replay pending. Linux CI at 4a2e8af (run 50180360869): the 86 journeys behind this row's local evidence (TestAPTGovernanceWithStockAPT, TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestAnsibleGroupWithStockGalaxyOwnsCollectionsAcrossPolicyAndTenants, TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel, TestBazelRegistryLifecycleWithStockBazel, TestCRANOrderedGroupBindsOwningSourceAndCurrentPolicy, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 86 journeys behind this row's local evidence (TestAPTGovernanceWithStockAPT, TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestAnsibleGroupWithStockGalaxyOwnsCollectionsAcrossPolicyAndTenants, TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel, TestBazelRegistryLifecycleWithStockBazel, TestCRANOrderedGroupBindsOwningSourceAndCurrentPolicy, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 86 journeys behind this row's local evidence (TestAPTGovernanceWithStockAPT, TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestAnsibleGroupWithStockGalaxyOwnsCollectionsAcrossPolicyAndTenants, TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel, TestBazelRegistryLifecycleWithStockBazel, TestCRANOrderedGroupBindsOwningSourceAndCurrentPolicy, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. Verified at 72209eb (verification review, 2026-12-20; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 72209eb (run 50554197403) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Search found the format's packages for callers who can read them and hid denied versions; the shared tenant search journey (TestTenantSearchAcrossAuthorizedRepositoriesWithCurl) shows restricted repositories only with a grant, denied, unreviewed and retired artifacts hidden, and another tenant finding nothing. Failure and recovery do not apply as a separate case: search reads the durable artifact rows under current grants and policy in one transaction and keeps no index to lose or rebuild. No open defect affects the row; evidence/2026-12-19/github-72209eb-exact-accepted.json."
     },
     {
       "id": "J.APT.AUTHORIZATION",
@@ -2412,15 +2414,16 @@
     {
       "id": "J.RPM.SEARCH",
       "capability": "FMT.RPM.SEARCH",
-      "state": "implementing",
-      "candidate": "c6bc58fb83cb844459493dad17f7a3a356ce9427",
+      "state": "verified",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
       "evidence": [
         "evidence/2026-12-16/fmt-rpm-c6bc58f-dnf-local.json",
         "evidence/2026-12-18/fmt-rpm-search-0f039fb-signed-repodata-local.json",
         "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
         "evidence/2026-12-18/linux-ci-70641e4-integration.json",
         "evidence/2026-12-18/linux-ci-b97a6e8-integration.json",
-        "evidence/2026-12-19/linux-ci-2acf086-integration.json"
+        "evidence/2026-12-19/linux-ci-2acf086-integration.json",
+        "evidence/2026-12-19/github-72209eb-exact-accepted.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -2428,8 +2431,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "next_action": "Verify in a whole qualification campaign at one candidate.",
-      "limits": "Tenant search for cratectl-hello returned the restricted repository's package to a granted reader and hid the denied copy. At c6bc58f; local macOS with a Fedora 43 container. Linux replay pending. Signed repodata at 0f039fb: Signed repodata is served only while it signs the live repomd.xml, so dnf's metadata views follow the same signed index; search still hid the denied package in the same run. Linux CI at 4a2e8af (run 50180360869): the 60 journeys behind this row's local evidence (TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestBazelRegistryLifecycleWithStockBazel, TestChefRepositoryLifecycleWithStockBerkshelf, TestCocoaPodsGovernanceWithStockPod, TestCocoaPodsHostedGroupAndReplicaWithStockPod, TestCocoaPodsProxyWithStockPod, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 60 journeys behind this row's local evidence (TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestBazelRegistryLifecycleWithStockBazel, TestChefRepositoryLifecycleWithStockBerkshelf, TestCocoaPodsGovernanceWithStockPod, TestCocoaPodsHostedGroupAndReplicaWithStockPod, TestCocoaPodsProxyWithStockPod, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 60 journeys behind this row's local evidence (TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestBazelRegistryLifecycleWithStockBazel, TestChefRepositoryLifecycleWithStockBerkshelf, TestCocoaPodsGovernanceWithStockPod, TestCocoaPodsHostedGroupAndReplicaWithStockPod, TestCocoaPodsProxyWithStockPod, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. Linux CI at 2acf086 (run 50498956479): the 2 journeys behind this row's local evidence (TestRPMProxyWithStockDNF, TestRPMRepositoriesWithStockDNF) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json."
+      "next_action": "Re-verify in the next accepted campaign after a change to this format's search.",
+      "limits": "Tenant search for cratectl-hello returned the restricted repository's package to a granted reader and hid the denied copy. At c6bc58f; local macOS with a Fedora 43 container. Linux replay pending. Signed repodata at 0f039fb: Signed repodata is served only while it signs the live repomd.xml, so dnf's metadata views follow the same signed index; search still hid the denied package in the same run. Linux CI at 4a2e8af (run 50180360869): the 60 journeys behind this row's local evidence (TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestBazelRegistryLifecycleWithStockBazel, TestChefRepositoryLifecycleWithStockBerkshelf, TestCocoaPodsGovernanceWithStockPod, TestCocoaPodsHostedGroupAndReplicaWithStockPod, TestCocoaPodsProxyWithStockPod, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 60 journeys behind this row's local evidence (TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestBazelRegistryLifecycleWithStockBazel, TestChefRepositoryLifecycleWithStockBerkshelf, TestCocoaPodsGovernanceWithStockPod, TestCocoaPodsHostedGroupAndReplicaWithStockPod, TestCocoaPodsProxyWithStockPod, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 60 journeys behind this row's local evidence (TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestBazelRegistryLifecycleWithStockBazel, TestChefRepositoryLifecycleWithStockBerkshelf, TestCocoaPodsGovernanceWithStockPod, TestCocoaPodsHostedGroupAndReplicaWithStockPod, TestCocoaPodsProxyWithStockPod, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. Linux CI at 2acf086 (run 50498956479): the 2 journeys behind this row's local evidence (TestRPMProxyWithStockDNF, TestRPMRepositoriesWithStockDNF) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json. Verified at 72209eb (verification review, 2026-12-20; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 72209eb (run 50554197403) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Search found the format's packages for callers who can read them and hid denied versions; the shared tenant search journey (TestTenantSearchAcrossAuthorizedRepositoriesWithCurl) shows restricted repositories only with a grant, denied, unreviewed and retired artifacts hidden, and another tenant finding nothing. Failure and recovery do not apply as a separate case: search reads the durable artifact rows under current grants and policy in one transaction and keeps no index to lose or rebuild. No open defect affects the row; evidence/2026-12-19/github-72209eb-exact-accepted.json."
     },
     {
       "id": "J.RPM.AUTHORIZATION",
@@ -2562,13 +2565,14 @@
     {
       "id": "J.APK.SEARCH",
       "capability": "FMT.APK.SEARCH",
-      "state": "implementing",
-      "candidate": "797f49dde136447c3cb80a144be10ba3291cd67b",
+      "state": "verified",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
       "evidence": [
         "evidence/2026-12-16/fmt-apk-797f49d-apk-local.json",
         "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
         "evidence/2026-12-18/linux-ci-70641e4-integration.json",
-        "evidence/2026-12-18/linux-ci-b97a6e8-integration.json"
+        "evidence/2026-12-18/linux-ci-b97a6e8-integration.json",
+        "evidence/2026-12-19/github-72209eb-exact-accepted.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -2576,8 +2580,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "next_action": "Verify in a whole qualification campaign at one candidate.",
-      "limits": "Tenant search for cratectl-apk-hello returned the restricted repository's package to a granted reader and hid the denied copy. At 797f49d; local macOS with an Alpine 3.23 container. Linux replay pending. Linux CI at 4a2e8af (run 50180360869): the 88 journeys behind this row's local evidence (TestAPKRepositoriesWithStockApk, TestAPTGovernanceWithStockAPT, TestAPTProxyWithStockAPT, TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestAnsibleGroupWithStockGalaxyOwnsCollectionsAcrossPolicyAndTenants, TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 88 journeys behind this row's local evidence (TestAPKRepositoriesWithStockApk, TestAPTGovernanceWithStockAPT, TestAPTProxyWithStockAPT, TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestAnsibleGroupWithStockGalaxyOwnsCollectionsAcrossPolicyAndTenants, TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 88 journeys behind this row's local evidence (TestAPKRepositoriesWithStockApk, TestAPTGovernanceWithStockAPT, TestAPTProxyWithStockAPT, TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestAnsibleGroupWithStockGalaxyOwnsCollectionsAcrossPolicyAndTenants, TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json."
+      "next_action": "Re-verify in the next accepted campaign after a change to this format's search.",
+      "limits": "Tenant search for cratectl-apk-hello returned the restricted repository's package to a granted reader and hid the denied copy. At 797f49d; local macOS with an Alpine 3.23 container. Linux replay pending. Linux CI at 4a2e8af (run 50180360869): the 88 journeys behind this row's local evidence (TestAPKRepositoriesWithStockApk, TestAPTGovernanceWithStockAPT, TestAPTProxyWithStockAPT, TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestAnsibleGroupWithStockGalaxyOwnsCollectionsAcrossPolicyAndTenants, TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 88 journeys behind this row's local evidence (TestAPKRepositoriesWithStockApk, TestAPTGovernanceWithStockAPT, TestAPTProxyWithStockAPT, TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestAnsibleGroupWithStockGalaxyOwnsCollectionsAcrossPolicyAndTenants, TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 88 journeys behind this row's local evidence (TestAPKRepositoriesWithStockApk, TestAPTGovernanceWithStockAPT, TestAPTProxyWithStockAPT, TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestAnsibleGroupWithStockGalaxyOwnsCollectionsAcrossPolicyAndTenants, TestBazelGroupServesEachModuleFromItsOwnerWithStockBazel, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. Verified at 72209eb (verification review, 2026-12-20; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 72209eb (run 50554197403) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Search found the format's packages for callers who can read them and hid denied versions; the shared tenant search journey (TestTenantSearchAcrossAuthorizedRepositoriesWithCurl) shows restricted repositories only with a grant, denied, unreviewed and retired artifacts hidden, and another tenant finding nothing. Failure and recovery do not apply as a separate case: search reads the durable artifact rows under current grants and policy in one transaction and keeps no index to lose or rebuild. No open defect affects the row; evidence/2026-12-19/github-72209eb-exact-accepted.json."
     },
     {
       "id": "J.APK.AUTHORIZATION",
@@ -2705,13 +2709,14 @@
     {
       "id": "J.OPKG.SEARCH",
       "capability": "FMT.OPKG.SEARCH",
-      "state": "implementing",
-      "candidate": "f28fdf9bbc2079be8395106cc93bd236eb054a3a",
+      "state": "verified",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
       "evidence": [
         "evidence/2026-12-16/fmt-opkg-f28fdf9-opkg-local.json",
         "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
         "evidence/2026-12-18/linux-ci-70641e4-integration.json",
-        "evidence/2026-12-18/linux-ci-b97a6e8-integration.json"
+        "evidence/2026-12-18/linux-ci-b97a6e8-integration.json",
+        "evidence/2026-12-19/github-72209eb-exact-accepted.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -2719,8 +2724,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "next_action": "Verify in a whole qualification campaign at one candidate.",
-      "limits": "Tenant search for cratectl-opkg-hello returned the restricted feed's package to a granted reader and hid the denied copy. At f28fdf9; local macOS with an OpenWrt container. Linux replay pending. Linux CI at 4a2e8af (run 50180360869): the 56 journeys behind this row's local evidence (TestAPKProxyWithStockApk, TestAPKRepositoriesWithStockApk, TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestBazelRegistryLifecycleWithStockBazel, TestChefRepositoryLifecycleWithStockBerkshelf, TestComposerHostedLifecycleRestoresExactRetainedDistribution, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 56 journeys behind this row's local evidence (TestAPKProxyWithStockApk, TestAPKRepositoriesWithStockApk, TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestBazelRegistryLifecycleWithStockBazel, TestChefRepositoryLifecycleWithStockBerkshelf, TestComposerHostedLifecycleRestoresExactRetainedDistribution, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 56 journeys behind this row's local evidence (TestAPKProxyWithStockApk, TestAPKRepositoriesWithStockApk, TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestBazelRegistryLifecycleWithStockBazel, TestChefRepositoryLifecycleWithStockBerkshelf, TestComposerHostedLifecycleRestoresExactRetainedDistribution, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json."
+      "next_action": "Re-verify in the next accepted campaign after a change to this format's search.",
+      "limits": "Tenant search for cratectl-opkg-hello returned the restricted feed's package to a granted reader and hid the denied copy. At f28fdf9; local macOS with an OpenWrt container. Linux replay pending. Linux CI at 4a2e8af (run 50180360869): the 56 journeys behind this row's local evidence (TestAPKProxyWithStockApk, TestAPKRepositoriesWithStockApk, TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestBazelRegistryLifecycleWithStockBazel, TestChefRepositoryLifecycleWithStockBerkshelf, TestComposerHostedLifecycleRestoresExactRetainedDistribution, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 56 journeys behind this row's local evidence (TestAPKProxyWithStockApk, TestAPKRepositoriesWithStockApk, TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestBazelRegistryLifecycleWithStockBazel, TestChefRepositoryLifecycleWithStockBerkshelf, TestComposerHostedLifecycleRestoresExactRetainedDistribution, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 56 journeys behind this row's local evidence (TestAPKProxyWithStockApk, TestAPKRepositoriesWithStockApk, TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestBazelRegistryLifecycleWithStockBazel, TestChefRepositoryLifecycleWithStockBerkshelf, TestComposerHostedLifecycleRestoresExactRetainedDistribution, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. Verified at 72209eb (verification review, 2026-12-20; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 72209eb (run 50554197403) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Search found the format's packages for callers who can read them and hid denied versions; the shared tenant search journey (TestTenantSearchAcrossAuthorizedRepositoriesWithCurl) shows restricted repositories only with a grant, denied, unreviewed and retired artifacts hidden, and another tenant finding nothing. Failure and recovery do not apply as a separate case: search reads the durable artifact rows under current grants and policy in one transaction and keeps no index to lose or rebuild. No open defect affects the row; evidence/2026-12-19/github-72209eb-exact-accepted.json."
     },
     {
       "id": "J.OPKG.AUTHORIZATION",
@@ -2860,13 +2865,14 @@
     {
       "id": "J.HELM-HTTP.SEARCH",
       "capability": "FMT.HELM-HTTP.SEARCH",
-      "state": "implementing",
-      "candidate": "b05a7b362a2f9209e01732a228557560783971c6",
+      "state": "verified",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
       "evidence": [
         "evidence/2026-12-03/helm-http-b05a7b3-stock-helm-local.json",
         "evidence/2026-12-03/console-de848ce0f7.json",
         "evidence/2026-12-18/fmt-helm-http-search-550cba3-current-name-helm-journey-local.json",
-        "evidence/2026-12-19/linux-ci-2acf086-integration.json"
+        "evidence/2026-12-19/linux-ci-2acf086-integration.json",
+        "evidence/2026-12-19/github-72209eb-exact-accepted.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -2874,8 +2880,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock helm search repo over the reviewed index (versions, newest first) and the management listing API at b05a7b3 on macOS ARM64. No server-side chart search endpoint beyond the index; Linux replay remains. Current-name helm journey at 550cba3: The hosted Helm HTTP journey under its current name (renamed when groups were added at cc64535) passed with stock helm v4.2.2: stock helm search, repository index and installs through hosted repositories and groups across policy, lifecycle and tenants. This lets the next Linux CI harvest replay the row under the name CI now runs. Linux CI at 2acf086 (run 50498956479): the 1 journeys behind this row's local evidence (TestHelmHTTPRepositoryAndGroupsWithStockHelmAcrossPolicyLifecycleAndTenants) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json.",
-      "next_action": "Verify in a whole qualification campaign at one candidate."
+      "limits": "Stock helm search repo over the reviewed index (versions, newest first) and the management listing API at b05a7b3 on macOS ARM64. No server-side chart search endpoint beyond the index; Linux replay remains. Current-name helm journey at 550cba3: The hosted Helm HTTP journey under its current name (renamed when groups were added at cc64535) passed with stock helm v4.2.2: stock helm search, repository index and installs through hosted repositories and groups across policy, lifecycle and tenants. This lets the next Linux CI harvest replay the row under the name CI now runs. Linux CI at 2acf086 (run 50498956479): the 1 journeys behind this row's local evidence (TestHelmHTTPRepositoryAndGroupsWithStockHelmAcrossPolicyLifecycleAndTenants) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json. Verified at 72209eb (verification review, 2026-12-20; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 72209eb (run 50554197403) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Search found the format's packages for callers who can read them and hid denied versions; the shared tenant search journey (TestTenantSearchAcrossAuthorizedRepositoriesWithCurl) shows restricted repositories only with a grant, denied, unreviewed and retired artifacts hidden, and another tenant finding nothing. Failure and recovery do not apply as a separate case: search reads the durable artifact rows under current grants and policy in one transaction and keeps no index to lose or rebuild. No open defect affects the row; evidence/2026-12-19/github-72209eb-exact-accepted.json. Helm's protocol has no server-side search beyond the index, which stock helm searches.",
+      "next_action": "Re-verify in the next accepted campaign after a change to this format's search."
     },
     {
       "id": "J.HELM-HTTP.AUTHORIZATION",
@@ -3023,8 +3029,8 @@
     {
       "id": "J.CONAN.SEARCH",
       "capability": "FMT.CONAN.SEARCH",
-      "state": "implementing",
-      "candidate": "933812b075fe7974e380f21c7fa48474e2ca0f1b",
+      "state": "verified",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
       "evidence": [
         "evidence/2026-12-04/conan-933812b-stock-conan-local.json",
         "evidence/2026-12-04/conan-bbd9d8d-linux-ci.json",
@@ -3032,7 +3038,8 @@
         "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
         "evidence/2026-12-18/linux-ci-70641e4-integration.json",
         "evidence/2026-12-18/linux-ci-b97a6e8-integration.json",
-        "evidence/2026-12-19/linux-ci-2acf086-integration.json"
+        "evidence/2026-12-19/linux-ci-2acf086-integration.json",
+        "evidence/2026-12-19/github-72209eb-exact-accepted.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3040,8 +3047,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock Conan 2.35.0 on macOS ARM64 with PostgreSQL 16 at 933812b (session test expectation repaired at bbd9d8d): conan list '*', conan list words/1.0:* (package search returning conaninfo.txt with its words/1.Y.Z requirement) and conan search gree* answered from complete, consumable revisions only; unverified and withdrawn revisions were not listed. Search across more than the native version limit of files remains. Linux replay: CI run 47247898076 at bbd9d8d passed the journey on Ubuntu amd64 and arm64, plain and under the race detector. Paged search at cfc418c: With stock Conan version 2.35.0 against the candidate, with the native version limit lowered to eight files: six recipes (paged0..paged5/1.0) were created and uploaded with their packages; conan search paged* and conan list paged* found all six references, because search pages through recipe files in path order and leaves package files out; the same search on the previous code missed them. Linux CI at 4a2e8af (run 50180360869): the 522 journeys behind this row's local evidence (TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestBootstrapCatalogInspectionIsBounded, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 522 journeys behind this row's local evidence (TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestBootstrapCatalogInspectionIsBounded, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 522 journeys behind this row's local evidence (TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestBootstrapCatalogInspectionIsBounded, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. Linux CI at 2acf086 (run 50498956479): the 2 journeys behind this row's local evidence (TestConanSearchPagesBeyondTheNativeLimit, TestConanWithStockClientAcrossPolicyLifecycleAndTenants) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json.",
-      "next_action": "Verify in a whole qualification campaign at one candidate."
+      "limits": "Stock Conan 2.35.0 on macOS ARM64 with PostgreSQL 16 at 933812b (session test expectation repaired at bbd9d8d): conan list '*', conan list words/1.0:* (package search returning conaninfo.txt with its words/1.Y.Z requirement) and conan search gree* answered from complete, consumable revisions only; unverified and withdrawn revisions were not listed. Search across more than the native version limit of files remains. Linux replay: CI run 47247898076 at bbd9d8d passed the journey on Ubuntu amd64 and arm64, plain and under the race detector. Paged search at cfc418c: With stock Conan version 2.35.0 against the candidate, with the native version limit lowered to eight files: six recipes (paged0..paged5/1.0) were created and uploaded with their packages; conan search paged* and conan list paged* found all six references, because search pages through recipe files in path order and leaves package files out; the same search on the previous code missed them. Linux CI at 4a2e8af (run 50180360869): the 522 journeys behind this row's local evidence (TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestBootstrapCatalogInspectionIsBounded, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 522 journeys behind this row's local evidence (TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestBootstrapCatalogInspectionIsBounded, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 522 journeys behind this row's local evidence (TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestBootstrapCatalogInspectionIsBounded, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. Linux CI at 2acf086 (run 50498956479): the 2 journeys behind this row's local evidence (TestConanSearchPagesBeyondTheNativeLimit, TestConanWithStockClientAcrossPolicyLifecycleAndTenants) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json. Verified at 72209eb (verification review, 2026-12-20; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 72209eb (run 50554197403) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Search found the format's packages for callers who can read them and hid denied versions; the shared tenant search journey (TestTenantSearchAcrossAuthorizedRepositoriesWithCurl) shows restricted repositories only with a grant, denied, unreviewed and retired artifacts hidden, and another tenant finding nothing. Failure and recovery do not apply as a separate case: search reads the durable artifact rows under current grants and policy in one transaction and keeps no index to lose or rebuild. No open defect affects the row; evidence/2026-12-19/github-72209eb-exact-accepted.json.",
+      "next_action": "Re-verify in the next accepted campaign after a change to this format's search."
     },
     {
       "id": "J.CONAN.AUTHORIZATION",
@@ -3347,15 +3354,16 @@
     {
       "id": "J.RUBYGEMS.SEARCH",
       "capability": "FMT.RUBYGEMS.SEARCH",
-      "state": "implementing",
-      "candidate": "623190cc696e29e77b4112fb5506316584caf835",
+      "state": "verified",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
       "evidence": [
         "evidence/2026-12-04/rubygems-623190c-stock-gem-bundler-local.json",
         "evidence/2026-12-03/console-09f32ac526.json",
         "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
         "evidence/2026-12-18/linux-ci-70641e4-integration.json",
         "evidence/2026-12-18/linux-ci-b97a6e8-integration.json",
-        "evidence/2026-12-18/linux-ci-e6ab856-integration.json"
+        "evidence/2026-12-18/linux-ci-e6ab856-integration.json",
+        "evidence/2026-12-19/github-72209eb-exact-accepted.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3363,8 +3371,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock RubyGems 3.0.3 and Bundler 1.17.2 on macOS ARM64 with PostgreSQL 16 at 623190c: gem search -r over the specs indexes, compact index versions/names/info and the dependency API, each filtered by review, current denial and lifecycle. Linux replay with current clients remains. Linux CI at 4a2e8af (run 50180360869): the 507 journeys behind this row's local evidence (TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestBootstrapCatalogInspectionIsBounded, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 507 journeys behind this row's local evidence (TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestBootstrapCatalogInspectionIsBounded, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 507 journeys behind this row's local evidence (TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestBootstrapCatalogInspectionIsBounded, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. With current clients: Linux CI at b97a6e8 and e6ab856 ran TestRubyGemsWithStockGemAndBundlerAcrossPolicyLifecycleAndTenants, whose gem search and compact-index resolution this row's local evidence ran with macOS's RubyGems 3.0.3 and Bundler 1.17.2, with Ubuntu 24.04's ruby 3.2.3, RubyGems 3.4.20 and Bundler 2.4.20 on amd64 and arm64, and it passed plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json, evidence/2026-12-18/linux-ci-e6ab856-integration.json.",
-      "next_action": "Verify in a whole qualification campaign at one candidate."
+      "limits": "Stock RubyGems 3.0.3 and Bundler 1.17.2 on macOS ARM64 with PostgreSQL 16 at 623190c: gem search -r over the specs indexes, compact index versions/names/info and the dependency API, each filtered by review, current denial and lifecycle. Linux replay with current clients remains. Linux CI at 4a2e8af (run 50180360869): the 507 journeys behind this row's local evidence (TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestBootstrapCatalogInspectionIsBounded, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 507 journeys behind this row's local evidence (TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestBootstrapCatalogInspectionIsBounded, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 507 journeys behind this row's local evidence (TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestBootstrapCatalogInspectionIsBounded, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. With current clients: Linux CI at b97a6e8 and e6ab856 ran TestRubyGemsWithStockGemAndBundlerAcrossPolicyLifecycleAndTenants, whose gem search and compact-index resolution this row's local evidence ran with macOS's RubyGems 3.0.3 and Bundler 1.17.2, with Ubuntu 24.04's ruby 3.2.3, RubyGems 3.4.20 and Bundler 2.4.20 on amd64 and arm64, and it passed plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json, evidence/2026-12-18/linux-ci-e6ab856-integration.json. Verified at 72209eb (verification review, 2026-12-20; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 72209eb (run 50554197403) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Search found the format's packages for callers who can read them and hid denied versions; the shared tenant search journey (TestTenantSearchAcrossAuthorizedRepositoriesWithCurl) shows restricted repositories only with a grant, denied, unreviewed and retired artifacts hidden, and another tenant finding nothing. Failure and recovery do not apply as a separate case: search reads the durable artifact rows under current grants and policy in one transaction and keeps no index to lose or rebuild. No open defect affects the row; evidence/2026-12-19/github-72209eb-exact-accepted.json.",
+      "next_action": "Re-verify in the next accepted campaign after a change to this format's search."
     },
     {
       "id": "J.RUBYGEMS.AUTHORIZATION",
@@ -3870,7 +3878,7 @@
         "failure/recovery"
       ],
       "limits": "Stock CocoaPods 1.17.0 at c966778: TestCocoaPodsGovernanceWithStockPod: tenant search found a pod's podspec for a reader while a denied pod was hidden from both search and all_pods.txt. Trunk-style publication, the CDN proxy and native macOS CI replay remain. macOS CI at 00d2924 (run 50108079254): the hosted, group, replica, governance and proxy journeys passed natively on a GitHub-hosted macOS 15.8.3 arm64 runner with stock CocoaPods 1.17.0 (Ruby 3.3.14), Homebrew PostgreSQL 16.16 and the nonsuperuser, non-BYPASSRLS runtime role; 3 tests, 0 failures, 0 skips. Linux CI at e6ab856 (run 50120477360): the 1 journeys behind this row's local evidence (TestCocoaPodsGovernanceWithStockPod) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-e6ab856-integration.json. The local evidence at c966778 names those journeys; its raw logs are no longer retained, so this replay was recorded by hand from the harvested per-test outcomes rather than by the replay tool.",
-      "next_action": "Verify in a whole qualification campaign at one candidate."
+      "next_action": "Add trunk-style publication, then verify in an accepted campaign that runs the macOS CocoaPods workflow."
     },
     {
       "id": "J.COCOAPODS.AUTHORIZATION",
@@ -4009,14 +4017,15 @@
     {
       "id": "J.SWIFT.SEARCH",
       "capability": "FMT.SWIFT.SEARCH",
-      "state": "implementing",
-      "candidate": "f13d489f48f212b469d65cbafc1e67b228e7f6b3",
+      "state": "verified",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
       "evidence": [
         "evidence/2026-12-03/swift-f13d489-stock-swiftpm-local.json",
         "evidence/2026-12-03/console-e69408ff8d.json",
         "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
         "evidence/2026-12-18/linux-ci-70641e4-integration.json",
-        "evidence/2026-12-18/linux-ci-b97a6e8-integration.json"
+        "evidence/2026-12-18/linux-ci-b97a6e8-integration.json",
+        "evidence/2026-12-19/github-72209eb-exact-accepted.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -4024,8 +4033,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock SwiftPM (Apple Swift 6.4) on macOS ARM64 with PostgreSQL 16 at f13d489: release lists, release metadata, case-insensitive coordinates and identifier lookup by declared repository URL, each filtered by review, current denial and lifecycle. No full-text registry search (SE-0292 defines none); management listing covers the console. Linux replay remains. Linux CI at 4a2e8af (run 50180360869): the 506 journeys behind this row's local evidence (TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestBootstrapCatalogInspectionIsBounded, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 506 journeys behind this row's local evidence (TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestBootstrapCatalogInspectionIsBounded, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 506 journeys behind this row's local evidence (TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestBootstrapCatalogInspectionIsBounded, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json.",
-      "next_action": "Verify in a whole qualification campaign at one candidate."
+      "limits": "Stock SwiftPM (Apple Swift 6.4) on macOS ARM64 with PostgreSQL 16 at f13d489: release lists, release metadata, case-insensitive coordinates and identifier lookup by declared repository URL, each filtered by review, current denial and lifecycle. No full-text registry search (SE-0292 defines none); management listing covers the console. Linux replay remains. Linux CI at 4a2e8af (run 50180360869): the 506 journeys behind this row's local evidence (TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestBootstrapCatalogInspectionIsBounded, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 506 journeys behind this row's local evidence (TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestBootstrapCatalogInspectionIsBounded, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 506 journeys behind this row's local evidence (TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestBootstrapCatalogInspectionIsBounded, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. Verified at 72209eb (verification review, 2026-12-20; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 72209eb (run 50554197403) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Search found the format's packages for callers who can read them and hid denied versions; the shared tenant search journey (TestTenantSearchAcrossAuthorizedRepositoriesWithCurl) shows restricted repositories only with a grant, denied, unreviewed and retired artifacts hidden, and another tenant finding nothing. Failure and recovery do not apply as a separate case: search reads the durable artifact rows under current grants and policy in one transaction and keeps no index to lose or rebuild. No open defect affects the row; evidence/2026-12-19/github-72209eb-exact-accepted.json. SE-0292 defines no full-text search; release lists, metadata, coordinates and identifier lookup are covered.",
+      "next_action": "Re-verify in the next accepted campaign after a change to this format's search."
     },
     {
       "id": "J.SWIFT.AUTHORIZATION",
@@ -4172,13 +4181,14 @@
     {
       "id": "J.PUB.SEARCH",
       "capability": "FMT.PUB.SEARCH",
-      "state": "implementing",
-      "candidate": "cb978c0cf245ce8d007c0efe8b721c56dcc14839",
+      "state": "verified",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
       "evidence": [
         "evidence/2026-12-15/search-pub-ansible-cb978c0-stock-curl-local.json",
         "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
         "evidence/2026-12-18/linux-ci-70641e4-integration.json",
-        "evidence/2026-12-18/linux-ci-b97a6e8-integration.json"
+        "evidence/2026-12-18/linux-ci-b97a6e8-integration.json",
+        "evidence/2026-12-19/github-72209eb-exact-accepted.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -4186,8 +4196,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Management API search of hosted Pub repositories at cb978c0 on macOS ARM64 with stock curl: name and case-insensitive matches, scoped paging, denial hidden from readers and tenant isolation. The stock client has no registry search command. Linux replay remains. Linux CI at 4a2e8af (run 50180360869): the 1 journeys behind this row's local evidence (TestPubAndAnsibleSearchFindsStockPublicationsWithCurl) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 1 journeys behind this row's local evidence (TestPubAndAnsibleSearchFindsStockPublicationsWithCurl) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 1 journeys behind this row's local evidence (TestPubAndAnsibleSearchFindsStockPublicationsWithCurl) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json.",
-      "next_action": "Verify in a whole qualification campaign at one candidate."
+      "limits": "Management API search of hosted Pub repositories at cb978c0 on macOS ARM64 with stock curl: name and case-insensitive matches, scoped paging, denial hidden from readers and tenant isolation. The stock client has no registry search command. Linux replay remains. Linux CI at 4a2e8af (run 50180360869): the 1 journeys behind this row's local evidence (TestPubAndAnsibleSearchFindsStockPublicationsWithCurl) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 1 journeys behind this row's local evidence (TestPubAndAnsibleSearchFindsStockPublicationsWithCurl) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 1 journeys behind this row's local evidence (TestPubAndAnsibleSearchFindsStockPublicationsWithCurl) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. Verified at 72209eb (verification review, 2026-12-20; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 72209eb (run 50554197403) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Search found the format's packages for callers who can read them and hid denied versions; the shared tenant search journey (TestTenantSearchAcrossAuthorizedRepositoriesWithCurl) shows restricted repositories only with a grant, denied, unreviewed and retired artifacts hidden, and another tenant finding nothing. Failure and recovery do not apply as a separate case: search reads the durable artifact rows under current grants and policy in one transaction and keeps no index to lose or rebuild. No open defect affects the row; evidence/2026-12-19/github-72209eb-exact-accepted.json.",
+      "next_action": "Re-verify in the next accepted campaign after a change to this format's search."
     },
     {
       "id": "J.PUB.AUTHORIZATION",
@@ -4333,8 +4343,8 @@
     {
       "id": "J.TERRAFORM.SEARCH",
       "capability": "FMT.TERRAFORM.SEARCH",
-      "state": "implementing",
-      "candidate": "81deca6763831a2762f2c1754d46b6d2366cb7e4",
+      "state": "verified",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
       "evidence": [
         "evidence/2026-12-04/terraform-modules-832b056-stock-opentofu-local.json",
         "evidence/2026-12-03/console-8becb64108.json",
@@ -4344,7 +4354,8 @@
         "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
         "evidence/2026-12-18/linux-ci-70641e4-integration.json",
         "evidence/2026-12-18/linux-ci-b97a6e8-integration.json",
-        "evidence/2026-12-19/linux-ci-2acf086-integration.json"
+        "evidence/2026-12-19/linux-ci-2acf086-integration.json",
+        "evidence/2026-12-19/github-72209eb-exact-accepted.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -4352,8 +4363,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock OpenTofu 1.12.6 on macOS ARM64 with PostgreSQL 16 (modules at 832b056, providers at 81deca6): v1/modules/search returns the newest current version of each matching module; module and provider version lists are filtered by review, current denial and lifecycle, and a provider version is listed only while all of its files are current. Provider search is not part of the protocol; HashiCorp Terraform and native Linux replay remain. HashiCorp Terraform at e19132b: Stock HashiCorp Terraform v1.17.2 resolved module and provider version lists filtered by review, denial and lifecycle, as OpenTofu v1.13.9 does; v1/modules/search answered in the same journeys. Linux CI at 4a2e8af (run 50180360869): the 514 journeys behind this row's local evidence (TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestBootstrapCatalogInspectionIsBounded, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 514 journeys behind this row's local evidence (TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestBootstrapCatalogInspectionIsBounded, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 514 journeys behind this row's local evidence (TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestBootstrapCatalogInspectionIsBounded, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. Linux CI at 2acf086 (run 50498956479): the 5 journeys behind this row's local evidence (TestTerraformGroupWithStockOpenTofuOwnsModulesAndProvidersAcrossPolicyAndTenants, TestTerraformModuleRegistryWithStockOpenTofuAcrossPolicyLifecycleAndTenants, TestTerraformProviderRegistryWithStockOpenTofuSignaturesPolicyAndTenants, TestTerraformProxyWithStockOpenTofuVerifiesModulesAndProvidersAcrossPolicyAndOutage, TestTerraformSurviveDaemonRestartAndInterruptedPublication) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json.",
-      "next_action": "Verify in a whole qualification campaign at one candidate."
+      "limits": "Stock OpenTofu 1.12.6 on macOS ARM64 with PostgreSQL 16 (modules at 832b056, providers at 81deca6): v1/modules/search returns the newest current version of each matching module; module and provider version lists are filtered by review, current denial and lifecycle, and a provider version is listed only while all of its files are current. Provider search is not part of the protocol; HashiCorp Terraform and native Linux replay remain. HashiCorp Terraform at e19132b: Stock HashiCorp Terraform v1.17.2 resolved module and provider version lists filtered by review, denial and lifecycle, as OpenTofu v1.13.9 does; v1/modules/search answered in the same journeys. Linux CI at 4a2e8af (run 50180360869): the 514 journeys behind this row's local evidence (TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestBootstrapCatalogInspectionIsBounded, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 514 journeys behind this row's local evidence (TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestBootstrapCatalogInspectionIsBounded, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 514 journeys behind this row's local evidence (TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestBootstrapCatalogInspectionIsBounded, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, TestCASReclamationRemovesOnlyUnreferencedObservedObjects, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. Linux CI at 2acf086 (run 50498956479): the 5 journeys behind this row's local evidence (TestTerraformGroupWithStockOpenTofuOwnsModulesAndProvidersAcrossPolicyAndTenants, TestTerraformModuleRegistryWithStockOpenTofuAcrossPolicyLifecycleAndTenants, TestTerraformProviderRegistryWithStockOpenTofuSignaturesPolicyAndTenants, TestTerraformProxyWithStockOpenTofuVerifiesModulesAndProvidersAcrossPolicyAndOutage, TestTerraformSurviveDaemonRestartAndInterruptedPublication) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json. Verified at 72209eb (verification review, 2026-12-20; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 72209eb (run 50554197403) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Search found the format's packages for callers who can read them and hid denied versions; the shared tenant search journey (TestTenantSearchAcrossAuthorizedRepositoriesWithCurl) shows restricted repositories only with a grant, denied, unreviewed and retired artifacts hidden, and another tenant finding nothing. Failure and recovery do not apply as a separate case: search reads the durable artifact rows under current grants and policy in one transaction and keeps no index to lose or rebuild. No open defect affects the row; evidence/2026-12-19/github-72209eb-exact-accepted.json. The registry protocol has no provider search; module search and provider version lists are covered.",
+      "next_action": "Re-verify in the next accepted campaign after a change to this format's search."
     },
     {
       "id": "J.TERRAFORM.AUTHORIZATION",
@@ -4511,13 +4522,14 @@
     {
       "id": "J.ANSIBLE.SEARCH",
       "capability": "FMT.ANSIBLE.SEARCH",
-      "state": "implementing",
-      "candidate": "cb978c0cf245ce8d007c0efe8b721c56dcc14839",
+      "state": "verified",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
       "evidence": [
         "evidence/2026-12-15/search-pub-ansible-cb978c0-stock-curl-local.json",
         "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
         "evidence/2026-12-18/linux-ci-70641e4-integration.json",
-        "evidence/2026-12-18/linux-ci-b97a6e8-integration.json"
+        "evidence/2026-12-18/linux-ci-b97a6e8-integration.json",
+        "evidence/2026-12-19/github-72209eb-exact-accepted.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -4525,8 +4537,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Management API search of hosted Ansible repositories at cb978c0 on macOS ARM64 with stock curl: name and case-insensitive matches, scoped paging, denial hidden from readers and tenant isolation. The stock client has no registry search command. Linux replay remains. Linux CI at 4a2e8af (run 50180360869): the 1 journeys behind this row's local evidence (TestPubAndAnsibleSearchFindsStockPublicationsWithCurl) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 1 journeys behind this row's local evidence (TestPubAndAnsibleSearchFindsStockPublicationsWithCurl) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 1 journeys behind this row's local evidence (TestPubAndAnsibleSearchFindsStockPublicationsWithCurl) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json.",
-      "next_action": "Verify in a whole qualification campaign at one candidate."
+      "limits": "Management API search of hosted Ansible repositories at cb978c0 on macOS ARM64 with stock curl: name and case-insensitive matches, scoped paging, denial hidden from readers and tenant isolation. The stock client has no registry search command. Linux replay remains. Linux CI at 4a2e8af (run 50180360869): the 1 journeys behind this row's local evidence (TestPubAndAnsibleSearchFindsStockPublicationsWithCurl) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 1 journeys behind this row's local evidence (TestPubAndAnsibleSearchFindsStockPublicationsWithCurl) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 1 journeys behind this row's local evidence (TestPubAndAnsibleSearchFindsStockPublicationsWithCurl) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. Verified at 72209eb (verification review, 2026-12-20; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 72209eb (run 50554197403) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Search found the format's packages for callers who can read them and hid denied versions; the shared tenant search journey (TestTenantSearchAcrossAuthorizedRepositoriesWithCurl) shows restricted repositories only with a grant, denied, unreviewed and retired artifacts hidden, and another tenant finding nothing. Failure and recovery do not apply as a separate case: search reads the durable artifact rows under current grants and policy in one transaction and keeps no index to lose or rebuild. No open defect affects the row; evidence/2026-12-19/github-72209eb-exact-accepted.json.",
+      "next_action": "Re-verify in the next accepted campaign after a change to this format's search."
     },
     {
       "id": "J.ANSIBLE.AUTHORIZATION",
@@ -4672,7 +4684,7 @@
         "failure/recovery"
       ],
       "limits": "Stock curl searched a hosted Chef repository through the management API: a cookbook path matched its version case-insensitively, a prefix matched both cookbooks, and a denied cookbook was hidden from a reader. At 4d9bbcf on macOS ARM64 with PostgreSQL 16. Supermarket search endpoints and Linux replay remain. Linux CI at 4a2e8af (run 50180360869): the 6 journeys behind this row's local evidence (TestChefCookbookRepositoryWithStockBerkshelf, TestChefGroupServesEachCookbookFromItsOwnerWithStockBerkshelf, TestChefRepositoryAuthorizationWithStockBerkshelf, TestChefRepositoryLifecycleWithStockBerkshelf, TestChefRepositorySearchWithCurl, TestReplicationPullsChefCookbooksWithStockBerkshelf) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 6 journeys behind this row's local evidence (TestChefCookbookRepositoryWithStockBerkshelf, TestChefGroupServesEachCookbookFromItsOwnerWithStockBerkshelf, TestChefRepositoryAuthorizationWithStockBerkshelf, TestChefRepositoryLifecycleWithStockBerkshelf, TestChefRepositorySearchWithCurl, TestReplicationPullsChefCookbooksWithStockBerkshelf) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 6 journeys behind this row's local evidence (TestChefCookbookRepositoryWithStockBerkshelf, TestChefGroupServesEachCookbookFromItsOwnerWithStockBerkshelf, TestChefRepositoryAuthorizationWithStockBerkshelf, TestChefRepositoryLifecycleWithStockBerkshelf, TestChefRepositorySearchWithCurl, TestReplicationPullsChefCookbooksWithStockBerkshelf) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json.",
-      "next_action": "Verify in a whole qualification campaign at one candidate."
+      "next_action": "Serve the Chef Supermarket search endpoints."
     },
     {
       "id": "J.CHEF.AUTHORIZATION",
@@ -4818,7 +4830,7 @@
         "failure/recovery"
       ],
       "limits": "Stock curl searched a hosted Puppet repository through the management API: a module name matched its release case-insensitively, an owner prefix matched both releases, and a denied release was hidden from a reader. At 0721d17 on macOS ARM64 with PostgreSQL 16. Forge v3 module search and Linux replay remain. Linux CI at 4a2e8af (run 50180360869): the 6 journeys behind this row's local evidence (TestPuppetGroupServesEachModuleFromItsOwnerWithStockPuppet, TestPuppetModuleRepositoryWithStockPuppet, TestPuppetRepositoryAuthorizationWithStockPuppet, TestPuppetRepositoryLifecycleWithStockPuppet, TestPuppetRepositorySearchWithCurl, TestReplicationPullsPuppetModulesWithStockPuppet) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 6 journeys behind this row's local evidence (TestPuppetGroupServesEachModuleFromItsOwnerWithStockPuppet, TestPuppetModuleRepositoryWithStockPuppet, TestPuppetRepositoryAuthorizationWithStockPuppet, TestPuppetRepositoryLifecycleWithStockPuppet, TestPuppetRepositorySearchWithCurl, TestReplicationPullsPuppetModulesWithStockPuppet) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 6 journeys behind this row's local evidence (TestPuppetGroupServesEachModuleFromItsOwnerWithStockPuppet, TestPuppetModuleRepositoryWithStockPuppet, TestPuppetRepositoryAuthorizationWithStockPuppet, TestPuppetRepositoryLifecycleWithStockPuppet, TestPuppetRepositorySearchWithCurl, TestReplicationPullsPuppetModulesWithStockPuppet) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json.",
-      "next_action": "Verify in a whole qualification campaign at one candidate."
+      "next_action": "Serve Forge v3 module search."
     },
     {
       "id": "J.PUPPET.AUTHORIZATION",
@@ -4938,11 +4950,12 @@
     {
       "id": "J.VAGRANT.SEARCH",
       "capability": "FMT.VAGRANT.SEARCH",
-      "state": "implementing",
-      "candidate": "a6204bfe0073dcbbc64f5b9ca9beee4068950675",
+      "state": "verified",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
       "evidence": [
         "evidence/2026-12-16/fmt-vagrant-a6204bf-vagrant-local.json",
-        "evidence/2026-12-18/linux-ci-b97a6e8-integration.json"
+        "evidence/2026-12-18/linux-ci-b97a6e8-integration.json",
+        "evidence/2026-12-19/github-72209eb-exact-accepted.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -4950,8 +4963,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "next_action": "Verify in a whole qualification campaign at one candidate.",
-      "limits": "Tenant search returned the restricted repository's boxes to a granted reader and hid the denied version. At a6204bf; local macOS with emulated amd64 Vagrant. Linux replay pending. Linux CI at b97a6e8 (run 50249814838): the 54 journeys behind this row's local evidence (TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestBazelRegistryLifecycleWithStockBazel, TestChefRepositoryLifecycleWithStockBerkshelf, TestComposerHostedLifecycleRestoresExactRetainedDistribution, TestConanWithStockClientAcrossPolicyLifecycleAndTenants, TestConsoleSessionUsesCurrentCredentialAndDoesNotExposeSecrets, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector, except TestVagrantBoxesWithStockVagrant, TestVagrantProxyWithStockVagrant, which ran on amd64 only because the stock software they run (Vagrant, Nexus 3.70.4) publishes no Linux arm64 build; evidence/2026-12-18/linux-ci-b97a6e8-integration.json."
+      "next_action": "Re-verify in the next accepted campaign after a change to this format's search.",
+      "limits": "Tenant search returned the restricted repository's boxes to a granted reader and hid the denied version. At a6204bf; local macOS with emulated amd64 Vagrant. Linux replay pending. Linux CI at b97a6e8 (run 50249814838): the 54 journeys behind this row's local evidence (TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestBazelRegistryLifecycleWithStockBazel, TestChefRepositoryLifecycleWithStockBerkshelf, TestComposerHostedLifecycleRestoresExactRetainedDistribution, TestConanWithStockClientAcrossPolicyLifecycleAndTenants, TestConsoleSessionUsesCurrentCredentialAndDoesNotExposeSecrets, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector, except TestVagrantBoxesWithStockVagrant, TestVagrantProxyWithStockVagrant, which ran on amd64 only because the stock software they run (Vagrant, Nexus 3.70.4) publishes no Linux arm64 build; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. Verified at 72209eb (verification review, 2026-12-20; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 72209eb (run 50554197403) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Search found the format's packages for callers who can read them and hid denied versions; the shared tenant search journey (TestTenantSearchAcrossAuthorizedRepositoriesWithCurl) shows restricted repositories only with a grant, denied, unreviewed and retired artifacts hidden, and another tenant finding nothing. Failure and recovery do not apply as a separate case: search reads the durable artifact rows under current grants and policy in one transaction and keeps no index to lose or rebuild. No open defect affects the row; evidence/2026-12-19/github-72209eb-exact-accepted.json. The Vagrant journeys ran on amd64 only, as the candidate's workflow declares."
     },
     {
       "id": "J.VAGRANT.AUTHORIZATION",
@@ -5081,15 +5094,16 @@
     {
       "id": "J.P2.SEARCH",
       "capability": "FMT.P2.SEARCH",
-      "state": "implementing",
-      "candidate": "b041eb5b18c2f1ef5a7babe0ee1fdd73a577d86b",
+      "state": "verified",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
       "evidence": [
         "evidence/2026-12-16/fmt-p2-search-b041eb5-tycho-local.json",
         "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
         "evidence/2026-12-18/fmt-p2-search-2f92401-proxy-group-local.json",
         "evidence/2026-12-18/linux-ci-70641e4-integration.json",
         "evidence/2026-12-18/linux-ci-b97a6e8-integration.json",
-        "evidence/2026-12-19/linux-ci-2acf086-integration.json"
+        "evidence/2026-12-19/linux-ci-2acf086-integration.json",
+        "evidence/2026-12-19/github-72209eb-exact-accepted.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -5097,8 +5111,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "GET /api/v1/search?q=cratectl.p2.greeter returned the hosted bundle for its reader. At b041eb5. Linux replay remains. Linux CI at 4a2e8af (run 50180360869): the 1 journeys behind this row's local evidence (TestP2RepositoriesWithStockTycho) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Proxies and groups at 2f92401: Proxies, groups and replicas: in the replica tenant, tenant-wide search found the bundle the p2 proxy cached and the replica holds; a restricted group over the replica and the proxy, and a restricted proxy, refused stock Tycho 5.0.4 until the reader was granted, then resolved and compiled through them; denying the proxy's cached bundle stopped builds through the proxy, and with the replica's copy denied as well the group had none to serve, until both were allowed again. The public Eclipse update-site proxy journey passed in the same run. Linux CI at 70641e4 (run 50227590342): the 2 journeys behind this row's local evidence (TestP2ProxyOfTheEclipseUpdateSiteWithStockTycho, TestP2RepositoriesWithStockTycho) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 2 journeys behind this row's local evidence (TestP2ProxyOfTheEclipseUpdateSiteWithStockTycho, TestP2RepositoriesWithStockTycho) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. Linux CI at 2acf086 (run 50498956479): the 2 journeys behind this row's local evidence (TestP2ProxyOfTheEclipseUpdateSiteWithStockTycho, TestP2RepositoriesWithStockTycho) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json.",
-      "next_action": "Verify in a whole qualification campaign at one candidate."
+      "limits": "GET /api/v1/search?q=cratectl.p2.greeter returned the hosted bundle for its reader. At b041eb5. Linux replay remains. Linux CI at 4a2e8af (run 50180360869): the 1 journeys behind this row's local evidence (TestP2RepositoriesWithStockTycho) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Proxies and groups at 2f92401: Proxies, groups and replicas: in the replica tenant, tenant-wide search found the bundle the p2 proxy cached and the replica holds; a restricted group over the replica and the proxy, and a restricted proxy, refused stock Tycho 5.0.4 until the reader was granted, then resolved and compiled through them; denying the proxy's cached bundle stopped builds through the proxy, and with the replica's copy denied as well the group had none to serve, until both were allowed again. The public Eclipse update-site proxy journey passed in the same run. Linux CI at 70641e4 (run 50227590342): the 2 journeys behind this row's local evidence (TestP2ProxyOfTheEclipseUpdateSiteWithStockTycho, TestP2RepositoriesWithStockTycho) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 2 journeys behind this row's local evidence (TestP2ProxyOfTheEclipseUpdateSiteWithStockTycho, TestP2RepositoriesWithStockTycho) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. Linux CI at 2acf086 (run 50498956479): the 2 journeys behind this row's local evidence (TestP2ProxyOfTheEclipseUpdateSiteWithStockTycho, TestP2RepositoriesWithStockTycho) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json. Verified at 72209eb (verification review, 2026-12-20; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 72209eb (run 50554197403) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Search found the format's packages for callers who can read them and hid denied versions; the shared tenant search journey (TestTenantSearchAcrossAuthorizedRepositoriesWithCurl) shows restricted repositories only with a grant, denied, unreviewed and retired artifacts hidden, and another tenant finding nothing. Failure and recovery do not apply as a separate case: search reads the durable artifact rows under current grants and policy in one transaction and keeps no index to lose or rebuild. No open defect affects the row; evidence/2026-12-19/github-72209eb-exact-accepted.json.",
+      "next_action": "Re-verify in the next accepted campaign after a change to this format's search."
     },
     {
       "id": "J.P2.AUTHORIZATION",
@@ -5233,14 +5247,15 @@
     {
       "id": "J.BOWER.SEARCH",
       "capability": "FMT.BOWER.SEARCH",
-      "state": "implementing",
-      "candidate": "5496c62975ca295f48ac4aadc83d24526920040d",
+      "state": "verified",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
       "evidence": [
         "evidence/2026-12-17/fmt-bower-search-5496c62-bower-local.json",
         "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
         "evidence/2026-12-18/linux-ci-70641e4-integration.json",
         "evidence/2026-12-18/linux-ci-b97a6e8-integration.json",
-        "evidence/2026-12-19/linux-ci-2acf086-integration.json"
+        "evidence/2026-12-19/linux-ci-2acf086-integration.json",
+        "evidence/2026-12-19/github-72209eb-exact-accepted.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -5248,8 +5263,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "GET /api/v1/search?q=greet returned greet/1.1.0.tar.gz for its reader. At 5496c62. Linux replay remains. Linux CI at 4a2e8af (run 50180360869): the 1 journeys behind this row's local evidence (TestBowerRepositoriesWithStockBower) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 1 journeys behind this row's local evidence (TestBowerRepositoriesWithStockBower) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 1 journeys behind this row's local evidence (TestBowerRepositoriesWithStockBower) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. Linux CI at 2acf086 (run 50498956479): the 1 journeys behind this row's local evidence (TestBowerRepositoriesWithStockBower) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json.",
-      "next_action": "Verify in a whole qualification campaign at one candidate."
+      "limits": "GET /api/v1/search?q=greet returned greet/1.1.0.tar.gz for its reader. At 5496c62. Linux replay remains. Linux CI at 4a2e8af (run 50180360869): the 1 journeys behind this row's local evidence (TestBowerRepositoriesWithStockBower) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 1 journeys behind this row's local evidence (TestBowerRepositoriesWithStockBower) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 1 journeys behind this row's local evidence (TestBowerRepositoriesWithStockBower) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. Linux CI at 2acf086 (run 50498956479): the 1 journeys behind this row's local evidence (TestBowerRepositoriesWithStockBower) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json. Verified at 72209eb (verification review, 2026-12-20; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 72209eb (run 50554197403) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Search found the format's packages for callers who can read them and hid denied versions; the shared tenant search journey (TestTenantSearchAcrossAuthorizedRepositoriesWithCurl) shows restricted repositories only with a grant, denied, unreviewed and retired artifacts hidden, and another tenant finding nothing. Failure and recovery do not apply as a separate case: search reads the durable artifact rows under current grants and policy in one transaction and keeps no index to lose or rebuild. No open defect affects the row; evidence/2026-12-19/github-72209eb-exact-accepted.json.",
+      "next_action": "Re-verify in the next accepted campaign after a change to this format's search."
     },
     {
       "id": "J.BOWER.AUTHORIZATION",
@@ -5544,13 +5559,14 @@
     {
       "id": "J.BAZEL.SEARCH",
       "capability": "FMT.BAZEL.SEARCH",
-      "state": "implementing",
-      "candidate": "9c6a74f3d25bab1b1e43a2ddb23f5f86fa9252ca",
+      "state": "verified",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
       "evidence": [
         "evidence/2026-12-15/bazel-search-9c6a74f-local.json",
         "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
         "evidence/2026-12-18/linux-ci-70641e4-integration.json",
-        "evidence/2026-12-18/linux-ci-b97a6e8-integration.json"
+        "evidence/2026-12-18/linux-ci-b97a6e8-integration.json",
+        "evidence/2026-12-19/github-72209eb-exact-accepted.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -5558,8 +5574,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock curl searched a hosted Bazel registry through the management API: a module name matched its archive case-insensitively, a prefix matched both archives, and a denied archive was hidden from a reader. Bazel has no registry search command. At 9c6a74f on macOS ARM64 with PostgreSQL 16. Linux replay remains. Linux CI at 4a2e8af (run 50180360869): the 4 journeys behind this row's local evidence (TestBazelRegistryAuthorizationWithStockBazel, TestBazelRegistryLifecycleWithStockBazel, TestBazelRegistrySearchWithCurl, TestBazelRegistryWithStockBazel) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 4 journeys behind this row's local evidence (TestBazelRegistryAuthorizationWithStockBazel, TestBazelRegistryLifecycleWithStockBazel, TestBazelRegistrySearchWithCurl, TestBazelRegistryWithStockBazel) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 4 journeys behind this row's local evidence (TestBazelRegistryAuthorizationWithStockBazel, TestBazelRegistryLifecycleWithStockBazel, TestBazelRegistrySearchWithCurl, TestBazelRegistryWithStockBazel) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json.",
-      "next_action": "Verify in a whole qualification campaign at one candidate."
+      "limits": "Stock curl searched a hosted Bazel registry through the management API: a module name matched its archive case-insensitively, a prefix matched both archives, and a denied archive was hidden from a reader. Bazel has no registry search command. At 9c6a74f on macOS ARM64 with PostgreSQL 16. Linux replay remains. Linux CI at 4a2e8af (run 50180360869): the 4 journeys behind this row's local evidence (TestBazelRegistryAuthorizationWithStockBazel, TestBazelRegistryLifecycleWithStockBazel, TestBazelRegistrySearchWithCurl, TestBazelRegistryWithStockBazel) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 4 journeys behind this row's local evidence (TestBazelRegistryAuthorizationWithStockBazel, TestBazelRegistryLifecycleWithStockBazel, TestBazelRegistrySearchWithCurl, TestBazelRegistryWithStockBazel) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 4 journeys behind this row's local evidence (TestBazelRegistryAuthorizationWithStockBazel, TestBazelRegistryLifecycleWithStockBazel, TestBazelRegistrySearchWithCurl, TestBazelRegistryWithStockBazel) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. Verified at 72209eb (verification review, 2026-12-20; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 72209eb (run 50554197403) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Search found the format's packages for callers who can read them and hid denied versions; the shared tenant search journey (TestTenantSearchAcrossAuthorizedRepositoriesWithCurl) shows restricted repositories only with a grant, denied, unreviewed and retired artifacts hidden, and another tenant finding nothing. Failure and recovery do not apply as a separate case: search reads the durable artifact rows under current grants and policy in one transaction and keeps no index to lose or rebuild. No open defect affects the row; evidence/2026-12-19/github-72209eb-exact-accepted.json.",
+      "next_action": "Re-verify in the next accepted campaign after a change to this format's search."
     },
     {
       "id": "J.BAZEL.AUTHORIZATION",
@@ -5693,13 +5709,14 @@
     {
       "id": "J.GIT-LFS.SEARCH",
       "capability": "FMT.GIT-LFS.SEARCH",
-      "state": "implementing",
-      "candidate": "4aa3bb2323d96166b49a20c962b525fa7bd25928",
+      "state": "verified",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
       "evidence": [
         "evidence/2026-12-15/git-lfs-search-4aa3bb2-local.json",
         "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
         "evidence/2026-12-18/linux-ci-70641e4-integration.json",
-        "evidence/2026-12-18/linux-ci-b97a6e8-integration.json"
+        "evidence/2026-12-18/linux-ci-b97a6e8-integration.json",
+        "evidence/2026-12-19/github-72209eb-exact-accepted.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -5707,8 +5724,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Management API search and inspection of hosted, proxy and group Git LFS repositories at 4aa3bb2 on macOS ARM64: results match the download-elected source, never query the remote, hide uncertain or unauthorized objects and page without duplicates. Git LFS has no stock search command. Linux replay remains. Linux CI at 4a2e8af (run 50180360869): the 8 journeys behind this row's local evidence (TestGenericSearchWithStockCurlAcrossHostedProxyGroupAndTenants, TestGitLFSGroupRecoversInterruptedProxyFillAcrossDaemonRestarts, TestGitLFSProxyWithStockGitLFSVerifiesObjectsAcrossPolicyAndOutage, TestGitLFSWithStockGitLFSAcrossPolicyLifecycleAndTenants, TestManagementPagesTraverseGrantsAndHiddenGraphs, TestMavenChecksumAliasesBindTheExactParent, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 8 journeys behind this row's local evidence (TestGenericSearchWithStockCurlAcrossHostedProxyGroupAndTenants, TestGitLFSGroupRecoversInterruptedProxyFillAcrossDaemonRestarts, TestGitLFSProxyWithStockGitLFSVerifiesObjectsAcrossPolicyAndOutage, TestGitLFSWithStockGitLFSAcrossPolicyLifecycleAndTenants, TestManagementPagesTraverseGrantsAndHiddenGraphs, TestMavenChecksumAliasesBindTheExactParent, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 8 journeys behind this row's local evidence (TestGenericSearchWithStockCurlAcrossHostedProxyGroupAndTenants, TestGitLFSGroupRecoversInterruptedProxyFillAcrossDaemonRestarts, TestGitLFSProxyWithStockGitLFSVerifiesObjectsAcrossPolicyAndOutage, TestGitLFSWithStockGitLFSAcrossPolicyLifecycleAndTenants, TestManagementPagesTraverseGrantsAndHiddenGraphs, TestMavenChecksumAliasesBindTheExactParent, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json.",
-      "next_action": "Verify in a whole qualification campaign at one candidate."
+      "limits": "Management API search and inspection of hosted, proxy and group Git LFS repositories at 4aa3bb2 on macOS ARM64: results match the download-elected source, never query the remote, hide uncertain or unauthorized objects and page without duplicates. Git LFS has no stock search command. Linux replay remains. Linux CI at 4a2e8af (run 50180360869): the 8 journeys behind this row's local evidence (TestGenericSearchWithStockCurlAcrossHostedProxyGroupAndTenants, TestGitLFSGroupRecoversInterruptedProxyFillAcrossDaemonRestarts, TestGitLFSProxyWithStockGitLFSVerifiesObjectsAcrossPolicyAndOutage, TestGitLFSWithStockGitLFSAcrossPolicyLifecycleAndTenants, TestManagementPagesTraverseGrantsAndHiddenGraphs, TestMavenChecksumAliasesBindTheExactParent, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 8 journeys behind this row's local evidence (TestGenericSearchWithStockCurlAcrossHostedProxyGroupAndTenants, TestGitLFSGroupRecoversInterruptedProxyFillAcrossDaemonRestarts, TestGitLFSProxyWithStockGitLFSVerifiesObjectsAcrossPolicyAndOutage, TestGitLFSWithStockGitLFSAcrossPolicyLifecycleAndTenants, TestManagementPagesTraverseGrantsAndHiddenGraphs, TestMavenChecksumAliasesBindTheExactParent, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 8 journeys behind this row's local evidence (TestGenericSearchWithStockCurlAcrossHostedProxyGroupAndTenants, TestGitLFSGroupRecoversInterruptedProxyFillAcrossDaemonRestarts, TestGitLFSProxyWithStockGitLFSVerifiesObjectsAcrossPolicyAndOutage, TestGitLFSWithStockGitLFSAcrossPolicyLifecycleAndTenants, TestManagementPagesTraverseGrantsAndHiddenGraphs, TestMavenChecksumAliasesBindTheExactParent, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. Verified at 72209eb (verification review, 2026-12-20; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 72209eb (run 50554197403) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Search found the format's packages for callers who can read them and hid denied versions; the shared tenant search journey (TestTenantSearchAcrossAuthorizedRepositoriesWithCurl) shows restricted repositories only with a grant, denied, unreviewed and retired artifacts hidden, and another tenant finding nothing. Failure and recovery do not apply as a separate case: search reads the durable artifact rows under current grants and policy in one transaction and keeps no index to lose or rebuild. No open defect affects the row; evidence/2026-12-19/github-72209eb-exact-accepted.json.",
+      "next_action": "Re-verify in the next accepted campaign after a change to this format's search."
     },
     {
       "id": "J.GIT-LFS.AUTHORIZATION",
@@ -5861,7 +5878,7 @@
         "failure/recovery"
       ],
       "limits": "Stock huggingface_hub 2.5.0 on macOS ARM64 with PostgreSQL 16 at 8d677c8: with three models and a dataset, a reader's hf models ls --search (case-insensitive), --author and --limit, hf datasets ls --search and list_models returned exactly the matching repositories of that type with their current main commit; the library's paginate followed Link headers across pages and sort=last_modified listed newest first. An unsupported --filter returned 400. Denial moved a listing to the previous commit, review hid unreviewed repositories until allowed, and another tenant listed nothing. Tags, pipeline tags, gating, downloads and native Linux replay remain. Card filters at 905d576: Card filters: stock hf 2.5.0 listed models and a dataset by the card metadata of each main revision's README front matter: --filter matched card tags, the library, license:, a language and task_categories:, several --filter values all applied, --pipeline-tag matched the card's pipeline tag, and an unmatched filter listed nothing; huggingface_hub's list_models returned tags, pipeline_tag and cardData; denying a README withdrew its revision and so its card. --gated is still refused. The other Hugging Face journeys, including search, author and paging listings, passed in the same run. Linux CI at 70641e4 (run 50227590342): the 532 journeys behind this row's local evidence (TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestBootstrapCatalogInspectionIsBounded, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 532 journeys behind this row's local evidence (TestAnsibleGalaxyWithStockClientAcrossPolicyLifecycleAndTenants, TestAppliedMigrationDefinitionsStayImmutable, TestBlankBootstrapAtomicReplayAndRLS, TestBootstrapCatalogInspectionIsBounded, TestCASReclamationAfterMetadataRestoreKeepsNewerObjects, TestCASReclamationRecordsRemovalIntentAcrossLostWorker, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. Linux CI at 2acf086 (run 50498956479): the 10 journeys behind this row's local evidence (TestHFNextLinkFollowsOnlyTheNextRelation, TestHuggingFaceBranchesAndTagsWithStockHF, TestHuggingFaceGroupServesEachRepositoryFromItsOwnerWithStockHF, TestHuggingFaceListingsFilterByCardMetadataWithStockHF, TestHuggingFaceProxyOfThePublicHubWithStockHF, TestHuggingFaceProxyServesVerifiedUpstreamRevisionsWithStockHF, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json.",
-      "next_action": "Verify in a whole qualification campaign at one candidate."
+      "next_action": "Cover gated models and download counts in Hugging Face search."
     },
     {
       "id": "J.HUGGINGFACE.AUTHORIZATION",
@@ -6433,13 +6450,14 @@
     {
       "id": "J.LUAROCKS.SEARCH",
       "capability": "FMT.LUAROCKS.SEARCH",
-      "state": "implementing",
-      "candidate": "fd5934ac3ca2a339fa325fe780ef9f38c4d30562",
+      "state": "verified",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
       "evidence": [
         "evidence/2026-12-04/luarocks-fd5934a-stock-luarocks-local.json",
         "evidence/2026-12-04/luarocks-pub-025d11c-linux-ci.json",
         "evidence/2026-12-18/fmt-luarocks-search-9707e53-binary-rocks-local.json",
-        "evidence/2026-12-19/linux-ci-2acf086-integration.json"
+        "evidence/2026-12-19/linux-ci-2acf086-integration.json",
+        "evidence/2026-12-19/github-72209eb-exact-accepted.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -6447,8 +6465,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock LuaRocks 3.13.0 with Lua 5.5.1 on macOS ARM64 with PostgreSQL 16 at fd5934a: luarocks search with a reader credential listed both published versions of a package from the manifest. Search is manifest-based only (the manifest's policy filtering is covered by the lifecycle journey, not a search after denial). Main CI at 025d11c replayed the journey on native Linux amd64 and arm64, plain and with the race detector, with Ubuntu's LuaRocks 3.8.0 and Lua 5.1 (which repacks on re-upload; the refusal is asserted and identical re-upload goes through the stock upload calls). Binary rocks at 9707e53: Binary rocks: stock LuaRocks 3.13.0 with Lua 5.5 built a C module rock and packed it as hello-1.0-1.macosx-aarch64.rock; the rockspec and source rock were published with luarocks upload and the binary rock through the upload API under its file name. With no working compiler, stock luarocks installed the binary rock from the hosted repository, from a proxy of it and through a group, and the module loaded; luarocks search listed the arch in all three; the proxy cached the binary rock byte for byte; denying it withdrew the arch so a compiler-free install failed until the denial was lifted. All 12 LuaRocks journeys passed in the same run. Linux CI at 2acf086 (run 50498956479): the 12 journeys behind this row's local evidence (TestLuaRocksAPIKeyIsTakenOnlyFromTheUploadPath, TestLuaRocksBinaryRocksWithStockLuaRocks, TestLuaRocksGroupWithStockLuaRocksOwnsNamesAcrossPolicyAndTenants, TestLuaRocksProxyOfLuaRocksOrgWithStockLuaRocks, TestLuaRocksProxyWithStockLuaRocksVerifiesRocksAcrossPolicyAndOutage, TestLuaRocksSurviveDaemonRestartAndInterruptedUpload, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json.",
-      "next_action": "Verify in a whole qualification campaign at one candidate."
+      "limits": "Stock LuaRocks 3.13.0 with Lua 5.5.1 on macOS ARM64 with PostgreSQL 16 at fd5934a: luarocks search with a reader credential listed both published versions of a package from the manifest. Search is manifest-based only (the manifest's policy filtering is covered by the lifecycle journey, not a search after denial). Main CI at 025d11c replayed the journey on native Linux amd64 and arm64, plain and with the race detector, with Ubuntu's LuaRocks 3.8.0 and Lua 5.1 (which repacks on re-upload; the refusal is asserted and identical re-upload goes through the stock upload calls). Binary rocks at 9707e53: Binary rocks: stock LuaRocks 3.13.0 with Lua 5.5 built a C module rock and packed it as hello-1.0-1.macosx-aarch64.rock; the rockspec and source rock were published with luarocks upload and the binary rock through the upload API under its file name. With no working compiler, stock luarocks installed the binary rock from the hosted repository, from a proxy of it and through a group, and the module loaded; luarocks search listed the arch in all three; the proxy cached the binary rock byte for byte; denying it withdrew the arch so a compiler-free install failed until the denial was lifted. All 12 LuaRocks journeys passed in the same run. Linux CI at 2acf086 (run 50498956479): the 12 journeys behind this row's local evidence (TestLuaRocksAPIKeyIsTakenOnlyFromTheUploadPath, TestLuaRocksBinaryRocksWithStockLuaRocks, TestLuaRocksGroupWithStockLuaRocksOwnsNamesAcrossPolicyAndTenants, TestLuaRocksProxyOfLuaRocksOrgWithStockLuaRocks, TestLuaRocksProxyWithStockLuaRocksVerifiesRocksAcrossPolicyAndOutage, TestLuaRocksSurviveDaemonRestartAndInterruptedUpload, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json. Verified at 72209eb (verification review, 2026-12-20; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 72209eb (run 50554197403) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Search found the format's packages for callers who can read them and hid denied versions; the shared tenant search journey (TestTenantSearchAcrossAuthorizedRepositoriesWithCurl) shows restricted repositories only with a grant, denied, unreviewed and retired artifacts hidden, and another tenant finding nothing. Failure and recovery do not apply as a separate case: search reads the durable artifact rows under current grants and policy in one transaction and keeps no index to lose or rebuild. No open defect affects the row; evidence/2026-12-19/github-72209eb-exact-accepted.json.",
+      "next_action": "Re-verify in the next accepted campaign after a change to this format's search."
     },
     {
       "id": "J.LUAROCKS.AUTHORIZATION",
@@ -6576,13 +6594,14 @@
     {
       "id": "J.NIX.SEARCH",
       "capability": "FMT.NIX.SEARCH",
-      "state": "implementing",
-      "candidate": "c8ab7ea38d7768f5f4607cf3b05a6c233e12c6f8",
+      "state": "verified",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
       "evidence": [
         "evidence/2026-12-16/fmt-nix-search-c8ab7ea-local.json",
         "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
         "evidence/2026-12-18/linux-ci-70641e4-integration.json",
-        "evidence/2026-12-18/linux-ci-b97a6e8-integration.json"
+        "evidence/2026-12-18/linux-ci-b97a6e8-integration.json",
+        "evidence/2026-12-19/github-72209eb-exact-accepted.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -6590,8 +6609,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "In the stock-nix cache journey (nixos/nix 2.32.4), GET /api/v1/search?q=cratectl-nix-hello returned the hosted cache's .narinfo, stored under its hash, by the package name in its store path; 17 search and Nix journeys passed together. At c8ab7ea. Linux replay remains. Linux CI at 4a2e8af (run 50180360869): the 17 journeys behind this row's local evidence (TestBazelRegistrySearchWithCurl, TestChefRepositorySearchWithCurl, TestComposerHostedSearchAndListFollowCurrentPolicy, TestDecodePythonSearchMatchesStockXMLRPCParameters, TestGenericSearchWithStockCurlAcrossHostedProxyGroupAndTenants, TestGoModuleSearchWithCurlAndStockGo, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 17 journeys behind this row's local evidence (TestBazelRegistrySearchWithCurl, TestChefRepositorySearchWithCurl, TestComposerHostedSearchAndListFollowCurrentPolicy, TestDecodePythonSearchMatchesStockXMLRPCParameters, TestGenericSearchWithStockCurlAcrossHostedProxyGroupAndTenants, TestGoModuleSearchWithCurlAndStockGo, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 17 journeys behind this row's local evidence (TestBazelRegistrySearchWithCurl, TestChefRepositorySearchWithCurl, TestComposerHostedSearchAndListFollowCurrentPolicy, TestDecodePythonSearchMatchesStockXMLRPCParameters, TestGenericSearchWithStockCurlAcrossHostedProxyGroupAndTenants, TestGoModuleSearchWithCurlAndStockGo, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json.",
-      "next_action": "Verify in a whole qualification campaign at one candidate."
+      "limits": "In the stock-nix cache journey (nixos/nix 2.32.4), GET /api/v1/search?q=cratectl-nix-hello returned the hosted cache's .narinfo, stored under its hash, by the package name in its store path; 17 search and Nix journeys passed together. At c8ab7ea. Linux replay remains. Linux CI at 4a2e8af (run 50180360869): the 17 journeys behind this row's local evidence (TestBazelRegistrySearchWithCurl, TestChefRepositorySearchWithCurl, TestComposerHostedSearchAndListFollowCurrentPolicy, TestDecodePythonSearchMatchesStockXMLRPCParameters, TestGenericSearchWithStockCurlAcrossHostedProxyGroupAndTenants, TestGoModuleSearchWithCurlAndStockGo, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 17 journeys behind this row's local evidence (TestBazelRegistrySearchWithCurl, TestChefRepositorySearchWithCurl, TestComposerHostedSearchAndListFollowCurrentPolicy, TestDecodePythonSearchMatchesStockXMLRPCParameters, TestGenericSearchWithStockCurlAcrossHostedProxyGroupAndTenants, TestGoModuleSearchWithCurlAndStockGo, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 17 journeys behind this row's local evidence (TestBazelRegistrySearchWithCurl, TestChefRepositorySearchWithCurl, TestComposerHostedSearchAndListFollowCurrentPolicy, TestDecodePythonSearchMatchesStockXMLRPCParameters, TestGenericSearchWithStockCurlAcrossHostedProxyGroupAndTenants, TestGoModuleSearchWithCurlAndStockGo, ...) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. Verified at 72209eb (verification review, 2026-12-20; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 72209eb (run 50554197403) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Search found the format's packages for callers who can read them and hid denied versions; the shared tenant search journey (TestTenantSearchAcrossAuthorizedRepositoriesWithCurl) shows restricted repositories only with a grant, denied, unreviewed and retired artifacts hidden, and another tenant finding nothing. Failure and recovery do not apply as a separate case: search reads the durable artifact rows under current grants and policy in one transaction and keeps no index to lose or rebuild. No open defect affects the row; evidence/2026-12-19/github-72209eb-exact-accepted.json.",
+      "next_action": "Re-verify in the next accepted campaign after a change to this format's search."
     },
     {
       "id": "J.NIX.AUTHORIZATION",
@@ -6905,14 +6924,15 @@
     {
       "id": "J.VCS.SEARCH",
       "capability": "FMT.VCS.SEARCH",
-      "state": "implementing",
-      "candidate": "e9293132cf8017dab821eedd389ea0e9fdb517d5",
+      "state": "verified",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
       "evidence": [
         "evidence/2026-12-17/fmt-vcs-search-e929313-git-local.json",
         "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
         "evidence/2026-12-18/linux-ci-70641e4-integration.json",
         "evidence/2026-12-18/linux-ci-b97a6e8-integration.json",
-        "evidence/2026-12-19/linux-ci-2acf086-integration.json"
+        "evidence/2026-12-19/linux-ci-2acf086-integration.json",
+        "evidence/2026-12-19/github-72209eb-exact-accepted.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -6920,8 +6940,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "GET /api/v1/search?q=tool returned team/tool.git/refs/tags/v1.1.0. At e929313. Linux replay remains. Linux CI at 4a2e8af (run 50180360869): the 3 journeys behind this row's local evidence (TestBowerRepositoriesWithStockBower, TestReplicationFeedListsPolicyAndLifecycleAndRefusesReplicaWrites, TestVCSRepositoriesWithStockGit) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 3 journeys behind this row's local evidence (TestBowerRepositoriesWithStockBower, TestReplicationFeedListsPolicyAndLifecycleAndRefusesReplicaWrites, TestVCSRepositoriesWithStockGit) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 3 journeys behind this row's local evidence (TestBowerRepositoriesWithStockBower, TestReplicationFeedListsPolicyAndLifecycleAndRefusesReplicaWrites, TestVCSRepositoriesWithStockGit) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. Linux CI at 2acf086 (run 50498956479): the 3 journeys behind this row's local evidence (TestBowerRepositoriesWithStockBower, TestReplicationFeedListsPolicyAndLifecycleAndRefusesReplicaWrites, TestVCSRepositoriesWithStockGit) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json.",
-      "next_action": "Verify in a whole qualification campaign at one candidate."
+      "limits": "GET /api/v1/search?q=tool returned team/tool.git/refs/tags/v1.1.0. At e929313. Linux replay remains. Linux CI at 4a2e8af (run 50180360869): the 3 journeys behind this row's local evidence (TestBowerRepositoriesWithStockBower, TestReplicationFeedListsPolicyAndLifecycleAndRefusesReplicaWrites, TestVCSRepositoriesWithStockGit) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 3 journeys behind this row's local evidence (TestBowerRepositoriesWithStockBower, TestReplicationFeedListsPolicyAndLifecycleAndRefusesReplicaWrites, TestVCSRepositoriesWithStockGit) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 3 journeys behind this row's local evidence (TestBowerRepositoriesWithStockBower, TestReplicationFeedListsPolicyAndLifecycleAndRefusesReplicaWrites, TestVCSRepositoriesWithStockGit) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. Linux CI at 2acf086 (run 50498956479): the 3 journeys behind this row's local evidence (TestBowerRepositoriesWithStockBower, TestReplicationFeedListsPolicyAndLifecycleAndRefusesReplicaWrites, TestVCSRepositoriesWithStockGit) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json. Verified at 72209eb (verification review, 2026-12-20; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 72209eb (run 50554197403) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Search found the format's packages for callers who can read them and hid denied versions; the shared tenant search journey (TestTenantSearchAcrossAuthorizedRepositoriesWithCurl) shows restricted repositories only with a grant, denied, unreviewed and retired artifacts hidden, and another tenant finding nothing. Failure and recovery do not apply as a separate case: search reads the durable artifact rows under current grants and policy in one transaction and keeps no index to lose or rebuild. No open defect affects the row; evidence/2026-12-19/github-72209eb-exact-accepted.json.",
+      "next_action": "Re-verify in the next accepted campaign after a change to this format's search."
     },
     {
       "id": "J.VCS.AUTHORIZATION",
@@ -7062,15 +7082,16 @@
     {
       "id": "J.SKILLS.SEARCH",
       "capability": "FMT.SKILLS.SEARCH",
-      "state": "implementing",
-      "candidate": "318a21c45ca753569ff7b2e67407704a7e180839",
+      "state": "verified",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
       "evidence": [
         "evidence/2026-12-17/fmt-skills-search-318a21c-skills-local.json",
         "evidence/2026-12-17/fmt-skills-search-d0a5ec5-skills-replay-local.json",
         "evidence/2026-12-18/linux-ci-4a2e8af-integration.json",
         "evidence/2026-12-18/linux-ci-70641e4-integration.json",
         "evidence/2026-12-18/linux-ci-b97a6e8-integration.json",
-        "evidence/2026-12-19/linux-ci-2acf086-integration.json"
+        "evidence/2026-12-19/linux-ci-2acf086-integration.json",
+        "evidence/2026-12-19/github-72209eb-exact-accepted.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -7078,8 +7099,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: clawhub search found weather by a partial query and, through the group, both weather and currents; clawhub inspect --versions listed 1.1.0 and 1.0.0; the replica answered the same search. Limits: macOS ARM64 local evidence; Linux CI replay pending. Replay at d0a5ec5: With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: After the proxy and its shared registry handlers were added, the hosted, group, lifecycle, authorization, search and pull, push and two-installation replication journeys passed unchanged at the candidate. Linux CI at 4a2e8af (run 50180360869): the 5 journeys behind this row's local evidence (TestReplicationAcrossInstallationsSkillsWithStockClawHub, TestReplicationPullsSkillsWithStockClawHub, TestReplicationPushesSkillsWithStockClawHub, TestSkillsProxyWithStockClawHub, TestSkillsRepositoriesWithStockClawHub) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 5 journeys behind this row's local evidence (TestReplicationAcrossInstallationsSkillsWithStockClawHub, TestReplicationPullsSkillsWithStockClawHub, TestReplicationPushesSkillsWithStockClawHub, TestSkillsProxyWithStockClawHub, TestSkillsRepositoriesWithStockClawHub) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 5 journeys behind this row's local evidence (TestReplicationAcrossInstallationsSkillsWithStockClawHub, TestReplicationPullsSkillsWithStockClawHub, TestReplicationPushesSkillsWithStockClawHub, TestSkillsProxyWithStockClawHub, TestSkillsRepositoriesWithStockClawHub) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. Linux CI at 2acf086 (run 50498956479): the 5 journeys behind this row's local evidence (TestReplicationAcrossInstallationsSkillsWithStockClawHub, TestReplicationPullsSkillsWithStockClawHub, TestReplicationPushesSkillsWithStockClawHub, TestSkillsProxyWithStockClawHub, TestSkillsRepositoriesWithStockClawHub) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json.",
-      "next_action": "Verify in a whole qualification campaign at one candidate."
+      "limits": "With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: clawhub search found weather by a partial query and, through the group, both weather and currents; clawhub inspect --versions listed 1.1.0 and 1.0.0; the replica answered the same search. Limits: macOS ARM64 local evidence; Linux CI replay pending. Replay at d0a5ec5: With stock clawhub 0.28.0 on Node.js 26.0.0 over TLS against the candidate: After the proxy and its shared registry handlers were added, the hosted, group, lifecycle, authorization, search and pull, push and two-installation replication journeys passed unchanged at the candidate. Linux CI at 4a2e8af (run 50180360869): the 5 journeys behind this row's local evidence (TestReplicationAcrossInstallationsSkillsWithStockClawHub, TestReplicationPullsSkillsWithStockClawHub, TestReplicationPushesSkillsWithStockClawHub, TestSkillsProxyWithStockClawHub, TestSkillsRepositoriesWithStockClawHub) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 5 journeys behind this row's local evidence (TestReplicationAcrossInstallationsSkillsWithStockClawHub, TestReplicationPullsSkillsWithStockClawHub, TestReplicationPushesSkillsWithStockClawHub, TestSkillsProxyWithStockClawHub, TestSkillsRepositoriesWithStockClawHub) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 5 journeys behind this row's local evidence (TestReplicationAcrossInstallationsSkillsWithStockClawHub, TestReplicationPullsSkillsWithStockClawHub, TestReplicationPushesSkillsWithStockClawHub, TestSkillsProxyWithStockClawHub, TestSkillsRepositoriesWithStockClawHub) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. Linux CI at 2acf086 (run 50498956479): the 5 journeys behind this row's local evidence (TestReplicationAcrossInstallationsSkillsWithStockClawHub, TestReplicationPullsSkillsWithStockClawHub, TestReplicationPushesSkillsWithStockClawHub, TestSkillsProxyWithStockClawHub, TestSkillsRepositoriesWithStockClawHub) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json. Verified at 72209eb (verification review, 2026-12-20; docs/qualification/verification-review.md): every item these limits named as remaining has later evidence above, and the campaign accepted at 72209eb (run 50554197403) ran this row's journeys on Linux amd64 and arm64, plainly and under the race detector, where they passed. Search found the format's packages for callers who can read them and hid denied versions; the shared tenant search journey (TestTenantSearchAcrossAuthorizedRepositoriesWithCurl) shows restricted repositories only with a grant, denied, unreviewed and retired artifacts hidden, and another tenant finding nothing. Failure and recovery do not apply as a separate case: search reads the durable artifact rows under current grants and policy in one transaction and keeps no index to lose or rebuild. No open defect affects the row; evidence/2026-12-19/github-72209eb-exact-accepted.json.",
+      "next_action": "Re-verify in the next accepted campaign after a change to this format's search."
     },
     {
       "id": "J.SKILLS.AUTHORIZATION",

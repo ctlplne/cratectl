@@ -8,7 +8,7 @@ Broad readiness, security and packaging remain unqualified.
 
 ## 2026-12-20 progress
 
-29 capabilities are verified, the ledger's first: 380 are implementing, 38
+50 capabilities are verified, the ledger's first: 359 are implementing, 38
 planned and 3 implemented.
 
 - **The first verification review** (`docs/qualification/verification-review.md`).
@@ -29,8 +29,21 @@ planned and 3 implemented.
   publication, and its macOS workflow was not in the campaign), Chef and
   Puppet (a two-installation journey) and CRAN (DEFECT.0195 is open); Hex
   stays owner-gated. Each decision and its reasons are in
-  `docs/qualification/verification-review.json`. The other rows that await
-  a whole campaign are reviewed next, the same way.
+  `docs/qualification/verification-review.json`.
+- **21 format search rows are verified at `72209eb`**: Go, APT, RPM, APK,
+  opkg, Helm, Conan, RubyGems, Swift, Pub, Terraform, Ansible, Vagrant, p2,
+  Bower, Bazel, Git LFS, LuaRocks, Nix, VCS and Skills. Search reads the
+  durable artifact rows under current grants and policy in one transaction,
+  so it has no index to lose, and recovery does not apply to it as a
+  separate case. Grants, denial and tenant isolation come from each row's
+  journeys and, where a format is found through the shared tenant search,
+  from that search's own journey, which shows restricted repositories only
+  with a grant, hidden denied, unreviewed and retired artifacts, and nothing
+  for another tenant; the review criteria now say so. CocoaPods, Chef
+  (Supermarket search endpoints), Puppet (Forge v3 module search) and
+  Hugging Face (gating and download counts) name what they lack, and Hex
+  stays owner-gated. The other rows that await a whole campaign are
+  reviewed next.
 
 ## 2026-12-19 progress
 

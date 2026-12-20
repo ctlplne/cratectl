@@ -21,7 +21,10 @@ records, with references, that:
    a failure or recovery. Where a case cannot apply to the row, the review
    names it and says why. Failure and recovery may be shown by the
    format-independent journeys of the machinery the row uses, cited by
-   name.
+   name; so may permission, tenant and policy cases, when the row adds no
+   authorization of its own to that shared machinery (for example a format
+   found through the shared tenant search, whose grant, decision and tenant
+   filtering is one query for every format).
 3. **The campaign ran it.** Every test behind the row's evidence passed in
    the accepted campaign, on Linux amd64 and arm64, plainly and under the
    race detector, except journeys that the candidate's own workflow
