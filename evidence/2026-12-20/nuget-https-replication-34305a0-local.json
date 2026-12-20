@@ -1,0 +1,29 @@
+{
+  "candidate": "34305a08538a3ad2da7d931552f23abea12227ab",
+  "observed_on": "2026-12-20",
+  "capabilities": [
+    "FMT.NUGET.REPLICATION"
+  ],
+  "decision": "docs/adr/0109-repository-replication.md",
+  "host": "Darwin arm64 (Apple M1 Max) workstation; stock dotnet in Linux arm64 containers of the pinned Ubuntu image",
+  "runtime": "owned native PostgreSQL 16.15 on loopback 35432 as a nonowner, nonsuperuser runtime role without BYPASSRLS; the replication pair served over TLS",
+  "clients": {
+    "dotnet": "the Linux arm64 build of stock .NET SDK 10.0.403 (dotnet-sdk-10.0.403-linux-arm64.tar.gz, SHA-512 verified against Microsoft's 10.0 release metadata)"
+  },
+  "result": "Over HTTPS, stock dotnet pushed a package and its dependency to a source tenant, trusting the test CA through SSL_CERT_FILE; a replica in another tenant pulled them over TLS, trusting the source's CA as a private upstream authority, and stock dotnet restored the graph from the replica over HTTPS with exact bytes. The unlisting, push and unlist refusals, the identity check and the denial withdrawal behaved as in the plain journey. Control: with the source CA untrusted, the replica's pass did not complete (transient_upstream_failure). The plain and two-installation journeys passed unchanged.",
+  "passes": [
+    {
+      "gate": "the three NuGet replication journeys at the commit",
+      "result": "pass: 3 tests, 0 failures, 0 skips",
+      "raw_log": ".private/nuget-https-replication-34305a0-pass.log",
+      "raw_sha256": "0d79332a5b4a0f6c30c376833142123e7496d04115afc95c18e72d89ba5ba348"
+    }
+  ],
+  "negative_controls": [
+    {
+      "mutation": "the source CA untrusted for the replica's pass (in-journey)",
+      "outcome": "the pass failed with transient_upstream_failure instead of skipping verification"
+    }
+  ],
+  "limits": "Local macOS ARM64 host with the client in Linux arm64 containers; the native Linux replay is CI's."
+}
