@@ -2209,6 +2209,28 @@
       "repair": "The fixture retries opkg update and opkg install curl six times with growing pauses before failing.",
       "limits": "The journey still depends on the public OpenWrt mirror for curl; an outage longer than the back-off fails it.",
       "next_action": "Replay TestClientConfigurationOPKGTemplateWorksWithStockOpkg on Linux CI."
+    },
+    {
+      "id": "DEFECT.0218",
+      "candidate": "fb8e4429aac49164c5a1b1fc48896ae55aae3766",
+      "summary": "cratectl migrate-pulp planned a Pulp Maven repository as supported, because the format table it shares with the Nexus importer names maven, but its Pulp lister had no Maven case and listed nothing: the plan showed no assets, sync copied nothing and verify reported the mapping complete, so cutover could proceed with nothing moved. Verify likewise reported a mapping of any Pulp type the importer does not read as complete.",
+      "state": "Repaired at fb8e442: Pulp Maven repositories are listed and migrated (ADR 0223), and listing a type the importer does not read is an error. Linux replay pending.",
+      "first_failure": "evidence/2026-12-20/pulp-debian-maven-fb8e442-local.json",
+      "replay": "evidence/2026-12-20/pulp-debian-maven-fb8e442-local.json",
+      "repair": "pulpMavenAssets lists the latest version's Maven artifacts and metadata at their Maven paths with their artifacts' SHA-256 and size; pulpAssets refuses any other unread type instead of returning an empty inventory.",
+      "limits": "Found by reading the importer while adding Debian content; no operator reported it. Pulp's ansible, gem, npm and Hugging Face content remain unmigrated and are planned as unsupported.",
+      "next_action": "Replay TestPulpMigrationOfMavenWithStockMaven on Linux CI."
+    },
+    {
+      "id": "DEFECT.0219",
+      "candidate": "fb8e4429aac49164c5a1b1fc48896ae55aae3766",
+      "summary": "The migration importers planned Maven checksum files (.md5, .sha1, .sha256, .sha512) as copies, but cratectl computes every Maven file's checksums and stores no checksum file: copying Pulp's maven-metadata.xml.md5 stopped sync with 400 checksum_mismatch. Nexus and Artifactory Maven repositories, which hold checksum files, take the same path.",
+      "state": "Repaired at fb8e442: Maven checksum files are derived from any source, neither copied nor verified (ADR 0223). Linux replay pending.",
+      "first_failure": "evidence/2026-12-20/pulp-debian-maven-fb8e442-local.json",
+      "replay": "evidence/2026-12-20/pulp-debian-maven-fb8e442-local.json",
+      "repair": "migrationTarget marks a Maven checksum path derived for the maven and maven2 source formats.",
+      "limits": "Observed with Pulp; the Nexus and Artifactory journeys hold no checksum files, so the shared path is covered by the unit test of migrationTarget and the Pulp journey.",
+      "next_action": "Replay TestPulpMigrationOfMavenWithStockMaven on Linux CI."
     }
   ]
 }

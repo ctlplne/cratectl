@@ -1,0 +1,56 @@
+{
+ "candidate": "fb8e4429aac49164c5a1b1fc48896ae55aae3766",
+ "observed_on": "2026-12-20",
+ "capabilities": [
+  "MIGRATE.PULP"
+ ],
+ "decisions": [
+  "docs/adr/0222-pulp-debian-migration.md",
+  "docs/adr/0223-pulp-maven-migration.md"
+ ],
+ "defects": [
+  "DEFECT.0218",
+  "DEFECT.0219"
+ ],
+ "host": "Darwin arm64 (Apple M1 Max) workstation, macOS 27 (Darwin 27.2.0), Docker Desktop",
+ "runtime": "owned native PostgreSQL 16.15 on loopback 35432 as a nonowner, nonsuperuser runtime role without BYPASSRLS; the registry served over TLS, reached from the containers as example.com",
+ "source": "a real Pulp 3 server (docker.io/pulp/pulp@sha256:451c344b8c469570c151c36259c67f6e26c93cfae4855df74b4431842a7e97c3: pulpcore 3.126.0, pulp_deb 3.11.1, pulp_maven 0.41.0, pulp_rpm 3.39.5, pulp_python 3.38.3, pulp_container 2.30.2, pulp_file 3.126.0) with the Linux cratectl CLI running inside it",
+ "clients": {
+  "apt": "stock apt 3.0.4 (arm64) in the pinned Debian image; packages built by stock dpkg-deb there",
+  "maven": "stock Apache Maven 3.10.0 on JDK 21.0.13+9"
+ },
+ "result": "Debian: packages built by stock dpkg-deb were uploaded to a Pulp deb repository with a simple publication and to one with a structured publication whose packages sit in release components main and contrib. The plan counted two packages for each, sync copied the four to cratectl's pool paths with exact bytes (downloading each from the publication's pool), verify was complete, and after the administrator signed each repository stock apt installed cratectl-apt-hello with its dependency from it (2.0-1 from the simple one, 1.0-1 from the structured one). A repeated sync copied nothing, and once a new package was added that the distribution's publication did not yet serve, the plan refused the stale publication. Maven: a library and an application depending on it, with the library's artifact metadata, were deployed through Pulp's Maven deploy endpoint, which also keeps each artifact's maven-metadata.xml with its MD5, SHA-1 and SHA-256 files. The plan listed twelve files, six of them derived checksum files; the other six were copied to their Maven paths with exact bytes and verified complete, and stock Maven (dependency:get, transitive) resolved the application and the library from cratectl over HTTPS with a reader's token, with exact bytes; a repeated sync copied nothing. The existing file, RPM and Python, and container journeys passed in the same run.",
+ "passes": [
+  {
+   "gate": "TestPulpMigrationWithRealPulp, TestPulpMigrationOfRPMAndPythonWithRealPulp, TestPulpMigrationOfContainersWithStockORAS, TestPulpMigrationOfDebianWithStockAPT and TestPulpMigrationOfMavenWithStockMaven on the committed tree",
+   "result": "pass: 5 tests, 0 failures, 0 skips",
+   "raw_log": ".private/pulp-debian-maven-fb8e442-pass.log",
+   "raw_sha256": "83c31e4c46e5b2bf1fee0bfb94d980c0b6c8c18089e9cf240de434368e673d44"
+  },
+  {
+   "gate": "cmd/cratectl unit tests (TestPulpDebAssetsFollowTheServedPublication, TestPulpMavenAssetsUseMavenPathsAndArtifactDigests), make lint and go test ./... on the committed tree",
+   "result": "pass"
+  }
+ ],
+ "negative_controls": [
+  {
+   "mutation": "TestPulpMigrationOfDebianWithStockAPT at the parent",
+   "outcome": "the plan reported both Debian mappings unsupported (\"the deb format is not yet supported by this importer\")",
+   "raw_log": ".private/pulp-debian-maven-fb8e442-neg-deb.log",
+   "raw_sha256": "f05eff39074d0783fa94028d945d20f6c44041eb82c265644ee5467d02a1d56f"
+  },
+  {
+   "mutation": "TestPulpMigrationOfMavenWithStockMaven at the parent, with its plan diagnostic corrected after the commit to print the plan",
+   "outcome": "the plan reported the Maven mapping supported with no assets (\"supported\":true, \"assets\":0; DEFECT.0218)",
+   "raw_log": ".private/pulp-debian-maven-fb8e442-neg-maven.log",
+   "raw_sha256": "489fd9a797210dd1baff11b7d2dc2d2f598692146bd3cb7b93246acea1030ab8"
+  },
+  {
+   "mutation": "TestPulpMigrationOfMavenWithStockMaven with the Maven lister but Maven checksum files planned as copies, before the commit",
+   "outcome": "sync stopped at Pulp's maven-metadata.xml.md5: cratectl answered 400 checksum_mismatch (DEFECT.0219)",
+   "raw_log": ".private/pulp-debian-maven-fb8e442-checksum-experiment.log",
+   "raw_sha256": "1a74246219022551033ade343e44e25ee5b80336802ff909e7441ce927400862"
+  }
+ ],
+ "limits": "Local macOS ARM64 host; Linux replay pending. Pulp's ansible, gem, npm and Hugging Face content remain unmigrated; the plan lists them as unsupported and verify refuses a mapping of one."
+}

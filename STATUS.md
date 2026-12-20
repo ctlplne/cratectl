@@ -329,6 +329,8 @@ Broad readiness, security and packaging remain unqualified.
     the first member holding an id owns it. A denial at the owner failed a
     group build closed. At the parent it fell through to the other
     member's copy.
+- **Pulp Debian and Maven migration** (`fb8e442`, ADRs 0222 and 0223, DEFECT.0218, `evidence/2026-12-20/pulp-debian-maven-fb8e442-local.json`).
+  Pulp Maven repositories used to plan as supported and copy nothing (DEFECT.0219 covers Maven checksum files).
 - **Git LFS locks list through proxies and groups** (`955895b`, ADR 0221, `evidence/2026-12-20/gitlfs-lock-listing-955895b-local.json`).
   Before, `git lfs locks` through either reported no locks.
 - **Authentik provisions accounts over SCIM** (`d6dd1e0`, ADR 0220, `evidence/2026-12-20/scim-authentik-d6dd1e0-local.json`).
