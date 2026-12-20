@@ -293,6 +293,9 @@ func TestAnsibleProxyWithStockGalaxyPinsUpstreamDigestsAcrossPolicyAndRestart(t 
 	// listing must follow the failures promptly to see it: on a slow runner
 	// the window can close first, so only a listing that took longer than
 	// 1.5 seconds after the first failure is retried.
+	// A failure recorded by an earlier check can expire between failures()
+	// and advertised(), so each attempt repeats the failing fills; a version
+	// that is never withdrawn fails every attempt.
 	withdrawn := func(want, message string, failures func()) {
 		t.Helper()
 		for attempt := 1; ; attempt++ {
@@ -302,7 +305,7 @@ func TestAnsibleProxyWithStockGalaxyPinsUpstreamDigestsAcrossPolicyAndRestart(t 
 			if got == want {
 				return
 			}
-			if time.Since(started) < 1500*time.Millisecond || attempt == 5 {
+			if attempt == 5 {
 				t.Fatal(message, got, time.Since(started))
 			}
 		}
