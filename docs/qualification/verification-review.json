@@ -1899,6 +1899,130 @@
       "reasons": [
         "timestamping has no later evidence"
       ]
+    },
+    {
+      "id": "SEC.SIGNATURES",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "verified",
+      "reasons": [
+        "every remaining item in the row's limits has later evidence",
+        "all journeys behind the row passed at 72209eb on Linux amd64 and arm64, plainly and under the race detector (Nexus on amd64 only, as declared)",
+        "Under a signature policy, stock npm, pip and Maven consume only content whose package-native signature or provenance verifies against the configured trust, rogue and unsigned content is refused, and trusted publishers are bound to their issuer and identity; cratectl verifies and never signs.",
+        "no open defect affects the row"
+      ]
+    },
+    {
+      "id": "SEC.PROVENANCE",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "verified",
+      "reasons": [
+        "every remaining item in the row's limits has later evidence",
+        "all journeys behind the row passed at 72209eb on Linux amd64 and arm64, plainly and under the race detector (Nexus on amd64 only, as declared)",
+        "npm Sigstore provenance, PyPI PEP 740 attestations and Maven signatures are verified offline against configured trust, provenance from another repository or identity is refused, and stock clients then cannot install the refused versions; cratectl verifies and never signs.",
+        "no open defect affects the row"
+      ]
+    },
+    {
+      "id": "SEC.MATURITY",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "verified",
+      "reasons": [
+        "every remaining item in the row's limits has later evidence",
+        "all journeys behind the row passed at 72209eb on Linux amd64 and arm64, plainly and under the race detector (Nexus on amd64 only, as declared)",
+        "A version younger than the maturity period, timed by the upstream's publication clock, is held and released by the worker's scheduled re-evaluation, with stock clients unable to install it until then.",
+        "no open defect affects the row"
+      ]
+    },
+    {
+      "id": "SEC.REVERSE-IMPACT",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "verified",
+      "reasons": [
+        "every remaining item in the row's limits has later evidence",
+        "all journeys behind the row passed at 72209eb on Linux amd64 and arm64, plainly and under the race detector (Nexus on amd64 only, as declared)",
+        "An advisory's impact is traced from the affected package through builds and releases to the deployments that carry it, with exploitability from stock govulncheck's reachability, under current grants.",
+        "no open defect affects the row"
+      ]
+    },
+    {
+      "id": "SEC.SBOM-SPDX",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "not verified",
+      "reasons": [
+        "SPDX 3.0 has no later evidence, and isolated SBOM generation has not run on Linux CI"
+      ]
+    },
+    {
+      "id": "SEC.SBOM-CYCLONEDX",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "not verified",
+      "reasons": [
+        "SPDX 3.0 has no later evidence, and isolated SBOM generation has not run on Linux CI"
+      ]
+    },
+    {
+      "id": "SEC.VEX",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "not verified",
+      "reasons": [
+        "OS-level sandboxing has no Linux CI evidence"
+      ]
+    },
+    {
+      "id": "SEC.VULNERABILITIES",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "not verified",
+      "reasons": [
+        "OS-level sandboxing has no Linux CI evidence"
+      ]
+    },
+    {
+      "id": "SEC.WAIVERS",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "not verified",
+      "reasons": [
+        "OS-level sandboxing has no Linux CI evidence"
+      ]
+    },
+    {
+      "id": "SEC.RESCAN",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "not verified",
+      "reasons": [
+        "OS-level sandboxing has no Linux CI evidence"
+      ]
+    },
+    {
+      "id": "SEC.OFFLINE-INTELLIGENCE",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "not verified",
+      "reasons": [
+        "OS-level sandboxing has no Linux CI evidence"
+      ]
+    },
+    {
+      "id": "SEC.LICENSES",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "not verified",
+      "reasons": [
+        "full feeds, scheduled re-evaluation and OS-level sandboxing have no later evidence"
+      ]
+    },
+    {
+      "id": "SEC.MALICIOUS-CONTENT",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "not verified",
+      "reasons": [
+        "full feeds and broader detectors have no later evidence"
+      ]
+    },
+    {
+      "id": "SEC.SECRETS",
+      "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
+      "decision": "not verified",
+      "reasons": [
+        "full feeds and broader detectors have no later evidence"
+      ]
     }
   ]
 }

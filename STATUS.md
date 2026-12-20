@@ -8,7 +8,7 @@ Broad readiness, security and packaging remain unqualified.
 
 ## 2026-12-20 progress
 
-115 capabilities are verified, the ledger's first: 294 are implementing,
+119 capabilities are verified, the ledger's first: 290 are implementing,
 38 planned and 3 implemented.
 
 - **The first verification review** (`docs/qualification/verification-review.md`).
@@ -96,7 +96,16 @@ Broad readiness, security and packaging remain unqualified.
   unsigned, rogue-key and unattested images directly and through groups.
   Build information and dependency graphs still need native CI plugins, CI
   identities JWKS discovery and a campaign that runs the live exchange, and
-  Notation RFC 3161 timestamps. The security, migration, distribution and
+  Notation RFC 3161 timestamps.
+- **4 security rows are verified at `72209eb`**: package-native signatures
+  and provenance (stock npm, pip and Maven consume only content whose
+  signature or provenance verifies against configured trust), maturity
+  holds released by the worker's scheduled re-evaluation, and reverse
+  impact from advisories through builds and releases to deployments.
+  Vulnerabilities, VEX, waivers, rescans, licenses and offline intelligence
+  wait on the scanner sandbox's stock-analyzer test running on Linux CI;
+  the SBOM rows also need SPDX 3.0; malicious content and secrets need
+  full feeds and broader detectors. The migration, distribution and
   operations rows are reviewed next.
 
 ## 2026-12-19 progress
