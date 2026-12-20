@@ -57,11 +57,16 @@ each at `gems/FULL_NAME.gem`, where a hosted repository serves it, and a
 RubyGems replica checks it by the hosted rules. Its versions index and
 per-gem catalogs are never listed.
 
+A Git LFS proxy keeps each object at its hosted path,
+`objects/OID[0:2]/OID[2:4]/OID`, as a hosted repository does, so its feed
+lists those paths and a Git LFS replica checks each object by its digest.
+
 Edge sites serve exactly the charts, packages and collections their hub
 admitted, with the hub's bytes: stock `helm pull --verify` succeeds against
 a replica with the publisher's keyring, stock SwiftPM verifies a replicated
 release's signature against the publisher's root, and stock dart and
 ansible-galaxy resolve and install from replicas, as stock Conan does from
-a Conan replica and stock gem from a RubyGems replica. Files no client
-fetched at the hub stay absent until one does. Other proxy formats are not
+a Conan replica, stock gem from a RubyGems replica and stock git-lfs from a
+Git LFS replica. Files no client fetched at the hub stay absent until one
+does. Other proxy formats are not
 replication sources yet.

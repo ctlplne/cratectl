@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"path"
 	"regexp"
 	"strings"
 	"time"
@@ -173,9 +174,9 @@ type ReplicationYank struct {
 
 // ReplicableSource reports whether a repository can be a replication source:
 // a hosted repository of a replicable format, a Helm, Pub, Ansible, Swift,
-// Conan or RubyGems proxy, whose cached files a hosted replica receives (ADR
-// 0197), or a Pub, Ansible, Swift or RubyGems group, whose owned archives it
-// receives (ADR 0202).
+// Conan, RubyGems or Git LFS proxy, whose cached files a hosted replica
+// receives (ADR 0197), or a Pub, Ansible, Swift or RubyGems group, whose
+// owned archives it receives (ADR 0202).
 func ReplicableSource(r Repository) bool {
 	return r.Mode == "hosted" && ReplicableFormat(r.Format) || r.Mode == "proxy" && (proxyHostedPath[r.Format] != "" || proxyAtHostedPaths[r.Format] != "") ||
 		r.Mode == "group" && groupArchives[r.Format].media != ""
@@ -210,9 +211,10 @@ var rubyGemsHostedFile = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+-]*\.gem$`
 
 // proxyAtHostedPaths is where a proxy that keeps cached files at their
 // hosted paths already stores them, beside catalogs no hosted repository
-// holds: Swift release archives, and Conan recipe and package files, which
-// path order lists before the manifest that names them (ADR 0197).
-var proxyAtHostedPaths = map[string]string{SwiftFormat: swiftpkg.ArchiveDirectory, ConanFormat: conanpkg.Directory}
+// holds: Swift release archives, Conan recipe and package files, which path
+// order lists before the manifest that names them, and Git LFS objects
+// (ADR 0197).
+var proxyAtHostedPaths = map[string]string{SwiftFormat: swiftpkg.ArchiveDirectory, ConanFormat: conanpkg.Directory, GitLFSFormat: GitLFSObjectDirectory}
 
 // proxyFeed lists a proxy's cached files at their hosted paths, the newest
 // stored copy of each.
@@ -265,6 +267,10 @@ func proxyStoredQuery(format, hosted string) (string, string, bool) {
 		return `SELECT path,digest,size,media_type,created_at FROM cratectl.artifacts WHERE repository=$1 AND path=$2`, hosted, ok
 	case ConanFormat:
 		_, ok := conanpkg.ParsePath(hosted)
+		return `SELECT path,digest,size,media_type,created_at FROM cratectl.artifacts WHERE repository=$1 AND path=$2`, hosted, ok
+	case GitLFSFormat:
+		oid := path.Base(hosted)
+		ok := ValidGitLFSOID(oid) && GitLFSObjectPath(oid) == hosted
 		return `SELECT path,digest,size,media_type,created_at FROM cratectl.artifacts WHERE repository=$1 AND path=$2`, hosted, ok
 	}
 	file, ok := proxyPinnedFile(format, hosted)

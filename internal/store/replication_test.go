@@ -70,3 +70,21 @@ func TestRubyGemsProxyReplicatesCachedArchivesAtHostedPaths(t *testing.T) {
 		}
 	}
 }
+
+// A Git LFS proxy keeps each object at its hosted path, so its feed lists
+// those paths and a replica's fetch reads the stored object there (ADR 0197).
+func TestGitLFSProxyReplicatesObjectsAtTheirPaths(t *testing.T) {
+	if !ReplicableSource(Repository{Format: GitLFSFormat, Mode: "proxy"}) || proxyAtHostedPaths[GitLFSFormat] != GitLFSObjectDirectory {
+		t.Fatal("a Git LFS proxy is not a replication source of its objects")
+	}
+	oid := strings.Repeat("ab", 32)
+	query, match, ok := proxyStoredQuery(GitLFSFormat, GitLFSObjectPath(oid))
+	if !ok || match != GitLFSObjectPath(oid) || !strings.Contains(query, "path=$2") {
+		t.Fatal("stored object query", query, match, ok)
+	}
+	for _, hosted := range []string{"objects/ab/ab/" + strings.Repeat("cd", 32), "objects/" + oid, "objects/ab/ab/" + oid + "/x", "objects/ab/ab/" + strings.ToUpper(oid)} {
+		if _, _, ok := proxyStoredQuery(GitLFSFormat, hosted); ok {
+			t.Fatal("accepted", hosted)
+		}
+	}
+}

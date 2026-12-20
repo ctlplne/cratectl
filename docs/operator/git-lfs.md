@@ -84,6 +84,10 @@ git lfs pull
 - Uploads answer `405`; push to the remote or a hosted repository.
 - Deny, delete, restore and review cached objects as hosted ones. A review
   proxy holds each fetched object until it is allowed.
+- A proxy is a replication source of the objects it cached (ADR 0197): a
+  hosted replica pulls them from its feed, and a denial at the proxy
+  withdraws an object from the replica on its next pass. See the replication
+  guide.
 
 ## Read through an ordered group
 
