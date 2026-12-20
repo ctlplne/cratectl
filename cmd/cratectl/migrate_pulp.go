@@ -111,7 +111,8 @@ func pulpFind(ctx context.Context, n nexusSource, name string) (pulpRepository, 
 }
 
 // pulpAssets lists the content of a repository's latest version: files with
-// each file's size from its artifact, RPM packages and Python distributions.
+// each file's size from its artifact, RPM packages, Python distributions,
+// container images, Debian packages and Maven files.
 func pulpAssets(ctx context.Context, n nexusSource, name string) ([]nexusAsset, error) {
 	repo, err := pulpFind(ctx, n, name)
 	if err != nil {
@@ -128,9 +129,14 @@ func pulpAssets(ctx context.Context, n nexusSource, name string) ([]nexusAsset, 
 		return pulpPythonAssets(ctx, n, name, repo.LatestVersion)
 	case "container":
 		return pulpContainerAssets(ctx, n, name, repo)
+	case "deb":
+		return pulpDebAssets(ctx, n, name, repo)
+	case "maven":
+		return pulpMavenAssets(ctx, n, name, repo.LatestVersion)
 	case "file":
 	default:
-		return out, nil
+		// The planner supports no other type; never report one as empty.
+		return nil, fmt.Errorf("source repository %s holds %s content, which this importer does not read", name, pulpType(repo.Href))
 	}
 	next := "/pulp/api/v3/content/file/files/?" + url.Values{"repository_version": {repo.LatestVersion}, "limit": {"500"}, "offset": {"0"}}.Encode()
 	for next != "" {
@@ -340,7 +346,7 @@ func pulpPythonAssets(ctx context.Context, n nexusSource, name, version string) 
 
 // pulpDistributions names each repository type's distribution and
 // publication endpoints.
-var pulpDistributions = map[string]string{"file": "file/file", "rpm": "rpm/rpm", "python": "python/pypi", "container": "container/container"}
+var pulpDistributions = map[string]string{"file": "file/file", "rpm": "rpm/rpm", "python": "python/pypi", "container": "container/container", "deb": "deb/apt", "maven": "maven/maven"}
 
 // pulpServed is the distribution serving a repository: its content URL
 // prefix, its base path and the publication it names, if any.

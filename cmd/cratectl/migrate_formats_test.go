@@ -26,6 +26,13 @@ func TestMigrationTargetsMapNexusLayouts(t *testing.T) {
 		{"rpm", "cratectl-base-1.0-1.noarch.rpm", "", false},
 		{"rpm", "repodata/repomd.xml", "", true},
 		{"maven2", "com/acme/lib/1.0/lib-1.0.jar", "com/acme/lib/1.0/lib-1.0.jar", false},
+		// cratectl computes Maven checksums, so checksum files are derived.
+		{"maven2", "com/acme/lib/1.0/lib-1.0.jar.sha1", "", true},
+		{"maven", "com/acme/lib/maven-metadata.xml", "com/acme/lib/maven-metadata.xml", false},
+		{"maven", "com/acme/lib/maven-metadata.xml.md5", "", true},
+		{"maven", "com/acme/lib/maven-metadata.xml.sha256", "", true},
+		{"maven", "com/acme/lib/1.0/lib-1.0.pom.sha512", "", true},
+		{"raw", "docs/readme.txt.sha1", "docs/readme.txt.sha1", false},
 	} {
 		target, derived := migrationTarget(c.format, c.source)
 		if target != c.target || derived != c.derived {

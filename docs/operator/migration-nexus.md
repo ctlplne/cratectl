@@ -106,6 +106,10 @@ the checkpoint resumes where each pass stopped.
 `cratectl migrate-pulp` accepts the same subcommands and flags (ADR 0138). Use the Pulp API base URL as `--source`.
 
 - File repositories migrate to generic repositories, downloaded through each repository's distribution and checked against Pulp's SHA-256.
+- RPM repositories migrate to RPM repositories, Python repositories to PyPI repositories and container repositories to OCI repositories (ADR 0200).
+- Debian (`deb`) repositories migrate to APT repositories (ADR 0222). Each package goes to the pool path its control stanza names. Distribute a simple or structured publication of the repository's latest version first; a distribution serving an older one is refused. Sign the migrated repository's InRelease before apt reads it.
+- Maven repositories migrate to Maven repositories (ADR 0223): artifacts and metadata files keep their Maven paths. Checksum files are not copied, from any source: cratectl computes them.
+- Ansible, gem, npm and Hugging Face repositories are not yet migrated; the plan lists them as unsupported, and verify refuses a mapping of one.
 - Pulp cannot freeze a repository, so freeze writes by hand and add `--source-frozen` to `cutover` and `rollback`.
 
 ## From Harbor

@@ -430,3 +430,238 @@ func TestPulpMigrationOfContainersWithStockORAS(t *testing.T) {
 		t.Fatal("a repeated sync copied again", out)
 	}
 }
+
+// cratectl migrate-pulp moves Debian packages (ADR 0222) that stock dpkg-deb
+// built, from a Pulp repository with a simple publication and one with a
+// structured publication whose packages sit in two release components. The
+// plan counts them, sync copies them to cratectl's pool paths with exact
+// bytes, verify is complete, and stock apt installs a migrated package with
+// its dependency from each once the administrator signs it. A distribution
+// serving an older publication is refused rather than copied from.
+func TestPulpMigrationOfDebianWithStockAPT(t *testing.T) {
+	docker, err := exec.LookPath("docker")
+	if err != nil {
+		t.Fatal("stock docker is required to run apt and Pulp; integration never silently skips", err)
+	}
+	p, done := newReplicationPairWith(t, "pulp-migrate-deb-other", true)
+	defer done()
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "pulp-debs", Format: "apt", Mode: "hosted", Access: "tenant"},
+		store.Repository{Name: "pulp-debs-structured", Format: "apt", Mode: "hosted", Access: "tenant"})
+	c, fixtures := startAPTClient(t, docker, p)
+	f := startPulp(t, p)
+	packages := map[string][]byte{}
+	for _, name := range []string{"cratectl-apt-base.deb", "cratectl-apt-hello.deb", "cratectl-apt-hello-1.0.deb"} {
+		data, err := os.ReadFile(filepath.Join(fixtures, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		packages[name] = data
+		f.copyIn(data, "/tmp/"+name)
+	}
+	upload := func(repo, name, release string) {
+		t.Helper()
+		f.api(`T=$(curl $A -X POST -F file=@/tmp/` + name + ` -F repository=` + repo + release + ` $B/content/deb/packages/ | field '["task"]'); wait_task $T`)
+	}
+	publish := func(repo, layout string) string {
+		t.Helper()
+		return f.api(`V=$(curl $A http://127.0.0.1` + repo + ` | field '["latest_version_href"]');
+T=$(curl $A -X POST -H "Content-Type: application/json" $B/publications/deb/apt/ -d "{\"repository_version\":\"$V\",\"` + layout + `\":true}" | field '["task"]'); wait_task $T >/dev/null;
+curl $A http://127.0.0.1$T | field '["created_resources"][0]'`)
+	}
+	simple := f.repository("deb/apt", "debs-simple", false)
+	upload(simple, "cratectl-apt-base.deb", "")
+	upload(simple, "cratectl-apt-hello.deb", "")
+	f.distribution("deb/apt", "debs-simple", `"publication":"`+publish(simple, "simple")+`"`)
+	structured := f.repository("deb/apt", "debs-structured", false)
+	upload(structured, "cratectl-apt-base.deb", " -F distribution=bookworm -F component=main")
+	upload(structured, "cratectl-apt-hello-1.0.deb", " -F distribution=bookworm -F component=contrib")
+	f.distribution("deb/apt", "debs-structured", `"publication":"`+publish(structured, "structured")+`"`)
+
+	maps := []string{"--map", "debs-simple=pulp-debs", "--map", "debs-structured=pulp-debs-structured"}
+	out := f.migrate(true, "plan", maps...)
+	var plan struct {
+		Mappings []struct {
+			Supported    bool
+			Assets, Copy int
+		} `json:"mappings"`
+	}
+	if json.Unmarshal([]byte(out), &plan) != nil || len(plan.Mappings) != 2 {
+		t.Fatal("plan", out)
+	}
+	for n, m := range plan.Mappings {
+		if !m.Supported || m.Copy != 2 || m.Assets != 2 {
+			t.Fatal("plan mapping", n, out)
+		}
+	}
+	if w := mavenHTTP(t, p.s, p.sourceOwner, "GET", "/apt/pulp-debs/pool/cratectl-apt-base/1.0-1/all/cratectl-apt-base.deb", ""); w.Code != 404 {
+		t.Fatal("the dry run changed cratectl", w.Code)
+	}
+	if out = f.migrate(true, "sync", maps...); !strings.Contains(out, `"copied":4,`) {
+		t.Fatal("sync", out)
+	}
+	if out = f.migrate(true, "verify", maps...); !strings.Contains(out, `"complete":true`) || !strings.Contains(out, `"verified":4`) {
+		t.Fatal("verify", out)
+	}
+	for repo, want := range map[string]map[string]string{
+		"pulp-debs":            {"pool/cratectl-apt-base/1.0-1/all/cratectl-apt-base.deb": "cratectl-apt-base.deb", "pool/cratectl-apt-hello/2.0-1/all/cratectl-apt-hello.deb": "cratectl-apt-hello.deb"},
+		"pulp-debs-structured": {"pool/cratectl-apt-base/1.0-1/all/cratectl-apt-base.deb": "cratectl-apt-base.deb", "pool/cratectl-apt-hello/1.0-1/all/cratectl-apt-hello.deb": "cratectl-apt-hello-1.0.deb"},
+	} {
+		for target, fixture := range want {
+			if w := mavenHTTP(t, p.s, p.sourceOwner, "GET", "/apt/"+repo+"/"+target, ""); w.Code != 200 || !bytes.Equal(w.Body.Bytes(), packages[fixture]) {
+				t.Fatal("migrated Debian bytes", repo, target, w.Code)
+			}
+		}
+	}
+	// Stock apt installs a migrated package and its dependency from each
+	// repository once the administrator signs it.
+	for repo, greeting := range map[string]string{"pulp-debs": "Hello from a governed APT repository", "pulp-debs-structured": "Hello 1.0 from a governed APT repository"} {
+		if code := c.sign(p, repo, "signer"); code != 201 && code != 200 {
+			t.Fatal("sign", repo, code)
+		}
+		if out, err := c.install(p.sourceOwner, "cratectl-apt-hello", repo); err != nil || !strings.Contains(out, greeting) {
+			t.Fatal("stock apt install from the migrated repository", repo, err, out)
+		}
+	}
+	if out = f.migrate(true, "sync", maps...); !strings.Contains(out, `"copied":0,`) {
+		t.Fatal("a second sync copied again", out)
+	}
+
+	// A new version the distribution does not yet serve is refused rather
+	// than inventoried from an older publication.
+	upload(simple, "cratectl-apt-hello-1.0.deb", "")
+	if out = f.migrate(false, "plan", maps...); !strings.Contains(out, "not its latest version") {
+		t.Fatal("a stale publication was planned", out)
+	}
+	t.Log("stale publication refused:", strings.TrimSpace(out))
+}
+
+// cratectl migrate-pulp moves a Pulp Maven repository (ADR 0223). A library
+// and an application that depends on it, with the library's artifact
+// metadata, deployed through Pulp's Maven deploy endpoint, are copied to
+// their Maven paths with exact bytes, verify is complete, and stock Maven
+// resolves the application with its dependency from cratectl over HTTPS.
+// Before, the plan reported the repository supported and copied nothing.
+func TestPulpMigrationOfMavenWithStockMaven(t *testing.T) {
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mvn := filepath.Join(root, ".cache/apache-maven-3.10.0/bin/mvn")
+	java := filepath.Join(root, ".cache/jdk-21.0.13+9/Contents/Home")
+	if _, err := os.Stat(mvn); err != nil {
+		t.Fatal("pinned stock Maven 3.10.0 is required; integration never silently skips", err)
+	}
+	if _, err := os.Stat(filepath.Join(java, "bin/java")); err != nil {
+		t.Fatal("pinned JDK 21 is required; integration never silently skips", err)
+	}
+	plugins := filepath.Join(root, ".cache/cratectl-maven-replication-m2")
+	p, done := newReplicationPairWith(t, "pulp-migrate-maven-other", true)
+	defer done()
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "pulp-maven", Format: "maven", Mode: "hosted", Access: "tenant"})
+	reader := provisionReader(t, p, "pulp-maven-reader")
+	f := startPulp(t, p)
+	// Maven repositories take no autopublish setting.
+	source := f.api(`curl $A -X POST -H "Content-Type: application/json" $B/repositories/maven/maven/ -d '{"name":"mvn-src"}' | field '["pulp_href"]'`)
+	f.distribution("maven/maven", "mvn-src", `"repository":"`+source+`"`)
+	files := map[string][]byte{}
+	deploy := func(target string, body []byte) {
+		t.Helper()
+		files[target] = body
+		f.copyIn(body, "/tmp/deploy")
+		if code := f.api(`curl $A -o /dev/null -w "%{http_code}" -X PUT --data-binary @/tmp/deploy http://127.0.0.1/pulp/maven/mvn-src/` + target); code != "201" {
+			t.Fatal("deploy to Pulp", target, code)
+		}
+	}
+	pom := func(artifact, dependency string) []byte {
+		body := `<project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion><groupId>dev.cratectl.pulp</groupId><artifactId>` + artifact +
+			`</artifactId><version>1.0.0</version><packaging>jar</packaging>`
+		if dependency != "" {
+			body += `<dependencies><dependency><groupId>dev.cratectl.pulp</groupId><artifactId>` + dependency + `</artifactId><version>1.0.0</version></dependency></dependencies>`
+		}
+		return []byte(body + `</project>`)
+	}
+	for _, artifact := range []struct{ name, dependency string }{{"pulp-lib", ""}, {"pulp-app", "pulp-lib"}} {
+		dir := "dev/cratectl/pulp/" + artifact.name + "/1.0.0/" + artifact.name + "-1.0.0"
+		deploy(dir+".jar", bytes.Repeat([]byte("migrated "+artifact.name+" bytes\n"), 300))
+		deploy(dir+".pom", pom(artifact.name, artifact.dependency))
+	}
+	deploy("dev/cratectl/pulp/pulp-lib/maven-metadata.xml", []byte(`<?xml version="1.0" encoding="UTF-8"?><metadata><groupId>dev.cratectl.pulp</groupId>`+
+		`<artifactId>pulp-lib</artifactId><versioning><latest>1.0.0</latest><release>1.0.0</release><versions><version>1.0.0</version></versions>`+
+		`<lastUpdated>20261220000000</lastUpdated></versioning></metadata>`))
+
+	maps := []string{"--map", "mvn-src=pulp-maven"}
+	out := f.migrate(true, "plan", maps...)
+	var plan struct {
+		Mappings []struct {
+			Supported             bool
+			Assets, Copy, Derived int
+		} `json:"mappings"`
+	}
+	// Pulp's deploy endpoint also keeps each artifact's maven-metadata.xml
+	// with its MD5, SHA-1 and SHA-256 files. cratectl computes checksums,
+	// so the six checksum files are derived and not copied.
+	if json.Unmarshal([]byte(out), &plan) != nil || len(plan.Mappings) != 1 || !plan.Mappings[0].Supported || plan.Mappings[0].Assets != 12 || plan.Mappings[0].Copy != 6 ||
+		plan.Mappings[0].Derived != 6 {
+		t.Fatal("plan", out, f.inside(false, `python3 -c "import json; [print(a['path']) for a in json.load(open('/opt/migrate/state/plan.json'))['actions']]"`))
+	}
+	if out = f.migrate(true, "sync", maps...); !strings.Contains(out, `"copied":6,`) {
+		t.Fatal("sync", out)
+	}
+	if out = f.migrate(true, "verify", maps...); !strings.Contains(out, `"complete":true`) || !strings.Contains(out, `"verified":6`) {
+		t.Fatal("verify", out)
+	}
+	for target, body := range files {
+		if strings.HasSuffix(target, "maven-metadata.xml") {
+			continue
+		}
+		if w := mavenHTTP(t, p.s, p.sourceOwner, "GET", "/r/pulp-maven/"+target, ""); w.Code != 200 || !bytes.Equal(w.Body.Bytes(), body) {
+			t.Fatal("migrated Maven bytes", target, w.Code)
+		}
+	}
+	if w := mavenHTTP(t, p.s, p.sourceOwner, "GET", "/r/pulp-maven/dev/cratectl/pulp/pulp-lib/maven-metadata.xml", ""); w.Code != 200 || !strings.Contains(w.Body.String(), "<version>1.0.0</version>") {
+		t.Fatal("migrated Maven metadata", w.Code, w.Body.String())
+	}
+
+	// Stock Maven, trusting the operator's CA, resolves the application and
+	// its dependency from the migrated repository with a reader's token.
+	work := t.TempDir()
+	truststore := filepath.Join(work, "truststore.p12")
+	if err := os.WriteFile(truststore, mustRead(t, filepath.Join(java, "lib/security/cacerts")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command(filepath.Join(java, "bin/keytool"), "-importcert", "-noprompt", "-alias", "cratectl-operator", "-file", p.caFile,
+		"-keystore", truststore, "-storepass", "changeit").CombinedOutput(); err != nil {
+		t.Fatal("keytool", err, string(out))
+	}
+	settings := filepath.Join(work, "settings.xml")
+	if err := os.WriteFile(settings, []byte("<settings><servers><server><id>cratectl</id><username>token</username><password>"+reader+"</password></server></servers></settings>"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// Maven's own plugins seed the local repository when an earlier
+	// journey has kept them; otherwise Maven fetches them.
+	local := filepath.Join(work, "local")
+	if _, err := os.Stat(plugins); err == nil {
+		if err := os.CopyFS(local, os.DirFS(plugins)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var resolved bytes.Buffer
+	cmd := exec.Command(mvn, append(append([]string{"-B", "-ntp", "-s", settings, "-Dmaven.repo.local=" + local}, mavenCentralMirror(t, work)...),
+		"org.apache.maven.plugins:maven-dependency-plugin:3.8.1:get", "-Dartifact=dev.cratectl.pulp:pulp-app:1.0.0",
+		"-DremoteRepositories=cratectl::default::"+p.base+"/r/pulp-maven/", "-Dtransitive=true")...)
+	cmd.Dir, cmd.Stdout, cmd.Stderr = work, &resolved, &resolved
+	cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + work, "JAVA_HOME=" + java, "NO_PROXY=127.0.0.1",
+		"MAVEN_OPTS=-Djava.net.useSystemProxies=false -Djavax.net.ssl.trustStore=" + truststore + " -Djavax.net.ssl.trustStorePassword=changeit"}
+	if err := cmd.Run(); err != nil {
+		t.Fatal("stock Maven resolution from the migrated repository", err, resolved.String())
+	}
+	for _, artifact := range []string{"pulp-app", "pulp-lib"} {
+		target := "dev/cratectl/pulp/" + artifact + "/1.0.0/" + artifact + "-1.0.0.jar"
+		if got, err := os.ReadFile(filepath.Join(local, target)); err != nil || !bytes.Equal(got, files[target]) {
+			t.Fatal("stock Maven resolved other bytes", target, err)
+		}
+	}
+	if out = f.migrate(true, "sync", maps...); !strings.Contains(out, `"copied":0,`) {
+		t.Fatal("a second sync copied again", out)
+	}
+}

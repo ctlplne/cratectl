@@ -160,7 +160,7 @@ type migrationPlan struct {
 	InventoryTook          string           `json:"inventory_duration"`
 }
 
-var nexusFormats = map[string]string{"raw": "generic", "maven2": "maven", "generic": "generic", "maven": "maven", "file": "generic", "npm": "npm", "pypi": "pypi", "docker": "oci", "rpm": "rpm", "python": "pypi", "container": "oci"}
+var nexusFormats = map[string]string{"raw": "generic", "maven2": "maven", "generic": "generic", "maven": "maven", "file": "generic", "npm": "npm", "pypi": "pypi", "docker": "oci", "rpm": "rpm", "python": "pypi", "container": "oci", "deb": "apt"}
 
 // nexusOnlyFormats publish through native APIs that this importer reads
 // from Nexus Repository's layout only.
@@ -168,7 +168,7 @@ var nexusOnlyFormats = map[string]bool{"npm": true, "pypi": true, "docker": true
 
 // pulpOnlyFormats are Pulp repository types whose content this importer reads
 // through Pulp's content API (ADR 0200).
-var pulpOnlyFormats = map[string]bool{"rpm": true, "python": true, "container": true}
+var pulpOnlyFormats = map[string]bool{"rpm": true, "python": true, "container": true, "deb": true}
 
 func runMigrateNexus(args []string, out io.Writer) error { return runMigrate("nexus", args, out) }
 

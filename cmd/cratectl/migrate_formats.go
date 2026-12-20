@@ -17,7 +17,9 @@ import (
 	"strings"
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
+	"ctlplne.dev/cratectl/internal/debian"
 	"ctlplne.dev/cratectl/internal/rpm"
+	"ctlplne.dev/cratectl/internal/store"
 )
 
 // Nexus stores an npm tarball at NAME/-/BASENAME-VERSION.tgz beside the
@@ -55,6 +57,13 @@ func migrationTarget(format, source string) (target string, derived bool) {
 			return "", true
 		}
 		return m[3], false
+	case "maven", "maven2":
+		// cratectl computes every Maven file's checksums and serves them at
+		// the checksum paths; it stores no checksum file (ADR 0223).
+		if _, algorithm := store.SplitMavenChecksumPath(source); algorithm != "" {
+			return "", true
+		}
+		return source, false
 	case "rpm":
 		// Repository metadata is derived from the packages; a package without a
 		// canonical location has none in cratectl.
@@ -78,7 +87,15 @@ func publishMigrated(ctx context.Context, n nexusSource, target agentClient, a m
 	case "pypi", "python":
 		return publishMigratedPython(ctx, target, a, file)
 	case "rpm":
-		return publishMigratedRPM(ctx, target, a, file)
+		if a.Size > rpm.MaxPackageBytes {
+			return errors.New("RPM package exceeds cratectl's package budget")
+		}
+		return publishMigratedNative(ctx, target, "/rpm/", a, file)
+	case "deb":
+		if a.Size > debian.MaxArchiveBytes {
+			return errors.New("Debian package exceeds cratectl's archive budget")
+		}
+		return publishMigratedNative(ctx, target, "/apt/", a, file)
 	}
 	put, err := http.NewRequestWithContext(ctx, "PUT", target.base+"/r/"+a.Target+"/"+(&url.URL{Path: a.TargetPath}).EscapedPath(), file)
 	if err != nil {
@@ -103,14 +120,12 @@ func sendMigrated(target agentClient, request *http.Request) error {
 	return nil
 }
 
-// publishMigratedRPM publishes one package at its canonical location, where
-// cratectl reads the header and refuses a package that names another
+// publishMigratedNative publishes one RPM or Debian package at its canonical
+// location under the format's prefix, where cratectl reads the package's
+// header or control stanza and refuses a package that names another
 // location, and checks that cratectl stored exactly the verified bytes.
-func publishMigratedRPM(ctx context.Context, target agentClient, a migrationAction, file *os.File) error {
-	if a.Size > rpm.MaxPackageBytes {
-		return errors.New("RPM package exceeds cratectl's package budget")
-	}
-	put, err := http.NewRequestWithContext(ctx, "PUT", target.base+"/rpm/"+a.Target+"/"+(&url.URL{Path: a.TargetPath}).EscapedPath(), file)
+func publishMigratedNative(ctx context.Context, target agentClient, prefix string, a migrationAction, file *os.File) error {
+	put, err := http.NewRequestWithContext(ctx, "PUT", target.base+prefix+a.Target+"/"+(&url.URL{Path: a.TargetPath}).EscapedPath(), file)
 	if err != nil {
 		return err
 	}
