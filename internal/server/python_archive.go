@@ -83,6 +83,12 @@ func pythonCoreMetadata(raw []byte, name, version string) (pythonCore, error) {
 		return out, errPythonArchive
 	}
 	headers, e := textproto.NewReader(bufio.NewReader(bytes.NewReader(raw))).ReadMIMEHeader()
+	// Core metadata is an email message whose body, the description, is
+	// optional. Metadata of headers alone, as uv's build backend writes it,
+	// ends with the file rather than a blank line (ADR 0206).
+	if e == io.EOF {
+		e = nil
+	}
 	if e != nil || len(headers.Values("Name")) != 1 || len(headers.Values("Version")) != 1 || len(headers.Values("Metadata-Version")) != 1 || len(headers.Values("Requires-Python")) > 1 {
 		return out, errPythonArchive
 	}

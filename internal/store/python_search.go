@@ -6,6 +6,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"io"
 	"maps"
 	"net/textproto"
 	"slices"
@@ -92,6 +93,10 @@ ORDER BY a.path LIMIT $5`, i.Tenant, r.Name, maxBytes, r.RequireReview, maxFiles
 
 func selectPythonSearchHit(hits map[string]pythonSearchCandidate, hit PythonSearchHit, raw string, names, summaries []string) error {
 	headers, err := textproto.NewReader(bufio.NewReader(strings.NewReader(raw))).ReadMIMEHeader()
+	// Metadata of headers alone ends with the file (ADR 0206).
+	if err == io.EOF {
+		err = nil
+	}
 	if err != nil || hit.Name == "" || len(hit.Name) > 200 || len(hit.Version) > 100 {
 		return ErrPythonUnvalidated
 	}

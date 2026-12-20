@@ -165,6 +165,8 @@ func (s *Server) pythonSimple(w http.ResponseWriter, r *http.Request, i store.Id
 			return
 		}
 		files := []map[string]any{}
+		versions := []string{}
+		listed := map[string]bool{}
 		allSizes := true
 		page.WriteString("<!doctype html><html><head><meta name=\"pypi:repository-version\" content=\"1.0\"></head><body>\n")
 		for _, filename := range filenames {
@@ -197,6 +199,13 @@ func (s *Server) pythonSimple(w http.ResponseWriter, r *http.Request, i store.Id
 			}
 			core := pythonCoreAdvertised(file.File)
 			entry := map[string]any{"filename": filename, "url": link, "hashes": hashes, "requires-python": file.File.RequiresPython, "yanked": yanked, "core-metadata": core, "dist-info-metadata": core}
+			if !file.Uploaded.IsZero() {
+				entry["upload-time"] = file.Uploaded.UTC().Format(pythonUploadTimeLayout)
+			}
+			if version := file.File.Version; version != "" && !listed[version] {
+				listed[version] = true
+				versions = append(versions, version)
+			}
 			if file.Size >= 0 {
 				entry["size"] = file.Size
 			} else if file.File.Size != nil {
@@ -234,7 +243,8 @@ func (s *Server) pythonSimple(w http.ResponseWriter, r *http.Request, i store.Id
 		if allSizes {
 			apiVersion = "1.1"
 		}
-		response = map[string]any{"meta": map[string]string{"api-version": apiVersion}, "name": project, "files": files}
+		sort.Strings(versions)
+		response = map[string]any{"meta": map[string]string{"api-version": apiVersion}, "name": project, "files": files, "versions": versions}
 	}
 	encoded := page.Bytes()
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -375,3 +385,9 @@ func (s *Server) pythonDownload(w http.ResponseWriter, r *http.Request, i store.
 	w.Header().Set("ETag", `"sha256:`+file.CoreSHA256+`"`)
 	http.ServeContent(w, r, path.Base(filename)+".metadata", time.Time{}, strings.NewReader(file.CoreMetadata))
 }
+
+// pythonUploadTimeLayout is PEP 700's upload-time format: UTC to the
+// microsecond. A JSON project page dates each file it lists and names every
+// version its files carry, as API version 1.1 requires; uv's exclude-newer
+// and pip's uploaded-prior-to read the times (ADR 0206).
+const pythonUploadTimeLayout = "2006-01-02T15:04:05.000000Z"

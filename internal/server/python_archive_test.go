@@ -32,6 +32,21 @@ func pythonWheelFixture(t testing.TB, core string, extra map[string]string) []by
 	}
 	return out.Bytes()
 }
+
+// Core metadata of headers alone, which uv's build backend writes without a
+// trailing blank line, is complete; truncated or ambiguous metadata is not.
+func TestPythonCoreMetadataWithoutDescription(t *testing.T) {
+	core, err := pythonCoreMetadata([]byte("Metadata-Version: 2.3\nName: Words\nVersion: 1.0.0\nSummary: fixture\nRequires-Python: >=3.9\n"), "words", "1.0.0")
+	if err != nil || core.Name != "words" || core.Version != "1.0.0" || core.RequiresPython != ">=3.9" {
+		t.Fatal("headers-only core metadata", core, err)
+	}
+	for _, raw := range []string{"", "Metadata-Version: 2.3\nName: words\n", "Metadata-Version: 2.3\nName: words\nVersion: 1.0.0\nName: other\n"} {
+		if _, err := pythonCoreMetadata([]byte(raw), "words", "1.0.0"); err == nil {
+			t.Fatalf("incomplete core metadata accepted: %q", raw)
+		}
+	}
+}
+
 func TestPythonSourceArchiveWithoutExecution(t *testing.T) {
 	core := "Metadata-Version: 2.4\nName: pkg\nVersion: 1.0\nRequires-Dist: dep==1.0\n\n"
 	build := func(link string) []byte {

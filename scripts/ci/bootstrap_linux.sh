@@ -360,6 +360,12 @@ if test "$client_set" = all; then
   test -x ".cache/cratectl-pnpm-12.30.1/node_modules/@pnpm/$pnpm_exe/pnpm"
   npm install --prefix .cache/cratectl-yarn-4.19.0 --ignore-scripts --no-audit --no-fund --silent @yarnpkg/cli-dist@4.19.0
   grep -q '"integrity": "sha512-jjv4NIPlz974CUxGIdQDuK7mRb1f26BFIdkCkuFcM/64LT9tTRVj7/UqEv9bcB8DKFvtUw680CVo71bEBsHjuA=="' .cache/cratectl-yarn-4.19.0/package-lock.json
+  # Stock uv 0.14.0 with pip 26.2.2, and Poetry 2.5.3, for the Python
+  # client journeys (ADR 0206), in the virtual environments the tests use.
+  python -m venv "$root/.cache/cratectl-uv-0.14.0"
+  "$root/.cache/cratectl-uv-0.14.0/bin/python" -m pip install --disable-pip-version-check --quiet --only-binary :all: pip==26.2.2 uv==0.14.0
+  python -m venv "$root/.cache/cratectl-poetry-2.5.3"
+  "$root/.cache/cratectl-poetry-2.5.3/bin/python" -m pip install --disable-pip-version-check --quiet --only-binary :all: poetry==2.5.3
   # The Harbor 2.16.0 online installer for the Harbor migration journey
   # (ADR 0150); its images are pulled by digest during the test.
   case "$architecture" in

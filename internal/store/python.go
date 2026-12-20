@@ -158,6 +158,10 @@ type PythonFileView struct {
 	Path, Key, Digest, Integrity string
 	Size                         int64
 	Blocked                      bool
+	// Uploaded is when the file was uploaded: to this repository for hosted
+	// content, and the upstream's recorded upload time for a proxy's. It is
+	// zero when a proxy's upstream gave none (ADR 0206).
+	Uploaded time.Time
 }
 type PythonMember struct {
 	Repository Repository
@@ -252,7 +256,7 @@ func pythonViewInTx(ctx context.Context, tx pgx.Tx, i Identity, repo, name strin
 					denied[file.Integrity] = true
 				}
 				if r.Mode == "hosted" {
-					member.Files = append(member.Files, PythonFileView{File: file, Path: a.Path, Digest: a.Digest, Size: a.Size, Blocked: a.Deleted || !file.Validated || a.Decision == "denied" || ((r.RequireReview || group.RequireReview) && a.Decision != "allowed")})
+					member.Files = append(member.Files, PythonFileView{File: file, Path: a.Path, Digest: a.Digest, Size: a.Size, Uploaded: a.Created, Blocked: a.Deleted || !file.Validated || a.Decision == "denied" || ((r.RequireReview || group.RequireReview) && a.Decision != "allowed")})
 				}
 			}
 			rows.Close()
@@ -319,13 +323,13 @@ func pythonViewInTx(ctx context.Context, tx pgx.Tx, i Identity, repo, name strin
 				for _, key := range catalog.Files {
 					keys = append(keys, key)
 				}
-				sources, e := tx.Query(ctx, `SELECT key,format,package,coordinate,version,url,integrity,metadata FROM cratectl.native_sources WHERE repository=$1 AND format='pypi' AND key=ANY($2::text[]) AND source_revision=$4 LIMIT $3`, r.Name, keys, maxFiles+1, r.SourceRevision)
+				sources, e := tx.Query(ctx, `SELECT key,format,package,coordinate,version,url,integrity,metadata,published_at FROM cratectl.native_sources WHERE repository=$1 AND format='pypi' AND key=ANY($2::text[]) AND source_revision=$4 LIMIT $3`, r.Name, keys, maxFiles+1, r.SourceRevision)
 				if e != nil {
 					return e
 				}
 				for sources.Next() {
 					var source NativeSource
-					if e = sources.Scan(&source.Key, &source.Format, &source.Name, &source.Coordinate, &source.Version, &source.URL, &source.Integrity, &source.Metadata); e != nil {
+					if e = sources.Scan(&source.Key, &source.Format, &source.Name, &source.Coordinate, &source.Version, &source.URL, &source.Integrity, &source.Metadata, &source.Published); e != nil {
 						sources.Close()
 						return e
 					}
@@ -344,6 +348,9 @@ func pythonViewInTx(ctx context.Context, tx pgx.Tx, i Identity, repo, name strin
 						return ErrConflict
 					}
 					v := PythonFileView{File: file, Key: source.Key, Path: PythonBlobPath(name, source.Key, file.Filename), Integrity: source.Integrity, Size: -1}
+					if source.Published != nil {
+						v.Uploaded = source.Published.UTC()
+					}
 					decision := "unassessed"
 					if denied[source.Integrity] {
 						decision = "denied"

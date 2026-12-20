@@ -19,8 +19,25 @@ request can fill the proxy cache.
 Narrow broad queries if the index reaches the configured metadata or result
 budget. [pip search documentation](https://pip.pypa.io/en/stable/cli/pip_search/)
 
+uv and Poetry publish to the same upload URL: `uv publish --publish-url
+https://packages.example.com/pypi/REPOSITORY/`, or `poetry publish -r NAME`
+with `repositories.NAME.url` set to it. Both read the index from
+`/pypi/REPOSITORY/simple/`: a `[[tool.uv.index]]` entry marked `default = true`,
+or a `[[tool.poetry.source]]` with `priority = "primary"`, keeps them off the
+public index. Give their credentials through `UV_INDEX_NAME_USERNAME` and
+`UV_INDEX_NAME_PASSWORD`, or Poetry's `http-basic.NAME` setting, rather than in
+the project file.
+
+The JSON index dates each file with PEP 700's `upload-time` and lists the
+project's `versions` (ADR 0206). A hosted file is dated by its upload to the
+repository, a proxy's by the upstream's recorded upload time, and a group's by
+the member that answers for it. uv's `--exclude-newer` and pip's
+`--uploaded-prior-to` read these times; a proxy file its upstream left undated
+stays undated, and such clients then treat it as their own policy says.
+
 The registry checks the distribution filename and embedded Name/Version against
-the upload. Requires-Python comes from those bytes. ZIP wheels and ZIP/tar.gz
+the upload. Metadata of headers alone, without a description, is complete, as
+uv's and Poetry's build backends write it for a project without a readme. Requires-Python comes from those bytes. ZIP wheels and ZIP/tar.gz
 source distributions are inspected without extraction or execution. Source
 package code runs only if the consuming build client chooses to build it. A
 successful structural/hash check is not a malware, vulnerability or license verdict.
