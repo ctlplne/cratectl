@@ -8,7 +8,7 @@ Broad readiness, security and packaging remain unqualified.
 
 ## 2026-12-20 progress
 
-102 capabilities are verified, the ledger's first: 307 are implementing,
+115 capabilities are verified, the ledger's first: 294 are implementing,
 38 planned and 3 implemented.
 
 - **The first verification review** (`docs/qualification/verification-review.md`).
@@ -85,8 +85,19 @@ Broad readiness, security and packaging remain unqualified.
   installs and refused publication, but no denial through the group with
   another member holding the same package, so they now name it. Conan,
   Terraform and LuaRocks groups still need a daemon restart through the
-  group, and RubyGems group search. The release, security, migration,
-  distribution and operations rows are reviewed next.
+  group, and RubyGems group search.
+- **13 release rows are verified at `72209eb`**: immutable manifests,
+  stages, approvals, separation of duties, promotion, rollback, monitoring
+  and evidence export, where releases keep their exact bytes through
+  promotion with each format's stock client, a creator cannot approve their
+  own release, evidence gates hold promotion until the required assessment
+  and build exist, and stages roll back; and cosign, in-toto, SLSA, private
+  trust and offline verification, where a signature policy refuses
+  unsigned, rogue-key and unattested images directly and through groups.
+  Build information and dependency graphs still need native CI plugins, CI
+  identities JWKS discovery and a campaign that runs the live exchange, and
+  Notation RFC 3161 timestamps. The security, migration, distribution and
+  operations rows are reviewed next.
 
 ## 2026-12-19 progress
 
