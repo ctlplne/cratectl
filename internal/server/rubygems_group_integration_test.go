@@ -241,6 +241,15 @@ end
 	if out := must(gemHome, private, ruby, nil, "-e", `require "greeter"; puts Greeter.greet("group")`); strings.TrimSpace(out) != "Hello, group!" {
 		t.Fatal("installed gem did not use the owner's words", out)
 	}
+	// Stock gem search reads the group's specs index: each name once, at
+	// its owner's versions, never the lower member's newer words.
+	searched := func(label string) string {
+		t.Helper()
+		return must(filepath.Join(private, "home", "search-"+label), consumer, gemTool, nil, "search", "-r", "^(greeter|words)$", "--clear-sources", "--source", source(all, reader))
+	}
+	if out := searched("all"); !strings.Contains(out, "greeter (1.0.0)") || !strings.Contains(out, "words (1.0.0)") || strings.Contains(out, "1.1.0") {
+		t.Fatal("gem search through the group", out)
+	}
 	bundled := func(label, group string) (string, string, error) {
 		t.Helper()
 		home := filepath.Join(private, "home", "bundle-"+label)
@@ -316,6 +325,9 @@ end
 	if out, err := run(filepath.Join(private, "home", "gem-denied"), consumer, gemTool, nil, "install", "greeter", "--remote", "--clear-sources",
 		"--source", source(all, reader), "--no-document"); err == nil {
 		t.Fatal("stock gem installed without the denied owner release", out)
+	}
+	if out := searched("denied"); strings.Contains(out, "words") || !strings.Contains(out, "greeter (1.0.0)") {
+		t.Fatal("gem search through the group found a denied owner release or the lower member's copy", out)
 	}
 	decide(team, "gems/words-1.0.0.gem", teamWords, "allowed")
 	if got := listed(reader, all, "words"); got != "1.0.0@"+teamWords {

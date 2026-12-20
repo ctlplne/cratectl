@@ -5,10 +5,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	"ctlplne.dev/cratectl/internal/galaxy"
 	"ctlplne.dev/cratectl/internal/pubpkg"
+	"ctlplne.dev/cratectl/internal/rubygem"
 	"ctlplne.dev/cratectl/internal/swiftpkg"
 	"github.com/jackc/pgx/v5"
 )
@@ -17,15 +19,20 @@ import (
 // (ADR 0202), the directory and media type of the release archives its hosted
 // members hold: the only files a group serves from a member.
 var groupArchives = map[string]struct{ directory, media string }{
-	PubFormat:     {pubpkg.ArchiveDirectory, PubArchiveMedia},
-	AnsibleFormat: {galaxy.Directory, AnsibleCollectionMedia},
-	SwiftFormat:   {swiftpkg.ArchiveDirectory, SwiftMedia},
+	PubFormat:      {pubpkg.ArchiveDirectory, PubArchiveMedia},
+	AnsibleFormat:  {galaxy.Directory, AnsibleCollectionMedia},
+	SwiftFormat:    {swiftpkg.ArchiveDirectory, SwiftMedia},
+	RubyGemsFormat: {rubygem.GemDirectory, RubyGemsMedia},
 }
 
 // groupArchiveKey is the ownership key of an archive path in a group of the
-// format: every archive of one package shares it.
+// format: every archive of one package shares it. A RubyGems file name does
+// not settle its gem name, so each RubyGems archive is its own key.
 func groupArchiveKey(format, path string) (string, bool) {
 	switch format {
+	case RubyGemsFormat:
+		_, ok := strings.CutPrefix(path, rubygem.GemDirectory)
+		return path, ok
 	case PubFormat:
 		name, _, ok := pubpkg.ParseArchivePath(path)
 		return name + "/", ok
@@ -40,9 +47,9 @@ func groupArchiveKey(format, path string) (string, bool) {
 }
 
 // groupArchiveOwner returns the hosted member that owns the package of an
-// archive path in a Pub, Ansible or Swift group, by the group's own rules: an
-// explicit namespace owner, or else the first hosted member retaining any
-// release of the package.
+// archive path in a Pub, Ansible, Swift or RubyGems group, by the group's own
+// rules: an explicit namespace owner, or else the first hosted member
+// retaining any release of the package.
 func groupArchiveOwner(ctx context.Context, tx pgx.Tx, i Identity, group Repository, sources map[string]Repository, path string) (string, error) {
 	switch group.Format {
 	case PubFormat:
@@ -57,6 +64,8 @@ func groupArchiveOwner(ctx context.Context, tx pgx.Tx, i Identity, group Reposit
 		if id, _, ok := swiftpkg.ParseArchivePath(path); ok {
 			return swiftGroupOwner(ctx, tx, i, group, sources, id)
 		}
+	case RubyGemsFormat:
+		return rubyGemsArchiveOwner(ctx, tx, i, group, sources, path)
 	}
 	return "", ErrNotFound
 }
@@ -84,7 +93,7 @@ type groupFeedRow struct {
 	origin                                    []byte
 }
 
-// groupFeed lists one page of a Pub, Ansible or Swift group's replication
+// groupFeed lists one page of a Pub, Ansible, Swift or RubyGems group's replication
 // feed (ADR 0202): its hosted members' archives in path order, each listed
 // only from the member that owns its package, under the group's and that
 // member's review, decisions and lifecycle. An archive a member holds of a
@@ -184,7 +193,7 @@ func groupFeed(ctx context.Context, tx pgx.Tx, i Identity, group Repository, aft
 	}
 }
 
-// GroupReplicaArtifact reads one archive of a Pub, Ansible or Swift group by
+// GroupReplicaArtifact reads one archive of a Pub, Ansible, Swift or RubyGems group by
 // its hosted path, for a replica's fetch (ADR 0202): from the hosted member
 // that owns its package, under the group's and that member's current review
 // and policy, at the group's revision.
@@ -212,6 +221,8 @@ func (s *Store) GroupReplicaArtifact(ctx context.Context, i Identity, group Repo
 			budget.sqlMetadataBytes = ansibleMetadataLimit
 		case SwiftFormat:
 			budget.sqlMetadataBytes = swiftMetadataLimit
+		case RubyGemsFormat:
+			budget.sqlMetadataBytes = rubyGemsMetadataLimit
 		}
 		file, err = readArtifact(ctx, tx, owner, path, current.RequireReview || selected.RequireReview, budget)
 		if err != nil {
@@ -224,6 +235,8 @@ func (s *Store) GroupReplicaArtifact(ctx context.Context, i Identity, group Repo
 			_, err = ValidateAnsibleArtifact(file)
 		case SwiftFormat:
 			_, err = ValidateSwiftArtifact(file)
+		case RubyGemsFormat:
+			_, err = ValidateRubyGemArtifact(file)
 		}
 		return err
 	})

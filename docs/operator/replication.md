@@ -52,7 +52,7 @@ repository of the format like any other; a replica of a proxy pulls, since push
 requires a hosted source. Upstream retractions and publication times that no
 cached file carries do not reach it.
 
-Pub, Ansible and Swift groups serve a feed too (ADR 0202). It lists the
+Pub, Ansible, Swift and RubyGems groups serve a feed too (ADR 0202). It lists the
 release archives of the group's hosted members at their hosted paths, each
 only from the member that owns its package by the group's own rule (the
 explicit namespace owner, or else the first member holding any release of

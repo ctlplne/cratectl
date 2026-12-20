@@ -136,6 +136,7 @@ SERVER_EXEC_TESTS={pathlib.Path('internal/server/go_module_export_collect_integr
                    pathlib.Path('internal/server/pub_restart_integration_test.go'),
                    pathlib.Path('internal/server/vcs_restart_integration_test.go'),
                    pathlib.Path('internal/server/bower_restart_integration_test.go'),
+                   pathlib.Path('internal/server/replication_rubygems_group_integration_test.go'),
                    pathlib.Path('internal/server/conda_restart_integration_test.go'),
                    pathlib.Path('internal/server/gitlfs_restart_integration_test.go'),
                    pathlib.Path('internal/server/cargo_restart_integration_test.go'),

@@ -1,4 +1,4 @@
-# 0202: Replicate what a Pub, Ansible or Swift group serves
+# 0202: Replicate what a Pub, Ansible, Swift or RubyGems group serves
 
 Status: accepted. Local macOS ARM64 evidence with real PostgreSQL, stock
 dart, stock ansible-galaxy and stock SwiftPM; no native Linux replay yet.
@@ -22,6 +22,10 @@ the group's ownership rules.
    `packages/NAME/versions/VERSION.tar.gz`, Ansible collections at
    `collections/NAMESPACE-NAME-VERSION.tar.gz` and Swift releases, whose
    signatures their metadata carries, at `packages/SCOPE/NAME/VERSION.zip`.
+   RubyGems groups (added later) list gems at `gems/FULL-NAME.gem`; since a
+   file name does not settle its gem name, each archive's owner is the
+   owner of the name its own spec declares among those the file name can
+   spell, as the group's download decides (ADR 0098).
    Each archive is listed only from the member that owns its package by the
    group's own rule: the explicit namespace owner, or else the first hosted
    member retaining any release of it. An archive a member holds of a
@@ -42,7 +46,8 @@ the group's ownership rules.
 5. **Bounds.** The feed reads each hosted member's next rows by its own path
    index and merges them, a batch larger than the number of members, so a
    page always ends past a whole path and resumes from the last path it
-   listed. Ownership is decided once per package in a page.
+   listed. Ownership is decided once per package in a page, and once per
+   archive in a RubyGems group.
 
 ## Consequences
 

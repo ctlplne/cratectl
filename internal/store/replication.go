@@ -172,7 +172,8 @@ type ReplicationYank struct {
 // ReplicableSource reports whether a repository can be a replication source:
 // a hosted repository of a replicable format, a Helm, Pub, Ansible or Swift
 // proxy, whose cached files a hosted replica receives (ADR 0197), or a Pub,
-// Ansible or Swift group, whose owned archives it receives (ADR 0202).
+// Ansible, Swift or RubyGems group, whose owned archives it receives (ADR
+// 0202).
 func ReplicableSource(r Repository) bool {
 	return r.Mode == "hosted" && ReplicableFormat(r.Format) || r.Mode == "proxy" && (proxyHostedPath[r.Format] != "" || r.Format == SwiftFormat) ||
 		r.Mode == "group" && groupArchives[r.Format].media != ""

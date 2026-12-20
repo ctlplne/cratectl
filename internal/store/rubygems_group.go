@@ -64,6 +64,40 @@ func rubyGemsGroupOwner(ctx context.Context, tx pgx.Tx, i Identity, group Reposi
 	return "", ErrNotFound
 }
 
+// rubyGemsArchiveOwner returns the hosted member of a RubyGems group that
+// owns an archive path: the owner of the gem name the archive's own spec
+// declares, among the names its file name can spell. An archive the owner
+// does not hold, though a lower member does, has no owner, as its download
+// through the group answers 404.
+func rubyGemsArchiveOwner(ctx context.Context, tx pgx.Tx, i Identity, group Repository, sources map[string]Repository, path string) (string, error) {
+	file, ok := strings.CutPrefix(path, rubygem.GemDirectory)
+	if !ok {
+		return "", ErrNotFound
+	}
+	for _, candidate := range rubygem.ArchiveCandidates(file) {
+		owner, err := rubyGemsGroupOwner(ctx, tx, i, group, sources, candidate.Name)
+		if errors.Is(err, ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return "", err
+		}
+		var name string
+		err = tx.QueryRow(ctx, `SELECT COALESCE(metadata->'spec'->>'name','') FROM cratectl.artifacts WHERE tenant=$1 AND repository=$2 AND path=$3 AND media_type=$4`,
+			i.Tenant, owner, path, RubyGemsMedia).Scan(&name)
+		if errors.Is(err, pgx.ErrNoRows) {
+			continue
+		}
+		if err != nil {
+			return "", err
+		}
+		if name == candidate.Name {
+			return owner, nil
+		}
+	}
+	return "", ErrNotFound
+}
+
 // RubyGemsGroup lists the consumable gems of a RubyGems group, or one gem's
 // releases when name is set. Each name's releases come only from its owner,
 // under the group's and the owner's review policy.

@@ -1014,7 +1014,7 @@ paths:
       - {$ref: '#/components/parameters/Repository'}
     get:
       operationId: listReplicationEntries
-      description: "Replication feed of a replication source (ADR 0109): a hosted repository of a replicable format, every path in path order; a Helm, Pub, Ansible or Swift proxy, its cached files at their hosted paths (ADR 0197); or a Pub, Ansible or Swift group, each release archive from the member that owns its package (ADR 0202). Present entries carry digest, size, media type, metadata and origin; denied, unreviewed and deleted entries are withdrawn with a reason and no content identity."
+      description: "Replication feed of a replication source (ADR 0109): a hosted repository of a replicable format, every path in path order; a Helm, Pub, Ansible or Swift proxy, its cached files at their hosted paths (ADR 0197); or a Pub, Ansible, Swift or RubyGems group, each release archive from the member that owns its package (ADR 0202). Present entries carry digest, size, media type, metadata and origin; denied, unreviewed and deleted entries are withdrawn with a reason and no content identity."
       parameters:
         - {in: query, name: after, schema: {type: string, maxLength: 2048}}
         - {in: query, name: limit, schema: {type: integer, minimum: 1, maximum: 500, default: 200}}
