@@ -329,6 +329,8 @@ Broad readiness, security and packaging remain unqualified.
     the first member holding an id owns it. A denial at the owner failed a
     group build closed. At the parent it fell through to the other
     member's copy.
+- **DEFECT.0220: every CI run since 7887e4a failed the APK template journey** (repaired at `eede5de`, `evidence/2026-12-20/ci-apk-template-fixtures.json`).
+  Candidates from 7887e4a to eede5de's parent cannot be accepted; the next campaign must be at eede5de or later.
 - **CocoaPods trunk pushes followed through search, replication and retirement** (`6488b87`, `evidence/2026-12-20/cocoapods-trunk-6488b87-local.json`).
 - **Pulp Hugging Face caches plan as proxies** (`f319be4`, ADR 0227, `evidence/2026-12-20/pulp-hf-f319be4-local.json`).
   Every content type of the evaluated Pulp image is now migrated or proxied.

@@ -1,0 +1,39 @@
+{
+ "candidate": "eede5de9125f95e774804f6fe65c45a36664af6f",
+ "observed_on": "2026-12-20",
+ "defect": "DEFECT.0220",
+ "first_failure": {
+  "ci_run": "https://github.com/ctlplne/cratectl/actions/runs/50578313889",
+  "head": "48c12a77b35dea86032808d792f27c4a9e2d3d3b",
+  "result": "Both Real PostgreSQL jobs failed only TestClientConfigurationAPKTemplateWorksWithStockApk, plain and under the race detector, at apk_integration_test.go:661: built packages <nil> 3.",
+  "raw_logs": [
+   {
+    "path": ".private/ci-48c12a7/Real_PostgreSQL_and_stock_clients_amd64.log",
+    "sha256": "5c543a5d76a746e1c05619f0488e1d1598ed2e234f4a1970a43c83b5915c6c7d"
+   },
+   {
+    "path": ".private/ci-48c12a7/Real_PostgreSQL_and_stock_clients_arm64.log",
+    "sha256": "54c459c54351b07e31107c71025934925806d55c825dc2e3fd66aa14da664c00"
+   }
+  ],
+  "also_failed": "CI at 52ed9ba and 0619afa; at d2c2584 the arm64 job failed only this test, plain and race (.private/ci-d2c2584/integration-arm64.log, sha256 0eb20c5f0b97ac5f99ab4dbe5ccd90a763851e1f9e1f052b3cf5ad82e75589b7)"
+ },
+ "cause": "7887e4a added a third APK fixture, cratectl-apk-hello 1.0-r0, for the retention journeys; the template journey still required exactly two built packages.",
+ "passes": [
+  {
+   "gate": "the five APK journeys, with TestClientConfigurationAPKTemplateWorksWithStockApk and TestAPKSurviveDaemonRestartAndInterruptedPublication, on the committed tree",
+   "result": "pass: 5 tests, 0 failures, 0 skips",
+   "raw_log": ".private/apk-template-eede5de-pass.log",
+   "raw_sha256": "3bd25b799a98049dbec23cbcc0bb65780301397f44dba5d3e3d4820a87f0157e"
+  }
+ ],
+ "negative_controls": [
+  {
+   "mutation": "TestClientConfigurationAPKTemplateWorksWithStockApk at the parent",
+   "outcome": "failed locally with the CI's message: built packages <nil> 3",
+   "raw_log": ".private/apk-template-eede5de-neg.log",
+   "raw_sha256": "3ab35f7445440a2e4c8d0ae8378ef624daaebdb2bf580b763edb33de49063d3f"
+  }
+ ],
+ "limits": "Local macOS ARM64 with Docker Desktop; Linux replay pending at the next pushed candidate. Every candidate from 7887e4a to the parent of this commit fails this test on CI and cannot be accepted."
+}

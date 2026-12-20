@@ -2231,6 +2231,17 @@
       "repair": "migrationTarget marks a Maven checksum path derived for the maven and maven2 source formats.",
       "limits": "Observed with Pulp; the Nexus and Artifactory journeys hold no checksum files, so the shared path is covered by the unit test of migrationTarget and the Pulp journey.",
       "next_action": "Replay TestPulpMigrationOfMavenWithStockMaven on Linux CI."
+    },
+    {
+      "id": "DEFECT.0220",
+      "candidate": "eede5de9125f95e774804f6fe65c45a36664af6f",
+      "summary": "Every CI integration run from 7887e4a on (52ed9ba, 0619afa, 48c12a7, d2c2584 and the later pushes) failed TestClientConfigurationAPKTemplateWorksWithStockApk on Linux amd64 and arm64, plain and under the race detector: 7887e4a added a third APK fixture for the retention journeys, while the template journey still required exactly two built packages. At 48c12a7 it was the only failing test.",
+      "state": "Repaired at eede5de: the journey requires the three fixtures by name and publishes them all. It passed locally with the other APK journeys and failed at the parent with the CI's message. Linux replay pending.",
+      "first_failure": "evidence/2026-12-20/ci-apk-template-fixtures.json",
+      "replay": "evidence/2026-12-20/ci-apk-template-fixtures.json",
+      "repair": "The APK template journey checks the built fixtures by name and publishes every one; apk add still installs the newer hello.",
+      "limits": "No candidate from 7887e4a to eede5de's parent can be accepted; the next accepted campaign must be at eede5de or later. The fixture change was not followed by a local run of every journey that reads the fixtures.",
+      "next_action": "Replay TestClientConfigurationAPKTemplateWorksWithStockApk on Linux CI at the next pushed candidate."
     }
   ]
 }
