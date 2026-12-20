@@ -8,7 +8,7 @@ Broad readiness, security and packaging remain unqualified.
 
 ## 2026-12-20 progress
 
-50 capabilities are verified, the ledger's first: 359 are implementing, 38
+68 capabilities are verified, the ledger's first: 341 are implementing, 38
 planned and 3 implemented.
 
 - **The first verification review** (`docs/qualification/verification-review.md`).
@@ -42,8 +42,17 @@ planned and 3 implemented.
   for another tenant; the review criteria now say so. CocoaPods, Chef
   (Supermarket search endpoints), Puppet (Forge v3 module search) and
   Hugging Face (gating and download counts) name what they lack, and Hex
-  stays owner-gated. The other rows that await a whole campaign are
-  reviewed next.
+  stays owner-gated.
+- **18 format authorization rows are verified at `72209eb`**: APT, RPM,
+  APK, opkg, Helm, Conan, Composer, RubyGems, Swift, Pub, Terraform,
+  Ansible, Vagrant, Git LFS, Hugging Face, LuaRocks, Nix and Skills. With
+  its stock client each refuses anonymous or invalid credentials and a
+  reader's publication, stops a revoked credential, and gives another
+  tenant's identical coordinates nothing. Chef, Puppet and Bazel still need
+  a revoked credential shown to stop their clients, and p2, Bower and VCS
+  need that and another tenant's refusal, as the other formats show each
+  per format; CocoaPods and Hex are as before. The lifecycle, hosted,
+  proxy and group rows are reviewed next.
 
 ## 2026-12-19 progress
 
