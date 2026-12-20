@@ -247,6 +247,16 @@ Broad readiness, security and packaging remain unqualified.
     group and through a proxy in another tenant. A reader, a wrong token,
     another tenant and a denied version were refused.
   - The four npm rows it covers now wait for a Linux replay.
+- **Linux CI passed at `3f8813e`** (run 50556449032,
+  `evidence/2026-12-20/linux-ci-3f8813e-integration.json`).
+  - Every integration test passed, plain and under the race detector:
+    976 on amd64 and 968 on arm64. The 8 Vagrant and Nexus journeys run
+    on amd64 only, since that software has no Linux arm64 build.
+  - The stock-client conformance and Chromium console steps also passed
+    on both architectures.
+  - The Pub, Ansible and Swift group and group-replication journeys are
+    among them, so those three group rows now await an accepted campaign.
+    Swift is the runner image's 6.4.3, recorded rather than pinned.
 
 ## 2026-12-19 progress
 
