@@ -20,6 +20,7 @@ import (
 	"testing"
 
 	"ctlplne.dev/cratectl/internal/store"
+	"ctlplne.dev/cratectl/internal/upstream"
 )
 
 // nugetPackage builds an inert nupkg with a root nuspec and one content file.
@@ -65,38 +66,96 @@ func TestReplicationAcrossInstallationsNuGetPackagesWithStockDotnet(t *testing.T
 	replicationNuGetJourney(t, true)
 }
 
+// The same journey over HTTPS: the replica pulls the source's feed over TLS,
+// trusting the source's CA as a private upstream authority, and stock dotnet
+// pushes and restores over HTTPS, trusting the same CA through OpenSSL's
+// SSL_CERT_FILE, which only Linux builds read. Elsewhere stock dotnet runs
+// in a Linux container (CRATECTL_LINUX_DOTNET names a Linux SDK for the
+// Docker host) that reaches the installation as example.com, which the test
+// certificate names.
+func TestReplicationOverHTTPSNuGetPackagesWithStockDotnet(t *testing.T) {
+	replicationNuGetJourneyWith(t, false, true)
+}
+
 func replicationNuGetJourney(t *testing.T, installations bool) {
+	replicationNuGetJourneyWith(t, installations, false)
+}
+
+func replicationNuGetJourneyWith(t *testing.T, installations, secure bool) {
 	root, err := filepath.Abs("../..")
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The project's pinned SDK locally; the runner's stock SDK on CI.
-	dotnet := filepath.Join(root, ".cache/cratectl-dotnet-sdk-10.0.403/install/dotnet")
-	if _, err := os.Stat(dotnet); err != nil {
-		if dotnet, err = exec.LookPath("dotnet"); err != nil {
-			t.Fatal("stock dotnet is required; integration never silently skips", err)
+	var docker, sdk, dotnet string
+	if secure && runtime.GOOS != "linux" {
+		if docker, err = exec.LookPath("docker"); err != nil {
+			t.Fatal("docker is required to run stock dotnet on Linux; integration never silently skips", err)
+		}
+		sdk = os.Getenv("CRATECTL_LINUX_DOTNET")
+		if _, err := os.Stat(filepath.Join(sdk, "dotnet")); sdk == "" || err != nil {
+			t.Fatal("CRATECTL_LINUX_DOTNET must name a Linux .NET SDK for the Docker host; integration never silently skips", err)
+		}
+		linuxClientReady(t, docker)
+	} else {
+		// The project's pinned SDK locally; the runner's stock SDK on CI.
+		dotnet = filepath.Join(root, ".cache/cratectl-dotnet-sdk-10.0.403/install/dotnet")
+		if _, err := os.Stat(dotnet); err != nil {
+			if dotnet, err = exec.LookPath("dotnet"); err != nil {
+				t.Fatal("stock dotnet is required; integration never silently skips", err)
+			}
 		}
 	}
-	p, done := newReplicationPairOn(t, "nuget-replica", false, installations)
+	p, done := newReplicationPairOn(t, "nuget-replica", secure, installations)
 	defer done()
 	const repo = "dotnetpkgs"
 	const app, dependency = "Cratectl.Replica.Application", "Cratectl.Replica.Dependency"
 	p.repositories(repo, "nuget")
 	private := t.TempDir()
-	env := []string{"PATH=" + filepath.Dir(dotnet) + ":/usr/bin:/bin", "HOME=" + private, "TMPDIR=" + private, "DOTNET_CLI_HOME=" + filepath.Join(private, "home"),
+	env := []string{"HOME=" + private, "TMPDIR=" + private, "DOTNET_CLI_HOME=" + filepath.Join(private, "home"),
 		"DOTNET_CLI_TELEMETRY_OPTOUT=1", "DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1", "DOTNET_NOLOGO=1", "NUGET_PACKAGES=" + filepath.Join(private, "packages"),
 		"NUGET_HTTP_CACHE_PATH=" + filepath.Join(private, "http-cache"), "NUGET_AUDIT_MODE=direct", "NO_PROXY=*", "no_proxy=*",
 		// Each journey starts its own MSBuild processes rather than reusing
 		// nodes whose home and temporary directories an earlier test removed.
 		"MSBUILDDISABLENODEREUSE=1", "DOTNET_CLI_USE_MSBUILD_SERVER=0"}
+	if secure {
+		ca := filepath.Join(private, "ca.pem")
+		if err := os.WriteFile(ca, mustRead(t, p.caFile), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		env = append(env, "SSL_CERT_FILE="+ca)
+	}
+	runs := 0
 	run := func(dir string, extra []string, args ...string) (string, error) {
 		var out bytes.Buffer
-		cmd := exec.Command(dotnet, args...)
-		cmd.Dir, cmd.Stdout, cmd.Stderr, cmd.Env = dir, &out, &out, append(append([]string{}, env...), extra...)
+		var cmd *exec.Cmd
+		if docker != "" {
+			// The private directory is mounted at its own path, and keys
+			// reach the container through a private file.
+			runs++
+			file := filepath.Join(private, "container-"+strconv.Itoa(runs)+".env")
+			vars := append(append([]string{"PATH=/usr/share/dotnet:/usr/bin:/bin", "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1"}, env...), extra...)
+			if err := os.WriteFile(file, []byte(strings.Join(vars, "\n")+"\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			cmd = exec.Command(docker, append([]string{"run", "--rm", "--pull", "never", "--name", "cratectl-nuget-replica-" + strconv.Itoa(os.Getpid()) + "-" + strconv.Itoa(runs),
+				"--user", strconv.Itoa(os.Getuid()) + ":" + strconv.Itoa(os.Getgid()), "--add-host", "example.com:host-gateway", "--env-file", file,
+				"-v", sdk + ":/usr/share/dotnet:ro", "-v", private + ":" + private, "-w", dir, linuxClientImage, "dotnet"}, args...)...)
+		} else {
+			cmd = exec.Command(dotnet, args...)
+			cmd.Dir, cmd.Env = dir, append(append([]string{"PATH=" + filepath.Dir(dotnet) + ":/usr/bin:/bin"}, env...), extra...)
+		}
+		cmd.Stdout, cmd.Stderr = &out, &out
 		err := cmd.Run()
 		return out.String(), err
 	}
 	source, replicaSource := p.base+"/nuget/"+repo+"/index.json", p.rbase+"/nuget/"+repo+"/index.json"
+	if docker != "" {
+		// One installation answers both tenants as example.com.
+		_, port, _ := strings.Cut(strings.TrimPrefix(p.base, "https://"), ":")
+		base := "https://example.com:" + port
+		p.s.PublicURL = base
+		source, replicaSource = base+"/nuget/"+repo+"/index.json", base+"/nuget/"+repo+"/index.json"
+	}
 	// Each credential gets its own NuGet.Config, in its own directory for
 	// commands that only read the working directory's configuration: one URL
 	// serves both tenants on one installation, and the replica's credentials
@@ -137,6 +196,25 @@ func replicationNuGetJourney(t *testing.T, installations bool) {
 	for _, id := range []string{dependency, app} {
 		if out, err := push(p.sourceOwner, id); err != nil {
 			t.Fatal("dotnet nuget push to the source", id, err, out)
+		}
+	}
+	if secure {
+		// Without the source's CA the replica refuses the connection rather
+		// than skip verification.
+		if err := upstream.SetTrustRoots(nil); err != nil {
+			t.Fatal(err)
+		}
+		w := mavenHTTP(t, p.rs, p.replicaAdmin, "POST", "/api/v1/repositories/"+repo+"/replication/run", "")
+		var untrusted struct {
+			Complete bool   `json:"complete"`
+			Failure  string `json:"failure"`
+		}
+		if json.Unmarshal(w.Body.Bytes(), &untrusted) != nil || untrusted.Complete || untrusted.Failure == "" {
+			t.Fatal("a pass completed against an untrusted source", w.Code, w.Body.String())
+		}
+		t.Log("untrusted source refused:", untrusted.Failure)
+		if err := upstream.SetTrustRoots(mustRead(t, p.caFile)); err != nil {
+			t.Fatal(err)
 		}
 	}
 	if got := p.replicate(repo); got["copied"] != 2 {
