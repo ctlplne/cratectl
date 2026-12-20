@@ -41,3 +41,32 @@ func TestValidReplicationEntryAppliesFormatRules(t *testing.T) {
 		}
 	}
 }
+
+// A RubyGems proxy replicates the archives it cached (ADR 0197): its feed
+// names sha256/DIGEST/NAME/FULL_NAME.gem at gems/FULL_NAME.gem, and a
+// replica's fetch of that hosted path finds the stored copy under any
+// digest and name directory, never another file.
+func TestRubyGemsProxyReplicatesCachedArchivesAtHostedPaths(t *testing.T) {
+	if !ReplicableSource(Repository{Format: RubyGemsFormat, Mode: "proxy"}) {
+		t.Fatal("a RubyGems proxy is not a replication source")
+	}
+	file, pattern := proxyPinnedLocator(RubyGemsFormat)
+	if file != `split_part(a.path,'/',4)` || pattern != `^sha256/[0-9a-f]{64}/[^/]+/[^/]+$` {
+		t.Fatal("RubyGems pinned locator", file, pattern)
+	}
+	if file, pattern = proxyPinnedLocator(HelmFormat); file != `split_part(a.path,'/',3)` || pattern != `^sha256/[0-9a-f]{64}/[^/]+$` {
+		t.Fatal("other proxies' pinned locator changed", file, pattern)
+	}
+	for hosted, want := range map[string]string{"gems/words-1.0.0.gem": "words-1.0.0.gem", "gems/nokogiri-1.16.0-x86_64-linux.gem": "nokogiri-1.16.0-x86_64-linux.gem"} {
+		got, ok := proxyPinnedFile(RubyGemsFormat, hosted)
+		_, match, matched := proxyStoredQuery(RubyGemsFormat, hosted)
+		if !ok || got != want || !matched || match != `^sha256/[0-9a-f]{64}/[^/]+/`+strings.ReplaceAll(want, ".", `\.`)+`$` {
+			t.Fatal("hosted gem path", hosted, got, ok, match)
+		}
+	}
+	for _, hosted := range []string{"gems/../x.gem", "gems/sub/x.gem", "gems/x.tar", "specs.4.8.gz", "gems/.gem", "gems/-x.gem"} {
+		if _, ok := proxyPinnedFile(RubyGemsFormat, hosted); ok {
+			t.Fatal("accepted", hosted)
+		}
+	}
+}

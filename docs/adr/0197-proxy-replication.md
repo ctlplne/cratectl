@@ -51,10 +51,17 @@ files in path order, which puts each revision's manifest after the files it
 names, as a hosted Conan feed does; a Conan replica checks them by the
 hosted rules.
 
+A RubyGems proxy keeps each archive at a pinned locator one directory
+deeper than the others, sha256/DIGEST/NAME/FULL_NAME.gem; its feed lists
+each at `gems/FULL_NAME.gem`, where a hosted repository serves it, and a
+RubyGems replica checks it by the hosted rules. Its versions index and
+per-gem catalogs are never listed.
+
 Edge sites serve exactly the charts, packages and collections their hub
 admitted, with the hub's bytes: stock `helm pull --verify` succeeds against
 a replica with the publisher's keyring, stock SwiftPM verifies a replicated
 release's signature against the publisher's root, and stock dart and
 ansible-galaxy resolve and install from replicas, as stock Conan does from
-a Conan replica. Files no client fetched at the hub stay absent until one
-does. Other proxy formats are not replication sources yet.
+a Conan replica and stock gem from a RubyGems replica. Files no client
+fetched at the hub stay absent until one does. Other proxy formats are not
+replication sources yet.

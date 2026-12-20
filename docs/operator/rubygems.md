@@ -105,6 +105,10 @@ Bundler.
 - Push and yank answer `405`. The Marshal specs indexes and `names` answer
   `404`; the source root answers, so RubyGems 3.4 and later use the compact
   index.
+- A proxy is a replication source of the gems it cached (ADR 0197): its feed
+  lists each at `gems/FULL_NAME.gem`, so a hosted replica serves exactly the
+  archives clients fetched through the proxy, and a denial at the proxy
+  withdraws one from the replica on its next pass. See the replication guide.
 
 ## Group
 

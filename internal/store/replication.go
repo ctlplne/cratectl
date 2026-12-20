@@ -13,6 +13,7 @@ import (
 	"ctlplne.dev/cratectl/internal/galaxy"
 	"ctlplne.dev/cratectl/internal/helmchart"
 	"ctlplne.dev/cratectl/internal/pubpkg"
+	"ctlplne.dev/cratectl/internal/rubygem"
 	"ctlplne.dev/cratectl/internal/swiftpkg"
 	"ctlplne.dev/cratectl/internal/upstream"
 	"github.com/jackc/pgx/v5"
@@ -171,10 +172,10 @@ type ReplicationYank struct {
 }
 
 // ReplicableSource reports whether a repository can be a replication source:
-// a hosted repository of a replicable format, a Helm, Pub, Ansible, Swift or
-// Conan proxy, whose cached files a hosted replica receives (ADR 0197), or a
-// Pub, Ansible, Swift or RubyGems group, whose owned archives it receives
-// (ADR 0202).
+// a hosted repository of a replicable format, a Helm, Pub, Ansible, Swift,
+// Conan or RubyGems proxy, whose cached files a hosted replica receives (ADR
+// 0197), or a Pub, Ansible, Swift or RubyGems group, whose owned archives it
+// receives (ADR 0202).
 func ReplicableSource(r Repository) bool {
 	return r.Mode == "hosted" && ReplicableFormat(r.Format) || r.Mode == "proxy" && (proxyHostedPath[r.Format] != "" || proxyAtHostedPaths[r.Format] != "") ||
 		r.Mode == "group" && groupArchives[r.Format].media != ""
@@ -182,14 +183,30 @@ func ReplicableSource(r Repository) bool {
 
 // proxyHostedPath maps the file name f that ends a catalog-bound proxy's
 // pinned locator, sha256/DIGEST/f, to the path a hosted repository of its
-// format serves it at, as a SQL expression: Helm charts and provenance files
-// and Ansible collections keep their file names under their directories, and
-// a Pub archive NAME-VERSION.tar.gz moves to packages/NAME/versions/.
+// format serves it at, as a SQL expression: Helm charts and provenance files,
+// Ansible collections and RubyGems archives keep their file names under their
+// directories, and a Pub archive NAME-VERSION.tar.gz moves to
+// packages/NAME/versions/.
 var proxyHostedPath = map[string]string{
-	HelmFormat:    `'` + helmchart.ChartDirectory + `'||f`,
-	AnsibleFormat: `'` + galaxy.Directory + `'||f`,
-	PubFormat:     `'` + pubpkg.ArchiveDirectory + `'||split_part(f,'-',1)||'/versions/'||substr(f,length(split_part(f,'-',1))+2)`,
+	HelmFormat:     `'` + helmchart.ChartDirectory + `'||f`,
+	AnsibleFormat:  `'` + galaxy.Directory + `'||f`,
+	PubFormat:      `'` + pubpkg.ArchiveDirectory + `'||split_part(f,'-',1)||'/versions/'||substr(f,length(split_part(f,'-',1))+2)`,
+	RubyGemsFormat: `'` + rubygem.GemDirectory + `'||f`,
 }
+
+// proxyPinnedLocator is the pattern of a catalog-bound proxy's pinned
+// locators and the SQL expression of the file name f that ends one: a
+// RubyGems proxy keeps each archive at sha256/DIGEST/NAME/FULL_NAME.gem (ADR
+// 0097), the others at sha256/DIGEST/f.
+func proxyPinnedLocator(format string) (file, pattern string) {
+	if format == RubyGemsFormat {
+		return `split_part(a.path,'/',4)`, `^sha256/[0-9a-f]{64}/[^/]+/[^/]+$`
+	}
+	return `split_part(a.path,'/',3)`, `^sha256/[0-9a-f]{64}/[^/]+$`
+}
+
+// rubyGemsHostedFile matches the file name of a hosted gem path.
+var rubyGemsHostedFile = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+-]*\.gem$`)
 
 // proxyAtHostedPaths is where a proxy that keeps cached files at their
 // hosted paths already stores them, beside catalogs no hosted repository
@@ -207,12 +224,13 @@ func proxyFeed(format string) string {
 FROM cratectl.artifacts a ` + decisionJoin + nativeLifecycleJoin + `
 WHERE a.repository=$1 AND a.path LIKE '` + directory + `%' AND a.path COLLATE "C" > $2 COLLATE "C" ORDER BY a.path COLLATE "C" LIMIT $3`
 	}
+	file, pattern := proxyPinnedLocator(format)
 	return `SELECT p.hosted,p.digest,p.size,p.media_type,p.metadata,p.created_at,p.decision,p.deleted,'[]'::jsonb,false,''
 FROM (SELECT DISTINCT ON (hosted) ` + proxyHostedPath[format] + ` AS hosted,left(a.digest,65) AS digest,a.size,left(a.media_type,257) AS media_type,
  CASE WHEN octet_length(a.metadata::text)<=$4 THEN a.metadata ELSE NULL END AS metadata,a.created_at,COALESCE(d.decision,a.decision) AS decision,COALESCE(nl.deleted,false) AS deleted
  FROM cratectl.artifacts a ` + decisionJoin + nativeLifecycleJoin + `
- CROSS JOIN LATERAL (SELECT split_part(a.path,'/',3) AS f) file
- WHERE a.repository=$1 AND a.path ~ '^sha256/[0-9a-f]{64}/[^/]+$'
+ CROSS JOIN LATERAL (SELECT ` + file + ` AS f) file
+ WHERE a.repository=$1 AND a.path ~ '` + pattern + `'
  ORDER BY hosted, a.created_at DESC) p
 WHERE p.hosted COLLATE "C" > $2 COLLATE "C" ORDER BY p.hosted COLLATE "C" LIMIT $3`
 }
@@ -231,6 +249,9 @@ func proxyPinnedFile(format, hosted string) (string, bool) {
 	case PubFormat:
 		name, version, ok := pubpkg.ParseArchivePath(hosted)
 		return name + "-" + version + ".tar.gz", ok
+	case RubyGemsFormat:
+		file, ok := strings.CutPrefix(hosted, rubygem.GemDirectory)
+		return file, ok && rubyGemsHostedFile.MatchString(file)
 	}
 	return "", false
 }
@@ -247,8 +268,12 @@ func proxyStoredQuery(format, hosted string) (string, string, bool) {
 		return `SELECT path,digest,size,media_type,created_at FROM cratectl.artifacts WHERE repository=$1 AND path=$2`, hosted, ok
 	}
 	file, ok := proxyPinnedFile(format, hosted)
+	prefix := `^sha256/[0-9a-f]{64}/`
+	if format == RubyGemsFormat {
+		prefix += `[^/]+/`
+	}
 	return `SELECT path,digest,size,media_type,created_at FROM cratectl.artifacts WHERE repository=$1 AND path ~ $2 ORDER BY created_at DESC LIMIT 1`,
-		`^sha256/[0-9a-f]{64}/` + regexp.QuoteMeta(file) + `$`, ok
+		prefix + regexp.QuoteMeta(file) + `$`, ok
 }
 
 // ProxyStoredFile is the newest stored copy of a catalog-bound proxy's file
