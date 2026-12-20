@@ -91,6 +91,22 @@ jobs:
           make race
           make lint
           make console-check
+      - name: Fetch pinned scanner sandbox analyzers
+        if: runner.os == 'Linux'
+        env:
+          CRATECTL_SANDBOX_ARCH: ${{ matrix.arch }}
+        run: |
+          python3 scripts/ci/sandbox_tools.py "$CRATECTL_SANDBOX_ARCH" "$RUNNER_TEMP/cratectl-sandbox-tools"
+          mkdir "$RUNNER_TEMP/cratectl-sandbox-tools/eslint"
+          cp cmd/cratectl/eslint/package.json cmd/cratectl/eslint/package-lock.json "$RUNNER_TEMP/cratectl-sandbox-tools/eslint/"
+          npm ci --prefix "$RUNNER_TEMP/cratectl-sandbox-tools/eslint" --ignore-scripts --no-audit --no-fund
+      - name: Scanner sandbox runs stock analyzers under Landlock
+        if: runner.os == 'Linux'
+        env:
+          CRATECTL_SANDBOX_TOOLS: ${{ runner.temp }}/cratectl-sandbox-tools
+        run: |
+          go test -tags sandbox_tools -count=1 -v -run '^TestScannerSandboxRunsStockAnalyzers$' ./cmd/cratectl
+          go test -race -tags sandbox_tools -count=1 -v -run '^TestScannerSandboxRunsStockAnalyzers$' ./cmd/cratectl
       - name: npm dependency audit
         run: npm audit --prefix web --audit-level=high --ignore-scripts
 
