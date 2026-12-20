@@ -8,7 +8,7 @@ Broad readiness, security and packaging remain unqualified.
 
 ## 2026-12-20 progress
 
-140 capabilities are verified, the ledger's first: 269 are implementing,
+148 capabilities are verified, the ledger's first: 261 are implementing,
 38 planned and 3 implemented.
 
 - **The first verification review** (`docs/qualification/verification-review.md`).
@@ -197,6 +197,20 @@ Broad readiness, security and packaging remain unqualified.
   - **Pre-check.** With the real arm64 artifacts the fetch script
     unpacked, the test passed in an Ubuntu 24.04 container under Landlock
     ABI 8.
+- **8 migration rows are verified at `72209eb`**, correcting the review.
+  - **Rows.** Nexus migration, inventory, dry run, incremental sync,
+    checkpoints, cutover, rollback and inventory verification.
+  - **What the review missed.** Their limits already recorded later
+    evidence for the three items it called missing. The keyword matching
+    missed "roles … were translated".
+    - More formats: npm and PyPI at `95e8d65`, Docker at `3d8f698`.
+    - Permission translation: source roles became read and write grants.
+    - Scale measurements: 1000-asset runs.
+  - **Campaign.** Every journey behind them passed at `72209eb` on amd64,
+    plainly and under race. The real-Nexus journeys are declared not
+    native to arm64.
+  - **Still not verified.** Pulp migration still needs other content
+    types.
 
 ## 2026-12-19 progress
 
