@@ -8,7 +8,7 @@ Broad readiness, security and packaging remain unqualified.
 
 ## 2026-12-20 progress
 
-83 capabilities are verified, the ledger's first: 326 are implementing, 38
+97 capabilities are verified, the ledger's first: 312 are implementing, 38
 planned and 3 implemented.
 
 - **The first verification review** (`docs/qualification/verification-review.md`).
@@ -69,8 +69,16 @@ planned and 3 implemented.
   it. Swift (Xcode), Terraform (provider proxies and network mirrors),
   Puppet (Forge search), Bazel (patches and console setup), Git LFS (SSH
   and other transfer adapters), Hugging Face (Xet and pull requests) and
-  LuaRocks (rock signatures) name what remains. The proxy and group rows
-  are reviewed next.
+  LuaRocks (rock signatures) name what remains.
+- **14 format proxy rows are verified at `72209eb`**: APT, RPM, APK, opkg,
+  Helm, Pub, Ansible, Puppet, Vagrant, Bower, Bazel, Hugging Face, Nix and
+  VCS. With each stock client the proxy serves the upstream's exact bytes,
+  withholds a denied or unreviewed version, and serves its cache through
+  an upstream outage within its stale window. Chef, p2 and Skills show no
+  such outage journey and now name it; Conan (proxy replication), Swift
+  (Xcode), Terraform (VCS module locations), LuaRocks (signature files) and
+  CocoaPods (git-source caching) name what remains. The group rows are
+  reviewed next.
 
 ## 2026-12-19 progress
 
