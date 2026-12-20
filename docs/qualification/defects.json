@@ -2137,6 +2137,16 @@
       "replay": "evidence/2026-12-19/github-72209eb-exact-accepted.json",
       "repair": "The verifier accepts the integration targets' package summaries as well as go test's ok lines, never a mix, and requires each package to pass exactly twice, plainly and under the race detector. Conformance and console reports are held to the reviewed 686 and 196 checks; historical reports checked without a candidate source keep 683 and 151. An arm64 native summary's not_run list is accepted only when it equals, in order, the list the candidate's own workflow declares for that architecture. 229 CI script tests pass, with new cases for each change.",
       "limits": "The changes were tested on synthetic logs and summaries and verified on the six original runs at 72209eb, locally and in the dispatched acceptance; candidates between e6ab856 and 72209eb were not dispatched again."
+    },
+    {
+      "id": "DEFECT.0211",
+      "summary": "Groups that chose an owner from consumable content released a withheld package to a lower member's copy: APT, RPM, APK and opkg indexes and Vagrant catalogs listed a lower member's copy of a path the first member had denied, Nix served a store path from the next member when the first member's narinfo or NAR was denied, Bower and VCS groups passed a name whose versions were all withheld to a lower member, and Skills groups consulted proxy members for a slug whose hosted owner withheld it, including a direct download of a version the owner lacked. Found by the 2026-12-20 verification review's group-denial gaps.",
+      "state": "Repaired at c836bd8 (ADR 0203) and replayed locally: the new journeys failed against the parent 8ac7334 exactly where a group listed or served a lower member's copy, and passed at c836bd8 with every stock client. Linux replay pending.",
+      "first_failure": "evidence/2026-12-20/group-owner-c836bd8-local.json",
+      "replay": "evidence/2026-12-20/group-owner-c836bd8-local.json",
+      "repair": "The first member holding a name or path owns it whatever its state, as ADR 0094 settled for Pub: one SQL condition excludes from APT, RPM, APK, opkg and Vagrant group listings every path an earlier member holds; a member holding a Nix narinfo answers for its store path; Bower and VCS groups take the first hosted member that holds any version or tag; and Skills proxy members never answer for a slug a hosted member owns. Downloads already failed closed at the first holder, so index and download now agree.",
+      "limits": "Local macOS ARM64 evidence with Debian 13's apt, Fedora 43's dnf, Alpine 3.23's apk, OpenWrt 24.10's opkg, Nix 2.32.4 and Vagrant 2.4.9 in containers, and native git 2.54, bower 1.8.14 and clawhub 0.28.0; Linux CI replay is pending. p2 groups are composite repositories that the client merges itself (ADR 0149) and are unchanged.",
+      "next_action": "Replay the journeys on Linux CI."
     }
   ]
 }

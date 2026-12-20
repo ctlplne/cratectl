@@ -126,6 +126,33 @@ Broad readiness, security and packaging remain unqualified.
   permission translation and other Pulp content types) name what remains.
   Every row that awaited a whole campaign is now reviewed except the seven
   Hex rows, which stay owner-gated.
+- **Group owners keep withheld content** (`c836bd8`, ADR 0203,
+  DEFECT.0211). The review's group-denial gaps turned out to be a defect.
+  - **What was wrong.** Several groups chose an owner from consumable
+    content, so a denial at the member holding a package released it to a
+    lower member's copy:
+    - APT, RPM, APK and opkg indexes and Vagrant catalogs listed the lower
+      member's copy. Downloads still failed at the first holder.
+    - Nix served the path from the next member.
+    - Bower and VCS groups passed the name on.
+    - Skills groups asked a proxy member, and a direct download of a
+      version the hosted owner lacked reached the proxy's copy.
+  - **The fix.** The first member holding a name or path now owns it,
+    whatever its state, as ADR 0094 already required for Pub.
+  - **Evidence.** The new stock-client journeys failed at exactly those
+    checks against the parent `8ac7334` and pass at `c836bd8`
+    (`evidence/2026-12-20/group-owner-c836bd8-local.json`).
+  - **Other gaps closed in the same journeys:**
+    - git and bower now show a denied version withdrawn, a revoked
+      credential stopped, and another tenant's same-named repository
+      empty.
+    - The Skills proxy serves its stale window offline, and reports its
+      cache outcome, which it did not before.
+    - New process journeys cut a VCS push and a Bower upload off midway,
+      then restart the daemon. 16 rows now wait for a Linux replay.
+  - **Also corrected.** The review had marked hosted Helm as lacking a
+    restart journey. It does not lack one, so hosted Helm is verified,
+    making 140 rows.
 
 ## 2026-12-19 progress
 

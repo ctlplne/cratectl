@@ -1,0 +1,65 @@
+{
+ "candidate": "c836bd8b0f8611319aed83ae237a9a2e6431f7f5",
+ "observed_on": "2026-12-20",
+ "capabilities": [
+  "FMT.APT.GROUP",
+  "FMT.RPM.GROUP",
+  "FMT.APK.GROUP",
+  "FMT.OPKG.GROUP",
+  "FMT.NIX.GROUP",
+  "FMT.VAGRANT.GROUP",
+  "FMT.VCS.GROUP",
+  "FMT.BOWER.GROUP",
+  "FMT.SKILLS.GROUP",
+  "FMT.VCS.LIFECYCLE",
+  "FMT.BOWER.LIFECYCLE",
+  "FMT.VCS.AUTHORIZATION",
+  "FMT.BOWER.AUTHORIZATION",
+  "FMT.VCS.HOSTED",
+  "FMT.BOWER.HOSTED",
+  "FMT.SKILLS.PROXY"
+ ],
+ "defect": "DEFECT.0211",
+ "decision": "docs/adr/0203-group-owners-keep-withheld-content.md",
+ "host": "Darwin arm64 (Apple M1 Max) workstation",
+ "runtime": "owned native PostgreSQL 16.15 on loopback 35432 as a nonowner, nonsuperuser runtime role without BYPASSRLS; the integration harness's in-process cratectl server over TLS for the stock-client journeys, and for the two restart journeys the candidate cratectld and cratectl built from a clean worktree (vcs.revision c836bd8, vcs.modified false) as separate processes on loopback 38443",
+ "clients": {
+  "git": "git version 2.54.0 (Apple Git-157)",
+  "bower": "bower 1.8.14 on Node.js 26.0.0",
+  "clawhub": "clawhub 0.28.0 on Node.js 26.0.0",
+  "apt": "apt 3.0.4 (arm64) on Debian 13, docker.io/library/debian@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0",
+  "dnf": "Fedora 43 stock dnf with RPM 6.0.2, docker.io/library/fedora@sha256:f01112b9a1f1d0504ad962d9adfa401425033f8ab067e0a821904ebdde5b8ca5",
+  "apk": "apk-tools 3.0.9-r0 on Alpine 3.23, docker.io/library/alpine@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2",
+  "opkg": "OpenWrt 24.10.5 stock opkg and usign, docker.io/openwrt/rootfs@sha256:93f980c266b9b68e3085f3eee7909c04f1dc4061047558e18a9ef12aec43efa9 (arm64)",
+  "nix": "Nix 2.32.4, docker.io/nixos/nix@sha256:0d9c872db1ca2f3eaa4a095baa57ed9b72c09d53a0905a4428813f61f0ea98db",
+  "vagrant": "Vagrant 2.4.9 (vagrant_2.4.9-1_amd64.deb, linux/amd64 under emulation) on Debian 13, docker.io/library/debian@sha256:ab3b3c8c5159eebfca4376430132d53c4d425f869c765ecbe47177a030da575d"
+ },
+ "result": "In each group journey two members held the same package path or name, the second member's copy sometimes with other bytes. A denial at the first member, the owner, left the group listing and serving neither copy: apt-cache show, dnf list --available, apk search and opkg list found no package through the group, Nix answered 404 for the narinfo, the Vagrant catalog dropped the version, git ls-remote listed no tag, bower install failed, and clawhub found and installed no weather, while the second member alone still served its own copy; lifting the denial restored the owner's copy. A Skills group's direct download of a version its hosted owner lacks answered 404. git and bower showed a denied version withdrawn until allowed, a revoked credential stopped at once, and another tenant's same-named repository empty. The Skills proxy served its stale window offline (2 stale responses) and refused those copies under must-revalidate. Against real cratectld processes, a VCS push and a Bower upload cut off midway left nothing, and after the daemon was killed and restarted stock git and bower read the exact releases.",
+ "passes": [
+  {
+   "gate": "TestAPKRepositoriesWithStockApk TestAPTGovernanceWithStockAPT TestBowerRepositoriesWithStockBower TestBowerSurviveDaemonRestartAndInterruptedPublication TestNixCachesWithStockNix TestOPKGFeedsWithStockOpkg TestRPMRepositoriesWithStockDNF TestSkillsGroupWithProxyMembersWithStockClawHub TestSkillsProxyWithStockClawHub TestVCSRepositoriesWithStockGit TestVCSSurviveDaemonRestartAndInterruptedPush TestVagrantBoxesWithStockVagrant",
+   "result": "pass: 12 tests, 0 failures, 0 skips",
+   "raw_log": ".private/group-owner-c836bd8-plain.log",
+   "raw_sha256": "59ed3463cf6376343a05568a6dedc4b7d06fa0e3cb597c72cebbdc182224fa11"
+  }
+ ],
+ "first_failure": {
+  "source": "the parent 8ac7334 with the candidate's ten journey files overlaid (group_owner, vcs, bower, skills, rpm, apk, opkg, apt_governance, nix and vagrant integration tests)",
+  "result": "fail: 10 of 10 journeys, each at its new group, denial or stale-window check",
+  "failures": {
+   "TestAPKRepositoriesWithStockApk": "apk_integration_test.go:284: the group listed the second member's copy of a package its owner denies <nil> cratectl-apk-hello-2.0-r1",
+   "TestAPTGovernanceWithStockAPT": "apt_governance_integration_test.go:331: the group listed the second member's copy of a package its owner denies <nil> Get:1 https://example.com:38443/apt/apt-all ./ InRelease [1016 B]",
+   "TestBowerRepositoriesWithStockBower": "bower_integration_test.go:314: bower install bower-owned ^1.0.0 <nil> bower greet#^1.0.0          not-cached http://127.0.0.1:38443/bower/bower-owned/greet.git#^1.0.0",
+   "TestNixCachesWithStockNix": "nix_integration_test.go:287: a .narinfo whose NAR is denied was served 200",
+   "TestOPKGFeedsWithStockOpkg": "opkg_integration_test.go:291: the group listed the second member's copy of a package its owner denies <nil> Downloading https://token:[REDACTED]@example.com:38443/opkg/opkg-all/Packages.gz",
+   "TestRPMRepositoriesWithStockDNF": "rpm_integration_test.go:398: the group listed the second member's copy of a package its owner denies Available packages",
+   "TestSkillsProxyWithStockClawHub": "skills_integration_test.go:441: offline, no response came from the stale window skills-proxy-unfresh (its catalog responses carried no cache outcome)",
+   "TestSkillsGroupWithProxyMembersWithStockClawHub": "skills_integration_test.go:674: a direct download took the proxy's version of a slug a hosted member owns 200 790",
+   "TestVagrantBoxesWithStockVagrant": "vagrant_integration_test.go:312: the group catalog listed a lower member's copy of a version its owner denies map[1.0.0:f5ae939df687d72687035173086f0824c20eb08a012e2971d1972ad0f00e4273]",
+   "TestVCSRepositoriesWithStockGit": "vcs_integration_test.go:207: the group listed tags its owning member withholds 91331cab2eeb3917c7261b83cc71dd494ef61160\trefs/tags/v1.0.0"
+  },
+  "raw_log": ".private/group-owner-8ac7334-reproduction.log",
+  "raw_sha256": "f3f220bf3c8da5c0aaee0acf949f6675fcf3e67ac499fdb8e6eff1effa145cae"
+ },
+ "limits": "Local macOS ARM64; the container clients ran under Docker Desktop 29.10.2. Plain runs only: the race detector and Linux amd64 and arm64 replays are left to CI. The restart journeys use plain loopback HTTP. p2 groups are composite repositories (ADR 0149) and were not changed."
+}
