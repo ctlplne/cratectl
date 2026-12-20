@@ -8,8 +8,8 @@ Broad readiness, security and packaging remain unqualified.
 
 ## 2026-12-20 progress
 
-97 capabilities are verified, the ledger's first: 312 are implementing, 38
-planned and 3 implemented.
+102 capabilities are verified, the ledger's first: 307 are implementing,
+38 planned and 3 implemented.
 
 - **The first verification review** (`docs/qualification/verification-review.md`).
   A row is verified only against a whole campaign that the exact-source
@@ -77,8 +77,16 @@ planned and 3 implemented.
   an upstream outage within its stale window. Chef, p2 and Skills show no
   such outage journey and now name it; Conan (proxy replication), Swift
   (Xcode), Terraform (VCS module locations), LuaRocks (signature files) and
-  CocoaPods (git-source caching) name what remains. The group rows are
-  reviewed next.
+  CocoaPods (git-source caching) name what remains.
+- **5 format group rows are verified at `72209eb`**: Helm, Chef, Puppet,
+  Bazel and Hugging Face, where a denial at the owning member fails closed
+  through the group instead of falling through to another member's copy.
+  APT, RPM, APK, opkg, Nix, Vagrant, p2, Bower, VCS and Skills groups show
+  installs and refused publication, but no denial through the group with
+  another member holding the same package, so they now name it. Conan,
+  Terraform and LuaRocks groups still need a daemon restart through the
+  group, and RubyGems group search. The release, security, migration,
+  distribution and operations rows are reviewed next.
 
 ## 2026-12-19 progress
 
