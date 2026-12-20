@@ -303,6 +303,21 @@ Broad readiness, security and packaging remain unqualified.
     bridge relay carries those connections to the loopback daemon.
   - The six hosted rows now wait for a Linux replay; Vagrant's runs on
     amd64 only.
+- **CocoaPods trunk push** (`8ded5f5`, ADR 0207,
+  `evidence/2026-12-20/cocoapods-trunk-8ded5f5-local.json`).
+  - **Endpoint.** Stock `pod trunk push` publishes to a hosted repository's
+    trunk endpoint. `TRUNK_SCHEME_AND_HOST` names the endpoint and
+    `COCOAPODS_TRUNK_TOKEN` carries a cratectl writer token.
+  - **Rules.** The podspec follows its archive, as with curl. The client
+    lints by downloading that archive, so a writer may read back an
+    unpublished archive, while readers see only published versions.
+  - **Receipt.** The client reads it without credentials, so it is a
+    sealed grant that re-checks the pusher's identity.
+  - **Local limit.** This workstation's Xcode needs first-launch
+    components, which would accept Xcode's licence, so the local lint
+    skipped compilation. The macOS workflow lints with Xcode.
+  - Six CocoaPods rows now await a campaign that runs the macOS CocoaPods
+    workflow, which the campaign contract does not yet include.
 - **CI selection.** The verification review log no longer starts the full
   native campaign (`a2026a4f`); like the other ledgers, nothing reads it at
   runtime.

@@ -1,0 +1,23 @@
+{
+  "candidate": "8ded5f54472adbc5938465e7d5d9d9685c6edc63",
+  "observed_on": "2026-12-20",
+  "capabilities": [
+    "FMT.COCOAPODS.HOSTED"
+  ],
+  "decision": "docs/adr/0207-cocoapods-trunk-push.md",
+  "host": "Darwin arm64 (Apple M1 Max) workstation",
+  "runtime": "owned native PostgreSQL 16.15 on loopback 35432 as a nonowner, nonsuperuser runtime role without BYPASSRLS; the integration harness's in-process server",
+  "clients": {
+    "cocoapods": "stock CocoaPods 1.17.0 (Homebrew) with cocoapods-trunk 1.6.0"
+  },
+  "result": "After the archive was uploaded, stock pod trunk push, pointed at the hosted repository's trunk endpoint with TRUNK_SCHEME_AND_HOST and a writer token in COCOAPODS_TRUNK_TOKEN, linted the podspec by downloading the unpublished archive with the writer's .netrc entry, published it and printed \"TrunkKit (1.0.0) successfully published\" from its receipt. A reader could not read the unpublished archive (404); after publication its pod trunk push linted but was refused (\"A repository writer or administrator token is required\"). Stock pod install installed TrunkKit 1.0.0 into a macOS project hosted and through a group. The endpoint refused a podspec whose archive was missing (409), a changed podspec for the published version (409), a push to the group (405) and another tenant; the receipt location read without credentials and a tampered one was not found (404). The four existing CocoaPods journeys passed in the same run.",
+  "passes": [
+    {
+      "gate": "TestCocoaPodsHostedGroupAndReplicaWithStockPod TestCocoaPodsGovernanceWithStockPod TestCocoaPodsProxyWithStockPod TestCocoaPodsProxyOfThePublicCDNWithStockPod TestCocoaPodsTrunkPushWithStockPod",
+      "result": "pass: 5 tests, 0 failures, 0 skips",
+      "raw_log": ".private/cocoapods-trunk-8ded5f5-pass.log",
+      "raw_sha256": "694bf0ef91d3a35ccc2e74d733716129e71ca02b6b4eb4a3f4ff435c2ab3804b"
+    }
+  ],
+  "limits": "This workstation's Xcode 27.1 lacks its first-launch components, and installing them (xcodebuild -runFirstLaunch) accepts Xcode's licence, which is the owner's to do; so the push linted with CRATECTL_POD_PATH naming a tool directory without xcodebuild, and the log records \"Skipping compilation with xcodebuild because it can't be found\", as on Linux. The macOS CocoaPods workflow lints with Xcode. Local plain runs only; Linux, the race detector and macOS replay are left to CI."
+}
