@@ -329,6 +329,9 @@ Broad readiness, security and packaging remain unqualified.
     the first member holding an id owns it. A denial at the owner failed a
     group build closed. At the parent it fell through to the other
     member's copy.
+- **RubyGems proxy search withholds what policy withholds** (`24f8429`, ADR 0217, `evidence/2026-12-20/rubygems-withheld-24f8429-local.json`).
+  Stock gem search through a proxy no longer lists a release the proxy
+  denies or holds for review.
 - **RubyGems proxies of rubygems.org, and their replication** (`0605839`, `6fbf2e1`, `evidence/2026-12-20/rubygems-proxy-0605839-local.json`).
   Stock Bundler installs from rubygems.org through a proxy again
   (DEFECT.0216: every release was skipped for its `created_at` attribute),
