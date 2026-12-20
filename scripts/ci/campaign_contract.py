@@ -12,7 +12,7 @@ WORKFLOWS = {
     'npm-search.yml': 'npm-search', 'python-search.yml': 'python-search', 'oci-repository-catalog.yml': 'oci-catalog',
     'maven-index.yml': 'maven-index', 'nuget-proxy.yml': 'nuget-proxy', 'nuget-public.yml': 'nuget-public',
     'debian-apt.yml': 'debian-apt', 'composer-hosted.yml': 'composer-hosted', 'conda-hosted.yml': 'conda-hosted',
-    'cran-hosted.yml': 'cran-hosted', 'conda-proxy.yml': 'conda-proxy',
+    'cran-hosted.yml': 'cran-hosted', 'conda-proxy.yml': 'conda-proxy', 'cocoapods-macos.yml': 'cocoapods-macos',
 }
 PLATFORMS = {'amd64': ('ubuntu-24.04', 'Linux', 'X64'),
              'arm64': ('ubuntu-24.04-arm', 'Linux', 'ARM64'),
@@ -204,6 +204,12 @@ def jobs(family, schema=17, requirement_portability=False):
             add('Stock Go checksum-on trust-state controls (' + label + ')', arch,
                 ['Check bounded evidence export with stand-ins', 'Check actual stock Go checksum and failed-cache behavior'],
                 'ci-summary-checksum-client-' + label, 'strict')
+    if family == 'cocoapods-macos':
+        # CocoaPods' own platform: every TestCocoaPods journey with stock
+        # CocoaPods and Xcode on a macOS runner.
+        add('Stock CocoaPods and real PostgreSQL (darwin-arm64)', 'darwin-arm64',
+            ['Prepare PostgreSQL, the candidate and stock CocoaPods',
+             'CocoaPods hosted, group, replica, governance and proxy journeys'], kind='cocoapods-macos')
     if family == 'windows':
         for arch, runner, machine in [('amd64', 'windows-2025', 'X64'), ('arm64', 'windows-11-arm', 'ARM64')]:
             result['Native Windows private configuration (' + arch + ')'] = {

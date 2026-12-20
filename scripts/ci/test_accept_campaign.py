@@ -391,8 +391,8 @@ class CampaignAcceptance(unittest.TestCase):
                     'strict': 3, 'windows': 2, 'compose': 2, 'linux-install': 2, 'offline-media': 2, 'terraform-provider': 2,
                     'cargo': 2, 'cargo-public': 2, 'npm-search': 2, 'python-search': 2, 'oci-catalog': 2, 'maven-index': 2,
                     'nuget-proxy': 2, 'nuget-public': 2, 'debian-apt': 2, 'composer-hosted': 2, 'conda-hosted': 2, 'cran-hosted': 2,
-                    'conda-proxy': 2}
-        self.assertEqual(sum(expected.values()), 70)
+                    'conda-proxy': 2, 'cocoapods-macos': 1}
+        self.assertEqual(sum(expected.values()), 71)
         for filename, family in WORKFLOWS.items():
             specs = jobs(family)
             self.assertEqual(len(specs), expected[family])
@@ -507,6 +507,23 @@ class CampaignAcceptance(unittest.TestCase):
                     legacy.replace('internal/server', 'internal/servers', 1), legacy + store_line]:
             with self.subTest(raw=raw[:120]), self.assertRaises(EvidenceError):
                 acceptance.check_log(raw.encode(), spec, source)
+
+    def test_cocoapods_macos_log_names_every_candidate_journey_once(self):
+        source = Source()
+        source.cocoapods = ['TestCocoaPodsGovernanceWithStockPod', 'TestCocoaPodsTrunkPushWithStockPod']
+        spec = jobs('cocoapods-macos')['Stock CocoaPods and real PostgreSQL (darwin-arm64)']
+        log = ('2026-12-20T05:00:00.0Z --- PASS: TestCocoaPodsGovernanceWithStockPod (4.58s)\n'
+               '2026-12-20T05:00:05.0Z --- PASS: TestCocoaPodsTrunkPushWithStockPod (5.51s)\n'
+               '2026-12-20T05:00:06.0Z PASS: 2 tests, 0 failures, 0 skips\n')
+        acceptance.check_log(log.encode(), spec, source)
+        for raw in [log.replace('--- PASS: TestCocoaPodsTrunkPushWithStockPod', '--- FAIL: TestCocoaPodsTrunkPushWithStockPod'),
+                    log.replace('PASS: 2 tests', 'PASS: 1 tests'), log.split('2026-12-20T05:00:05')[0] + 'PASS: 2 tests, 0 failures, 0 skips\n',
+                    log + log, log.replace('0 skips', '1 skips')]:
+            with self.subTest(raw=raw[-80:]), self.assertRaises(EvidenceError):
+                acceptance.check_log(raw.encode(), spec, source)
+        source.cocoapods = []
+        with self.assertRaises(EvidenceError):
+            acceptance.check_log(log.encode(), spec, source)
 
     def test_portable_transfer_requires_bounded_exact_source_metadata(self):
         artifact = {'id': 301, 'size_in_bytes': 5000, 'expired': False,

@@ -163,6 +163,8 @@ class Source:
                 if re.fullmatch(r'internal/(store|server)/go_module.*_integration_test.go', name):
                     go.extend((name, n) for n in functions if n.startswith('TestGoModule'))
         require(0 < len(pg) <= 10000 and 0 < len(go) <= len(pg) and 0 < len(fuzz) <= 100, 'source_test_inventory')
+        # The macOS CocoaPods workflow runs every server CocoaPods journey.
+        self.cocoapods = sorted(n for name, n in pg if name.startswith('internal/server/') and n.startswith('TestCocoaPods'))
         require(b'.Skip' not in self('internal/testdb/database.go'), 'source_database_skip')
         self.inventory = {'integration_functions': len(pg), 'named_go_functions': len(go), 'fuzz_targets': len(fuzz),
                           'inventory_sha256': hashlib.sha256(json.dumps([pg, go, fuzz], separators=(',', ':')).encode()).hexdigest()}
@@ -333,6 +335,12 @@ def check_log(raw, spec, source):
         if proxied:
             require(text.count(f'PASS: {len(CRAN_PROXY_CHECKS)} stock R checksum-bound CRAN proxy checks') == 1,
                     'cran_checksum_proxy_inventory')
+    if kind == 'cocoapods-macos':
+        # Every server CocoaPods journey in the candidate passed once, by
+        # name, and no other test ran.
+        names = source.cocoapods
+        require(names and all(text.count('--- PASS: ' + name + ' (') == 1 for name in names)
+                and text.count(f'PASS: {len(names)} tests, 0 failures, 0 skips') == 1, 'cocoapods_macos_native_inventory')
     if kind in ('native', 'go'):
         # Each package passes twice, plainly and under the race detector. From
         # e6ab856 the native integration targets summarize each package through
