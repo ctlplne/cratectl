@@ -329,6 +329,10 @@ Broad readiness, security and packaging remain unqualified.
     the first member holding an id owns it. A denial at the owner failed a
     group build closed. At the parent it fell through to the other
     member's copy.
+- **RubyGems proxies of rubygems.org, and their replication** (`0605839`, `6fbf2e1`, `evidence/2026-12-20/rubygems-proxy-0605839-local.json`).
+  Stock Bundler installs from rubygems.org through a proxy again
+  (DEFECT.0216: every release was skipped for its `created_at` attribute),
+  and a proxy replicates the gems it cached.
 - **NuGet search through proxies and groups** (`eb831c5`, ADR 0216, `evidence/2026-12-20/nuget-search-eb831c5-local.json`).
   Stock dotnet package search finds packages through NuGet proxies, which
   forward to their remote's search under current policy, and groups, which

@@ -2188,6 +2188,16 @@
       "repair": "Each JSON project page lists the versions its files carry and dates each file: hosted files by their upload to the repository, proxy files by the upstream's recorded upload time, group files by the member that answers for them. A file the upstream left undated stays undated.",
       "limits": "Local macOS ARM64 evidence with stock uv 0.14.0 and pip 26.2.2; Linux CI replay pending.",
       "next_action": "Replay the journey on Linux CI."
+    },
+    {
+      "id": "DEFECT.0216",
+      "summary": "rubygems.org now states each release's publication time as a created_at attribute in every compact index info line, and a RubyGems proxy skips any info line with an attribute it does not know, so through a proxy of rubygems.org every release was skipped and stock Bundler could not find any gem (mustermann (= 3.0.3)). Found by the first journey proxying rubygems.org.",
+      "state": "Repaired at 0605839 (ADR 0097) and replayed locally: against the parent 6fbf2e1 Bundler could not find mustermann (= 3.0.3); at 0605839 Bundler and gem installed it with ruby2_keywords from rubygems.org through the proxy. Linux replay pending.",
+      "first_failure": "evidence/2026-12-20/rubygems-proxy-0605839-local.json",
+      "replay": "evidence/2026-12-20/rubygems-proxy-0605839-local.json",
+      "repair": "The info parser keeps created_at when it is an RFC 3339 time and the rebuilt info line passes it on; it takes no part in resolution, and an invalid time still skips the release.",
+      "limits": "Local macOS ARM64 evidence with stock Bundler 4.1.0 and gem 4.1.0 against https://rubygems.org; Linux CI replay pending.",
+      "next_action": "Replay TestRubyGemsProxyOfRubyGemsOrgWithStockBundler on Linux CI."
     }
   ]
 }

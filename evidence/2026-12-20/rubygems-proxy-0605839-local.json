@@ -1,0 +1,54 @@
+{
+ "candidate": "0605839a62ca122762cf47a9b47a05b0e08d8ba8",
+ "changes": {
+  "replication": "6fbf2e10e7c20aaf789e7ee5a9dfb2e0937dfefc",
+  "rubygems_org": "0605839a62ca122762cf47a9b47a05b0e08d8ba8"
+ },
+ "observed_on": "2026-12-20",
+ "capabilities": [
+  "FMT.RUBYGEMS.PROXY"
+ ],
+ "defects": [
+  "DEFECT.0216"
+ ],
+ "decision": "docs/adr/0097-rubygems-proxy.md and docs/adr/0197-proxy-replication.md",
+ "host": "Darwin arm64 (Apple M1 Max) workstation, macOS 27 (Darwin 27.2.0)",
+ "runtime": "owned native PostgreSQL 16.15 on loopback 35432 as a nonowner, nonsuperuser runtime role without BYPASSRLS; https://rubygems.org reached over the public network",
+ "clients": {
+  "gem": "stock RubyGems 4.1.0",
+  "bundler": "stock Bundler 4.1.0",
+  "ruby": "ruby 4.0.10 arm64-darwin27"
+ },
+ "result": "Proxying rubygems.org: stock Bundler resolved and installed mustermann 3.0.3 with ruby2_keywords 0.0.5 from https://rubygems.org through a cratectl proxy, ran it, and stock gem installed it too. The proxy passed rubygems.org's whole versions index through (25,090,189 bytes, within the 64 MiB bound), and both cached archives equal the bytes rubygems.org serves and sit at the SHA-256 it advertises. A local denial of mustermann made a fresh install fail until it was lifted. Before the repair (DEFECT.0216) the proxy skipped every rubygems.org release, whose info lines carry a created_at attribute it did not know, and Bundler could not find mustermann (= 3.0.3). Replication: a RubyGems proxy is now a replication source of what it cached; stock gem installed greeter with words through a proxy of an origin, a hosted replica in another tenant pulled the two cached archives at gems/FULL_NAME.gem with exact bytes, stock gem installed and ran greeter from the replica, a gem no client fetched through the proxy stayed away, and a denial at the proxy withdrew words so a fresh install from the replica failed.",
+ "passes": [
+  {
+   "gate": "the RubyGems, rubygem and proxy-replication tests (29), with TestRubyGemsProxyOfRubyGemsOrgWithStockBundler and TestReplicationPullsRubyGemsProxyGemsWithStockGem, at the commit",
+   "result": "pass: 29 tests, 0 failures, 0 skips",
+   "raw_log": ".private/rubygems-proxy-0605839-pass.log",
+   "raw_sha256": "f0cf9c1f7d4e516906842cb17bf52f20bf74fd297d2d4adde91cd7297258d713"
+  },
+  {
+   "gate": "every proxy replication journey (Ansible, Conan, Helm, Pub, Swift, RubyGems) and the RubyGems suite after the feed query changed, on the 6fbf2e1 tree",
+   "result": "pass: 17 tests"
+  },
+  {
+   "gate": "make lint and go test ./... at the commit",
+   "result": "pass"
+  }
+ ],
+ "negative_controls": [
+  {
+   "mutation": "TestRubyGemsProxyOfRubyGemsOrgWithStockBundler at the parent 6fbf2e1",
+   "outcome": "Bundler: Could not find gem 'mustermann (= 3.0.3)' in rubygems repository (every rubygems.org info line was skipped for its created_at attribute)",
+   "raw_log": ".private/rubygems-proxy-0605839-neg.log",
+   "raw_sha256": "74dc39506ebd2b9999e816df01f2f8d207d8ab2a177a9428b086bc2dfa54cd30"
+  },
+  {
+   "mutation": "TestReplicationPullsRubyGemsProxyGemsWithStockGem at 46415e7, the parent of 6fbf2e1",
+   "outcome": "the replica's pass was refused (upstream_rejected_request): a RubyGems proxy was no replication source",
+   "raw_log": ".private/rubygems-proxy-6fbf2e1-neg.log",
+   "raw_sha256": "561ebefff6b8abbd4474ebb97e0eda7a2ddd99b7f7b9b7616eb653d66ca5424c"
+  }
+ ],
+ "limits": "Local macOS ARM64 host; Linux replay pending. Filtered search and signature verification through the proxy remain."
+}
