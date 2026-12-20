@@ -36,4 +36,5 @@ at its relative path, `NAME/-/NAME-VERSION.tgz`, and names the versions'
 
 - Stock npm installs migrated packages and their dependencies from
   cratectl.
-- Pulp's ansible and Hugging Face content remain to be migrated.
+- Pulp's Ansible content follows in ADR 0226; its Hugging Face content
+  remains to be migrated.

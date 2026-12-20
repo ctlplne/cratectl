@@ -160,7 +160,7 @@ type migrationPlan struct {
 	InventoryTook          string           `json:"inventory_duration"`
 }
 
-var nexusFormats = map[string]string{"raw": "generic", "maven2": "maven", "generic": "generic", "maven": "maven", "file": "generic", "npm": "npm", "pypi": "pypi", "docker": "oci", "rpm": "rpm", "python": "pypi", "container": "oci", "deb": "apt", "gem": "rubygems"}
+var nexusFormats = map[string]string{"raw": "generic", "maven2": "maven", "generic": "generic", "maven": "maven", "file": "generic", "npm": "npm", "pypi": "pypi", "docker": "oci", "rpm": "rpm", "python": "pypi", "container": "oci", "deb": "apt", "gem": "rubygems", "ansible": "ansible"}
 
 // formatSources names the sources whose content of a format this importer
 // reads: Nexus Repository's layout for npm, PyPI and Docker, and Pulp's
@@ -169,6 +169,7 @@ var nexusFormats = map[string]string{"raw": "generic", "maven2": "maven", "gener
 var formatSources = map[string]map[string]bool{
 	"npm": {"nexus": true, "pulp": true}, "pypi": {"nexus": true}, "docker": {"nexus": true},
 	"rpm": {"pulp": true}, "python": {"pulp": true}, "container": {"pulp": true}, "deb": {"pulp": true}, "gem": {"pulp": true},
+	"ansible": {"pulp": true},
 }
 
 // readsFormat reports whether the importer reads a source format from a

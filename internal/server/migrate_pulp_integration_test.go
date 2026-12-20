@@ -4,7 +4,9 @@
 package server
 
 import (
+	"archive/tar"
 	"bytes"
+	"compress/gzip"
 	"encoding/json"
 	"net/url"
 	"os"
@@ -861,6 +863,136 @@ func TestPulpMigrationOfNPMWithStockNPM(t *testing.T) {
 		if got, err := os.ReadFile(filepath.Join(app, "node_modules", name, "index.js")); err != nil || string(got) != "module.exports = '"+name+"';\n" {
 			t.Fatal("stock npm installed", name, err, string(got))
 		}
+	}
+	if out = f.migrate(true, "sync", maps...); !strings.Contains(out, `"copied":0,`) {
+		t.Fatal("a second sync copied again", out)
+	}
+}
+
+// cratectl migrate-pulp moves a Pulp Ansible repository (ADR 0226). Two
+// collections that stock ansible-galaxy built, one depending on the other,
+// and a role are copied to their cratectl paths with exact bytes, verify
+// is complete, and stock ansible-galaxy installs the dependent collection
+// with its dependency, and the role, from cratectl over HTTPS.
+func TestPulpMigrationOfAnsibleWithStockGalaxy(t *testing.T) {
+	galaxyCLI, err := exec.LookPath("ansible-galaxy")
+	if err != nil {
+		t.Fatal("stock ansible-galaxy is required; integration never silently skips", err)
+	}
+	p, done := newReplicationPairWith(t, "pulp-migrate-ansible-other", true)
+	defer done()
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "pulp-ansible", Format: store.AnsibleFormat, Mode: "hosted", Access: "tenant"})
+	reader := provisionReader(t, p, "pulp-ansible-reader")
+	work := t.TempDir()
+	runs := 0
+	galaxy := func(dir string, args ...string) string {
+		t.Helper()
+		runs++
+		config := filepath.Join(work, "config-"+strconv.Itoa(runs)+".cfg")
+		if err := os.WriteFile(config, []byte("[galaxy]\nserver_list = cratectl\n\n[galaxy_server.cratectl]\nurl = "+p.base+"/ansible/pulp-ansible/\ntoken = "+reader+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.Command(galaxyCLI, args...)
+		cmd.Dir = dir
+		cmd.Env = []string{"PATH=" + filepath.Dir(galaxyCLI) + ":/usr/bin:/bin", "HOME=" + work, "ANSIBLE_CONFIG=" + config, "ANSIBLE_HOME=" + filepath.Join(work, "ansible-home-"+strconv.Itoa(runs)),
+			"ANSIBLE_LOCAL_TEMP=" + filepath.Join(work, "tmp"), "ANSIBLE_GALAXY_DISPLAY_PROGRESS=false", "ANSIBLE_NOCOLOR=1", "NO_PROXY=*", "no_proxy=*", "LC_ALL=C.UTF-8",
+			"SSL_CERT_FILE=" + p.caFile}
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatal("ansible-galaxy", args, err, string(out))
+		}
+		return string(out)
+	}
+	archives := map[string][]byte{}
+	for _, c := range []struct{ name, dependency string }{{"words", ""}, {"greeter", "pulpns.words"}} {
+		galaxy(work, "collection", "init", "pulpns."+c.name)
+		dir := filepath.Join(work, "pulpns", c.name)
+		manifest, err := os.ReadFile(filepath.Join(dir, "galaxy.yml"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.dependency != "" {
+			manifest = []byte(strings.Replace(string(manifest), "dependencies: {}", "dependencies:\n  "+c.dependency+": \"==1.0.0\"", 1))
+		}
+		if os.WriteFile(filepath.Join(dir, "galaxy.yml"), manifest, 0o600) != nil || os.MkdirAll(filepath.Join(dir, "meta"), 0o700) != nil ||
+			os.WriteFile(filepath.Join(dir, "meta", "runtime.yml"), []byte("requires_ansible: \">=2.15.0\"\n"), 0o600) != nil {
+			t.Fatal("collection fixture")
+		}
+		galaxy(dir, "collection", "build", "--force")
+		data, err := os.ReadFile(filepath.Join(dir, "pulpns-"+c.name+"-1.0.0.tar.gz"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		archives["pulpns-"+c.name+"-1.0.0.tar.gz"] = data
+	}
+	// The role archive holds only the role's regular files under one
+	// top-level directory, as Galaxy builds it, whatever this host's tar adds.
+	var roleBuffer bytes.Buffer
+	zipped := gzip.NewWriter(&roleBuffer)
+	archive := tar.NewWriter(zipped)
+	for _, file := range []struct{ name, body string }{
+		{"pulpns.base/meta/main.yml", "galaxy_info:\n  role_name: base\n  namespace: pulpns\n  author: cratectl\n  description: fixture\n  license: MIT\n  min_ansible_version: \"2.15\"\n  platforms: []\ndependencies: []\n"},
+		{"pulpns.base/tasks/main.yml", "- ansible.builtin.debug:\n    msg: hello from a migrated role\n"},
+	} {
+		if archive.WriteHeader(&tar.Header{Name: file.name, Mode: 0o644, Size: int64(len(file.body)), Typeflag: tar.TypeReg, ModTime: time.Unix(1700000000, 0)}) != nil {
+			t.Fatal("role archive")
+		}
+		archive.Write([]byte(file.body))
+	}
+	if archive.Close() != nil || zipped.Close() != nil {
+		t.Fatal("role archive")
+	}
+	roleArchive := roleBuffer.Bytes()
+
+	f := startPulp(t, p)
+	source := f.api(`curl $A -X POST -H "Content-Type: application/json" $B/repositories/ansible/ansible/ -d '{"name":"ans-src"}' | field '["pulp_href"]'`)
+	for file, data := range archives {
+		f.copyIn(data, "/tmp/"+file)
+		f.api(`T=$(curl $A -X POST -F file=@/tmp/` + file + ` -F repository=` + source + ` $B/content/ansible/collection_versions/ | field '["task"]'); wait_task $T`)
+	}
+	f.copyIn(roleArchive, "/tmp/base-1.0.0.tar.gz")
+	f.api(`ART=$(curl $A -X POST -F file=@/tmp/base-1.0.0.tar.gz $B/artifacts/ | field '["pulp_href"]');
+ROLE=$(curl $A -X POST -H "Content-Type: application/json" $B/content/ansible/roles/ -d "{\"artifact\":\"$ART\",\"namespace\":\"pulpns\",\"name\":\"base\",\"version\":\"1.0.0\"}" | field '["pulp_href"]');
+T=$(curl $A -X POST -H "Content-Type: application/json" http://127.0.0.1` + source + `modify/ -d "{\"add_content_units\":[\"$ROLE\"]}" | field '["task"]'); wait_task $T`)
+	f.distribution("ansible/ansible", "ans-src", `"repository":"`+source+`"`)
+
+	maps := []string{"--map", "ans-src=pulp-ansible"}
+	out := f.migrate(true, "plan", maps...)
+	var plan struct {
+		Mappings []struct {
+			Supported    bool
+			Assets, Copy int
+		} `json:"mappings"`
+	}
+	if json.Unmarshal([]byte(out), &plan) != nil || len(plan.Mappings) != 1 || !plan.Mappings[0].Supported || plan.Mappings[0].Assets != 3 || plan.Mappings[0].Copy != 3 {
+		t.Fatal("plan", out)
+	}
+	if out = f.migrate(true, "sync", maps...); !strings.Contains(out, `"copied":3,`) {
+		t.Fatal("sync", out)
+	}
+	if out = f.migrate(true, "verify", maps...); !strings.Contains(out, `"complete":true`) || !strings.Contains(out, `"verified":3`) {
+		t.Fatal("verify", out)
+	}
+	// Collections download from their download URL with exact bytes; verify
+	// compared every stored digest, the role's included, with Pulp's.
+	for file, data := range archives {
+		if w := mavenHTTP(t, p.s, p.sourceOwner, "GET", "/ansible/pulp-ansible/download/"+file, ""); w.Code != 200 || !bytes.Equal(w.Body.Bytes(), data) {
+			t.Fatal("migrated collection bytes", file, w.Code)
+		}
+	}
+	// Stock ansible-galaxy installs the dependent collection with its
+	// dependency, and the role, from cratectl.
+	installed := filepath.Join(work, "installed")
+	galaxy(work, "collection", "install", "pulpns.greeter:==1.0.0", "-p", installed)
+	for _, name := range []string{"greeter", "words"} {
+		if _, err := os.Stat(filepath.Join(installed, "ansible_collections", "pulpns", name, "MANIFEST.json")); err != nil {
+			t.Fatal("stock ansible-galaxy did not install", name, err)
+		}
+	}
+	roles := filepath.Join(work, "roles")
+	galaxy(work, "role", "install", "--roles-path", roles, "pulpns.base,1.0.0")
+	if got, err := os.ReadFile(filepath.Join(roles, "pulpns.base", "tasks", "main.yml")); err != nil || !strings.Contains(string(got), "hello from a migrated role") {
+		t.Fatal("stock ansible-galaxy role install", err, string(got))
 	}
 	if out = f.migrate(true, "sync", maps...); !strings.Contains(out, `"copied":0,`) {
 		t.Fatal("a second sync copied again", out)

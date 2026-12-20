@@ -28,7 +28,7 @@ func TestPulpMavenAssetsUseMavenPathsAndArtifactDigests(t *testing.T) {
 		json.NewEncoder(w).Encode(map[string]any{"sha256": digests[r.URL.Path], "size": 7})
 	})
 	mux.HandleFunc("/pulp/api/v3/repositories/", func(w http.ResponseWriter, r *http.Request) {
-		page(w, []any{map[string]any{"name": "roles", "pulp_href": "/pulp/api/v3/repositories/ansible/ansible/a1/", "latest_version_href": "/pulp/api/v3/repositories/ansible/ansible/a1/versions/1/"}})
+		page(w, []any{map[string]any{"name": "models", "pulp_href": "/pulp/api/v3/repositories/hugging_face/hugging-face/h1/", "latest_version_href": "/pulp/api/v3/repositories/hugging_face/hugging-face/h1/versions/1/"}})
 	})
 	server := httptest.NewServer(mux)
 	defer server.Close()
@@ -60,7 +60,7 @@ func TestPulpMavenAssetsUseMavenPathsAndArtifactDigests(t *testing.T) {
 	}
 	// A repository of a type the importer does not read is an error, not an
 	// empty inventory that verify would report complete.
-	if _, err := pulpAssets(context.Background(), source, "roles"); err == nil || !strings.Contains(err.Error(), "ansible content") {
-		t.Fatal("an unread ansible repository was inventoried", err)
+	if _, err := pulpAssets(context.Background(), source, "models"); err == nil || !strings.Contains(err.Error(), "hugging_face content") {
+		t.Fatal("an unread Hugging Face repository was inventoried", err)
 	}
 }

@@ -13,11 +13,13 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"path"
 	"regexp"
 	"strings"
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/debian"
+	"ctlplne.dev/cratectl/internal/galaxy"
 	"ctlplne.dev/cratectl/internal/rpm"
 	"ctlplne.dev/cratectl/internal/rubygem"
 	"ctlplne.dev/cratectl/internal/store"
@@ -97,6 +99,8 @@ func publishMigrated(ctx context.Context, n nexusSource, target agentClient, a m
 			return errors.New("Debian package exceeds cratectl's archive budget")
 		}
 		return publishMigratedNative(ctx, target, "/apt/", a, file)
+	case "ansible":
+		return publishMigratedAnsible(ctx, target, a, file)
 	case "gem":
 		if a.Size > rubygem.MaxGemBytes {
 			return errors.New("gem exceeds cratectl's gem budget")
@@ -248,4 +252,53 @@ func publishMigratedPython(ctx context.Context, target agentClient, a migrationA
 	}
 	post.Header.Set("Content-Type", form.FormDataContentType())
 	return sendMigrated(target, post)
+}
+
+// publishMigratedAnsible publishes a collection through the Galaxy upload
+// API, with its SHA-256 as ansible-galaxy collection publish sends it, or
+// puts a role at its role path (ADR 0226). Neither answers with the stored
+// digest; verify compares it.
+func publishMigratedAnsible(ctx context.Context, target agentClient, a migrationAction, file *os.File) error {
+	if a.Size > galaxy.MaxArchiveBytes {
+		return errors.New("Ansible archive exceeds cratectl's archive budget")
+	}
+	if strings.HasPrefix(a.TargetPath, galaxy.RoleDirectory) {
+		put, err := http.NewRequestWithContext(ctx, "PUT", target.base+"/ansible/"+a.Target+"/"+(&url.URL{Path: a.TargetPath}).EscapedPath(), file)
+		if err != nil {
+			return err
+		}
+		put.ContentLength = a.Size
+		return sendMigrated(target, put)
+	}
+	var body bytes.Buffer
+	form := multipart.NewWriter(&body)
+	if err := form.WriteField("sha256", a.SHA256); err != nil {
+		return err
+	}
+	part, err := form.CreateFormFile("file", path.Base(a.TargetPath))
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(part, io.LimitReader(file, galaxy.MaxArchiveBytes+1)); err != nil {
+		return err
+	}
+	if err := form.Close(); err != nil {
+		return err
+	}
+	post, err := http.NewRequestWithContext(ctx, "POST", target.base+"/ansible/"+a.Target+"/v3/artifacts/collections/", &body)
+	if err != nil {
+		return err
+	}
+	post.Header.Set("Content-Type", form.FormDataContentType())
+	post.Header.Set("Authorization", "Bearer "+target.token)
+	result, err := target.client.Do(post)
+	if err != nil {
+		return err
+	}
+	answer, _ := io.ReadAll(io.LimitReader(result.Body, 4096))
+	result.Body.Close()
+	if result.StatusCode != http.StatusAccepted && result.StatusCode != http.StatusCreated && result.StatusCode != http.StatusOK {
+		return fmt.Errorf("cratectl answered HTTP %d: %s", result.StatusCode, bytes.TrimSpace(answer))
+	}
+	return nil
 }

@@ -22,7 +22,7 @@ func TestReadsFormatPerSource(t *testing.T) {
 		{"nexus", "pypi", true}, {"pulp", "pypi", false}, {"pulp", "python", true}, {"nexus", "python", false},
 		{"pulp", "deb", true}, {"nexus", "deb", false}, {"pulp", "gem", true}, {"artifactory", "gem", false},
 		{"pulp", "maven", true}, {"artifactory", "maven", true}, {"nexus", "maven2", true}, {"pulp", "file", true},
-		{"pulp", "ansible", false}, {"pulp", "hugging_face", false}, {"nexus", "unknown", false},
+		{"pulp", "ansible", true}, {"nexus", "ansible", false}, {"pulp", "hugging_face", false}, {"nexus", "unknown", false},
 	} {
 		if got := readsFormat(c.kind, c.format); got != c.want {
 			t.Errorf("%s %s: %v", c.kind, c.format, got)
