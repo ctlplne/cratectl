@@ -1,0 +1,42 @@
+{
+ "candidate": "ae091c4ccdf90adf30b04b7469c5ffd83ffea71c",
+ "observed_on": "2026-12-20",
+ "capabilities": [
+  "DIST.SIGNED-BUNDLES",
+  "DIST.RESUMABLE",
+  "DIST.INTEGRITY",
+  "DIST.ACKNOWLEDGMENTS",
+  "DIST.RATE-LIMITS",
+  "DIST.ROLLOUT",
+  "DIST.WITHDRAWAL"
+ ],
+ "defect": "DEFECT.0212",
+ "decision": "docs/adr/0122-release-distribution.md",
+ "host": "Darwin arm64 (Apple M1 Max) workstation",
+ "runtime": "owned native PostgreSQL 16.15 on loopback 35432 as a nonowner, nonsuperuser runtime role without BYPASSRLS; the integration harness's in-process source server and, for the across-installations journeys, a separate destination installation (its own server, database, object store and address); the candidate cratectl CLI (dist-import, edge-sync) built from a clean worktree (vcs.revision ae091c4, vcs.modified false)",
+ "clients": {
+  "curl": "curl 8.7.1",
+  "openssl": "OpenSSL 3 (Homebrew), Ed25519 signing outside cratectl",
+  "git": "git version 2.54.0 (Apple Git-157)"
+ },
+ "result": "A reader of the source tenant could not open, acknowledge or withdraw a distribution (403); another tenant's administrator found no release of the name (bundle document, bundle and distributions all 404); a release file denied after the release was recorded withheld the whole bundle (409) until the denial was lifted, after which the resumable, rate-limited, signed bundle was imported with exact bytes at the destination and acknowledged. The 1000-file release still bundled, imported and acknowledged, and VCS tag bundles and edge sync passed unchanged.",
+ "passes": [
+  {
+   "gate": "TestAcrossInstallationsEdgeSyncKeepsAnEdgeInStep TestAcrossInstallationsReleaseDistributionToDisconnectedDestination TestEdgeSyncKeepsAnEdgeInStep TestReleaseDistributionCarriesTheLargestRelease TestReleaseDistributionCarriesVCSTagsWithStockGit TestReleaseDistributionToDisconnectedDestination",
+   "result": "pass: 6 tests, 0 failures, 0 skips",
+   "raw_log": ".private/dist-ae091c4-plain.log",
+   "raw_sha256": "18e64932755a0fc89fb2704129b8888ea6f4f05263ff54c391db3bbc20d88bdf"
+  }
+ ],
+ "first_failure": {
+  "source": "the parent 292f96b with the candidate's distribution journey overlaid",
+  "result": "fail: both distribution journeys at the new denial check",
+  "failures": {
+   "TestReleaseDistributionToDisconnectedDestination": "distribution_integration_test.go:150: a bundle carried a denied file 200",
+   "TestAcrossInstallationsReleaseDistributionToDisconnectedDestination": "distribution_integration_test.go:150: a bundle carried a denied file 200"
+  },
+  "raw_log": ".private/dist-292f96b-reproduction.log",
+  "raw_sha256": "0222c90f683ced5695ef6e5116811abffd3ed8a98df8311cfbc5c3d96e4926c7"
+ },
+ "limits": "Local macOS ARM64, plain runs only; Linux amd64 and arm64 and the race detector are left to CI."
+}

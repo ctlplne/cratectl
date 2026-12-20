@@ -2147,6 +2147,16 @@
       "repair": "The first member holding a name or path owns it whatever its state, as ADR 0094 settled for Pub: one SQL condition excludes from APT, RPM, APK, opkg and Vagrant group listings every path an earlier member holds; a member holding a Nix narinfo answers for its store path; Bower and VCS groups take the first hosted member that holds any version or tag; and Skills proxy members never answer for a slug a hosted member owns. Downloads already failed closed at the first holder, so index and download now agree.",
       "limits": "Local macOS ARM64 evidence with Debian 13's apt, Fedora 43's dnf, Alpine 3.23's apk, OpenWrt 24.10's opkg, Nix 2.32.4 and Vagrant 2.4.9 in containers, and native git 2.54, bower 1.8.14 and clawhub 0.28.0; Linux CI replay is pending. p2 groups are composite repositories that the client merges itself (ADR 0149) and are unchanged.",
       "next_action": "Replay the journeys on Linux CI."
+    },
+    {
+      "id": "DEFECT.0212",
+      "summary": "Release bundles exported files that current policy withheld: the bundle read each file from the object store by its recorded digest, so a file denied, retired or held for review after the release was recorded was still served to a destination. Found while adding the distribution journeys' policy case.",
+      "state": "Repaired at ae091c4 (ADR 0122, decision 8) and replayed locally: against the parent 292f96b both distribution journeys served the denied file (200); at ae091c4 the bundle is withheld (409) until the denial is lifted. Linux replay pending.",
+      "first_failure": "evidence/2026-12-20/dist-ae091c4-local.json",
+      "replay": "evidence/2026-12-20/dist-ae091c4-local.json",
+      "repair": "Every request for a bundle document or bundle re-checks each file as the caller under its repository's current grants, review, decisions and lifecycle with the exact recorded bytes, and every object a VCS tag reaches, in one query per release beside a grant read per repository.",
+      "limits": "Local macOS ARM64 evidence; Linux CI replay pending.",
+      "next_action": "Replay the distribution journeys on Linux CI."
     }
   ]
 }

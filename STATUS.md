@@ -170,6 +170,33 @@ Broad readiness, security and packaging remain unqualified.
       daemon restart.
     - Chef and Puppet replication runs across two installations.
   - 19 more rows now wait only for a Linux replay.
+- **Release bundles honor current policy** (`ae091c4`, DEFECT.0212,
+  ADR 0122 decision 8, `evidence/2026-12-20/dist-ae091c4-local.json`).
+  - **What was wrong.** A bundle read release files straight from the
+    object store by digest. A file denied, retired or held for review
+    after the release was recorded was still exported.
+  - **The fix.** Each bundle document and bundle request now re-checks
+    every file and VCS closure object under current policy, as promotion
+    does, in one query per release. The 1000-file release bundles as fast
+    as before.
+  - **New journey cases.** A reader cannot open, acknowledge or withdraw
+    a distribution. Another tenant finds no release of the name. A denied
+    file withholds the bundle (409) until the denial is lifted; against
+    the parent, the bundle was served (200).
+  - **Review corrected.** The review had marked the seven DIST rows as
+    lacking "more formats" and "destination-side withdrawal". Both already
+    had evidence: VCS tag bundles, and edge sync retiring an edge's copy.
+    The rows actually lacked these refusal cases and were affected by
+    this defect. They now wait for a Linux replay.
+- **The scanner sandbox's stock analyzers run on Linux CI** (`292f96b`).
+  - **What changed.** The Source and unit jobs on amd64 and arm64 fetch
+    the nine analyzers, each pinned by its publisher's SHA-256, and install
+    ESLint from its lockfile without scripts.
+  - **What runs.** `TestScannerSandboxRunsStockAnalyzers`, plainly and
+    under the race detector.
+  - **Pre-check.** With the real arm64 artifacts the fetch script
+    unpacked, the test passed in an Ubuntu 24.04 container under Landlock
+    ABI 8.
 
 ## 2026-12-19 progress
 
