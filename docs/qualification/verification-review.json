@@ -1236,9 +1236,12 @@
     {
       "id": "FMT.HELM-HTTP.HOSTED",
       "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
-      "decision": "not verified",
+      "decision": "verified",
       "reasons": [
-        "no daemon-restart or interrupted-publication journey for hosted Helm, which the other formats show per format"
+        "corrected on review: TestHelmHTTPRepositoryAndGroupsWithStockHelmAcrossPolicyLifecycleAndTenants shows an interrupted upload and a daemon restart with stock helm",
+        "every remaining item in the row's limits has later evidence",
+        "all journeys behind the row passed at 72209eb on Linux amd64 and arm64, plainly and under the race detector",
+        "no open defect affects the row"
       ]
     },
     {
