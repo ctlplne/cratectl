@@ -274,6 +274,23 @@ Broad readiness, security and packaging remain unqualified.
     group and through a proxy in another tenant. A reader, a wrong token,
     another tenant and a denied version were refused.
   - The four PyPI rows it covers now wait for a Linux replay.
+- **NuGet works with stock PowerShell's PSResourceGet** (`daa528b`,
+  `evidence/2026-12-20/nuget-powershell-daa528b-local.json`).
+  - **Journey.** PowerShell 7.7.1 published, found and installed modules
+    with their required modules over HTTPS. A reader's publication was
+    refused with 403, and a wrong credential, another tenant and a denied
+    version were refused too.
+  - **Isolation.** .NET on macOS keeps PSResourceGet's repository store in
+    the account's own Library whatever HOME says. Off Linux the journey
+    therefore runs Linux PowerShell in the pinned Ubuntu image. An early
+    local run wrote that store into this machine's Library; it was
+    removed.
+  - **Gap.** PSResourceGet resolves through a feed's registrations, which
+    NuGet groups and proxies do not serve. The group and proxy rows now
+    name that as their next step.
+- **CI selection.** The verification review log no longer starts the full
+  native campaign (`a2026a4f`); like the other ledgers, nothing reads it at
+  runtime.
 
 ## 2026-12-19 progress
 

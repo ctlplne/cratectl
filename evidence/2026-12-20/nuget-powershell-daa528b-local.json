@@ -1,0 +1,23 @@
+{
+  "candidate": "daa528b97219c7cd09f68ff2ae30b3a35710a891",
+  "observed_on": "2026-12-20",
+  "capabilities": [
+    "FMT.NUGET.HOSTED",
+    "FMT.NUGET.AUTHORIZATION"
+  ],
+  "host": "Darwin arm64 (Apple M1 Max) workstation; PowerShell ran in the journey's pinned Ubuntu 24.04 image (docker.io/library/ubuntu@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391) on Docker Desktop, reaching the installation over HTTPS as example.com",
+  "runtime": "owned native PostgreSQL 16.15 on loopback 35432 as a nonowner, nonsuperuser runtime role without BYPASSRLS; the integration harness's in-process server with its test TLS certificate",
+  "clients": {
+    "powershell": "stock PowerShell 7.7.1 for Linux arm64 (powershell-7.7.1-linux-arm64.tar.gz, SHA-256 e406d329edfec0a7c14b97acfce69c58365a4c709c8b682f1b4f71c0988d8ea1) with its bundled Microsoft.PowerShell.PSResourceGet 1.3.1"
+  },
+  "result": "PSResourceGet registered the hosted feed, refused a reader's publication with 403 (Forbidden), published Words 1.0.0 and 1.1.0 and Greeter 1.0.0 and 1.1.0 (installing Words first, since PowerShell checks a manifest's RequiredModules locally), found both Greeter versions, installed Greeter 1.1.0 with Words 1.1.0 and ran it, and installed the exact older Greeter 1.0.0. A wrong credential installed nothing; another tenant could not install Greeter from its repository of the same name and installed only its own Words; after Words 1.1.0 was denied, Greeter 1.1.0 installed with Words 1.0.0.",
+  "passes": [
+    {
+      "gate": "TestNuGetRepositoriesWithStockPowerShell",
+      "result": "pass: 1 test, 0 failures, 0 skips",
+      "raw_log": ".private/nuget-powershell-daa528b-pass.log",
+      "raw_sha256": "4ab4029b49fcc39c9b6e4834f7599280f21c8c1958c53ea0981518423766148e"
+    }
+  ],
+  "limits": "Local macOS ARM64 host with PowerShell in a Linux container, plain runs; native Linux and the race detector are left to CI. Groups and proxies serve only the flat container, without the registrations PSResourceGet resolves through, so PowerShell was run against a hosted feed only."
+}
