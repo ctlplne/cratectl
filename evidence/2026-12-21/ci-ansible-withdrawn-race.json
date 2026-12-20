@@ -1,0 +1,30 @@
+{
+ "candidate": "df0417899c7af51ca8fad7743c34f7ddfc738ad0",
+ "observed_on": "2026-12-21",
+ "defect": "DEFECT.0223",
+ "first_failure": {
+  "ci_run": "https://github.com/ctlplne/cratectl/actions/runs/50600869989",
+  "head": "73361b7c",
+  "leg": "Real PostgreSQL and stock clients (amd64), race detector",
+  "result": "TestAnsibleProxyWithStockGalaxyPinsUpstreamDigestsAcrossPolicyAndRestart: ansible_proxy_integration_test.go:373: failed fill remained advertised 1.0.0,0.9.0 131.983143ms; the plain leg and arm64 passed, as did both architectures at c3a3c5b.",
+  "raw_log": ".private/evidence-aaa6642/ci-73361b7-pg-amd64.log",
+  "raw_sha256": "6070e008699647fd1a7142a8e38b2698a2d7bc5f26380957ac8be34008dec41c"
+ },
+ "cause": "The journey's withdrawn helper failed at once when a check took under 1.5 seconds. A failed fill recorded by an earlier check can expire, after its two-second retry window, between the failing fills and the listing, which then advertises the version again; the shortcut took that quick answer as settled.",
+ "repair": "df0417899c7af51ca8fad7743c34f7ddfc738ad0: each attempt repeats the failing fills, and a version never withdrawn still fails all five attempts.",
+ "passes": [
+  {
+   "gate": "TestAnsibleProxyWithStockGalaxyPinsUpstreamDigestsAcrossPolicyAndRestart, plain",
+   "result": "pass",
+   "raw_log": ".private/evidence-aaa6642/ansible-plain.log",
+   "raw_sha256": "39714c8895ed3f60fe123f18e2323f6b60f5997dd5f7dbb02a344e36e18d27fe"
+  },
+  {
+   "gate": "the same journey under the race detector",
+   "result": "pass",
+   "raw_log": ".private/evidence-aaa6642/ansible-race.log",
+   "raw_sha256": "baaf2f89017f16c5c951a572100e0aa5a96d377fb91609f386b731d7425551be"
+  }
+ ],
+ "limits": "Intermittent; not reproduced locally before the repair, so no negative control. Diagnosed from the helper's logic and the failure's 132 ms timing. Linux replay pending."
+}

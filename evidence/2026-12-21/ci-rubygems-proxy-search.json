@@ -1,0 +1,55 @@
+{
+ "candidate": "aaa66428b631bc0390e6160d0487e86da40c1031",
+ "observed_on": "2026-12-21",
+ "defect": "DEFECT.0222",
+ "capabilities": [
+  "FMT.RUBYGEMS.PROXY"
+ ],
+ "first_failure": {
+  "ci_runs": [
+   "https://github.com/ctlplne/cratectl/actions/runs/50600869989",
+   "https://github.com/ctlplne/cratectl/actions/runs/50632735707"
+  ],
+  "heads": [
+   "73361b7c (first run with the rubygems.org journey)",
+   "c3a3c5b41b02cb48009d40e22228a803aa952397"
+  ],
+  "result": "On Linux amd64 and arm64, plainly and under the race detector, with Ubuntu 24.04's Ruby 3.2, RubyGems 3.4.20 and Bundler 2.4.19: TestRubyGemsProxyOfRubyGemsOrgWithStockBundler failed with \"Bundler's cached archive differs from rubygems.org's ruby2_keywords-0.0.5 [] <nil>\" (from 73361b7), and TestRubyGemsProxyVersionsWithholdWhatPolicyWithholdsWithStockGem failed with \"gem search through the proxy\" and no output (at c3a3c5b, the first run with it). They were the only failures at c3a3c5b.",
+  "raw_logs": [
+   {
+    "raw_log": ".private/evidence-aaa6642/ci-c3a3c5b-pg-amd64.log",
+    "raw_sha256": "178964dd87249b2f184b271dce3c0b7c9c655133486b659df2ffb659a64e2652"
+   },
+   {
+    "raw_log": ".private/evidence-aaa6642/ci-c3a3c5b-pg-arm64.log",
+    "raw_sha256": "c3392568060bc191a286e014918f2652d94e0386819609dece727ac837c8ab5e"
+   }
+  ]
+ },
+ "cause": "Both journeys were run locally only with RubyGems and Bundler 4.1.0. Ubuntu's Ruby ships ruby2_keywords 0.0.5 as a default gem, which Bundler takes without fetching, so it left no cached archive to compare. RubyGems before 4 searches a source's Marshal specs indexes, which a RubyGems proxy did not serve, so gem search through any proxy listed nothing.",
+ "repair": "aaa66428b631bc0390e6160d0487e86da40c1031 (ADR 0229): a proxy derives specs, latest_specs and prerelease_specs from its versions index without what it withholds, bounded at 262,144 releases; the rubygems.org journey accepts a default gem and checks search by client.",
+ "passes": [
+  {
+   "gate": "every TestRubyGems and RubyGems replication, release, migration and maturity journey (18) with stock RubyGems and Bundler 4.1.0 on Ruby 4.0.10",
+   "result": "pass: 17 tests in one run and the maturity journey in another, 0 failures, 0 skips",
+   "raw_log": ".private/evidence-aaa6642/rubygems-gem4.log",
+   "raw_sha256": "37f5ea9d708ba1bd03b25637697edfaec58d75f306993308571722c81c03dbec"
+  },
+  {
+   "gate": "the three proxy journeys with stock RubyGems 3.0.3 (macOS system Ruby 2.6) as gem: the digest journey, the rubygems.org journey and the filtered search",
+   "result": "pass: 3 tests, 0 failures, 0 skips; gem search through the local proxy listed words from the derived specs index, and through the rubygems.org proxy it listed nothing while the specs index answered 503 rubygems_specs_budget",
+   "raw_log": ".private/evidence-aaa6642/rubygems-gem3.log",
+   "raw_sha256": "a9b7a9bdabafd87d1f5a619893642b85c55e40a4462c8bb346eb8d70438b1edf"
+  }
+ ],
+ "negative_controls": [
+  {
+   "mutation": "TestRubyGemsProxyVersionsWithholdWhatPolicyWithholdsWithStockGem at the parent 155ef30 with RubyGems 3.0.3 as gem",
+   "outcome": "failed as CI did: rubygems_proxy_integration_test.go:879: gem search through the proxy, with no output",
+   "raw_log": ".private/evidence-aaa6642/rubygems-search-parent-neg.log",
+   "raw_sha256": "590e60ec843f07de4ae20cf9a3a3022e076cb5275419e2ed3db02bcbd651b36d"
+  }
+ ],
+ "measurement": "Deriving rubygems.org's specs index (1,791,509 releases from its 25 MB versions file) took 2.1 s and about 600 MB of heap: 93 MB of Marshal, 6.9 MB gzip; hence the 262,144-release bound.",
+ "limits": "Local macOS ARM64. The default-gem branch was not exercised locally, since Homebrew's Ruby 4.0 does not ship ruby2_keywords as a default gem; it runs on Linux CI. RubyGems 3.4.20 itself was not run locally; 3.0.3 reads the same Marshal indexes. Linux replay pending. Every candidate from 73361b7 to the repair's parent fails these journeys on CI."
+}

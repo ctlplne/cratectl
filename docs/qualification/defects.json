@@ -2253,6 +2253,28 @@
       "repair": "scripts/cargo_public_fixture.py configures 0.0.0.0/0 and ::/0 for the crates.io index and download hosts instead of one lookup's addresses.",
       "limits": "c3a3c5b cannot be accepted, and any earlier candidate can fail this job whenever the two lookups differ. The local resolver answered the same eight addresses every time, so the rotation was reproduced by pinning rather than observed. DEFECT.0182's unexplained first failure stopped at the same resolution step and may share this cause; its logs predate the diagnostics that would show it.",
       "next_action": "Replay the public Cargo job on Linux CI at the next pushed candidate."
+    },
+    {
+      "id": "DEFECT.0222",
+      "candidate": "aaa66428b631bc0390e6160d0487e86da40c1031",
+      "summary": "Two RubyGems proxy journeys failed on Linux CI with Ubuntu 24.04's RubyGems 3.4.20 and Bundler 2.4.19: the rubygems.org journey from 73361b7, which found no cached archive for ruby2_keywords, a default gem of that Ruby, and the filtered-search journey at c3a3c5b, whose gem search listed nothing because RubyGems before 4 searches the Marshal specs indexes a proxy did not serve. They were the only failures at c3a3c5b; 155ef30 shares them.",
+      "state": "Repaired at aaa6642 (ADR 0229): a proxy derives the Marshal specs indexes from its versions index without what it withholds, bounded at 262,144 releases, and the rubygems.org journey accepts a default gem and checks search by client. Every RubyGems journey passed locally with RubyGems 4.1.0, the proxy journeys with 3.0.3, and the search journey failed at the parent as CI did. Linux replay pending.",
+      "first_failure": "evidence/2026-12-21/ci-rubygems-proxy-search.json",
+      "replay": "evidence/2026-12-21/ci-rubygems-proxy-search.json",
+      "repair": "RubyGems proxies serve specs, latest_specs and prerelease_specs (internal/rubygem/specs.go); the rubygems.org journey accepts a default gem and asserts search per client.",
+      "limits": "No candidate from 73361b7 to the repair's parent can be accepted, 155ef30 included. Both journeys had been run only with RubyGems 4.1.0 before they were pushed, and the first CI failure at 73361b7 was not triaged while later runs were awaited. A proxy of an upstream as large as rubygems.org refuses the Marshal indexes, so RubyGems before 4 finds nothing there.",
+      "next_action": "Replay the RubyGems journeys on Linux CI at the next pushed candidate."
+    },
+    {
+      "id": "DEFECT.0223",
+      "candidate": "df0417899c7af51ca8fad7743c34f7ddfc738ad0",
+      "summary": "The Ansible proxy digest journey failed once, in the amd64 race leg at 73361b7: its withdrawn helper failed at once on a check that finished within 1.5 seconds, but a failed fill recorded earlier can expire between the failing fills and the listing, re-advertising the version.",
+      "state": "Repaired at df04178: each attempt repeats the failing fills, and a version never withdrawn still fails all five attempts. The journey passed locally, plainly and under the race detector. Linux replay pending.",
+      "first_failure": "evidence/2026-12-21/ci-ansible-withdrawn-race.json",
+      "replay": "evidence/2026-12-21/ci-ansible-withdrawn-race.json",
+      "repair": "The withdrawn helper of TestAnsibleProxyWithStockGalaxyPinsUpstreamDigestsAcrossPolicyAndRestart retries by attempts only.",
+      "limits": "Intermittent and not reproduced locally before the repair; the cause is inferred from the helper and the failure's 132 ms timing. It passed on both architectures at c3a3c5b.",
+      "next_action": "Replay the Ansible proxy journeys on Linux CI at the next pushed candidate."
     }
   ]
 }

@@ -329,6 +329,8 @@ Broad readiness, security and packaging remain unqualified.
     the first member holding an id owns it. A denial at the owner failed a
     group build closed. At the parent it fell through to the other
     member's copy.
+- **DEFECT.0222 and DEFECT.0223: RubyGems and Ansible journeys failed on Linux CI** (repaired at `aaa6642` and `df04178`, `evidence/2026-12-21/`).
+  Ubuntu's RubyGems 3.4 searches Marshal specs indexes, which RubyGems proxies now derive (ADR 0229); a default gem and a timing shortcut broke two journeys. 155ef30 cannot be accepted.
 - **Offline upgrade and cold restore** (`c20e930`, `evidence/2026-12-20/offline-upgrade-c20e930-local.json`).
   With no network, the schema 21 release accepted at 9601b37 installs and publishes, the candidate migrates it to schema 22, and a cold physical backup restored to a second cluster serves both packages.
 - **DEFECT.0221: the public Cargo fixture pinned one DNS lookup** (repaired at `52d3284`, `evidence/2026-12-20/ci-cargo-public-dns.json`).
