@@ -912,6 +912,9 @@ func TestPulpMigrationOfAnsibleWithStockGalaxy(t *testing.T) {
 			t.Fatal(err)
 		}
 		if c.dependency != "" {
+			if !strings.Contains(string(manifest), "dependencies: {}") {
+				t.Fatal("ansible-galaxy's collection skeleton names no empty dependencies to replace", string(manifest))
+			}
 			manifest = []byte(strings.Replace(string(manifest), "dependencies: {}", "dependencies:\n  "+c.dependency+": \"==1.0.0\"", 1))
 		}
 		if os.WriteFile(filepath.Join(dir, "galaxy.yml"), manifest, 0o600) != nil || os.MkdirAll(filepath.Join(dir, "meta"), 0o700) != nil ||
