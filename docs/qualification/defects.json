@@ -2143,52 +2143,52 @@
     {
       "id": "DEFECT.0211",
       "summary": "Groups that chose an owner from consumable content released a withheld package to a lower member's copy: APT, RPM, APK and opkg indexes and Vagrant catalogs listed a lower member's copy of a path the first member had denied, Nix served a store path from the next member when the first member's narinfo or NAR was denied, Bower and VCS groups passed a name whose versions were all withheld to a lower member, and Skills groups consulted proxy members for a slug whose hosted owner withheld it, including a direct download of a version the owner lacked. Found by the 2026-12-20 verification review's group-denial gaps.",
-      "state": "Repaired at c836bd8 (ADR 0203) and replayed locally: the new journeys failed against the parent 8ac7334 exactly where a group listed or served a lower member's copy, and passed at c836bd8 with every stock client. Linux replay pending.",
+      "state": "Repaired at c836bd8 (ADR 0203) and replayed locally: the new journeys failed against the parent 8ac7334 exactly where a group listed or served a lower member's copy, and passed at c836bd8 with every stock client. Replayed on Linux CI at 155ef30 (run 50652291890): the journeys behind the replay passed on Ubuntu amd64 and arm64, plainly and under the race detector, Vagrant's on amd64 only, which publishes no Linux arm64 build; evidence/2026-12-21/linux-ci-155ef30-integration.json.",
       "first_failure": "evidence/2026-12-20/group-owner-c836bd8-local.json",
       "replay": "evidence/2026-12-20/group-owner-c836bd8-local.json",
       "repair": "The first member holding a name or path owns it whatever its state, as ADR 0094 settled for Pub: one SQL condition excludes from APT, RPM, APK, opkg and Vagrant group listings every path an earlier member holds; a member holding a Nix narinfo answers for its store path; Bower and VCS groups take the first hosted member that holds any version or tag; and Skills proxy members never answer for a slug a hosted member owns. Downloads already failed closed at the first holder, so index and download now agree.",
       "limits": "Local macOS ARM64 evidence with Debian 13's apt, Fedora 43's dnf, Alpine 3.23's apk, OpenWrt 24.10's opkg, Nix 2.32.4 and Vagrant 2.4.9 in containers, and native git 2.54, bower 1.8.14 and clawhub 0.28.0; Linux CI replay is pending. p2 groups are composite repositories that the client merges itself (ADR 0149) and are unchanged.",
-      "next_action": "Replay the journeys on Linux CI."
+      "linux_replay": "evidence/2026-12-21/linux-ci-155ef30-integration.json"
     },
     {
       "id": "DEFECT.0212",
       "summary": "Release bundles exported files that current policy withheld: the bundle read each file from the object store by its recorded digest, so a file denied, retired or held for review after the release was recorded was still served to a destination. Found while adding the distribution journeys' policy case.",
-      "state": "Repaired at ae091c4 (ADR 0122, decision 8) and replayed locally: against the parent 292f96b both distribution journeys served the denied file (200); at ae091c4 the bundle is withheld (409) until the denial is lifted. Linux replay pending.",
+      "state": "Repaired at ae091c4 (ADR 0122, decision 8) and replayed locally: against the parent 292f96b both distribution journeys served the denied file (200); at ae091c4 the bundle is withheld (409) until the denial is lifted. Replayed on Linux CI at 155ef30 (run 50652291890): the distribution journeys behind the replay passed on Ubuntu amd64 and arm64, plainly and under the race detector; evidence/2026-12-21/linux-ci-155ef30-integration.json.",
       "first_failure": "evidence/2026-12-20/dist-ae091c4-local.json",
       "replay": "evidence/2026-12-20/dist-ae091c4-local.json",
       "repair": "Every request for a bundle document or bundle re-checks each file as the caller under its repository's current grants, review, decisions and lifecycle with the exact recorded bytes, and every object a VCS tag reaches, in one query per release beside a grant read per repository.",
       "limits": "Local macOS ARM64 evidence; Linux CI replay pending.",
-      "next_action": "Replay the distribution journeys on Linux CI."
+      "linux_replay": "evidence/2026-12-21/linux-ci-155ef30-integration.json"
     },
     {
       "id": "DEFECT.0213",
       "summary": "npm packuments carried no time object, so current stock clients' default release-age gates failed against every cratectl npm repository: stock Yarn 4.19, which quarantines a version its packument does not date, refused every version, even one published two days before, and stock pnpm 12's built-in one-day minimumReleaseAge held nothing back, installing versions published seconds earlier. Found while adding journeys for pnpm and Yarn, which GOAL section 6 requires beside npm.",
-      "state": "Repaired at be3a9bf (ADR 0205) and replayed locally: against the parent 52ed9ba the new journey failed at the gated installs, Yarn reporting every version quarantined and pnpm installing versions published seconds earlier; at be3a9bf both took the two-day-old versions, hosted, through a group and through a proxy. Linux replay pending.",
+      "state": "Repaired at be3a9bf (ADR 0205) and replayed locally: against the parent 52ed9ba the new journey failed at the gated installs, Yarn reporting every version quarantined and pnpm installing versions published seconds earlier; at be3a9bf both took the two-day-old versions, hosted, through a group and through a proxy. Replayed on Linux CI at 155ef30 (run 50652291890): TestNPMRepositoriesWithStockPnpmAndYarn passed on Ubuntu amd64 and arm64, plainly and under the race detector; evidence/2026-12-21/linux-ci-155ef30-integration.json.",
       "first_failure": "evidence/2026-12-20/npm-clients-be3a9bf-local.json",
       "replay": "evidence/2026-12-20/npm-clients-be3a9bf-local.json",
       "repair": "Hosted, proxy and group packuments carry a time object dating each listed version: hosted versions by their publication to the repository, proxy versions by the upstream's recorded time, group versions by the member that answers for them. A version the upstream left undated stays undated.",
       "limits": "Local macOS ARM64 evidence with stock npm 11.16.0, pnpm 12.30.1 and Yarn 4.19.0; Linux CI replay pending.",
-      "next_action": "Replay the journey on Linux CI."
+      "linux_replay": "evidence/2026-12-21/linux-ci-155ef30-integration.json"
     },
     {
       "id": "DEFECT.0214",
       "summary": "Python uploads whose core metadata holds headers alone were refused as python_archive_mismatch: the archive check read METADATA and PKG-INFO with a parser that reports a missing header-ending blank line as an error, while the description body is optional. uv's build backend and poetry-core write headers alone for a project without a readme, so stock uv and Poetry could not publish their own builds of such projects, and hosted search would have treated such metadata as unvalidated. Found while adding journeys for uv and Poetry, which GOAL section 6 requires beside pip and twine.",
-      "state": "Repaired at 276c538 (ADR 0206) and replayed locally: against the parent 05c9139 (and f9c94b9, whose server code it shares) the new journey's uv and Poetry publications were refused; at 276c538 both published and installed. Linux replay pending.",
+      "state": "Repaired at 276c538 (ADR 0206) and replayed locally: against the parent 05c9139 (and f9c94b9, whose server code it shares) the new journey's uv and Poetry publications were refused; at 276c538 both published and installed. Replayed on Linux CI at 155ef30 (run 50652291890): TestPyPIRepositoriesWithStockUVAndPoetry passed on Ubuntu amd64 and arm64, plainly and under the race detector; evidence/2026-12-21/linux-ci-155ef30-integration.json.",
       "first_failure": "evidence/2026-12-20/pypi-clients-276c538-local.json",
       "replay": "evidence/2026-12-20/pypi-clients-276c538-local.json",
       "repair": "Upload inspection and search accept the end of the metadata as the end of its headers, still requiring exactly one Name, Version and Metadata-Version that match the upload.",
       "limits": "Local macOS ARM64 evidence with stock uv 0.14.0, Poetry 2.5.3 and pip 26.2.2; Linux CI replay pending.",
-      "next_action": "Replay the journey on Linux CI."
+      "linux_replay": "evidence/2026-12-21/linux-ci-155ef30-integration.json"
     },
     {
       "id": "DEFECT.0215",
       "summary": "The JSON simple index declared PEP 700's API version 1.1 without the versions key that version requires, and never served upload-time, so stock clients' upload cutoffs failed against every cratectl PyPI repository: uv's --exclude-newer found no version of any project, and pip 26's --uploaded-prior-to refused the index. Found with DEFECT.0214.",
-      "state": "Repaired at 276c538 (ADR 0206) and replayed locally: against the parent 05c9139 and f9c94b9, with readmes added so that uploads succeeded, uv's cutoff found no version and pip refused the index; at 276c538 both took the two-day-old versions, hosted, through a group and through a proxy. Linux replay pending.",
+      "state": "Repaired at 276c538 (ADR 0206) and replayed locally: against the parent 05c9139 and f9c94b9, with readmes added so that uploads succeeded, uv's cutoff found no version and pip refused the index; at 276c538 both took the two-day-old versions, hosted, through a group and through a proxy. Replayed on Linux CI at 155ef30 (run 50652291890): TestPyPIRepositoriesWithStockUVAndPoetry passed on Ubuntu amd64 and arm64, plainly and under the race detector; evidence/2026-12-21/linux-ci-155ef30-integration.json.",
       "first_failure": "evidence/2026-12-20/pypi-clients-276c538-local.json",
       "replay": "evidence/2026-12-20/pypi-clients-276c538-local.json",
       "repair": "Each JSON project page lists the versions its files carry and dates each file: hosted files by their upload to the repository, proxy files by the upstream's recorded upload time, group files by the member that answers for them. A file the upstream left undated stays undated.",
       "limits": "Local macOS ARM64 evidence with stock uv 0.14.0 and pip 26.2.2; Linux CI replay pending.",
-      "next_action": "Replay the journey on Linux CI."
+      "linux_replay": "evidence/2026-12-21/linux-ci-155ef30-integration.json"
     },
     {
       "id": "DEFECT.0216",
@@ -2203,56 +2203,55 @@
     {
       "id": "DEFECT.0217",
       "summary": "The arm64 integration job of CI run 50563223442 (1517f32) failed only TestClientConfigurationOPKGTemplateWorksWithStockOpkg: inside the OpenWrt container opkg could not download curl from downloads.openwrt.org in three attempts two seconds apart, though the package is served; 646 other tests passed.",
-      "state": "Repaired at fe47e330 with a longer back-off (six attempts, 5 to 25 seconds apart) and passed locally; the original mirror failure was transient. Linux replay pending.",
+      "state": "Repaired at fe47e330 with a longer back-off (six attempts, 5 to 25 seconds apart) and passed locally; the original mirror failure was transient. Replayed on Linux CI at 155ef30 (run 50652291890): TestClientConfigurationOPKGTemplateWorksWithStockOpkg passed on Ubuntu amd64 and arm64, plainly and under the race detector; evidence/2026-12-21/linux-ci-155ef30-integration.json.",
       "first_failure": "evidence/2026-12-20/ci-1517f321-opkg-mirror-failure.json",
       "replay": "evidence/2026-12-20/ci-1517f321-opkg-mirror-failure.json",
       "repair": "The fixture retries opkg update and opkg install curl six times with growing pauses before failing.",
       "limits": "The journey still depends on the public OpenWrt mirror for curl; an outage longer than the back-off fails it.",
-      "next_action": "Replay TestClientConfigurationOPKGTemplateWorksWithStockOpkg on Linux CI."
+      "linux_replay": "evidence/2026-12-21/linux-ci-155ef30-integration.json"
     },
     {
       "id": "DEFECT.0218",
       "candidate": "fb8e4429aac49164c5a1b1fc48896ae55aae3766",
       "summary": "cratectl migrate-pulp planned a Pulp Maven repository as supported, because the format table it shares with the Nexus importer names maven, but its Pulp lister had no Maven case and listed nothing: the plan showed no assets, sync copied nothing and verify reported the mapping complete, so cutover could proceed with nothing moved. Verify likewise reported a mapping of any Pulp type the importer does not read as complete.",
-      "state": "Repaired at fb8e442: Pulp Maven repositories are listed and migrated (ADR 0223), and listing a type the importer does not read is an error. Linux replay pending.",
+      "state": "Repaired at fb8e442: Pulp Maven repositories are listed and migrated (ADR 0223), and listing a type the importer does not read is an error. Replayed on Linux CI at 155ef30 (run 50652291890): the Pulp migration journeys passed on Ubuntu amd64 and arm64, plainly and under the race detector; evidence/2026-12-21/linux-ci-155ef30-integration.json.",
       "first_failure": "evidence/2026-12-20/pulp-debian-maven-fb8e442-local.json",
       "replay": "evidence/2026-12-20/pulp-debian-maven-fb8e442-local.json",
       "repair": "pulpMavenAssets lists the latest version's Maven artifacts and metadata at their Maven paths with their artifacts' SHA-256 and size; pulpAssets refuses any other unread type instead of returning an empty inventory.",
       "limits": "Found by reading the importer while adding Debian content; no operator reported it. Pulp's ansible, gem, npm and Hugging Face content remain unmigrated and are planned as unsupported.",
-      "next_action": "Replay TestPulpMigrationOfMavenWithStockMaven on Linux CI."
+      "linux_replay": "evidence/2026-12-21/linux-ci-155ef30-integration.json"
     },
     {
       "id": "DEFECT.0219",
       "candidate": "fb8e4429aac49164c5a1b1fc48896ae55aae3766",
       "summary": "The migration importers planned Maven checksum files (.md5, .sha1, .sha256, .sha512) as copies, but cratectl computes every Maven file's checksums and stores no checksum file: copying Pulp's maven-metadata.xml.md5 stopped sync with 400 checksum_mismatch. Nexus and Artifactory Maven repositories, which hold checksum files, take the same path.",
-      "state": "Repaired at fb8e442: Maven checksum files are derived from any source, neither copied nor verified (ADR 0223). Linux replay pending.",
+      "state": "Repaired at fb8e442: Maven checksum files are derived from any source, neither copied nor verified (ADR 0223). Replayed on Linux CI at 155ef30 (run 50652291890): the Pulp migration journeys passed on Ubuntu amd64 and arm64, plainly and under the race detector; evidence/2026-12-21/linux-ci-155ef30-integration.json.",
       "first_failure": "evidence/2026-12-20/pulp-debian-maven-fb8e442-local.json",
       "replay": "evidence/2026-12-20/pulp-debian-maven-fb8e442-local.json",
       "repair": "migrationTarget marks a Maven checksum path derived for the maven and maven2 source formats.",
       "limits": "Observed with Pulp; the Nexus and Artifactory journeys hold no checksum files, so the shared path is covered by the unit test of migrationTarget and the Pulp journey.",
-      "next_action": "Replay TestPulpMigrationOfMavenWithStockMaven on Linux CI."
+      "linux_replay": "evidence/2026-12-21/linux-ci-155ef30-integration.json"
     },
     {
       "id": "DEFECT.0220",
       "candidate": "eede5de9125f95e774804f6fe65c45a36664af6f",
       "summary": "Every CI integration run from 7887e4a on (52ed9ba, 0619afa, 48c12a7, d2c2584 and the later pushes) failed TestClientConfigurationAPKTemplateWorksWithStockApk on Linux amd64 and arm64, plain and under the race detector: 7887e4a added a third APK fixture for the retention journeys, while the template journey still required exactly two built packages. At 48c12a7 it was the only failing test.",
-      "state": "Repaired at eede5de: the journey requires the three fixtures by name and publishes them all. It passed locally with the other APK journeys and failed at the parent with the CI's message. Linux replay pending.",
+      "state": "Repaired at eede5de: the journey requires the three fixtures by name and publishes them all. It passed locally with the other APK journeys and failed at the parent with the CI's message. Replayed on Linux CI at 155ef30 (run 50652291890): the five APK journeys, TestClientConfigurationAPKTemplateWorksWithStockApk among them passed on Ubuntu amd64 and arm64, plainly and under the race detector; evidence/2026-12-21/linux-ci-155ef30-integration.json.",
       "first_failure": "evidence/2026-12-20/ci-apk-template-fixtures.json",
       "replay": "evidence/2026-12-20/ci-apk-template-fixtures.json",
       "repair": "The APK template journey checks the built fixtures by name and publishes every one; apk add still installs the newer hello.",
       "limits": "No candidate from 7887e4a to eede5de's parent can be accepted; the next accepted campaign must be at eede5de or later. The fixture change was not followed by a local run of every journey that reads the fixtures.",
-      "next_action": "Replay TestClientConfigurationAPKTemplateWorksWithStockApk on Linux CI at the next pushed candidate."
+      "linux_replay": "evidence/2026-12-21/linux-ci-155ef30-integration.json"
     },
     {
       "id": "DEFECT.0221",
       "candidate": "52d32847d67fbe0fcdaa1dd590a395515e563014",
       "summary": "The public Cargo job of run 50632735751 at c3a3c5b failed on amd64 (arm64 passed): the fixture had set the networks of index.crates.io and static.crates.io to the addresses of one lookup of its own, while their CDN answers lookups from a changing pool, and cratectl's dialer refuses a lookup holding any address outside the configured networks. cratectl's lookup drew another address, the index fill failed as upstream_authority_failure, and stock cargo got 502 at its first resolution.",
-      "state": "Repaired at 52d3284: the fixture allows any global address, which cratectl's dialer still narrows to global unicast. The fixture passed locally with all 11 public-origin checks, and a throwaway control pinning one of the eight addresses failed exactly as CI did. Linux replay pending.",
+      "state": "Repaired at 52d3284: the fixture allows any global address, which cratectl's dialer still narrows to global unicast. The fixture passed locally with all 11 public-origin checks, and a throwaway control pinning one of the eight addresses failed exactly as CI did. Replayed on Linux CI at 155ef30: the public Cargo job (run 50652291910) passed all its checks on amd64 and arm64.",
       "first_failure": "evidence/2026-12-20/ci-cargo-public-dns.json",
       "replay": "evidence/2026-12-20/ci-cargo-public-dns.json",
       "repair": "scripts/cargo_public_fixture.py configures 0.0.0.0/0 and ::/0 for the crates.io index and download hosts instead of one lookup's addresses.",
-      "limits": "c3a3c5b cannot be accepted, and any earlier candidate can fail this job whenever the two lookups differ. The local resolver answered the same eight addresses every time, so the rotation was reproduced by pinning rather than observed. DEFECT.0182's unexplained first failure stopped at the same resolution step and may share this cause; its logs predate the diagnostics that would show it.",
-      "next_action": "Replay the public Cargo job on Linux CI at the next pushed candidate."
+      "limits": "c3a3c5b cannot be accepted, and any earlier candidate can fail this job whenever the two lookups differ. The local resolver answered the same eight addresses every time, so the rotation was reproduced by pinning rather than observed. DEFECT.0182's unexplained first failure stopped at the same resolution step and may share this cause; its logs predate the diagnostics that would show it."
     },
     {
       "id": "DEFECT.0222",

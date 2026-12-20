@@ -329,6 +329,8 @@ Broad readiness, security and packaging remain unqualified.
     the first member holding an id owns it. A denial at the owner failed a
     group build closed. At the parent it fell through to the other
     member's copy.
+- **Linux CI at 155ef30** (run 50652291890, `evidence/2026-12-21/linux-ci-155ef30-integration.json`).
+  Every integration test passed on amd64 and arm64, plainly and under the race detector, except the two RubyGems proxy journeys of DEFECT.0222; 118 rows record the replay, and DEFECT.0211 to 0221 are replayed on Linux.
 - **DEFECT.0222 and DEFECT.0223: RubyGems and Ansible journeys failed on Linux CI** (repaired at `aaa6642` and `df04178`, `evidence/2026-12-21/`).
   Ubuntu's RubyGems 3.4 searches Marshal specs indexes, which RubyGems proxies now derive (ADR 0229); a default gem and a timing shortcut broke two journeys. 155ef30 cannot be accepted.
 - **Offline upgrade and cold restore** (`c20e930`, `evidence/2026-12-20/offline-upgrade-c20e930-local.json`).
