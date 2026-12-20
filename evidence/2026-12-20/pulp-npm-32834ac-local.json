@@ -1,0 +1,39 @@
+{
+ "candidate": "32834ac25aae09a47d21843049cc365ec0024fe9",
+ "observed_on": "2026-12-20",
+ "capabilities": [
+  "MIGRATE.PULP"
+ ],
+ "decision": "docs/adr/0225-pulp-npm-migration.md",
+ "host": "Darwin arm64 (Apple M1 Max) workstation, macOS 27 (Darwin 27.2.0), Docker Desktop",
+ "runtime": "owned native PostgreSQL 16.15 on loopback 35432 as a nonowner, nonsuperuser runtime role without BYPASSRLS; the registry served over TLS, reached from the Pulp container as example.com",
+ "source": "a real Pulp 3 server (docker.io/pulp/pulp@sha256:451c344b8c469570c151c36259c67f6e26c93cfae4855df74b4431842a7e97c3: pulpcore 3.126.0, pulp_npm 0.12.0) with the Linux cratectl CLI running inside it",
+ "clients": {
+  "npm": "stock npm 11.16.0, which also packed the fixtures"
+ },
+ "result": "Two packages packed by stock npm, pulp-words 1.0.0 and pulp-greeter 1.0.0 depending on it, were uploaded to a Pulp npm repository and distributed. The plan counted two, sync published both through cratectl's npm API at name/-/name-1.0.0.tgz with exact bytes and the latest dist-tag from Pulp's package document, verify was complete, stock npm installed pulp-greeter with pulp-words from cratectl over HTTPS with a reader's token, and a repeated sync copied nothing. The six other Pulp journeys passed in the same run, which ran in a clean checkout of the commit.",
+ "observations": [
+  "pulp_npm 0.12.0 serves a tarball uploaded with an unusual relative path only at that path, while its content API records, and its package document advertises, the npm path, which answers 404; such a package fails to download rather than being skipped."
+ ],
+ "passes": [
+  {
+   "gate": "the seven Pulp migration journeys (file; RPM and Python; containers; Debian; Maven; gems; npm) in a clean checkout of the committed tree",
+   "result": "pass: 7 tests, 0 failures, 0 skips",
+   "raw_log": ".private/pulp-npm-32834ac-pass.log",
+   "raw_sha256": "310c228c245bad9b656c0792d1f0e0f37feccfe6cbf175ed26afc8ecdcebce85"
+  },
+  {
+   "gate": "cmd/cratectl unit tests (TestReadsFormatPerSource, TestPulpNPMAssetsUseTarballPathsAndArtifactDigests), make lint and go test ./... on the committed tree",
+   "result": "pass"
+  }
+ ],
+ "negative_controls": [
+  {
+   "mutation": "TestPulpMigrationOfNPMWithStockNPM at the parent df75834",
+   "outcome": "the plan reported the npm mapping unsupported (\"the npm format is not yet supported by this importer\")",
+   "raw_log": ".private/pulp-npm-32834ac-neg.log",
+   "raw_sha256": "1c8fc5bfea92b0111f158d6163546575e2b6bedaf8f8037a8cce1014704e10d6"
+  }
+ ],
+ "limits": "Local macOS ARM64 host; Linux replay pending. Pulp's Ansible and Hugging Face content remain unmigrated."
+}
