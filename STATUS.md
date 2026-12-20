@@ -329,6 +329,7 @@ Broad readiness, security and packaging remain unqualified.
     the first member holding an id owns it. A denial at the owner failed a
     group build closed. At the parent it fell through to the other
     member's copy.
+- **CocoaPods trunk pushes followed through search, replication and retirement** (`6488b87`, `evidence/2026-12-20/cocoapods-trunk-6488b87-local.json`).
 - **Pulp Hugging Face caches plan as proxies** (`f319be4`, ADR 0227, `evidence/2026-12-20/pulp-hf-f319be4-local.json`).
   Every content type of the evaluated Pulp image is now migrated or proxied.
 - **Pulp Ansible migration** (`bff4b56`, ADR 0226, `evidence/2026-12-20/pulp-ansible-bff4b56-local.json`).

@@ -1,0 +1,32 @@
+{
+ "candidate": "6488b87ed6ef9ef836e376c637461daeb763c63a",
+ "observed_on": "2026-12-20",
+ "capabilities": [
+  "FMT.COCOAPODS.HOSTED",
+  "FMT.COCOAPODS.REPLICATION",
+  "FMT.COCOAPODS.SEARCH",
+  "FMT.COCOAPODS.AUTHORIZATION",
+  "FMT.COCOAPODS.LIFECYCLE",
+  "FMT.COCOAPODS.GROUP"
+ ],
+ "decision": "docs/adr/0207-cocoapods-trunk-push.md",
+ "host": "Darwin arm64 (Apple M1 Max) workstation, macOS 27 (Darwin 27.2.0)",
+ "runtime": "owned native PostgreSQL 16.15 on loopback 35432 as a nonowner, nonsuperuser runtime role without BYPASSRLS; the integration harness's in-process server",
+ "clients": {
+  "cocoapods": "stock CocoaPods 1.17.0 (Homebrew) with cocoapods-trunk 1.6.0"
+ },
+ "result": "A pod published with stock pod trunk push (TrunkKit 1.0.0) was followed through the format's other operations: pod install installed it from the hosted repository and through a group; a reader's push was refused for its authority and another tenant's push refused; tenant search found its podspec for a reader; a replica in another tenant copied it and pod install installed it from the replica with the replica tenant's reader; retiring its podspec through the lifecycle API made pod install fail and recorded the retirement, and restoring it made pod install succeed again. The four other CocoaPods journeys passed in the same run.",
+ "passes": [
+  {
+   "gate": "TestCocoaPodsHostedGroupAndReplicaWithStockPod, TestCocoaPodsGovernanceWithStockPod, TestCocoaPodsProxyWithStockPod, TestCocoaPodsProxyOfThePublicCDNWithStockPod and TestCocoaPodsTrunkPushWithStockPod on the committed tree",
+   "result": "pass: 5 tests, 0 failures, 0 skips",
+   "raw_log": ".private/cocoapods-trunk-6488b87-pass.log",
+   "raw_sha256": "c252170219f2cb2ffbae5de3eb5f43ae9d5f37f8bf21285ca596a679b865e441"
+  }
+ ],
+ "observations": [
+  "The journey extension needed no product change: a trunk-published pod is stored as any hosted pod.",
+  "As at 8ded5f5, this workstation's Xcode lacks its first-launch components, so pod trunk push linted without xcodebuild through CRATECTL_POD_PATH; the macOS workflow lints with Xcode."
+ ],
+ "limits": "Local macOS ARM64 plain run; the macOS CocoaPods workflow replays it with Xcode."
+}
