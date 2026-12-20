@@ -11,6 +11,10 @@ import (
 
 // resolveGitLFSGroup consults one cold proxy at a time and repeats selection
 // after every fill. Never reuse a direct proxy result as group authorization.
+// In a group with git_lfs_failover, a proxy whose remote fails is named
+// unavailable, and selection passes over it to the next member where the
+// store admits that (ADR 0228); otherwise, or when no later member holds the
+// object, the remote's failure is the answer.
 func (s *Server) resolveGitLFSGroup(ctx context.Context, i store.Identity, group store.Repository, p string) (resolvedArtifact, error) {
 	oid := path.Base(p)
 	if !store.ValidGitLFSOID(oid) || store.GitLFSObjectPath(oid) != p {
@@ -18,8 +22,12 @@ func (s *Server) resolveGitLFSGroup(ctx context.Context, i store.Identity, group
 	}
 	result := resolvedArtifact{groups: []string{group.Name}, groupRevisions: map[string]int64{group.Name: group.SourceRevision}}
 	fetched := make(map[string]string)
+	var failure error
 	for {
-		selected, err := s.DB.GitLFSGroupSelect(ctx, i, group.Name, oid, group.SourceRevision, result.admissions)
+		selected, err := s.DB.GitLFSGroupSelect(ctx, i, group.Name, oid, group.SourceRevision, result.admissions, result.gitLFSUnavailable)
+		if failure != nil && (errors.Is(err, store.ErrGitLFSMemberUnavailable) || errors.Is(err, store.ErrNotFound)) {
+			return resolvedArtifact{}, failure
+		}
 		if err != nil {
 			return resolvedArtifact{}, err
 		}
@@ -43,6 +51,14 @@ func (s *Server) resolveGitLFSGroup(ctx context.Context, i store.Identity, group
 			return resolvedArtifact{}, store.ErrSourceChanged
 		}
 		fill, err := s.resolveProxy(ctx, i, selected.Source, p, selected.Refresh)
+		if group.Settings.GitLFSFailover && (errors.Is(err, errUpstream) || errors.Is(err, errUpstreamIntegrity)) {
+			if failure == nil {
+				failure = err
+			}
+			fetched[name] = "unavailable"
+			result.gitLFSUnavailable = append(result.gitLFSUnavailable, name)
+			continue
+		}
 		if err != nil && !errors.Is(err, store.ErrNotFound) {
 			return resolvedArtifact{}, err
 		}

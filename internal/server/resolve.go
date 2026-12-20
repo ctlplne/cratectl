@@ -46,6 +46,9 @@ type resolvedArtifact struct {
 	// selectedAtSnapshot marks a hosted read selected at the request's own
 	// source snapshot by resolveServed (ADR 0199).
 	selectedAtSnapshot bool
+	// gitLFSUnavailable names the Git LFS group's proxy members whose
+	// remotes failed during this transfer (ADR 0228).
+	gitLFSUnavailable []string
 }
 
 // guardedBySelection reports whether the read's own selection is the check
@@ -981,7 +984,11 @@ func (s *Server) guardResolved(ctx context.Context, i store.Identity, a resolved
 	var e error
 	if a.source.Format == store.GitLFSFormat && len(a.groups) == 1 {
 		group := a.groups[0]
-		selected, err := s.DB.GitLFSGroupSelect(ctx, i, group, a.artifact.Digest, a.groupRevisions[group], a.admissions)
+		selected, err := s.DB.GitLFSGroupSelect(ctx, i, group, a.artifact.Digest, a.groupRevisions[group], a.admissions, a.gitLFSUnavailable)
+		if errors.Is(err, store.ErrGitLFSMemberUnavailable) {
+			// A member passed over during the transfer may no longer be.
+			return current, store.ErrSourceChanged
+		}
 		if err != nil {
 			return current, err
 		}

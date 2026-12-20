@@ -4,6 +4,7 @@ package store
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -19,10 +20,20 @@ type GitLFSSelection struct {
 	Generation int64
 }
 
+// ErrGitLFSMemberUnavailable reports a proxy member whose remote failed and
+// which a group may not pass over, because it would withhold an object on
+// arrival or has denied this one (ADR 0228).
+var ErrGitLFSMemberUnavailable = errors.New("a Git LFS group member that may not be passed over is unavailable")
+
 // GitLFSGroupSelect checks membership, ownership and object policy together.
 // A lower member needs a definite absence at every preceding member. A
-// remote deletion, a policy refusal and a failed lookup never count as one.
-func (s *Store) GitLFSGroupSelect(ctx context.Context, i Identity, name, oid string, revision int64, admissions []NativeAdmission) (GitLFSSelection, error) {
+// remote deletion and a policy refusal never count as one. A failed lookup
+// counts only in a group with git_lfs_failover, for a proxy member the caller
+// names as unavailable, its remote having failed during this transfer, that
+// holds no copy of the object and would serve any verified object on
+// arrival: an object ID names its exact bytes, so another host's copy is the
+// same object (ADR 0228).
+func (s *Store) GitLFSGroupSelect(ctx context.Context, i Identity, name, oid string, revision int64, admissions []NativeAdmission, unavailable []string) (GitLFSSelection, error) {
 	var selected GitLFSSelection
 	if !ValidGitLFSOID(oid) {
 		return selected, ErrConflict
@@ -33,7 +44,7 @@ func (s *Store) GitLFSGroupSelect(ctx context.Context, i Identity, name, oid str
 		if err != nil {
 			return err
 		}
-		selected, err = gitLFSGroupObject(ctx, tx, group, sources, path, admissions)
+		selected, err = gitLFSGroupObject(ctx, tx, group, sources, path, admissions, unavailable)
 		return err
 	})
 	return selected, err
@@ -41,7 +52,7 @@ func (s *Store) GitLFSGroupSelect(ctx context.Context, i Identity, name, oid str
 
 // gitLFSGroupObject uses the caller's snapshot so a page can apply the same
 // selection as a transfer without opening a transaction for every object.
-func gitLFSGroupObject(ctx context.Context, tx pgx.Tx, group Repository, sources map[string]Repository, path string, admissions []NativeAdmission) (GitLFSSelection, error) {
+func gitLFSGroupObject(ctx context.Context, tx pgx.Tx, group Repository, sources map[string]Repository, path string, admissions []NativeAdmission, unavailable []string) (GitLFSSelection, error) {
 	var selected GitLFSSelection
 	oid := path[strings.LastIndexByte(path, '/')+1:]
 	if !ValidGitLFSOID(oid) || GitLFSObjectPath(oid) != path {
@@ -69,6 +80,14 @@ func gitLFSGroupObject(ctx context.Context, tx pgx.Tx, group Repository, sources
 		} else if !errors.Is(err, ErrNotFound) {
 			return GitLFSSelection{}, err
 		} else if source.Mode == "hosted" {
+			continue
+		} else if slices.Contains(unavailable, member) {
+			if !group.Settings.GitLFSFailover {
+				return GitLFSSelection{}, ErrGitLFSMemberUnavailable
+			}
+			if err := gitLFSPassable(ctx, tx, source, oid); err != nil {
+				return GitLFSSelection{}, err
+			}
 			continue
 		}
 		state, err := nativeCatalogRetrieval(ctx, tx, member, path)
@@ -101,10 +120,29 @@ func gitLFSGroupObject(ctx context.Context, tx pgx.Tx, group Repository, sources
 	return GitLFSSelection{}, ErrNotFound
 }
 
+// gitLFSPassable admits passing over a proxy member whose remote failed. It
+// must be one that would serve any verified object on arrival, without
+// review or a signature or vulnerability policy that could withhold it, and
+// must not have denied this object's bytes, so that failing over never
+// releases what the member would have withheld (ADR 0228).
+func gitLFSPassable(ctx context.Context, tx pgx.Tx, source Repository, oid string) error {
+	if source.Mode != "proxy" || source.RequireReview || source.Settings.SignaturePolicy != nil || source.Settings.VulnerabilityPolicy != nil {
+		return ErrGitLFSMemberUnavailable
+	}
+	var denied bool
+	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM cratectl.content_decisions WHERE repository=$1 AND digest=$2 AND decision<>'allowed')`, source.Name, oid).Scan(&denied); err != nil {
+		return err
+	}
+	if denied {
+		return ErrGitLFSMemberUnavailable
+	}
+	return nil
+}
+
 // Search and inspection do not fill or renew proxies. An unresolved member
 // hides the path until a transfer establishes the current binding.
 func gitLFSGroupReference(ctx context.Context, tx pgx.Tx, group Repository, sources map[string]Repository, path string) (Artifact, error) {
-	selected, err := gitLFSGroupObject(ctx, tx, group, sources, path, nil)
+	selected, err := gitLFSGroupObject(ctx, tx, group, sources, path, nil, nil)
 	if err != nil {
 		return Artifact{}, err
 	}

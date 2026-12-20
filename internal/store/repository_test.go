@@ -74,6 +74,27 @@ func TestPodGitArchivesRequireACoveredLowercaseHTTPSPrefixOnACocoaPodsProxy(t *t
 	}
 }
 
+func TestGitLFSFailoverRequiresAGitLFSGroup(t *testing.T) {
+	public := []string{"0.0.0.0/0"}
+	for _, c := range []struct {
+		r  Repository
+		ok bool
+	}{
+		{Repository{Name: "assets", Format: GitLFSFormat, Mode: "group", Settings: RepositorySettings{Members: []string{"a", "b"}, GitLFSFailover: true}}, true},
+		{Repository{Name: "assets", Format: GitLFSFormat, Mode: "group", Settings: RepositorySettings{Members: []string{"a", "b"}}}, true},
+		{Repository{Name: "assets", Format: GitLFSFormat, Mode: "hosted", Settings: RepositorySettings{GitLFSFailover: true}}, false},
+		{Repository{Name: "assets", Format: GitLFSFormat, Mode: "proxy", Settings: RepositorySettings{GitLFSFailover: true,
+			Upstream: &upstream.Config{URL: "https://git.example.test/assets.git/info/lfs/", Networks: public},
+			Cache:    CacheSettings{FreshSeconds: 60, StaleSeconds: 60, NegativeSeconds: 60}}}, false},
+		{Repository{Name: "files", Format: "generic", Mode: "group", Settings: RepositorySettings{Members: []string{"a", "b"}, GitLFSFailover: true}}, false},
+	} {
+		err := validateRepository(&c.r, false)
+		if (err == nil) != c.ok {
+			t.Fatal(c.r.Format, c.r.Mode, c.r.Settings.GitLFSFailover, err)
+		}
+	}
+}
+
 func TestModuleGitArchivesRequireACoveredLowercaseHTTPSPrefixOnATerraformProxy(t *testing.T) {
 	public := []string{"0.0.0.0/0"}
 	repo := func(format, mode string, archives ...string) Repository {

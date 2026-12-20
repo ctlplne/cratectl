@@ -197,7 +197,7 @@ func (s *Server) gitLFSObjectState(ctx context.Context, i store.Identity, repo s
 	var err error
 	if repo.Mode == "group" {
 		var selected store.GitLFSSelection
-		selected, err = s.DB.GitLFSGroupSelect(ctx, i, repo.Name, object.OID, repo.SourceRevision, nil)
+		selected, err = s.DB.GitLFSGroupSelect(ctx, i, repo.Name, object.OID, repo.SourceRevision, nil, nil)
 		if err == nil && selected.Fetch && selected.Artifact.Digest == "" {
 			// Leave a cold proxy for transfer. A batch never contacts the remote.
 			return store.Artifact{}, nil, nil

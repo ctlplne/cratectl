@@ -115,10 +115,24 @@ git lfs pull
 
 The group accepts downloads only. The first member holding the SHA-256
 object ID controls the download. A missing hosted object or a verified
-remote absence lets the next member answer. A denial, outstanding review,
-deletion, unavailable remote or integrity failure stops lookup. Inspect the
-physical repository in the transfer's `X-Cratectl-Repository` header for
-successful downloads. Apply review and lifecycle actions there.
+remote absence lets the next member answer. A denial, outstanding review or
+deletion stops lookup. Inspect the physical repository in the transfer's
+`X-Cratectl-Repository` header for successful downloads. Apply review and
+lifecycle actions there.
+
+An unavailable remote or an integrity failure also stops lookup with `502`,
+unless the group's settings include `"git_lfs_failover": true` (ADR 0228).
+Then a proxy member whose remote fails during a download, or delivers bytes
+that do not hash to the object ID, is passed over to the next member,
+because an object ID names exact bytes. Failover passes over only a proxy
+that holds no copy of the object and would serve any verified object on
+arrival: it requires no review, has no signature or vulnerability policy
+and has not denied the object. Any other member's failure, or a failure
+when no later member holds the object, still answers `502`. List mirrors of
+the same objects, or proxies of independent Git hosts that hold them, as
+later members to keep downloads working while one host is down. Leave
+failover off when the group must follow a remote's deletions, which a
+remote cannot report while it is down.
 
 To bind one object to a single member, add `namespace_owners` to the group
 settings. Use its full lowercase SHA-256 ID followed by a slash as the key

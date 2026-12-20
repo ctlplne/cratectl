@@ -278,7 +278,7 @@ func TestHuggingFaceProxyOfThePublicHubWithStockHF(t *testing.T) {
 	// Small files redirect to the Hub's own resolve cache with a query, and
 	// large ones to signed storage on its CDN or Xet bridge.
 	sources := []upstream.Config{{URL: "https://huggingface.co/api/resolve-cache/", Networks: public, AllowSignedQuery: true}}
-	for _, host := range []string{"us.aws.cdn.hf.co", "eu.aws.cdn.hf.co", "cas-bridge.xethub.hf.co", "cdn-lfs.hf.co", "cdn-lfs-us-1.hf.co", "cdn-lfs-eu-1.hf.co", "cdn-lfs.huggingface.co"} {
+	for _, host := range huggingFaceStorageHosts {
 		sources = append(sources, upstream.Config{URL: "https://" + host + "/", Networks: public, AllowSignedQuery: true})
 	}
 	mavenRepositories(t, p.s, p.replica, store.Repository{Name: proxy, Format: store.HuggingFaceFormat, Mode: "proxy", Access: "tenant",

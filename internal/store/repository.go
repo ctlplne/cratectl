@@ -100,6 +100,10 @@ type RepositorySettings struct {
 	// file's exact bytes and verifies against a Sigstore trusted root for an
 	// accepted publisher identity (ADR 0177).
 	MavenSigstore *ProvenancePolicy `json:"maven_sigstore,omitempty"`
+	// GitLFSFailover lets a Git LFS group pass over a proxy member whose
+	// remote fails during a download when that member would serve any
+	// verified object on arrival (ADR 0228).
+	GitLFSFailover bool `json:"git_lfs_failover,omitempty"`
 }
 
 // NPMSignatureKey is one pinned npm registry signing key: its key ID and
@@ -245,6 +249,9 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 	}
 	if r.Settings.PythonIndexFormat != "" && (r.Format != "pypi" || r.Mode != "proxy" || (r.Settings.PythonIndexFormat != "auto" && r.Settings.PythonIndexFormat != "html" && r.Settings.PythonIndexFormat != "json")) {
 		return errors.New("Python index format requires a PyPI proxy and auto, html or json")
+	}
+	if r.Settings.GitLFSFailover && (r.Format != GitLFSFormat || r.Mode != "group") {
+		return errors.New("Git LFS failover requires a Git LFS group")
 	}
 	if len(r.Settings.PodGitArchives) > 0 && (r.Format != CocoaPodsFormat || r.Mode != "proxy" || len(r.Settings.PodGitArchives) > 16) {
 		return errors.New("pod git archives require a CocoaPods proxy and at most 16 hosts")
