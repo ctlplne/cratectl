@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"ctlplne.dev/cratectl/internal/store"
+	"ctlplne.dev/cratectl/internal/upstream"
 )
 
 // Stock PowerShell 7.7.1 with its bundled PSResourceGet publishes and
@@ -23,9 +24,11 @@ import (
 // it; and installs an exact older version. A reader cannot publish (403), a
 // wrong credential installs nothing, another tenant's repository of the same
 // name serves only its own Words, and a denied version leaves installs on
-// the older one. PSResourceGet resolves through a feed's registrations,
-// which NuGet groups and proxies do not serve; they offer the flat
-// container that dotnet restores from.
+// the older one. PSResourceGet resolves through a feed's registrations: it
+// finds and installs the same modules through a proxy of the repository,
+// which serves its remote's registrations for the versions it lists, and
+// through a group over the repository and one over the proxy, which serve
+// the owning member's (ADR 0215).
 //
 // .NET on macOS keeps PSResourceGet's repository store in the account's own
 // Library whatever HOME says, so off Linux the journey runs Linux PowerShell
@@ -172,6 +175,39 @@ func TestNuGetRepositoriesWithStockPowerShell(t *testing.T) {
 	if got := strings.TrimSpace(must(install(repo, reader, "1.0.0"))); !strings.HasSuffix(got, "from greeter 1.0.0") {
 		t.Fatal("Install-PSResource of an exact version", got)
 	}
+	// PSResourceGet searches only nuget.org, Artifactory, GitHub Packages
+	// and MyGet; with any other V3 feed it resolves exact names through
+	// registrations, so registrations are all it needs from a feed.
+	if out, err := powershell(repo, reader, "Find-PSResource -Name 'Gree*' -Repository cratectl -Credential $credential\n"); err == nil ||
+		!strings.Contains(out, "not supported for the V3 server protocol repository") {
+		t.Fatal("PSResourceGet searched a generic V3 feed", err, out)
+	}
+
+	// Through a proxy of the repository and groups over it and over the
+	// proxy.
+	const proxy, hostedGroup, proxyGroup = "ps-proxy", "ps-group", "ps-proxy-group"
+	origin := p.base + "/nuget/" + repo + "/"
+	p.s.UpstreamCredentials[p.source.Tenant+"/ps-origin"] = UpstreamCredential{Value: p.sourceOwner, AllowedURL: origin}
+	mavenRepositories(t, p.s, p.source,
+		store.Repository{Name: proxy, Format: "nuget", Mode: "proxy", Access: "tenant", Settings: store.RepositorySettings{
+			Upstream:          &upstream.Config{URL: origin + "flat/", Networks: p.s.PrivateUpstreamNetworks, CredentialRef: "ps-origin"},
+			NuGetRegistration: &upstream.Config{URL: origin + "registration/", Networks: p.s.PrivateUpstreamNetworks, CredentialRef: "ps-origin"},
+			Cache:             store.CacheSettings{FreshSeconds: 60, StaleSeconds: 600, NegativeSeconds: 1, AllowNoStore: true}}},
+		store.Repository{Name: hostedGroup, Format: "nuget", Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{repo}}},
+		store.Repository{Name: proxyGroup, Format: "nuget", Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{proxy}}})
+	for _, endpoint := range []string{proxy, hostedGroup, proxyGroup} {
+		found := must(powershell(endpoint, reader, "Find-PSResource -Name Greeter -Version '*' -Repository cratectl -Credential $credential | ForEach-Object { $_.Version.ToString() }\n"))
+		if !strings.Contains(found, "1.0.0") || !strings.Contains(found, "1.1.0") {
+			t.Fatal("Find-PSResource through", endpoint, found)
+		}
+		if got := strings.TrimSpace(must(install(endpoint, reader, ""))); !strings.HasSuffix(got, "Hello 1.1 from greeter 1.1.0") {
+			t.Fatal("Install-PSResource through", endpoint, got)
+		}
+		if got := strings.TrimSpace(must(install(endpoint, reader, "1.0.0"))); !strings.HasSuffix(got, "from greeter 1.0.0") {
+			t.Fatal("Install-PSResource of an exact version through", endpoint, got)
+		}
+	}
+
 	// Authorization and tenancy.
 	if out, err := install(repo, "not-a-valid-token-for-this-feed-0000", ""); err == nil {
 		t.Fatal("PowerShell installed with a wrong credential", out)

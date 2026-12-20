@@ -33,8 +33,8 @@ Save a private `NuGet.Config`, readable only by its owner:
 </configuration>
 ```
 
-PowerShell 7 publishes and installs modules with its bundled PSResourceGet
-against a hosted feed. Register it once with `Register-PSResourceRepository
+PowerShell 7 publishes and installs modules with its bundled PSResourceGet.
+Register it once with `Register-PSResourceRepository
 -Name cratectl -Uri https://REGISTRY/nuget/REPOSITORY/index.json -Trusted`,
 publish with `Publish-PSResource -Path MODULE -Repository cratectl -ApiKey
 $token`, and install with `Install-PSResource -Name MODULE -Repository
@@ -42,7 +42,10 @@ cratectl -Credential $credential`, where the credential's user is `token` and
 its password is a reader token. PowerShell checks a manifest's
 `RequiredModules` against the modules installed locally, so install those
 before publishing. PSResourceGet resolves through a feed's registrations,
-which groups and proxies do not yet serve; use a hosted feed for PowerShell.
+which hosted feeds and groups serve, and proxies serve when they name their
+remote's registration resource (see below). It finds and installs exact names
+only: with any feed other than nuget.org, Artifactory, GitHub Packages and
+MyGet it refuses name wildcards, tags and find-all, so it never searches.
 
 Supply the environment variables from your private secret provider. The pinned
 SDK can read the publish key directly from `NUGET_API_KEY`.
@@ -65,8 +68,9 @@ with 401. A writer token in `CRATECTL_READER_TOKEN` serves for the read.
 Set `format` to `nuget` and `mode` to `proxy`. Set `settings.upstream.url` to
 the upstream's `PackageBaseAddress/3.0.0` base URL from its service index. Then
 point `dotnet restore` at the cratectl feed URL above. The cratectl service index
-advertises its own flat-container URLs. Search, registration and symbols remain
-open in this proxy scope.
+advertises its own flat-container URLs, and its registrations when it names
+the upstream's registration resource (below). Search and symbols remain open in
+this proxy scope.
 [NuGet PackageBaseAddress](https://learn.microsoft.com/nuget/api/package-base-address-resource)
 
 To verify an upstream service index during cache fills, set
@@ -101,10 +105,24 @@ upstream's registration resource. The proxy then reads each stored version's
 ```json
 {"settings": {"upstream": {"url": "https://api.nuget.org/v3-flatcontainer/", "networks": ["0.0.0.0/0", "::/0"]},
               "nuget_registration": {"url": "https://api.nuget.org/v3/registration5-gz-semver2/", "networks": ["0.0.0.0/0", "::/0"]}}}
-``` Current cached denials, retired
-references and known failed or missing package coordinates are omitted from the
-projected index. The common cache and digest-decision APIs apply to proxy
-references.
+```
+
+Current cached denials, retired references and known failed or missing
+package coordinates are omitted from the projected index. The common cache and
+digest-decision APIs apply to proxy references.
+
+### Registrations through a proxy
+
+A proxy that names its remote's registration resource in
+`settings.nuget_registration` also advertises `RegistrationsBaseUrl/3.6.0`
+and serves registrations, so PowerShell can find and install through it
+(ADR 0215). Entries cover the versions the flat container lists under current
+policy, and every URL names the proxy. A version the proxy has stored is
+described by its own validated nuspec, without an origin request, so it still
+resolves while the remote's registrations are down. Any other version is
+described by the remote's registration catalog entry, which must name the same
+package. If such a version is needed and the remote cannot be read, the index
+fails with 502 instead of omitting it. Remote registrations are not cached.
 
 ## Ordered groups
 
@@ -121,7 +139,10 @@ outage, denial, or retirement stays attached to the package's selected source.
 An explicit upstream absence allows fallback only when the higher-priority
 member has no retained reference for that package at the current source
 revision. Each group uses the same `/nuget/REPOSITORY/index.json` client URL
-and exposes flat-container restore.
+and exposes flat-container restore and registrations. A group's registrations
+come from the member that owns a package, under the group's URLs, for the
+versions its flat container lists. A package owned by a proxy without a
+registration resource has none (404).
 
 ## Hosted publication and discovery
 
@@ -243,7 +264,7 @@ Complete indexes use the native version and metadata budgets. An over-budget
 index fails with 503 rather than omitting versions.
 
 Only hosted ZIP32/store/deflate packages within the documented ID transport
-profile are admitted. Proxy/group, legacy registration, richer search, symbols, full signature
+profile are admitted. Proxy/group search, legacy registration, richer search, symbols, full signature
 and dependency metadata handling, Unicode identity aliases and other clients
 and native platforms remain required work. Do not infer full format support or
 release readiness from the presence of these endpoints.

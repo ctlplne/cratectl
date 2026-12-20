@@ -114,13 +114,20 @@ func (s *Server) nuget(w http.ResponseWriter, r *http.Request, i store.Identity,
 			return
 		}
 		if repo.Mode != "hosted" {
-			if p != "index.json" {
+			switch {
+			case p == "index.json":
+				resources := []map[string]string{{"@id": root + "flat/", "@type": nugetPackageBaseAddress}}
+				// Groups, and proxies naming their remote's registrations, answer
+				// registrations for PSResourceGet (ADR 0215).
+				if nugetServesRegistrations(repo) {
+					resources = append(resources, map[string]string{"@id": root + "registration/", "@type": "RegistrationsBaseUrl/3.6.0"})
+				}
+				s.nugetJSON(w, r, map[string]any{"version": "3.0.0", "resources": resources})
+			case strings.HasPrefix(p, "registration/"):
+				s.nugetRemoteRegistration(w, r, i, repo, p, root)
+			default:
 				respondErr(w, store.ErrNotFound)
-				return
 			}
-			s.nugetJSON(w, r, map[string]any{"version": "3.0.0", "resources": []map[string]string{
-				{"@id": root + "flat/", "@type": nugetPackageBaseAddress},
-			}})
 			return
 		}
 		if p == "query" {

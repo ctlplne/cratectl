@@ -91,88 +91,127 @@ func registrationEntry(ctx context.Context, root string, a store.Artifact) (stri
 	return m.VersionKey, catalog, entry, nil
 }
 
-func (s *Server) nugetRegistration(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, p, root string) {
+// nugetRegistrationRequest is a parsed registration path: the index of an
+// ID's versions, one version's leaf, or its catalog entry.
+type nugetRegistrationRequest struct {
+	id, version string
+	catalog     bool
+}
+
+func parseNuGetRegistration(p string) (nugetRegistrationRequest, bool) {
 	parts := strings.Split(strings.TrimPrefix(p, "registration/"), "/")
 	if len(parts) != 2 && len(parts) != 3 {
-		respondErr(w, store.ErrNotFound)
-		return
+		return nugetRegistrationRequest{}, false
 	}
 	id, e := nuget.IDKey(parts[0])
 	if e != nil || id != parts[0] {
+		return nugetRegistrationRequest{}, false
+	}
+	req := nugetRegistrationRequest{id: id}
+	if len(parts) == 2 && parts[1] == "index.json" {
+		return req, true
+	}
+	v := parts[1]
+	if len(parts) == 2 {
+		if !strings.HasSuffix(v, ".json") {
+			return nugetRegistrationRequest{}, false
+		}
+		v = strings.TrimSuffix(v, ".json")
+	} else if parts[2] != "catalog.json" {
+		return nugetRegistrationRequest{}, false
+	}
+	version, e := nuget.VersionKey(v)
+	if e != nil || version != v {
+		return nugetRegistrationRequest{}, false
+	}
+	req.version, req.catalog = version, len(parts) == 3
+	return req, true
+}
+
+// nugetRegistrationEntry is one version's registration leaf with its catalog
+// entry, keyed by its normalized version.
+type nugetRegistrationEntry struct {
+	key            string
+	catalog, entry map[string]any
+}
+
+func (s *Server) nugetRegistration(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, p, root string) {
+	req, ok := parseNuGetRegistration(p)
+	if !ok {
 		respondErr(w, store.ErrNotFound)
 		return
-	}
-	index := len(parts) == 2 && parts[1] == "index.json"
-	version := ""
-	if !index {
-		v := parts[1]
-		if len(parts) == 2 {
-			if !strings.HasSuffix(v, ".json") {
-				respondErr(w, store.ErrNotFound)
-				return
-			}
-			v = strings.TrimSuffix(v, ".json")
-		} else if parts[2] != "catalog.json" {
-			respondErr(w, store.ErrNotFound)
-			return
-		}
-		version, e = nuget.VersionKey(v)
-		if e != nil || version != v {
-			respondErr(w, store.ErrNotFound)
-			return
-		}
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
 	var artifacts []store.Artifact
-	if index {
-		artifacts, e = s.DB.NuGetRegistration(ctx, i, repo.Name, id, s.NativeVersionLimit, s.NativeMetadataBytes)
+	var e error
+	if req.version == "" {
+		artifacts, e = s.DB.NuGetRegistration(ctx, i, repo.Name, req.id, s.NativeVersionLimit, s.NativeMetadataBytes)
 	} else {
 		var a store.Artifact
-		a, e = s.DB.NuGetRegistrationVersion(ctx, i, repo.Name, id, version, s.NativeMetadataBytes)
+		a, e = s.DB.NuGetRegistrationVersion(ctx, i, repo.Name, req.id, req.version, s.NativeMetadataBytes)
 		artifacts = []store.Artifact{a}
 	}
 	if e != nil {
 		respondErr(w, e)
 		return
 	}
-	if len(artifacts) == 0 {
-		respondErr(w, store.ErrNotFound)
-		return
-	}
-	byVersion := map[string]map[string]any{}
-	keys := []string{}
-	remaining := s.NativeMetadataBytes
+	entries := make([]nugetRegistrationEntry, 0, len(artifacts))
 	for _, a := range artifacts {
 		key, catalog, entry, err := registrationEntry(ctx, root, a)
 		if err != nil {
 			respondErr(w, err)
 			return
 		}
-		if !index {
-			if len(parts) == 3 {
-				s.nugetGzipJSON(w, r, catalog)
+		entries = append(entries, nugetRegistrationEntry{key, catalog, entry})
+	}
+	s.writeNuGetRegistration(ctx, w, r, root, req, entries)
+}
+
+// writeNuGetRegistration answers a registration request from its versions'
+// entries: the index in pages of 64 inlined leaves, or one version's leaf or
+// catalog entry.
+func (s *Server) writeNuGetRegistration(ctx context.Context, w http.ResponseWriter, r *http.Request, root string, req nugetRegistrationRequest, entries []nugetRegistrationEntry) {
+	if len(entries) == 0 {
+		respondErr(w, store.ErrNotFound)
+		return
+	}
+	if req.version != "" {
+		for _, e := range entries {
+			if e.key != req.version {
+				continue
+			}
+			if req.catalog {
+				s.nugetGzipJSON(w, r, e.catalog)
 				return
 			}
-			leaf := map[string]any{"@id": entry["@id"], "catalogEntry": catalog["@id"], "listed": catalog["listed"], "published": catalog["published"], "packageContent": entry["packageContent"], "registration": entry["registration"]}
+			leaf := map[string]any{"@id": e.entry["@id"], "catalogEntry": e.catalog["@id"], "listed": e.catalog["listed"], "published": e.catalog["published"],
+				"packageContent": e.entry["packageContent"], "registration": e.entry["registration"]}
 			s.nugetGzipJSON(w, r, leaf)
 			return
 		}
-		encoded, err := json.Marshal(entry)
+		respondErr(w, store.ErrNotFound)
+		return
+	}
+	byVersion := map[string]map[string]any{}
+	keys := []string{}
+	remaining := s.NativeMetadataBytes
+	for _, e := range entries {
+		encoded, err := json.Marshal(e.entry)
 		remaining -= int64(len(encoded) + 512)
 		if err != nil || remaining < 0 {
 			respondErr(w, store.ErrMetadataLimit)
 			return
 		}
-		byVersion[key] = entry
-		keys = append(keys, key)
+		byVersion[e.key] = e.entry
+		keys = append(keys, e.key)
 	}
-	keys, e = nuget.SortVersionKeys(ctx, keys)
+	keys, e := nuget.SortVersionKeys(ctx, keys)
 	if e != nil {
 		respondErr(w, e)
 		return
 	}
-	base := nugetRegistrationURL(root, id) + "index.json"
+	base := nugetRegistrationURL(root, req.id) + "index.json"
 	pages := []map[string]any{}
 	for start := 0; start < len(keys); start += 64 {
 		end := min(start+64, len(keys))
