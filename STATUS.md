@@ -329,6 +329,13 @@ Broad readiness, security and packaging remain unqualified.
     the first member holding an id owns it. A denial at the owner failed a
     group build closed. At the parent it fell through to the other
     member's copy.
+- **Terraform proxies serve modules kept in git** (`8d2f306`, ADR 0210,
+  `evidence/2026-12-20/terraform-git-modules-8d2f306-local.json`). With `module_git_archives`, a proxy caches a git
+  location's commit or tag as the host's archive. Stock OpenTofu applied
+  modules through it, including cloudposse/label/null from both public
+  registries with GitHub's own archive bytes.
+- **Hosted Terraform mirrors** (`109337a`): stock OpenTofu and Terraform
+  install providers from a hosted repository's own network mirror.
 - **LuaRocks rock signatures** (`bb8e803`, ADR 0209, `evidence/2026-12-20/luarocks-signatures-bb8e803-local.json`).
   Stock `luarocks upload --sign` and `install --verify` work against
   hosted, group, proxy, replica and release-stage repositories. A

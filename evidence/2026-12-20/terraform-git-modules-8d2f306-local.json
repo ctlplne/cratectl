@@ -1,0 +1,41 @@
+{
+  "candidate": "8d2f30633291f8cd4684a7545a6c99e0b175fda4",
+  "observed_on": "2026-12-20",
+  "capabilities": [
+    "FMT.TERRAFORM.PROXY"
+  ],
+  "decision": "docs/adr/0210-terraform-proxies-cache-git-modules.md",
+  "host": "Darwin arm64 (Apple M1 Max) workstation",
+  "runtime": "owned native PostgreSQL 16.15 on loopback 35432 as a nonowner, nonsuperuser runtime role without BYPASSRLS",
+  "clients": {
+    "tofu": "stock OpenTofu v1.12.6 (Homebrew, darwin_arm64); HashiCorp Terraform not installed natively here, so it runs only where CI has it"
+  },
+  "result": "A local registry answered go-getter git locations, as public registries do: a commit for 1.0.0 and a tag with a module directory (//modules/subnet) for 1.1.0, on an HTTPS git host with GitHub's archive layout that redirected the commit archive to another path as GitHub redirects to codeload. Stock OpenTofu initialized and applied configurations using both versions through a Terraform proxy with module_git_archives, outputs coming from the repository root and from the module directory; each cached archive equalled the host's bytes, the records kept the git location and the module directory, and the host served each archive once. Controls: a ref that is no tag (main) was refused as upstream_rejected_request, a host outside the prefixes and a proxy without module_git_archives as upstream_terraform_location_unsupported, and after the cached archive was denied the install failed. Against the public registries: proxies of registry.opentofu.org and registry.terraform.io, with github.com and codeload.github.com as download sources, served cloudposse/label/null 0.25.0, which both answer as a GitHub commit; stock OpenTofu applied a configuration using it through each (output eg-app), and each cached archive equalled GitHub's own archive of the commit.",
+  "passes": [
+    {
+      "gate": "the two journeys at the commit",
+      "result": "pass: 2 tests, 0 failures, 0 skips",
+      "raw_log": ".private/terraform-git-modules-8d2f306-pass.log",
+      "raw_sha256": "8370f8c48e6d5b091916a7e53faf14226e3164c3e7edb3ab11c81f2ff9e77fff"
+    },
+    {
+      "gate": "the two journeys under the race detector, on the same tree before the commit",
+      "result": "pass: 2 tests, no data race",
+      "raw_log": ".private/terraform-git-modules-8d2f306-race.log",
+      "raw_sha256": "b62138212e98b123dd5362c8e6fbba1e9333705cd4bdcfb10b5e4d32f5033bc6"
+    },
+    {
+      "gate": "Terraform regressions (every TestTerraform* journey, Terraform replication, releases, client configuration) and the CocoaPods proxy journeys, including the public CDN with real GitHub archives through the shared git archive mapping",
+      "result": "pass: 15 tests, 0 failures, 0 skips",
+      "raw_log": ".private/terraform-git-modules-8d2f306-regress.log",
+      "raw_sha256": "2af52309167d8670018e7a67a19968775e715d2c9d70b8f51ac98ed295c5f652"
+    }
+  ],
+  "negative_controls": [
+    {
+      "mutation": "a Terraform proxy without module_git_archives, as every proxy was before this change",
+      "outcome": "the git location was refused as upstream_terraform_location_unsupported and the install failed (in-journey control)"
+    }
+  ],
+  "limits": "Local macOS ARM64 with OpenTofu only; Linux replay with OpenTofu and HashiCorp Terraform pending. The public journey depends on registry.opentofu.org, registry.terraform.io and GitHub being reachable."
+}
