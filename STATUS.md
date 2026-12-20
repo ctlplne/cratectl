@@ -329,6 +329,8 @@ Broad readiness, security and packaging remain unqualified.
     the first member holding an id owns it. A denial at the owner failed a
     group build closed. At the parent it fell through to the other
     member's copy.
+- **Offline upgrade and cold restore** (`c20e930`, `evidence/2026-12-20/offline-upgrade-c20e930-local.json`).
+  With no network, the schema 21 release accepted at 9601b37 installs and publishes, the candidate migrates it to schema 22, and a cold physical backup restored to a second cluster serves both packages.
 - **DEFECT.0221: the public Cargo fixture pinned one DNS lookup** (repaired at `52d3284`, `evidence/2026-12-20/ci-cargo-public-dns.json`).
   The amd64 job at c3a3c5b failed when cratectl's own lookup of crates.io's CDN drew an address outside the pinned list, so c3a3c5b cannot be accepted.
 - **Git LFS groups fail over between remotes** (`473dde3`, ADR 0228, `evidence/2026-12-20/gitlfs-failover-52d3284-local.json`).

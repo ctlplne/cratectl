@@ -1,0 +1,24 @@
+{
+ "candidate": "c20e9307d6fd7a706ce94dcdba9d95ff5c590dbe",
+ "observed_on": "2026-12-20",
+ "capabilities": [
+  "LEGAL.CORE-NO-ENTITLEMENTS",
+  "OPS.SINGLE-NODE"
+ ],
+ "host": "Darwin arm64 (Apple M1 Max) workstation running Docker Desktop; the journey ran in a linux/arm64 container",
+ "runtime": "a container of docker.io/library/postgres@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a (PostgreSQL 16) started with --network none, so it had no route beyond loopback and no name resolution; linux/arm64 cratectld and cratectl built from a clean checkout at the candidate, and the prior release built from 9601b37e9ec49668fda127c38bc610a112f87016 (the schema 21 candidate accepted in the 9601b37 campaign, the upgrade qualification's schema 21 baseline)",
+ "clients": {
+  "cli": "cratectl from each release",
+  "postgresql": "stock psql, pg_basebackup, pg_verifybackup and pg_ctl from the image"
+ },
+ "result": "With no network: the prior release initialized an installation from a blank database (schema 21) and published a package; the candidate migrated the database to schema 22 in 0.15 s and served that package and a newer one. With the registry stopped, stock pg_basebackup took a cold physical backup with a SHA-256 manifest, pg_verifybackup verified it, and the installation tree was copied, in 0.71 s. The original tree was moved away and its database refused the runtime role; the backup was started as a second cluster, the tree restored to its original path with its database address moved to that cluster, and the candidate served both packages from it, at schema 22, 0.48 s after the restore began. No account, trial key, entitlement check, usage export or telemetry consent was involved. The earlier no-network install journey passed in the same run.",
+ "passes": [
+  {
+   "gate": "TestCoreUpgradesAndRestoresWithNoNetwork TestCoreRunsWithNoNetwork",
+   "result": "pass: 2 tests, 0 failures, 0 skips",
+   "raw_log": ".private/evidence-c20e930/offline-pass.log",
+   "raw_sha256": "75ba3205a27251c234e749f7483e551e4446d08fd7f17ebff7fb38907a754b21"
+  }
+ ],
+ "limits": "Local macOS ARM64 host with linux/arm64 containers, plain run; Linux CI replay pending. A tiny installation (two packages), so the timings show the procedure works offline, not a recovery budget. The backup is cold (registry stopped) and physical, restored to a second cluster in the same container; live capture, point-in-time recovery, independent hosts and packaged installs (systemd, container image) are not covered."
+}
