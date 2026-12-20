@@ -1,0 +1,40 @@
+{
+  "candidate": "3ef5bb2c2531cd899c94c7359a2286bc7888ed46",
+  "observed_on": "2026-12-20",
+  "capabilities": [
+    "FMT.P2.GROUP",
+    "FMT.P2.LIFECYCLE"
+  ],
+  "decision": "docs/adr/0208-p2-served-indexes-and-group-owners.md",
+  "host": "Darwin arm64 (Apple M1 Max) workstation",
+  "runtime": "owned native PostgreSQL 16.15 on loopback 35432 as a nonowner, nonsuperuser runtime role without BYPASSRLS; the integration harness's in-process server",
+  "clients": {
+    "maven": "stock Apache Maven 3.10.0",
+    "tycho": "stock Eclipse Tycho 5.0.4",
+    "java": "Temurin 21.0.13+9"
+  },
+  "result": "Stock Tycho built the bundle cratectl.p2.greeter for two hosted members of a p2 group, each with its own qualifier. Through the group the first member owned it: the group's view of the second member listed no artifact and refused that member's copy (404), and another tenant could not read the view. With the owner's bundle denied, a stock Tycho consumer through the group failed to resolve while a consumer of the second member directly still compiled; allowing the bundle again restored the group. A hosted repository assembled from two stock builds listed versions 1.0.0.v1 and 1.0.0.v2; a consumer requiring 1.0.0.v1 compiled; a keep-one retention policy retired it, the served artifacts.jar then listed only 1.0.0.v2, the consumer requiring 1.0.0.v1 failed while one taking the newest compiled, and restoring the retired version made the first consumer compile again.",
+  "passes": [
+    {
+      "gate": "TestP2GroupOwnersAndRetentionWithStockTycho",
+      "result": "pass: 1 test, 0 failures, 0 skips",
+      "raw_log": ".private/p2-groups-3ef5bb2-pass.log",
+      "raw_sha256": "c599c0410a1fa4b1bd8973823c88b22be6e768a3f1fc30b803e1e26d81f99136"
+    }
+  ],
+  "negative_controls": [
+    {
+      "mutation": "the journey against the parent f095e6e, without the group-view checks",
+      "outcome": "with the owner's bundle denied, the stock Tycho consumer through the group still compiled from the second member's copy",
+      "raw_log": ".private/p2-groups-3ef5bb2-neg-group.log",
+      "raw_sha256": "3b665ad60619640140a6c0a57e095cd73af630e893666f063b58e50939d51677"
+    },
+    {
+      "mutation": "the retention part of the journey against the parent f095e6e",
+      "outcome": "the p2 retention policy was refused with 400 invalid_retention: p2 had no retention units",
+      "raw_log": ".private/p2-groups-3ef5bb2-neg-retention.log",
+      "raw_sha256": "fb28b9afc43740784256df5af1bf9705b0201931ded0a26c0b03990777c669a0"
+    }
+  ],
+  "limits": "Local macOS ARM64, plain runs; Linux and the race detector are left to CI. Proxy members of a p2 group remain direct children and are not filtered by owner."
+}

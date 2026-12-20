@@ -318,6 +318,17 @@ Broad readiness, security and packaging remain unqualified.
     skipped compilation. The macOS workflow lints with Xcode.
   - Six CocoaPods rows now await a campaign that runs the macOS CocoaPods
     workflow, which the campaign contract does not yet include.
+- **p2 served indexes, retention and group owners** (`3ef5bb2`, ADR 0208,
+  `evidence/2026-12-20/p2-groups-3ef5bb2-local.json`).
+  - **Served indexes.** A hosted repository's indexes leave out retired,
+    denied and unreviewed bundles, and each bundle id's versions are a
+    retention package.
+  - **Retention.** With stock Tycho, a keep-one policy retired the older
+    version until it was restored.
+  - **Groups.** A group names each hosted member through a view, in which
+    the first member holding an id owns it. A denial at the owner failed a
+    group build closed. At the parent it fell through to the other
+    member's copy.
 - **CRAN replication verified at `72209eb`, correcting the review**
   (149 verified).
   - The review had held the row for DEFECT.0195, a Linux stock R
