@@ -41,12 +41,13 @@ OCI manifest it copies and publishes it with the descriptors it derived,
 never the source's. A Python distribution's yank state travels
 with its feed entry, by pull or push, and a replica keeps it.
 
-Helm, Pub, Ansible and Swift proxies serve a feed too (ADR 0197). It lists the
-files the proxy has cached at the paths a hosted repository serves them (Helm
-`charts/NAME-VERSION.tgz` and its `.prov`, Pub
+Helm, Pub, Ansible, Swift and Conan proxies serve a feed too (ADR 0197). It
+lists the files the proxy has cached at the paths a hosted repository serves
+them (Helm `charts/NAME-VERSION.tgz` and its `.prov`, Pub
 `packages/NAME/versions/VERSION.tar.gz`, Ansible
 `collections/NAMESPACE-NAME-VERSION.tar.gz`, Swift
-`packages/SCOPE/NAME/VERSION.zip` with its signature), the newest copy of each, and never
+`packages/SCOPE/NAME/VERSION.zip` with its signature, Conan recipe and package
+files under `conan/`), the newest copy of each, and never
 the upstream catalog or files no client fetched. Its replica is a hosted
 repository of the format like any other; a replica of a proxy pulls, since push
 requires a hosted source. Upstream retractions and publication times that no

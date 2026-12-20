@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"ctlplne.dev/cratectl/internal/conanpkg"
 	"ctlplne.dev/cratectl/internal/galaxy"
 	"ctlplne.dev/cratectl/internal/helmchart"
 	"ctlplne.dev/cratectl/internal/pubpkg"
@@ -170,12 +171,12 @@ type ReplicationYank struct {
 }
 
 // ReplicableSource reports whether a repository can be a replication source:
-// a hosted repository of a replicable format, a Helm, Pub, Ansible or Swift
-// proxy, whose cached files a hosted replica receives (ADR 0197), or a Pub,
-// Ansible, Swift or RubyGems group, whose owned archives it receives (ADR
-// 0202).
+// a hosted repository of a replicable format, a Helm, Pub, Ansible, Swift or
+// Conan proxy, whose cached files a hosted replica receives (ADR 0197), or a
+// Pub, Ansible, Swift or RubyGems group, whose owned archives it receives
+// (ADR 0202).
 func ReplicableSource(r Repository) bool {
-	return r.Mode == "hosted" && ReplicableFormat(r.Format) || r.Mode == "proxy" && (proxyHostedPath[r.Format] != "" || r.Format == SwiftFormat) ||
+	return r.Mode == "hosted" && ReplicableFormat(r.Format) || r.Mode == "proxy" && (proxyHostedPath[r.Format] != "" || proxyAtHostedPaths[r.Format] != "") ||
 		r.Mode == "group" && groupArchives[r.Format].media != ""
 }
 
@@ -190,16 +191,21 @@ var proxyHostedPath = map[string]string{
 	PubFormat:     `'` + pubpkg.ArchiveDirectory + `'||split_part(f,'-',1)||'/versions/'||substr(f,length(split_part(f,'-',1))+2)`,
 }
 
+// proxyAtHostedPaths is where a proxy that keeps cached files at their
+// hosted paths already stores them, beside catalogs no hosted repository
+// holds: Swift release archives, and Conan recipe and package files, which
+// path order lists before the manifest that names them (ADR 0197).
+var proxyAtHostedPaths = map[string]string{SwiftFormat: swiftpkg.ArchiveDirectory, ConanFormat: conanpkg.Directory}
+
 // proxyFeed lists a proxy's cached files at their hosted paths, the newest
-// stored copy of each. A Swift proxy keeps each release archive at its
-// hosted path already, beside catalogs no hosted repository holds.
+// stored copy of each.
 func proxyFeed(format string) string {
-	if format == SwiftFormat {
+	if directory := proxyAtHostedPaths[format]; directory != "" {
 		return `SELECT left(a.path,2049),left(a.digest,65),a.size,left(a.media_type,257),
  CASE WHEN octet_length(a.metadata::text)<=$4 THEN a.metadata ELSE NULL END,a.created_at,COALESCE(d.decision,a.decision),
  COALESCE(nl.deleted,false),'[]'::jsonb,false,''
 FROM cratectl.artifacts a ` + decisionJoin + nativeLifecycleJoin + `
-WHERE a.repository=$1 AND a.path LIKE '` + swiftpkg.ArchiveDirectory + `%' AND a.path COLLATE "C" > $2 COLLATE "C" ORDER BY a.path COLLATE "C" LIMIT $3`
+WHERE a.repository=$1 AND a.path LIKE '` + directory + `%' AND a.path COLLATE "C" > $2 COLLATE "C" ORDER BY a.path COLLATE "C" LIMIT $3`
 	}
 	return `SELECT p.hosted,p.digest,p.size,p.media_type,p.metadata,p.created_at,p.decision,p.deleted,'[]'::jsonb,false,''
 FROM (SELECT DISTINCT ON (hosted) ` + proxyHostedPath[format] + ` AS hosted,left(a.digest,65) AS digest,a.size,left(a.media_type,257) AS media_type,
@@ -232,8 +238,12 @@ func proxyPinnedFile(format, hosted string) (string, bool) {
 // proxyStoredQuery finds the newest stored copy of a proxy's file at a
 // hosted path: by its pinned locator, or for Swift at the path itself.
 func proxyStoredQuery(format, hosted string) (string, string, bool) {
-	if format == SwiftFormat {
+	switch format {
+	case SwiftFormat:
 		_, _, ok := swiftpkg.ParseArchivePath(hosted)
+		return `SELECT path,digest,size,media_type,created_at FROM cratectl.artifacts WHERE repository=$1 AND path=$2`, hosted, ok
+	case ConanFormat:
+		_, ok := conanpkg.ParsePath(hosted)
 		return `SELECT path,digest,size,media_type,created_at FROM cratectl.artifacts WHERE repository=$1 AND path=$2`, hosted, ok
 	}
 	file, ok := proxyPinnedFile(format, hosted)

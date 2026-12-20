@@ -45,9 +45,16 @@ interpret.
 
 ## Consequences
 
+A Conan proxy, like a Swift proxy, keeps each recipe and package file at
+its hosted path beside catalogs that are never listed. Its feed lists those
+files in path order, which puts each revision's manifest after the files it
+names, as a hosted Conan feed does; a Conan replica checks them by the
+hosted rules.
+
 Edge sites serve exactly the charts, packages and collections their hub
 admitted, with the hub's bytes: stock `helm pull --verify` succeeds against
 a replica with the publisher's keyring, stock SwiftPM verifies a replicated
 release's signature against the publisher's root, and stock dart and
-ansible-galaxy resolve and install from replicas. Files no client fetched at the hub stay
-absent until one does. Other proxy formats are not replication sources yet.
+ansible-galaxy resolve and install from replicas, as stock Conan does from
+a Conan replica. Files no client fetched at the hub stay absent until one
+does. Other proxy formats are not replication sources yet.
