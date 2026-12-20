@@ -288,6 +288,21 @@ Broad readiness, security and packaging remain unqualified.
   - **Gap.** PSResourceGet resolves through a feed's registrations, which
     NuGet groups and proxies do not serve. The group and proxy rows now
     name that as their next step.
+- **Hosted RPM, APK, opkg, Nix, Vagrant and p2 repositories survive restarts**
+  (`dd03b7f`, `evidence/2026-12-20/hosted-restart-dd03b7f-local.json`).
+  - **Journeys.** Each runs its stock client against a real cratectld
+    process: dnf, apk with abuild-sign, opkg with usign, nix, Vagrant
+    2.4.9, and Maven with Tycho.
+  - **Interrupted upload.** An upload cut off midway published nothing.
+    Nix and p2 refused the index that named the unfinished file.
+  - **Restart.** After a full publication the daemon was killed and
+    restarted. Each client then took the newest content, and the earlier
+    version where the format pins one. The bytes were unchanged, and each
+    format still refused a misplaced upload.
+  - **Containers.** Clients reach the daemon as example.com. On Linux a
+    bridge relay carries those connections to the loopback daemon.
+  - The six hosted rows now wait for a Linux replay; Vagrant's runs on
+    amd64 only.
 - **CI selection.** The verification review log no longer starts the full
   native campaign (`a2026a4f`); like the other ledgers, nothing reads it at
   runtime.

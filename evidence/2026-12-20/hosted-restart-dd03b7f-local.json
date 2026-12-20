@@ -1,0 +1,32 @@
+{
+  "candidate": "dd03b7fbc739d7f0ab55e9435063234691c212a6",
+  "observed_on": "2026-12-20",
+  "capabilities": [
+    "FMT.RPM.HOSTED",
+    "FMT.APK.HOSTED",
+    "FMT.OPKG.HOSTED",
+    "FMT.NIX.HOSTED",
+    "FMT.VAGRANT.HOSTED",
+    "FMT.P2.HOSTED"
+  ],
+  "host": "Darwin arm64 (Apple M1 Max) workstation; the container clients ran on Docker Desktop and reached the daemon as example.com through host-gateway",
+  "runtime": "candidate cratectld and cratectl built from a clean checkout at the candidate (go version -m: vcs.revision dd03b7fbc739d7f0ab55e9435063234691c212a6, vcs.modified=false), serving over loopback HTTP with an advertised public URL of http://example.com:38443; owned native PostgreSQL 16.15 on loopback 35432 as a nonowner, nonsuperuser runtime role without BYPASSRLS",
+  "clients": {
+    "rpm": "stock dnf with RPM 6.0.2 in Fedora 43 (docker.io/library/fedora@sha256:f01112b9a1f1d0504ad962d9adfa401425033f8ab067e0a821904ebdde5b8ca5)",
+    "apk": "stock apk-tools 3.0.9-r0 and abuild in Alpine 3.23 (docker.io/library/alpine@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2)",
+    "opkg": "stock opkg and usign in OpenWrt 24.10.5 (docker.io/openwrt/rootfs@sha256:93f980c266b9b68e3085f3eee7909c04f1dc4061047558e18a9ef12aec43efa9 on arm64)",
+    "nix": "stock nix in nixos/nix 2.32.4 (docker.io/nixos/nix@sha256:0d9c872db1ca2f3eaa4a095baa57ed9b72c09d53a0905a4428813f61f0ea98db)",
+    "vagrant": "stock Vagrant 2.4.9 (vagrant_2.4.9-1_amd64.deb, SHA-256 42d830d05e6e9e647f8a5c854d9f5295e319dac74edd37d54b97b4f29cbbd70d) in Debian 13 amd64, emulated",
+    "p2": "stock Maven 3.10.0 with Tycho 5.0.4 on Temurin 21"
+  },
+  "result": "For each format a real cratectld process published the first content with the stock client's own artifacts. An upload of the next content was cut off midway: nothing was published, the stock client still took the first content, and where the format signs or indexes content (APK, opkg) the existing signature stood, while Nix refused a .narinfo whose NAR had not arrived and p2 refused an artifacts index naming the unfinished bundle (409). After a full publication (and, for APK and opkg, a fresh signature by the administrator) the daemon was killed and started again: dnf, apk and opkg installed the newest package with its dependency and the earlier version by version or by file, nix-store substituted both store paths with checked signatures, vagrant box add took 1.1.0 by default and 1.0.0 by version, and a Tycho consumer compiled against both bundles. The restarted daemon served the same bytes, and each format's coordinate check still refused a misplaced upload (409 for RPM, APK and opkg, 400 for Nix, Vagrant and p2).",
+  "passes": [
+    {
+      "gate": "TestRPMSurviveDaemonRestartAndInterruptedPublication TestAPKSurviveDaemonRestartAndInterruptedPublication TestOPKGSurviveDaemonRestartAndInterruptedPublication TestNixSurviveDaemonRestartAndInterruptedPublication TestVagrantSurviveDaemonRestartAndInterruptedPublication TestP2SurviveDaemonRestartAndInterruptedPublication",
+      "result": "pass: 6 tests, 0 failures, 0 skips",
+      "raw_log": ".private/hosted-restart-dd03b7f-pass.log",
+      "raw_sha256": "7b65291573a755606433f59f8e23f1577b88198ab4bbcff3c2a48965bf5182d0"
+    }
+  ],
+  "limits": "Local macOS ARM64 host, plain runs; Linux and the race detector are left to CI, where the Vagrant journey runs on amd64 only. The journeys exercise existing behaviour; no defect was found, so there is no negative control."
+}
