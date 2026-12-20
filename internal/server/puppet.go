@@ -9,7 +9,10 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"net/url"
 	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	"ctlplne.dev/cratectl/internal/blob"
@@ -69,6 +72,10 @@ func (s *Server) puppet(w http.ResponseWriter, r *http.Request, i store.Identity
 		s.publishPuppetForgeRelease(w, r, i, repo)
 		return
 	}
+	if (p == "v3/modules" || strings.HasPrefix(p, "v3/modules/")) && !group && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
+		s.puppetModules(w, r, i, repo, strings.TrimPrefix(strings.TrimPrefix(p, "v3/modules"), "/"))
+		return
+	}
 	if p != "v3/releases" || r.Method != http.MethodGet && r.Method != http.MethodHead {
 		respondErr(w, store.ErrNotFound)
 		return
@@ -121,6 +128,101 @@ func (s *Server) puppet(w http.ResponseWriter, r *http.Request, i store.Identity
 		results = append(results, item.body)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"pagination": map[string]any{"limit": len(results), "offset": 0, "total": len(results), "next": nil, "previous": nil}, "results": results})
+}
+
+// puppetModules serves the Forge v3 module search (GET /v3/modules?query=Q,
+// with limit and offset) and one module (GET /v3/modules/OWNER-NAME) for a
+// hosted repository. Each module carries its newest consumable release as
+// current_release and every consumable release, newest first; current
+// decisions, review and lifecycle apply as they do to release listings.
+func (s *Server) puppetModules(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, slug string) {
+	q := r.URL.Query()
+	query := q.Get("query")
+	var owner, name string
+	if slug != "" {
+		var ok bool
+		if owner, name, ok = puppetmod.ParseFullName(slug); !ok {
+			respondErr(w, store.ErrNotFound)
+			return
+		}
+		query = "v3/files/" + owner + "-" + name + "-"
+	}
+	limit, offset := 20, 0
+	if v := q.Get("limit"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > 100 {
+			fail(w, 400, "invalid_limit", "Ask for 1 to 100 modules.")
+			return
+		}
+		limit = n
+	}
+	if v := q.Get("offset"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 {
+			fail(w, 400, "invalid_offset", "Continue from a non-negative offset.")
+			return
+		}
+		offset = n
+	}
+	releases, err := s.DB.PuppetModuleSearch(r.Context(), i, repo.Name, query, s.NativeVersionLimit)
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	type release struct {
+		version *semver.Version
+		body    map[string]any
+	}
+	modules := map[string][]release{}
+	for _, a := range releases {
+		document, err := store.ValidatePuppetArtifact(a)
+		c, _ := puppetmod.ParseFilePath(a.Path)
+		version, verr := semver.StrictNewVersion(c.Version)
+		if err != nil || verr != nil {
+			respondErr(w, store.ErrConflict)
+			return
+		}
+		if slug != "" && (c.Owner != owner || c.Name != name) {
+			continue
+		}
+		modules[c.Full()] = append(modules[c.Full()], release{version, map[string]any{"uri": "/v3/releases/" + c.Full() + "-" + c.Version,
+			"slug": c.Full() + "-" + c.Version, "version": c.Version, "metadata": document.Metadata, "file_uri": "/" + a.Path,
+			"file_size": a.Size, "file_sha256": a.Digest, "file_md5": document.MD5}})
+	}
+	module := func(full string) map[string]any {
+		list := modules[full]
+		slices.SortFunc(list, func(a, b release) int { return b.version.Compare(a.version) })
+		owner, name, _ := puppetmod.ParseFullName(full)
+		summaries := make([]map[string]any, 0, len(list))
+		for _, item := range list {
+			summaries = append(summaries, map[string]any{"uri": item.body["uri"], "slug": item.body["slug"], "version": item.body["version"], "file_uri": item.body["file_uri"]})
+		}
+		return map[string]any{"uri": "/v3/modules/" + full, "slug": full, "name": name, "owner": map[string]string{"slug": owner, "username": owner},
+			"current_release": list[0].body, "releases": summaries}
+	}
+	if slug != "" {
+		if len(modules) == 0 {
+			respondErr(w, store.ErrNotFound)
+			return
+		}
+		writeJSON(w, http.StatusOK, module(owner+"-"+name))
+		return
+	}
+	names := make([]string, 0, len(modules))
+	for full := range modules {
+		names = append(names, full)
+	}
+	slices.Sort(names)
+	results := []map[string]any{}
+	for n := offset; n < len(names) && len(results) < limit; n++ {
+		results = append(results, module(names[n]))
+	}
+	var next any
+	if offset+len(results) < len(names) {
+		next = "/v3/modules?" + url.Values{"query": {query}, "limit": {strconv.Itoa(limit)}, "offset": {strconv.Itoa(offset + len(results))}}.Encode()
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"pagination": map[string]any{"limit": limit, "offset": offset, "total": len(names), "next": next, "previous": nil},
+		"results": results})
 }
 
 // publishPuppetRelease stores a release whose metadata.json declares the

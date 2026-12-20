@@ -31,6 +31,14 @@ URL, whose credentials Chef's HTTP client sends as Basic authentication.
    archive through the shared read path.
    The version route accepts the Supermarket's underscore spelling
    (`1_2_0`).
+4. **Search.** In a hosted repository, `api/v1/search?q=Q` (with `start` and
+   `items` up to 100) lists the cookbooks whose name or description
+   contains `Q`, ignoring case, as `knife supermarket search` reads them,
+   and `api/v1/cookbooks/NAME` describes one cookbook with its consumable
+   versions newest first, as `knife supermarket show` does. Each cookbook
+   is described by its newest consumable version under the decisions,
+   review and lifecycle that `universe` applies; one with none answers
+   `404`. Groups and proxies do not offer these endpoints.
 
 ## Consequences
 

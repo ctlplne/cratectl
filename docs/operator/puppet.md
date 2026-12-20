@@ -45,7 +45,11 @@ only for modules no hosted member holds, and a public module never replaces
 a private one of the same name. Pin modules to a member with
 `namespace_owners` keys `OWNER/` or `OWNER/NAME/`. Hosted
 Puppet repositories can be replicated (ADR 0109); replicas re-inspect every
-release. Search releases through `GET /api/v1/repositories/{repo}/artifacts?q=`.
+release. Search releases through `GET /api/v1/repositories/{repo}/artifacts?q=`,
+or a hosted repository's modules through the Forge's own search,
+`GET /puppet/{repo}/v3/modules?query=`, which lists each module with its
+newest consumable release; `GET /puppet/{repo}/v3/modules/OWNER-NAME`
+answers one module.
 
 ## Proxies
 

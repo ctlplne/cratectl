@@ -6,11 +6,14 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	"ctlplne.dev/cratectl/internal/chefcb"
 	"ctlplne.dev/cratectl/internal/store"
+	"github.com/Masterminds/semver/v3"
 )
 
 // chef serves a hosted Supermarket subset for Berkshelf (ADR 0118).
@@ -81,6 +84,10 @@ func (s *Server) chef(w http.ResponseWriter, r *http.Request, i store.Identity, 
 		return
 	}
 	parts := strings.Split(p, "/")
+	if !group && (p == "api/v1/search" || len(parts) == 4 && parts[0] == "api" && parts[1] == "v1" && parts[2] == "cookbooks") {
+		s.chefSupermarket(w, r, i, repo, parts)
+		return
+	}
 	if len(parts) < 6 || parts[0] != "api" || parts[1] != "v1" || parts[2] != "cookbooks" || parts[4] != "versions" || len(parts) > 7 || len(parts) == 7 && parts[6] != "download" {
 		respondErr(w, store.ErrNotFound)
 		return
@@ -124,6 +131,95 @@ func (s *Server) chef(w http.ResponseWriter, r *http.Request, i store.Identity, 
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"version": c.Version, "cookbook": "cookbooks/" + c.Name,
 		"file": "cookbooks/" + c.Name + "/versions/" + strings.ReplaceAll(c.Version, ".", "_") + "/download", "average_rating": nil, "license": ""})
+}
+
+// chefSupermarket serves the Supermarket's cookbook search (GET
+// api/v1/search?q=Q, with start and items) and one cookbook (GET
+// api/v1/cookbooks/NAME) for a hosted repository, as knife supermarket search
+// and show read them. A cookbook matches when its name or description
+// contains Q, ignoring case; each is described by its newest consumable
+// version, under the decisions, review and lifecycle the universe applies.
+func (s *Server) chefSupermarket(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, parts []string) {
+	q := r.URL.Query()
+	query := strings.ToLower(q.Get("q"))
+	one := len(parts) == 4
+	if one && !chefcb.ValidName(parts[3]) || len(query) > 256 {
+		respondErr(w, store.ErrNotFound)
+		return
+	}
+	start, items := 0, 10
+	for key, target := range map[string]*int{"start": &start, "items": &items} {
+		if v := q.Get(key); v != "" {
+			n, err := strconv.Atoi(v)
+			if err != nil || n < 0 || key == "items" && (n < 1 || n > 100) {
+				fail(w, 400, "invalid_"+key, "Ask for 1 to 100 items from a non-negative start.")
+				return
+			}
+			*target = n
+		}
+	}
+	cookbooks, err := s.DB.ChefUniverse(r.Context(), i, repo.Name, s.NativeVersionLimit)
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	type described struct {
+		version     *semver.Version
+		versions    []*semver.Version
+		description string
+		maintainer  string
+	}
+	found := map[string]*described{}
+	for _, a := range cookbooks {
+		stored, m, err := store.ValidateChefArtifact(a)
+		version, verr := semver.NewVersion(m.Version)
+		if err != nil || verr != nil {
+			respondErr(w, store.ErrConflict)
+			return
+		}
+		var about struct{ Description, Maintainer string }
+		_ = json.Unmarshal(stored.Metadata, &about)
+		if one && m.Name != parts[3] || !one && !strings.Contains(strings.ToLower(m.Name), query) && !strings.Contains(strings.ToLower(about.Description), query) {
+			continue
+		}
+		d := found[m.Name]
+		if d == nil {
+			d = &described{}
+			found[m.Name] = d
+		}
+		d.versions = append(d.versions, version)
+		if d.version == nil || version.GreaterThan(d.version) {
+			d.version, d.description, d.maintainer = version, about.Description, about.Maintainer
+		}
+	}
+	cookbook := func(name string) string { return s.url("/chef/" + repo.Name + "/api/v1/cookbooks/" + name) }
+	if one {
+		d := found[parts[3]]
+		if d == nil {
+			respondErr(w, store.ErrNotFound)
+			return
+		}
+		slices.SortFunc(d.versions, func(a, b *semver.Version) int { return b.Compare(a) })
+		versions := make([]string, 0, len(d.versions))
+		for _, v := range d.versions {
+			versions = append(versions, cookbook(parts[3])+"/versions/"+strings.ReplaceAll(v.Original(), ".", "_"))
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"name": parts[3], "maintainer": d.maintainer, "description": d.description, "category": "Other",
+			"latest_version": versions[0], "external_url": "", "source_url": "", "issues_url": "", "average_rating": nil, "deprecated": false, "versions": versions})
+		return
+	}
+	names := make([]string, 0, len(found))
+	for name := range found {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	results := []map[string]any{}
+	for n := start; n < len(names) && len(results) < items; n++ {
+		d := found[names[n]]
+		results = append(results, map[string]any{"cookbook_name": names[n], "cookbook_description": d.description, "cookbook_maintainer": d.maintainer,
+			"cookbook": cookbook(names[n])})
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"start": start, "total": len(names), "items": results})
 }
 
 // publishChefCookbook stores a cookbook whose metadata.json declares the

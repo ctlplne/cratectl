@@ -188,8 +188,9 @@ func TestPuppetRepositoryAuthorizationWithStockPuppet(t *testing.T) {
 }
 
 // Puppet's module tool cannot search a private repository, so releases are
-// searched through the management API with stock curl; a denied release is
-// hidden from readers.
+// searched through the management API and the Forge's v3 module search with
+// stock curl; a denied release is hidden from readers, and another tenant
+// finds none of this tenant's modules.
 func TestPuppetRepositorySearchWithCurl(t *testing.T) {
 	p, done := newReplicationPair(t, "puppet-search-other")
 	defer done()
@@ -216,9 +217,60 @@ func TestPuppetRepositorySearchWithCurl(t *testing.T) {
 	if got := search("acme-"); len(got) != 2 {
 		t.Fatal("search by owner", got)
 	}
+	// The Forge's v3 module search, through stock curl: each module with
+	// its newest consumable release.
+	modules := func(token, query string) (string, map[string]string) {
+		t.Helper()
+		code, body := f.request(token, "GET", f.forge+"/v3/modules?query="+url.QueryEscape(query), nil)
+		var page struct {
+			Pagination struct{ Total int }
+			Results    []struct {
+				Slug           string
+				CurrentRelease struct {
+					Version    string
+					FileSHA256 string `json:"file_sha256"`
+				} `json:"current_release"`
+			}
+		}
+		found := map[string]string{}
+		if code != "200" {
+			return code, found
+		}
+		if json.Unmarshal([]byte(body), &page) != nil || page.Pagination.Total != len(page.Results) {
+			t.Fatal("module search", query, body)
+		}
+		for _, m := range page.Results {
+			found[m.Slug] = m.CurrentRelease.Version + "@" + m.CurrentRelease.FileSHA256
+		}
+		return code, found
+	}
+	motd := "1.2.0@" + crypt.Digest(f.motd)
+	if code, got := modules(reader, "MOTD"); code != "200" || len(got) != 1 || got["acme-motd"] != motd {
+		t.Fatal("module search by name", code, got)
+	}
+	if code, got := modules(reader, "acme"); code != "200" || len(got) != 2 || got["acme-base"] != "1.0.0@"+crypt.Digest(f.base) {
+		t.Fatal("module search by owner", code, got)
+	}
+	if code, got := modules(reader, "owned motd"); code != "200" || len(got) != 1 || got["acme-motd"] != motd {
+		t.Fatal("module search by summary", code, got)
+	}
+	if code, body := f.request(reader, "GET", f.forge+"/v3/modules/acme-motd", nil); code != "200" || !strings.Contains(body, `"slug":"acme-motd"`) || !strings.Contains(body, `"version":"1.2.0"`) {
+		t.Fatal("one module", code, body)
+	}
+	// Another tenant's repository of the same name holds nothing of this
+	// tenant's.
+	if code, got := modules(p.replicaReader, "motd"); code != "404" || len(got) != 0 {
+		t.Fatal("another tenant searched this tenant's modules", code, got)
+	}
 	p.deny(f.repo, "v3/files/acme-motd-1.2.0.tar.gz", crypt.Digest(f.motd))
 	if got := search("acme-motd"); len(got) != 0 {
 		t.Fatal("a denied release was found by a reader", got)
+	}
+	if code, got := modules(reader, "motd"); code != "200" || len(got) != 0 {
+		t.Fatal("module search found a denied release", code, got)
+	}
+	if code, _ := f.request(reader, "GET", f.forge+"/v3/modules/acme-motd", nil); code != "404" {
+		t.Fatal("a module whose only release is denied", code)
 	}
 }
 

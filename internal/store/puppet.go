@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"regexp"
+	"strings"
 
 	"ctlplne.dev/cratectl/internal/puppetmod"
 	"github.com/jackc/pgx/v5"
@@ -189,6 +190,54 @@ func (s *Store) puppetReleases(ctx context.Context, i Identity, repo, owner, nam
 		return rows.Err()
 	})
 	return out, source, err
+}
+
+// PuppetModuleSearch lists a hosted repository's consumable releases of the
+// modules whose OWNER-NAME or metadata summary contains query, ignoring
+// case, for the Forge's v3 module search. Current decisions, review and
+// lifecycle apply as they do to every release listing; at most limit
+// releases are read.
+func (s *Store) PuppetModuleSearch(ctx context.Context, i Identity, repo, query string, limit int) ([]Artifact, error) {
+	var out []Artifact
+	if limit < 1 {
+		return nil, ErrMetadataLimit
+	}
+	if len(query) > 256 || strings.ContainsRune(query, 0) {
+		return nil, ErrConflict
+	}
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		r, err := repositoryInTx(ctx, tx, i, repo, "read")
+		if err != nil {
+			return err
+		}
+		if r.Format != PuppetFormat || r.Mode != "hosted" {
+			return ErrConflict
+		}
+		rows, err := tx.Query(ctx, `SELECT a.path,a.digest,a.size,a.media_type,CASE WHEN octet_length(a.metadata::text)<=$6 THEN a.metadata ELSE NULL END FROM cratectl.artifacts a `+decisionJoin+nativeLifecycleJoin+`
+ WHERE a.repository=$1 AND starts_with(a.path,'v3/files/') AND a.media_type=$2 AND NOT COALESCE(nl.deleted,false) AND COALESCE(d.decision,a.decision)<>'denied'
+ AND (NOT $3::boolean OR COALESCE(d.decision,a.decision)='allowed')
+ AND (strpos(lower(a.path),lower($4))>0 OR strpos(lower(COALESCE(a.metadata->'metadata'->>'summary','')),lower($4))>0)
+ ORDER BY a.path LIMIT $5`, repo, PuppetArchiveMedia, r.RequireReview, query, limit+1, 2*puppetmod.MaxMetadataBytes)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var a Artifact
+			if err := rows.Scan(&a.Path, &a.Digest, &a.Size, &a.MediaType, &a.Metadata); err != nil {
+				return err
+			}
+			if _, ok := puppetmod.ParseFilePath(a.Path); !ok {
+				continue
+			}
+			if len(out) >= limit {
+				return ErrMetadataLimit
+			}
+			out = append(out, a)
+		}
+		return rows.Err()
+	})
+	return out, err
 }
 
 // PuppetGroupKey is a module's namespace owner key in a group, OWNER/NAME/:

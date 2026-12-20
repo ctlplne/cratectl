@@ -182,8 +182,9 @@ func TestChefRepositoryAuthorizationWithStockBerkshelf(t *testing.T) {
 	}
 }
 
-// Cookbooks are searched through the management API with stock curl; a
-// denied cookbook is hidden from readers.
+// Cookbooks are searched through the management API and the Supermarket's
+// own search and cookbook endpoints with stock curl; a denied cookbook is
+// hidden from readers, and another tenant finds none of this tenant's.
 func TestChefRepositorySearchWithCurl(t *testing.T) {
 	p, done := newReplicationPair(t, "chef-search-other")
 	defer done()
@@ -210,9 +211,56 @@ func TestChefRepositorySearchWithCurl(t *testing.T) {
 	if got := search("cookbooks/"); len(got) != 2 {
 		t.Fatal("search every cookbook", got)
 	}
+	// The Supermarket's own search and cookbook endpoints, as knife
+	// supermarket search and show read them, through stock curl.
+	supermarket := func(token, query string) (string, []string) {
+		t.Helper()
+		code, body := f.request(token, "GET", f.market+"/api/v1/search?q="+url.QueryEscape(query), nil)
+		var page struct {
+			Total int
+			Items []struct {
+				Name     string `json:"cookbook_name"`
+				Cookbook string
+			}
+		}
+		names := []string{}
+		if code != "200" {
+			return code, names
+		}
+		if json.Unmarshal([]byte(body), &page) != nil || page.Total != len(page.Items) {
+			t.Fatal("supermarket search", query, body)
+		}
+		for _, item := range page.Items {
+			if !strings.HasSuffix(item.Cookbook, "/chef/"+f.repo+"/api/v1/cookbooks/"+item.Name) {
+				t.Fatal("supermarket search link", item)
+			}
+			names = append(names, item.Name)
+		}
+		return code, names
+	}
+	if code, got := supermarket(reader, "APP"); code != "200" || strings.Join(got, ",") != "app" {
+		t.Fatal("supermarket search by name", code, got)
+	}
+	if code, got := supermarket(reader, ""); code != "200" || strings.Join(got, ",") != "app,base" {
+		t.Fatal("supermarket search of every cookbook", code, got)
+	}
+	if code, body := f.request(reader, "GET", f.market+"/api/v1/cookbooks/app", nil); code != "200" || !strings.Contains(body, `/api/v1/cookbooks/app/versions/1_2_0"`) {
+		t.Fatal("one cookbook", code, body)
+	}
+	// Another tenant's repository of the same name holds nothing of this
+	// tenant's.
+	if code, got := supermarket(p.replicaReader, "app"); code != "404" || len(got) != 0 {
+		t.Fatal("another tenant searched this tenant's cookbooks", code, got)
+	}
 	p.deny(f.repo, "cookbooks/app/1.2.0/app-1.2.0.tar.gz", crypt.Digest(f.app))
 	if got := search("cookbooks/app/"); len(got) != 0 {
 		t.Fatal("a denied cookbook was found by a reader", got)
+	}
+	if code, got := supermarket(reader, "app"); code != "200" || len(got) != 0 {
+		t.Fatal("supermarket search found a denied cookbook", code, got)
+	}
+	if code, _ := f.request(reader, "GET", f.market+"/api/v1/cookbooks/app", nil); code != "404" {
+		t.Fatal("a cookbook whose only version is denied", code)
 	}
 }
 

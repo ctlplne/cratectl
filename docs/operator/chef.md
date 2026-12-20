@@ -37,7 +37,10 @@ it serves it, unless its namespace owner (`cookbooks/NAME/`) names another
 member. The group's universe adds those cookbooks from the proxy's, and the
 group's review applies to the cookbooks a proxy member serves. Hosted
 Chef repositories can be replicated (ADR 0109); replicas re-inspect every
-cookbook. Search through `GET /api/v1/repositories/{repo}/artifacts?q=`.
+cookbook. Search through `GET /api/v1/repositories/{repo}/artifacts?q=`, or
+a hosted repository's cookbooks through the Supermarket's own search,
+`GET /chef/{repo}/api/v1/search?q=`, and one cookbook through
+`GET /chef/{repo}/api/v1/cookbooks/NAME`.
 
 ## Proxy
 

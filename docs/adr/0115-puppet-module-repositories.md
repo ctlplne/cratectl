@@ -36,7 +36,14 @@ downloading. A release archive is a gzip tar holding `metadata.json`.
    under current decisions, review and lifecycle, oldest first, with
    `metadata`, `file_uri`, `file_sha256` and `file_md5`; a module without
    one answers `404`. `v3/files/...` serves the archive through the shared
-   read path. Search is offered through the management API.
+   read path. Search is offered through the management API and, in a
+   hosted repository, through the Forge's own module search:
+   `v3/modules?query=Q` (with `limit` up to 100 and `offset`) lists the
+   modules whose `OWNER-NAME` or summary contains `Q`, ignoring case, each
+   with its newest consumable release as `current_release` and every
+   consumable release newest first; `v3/modules/OWNER-NAME` answers one
+   module, or `404` when it has no consumable release. The same decisions,
+   review and lifecycle apply.
 4. **Execution.** cratectl never runs anything in a module; it reads
    `metadata.json` as JSON.
 
@@ -44,7 +51,7 @@ downloading. A release archive is a gzip tar holding `metadata.json`.
 
 - Replicas (ADR 0109) re-inspect each release and recompute its metadata and
   MD5; groups follow ADR 0116.
-- Proxies follow ADR 0117. The Forge's search endpoints are not implemented;
-  search is offered through the management API.
+- Proxies follow ADR 0117. Groups and proxies do not offer the Forge's
+  module search; search them through the management API.
 - Publication was exercised with stock curl in the Forge API's documented
   form; PDK and puppet-blacksmith were not run.
