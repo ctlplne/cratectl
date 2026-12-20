@@ -1,0 +1,33 @@
+{
+  "candidate": "573d8c8393a69e53881749124f9739876e521e4f",
+  "observed_on": "2026-12-20",
+  "capabilities": [
+    "SEC.SBOM-SPDX",
+    "SEC.SBOM-CYCLONEDX"
+  ],
+  "decision": "docs/adr/0212-spdx-3-sboms.md",
+  "host": "Darwin arm64 (Apple M1 Max) workstation",
+  "runtime": "owned native PostgreSQL 16.15 on loopback 35432 as a nonowner, nonsuperuser runtime role without BYPASSRLS",
+  "clients": {
+    "syft": "stock syft 1.57.2 (checksum-pinned, .cache/cratectl-syft-1.57.2)",
+    "curl": "stock curl"
+  },
+  "result": "Stock syft generated SPDX 2.3 JSON, SPDX 3.0.1 JSON-LD (-o spdx-json@3.0) and CycloneDX JSON SBOMs offline for an npm project with lodash 4.17.20 and minimist 1.2.5. Stock curl attached the SPDX 2.3 and CycloneDX documents to one artifact and the SPDX 3.0 document to another; a reader read normalized components naming pkg:npm/lodash@4.17.20 with its MIT license (in SPDX 3.0 through its declared-license relationship) and pkg:npm/minimist@1.2.5, spec_version SPDX-3.0.1 for the SPDX 3.0 document, and each original document byte for byte. A reader's attach, a malformed document, a missing artifact and another tenant were refused as before. TestScanAgentGeneratesSBOMsWithStockSyft passed unchanged.",
+  "passes": [
+    {
+      "gate": "TestSBOMsFromStockSyftAttachToArtifacts and TestScanAgentGeneratesSBOMsWithStockSyft at the commit",
+      "result": "pass: 2 tests, 0 failures, 0 skips",
+      "raw_log": ".private/spdx3-sboms-573d8c8-pass.log",
+      "raw_sha256": "7dab2a1f07626d43775b352c9a0a1aba45ddd457a306f903931bc126d9303d89"
+    }
+  ],
+  "negative_controls": [
+    {
+      "mutation": "the journey against the parent a9f0337",
+      "outcome": "attaching syft's SPDX 3.0 document was refused: 400 invalid_sbom, Send an SPDX 2.x or CycloneDX 1.x JSON SBOM",
+      "raw_log": ".private/spdx3-sboms-573d8c8-neg.log",
+      "raw_sha256": "1e29ca3c0043cf7c0418110894cca9adbc32ca620bcdd250ab74714179e61548"
+    }
+  ],
+  "limits": "Local macOS ARM64; Linux replay pending. Isolated SBOM generation in the scanner sandbox (TestScannerSandboxRunsStockAnalyzers) has still not run on Linux CI."
+}

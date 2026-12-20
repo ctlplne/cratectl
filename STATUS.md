@@ -329,6 +329,8 @@ Broad readiness, security and packaging remain unqualified.
     the first member holding an id owns it. A denial at the owner failed a
     group build closed. At the parent it fell through to the other
     member's copy.
+- **SPDX 3.0 SBOMs** (`573d8c8`, ADR 0212, `evidence/2026-12-20/spdx3-sboms-573d8c8-local.json`). Stock syft's
+  SPDX 3.0 JSON-LD attaches and normalizes beside SPDX 2.3 and CycloneDX.
 - **Hosted Bazel module patches** (`664d6fb`, ADR 0211, `evidence/2026-12-20/bazel-patches-664d6fb-local.json`).
   Patches uploaded before a version's archive are sealed by it; stock Bazel
   applies them through hosted, group and replica repositories, and a denied
