@@ -172,7 +172,21 @@ func publishMigratedNPM(ctx context.Context, n nexusSource, target agentClient, 
 		return err
 	}
 	tags := map[string]string{}
-	if raw, _, status, err := n.get(ctx, "/repository/"+url.PathEscape(a.Source)+"/"+strings.Replace(url.PathEscape(name), "%40", "@", 1), 16<<20); err == nil && status == 200 {
+	// The source's package document names the version's dist-tags: Nexus
+	// serves it under the repository, Pulp under its distribution.
+	document := "/repository/" + url.PathEscape(a.Source) + "/" + strings.Replace(url.PathEscape(name), "%40", "@", 1)
+	if n.kind == "pulp" {
+		repo, err := pulpFind(ctx, n, a.Source)
+		if err != nil {
+			return err
+		}
+		served, err := pulpServing(ctx, n, repo)
+		if err != nil {
+			return err
+		}
+		document = "/pulp/content/" + served.basePath + "/" + strings.Replace(url.PathEscape(name), "%40", "@", 1)
+	}
+	if raw, _, status, err := n.get(ctx, document, 16<<20); err == nil && status == 200 {
 		var document struct {
 			Tags map[string]string `json:"dist-tags"`
 		}

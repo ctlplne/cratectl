@@ -30,4 +30,5 @@ API, which reads the gem's specification and stores it at
 ## Consequences
 
 - Stock gem installs migrated gems and their dependencies from cratectl.
-- Pulp's ansible, npm and Hugging Face content remain to be migrated.
+- Pulp's npm content follows in ADR 0225; its ansible and Hugging Face
+  content remain to be migrated.

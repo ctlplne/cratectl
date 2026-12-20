@@ -162,13 +162,25 @@ type migrationPlan struct {
 
 var nexusFormats = map[string]string{"raw": "generic", "maven2": "maven", "generic": "generic", "maven": "maven", "file": "generic", "npm": "npm", "pypi": "pypi", "docker": "oci", "rpm": "rpm", "python": "pypi", "container": "oci", "deb": "apt", "gem": "rubygems"}
 
-// nexusOnlyFormats publish through native APIs that this importer reads
-// from Nexus Repository's layout only.
-var nexusOnlyFormats = map[string]bool{"npm": true, "pypi": true, "docker": true}
+// formatSources names the sources whose content of a format this importer
+// reads: Nexus Repository's layout for npm, PyPI and Docker, and Pulp's
+// content API for its own types (ADR 0200) and npm (ADR 0225). Any source
+// reads a format not named here.
+var formatSources = map[string]map[string]bool{
+	"npm": {"nexus": true, "pulp": true}, "pypi": {"nexus": true}, "docker": {"nexus": true},
+	"rpm": {"pulp": true}, "python": {"pulp": true}, "container": {"pulp": true}, "deb": {"pulp": true}, "gem": {"pulp": true},
+}
 
-// pulpOnlyFormats are Pulp repository types whose content this importer reads
-// through Pulp's content API (ADR 0200).
-var pulpOnlyFormats = map[string]bool{"rpm": true, "python": true, "container": true, "deb": true, "gem": true}
+// readsFormat reports whether the importer reads a source format from a
+// kind of source: a format with a cratectl counterpart, from the sources
+// formatSources names for it, or from any source when it names none.
+func readsFormat(kind, format string) bool {
+	if nexusFormats[format] == "" {
+		return false
+	}
+	sources := formatSources[format]
+	return sources == nil || sources[kind]
+}
 
 func runMigrateNexus(args []string, out io.Writer) error { return runMigrate("nexus", args, out) }
 
@@ -486,7 +498,7 @@ func buildMigrationPlan(ctx context.Context, n nexusSource, target agentClient, 
 			m.Reason = "the source repository does not exist"
 		case m.SourceType != "hosted":
 			m.Reason = "only hosted source repositories are migrated; recreate " + m.SourceType + " repositories in cratectl"
-		case nexusFormats[m.SourceFormat] == "" || nexusOnlyFormats[m.SourceFormat] && n.kind != "nexus" || pulpOnlyFormats[m.SourceFormat] && n.kind != "pulp":
+		case !readsFormat(n.kind, m.SourceFormat):
 			m.Reason = "the " + m.SourceFormat + " format is not yet supported by this importer"
 		case nexusFormats[m.SourceFormat] != format:
 			m.Reason = "target format " + format + " does not match source format " + m.SourceFormat

@@ -766,3 +766,103 @@ curl $A http://127.0.0.1$T | field '["created_resources"][0]'`)
 		t.Fatal("a second sync copied again", out)
 	}
 }
+
+// cratectl migrate-pulp moves a Pulp npm repository (ADR 0225). Two
+// packages that stock npm packed, one depending on the other, are
+// published through cratectl's npm API at their tarball paths with exact
+// bytes and Pulp's dist-tags, verify is complete, and stock npm installs
+// the dependent package with its dependency from cratectl over HTTPS.
+func TestPulpMigrationOfNPMWithStockNPM(t *testing.T) {
+	npm, err := exec.LookPath("npm")
+	if err != nil {
+		t.Fatal("stock npm is required; integration never silently skips", err)
+	}
+	p, done := newReplicationPairWith(t, "pulp-migrate-npm-other", true)
+	defer done()
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "pulp-npm", Format: "npm", Mode: "hosted", Access: "tenant"})
+	reader := provisionReader(t, p, "pulp-npm-reader")
+	work := t.TempDir()
+	npmEnv := []string{"PATH=" + filepath.Dir(npm) + ":/usr/bin:/bin", "HOME=" + work, "npm_config_cache=" + filepath.Join(work, "npm-cache"),
+		"npm_config_update_notifier=false", "npm_config_fund=false", "npm_config_audit=false", "NO_PROXY=*", "no_proxy=*"}
+	runNPM := func(dir string, env []string, args ...string) string {
+		t.Helper()
+		cmd := exec.Command(npm, args...)
+		cmd.Dir, cmd.Env = dir, append(append([]string{}, npmEnv...), env...)
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatal("npm", args, err, string(out))
+		}
+		return string(out)
+	}
+	t.Log("stock npm", strings.TrimSpace(runNPM(work, nil, "--version")))
+	tarballs := map[string][]byte{}
+	for _, pkg := range []struct{ name, dependency string }{{"pulp-words", ""}, {"pulp-greeter", "pulp-words"}} {
+		dir := filepath.Join(work, pkg.name)
+		manifest := `{"name": "` + pkg.name + `", "version": "1.0.0", "main": "index.js", "license": "MIT", "description": "cratectl Pulp migration fixture"`
+		if pkg.dependency != "" {
+			manifest += `, "dependencies": {"` + pkg.dependency + `": "1.0.0"}`
+		}
+		if os.MkdirAll(dir, 0o700) != nil || os.WriteFile(filepath.Join(dir, "package.json"), []byte(manifest+"}\n"), 0o600) != nil ||
+			os.WriteFile(filepath.Join(dir, "index.js"), []byte("module.exports = '"+pkg.name+"';\n"), 0o600) != nil {
+			t.Fatal("npm fixture")
+		}
+		runNPM(dir, nil, "pack", "--silent")
+		data, err := os.ReadFile(filepath.Join(dir, pkg.name+"-1.0.0.tgz"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		tarballs[pkg.name] = data
+	}
+	f := startPulp(t, p)
+	source := f.api(`curl $A -X POST -H "Content-Type: application/json" $B/repositories/npm/npm/ -d '{"name":"npm-src"}' | field '["pulp_href"]'`)
+	for name := range tarballs {
+		f.copyIn(tarballs[name], "/tmp/"+name+".tgz")
+		f.api(`T=$(curl $A -X POST -F file=@/tmp/` + name + `.tgz -F relative_path=` + name + `/-/` + name + `-1.0.0.tgz -F repository=` + source + ` $B/content/npm/packages/ | field '["task"]'); wait_task $T`)
+	}
+	f.distribution("npm/npm", "npm-src", `"repository":"`+source+`"`)
+
+	maps := []string{"--map", "npm-src=pulp-npm"}
+	out := f.migrate(true, "plan", maps...)
+	var plan struct {
+		Mappings []struct {
+			Supported    bool
+			Assets, Copy int
+		} `json:"mappings"`
+	}
+	if json.Unmarshal([]byte(out), &plan) != nil || len(plan.Mappings) != 1 || !plan.Mappings[0].Supported || plan.Mappings[0].Assets != 2 || plan.Mappings[0].Copy != 2 {
+		t.Fatal("plan", out)
+	}
+	if out = f.migrate(true, "sync", maps...); !strings.Contains(out, `"copied":2,`) {
+		t.Fatal("sync", out)
+	}
+	if out = f.migrate(true, "verify", maps...); !strings.Contains(out, `"complete":true`) || !strings.Contains(out, `"verified":2`) {
+		t.Fatal("verify", out)
+	}
+	for name, data := range tarballs {
+		if w := mavenHTTP(t, p.s, p.sourceOwner, "GET", "/npm/pulp-npm/"+name+"/-/"+name+"-1.0.0.tgz", ""); w.Code != 200 || !bytes.Equal(w.Body.Bytes(), data) {
+			t.Fatal("migrated npm bytes", name, w.Code)
+		}
+		if w := mavenHTTP(t, p.s, p.sourceOwner, "GET", "/npm/pulp-npm/"+name, ""); w.Code != 200 || !strings.Contains(w.Body.String(), `"latest":"1.0.0"`) {
+			t.Fatal("migrated npm dist-tags", name, w.Code, w.Body.String())
+		}
+	}
+	// Stock npm installs the dependent package and its dependency.
+	host := strings.TrimPrefix(p.base, "https://")
+	npmrc := filepath.Join(work, "npmrc")
+	if err := os.WriteFile(npmrc, []byte("registry="+p.base+"/npm/pulp-npm/\ncafile="+p.caFile+"\n//"+host+"/npm/pulp-npm/:_authToken=${CRATECTL_TOKEN}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	app := filepath.Join(work, "app")
+	if os.MkdirAll(app, 0o700) != nil || os.WriteFile(filepath.Join(app, "package.json"), []byte(`{"name": "pulp-app", "version": "1.0.0", "private": true}`), 0o600) != nil {
+		t.Fatal("npm app")
+	}
+	runNPM(app, []string{"NPM_CONFIG_USERCONFIG=" + npmrc, "CRATECTL_TOKEN=" + reader}, "install", "--ignore-scripts", "pulp-greeter@1.0.0")
+	for name := range tarballs {
+		if got, err := os.ReadFile(filepath.Join(app, "node_modules", name, "index.js")); err != nil || string(got) != "module.exports = '"+name+"';\n" {
+			t.Fatal("stock npm installed", name, err, string(got))
+		}
+	}
+	if out = f.migrate(true, "sync", maps...); !strings.Contains(out, `"copied":0,`) {
+		t.Fatal("a second sync copied again", out)
+	}
+}
