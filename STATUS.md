@@ -329,6 +329,9 @@ Broad readiness, security and packaging remain unqualified.
     the first member holding an id owns it. A denial at the owner failed a
     group build closed. At the parent it fell through to the other
     member's copy.
+- **Nix retention keeps closures** (`f45baf3`, ADR 0214, `evidence/2026-12-20/nix-retention-f45baf3-local.json`).
+  Keep-one retention retires older store paths but never one a kept path
+  references; stock nix-store substitutes the kept closures.
 - **Notation signature timestamps** (`a92008b`, ADR 0213, `evidence/2026-12-20/notation-timestamps-a92008b-local.json`).
   A signature policy can require RFC 3161 timestamps from named
   authorities; stock notation and a stock OpenSSL authority prove it.

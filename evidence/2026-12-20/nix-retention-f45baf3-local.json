@@ -1,0 +1,37 @@
+{
+  "candidate": "f45baf3d6aad476ad5a1c38bb19a4787874147bc",
+  "observed_on": "2026-12-20",
+  "capabilities": [
+    "FMT.NIX.LIFECYCLE"
+  ],
+  "decision": "docs/adr/0214-nix-retention.md",
+  "host": "Darwin arm64 (Apple M1 Max) workstation; stock Nix in the pinned nixos/nix 2.32.4 image",
+  "runtime": "owned native PostgreSQL 16.15 on loopback 35432 as a nonowner, nonsuperuser runtime role without BYPASSRLS; the pair served over TLS",
+  "clients": {
+    "nix": "stock Nix 2.32.4 (docker.io/nixos/nix@sha256:0d9c872d...)"
+  },
+  "result": "Stock nix copy published, in order, cratectl-app 1.0 with cratectl-lib 1.0, cratectl-lib 2.0, and cratectl-app 2.0, both applications referencing cratectl-lib 1.0. A keep-one retention policy planned cratectl-app 1.0 eligible, cratectl-app 2.0 and cratectl-lib 2.0 newest, and cratectl-lib 1.0 referenced (the kept application references it), and retired one path. Stock nix-store then substituted cratectl-app 2.0 with its closure, the older library included, from the cache, and could not substitute cratectl-app 1.0; a later preview still held cratectl-lib 1.0 as referenced with nothing eligible.",
+  "passes": [
+    {
+      "gate": "TestNixRetentionKeepsClosuresWithStockNix and TestNixCachesWithStockNix at the commit",
+      "result": "pass: 2 tests, 0 failures, 0 skips",
+      "raw_log": ".private/nix-retention-f45baf3-pass.log",
+      "raw_sha256": "6719df8f581808ed73ed37878227bc445e7bc02c4cdf48fff7b46283ddc14333"
+    },
+    {
+      "gate": "every TestNix* journey, the restart journey and the retention suites on the same tree before the commit",
+      "result": "pass except the micromamba retention journey, which needs CRATECTL_CONDA_MICROMAMBA and passed when rerun with it",
+      "raw_log": ".private/nix-retention-f45baf3-regress.log",
+      "raw_sha256": "a1f73f3994ffe3f2bcb9ed9d7b546a2ddae00adc1192fbd78a16292b1cb57a12"
+    }
+  ],
+  "negative_controls": [
+    {
+      "mutation": "the journey against the parent b567ac9",
+      "outcome": "the Nix retention policy was refused (400): Nix had no retention units",
+      "raw_log": ".private/nix-retention-f45baf3-neg.log",
+      "raw_sha256": "481b7dd07e0b744f542616dcf8848283a6c91b86663cb2524844ca6ba82615e2"
+    }
+  ],
+  "limits": "Local macOS ARM64 host with the client in a Linux container; Linux replay pending. Retired paths' NARs are not reclaimed by retention."
+}
