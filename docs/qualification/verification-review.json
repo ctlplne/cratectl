@@ -2447,5 +2447,13 @@
         "no open defect affects the row"
       ]
     }
+  ],
+  "amendments": [
+    {
+      "on": "2026-12-20",
+      "criterion": 3,
+      "change": "A stock-client conformance check counts when it passed on Linux amd64 and arm64 and Go journeys that exercise the same server paths for the row ran plainly and under the race detector.",
+      "reason": "The conformance suite drives the campaign's production binary as a separate process, as an operator runs it, so it never runs under the race detector; the campaign runs it once per architecture and its verifier requires exactly one conformance report each. Race coverage of the server paths comes from the Go journeys. Decisions logged before this amendment stand on the reasons recorded with them."
+    }
   ]
 }

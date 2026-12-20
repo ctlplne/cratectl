@@ -28,8 +28,13 @@ records, with references, that:
 3. **The campaign ran it.** Every test behind the row's evidence passed in
    the accepted campaign, on Linux amd64 and arm64, plainly and under the
    race detector, except journeys that the candidate's own workflow
-   declares not native to arm64, which ran on amd64. Every evidence
-   candidate is an ancestor of the campaign candidate.
+   declares not native to arm64, which ran on amd64. A check of the
+   stock-client conformance suite drives the campaign's production binary
+   as a separate process, as an operator runs it, so it never runs under
+   the race detector. It counts when it passed on both architectures and
+   Go journeys that exercise the same server paths for the row ran plainly
+   and under the race detector. Every evidence candidate is an ancestor of
+   the campaign candidate.
 4. **No open defect affects the row.**
 5. **The record is updated.** The row's candidate becomes the campaign
    candidate, its evidence gains the accepted campaign record, its limits
