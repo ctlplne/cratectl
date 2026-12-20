@@ -8,7 +8,7 @@ Broad readiness, security and packaging remain unqualified.
 
 ## 2026-12-20 progress
 
-68 capabilities are verified, the ledger's first: 341 are implementing, 38
+78 capabilities are verified, the ledger's first: 331 are implementing, 38
 planned and 3 implemented.
 
 - **The first verification review** (`docs/qualification/verification-review.md`).
@@ -51,8 +51,17 @@ planned and 3 implemented.
   tenant's identical coordinates nothing. Chef, Puppet and Bazel still need
   a revoked credential shown to stop their clients, and p2, Bower and VCS
   need that and another tenant's refusal, as the other formats show each
-  per format; CocoaPods and Hex are as before. The lifecycle, hosted,
-  proxy and group rows are reviewed next.
+  per format; CocoaPods and Hex are as before.
+- **10 format lifecycle rows are verified at `72209eb`**: Helm, Conan,
+  RubyGems, Swift, Pub, Terraform, Ansible, Bower, Hugging Face and
+  LuaRocks. With each stock client a denied version is withdrawn, a retired
+  one stops resolving until restored, and a keep-one retention policy
+  leaves only the versions it keeps. APT, RPM, APK, opkg, Nix, p2 and
+  Vagrant show denial, retirement and restore but no retention policy,
+  which the other formats show per format, so they now name it; Chef,
+  Puppet and Bazel still need retention policies, and Go needs safe
+  collection and offline export of retired versions. The hosted, proxy and
+  group rows are reviewed next.
 
 ## 2026-12-19 progress
 
