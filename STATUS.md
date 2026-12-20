@@ -232,6 +232,21 @@ Broad readiness, security and packaging remain unqualified.
   - **Restart.** Already shown through the group by the RubyGems restart
     journey.
   - RubyGems groups now wait for a Linux replay.
+- **npm repositories work with stock pnpm and Yarn** (`be3a9bf`, ADR 0205,
+  DEFECT.0213, `evidence/2026-12-20/npm-clients-be3a9bf-local.json`).
+  - **Defect.** GOAL section 6 requires pnpm and Yarn beside npm, and no
+    journey ran them. Both gate fresh releases by default for a day using
+    each version's publication time, and cratectl's packuments had none.
+    Default Yarn 4.19 refused every version, even two days old, and
+    pnpm 12's gate held nothing back.
+  - **Repair.** Hosted, proxy and group packuments date each version:
+    hosted by publication to the repository, proxy by the upstream's
+    recorded time, group by the member that answers for it.
+  - **Journey.** npm, pnpm and Yarn published; pnpm and Yarn installed
+    with lockfiles, frozen reinstalls and a dist-tag, hosted, through a
+    group and through a proxy in another tenant. A reader, a wrong token,
+    another tenant and a denied version were refused.
+  - The four npm rows it covers now wait for a Linux replay.
 
 ## 2026-12-19 progress
 

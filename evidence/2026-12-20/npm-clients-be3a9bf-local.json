@@ -1,0 +1,43 @@
+{
+  "candidate": "be3a9bfb8c39954300bd6340a7ee7113f2f6da7e",
+  "observed_on": "2026-12-20",
+  "capabilities": [
+    "FMT.NPM.HOSTED",
+    "FMT.NPM.PROXY",
+    "FMT.NPM.GROUP",
+    "FMT.NPM.AUTHORIZATION"
+  ],
+  "defect": "DEFECT.0213",
+  "decision": "docs/adr/0205-npm-packuments-date-their-versions.md",
+  "host": "Darwin arm64 (Apple M1 Max) workstation",
+  "runtime": "owned native PostgreSQL 16.15 on loopback 35432 as a nonowner, nonsuperuser runtime role without BYPASSRLS; the integration harness's in-process server",
+  "clients": {
+    "npm": "stock npm 11.16.0 with Node.js 26.0.0",
+    "pnpm": "stock pnpm 12.30.1 (npm package integrity sha512-0JdxXTt7A5M0KP4GdNvOvY/rpz0IoF2eAoATiEa0rv7PVti/gJ/KDNfnNi8o4Wy1/dX82e/9W0QmnamJXUrHqQ==), installed without package scripts",
+    "yarn": "stock Yarn 4.19.0 (@yarnpkg/cli-dist integrity sha512-jjv4NIPlz974CUxGIdQDuK7mRb1f26BFIdkCkuFcM/64LT9tTRVj7/UqEv9bcB8DKFvtUw680CVo71bEBsHjuA==), installed without package scripts"
+  },
+  "result": "npm published words 1.0.0 and @acme/greeter 1.0.0, pnpm published words 1.1.0 after refusing a reader's publication, and Yarn published greeter 1.1.0 and added a dist-tag. With the 1.0.0 versions two days old, stock Yarn's and pnpm's default one-day release-age gates took 1.0.0 of both from the packuments' publication times, hosted, through a group and through a proxy in another tenant. pnpm and Yarn installed greeter with its dependency, wrote lockfiles with the registry's integrity, reinstalled frozen from them with empty caches, followed the dist-tag, and installed the same graph through the group and the proxy. A wrong token installed nothing; another tenant's repository of the same name served only that tenant's words; denying words 1.1.0 left fresh resolutions on 1.0.0 and failed frozen installs naming it.",
+  "passes": [
+    {
+      "gate": "TestNPMRepositoriesWithStockPnpmAndYarn",
+      "result": "pass: 1 test, 0 failures, 0 skips",
+      "raw_log": ".private/npm-clients-be3a9bf-pass.log",
+      "raw_sha256": "75d71f8ab8dae0f96c6cf56f8ff2b411c0439f314a2e37e56bbacc724a854ac3"
+    }
+  ],
+  "negative_controls": [
+    {
+      "mutation": "the journey against the parent 52ed9ba, whose packuments carry no time object",
+      "outcome": "stock Yarn 4.19 with its default gate refused the two-day-old greeter 1.0.0: All versions satisfying \"^1.0.0\" are quarantined",
+      "raw_log": ".private/npm-clients-be3a9bf-neg-yarn.log",
+      "raw_sha256": "842a05b573e0fca25c2edc828745d0eddcf1d987f003b2d134c1a0677e3627e7"
+    },
+    {
+      "mutation": "the same, with only pnpm's gated install",
+      "outcome": "stock pnpm 12.30.1 with its built-in one-day minimumReleaseAge installed greeter 1.1.0 and words 1.1.0, published seconds earlier",
+      "raw_log": ".private/npm-clients-be3a9bf-neg-pnpm.log",
+      "raw_sha256": "35eb877273ad793a61b4aaa924d6e20c8d4311503570fea50c8ed991f545db36"
+    }
+  ],
+  "limits": "Local macOS ARM64, plain runs; Linux and the race detector are left to CI."
+}

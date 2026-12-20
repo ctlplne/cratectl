@@ -2157,6 +2157,16 @@
       "repair": "Every request for a bundle document or bundle re-checks each file as the caller under its repository's current grants, review, decisions and lifecycle with the exact recorded bytes, and every object a VCS tag reaches, in one query per release beside a grant read per repository.",
       "limits": "Local macOS ARM64 evidence; Linux CI replay pending.",
       "next_action": "Replay the distribution journeys on Linux CI."
+    },
+    {
+      "id": "DEFECT.0213",
+      "summary": "npm packuments carried no time object, so current stock clients' default release-age gates failed against every cratectl npm repository: stock Yarn 4.19, which quarantines a version its packument does not date, refused every version, even one published two days before, and stock pnpm 12's built-in one-day minimumReleaseAge held nothing back, installing versions published seconds earlier. Found while adding journeys for pnpm and Yarn, which GOAL section 6 requires beside npm.",
+      "state": "Repaired at be3a9bf (ADR 0205) and replayed locally: against the parent 52ed9ba the new journey failed at the gated installs, Yarn reporting every version quarantined and pnpm installing versions published seconds earlier; at be3a9bf both took the two-day-old versions, hosted, through a group and through a proxy. Linux replay pending.",
+      "first_failure": "evidence/2026-12-20/npm-clients-be3a9bf-local.json",
+      "replay": "evidence/2026-12-20/npm-clients-be3a9bf-local.json",
+      "repair": "Hosted, proxy and group packuments carry a time object dating each listed version: hosted versions by their publication to the repository, proxy versions by the upstream's recorded time, group versions by the member that answers for them. A version the upstream left undated stays undated.",
+      "limits": "Local macOS ARM64 evidence with stock npm 11.16.0, pnpm 12.30.1 and Yarn 4.19.0; Linux CI replay pending.",
+      "next_action": "Replay the journey on Linux CI."
     }
   ]
 }
