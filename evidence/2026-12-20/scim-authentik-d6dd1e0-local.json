@@ -1,0 +1,46 @@
+{
+ "candidate": "d6dd1e05ef3fb209314a50b287339aebebf994d7",
+ "observed_on": "2026-12-20",
+ "capabilities": [
+  "AUTH.SCIM"
+ ],
+ "decision": "docs/adr/0220-scim-patch-without-schemas.md",
+ "host": "Darwin arm64 (Apple M1 Max) workstation, macOS 27 (Darwin 27.2.0), Docker Desktop",
+ "runtime": "owned native PostgreSQL 16.15 on loopback 35432 as a nonowner, nonsuperuser runtime role without BYPASSRLS; the registry served over TLS on 127.0.0.1:38443, reached from the containers as example.com",
+ "identity_provider": {
+  "product": "Authentik 2026.11.1 (version reported by its API)",
+  "image": "ghcr.io/goauthentik/server@sha256:14657b22a2a406c7f33bf4884c6bef5ae69ac328fd9e8df183adccd9b28f1c9d (index; linux/arm64 here)",
+  "database_image": "docker.io/library/postgres@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93 (16-alpine)",
+  "deployment": "server and worker containers as in Authentik's reference compose file, its default SCIM user and group mappings, a SCIM provider with verify_certificates on and the test CA through REQUESTS_CA_BUNDLE, attached to an application as a backchannel provider; every SCIM request carried User-Agent authentik@2026.11.1"
+ },
+ "result": "With a provisioning credential, Authentik's own SCIM provider read ServiceProviderConfig, listed users and groups, created accounts and groups (POST), replaced users (PUT), changed membership and names (PATCH) and deleted an account (DELETE). An administrator's changes in Authentik governed alice's cratectl credentials: grouped into Engineering (mapped to writer) she was refused an admin credential and issued a writer credential that uploaded; deactivating her revoked it and refused new credentials; reactivated and then removed from the group, her reader credential was revoked; regrouped, renaming the group to Platform (unmapped) revoked her writer credential and refused another; renamed back, deleting her revoked her credential and removed the account. Another tenant saw no account, and the provisioning credential read no repository. Authentik's built-in groups (authentik Admins, authentik Agent-Users, authentik Read-only) and its administrator account were also provisioned and grant nothing unmapped.",
+ "passes": [
+  {
+   "gate": "TestSCIMProvisioningFromStockAuthentik with TestSCIMProvisionsAccounts, TestSCIMProvisioningCredentialReachesOnlySCIM and TestRepositoryOwnerTeamsFollowSCIMGroupsWithStockClients on the committed tree, with the Authentik images absent beforehand so the journey pulled and afterwards removed them",
+   "result": "pass: 4 tests, 0 failures, 0 skips",
+   "raw_log": ".private/scim-authentik-d6dd1e0-pass.log",
+   "raw_sha256": "415660171879f7626e4c0aa548305a6234aef5c73d7a5b55e1dc6444573e6082"
+  },
+  {
+   "gate": "every SCIM test (8, with the internal/scim unit tests) and, earlier, a second Authentik pass",
+   "result": "pass"
+  },
+  {
+   "gate": "make lint and go test ./... on the committed tree",
+   "result": "pass"
+  }
+ ],
+ "negative_controls": [
+  {
+   "mutation": "the same journey with the parent's PatchOp parser",
+   "outcome": "Authentik's rename arrived as a PatchOp message without the schemas member and was refused with 400 (invalidSyntax) on every retry; the writer credential the old group name granted was not revoked within three minutes",
+   "raw_log": ".private/scim-authentik-d6dd1e0-neg.log",
+   "raw_sha256": "9146b45aff3e3ea04301718583ca804f105f8c3b722a8c0d943cf0030a50f295"
+  }
+ ],
+ "observations": [
+  "Authentik's membership PATCH messages name the PatchOp schema; its attribute replace messages do not, which RFC 7644 section 3.5.2 requires.",
+  "Authentik's worker creates the default SCIM mappings from its blueprints shortly after it starts; the journey waits for them."
+ ],
+ "limits": "Local macOS ARM64 host with Docker Desktop; Linux replay pending. One identity-provider product (Authentik) with its default mappings; other products and Authentik's vendor compatibility modes were not run."
+}
