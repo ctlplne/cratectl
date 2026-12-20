@@ -335,6 +335,12 @@ def check_log(raw, spec, source):
         if proxied:
             require(text.count(f'PASS: {len(CRAN_PROXY_CHECKS)} stock R checksum-bound CRAN proxy checks') == 1,
                     'cran_checksum_proxy_inventory')
+    if kind == 'ci-identity':
+        # The one live identity journey passed, and nothing else ran.
+        require(text.count('--- PASS: TestWorkloadIdentityExchangeWithALiveGitHubActionsToken (') == 1
+                and len(re.findall(r'--- (?:PASS|FAIL|SKIP|UNFINISHED): ', text)) == 1
+                and len(re.findall(r'PASS ctlplne\.dev/cratectl/internal/server \([0-9.]+s\): 1 passed, 0 failed, 0 skipped', text)) == 1,
+                'ci_identity_live_exchange')
     if kind == 'cocoapods-macos':
         # Every server CocoaPods journey in the candidate passed once, by
         # name, and no other test ran.

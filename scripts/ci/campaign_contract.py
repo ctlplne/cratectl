@@ -13,6 +13,7 @@ WORKFLOWS = {
     'maven-index.yml': 'maven-index', 'nuget-proxy.yml': 'nuget-proxy', 'nuget-public.yml': 'nuget-public',
     'debian-apt.yml': 'debian-apt', 'composer-hosted.yml': 'composer-hosted', 'conda-hosted.yml': 'conda-hosted',
     'cran-hosted.yml': 'cran-hosted', 'conda-proxy.yml': 'conda-proxy', 'cocoapods-macos.yml': 'cocoapods-macos',
+    'ci-identity.yml': 'ci-identity',
 }
 PLATFORMS = {'amd64': ('ubuntu-24.04', 'Linux', 'X64'),
              'arm64': ('ubuntu-24.04-arm', 'Linux', 'ARM64'),
@@ -204,6 +205,10 @@ def jobs(family, schema=17, requirement_portability=False):
             add('Stock Go checksum-on trust-state controls (' + label + ')', arch,
                 ['Check bounded evidence export with stand-ins', 'Check actual stock Go checksum and failed-cache behavior'],
                 'ci-summary-checksum-client-' + label, 'strict')
+    if family == 'ci-identity':
+        # The live exchange of the job's own GitHub Actions identity token.
+        add('Live GitHub Actions identity exchange with real PostgreSQL', 'amd64',
+            ['Prepare isolated PostgreSQL and the clean candidate', "Exchange this job's GitHub Actions identity token"], kind='ci-identity')
     if family == 'cocoapods-macos':
         # CocoaPods' own platform: every TestCocoaPods journey with stock
         # CocoaPods and Xcode on a macOS runner.

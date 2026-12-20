@@ -391,8 +391,8 @@ class CampaignAcceptance(unittest.TestCase):
                     'strict': 3, 'windows': 2, 'compose': 2, 'linux-install': 2, 'offline-media': 2, 'terraform-provider': 2,
                     'cargo': 2, 'cargo-public': 2, 'npm-search': 2, 'python-search': 2, 'oci-catalog': 2, 'maven-index': 2,
                     'nuget-proxy': 2, 'nuget-public': 2, 'debian-apt': 2, 'composer-hosted': 2, 'conda-hosted': 2, 'cran-hosted': 2,
-                    'conda-proxy': 2, 'cocoapods-macos': 1}
-        self.assertEqual(sum(expected.values()), 71)
+                    'conda-proxy': 2, 'cocoapods-macos': 1, 'ci-identity': 1}
+        self.assertEqual(sum(expected.values()), 72)
         for filename, family in WORKFLOWS.items():
             specs = jobs(family)
             self.assertEqual(len(specs), expected[family])
@@ -524,6 +524,17 @@ class CampaignAcceptance(unittest.TestCase):
         source.cocoapods = []
         with self.assertRaises(EvidenceError):
             acceptance.check_log(log.encode(), spec, source)
+
+    def test_ci_identity_log_names_the_live_exchange_once(self):
+        spec = jobs('ci-identity')['Live GitHub Actions identity exchange with real PostgreSQL']
+        log = ('2026-12-20T05:00:00.0Z --- PASS: TestWorkloadIdentityExchangeWithALiveGitHubActionsToken (6.12s) [ctlplne.dev/cratectl/internal/server]\n'
+               '2026-12-20T05:00:01.0Z PASS ctlplne.dev/cratectl/internal/server (6.40s): 1 passed, 0 failed, 0 skipped\n')
+        acceptance.check_log(log.encode(), spec, Source())
+        for raw in [log.replace('--- PASS:', '--- FAIL:'), log.replace('1 passed, 0 failed, 0 skipped', '0 passed, 0 failed, 1 skipped'),
+                    log + log, log.split('2026-12-20T05:00:01')[0],
+                    log + '2026-12-20T05:00:02.0Z --- PASS: TestOther (0.01s) [ctlplne.dev/cratectl/internal/server]\n']:
+            with self.subTest(raw=raw[-80:]), self.assertRaises(EvidenceError):
+                acceptance.check_log(raw.encode(), spec, Source())
 
     def test_portable_transfer_requires_bounded_exact_source_metadata(self):
         artifact = {'id': 301, 'size_in_bytes': 5000, 'expired': False,
