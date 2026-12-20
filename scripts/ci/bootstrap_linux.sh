@@ -366,6 +366,20 @@ if test "$client_set" = all; then
   "$root/.cache/cratectl-uv-0.14.0/bin/python" -m pip install --disable-pip-version-check --quiet --only-binary :all: pip==26.2.2 uv==0.14.0
   python -m venv "$root/.cache/cratectl-poetry-2.5.3"
   "$root/.cache/cratectl-poetry-2.5.3/bin/python" -m pip install --disable-pip-version-check --quiet --only-binary :all: poetry==2.5.3
+  # Stock PowerShell 7.7.1, with its bundled PSResourceGet, for the NuGet
+  # PowerShell journey.
+  case "$architecture" in
+    amd64) pwsh_asset=linux-x64 pwsh_sha=a65a8c81e51dbc4d4f492c737b0a0c635444107748bfb470b04819932dde79eb ;;
+    arm64) pwsh_asset=linux-arm64 pwsh_sha=e406d329edfec0a7c14b97acfce69c58365a4c709c8b682f1b4f71c0988d8ea1 ;;
+  esac
+  mkdir -p .cache/cratectl-powershell-dl .cache/cratectl-powershell-7.7.1
+  curl --disable --fail --silent --show-error --location --max-time 600 --max-filesize 100000000 \
+    --proto '=https' --proto-redir '=https' --output .cache/cratectl-powershell-dl/powershell.tar.gz \
+    "https://github.com/PowerShell/PowerShell/releases/download/v7.7.1/powershell-7.7.1-$pwsh_asset.tar.gz"
+  printf '%s  %s\n' "$pwsh_sha" .cache/cratectl-powershell-dl/powershell.tar.gz | sha256sum --check --status
+  tar -xzf .cache/cratectl-powershell-dl/powershell.tar.gz -C .cache/cratectl-powershell-7.7.1
+  chmod 755 .cache/cratectl-powershell-7.7.1/pwsh
+  rm -r .cache/cratectl-powershell-dl
   # The Harbor 2.16.0 online installer for the Harbor migration journey
   # (ADR 0150); its images are pulled by digest during the test.
   case "$architecture" in

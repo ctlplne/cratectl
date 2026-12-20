@@ -33,6 +33,17 @@ Save a private `NuGet.Config`, readable only by its owner:
 </configuration>
 ```
 
+PowerShell 7 publishes and installs modules with its bundled PSResourceGet
+against a hosted feed. Register it once with `Register-PSResourceRepository
+-Name cratectl -Uri https://REGISTRY/nuget/REPOSITORY/index.json -Trusted`,
+publish with `Publish-PSResource -Path MODULE -Repository cratectl -ApiKey
+$token`, and install with `Install-PSResource -Name MODULE -Repository
+cratectl -Credential $credential`, where the credential's user is `token` and
+its password is a reader token. PowerShell checks a manifest's
+`RequiredModules` against the modules installed locally, so install those
+before publishing. PSResourceGet resolves through a feed's registrations,
+which groups and proxies do not yet serve; use a hosted feed for PowerShell.
+
 Supply the environment variables from your private secret provider. The pinned
 SDK can read the publish key directly from `NUGET_API_KEY`.
 [NuGet publish authentication](https://learn.microsoft.com/en-us/nuget/nuget-org/publish-a-package)
