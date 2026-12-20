@@ -24,6 +24,12 @@ type TerraformModule struct {
 	Version   string   `json:"version"`
 	RootFiles []string `json:"root_files"`
 	Validated bool     `json:"archive_validated"`
+	// Source is the go-getter git location a proxy's remote answered for
+	// a module kept in git, whose host archive the proxy cached (ADR 0210).
+	// Dir is the module's directory within that archive, which a download
+	// location names with go-getter's // syntax.
+	Source string `json:"source,omitempty"`
+	Dir    string `json:"dir,omitempty"`
 }
 
 func (m TerraformModule) Address() tfmodule.Address {
@@ -47,6 +53,11 @@ func ValidateTerraformModuleArtifact(a Artifact) (TerraformModule, error) {
 	}
 	parsed, valid := tfmodule.ParseAddress(module.Namespace, module.Name, module.System)
 	if !valid || parsed.Key() != address.Key() {
+		return TerraformModule{}, ErrConflict
+	}
+	// A module from a git archive names its source and its directory there.
+	if (module.Source == "") != (module.Dir == "") || module.Dir != "" && (!tfmodule.ValidDirectory(module.Dir) ||
+		len(module.Source) > 2048 || !strings.HasPrefix(module.Source, "git::https://")) {
 		return TerraformModule{}, ErrConflict
 	}
 	return module, nil

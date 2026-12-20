@@ -61,6 +61,11 @@ type RepositorySettings struct {
 	// layout. A CocoaPods proxy caches a pod whose source is a git tag or
 	// commit under one of them through the host's archive of it (ADR 0121).
 	PodGitArchives []string `json:"pod_git_archives,omitempty"`
+	// ModuleGitArchives are URL prefixes of git hosts with GitHub's archive
+	// layout. A Terraform proxy caches a module whose remote location is a
+	// git tag or commit under one of them through the host's archive of it
+	// (ADR 0210).
+	ModuleGitArchives []string `json:"module_git_archives,omitempty"`
 	// ComposerFirstFetchPins lets a Composer proxy offer distributions
 	// whose upstream metadata pins no SHA-256, as packagist.org's GitHub
 	// archives carry none: each archive is pinned to the bytes of its first
@@ -237,6 +242,9 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 	}
 	if len(r.Settings.PodGitArchives) > 0 && (r.Format != CocoaPodsFormat || r.Mode != "proxy" || len(r.Settings.PodGitArchives) > 16) {
 		return errors.New("pod git archives require a CocoaPods proxy and at most 16 hosts")
+	}
+	if len(r.Settings.ModuleGitArchives) > 0 && (r.Format != TerraformFormat || r.Mode != "proxy" || len(r.Settings.ModuleGitArchives) > 16) {
+		return errors.New("module git archives require a Terraform proxy and at most 16 hosts")
 	}
 	if r.Settings.ComposerFirstFetchPins && (r.Format != "composer" || r.Mode != "proxy") {
 		return errors.New("first-fetch pins require a Composer proxy")
@@ -418,8 +426,8 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 			return e
 		}
 		endpoint.Close()
-		if len(r.Settings.DownloadSources) > 16 || (len(r.Settings.DownloadSources) > 0 && r.Format != "npm" && r.Format != "pypi" && r.Format != "oci" && r.Format != "cargo" && r.Format != "composer" && r.Format != GitLFSFormat && r.Format != BazelFormat && r.Format != SkillsFormat && r.Format != HuggingFaceFormat && r.Format != ChefFormat && r.Format != CocoaPodsFormat && r.Format != AnsibleFormat && r.Format != PubFormat && r.Format != HelmFormat && !r.Settings.NuGetServiceIndex) {
-			return errors.New("download sources require npm, PyPI, OCI, Cargo, Composer, Git LFS, Bazel, Skills, Hugging Face, Chef, CocoaPods, Ansible, Pub, Helm or NuGet service index discovery and at most 16 explicit authorities")
+		if len(r.Settings.DownloadSources) > 16 || (len(r.Settings.DownloadSources) > 0 && r.Format != "npm" && r.Format != "pypi" && r.Format != "oci" && r.Format != "cargo" && r.Format != "composer" && r.Format != GitLFSFormat && r.Format != BazelFormat && r.Format != SkillsFormat && r.Format != HuggingFaceFormat && r.Format != ChefFormat && r.Format != CocoaPodsFormat && r.Format != AnsibleFormat && r.Format != PubFormat && r.Format != HelmFormat && r.Format != TerraformFormat && !r.Settings.NuGetServiceIndex) {
+			return errors.New("download sources require npm, PyPI, OCI, Cargo, Composer, Git LFS, Bazel, Skills, Hugging Face, Chef, CocoaPods, Ansible, Pub, Helm, Terraform or NuGet service index discovery and at most 16 explicit authorities")
 		}
 		authorities := map[string]bool{strings.TrimRight(r.Settings.Upstream.URL, "/") + "/": true}
 		for _, source := range r.Settings.DownloadSources {
@@ -452,18 +460,18 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 		}
 		// Each git archive host is fetched from: a configured source must
 		// cover it, so its networks and credential apply.
-		for _, prefix := range r.Settings.PodGitArchives {
+		for _, prefix := range slices.Concat(r.Settings.PodGitArchives, r.Settings.ModuleGitArchives) {
 			u, e := url.Parse(prefix)
 			if e != nil || len(prefix) > 2048 || u.Scheme != "https" || u.Host == "" || u.Host != strings.ToLower(u.Host) || u.User != nil || u.RawQuery != "" || u.ForceQuery ||
 				u.Fragment != "" || u.Opaque != "" || u.RawPath != "" || !strings.HasSuffix(u.Path, "/") || (u.Path != "/" && !upstream.SafePath(strings.Trim(u.Path, "/"))) {
-				return errors.New("a pod git archive host must be a lowercase https URL prefix ending in /")
+				return errors.New("a git archive host must be a lowercase https URL prefix ending in /")
 			}
 			covered := false
 			for authority := range authorities {
 				covered = covered || strings.HasPrefix(prefix, authority)
 			}
 			if !covered {
-				return errors.New("a pod git archive host must lie inside the upstream or a download source")
+				return errors.New("a git archive host must lie inside the upstream or a download source")
 			}
 		}
 		c := r.Settings.Cache

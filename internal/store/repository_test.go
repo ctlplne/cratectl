@@ -71,3 +71,43 @@ func TestPodGitArchivesRequireACoveredLowercaseHTTPSPrefixOnACocoaPodsProxy(t *t
 		}
 	}
 }
+
+func TestModuleGitArchivesRequireACoveredLowercaseHTTPSPrefixOnATerraformProxy(t *testing.T) {
+	public := []string{"0.0.0.0/0"}
+	repo := func(format, mode string, archives ...string) Repository {
+		r := Repository{Name: "modules", Format: format, Mode: mode, Settings: RepositorySettings{ModuleGitArchives: archives,
+			Cache: CacheSettings{FreshSeconds: 60, StaleSeconds: 60, NegativeSeconds: 60}}}
+		if mode == "proxy" {
+			r.Settings.Upstream = &upstream.Config{URL: "https://registry.example.test/", Networks: public}
+			r.Settings.DownloadSources = []upstream.Config{{URL: "https://github.example.test/", Networks: public}, {URL: "https://codeload.example.test/", Networks: public}}
+		}
+		return r
+	}
+	for _, c := range []struct {
+		r  Repository
+		ok bool
+	}{
+		{repo(TerraformFormat, "proxy", "https://github.example.test/"), true},
+		{repo(TerraformFormat, "proxy", "https://github.example.test/terraform-aws-modules/"), true},
+		{repo(TerraformFormat, "proxy"), true},
+		{repo(TerraformFormat, "proxy", "https://gitlab.example.test/"), false},
+		{repo(TerraformFormat, "proxy", "https://GitHub.example.test/"), false},
+		{repo(TerraformFormat, "proxy", "http://github.example.test/"), false},
+		{repo(TerraformFormat, "proxy", "https://github.example.test/owner"), false},
+		// Only Terraform proxies archive module git sources, and CocoaPods
+		// proxies keep their own setting.
+		{repo(TerraformFormat, "hosted", "https://github.example.test/"), false},
+		{repo(CocoaPodsFormat, "proxy", "https://github.example.test/"), false},
+		{repo("npm", "proxy", "https://github.example.test/"), false},
+	} {
+		err := validateRepository(&c.r, false)
+		if (err == nil) != c.ok {
+			t.Fatal(c.r.Format, c.r.Mode, c.r.Settings.ModuleGitArchives, err)
+		}
+	}
+	pods := repo(TerraformFormat, "proxy")
+	pods.Settings.PodGitArchives = []string{"https://github.example.test/"}
+	if validateRepository(&pods, false) == nil {
+		t.Fatal("a Terraform proxy accepted pod git archives")
+	}
+}

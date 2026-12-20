@@ -928,7 +928,7 @@ paths:
                     download_sources:
                       type: array
                       maxItems: 16
-                      description: Additional download authorities for npm, PyPI, OCI, Cargo and Composer proxies. NuGet service-index mode requires exactly one configured flat-container authority. Each download URL must match an approved authority and uses its configured credentials. OCI signed queries require allow_signed_query and are never retained as cache bindings.
+                      description: Additional download authorities for proxies whose formats deliver from other hosts, each format's operator guide says which. NuGet service-index mode requires exactly one configured flat-container authority. Each download URL must match an approved authority and uses its configured credentials. OCI signed queries require allow_signed_query and are never retained as cache bindings.
                       items:
                         type: object
                         required: [url, networks]
@@ -938,6 +938,8 @@ paths:
                           credential_ref: {type: string}
                           authentication: {type: string, enum: [bearer, basic, cargo-token, token], default: bearer, description: "The opaque cargo-token scheme is available to Cargo proxies, and token (Authorization: Token) to Ansible proxies."}
                           allow_signed_query: {type: boolean, default: false, description: OCI only. Permit bounded ephemeral signed query strings. Durable npm/PyPI/Cargo download URLs reject queries.}
+                    pod_git_archives: {type: array, maxItems: 16, items: {type: string, format: uri, maxLength: 2048}, description: "CocoaPods proxy only (ADR 0121). Lowercase https URL prefixes, ending in /, of git hosts with GitHub's archive layout, inside the upstream or a download source; a pod whose source is a tag or commit there is cached through the host's archive."}
+                    module_git_archives: {type: array, maxItems: 16, items: {type: string, format: uri, maxLength: 2048}, description: "Terraform proxy only (ADR 0210). Lowercase https URL prefixes, ending in /, of git hosts with GitHub's archive layout, inside the upstream or a download source; a module whose remote location is a git tag or commit there is cached through the host's archive."}
                     python_index_format: {type: string, enum: [auto, html, json], default: auto, description: PyPI proxy content negotiation preference.}
                     nuget_service_index: {type: boolean, default: false, description: NuGet proxy only. Read the exact configured V3 service-index URL before cache fills and require its PackageBaseAddress to match the single configured download source.}
                     debian_distribution:

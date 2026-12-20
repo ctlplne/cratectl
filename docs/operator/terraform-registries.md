@@ -170,9 +170,9 @@ A proxy serves a remote registry's modules and one remote provider namespace
   remote's `hashicorp/TYPE`: the proxy's name is the remote namespace.
 - The remote's service discovery must place its module and provider APIs
   inside the upstream URL. Module archives must be plain `.tar.gz` or `.tgz`
-  URLs there; VCS, object-store and other go-getter locations fail with
-  `upstream_terraform_location_unsupported`. Provider downloads must lie
-  inside the upstream URL too.
+  URLs there, or git locations on a module git archive host (below). Other
+  go-getter locations fail with `upstream_terraform_location_unsupported`.
+  Provider downloads must lie inside the upstream URL too.
 - A module version is cached only after its archive passes the publication
   rules. A provider version is cached only after its `SHA256SUMS` verifies
   with a key the remote serves, and each zip only at the digest
@@ -184,6 +184,34 @@ A proxy serves a remote registry's modules and one remote provider namespace
   once its files are allowed. Search lists cached modules.
 - Version lists are served from cache within the stale window while the
   remote is down. Publication answers `405`. A proxy may be a group member.
+
+### Modules kept in git
+
+Public registries answer most modules with a git location, such as
+`git::https://github.com/cloudposse/terraform-null-label?ref=COMMIT`. List
+the git hosts whose archives the proxy may cache in `module_git_archives`,
+and their hosts in `download_sources` (ADR 0210):
+
+```json
+{"name": "public", "format": "terraform", "mode": "proxy", "access": "tenant",
+ "settings": {"upstream": {"url": "https://registry.terraform.io/", "networks": ["0.0.0.0/0", "::/0"]},
+              "download_sources": [{"url": "https://github.com/", "networks": ["0.0.0.0/0", "::/0"]},
+                                   {"url": "https://codeload.github.com/", "networks": ["0.0.0.0/0", "::/0"]}],
+              "module_git_archives": ["https://github.com/"]}}
+```
+
+- A host must have GitHub's archive layout. The proxy fetches its archive of
+  the ref instead of cloning: `/archive/COMMIT.tar.gz` for a full commit ID,
+  and `/archive/refs/tags/REF.tar.gz` for any other ref. A branch is never
+  followed.
+- Each prefix is a lowercase https URL ending in `/`, inside the upstream or
+  a download source. A prefix such as `https://github.com/acme/` admits only
+  that owner's repositories.
+- The archive's single top directory, or the `//DIR` the location names
+  inside it, must hold the module's `.tf` files. Clients receive the
+  archive with that directory in the download location, so they need no
+  git.
+- Submodules, LFS objects and other git hosting layouts are not supported.
 
 ## Provider network mirrors
 

@@ -81,10 +81,11 @@ in scope and signing out of it.
 
 ## Consequences
 
-- Public registries whose module locations are VCS or object-store
-  addresses on other hosts cannot be proxied. Registries whose provider
-  downloads live on another host need a configured upstream that covers
-  them; one upstream authority per proxy is supported.
+- Public registries whose module locations are object-store or other
+  go-getter addresses on other hosts cannot be proxied. Git locations on
+  hosts with GitHub's archive layout are cached as archives (ADR 0210).
+  Registries whose provider downloads live on another host need a
+  configured upstream that covers them.
 - One proxy per remote provider namespace; a namespace that is not a valid
   repository name cannot be proxied.
 - A version yanked by the remote after it was cached stays available until

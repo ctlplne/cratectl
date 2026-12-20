@@ -13,12 +13,12 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"net/url"
 	"path"
 	"regexp"
 	"strings"
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
+	"ctlplne.dev/cratectl/internal/gitarchive"
 )
 
 const (
@@ -114,12 +114,6 @@ func Serve(raw []byte, c Coordinate, archiveURL, sha256 string) ([]byte, error) 
 	return json.Marshal(spec)
 }
 
-var (
-	gitSegment = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$`)
-	gitTag     = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.+-]{0,127}$`)
-	gitCommit  = regexp.MustCompile(`^[0-9a-f]{40}$`)
-)
-
 // GitArchiveURL is the archive of a podspec's git source on a host with
 // GitHub's archive layout: https://HOST/OWNER/REPO/archive/refs/tags/TAG.tar.gz
 // for a tag, or .../archive/COMMIT.tar.gz for a full commit ID. Only an https
@@ -135,30 +129,7 @@ func GitArchiveURL(prefixes []string, source map[string]any) (string, bool) {
 			return "", false
 		}
 	}
-	var ref string
-	switch {
-	case tag != "" && commit == "" && gitTag.MatchString(tag) && !strings.Contains(tag, ".."):
-		ref = "refs/tags/" + tag
-	case commit != "" && tag == "" && gitCommit.MatchString(commit):
-		ref = commit
-	default:
-		return "", false
-	}
-	u, err := url.Parse(repository)
-	if err != nil || len(repository) > 2048 || u.Scheme != "https" || u.Host == "" || u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || u.Opaque != "" || u.RawPath != "" {
-		return "", false
-	}
-	parts := strings.Split(strings.TrimSuffix(strings.TrimPrefix(u.Path, "/"), ".git"), "/")
-	if len(parts) != 2 || !gitSegment.MatchString(parts[0]) || !gitSegment.MatchString(parts[1]) || strings.Contains(parts[0]+parts[1], "..") {
-		return "", false
-	}
-	base := "https://" + strings.ToLower(u.Host) + "/" + parts[0] + "/" + parts[1] + "/"
-	for _, prefix := range prefixes {
-		if strings.HasPrefix(base, prefix) {
-			return base + "archive/" + ref + ".tar.gz", true
-		}
-	}
-	return "", false
+	return gitarchive.URL(prefixes, repository, tag, commit)
 }
 
 // InspectArchive checks a gzip tar of safe relative entries within limits.

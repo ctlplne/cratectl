@@ -165,6 +165,7 @@ SERVER_EXEC_TESTS={pathlib.Path('internal/server/go_module_export_collect_integr
                    pathlib.Path('internal/server/conan_proxy_integration_test.go'),
                    pathlib.Path('internal/server/terraform_group_integration_test.go'),
                    pathlib.Path('internal/server/terraform_proxy_integration_test.go'),
+                   pathlib.Path('internal/server/terraform_git_modules_integration_test.go'),
                    pathlib.Path('internal/server/ansible_process_integration_test.go'),
                    pathlib.Path('internal/server/ansible_role_process_integration_test.go'),
                    pathlib.Path('internal/server/ansible_public_proxy_integration_test.go'),

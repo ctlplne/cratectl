@@ -432,6 +432,29 @@ func (t terraformRemote) negative(response *http.Response, lease store.Retrieval
 	return result
 }
 
+// delivery fetches raw from the upstream or a download source, following
+// redirects only into them, with get's status and encoding rules.
+func (t terraformRemote) delivery(ctx context.Context, raw string) (*http.Response, func(), string) {
+	response, release, err := t.s.getDelivery(ctx, t.i, t.repo, raw, nil)
+	if err != nil {
+		return nil, func() {}, cargoTransportFailure(err)
+	}
+	if response.StatusCode == http.StatusOK || response.StatusCode == http.StatusNotFound {
+		if response.StatusCode == http.StatusOK && !cargoIdentityEncoding(response) {
+			response.Body.Close()
+			release()
+			return nil, func() {}, "unexpected_upstream_encoding"
+		}
+		return response, release, ""
+	}
+	response.Body.Close()
+	release()
+	if response.StatusCode >= 500 {
+		return nil, func() {}, "transient_upstream_failure"
+	}
+	return nil, func() {}, "upstream_rejected_request"
+}
+
 func (t terraformRemote) get(ctx context.Context, raw string) (*http.Response, string) {
 	response, err := t.endpoint.GetURL(ctx, raw, nil)
 	if err != nil {
@@ -607,7 +630,10 @@ func terraformModuleLocation(raw string) bool {
 }
 
 // moduleArchive asks the remote where one module version is, fetches the
-// archive from there and inspects it with the publication rules.
+// archive from there and inspects it with the publication rules. A module
+// kept in git, as public registries answer, is fetched as its host's
+// archive of the tag or commit when the host is one of the proxy's module
+// git archive hosts (ADR 0210).
 func (t terraformRemote) moduleArchive(ctx context.Context, lease store.Retrieval, address tfmodule.Address, version, raw string) store.RetrievalResult {
 	response, err := t.endpoint.GetURL(ctx, raw, nil)
 	if err != nil {
@@ -637,11 +663,26 @@ func (t terraformRemote) moduleArchive(ctx context.Context, lease store.Retrieva
 		return store.RetrievalResult{Failure: "upstream_rejected_request"}
 	}
 	response.Body.Close()
+	var source, dir string
 	resolved, allowed := t.resolve(raw, location)
 	if location == "" || !allowed || !terraformModuleLocation(resolved) {
-		return store.RetrievalResult{Failure: "upstream_terraform_location_unsupported"}
+		archiveURL, subdir, ok := tfmodule.GitSource(t.repo.Settings.ModuleGitArchives, location)
+		if _, err := downloadSource(t.repo, archiveURL); !ok || err != nil {
+			return store.RetrievalResult{Failure: "upstream_terraform_location_unsupported"}
+		}
+		resolved, source, dir = archiveURL, location, subdir
 	}
-	archive, failure := t.get(ctx, resolved)
+	var archive *http.Response
+	var failure string
+	if source != "" {
+		// The git host is a download source; its archives may redirect, as
+		// GitHub's do to codeload, into the source or another download source.
+		var release func()
+		archive, release, failure = t.delivery(ctx, resolved)
+		defer release()
+	} else {
+		archive, failure = t.get(ctx, resolved)
+	}
 	if failure != "" {
 		return store.RetrievalResult{Failure: failure}
 	}
@@ -664,13 +705,18 @@ func (t terraformRemote) moduleArchive(ctx context.Context, lease store.Retrieva
 	if err != nil {
 		return store.RetrievalResult{Failure: "upstream_integrity_failure"}
 	}
-	root, err := tfmodule.Inspect(ctx, file, object.Size)
+	var root []string
+	if source != "" {
+		root, dir, err = tfmodule.InspectGitArchive(ctx, file, object.Size, dir)
+	} else {
+		root, err = tfmodule.Inspect(ctx, file, object.Size)
+	}
 	file.Close()
 	if err != nil {
 		return store.RetrievalResult{Failure: "upstream_archive_invalid"}
 	}
 	metadata, err := json.Marshal(store.TerraformModule{Namespace: strings.ToLower(address.Namespace), Name: strings.ToLower(address.Name),
-		System: strings.ToLower(address.System), Version: version, RootFiles: root, Validated: true})
+		System: strings.ToLower(address.System), Version: version, RootFiles: root, Validated: true, Source: source, Dir: dir})
 	if err != nil {
 		return store.RetrievalResult{Failure: "upstream_metadata_invalid"}
 	}

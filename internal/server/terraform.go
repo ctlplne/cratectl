@@ -311,7 +311,12 @@ func (s *Server) terraformDownload(w http.ResponseWriter, r *http.Request, i sto
 		fail(w, 503, "terraform_grant_unavailable", "Configure the shared pagination key so download grants can be issued.")
 		return
 	}
-	w.Header().Set("X-Terraform-Get", s.url("/terraform/_grant/"+grant+"/"+module.Name+"-"+module.Version+".tar.gz"))
+	location := s.url("/terraform/_grant/" + grant + "/" + module.Name + "-" + module.Version + ".tar.gz")
+	if module.Dir != "" {
+		// A module from a git archive lies in a directory of it.
+		location += "//" + module.Dir
+	}
+	w.Header().Set("X-Terraform-Get", location)
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusNoContent)
 }
