@@ -5772,7 +5772,8 @@
         "evidence/2026-12-05/git-lfs-proxy-3371003-stock-git-lfs-local.json",
         "evidence/2026-12-04/console-52ad00fc03.json",
         "evidence/2026-12-15/linux-luarocks-git-lfs.json",
-        "evidence/2026-12-15/git-lfs-group-60e7fd8-daemon-recovery.json"
+        "evidence/2026-12-15/git-lfs-group-60e7fd8-daemon-recovery.json",
+        "evidence/2026-12-20/gitlfs-proxy-replication-8528901-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -5780,8 +5781,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Stock git 2.54.0 and git-lfs 3.8.1 on macOS ARM64 with PostgreSQL 16 at 3371003, against a cratectl hosted remote: read-only proxies; uncached objects filled on download through the remote's batch API and a transfer action only inside the upstream URL or an approved download source, with signed queries only where allowed and reserved headers refused; bytes cached only when they hash to the object ID at the requested size; cached objects never refetched and served with the remote down; missing objects cached as negatives; denial, deletion and review apply; uploads (405), misused grants and another tenant fail closed; the remote's credential never left its URL. Console proxy creation with verification guidance passed (185 assertions). Ten mutations were killed; two survivors are layered. Linux replay, a public Git host replay, locking, groups, replication and a daemon restart remain. Both original Linux PostgreSQL integration and race steps passed at this source according to workflow metadata. No individual stock-client version or per-test report was independently confirmed. A separate macOS ARM64 crash and offline recovery test at 60e7fd8 used the clean 0f0836c binaries.",
-      "next_action": "Qualify independent Git hosts, locked file workflows and multi-host failover."
+      "limits": "Stock git 2.54.0 and git-lfs 3.8.1 on macOS ARM64 with PostgreSQL 16 at 3371003, against a cratectl hosted remote: read-only proxies; uncached objects filled on download through the remote's batch API and a transfer action only inside the upstream URL or an approved download source, with signed queries only where allowed and reserved headers refused; bytes cached only when they hash to the object ID at the requested size; cached objects never refetched and served with the remote down; missing objects cached as negatives; denial, deletion and review apply; uploads (405), misused grants and another tenant fail closed; the remote's credential never left its URL. Console proxy creation with verification guidance passed (185 assertions). Ten mutations were killed; two survivors are layered. Linux replay, a public Git host replay, locking, groups, replication and a daemon restart remain. Both original Linux PostgreSQL integration and race steps passed at this source according to workflow metadata. No individual stock-client version or per-test report was independently confirmed. A separate macOS ARM64 crash and offline recovery test at 60e7fd8 used the clean 0f0836c binaries. Replication and groups at 8528901: a Git LFS proxy is a replication source of the objects it cached (ADR 0197); a hosted replica in another tenant pulled the objects stock git-lfs 3.8.1 had cloned through the proxy, a clone through the replica got the origin's exact bytes, an object nobody fetched stayed away, and a denial at the proxy withdrew one. Against the parent the replica's pass was refused. A group over a hosted member and a proxy already cloned with stock git and git-lfs in this row's own journey (TestGitLFSProxyWithStockGitLFSVerifiesObjectsAcrossPolicyAndOutage, the mixed group clone). These satisfy the replication and groups items above; locking through proxies remains. Local macOS ARM64 host; Linux replay pending; evidence/2026-12-20/gitlfs-proxy-replication-8528901-local.json.",
+      "next_action": "Offer locking through Git LFS proxies, and replay TestReplicationPullsGitLFSProxyObjectsWithStockGitLFS on Linux CI."
     },
     {
       "id": "J.GIT-LFS.GROUP",

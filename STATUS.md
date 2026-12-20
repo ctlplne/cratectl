@@ -329,6 +329,8 @@ Broad readiness, security and packaging remain unqualified.
     the first member holding an id owns it. A denial at the owner failed a
     group build closed. At the parent it fell through to the other
     member's copy.
+- **Git LFS proxies replicate what they cached** (`8528901`, ADR 0197, `evidence/2026-12-20/gitlfs-proxy-replication-8528901-local.json`).
+  A hosted replica pulls the objects stock git-lfs fetched through a proxy.
 - **RubyGems signatures under a signature policy** (`2585248`, ADR 0218, `evidence/2026-12-20/rubygems-signatures-2585248-local.json`).
   Hosted, proxy and replica RubyGems repositories verify gem signatures as
   `gem install -P HighSecurity` does, and stop serving a gem whose root is

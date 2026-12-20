@@ -1,0 +1,36 @@
+{
+ "candidate": "852890139975f045798c3d6233e04f4b4a0bf070",
+ "observed_on": "2026-12-20",
+ "capabilities": [
+  "FMT.GIT-LFS.PROXY"
+ ],
+ "decision": "docs/adr/0197-proxy-replication.md",
+ "host": "Darwin arm64 (Apple M1 Max) workstation, macOS 27 (Darwin 27.2.0)",
+ "runtime": "owned native PostgreSQL 16.15 on loopback 35432 as a nonowner, nonsuperuser runtime role without BYPASSRLS; source and replica tenants on one installation",
+ "clients": {
+  "git": "git version 2.54.0 (Apple Git-157)",
+  "git-lfs": "git-lfs/3.8.1"
+ },
+ "result": "A reader cloned main through a Git LFS proxy of a hosted origin with stock git and git-lfs, which cached the two objects main tracks; a hosted repository in another tenant replicated from the proxy's feed and copied exactly those two objects; a clone through the replica smudged the origin's exact bytes; an object pushed only on another branch, which nobody fetched through the proxy, never reached the replica; and after a denial at the proxy the next pass withdrew one object and a clone through the replica failed.",
+ "passes": [
+  {
+   "gate": "the Git LFS and proxy replication tests (23), with TestReplicationPullsGitLFSProxyObjectsWithStockGitLFS and the Ansible, Conan, Helm, Pub, RubyGems and Swift proxy replication journeys, on the committed tree",
+   "result": "pass: 23 tests, 0 failures, 0 skips",
+   "raw_log": ".private/gitlfs-proxy-replication-8528901-pass.log",
+   "raw_sha256": "cfbe000618e391c2fac16e8530e3df7eb55d2427695e7a4db0e83e6227f2bbb6"
+  },
+  {
+   "gate": "make lint and go test ./... on the committed tree",
+   "result": "pass"
+  }
+ ],
+ "negative_controls": [
+  {
+   "mutation": "TestReplicationPullsGitLFSProxyObjectsWithStockGitLFS at the parent b304a8a",
+   "outcome": "the replica's pass was refused (upstream_rejected_request): a Git LFS proxy was no replication source",
+   "raw_log": ".private/gitlfs-proxy-replication-8528901-neg.log",
+   "raw_sha256": "06566b5c13d9d7a94134aefa22d02b3e7f9d558f1a21e5a938bc7ae64ab47a7e"
+  }
+ ],
+ "limits": "Local macOS ARM64 host; Linux replay pending. Locking through proxies remains."
+}
