@@ -1,0 +1,52 @@
+{
+ "candidate": "7887e4af338915fa0ec0ddf069d51462c4c12adc",
+ "observed_on": "2026-12-20",
+ "capabilities": [
+  "FMT.APT.LIFECYCLE",
+  "FMT.RPM.LIFECYCLE",
+  "FMT.APK.LIFECYCLE",
+  "FMT.OPKG.LIFECYCLE",
+  "FMT.VAGRANT.LIFECYCLE",
+  "FMT.CHEF.LIFECYCLE",
+  "FMT.PUPPET.LIFECYCLE",
+  "FMT.BAZEL.LIFECYCLE",
+  "FMT.CHEF.AUTHORIZATION",
+  "FMT.PUPPET.AUTHORIZATION",
+  "FMT.BAZEL.AUTHORIZATION",
+  "FMT.P2.AUTHORIZATION",
+  "FMT.CHEF.PROXY",
+  "FMT.P2.PROXY",
+  "FMT.CONAN.GROUP",
+  "FMT.TERRAFORM.GROUP",
+  "FMT.LUAROCKS.GROUP",
+  "FMT.CHEF.REPLICATION",
+  "FMT.PUPPET.REPLICATION"
+ ],
+ "decision": "docs/adr/0204-retention-for-system-packages-boxes-and-modules.md",
+ "host": "Darwin arm64 (Apple M1 Max) workstation",
+ "runtime": "owned native PostgreSQL 16.15 on loopback 35432 as a nonowner, nonsuperuser runtime role without BYPASSRLS; the integration harness's in-process cratectl server, with a second installation (its own server, database, object store and address) for the two-installation replication journeys; for the Conan, Terraform and LuaRocks restart journeys the candidate cratectld and cratectl built from a clean worktree (vcs.revision 7887e4a, vcs.modified false) as separate processes on loopback 38443",
+ "clients": {
+  "apt": "apt 3.0.4 (arm64) on Debian 13 (pinned image, as in the c836bd8 record)",
+  "dnf": "Fedora 43 stock dnf with RPM 6.0.2 (pinned image)",
+  "apk": "apk-tools 3.0.9-r0 and abuild on Alpine 3.23 (pinned image)",
+  "opkg": "OpenWrt 24.10.5 stock opkg and usign (pinned image)",
+  "vagrant": "Vagrant 2.4.9 (vagrant_2.4.9-1_amd64.deb, linux/amd64 under emulation) on Debian 13 (pinned image)",
+  "berkshelf": "stock Berkshelf 8.1.31 (the project's pinned gem set)",
+  "puppet": "stock OpenVox puppet 9.5.0-universal-darwin module tool (the project's pinned gem set)",
+  "bazel": "Bazel 9.3.3 through bazelisk",
+  "tycho": "Maven 3.10.0 with Tycho 5.0.4 on Temurin 21.0.13",
+  "conan": "Conan 2.35.0",
+  "tofu": "OpenTofu v1.12.6; terraform itself was not installed on this host",
+  "luarocks": "LuaRocks 3.13.0 with Lua 5.5.1"
+ },
+ "result": "Retention (ADR 0204): in APT, RPM, APK, opkg, Vagrant, Chef, Puppet and Bazel repositories a keep-one policy retired the older versions; each stock client then resolved only the kept version (apt, dnf and apk refused the pinned older version, opkg could not install its file and listed only the kept one, vagrant could not add it, Berkshelf could not install the pinned cookbook, puppet could not install --version, Bazel could not build against it) until the retired version was restored, re-signing the index where the tenant signs it. A revoked credential stopped Berkshelf, puppet, Bazel and Tycho at once; p2's other tenant found nothing at the same repository name. The Chef and p2 proxies, keeping nothing fresh, served their stale windows offline (2 stale responses each) and refused those copies under must-revalidate. Conan, Terraform and LuaRocks groups served the same bytes before and after a daemon restart. Chef and Puppet pull replication ran across two installations.",
+ "passes": [
+  {
+   "gate": "TestAPKRepositoriesWithStockApk TestAPTGovernanceWithStockAPT TestBazelRegistryAuthorizationWithStockBazel TestBazelRegistryLifecycleWithStockBazel TestChefProxyWithStockBerkshelf TestChefRepositoryAuthorizationWithStockBerkshelf TestChefRepositoryLifecycleWithStockBerkshelf TestConanSurviveDaemonRestartAndInterruptedUpload TestLuaRocksSurviveDaemonRestartAndInterruptedUpload TestOPKGFeedsWithStockOpkg TestP2RepositoriesWithStockTycho TestPuppetRepositoryAuthorizationWithStockPuppet TestPuppetRepositoryLifecycleWithStockPuppet TestRPMRepositoriesWithStockDNF TestReplicationAcrossInstallationsChefCookbooksWithStockBerkshelf TestReplicationAcrossInstallationsPuppetModulesWithStockPuppet TestReplicationPullsChefCookbooksWithStockBerkshelf TestReplicationPullsPuppetModulesWithStockPuppet TestTerraformSurviveDaemonRestartAndInterruptedPublication TestVagrantBoxesWithStockVagrant",
+   "result": "pass: 20 tests, 0 failures, 0 skips",
+   "raw_log": ".private/gaps-7887e4a-plain.log",
+   "raw_sha256": "ee1d055a27e1435def429d5561120de9489307c1b155b1a519db8e32159f8808"
+  }
+ ],
+ "limits": "Local macOS ARM64; container clients under Docker Desktop 29.10.2. Plain runs only: the race detector and Linux amd64 and arm64 replays are left to CI. The Terraform restart journey ran with OpenTofu only here. Retention ranks versions by publication, as ADR 0155 does for every format. Nix and p2 have no retention units (ADR 0204)."
+}

@@ -153,6 +153,23 @@ Broad readiness, security and packaging remain unqualified.
   - **Also corrected.** The review had marked hosted Helm as lacking a
     restart journey. It does not lack one, so hosted Helm is verified,
     making 140 rows.
+- **Retention for eight more formats and other journey gaps**
+  (`7887e4a`, ADR 0204,
+  `evidence/2026-12-20/gaps-7887e4a-local.json`).
+  - **Retention.** APT, RPM, APK, opkg, Vagrant, Chef, Puppet and Bazel now
+    have retention units. Each journey retires the older of two versions
+    under a keep-one policy. The stock client then resolves only the kept
+    version until the retired one is restored.
+  - **Not covered.** Nix and p2 have no retention: a Nix closure names
+    exact paths, and p2 clients publish their own indexes.
+  - **Other gaps closed:**
+    - A revoked credential now stops Berkshelf, puppet, Bazel and Tycho.
+    - p2's other tenant finds nothing at the same repository name.
+    - The Chef and p2 proxies serve their stale windows offline.
+    - Conan, Terraform and LuaRocks groups serve the same bytes after a
+      daemon restart.
+    - Chef and Puppet replication runs across two installations.
+  - 19 more rows now wait only for a Linux replay.
 
 ## 2026-12-19 progress
 
