@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	"ctlplne.dev/cratectl/internal/bazelreg"
 	"ctlplne.dev/cratectl/internal/cargo"
 	"ctlplne.dev/cratectl/internal/composer"
 	"ctlplne.dev/cratectl/internal/conanpkg"
@@ -120,11 +121,14 @@ var releasePackages = map[string]func(context.Context, Artifact) error{
 		_, _, _, err := ValidatePodArtifact(a)
 		return err
 	},
-	// A module version's source archive. Its yank state is a property,
-	// which promotion carries with it.
+	// A module version's source archive, or one of its patches. Its yank
+	// state is a property, which promotion carries with it, and
+	// releaseCompanionsInTx adds the patches its archive sealed.
 	BazelFormat: func(_ context.Context, a Artifact) error {
-		_, err := ValidateBazelArtifact(a)
-		return err
+		if !ValidBazelFile(a) {
+			return ErrConflict
+		}
+		return nil
 	},
 	// A cookbook version's archive, with its inspected metadata.json.
 	ChefFormat: func(_ context.Context, a Artifact) error {
@@ -284,6 +288,8 @@ func releaseAnsibleSignatureInTx(ctx context.Context, tx pgx.Tx, r Repository, a
 //   - A Conan revision is its manifest and every file the manifest binds,
 //     with the digests it bound; a package revision needs its recipe
 //     revision.
+//   - A Bazel module version's archive needs the patches it sealed, with
+//     the bytes it sealed (ADR 0211).
 func releaseCompanionsInTx(ctx context.Context, tx pgx.Tx, i Identity, named []ReleaseArtifact) ([]ReleaseArtifact, error) {
 	out := slices.Clone(named)
 	have := map[string]bool{}
@@ -385,6 +391,28 @@ func releaseCompanionsInTx(ctx context.Context, tx pgx.Tx, i Identity, named []R
 					if stored.Digest != digest {
 						return nil, fmt.Errorf("%w: %s differs from its revision's manifest", ErrConflict, at(file))
 					}
+				}
+			}
+		case BazelFormat:
+			c, ok := bazelreg.ParseArchivePath(a.Path)
+			if !ok {
+				continue
+			}
+			stored, err := readReleaseArtifactInTx(ctx, tx, i, a.Repository, a.Path)
+			if err != nil {
+				return nil, err
+			}
+			module, err := ValidateBazelArtifact(stored)
+			if err != nil {
+				return nil, fmt.Errorf("%w: %s is not a module version", ErrConflict, a.Path)
+			}
+			for name, integrity := range module.Patches {
+				patch, err := add(a.Repository, bazelreg.PatchPath(c, name))
+				if err != nil {
+					return nil, err
+				}
+				if digest, ok := bazelreg.IntegrityDigest(integrity); !ok || patch.Digest != digest {
+					return nil, fmt.Errorf("%w: %s's patch %s changed since it was sealed", ErrConflict, a.Path, name)
 				}
 			}
 		case CocoaPodsFormat:

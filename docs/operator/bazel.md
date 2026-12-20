@@ -24,6 +24,29 @@ archive's top-level directory as `strip_prefix`) and `metadata.json`. A
 version is immutable; denying or deleting its archive removes it from the
 registry.
 
+## Patches
+
+A version may carry patches, as the Bazel Central Registry's modules do
+(ADR 0211). Upload each patch before the version's archive, then publish
+the archive with the `patch_strip` the patches need:
+
+```sh
+curl --fail --header @/private/writer.header --upload-file 0001-fix.patch \
+  https://cratectl.example.test/bazel/bzl/modules/greet/1.0.0/patches/0001-fix.patch
+curl --fail --header @/private/writer.header --upload-file greet-1.0.0.tar.gz \
+  'https://cratectl.example.test/bazel/bzl/archives/greet/1.0.0/greet-1.0.0.tar.gz?patch_strip=1'
+```
+
+- A patch is a unified diff of at most 1 MiB that leaves `MODULE.bazel`
+  alone. A version holds at most 64.
+- Publishing the archive seals the version's patches: `source.json` lists
+  each with its `sha256-` integrity, and Bazel applies them in name order.
+  A later patch for the version is refused (`409`); publish a new version.
+- While any sealed patch is denied, deleted or unreviewed, the version's
+  `source.json` is withheld and builds that need it fail. Approve, deny,
+  delete and restore patches with the usual APIs, at
+  `modules/NAME/VERSION/patches/FILE`.
+
 ## Consume
 
 Bazel authenticates registry and archive downloads through a credential
@@ -44,7 +67,7 @@ bazel build //... \
 
 List this registry first. Bazel's own module dependencies still come from
 another registry such as the Bazel Central Registry. Hosted registries do not
-support patches or overlays yet.
+support overlays yet.
 
 ## Yanking a version
 

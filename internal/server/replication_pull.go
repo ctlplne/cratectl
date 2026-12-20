@@ -706,8 +706,32 @@ func (s *Server) replicationDerivePuppet(ctx context.Context, i store.Identity, 
 // replicationDeriveBazel inspects a verified module archive as a hosted
 // upload would and records its own MODULE.bazel and strip prefix.
 func (s *Server) replicationDeriveBazel(ctx context.Context, i store.Identity, e *store.ReplicationEntry, object blob.Object) string {
+	// A patch is checked as an upload is (ADR 0211).
+	if _, _, ok := bazelreg.ParsePatchPath(e.Path); ok {
+		if object.Size > bazelreg.MaxPatchBytes {
+			return "upstream_metadata_budget"
+		}
+		body, err := s.readSmallArtifact(ctx, i.Tenant, store.Artifact{Digest: object.Digest, Size: object.Size}, bazelreg.MaxPatchBytes)
+		if err != nil {
+			return "upstream_integrity_failure"
+		}
+		if bazelreg.InspectPatch(body) != nil {
+			return "upstream_archive_invalid"
+		}
+		e.MediaType = store.BazelPatchMedia
+		if _, err := store.ValidateBazelPatchArtifact(store.Artifact{Path: e.Path, Digest: object.Digest, Size: object.Size, MediaType: e.MediaType, Metadata: e.Metadata}); err != nil {
+			return "upstream_metadata_invalid"
+		}
+		return ""
+	}
 	c, ok := bazelreg.ParseArchivePath(e.Path)
 	if !ok {
+		return "upstream_metadata_invalid"
+	}
+	// The source's sealed patches travel with the archive: the replica
+	// serves the version only once it holds each with the sealed bytes.
+	var sealed store.BazelModule
+	if json.Unmarshal(e.Metadata, &sealed) != nil {
 		return "upstream_metadata_invalid"
 	}
 	if object.Size > bazelreg.MaxArchiveBytes {
@@ -722,10 +746,14 @@ func (s *Server) replicationDeriveBazel(ctx context.Context, i store.Identity, e
 	if err != nil {
 		return "upstream_archive_invalid"
 	}
-	if e.Metadata, err = json.Marshal(store.BazelModule{Name: c.Name, Version: c.Version, ModuleFile: string(module.ModuleFile), StripPrefix: module.StripPrefix, Validated: true}); err != nil {
+	if e.Metadata, err = json.Marshal(store.BazelModule{Name: c.Name, Version: c.Version, ModuleFile: string(module.ModuleFile), StripPrefix: module.StripPrefix, Validated: true,
+		Patches: sealed.Patches, PatchStrip: sealed.PatchStrip}); err != nil {
 		return "upstream_metadata_invalid"
 	}
 	e.MediaType = store.BazelArchiveMedia
+	if _, err := store.ValidateBazelArtifact(store.Artifact{Path: e.Path, Digest: object.Digest, Size: object.Size, MediaType: e.MediaType, Metadata: e.Metadata}); err != nil {
+		return "upstream_metadata_invalid"
+	}
 	return ""
 }
 

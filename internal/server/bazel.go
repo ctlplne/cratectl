@@ -2,6 +2,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/hex"
@@ -53,9 +54,21 @@ func (s *Server) bazel(w http.ResponseWriter, r *http.Request, i store.Identity,
 		}
 		return
 	}
+	if c, name, ok := bazelreg.ParsePatchPath(p); ok {
+		switch {
+		case r.Method == http.MethodPut && !group:
+			s.publishBazelPatch(w, r, i, repo, c, p)
+		case r.Method == http.MethodGet || r.Method == http.MethodHead:
+			s.serveBazelPatch(w, r, i, repo, c, name)
+		default:
+			w.Header().Set("Allow", "GET, HEAD, PUT")
+			fail(w, 405, "method_not_allowed", "Upload a version's patch with PUT before its archive; read it with GET. A group is read-only.")
+		}
+		return
+	}
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.Header().Set("Allow", "GET, HEAD")
-		fail(w, 405, "method_not_allowed", "Registry files are read-only; publish a source archive with PUT archives/NAME/VERSION/NAME-VERSION.tar.gz.")
+		fail(w, 405, "method_not_allowed", "Registry files are read-only; publish a source archive with PUT archives/NAME/VERSION/NAME-VERSION.tar.gz, after its patches.")
 		return
 	}
 	parts := strings.Split(p, "/")
@@ -109,9 +122,10 @@ func (s *Server) bazel(w http.ResponseWriter, r *http.Request, i store.Identity,
 		}
 		var archive store.Artifact
 		var module store.BazelModule
+		owner := repo
 		var err error
 		if group {
-			archive, module, _, err = s.DB.BazelGroupArchive(r.Context(), i, repo.Name, c, repo.SourceRevision)
+			archive, module, owner, err = s.DB.BazelGroupArchive(r.Context(), i, repo.Name, c, repo.SourceRevision)
 		} else {
 			archive, module, err = s.DB.BazelModuleArchive(r.Context(), i, repo.Name, c)
 		}
@@ -123,13 +137,23 @@ func (s *Server) bazel(w http.ResponseWriter, r *http.Request, i store.Identity,
 			s.writeBazelFile(w, r, "text/plain; charset=utf-8", []byte(module.ModuleFile))
 			return
 		}
+		// The version's source is its archive with every patch it sealed;
+		// while any patch is unavailable the source is withheld.
+		if _, err := s.DB.BazelPatches(r.Context(), i, owner.Name, group && repo.RequireReview, c, module); err != nil {
+			respondErr(w, err)
+			return
+		}
 		digest, err := hex.DecodeString(archive.Digest)
 		if err != nil {
 			respondErr(w, store.ErrConflict)
 			return
 		}
-		body, err := json.Marshal(map[string]any{"url": s.url("/bazel/" + repo.Name + "/" + bazelreg.ArchivePath(c)),
-			"integrity": "sha256-" + base64.StdEncoding.EncodeToString(digest), "strip_prefix": module.StripPrefix})
+		source := map[string]any{"url": s.url("/bazel/" + repo.Name + "/" + bazelreg.ArchivePath(c)),
+			"integrity": "sha256-" + base64.StdEncoding.EncodeToString(digest), "strip_prefix": module.StripPrefix}
+		if len(module.Patches) > 0 {
+			source["patches"], source["patch_strip"] = module.Patches, module.PatchStrip
+		}
+		body, err := json.Marshal(source)
 		if err != nil {
 			respondErr(w, err)
 			return
@@ -191,12 +215,97 @@ func (s *Server) writeBazelFile(w http.ResponseWriter, r *http.Request, media st
 	}
 }
 
+// serveBazelPatch serves a patch a published version sealed, from the
+// repository, or a group's member, that serves the version, while all of the
+// version's patches are available with the bytes it sealed (ADR 0211).
+func (s *Server) serveBazelPatch(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, c bazelreg.Coordinate, name string) {
+	group := repo.Mode == "group"
+	var module store.BazelModule
+	owner := repo
+	var err error
+	if group {
+		_, module, owner, err = s.DB.BazelGroupArchive(r.Context(), i, repo.Name, c, repo.SourceRevision)
+	} else {
+		_, module, err = s.DB.BazelModuleArchive(r.Context(), i, repo.Name, c)
+	}
+	if err == nil && module.Patches[name] == "" {
+		err = store.ErrNotFound
+	}
+	var patches map[string]store.Artifact
+	if err == nil {
+		patches, err = s.DB.BazelPatches(r.Context(), i, owner.Name, group && repo.RequireReview, c, module)
+	}
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	resolved := resolvedArtifact{artifact: patches[name], source: owner}
+	if group {
+		resolved.groups, resolved.groupRevisions = []string{repo.Name}, map[string]int64{repo.Name: repo.SourceRevision}
+	}
+	s.serveResolvedArtifact(w, r, i, resolved)
+}
+
+// publishBazelPatch stores a patch for a version whose archive is not yet
+// published; the archive seals it (ADR 0211).
+func (s *Server) publishBazelPatch(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, c bazelreg.Coordinate, p string) {
+	const action = "Upload a unified diff of at most 1 MiB that leaves MODULE.bazel alone, before the version's archive."
+	if r.ContentLength > bazelreg.MaxPatchBytes {
+		fail(w, 413, "bazel_patch_budget", action)
+		return
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, bazelreg.MaxPatchBytes))
+	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			fail(w, 413, "bazel_patch_budget", action)
+			return
+		}
+		respondErr(w, err)
+		return
+	}
+	if bazelreg.InspectPatch(body) != nil {
+		fail(w, 400, "invalid_bazel_patch", action)
+		return
+	}
+	object, err := s.Blobs.Put(r.Context(), i.Tenant, bytes.NewReader(body), "", int64(len(body)))
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	_, name, _ := bazelreg.ParsePatchPath(p)
+	metadata, err := json.Marshal(store.BazelPatch{Name: c.Name, Version: c.Version, Patch: name, Validated: true})
+	if err == nil {
+		err = s.DB.PublishBazelPatch(r.Context(), i, repo.Name, store.Artifact{Path: p, Digest: object.Digest, Size: object.Size, MediaType: store.BazelPatchMedia, Metadata: metadata})
+	}
+	switch {
+	case errors.Is(err, store.ErrBazelVersionSealed):
+		fail(w, 409, "bazel_version_published", "This version's archive is published and sealed its patches; publish a new version.")
+	case errors.Is(err, store.ErrMetadataLimit):
+		fail(w, 413, "bazel_patch_budget", "A version holds at most 64 patches.")
+	case err != nil:
+		respondErr(w, err)
+	default:
+		w.WriteHeader(http.StatusCreated)
+	}
+}
+
 // publishBazelModule stores a source archive whose own MODULE.bazel declares
-// the coordinate.
+// the coordinate, sealing the patches uploaded for its version before it with
+// the patch_strip the request names.
 func (s *Server) publishBazelModule(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, c bazelreg.Coordinate, p string) {
 	if r.ContentLength > bazelreg.MaxArchiveBytes {
 		fail(w, 413, "bazel_archive_budget", "Reduce the source archive within the upload limit.")
 		return
+	}
+	patchStrip := 0
+	if raw := r.URL.Query().Get("patch_strip"); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 0 || n > bazelreg.MaxPatchStrip || strconv.Itoa(n) != raw {
+			fail(w, 400, "invalid_patch_strip", "Name patch_strip as a whole number from 0 to 16.")
+			return
+		}
+		patchStrip = n
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Minute)
 	defer cancel()
@@ -230,7 +339,7 @@ func (s *Server) publishBazelModule(w http.ResponseWriter, r *http.Request, i st
 		respondErr(w, err)
 		return
 	}
-	if err := s.DB.PublishBazelModule(ctx, i, repo.Name, store.Artifact{Path: p, Digest: object.Digest, Size: object.Size, MediaType: store.BazelArchiveMedia, Metadata: metadata}); err != nil {
+	if err := s.DB.PublishBazelModule(ctx, i, repo.Name, store.Artifact{Path: p, Digest: object.Digest, Size: object.Size, MediaType: store.BazelArchiveMedia, Metadata: metadata}, patchStrip); err != nil {
 		respondErr(w, err)
 		return
 	}

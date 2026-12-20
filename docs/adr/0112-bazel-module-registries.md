@@ -49,5 +49,5 @@ must name bytes cratectl verified, never a URL elsewhere.
   carries it under `yanked_versions`, and a group takes them from the
   module's owner. Stock Bazel then refuses the version unless
   `--allow_yanked_versions` allows it.
-- Hosted patches and overlays are not implemented yet.
+- Hosted patches are ADR 0211; hosted overlays are not implemented yet.
 - Bazel's own module dependencies still come from another registry.

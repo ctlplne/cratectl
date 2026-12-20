@@ -229,8 +229,7 @@ func materializedLifecycleReference(r Repository, a Artifact) bool {
 		if r.Mode == "proxy" {
 			return ValidateBazelProxyArtifact(a) == nil
 		}
-		_, err := ValidateBazelArtifact(a)
-		return err == nil
+		return ValidBazelFile(a)
 	case HuggingFaceFormat:
 		if r.Mode == "proxy" {
 			return ValidateHFProxyArtifact(a) == nil

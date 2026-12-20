@@ -85,6 +85,8 @@ have something a plain copy would get wrong:
    - A Nix `.narinfo` records the NAR it names, with the SHA-256 it
      records. A release names each store path of a closure by its
      `.narinfo`; a NAR alone is refused.
+   - A hosted Bazel archive records the patches it sealed, with the bytes
+     it sealed (ADR 0211).
 3. **Crate spelling.** Promotion refuses a crate that the stage's registry,
    or another entry of the same promotion, already spells differently
    (`foo-bar` against `foo_bar`). Otherwise the stage's index would serve

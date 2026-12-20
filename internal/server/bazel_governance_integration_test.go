@@ -43,6 +43,16 @@ type bazelFixture struct {
 
 func newBazelFixture(t *testing.T, p *replicationPair, repo string, access string) *bazelFixture {
 	t.Helper()
+	f := newUnpublishedBazelFixture(t, p, repo, access)
+	if code, _ := f.request(p.sourceOwner, "PUT", f.registry+f.archive, f.greet); code != "201" {
+		t.Fatal("publish", code)
+	}
+	return f
+}
+
+// newUnpublishedBazelFixture prepares the fixture without publishing greet.
+func newUnpublishedBazelFixture(t *testing.T, p *replicationPair, repo string, access string) *bazelFixture {
+	t.Helper()
 	curl, err := exec.LookPath("curl")
 	if err != nil {
 		t.Fatal("stock curl is required; integration never silently skips", err)
@@ -70,9 +80,6 @@ func newBazelFixture(t *testing.T, p *replicationPair, repo string, access strin
 		"BUILD.bazel":  "exports_files([\"greeting.txt\"])\n",
 		"greeting.txt": "Hello from a governed Bazel registry\n",
 	})
-	if code, _ := f.request(p.sourceOwner, "PUT", f.registry+f.archive, f.greet); code != "201" {
-		t.Fatal("publish", code)
-	}
 	return f
 }
 
