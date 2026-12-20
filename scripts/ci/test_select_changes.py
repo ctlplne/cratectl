@@ -27,6 +27,9 @@ class ChangeSelection(unittest.TestCase):
   for path in ['cmd/owned.go','internal/x.go','scripts/x.py','api/openapi.yaml','web/src/x.tsx','go.mod','Makefile','global.json','.github/workflows/ci.yml','AGENTS.md','GOAL.md','.gitleaks.toml','new-configuration','docs/qualification/jvm-clients.json','docs/qualification/upgrade-baselines.json','docs/qualification/ci-diagnostics-recipient.pem','docs/new-runtime-pins.json','docs/new-certificate.pem']:
    self.assertTrue(runtime_input(path),path)
   self.write('docs/qualification/jvm-clients.json','{}');head=self.commit();self.assertTrue(selection(self.root,head,'push',{'before':self.base})['runtime'])
+ def test_verification_review_log_is_documentation(self):
+  self.write('docs/qualification/verification-review.json','{"reviews":[]}');head=self.commit()
+  d=selection(self.root,head,'push',{'before':self.base});self.assertFalse(d['runtime']);self.assertEqual(d['reason'],'documentation_only')
  def test_export_plan_alone_is_documentation_but_cannot_hide_changed_source(self):
   self.write('docs/qualification/go-export-plan.json','{"state":"incomplete"}');head=self.commit()
   d=selection(self.root,head,'push',{'before':self.base});self.assertFalse(d['runtime']);self.assertEqual(d['reason'],'documentation_only')
