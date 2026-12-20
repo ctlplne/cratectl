@@ -1,0 +1,14 @@
+{
+ "candidate": "1517f3212b4877daee9e8a021d35335b4e2ddd47",
+ "observed_on": "2026-12-20",
+ "workflow": "ci.yml",
+ "run_id": 50563223442,
+ "job_id": 156085932671,
+ "job": "Real PostgreSQL and stock clients (arm64)",
+ "step": "Real PostgreSQL integration with Go race detector",
+ "result": "failure: 646 passed, 1 failed, 0 skipped in ctlplne.dev/cratectl/internal/server. The one failure was TestClientConfigurationOPKGTemplateWorksWithStockOpkg: inside the OpenWrt 24.10.5 aarch64 container, opkg could not download https://downloads.openwrt.org/releases/24.10.5/packages/aarch64_generic/packages/curl_8.23.0-r1_aarch64_generic.ipk in any of the fixture's three attempts two seconds apart (\"Cannot install package curl\"), so the template's curl could not run. The same URL answered 200 from a workstation an hour later and the feed index still lists curl 8.23.0-r1, so the mirror failed transiently for the runner.",
+ "raw_log": ".private/ci-1517f321-arm64-integration.log",
+ "raw_sha256": "78d7b3886c02a0c70ea133d4222eb1fb92122783e26ca842261e97a46b9b566c",
+ "repair": "fe47e330: the fixture tries six times, backing off 5 to 25 seconds, before giving up; the journey passed locally at the repair.",
+ "limits": "A public mirror outage longer than the back-off still fails the job; the journey depends on downloads.openwrt.org for curl."
+}

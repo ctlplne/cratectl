@@ -2198,6 +2198,16 @@
       "repair": "The info parser keeps created_at when it is an RFC 3339 time and the rebuilt info line passes it on; it takes no part in resolution, and an invalid time still skips the release.",
       "limits": "Local macOS ARM64 evidence with stock Bundler 4.1.0 and gem 4.1.0 against https://rubygems.org; Linux CI replay pending.",
       "next_action": "Replay TestRubyGemsProxyOfRubyGemsOrgWithStockBundler on Linux CI."
+    },
+    {
+      "id": "DEFECT.0217",
+      "summary": "The arm64 integration job of CI run 50563223442 (1517f32) failed only TestClientConfigurationOPKGTemplateWorksWithStockOpkg: inside the OpenWrt container opkg could not download curl from downloads.openwrt.org in three attempts two seconds apart, though the package is served; 646 other tests passed.",
+      "state": "Repaired at fe47e330 with a longer back-off (six attempts, 5 to 25 seconds apart) and passed locally; the original mirror failure was transient. Linux replay pending.",
+      "first_failure": "evidence/2026-12-20/ci-1517f321-opkg-mirror-failure.json",
+      "replay": "evidence/2026-12-20/ci-1517f321-opkg-mirror-failure.json",
+      "repair": "The fixture retries opkg update and opkg install curl six times with growing pauses before failing.",
+      "limits": "The journey still depends on the public OpenWrt mirror for curl; an outage longer than the back-off fails it.",
+      "next_action": "Replay TestClientConfigurationOPKGTemplateWorksWithStockOpkg on Linux CI."
     }
   ]
 }
