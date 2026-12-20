@@ -1998,11 +1998,12 @@
     {
       "id": "DEFECT.0195",
       "summary": "Both original Linux CRAN jobs stopped at the first inert source installation",
-      "state": "Both original 588a24e jobs verified the stock runtime and built the candidate. The first stock R install returned exit 1. The original logs leave the underlying error open. The exact macOS candidate passed the same profile.",
+      "state": "Repaired by giving each stock R run private R support directories. Both original 588a24e jobs had verified the stock runtime and built the candidate before the first stock R install returned exit 1; the original logs do not record that install's own error. The scoped Linux replay at fc54a58 passed both original jobs (19 declarative and 26 stock R checks each), and the CRAN journeys have passed on Linux since, including in the campaign accepted at 72209eb on amd64 and arm64, plainly and under the race detector.",
       "first_failure": "evidence/2026-11-19/cran-588a24e-amd64-first-failure.json",
       "latest_observation": "evidence/2026-11-19/cran-588a24e-arm64-first-failure.json",
       "replay": "evidence/2026-11-19/github-fc54a58-cran-hosted-stock-r-native.json",
-      "next_action": "Preserve the original failures. Both scoped Linux replays passed with private R support directories. The first underlying error remains unknown."
+      "next_action": "Preserve the original failures; reopen the defect if a stock R installation fails again on Linux.",
+      "repair": "Each stock R run uses private R support directories, so nothing a runner shares reaches an installation."
     },
     {
       "id": "DEFECT.0196",

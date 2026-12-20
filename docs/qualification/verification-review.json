@@ -357,9 +357,13 @@
     {
       "id": "FMT.CRAN.REPLICATION",
       "candidate": "72209eba76326a4c5b8cecb79dd60e6a51fc475b",
-      "decision": "not verified",
+      "decision": "verified",
       "reasons": [
-        "DEFECT.0195, a CRAN Linux installation failure, is open"
+        "corrected on review: DEFECT.0195 was repaired by private R support directories, replayed at fc54a58 and has not recurred, so it no longer affects the row",
+        "every remaining item in the row's limits has later evidence",
+        "all journeys behind the row passed at 72209eb on Linux amd64 and arm64, plainly and under the race detector",
+        "exact bytes, tenant isolation, a policy denial and the format-independent recovery journeys are covered",
+        "no open defect affects the row"
       ]
     },
     {
