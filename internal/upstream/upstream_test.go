@@ -398,6 +398,49 @@ func TestRedirectsReachOnlyConfiguredRedirectSources(t *testing.T) {
 	}
 }
 
+func TestGitLFSLocksSendsOnlyTheListingQueryToLocks(t *testing.T) {
+	leaked := false
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { leaked = true }))
+	defer other.Close()
+	var seen []string
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer configured-private-token" || r.Header.Get("Accept") != "application/vnd.git-lfs+json" {
+			t.Error("credential or media type missing", r.Header)
+		}
+		seen = append(seen, r.URL.Path+"?"+r.URL.RawQuery)
+		if r.URL.Query().Get("path") == "redirect" {
+			http.Redirect(w, r, other.URL+"/sink", 302)
+			return
+		}
+		io.WriteString(w, `{"locks":[]}`)
+	}))
+	defer origin.Close()
+	e, err := New(Config{URL: origin.URL + "/team/assets.git/info/lfs/", Networks: []string{"127.0.0.1/32"}}, "configured-private-token", "127.0.0.1/32")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer e.Close()
+	response, err := e.GetGitLFSLocks(context.Background(), url.Values{"path": {"art/model one.bin"}, "id": {"7"}, "cursor": {"c"}, "limit": {"50"}, "refspec": {"refs/heads/main"}}, "application/vnd.git-lfs+json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if len(seen) != 1 || seen[0] != "/team/assets.git/info/lfs/locks?cursor=c&id=7&limit=50&path=art%2Fmodel+one.bin&refspec=refs%2Fheads%2Fmain" {
+		t.Fatal("lock listing request", seen)
+	}
+	if _, err = e.GetGitLFSLocks(context.Background(), url.Values{"path": {"redirect"}}, "application/vnd.git-lfs+json"); err == nil || leaked {
+		t.Fatal("a redirected listing was followed", err, leaked)
+	}
+	for _, query := range []url.Values{{"q": {"x"}}, {"path": {"a", "b"}}, {"path": {"line\nbreak"}}, {"path": {strings.Repeat("x", 2049)}}, {"id": {"\xff"}}} {
+		if _, err = e.GetGitLFSLocks(context.Background(), query, "application/vnd.git-lfs+json"); !errors.Is(err, ErrPath) {
+			t.Fatal("an unbounded listing query was sent", query, err)
+		}
+	}
+	if len(seen) != 2 {
+		t.Fatal("refused queries reached the remote", seen)
+	}
+}
+
 func TestNuGetSearchSendsOnlyTheClientQueryToTheExactResource(t *testing.T) {
 	leaked := false
 	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { leaked = true }))

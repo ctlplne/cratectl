@@ -270,6 +270,28 @@ func (e *Endpoint) GetNuGetSearch(ctx context.Context, query url.Values) (*http.
 	return e.getUsing(ctx, &u, nil, &client)
 }
 
+// gitLFSLockKeys are the parameters git-lfs sends a lock listing.
+var gitLFSLockKeys = map[string]bool{"path": true, "id": true, "cursor": true, "limit": true, "refspec": true}
+
+// GetGitLFSLocks reads the lock listing under the base, locks, with only the
+// query git-lfs sends it: path, id, cursor, limit and refspec, each at most
+// once, bounded and free of controls, and media as the accepted type.
+// Redirects are refused, so the query and credential reach only this
+// resource.
+func (e *Endpoint) GetGitLFSLocks(ctx context.Context, query url.Values, media string) (*http.Response, error) {
+	for key, values := range query {
+		if !gitLFSLockKeys[key] || len(values) != 1 || len(values[0]) > 2048 || !utf8.ValidString(values[0]) || strings.IndexFunc(values[0], unicode.IsControl) >= 0 {
+			return nil, ErrPath
+		}
+	}
+	u := *e.base
+	u.Path += "locks"
+	u.RawQuery = query.Encode()
+	client := *e.client
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return ErrRedirect }
+	return e.getUsing(ctx, &u, http.Header{"Accept": {media}}, &client)
+}
+
 // sameAuthority reports whether u names this endpoint's scheme and host. An
 // explicit default port (443 for https, 80 for http) is the same origin as
 // none, as registries such as Chef's Supermarket write it in their URLs.

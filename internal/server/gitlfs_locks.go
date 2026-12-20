@@ -61,11 +61,16 @@ func readGitLFSLockBody(w http.ResponseWriter, r *http.Request, v any) bool {
 }
 
 // gitLFSLocks serves the Git LFS file locking API (ADR 0086) for a hosted
-// repository: create, list, verify and unlock. Groups and proxies answer 404,
-// which stock git-lfs reads as a server without locking. Creating,
-// verifying and unlocking need write access; listing needs read access.
+// repository: create, list, verify and unlock. Creating, verifying and
+// unlocking need write access; listing needs read access. Proxies and groups
+// list locks (ADR 0221) and answer the rest 404, which stock git-lfs reads
+// as a server without locking: clients lock where they push.
 func (s *Server) gitLFSLocks(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, p string) {
 	if repo.Mode != "hosted" {
+		if p == "locks" && (r.Method == http.MethodGet || r.Method == http.MethodHead) {
+			s.gitLFSListedLocks(w, r, i, repo)
+			return
+		}
 		respondErr(w, store.ErrNotFound)
 		return
 	}

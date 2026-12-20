@@ -39,10 +39,13 @@ or a writer token for pushes. Keep tokens in the credential store, never in
   push, git-lfs asks cratectl which locks belong to others and refuses to
   push a file someone else has locked. Only a lock's owner may release it;
   an administrator may release any lock with `git lfs unlock --force PATH`.
-  Locks cover every branch. Groups and proxies do not offer locking, so
-  git-lfs warns there; set
-  `git config lfs.https://cratectl.example.test/lfs/GROUP.locksverify false`
-  to silence it.
+  Locks cover every branch.
+- git-lfs lists locks where it downloads, and takes and releases them where
+  it pushes. A proxy lists its remote's locks with its own credential, and a
+  group lists the locks of the members the reader may read (ADR 0221). If
+  the remote fails, the listing fails rather than showing fewer locks.
+  Lock where you push, the hosted repository or the remote: proxies and
+  groups take no locks.
 
 ## Proxy a remote LFS server
 
