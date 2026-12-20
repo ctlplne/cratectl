@@ -8,7 +8,7 @@ Broad readiness, security and packaging remain unqualified.
 
 ## 2026-12-20 progress
 
-78 capabilities are verified, the ledger's first: 331 are implementing, 38
+83 capabilities are verified, the ledger's first: 326 are implementing, 38
 planned and 3 implemented.
 
 - **The first verification review** (`docs/qualification/verification-review.md`).
@@ -60,8 +60,17 @@ planned and 3 implemented.
   Vagrant show denial, retirement and restore but no retention policy,
   which the other formats show per format, so they now name it; Chef,
   Puppet and Bazel still need retention policies, and Go needs safe
-  collection and offline export of retired versions. The hosted, proxy and
-  group rows are reviewed next.
+  collection and offline export of retired versions.
+- **5 format hosted rows are verified at `72209eb`**: Conan, RubyGems,
+  Pub, Ansible and Skills, each with a journey in which an interrupted
+  publication leaves nothing listed and a restarted daemon serves the exact
+  bytes. RPM, APK, opkg, Vagrant, p2, Bower, Nix, VCS and hosted Helm have
+  no such journey, which the other formats show per format, and now name
+  it. Swift (Xcode), Terraform (provider proxies and network mirrors),
+  Puppet (Forge search), Bazel (patches and console setup), Git LFS (SSH
+  and other transfer adapters), Hugging Face (Xet and pull requests) and
+  LuaRocks (rock signatures) name what remains. The proxy and group rows
+  are reviewed next.
 
 ## 2026-12-19 progress
 
