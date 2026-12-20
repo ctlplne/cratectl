@@ -602,7 +602,8 @@ func TestPulpMigrationOfMavenWithStockMaven(t *testing.T) {
 	// so the six checksum files are derived and not copied.
 	if json.Unmarshal([]byte(out), &plan) != nil || len(plan.Mappings) != 1 || !plan.Mappings[0].Supported || plan.Mappings[0].Assets != 12 || plan.Mappings[0].Copy != 6 ||
 		plan.Mappings[0].Derived != 6 {
-		t.Fatal("plan", out, f.inside(false, `python3 -c "import json; [print(a['path']) for a in json.load(open('/opt/migrate/state/plan.json'))['actions']]"`))
+		listing, _ := exec2(f.docker, "exec", f.name, "python3", "-c", "import json; [print(a['path']) for a in json.load(open('/opt/migrate/state/plan.json'))['actions']]")
+		t.Fatal("plan", out, listing)
 	}
 	if out = f.migrate(true, "sync", maps...); !strings.Contains(out, `"copied":6,`) {
 		t.Fatal("sync", out)
@@ -659,6 +660,106 @@ func TestPulpMigrationOfMavenWithStockMaven(t *testing.T) {
 		target := "dev/cratectl/pulp/" + artifact + "/1.0.0/" + artifact + "-1.0.0.jar"
 		if got, err := os.ReadFile(filepath.Join(local, target)); err != nil || !bytes.Equal(got, files[target]) {
 			t.Fatal("stock Maven resolved other bytes", target, err)
+		}
+	}
+	if out = f.migrate(true, "sync", maps...); !strings.Contains(out, `"copied":0,`) {
+		t.Fatal("a second sync copied again", out)
+	}
+}
+
+// cratectl migrate-pulp moves a Pulp gem repository (ADR 0224). Two gems
+// that stock gem built, one depending on the other, uploaded to Pulp and
+// published, are copied to cratectl's gem paths with exact bytes through
+// the RubyGems push API, verify is complete, and stock gem installs the
+// dependent gem with its dependency from cratectl over HTTPS with a
+// reader's token.
+func TestPulpMigrationOfRubyGemsWithStockGem(t *testing.T) {
+	gemTool, err := exec.LookPath("gem")
+	if err != nil {
+		t.Fatal("stock gem is required; integration never silently skips", err)
+	}
+	p, done := newReplicationPairWith(t, "pulp-migrate-gem-other", true)
+	defer done()
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: "pulp-gems", Format: store.RubyGemsFormat, Mode: "hosted", Access: "tenant"})
+	reader := provisionReader(t, p, "pulp-gems-reader")
+	work := t.TempDir()
+	gemEnv := []string{"PATH=" + filepath.Dir(gemTool) + ":/usr/bin:/bin", "HOME=" + work, "NO_PROXY=*", "no_proxy=*", "LC_ALL=C.UTF-8", "SSL_CERT_FILE=" + p.caFile}
+	runGem := func(dir string, args ...string) string {
+		t.Helper()
+		cmd := exec.Command(gemTool, args...)
+		cmd.Dir, cmd.Env = dir, gemEnv
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatal("gem", args, err, string(out))
+		}
+		return string(out)
+	}
+	t.Log("stock gem", strings.TrimSpace(runGem(work, "--version")))
+	gems := map[string][]byte{}
+	for _, g := range []struct{ name, dependency string }{{"pulp-words", ""}, {"pulp-greeter", "pulp-words"}} {
+		dir := filepath.Join(work, g.name)
+		if err := os.MkdirAll(filepath.Join(dir, "lib"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		spec := "Gem::Specification.new do |s|\n  s.name = \"" + g.name + "\"\n  s.version = \"1.0.0\"\n  s.summary = \"cratectl Pulp migration fixture\"\n" +
+			"  s.authors = [\"cratectl\"]\n  s.license = \"MIT\"\n  s.files = [\"lib/" + strings.ReplaceAll(g.name, "-", "_") + ".rb\"]\n"
+		if g.dependency != "" {
+			spec += "  s.add_dependency \"" + g.dependency + "\", \"= 1.0.0\"\n"
+		}
+		spec += "end\n"
+		if os.WriteFile(filepath.Join(dir, g.name+".gemspec"), []byte(spec), 0o600) != nil ||
+			os.WriteFile(filepath.Join(dir, "lib", strings.ReplaceAll(g.name, "-", "_")+".rb"), []byte("module Fixture; end\n"), 0o600) != nil {
+			t.Fatal("gem fixture")
+		}
+		runGem(dir, "build", g.name+".gemspec")
+		data, err := os.ReadFile(filepath.Join(dir, g.name+"-1.0.0.gem"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		gems[g.name+"-1.0.0.gem"] = data
+	}
+	f := startPulp(t, p)
+	// Gem repositories take no autopublish setting.
+	source := f.api(`curl $A -X POST -H "Content-Type: application/json" $B/repositories/gem/gem/ -d '{"name":"gems-src"}' | field '["pulp_href"]'`)
+	for file, data := range gems {
+		f.copyIn(data, "/tmp/"+file)
+		f.api(`T=$(curl $A -X POST -F file=@/tmp/` + file + ` -F repository=` + source + ` $B/content/gem/gem/ | field '["task"]'); wait_task $T`)
+	}
+	publication := f.api(`V=$(curl $A http://127.0.0.1` + source + ` | field '["latest_version_href"]');
+T=$(curl $A -X POST -H "Content-Type: application/json" $B/publications/gem/gem/ -d "{\"repository_version\":\"$V\"}" | field '["task"]'); wait_task $T >/dev/null;
+curl $A http://127.0.0.1$T | field '["created_resources"][0]'`)
+	f.distribution("gem/gem", "gems-src", `"publication":"`+publication+`"`)
+
+	maps := []string{"--map", "gems-src=pulp-gems"}
+	out := f.migrate(true, "plan", maps...)
+	var plan struct {
+		Mappings []struct {
+			Supported    bool
+			Assets, Copy int
+		} `json:"mappings"`
+	}
+	if json.Unmarshal([]byte(out), &plan) != nil || len(plan.Mappings) != 1 || !plan.Mappings[0].Supported || plan.Mappings[0].Assets != 2 || plan.Mappings[0].Copy != 2 {
+		t.Fatal("plan", out)
+	}
+	if out = f.migrate(true, "sync", maps...); !strings.Contains(out, `"copied":2,`) {
+		t.Fatal("sync", out)
+	}
+	if out = f.migrate(true, "verify", maps...); !strings.Contains(out, `"complete":true`) || !strings.Contains(out, `"verified":2`) {
+		t.Fatal("verify", out)
+	}
+	for file, data := range gems {
+		if w := mavenHTTP(t, p.s, p.sourceOwner, "GET", "/rubygems/pulp-gems/gems/"+file, ""); w.Code != 200 || !bytes.Equal(w.Body.Bytes(), data) {
+			t.Fatal("migrated gem bytes", file, w.Code)
+		}
+	}
+	// Stock gem installs the dependent gem and its dependency from cratectl.
+	sourceURL, _ := url.Parse(p.base + "/rubygems/pulp-gems/")
+	sourceURL.User = url.UserPassword("token", reader)
+	installed := filepath.Join(work, "installed")
+	runGem(work, "install", "pulp-greeter", "--version", "1.0.0", "--clear-sources", "--source", sourceURL.String(), "--install-dir", installed, "--no-document")
+	for file, data := range gems {
+		if got, err := os.ReadFile(filepath.Join(installed, "cache", file)); err != nil || !bytes.Equal(got, data) {
+			t.Fatal("stock gem installed other bytes", file, err)
 		}
 	}
 	if out = f.migrate(true, "sync", maps...); !strings.Contains(out, `"copied":0,`) {

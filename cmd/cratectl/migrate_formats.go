@@ -19,6 +19,7 @@ import (
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/debian"
 	"ctlplne.dev/cratectl/internal/rpm"
+	"ctlplne.dev/cratectl/internal/rubygem"
 	"ctlplne.dev/cratectl/internal/store"
 )
 
@@ -96,6 +97,11 @@ func publishMigrated(ctx context.Context, n nexusSource, target agentClient, a m
 			return errors.New("Debian package exceeds cratectl's archive budget")
 		}
 		return publishMigratedNative(ctx, target, "/apt/", a, file)
+	case "gem":
+		if a.Size > rubygem.MaxGemBytes {
+			return errors.New("gem exceeds cratectl's gem budget")
+		}
+		return publishMigratedNativeAt(ctx, target, "POST", target.base+"/rubygems/"+a.Target+"/api/v1/gems", a, file)
 	}
 	put, err := http.NewRequestWithContext(ctx, "PUT", target.base+"/r/"+a.Target+"/"+(&url.URL{Path: a.TargetPath}).EscapedPath(), file)
 	if err != nil {
@@ -125,7 +131,14 @@ func sendMigrated(target agentClient, request *http.Request) error {
 // header or control stanza and refuses a package that names another
 // location, and checks that cratectl stored exactly the verified bytes.
 func publishMigratedNative(ctx context.Context, target agentClient, prefix string, a migrationAction, file *os.File) error {
-	put, err := http.NewRequestWithContext(ctx, "PUT", target.base+prefix+a.Target+"/"+(&url.URL{Path: a.TargetPath}).EscapedPath(), file)
+	return publishMigratedNativeAt(ctx, target, "PUT", target.base+prefix+a.Target+"/"+(&url.URL{Path: a.TargetPath}).EscapedPath(), a, file)
+}
+
+// publishMigratedNativeAt sends one package to a format's publication
+// endpoint and checks that cratectl stored exactly the verified bytes; a
+// gem goes to the RubyGems push API, which answers 200.
+func publishMigratedNativeAt(ctx context.Context, target agentClient, method, endpoint string, a migrationAction, file *os.File) error {
+	put, err := http.NewRequestWithContext(ctx, method, endpoint, file)
 	if err != nil {
 		return err
 	}
@@ -137,7 +150,7 @@ func publishMigratedNative(ctx context.Context, target agentClient, prefix strin
 	}
 	body, _ := io.ReadAll(io.LimitReader(result.Body, 4096))
 	result.Body.Close()
-	if result.StatusCode != 201 {
+	if result.StatusCode != 201 && !(method == "POST" && result.StatusCode == 200) {
 		return fmt.Errorf("cratectl answered HTTP %d: %s", result.StatusCode, bytes.TrimSpace(body))
 	}
 	if stored := result.Header.Get("X-Checksum-Sha256"); stored != a.SHA256 {

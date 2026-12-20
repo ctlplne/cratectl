@@ -46,4 +46,5 @@ files.
 
 - Stock Maven resolves migrated artifacts and their dependencies from
   cratectl.
-- Pulp's ansible, gem, npm and Hugging Face content remain to be migrated.
+- Pulp's gem content follows in ADR 0224; its ansible, npm and Hugging
+  Face content remain to be migrated.
