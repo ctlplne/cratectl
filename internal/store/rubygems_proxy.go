@@ -156,7 +156,7 @@ func (s *Store) RubyGemsProxyReleases(ctx context.Context, i Identity, repo Repo
 			paths = append(paths, rubygem.PinnedPath(entry.Tuple(name), entry.Checksum))
 			digests = append(digests, entry.Checksum)
 		}
-		rows, err := tx.Query(ctx, `SELECT requested.position
+		rows, err := tx.Query(ctx, `SELECT requested.position,CASE WHEN a.path IS NULL THEN NULL ELSE COALESCE(a.metadata->'signature','null'::jsonb) END
 FROM unnest($1::text[],$2::text[]) WITH ORDINALITY AS requested(path,digest,position)
 LEFT JOIN cratectl.artifacts a ON (a.tenant,a.repository,a.path,a.source_revision)=($3,$4,requested.path,$5)
 LEFT JOIN cratectl.content_decisions d ON (d.tenant,d.repository,d.digest)=($3,$4,requested.digest)
@@ -174,11 +174,18 @@ ORDER BY requested.position`, paths, digests, i.Tenant, current.Name, current.So
 		defer rows.Close()
 		for rows.Next() {
 			var position int
-			if err := rows.Scan(&position); err != nil {
+			var signature []byte
+			if err := rows.Scan(&position, &signature); err != nil {
 				return err
 			}
 			if position < 1 || position > len(entries) {
 				return ErrConflict
+			}
+			// A stored release is listed while the proxy's current signature
+			// policy admits it (ADR 0218); one never stored is verified when
+			// it is first cached.
+			if signature != nil && !rubyGemsStoredAdmitted(current.Settings.SignaturePolicy, signature) {
+				continue
 			}
 			listed = append(listed, RubyGemsProxyListed{Entry: entries[position-1], Path: paths[position-1]})
 		}
@@ -245,12 +252,60 @@ ORDER BY c.path COLLATE "C" LIMIT $5`, i.Tenant, current.Name, current.SourceRev
 			}
 			withheld[tuple.Name][RubyGemsReleaseKey(tuple)] = true
 		}
-		return rows.Err()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		rows.Close()
+		// Stored releases the proxy's current signature policy no longer
+		// admits are withheld too (ADR 0218).
+		policy := current.Settings.SignaturePolicy
+		if policy == nil || len(policy.RubyGemsCertificates) == 0 {
+			return nil
+		}
+		stored, err := tx.Query(ctx, `SELECT left(path,2049),metadata->'signature' FROM cratectl.artifacts
+WHERE tenant=$1 AND repository=$2 AND source_revision=$3 AND path ~ `+pinned+` ORDER BY path COLLATE "C" LIMIT $4`,
+			i.Tenant, current.Name, current.SourceRevision, maxRubyGemsProxyWithheld+1)
+		if err != nil {
+			return err
+		}
+		defer stored.Close()
+		for stored.Next() {
+			var path string
+			var signature []byte
+			if err := stored.Scan(&path, &signature); err != nil {
+				return err
+			}
+			if count++; count > maxRubyGemsProxyWithheld {
+				return ErrMetadataLimit
+			}
+			tuple, _, ok := rubygem.ParsePinnedPath(path)
+			if !ok || rubyGemsStoredAdmitted(policy, signature) {
+				continue
+			}
+			if withheld[tuple.Name] == nil {
+				withheld[tuple.Name] = map[string]bool{}
+			}
+			withheld[tuple.Name][RubyGemsReleaseKey(tuple)] = true
+		}
+		return stored.Err()
 	})
 	if err != nil {
 		return nil, err
 	}
 	return withheld, nil
+}
+
+// rubyGemsStoredAdmitted applies a signature policy to a stored gem's
+// recorded signature (JSON null or absent when it has none).
+func rubyGemsStoredAdmitted(policy *SignaturePolicy, raw []byte) bool {
+	var gem RubyGem
+	if len(raw) > 0 && string(raw) != "null" {
+		gem.Signature = &RubyGemSignature{}
+		if json.Unmarshal(raw, gem.Signature) != nil {
+			return false
+		}
+	}
+	return RubyGemSignatureAdmitted(policy, gem)
 }
 
 func rubyGemsProxyBinding(ctx context.Context, tx pgx.Tx, repo Repository, path, expected string, admissions []NativeAdmission) (rubygem.InfoEntry, error) {

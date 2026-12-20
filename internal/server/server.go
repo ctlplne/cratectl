@@ -366,6 +366,12 @@ func respondErr(w http.ResponseWriter, e error) {
 		fail(w, 400, "ambiguous_upstream_path", "Use a canonical path without percent escapes, dot segments or URL controls.")
 	case errors.Is(e, errUpstreamIntegrity):
 		fail(w, 502, "upstream_integrity_failure", "Inspect the configured upstream checksum and quarantine the affected source.")
+	case errors.Is(e, errRubyGemsSignatureRequired):
+		fail(w, 422, "rubygems_signature_required", "This repository accepts only signed gems: build with signing_key and cert_chain set in the gemspec.")
+	case errors.Is(e, errRubyGemsSignatureInvalid):
+		fail(w, 422, "rubygems_signature_invalid", "The gem's signatures must verify, every member signed by the last certificate of a chain from one of the repository's trusted roots, each certificate valid now.")
+	case errors.Is(e, errRubyGemsSignaturePolicy):
+		fail(w, 403, "rubygems_signature_policy_unsatisfied", "This gem is unsigned or its signatures no longer verify under the repository's trusted roots.")
 	case errors.Is(e, errUpstream):
 		fail(w, 502, "upstream_unavailable", "Inspect the proxy cache status, configured source, credential reference and network allowlist.")
 	case errors.Is(e, store.ErrUnauthenticated):

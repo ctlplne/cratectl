@@ -44,23 +44,37 @@ type SignaturePolicy struct {
 	// signatures (cms-1.0.0) must chain to for code signing; RequireSigned
 	// refuses unsigned Swift releases. They apply only to Swift repositories.
 	SwiftCertificates []string `json:"swift_certificates,omitempty"`
-	RequireSigned     bool     `json:"require_signed,omitempty"`
+	// RubyGemsCertificates are the PEM root certificates gem signatures
+	// (gem cert) must chain to (ADR 0218); RequireSigned refuses unsigned
+	// gems. They apply only to RubyGems repositories.
+	RubyGemsCertificates []string `json:"rubygems_certificates,omitempty"`
+	RequireSigned        bool     `json:"require_signed,omitempty"`
 }
 
 // NotationSignaturePredicate names a Notary Project signature requirement.
 const NotationSignaturePredicate = "application/vnd.cncf.notary.signature"
 
 // validFor checks a policy for one repository format: OCI policies name keys
-// or Notation roots and required predicates; Swift policies name 1–16 roots.
+// or Notation roots and required predicates; Swift and RubyGems policies name
+// 1–16 roots of their own.
 func (p SignaturePolicy) validFor(format string) bool {
+	others := len(p.PublicKeys) + len(p.NotationCertificates) + len(p.NotationCRLs) + len(p.NotationTimestampCertificates) + len(p.RequiredPredicates) +
+		len(p.CertificateRoots) + len(p.CertificateIdentities)
 	if format == SwiftFormat {
-		if len(p.SwiftCertificates) == 0 || len(p.SwiftCertificates) > 16 || len(p.PublicKeys)+len(p.NotationCertificates)+len(p.NotationCRLs)+len(p.NotationTimestampCertificates)+len(p.RequiredPredicates)+len(p.CertificateRoots)+len(p.CertificateIdentities) > 0 {
+		if len(p.SwiftCertificates) == 0 || len(p.SwiftCertificates) > 16 || others+len(p.RubyGemsCertificates) > 0 {
 			return false
 		}
 		_, err := crypt.ParseTrustedCertificates(p.SwiftCertificates)
 		return err == nil
 	}
-	if format != "oci" || len(p.SwiftCertificates) > 0 || p.RequireSigned {
+	if format == RubyGemsFormat {
+		if len(p.RubyGemsCertificates) == 0 || len(p.RubyGemsCertificates) > 16 || others+len(p.SwiftCertificates) > 0 {
+			return false
+		}
+		_, err := crypt.ParseTrustedCertificates(p.RubyGemsCertificates)
+		return err == nil
+	}
+	if format != "oci" || len(p.SwiftCertificates) > 0 || len(p.RubyGemsCertificates) > 0 || p.RequireSigned {
 		return false
 	}
 	if len(p.PublicKeys)+len(p.NotationCertificates)+len(p.CertificateRoots) == 0 || len(p.PublicKeys) > 16 || len(p.NotationCertificates) > 16 || len(p.CertificateRoots) > 16 ||
@@ -110,8 +124,8 @@ func (p SignaturePolicy) validFor(format string) bool {
 }
 
 // SetSignaturePolicy replaces the signature policy of a hosted OCI
-// repository or a hosted or proxy Swift repository, or removes it when policy
-// is nil; administrators only.
+// repository or a hosted or proxy Swift or RubyGems repository, or removes it
+// when policy is nil; administrators only.
 func (s *Store) SetSignaturePolicy(ctx context.Context, i Identity, repo string, policy *SignaturePolicy) error {
 	if i.Role != "admin" {
 		return ErrDenied
@@ -121,7 +135,8 @@ func (s *Store) SetSignaturePolicy(ctx context.Context, i Identity, repo string,
 		if err != nil {
 			return nil, 0, err
 		}
-		if !(r.Format == "oci" && r.Mode == "hosted" || r.Format == SwiftFormat && (r.Mode == "hosted" || r.Mode == "proxy")) || policy != nil && !policy.validFor(r.Format) {
+		if !(r.Format == "oci" && r.Mode == "hosted" || (r.Format == SwiftFormat || r.Format == RubyGemsFormat) && (r.Mode == "hosted" || r.Mode == "proxy")) ||
+			policy != nil && !policy.validFor(r.Format) {
 			return nil, 0, ErrConflict
 		}
 		// A proxy's policy governs what it caches and serves; a hosted
@@ -137,9 +152,12 @@ func (s *Store) SetSignaturePolicy(ctx context.Context, i Identity, repo string,
 			if value, err = json.Marshal(policy); err != nil {
 				return nil, 0, err
 			}
-			if r.Format == SwiftFormat {
+			switch r.Format {
+			case SwiftFormat:
 				summary["swift_certificates"], summary["require_signed"] = len(policy.SwiftCertificates), policy.RequireSigned
-			} else {
+			case RubyGemsFormat:
+				summary["rubygems_certificates"], summary["require_signed"] = len(policy.RubyGemsCertificates), policy.RequireSigned
+			default:
 				summary["keys"], summary["required_predicates"] = len(policy.PublicKeys), policy.RequiredPredicates
 			}
 		}

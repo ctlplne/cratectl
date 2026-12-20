@@ -262,3 +262,30 @@ func TestMarshalLongMatchesRuby(t *testing.T) {
 		}
 	}
 }
+
+// InspectSigned returns what signature verification needs: the gemspec's
+// cert_chain, root first, the SHA-256 of every member but the signatures,
+// and each signature by the member it signs.
+func TestInspectSignedReturnsChainDigestsAndSignatures(t *testing.T) {
+	chained := strings.Replace(wordsSpec, "cert_chain: []\n", "cert_chain:\n- |\n  -----BEGIN CERTIFICATE-----\n  ROOT\n  -----END CERTIFICATE-----\n- |\n  -----BEGIN CERTIFICATE-----\n  SIGNER\n  -----END CERTIFICATE-----\n", 1)
+	if chained == wordsSpec {
+		t.Fatal("fixture has no cert_chain to replace")
+	}
+	archive := gem(t, chained, []member{{name: "lib/words.rb", body: []byte("module Words; end\n")}},
+		member{name: "metadata.gz.sig", body: []byte("signed metadata")}, member{name: "data.tar.gz.sig", body: []byte("signed data")})
+	spec, signed, err := InspectSigned(context.Background(), bytes.NewReader(archive), int64(len(archive)))
+	if err != nil || spec.Name != "words" || !signed.IsSigned() {
+		t.Fatal(spec, signed, err)
+	}
+	if len(signed.CertChain) != 2 || !strings.Contains(signed.CertChain[0], "ROOT") || !strings.Contains(signed.CertChain[1], "SIGNER") {
+		t.Fatal("chain", signed.CertChain)
+	}
+	if len(signed.Digests) != 3 || len(signed.Digests["metadata.gz"]) != 32 || signed.Digests["metadata.gz.sig"] != nil ||
+		string(signed.Signatures["metadata.gz"]) != "signed metadata" || string(signed.Signatures["data.tar.gz"]) != "signed data" || len(signed.Signatures) != 2 {
+		t.Fatal("digests and signatures", signed)
+	}
+	unsigned := gem(t, wordsSpec, []member{{name: "lib/words.rb", body: []byte("module Words; end\n")}})
+	if _, signed, err := InspectSigned(context.Background(), bytes.NewReader(unsigned), int64(len(unsigned))); err != nil || signed.IsSigned() || len(signed.Digests) != 3 {
+		t.Fatal("unsigned", signed, err)
+	}
+}

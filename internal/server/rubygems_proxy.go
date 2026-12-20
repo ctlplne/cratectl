@@ -189,6 +189,14 @@ func (s *Server) rubyGemsProxyRelease(ctx context.Context, i store.Identity, rep
 	if err != nil {
 		return resolved, false, err
 	}
+	// The proxy's current signature policy admits what it cached (ADR 0218).
+	gem, err := store.ValidateRubyGemsProxyArchive(resolved.artifact)
+	if err == nil {
+		err = admitRubyGem(repo, gem)
+	}
+	if err != nil {
+		return resolved, true, err
+	}
 	resolved.rubyGemsProxy = plan
 	resolved.admissions = append(resolved.admissions, plan.Generations...)
 	return resolved, true, nil
@@ -305,7 +313,7 @@ func (s *Server) fetchRubyGemsProxy(ctx context.Context, i store.Identity, repo 
 		case catalog:
 			result.Failure = s.stageRubyGemsProxyCatalog(ctx, i, name, response.Body, &result)
 		default:
-			if result.Failure = s.stageRubyGemsProxyArchive(ctx, i, entry, tuple, response, &result); result.Failure == "" {
+			if result.Failure = s.stageRubyGemsProxyArchive(ctx, i, repo, entry, tuple, response, &result); result.Failure == "" {
 				result.PublishedAt = s.rubyGemsPublished(ctx, endpoint, tuple)
 			}
 		}
@@ -382,7 +390,7 @@ func (s *Server) stageRubyGemsProxyCatalog(ctx context.Context, i store.Identity
 // stageRubyGemsProxyArchive stores the archive under the advertised digest
 // and inspects it with the hosted rules. Different bytes fail the fill; the
 // store then checks the inspected specification against the info line.
-func (s *Server) stageRubyGemsProxyArchive(ctx context.Context, i store.Identity, entry rubygem.InfoEntry, tuple rubygem.NameTuple, response *http.Response, result *store.RetrievalResult) string {
+func (s *Server) stageRubyGemsProxyArchive(ctx context.Context, i store.Identity, repo store.Repository, entry rubygem.InfoEntry, tuple rubygem.NameTuple, response *http.Response, result *store.RetrievalResult) string {
 	if response.ContentLength > rubygem.MaxGemBytes {
 		return "upstream_archive_budget"
 	}
@@ -398,11 +406,19 @@ func (s *Server) stageRubyGemsProxyArchive(ctx context.Context, i store.Identity
 		return "upstream_integrity_failure"
 	}
 	defer file.Close()
-	spec, err := rubygem.Inspect(ctx, file, object.Size)
+	spec, signed, err := rubygem.InspectSigned(ctx, file, object.Size)
 	if err != nil || spec.Tuple() != tuple {
 		return "upstream_archive_invalid"
 	}
-	encoded, err := json.Marshal(store.RubyGem{Spec: spec, Validated: true})
+	// The proxy's signature policy decides what it caches (ADR 0218).
+	signature, err := rubyGemsSignature(repo, signed, time.Now())
+	switch {
+	case errors.Is(err, errRubyGemsSignatureRequired):
+		return "upstream_signature_required"
+	case err != nil:
+		return "upstream_signature_invalid"
+	}
+	encoded, err := json.Marshal(store.RubyGem{Spec: spec, Validated: true, Signature: signature})
 	if err != nil {
 		return "upstream_metadata_invalid"
 	}

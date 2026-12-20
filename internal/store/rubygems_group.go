@@ -124,7 +124,7 @@ func (s *Store) RubyGemsGroup(ctx context.Context, i Identity, repo, name string
 			if err != nil {
 				return err
 			}
-			entries, err = rubyGemsInTx(ctx, tx, owner, group.RequireReview || sources[owner].RequireReview, name, limit)
+			entries, err = rubyGemsInTx(ctx, tx, owner, group.RequireReview || sources[owner].RequireReview, sources[owner].Settings.SignaturePolicy, name, limit)
 			return err
 		}
 		retained := make(map[string]map[string]bool, len(group.Settings.Members))
@@ -154,7 +154,7 @@ func (s *Store) RubyGemsGroup(ctx context.Context, i Identity, repo, name string
 			if sources[member].Mode != "hosted" {
 				continue
 			}
-			listed, err := rubyGemsInTx(ctx, tx, member, group.RequireReview || sources[member].RequireReview, "", limit-len(entries))
+			listed, err := rubyGemsInTx(ctx, tx, member, group.RequireReview || sources[member].RequireReview, sources[member].Settings.SignaturePolicy, "", limit-len(entries))
 			if err != nil {
 				return err
 			}

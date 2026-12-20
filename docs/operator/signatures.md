@@ -128,6 +128,13 @@ extended key usage is a critical time stamping. Its certificate chain is
 checked at the token's time instead of the signing time it claims. Without
 these roots, tokens are ignored (ADR 0213).
 
+## RubyGems signatures
+
+A RubyGems repository's signature policy names the publishers' root
+certificates, and verifies gem signatures as `gem install -P HighSecurity`
+does when gems are published, first cached or replicated, and again on every
+read. See [RubyGems signatures](rubygems.md#signatures) (ADR 0218).
+
 ## Maven artifact signatures
 
 A Maven repository can require the detached OpenPGP signatures that Maven

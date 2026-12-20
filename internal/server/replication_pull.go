@@ -30,6 +30,7 @@ import (
 	"ctlplne.dev/cratectl/internal/podspec"
 	"ctlplne.dev/cratectl/internal/puppetmod"
 	"ctlplne.dev/cratectl/internal/rpm"
+	"ctlplne.dev/cratectl/internal/rubygem"
 	"ctlplne.dev/cratectl/internal/store"
 	"ctlplne.dev/cratectl/internal/upstream"
 	"ctlplne.dev/cratectl/internal/vagrant"
@@ -513,6 +514,9 @@ func (s *Server) replicationDerive(ctx context.Context, i store.Identity, repo s
 	if repo.Format == store.ChefFormat {
 		return s.replicationDeriveChef(ctx, i, e, object)
 	}
+	if repo.Format == store.RubyGemsFormat {
+		return s.replicationDeriveRubyGems(ctx, i, repo, e, object)
+	}
 	if repo.Format == store.CocoaPodsFormat {
 		return s.replicationDeriveCocoaPods(ctx, i, e, object)
 	}
@@ -629,6 +633,40 @@ func (s *Server) replicationDeriveChef(ctx context.Context, i store.Identity, e 
 		return "upstream_metadata_invalid"
 	}
 	e.MediaType = store.ChefArchiveMedia
+	return ""
+}
+
+// replicationDeriveRubyGems applies a replica's own RubyGems signature policy
+// (ADR 0218): with roots, the replica inspects the gem it fetched and records
+// its signatures as they verify under its roots, never the source's record,
+// refusing the entry as a proxy refuses an upstream gem. Without roots the
+// source's metadata is kept, as before.
+func (s *Server) replicationDeriveRubyGems(ctx context.Context, i store.Identity, repo store.Repository, e *store.ReplicationEntry, object blob.Object) string {
+	if policy := repo.Settings.SignaturePolicy; policy == nil || len(policy.RubyGemsCertificates) == 0 {
+		return ""
+	}
+	if object.Size > rubygem.MaxGemBytes {
+		return "upstream_archive_budget"
+	}
+	file, err := s.Blobs.OpenVerified(ctx, i.Tenant, object.Digest, object.Size)
+	if err != nil {
+		return "upstream_integrity_failure"
+	}
+	spec, signed, err := rubygem.InspectSigned(ctx, file, object.Size)
+	file.Close()
+	if err != nil || spec.GemPath() != e.Path {
+		return "upstream_archive_invalid"
+	}
+	signature, err := rubyGemsSignature(repo, signed, time.Now())
+	switch {
+	case errors.Is(err, errRubyGemsSignatureRequired):
+		return "upstream_signature_required"
+	case err != nil:
+		return "upstream_signature_invalid"
+	}
+	if e.Metadata, err = json.Marshal(store.RubyGem{Spec: spec, Validated: true, Signature: signature}); err != nil {
+		return "upstream_metadata_invalid"
+	}
 	return ""
 }
 

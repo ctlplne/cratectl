@@ -3,9 +3,12 @@ package store
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json/v2"
+	"slices"
 	"time"
 
+	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/rubygem"
 	"github.com/jackc/pgx/v5"
 )
@@ -18,6 +21,78 @@ const rubyGemsMetadataLimit = 2 << 20
 type RubyGem struct {
 	Spec      rubygem.Spec `json:"spec"`
 	Validated bool         `json:"archive_validated"`
+	// Signature is the gem's signatures as they verified under the holding
+	// repository's signature policy when the gem was published or first
+	// cached (ADR 0218).
+	Signature *RubyGemSignature `json:"signature,omitempty"`
+}
+
+// RubyGemSignature records a gem's verified signatures, so each read can
+// verify them again under the current roots: the gemspec's cert_chain, root
+// first, the SHA-256 of each signed member in hex, each signature, and the
+// signer.
+type RubyGemSignature struct {
+	Chain       []string          `json:"chain"`
+	Digests     map[string]string `json:"digests"`
+	Signatures  map[string][]byte `json:"signatures"`
+	Signer      string            `json:"signer"`
+	Fingerprint string            `json:"fingerprint"`
+	VerifiedAt  time.Time         `json:"verified_at"`
+}
+
+// rubyGemSignedMembers are the members gem build signs.
+var rubyGemSignedMembers = []string{"metadata.gz", "data.tar.gz", "checksums.yaml.gz"}
+
+// members decodes the recorded digests, checking the record's bounds.
+func (s *RubyGemSignature) members() (map[string][]byte, bool) {
+	if len(s.Chain) == 0 || len(s.Chain) > crypt.MaxGemChain || len(s.Digests) == 0 || len(s.Digests) != len(s.Signatures) ||
+		s.Signer == "" || !printable(s.Signer, 1024) || !sha256Hex.MatchString(s.Fingerprint) || s.VerifiedAt.IsZero() {
+		return nil, false
+	}
+	for _, certificate := range s.Chain {
+		if len(certificate) > 16<<10 {
+			return nil, false
+		}
+	}
+	digests := make(map[string][]byte, len(s.Digests))
+	for member, value := range s.Digests {
+		digest, err := hex.DecodeString(value)
+		if !slices.Contains(rubyGemSignedMembers, member) || err != nil || len(digest) != 32 || len(s.Signatures[member]) == 0 || len(s.Signatures[member]) > 64<<10 {
+			return nil, false
+		}
+		digests[member] = digest
+	}
+	return digests, true
+}
+
+// NewRubyGemSignature records signatures that verified for a signer.
+func NewRubyGemSignature(signed rubygem.Signed, signer crypt.GemSigner, at time.Time) *RubyGemSignature {
+	digests := make(map[string]string, len(signed.Digests))
+	for member, digest := range signed.Digests {
+		digests[member] = hex.EncodeToString(digest)
+	}
+	return &RubyGemSignature{Chain: signed.CertChain, Digests: digests, Signatures: signed.Signatures, Signer: signer.Subject, Fingerprint: signer.Fingerprint, VerifiedAt: at.UTC()}
+}
+
+// RubyGemSignatureAdmitted applies a repository's current signature policy to
+// a stored gem. Without RubyGems roots every gem is served. With them, a gem
+// without a verified signature is served only while signatures are not
+// required, and a signed one only while its signatures verify under the
+// current roots, at the time they were first verified: removing a root
+// withholds the gems it signed.
+func RubyGemSignatureAdmitted(policy *SignaturePolicy, gem RubyGem) bool {
+	if policy == nil || len(policy.RubyGemsCertificates) == 0 {
+		return true
+	}
+	if gem.Signature == nil {
+		return !policy.RequireSigned
+	}
+	digests, ok := gem.Signature.members()
+	if !ok {
+		return false
+	}
+	_, err := crypt.VerifyGemSignatures(gem.Signature.Chain, digests, gem.Signature.Signatures, policy.RubyGemsCertificates, gem.Signature.VerifiedAt)
+	return err == nil
 }
 
 // RubyGemEntry is one current, consumable gem in an index.
@@ -33,6 +108,11 @@ func ValidateRubyGemArtifact(a Artifact) (RubyGem, error) {
 		len(a.Metadata) > rubyGemsMetadataLimit || json.Unmarshal(a.Metadata, &gem) != nil || !gem.Validated || !gem.Spec.Valid() ||
 		gem.Spec.GemPath() != a.Path {
 		return RubyGem{}, ErrConflict
+	}
+	if gem.Signature != nil {
+		if _, ok := gem.Signature.members(); !ok {
+			return RubyGem{}, ErrConflict
+		}
 	}
 	return gem, nil
 }
@@ -78,7 +158,7 @@ func (s *Store) RubyGems(ctx context.Context, i Identity, repo, name string, lim
 		if r.Format != RubyGemsFormat || r.Mode != "hosted" {
 			return ErrConflict
 		}
-		entries, err = rubyGemsInTx(ctx, tx, repo, r.RequireReview, name, limit)
+		entries, err = rubyGemsInTx(ctx, tx, repo, r.RequireReview, r.Settings.SignaturePolicy, name, limit)
 		return err
 	})
 	return entries, err
@@ -86,8 +166,9 @@ func (s *Store) RubyGems(ctx context.Context, i Identity, repo, name string, lim
 
 // rubyGemsInTx lists one hosted repository's consumable gems, or one gem's
 // releases when name is set, in path order. review requires an allowed
-// decision on each digest.
-func rubyGemsInTx(ctx context.Context, tx pgx.Tx, repo string, review bool, name string, limit int) ([]RubyGemEntry, error) {
+// decision on each digest, and the repository's signature policy must admit
+// each gem (ADR 0218).
+func rubyGemsInTx(ctx context.Context, tx pgx.Tx, repo string, review bool, policy *SignaturePolicy, name string, limit int) ([]RubyGemEntry, error) {
 	prefix := rubygem.GemDirectory
 	if name != "" {
 		prefix += name + "-"
@@ -116,7 +197,7 @@ WHERE a.repository=$1 AND a.media_type=$2 AND NOT COALESCE(nl.deleted,false)
 		if err != nil {
 			return nil, err
 		}
-		if name == "" || gem.Spec.Name == name {
+		if (name == "" || gem.Spec.Name == name) && RubyGemSignatureAdmitted(policy, gem) {
 			entries = append(entries, RubyGemEntry{Spec: gem.Spec, Digest: a.Digest, Created: created})
 		}
 	}

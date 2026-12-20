@@ -143,8 +143,40 @@ A group gives clients one source over RubyGems repositories in order
   proxy's upstream index with the hosted gems, so Bundler resolves either,
   and `gem` reads the compact index. `gem search` lists hosted gems only.
 
+## Signatures
+
+An administrator can require gems signed by publishers you trust (ADR 0218).
+Give a hosted or proxy repository's signature policy the publishers' root
+certificates, the `gem-public_cert.pem` that `gem cert --build` writes:
+
+```sh
+cratectl --method PUT --path /api/v1/repositories/gems/signature-policy --body-file policy.json
+```
+
+where `policy.json` is `{"policy": {"rubygems_certificates": ["-----BEGIN
+CERTIFICATE-----\n..."], "require_signed": true}}`.
+
+Publishers sign with `s.signing_key` and `s.cert_chain` in the gemspec. Under
+the policy a gem must verify as `gem install -P HighSecurity` verifies it:
+every member signed by the chain's last certificate, the chain linked from a
+self-signed root that one of the policy's certificates matches by subject and
+public key, every certificate valid when the gem is published. A push of an
+unsigned gem answers 422 `rubygems_signature_required` while signatures are
+required, and one whose signatures do not verify 422
+`rubygems_signature_invalid`. A proxy refuses to cache such gems, and a hosted
+replica under a policy verifies what it pulls.
+
+Each read applies the current policy: a gem's recorded signatures must still
+verify under the current roots, at the time they were first verified, and a
+gem without them is served only while signatures are not required. Removing a
+root withholds the gems it signed from indexes and downloads (403
+`rubygems_signature_policy_unsatisfied`) until it is trusted again. Gems
+stored before the policy count as unsigned. Clients can still verify for
+themselves with `gem install -P HighSecurity` after `gem cert --add`.
+
 ## Limits
 
 A group's merged `versions` index is rebuilt on each request and sent
-whole, and takes each proxy member's upstream index unfiltered. The registry
-stores gem signatures but does not verify them.
+whole, and takes each proxy member's upstream index unfiltered. Without a
+signature policy the registry stores gem signatures in the archive but does
+not verify them.

@@ -313,8 +313,18 @@ func (s *Server) rubyGemsSpecs(w http.ResponseWriter, r *http.Request, i store.I
 }
 
 // rubyGem reads one archive through the shared resolution path, so review,
-// denial, lifecycle and repository grants apply exactly as for downloads.
+// denial, lifecycle and repository grants apply exactly as for downloads, and
+// the holding repository's signature policy admits it (ADR 0218): in a
+// group, the member that serves it.
 func (s *Server) rubyGem(ctx context.Context, i store.Identity, repo store.Repository, path string) (resolvedArtifact, store.RubyGem, error) {
+	resolved, gem, err := s.rubyGemUnchecked(ctx, i, repo, path)
+	if err == nil {
+		err = admitRubyGem(resolved.source, gem)
+	}
+	return resolved, gem, err
+}
+
+func (s *Server) rubyGemUnchecked(ctx context.Context, i store.Identity, repo store.Repository, path string) (resolvedArtifact, store.RubyGem, error) {
 	if repo.Mode == "group" {
 		// The owner's archive is admitted again with the group's revision,
 		// so group and member policy and grants are rechecked on download.
@@ -385,7 +395,7 @@ func (s *Server) pushRubyGem(w http.ResponseWriter, r *http.Request, i store.Ide
 		respondErr(w, err)
 		return
 	}
-	spec, err := rubygem.Inspect(ctx, file, object.Size)
+	spec, signed, err := rubygem.InspectSigned(ctx, file, object.Size)
 	file.Close()
 	if ctx.Err() != nil {
 		respondErr(w, ctx.Err())
@@ -399,7 +409,12 @@ func (s *Server) pushRubyGem(w http.ResponseWriter, r *http.Request, i store.Ide
 		respondErr(w, err)
 		return
 	}
-	encoded, err := json.Marshal(store.RubyGem{Spec: spec, Validated: true})
+	signature, err := rubyGemsSignature(repo, signed, time.Now())
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	encoded, err := json.Marshal(store.RubyGem{Spec: spec, Validated: true, Signature: signature})
 	if err != nil {
 		respondErr(w, err)
 		return

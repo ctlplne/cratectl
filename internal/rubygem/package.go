@@ -297,8 +297,36 @@ var allowedMembers = []string{"metadata.gz", "data.tar.gz", "checksums.yaml.gz",
 // to its end so gzip and tar framing, sizes and member names are checked; any
 // recorded SHA256 checksums must match. Nothing in the archive is executed.
 func Inspect(ctx context.Context, archive io.Reader, size int64) (Spec, error) {
+	spec, _, err := InspectSigned(ctx, archive, size)
+	return spec, err
+}
+
+// Signed is what a gem carries for signature verification (ADR 0218): the
+// gemspec's cert_chain in PEM, root first, the SHA-256 of each member other
+// than a signature, and each signature by the member it signs.
+type Signed struct {
+	CertChain  []string
+	Digests    map[string][]byte
+	Signatures map[string][]byte
+}
+
+// IsSigned reports whether the gem carries any signature or chain.
+func (s Signed) IsSigned() bool { return len(s.Signatures) > 0 || len(s.CertChain) > 0 }
+
+// InspectSigned is Inspect that also returns what verifying the gem's
+// signatures needs.
+func InspectSigned(ctx context.Context, archive io.Reader, size int64) (Spec, Signed, error) {
+	spec, signed, err := inspectGem(ctx, archive, size)
+	if err != nil {
+		return Spec{}, Signed{}, err
+	}
+	return spec, signed, nil
+}
+
+func inspectGem(ctx context.Context, archive io.Reader, size int64) (Spec, Signed, error) {
+	signed := Signed{Digests: map[string][]byte{}, Signatures: map[string][]byte{}}
 	if size < 512 || size > MaxGemBytes {
-		return Spec{}, ErrPackage
+		return Spec{}, signed, ErrPackage
 	}
 	reader := tar.NewReader(io.LimitReader(archive, size))
 	seen := map[string]bool{}
@@ -306,14 +334,14 @@ func Inspect(ctx context.Context, archive io.Reader, size int64) (Spec, error) {
 	var metadata, checksums []byte
 	for {
 		if err := ctx.Err(); err != nil {
-			return Spec{}, err
+			return Spec{}, signed, err
 		}
 		header, err := reader.Next()
 		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil || header.Typeflag != tar.TypeReg || !slices.Contains(allowedMembers, header.Name) || seen[header.Name] || header.Size > MaxGemBytes {
-			return Spec{}, ErrPackage
+			return Spec{}, signed, ErrPackage
 		}
 		seen[header.Name] = true
 		hash := crypt.SHA256()
@@ -326,26 +354,37 @@ func Inspect(ctx context.Context, archive io.Reader, size int64) (Spec, error) {
 		case "data.tar.gz":
 			err = checkData(ctx, member)
 		default:
-			_, err = io.Copy(io.Discard, io.LimitReader(member, 64<<10+1))
-			if err == nil && header.Size > 64<<10 {
+			var signature []byte
+			signature, err = io.ReadAll(io.LimitReader(member, 64<<10+1))
+			if err == nil && (header.Size > 64<<10 || len(signature) > 64<<10) {
 				err = ErrPackage
 			}
+			signed.Signatures[strings.TrimSuffix(header.Name, ".sig")] = signature
 		}
 		if err != nil {
-			return Spec{}, errors.Join(ErrPackage, err)
+			return Spec{}, signed, errors.Join(ErrPackage, err)
 		}
 		if _, err := io.Copy(hash, reader); err != nil {
-			return Spec{}, ErrPackage
+			return Spec{}, signed, ErrPackage
 		}
-		sums[header.Name] = hex.EncodeToString(hash.Sum(nil))
+		sum := hash.Sum(nil)
+		sums[header.Name] = hex.EncodeToString(sum)
+		if !strings.HasSuffix(header.Name, ".sig") {
+			signed.Digests[header.Name] = sum
+		}
 	}
 	if metadata == nil || !seen["data.tar.gz"] {
-		return Spec{}, ErrPackage
+		return Spec{}, signed, ErrPackage
 	}
 	if checksums != nil && !checksumsMatch(checksums, sums) {
-		return Spec{}, ErrPackage
+		return Spec{}, signed, ErrPackage
 	}
-	return ParseSpec(metadata)
+	spec, chain, err := parseSpec(metadata)
+	if err != nil || len(chain) > maxCertChain {
+		return Spec{}, signed, ErrPackage
+	}
+	signed.CertChain = chain
+	return spec, signed, nil
 }
 
 func gunzip(r io.Reader, limit int64) ([]byte, error) {
@@ -526,19 +565,38 @@ type yamlSpec struct {
 	RubyGemsVersion         string            `yaml:"rubygems_version"`
 	SpecificationVersion    int               `yaml:"specification_version"`
 	Summary                 string            `yaml:"summary"`
+	CertChain               []string          `yaml:"cert_chain"`
 }
 
 var datePattern = regexp.MustCompile(`^([0-9]{4})-([0-9]{2})-([0-9]{2})(?:[ T].*)?$`)
 
+// maxCertChain bounds a gemspec's cert_chain, as signature verification
+// does.
+const maxCertChain = 8
+
 // ParseSpec decodes the YAML specification from metadata.gz.
 func ParseSpec(data []byte) (Spec, error) {
+	spec, _, err := parseSpec(data)
+	return spec, err
+}
+
+// parseSpec decodes the specification and its cert_chain.
+func parseSpec(data []byte) (Spec, []string, error) {
+	spec, raw, err := decodeSpec(data)
+	if err != nil {
+		return Spec{}, nil, err
+	}
+	return spec, raw.CertChain, nil
+}
+
+func decodeSpec(data []byte) (Spec, yamlSpec, error) {
 	root, ok := plainDocument(data, specTags)
 	if !ok || root.Kind != yaml.MappingNode || root.Tag != "!ruby/object:Gem::Specification" {
-		return Spec{}, ErrPackage
+		return Spec{}, yamlSpec{}, ErrPackage
 	}
 	var raw yamlSpec
 	if err := root.Decode(&raw); err != nil {
-		return Spec{}, errors.Join(ErrPackage, err)
+		return Spec{}, yamlSpec{}, errors.Join(ErrPackage, err)
 	}
 	spec := Spec{Name: raw.Name, Version: raw.Version.Version, Authors: raw.Authors, Description: raw.Description, Homepage: raw.Homepage,
 		Licenses: raw.Licenses, Metadata: raw.Metadata, RubyGemsVersion: raw.RubyGemsVersion, SpecificationVersion: raw.SpecificationVersion,
@@ -556,7 +614,7 @@ func ParseSpec(data []byte) (Spec, error) {
 			spec.Platform = raw.Platform.Value
 		}
 	default:
-		return Spec{}, ErrPackage
+		return Spec{}, yamlSpec{}, ErrPackage
 	}
 	switch {
 	case raw.Email.Kind == 0 || raw.Email.Tag == "!!null":
@@ -564,38 +622,38 @@ func ParseSpec(data []byte) (Spec, error) {
 		spec.Email = []string{raw.Email.Value}
 	case raw.Email.Kind == yaml.SequenceNode:
 		if err := raw.Email.Decode(&spec.Email); err != nil {
-			return Spec{}, ErrPackage
+			return Spec{}, yamlSpec{}, ErrPackage
 		}
 	default:
-		return Spec{}, ErrPackage
+		return Spec{}, yamlSpec{}, ErrPackage
 	}
 	match := datePattern.FindStringSubmatch(raw.Date)
 	if match == nil {
-		return Spec{}, ErrPackage
+		return Spec{}, yamlSpec{}, ErrPackage
 	}
 	date, err := time.Parse("2006-01-02", match[1]+"-"+match[2]+"-"+match[3])
 	if err != nil {
-		return Spec{}, ErrPackage
+		return Spec{}, yamlSpec{}, ErrPackage
 	}
 	spec.Date = date
 	if spec.RequiredRubyVersion, ok = requirement(raw.RequiredRubyVersion); !ok {
-		return Spec{}, ErrPackage
+		return Spec{}, yamlSpec{}, ErrPackage
 	}
 	if spec.RequiredRubyGemsVersion, ok = requirement(raw.RequiredRubyGemsVersion); !ok {
-		return Spec{}, ErrPackage
+		return Spec{}, yamlSpec{}, ErrPackage
 	}
 	spec.Dependencies = []Dependency{}
 	for _, dependency := range raw.Dependencies {
 		parsed, ok := requirement(dependency.Requirement)
 		if !ok || !strings.HasPrefix(dependency.Type, ":") {
-			return Spec{}, ErrPackage
+			return Spec{}, yamlSpec{}, ErrPackage
 		}
 		spec.Dependencies = append(spec.Dependencies, Dependency{Name: dependency.Name, Type: strings.TrimPrefix(dependency.Type, ":"), Requirement: parsed})
 	}
 	if !spec.Valid() {
-		return Spec{}, ErrPackage
+		return Spec{}, yamlSpec{}, ErrPackage
 	}
-	return spec, nil
+	return spec, raw, nil
 }
 
 func requirement(raw yamlRequirement) (Requirement, bool) {
