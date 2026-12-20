@@ -1,0 +1,55 @@
+{
+ "candidate": "7e2b667f443913db8bf6272b5a2a3b71596a03e9",
+ "observed_on": "2026-12-20",
+ "capabilities": [
+  "FMT.NUGET.PROXY",
+  "FMT.NUGET.GROUP"
+ ],
+ "decision": "docs/adr/0215-nuget-registrations-through-proxies-and-groups.md",
+ "host": "Darwin arm64 (Apple M1 Max) workstation, macOS 27 (Darwin 27.2.0); stock PowerShell in the pinned Ubuntu image",
+ "runtime": "owned native PostgreSQL 16.15 on loopback 35432 as a nonowner, nonsuperuser runtime role without BYPASSRLS; the PowerShell pair served over TLS",
+ "clients": {
+  "powershell": "stock PowerShell 7.7.1 linux-arm64 with its bundled PSResourceGet 1.3.1",
+  "dotnet": "stock .NET SDK 10.0.403 (runtime .NET 10.0.14), the global.json pin"
+ },
+ "result": "Stock PSResourceGet found both versions of a module, installed the module that requires another with its requirement and ran it, and installed an exact older version, through a proxy of the hosted repository, a group over the hosted repository and a group over the proxy; it refused a name-wildcard find on the feed as a generic V3 repository. A PostgreSQL journey with a counting origin that gzips and pages its registrations showed: the proxy advertises RegistrationsBaseUrl/3.6.0; unstored versions are described by the remote's catalog entries under the proxy's URLs, dependency registrations included, read as the index and its separate page once each; stored versions are described by their own nuspec with no origin request and still resolve, index, leaf and catalog entry, while the remote's registrations answer 503; a denied version is withheld like its flat-container listing; a newly listed version the remote cannot describe during the outage fails the index with 502; a remote entry naming another package is refused; a group over the proxy serves the same entries under its own URLs; and a reader without a grant reaches neither the proxy, the group nor the origin.",
+ "passes": [
+  {
+   "gate": "all 31 NuGet tests (internal/server and internal/store), with TestNuGetRepositoriesWithStockPowerShell, TestNuGetProxyRegistrationsFromRemoteAndStoredPackages, the replication, release and maturity journeys with stock dotnet, on the committed tree",
+   "result": "pass: 31 tests, 0 failures, 0 skips",
+   "raw_log": ".private/nuget-registrations-7e2b667-pass.log",
+   "raw_sha256": "77e181878817ec4981177ace51aadcb15a6edfe94a9075978a0c09b4ea068224"
+  },
+  {
+   "gate": "scripts/conformance.py nugetgroup, nugetproxy and nugetsource with stock dotnet 10.0.403 and the binaries built at the commit",
+   "result": "pass: 54, 28 and 67 assertions; dotnet restore through groups is unchanged with registrations advertised",
+   "raw_log": ".private/nuget-registrations-7e2b667-dotnet.log",
+   "raw_sha256": "05137282c4d9f5410827fe76b1ca780ff1e2feeb4a441b7eca3a869f0c613b5d"
+  },
+  {
+   "gate": "make lint and go test ./... at the commit",
+   "result": "pass"
+  }
+ ],
+ "negative_controls": [
+  {
+   "mutation": "both new journeys against the parent 8b8674b",
+   "outcome": "PSResourceGet reported 'RegistrationBaseUrl resource could not be found for repository' through the proxy, and the proxy's service index listed only the flat container",
+   "raw_log": ".private/nuget-registrations-7e2b667-neg.log",
+   "raw_sha256": "1284b805225c627170f4446568dde53e70c4421e2206c582911d99076bad33c6"
+  }
+ ],
+ "observations": [
+  {
+   "subject": "scripts/conformance.py nuget (hosted) on this macOS host",
+   "outcome": "280 checks passed, then the metadata corpus comparison failed on case 46 (flags-supplementary) alone: the stock SDK read one dependency from the nuspec and two from cratectl's registration. Identical at the parent 8b8674b and at 7e2b667, so it predates this change. On this host .NET 10.0.14 takes invariant casing from the system ICU, which maps U+10D70 to U+10D50, so the SDK merges two dependencies whose include flags differ only by that Unicode 16 case pair; on Linux with ICU 74 (Unicode 15.1), which the qualified CI uses, it keeps both, and cratectl's projection follows Linux. No single projection matches both platforms.",
+   "raw_log": ".private/nuget-registrations-7e2b667-hosted-macos.log",
+   "raw_sha256": "b126239a049968f5cc46a78526e8d5c7318107c1f16380a69bc5a3cdab72a848",
+   "parent_raw_log": ".private/nuget-registrations-8b8674b-hosted-macos.log",
+   "parent_raw_sha256": "1e829bbca57d0e9b7f86eac3d803f3d08a78a667a08aa3fbe4943dae31289a5f",
+   "result_json": ".private/nuget-registrations-7e2b667-hosted-macos.json",
+   "result_sha256": "705f1fc8ede1c1c74abe8e154d31d5f5e5293fe9c735d28c9e123deaf440e4ab"
+  }
+ ],
+ "limits": "Local macOS ARM64 host with PowerShell in a Linux container; Linux replay pending. Remote registrations are not cached, so a first find through a proxy during a remote outage fails. Search through proxies and groups remains unserved; PSResourceGet does not search generic V3 feeds. Chocolatey and nuget.exe remain unexercised."
+}
