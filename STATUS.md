@@ -329,6 +329,8 @@ Broad readiness, security and packaging remain unqualified.
     the first member holding an id owns it. A denial at the owner failed a
     group build closed. At the parent it fell through to the other
     member's copy.
+- **Pulp Hugging Face caches plan as proxies** (`f319be4`, ADR 0227, `evidence/2026-12-20/pulp-hf-f319be4-local.json`).
+  Every content type of the evaluated Pulp image is now migrated or proxied.
 - **Pulp Ansible migration** (`bff4b56`, ADR 0226, `evidence/2026-12-20/pulp-ansible-bff4b56-local.json`).
 - **Pulp npm migration** (`32834ac`, ADR 0225, `evidence/2026-12-20/pulp-npm-32834ac-local.json`).
 - **Pulp gem migration** (`3804d1c`, ADR 0224, `evidence/2026-12-20/pulp-gem-3804d1c-local.json`).

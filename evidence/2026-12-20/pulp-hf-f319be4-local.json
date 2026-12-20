@@ -1,0 +1,32 @@
+{
+ "candidate": "f319be4556ca8d85d1bb0b2f9ae17ab436b5c392",
+ "observed_on": "2026-12-20",
+ "capabilities": [
+  "MIGRATE.PULP"
+ ],
+ "decision": "docs/adr/0227-pulp-hugging-face-caches.md",
+ "host": "Darwin arm64 (Apple M1 Max) workstation, macOS 27 (Darwin 27.2.0), Docker Desktop",
+ "source": "a real Pulp 3 server (docker.io/pulp/pulp@sha256:451c344b8c469570c151c36259c67f6e26c93cfae4855df74b4431842a7e97c3: pulpcore 3.126.0, pulp_hugging_face 0.3.2; its plugins: core, deb, rpm, npm, ansible, certguard, file, hugging_face, python, container, maven, gem)",
+ "result": "Creating Hugging Face content directly in Pulp answered 501 Not Implemented: a Pulp Hugging Face repository only caches what its Hub remote served. The plan for a mapping of one named a cratectl Hugging Face proxy of the same Hub instead of copying it, and verify refused the mapping (it holds hugging_face content the importer does not read). With Debian, Maven, gem, npm and Ansible migrated (fb8e442, 3804d1c, 32834ac, bff4b56) and file, RPM, Python and container content before (ADRs 0138, 0200), every content-holding plugin in the evaluated Pulp image is migrated or, for Hugging Face's cache, replaced by a proxy.",
+ "passes": [
+  {
+   "gate": "TestPulpHuggingFaceRepositoriesPlanAsProxies in a clean checkout of the committed tree",
+   "result": "pass: 1 test, 0 failures, 0 skips",
+   "raw_log": ".private/pulp-hf-f319be4-pass.log",
+   "raw_sha256": "36edfb78b0337bd4d982a1a1c99379220a931c01eee83c3d07bd83149c0b9c33"
+  },
+  {
+   "gate": "cmd/cratectl unit tests (TestUnreadReasonNamesTheHuggingFaceProxy), make lint and go test ./... on the committed tree",
+   "result": "pass"
+  }
+ ],
+ "negative_controls": [
+  {
+   "mutation": "TestPulpHuggingFaceRepositoriesPlanAsProxies at the parent 07a5900",
+   "outcome": "the plan called the format not yet supported, naming no proxy",
+   "raw_log": ".private/pulp-hf-f319be4-neg.log",
+   "raw_sha256": "0405d5ae4dca06b1fc680340862066a241e7886da6ee499f9674de8485df4ebc"
+  }
+ ],
+ "limits": "Local macOS ARM64 host; Linux replay pending. Models a team must keep rather than cache are published to a cratectl Hugging Face repository with the stock Hub client, not migrated from Pulp."
+}
