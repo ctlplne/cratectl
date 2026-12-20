@@ -212,6 +212,63 @@ func nugetArchiveInTx(ctx context.Context, tx pgx.Tx, r Repository, path string,
 	return a, nil
 }
 
+// NuGetProxySearchVersions filters, in one transaction, the versions a
+// proxy's remote search names for each ID to those its flat container would
+// list under current decisions and lifecycle (nugetProxyVersionsInTx), in
+// NuGet order (ADR 0216). Keys are normalized IDs and version keys; an ID
+// with no such version maps to an empty list.
+func (s *Store) NuGetProxySearchVersions(ctx context.Context, i Identity, repo string, named map[string][]string) (map[string][]string, error) {
+	if len(named) > 1000 {
+		return nil, ErrMetadataLimit
+	}
+	catalogs := make([]NuGetProxyCatalog, 0, len(named))
+	for id, versions := range named {
+		if key, err := nuget.IDKey(id); err != nil || key != id || len(versions) > nuget.MaxOrderedVersions {
+			return nil, ErrMetadataLimit
+		}
+		unique := []string{}
+		seen := map[string]bool{}
+		for _, version := range versions {
+			if key, err := nuget.VersionKey(version); err != nil || key != version {
+				return nil, ErrNuGetUnvalidated
+			}
+			if !seen[version] {
+				seen[version] = true
+				unique = append(unique, version)
+			}
+		}
+		sorted, err := nuget.SortVersionKeys(ctx, unique)
+		if err != nil {
+			return nil, err
+		}
+		catalogs = append(catalogs, NuGetProxyCatalog{ID: id, Versions: sorted})
+	}
+	out := make(map[string][]string, len(named))
+	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
+		r, err := repositoryInTx(ctx, tx, i, repo, "read")
+		if err != nil {
+			return err
+		}
+		base := r.NuGetPackageBase()
+		if r.Format != "nuget" || r.Mode != "proxy" || base == nil {
+			return ErrConflict
+		}
+		for _, catalog := range catalogs {
+			catalog.Authority = base.URL
+			versions, err := nugetProxyVersionsInTx(ctx, tx, i, r, catalog, r.RequireReview, false)
+			if err != nil {
+				return err
+			}
+			out[catalog.ID] = versions
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // NuGetProxyStored reads, in one transaction, the stored packages a proxy
 // would serve now for an ID's versions: fresh, validated and from its current
 // source, as nugetArchiveInTx checks each. A version without one, or whose

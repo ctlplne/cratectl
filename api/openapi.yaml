@@ -942,6 +942,24 @@ paths:
                     module_git_archives: {type: array, maxItems: 16, items: {type: string, format: uri, maxLength: 2048}, description: "Terraform proxy only (ADR 0210). Lowercase https URL prefixes, ending in /, of git hosts with GitHub's archive layout, inside the upstream or a download source; a module whose remote location is a git tag or commit there is cached through the host's archive."}
                     python_index_format: {type: string, enum: [auto, html, json], default: auto, description: PyPI proxy content negotiation preference.}
                     nuget_service_index: {type: boolean, default: false, description: NuGet proxy only. Read the exact configured V3 service-index URL before cache fills and require its PackageBaseAddress to match the single configured download source.}
+                    nuget_registration:
+                      type: object
+                      description: NuGet proxy only. The remote's registration resource (RegistrationsBaseUrl). The proxy reads publication times from it for the published maturity clock, and advertises and serves registrations, describing versions it has not stored by the remote's catalog entries (ADR 0215).
+                      required: [url, networks]
+                      properties:
+                        url: {type: string, format: uri, maxLength: 2048}
+                        networks: {type: array, minItems: 1, maxItems: 64, items: {type: string}}
+                        credential_ref: {type: string, description: Operator-owned tenant-scoped reference; never a credential value.}
+                        authentication: {type: string, enum: [bearer, basic, token], default: bearer}
+                    nuget_search:
+                      type: object
+                      description: NuGet proxy only. The exact URL of the remote's search resource (SearchQueryService). The proxy advertises search and forwards only q, skip, take, prerelease and semVerLevel to it, keeping the versions current policy lists (ADR 0216).
+                      required: [url, networks]
+                      properties:
+                        url: {type: string, format: uri, maxLength: 2048}
+                        networks: {type: array, minItems: 1, maxItems: 64, items: {type: string}}
+                        credential_ref: {type: string, description: Operator-owned tenant-scoped reference; never a credential value.}
+                        authentication: {type: string, enum: [bearer, basic, token], default: bearer}
                     debian_distribution:
                       type: object
                       description: Hosted APT only. Serve a named suite and component with per-architecture indexes. Omit for a flat layout.

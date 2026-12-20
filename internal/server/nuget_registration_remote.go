@@ -262,8 +262,7 @@ func (s *Server) nugetRemoteCatalogs(ctx context.Context, i store.Identity, conf
 }
 
 // nugetRemoteJSON reads one bounded registration document, by path under the
-// resource or by an absolute URL inside it, decompressing gzip as nuget.org
-// sends it.
+// resource or by an absolute URL inside it.
 func (s *Server) nugetRemoteJSON(ctx context.Context, endpoint *upstream.Endpoint, path, absolute string, into any) error {
 	var response *http.Response
 	var err error
@@ -278,12 +277,16 @@ func (s *Server) nugetRemoteJSON(ctx context.Context, endpoint *upstream.Endpoin
 	if err != nil {
 		return errUpstream
 	}
+	return s.nugetRemoteDecode(response, into)
+}
+
+// nugetRemoteDecode reads one bounded JSON document from a remote NuGet
+// resource, decompressing gzip as nuget.org sends it, and closes the body.
+func (s *Server) nugetRemoteDecode(response *http.Response, into any) error {
 	defer response.Body.Close()
 	switch {
 	case response.StatusCode == http.StatusNotFound:
 		return store.ErrNotFound
-	case response.StatusCode >= 500:
-		return errUpstream
 	case response.StatusCode != http.StatusOK:
 		return errUpstream
 	}

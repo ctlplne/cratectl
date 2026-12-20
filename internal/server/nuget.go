@@ -116,15 +116,21 @@ func (s *Server) nuget(w http.ResponseWriter, r *http.Request, i store.Identity,
 		if repo.Mode != "hosted" {
 			switch {
 			case p == "index.json":
-				resources := []map[string]string{{"@id": root + "flat/", "@type": nugetPackageBaseAddress}}
+				resources := []map[string]any{{"@id": root + "flat/", "@type": nugetPackageBaseAddress}}
 				// Groups, and proxies naming their remote's registrations, answer
-				// registrations for PSResourceGet (ADR 0215).
+				// registrations for PSResourceGet (ADR 0215); groups, and proxies
+				// naming their remote's search, answer searches (ADR 0216).
 				if nugetServesRegistrations(repo) {
-					resources = append(resources, map[string]string{"@id": root + "registration/", "@type": "RegistrationsBaseUrl/3.6.0"})
+					resources = append(resources, map[string]any{"@id": root + "registration/", "@type": "RegistrationsBaseUrl/3.6.0"})
+				}
+				if nugetServesSearch(repo) {
+					resources = append(resources, map[string]any{"@id": root + "query", "@type": []string{"SearchQueryService", "SearchQueryService/3.0.0-beta", "SearchQueryService/3.0.0-rc"}})
 				}
 				s.nugetJSON(w, r, map[string]any{"version": "3.0.0", "resources": resources})
 			case strings.HasPrefix(p, "registration/"):
 				s.nugetRemoteRegistration(w, r, i, repo, p, root)
+			case p == "query":
+				s.nugetRemoteSearch(w, r, i, repo, root)
 			default:
 				respondErr(w, store.ErrNotFound)
 			}

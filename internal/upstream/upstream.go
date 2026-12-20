@@ -248,6 +248,28 @@ func (e *Endpoint) GetExact(ctx context.Context) (*http.Response, error) {
 	return e.getUsing(ctx, &u, nil, &client)
 }
 
+// nugetSearchKeys are the parameters a NuGet client sends a search
+// resource (SearchQueryService).
+var nugetSearchKeys = map[string]bool{"q": true, "skip": true, "take": true, "prerelease": true, "semVerLevel": true}
+
+// GetNuGetSearch reads the configured NuGet search resource itself with only
+// the query a NuGet client sends it: q, skip, take, prerelease and
+// semVerLevel, each at most once, bounded and free of controls. Redirects
+// are refused, so the query and credential reach only this resource.
+func (e *Endpoint) GetNuGetSearch(ctx context.Context, query url.Values) (*http.Response, error) {
+	for key, values := range query {
+		if !nugetSearchKeys[key] || len(values) != 1 || len(values[0]) > 512 || !utf8.ValidString(values[0]) || strings.IndexFunc(values[0], unicode.IsControl) >= 0 {
+			return nil, ErrPath
+		}
+	}
+	u := *e.base
+	u.Path = e.exactPath
+	u.RawQuery = query.Encode()
+	client := *e.client
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return ErrRedirect }
+	return e.getUsing(ctx, &u, nil, &client)
+}
+
 // sameAuthority reports whether u names this endpoint's scheme and host. An
 // explicit default port (443 for https, 80 for http) is the same origin as
 // none, as registries such as Chef's Supermarket write it in their URLs.

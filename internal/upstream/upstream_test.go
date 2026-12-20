@@ -397,3 +397,46 @@ func TestRedirectsReachOnlyConfiguredRedirectSources(t *testing.T) {
 		}
 	}
 }
+
+func TestNuGetSearchSendsOnlyTheClientQueryToTheExactResource(t *testing.T) {
+	leaked := false
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { leaked = true }))
+	defer other.Close()
+	var seen []string
+	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer configured-private-token" {
+			t.Error("configured credential missing")
+		}
+		seen = append(seen, r.URL.Path+"?"+r.URL.RawQuery)
+		if r.URL.Query().Get("q") == "redirect" {
+			http.Redirect(w, r, other.URL+"/sink", 302)
+			return
+		}
+		io.WriteString(w, `{"totalHits":0,"data":[]}`)
+	}))
+	defer origin.Close()
+	e, err := New(Config{URL: origin.URL + "/v3/query", Networks: []string{"127.0.0.1/32"}}, "configured-private-token", "127.0.0.1/32")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer e.Close()
+	response, err := e.GetNuGetSearch(context.Background(), url.Values{"q": {"words & more"}, "skip": {"0"}, "take": {"20"}, "prerelease": {"false"}, "semVerLevel": {"2.0.0"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if len(seen) != 1 || seen[0] != "/v3/query?prerelease=false&q=words+%26+more&semVerLevel=2.0.0&skip=0&take=20" {
+		t.Fatal("search request", seen)
+	}
+	if _, err = e.GetNuGetSearch(context.Background(), url.Values{"q": {"redirect"}}); err == nil || leaked {
+		t.Fatal("a redirected search was followed", err, leaked)
+	}
+	for _, query := range []url.Values{{"other": {"x"}}, {"q": {"a", "b"}}, {"q": {"line\nbreak"}}, {"q": {strings.Repeat("x", 513)}}, {"q": {"\xff"}}} {
+		if _, err = e.GetNuGetSearch(context.Background(), query); !errors.Is(err, ErrPath) {
+			t.Fatal("an unbounded search query was sent", query, err)
+		}
+	}
+	if len(seen) != 2 {
+		t.Fatal("refused queries reached the resource", seen)
+	}
+}

@@ -51,7 +51,8 @@ Packages and MyGet, so registrations are all it needs.
   resources are advertised.
 - A proxy's registrations need its remote's registrations for versions it
   has not stored, so a first find during a remote outage fails.
-- Search through proxies and groups remains unserved.
+- Search through proxies and groups remained unserved here; ADR 0216
+  serves it.
 - Evidence: `TestNuGetRepositoriesWithStockPowerShell` (through a proxy, a
   group over the hosted repository and a group over the proxy) and
   `TestNuGetProxyRegistrationsFromRemoteAndStoredPackages`. Against the

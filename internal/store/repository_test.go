@@ -2,8 +2,10 @@
 package store
 
 import (
-	"ctlplne.dev/cratectl/internal/upstream"
+	"strings"
 	"testing"
+
+	"ctlplne.dev/cratectl/internal/upstream"
 )
 
 func TestSignedDeliveryPermissionIsOCIOnly(t *testing.T) {
@@ -109,5 +111,51 @@ func TestModuleGitArchivesRequireACoveredLowercaseHTTPSPrefixOnATerraformProxy(t
 	pods.Settings.PodGitArchives = []string{"https://github.example.test/"}
 	if validateRepository(&pods, false) == nil {
 		t.Fatal("a Terraform proxy accepted pod git archives")
+	}
+}
+
+func TestNuGetRegistrationAndSearchResourcesRequireANuGetProxy(t *testing.T) {
+	public := []string{"0.0.0.0/0"}
+	flat := upstream.Config{URL: "https://api.nuget.example/v3-flatcontainer/", Networks: public}
+	for _, c := range []struct {
+		name         string
+		format, mode string
+		resource     upstream.Config
+		ok           bool
+	}{
+		{"proxy", "nuget", "proxy", upstream.Config{URL: "https://search.nuget.example/query", Networks: public}, true},
+		{"credential reference", "nuget", "proxy", upstream.Config{URL: "https://search.nuget.example/query", Networks: public, CredentialRef: "nuget-search"}, true},
+		{"group", "nuget", "group", upstream.Config{URL: "https://search.nuget.example/query", Networks: public}, false},
+		{"hosted", "nuget", "hosted", upstream.Config{URL: "https://search.nuget.example/query", Networks: public}, false},
+		{"another format", "npm", "proxy", upstream.Config{URL: "https://search.nuget.example/query", Networks: public}, false},
+		{"query in the URL", "nuget", "proxy", upstream.Config{URL: "https://search.nuget.example/query?q=x", Networks: public}, false},
+		{"plain http off loopback", "nuget", "proxy", upstream.Config{URL: "http://search.nuget.example/query", Networks: public}, false},
+		{"invalid credential reference", "nuget", "proxy", upstream.Config{URL: "https://search.nuget.example/query", Networks: public, CredentialRef: "Not A Name"}, false},
+	} {
+		for _, setting := range []string{"nuget_registration", "nuget_search"} {
+			t.Run(setting+" "+c.name, func(t *testing.T) {
+				repo := Repository{Name: "proof", Format: c.format, Mode: c.mode}
+				if c.mode == "proxy" {
+					upstreamConfig := flat
+					repo.Settings.Upstream = &upstreamConfig
+				}
+				if c.mode == "group" {
+					repo.Settings.Members = []string{"member"}
+				}
+				resource := c.resource
+				if setting == "nuget_registration" {
+					repo.Settings.NuGetRegistration = &resource
+				} else {
+					repo.Settings.NuGetSearch = &resource
+				}
+				err := ValidateRepository(&repo)
+				if (err == nil) != c.ok {
+					t.Fatalf("accepted=%v wanted=%v: %v", err == nil, c.ok, err)
+				}
+				if placement := c.mode != "proxy" || c.format != "nuget"; placement && !strings.Contains(err.Error(), "requires a NuGet proxy") {
+					t.Fatal("refused for another reason", err)
+				}
+			})
+		}
 	}
 }

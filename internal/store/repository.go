@@ -42,8 +42,14 @@ type RepositorySettings struct {
 	NuGetServiceIndex bool              `json:"nuget_service_index,omitempty"`
 	// NuGetRegistration is a NuGet proxy's upstream registration resource
 	// (RegistrationsBaseUrl), whose leaves state when each version was
-	// published, for the published maturity clock (ADR 0173).
-	NuGetRegistration   *upstream.Config     `json:"nuget_registration,omitempty"`
+	// published, for the published maturity clock (ADR 0173), and whose
+	// catalog entries describe versions the proxy has not stored in the
+	// registrations it serves (ADR 0215).
+	NuGetRegistration *upstream.Config `json:"nuget_registration,omitempty"`
+	// NuGetSearch is a NuGet proxy's upstream search resource
+	// (SearchQueryService), which the proxy forwards client searches to
+	// (ADR 0216).
+	NuGetSearch         *upstream.Config     `json:"nuget_search,omitempty"`
 	DebianDistribution  *debian.Distribution `json:"debian_distribution,omitempty"`
 	OCITokenEndpoint    *upstream.Config     `json:"oci_token_endpoint,omitempty"`
 	OCITokenService     string               `json:"oci_token_service,omitempty"`
@@ -298,6 +304,16 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 			return errors.New("a NuGet registration resource requires a NuGet proxy")
 		}
 		endpoint, err := upstream.New(*registration, "")
+		if err != nil {
+			return err
+		}
+		endpoint.Close()
+	}
+	if search := r.Settings.NuGetSearch; search != nil {
+		if r.Format != "nuget" || r.Mode != "proxy" || search.CredentialRef != "" && !Name.MatchString(search.CredentialRef) {
+			return errors.New("a NuGet search resource requires a NuGet proxy")
+		}
+		endpoint, err := upstream.New(*search, "")
 		if err != nil {
 			return err
 		}
