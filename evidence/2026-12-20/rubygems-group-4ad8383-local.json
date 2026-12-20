@@ -1,0 +1,30 @@
+{
+ "candidate": "4ad8383af1a1b52d604d48d11b2d4f65bb231fe8",
+ "observed_on": "2026-12-20",
+ "capabilities": [
+  "FMT.RUBYGEMS.GROUP"
+ ],
+ "decision": "docs/adr/0202-group-replication.md",
+ "host": "Darwin arm64 (Apple M1 Max) workstation",
+ "runtime": "owned native PostgreSQL 16.15 on loopback 35432 as a nonowner, nonsuperuser runtime role without BYPASSRLS; the integration harness's in-process cratectl server with source and replica tenants; for the restart journey the candidate cratectld and cratectl built from a clean worktree (vcs.revision 4ad8383, vcs.modified false) as separate processes",
+ "clients": {
+  "gem": "stock gem 4.1.0 with ruby 4.0.10",
+  "bundler": "stock bundler 4.1.0"
+ },
+ "result": "A RubyGems group is a replication source: with both members holding words 1.0.0 with different bytes and the lower member also words 1.1.0 and greeter, the group's feed named only team's words and shared's greeter, whole and a page at a time; a replica in another tenant copied those two, stock gem installed greeter with the owner's words from it, a second pass changed nothing, and a denial at the owner withdrew words so a fresh install failed. Stock gem search through a group listed each name once at its owner's version, never the lower member's newer words, and no words once the owner's only release was denied. Through the group gems-all a restarted daemon served words 1.1.0 with the same bytes as before the restart.",
+ "passes": [
+  {
+   "gate": "TestReplicationPullsRubyGemsGroupGemsWithStockGem TestRubyGemsGroupWithStockGemAndBundlerOwnsNamesAcrossPolicyAndTenants TestRubyGemsSurviveDaemonRestartAndInterruptedPush",
+   "result": "pass: 3 tests, 0 failures, 0 skips",
+   "raw_log": ".private/rubygems-group-4ad8383-plain.log",
+   "raw_sha256": "5605af2ce18360b1b87235dcdd50e522a100e03cce95e834fa79417bb0fcca38"
+  }
+ ],
+ "negative_controls": [
+  {
+   "mutation": "every RubyGems archive owned by the group's first member",
+   "outcome": "TestReplicationPullsRubyGemsGroupGemsWithStockGem failed: the group's feed named the lower member's copies"
+  }
+ ],
+ "limits": "Local macOS ARM64, plain runs; Linux and the race detector are left to CI."
+}

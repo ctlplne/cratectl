@@ -221,6 +221,17 @@ Broad readiness, security and packaging remain unqualified.
     nothing of another tenant's, and lose a denied version. The pinned
     OpenVox has no search action, so curl is the stock client.
   - Puppet search and hosted and Chef search now wait for a Linux replay.
+- **RubyGems groups are replication sources and searchable** (`4ad8383`,
+  ADR 0202, `evidence/2026-12-20/rubygems-group-4ad8383-local.json`).
+  - **Replication.** A group's feed lists each gem only from the member
+    owning its name. The owner is decided by the archive's own spec, as
+    the group's download decides. A replica served stock gem the owner's
+    words until a denial at the owner withdrew them.
+  - **Search.** Stock gem search through a group lists each name once, at
+    its owner's version.
+  - **Restart.** Already shown through the group by the RubyGems restart
+    journey.
+  - RubyGems groups now wait for a Linux replay.
 
 ## 2026-12-19 progress
 
