@@ -5,6 +5,7 @@ package server
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/base64"
 	"encoding/hex"
@@ -308,7 +309,11 @@ end
 	get(reader, repo, "gems/words-1.5.0.gem", 404)
 	get(reader, repo, "gems/words-9.9.9.gem", 404)
 	get(reader, repo, rubygem.PinnedPath(rubygem.NameTuple{Name: "words", Version: "1.1.0"}, digest("words-1.1.0")), 404)
-	get(reader, repo, "specs.4.8.gz", 404)
+	// The Marshal specs index, derived from the versions index for RubyGems
+	// before 4 (ADR 0229), names the upstream's gems.
+	if w := nugetHTTP(t, s, reader, http.MethodGet, "/rubygems/"+repo+"/specs.4.8.gz", nil, ""); w.Code != 200 || !bytes.Contains(gunzipped(t, w.Body.Bytes()), []byte("greeter")) {
+		t.Fatal("the proxy's specs index", w.Code)
+	}
 
 	// Stock gem resolves through the info files, reads generated gemspecs,
 	// downloads the pinned archives and runs the installed gem.
@@ -603,9 +608,11 @@ WHERE repository=$1 AND path=$2 AND state='ready'`, repo, store.RubyGemsProxyCat
 // 64 MiB bound) and checks it line by line, and rebuilds each info file under
 // current policy; the archives it caches carry rubygems.org's advertised
 // SHA-256 and equal rubygems.org's own bytes. A local denial of mustermann
-// stops a fresh install until it is lifted, and stock gem search, which
-// reads the proxy's versions index, omits the denied release meanwhile. (ruby2_keywords ships with Ruby,
-// which Bundler falls back to when the source withholds it.)
+// stops a fresh install until it is lifted, and stock gem search, which in
+// RubyGems 4 reads the proxy's versions index, omits the denied release
+// meanwhile; earlier RubyGems search the Marshal specs index, which the
+// proxy refuses for rubygems.org's size (ADR 0229). (ruby2_keywords ships
+// with Ruby, which Bundler falls back to when the source withholds it.)
 func TestRubyGemsProxyOfRubyGemsOrgWithStockBundler(t *testing.T) {
 	gemTool, err := exec.LookPath("gem")
 	if err != nil {
@@ -688,6 +695,29 @@ func TestRubyGemsProxyOfRubyGemsOrgWithStockBundler(t *testing.T) {
 		public[name] = data
 	}
 
+	// defaultGem reports whether this Ruby ships NAME-VERSION as a default
+	// gem, which Bundler uses without fetching it.
+	defaultGem := func(name string) bool {
+		t.Helper()
+		gem, version, _ := strings.Cut(name, "-")
+		out, err := run(filepath.Join(private, "home", "default"), private, ruby, nil, "-e",
+			`spec = Gem::Specification.find_all_by_name(ARGV[0], ARGV[1]).first; print(!spec.nil? && spec.default_gem?)`, gem, version)
+		if err != nil {
+			t.Fatal("default gem", name, err, out)
+		}
+		return out == "true"
+	}
+	// RubyGems 4 searches a source's compact index; earlier releases, such
+	// as Ubuntu 24.04's 3.4, read the Marshal specs index, which a proxy
+	// derives only from an upstream listing at most
+	// rubygem.MaxSpecsReleases releases (ADR 0229). rubygems.org lists
+	// many more, so their search is refused with that budget.
+	gemVersion, err := run(filepath.Join(private, "home", "version"), private, gemTool, nil, "--version")
+	major, convErr := strconv.Atoi(strings.SplitN(strings.TrimSpace(gemVersion), ".", 2)[0])
+	if err != nil || convErr != nil {
+		t.Fatal("gem --version", err, convErr, gemVersion)
+	}
+	compactSearch := major >= 4
 	installs := 0
 	bundled := func() (string, error) {
 		t.Helper()
@@ -715,6 +745,12 @@ func TestRubyGemsProxyOfRubyGemsOrgWithStockBundler(t *testing.T) {
 		}
 		for name, data := range public {
 			cached, err := filepath.Glob(filepath.Join(app, "vendor", "ruby", "*", "cache", name+".gem"))
+			if err == nil && len(cached) == 0 && defaultGem(name) {
+				// Bundler took the copy this Ruby ships, as Ubuntu 24.04's
+				// does for ruby2_keywords 0.0.5; the proxy's own copy is
+				// checked below.
+				continue
+			}
 			if err != nil || len(cached) != 1 || !bytes.Equal(mustRead(t, cached[0]), data) {
 				t.Fatal("Bundler's cached archive differs from rubygems.org's", name, cached, err)
 			}
@@ -759,31 +795,43 @@ func TestRubyGemsProxyOfRubyGemsOrgWithStockBundler(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// gem search reads the proxy's versions index, which withholds the
-	// denied release (ADR 0217): the 25 MB index is filtered on the way out.
+	// gem search through the compact index reads the proxy's versions index,
+	// which withholds the denied release (ADR 0217): the 25 MB index is
+	// filtered on the way out.
 	searched := func() string {
 		t.Helper()
 		out, err := run(filepath.Join(private, "home", "search"), private, gemTool, nil, "search", "-r", "-a", "--clear-sources", "--source", source.String(), "^mustermann$")
+		if !compactSearch {
+			// RubyGems reports a source it cannot read, or nothing; either
+			// way it lists no release from the refused index.
+			if strings.Contains(out, "mustermann (") {
+				t.Fatal("gem search listed releases from a refused specs index", err, out)
+			}
+			if w := nugetHTTP(t, s, reader, http.MethodGet, "/rubygems/"+proxy+"/specs.4.8.gz", nil, ""); w.Code != 503 || !strings.Contains(w.Body.String(), "rubygems_specs_budget") {
+				t.Fatal("the proxy's specs index", w.Code, w.Body.String())
+			}
+			return ""
+		}
 		if err != nil {
 			t.Fatal("gem search through a proxy of rubygems.org", err, out)
 		}
 		return out
 	}
-	if out := searched(); !strings.Contains(out, " 3.0.3,") || !strings.Contains(out, " 3.0.4,") {
+	if out := searched(); compactSearch && (!strings.Contains(out, " 3.0.3,") || !strings.Contains(out, " 3.0.4,")) {
 		t.Fatal("gem search before the denial", out)
 	}
 	decide("denied")
 	if out, err := bundled(); err == nil {
 		t.Fatal("Bundler installed a denied dependency through the proxy", out)
 	}
-	if out := searched(); strings.Contains(out, " 3.0.3,") || !strings.Contains(out, " 3.0.4,") {
+	if out := searched(); compactSearch && (strings.Contains(out, " 3.0.3,") || !strings.Contains(out, " 3.0.4,")) {
 		t.Fatal("gem search listed the denied release", out)
 	}
 	decide("allowed")
 	if out, err := bundled(); err != nil {
 		t.Fatal("bundle install after the denial was lifted", err, out)
 	}
-	if out := searched(); !strings.Contains(out, " 3.0.3,") {
+	if out := searched(); compactSearch && !strings.Contains(out, " 3.0.3,") {
 		t.Fatal("gem search after the denial was lifted", out)
 	}
 }
@@ -940,4 +988,18 @@ func TestRubyGemsProxyVersionsWithholdWhatPolicyWithholdsWithStockGem(t *testing
 	if got := search(review); got != "words (1.1.0)" {
 		t.Fatal("gem search listed a release under review", got)
 	}
+}
+
+// gunzipped decompresses a gzip response body.
+func gunzipped(t *testing.T, body []byte) []byte {
+	t.Helper()
+	r, err := gzip.NewReader(bytes.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := io.ReadAll(io.LimitReader(r, 64<<20))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
 }

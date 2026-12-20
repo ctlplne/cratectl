@@ -3,6 +3,7 @@ package server
 
 import (
 	"bytes"
+	"compress/gzip"
 	"compress/zlib"
 	"context"
 	"encoding/base64"
@@ -39,7 +40,7 @@ func (s *Server) rubyGemsProxy(w http.ResponseWriter, r *http.Request, i store.I
 	case request == "":
 		// RubyGems 3.4 probes the source root with HEAD and uses the compact
 		// index only when it answers; otherwise it falls back to the Marshal
-		// specs indexes, which a proxy does not serve.
+		// specs indexes, which a proxy serves only for gem search.
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.Header().Set("Cache-Control", "private, no-cache")
 		_, _ = io.WriteString(w, "cratectl RubyGems proxy: compact index at versions and info/NAME\n")
@@ -69,6 +70,8 @@ func (s *Server) rubyGemsProxy(w http.ResponseWriter, r *http.Request, i store.I
 		w.Header().Set("Repr-Digest", "sha-256=:"+base64.StdEncoding.EncodeToString(digest)+":")
 		w.Header().Set("Cache-Control", "private, no-cache")
 		s.serveResolvedArtifact(w, r, i, resolved)
+	case request == "specs.4.8.gz" || request == "latest_specs.4.8.gz" || request == "prerelease_specs.4.8.gz":
+		s.rubyGemsProxySpecs(w, r, i, repo, strings.TrimSuffix(request, ".4.8.gz"), force)
 	case strings.HasPrefix(request, "info/"):
 		name := strings.TrimPrefix(request, "info/")
 		listed, catalog, err := s.rubyGemsProxyReleases(ctx, i, repo, name, force)
@@ -200,6 +203,55 @@ func (s *Server) rubyGemsProxyRelease(ctx context.Context, i store.Identity, rep
 	resolved.rubyGemsProxy = plan
 	resolved.admissions = append(resolved.admissions, plan.Generations...)
 	return resolved, true, nil
+}
+
+// rubyGemsProxySpecs serves the Marshal specs indexes that gem search reads in
+// RubyGems clients without compact-index search, such as Ubuntu 24.04's 3.4,
+// derived from the proxy's versions index without the releases it withholds
+// (ADR 0229). The stored index is re-checked before headers, as every served
+// artifact is.
+func (s *Server) rubyGemsProxySpecs(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, kind string, force bool) {
+	ctx := r.Context()
+	resolved, err := s.resolveProxy(ctx, i, repo, store.RubyGemsProxyVersionsPath, force)
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	withheld, err := s.DB.RubyGemsProxyWithheld(ctx, i, repo)
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	f, err := s.Blobs.OpenVerified(ctx, i.Tenant, resolved.artifact.Digest, resolved.artifact.Size)
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	tuples, err := rubygem.VersionsSpecs(f, kind, withheld)
+	f.Close()
+	if errors.Is(err, rubygem.ErrSpecsBudget) {
+		fail(w, 503, "rubygems_specs_budget", "The upstream lists more releases than a Marshal specs index may hold; search with a RubyGems client that reads the compact index.")
+		return
+	}
+	if err != nil {
+		respondErr(w, err)
+		return
+	}
+	var compressed bytes.Buffer
+	writer := gzip.NewWriter(&compressed)
+	_, err = writer.Write(rubygem.SpecsIndex(tuples))
+	if closeErr := writer.Close(); err != nil || closeErr != nil {
+		respondErr(w, errors.Join(err, closeErr))
+		return
+	}
+	if current, err := s.guardResolved(ctx, i, resolved); err != nil || current.Digest != resolved.artifact.Digest {
+		if err == nil {
+			err = store.ErrConflict
+		}
+		respondErr(w, err)
+		return
+	}
+	s.serveRubyGemsBinary(w, r, kind+".4.8.gz", "application/octet-stream", compressed.Bytes())
 }
 
 // rubyGemsProxyDependencies answers the legacy dependency API from admitted

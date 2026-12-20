@@ -91,6 +91,15 @@ Bundler.
   what it holds (denied, deleted, failed, or under review stored but not yet
   allowed) leave it, so a search lists what the proxy would install; with
   nothing withheld it is passed through unchanged (ADR 0217).
+- RubyGems before 4, such as Ubuntu 24.04's 3.4, searches the Marshal
+  `specs.4.8.gz`, `latest_specs.4.8.gz` and `prerelease_specs.4.8.gz`
+  indexes instead. A proxy derives them from `versions`, applying its yank
+  markers and leaving out the same withheld releases (ADR 0229), for an
+  upstream that lists at most 262,144 releases. A larger upstream, such as
+  rubygems.org with about 1.8 million, answers `503` with
+  `rubygems_specs_budget`, which older `gem search` reports as no results;
+  search such a proxy with RubyGems 4. Installs read the compact index
+  either way.
 - `info/NAME` is rebuilt from the upstream info file under current policy and
   carries the upstream SHA-256 of each archive and, when the upstream states
   it, the release's `created_at` time, as rubygems.org does. Lines that are
