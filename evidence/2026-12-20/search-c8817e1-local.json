@@ -1,0 +1,30 @@
+{
+ "candidate": "c8817e1d5f5ca0b72b715347d56c5a6154ab5e31",
+ "observed_on": "2026-12-20",
+ "capabilities": [
+  "FMT.PUPPET.SEARCH",
+  "FMT.PUPPET.HOSTED",
+  "FMT.CHEF.SEARCH"
+ ],
+ "decision": [
+  "docs/adr/0115-puppet-module-repositories.md",
+  "docs/adr/0118-chef-cookbook-repositories.md"
+ ],
+ "host": "Darwin arm64 (Apple M1 Max) workstation",
+ "runtime": "owned native PostgreSQL 16.15 on loopback 35432 as a nonowner, nonsuperuser runtime role without BYPASSRLS; the integration harness's in-process cratectl server",
+ "clients": {
+  "curl": "curl 8.7.1",
+  "puppet": "stock OpenVox puppet 9.5.0 module tool (the project's pinned gem set), which has no search action",
+  "berkshelf": "stock Berkshelf 8.1.31"
+ },
+ "result": "Through stock curl, a hosted Puppet repository's Forge v3 module search found acme-motd by name (any case) and by its summary and both modules by owner, each with its newest consumable release and SHA-256, and v3/modules/acme-motd described the module; a hosted Chef repository's Supermarket search found app by name (any case) and both cookbooks for an empty query, each linking its cookbook endpoint, and api/v1/cookbooks/app named version 1_2_0 as latest. Another tenant's repository of the same name answered 404 for both searches. Once the only release or cookbook version was denied, both searches found nothing and the module and cookbook answered 404. Stock puppet and Berkshelf installs passed unchanged.",
+ "passes": [
+  {
+   "gate": "TestChefCookbookRepositoryWithStockBerkshelf TestChefRepositorySearchWithCurl TestPuppetModuleRepositoryWithStockPuppet TestPuppetRepositorySearchWithCurl",
+   "result": "pass: 4 tests, 0 failures, 0 skips",
+   "raw_log": ".private/search-c8817e1-plain.log",
+   "raw_sha256": "d8854916bd7b198735269aa0244d7c77efd65a4ea71164c6dc0f7166df21b870"
+  }
+ ],
+ "limits": "Local macOS ARM64, plain runs; Linux and the race detector are left to CI. Groups and proxies do not offer these search endpoints."
+}

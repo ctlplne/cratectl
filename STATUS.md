@@ -211,6 +211,16 @@ Broad readiness, security and packaging remain unqualified.
     native to arm64.
   - **Still not verified.** Pulp migration still needs other content
     types.
+- **Forge and Supermarket search** (`c8817e1`,
+  `evidence/2026-12-20/search-c8817e1-local.json`).
+  - **Puppet.** Hosted repositories answer the Forge v3 module search
+    (`v3/modules?query=`, `v3/modules/OWNER-NAME`).
+  - **Chef.** Hosted repositories answer the Supermarket's
+    `api/v1/search?q=` and `api/v1/cookbooks/NAME`.
+  - **Journeys.** The curl journeys find by name, owner and summary, find
+    nothing of another tenant's, and lose a denied version. The pinned
+    OpenVox has no search action, so curl is the stock client.
+  - Puppet search and hosted and Chef search now wait for a Linux replay.
 
 ## 2026-12-19 progress
 
