@@ -1221,7 +1221,8 @@ func (s *Server) replicationDeriveNix(ctx context.Context, i store.Identity, e *
 	if err != nil || perr != nil || info.HashPart != hash || len(info.Signatures) == 0 {
 		return "upstream_metadata_invalid"
 	}
-	if e.Metadata, err = json.Marshal(store.NixInfo{StorePath: info.StorePath, NarPath: info.URL, FileSHA256: info.FileSHA256, Validated: true}); err != nil {
+	if e.Metadata, err = json.Marshal(store.NixInfo{StorePath: info.StorePath, NarPath: info.URL, FileSHA256: info.FileSHA256, Validated: true,
+		References: append([]string{}, info.References...)}); err != nil {
 		return "upstream_metadata_invalid"
 	}
 	e.MediaType = store.NixInfoMedia

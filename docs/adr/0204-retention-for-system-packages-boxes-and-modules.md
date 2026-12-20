@@ -49,4 +49,5 @@ retention units. A keep-newest policy could not be applied to them.
   that only the kept version resolves until the retired one is restored.
 - Nix and p2 lifecycle rows keep retention as a named gap. ADR 0208 later
   gives p2 retention units, with served indexes that leave retired
-  versions out.
+  versions out, and ADR 0214 gives Nix store paths units that keep every
+  kept path's closure.

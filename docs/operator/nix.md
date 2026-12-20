@@ -23,6 +23,20 @@ trusted-public-keys = your-key-name:PUBLIC-KEY
 
 Denied, unreviewed and retired paths answer 404, so Nix tries its next substituter.
 
+## Retention
+
+A hosted cache's retention policy (`keep_last`, `min_age_seconds`) treats
+each store path as a version of the package its name gives, split as Nix
+splits it at the first dash a digit follows. For example,
+`/nix/store/…-cratectl-app-1.0` is version 1.0 of `cratectl-app` (ADR 0214).
+
+- Retention retires a path's `.narinfo`; its NAR stays stored.
+- A path that another live path references is never retired, so every kept
+  path's closure still substitutes. A path only an older path needs is
+  retired by a later run.
+- Narinfos record their references from this release on. While a cache holds
+  an older narinfo without them, retention retires nothing.
+
 ## Proxy
 
 A proxy cache names an upstream cache in `settings.upstream`, for example `https://cache.nixos.org/`. Trust the upstream's signing key in `trusted-public-keys`.

@@ -258,6 +258,16 @@ var retentionUnitsByFormat = map[string]retentionUnits{
 		key:       `(regexp_match(a.path,'^v3/files/([a-z0-9]+-[a-z][a-z0-9_]*)-'))[1]`,
 		validated: `COALESCE((a.metadata->>'archive_validated')='true',false)`,
 	},
+	// A Nix store path is a version of the package its name gives, as
+	// Nix's parseDrvName splits it: before the first dash a digit follows.
+	// A path no kept path's closure needs is retired by its .narinfo; its
+	// NAR stays stored, as an OCI manifest's blobs do (ADR 0214).
+	NixFormat: {
+		where:     `a.media_type='` + NixInfoMedia + `' AND a.metadata->>'store_path' LIKE '/nix/store/%'`,
+		key:       `COALESCE((regexp_match(substr(a.metadata->>'store_path',45),'^(.+?)-[0-9]'))[1],substr(a.metadata->>'store_path',45))`,
+		version:   `COALESCE((regexp_match(substr(a.metadata->>'store_path',45),'^.+?-([0-9].*)$'))[1],a.path)`,
+		validated: `COALESCE((a.metadata->>'nix_validated')='true',false)`,
+	},
 	BazelFormat: {
 		where:     `a.media_type='` + BazelArchiveMedia + `' AND starts_with(a.path,'archives/')`,
 		key:       `split_part(a.path,'/',2)`,
@@ -499,6 +509,15 @@ func retentionPreview(ctx context.Context, tx pgx.Tx, i Identity, repo, name str
 		item.Tags = preview.Tags
 		item.StrongParents = preview.StrongParents
 		item.Status = retentionStatus(out.Policy, preview, c.last, c.rank, c.validated, out.EvaluatedAt)
+		if item.Status == "eligible" && record.Format == NixFormat {
+			referenced, e := nixReferencedInTx(ctx, tx, repo, item.Path)
+			if e != nil {
+				return out, e
+			}
+			if referenced {
+				item.Status = "referenced"
+			}
+		}
 		raw, e := json.Marshal(item)
 		if e != nil {
 			return out, e

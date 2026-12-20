@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 
 	"ctlplne.dev/cratectl/internal/nix"
 	"github.com/jackc/pgx/v5"
@@ -20,13 +21,24 @@ const (
 	NixNarMedia  = "application/x-nix-nar"
 )
 
-// NixInfo is a stored .narinfo's metadata.
+// NixInfo is a stored .narinfo's metadata. References are the store paths
+// the narinfo names as its references, by base name; narinfos stored before
+// they were recorded have none, so retention cannot know what they need
+// (ADR 0214).
 type NixInfo struct {
-	StorePath  string `json:"store_path"`
-	NarPath    string `json:"nar_path"`
-	FileSHA256 string `json:"file_sha256"`
-	Validated  bool   `json:"nix_validated"`
+	StorePath  string   `json:"store_path"`
+	NarPath    string   `json:"nar_path"`
+	FileSHA256 string   `json:"file_sha256"`
+	Validated  bool     `json:"nix_validated"`
+	References []string `json:"references"`
 }
+
+// nixInfoMetadataLimit bounds a stored narinfo's metadata, whose references
+// a narinfo of at most nix.MaxNarInfoBytes names.
+const nixInfoMetadataLimit = 128 << 10
+
+// maxNixReferences bounds the references one narinfo records.
+const maxNixReferences = 4096
 
 // ValidateNixArtifact checks a stored .narinfo or NAR reference.
 func ValidateNixArtifact(a Artifact) error {
@@ -41,8 +53,14 @@ func ValidateNixArtifact(a Artifact) error {
 	}
 	hash, ok := nix.NarInfoPath(a.Path)
 	var m NixInfo
-	if !ok || a.MediaType != NixInfoMedia || a.Size > nix.MaxNarInfoBytes || len(a.Metadata) > 4096 || json.Unmarshal(a.Metadata, &m) != nil || !m.Validated {
+	if !ok || a.MediaType != NixInfoMedia || a.Size > nix.MaxNarInfoBytes || len(a.Metadata) > nixInfoMetadataLimit || json.Unmarshal(a.Metadata, &m) != nil || !m.Validated ||
+		len(m.References) > maxNixReferences {
 		return ErrConflict
+	}
+	for _, ref := range m.References {
+		if !nix.ValidReference(ref) {
+			return ErrConflict
+		}
 	}
 	if digest, ok := nix.NarDigest(m.NarPath); !ok || digest != m.FileSHA256 || len(m.StorePath) < 44 || m.StorePath[11:43] != hash {
 		return ErrConflict
@@ -117,7 +135,7 @@ func (s *Store) NixNarInfo(ctx context.Context, i Identity, repo, hash string, g
 			source := sources[name]
 			review := groupReview || source.RequireReview
 			budget := repositoryReadBudget(source)
-			budget.sqlMetadataBytes = 4096
+			budget.sqlMetadataBytes = nixInfoMetadataLimit
 			// A missing narinfo leaves the path to the next member. A denied
 			// one is absent from the cache: Nix then asks its next
 			// substituter, as it does for any 404.
@@ -152,7 +170,7 @@ func (s *Store) NixNarInfo(ctx context.Context, i Identity, repo, hash string, g
 
 // NixGroupNar reads a NAR from the first group member holding it.
 func (s *Store) NixGroupNar(ctx context.Context, i Identity, group, path string, groupRevision int64) (Artifact, Repository, error) {
-	return s.groupMemberArtifact(ctx, i, group, NixFormat, path, groupRevision, 4096, ValidateNixArtifact)
+	return s.groupMemberArtifact(ctx, i, group, NixFormat, path, groupRevision, nixInfoMetadataLimit, ValidateNixArtifact)
 }
 
 // NixProxyKind classifies a proxy path: "narinfo" or "nar".
@@ -181,4 +199,23 @@ func ValidateNixProxyArtifact(a Artifact) error {
 		return ErrConflict
 	}
 	return nil
+}
+
+// nixReferencedInTx reports whether a hosted cache still needs a narinfo's
+// store path: another live narinfo references it, or one records no
+// references, so what it needs is unknown. Retention retires no such path,
+// so it never breaks a kept path's closure (ADR 0214).
+func nixReferencedInTx(ctx context.Context, tx pgx.Tx, repo, path string) (bool, error) {
+	var storePath string
+	if err := tx.QueryRow(ctx, `SELECT COALESCE(left(metadata->>'store_path',300),'') FROM cratectl.artifacts WHERE repository=$1 AND path=$2`, repo, path).Scan(&storePath); err != nil {
+		return false, err
+	}
+	base, ok := strings.CutPrefix(storePath, "/nix/store/")
+	if !ok || !nix.ValidReference(base) {
+		return true, nil
+	}
+	var referenced bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM cratectl.artifacts a WHERE a.repository=$1 AND a.media_type=$2 AND a.path<>$3 AND NOT `+retentionRetired+`
+ AND ((a.metadata->'references') ? $4 OR jsonb_typeof(a.metadata->'references') IS DISTINCT FROM 'array'))`, repo, NixInfoMedia, path, base).Scan(&referenced)
+	return referenced, err
 }

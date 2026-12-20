@@ -102,6 +102,10 @@ type NarInfo struct {
 }
 
 // ParseNarInfo reads and checks a .narinfo.
+// ValidReference reports whether ref names a store path as a narinfo's
+// References field does: its base name, hash and name.
+func ValidReference(ref string) bool { return storePath.MatchString("/nix/store/" + ref) }
+
 func ParseNarInfo(raw []byte) (NarInfo, error) {
 	var n NarInfo
 	if len(raw) == 0 || len(raw) > MaxNarInfoBytes || strings.ContainsAny(string(raw), "\x00\r") {

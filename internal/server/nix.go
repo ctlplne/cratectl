@@ -140,7 +140,8 @@ func (s *Server) publishNixInfo(w http.ResponseWriter, r *http.Request, i store.
 		respondErr(w, err)
 		return
 	}
-	metadata, _ := json.Marshal(store.NixInfo{StorePath: info.StorePath, NarPath: info.URL, FileSHA256: info.FileSHA256, Validated: true})
+	metadata, _ := json.Marshal(store.NixInfo{StorePath: info.StorePath, NarPath: info.URL, FileSHA256: info.FileSHA256, Validated: true,
+		References: append([]string{}, info.References...)})
 	if err := s.DB.PublishNix(r.Context(), i, repo, store.Artifact{Path: path, Digest: object.Digest, Size: object.Size, MediaType: store.NixInfoMedia, Metadata: metadata}, info.FileSize); err != nil {
 		if errors.Is(err, store.ErrConflict) {
 			fail(w, 409, "nix_nar_missing", "Upload the NAR the .narinfo names (with its exact size) before the .narinfo.")
