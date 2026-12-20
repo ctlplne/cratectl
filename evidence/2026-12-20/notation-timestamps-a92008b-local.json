@@ -1,0 +1,33 @@
+{
+  "candidate": "a92008b6825986fa3908c5b003867a194f96004c",
+  "observed_on": "2026-12-20",
+  "capabilities": [
+    "RELEASE.NOTATION"
+  ],
+  "decision": "docs/adr/0213-notation-timestamps.md",
+  "host": "Darwin arm64 (Apple M1 Max) workstation",
+  "runtime": "owned native PostgreSQL 16.15 on loopback 35432 as a nonowner, nonsuperuser runtime role without BYPASSRLS",
+  "clients": {
+    "notation": "stock notation 1.3.2 (.cache/cratectl-notation-1.3.2)",
+    "openssl": "stock OpenSSL 4.1.1 as two RFC 3161 time-stamping authorities (openssl ts -reply) behind a loopback HTTP handler",
+    "curl": "stock curl"
+  },
+  "result": "Stock notation signed four images, requesting RFC 3161 timestamps from stock OpenSSL time-stamping authorities: one in JWS and one in COSE stamped by the owned authority, one unstamped, and one stamped by a rogue authority with its own root. With a signature policy naming the signer's root and the owned authority's root as notation_timestamp_certificates, a reader's pull served the two owned-stamped images (200) and refused the unstamped and rogue-stamped ones (403); after the timestamp roots were removed, all four were served. Stock notation verify, with the signer in ca:acme-release and the owned authority in tsa:owned under a strict trust policy, verified the JWS and COSE stamped signatures. The Notation signature and revocation-list journeys passed unchanged.",
+  "passes": [
+    {
+      "gate": "the three Notation journeys at the commit",
+      "result": "pass: 3 tests, 0 failures, 0 skips",
+      "raw_log": ".private/notation-timestamps-a92008b-pass.log",
+      "raw_sha256": "c7b63d197bc0a04c08819f3685b6a96978a3db38a39ca8a36086526685c52304"
+    }
+  ],
+  "negative_controls": [
+    {
+      "mutation": "the journey against the parent 34305a0",
+      "outcome": "the policy naming notation_timestamp_certificates was refused (400)",
+      "raw_log": ".private/notation-timestamps-a92008b-neg.log",
+      "raw_sha256": "b7109e4aec971e840bb0fa4a0be581bab820a777c685378bb32c232befb97821"
+    }
+  ],
+  "limits": "Local macOS ARM64; Linux replay pending. cratectl checks the signing chain at the token's time, while stock notation also requires validity across the token's accuracy; authorities' revocation is not checked."
+}
