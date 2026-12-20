@@ -6,13 +6,38 @@ environments and every later stage. Both commit identities must be
 imfeelingtheagi on main. The owner authorized GitHub CI for this work.
 Broad readiness, security and packaging remain unqualified.
 
+## 2026-12-20 progress
+
+29 capabilities are verified, the ledger's first: 380 are implementing, 38
+planned and 3 implemented.
+
+- **The first verification review** (`docs/qualification/verification-review.md`).
+  A row is verified only against a whole campaign that the exact-source
+  verifier accepted at one candidate, and only when every item its own
+  limits name as remaining has later evidence, its journeys show exact
+  bytes, permissions and tenant isolation, a policy denial and recovery,
+  every journey behind it passed in the campaign on Linux amd64 and arm64,
+  plainly and under the race detector, and no open defect affects it. The
+  review checked the 35 format replication rows that awaited such a
+  campaign against `72209eb`. 29 are verified there: OCI, Maven, npm, PyPI,
+  Cargo, APT, RPM, APK, opkg, Helm, Conan, Composer, RubyGems, Conda,
+  Swift, Pub, Terraform, Ansible, Vagrant (on amd64, as its workflow
+  declares), p2, Bower, Bazel, Git LFS, Hugging Face, generic, LuaRocks,
+  Nix, VCS and Skills replication, each with its stock clients' versions.
+  Six are not, and their next actions name what they lack: Go (offline
+  export provenance for replicated modules), CocoaPods (trunk-style
+  publication, and its macOS workflow was not in the campaign), Chef and
+  Puppet (a two-installation journey) and CRAN (DEFECT.0195 is open); Hex
+  stays owner-gated. Each decision and its reasons are in
+  `docs/qualification/verification-review.json`. The other rows that await
+  a whole campaign are reviewed next, the same way.
+
 ## 2026-12-19 progress
 
-The ledger is unchanged at 409 capabilities implementing, 38 planned and 3
-implemented. None is verified. A whole qualification campaign at one
-candidate is now accepted: `72209eb`, which carries schema 22. The 249 rows
-whose remaining step was such a campaign are next reviewed against it, one
-by one, since most rows' limits still name work besides it.
+A whole qualification campaign at one candidate is now accepted:
+`72209eb`, which carries schema 22. The 249 rows whose remaining step was
+such a campaign are reviewed against it one by one, since most rows' limits
+still name work besides it; the first 35 are reviewed above.
 
 - **Schema 22 is whole-campaign accepted at `72209eb`** (run 50554197403).
   All six workflows that its push selected passed: CI, the JVM, Go module,
