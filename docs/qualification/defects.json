@@ -1614,12 +1614,13 @@
       "id": "DEFECT.0149",
       "summary": "macOS ARM64 NuGet SDK reads a different number of dependencies from HTTP registration and the original Nuspec for a supplementary Unicode flag case",
       "candidate": "12b19684b47210dc485b6aea362de6537c7c5031",
-      "state": "Open. The original macOS HTTP failure and both original Linux HTTP passes are retained. The owned Ubuntu SDK probe confirms the dependency count changes with globalization mode.",
+      "state": "Open, diagnosed 2026-12-20. On macOS 27 (Darwin 27.2) the stock SDK 10.0.403 runs .NET 10.0.14 with the system ICU, whose invariant casing maps U+10D70 to U+10D50 (ToUpperInvariant and ordinal-ignore-case hashes agree), so the SDK's Nuspec reader merges corpus case 46's two Owned.A dependencies whose include flags differ only by that Unicode 16 case pair, while its HTTP registration reader keeps both; on Linux with ICU 74 (Unicode 15.1) both readers keep both. The hosted profile failed case 46 alone, identically at 8b8674b and 7e2b667 on this host. Because the SDK's own two readers disagree on macOS and agree on Linux, no registration projection matches both platforms; cratectl's follows Linux. The original macOS HTTP failure and both original Linux HTTP passes are retained.",
       "first_failure": "evidence/2026-11-18/local-12b1968-qualification.json",
       "diagnosis": "evidence/2026-11-18/nuget-supplementary-globalization.json",
       "restore_replay": "evidence/2026-11-18/nuget-stock-restore-5d2d978-arm64.json",
-      "next": "Compare native Linux and Windows stock restore with the same owned cases. Broaden the asset controls before changing registration semantics. Preserve the raw cardinality observation.",
-      "limits": "Observed with actual .NET SDK 10.0.403 on macOS ARM64 after 677 successful local conformance assertions. Both original native Linux HTTP runs matched all 56 fixtures. The focused probe isolates reader and casing behavior."
+      "next": "Decide in review whether a divergence between the stock SDK's own readers on one platform's ICU is a cratectl defect; if it is, compare native Windows, which uses its own NLS or ICU, with the same owned case before changing registration semantics. Preserve the raw cardinality observation.",
+      "limits": "Observed with actual .NET SDK 10.0.403 on macOS ARM64 after 677 successful local conformance assertions. Both original native Linux HTTP runs matched all 56 fixtures. The focused probe isolates reader and casing behavior.",
+      "diagnosis_root_cause": "evidence/2026-12-20/nuget-registrations-7e2b667-local.json"
     },
     {
       "id": "DEFECT.0150",
