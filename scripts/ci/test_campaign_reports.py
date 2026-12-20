@@ -873,8 +873,9 @@ class CampaignReports(unittest.TestCase):
 
         current = Workflow()
         declared = declared_not_native(current, 'arm64')
-        self.assertEqual(len(declared), 8)
+        self.assertEqual(len(declared), 9)
         self.assertIn('TestVagrantBoxesWithStockVagrant', declared)
+        self.assertIn('TestVagrantSurviveDaemonRestartAndInterruptedPublication', declared)
         self.assertEqual(declared_not_native(current, 'amd64'), [])
         name = 'ci-summary-arm64'
         report = self.report(name)

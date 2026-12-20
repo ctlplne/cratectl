@@ -395,11 +395,18 @@ func TestAPKRepositoriesWithStockApk(t *testing.T) {
 // container stops when the test ends.
 func startAPKClient(t *testing.T, docker string, p *replicationPair) (*apkClient, string) {
 	t.Helper()
+	return startAPKClientAt(t, docker, strings.Replace(p.base, "127.0.0.1", "example.com", 1), p.caFile)
+}
+
+// startAPKClientAt starts the client for a server at baseURL, trusting caFile
+// unless it is empty, as for a plain HTTP baseURL.
+func startAPKClientAt(t *testing.T, docker, baseURL, caFile string) (*apkClient, string) {
+	t.Helper()
 	token, err := crypt.Token()
 	if err != nil {
 		t.Fatal(err)
 	}
-	base, err := url.Parse(strings.Replace(p.base, "127.0.0.1", "example.com", 1))
+	base, err := url.Parse(baseURL)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -409,7 +416,15 @@ func startAPKClient(t *testing.T, docker string, p *replicationPair) (*apkClient
 	}
 	c.docker2(true, "run", "--detach", "--rm", "--name", c.name, "--add-host", "example.com:host-gateway", apkClientImage, "sleep", "1800")
 	t.Cleanup(func() { exec.Command(docker, "stop", "--time", "1", c.name).Run() })
-	c.docker2(true, "cp", p.caFile, c.name+":/opt/ca.pem")
+	if caFile == "" {
+		// The fixtures add /opt/ca.pem to the trust store; plain HTTP
+		// needs no CA, so it stays empty.
+		caFile = filepath.Join(c.private, "no-ca.pem")
+		if err := os.WriteFile(caFile, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c.docker2(true, "cp", caFile, c.name+":/opt/ca.pem")
 	out, err := c.exec(apkFixtures)
 	if err != nil {
 		t.Fatal("building fixtures", err, out)

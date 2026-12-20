@@ -126,6 +126,8 @@ type rpmClient struct {
 	repoGPGCheck bool
 	// dnfOptions are added to dnf's install command line.
 	dnfOptions string
+	// plain marks a plain HTTP base URL, which needs no CA.
+	plain bool
 }
 
 func (c *rpmClient) run(want bool, args ...string) string {
@@ -154,7 +156,11 @@ func (c *rpmClient) configure(token string, repos ...string) {
 	var config strings.Builder
 	repoGPGCheck := map[bool]string{true: "1", false: "0"}[c.repoGPGCheck]
 	for _, repo := range repos {
-		config.WriteString("[cratectl-" + repo + "]\nname=cratectl " + repo + "\nbaseurl=" + c.baseURL + "/rpm/" + repo + "/\nsslcacert=/opt/ca.pem\n" +
+		ca := "sslcacert=/opt/ca.pem\n"
+		if c.plain {
+			ca = ""
+		}
+		config.WriteString("[cratectl-" + repo + "]\nname=cratectl " + repo + "\nbaseurl=" + c.baseURL + "/rpm/" + repo + "/\n" + ca +
 			"username=token\npassword=" + token + "\ngpgcheck=1\ngpgkey=file:///opt/key.pub\nrepo_gpgcheck=" + repoGPGCheck + "\nenabled=1\nmetadata_expire=0\nskip_if_unavailable=False\n\n")
 	}
 	file := filepath.Join(c.private, "cratectl.repo")
@@ -506,17 +512,26 @@ func TestRPMRepositoriesWithStockDNF(t *testing.T) {
 // stops when the test ends.
 func startRPMClient(t *testing.T, docker string, p *replicationPair) (*rpmClient, string) {
 	t.Helper()
+	return startRPMClientAt(t, docker, strings.Replace(p.base, "127.0.0.1", "example.com", 1), p.caFile)
+}
+
+// startRPMClientAt starts the client for a server at baseURL, trusting caFile
+// unless it is empty, as for a plain HTTP baseURL.
+func startRPMClientAt(t *testing.T, docker, baseURL, caFile string) (*rpmClient, string) {
+	t.Helper()
 	token, err := crypt.Token()
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := &rpmClient{t: t, docker: docker, name: "cratectl-rpm-" + strings.ToLower(token[:10]), private: t.TempDir(), baseURL: strings.Replace(p.base, "127.0.0.1", "example.com", 1)}
+	c := &rpmClient{t: t, docker: docker, name: "cratectl-rpm-" + strings.ToLower(token[:10]), private: t.TempDir(), baseURL: baseURL, plain: caFile == ""}
 	if strings.TrimSpace(c.run(true, "images", "-q", rpmClientImage)) == "" {
 		c.run(true, "pull", rpmClientImage)
 	}
 	c.run(true, "run", "--detach", "--rm", "--name", c.name, "--add-host", "example.com:host-gateway", rpmClientImage, "sleep", "1800")
 	t.Cleanup(func() { exec.Command(docker, "stop", "--time", "1", c.name).Run() })
-	c.run(true, "cp", p.caFile, c.name+":/opt/ca.pem")
+	if caFile != "" {
+		c.run(true, "cp", caFile, c.name+":/opt/ca.pem")
+	}
 	// Package mirrors fail transiently; retry and require the tools.
 	out, err := c.exec("for attempt in 1 2 3; do dnf -y -q install rpm-build rpm-sign gnupg2 >/dev/null 2>&1; command -v rpmbuild >/dev/null && command -v rpmsign >/dev/null && break; sleep 5; done; " +
 		"command -v rpmbuild >/dev/null && command -v rpmsign >/dev/null && rpm --version && " + rpmFixtureSpecs)

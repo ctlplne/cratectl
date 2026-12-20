@@ -3,7 +3,7 @@ import pathlib,re,sys
 
 # This exact integration-only test invokes owned candidate CLI/external tools.
 # It is excluded from every product binary; no production HTTP file is exempt.
-SERVER_EXEC_TESTS={pathlib.Path('internal/server/go_module_export_collect_integration_test.go'),pathlib.Path('internal/server/npm_clients_integration_test.go'),pathlib.Path('internal/server/nuget_powershell_integration_test.go'),pathlib.Path('internal/server/pypi_clients_integration_test.go'),
+SERVER_EXEC_TESTS={pathlib.Path('internal/server/go_module_export_collect_integration_test.go'),pathlib.Path('internal/server/npm_clients_integration_test.go'),pathlib.Path('internal/server/package_restart_integration_test.go'),pathlib.Path('internal/server/p2_restart_integration_test.go'),pathlib.Path('internal/server/nuget_powershell_integration_test.go'),pathlib.Path('internal/server/pypi_clients_integration_test.go'),
                    pathlib.Path('internal/server/cli_pages_integration_test.go'),
                    pathlib.Path('internal/server/client_configuration_integration_test.go'),
                    pathlib.Path('internal/server/conda_proxy_integration_test.go'),

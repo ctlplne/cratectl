@@ -99,11 +99,18 @@ nix-store -r ` + c.out + ` --option substituters '` + strings.Join(caches, " ") 
 
 func startNixClient(t *testing.T, docker string, p *replicationPair) *nixClient {
 	t.Helper()
+	return startNixClientAt(t, docker, strings.Replace(p.base, "127.0.0.1", "example.com", 1), p.caFile)
+}
+
+// startNixClientAt starts the client for a server at baseURL, trusting
+// caFile unless it is empty, as for a plain HTTP baseURL.
+func startNixClientAt(t *testing.T, docker, baseURL, caFile string) *nixClient {
+	t.Helper()
 	token, err := crypt.Token()
 	if err != nil {
 		t.Fatal(err)
 	}
-	base, err := url.Parse(strings.Replace(p.base, "127.0.0.1", "example.com", 1))
+	base, err := url.Parse(baseURL)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +120,15 @@ func startNixClient(t *testing.T, docker string, p *replicationPair) *nixClient 
 	}
 	c.docker2(true, "run", "--detach", "--rm", "--name", c.name, "--add-host", "example.com:host-gateway", nixClientImage, "sleep", "3600")
 	t.Cleanup(func() { exec.Command(docker, "stop", "--time", "1", c.name).Run() })
-	c.docker2(true, "cp", p.caFile, c.name+":/root/ca.pem")
+	if caFile == "" {
+		// nix reads /root/ca.pem as its certificate file; plain HTTP needs
+		// no CA, so it stays empty.
+		caFile = filepath.Join(c.private, "no-ca.pem")
+		if err := os.WriteFile(caFile, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c.docker2(true, "cp", caFile, c.name+":/root/ca.pem")
 	out, err := c.exec(nixFixtures)
 	if err != nil {
 		t.Fatal("building fixtures", err, out)

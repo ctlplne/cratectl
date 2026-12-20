@@ -143,6 +143,13 @@ func (c *opkgClient) sign(p *replicationPair, repo, key string) int {
 // server as example.com and builds the fixtures; it stops with the test.
 func startOPKGClient(t *testing.T, docker string, p *replicationPair) (*opkgClient, string) {
 	t.Helper()
+	return startOPKGClientAt(t, docker, strings.Replace(p.base, "127.0.0.1", "example.com", 1), p.caFile)
+}
+
+// startOPKGClientAt starts the client for a server at baseURL, trusting
+// caFile unless it is empty, as for a plain HTTP baseURL.
+func startOPKGClientAt(t *testing.T, docker, baseURL, caFile string) (*opkgClient, string) {
+	t.Helper()
 	image, ok := opkgClientImages[runtime.GOARCH]
 	if !ok {
 		t.Fatal("no pinned OpenWrt rootfs for", runtime.GOARCH)
@@ -151,7 +158,7 @@ func startOPKGClient(t *testing.T, docker string, p *replicationPair) (*opkgClie
 	if err != nil {
 		t.Fatal(err)
 	}
-	base, err := url.Parse(strings.Replace(p.base, "127.0.0.1", "example.com", 1))
+	base, err := url.Parse(baseURL)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +168,15 @@ func startOPKGClient(t *testing.T, docker string, p *replicationPair) (*opkgClie
 	}
 	c.docker2(true, "run", "--detach", "--rm", "--name", c.name, "--add-host", "example.com:host-gateway", image, "sleep", "1800")
 	t.Cleanup(func() { exec.Command(docker, "stop", "--time", "1", c.name).Run() })
-	c.docker2(true, "cp", p.caFile, c.name+":/root/ca.pem")
+	if caFile == "" {
+		// The fixtures trust /root/ca.pem; plain HTTP needs no CA, so it
+		// stays empty.
+		caFile = filepath.Join(c.private, "no-ca.pem")
+		if err := os.WriteFile(caFile, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c.docker2(true, "cp", caFile, c.name+":/root/ca.pem")
 	out, err := c.exec(opkgFixtures)
 	if err != nil {
 		t.Fatal("building fixtures", err, out)

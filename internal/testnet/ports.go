@@ -34,16 +34,29 @@ func ListenOwned() (net.Listener, error) {
 // on that address relays each connection, byte for byte, to the listener;
 // the address is reachable only from the host and its containers.
 func withBridgeRelay(listener net.Listener) net.Listener {
-	if runtime.GOOS != "linux" {
+	relay := BridgeRelay(listener.Addr().String())
+	if relay == nil {
 		return listener
+	}
+	return &relayedListener{Listener: listener, relay: relay}
+}
+
+// BridgeRelay relays port 38443 of the docker0 bridge's host address to
+// target on Linux, so that containers reach a loopback-only listener, such
+// as an owned daemon process, at host-gateway. Each connection dials target
+// anew, so the relay outlives a restart of the process behind it. It
+// returns nil where there is no docker0 bridge to relay from.
+func BridgeRelay(target string) net.Listener {
+	if runtime.GOOS != "linux" {
+		return nil
 	}
 	bridge, err := net.InterfaceByName("docker0")
 	if err != nil {
-		return listener
+		return nil
 	}
 	addrs, err := bridge.Addrs()
 	if err != nil {
-		return listener
+		return nil
 	}
 	for _, addr := range addrs {
 		ip, _, err := net.ParseCIDR(addr.String())
@@ -52,9 +65,8 @@ func withBridgeRelay(listener net.Listener) net.Listener {
 		}
 		relay, err := net.Listen("tcp4", net.JoinHostPort(ip.String(), "38443"))
 		if err != nil {
-			return listener
+			return nil
 		}
-		target := listener.Addr().String()
 		go func() {
 			for {
 				in, err := relay.Accept()
@@ -76,9 +88,9 @@ func withBridgeRelay(listener net.Listener) net.Listener {
 				}()
 			}
 		}()
-		return &relayedListener{Listener: listener, relay: relay}
+		return relay
 	}
-	return listener
+	return nil
 }
 
 type relayedListener struct {
