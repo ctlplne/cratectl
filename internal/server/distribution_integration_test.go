@@ -5,6 +5,7 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"math/rand"
@@ -28,6 +29,9 @@ import (
 // and publishes the files, refusing tampered bundles and untrusted keys; the
 // source accepts only an exact receipt; later rollout waves wait for earlier
 // acknowledgments; and a withdrawn distribution's bundle is no longer served.
+// A reader cannot open, acknowledge or withdraw a distribution, another
+// tenant finds no release of the name, and a release file denied after the
+// release was recorded withholds the bundle until the denial is lifted.
 func TestReleaseDistributionToDisconnectedDestination(t *testing.T) {
 	releaseDistributionJourney(t, false)
 }
@@ -113,6 +117,39 @@ func releaseDistributionJourney(t *testing.T, installations bool) {
 	}
 	distribute("site-a", 1, 201)
 	distribute("site-b", 2, 409)
+	// Permission: a reader cannot open, acknowledge or withdraw a
+	// distribution.
+	reader := provisionReader(t, p, "dist-reader")
+	for n, request := range []struct{ path, body string }{
+		{"/api/v1/releases/app/1.0/distributions", `{"destination": "site-c", "wave": 1}`},
+		{"/api/v1/releases/app/1.0/distributions/site-a/acknowledgment", `{}`},
+		{"/api/v1/releases/app/1.0/distributions/site-a/withdraw", `{"reason": "not the reader's to withdraw"}`},
+	} {
+		if w := mavenHTTP(t, p.s, reader, "POST", request.path, request.body, "Idempotency-Key", "dist-reader-"+strconv.Itoa(n)); w.Code != 403 {
+			t.Fatal("a reader changed a distribution", request.path, w.Code, w.Body.String())
+		}
+	}
+	// Tenancy: another tenant's administrator finds no release of the name.
+	elsewhere, err := crypt.Token()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Provision(context.Background(), p.ownerDSN, "dist-elsewhere", "elsewhere-admin", "admin", elsewhere, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	for _, route := range []string{"bundle-document", "bundle?destination=site-a", "distributions"} {
+		if w := mavenHTTP(t, p.s, elsewhere, "GET", "/api/v1/releases/app/1.0/"+route, ""); w.Code != 404 {
+			t.Fatal("another tenant reached this tenant's release", route, w.Code, w.Body.String())
+		}
+	}
+	// Policy: a file denied after the release was recorded withholds the
+	// whole bundle, which is an export, until the denial is lifted
+	// (DEFECT.0212).
+	p.deny("builds", "app/1.0/notes.txt", crypt.Digest([]byte("release notes\n")))
+	if code := run(true, curl, "--silent", "--output", "/dev/null", "--write-out", "%{http_code}", "--header", "@"+header(p.sourceOwner), api+"bundle?destination=site-a"); code != "409" {
+		t.Fatal("a bundle carried a denied file", code)
+	}
+	pairDecide(t, p, "builds", "app/1.0/notes.txt", "allowed")
 	// A resumable download under the bandwidth limit.
 	p.s.BundleBytesPerSecond.Store(64 << 10)
 	bundleURL := api + "bundle?destination=site-a"

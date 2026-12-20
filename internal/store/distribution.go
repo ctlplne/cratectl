@@ -64,7 +64,10 @@ type BundleDocument struct {
 }
 
 // ReleaseBundleDocument renders the canonical bundle document for a
-// visible release.
+// visible release whose every file current policy still offers: a bundle is
+// an export, so a file since denied, held for review or retired in its
+// repository, or a VCS object it reaches, withholds the whole bundle as it
+// withholds promotion (DEFECT.0212).
 func (s *Store) ReleaseBundleDocument(ctx context.Context, i Identity, name, version string) (BundleDocument, []byte, *crypt.DSSEEnvelope, error) {
 	var doc BundleDocument
 	var raw []byte
@@ -75,6 +78,9 @@ func (s *Store) ReleaseBundleDocument(ctx context.Context, i Identity, name, ver
 			return err
 		}
 		if err := releaseVisibleInTx(ctx, tx, i, release); err != nil {
+			return err
+		}
+		if err := releaseConsumableInTx(ctx, tx, i, release); err != nil {
 			return err
 		}
 		doc = BundleDocument{Format: ReleaseBundleFormat, Tenant: i.Tenant, Name: name, Version: version, ManifestDigest: release.ManifestDigest, Files: []BundleFile{}}
@@ -107,6 +113,74 @@ func (s *Store) ReleaseBundleDocument(ctx context.Context, i Identity, name, ver
 		return err
 	})
 	return doc, raw, envelope, err
+}
+
+// releaseConsumableInTx checks every manifest entry as the caller under its
+// repository's current grants, review, decisions and lifecycle, as
+// promotion does, with the exact recorded bytes, and every object a VCS tag
+// reaches. An OCI manifest's graph is read entry by entry; other files are
+// checked together in one query, so a release of a thousand files costs one
+// read per repository and one per release.
+func releaseConsumableInTx(ctx context.Context, tx pgx.Tx, i Identity, release Release) error {
+	withheld := func(repo, path string, why any) error {
+		return fmt.Errorf("%w: %s/%s is withheld by current policy (%v)", ErrConflict, repo, path, why)
+	}
+	sources := map[string]Repository{}
+	var repos, paths, digests []string
+	var sizes, revisions []int64
+	var reviews []bool
+	for _, a := range release.Manifest {
+		r, seen := sources[a.Repository]
+		if !seen {
+			var err error
+			if r, err = repositoryInTx(ctx, tx, i, a.Repository, "read"); err != nil {
+				return withheld(a.Repository, a.Path, err)
+			}
+			sources[a.Repository] = r
+		}
+		if r.Format == "oci" {
+			stored, _, err := readReleaseGraphInTx(ctx, tx, i, a.Repository, a.Path)
+			if err != nil {
+				return withheld(a.Repository, a.Path, err)
+			}
+			if stored.Digest != a.Digest || stored.Size != a.Size {
+				return withheld(a.Repository, a.Path, "changed since the release was recorded")
+			}
+			continue
+		}
+		revision := int64(-1)
+		if r.Mode == "proxy" {
+			revision = r.SourceRevision
+		}
+		repos, paths, digests = append(repos, a.Repository), append(paths, a.Path), append(digests, a.Digest)
+		sizes, revisions, reviews = append(sizes, a.Size), append(revisions, revision), append(reviews, r.RequireReview)
+		if a.Closure != nil {
+			if _, err := releaseClosureObjectsInTx(ctx, tx, i, release, a); err != nil {
+				return fmt.Errorf("%w: %v", ErrConflict, err)
+			}
+		}
+	}
+	if len(repos) == 0 {
+		return nil
+	}
+	var repo, path, reason string
+	err := tx.QueryRow(ctx, `SELECT m.repo,m.path,CASE WHEN a.path IS NULL THEN 'missing' WHEN a.digest<>m.digest OR a.size<>m.size THEN 'changed since the release was recorded'
+ WHEN COALESCE(nl.deleted,false) THEN 'retired' WHEN COALESCE(d.decision,a.decision)='denied' THEN 'denied'
+ WHEN m.revision>=0 AND a.source_revision<>m.revision THEN 'its source changed' ELSE 'awaiting review' END
+FROM unnest($1::text[],$2::text[],$3::text[],$4::bigint[],$5::bigint[],$6::boolean[]) AS m(repo,path,digest,size,revision,review)
+LEFT JOIN cratectl.artifacts a ON (a.tenant,a.repository,a.path)=($7,m.repo,m.path)
+LEFT JOIN cratectl.content_decisions d ON (d.tenant,d.repository,d.digest)=(a.tenant,a.repository,a.digest)
+LEFT JOIN cratectl.artifact_lifecycle nl ON (nl.tenant,nl.repository,nl.path)=(a.tenant,a.repository,a.path)
+WHERE a.path IS NULL OR a.digest<>m.digest OR a.size<>m.size OR COALESCE(nl.deleted,false) OR COALESCE(d.decision,a.decision)='denied'
+ OR m.revision>=0 AND a.source_revision<>m.revision OR m.review AND COALESCE(d.decision,a.decision)<>'allowed' LIMIT 1`,
+		repos, paths, digests, sizes, revisions, reviews, i.Tenant).Scan(&repo, &path, &reason)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return withheld(repo, path, reason)
 }
 
 // ReleaseBundleClosures reads the objects each VCS tag of a visible release

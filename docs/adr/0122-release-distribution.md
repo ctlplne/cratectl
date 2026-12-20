@@ -40,3 +40,11 @@ withdrawal semantics (DIST.*).
    destination of earlier waves has acknowledged.
 7. **Withdrawal.** A withdrawn distribution's bundle is no longer served and
    the withdrawal is journaled; destinations act on the notice themselves.
+8. **Policy.** A bundle is an export of the release's files. Every request
+   for its document or its bytes re-checks each file as the caller under its
+   repository's current grants, review, decisions and lifecycle, as
+   promotion does, and every object a VCS tag reaches. A file since denied,
+   retired or held for review withholds the whole bundle (`409`) until
+   policy allows it again. Before DEFECT.0212 the bundle carried such a file.
+   The check is one query per release beside a grant read per repository,
+   so a release of 1000 files costs no more to bundle than before.
