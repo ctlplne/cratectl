@@ -52,6 +52,8 @@ image it had signed.
 
 ## Consequences
 
+- Timestamps from RFC 3161 authorities are ADR 0213.
+
 - Stock notation's COSE and JWS signatures from the same authority satisfy
   one policy. Revoking the signing certificate in a current list refuses
   both, without dropping the authority.

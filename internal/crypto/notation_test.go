@@ -50,22 +50,22 @@ func TestVerifyNotationJWS(t *testing.T) {
 	now := time.Now().UTC().Format(time.RFC3339)
 	key, der, root := notationCert(t, x509.ExtKeyUsageCodeSigning)
 	envelope := notationEnvelope(t, key, der, digest, now)
-	if got, err := VerifyNotationJWS(envelope, []string{root}, nil); err != nil || got != digest {
+	if got, err := VerifyNotationJWS(envelope, []string{root}, nil, nil); err != nil || got != digest {
 		t.Fatal("verify", err, got)
 	}
 	_, _, other := notationCert(t, x509.ExtKeyUsageCodeSigning)
-	if _, err := VerifyNotationJWS(envelope, []string{other}, nil); err == nil {
+	if _, err := VerifyNotationJWS(envelope, []string{other}, nil, nil); err == nil {
 		t.Fatal("verified under an untrusted root")
 	}
 	tampered := strings.Replace(string(envelope), `"signature":"`, `"signature":"A`, 1)
-	if _, err := VerifyNotationJWS([]byte(tampered), []string{root}, nil); err == nil {
+	if _, err := VerifyNotationJWS([]byte(tampered), []string{root}, nil, nil); err == nil {
 		t.Fatal("verified a changed signature")
 	}
 	serverKey, serverDER, serverRoot := notationCert(t, x509.ExtKeyUsageServerAuth)
-	if _, err := VerifyNotationJWS(notationEnvelope(t, serverKey, serverDER, digest, now), []string{serverRoot}, nil); err == nil {
+	if _, err := VerifyNotationJWS(notationEnvelope(t, serverKey, serverDER, digest, now), []string{serverRoot}, nil, nil); err == nil {
 		t.Fatal("verified without code-signing usage")
 	}
-	if _, err := VerifyNotationJWS(notationEnvelope(t, key, der, digest, time.Now().Add(-48*time.Hour).UTC().Format(time.RFC3339)), []string{root}, nil); err == nil {
+	if _, err := VerifyNotationJWS(notationEnvelope(t, key, der, digest, time.Now().Add(-48*time.Hour).UTC().Format(time.RFC3339)), []string{root}, nil, nil); err == nil {
 		t.Fatal("verified a signing time outside the certificate's validity")
 	}
 }

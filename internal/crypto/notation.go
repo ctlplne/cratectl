@@ -53,8 +53,12 @@ func ParseTrustedCertificates(raw []string) (*x509.CertPool, error) {
 // x5c chain must reach a trusted root with code-signing usage at the signing
 // time, through certificates no revocation list refuses (notationRevoked),
 // and the signature over the protected header and payload must verify under
-// the leaf key. It returns the signed target artifact digest.
-func VerifyNotationJWS(envelope []byte, trustedRoots, revocationLists []string) (string, error) {
+// the leaf key. With timestamp roots, the envelope must carry an RFC 3161
+// time-stamp token over its signature from an authority under one of them,
+// and the chain is checked at the token's time instead of the signing time
+// the signer claims (notationTime). It returns the signed target artifact
+// digest.
+func VerifyNotationJWS(envelope []byte, trustedRoots, revocationLists, timestampRoots []string) (string, error) {
 	if len(envelope) > MaxDSSEBytes {
 		return "", ErrNotation
 	}
@@ -70,7 +74,8 @@ func VerifyNotationJWS(envelope []byte, trustedRoots, revocationLists []string) 
 		Payload   string `json:"payload"`
 		Protected string `json:"protected"`
 		Header    struct {
-			X5C []string `json:"x5c"`
+			X5C       []string `json:"x5c"`
+			Timestamp []byte   `json:"io.cncf.notary.timestampSignature"`
 		} `json:"header"`
 		Signature string `json:"signature"`
 	}
@@ -129,10 +134,25 @@ func VerifyNotationJWS(envelope []byte, trustedRoots, revocationLists []string) 
 		}
 		certs = append(certs, cert)
 	}
-	if !notationChains(certs, roots, signedAt, lists) || !notationSignature(certs[0], header.Alg, []byte(jws.Protected+"."+jws.Payload), signature) {
+	at, err := notationTime(signedAt, jws.Header.Timestamp, signature, timestampRoots)
+	if err != nil || !notationChains(certs, roots, at, lists) || !notationSignature(certs[0], header.Alg, []byte(jws.Protected+"."+jws.Payload), signature) {
 		return "", ErrNotation
 	}
 	return notationTarget(payload)
+}
+
+// notationTime is the time a Notary Project signature's chain is checked at:
+// the signing time the signer claims, or, when timestamp roots are given,
+// the time of the envelope's RFC 3161 time-stamp token over the signature,
+// which must come from an authority under one of them (ADR 0213).
+func notationTime(signedAt time.Time, token, signature []byte, timestampRoots []string) (time.Time, error) {
+	if len(timestampRoots) == 0 {
+		return signedAt, nil
+	}
+	if len(token) == 0 {
+		return time.Time{}, ErrNotation
+	}
+	return VerifyRFC3161Timestamp(token, signature, timestampRoots)
 }
 
 // notationSignature verifies a signature over message under a leaf

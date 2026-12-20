@@ -84,12 +84,12 @@ func TestVerifyNotationCOSE(t *testing.T) {
 	key, der, root := notationCert(t, x509.ExtKeyUsageCodeSigning)
 	scheme := []string{"io.cncf.notary.signingScheme"}
 	envelope := coseEnvelope(t, key, der, digest, now, scheme)
-	if got, err := VerifyNotationCOSE(envelope, []string{root}, nil); err != nil || got != digest {
+	if got, err := VerifyNotationCOSE(envelope, []string{root}, nil, nil); err != nil || got != digest {
 		t.Fatal("verify", err, got)
 	}
 	// The untagged message verifies too.
 	untagged := envelope[len(cborHead(6, 18)):]
-	if got, err := VerifyNotationCOSE(untagged, []string{root}, nil); err != nil || got != digest {
+	if got, err := VerifyNotationCOSE(untagged, []string{root}, nil, nil); err != nil || got != digest {
 		t.Fatal("verify untagged", err, got)
 	}
 	_, _, other := notationCert(t, x509.ExtKeyUsageCodeSigning)
@@ -112,13 +112,13 @@ func TestVerifyNotationCOSE(t *testing.T) {
 		"expiry not critical": {coseEnvelope(t, key, der, digest, now, scheme,
 			cborText("io.cncf.notary.expiry"), cborTagged(1, cborInt(hour.Unix()))), root},
 	} {
-		if _, err := VerifyNotationCOSE(c.envelope, []string{c.root}, nil); !errors.Is(err, ErrNotation) {
+		if _, err := VerifyNotationCOSE(c.envelope, []string{c.root}, nil, nil); !errors.Is(err, ErrNotation) {
 			t.Fatal(name, "verified:", err)
 		}
 	}
 	// An unexpired envelope whose expiry is critical verifies.
 	if _, err := VerifyNotationCOSE(coseEnvelope(t, key, der, digest, now, append(scheme, "io.cncf.notary.expiry"),
-		cborText("io.cncf.notary.expiry"), cborTagged(1, cborInt(hour.Unix()))), []string{root}, nil); err != nil {
+		cborText("io.cncf.notary.expiry"), cborTagged(1, cborInt(hour.Unix()))), []string{root}, nil, nil); err != nil {
 		t.Fatal("an unexpired envelope", err)
 	}
 }
@@ -161,7 +161,7 @@ func FuzzVerifyNotationCOSE(f *testing.F) {
 	f.Add(cborTagged(18, cborArray(cborBytes(nil), cborMap(), cborBytes(nil), cborBytes(nil))))
 	roots := []string{root}
 	f.Fuzz(func(t *testing.T, envelope []byte) {
-		_, _ = VerifyNotationCOSE(envelope, roots, nil)
+		_, _ = VerifyNotationCOSE(envelope, roots, nil, nil)
 	})
 }
 
@@ -210,10 +210,10 @@ func TestNotationRevocationLists(t *testing.T) {
 	day := now.Add(24 * time.Hour)
 	envelopes := map[string]func([]string) (string, error){
 		"cose": func(lists []string) (string, error) {
-			return VerifyNotationCOSE(coseEnvelope(t, leafKey, leafDER, digest, now, []string{"io.cncf.notary.signingScheme"}), []string{root}, lists)
+			return VerifyNotationCOSE(coseEnvelope(t, leafKey, leafDER, digest, now, []string{"io.cncf.notary.signingScheme"}), []string{root}, lists, nil)
 		},
 		"jws": func(lists []string) (string, error) {
-			return VerifyNotationJWS(notationEnvelope(t, leafKey, leafDER, digest, now.UTC().Format(time.RFC3339)), []string{root}, lists)
+			return VerifyNotationJWS(notationEnvelope(t, leafKey, leafDER, digest, now.UTC().Format(time.RFC3339)), []string{root}, lists, nil)
 		},
 	}
 	for format, verify := range envelopes {

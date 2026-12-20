@@ -204,12 +204,13 @@ func coseTime(v any) (time.Time, bool) {
 
 // VerifyNotationCOSE verifies a Notary Project COSE signature envelope as
 // VerifyNotationJWS verifies a JWS one: the x5chain must reach a trusted
-// root with code-signing usage at the signing time, through certificates no
+// root with code-signing usage at the signing time, or a time-stamp token's
+// time under timestamp roots (notationTime), through certificates no
 // revocation list refuses (notationRevoked), an expiry must not have
 // passed, every critical header must be one the scheme defines, and the
 // signature over the Sig_structure must verify under the leaf key. It
 // returns the signed target artifact digest.
-func VerifyNotationCOSE(envelope []byte, trustedRoots, revocationLists []string) (string, error) {
+func VerifyNotationCOSE(envelope []byte, trustedRoots, revocationLists, timestampRoots []string) (string, error) {
 	if len(envelope) > MaxDSSEBytes {
 		return "", ErrNotation
 	}
@@ -306,14 +307,16 @@ func VerifyNotationCOSE(envelope []byte, trustedRoots, revocationLists []string)
 		}
 		certs = append(certs, cert)
 	}
-	if !notationChains(certs, roots, signedAt, lists) || !notationSignature(certs[0], alg, coseSign1Input(protectedRaw, payload), signature) {
+	token, _ := unprotected["io.cncf.notary.timestampSignature"].([]byte)
+	at, err := notationTime(signedAt, token, signature, timestampRoots)
+	if err != nil || !notationChains(certs, roots, at, lists) || !notationSignature(certs[0], alg, coseSign1Input(protectedRaw, payload), signature) {
 		return "", ErrNotation
 	}
 	return notationTarget(payload)
 }
 
 // notationChains reports whether a leaf-first chain reaches a trusted root
-// for code signing at the signing time, through a chain that no revocation
+// for code signing at the given time, through a chain that no revocation
 // list refuses now.
 func notationChains(certs []*x509.Certificate, roots *x509.CertPool, signedAt time.Time, lists []*x509.RevocationList) bool {
 	intermediates := x509.NewCertPool()

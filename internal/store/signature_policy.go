@@ -23,11 +23,15 @@ const CosignSignaturePredicate = "https://sigstore.dev/cosign/sign/v1"
 // certificates their certificate chains must reach, and are named by the
 // predicate NotationSignaturePredicate. NotationCRLs are PEM certificate
 // revocation lists, supplied by the operator, that the chains are checked
-// against (ADR 0184).
+// against (ADR 0184). NotationTimestampCertificates are root certificates
+// of RFC 3161 time-stamping authorities: when named, each signature must
+// carry a time-stamp token over its signature from an authority under one
+// of them, and its chain is checked at the token's time (ADR 0213).
 type SignaturePolicy struct {
-	PublicKeys           []string `json:"public_keys"`
-	NotationCertificates []string `json:"notation_certificates,omitempty"`
-	NotationCRLs         []string `json:"notation_crls,omitempty"`
+	PublicKeys                    []string `json:"public_keys"`
+	NotationCertificates          []string `json:"notation_certificates,omitempty"`
+	NotationCRLs                  []string `json:"notation_crls,omitempty"`
+	NotationTimestampCertificates []string `json:"notation_timestamp_certificates,omitempty"`
 	// CertificateRoots are PEM root certificates (private PKI) that the
 	// certificate of a Sigstore bundle signed with a certificate must chain
 	// to for code signing; CertificateIdentities, when named, are the email
@@ -50,7 +54,7 @@ const NotationSignaturePredicate = "application/vnd.cncf.notary.signature"
 // or Notation roots and required predicates; Swift policies name 1–16 roots.
 func (p SignaturePolicy) validFor(format string) bool {
 	if format == SwiftFormat {
-		if len(p.SwiftCertificates) == 0 || len(p.SwiftCertificates) > 16 || len(p.PublicKeys)+len(p.NotationCertificates)+len(p.NotationCRLs)+len(p.RequiredPredicates)+len(p.CertificateRoots)+len(p.CertificateIdentities) > 0 {
+		if len(p.SwiftCertificates) == 0 || len(p.SwiftCertificates) > 16 || len(p.PublicKeys)+len(p.NotationCertificates)+len(p.NotationCRLs)+len(p.NotationTimestampCertificates)+len(p.RequiredPredicates)+len(p.CertificateRoots)+len(p.CertificateIdentities) > 0 {
 			return false
 		}
 		_, err := crypt.ParseTrustedCertificates(p.SwiftCertificates)
@@ -83,6 +87,14 @@ func (p SignaturePolicy) validFor(format string) bool {
 	}
 	if _, err := crypt.ParseRevocationLists(p.NotationCRLs); err != nil {
 		return false
+	}
+	if len(p.NotationTimestampCertificates) > 16 || len(p.NotationTimestampCertificates) > 0 && len(p.NotationCertificates) == 0 {
+		return false
+	}
+	if len(p.NotationTimestampCertificates) > 0 {
+		if _, err := crypt.ParseTrustedCertificates(p.NotationTimestampCertificates); err != nil {
+			return false
+		}
 	}
 	for _, key := range p.PublicKeys {
 		if _, err := crypt.ParseTrustedKey(key); err != nil {

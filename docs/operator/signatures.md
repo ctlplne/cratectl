@@ -112,6 +112,22 @@ one where every applicable list for a certificate is past its next update,
 so replace lists before then. cratectl does not fetch lists or ask OCSP
 responders. Certificates no list covers are not checked.
 
+To rely on an RFC 3161 time-stamping authority's clock instead of each
+signer's, name its root certificates, at most 16, and sign with
+`notation sign --timestamp-url URL --timestamp-root-cert ROOT.pem`:
+
+```json
+{"policy": {"public_keys": [], "notation_certificates": ["-----BEGIN CERTIFICATE-----\n..."],
+ "notation_timestamp_certificates": ["-----BEGIN CERTIFICATE-----\n..."],
+ "required_predicates": ["application/vnd.cncf.notary.signature"]}}
+```
+
+A signature then counts only with a time-stamp token over its signature
+from an authority under one of those roots, whose certificate's only
+extended key usage is a critical time stamping. Its certificate chain is
+checked at the token's time instead of the signing time it claims. Without
+these roots, tokens are ignored (ADR 0213).
+
 ## Maven artifact signatures
 
 A Maven repository can require the detached OpenPGP signatures that Maven

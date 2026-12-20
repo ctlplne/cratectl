@@ -1447,7 +1447,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, required: [policy], properties: {policy: {type: object, nullable: true, properties: {public_keys: {type: array, items: {type: string}}, notation_certificates: {type: array, items: {type: string}}, required_predicates: {type: array, items: {type: string}}, swift_certificates: {type: array, items: {type: string}}, require_signed: {type: boolean}}}}}
+            schema: {type: object, required: [policy], properties: {policy: {type: object, nullable: true, properties: {public_keys: {type: array, items: {type: string}}, notation_certificates: {type: array, items: {type: string}}, notation_crls: {type: array, items: {type: string}}, notation_timestamp_certificates: {type: array, items: {type: string}, description: "PEM roots of RFC 3161 time-stamping authorities; Notation signatures must then carry a time-stamp token from one, and are checked at its time (ADR 0213)."}, required_predicates: {type: array, items: {type: string}}, swift_certificates: {type: array, items: {type: string}}, require_signed: {type: boolean}}}}}
       responses:
         '200': {description: "repository and enforced."}
   /api/v1/repositories/{repository}/signatures:
