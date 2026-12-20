@@ -1,0 +1,50 @@
+{
+  "candidate": "bb8e803e0bfc720e11a4c68faa0a5a7744cc3978",
+  "observed_on": "2026-12-20",
+  "capabilities": [
+    "FMT.LUAROCKS.HOSTED",
+    "FMT.LUAROCKS.PROXY",
+    "FMT.LUAROCKS.GROUP",
+    "FMT.LUAROCKS.REPLICATION",
+    "FMT.LUAROCKS.LIFECYCLE"
+  ],
+  "decision": "docs/adr/0209-luarocks-signatures.md",
+  "host": "Darwin arm64 (Apple M1 Max) workstation",
+  "runtime": "owned native PostgreSQL 16.15 on loopback 35432 as a nonowner, nonsuperuser runtime role without BYPASSRLS; the integration harness's in-process source and replica servers",
+  "clients": {
+    "luarocks": "stock LuaRocks 3.13.0 with Lua 5.5",
+    "gpg": "stock GnuPG 2.5.24 (an Ed25519 publisher key made per run)"
+  },
+  "result": "Stock luarocks upload --sign published words and greeter (which requires words) with gpg signatures, and plain unsigned. Stock luarocks install --verify, with the publisher key in its keyring, installed greeter and words, gpg reporting a good signature for each rock, from the hosted repository, a group over it, a proxy of it (which cached the origin's exact signature bytes) and a replica in another tenant; Lua ran the installed graph. The served signatures equalled the files luarocks wrote, and gpg verified the served rockspec's own signature. Controls: with an empty keyring, install --verify failed (Failed signature verification); for the unsigned rock, through the hosted repository and the proxy, it failed (Could not fetch signature file); a proxy whose remote answered greeter's signature for words' rock cached no signature and install --verify through it failed; a rockspec uploaded with another file's signature was refused (422) and not published; plain was signed later by uploading the same bytes with signatures, after which install --verify succeeded, and a second, different signature for its rock was refused (409); a replica pass copied the six files and six signatures; denying words' rock signature answered 403 for it, made install --verify fail while plain install worked, and withdrew it from the replica on the next pass; denying plain's rock made its signature 403; retention keeping one version retired the old version's two files and two signatures (4 artifacts) and install --verify got the kept version. The LuaRocks release journey now uploads with --sign: the release carried both rockspecs and all four signatures as evidence of their files, and install --verify from the promoted stage succeeded.",
+  "passes": [
+    {
+      "gate": "TestLuaRocksSignaturesWithStockLuaRocksAndGPG and TestReleasesPromoteLuaRocksWithStockLuaRocks at the commit",
+      "result": "pass: 2 tests, 0 failures, 0 skips",
+      "raw_log": ".private/luarocks-signatures-bb8e803-pass.log",
+      "raw_sha256": "24389840e33cb433e8946903b205e32c1a8dc85dfb69bf27b314389815b58da4"
+    },
+    {
+      "gate": "the same two journeys under the race detector, before the commit on the same tree",
+      "result": "pass: 2 tests, 0 failures, 0 skips, no data race",
+      "raw_log": ".private/luarocks-signatures-bb8e803-race.log",
+      "raw_sha256": "417b274b095bb67f247bc6ec2a7688166d3f9a6ec034baaff766745f899797bc"
+    },
+    {
+      "gate": "LuaRocks regressions on the same tree: every TestLuaRocks* journey, the three LuaRocks replication journeys, the release journey, the client configuration journey and the retention suites",
+      "result": "pass, except the restart and micromamba retention journeys, which need CRATECTL_QUALIFICATION_BIN_DIR and CRATECTL_CONDA_MICROMAMBA and passed when rerun with them",
+      "raw_log": ".private/luarocks-signatures-bb8e803-regress.log",
+      "raw_sha256": "3e08687440264b3e41b9751a6fbaa45dfa70c6e4afc2405d022f1c85892b75cd",
+      "rerun_log": ".private/luarocks-signatures-bb8e803-regress2.log",
+      "rerun_sha256": "1b30a699be5b3822e85fd43cc0c618c35e94b4ae26b7ab703c1ddee2ba574ee1"
+    }
+  ],
+  "negative_controls": [
+    {
+      "mutation": "the journey against the parent 87c9e88, with its stored-record check removed because the parent has no signature record type",
+      "outcome": "luarocks upload --sign succeeded but the first served signature, words-1.0-1.rockspec.asc, answered 404",
+      "raw_log": ".private/luarocks-signatures-bb8e803-neg.log",
+      "raw_sha256": "0fd024e749b71e78835672114ed2c6cae2b42750e92b6decd612f9e5f63de0ec"
+    }
+  ],
+  "limits": "Local macOS ARM64 with LuaRocks 3.13.0; Linux CI runs Ubuntu LuaRocks 3.8.0 with Lua 5.1 and GnuPG 2.4, not yet replayed. LuaRocks 3.13 ignores a failed rockspec signature, so rockspec signatures were checked with gpg directly. Repositories cannot yet require signed uploads or pin keys."
+}

@@ -329,6 +329,11 @@ Broad readiness, security and packaging remain unqualified.
     the first member holding an id owns it. A denial at the owner failed a
     group build closed. At the parent it fell through to the other
     member's copy.
+- **LuaRocks rock signatures** (`bb8e803`, ADR 0209, `evidence/2026-12-20/luarocks-signatures-bb8e803-local.json`).
+  Stock `luarocks upload --sign` and `install --verify` work against
+  hosted, group, proxy, replica and release-stage repositories. A
+  signature must bind its file's bytes, and is served only while its file
+  is. At the parent no signature was served.
 - **Conan proxies replicate what they cached** (`f28a1bf`, ADR 0197,
   `evidence/2026-12-20/conan-proxy-replication-f28a1bf-local.json`). Stock Conan deployed greeter with words' exact files from a
   replica of a proxy; a recipe no client fetched stayed away, and a denial
