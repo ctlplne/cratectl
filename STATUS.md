@@ -11,6 +11,12 @@ Broad readiness, security and packaging remain unqualified.
 226 capabilities are verified at their recorded candidates, 183 are
 implementing, 38 are planned and 3 are implemented pending verification.
 
+- [MCP integration at `93c418a2`](evidence/2026-12-21/mcp-integration-93c418a-local.json)
+  repeated all 28 checks against a generic artifact in ordinary and
+  race builds, including two daemon restarts. Both Linux integration
+  inventories now require the test. The first lint run flagged the
+  new external process in the integration test. Registering that test
+  resolved the failure. Lint, unit, race and MCP checks passed locally.
 - [MCP at `a940de8c`](evidence/2026-12-21/mcp-a940de8c-local.json)
   passed 28 SDK checks and 25 repository checks on macOS arm64. A
   [prior run](evidence/2026-12-21/mcp-051d5b07-local.json) confirmed

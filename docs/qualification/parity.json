@@ -31730,14 +31730,15 @@
         "recovery"
       ],
       "state": "implemented",
-      "candidate": "a940de8c42c8066926e0fff00aa24af42fb9c46b",
+      "candidate": "93c418a20f7af222e1dc2c6b96abb82cb4f97f1d",
       "evidence": [
         "evidence/2026-11-18/mcp-2b1ec79-native.json",
         "evidence/2026-12-21/mcp-051d5b07-local.json",
-        "evidence/2026-12-21/mcp-a940de8c-local.json"
+        "evidence/2026-12-21/mcp-a940de8c-local.json",
+        "evidence/2026-12-21/mcp-integration-93c418a-local.json"
       ],
-      "limits": "Five read-only tools passed 16 scoped checks on macOS ARM64 with the official SDK, PostgreSQL 16.15, TLS and stock npm. Scope includes tenant, grant, policy, digest evidence, restart and revocation. Additional evidence resources and native host coverage remain open. At a940de8c six read-only tools passed 28 native checks. The new lifecycle tool requires write access and an exact digest. Hold, deletion, restoration, role, tenant, credential and restart checks used the live registry. The earlier 16-format session limit was fixed in 9ddff306.",
-      "next_action": "Replay with the official SDK on native Linux and extend remaining scoped operations."
+      "limits": "Five read-only tools passed 16 scoped checks on macOS ARM64 with the official SDK, PostgreSQL 16.15, TLS and stock npm. Scope includes tenant, grant, policy, digest evidence, restart and revocation. Additional evidence resources and native host coverage remain open. At a940de8c six read-only tools passed 28 native checks. The new lifecycle tool requires write access and an exact digest. Hold, deletion, restoration, role, tenant, credential and restart checks used the live registry. The earlier 16-format session limit was fixed in 9ddff306. On macOS arm64 at 93c418a2 a generic artifact passed all 28 SDK checks in clean ordinary and race integration runs with two daemon restarts. The test is required on both Linux architectures.",
+      "next_action": "Include TestMCPScopedArtifactLifecycleWithOfficialSDK in both Linux phases of an accepted campaign. Extend scoped operations beyond the six read-only tools."
     },
     {
       "id": "UX.ACCESSIBILITY",

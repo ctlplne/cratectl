@@ -1,0 +1,146 @@
+{
+  "candidate": "93c418a20f7af222e1dc2c6b96abb82cb4f97f1d",
+  "source_dirty": false,
+  "platform": "darwin/arm64",
+  "postgres": "16.15",
+  "go": "1.27.5",
+  "mcp_sdk": "1.8.0",
+  "binary_sha256": {
+    "cratectl": "ea5d8a4cf436db5eb572f9e5c82e07449ea532e082827dc33473548793da18c0",
+    "cratectld": "16fbf368ec121297494f60b60631affd64584e773bdec8e11b4cf33aa25ae2c4"
+  },
+  "phases": {
+    "plain": {
+      "command": "go test -p=1 -count=1 -timeout=12m -tags=integration -v -run '^(TestMCPScopedArtifactLifecycleWithOfficialSDK)$' ./internal/server",
+      "passed": [
+        "TestMCPScopedArtifactLifecycleWithOfficialSDK"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 3.946,
+      "sha256": "27de7a2b4b47be14e9c2c044e559aa5dd0e11bef286fa94c55a1c3bb3e8b9284",
+      "build": "make build-mcp-qualification",
+      "binary_sha256": {
+        "cratectl-mcp": "2b6fad535d7c7ad0950792b388bd077d29aab5c16b03929386e0dbb451c54eb5",
+        "client": "fa2854e505b807cf96f0ec78e693101194b8d6f142453c9c072e695323352100"
+      }
+    },
+    "race": {
+      "command": "go test -p=1 -count=1 -timeout=12m -tags=integration -race -v -run '^(TestMCPScopedArtifactLifecycleWithOfficialSDK)$' ./internal/server",
+      "passed": [
+        "TestMCPScopedArtifactLifecycleWithOfficialSDK"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 5.157,
+      "sha256": "b730e4e2fdcc017a3eebf22a9e22e0e0528200c6dcffcfa57aa69a56c876583e",
+      "build": "make build-mcp-qualification-race",
+      "binary_sha256": {
+        "cratectl-mcp": "c3da0d23585ca1671f33a4bdcfba570be6596a2ecdb8acd0d348c6e2f9a9d6c0",
+        "client": "3d171775485fb92b6c1bbc8a05215df25413b5480e6ef9721bd93afd5a1d83aa"
+      }
+    }
+  },
+  "checked_in_each_mode": [
+    {
+      "phase": "admin-pending",
+      "protocol": "2026-07-28",
+      "checks": [
+        "native candidate stdio over MCP 2026-07-28",
+        "exact inventory of six read-only tools",
+        "admin session includes npm and git-lfs in the expanded registry format inventory",
+        "authorized repository cursor returns the next distinct repository",
+        "initial unheld lifecycle revision matches the published digest",
+        "different digest cannot receive lifecycle evidence",
+        "administrator sees the exact unassessed artifact digest"
+      ]
+    },
+    {
+      "phase": "reader-ungranted",
+      "protocol": "2026-07-28",
+      "checks": [
+        "native candidate stdio over MCP 2026-07-28",
+        "current repository grant denies the reader"
+      ]
+    },
+    {
+      "phase": "reader-pending",
+      "protocol": "2026-07-28",
+      "checks": [
+        "native candidate stdio over MCP 2026-07-28",
+        "granted reader can inspect repository review settings",
+        "unassessed digest is withheld by current policy",
+        "pending references stay outside the reader inventory"
+      ]
+    },
+    {
+      "phase": "other-tenant",
+      "protocol": "2026-07-28",
+      "checks": [
+        "native candidate stdio over MCP 2026-07-28",
+        "different tenant cannot inspect lifecycle",
+        "different live tenant credential is refused by the adapter"
+      ]
+    },
+    {
+      "phase": "admin-held",
+      "protocol": "2026-07-28",
+      "checks": [
+        "native candidate stdio over MCP 2026-07-28",
+        "hold survives restart without disclosing its reason"
+      ]
+    },
+    {
+      "phase": "admin-deleted",
+      "protocol": "2026-07-28",
+      "checks": [
+        "native candidate stdio over MCP 2026-07-28",
+        "released and deleted digest remains retained at revision three"
+      ]
+    },
+    {
+      "phase": "admin-restored",
+      "protocol": "2026-07-28",
+      "checks": [
+        "native candidate stdio over MCP 2026-07-28",
+        "restored digest is active after restart at revision four"
+      ]
+    },
+    {
+      "phase": "reader-approved",
+      "protocol": "2026-07-28",
+      "checks": [
+        "native candidate stdio over MCP 2026-07-28",
+        "read grant alone cannot inspect lifecycle after approval",
+        "approved artifact identity survives restart under the same reader grant"
+      ]
+    },
+    {
+      "phase": "revoked",
+      "protocol": "2026-07-28",
+      "checks": [
+        "native candidate stdio over MCP 2026-07-28",
+        "revoked credential cannot inspect lifecycle",
+        "currently revoked credential cannot return registry metadata"
+      ]
+    }
+  ],
+  "observed": "A restricted generic reference passed the same 28 official SDK checks as the npm fixture. The daemon was stopped and restarted twice. HTTP GET on the deleted reference returned 404 and a fresh GET after restore returned the original bytes.",
+  "campaign_inventory": {
+    "method": "scripts/ci/accept_campaign.py Source after declared_not_native exclusions. The new test was present on both architectures. This is the expected inventory only.",
+    "amd64": 1042,
+    "arm64": 1033
+  },
+  "gate": {
+    "command": "make lint test race test-mcp",
+    "result": "passed",
+    "log_sha256": "97eccac5dd7c22a7b4fd89584d335a565615cae92df85c48cdbf8f486440f843",
+    "initial_failure": "At f86111b1 the architecture check required registration of the integration-only SDK client launcher. The exact test was registered at 93c418a2."
+  },
+  "limits": [
+    "Only the selected integration test ran here. No full native Linux campaign at this commit.",
+    "The test binary and both MCP processes used the race detector in the second phase. The separate daemon and management CLI were standard builds throughout. Some Go package checks reused cached results."
+  ],
+  "broad_readiness": false,
+  "goal_complete": false
+}
