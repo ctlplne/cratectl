@@ -121,8 +121,22 @@ policy, and every URL names the proxy. A version the proxy has stored is
 described by its own validated nuspec, without an origin request, so it still
 resolves while the remote's registrations are down. Any other version is
 described by the remote's registration catalog entry, which must name the same
-package. If such a version is needed and the remote cannot be read, the index
-fails with 502 instead of omitting it. Remote registrations are not cached.
+package.
+
+The proxy caches the registration index and all its pages together under
+`nuget-catalog/registration/<lowercase-id>` (ADR 0230). Freshness is
+limited by `settings.cache.fresh_seconds` and the shortest lifetime of any
+page. The flat listing has its own lifetime. When both are fresh, a client
+can list versions through the proxy or a group after restart during an
+outage. Downloading a package for the first time still needs the upstream.
+
+Use `Cache-Control: no-cache` to refresh the listing and any required remote
+descriptions. An expired registration or failed refresh cannot serve stale
+descriptions, even with `stale_seconds` enabled. A required refresh that
+encounters an upstream 503 returns 502. Ordinary requests observe the
+two-second failure retry window. An explicit refresh can retry sooner.
+An installation that intentionally allows caching an upstream's
+`no-store` responses must opt in with `settings.cache.allow_no_store`.
 
 ### Search through a proxy
 

@@ -3,9 +3,38 @@ package server
 
 import (
 	"encoding/json"
+	"io"
+	"net/http"
 	"strings"
 	"testing"
+
+	"ctlplne.dev/cratectl/internal/nuget"
 )
+
+func TestNuGetRegistrationDocumentsShareOneBudget(t *testing.T) {
+	doc := `{"items":[]}`
+	response := func() *http.Response {
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(doc))}
+	}
+	remaining := int64(2*len(doc) - 1)
+	raw, err := readNuGetDocument(response(), remaining)
+	if err != nil || !validNuGetRegistrationJSON(raw) {
+		t.Fatal("first document rejected", err)
+	}
+	if _, err := readNuGetDocument(response(), remaining-int64(len(raw))); err == nil {
+		t.Fatal("second document over budget was admitted")
+	}
+	for _, bad := range []string{
+		`{"name":"\u0000"}`,
+		"{\"name\":\"\xff\"}",
+		strings.Repeat("[", 65) + strings.Repeat("]", 65),
+		"[" + strings.Repeat("[],", 1<<19) + "[]]",
+	} {
+		if validNuGetRegistrationJSON([]byte(bad)) {
+			t.Fatal("accepted an unsupported document of length", len(bad))
+		}
+	}
+}
 
 func TestParseNuGetRegistrationAcceptsOnlyCanonicalPaths(t *testing.T) {
 	for path, want := range map[string]nugetRegistrationRequest{
@@ -30,7 +59,7 @@ func TestParseNuGetRegistrationAcceptsOnlyCanonicalPaths(t *testing.T) {
 
 func TestNuGetProxyEntryNamesTheServingRepositoryAndBindsTheRemote(t *testing.T) {
 	const root = "https://registry.example/nuget/proxy/"
-	var c nugetRemoteCatalog
+	var c nuget.RemoteCatalog
 	if err := json.Unmarshal([]byte(`{"id":"Fixture.Words","version":"1.0.0","listed":false,"published":"1900-01-01T00:00:00+00:00",
 		"authors":["First","Second"],"tags":"a b","description":"words","projectUrl":"https://example.com/p","iconUrl":"javascript:alert(1)",
 		"licenseExpression":"MIT","dependencyGroups":[{"targetFramework":"net10.0","dependencies":[{"id":"Fixture.Base","range":"*"},{"id":"Fixture.Other"}]},{}]}`), &c); err != nil {
@@ -52,12 +81,12 @@ func TestNuGetProxyEntryNamesTheServingRepositoryAndBindsTheRemote(t *testing.T)
 	if strings.Contains(string(encoded), "javascript") || catalog["@id"] != root+"registration/fixture.words/1.0.0/catalog.json" {
 		t.Fatal("an unsafe URL or the remote's own address passed through", string(encoded))
 	}
-	for name, mutate := range map[string]func(*nugetRemoteCatalog){
-		"another package":       func(c *nugetRemoteCatalog) { c.ID = "Fixture.Other" },
-		"an invalid ID":         func(c *nugetRemoteCatalog) { c.ID = "bad id" },
-		"a newline in a range":  func(c *nugetRemoteCatalog) { c.DependencyGroups[0].Dependencies[0].Range = "[1.0.0,\n)" },
-		"an invalid dependency": func(c *nugetRemoteCatalog) { c.DependencyGroups[0].Dependencies[0].ID = "" },
-		"too many groups": func(c *nugetRemoteCatalog) {
+	for name, mutate := range map[string]func(*nuget.RemoteCatalog){
+		"another package":       func(c *nuget.RemoteCatalog) { c.ID = "Fixture.Other" },
+		"an invalid ID":         func(c *nuget.RemoteCatalog) { c.ID = "bad id" },
+		"a newline in a range":  func(c *nuget.RemoteCatalog) { c.DependencyGroups[0].Dependencies[0].Range = "[1.0.0,\n)" },
+		"an invalid dependency": func(c *nuget.RemoteCatalog) { c.DependencyGroups[0].Dependencies[0].ID = "" },
+		"too many groups": func(c *nuget.RemoteCatalog) {
 			c.DependencyGroups = append(c.DependencyGroups, make([]struct {
 				TargetFramework string `json:"targetFramework"`
 				Dependencies    []struct {

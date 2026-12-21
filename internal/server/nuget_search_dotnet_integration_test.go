@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
@@ -31,17 +32,6 @@ import (
 // another tenant finds nothing, and while the origin's search answers 503
 // the proxy's search fails, then recovers.
 func TestNuGetSearchThroughProxiesAndGroupsWithStockDotnet(t *testing.T) {
-	root, err := filepath.Abs("../..")
-	if err != nil {
-		t.Fatal(err)
-	}
-	// The project's pinned SDK locally; the runner's stock SDK on CI.
-	dotnet := filepath.Join(root, ".cache/cratectl-dotnet-sdk-10.0.403/install/dotnet")
-	if _, err := os.Stat(dotnet); err != nil {
-		if dotnet, err = exec.LookPath("dotnet"); err != nil {
-			t.Fatal("stock dotnet is required; integration never silently skips", err)
-		}
-	}
 	p, done := newReplicationPair(t, "nuget-search-other")
 	defer done()
 	const origin, local, proxy, group = "search-origin", "search-local", "search-proxy", "search-group"
@@ -74,6 +64,99 @@ func TestNuGetSearchThroughProxiesAndGroupsWithStockDotnet(t *testing.T) {
 		store.Repository{Name: group, Format: "nuget", Mode: "group", Access: "tenant", Settings: store.RepositorySettings{Members: []string{local, proxy}}})
 	reader := provisionReader(t, p, "search-reader")
 
+	search := newDotnetPackageSearch(t, p.base)
+	expect := func(repo, token, want string, args ...string) {
+		t.Helper()
+		found, err := search(repo, token, args...)
+		if err != nil || strings.Join(found, " ") != want {
+			t.Fatalf("dotnet package search %v through %s found %v (%v), want %s", args, repo, found, err, want)
+		}
+	}
+	expect(origin, reader, "Fixture.Words@2.0.0 Shared.Words@1.0.0", "words")
+	expect(proxy, reader, "Fixture.Words@2.0.0 Shared.Words@1.0.0", "words")
+	expect(group, reader, "Fixture.Words@2.0.0 Local.Words@1.0.0 Shared.Words@9.0.0", "words")
+	expect(proxy, reader, "Fixture.Words@1.0.0 Fixture.Words@2.0.0", "Fixture.Words", "--exact-match")
+	// Both packages are still remote. New clients should be able to list
+	// them through either repository while the registration service is down.
+	var missed atomic.Int64
+	down := func(w http.ResponseWriter, r *http.Request) bool {
+		if !strings.HasPrefix(r.URL.Path, "/nuget/"+origin+"/registration/") {
+			return false
+		}
+		missed.Add(1)
+		w.WriteHeader(http.StatusServiceUnavailable)
+		return true
+	}
+	p.intercept.Store(&down)
+	expect(group, reader, "Fixture.Words@1.0.0 Fixture.Words@2.0.0", "Fixture.Words", "--exact-match")
+	expect(proxy, reader, "Fixture.Words@1.0.0 Fixture.Words@2.0.0", "Fixture.Words", "--exact-match")
+	if missed.Load() != 0 {
+		t.Fatal("a fresh registration contacted the unavailable origin")
+	}
+	p.intercept.Store(nil)
+
+	// Policy: denying Fixture.Words 2.0.0 in the proxy.
+	if w := nugetHTTP(t, p.s, reader, "GET", "/nuget/"+proxy+"/flat/fixture.words/2.0.0/fixture.words.2.0.0.nupkg", nil, ""); w.Code != 200 ||
+		!bytes.Equal(w.Body.Bytes(), packages["fixture.words/2.0.0"]) {
+		t.Fatal("package bytes through the proxy", w.Code)
+	}
+	ctx := context.Background()
+	if err := p.s.DB.Tx(ctx, p.source, true, func(tx pgx.Tx) error {
+		_, err := store.Decide(ctx, tx, p.source, proxy, store.NuGetPath("fixture.words", "2.0.0"), crypt.Digest(packages["fixture.words/2.0.0"]), "denied")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	expect(proxy, reader, "Fixture.Words@1.0.0 Shared.Words@1.0.0", "words")
+	expect(group, reader, "Fixture.Words@1.0.0 Local.Words@1.0.0 Shared.Words@9.0.0", "words")
+	p.intercept.Store(&down)
+	expect(proxy, reader, "Fixture.Words@1.0.0", "Fixture.Words", "--exact-match")
+	expect(group, reader, "Fixture.Words@1.0.0", "Fixture.Words", "--exact-match")
+	p.intercept.Store(nil)
+	if missed.Load() != 0 {
+		t.Fatal("the filtered registration contacted the unavailable origin")
+	}
+
+	// Tenancy: another tenant's credential finds nothing here.
+	if found, err := search(proxy, p.replicaReader, "words"); err == nil || len(found) != 0 {
+		t.Fatal("another tenant searched this tenant's proxy", found, err)
+	}
+	if found, err := search(group, p.replicaReader, "words"); err == nil || len(found) != 0 {
+		t.Fatal("another tenant searched this tenant's group", found, err)
+	}
+
+	// Failure and recovery: the origin's search answers 503.
+	failing := func(w http.ResponseWriter, r *http.Request) bool {
+		if r.URL.Path != "/nuget/"+origin+"/query" {
+			return false
+		}
+		w.WriteHeader(http.StatusServiceUnavailable)
+		return true
+	}
+	p.intercept.Store(&failing)
+	if found, err := search(proxy, reader, "words"); err == nil || len(found) != 0 {
+		t.Fatal("the proxy's search succeeded while its origin's failed", found)
+	}
+	p.intercept.Store(nil)
+	expect(proxy, reader, "Fixture.Words@1.0.0 Shared.Words@1.0.0", "words")
+}
+
+func newDotnetPackageSearch(t *testing.T, base string) func(string, string, ...string) ([]string, error) {
+	t.Helper()
+	root, err := filepath.Abs("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The project's pinned SDK locally; the runner's stock SDK on CI.
+	dotnet := filepath.Join(root, ".cache/cratectl-dotnet-sdk-10.0.403/install/dotnet")
+	if _, err := os.Stat(dotnet); err != nil {
+		if dotnet, err = exec.LookPath("dotnet"); err != nil {
+			t.Fatal("stock dotnet is required; integration never silently skips", err)
+		}
+	}
+	version, _ := exec.Command(dotnet, "--version").Output()
+	t.Log("stock dotnet", strings.TrimSpace(string(version)))
+
 	private := t.TempDir()
 	env := []string{"PATH=" + filepath.Dir(dotnet) + ":/usr/bin:/bin", "HOME=" + private, "TMPDIR=" + private, "DOTNET_CLI_HOME=" + filepath.Join(private, "home"),
 		"DOTNET_CLI_TELEMETRY_OPTOUT=1", "DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1", "DOTNET_NOLOGO=1", "NO_PROXY=*", "no_proxy=*"}
@@ -85,7 +168,7 @@ func TestNuGetSearchThroughProxiesAndGroupsWithStockDotnet(t *testing.T) {
 		runs++
 		config := filepath.Join(private, "NuGet."+strconv.Itoa(runs)+".Config")
 		if err := os.WriteFile(config, []byte(`<?xml version="1.0" encoding="utf-8"?><configuration><packageSources><clear /><add key="cratectl" value="`+
-			p.base+`/nuget/`+repo+`/index.json" allowInsecureConnections="true" /></packageSources><packageSourceCredentials><cratectl><add key="Username" value="token" />`+
+			base+`/nuget/`+repo+`/index.json" allowInsecureConnections="true" /></packageSources><packageSourceCredentials><cratectl><add key="Username" value="token" />`+
 			`<add key="ClearTextPassword" value="`+token+`" /></cratectl></packageSourceCredentials></configuration>`), 0600); err != nil {
 			t.Fatal(err)
 		}
@@ -123,60 +206,7 @@ func TestNuGetSearchThroughProxiesAndGroupsWithStockDotnet(t *testing.T) {
 		}
 		return found, nil
 	}
-	expect := func(repo, token, want string, args ...string) {
-		t.Helper()
-		found, err := search(repo, token, args...)
-		if err != nil || strings.Join(found, " ") != want {
-			t.Fatalf("dotnet package search %v through %s found %v (%v), want %s", args, repo, found, err, want)
-		}
-	}
-	version, _ := exec.Command(dotnet, "--version").Output()
-	t.Log("stock dotnet", strings.TrimSpace(string(version)))
-
-	expect(origin, reader, "Fixture.Words@2.0.0 Shared.Words@1.0.0", "words")
-	expect(proxy, reader, "Fixture.Words@2.0.0 Shared.Words@1.0.0", "words")
-	expect(group, reader, "Fixture.Words@2.0.0 Local.Words@1.0.0 Shared.Words@9.0.0", "words")
-	expect(proxy, reader, "Fixture.Words@1.0.0 Fixture.Words@2.0.0", "Fixture.Words", "--exact-match")
-	expect(group, reader, "Fixture.Words@1.0.0 Fixture.Words@2.0.0", "Fixture.Words", "--exact-match")
-
-	// Policy: denying Fixture.Words 2.0.0 in the proxy.
-	if w := nugetHTTP(t, p.s, reader, "GET", "/nuget/"+proxy+"/flat/fixture.words/2.0.0/fixture.words.2.0.0.nupkg", nil, ""); w.Code != 200 ||
-		!bytes.Equal(w.Body.Bytes(), packages["fixture.words/2.0.0"]) {
-		t.Fatal("package bytes through the proxy", w.Code)
-	}
-	ctx := context.Background()
-	if err := p.s.DB.Tx(ctx, p.source, true, func(tx pgx.Tx) error {
-		_, err := store.Decide(ctx, tx, p.source, proxy, store.NuGetPath("fixture.words", "2.0.0"), crypt.Digest(packages["fixture.words/2.0.0"]), "denied")
-		return err
-	}); err != nil {
-		t.Fatal(err)
-	}
-	expect(proxy, reader, "Fixture.Words@1.0.0 Shared.Words@1.0.0", "words")
-	expect(group, reader, "Fixture.Words@1.0.0 Local.Words@1.0.0 Shared.Words@9.0.0", "words")
-	expect(proxy, reader, "Fixture.Words@1.0.0", "Fixture.Words", "--exact-match")
-
-	// Tenancy: another tenant's credential finds nothing here.
-	if found, err := search(proxy, p.replicaReader, "words"); err == nil || len(found) != 0 {
-		t.Fatal("another tenant searched this tenant's proxy", found, err)
-	}
-	if found, err := search(group, p.replicaReader, "words"); err == nil || len(found) != 0 {
-		t.Fatal("another tenant searched this tenant's group", found, err)
-	}
-
-	// Failure and recovery: the origin's search answers 503.
-	failing := func(w http.ResponseWriter, r *http.Request) bool {
-		if r.URL.Path != "/nuget/"+origin+"/query" {
-			return false
-		}
-		w.WriteHeader(http.StatusServiceUnavailable)
-		return true
-	}
-	p.intercept.Store(&failing)
-	if found, err := search(proxy, reader, "words"); err == nil || len(found) != 0 {
-		t.Fatal("the proxy's search succeeded while its origin's failed", found)
-	}
-	p.intercept.Store(nil)
-	expect(proxy, reader, "Fixture.Words@1.0.0 Shared.Words@1.0.0", "words")
+	return search
 }
 
 type searchFailure struct{ output string }

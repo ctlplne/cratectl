@@ -10,6 +10,51 @@ import (
 	"ctlplne.dev/cratectl/internal/nuget"
 )
 
+func TestNuGetRegistrationCatalogBinding(t *testing.T) {
+	const id, url = "fixture.words", "https://registry.example/registration/"
+	coord, err := ParseNuGetProxyCoordinate(NuGetRegistrationPath(id))
+	if err != nil || !coord.Registration || coord.ID != id || coord.Version != "" {
+		t.Fatal("registration coordinate", coord, err)
+	}
+	for _, path := range []string{NuGetRegistrationPath(""), NuGetRegistrationPath("Fixture.Words"), NuGetRegistrationPath(id + "/index.json")} {
+		if _, err := ParseNuGetProxyCoordinate(path); err == nil {
+			t.Fatal("accepted noncanonical registration", path)
+		}
+	}
+	index := NuGetRegistrationIndex{ID: id, Authority: url, Entries: map[string]nuget.RemoteCatalog{
+		"1.0.0": {ID: "Fixture.Words", Version: "1.0.0"},
+	}}
+	data, err := json.Marshal(index)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := decodeNuGetRegistration(data, id, url, 1, int64(len(data))); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		id, authority string
+		limit         int
+		budget        int64
+	}{
+		{"other", url, 1, 1024},
+		{id, url + "other/", 1, 1024},
+		{id, url, 0, 1024},
+		{id, url, 1, int64(len(data)) - 1},
+	} {
+		if _, err := decodeNuGetRegistration(data, tc.id, tc.authority, tc.limit, tc.budget); err == nil {
+			t.Fatal("registration escaped its scope", tc)
+		}
+	}
+	index.Entries["2.0.0"] = index.Entries["1.0.0"]
+	data, err = json.Marshal(index)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := decodeNuGetRegistration(data, id, url, 2, NuGetRegistrationLimit); err == nil {
+		t.Fatal("mismatched version retained")
+	}
+}
+
 func TestNuGetManifestBindingFailsClosed(t *testing.T) {
 	m := NuGetPackage{ID: "Owned.Package", IDKey: "owned.package", IDProfile: nuget.IDKeyProfile, RawVersion: "1.0+owned", VersionKey: "1.0.0", NuspecPath: "Owned.Package.nuspec", Validated: true}
 	m.Nuspec = []byte(`<package><metadata><id>Owned.Package</id><version>1.0+owned</version></metadata></package>`)

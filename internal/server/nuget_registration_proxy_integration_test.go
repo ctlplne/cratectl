@@ -30,8 +30,8 @@ import (
 // URLs, dependency registrations included; versions it has stored by their
 // own nuspec, without contacting the origin, so they still resolve while the
 // remote registrations are down. It lists only what its flat container lists
-// under current policy; a version the remote's registrations cannot describe
-// during an outage fails the whole index rather than vanish from it, while a
+// under current policy. Fresh descriptions survive an outage. A failed
+// refresh fences the entire remote description set, while a
 // stored version's own leaf still resolves, and a remote entry naming another
 // package is refused. A group over the proxy
 // serves the same entries under its own URLs, and a reader without a grant
@@ -46,6 +46,8 @@ func TestNuGetProxyRegistrationsFromRemoteAndStoredPackages(t *testing.T) {
 		"3.0.0": nugetPackage(t, id, "3.0.0", "Fixture.Base", "three\n")}
 	var registrations atomic.Int64
 	var outage, third atomic.Bool
+	var pageMode atomic.Value
+	var onPage atomic.Pointer[func()]
 	listener, err := testnet.ListenOwned()
 	if err != nil {
 		t.Fatal(err)
@@ -95,7 +97,25 @@ func TestNuGetProxyRegistrationsFromRemoteAndStoredPackages(t *testing.T) {
 					{"@id": originURL + "/registration/" + key + "/page/2.0.0/3.0.0.json", "count": 2, "lower": "2.0.0", "upper": "3.0.0"}}
 				document = map[string]any{"count": len(pages), "items": pages}
 			case "/registration/" + key + "/page/2.0.0/3.0.0.json":
-				document = map[string]any{"count": 2, "items": []any{leaf(id, "2.0.0"), leaf(id, "3.0.0")}}
+				if f := onPage.Swap(nil); f != nil {
+					(*f)()
+				}
+				items := []any{leaf(id, "2.0.0"), leaf(id, "3.0.0")}
+				switch mode := pageMode.Load(); mode {
+				case "no-cache", "no-store":
+					w.Header().Add("Cache-Control", "max-age=600")
+					w.Header().Add("Cache-Control", mode.(string))
+				case "missing":
+					w.WriteHeader(http.StatusNotFound)
+					return
+				case "duplicate":
+					items[0] = leaf(id, "1.0.0")
+				case "short":
+					items = items[:1]
+				case "before-third":
+					items[1] = leaf(id, "2.1.0")
+				}
+				document = map[string]any{"count": 2, "items": items}
 			case "/registration/fixture.liar/index.json":
 				document = map[string]any{"count": 1, "items": []any{map[string]any{"items": []any{leaf("Fixture.Other", "1.0.0")}}}}
 			default:
@@ -217,6 +237,20 @@ func TestNuGetProxyRegistrationsFromRemoteAndStoredPackages(t *testing.T) {
 	if registrations.Load() != 2 {
 		t.Fatal("the proxy did not read the remote index and its separate page once each", registrations.Load())
 	}
+	outage.Store(true)
+	// Reconstruct the handler and open another DB pool. The registration
+	// must survive the loss of all server-local state.
+	reopened, err := store.Open(ctx, schema.RuntimeDSN)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(reopened.Pool.Close)
+	s = New(reopened, s.Blobs, s.PublicURL)
+	s.PrivateUpstreamNetworks = networks
+	if through := index(groupNative, groupNative+"registration/"+key+"/index.json"); len(through) != 2 {
+		t.Fatal("fresh remote registrations did not reach the group", through)
+	}
+	get(reader, groupNative+"registration/"+key+"/2.0.0.json", 403)
 	var leafDocument map[string]any
 	if err := json.Unmarshal(get(token, native+"registration/"+key+"/2.0.0.json", 200), &leafDocument); err != nil ||
 		leafDocument["catalogEntry"] != s.PublicURL+native+"registration/"+key+"/2.0.0/catalog.json" {
@@ -224,6 +258,42 @@ func TestNuGetProxyRegistrationsFromRemoteAndStoredPackages(t *testing.T) {
 	}
 	get(token, native+"registration/"+key+"/2.0.0/catalog.json", 200)
 	get(token, native+"registration/"+key+"/9.0.0.json", 404)
+	if registrations.Load() != 2 {
+		t.Fatal("fresh registration contacted the origin")
+	}
+	regPath := "registration/" + key + "/index.json"
+	// Expire only the registration, leaving both the flat listing and a
+	// deliberately long stale window in place.
+	if err := s.DB.Tx(ctx, admin, true, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, `UPDATE cratectl.retrievals SET fresh_until='epoch', stale_until=now()+interval '10 minutes'
+WHERE repository=$1 AND path=$2 AND state='ready'`, name, store.NuGetRegistrationPath(key))
+		if err == nil && tag.RowsAffected() != 1 {
+			return store.ErrNotFound
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	get(token, native+regPath, 502)
+	if registrations.Load() != 3 {
+		t.Fatal("expired registration did not refresh")
+	}
+	outage.Store(false)
+	// An external page's policy applies to the entire snapshot. A failed
+	// page never publishes a partial index or authorizes the old one.
+	for _, mode := range []string{"missing", "short", "duplicate", "no-store"} {
+		pageMode.Store(mode)
+		get(token, native+regPath, 502, "Cache-Control", "no-cache")
+		get(token, groupNative+regPath, 502)
+	}
+	pageMode.Store("no-cache")
+	get(token, native+regPath, 200, "Cache-Control", "no-cache")
+	pageMode.Store("before-third")
+	reads := registrations.Load()
+	get(token, groupNative+regPath, 200)
+	if registrations.Load() != reads+2 {
+		t.Fatal("a page's second Cache-Control field was ignored")
+	}
 
 	// Stored versions are described by their own nuspec, from no origin
 	// request; a denied one is withheld like its flat-container listing.
@@ -257,9 +327,18 @@ func TestNuGetProxyRegistrationsFromRemoteAndStoredPackages(t *testing.T) {
 		t.Fatalf("stored versions did not resolve during a registration outage: %+v", stored)
 	}
 
-	// A newly listed version the remote cannot describe fails the index;
-	// a stored version's own leaf and catalog entry still resolve.
+	// The flat index gained a version since the registration was cached.
+	// The old snapshot cannot silently mask the new version.
 	third.Store(true)
+	pageMode.Store("normal")
+	get(token, native+"flat/"+key+"/index.json", 200, "Cache-Control", "no-cache")
+	before = registrations.Load()
+	get(token, native+regPath, 502)
+	if registrations.Load() != before+1 {
+		t.Fatal("a new flat version did not trigger one registration refresh")
+	}
+	// A forced refresh must also fail during an outage. A stored
+	// version's own leaf and catalog entry still resolve.
 	get(token, native+"registration/"+key+"/index.json", 502, "Cache-Control", "no-cache")
 	before = registrations.Load()
 	var catalog map[string]any
@@ -267,11 +346,15 @@ func TestNuGetProxyRegistrationsFromRemoteAndStoredPackages(t *testing.T) {
 		t.Fatal("a stored version's catalog entry during the outage", catalog, err)
 	}
 	get(token, native+"registration/"+key+"/1.0.0.json", 200)
-	get(token, native+"registration/"+key+"/3.0.0.json", 502)
-	if registrations.Load() != before+1 {
+	if registrations.Load() != before {
 		t.Fatal("stored versions' reads contacted the origin", registrations.Load()-before)
 	}
+	get(token, native+"registration/"+key+"/3.0.0.json", 502)
+	if registrations.Load() != before {
+		t.Fatal("a retry during the failed retrieval window reached the origin")
+	}
 	outage.Store(false)
+	get(token, native+regPath, 200, "Cache-Control", "no-cache")
 	if refreshed := index(native, native+"registration/"+key+"/index.json"); len(refreshed) != 3 || refreshed["3.0.0"].CatalogEntry.Description != "remote description 3.0.0" ||
 		refreshed["1.0.0"].CatalogEntry.Description != "Inert replication fixture" {
 		t.Fatalf("after recovery %+v", refreshed)
@@ -282,4 +365,43 @@ func TestNuGetProxyRegistrationsFromRemoteAndStoredPackages(t *testing.T) {
 	if through := index(groupNative, groupNative+"registration/"+key+"/index.json"); len(through) != 3 || through["2.0.0"].CatalogEntry.Description != "Inert replication fixture" {
 		t.Fatalf("group entries %+v", through)
 	}
+	// Change local policy while a page is in flight. The response must use
+	// the final view even for a version described by a local nuspec.
+	changed := make(chan error, 1)
+	deny := func() {
+		changed <- s.DB.Tx(ctx, admin, true, func(tx pgx.Tx) error {
+			_, err := store.Decide(ctx, tx, admin, name, store.NuGetPath(key, "2.0.0"), crypt.Digest(packages["2.0.0"]), "denied")
+			return err
+		})
+	}
+	onPage.Store(&deny)
+	body := get(token, groupNative+regPath, 200, "Cache-Control", "no-cache")
+	if onPage.Load() != nil || <-changed != nil || bytes.Contains(body, []byte("2.0.0")) || !bytes.Contains(body, []byte("3.0.0")) {
+		t.Fatal("the group failed to honor a decision made during a page fetch")
+	}
+	decide("2.0.0", "allowed")
+	if got := index(groupNative, groupNative+regPath); len(got) != 3 {
+		t.Fatal("reapproved version missing", got)
+	}
+	// Replacing the group's only member in flight withdraws the previous
+	// owner's response. A new request must visit the new member.
+	const empty = "cratectl-nuget-empty"
+	mavenRepositories(t, s, admin, store.Repository{Name: empty, Format: "nuget", Mode: "hosted", Access: "restricted"})
+	g, err := s.DB.Configuration(ctx, admin, group)
+	if err != nil {
+		t.Fatal(err)
+	}
+	move := func() {
+		next := store.RepositorySettings{Members: []string{empty}}
+		_, err := s.DB.ChangeConfiguration(ctx, admin, group, "nuget-member-change", "nuget-member-change-fp",
+			store.ConfigurationRequest{ExpectedRevision: g.SourceRevision, Settings: &next, Reason: "Retire registration proxy"}, 100)
+		changed <- err
+	}
+	onPage.Store(&move)
+	get(token, groupNative+regPath, 503, "Cache-Control", "no-cache")
+	if onPage.Load() != nil || <-changed != nil {
+		t.Fatal("the group member change did not commit during refresh")
+	}
+	get(token, groupNative+regPath, 404)
+	get(token, native+regPath, 200)
 }

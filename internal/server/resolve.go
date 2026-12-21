@@ -499,7 +499,11 @@ func (s *Server) proxyArtifact(ctx context.Context, i store.Identity, repo store
 		return s.DB.NativeCatalogArtifact(ctx, i, repo.Name, strings.TrimPrefix(p, "cargo-catalog/"), "cargo", store.CargoCatalogMedia)
 	}
 	if repo.Format == "nuget" && strings.HasPrefix(p, "nuget-catalog/") {
-		return s.DB.NativeCatalogArtifact(ctx, i, repo.Name, strings.TrimPrefix(p, "nuget-catalog/"), "nuget", store.NuGetProxyCatalogMedia)
+		media := store.NuGetProxyCatalogMedia
+		if strings.HasPrefix(p, "nuget-catalog/registration/") {
+			media = store.NuGetRegistrationMedia
+		}
+		return s.DB.NativeCatalogArtifact(ctx, i, repo.Name, strings.TrimPrefix(p, "nuget-catalog/"), "nuget", media)
 	}
 	if repo.Format == "composer" {
 		if name, ok := strings.CutPrefix(p, "composer-catalog/"); ok {
@@ -585,6 +589,23 @@ func (s *Server) proxyArtifact(ctx context.Context, i store.Identity, repo store
 	}
 	return s.DB.Artifact(ctx, i, repo.Name, p)
 }
+
+// Preserve directives across repeated header fields. A Vary wildcard
+// applies even when an earlier field named a specific request header.
+func joinedCacheHeaders(header http.Header) http.Header {
+	h := header.Clone()
+	for _, name := range []string{"Cache-Control", "Vary"} {
+		h.Set(name, strings.Join(h.Values(name), ","))
+	}
+	for _, field := range strings.Split(h.Get("Vary"), ",") {
+		if strings.TrimSpace(field) == "*" {
+			h.Set("Vary", "*")
+			break
+		}
+	}
+	return h
+}
+
 func cachePolicy(h http.Header, repo store.Repository, lease store.Retrieval, status int) (int, int, error) {
 	fresh, stale := repo.Settings.Cache.FreshSeconds, repo.Settings.Cache.StaleSeconds
 	if status == 304 && h.Get("Cache-Control") == "" && h.Get("Expires") == "" {
@@ -803,6 +824,15 @@ func (s *Server) fillProxyOnce(parent context.Context, i store.Identity, repo st
 		nugetCoordinate, err = store.ParseNuGetProxyCoordinate(lease.Path)
 		if err != nil {
 			return s.DB.CompleteRetrieval(ctx, i, lease, store.RetrievalResult{Failure: "upstream_metadata_invalid"})
+		}
+		if nugetCoordinate.Registration {
+			result := s.fetchNuGetRegistration(ctx, i, repo, nugetCoordinate.ID)
+			if ctx.Err() != nil {
+				result = store.RetrievalResult{Failure: "retrieval_cancelled"}
+			}
+			complete, done := context.WithTimeout(context.WithoutCancel(parent), 5*time.Second)
+			defer done()
+			return s.DB.CompleteRetrieval(complete, i, lease, result)
 		}
 		remotePath = nugetUpstreamPath(nugetCoordinate)
 	}

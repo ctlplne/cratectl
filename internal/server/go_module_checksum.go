@@ -152,7 +152,7 @@ func (s *Server) fetchGoModuleChecksumProof(parent context.Context, i store.Iden
 		observed.Code = "read"
 		data, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
 		observed.Body = data
-		if _, _, policyErr := cachePolicy(goModuleCacheHeaders(response.Header), repo, store.Retrieval{}, response.StatusCode); policyErr != nil {
+		if _, _, policyErr := cachePolicy(joinedCacheHeaders(response.Header), repo, store.Retrieval{}, response.StatusCode); policyErr != nil {
 			observed.Code = "cache_policy"
 			observed.Body = nil
 			observed.Omitted = true

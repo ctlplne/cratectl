@@ -35,8 +35,8 @@ Packages and MyGet, so registrations are all it needs.
    entry: its ID (which must name the requested package), version, listing,
    publication time, descriptive fields and dependency groups, bounded. The
    index's pages are read inline or fetched, only from inside the
-   registration resource, and gzip is decoded. The remote registrations are
-   not cached.
+   registration resource, and gzip is decoded. ADR 0230 supersedes the
+   original decision to fetch these entries on each request.
 5. **Failure fences the index.** If a listed version needs the remote and
    the remote cannot be read, the index fails with 502 rather than omit the
    version. A version the remote's registrations do not describe has no
@@ -49,8 +49,8 @@ Packages and MyGet, so registrations are all it needs.
   proxies and groups, as through hosted feeds.
 - dotnet restore is unchanged: NuGet prefers the flat container when both
   resources are advertised.
-- A proxy's registrations need its remote's registrations for versions it
-  has not stored, so a first find during a remote outage fails.
+- A first find during an outage still needs a local nuspec or a fresh
+  registration snapshot and a current listing.
 - Search through proxies and groups remained unserved here; ADR 0216
   serves it.
 - Evidence: `TestNuGetRepositoriesWithStockPowerShell` (through a proxy, a

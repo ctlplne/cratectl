@@ -38,20 +38,6 @@ func (e *goModuleOriginStatus) Unwrap() error {
 	return errUpstream
 }
 
-func goModuleCacheHeaders(header http.Header) http.Header {
-	h := header.Clone()
-	for _, name := range []string{"Cache-Control", "Vary"} {
-		h.Set(name, strings.Join(h.Values(name), ","))
-	}
-	for _, field := range strings.Split(h.Get("Vary"), ",") {
-		if strings.TrimSpace(field) == "*" {
-			h.Set("Vary", "*")
-			break
-		}
-	}
-	return h
-}
-
 // fetchGoModuleCatalog stages the original upstream version advertisement. It
 // does not approve listed packages, merge source precedence or enable discovery.
 func (s *Server) fetchGoModuleCatalog(parent context.Context, i store.Identity, repo store.Repository, lease store.Retrieval) (store.RetrievalResult, error) {
@@ -217,7 +203,7 @@ func (s *Server) fetchGoRepresentation(ctx context.Context, i store.Identity, re
 	if response.StatusCode == http.StatusNotFound || response.StatusCode == http.StatusGone {
 		negative := repo
 		negative.Settings.Cache.FreshSeconds = repo.Settings.Cache.NegativeSeconds
-		fresh, _, err := cachePolicy(goModuleCacheHeaders(response.Header), negative, store.Retrieval{}, 404)
+		fresh, _, err := cachePolicy(joinedCacheHeaders(response.Header), negative, store.Retrieval{}, 404)
 		if err != nil || len(response.Header.Values("Age")) > 1 || len(response.Header.Values("Expires")) > 1 {
 			fresh = 0
 		}
@@ -236,7 +222,7 @@ func (s *Server) fetchGoRepresentation(ctx context.Context, i store.Identity, re
 	if encoding := response.Header.Get("Content-Encoding"); encoding != "" && encoding != "identity" || len(response.Header.Values("Content-Range")) != 0 || len(response.Header.Get("ETag")) > 1024 || len(response.Header.Get("Last-Modified")) > 128 {
 		return blob.Object{}, nil, 0, 0, errUpstream
 	}
-	headers := goModuleCacheHeaders(response.Header)
+	headers := joinedCacheHeaders(response.Header)
 	fresh, stale, e := cachePolicy(headers, repo, store.Retrieval{}, http.StatusOK)
 	if e != nil {
 		return blob.Object{}, nil, 0, 0, e

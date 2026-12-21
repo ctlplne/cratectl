@@ -29,13 +29,14 @@ func (r Repository) NuGetPackageBase() *upstream.Config {
 func NuGetProxyCatalogPath(id string) string { return "nuget-catalog/" + id }
 
 type NuGetProxyCoordinate struct {
-	ID, Version string
+	ID, Version  string
+	Registration bool
 }
 
 func ParseNuGetProxyCoordinate(path string) (NuGetProxyCoordinate, error) {
 	coordinate := NuGetProxyCoordinate{}
 	if id, found := strings.CutPrefix(path, "nuget-catalog/"); found {
-		coordinate.ID = id
+		coordinate.ID, coordinate.Registration = strings.CutPrefix(id, "registration/")
 	} else if packagePath, found := strings.CutPrefix(path, "nuget-packages/"); found {
 		id, file, _ := strings.Cut(packagePath, "/")
 		version, ok := strings.CutSuffix(file, ".nupkg")
@@ -89,6 +90,14 @@ func validateNuGetRetrieval(ctx context.Context, repo Repository, lease Retrieva
 	base := repo.NuGetPackageBase()
 	if err != nil || base == nil || result.Status != 200 || result.Object == nil {
 		return ErrNuGetUnvalidated
+	}
+	if coordinate.Registration {
+		reg := repo.Settings.NuGetRegistration
+		if reg == nil || result.MediaType != NuGetRegistrationMedia || result.Object.Digest != crypt.Digest(result.Metadata) || result.Object.Size != int64(len(result.Metadata)) || result.StaleSeconds != 0 {
+			return ErrNuGetUnvalidated
+		}
+		_, err := decodeNuGetRegistration(result.Metadata, coordinate.ID, reg.URL, 10000, NuGetRegistrationLimit)
+		return err
 	}
 	if coordinate.Version == "" {
 		if result.MediaType != NuGetProxyCatalogMedia || result.Object.Digest != crypt.Digest(result.Metadata) || result.Object.Size != int64(len(result.Metadata)) {
@@ -260,55 +269,6 @@ func (s *Store) NuGetProxySearchVersions(ctx context.Context, i Identity, repo s
 				return err
 			}
 			out[catalog.ID] = versions
-		}
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
-// NuGetProxyStored reads, in one transaction, the stored packages a proxy
-// would serve now for an ID's versions: fresh, validated and from its current
-// source, as nugetArchiveInTx checks each. A version without one, or whose
-// package is denied, deleted or not yet allowed under review, is absent; its
-// registration entry comes from the remote (ADR 0215).
-func (s *Store) NuGetProxyStored(ctx context.Context, i Identity, repo, id string, versions []string, byteLimit int64) (map[string]Artifact, error) {
-	if key, err := nuget.IDKey(id); err != nil || key != id || len(versions) > nuget.MaxOrderedVersions || byteLimit < 1 {
-		return nil, ErrMetadataLimit
-	}
-	out := map[string]Artifact{}
-	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
-		r, err := repositoryInTx(ctx, tx, i, repo, "read")
-		if err != nil {
-			return err
-		}
-		if r.Format != "nuget" || r.Mode != "proxy" || r.NuGetPackageBase() == nil {
-			return ErrConflict
-		}
-		rows, err := tx.Query(ctx, `SELECT requested.version FROM unnest($1::text[]) AS requested(version)
-JOIN cratectl.retrievals cached ON (cached.tenant,cached.repository,cached.path,cached.source_revision)=($2,$3,'nuget-packages/'||$4||'/'||requested.version||'.nupkg',$5)
-WHERE cached.state='ready' AND cached.fresh_until>clock_timestamp()`, versions, i.Tenant, r.Name, id, r.SourceRevision)
-		if err != nil {
-			return err
-		}
-		stored, err := pgx.CollectRows(rows, pgx.RowTo[string])
-		if err != nil {
-			return err
-		}
-		for _, version := range stored {
-			a, err := nugetArchiveInTx(ctx, tx, r, NuGetPath(id, version), r.RequireReview, nil)
-			if errors.Is(err, ErrNotFound) || errors.Is(err, ErrSourceChanged) || errors.Is(err, ErrDenied) || errors.Is(err, ErrDeleted) {
-				continue
-			}
-			if err != nil {
-				return err
-			}
-			if byteLimit -= int64(len(a.Metadata)) + 512; byteLimit < 0 {
-				return ErrMetadataLimit
-			}
-			out[version] = a
 		}
 		return nil
 	})
