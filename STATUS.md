@@ -8,9 +8,15 @@ Broad readiness, security and packaging remain unqualified.
 
 ## 2026-12-21 progress
 
-230 capabilities are verified at their recorded candidates, 179 are
+232 capabilities are verified at their recorded candidates, 177 are
 implementing, 38 are planned and 3 are implemented pending verification.
 
+- [Conda and CRAN authorization at `7f7b1b9`](evidence/2026-12-21/conda-cran-authorization-7f7b1b9-review.json)
+  passed review against the accepted Linux campaign. Both architectures
+  exercised reader restrictions, grant and credential revocation,
+  same-name tenant isolation, policy denial and recovery. The main
+  workflow used micromamba 2.9.0 and R 4.3.3. The separate Conda and
+  CRAN workflows were unselected and contributed no passes.
 - [Readiness at `aa4cd674`](evidence/2026-12-21/readiness-aa4cd674-local.json)
   remains unqualified for assisted use, ordinary installation and
   enterprise release. Build, lint, console reproduction, unit and race

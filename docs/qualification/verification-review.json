@@ -4258,6 +4258,64 @@
         "TestSCIMProvisionsAccounts",
         "TestSCIMProvisioningFromStockAuthentik"
       ]
+    },
+    {
+      "id": "FMT.CONDA.AUTHORIZATION",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Hosted review refused publication by a reader and denied discovery before a grant. The same channel and filename in two tenants produced different bytes and index digests. A denied digest disappeared from plain and compressed indexes. Deletion withdrew the archive, and restoration reproduced the bytes on a new handler.",
+        "Micromamba downloaded the hosted package and native dependency through a mixed group, with both cached digests checked. Removing the proxy member grant denied snapshot discovery and a pinned index with HTTP 403. Separately, revoking an issued reader credential prevented the next native search in a fresh root.",
+        "Interrupted and conflicting publications, origin failures, catalog changes and daemon restart exercised recovery. The stock client installed both surviving versions after restart. The architecture runs satisfy the outstanding native replay for this operation.",
+        "All cited server tests passed on Linux amd64 and arm64 in both phases of the accepted main workflow at 7f7b1b9. All prior evidence commits are ancestors. No open defect in the ledger affects this authorization operation."
+      ],
+      "server_tests": [
+        "TestClientConfigurationCondaTemplateWorksWithStockMicromamba",
+        "TestCondaCompressedIndexIsExactBoundedHTTPRepresentation",
+        "TestCondaCredentialRevocationWithStockMicromamba",
+        "TestCondaGroupBindsCurrentPlatformSnapshotAndOwnership",
+        "TestCondaGroupComposesProxyMemberUnderPlatformOwnership",
+        "TestCondaHostedPlatformReviewAndRetainedBytes",
+        "TestCondaModernArchivesKeepSeparateRepodataBucketsAndExactBytes",
+        "TestCondaProxyDaemonCrashMidCatalogPublishesNothingAndRecovers",
+        "TestCondaProxyDaemonCrashMidFillPublishesNothingAndRecovers",
+        "TestCondaProxyInterruptedArchiveDoesNotPublishPartialBytes",
+        "TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement",
+        "TestCondaSurviveDaemonRestartInterruptedAndConcurrentTransfer",
+        "TestReleasesPromoteCondaPackagesWithStockMicromamba",
+        "TestReplicationAcrossInstallationsCondaPackagesWithStockMicromamba",
+        "TestReplicationPullsCondaPackagesWithStockMicromamba",
+        "TestConsoleSessionUsesCurrentCredentialAndDoesNotExposeSecrets",
+        "TestTenantSearchAcrossAuthorizedRepositoriesWithCurl"
+      ]
+    },
+    {
+      "id": "FMT.CRAN.AUTHORIZATION",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "The hosted case refused a reader upload and separated the same package coordinate between tenants. Source denial applied to the direct and archive paths, and restored content survived a new handler with the original index and bytes. Binary channels applied current policy.",
+        "The proxy refused an unauthorized index before contacting the origin. A source grant enabled reviewed content. The ordered group refused missing access, admitted exact bytes after a grant, then refused discovery and a pinned download on member revocation. Superseded and integrity-failed origin responses were withheld.",
+        "Stock curl uploaded packages. R downloaded source, dependency and binary archives, compared against exact originals by the harness. Withdrawing the dependency stopped fresh consumption. An issued reader could list a hosted repository until credential revocation. Both Linux architectures cover the pending native replay. DEFECT.0195 had been repaired and did not recur.",
+        "All cited server tests passed on Linux amd64 and arm64 in both phases of the accepted main workflow at 7f7b1b9. All prior evidence commits are ancestors. No open defect in the ledger affects this authorization operation."
+      ],
+      "server_tests": [
+        "TestCRANCredentialRevocationWithStockR",
+        "TestCRANHostedBinaryChannelsBindOriginalArchiveAndCurrentPolicy",
+        "TestCRANHostedSourceIndexAndRetainedBytes",
+        "TestCRANOrderedGroupBindsOwningSourceAndCurrentPolicy",
+        "TestCRANProxyChecksCatalogArchiveAndReviewAgainstPostgreSQL",
+        "TestClientConfigurationCRANTemplateWorksWithStockR",
+        "TestReleasesPromoteCRANPackagesWithStockR",
+        "TestReplicationAcrossInstallationsCRANPackagesWithStockR",
+        "TestReplicationPullsCRANPackagesWithStockR",
+        "TestRetentionRetiresCRANSourceAndBinariesTogether",
+        "TestConsoleSessionUsesCurrentCredentialAndDoesNotExposeSecrets",
+        "TestTenantSearchAcrossAuthorizedRepositoriesWithCurl",
+        "TestCondaHostedPlatformReviewAndRetainedBytes"
+      ]
     }
   ],
   "amendments": [

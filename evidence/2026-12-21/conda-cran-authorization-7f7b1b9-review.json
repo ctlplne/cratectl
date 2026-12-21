@@ -1,0 +1,144 @@
+{
+  "date": "2026-12-21",
+  "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+  "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+  "verdict": "evidence/2026-12-21/ci-campaign-verdict-7f7b1b9-3249bce.json",
+  "verdict_sha256": "61442d22fcf6a4234b198e955ef13fd0d24e63467929da25c92d562bb9cf29ca",
+  "inventory": "evidence/2026-12-21/linux-ci-7f7b1b9-integration.json",
+  "inventory_sha256": "f9cf58e7584c04a28a51ceaa135dc0ef828f452af6c07069bf7d158403361637",
+  "jobs": {
+    "arm64": {
+      "job_id": 156388164967,
+      "run_id": 50680397055,
+      "log_bytes": 1625131,
+      "log_sha256": "cc9ec715059b92b936a0f0d5219f18c04de43ad42d1c806d99660f8ef743b099",
+      "platform": [
+        "ubuntu-24.04-arm",
+        "Linux",
+        "ARM64"
+      ],
+      "passed_per_phase": 1030,
+      "r_base_core": "4.3.3-2build2",
+      "micromamba_sha256": "9f93b974adcb4d166996af969b6cd371287d1a3e52733704727884d9b74cb7a7"
+    },
+    "amd64": {
+      "job_id": 156388165009,
+      "run_id": 50680397055,
+      "log_bytes": 1626237,
+      "log_sha256": "c6b6949cb8a5f3978d2d6299fdf991b05cfd130132f9ff5f9c3b0b2b9c546b44",
+      "platform": [
+        "ubuntu-24.04",
+        "Linux",
+        "X64"
+      ],
+      "passed_per_phase": 1039,
+      "r_base_core": "4.3.3-2build2",
+      "micromamba_sha256": "366cd9cd8be14df1ab8ed50352a82111082a36686b2d389fdb79a92c3fafb3e3"
+    }
+  },
+  "criteria": "docs/qualification/verification-review.md",
+  "basis": "The exact-source verdict accepted the main workflow. Each named integration case passed in ordinary and race runs on both Linux architectures. The two original job logs were independently matched by byte count and SHA-256. Both recorded the Ubuntu R package. The workflow set the micromamba path in each integration phase. Bootstrap and the Go client helper independently bind its architecture-specific digest.",
+  "clients": {
+    "micromamba": "2.9.0 (release 2.9.0-0)",
+    "R": "4.3.3 (Ubuntu 24.04 r-base-core 4.3.3-2build2)"
+  },
+  "client_sources": [
+    ".github/workflows/ci.yml",
+    "scripts/ci/bootstrap_linux.sh",
+    "internal/server/conda_proxy_integration_test.go",
+    "internal/server/replication_cran_integration_test.go"
+  ],
+  "decisions": [
+    {
+      "id": "FMT.CONDA.AUTHORIZATION",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Hosted review refused publication by a reader and denied discovery before a grant. The same channel and filename in two tenants produced different bytes and index digests. A denied digest disappeared from plain and compressed indexes. Deletion withdrew the archive, and restoration reproduced the bytes on a new handler.",
+        "Micromamba downloaded the hosted package and native dependency through a mixed group, with both cached digests checked. Removing the proxy member grant denied snapshot discovery and a pinned index with HTTP 403. Separately, revoking an issued reader credential prevented the next native search in a fresh root.",
+        "Interrupted and conflicting publications, origin failures, catalog changes and daemon restart exercised recovery. The stock client installed both surviving versions after restart. The architecture runs satisfy the outstanding native replay for this operation.",
+        "All cited server tests passed on Linux amd64 and arm64 in both phases of the accepted main workflow at 7f7b1b9. All prior evidence commits are ancestors. No open defect in the ledger affects this authorization operation."
+      ],
+      "server_tests": [
+        "TestClientConfigurationCondaTemplateWorksWithStockMicromamba",
+        "TestCondaCompressedIndexIsExactBoundedHTTPRepresentation",
+        "TestCondaCredentialRevocationWithStockMicromamba",
+        "TestCondaGroupBindsCurrentPlatformSnapshotAndOwnership",
+        "TestCondaGroupComposesProxyMemberUnderPlatformOwnership",
+        "TestCondaHostedPlatformReviewAndRetainedBytes",
+        "TestCondaModernArchivesKeepSeparateRepodataBucketsAndExactBytes",
+        "TestCondaProxyDaemonCrashMidCatalogPublishesNothingAndRecovers",
+        "TestCondaProxyDaemonCrashMidFillPublishesNothingAndRecovers",
+        "TestCondaProxyInterruptedArchiveDoesNotPublishPartialBytes",
+        "TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement",
+        "TestCondaSurviveDaemonRestartInterruptedAndConcurrentTransfer",
+        "TestReleasesPromoteCondaPackagesWithStockMicromamba",
+        "TestReplicationAcrossInstallationsCondaPackagesWithStockMicromamba",
+        "TestReplicationPullsCondaPackagesWithStockMicromamba",
+        "TestConsoleSessionUsesCurrentCredentialAndDoesNotExposeSecrets",
+        "TestTenantSearchAcrossAuthorizedRepositoriesWithCurl"
+      ],
+      "scope": "Micromamba 2.9.0 consumed exact mixed-group bytes and lost search access after credential revocation. Removing the underlying proxy grant separately denied discovery and a pinned index. Reader upload refusal, tenant collisions, digest denial, restore and interrupted transfers were covered.",
+      "previous_candidates": [
+        "155ef30e0195c9cd164c1f7e359921aacee48cc4",
+        "2acf0869d25177d90a77f0be9e501163d084ff8b",
+        "2faf0c120efe9f0afb57927232ba169424e19564",
+        "4a2e8af2a38a689c153d3fd8f8d4d02e511aaa7b",
+        "5b86b0115e69a29038b3fa0609013535e629f2f0",
+        "70641e4bf8fbcb30ec93e90802c9bacb414a7712",
+        "85fcca521aa09993de0d5d259accdf953ac84d52",
+        "9c21766fbc89e0f116cb73918df9a1146e3786ec",
+        "b97a6e87f5c27b3ecc0bf5e1c819d066a65423b5",
+        "eb1dce1956cecd33153f07cf6f07133b99574b48"
+      ]
+    },
+    {
+      "id": "FMT.CRAN.AUTHORIZATION",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "The hosted case refused a reader upload and separated the same package coordinate between tenants. Source denial applied to the direct and archive paths, and restored content survived a new handler with the original index and bytes. Binary channels applied current policy.",
+        "The proxy refused an unauthorized index before contacting the origin. A source grant enabled reviewed content. The ordered group refused missing access, admitted exact bytes after a grant, then refused discovery and a pinned download on member revocation. Superseded and integrity-failed origin responses were withheld.",
+        "Stock curl uploaded packages. R downloaded source, dependency and binary archives, compared against exact originals by the harness. Withdrawing the dependency stopped fresh consumption. An issued reader could list a hosted repository until credential revocation. Both Linux architectures cover the pending native replay. DEFECT.0195 had been repaired and did not recur.",
+        "All cited server tests passed on Linux amd64 and arm64 in both phases of the accepted main workflow at 7f7b1b9. All prior evidence commits are ancestors. No open defect in the ledger affects this authorization operation."
+      ],
+      "server_tests": [
+        "TestCRANCredentialRevocationWithStockR",
+        "TestCRANHostedBinaryChannelsBindOriginalArchiveAndCurrentPolicy",
+        "TestCRANHostedSourceIndexAndRetainedBytes",
+        "TestCRANOrderedGroupBindsOwningSourceAndCurrentPolicy",
+        "TestCRANProxyChecksCatalogArchiveAndReviewAgainstPostgreSQL",
+        "TestClientConfigurationCRANTemplateWorksWithStockR",
+        "TestReleasesPromoteCRANPackagesWithStockR",
+        "TestReplicationAcrossInstallationsCRANPackagesWithStockR",
+        "TestReplicationPullsCRANPackagesWithStockR",
+        "TestRetentionRetiresCRANSourceAndBinariesTogether",
+        "TestConsoleSessionUsesCurrentCredentialAndDoesNotExposeSecrets",
+        "TestTenantSearchAcrossAuthorizedRepositoriesWithCurl",
+        "TestCondaHostedPlatformReviewAndRetainedBytes"
+      ],
+      "scope": "Stock R 4.3.3 downloaded exact bytes and lost listing access on credential revocation. Proxy and ordered group tests rechecked source grants, including pinned content. The suite refused reader uploads, isolated identical tenant coordinates and covered policy denial, superseded transfers and restoration.",
+      "previous_candidates": [
+        "155ef30e0195c9cd164c1f7e359921aacee48cc4",
+        "2acf0869d25177d90a77f0be9e501163d084ff8b",
+        "4a2e8af2a38a689c153d3fd8f8d4d02e511aaa7b",
+        "530472ad9b54e409fcee712d55e40d023fc52063",
+        "70641e4bf8fbcb30ec93e90802c9bacb414a7712",
+        "9c21766fbc89e0f116cb73918df9a1146e3786ec",
+        "b97a6e87f5c27b3ecc0bf5e1c819d066a65423b5",
+        "c4570e80b06463ef38c5499b9efef77b99368a76",
+        "d25394c798edf928f1accea39d4eba7823f73062",
+        "d36a76f30a003c4c9cbd9feee1cf88f9996bd5cb"
+      ]
+    }
+  ],
+  "goal_complete": false,
+  "broad_readiness": false,
+  "limits": [
+    "Authorization only at this historical source. The main suite ran its own stock-client journeys. The separate conda-hosted, conda-proxy and cran-hosted workflows were unselected. They contribute no passes. The review does not change any hosted, proxy, group, search, replication or lifecycle verdict.",
+    "Micromamba was the Conda consumer. The permission tests used HTTP PUT, including refused reader uploads. Micromamba does not publish. R consumed source and binary packages, with curl uploading the CRAN fixtures. The Conda executable, other client versions, external identity systems and all later candidates need separate evidence.",
+    "The test lists include companion cases in earlier multi-format reports. The shared console session check and the Conda case bundled in the older CRAN report are listed for traceability. Each permission verdict relies on its own format cases."
+  ]
+}
