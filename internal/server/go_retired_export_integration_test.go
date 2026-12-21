@@ -7,7 +7,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -223,15 +222,7 @@ func TestGoRetiredExportCollectionWithStockGo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.CommandContext(t.Context(), goCLI, "mod", "download", "-json", c.Module+"@"+c.Version)
-	cmd.Dir = d.private
-	cmd.Env = []string{"PATH=/usr/bin:/bin", "GOPATH=" + d.path("gopath"), "GOCACHE=" + d.path("build"), "GOAUTH=off", "GOTOOLCHAIN=local", "GOENV=off", "GOWORK=off", "GOTELEMETRY=off", "GOPROXY=" + receipt.Proxy, "GOSUMDB=off", "GOVCS=*:off", "GOFLAGS=-modcacherw", "GOMODCACHE=" + d.path("download")}
-	var got struct{ Zip string }
-	out, err := cmd.CombinedOutput()
-	if err != nil || json.Unmarshal(out, &got) != nil {
-		t.Fatal("offline stock go", err, string(out))
-	}
-	if data, err := os.ReadFile(got.Zip); err != nil || !bytes.Equal(data, archive) {
-		t.Fatal("historical ZIP changed", err)
+	if data := downloadOfflineGo(t, d, goCLI, receipt.Proxy, c.Module+"@"+c.Version); !bytes.Equal(data, archive) {
+		t.Fatal("historical ZIP changed")
 	}
 }

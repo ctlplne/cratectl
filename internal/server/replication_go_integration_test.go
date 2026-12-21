@@ -334,17 +334,8 @@ func replicaGoExport(t *testing.T, p *replicationPair, repo, module, goCLI strin
 	if copied, err := os.ReadFile(d.path("offline/export-manifest.json")); err != nil || !bytes.Equal(copied, raw) {
 		t.Fatal("offline export changed replica provenance", err)
 	}
-	cmd := exec.CommandContext(ctx, goCLI, "mod", "download", "-json", module+"@"+req.Version)
-	cmd.Dir = d.private
-	cmd.Env = []string{"PATH=/usr/bin:/bin", "GOPATH=" + d.path("gopath"), "GOCACHE=" + d.path("build"), "GOAUTH=off", "GOTOOLCHAIN=local", "GOENV=off", "GOWORK=off", "GOTELEMETRY=off",
-		"GOPROXY=" + receipt.Proxy, "GOSUMDB=off", "GOVCS=*:off", "GOFLAGS=-modcacherw", "GOMODCACHE=" + d.path("download")}
-	var download struct{ Zip string }
-	out, err := cmd.CombinedOutput()
-	if err != nil || json.Unmarshal(out, &download) != nil {
-		t.Fatal("stock Go offline download", err, string(out))
-	}
-	if zip, err := os.ReadFile(download.Zip); err != nil || crypt.Digest(zip) != manifest.Artifacts[0].Digest {
-		t.Fatal("offline Go ZIP differs", err)
+	if zip := downloadOfflineGo(t, d, goCLI, receipt.Proxy, module+"@"+req.Version); crypt.Digest(zip) != manifest.Artifacts[0].Digest {
+		t.Fatal("offline Go ZIP differs")
 	}
 
 	// Simulate an interrupted change of origin. No export may attribute
@@ -367,4 +358,27 @@ WHERE repository=$1 AND path=$2`, repo, module+"/@v/"+req.Version+".mod", other)
 		t.Fatal("reconciled replica routes", w.Code)
 	}
 	return path
+}
+
+// Stock Go consumes only this test's private file proxy. Separate scratch
+// paths avoid both a preexisting cache and a background user profile.
+func downloadOfflineGo(t *testing.T, d *distributionSite, goCLI, proxy, coordinate string) []byte {
+	t.Helper()
+	if !strings.HasPrefix(proxy, "file:") {
+		t.Fatal("expected a private file proxy")
+	}
+	cmd := exec.CommandContext(t.Context(), goCLI, "mod", "download", "-json", coordinate)
+	cmd.Dir = d.private
+	cmd.Env = []string{"PATH=/usr/bin:/bin", "GOPATH=" + d.path("gopath"), "GOCACHE=" + d.path("build"), "GOAUTH=off", "GOTOOLCHAIN=local", "GOENV=off", "GOWORK=off", "GOTELEMETRY=off",
+		"GOPROXY=" + proxy, "GOSUMDB=off", "GOVCS=*:off", "GOFLAGS=-modcacherw", "GOMODCACHE=" + d.path("download")}
+	var download struct{ Zip string }
+	out, err := cmd.CombinedOutput()
+	if err != nil || json.Unmarshal(out, &download) != nil {
+		t.Fatal("stock Go offline download", err, string(out))
+	}
+	zip, err := os.ReadFile(download.Zip)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return zip
 }
