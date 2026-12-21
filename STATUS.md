@@ -11,6 +11,13 @@ Broad readiness, security and packaging remain unqualified.
 226 capabilities are verified at their recorded candidates, 183 are
 implementing, 38 are planned and 3 are implemented pending verification.
 
+- [Chromium at `df92866`](evidence/2026-12-21/console-4ea9314aac.json)
+  passed 23 tests and 196 checks with no skips or flaky results. The
+  [scheduled retention run](evidence/2026-12-21/console-126721e30c.json)
+  passed independently. The focused driver had listed a stale count of
+  19 tests. It now checks its expected count and focused selections
+  against the suite. These fixtures use loopback HTTP. The full report
+  identifies the journal and checksum responses supplied by test fixtures.
 - [Go replica export at `689a2ef`](evidence/2026-12-21/go-replica-export-689a2ef-local.json)
   now records the route observed by the replica. The CLI checked a
   separately signed journal, refused a changed source and preserved the
