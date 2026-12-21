@@ -2354,6 +2354,26 @@
       "repair": "Select just the earliest active identity, generation and due status. Read the full event-linked receipt when committing expiry.",
       "replay": "evidence/2026-12-21/go-lifecycle-25c78191-local.json",
       "limits": "macOS ARM64 with PostgreSQL 16.15. Accepted Linux replays remain. See ADR 0231."
+    },
+    {
+      "id": "DEFECT.0232",
+      "summary": "A scheduled Go purge limited to one or two targets could never fit a whole version and would immediately repeat an empty purge.",
+      "state": "repaired and replayed locally",
+      "candidate": "aa4c494282660a6351c059780a3bbdb9eff54ca3",
+      "first_failure": "evidence/2026-12-21/purge-schedule-first-observations.json",
+      "repair": "Require capacity for a complete version before enabling a Go schedule. Disable legacy undersized schedules with a journaled reason and allow explicit reactivation.",
+      "replay": "evidence/2026-12-21/go-collection-aa4cd674-local.json",
+      "limits": "Disposable PostgreSQL fixtures on macOS arm64. Linux replay and production-scale measurements remain."
+    },
+    {
+      "id": "DEFECT.0233",
+      "summary": "A prefix of held or recent paths could hide eligible content beyond the scan window and leave an empty purge due immediately.",
+      "state": "repaired and replayed locally",
+      "candidate": "aa4c494282660a6351c059780a3bbdb9eff54ca3",
+      "first_failure": "evidence/2026-12-21/purge-schedule-first-observations.json",
+      "repair": "Classify all retired paths before limiting the SQL result. Report more only for eligible paths and require a nonempty applied batch before immediately rescheduling.",
+      "replay": "evidence/2026-12-21/go-collection-aa4cd674-local.json",
+      "limits": "Disposable PostgreSQL fixtures on macOS arm64. Linux replay and production-scale measurements remain."
     }
   ]
 }

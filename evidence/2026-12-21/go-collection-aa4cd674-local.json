@@ -1,0 +1,212 @@
+{
+  "candidate": "aa4cd674b4c3c2e54bfbde0489e1f174949c3411",
+  "date": "2026-12-21",
+  "platform": "macOS 27.2 arm64",
+  "go": "1.27.5",
+  "postgresql": "16.15",
+  "qualification": "local scoped replay",
+  "verified_capabilities_added": 0,
+  "broad_readiness": false,
+  "build": {
+    "command": "make build",
+    "vcs_modified": false,
+    "vcs_revision": "aa4cd674b4c3c2e54bfbde0489e1f174949c3411",
+    "sha256": {
+      "cratectl": "f1f83f22b834d98b8d24b20463dd8cf4c316c63f1e74961f073d144b1b1f0f89",
+      "cratectld": "f7a6ffca6cae10908a79c9a6e05550ca8abf02bd535b30e604e596bffac6e3b4"
+    }
+  },
+  "tools": {
+    "Go": "1.27.5",
+    "curl": "8.7.1",
+    "PostgreSQL": "16.15",
+    "Versity Gateway": "1.12.0"
+  },
+  "environment": "Disposable PostgreSQL databases on loopback 35432. Worker and registry handlers run in process for the scheduled bucket journey. Stock Versity Gateway uses a private directory on loopback 38443. Stock curl reads stored bytes. Separate client tests use that port sequentially.",
+  "run": {
+    "plain": {
+      "command": "go test -v -count=1 -p=1 -timeout 8m -tags=integration -run '^(TestScheduledPurgeOnlyRepeatsAfterProgress|TestScheduledPurgeRunsAsItsAdministratorWithStockCurl|TestGoPurgeRequiresWholeRetiredVersion|TestPurgeLetsCASReclamationRemoveRetiredBytes|TestPurgedReplicaCopyStaysRetiredWhenTheSourcePresentsItAgain|TestScheduledCASReclamationRunsAsItsAdministratorWithStockCurl|TestGoRetiredExportRechecksLifecycleAndAllDecisions|TestGoRetiredExportCollectionWithStockGo|TestGoPurgeCollectsOnlyUnpinnedBucketCopies|TestGoScheduledPurgeRetainsBucketUntilWorkerExpiry|TestGoModuleExportBackgroundWorkerReconcilesWithoutAdministratorRead)$' ./internal/server",
+      "passed": [
+        "TestScheduledCASReclamationRunsAsItsAdministratorWithStockCurl",
+        "TestGoModuleExportBackgroundWorkerReconcilesWithoutAdministratorRead",
+        "TestGoPurgeRequiresWholeRetiredVersion",
+        "TestGoPurgeCollectsOnlyUnpinnedBucketCopies",
+        "TestGoScheduledPurgeRetainsBucketUntilWorkerExpiry",
+        "TestGoRetiredExportRechecksLifecycleAndAllDecisions",
+        "TestGoRetiredExportCollectionWithStockGo",
+        "TestPurgeLetsCASReclamationRemoveRetiredBytes",
+        "TestPurgedReplicaCopyStaysRetiredWhenTheSourcePresentsItAgain",
+        "TestScheduledPurgeRunsAsItsAdministratorWithStockCurl",
+        "TestScheduledPurgeOnlyRepeatsAfterProgress"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 32.655,
+      "sha256": "b65245c2ac3ee54f05a8e539ffcefea48f7304961d556015a2932727ef0bd0af"
+    },
+    "race": {
+      "command": "go test -v -count=1 -p=1 -timeout 8m -tags=integration -race -run '^(TestScheduledPurgeOnlyRepeatsAfterProgress|TestScheduledPurgeRunsAsItsAdministratorWithStockCurl|TestGoPurgeRequiresWholeRetiredVersion|TestPurgeLetsCASReclamationRemoveRetiredBytes|TestPurgedReplicaCopyStaysRetiredWhenTheSourcePresentsItAgain|TestScheduledCASReclamationRunsAsItsAdministratorWithStockCurl|TestGoRetiredExportRechecksLifecycleAndAllDecisions|TestGoRetiredExportCollectionWithStockGo|TestGoPurgeCollectsOnlyUnpinnedBucketCopies|TestGoScheduledPurgeRetainsBucketUntilWorkerExpiry|TestGoModuleExportBackgroundWorkerReconcilesWithoutAdministratorRead)$' ./internal/server",
+      "passed": [
+        "TestScheduledCASReclamationRunsAsItsAdministratorWithStockCurl",
+        "TestGoModuleExportBackgroundWorkerReconcilesWithoutAdministratorRead",
+        "TestGoPurgeRequiresWholeRetiredVersion",
+        "TestGoPurgeCollectsOnlyUnpinnedBucketCopies",
+        "TestGoScheduledPurgeRetainsBucketUntilWorkerExpiry",
+        "TestGoRetiredExportRechecksLifecycleAndAllDecisions",
+        "TestGoRetiredExportCollectionWithStockGo",
+        "TestPurgeLetsCASReclamationRemoveRetiredBytes",
+        "TestPurgedReplicaCopyStaysRetiredWhenTheSourcePresentsItAgain",
+        "TestScheduledPurgeRunsAsItsAdministratorWithStockCurl",
+        "TestScheduledPurgeOnlyRepeatsAfterProgress"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 35.544,
+      "sha256": "f732d68cd89a8db022995d46dbbddcfa5080e26c3639202a8d644a3609b4cea9"
+    }
+  },
+  "first_observations": {
+    "path": "evidence/2026-12-21/purge-schedule-first-observations.json",
+    "sha256": "5ee9ea7104d87ff453ccd6f209a58a9c64fdf7ec29a2fd94f6c936a71d431ccd"
+  },
+  "earlier_local_runs": [
+    {
+      "candidate": "aa4c494282660a6351c059780a3bbdb9eff54ca3",
+      "date": "2026-12-21",
+      "platform": "macOS 27.2 arm64",
+      "go": "1.27.5",
+      "postgresql": "16.15",
+      "qualification": "local scoped replay",
+      "verified_capabilities_added": 0,
+      "broad_readiness": false,
+      "build": {
+        "command": "make build",
+        "vcs_modified": false,
+        "vcs_revision": "aa4c494282660a6351c059780a3bbdb9eff54ca3",
+        "sha256": {
+          "cratectl": "e1d177c410578575cbe0058bd07096d5477a30f7608fc873effc58a424dbb3e3",
+          "cratectld": "cf574da9f73c297ef63a0938479df4e7ba0b01c8ec08d90cd111ade4e657f91c"
+        }
+      },
+      "run": {
+        "plain": {
+          "command": "go test -v -count=1 -p=1 -timeout 8m -tags=integration -run '^(TestScheduledPurgeOnlyRepeatsAfterProgress|TestScheduledPurgeRunsAsItsAdministratorWithStockCurl|TestGoPurgeRequiresWholeRetiredVersion|TestPurgeLetsCASReclamationRemoveRetiredBytes|TestPurgedReplicaCopyStaysRetiredWhenTheSourcePresentsItAgain|TestScheduledCASReclamationRunsAsItsAdministratorWithStockCurl|TestGoRetiredExportRechecksLifecycleAndAllDecisions|TestGoRetiredExportCollectionWithStockGo)$' ./internal/server",
+          "passed": [
+            "TestScheduledCASReclamationRunsAsItsAdministratorWithStockCurl",
+            "TestGoPurgeRequiresWholeRetiredVersion",
+            "TestGoRetiredExportRechecksLifecycleAndAllDecisions",
+            "TestGoRetiredExportCollectionWithStockGo",
+            "TestPurgeLetsCASReclamationRemoveRetiredBytes",
+            "TestPurgedReplicaCopyStaysRetiredWhenTheSourcePresentsItAgain",
+            "TestScheduledPurgeRunsAsItsAdministratorWithStockCurl",
+            "TestScheduledPurgeOnlyRepeatsAfterProgress"
+          ],
+          "skips": 0,
+          "failures": 0,
+          "seconds": 22.584,
+          "sha256": "a241e12dbc93977f7fffce4871b0e423beac51dd2ca838b9a316ab827b6ec05e"
+        },
+        "race": {
+          "command": "go test -v -count=1 -p=1 -timeout 8m -tags=integration -race -run '^(TestScheduledPurgeOnlyRepeatsAfterProgress|TestScheduledPurgeRunsAsItsAdministratorWithStockCurl|TestGoPurgeRequiresWholeRetiredVersion|TestPurgeLetsCASReclamationRemoveRetiredBytes|TestPurgedReplicaCopyStaysRetiredWhenTheSourcePresentsItAgain|TestScheduledCASReclamationRunsAsItsAdministratorWithStockCurl|TestGoRetiredExportRechecksLifecycleAndAllDecisions|TestGoRetiredExportCollectionWithStockGo)$' ./internal/server",
+          "passed": [
+            "TestScheduledCASReclamationRunsAsItsAdministratorWithStockCurl",
+            "TestGoPurgeRequiresWholeRetiredVersion",
+            "TestGoRetiredExportRechecksLifecycleAndAllDecisions",
+            "TestGoRetiredExportCollectionWithStockGo",
+            "TestPurgeLetsCASReclamationRemoveRetiredBytes",
+            "TestPurgedReplicaCopyStaysRetiredWhenTheSourcePresentsItAgain",
+            "TestScheduledPurgeRunsAsItsAdministratorWithStockCurl",
+            "TestScheduledPurgeOnlyRepeatsAfterProgress"
+          ],
+          "skips": 0,
+          "failures": 0,
+          "seconds": 24.925,
+          "sha256": "54bf6b11d17978865e7b1ee619c326478d6caf2e818afdd3fda2fd28adf602e4"
+        }
+      },
+      "results": [
+        "In a generic repository the first 10 paths were recent. A one-path preview selected the older eleventh path and the scheduled worker applied its exact digest. An all-recent page waited for the configured interval.",
+        "The worker disabled an existing two-path Go schedule without purging. The API rejected limits 1 and 2 on reactivation. At limit 4 the worker applied two batches of three paths, each with one change sequence under the authorizing administrator, then left the due queue.",
+        "Stock curl exercised scheduled purge and CAS reclamation. Stock Go exercised historical collection. Separate tests covered physical local reclamation, replica withdrawal and policy rechecks."
+      ],
+      "limits": [
+        "Test harness aged lifecycle rows in an owned PostgreSQL fixture. The two deterministic scheduling cases drive worker transactions individually. A separate stock curl case exercises the worker loop. No production-scale latency or remote provider claim.",
+        "Both phases ran the same eight named integration tests. Race instrumentation covers the Go test process. CLI and daemon binaries are ordinary builds. No accepted Linux campaign or full readiness verdict."
+      ]
+    },
+    {
+      "candidate": "ad4c7d935a99b9f602834dfae85b578a438a6c20",
+      "date": "2026-12-21",
+      "platform": "macOS 27.2 arm64",
+      "go": "1.27.5",
+      "postgresql": "16.15",
+      "qualification": "local scoped replay",
+      "verified_capabilities_added": 0,
+      "broad_readiness": false,
+      "build": {
+        "command": "make build",
+        "vcs_modified": false,
+        "vcs_revision": "ad4c7d935a99b9f602834dfae85b578a438a6c20",
+        "sha256": {
+          "cratectl": "bbda7929e4644b1ed78908a2cee189c3dedd2faadf24e1c45859f5e733894b38",
+          "cratectld": "53a239b18c09a739fbba7cb0bc9b6a274f33f989677f51dc8267eb78f3b86dc4"
+        }
+      },
+      "run": {
+        "plain": {
+          "command": "go test -v -count=1 -p=1 -timeout 8m -tags=integration -run '^(TestScheduledPurgeOnlyRepeatsAfterProgress|TestScheduledPurgeRunsAsItsAdministratorWithStockCurl|TestGoPurgeRequiresWholeRetiredVersion|TestPurgeLetsCASReclamationRemoveRetiredBytes|TestPurgedReplicaCopyStaysRetiredWhenTheSourcePresentsItAgain|TestScheduledCASReclamationRunsAsItsAdministratorWithStockCurl|TestGoRetiredExportRechecksLifecycleAndAllDecisions|TestGoRetiredExportCollectionWithStockGo|TestGoPurgeCollectsOnlyUnpinnedBucketCopies)$' ./internal/server",
+          "passed": [
+            "TestScheduledCASReclamationRunsAsItsAdministratorWithStockCurl",
+            "TestGoPurgeRequiresWholeRetiredVersion",
+            "TestGoPurgeCollectsOnlyUnpinnedBucketCopies",
+            "TestGoRetiredExportRechecksLifecycleAndAllDecisions",
+            "TestGoRetiredExportCollectionWithStockGo",
+            "TestPurgeLetsCASReclamationRemoveRetiredBytes",
+            "TestPurgedReplicaCopyStaysRetiredWhenTheSourcePresentsItAgain",
+            "TestScheduledPurgeRunsAsItsAdministratorWithStockCurl",
+            "TestScheduledPurgeOnlyRepeatsAfterProgress"
+          ],
+          "skips": 0,
+          "failures": 0,
+          "seconds": 26.998,
+          "sha256": "ef2a4f8afd0bda47e63df1d77c59e5f52ea463f1ba571db5ad24ba43443585f2"
+        },
+        "race": {
+          "command": "go test -v -count=1 -p=1 -timeout 8m -tags=integration -race -run '^(TestScheduledPurgeOnlyRepeatsAfterProgress|TestScheduledPurgeRunsAsItsAdministratorWithStockCurl|TestGoPurgeRequiresWholeRetiredVersion|TestPurgeLetsCASReclamationRemoveRetiredBytes|TestPurgedReplicaCopyStaysRetiredWhenTheSourcePresentsItAgain|TestScheduledCASReclamationRunsAsItsAdministratorWithStockCurl|TestGoRetiredExportRechecksLifecycleAndAllDecisions|TestGoRetiredExportCollectionWithStockGo|TestGoPurgeCollectsOnlyUnpinnedBucketCopies)$' ./internal/server",
+          "passed": [
+            "TestScheduledCASReclamationRunsAsItsAdministratorWithStockCurl",
+            "TestGoPurgeRequiresWholeRetiredVersion",
+            "TestGoPurgeCollectsOnlyUnpinnedBucketCopies",
+            "TestGoRetiredExportRechecksLifecycleAndAllDecisions",
+            "TestGoRetiredExportCollectionWithStockGo",
+            "TestPurgeLetsCASReclamationRemoveRetiredBytes",
+            "TestPurgedReplicaCopyStaysRetiredWhenTheSourcePresentsItAgain",
+            "TestScheduledPurgeRunsAsItsAdministratorWithStockCurl",
+            "TestScheduledPurgeOnlyRepeatsAfterProgress"
+          ],
+          "skips": 0,
+          "failures": 0,
+          "seconds": 25.732,
+          "sha256": "de2aad93e12f87af03063dbd279c35ab25236092048864be78032fdffdb09203"
+        }
+      },
+      "results": [
+        "Stock curl read back the three representation digests and both manifests in an owned Versity Gateway bucket. Cancelling the single session left the acknowledged set pinning the package.",
+        "After cancelling the set, inventory and CAS collection removed only the unshared ZIP and info locally and in the bucket. The active version recovered its shared go.mod after simulated local loss. Both manifests remained."
+      ],
+      "limits": [
+        "The worker runs in process against PostgreSQL and local Versity Gateway 1.12.0, using aged test files. No AWS, provider availability, object lock, or production scale claim.",
+        "Test subprocesses are ordinary builds. Both phases ran nine tests, including the earlier eight. No full integration or release verdict."
+      ]
+    }
+  ],
+  "results": [
+    "With one eligible generic path after ten recent paths, the scheduled worker applied the exact one-path preview. With no eligible paths, it waited for the next interval. An obsolete two-path Go schedule stopped without purging. Explicit reactivation at limit four committed two whole versions in distinct batches.",
+    "The manual bucket journey retained an acknowledged set and a historical session until their respective cancellations. Only the unshared ZIP and info were removed. Stock curl verified retained digests. The live version recovered its shared go.mod from the bucket after simulated local loss.",
+    "The live worker purged all three paths for a retired version. Its first scheduled inventory and collection removed zero objects with an open export. A read-only list observed generation two after worker expiry. The next authorized scheduled inventory and collection removed exactly three unshared local and bucket objects. The manifest stayed in both locations with the original creation sequence and no delivery claim."
+  ],
+  "limits": [
+    "One-host macOS arm64. Test fixtures aged lifecycle records, files and an export in disposable storage. Two runs of the CAS schedule were explicitly authorized and marked due by the test. No wall-clock, sustained load, crash recovery, cloud-provider, retention lock, or multi-site qualification.",
+    "Ordinary and race phases each passed 11 top-level tests with no skips. Earlier runs overlap and are not additional cases. Race mode covers the test process. CLI and daemon binaries are ordinary builds. Full integration, conformance and accepted Linux campaign remain open."
+  ]
+}

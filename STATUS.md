@@ -11,6 +11,19 @@ Broad readiness, security and packaging remain unqualified.
 230 capabilities are verified at their recorded candidates, 179 are
 implementing, 38 are planned and 3 are implemented pending verification.
 
+- [Scheduled collection at `aa4cd674`](evidence/2026-12-21/go-collection-aa4cd674-local.json)
+  passed 11 cases each in ordinary and race runs. The worker stopped a
+  Go schedule too small to purge one version. It selected eligible
+  paths behind recent retirements. In a local Versity Gateway bucket,
+  a scheduled run retained the files of an open export. After worker
+  expiry, the next run removed the three unshared files from disk and
+  the bucket and retained the manifest. Tests aged fixture timestamps.
+  Linux, provider and restart coverage remain open.
+- [Console at `be60b36b`](evidence/2026-12-21/go-live-console-be60b36b-local.json)
+  passed all 24 Chromium tests and 201 assertions. The retired Go
+  journey used the live registry and PostgreSQL. It verified the
+  administrator preview, tenant isolation, policy changes during
+  collection, cancellation and the retained receipt.
 - [Readiness at `25c78191`](evidence/2026-12-21/readiness-25c78191-local.json)
   remains unqualified for assisted use, ordinary installation and
   enterprise release. Build, lint, console reproduction, unit and race
@@ -22,8 +35,8 @@ implementing, 38 are planned and 3 are implemented pending verification.
   export pins. Stock Go downloaded the original archive after source
   shutdown from a signed historical export. Chromium checked the built
   console using simulated management responses. The temporary checkout
-  and caches are gone. Next, exercise the live export console, scheduled
-  Go collection and remote storage. Linux replay remains open.
+  and caches are gone. See the later live console and scheduled bucket
+  replays above. Linux replay remains open.
 - [Credential review at `7f7b1b9`](evidence/2026-12-21/credentials-7f7b1b9-review.json)
   verifies rotation of cratectl service credentials. The accepted Linux
   campaign covered both architectures and the prior schema upgrades.

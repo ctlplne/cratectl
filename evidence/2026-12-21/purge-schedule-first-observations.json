@@ -1,0 +1,31 @@
+{
+  "source_base": "be60b36b26e6f8929490b684fca8984c58a8d010",
+  "date": "2026-12-21",
+  "environment": "macOS arm64 with disposable PostgreSQL 16.15 databases",
+  "source_dirty": true,
+  "qualification": "Local reproduction using new tests before changing the store. These observations do not certify the source candidate.",
+  "command": "go test -v -count=1 -p=1 -timeout 8m -tags=integration -run ^TestScheduledPurgeOnlyRepeatsAfterProgress$ ./internal/server",
+  "observations": [
+    {
+      "defect": "DEFECT.0232",
+      "finding": "A Go schedule with max_targets=2 and two eligible retired versions returned applied, purged=0 and more=true. The old worker immediately retried the same selection. A legacy configuration was simulated by changing this fixture row after admission.",
+      "replay": "whole_Go_versions"
+    },
+    {
+      "defect": "DEFECT.0233",
+      "finding": "Eleven recent generic paths with max_targets=1 filled the ten-path scan. The worker recorded zero removals and identical last and next run times. The next transaction chose that same schedule again. The pre-limit scan could also hide an eligible path sorted behind the first ten.",
+      "replay": "recent_page"
+    }
+  ],
+  "records": [
+    {
+      "sha256": "ffb7d532667a37f7b0d131838600a13bdc5b7d7b53e6806e3d400be92bb94041",
+      "scope": "First run shared a database. Its second case picked up the still-due first schedule, so the Go cause required an isolated reproduction."
+    },
+    {
+      "sha256": "324f39c1f189b1363b67b5f102a78db1bd51df178059a486e7947318ca2ade9e",
+      "scope": "Separate databases reproduced both failures independently. The later regression also verifies selection of a mature path beyond the old scan window."
+    }
+  ],
+  "repair": "aa4c494282660a6351c059780a3bbdb9eff54ca3"
+}

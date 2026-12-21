@@ -1,0 +1,96 @@
+{
+  "candidate": "be60b36b26e6f8929490b684fca8984c58a8d010",
+  "date": "2026-12-21",
+  "platform": "macOS 27.2 arm64",
+  "postgresql": "16.15",
+  "go": "1.27.5",
+  "qualification": "local Chromium replay",
+  "broad_readiness": false,
+  "verified_capabilities_added": 0,
+  "retired_go": {
+    "phase": "complete",
+    "checks": [
+      "Live retirement closes normal ZIP access and ordinary preview while the explicit historical preview requires an administrator",
+      "Live session refresh preserves the retired marker, creation event and offline commands and offers no destination import",
+      "The second tenant cannot read the session and a sibling policy denial stops collection until approval is restored without reopening normal reads",
+      "Live cancellation releases package pins, retains the original manifest receipt and ends downloads at the terminal generation"
+    ],
+    "accessibility": [
+      {
+        "state": "explicit historical source preview",
+        "violations": 0
+      },
+      {
+        "state": "historical collection commands",
+        "violations": 0
+      },
+      {
+        "state": "cancelled historical session",
+        "violations": 0
+      }
+    ],
+    "browser": "156.0.8078.4",
+    "scope": "Chromium on the packaged console, real loopback registry and PostgreSQL. One locally published Go version with a retired ZIP. API setup, byte comparison and policy checks complement browser preview, create, refresh and cancellation. CLI execution, offline verification and physical reclamation are separate checks."
+  },
+  "artifact_sha256": {
+    ".cache/ci-build/cratectld": "76b3c050dc488627f8e2b6e5e27e541dd6f6216b95454958e31d9e547d9e6dbf",
+    ".cache/ci-build/cratectl": "1ca1cf5ff8ca79086970d53cc7770846329b8c884ab0619e849a25629d9c7a17"
+  },
+  "go-retired-export": {
+    "run": "8fe06ed7ae",
+    "command": "python3 scripts/conformance_console.py --require-clean-build --workflow go-retired-export",
+    "browser_stats": {
+      "expected": 1,
+      "unexpected": 0,
+      "skipped": 0,
+      "flaky": 0
+    },
+    "assertion_count": 7,
+    "report_sha256": "f3915d2a9fdb646e8cff949bdb960fe4e7d6952ee96f97f23e96c2b4399946ce",
+    "clean": true
+  },
+  "all": {
+    "run": "0f972d2808",
+    "command": "python3 scripts/conformance_console.py --require-clean-build --workflow all",
+    "browser_stats": {
+      "expected": 24,
+      "unexpected": 0,
+      "skipped": 0,
+      "flaky": 0
+    },
+    "assertion_count": 201,
+    "report_sha256": "4e025d73b47fc773b41f6f7a1c6e9b63cc8191b2af95bf488be5934224bf3256",
+    "clean": true,
+    "assertions_per_proof": {
+      "credentials_browser": 7,
+      "go_export_browser": 10,
+      "go_retired_export_browser": 4,
+      "journal_export_browser": 9,
+      "go_checksum_browser": 7,
+      "go_checksum_legacy_browser": 7,
+      "nuget_browser": 9,
+      "helm_browser": 7,
+      "staging_reclaim_browser": 6,
+      "cas_reclaim_browser": 6,
+      "native_lifecycle_browser": 9,
+      "hold_matters_browser": 5,
+      "hold_cases_browser": 8,
+      "hold_browser": 5,
+      "retention_schedule_browser": 10,
+      "retention_browser": 10,
+      "schedule_browser": 9,
+      "repair_browser": 4,
+      "source_configuration_browser": 17,
+      "lifecycle_browser": 5,
+      "schema_browser": 3,
+      "pagination_browser": 10,
+      "browser": 28
+    },
+    "harness_assertions": 6,
+    "assertion_inventory": "The full run includes the focused journey. The staging and CAS reclamation tests separately check replay of a lost admission response with the same assertion label."
+  },
+  "limits": [
+    "Packaged console with Chromium on loopback HTTP. Two fixture tenants, PostgreSQL on 35432, registry on 38443. Scripts provisioned an isolated fixture per run and removed both databases and their private directories after review.",
+    "The new retired Go workflow used live management and download responses. Existing export rendering, journal export and two checksum workflows use simulated responses. The three axe scans shown cover only the new journey. No full accessibility, browser TLS, other browser or Linux verdict."
+  ]
+}
