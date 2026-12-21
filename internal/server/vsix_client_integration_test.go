@@ -7,12 +7,22 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
+	"log"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
+	crypt "ctlplne.dev/cratectl/internal/crypto"
+	"ctlplne.dev/cratectl/internal/store"
+	"ctlplne.dev/cratectl/internal/testnet"
 	"ctlplne.dev/cratectl/internal/vsix"
 )
 
@@ -71,4 +81,259 @@ func TestVSCEPackageDescriptor(t *testing.T) {
 	if err != nil || !bytes.Equal(manifest, want) || p.Engine != "^1.75.0" || len(p.Dependencies) != 1 || p.Dependencies[0] != "cratectl.base" {
 		t.Fatal("stock VSIX inspection", err, p.ID)
 	}
+}
+
+func TestVSCodiumPrivateGallery(t *testing.T) { exerciseVSCodium(t, false) }
+func TestVSCodiumGroupUpdate(t *testing.T)    { exerciseVSCodium(t, true) }
+
+// The stock CLI can authenticate to a proxy even when the gallery API
+// omits registry credentials. Authorize only this disposable profile and
+// map it to a restricted registry reader. No registry token enters the CLI.
+func exerciseVSCodium(t *testing.T, upgrade bool) {
+	t.Helper()
+	cli := os.Getenv("CRATECTL_CODIUM")
+	if !filepath.IsAbs(cli) {
+		t.Fatal("CRATECTL_CODIUM must name the absolute path of the stock codium command")
+	}
+	s, d, owner, admin := schemaServer(t)
+	const origin = "https://127.0.0.1:38443"
+	prefix := "/vscode/private/"
+	target := map[string]string{"base": "private", "helpers": "private"}
+	s.PublicURL = origin
+	mavenRepositories(t, s, admin, store.Repository{Name: "private", Access: "restricted", Format: store.VSIXFormat, RequireReview: true})
+	reader := galleryToken(t, d.OwnerDSN, admin.Tenant, "vsix-reader", "reader")
+	galleryGrant(t, s, admin, "private", "vsix-reader", true, false)
+	if upgrade {
+		prefix = "/vscode/team/"
+		target["base"] = "libraries"
+		mavenRepositories(t, s, admin, store.Repository{Name: "libraries", Access: "restricted", Format: store.VSIXFormat, RequireReview: true},
+			store.Repository{Name: "team", Access: "restricted", Mode: "group", Format: store.VSIXFormat, RequireReview: true, Settings: store.RepositorySettings{Members: []string{"private", "libraries"}}})
+		for _, repo := range []string{"libraries", "team"} {
+			galleryGrant(t, s, admin, repo, "vsix-reader", true, false)
+		}
+	}
+	service := origin + prefix + "_apis/public/gallery"
+	packages := map[string][]byte{}
+	manifests := map[string][]byte{}
+	for _, version := range []string{"1.9.0", "1.10.0"} {
+		for _, name := range []string{"base", "helpers"} {
+			var deps []string
+			if name == "helpers" {
+				deps = []string{"cratectl.base"}
+			}
+			raw, manifest := packageSnippets(t, name, version, deps...)
+			c := vsix.Coordinate{ID: "cratectl." + name, Version: version}
+			if w := galleryRequest(s, owner, "PUT", "/vscode/"+target[name]+"/"+c.Path(), raw); w.Code != 201 {
+				t.Fatal("publish stock VSIX", c.Path(), w.Code)
+			}
+			if !upgrade || version == "1.9.0" {
+				galleryDecide(t, s, admin, target[name], c.Path(), raw, "allowed")
+			}
+			packages[c.ID+"@"+version] = raw
+			manifests[c.ID+"@"+version] = manifest
+		}
+	}
+	home := t.TempDir()
+	profile := filepath.Join(home, "profile")
+	installed := filepath.Join(home, "extensions")
+	if err := os.MkdirAll(filepath.Join(profile, "User"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	caller, err := crypt.Token()
+	if err != nil {
+		t.Fatal(err)
+	}
+	proxyAuth := "Bearer " + caller
+	proof := crypt.DigestToken([]byte(proxyAuth))
+	settings, err := json.Marshal(map[string]any{"http.proxyAuthorization": proxyAuth, "telemetry.telemetryLevel": "off", "extensions.autoCheckUpdates": false, "extensions.autoUpdate": false, "update.mode": "none"})
+	if err != nil || os.WriteFile(filepath.Join(profile, "User", "settings.json"), settings, 0600) != nil {
+		t.Fatal("private client settings")
+	}
+	cert, err := crypt.LocalIdentity("127.0.0.1", time.Now().UTC())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ca := filepath.Join(home, "gallery.pem")
+	if err := os.WriteFile(ca, []byte(cert.CA), 0600); err != nil {
+		t.Fatal(err)
+	}
+	config, err := crypt.ServerTLS(cert)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var mu sync.Mutex
+	requests := map[string]int{}
+	refused := 0
+	gateway := &http.Server{TLSConfig: config, ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 20 * time.Second, ErrorLog: log.New(io.Discard, "", 0),
+		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			path, ok := strings.CutPrefix(r.URL.Path, prefix)
+			if !ok || r.Host != "127.0.0.1:38443" || !proof.Matches(r.Header.Get("Proxy-Authorization")) {
+				mu.Lock()
+				refused++
+				mu.Unlock()
+				w.WriteHeader(403)
+				return
+			}
+			if !(path == vsix.QueryPath && r.Method == "POST" || r.Method == "GET" && (strings.HasPrefix(path, vsix.GalleryPath) || strings.HasPrefix(path, "assets/"))) {
+				w.WriteHeader(404)
+				return
+			}
+			mu.Lock()
+			requests[path]++
+			if strings.HasSuffix(path, vsix.ArchiveAsset) {
+				for _, kind := range []string{"install", "update"} {
+					if r.URL.Query().Get(kind) == "true" {
+						requests[kind]++
+					}
+				}
+			}
+			mu.Unlock()
+			r.Header.Del("Proxy-Authorization")
+			r.Header.Set("Authorization", "Bearer "+reader)
+			if !strings.HasPrefix(path, "assets/") {
+				s.ServeHTTP(w, r)
+				return
+			}
+			parts := strings.Split(path, "/")
+			if len(parts) != 5 {
+				t.Error("unexpected asset URL")
+				w.WriteHeader(502)
+				return
+			}
+			id := parts[1] + "@" + parts[2]
+			want := packages[id]
+			if parts[4] == vsix.ManifestAsset {
+				want = manifests[id]
+			}
+			rr := httptest.NewRecorder()
+			s.ServeHTTP(rr, r)
+			if rr.Code != 200 || want == nil || !bytes.Equal(want, rr.Body.Bytes()) {
+				t.Error("gallery asset mismatch", id, parts[4], rr.Code)
+				w.WriteHeader(502)
+				return
+			}
+			for k, v := range rr.Header() {
+				w.Header()[k] = v
+			}
+			w.WriteHeader(rr.Code)
+			w.Write(rr.Body.Bytes())
+		})}
+	ln, err := testnet.ListenOwned()
+	if err != nil {
+		t.Fatal(err)
+	}
+	stopped := make(chan error, 1)
+	go func() { stopped <- gateway.ServeTLS(ln, "", "") }()
+	defer func() { gateway.Close(); <-stopped }()
+	roots, err := crypt.TLSWithCA([]byte(cert.CA))
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{TLSClientConfig: roots}}
+	defer client.CloseIdleConnections()
+	denyQuery := func(auth string) {
+		t.Helper()
+		req, err := http.NewRequestWithContext(t.Context(), "POST", service+"/extensionquery", strings.NewReader(extensionQuery))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if auth != "" {
+			req.Header.Set("Proxy-Authorization", auth)
+		}
+		res, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if res.StatusCode != 403 {
+			t.Fatal("restricted gallery query", res.StatusCode)
+		}
+	}
+	denyQuery("")
+	env := []string{"HOME=" + home, "CFFIXED_USER_HOME=" + home, "TMPDIR=" + home, "XDG_CONFIG_HOME=" + home + "/config", "XDG_CACHE_HOME=" + home + "/cache", "PATH=/usr/bin:/bin", "LANG=en_US.UTF-8", "SHELL=/bin/sh",
+		"VSCODE_GALLERY_SERVICE_URL=" + service, "VSCODE_GALLERY_ITEM_URL=" + origin + prefix + "items", "VSCODE_GALLERY_CONTROL_URL=" + origin + prefix + "control.json",
+		"VSCODE_GALLERY_LATEST_URL_TEMPLATE=" + service + "/{publisher}/{name}/latest", "VSCODE_GALLERY_EXTENSION_URL_TEMPLATE=" + origin + prefix + "items/{publisher}/{name}", "VSCODE_GALLERY_RESOURCE_URL_TEMPLATE=" + origin + prefix + "resources/{publisher}/{name}/{version}/{path}",
+		"NODE_EXTRA_CA_CERTS=" + ca}
+	run := func(args ...string) string {
+		t.Helper()
+		ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, cli, append([]string{"--user-data-dir", profile, "--extensions-dir", installed, "--disable-telemetry"}, args...)...)
+		cmd.Dir, cmd.Env = home, env
+		cmd.WaitDelay = 3 * time.Second
+		output := new(vsixDiagnostics)
+		cmd.Stdout, cmd.Stderr = output, output
+		if err := cmd.Run(); err != nil {
+			mu.Lock()
+			t.Log("Gateway accepted", requests, "refused", refused)
+			mu.Unlock()
+			for _, term := range []string{"certificate", "self-signed", "unable to verify", "fetch failed", "ECONNREFUSED", "407", "403", "401", "404", "400", "not found", "Cannot", "Error", "socket", "proxy", "invalid", "signature", "Unknown", "Unable", "trust", "Publisher", "not compatible", "Failed", "timed out", "hang up", "reset", "ECONNRESET", "ERR_", "unable", "TLS", "SSL", "ENOTFOUND", "aborted", "parse", "write EPROTO", "self signed", "first certificate", "connection", "UNABLE_TO_", "redirect"} {
+				if strings.Contains(output.buf.String(), term) {
+					t.Log("Client diagnostic", term)
+				}
+			}
+			t.Fatal("stock gallery client", err)
+		}
+		return output.buf.String()
+	}
+	checkInstalled := func(version, excluded, kind string) {
+		t.Helper()
+		list := run("--list-extensions", "--show-versions")
+		mu.Lock()
+		defer mu.Unlock()
+		t.Log("Gateway accepted", requests, "refused", refused)
+		if requests[kind] < 2 || refused != 1 {
+			t.Fatal("unexpected gallery operations", kind)
+		}
+		for _, name := range []string{"cratectl.base", "cratectl.helpers"} {
+			id := name + "@" + version
+			asset := "assets/" + name + "/" + version + "/" + crypt.Digest(packages[id]) + "/" + vsix.ArchiveAsset
+			if requests[asset] == 0 || !strings.Contains(list, id) || strings.Contains(list, name+"@"+excluded) {
+				t.Fatal("installed extension selection", name)
+			}
+			dir := filepath.Join(installed, name+"-"+version)
+			b, err := os.ReadFile(filepath.Join(dir, "package.json"))
+			var have, want map[string]any
+			if err != nil || json.Unmarshal(b, &have) != nil || json.Unmarshal(manifests[id], &want) != nil {
+				t.Fatal("installed manifest", name, err)
+			}
+			if _, ok := have["__metadata"]; ok {
+				t.Log("Editor added __metadata", id)
+				delete(have, "__metadata")
+			}
+			if !reflect.DeepEqual(have, want) {
+				for k, v := range have {
+					if !reflect.DeepEqual(want[k], v) {
+						t.Log("changed manifest field", k)
+					}
+				}
+				t.Fatal("installed manifest mismatch", name)
+			}
+			snippet, err := os.ReadFile(filepath.Join(dir, "snippets", "plain.json"))
+			if err != nil || !bytes.Contains(snippet, []byte(strings.TrimPrefix(name, "cratectl.")+" "+version)) {
+				t.Fatal("installed snippet", err)
+			}
+		}
+	}
+	run("--install-extension", "cratectl.helpers", "--force")
+	if upgrade {
+		checkInstalled("1.9.0", "1.10.0", "install")
+		for _, name := range []string{"base", "helpers"} {
+			c := vsix.Coordinate{ID: "cratectl." + name, Version: "1.10.0"}
+			galleryDecide(t, s, admin, target[name], c.Path(), packages[c.ID+"@"+c.Version], "allowed")
+		}
+		run("--update-extensions")
+		checkInstalled("1.10.0", "1.9.0", "update")
+	} else {
+		checkInstalled("1.10.0", "1.9.0", "install")
+	}
+	galleryGrant(t, s, admin, "private", "vsix-reader", false, false)
+	denyQuery(proxyAuth)
+}
+
+type vsixDiagnostics struct{ buf bytes.Buffer }
+
+func (d *vsixDiagnostics) Write(p []byte) (int, error) {
+	d.buf.Write(p[:min(len(p), (128<<10)-d.buf.Len())])
+	return len(p), nil
 }

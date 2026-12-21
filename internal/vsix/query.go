@@ -17,7 +17,8 @@ import (
 // VS Code's default gallery manifest defines the query operation,
 // numeric filters and flags. Only the service's own assets are returned.
 const (
-	QueryPath        = "_apis/public/gallery/extensionquery"
+	GalleryPath      = "_apis/public/gallery/"
+	QueryPath        = GalleryPath + "extensionquery"
 	MaxQueryBytes    = 128 << 10
 	latestOnly       = 0x200
 	latestPerChannel = 0x10000
@@ -42,6 +43,13 @@ type Query struct {
 	names, ids, tags, categories map[string]bool
 	text                         string
 	featured                     bool
+}
+
+func LatestQuery(id string) (Query, error) {
+	if !ValidID(id) {
+		return Query{}, ErrQuery
+	}
+	return Query{page: 1, size: 1, names: map[string]bool{strings.ToLower(id): true}, flags: latestPerChannel}, nil
 }
 
 func ParseQuery(raw []byte) (Query, error) {

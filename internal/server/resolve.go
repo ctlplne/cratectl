@@ -1027,9 +1027,13 @@ func (s *Server) guardResolved(ctx context.Context, i store.Identity, a resolved
 	if a.jetBrainsProxy != nil {
 		return s.DB.JetBrainsProxyArtifact(ctx, i, a.source, a.artifact.Path, a.jetBrainsProxy, a.admissions)
 	}
-	if a.source.Format == store.JetBrainsFormat && len(a.groups) == 1 {
+	if (a.source.Format == store.JetBrainsFormat || a.source.Format == store.VSIXFormat) && len(a.groups) == 1 {
 		group := a.groups[0]
-		current, source, err := s.DB.JetBrainsArtifact(ctx, i, store.Repository{Name: group, Mode: "group", SourceRevision: a.groupRevisions[group]}, a.artifact.Path)
+		selectArtifact := s.DB.JetBrainsArtifact
+		if a.source.Format == store.VSIXFormat {
+			selectArtifact = s.DB.VSIXArtifact
+		}
+		current, source, err := selectArtifact(ctx, i, store.Repository{Name: group, Mode: "group", SourceRevision: a.groupRevisions[group]}, a.artifact.Path)
 		if err != nil {
 			return current, err
 		}

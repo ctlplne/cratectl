@@ -170,6 +170,9 @@ func materializedLifecycleReference(r Repository, a Artifact) bool {
 			return ValidateBowerProxyArtifact(a) == nil
 		}
 		return ValidateBowerArtifact(a) == nil
+	case VSIXFormat:
+		_, err := ValidateVSIXArtifact(a)
+		return err == nil
 	case JetBrainsFormat:
 		if _, ok := JetBrainsCatalogName(a.Path); r.Mode == "proxy" && ok {
 			_, err := decodeJetBrainsCatalog(a, 10000)

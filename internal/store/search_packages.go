@@ -44,6 +44,7 @@ var packageSearchFields = map[string]packageSearchField{
 	HexFormat:       {name: `a.metadata->>'name'`, version: `a.metadata->>'version'`},
 	LuaRocksFormat:  {name: `a.metadata->>'package'`, version: `a.metadata->>'version'`},
 	SwiftFormat:     {name: `lower(a.metadata->>'id')`, version: `a.metadata->>'version'`, normalize: strings.ToLower},
+	VSIXFormat:      {name: `a.metadata->>'id'`, version: `a.metadata->>'version'`},
 	JetBrainsFormat: {name: `a.metadata->>'id'`, version: `a.metadata->>'version'`},
 	SkillsFormat:    {name: `a.metadata->>'slug'`, version: `a.metadata->>'version'`},
 	AnsibleFormat:   {name: `(a.metadata->>'namespace')||'.'||(a.metadata->>'name')`, version: `a.metadata->>'version'`},

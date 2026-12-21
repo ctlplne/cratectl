@@ -136,6 +136,11 @@ var retentionUnitsByFormat = map[string]retentionUnits{
 		key:       `a.metadata->>'name'`,
 		validated: `COALESCE((a.metadata->>'bower_validated')='true',false)`,
 	},
+	VSIXFormat: {
+		where:     `a.media_type='` + VSIXMedia + `' AND a.metadata->>'id' IS NOT NULL AND a.metadata->>'version' IS NOT NULL`,
+		key:       `a.metadata->>'id'`,
+		validated: `COALESCE((a.metadata->>'vsix_validated')='true',false)`,
+	},
 	JetBrainsFormat: {
 		where:     `a.metadata->>'id' IS NOT NULL AND a.metadata->>'version' IS NOT NULL`,
 		key:       `a.metadata->>'id'`,

@@ -547,6 +547,9 @@ func (s *Server) replicationDerive(ctx context.Context, i store.Identity, repo s
 	if repo.Format == store.BowerFormat {
 		return s.replicationDeriveBower(ctx, i, e, object)
 	}
+	if repo.Format == store.VSIXFormat {
+		return s.replicationDeriveVSIX(ctx, i, e, object)
+	}
 	if repo.Format == store.JetBrainsFormat {
 		return s.replicationDeriveJetBrains(ctx, i, e, object)
 	}
