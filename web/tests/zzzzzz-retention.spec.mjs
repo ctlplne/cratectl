@@ -28,7 +28,7 @@ test('operator reviews retention targets, confirms lost admission and recovers p
   }
   async function login(file){
     await page.goto(fixture.base_url+'/console/');await page.getByLabel('Credential file').setInputFiles(file);await page.waitForFunction(()=>document.querySelector('#credential')?.value.length>=32);await page.getByRole('button',{name:'Connect to installation',exact:true}).click();
-    await page.getByRole('link',{name:'Storage',exact:true}).click();await page.getByRole('button',{name:'Retention',exact:true}).click();await page.getByLabel('OCI repository',{exact:true}).fill(repo);await page.getByRole('button',{name:'Load retention policies',exact:true}).click();await expect(page.getByRole('heading',{name:'Retention policies',exact:true})).toBeVisible();
+    await page.getByRole('link',{name:'Storage',exact:true}).click();await page.getByRole('button',{name:'Retention',exact:true}).click();await page.getByLabel('Repository name',{exact:true}).fill(repo);await page.getByRole('button',{name:'Load retention policies',exact:true}).click();await expect(page.getByRole('heading',{name:'Retention policies',exact:true})).toBeVisible();
   }
   async function openPolicy(){await page.getByRole('button',{name:'Refresh retention policies',exact:true}).click();await policyRow().getByRole('button',{name:'Inspect retention policy',exact:true}).click();await expect(modal().getByRole('button',{name:'Preview retirement',exact:true})).toBeEnabled()}
   async function previewRun(reason){

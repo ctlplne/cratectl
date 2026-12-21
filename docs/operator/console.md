@@ -126,7 +126,7 @@ curl --header @/private/reader.header \
 `version` and `format` are optional, and `property=KEY=VALUE` narrows
 further. Names compare as their format compares them: PyPI names are
 normalized (`Acme.Words` finds `acme_words`), and Composer, NuGet and Swift
-names ignore case. Package search covers Ansible collections, Composer,
+names ignore case. Package search covers Ansible collections, CocoaPods, Composer,
 conda, CRAN, Go modules, Helm, Hex, LuaRocks, npm, NuGet, Pub, PyPI,
 RubyGems, Skills and Swift. Results page with `limit` and `cursor`, as
 with `q`.

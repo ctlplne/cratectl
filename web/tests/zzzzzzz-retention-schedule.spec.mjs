@@ -27,7 +27,7 @@ test('operator explicitly authorizes future retirement and recovers fenced autom
   }
   async function login(file){
     await page.goto(fixture.base_url+'/console/');await page.getByLabel('Credential file').setInputFiles(file);await page.waitForFunction(()=>document.querySelector('#credential')?.value.length>=32);await page.getByRole('button',{name:'Connect to installation',exact:true}).click();
-    await page.getByRole('link',{name:'Storage',exact:true}).click();await page.getByRole('button',{name:'Retention',exact:true}).click();await page.getByLabel('OCI repository',{exact:true}).fill(repo);await page.getByRole('button',{name:'Load retention policies',exact:true}).click();
+    await page.getByRole('link',{name:'Storage',exact:true}).click();await page.getByRole('button',{name:'Retention',exact:true}).click();await page.getByLabel('Repository name',{exact:true}).fill(repo);await page.getByRole('button',{name:'Load retention policies',exact:true}).click();
     await expect(page.getByRole('region',{name:'Retention policies',exact:true}).getByRole('row').filter({hasText:name})).toBeVisible();
   }
   async function openSchedule(){
@@ -138,7 +138,7 @@ test('operator explicitly authorizes future retirement and recovers fenced autom
     expect((await api(proxyPolicy+'/schedule',{method:'PUT',data:{expected_revision:0,expected_policy_revision:1,expected_source_revision:0,interval_seconds:60,max_targets:100,enabled:true,authorize_future_retirements:true,run_immediately:true,reason:'Approve future captures only for the original source'}})).status()).toBe(201);
     expect((await api(proxyBase+'/configuration',{method:'PUT',data:{expected_revision:0,settings:{...settings,upstream:{...settings.upstream,url:'https://second.invalid/approved/'}},reason:'Replace the owned empty proxy source'}})).status()).toBe(200);await control('resume');
     await expect.poll(async()=>(await value(proxyPolicy+'/schedule')).last_error,{timeout:30000}).toBe('source_changed');expect((await value(proxyPolicy+'/schedule/runs?limit=100')).items).toHaveLength(0);
-    await page.getByLabel('OCI repository',{exact:true}).fill(proxy);await page.getByRole('button',{name:'Load retention policies',exact:true}).click();await openSchedule();await expect(modal().getByText('source_changed',{exact:true})).toBeVisible();await axe('changed source binding blocks future captures');
+    await page.getByLabel('Repository name',{exact:true}).fill(proxy);await page.getByRole('button',{name:'Load retention policies',exact:true}).click();await openSchedule();await expect(modal().getByText('source_changed',{exact:true})).toBeVisible();await axe('changed source binding blocks future captures');
     await editor({immediate:false});await expect(modal().getByText(/This approval binds current policy revision 1 and source revision 1/)).toBeVisible();await apply();expect((await value(proxyPolicy+'/schedule')).source_revision).toBe(1);await openSchedule();await editor({enabled:false});await apply(false);checks.push('actual source replacement blocks an empty proxy schedule; console reapproval binds current source revision without fetching upstream content or claiming byte verification');
     expect(await page.content()).not.toContain(original);expect(await page.content()).not.toContain(replacement);expect(await page.evaluate(()=>localStorage.length+sessionStorage.length)).toBe(0);checks.push('credentials remain absent from console DOM and persistent browser storage');
   }finally{

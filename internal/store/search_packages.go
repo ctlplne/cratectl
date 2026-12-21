@@ -23,6 +23,9 @@ import (
 type packageSearchField struct {
 	name, version string
 	normalize     func(string) string
+	// A proxy may store its admitted package metadata under a different
+	// path from a hosted release. This predicate never selects hosted rows.
+	proxyWhere string
 }
 
 var pythonNameSeparators = regexp.MustCompile(`[-_.]+`)
@@ -43,6 +46,11 @@ var packageSearchFields = map[string]packageSearchField{
 	SwiftFormat:    {name: `lower(a.metadata->>'id')`, version: `a.metadata->>'version'`, normalize: strings.ToLower},
 	SkillsFormat:   {name: `a.metadata->>'slug'`, version: `a.metadata->>'version'`},
 	AnsibleFormat:  {name: `(a.metadata->>'namespace')||'.'||(a.metadata->>'name')`, version: `a.metadata->>'version'`},
+	CocoaPodsFormat: {
+		name:       `CASE WHEN r.mode='proxy' THEN split_part(a.path,'/',3) ELSE split_part(a.path,'/',2) END`,
+		version:    `CASE WHEN r.mode='proxy' THEN left(split_part(a.path,'/',4),-5) ELSE split_part(a.path,'/',3) END`,
+		proxyWhere: `a.media_type='` + PodSpecMedia + `' AND starts_with(a.path,'` + podProxySpecs + `') AND right(a.path,5)='.json'`,
+	},
 }
 
 // PackageSearchFormats lists the formats package search covers.
@@ -78,6 +86,9 @@ func (s *Store) SearchPackages(ctx context.Context, i Identity, name, version, f
 		var candidates []Artifact
 		for _, f := range formats {
 			field, units := packageSearchFields[f], retentionUnitsByFormat[f]
+			if field.proxyWhere != "" {
+				units.where = `(r.mode='hosted' AND (` + units.where + `)) OR (r.mode='proxy' AND (` + field.proxyWhere + `))`
+			}
 			want := name
 			if field.normalize != nil {
 				want = field.normalize(name)

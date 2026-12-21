@@ -31,13 +31,13 @@ export function Retention(p:Common){
   const id=useId(),[draft,setDraft]=useState(''),[repository,setRepository]=useState('');
   function choose(e:FormEvent){e.preventDefault();setRepository(draft)}
   return <>
-    <p className="muted">Retire older versions of each package through an approved policy: OCI manifests per image, and package versions in hosted repositories of formats with retention units. Bytes and history remain retained; no disk space is reclaimed.</p>
+    <p className="muted">Preview which versions a policy would retire before you approve it. Retired versions stop resolving. Their bytes and history stay in storage.</p>
     <form onSubmit={choose} className="view-toolbar">
-      <label htmlFor={id}>OCI repository</label>
+      <label htmlFor={id}>Repository name</label>
       <input id={id} required maxLength={63} pattern="[a-z][a-z0-9-]*" value={draft} onChange={e=>setDraft(e.target.value)}/>
       <button type="submit">Load retention policies</button>
     </form>
-    {repository?<PolicyList key={repository} {...p} repository={repository}/>:<Empty title="Choose a repository">Enter an OCI repository, or a hosted Pub, Helm, RubyGems, Ansible, Terraform, Hex, Bower or VCS repository, to inspect its retention policies. Group endpoints do not own these references.</Empty>}
+    {repository?<PolicyList key={repository} {...p} repository={repository}/>:<Empty title="Choose a repository">Enter a hosted repository that supports retention, such as CocoaPods, npm or Helm. OCI proxies also support retention. For a group, choose the member that stores the package.</Empty>}
   </>;
 }
 

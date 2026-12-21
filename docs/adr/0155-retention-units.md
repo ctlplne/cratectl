@@ -28,6 +28,7 @@ already hides retired artifacts.
    | Terraform | module | namespace, name and system |
    | Hex | tarball | name |
    | Bower | package | name |
+   | CocoaPods | published JSON podspec | pod name |
    | VCS | release tag | git repository |
    | npm | tarball | name |
    | Swift | source archive | identifier, case-insensitive |
@@ -43,6 +44,11 @@ already hides retired artifacts.
    | Generic | file | its directory |
 
    ADR 0204 adds APT, RPM, APK, opkg, Vagrant, Chef, Puppet and Bazel.
+
+   A CocoaPods archive can arrive before its podspec while a writer
+   prepares a trunk push. Only publishing the podspec starts the version's
+   retention clock. Its archive stays stored so restoring the podspec
+   restores access to the same bytes.
 
 2. **Versions that span several files.** A version is ordered among its
    package's versions by its first file's publication, counting retired

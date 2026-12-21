@@ -53,6 +53,29 @@ the publisher's source. Denied, unreviewed or deleted versions are not
 listed. `prepare_command` and other podspec hooks still run on consumer
 machines.
 
+## Find and retain published versions
+
+Find an exact pod version in readable hosted repositories and cached
+proxy podspecs. This search uses the stored pod name and version, including
+case. It makes no requests to an upstream CDN.
+
+```sh
+curl --fail --header @/private/reader.header \
+  'https://cratectl.example.test/api/v1/search?package=AcmeKit&version=1.0.0&format=cocoapods'
+```
+
+In **Storage → Retention**, enter the hosted repository name. Preview a
+policy with `keep_last` set to 1 to protect the most recently published
+version of each pod. Publication order follows the podspec upload time,
+even if an older version number was uploaded last. An archive awaiting its
+podspec has no effect on ranking. Check the preview for versions still
+pinned in consumer lockfiles before approving retirement.
+
+Retiring the podspec removes the version from the CDN index and package
+search. Direct archive reads also stop. The archive stays in storage.
+Restore the podspec through the lifecycle action to make the same bytes
+installable again, subject to current access and policy checks.
+
 ## Groups and replicas
 
 A `group` repository serves each pod from its owner: the member named in

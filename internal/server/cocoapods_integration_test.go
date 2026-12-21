@@ -250,9 +250,15 @@ func TestCocoaPodsGovernanceWithStockPod(t *testing.T) {
 	if out, err := e.install(source, reader, want); err == nil {
 		t.Fatal("installed after revocation", out)
 	}
+	if w := mavenHTTP(t, p.s, reader, "GET", "/api/v1/search?package=AcmeSecure&format=cocoapods", ""); w.Code != 200 || strings.Contains(w.Body.String(), "AcmeSecure") {
+		t.Fatal("package search after grant revocation", w.Code, w.Body.String())
+	}
 	grant(true, "pod-regrant")
 	// Search: readers find pods; a denied pod is hidden.
 	p.deny("private-pods", "pods/AcmeHidden/1.0.0/AcmeHidden.podspec.json", crypt.Digest(podSpecJSON("AcmeHidden", "1.0.0", nil)))
+	if w := mavenHTTP(t, p.s, reader, "GET", "/api/v1/search?package=AcmeHidden", ""); w.Code != 200 || strings.Contains(w.Body.String(), "AcmeHidden") {
+		t.Fatal("denied pod in package search", w.Code, w.Body.String())
+	}
 	w := mavenHTTP(t, p.s, reader, "GET", "/api/v1/search?q=acme", "")
 	if w.Code != 200 || !strings.Contains(w.Body.String(), "pods/AcmeSecure/1.0.0/AcmeSecure.podspec.json") || strings.Contains(w.Body.String(), "AcmeHidden.podspec.json") {
 		t.Fatal("search", w.Code, w.Body.String())
@@ -298,6 +304,84 @@ func TestCocoaPodsGovernanceWithStockPod(t *testing.T) {
 	}
 }
 
+// Only a published podspec makes a version installable. An archive
+// waiting for trunk push must not displace a working release.
+func TestCocoaPodsRetentionWithStockPod(t *testing.T) {
+	pod, ruby, gemHome := podTool(t)
+	p, done := newReplicationPair(t, "cocoapods-retention")
+	defer done()
+	const repo = "pod-retention"
+	const base = "/cocoapods/" + repo + "/"
+	mavenRepositories(t, p.s, p.source, store.Repository{Name: repo, Format: store.CocoaPodsFormat, Mode: "hosted", Access: "tenant"})
+	put := func(path string, data []byte) {
+		t.Helper()
+		if w := mavenHTTP(t, p.s, p.sourceOwner, "PUT", base+path, string(data)); w.Code != 201 {
+			t.Fatal("publish", path, w.Code, w.Body.String())
+		}
+	}
+	old := podspec.Coordinate{Name: "AcmeKit", Version: "1.0.0"}
+	newer := podspec.Coordinate{Name: old.Name, Version: "1.1.0"}
+	dep := podspec.Coordinate{Name: "AcmeCore", Version: "1.0.0"}
+	pending := podspec.Coordinate{Name: old.Name, Version: "2.0.0"}
+	original := podArchive(t, old.Name, "public let revision = 1\n")
+	put(dep.ArchivePath(), podArchive(t, dep.Name, "public let core = 1\n"))
+	put(dep.SpecPath(), podSpecJSON(dep.Name, dep.Version, nil))
+	put(old.ArchivePath(), original)
+	put(old.SpecPath(), podSpecJSON(old.Name, old.Version, map[string]string{dep.Name: dep.Version}))
+	put(newer.ArchivePath(), podArchive(t, newer.Name, "public let revision = 2\n"))
+	put(newer.SpecPath(), podSpecJSON(newer.Name, newer.Version, map[string]string{dep.Name: dep.Version}))
+	put(pending.ArchivePath(), podArchive(t, pending.Name, "public let revision = 3\n"))
+
+	reader := provisionReader(t, p, "pod-reader")
+	e := &podEnvironment{t: t, pod: pod, ruby: ruby, gemHome: gemHome, private: t.TempDir(), base: p.base}
+	install := func(version string) {
+		t.Helper()
+		lock, err := e.install(p.base+base, reader, map[string]string{old.Name: version})
+		if err != nil || !strings.Contains(lock, old.Name+" ("+version+")") || !strings.Contains(lock, dep.Name+" ("+dep.Version+")") {
+			t.Fatal("install", version, err, lock)
+		}
+	}
+	install(old.Version)
+	search := func(token string, c podspec.Coordinate, want bool) {
+		t.Helper()
+		query := url.Values{"format": {"cocoapods"}, "package": {c.Name}, "version": {c.Version}}
+		w := mavenHTTP(t, p.s, token, "GET", "/api/v1/search?"+query.Encode(), "")
+		var page struct{ Items []store.Artifact }
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &page) != nil ||
+			want && (len(page.Items) != 1 || page.Items[0].Path != c.SpecPath()) || !want && len(page.Items) != 0 {
+			t.Fatal("pod version search", c, want, w.Code, w.Body.String())
+		}
+	}
+	search(reader, old, true)
+	search(reader, pending, false)
+	search(p.replicaReader, old, false)
+	items, progress := retainNewest(t, p.s, p.ownerDSN, p.sourceOwner, p.source, repo, 1)
+	if len(items) != 3 || progress["retired"] != int64(1) || items[old.SpecPath()].Status != "eligible" ||
+		items[newer.SpecPath()].Status != "newest" || items[dep.SpecPath()].Status != "newest" {
+		t.Fatal("retention by published pod version", progress, items)
+	}
+	install(newer.Version)
+	search(reader, newer, true)
+	search(reader, old, false)
+	if lock, err := e.install(p.base+base, reader, map[string]string{old.Name: old.Version}); err == nil {
+		t.Fatal("installed retired pod", lock)
+	}
+	for _, token := range []string{reader, p.sourceOwner} {
+		if w := mavenHTTP(t, p.s, token, "GET", base+old.ArchivePath(), ""); w.Code != 404 {
+			t.Fatal("retired archive", w.Code)
+		}
+	}
+	if w := mavenHTTP(t, p.s, p.sourceOwner, "GET", base+pending.ArchivePath(), ""); w.Code != 200 {
+		t.Fatal("writer cannot lint pending version", w.Code)
+	}
+	restoreRetired(t, p.s, p.sourceOwner, repo, items[old.SpecPath()])
+	install(old.Version)
+	search(reader, old, true)
+	if w := mavenHTTP(t, p.s, reader, "GET", base+old.ArchivePath(), ""); w.Code != 200 || !bytes.Equal(w.Body.Bytes(), original) {
+		t.Fatal("restored archive differs", w.Code)
+	}
+}
+
 // A CocoaPods proxy in another tenant serves an upstream CDN source: stock
 // CocoaPods installs a pod and its dependency through it, the proxy caching
 // the shard index, the podspecs and the archives they name, which it serves
@@ -327,6 +411,11 @@ func TestCocoaPodsProxyWithStockPod(t *testing.T) {
 	lock, err := e.install(p.base+"/cocoapods/pods-proxy/", p.replicaReader, map[string]string{"AcmeKit": "~> 1.0"})
 	if err != nil || !strings.Contains(lock, "AcmeKit (1.0.0)") || !strings.Contains(lock, "AcmeCore (1.0.0)") {
 		t.Fatal("pod install through the proxy", err, lock)
+	}
+	if w := mavenHTTP(t, p.s, p.replicaReader, "GET", "/api/v1/search?format=cocoapods&package=AcmeKit&version=1.0.0", ""); w.Code != 200 ||
+		!strings.Contains(w.Body.String(), store.PodProxySpecPath(podspec.Coordinate{Name: "AcmeKit", Version: "1.0.0"})) ||
+		strings.Contains(w.Body.String(), "AcmeCore") || strings.Contains(w.Body.String(), "upstream-pods") {
+		t.Fatal("cached podspec search", w.Code, w.Body.String())
 	}
 	w := mavenHTTP(t, p.s, p.replicaReader, "GET", "/cocoapods/pods-proxy/Specs/"+strings.Join(podspec.Shard("AcmeKit"), "/")+"/AcmeKit/1.0.0/AcmeKit.podspec.json", "")
 	if w.Code != 200 || !strings.Contains(w.Body.String(), p.base+"/cocoapods/pods-proxy/pods/AcmeKit/1.0.0/AcmeKit-1.0.0.tar.gz") || strings.Contains(w.Body.String(), "upstream-pods") {

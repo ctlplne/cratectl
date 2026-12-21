@@ -251,6 +251,15 @@ var retentionUnitsByFormat = map[string]retentionUnits{
 		key:       `split_part(a.path,'/',2)`,
 		validated: `COALESCE((a.metadata->>'archive_validated')='true',false)`,
 	},
+	// The podspec publishes the version. A source archive alone can be a
+	// pending trunk upload and must neither count nor displace a release.
+	// Retaining the archive lets a restored podspec serve the original bytes.
+	CocoaPodsFormat: {
+		where:     `a.media_type='` + PodSpecMedia + `' AND starts_with(a.path,'pods/') AND array_length(string_to_array(a.path,'/'),1)=4 AND split_part(a.path,'/',4)=split_part(a.path,'/',2)||'.podspec.json'`,
+		key:       `split_part(a.path,'/',2)`,
+		version:   `split_part(a.path,'/',3)`,
+		validated: `COALESCE((a.metadata->>'pod_validated')='true',false)`,
+	},
 	// A Forge release is OWNER-NAME-VERSION.tar.gz; owner and name carry
 	// no hyphen, so the first two hyphens bound them.
 	PuppetFormat: {
