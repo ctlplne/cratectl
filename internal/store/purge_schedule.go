@@ -228,21 +228,9 @@ ORDER BY next_due_at,repository LIMIT 1 FOR UPDATE SKIP LOCKED`).Scan(&out.Repos
 		if err != nil {
 			return err
 		}
-		sequence, err := nextEventSequence(ctx, tx, requester)
-		if err != nil {
+		if err := applyPurgeBatch(ctx, tx, requester, &plan, schedule.Reason); err != nil {
 			return err
 		}
-		for _, item := range plan.Items {
-			tag, err := tx.Exec(ctx, `UPDATE cratectl.artifact_lifecycle SET purged_at=clock_timestamp(),revision=revision+1,reason=$5,actor=$6,changed_at=clock_timestamp(),change_sequence=$7
- WHERE repository=$1 AND path=$2 AND digest=$3 AND revision=$4 AND deleted AND purged_at IS NULL`, out.Repository, item.Path, item.Digest, item.Revision, schedule.Reason, requester.Actor, sequence)
-			if err != nil {
-				return err
-			}
-			if tag.RowsAffected() != 1 {
-				return ErrPurgeChanged
-			}
-		}
-		plan.Purged = len(plan.Items)
 		out.State, out.Purged, out.More, out.Digest = "applied", plan.Purged, plan.More, plan.Digest
 		// Requeue only after making progress. An empty selection must
 		// never be immediately retried, even if a planner reports more.

@@ -251,12 +251,16 @@ collect them, purge the retired content first, then reclaim
    recent paths cannot hide later eligible paths. The preview sets
    `more` when eligible content remains beyond the target limit.
    [Go modules](go-modules.md) require a complete three-path version.
+   At the maximum limit of 1,000 paths, one batch can select 333 complete
+   versions. If `more` is true after applying the batch, preview the next
+   batch and use a new key for it.
 2. Apply the same body with `"dry_run":false`, the preview's `digest` as
-   `preview_digest` and an `Idempotency-Key`. If the repository's retired
-   content changed, the apply is refused with `409 purge_changed`; preview
-   again.
+   `preview_digest` and an `Idempotency-Key`. A change to the selected paths,
+   digests or lifecycle revisions cancels the whole batch. On
+   `409 purge_changed`, preview again. If a response is lost, retry the
+   same request with its original key to retrieve the result.
 
-Purged content is final:
+Purge has permanent consequences.
 
 - Restore and new holds answer `410 artifact_purged`.
 - The path stays closed to republication.

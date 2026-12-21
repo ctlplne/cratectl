@@ -212,21 +212,45 @@ func (s *Store) PurgeRetired(ctx context.Context, i Identity, repo, key, fp stri
 		if out.Digest != r.PreviewDigest {
 			return nil, 0, ErrPurgeChanged
 		}
-		sequence, e := nextEventSequence(ctx, tx, i)
-		if e != nil {
-			return nil, 0, e
+		if err := applyPurgeBatch(ctx, tx, i, &out, r.Reason); err != nil {
+			return nil, 0, err
 		}
-		for _, item := range out.Items {
-			tag, e := tx.Exec(ctx, `UPDATE cratectl.artifact_lifecycle SET purged_at=clock_timestamp(),revision=revision+1,reason=$5,actor=$6,changed_at=clock_timestamp(),change_sequence=$7
- WHERE repository=$1 AND path=$2 AND digest=$3 AND revision=$4 AND deleted AND purged_at IS NULL`, repo, item.Path, item.Digest, item.Revision, r.Reason, i.Actor, sequence)
-			if e != nil {
-				return nil, 0, e
-			}
-			if tag.RowsAffected() != 1 {
-				return nil, 0, ErrPurgeChanged
-			}
-		}
-		out.Purged = len(out.Items)
 		return out, 200, nil
 	})
+}
+
+// applyPurgeBatch runs inside the tenant write transaction that appends
+// the purge event. Every selected path must still match. A missing,
+// repeated or changed target aborts the transaction, including all other
+// updates made by the same statement.
+func applyPurgeBatch(ctx context.Context, tx pgx.Tx, i Identity, plan *PurgePlan, reason string) error {
+	count := len(plan.Items)
+	if count == 0 {
+		return nil
+	}
+	if count > MaxPurgeTargets {
+		return ErrPurgeInput
+	}
+	paths, digests, revisions := make([]string, count), make([]string, count), make([]int64, count)
+	for n, item := range plan.Items {
+		paths[n], digests[n], revisions[n] = item.Path, item.Digest, item.Revision
+	}
+	sequence, err := nextEventSequence(ctx, tx, i)
+	if err != nil {
+		return err
+	}
+	tag, err := tx.Exec(ctx, `UPDATE cratectl.artifact_lifecycle AS l
+SET purged_at=clock_timestamp(),revision=l.revision+1,reason=$6,actor=$7,changed_at=clock_timestamp(),change_sequence=$8
+FROM unnest($3::text[],$4::text[],$5::bigint[]) AS target(path,digest,revision)
+WHERE l.tenant=$1 AND l.repository=$2 AND l.path=target.path AND l.digest=target.digest
+AND l.revision=target.revision AND l.deleted AND l.purged_at IS NULL`,
+		i.Tenant, plan.Repository, paths, digests, revisions, reason, i.Actor, sequence)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() != int64(count) {
+		return ErrPurgeChanged
+	}
+	plan.Purged = count
+	return nil
 }
