@@ -1,0 +1,70 @@
+{
+  "candidate": "b8598044a5b2f89756e9c72a8bb47f875f305624",
+  "date": "2026-12-21",
+  "status": "passed",
+  "scope": "Clean detached checkout. Local darwin/arm64, Go 1.27.5, PostgreSQL 16.15 through scripts/native_db.py on loopback 35432. Stock CocoaPods 1.17.0. The template journey also uses the project Ruby container.",
+  "before": [
+    "The new journey installed the fixture but the keep-one policy returned HTTP 400 invalid_retention before CocoaPods was supported.",
+    "With retention implemented, exact package lookup still returned HTTP 400 invalid_search until the search projection was added."
+  ],
+  "server": {
+    "plain": {
+      "command": "go test -p=1 -count=1 -timeout=12m -tags=integration -v -run '^(TestCocoaPods(Retention|Governance|HostedGroupAndReplica|Proxy)WithStockPod|TestPackageSearchAcrossFormatsWithStockClients|TestCocoaPodsSurviveDaemonRestartAndInterruptedPublication|TestClientConfigurationCocoaPodsTemplateWorksWithStockCocoaPods)$' ./internal/server",
+      "passed": [
+        "TestCocoaPodsHostedGroupAndReplicaWithStockPod",
+        "TestCocoaPodsGovernanceWithStockPod",
+        "TestCocoaPodsRetentionWithStockPod",
+        "TestCocoaPodsProxyWithStockPod",
+        "TestClientConfigurationCocoaPodsTemplateWorksWithStockCocoaPods",
+        "TestCocoaPodsSurviveDaemonRestartAndInterruptedPublication",
+        "TestPackageSearchAcrossFormatsWithStockClients"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 58.404,
+      "sha256": "0ae68c82169acde6345e5027b1304553cb84cd944892323df87f75a99790001e"
+    },
+    "race": {
+      "command": "go test -p=1 -count=1 -timeout=12m -tags=integration -race -v -run '^(TestCocoaPods(Retention|Governance|HostedGroupAndReplica|Proxy)WithStockPod|TestPackageSearchAcrossFormatsWithStockClients|TestCocoaPodsSurviveDaemonRestartAndInterruptedPublication|TestClientConfigurationCocoaPodsTemplateWorksWithStockCocoaPods)$' ./internal/server",
+      "passed": [
+        "TestCocoaPodsHostedGroupAndReplicaWithStockPod",
+        "TestCocoaPodsGovernanceWithStockPod",
+        "TestCocoaPodsRetentionWithStockPod",
+        "TestCocoaPodsProxyWithStockPod",
+        "TestClientConfigurationCocoaPodsTemplateWorksWithStockCocoaPods",
+        "TestCocoaPodsSurviveDaemonRestartAndInterruptedPublication",
+        "TestPackageSearchAcrossFormatsWithStockClients"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 44.45,
+      "sha256": "acee16481f507691f3841e7049a8d21ffbc768730e2c195348752d0ed33682c5"
+    }
+  },
+  "observations": [
+    "Two published versions and a dependency produce three targets. The unpublished 2.0.0 archive remains available for lint and contributes no version. Only the older published AcmeKit retires.",
+    "The new version installs with its dependency. The retired version fails to install, and both reader and owner receive 404 on its archive. Restore returns its original bytes and allows installation again.",
+    "Exact package search returns the published podspec for a reader. It excludes pending, retired, denied, ungranted and other-tenant pods. A proxy lookup returns the cached podspec."
+  ],
+  "browser": {
+    "report": "evidence/2026-12-21/console-010e893a7d.json",
+    "workflow": "retention",
+    "checks": 13,
+    "axe_states": 13,
+    "violations": 0,
+    "client": "Chromium 156.0.8078.4",
+    "fixture": "OCI. The new CocoaPods behavior is covered by the server journeys."
+  },
+  "other_checks": [
+    "Go tests for internal/store, internal/server, internal/podspec and internal/consoleui passed locally.",
+    "make console, make console-check and scripts/check_console_assets.py passed."
+  ],
+  "diagnostics": [
+    "Earlier development attempts overlapped an asset rebuild and a loopback listener respectively. The first clean-build browser check rejected the local dependency symlink at web/node_modules. The retained runs used a clean checkout with dependency links inside the ignored directory and serialized service tests.",
+    "The race log shows TLS handshake diagnostics including a bad record MAC during the template case. That test passed. The cause of that diagnostic is unresolved."
+  ],
+  "limits": [
+    "Local checks only. The accepted campaign at 7f7b1b9 predates these changes. Re-run in a whole accepted campaign on Linux amd64 and arm64, and the native macOS CocoaPods workflow with Xcode.",
+    "No new public CDN or trunk run here. This proves logical retirement and restore, not physical garbage collection or broad readiness."
+  ]
+}

@@ -11,6 +11,14 @@ Broad readiness, security and packaging remain unqualified.
 203 capabilities are verified at their recorded candidates, 206 are
 implementing, 38 are planned and 3 are implemented pending verification.
 
+- [CocoaPods retention and exact search at `b859804`](evidence/2026-12-21/cocoapods-retention-b859804-local.json)
+  passed seven local server journeys on macOS arm64 normally and under
+  the race detector. Only published versions count toward keep-one.
+  Stock CocoaPods installed the newer version and its dependency, failed
+  on the retired version and installed it after an exact-byte restore.
+  Exact search found hosted and cached proxy podspecs. The
+  [Chromium retention run](evidence/2026-12-21/console-010e893a7d.json)
+  used OCI fixtures. These additions await an accepted campaign.
 - [The review at `7f7b1b9`](docs/qualification/verification-review.json)
   verified 54 more operations. These cover 16 group, 13 hosted, 11
   lifecycle, six proxy, four authorization, two search and two replication
