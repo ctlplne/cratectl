@@ -1,0 +1,83 @@
+{
+  "candidate": "d89993c73f2065daf875891dedbba1352dde6298",
+  "date": "2026-12-21",
+  "platform": "macOS 27.2 arm64",
+  "go": "1.27.5",
+  "postgresql": "16.15",
+  "clients": {
+    "conan": "2.35.0",
+    "ansible-galaxy": "core 2.22.0"
+  },
+  "qualification": "local scoped replay",
+  "verified_capabilities_added": 0,
+  "broad_readiness": false,
+  "build": {
+    "command": "make build",
+    "vcs_modified": false,
+    "vcs_revision": "d89993c73f2065daf875891dedbba1352dde6298",
+    "sha256": {
+      "cratectl": "42ba06eff123b416c17e87e24fffbfaa7f83e7389cd22c9708c6a41ed7aa5b9c",
+      "cratectld": "06298f0b59340342867e1b3d0caca70de32e94ffac87c6af0f0ca93398d365e1"
+    }
+  },
+  "before": {
+    "DEFECT.0227": {
+      "base": "7f7cbc15165d122defa50f4c81de36660c1c74c2",
+      "vcs_modified": true,
+      "daemon_sha256": "7dfc692d675aeefa7727a8930405c4255213e0064c11eb58d911c8be6f29e986",
+      "observation": "After a successful cached download during HTTP 503, a fresh client received 404 after reapproval. A controlled retry window reproduced 404 on the package revision listing while the cached archive was still usable.",
+      "failure_log_sha256": "e90baf426411915022ff03a9da61c18f6c4d6b569ad6dd2a71c30a52c9452483",
+      "reproduction_log_sha256": "b3e556207abb15f1a921382b2000a95c680a97bc9a6649a49a97e4e20a4746df"
+    },
+    "group": {
+      "base": "2723715cea0c9f81869f874175ecc06c2f908444",
+      "test_uncommitted": true,
+      "observation": "The group feed returned 409 before Conan groups were supported.",
+      "failure_log_sha256": "c73e716d94961370a36a2d47bb279a3eeb599654569eb1fc85ed1cd843ebd70f"
+    }
+  },
+  "runs": {
+    "plain": {
+      "command": "go test -p=1 -count=1 -timeout=12m -tags=integration -v -run '^(TestConanProxyServesCachedRevisionAcrossOfflineRestart|TestReplicationPullsConanGroupRevisionsWithStockConan|TestReplicationPullsAnsibleGroupCollectionsWithStockGalaxy)$' ./internal/server",
+      "passed": [
+        "TestConanProxyServesCachedRevisionAcrossOfflineRestart",
+        "TestReplicationPullsAnsibleGroupCollectionsWithStockGalaxy",
+        "TestReplicationPullsConanGroupRevisionsWithStockConan"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 25.47,
+      "sha256": "c606255541a72365e879cdd0a709dd5890b1cf3c488ae56c0ba72846512bf5ed",
+      "relay_counts": "upstream requests served 10 refused 10"
+    },
+    "race": {
+      "command": "go test -p=1 -count=1 -timeout=12m -tags=integration -race -v -run '^(TestConanProxyServesCachedRevisionAcrossOfflineRestart|TestReplicationPullsConanGroupRevisionsWithStockConan|TestReplicationPullsAnsibleGroupCollectionsWithStockGalaxy)$' ./internal/server",
+      "passed": [
+        "TestConanProxyServesCachedRevisionAcrossOfflineRestart",
+        "TestReplicationPullsAnsibleGroupCollectionsWithStockGalaxy",
+        "TestReplicationPullsConanGroupRevisionsWithStockConan"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 27.251,
+      "sha256": "163bb2baefb4b4c0b147015cf6298f9c7c2434f37f9d7c9ea1d38fcb98e56c9a",
+      "relay_counts": "upstream requests served 10 refused 10"
+    }
+  },
+  "checks": {
+    "command": "make lint test race",
+    "exit": 0,
+    "log_sha256": "683c328ccb4db5928be79e067746a3655777394ee0ee32cdf4d8bfb8ad41af0e"
+  },
+  "setup": "Clean detached checkout, project Go module cache offline, fresh Go build cache for this work series, native_db.py with isolated test databases. CRATECTL_QUALIFICATION_BIN_DIR pointed at the clean candidate binaries. Logs were hashed before removing temporary files.",
+  "observations": [
+    "A hosted Conan repository filled a proxy through an IPv6 loopback relay. After cache freshness expired, the relay returned 503 and the IPv4 daemon was killed and restarted. Fresh client homes installed, deployed and fetched metadata. Denial withheld the revision and bytes, reapproval restored them, and expiry ended stale service. The test adjusted only fixture database deadlines to exercise the retry and expiry boundaries.",
+    "Two hosted members held competing packages and metadata. An explicit owner and a first member won their respective names. Complete lower revisions could not replace an incomplete owner. One-entry and 500-entry pages agreed. Mandatory review, direct content checks and another tenant withheld unavailable files.",
+    "A hosted pull replica in a second tenant deployed both selected packages with stock Conan. The next pull changed no files. Denial of a package archive withdrew its binary. Denial of a recipe withdrew its metadata and dependent binary. Reapproval recovered both. Archive deletion withdrew four binary files including a long metadata path, and restoration recovered the package.",
+    "The existing Ansible group pull and denial case passed with stock ansible-galaxy after the shared feed query changed."
+  ],
+  "limits": [
+    "The proxy test used a local relay returning HTTP 503. The hosted origin ran in the same daemon. The group replica used two tenants in one installation. The race flag applied to Go test processes, while separate daemons came from make build.",
+    "Only Conan 2 was exercised here. No Linux campaign, remote publication, multi-host failover, or broad qualification is claimed."
+  ]
+}

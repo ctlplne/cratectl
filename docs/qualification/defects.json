@@ -2304,6 +2304,16 @@
       "repair": "Accept up to 64 distinct format names within the existing name and response limits. Report invalid inventories separately from tenant or role failures.",
       "replay": "evidence/2026-12-21/mcp-a940de8c-local.json",
       "limits": "macOS arm64. Repeat the native expanded inventory and lifecycle journey in an accepted campaign."
+    },
+    {
+      "id": "DEFECT.0227",
+      "summary": "After an upstream 503, the Conan proxy hid a complete cached revision during the retry window even while its files remained eligible for stale service.",
+      "state": "repaired and replayed locally",
+      "candidate": "2723715cea0c9f81869f874175ecc06c2f908444",
+      "first_failure": "evidence/2026-12-21/conan-d89993c7-local.json",
+      "repair": "Keep a complete cached revision visible for a transient failure only while its stale deadline, current source and policy permit it.",
+      "replay": "evidence/2026-12-21/conan-d89993c7-local.json",
+      "limits": "The expanded restart and deployment replay passed at d89993c7 on macOS arm64. Both native Linux architectures remain open."
     }
   ]
 }
