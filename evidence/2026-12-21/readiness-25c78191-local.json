@@ -1,0 +1,109 @@
+{
+  "as_of": "2026-12-21",
+  "goal_complete": false,
+  "broad_readiness": false,
+  "branch": "main",
+  "starting_commit": "9a26973dfa4970e620123197f2048354372ccf1e",
+  "external_inputs": {
+    "LEGAL.GRANT": "Owner-approved cratectl Additional Use Grant before distribution",
+    "QUAL.PAID-COMPARISON": "Licensed self-managed benchmark systems",
+    "QUAL.LARGE-PROFILE": "Independent hosts and standard/large capacity",
+    "QUAL.WINDOWS": "A Windows host (amd64 and arm64) for native CLI and package-client qualification",
+    "OPS.CLUSTER": "Independent hosts and an HA PostgreSQL for multi-host HA, database failover and partition runs",
+    "FMT.AI-EDITOR-EXTENSIONS": "Owner decision on anonymous or proxy-injected read access: VS Code-family galleries and JetBrains plugin repositories send no credentials, and cratectl authenticates every read",
+    "FMT.SKILLS": "Owner confirmation, or redefinition, of the formats JFrog now documents (pages updated 2026-11-05 to 2026-11-24): Skills (local, ClawHub-compatible; implemented provisionally on that definition with stock clawhub 0.28.0, ADR 0158), Agent Plugins (local, marketplace JSON over plugin ZIPs; its stock client Claude Code refuses agent-driven plugin installs, so only CI can drive it), NVIDIA NIM (remote of api.ngc.nvidia.com and nvcr.io; needs an NVIDIA Personal Key and NIM containers) and Machine Learning (local; its only documented client, FrogML, targets the Artifactory REST API).",
+    "FMT.SWIFT": "Configured macOS runner with Xcode first-launch components. The current workstation reported missing CoreSimulator. No system install or licence acceptance was performed."
+  },
+  "other_owner_decisions": [
+    "Hex remains owner-gated.",
+    "Pushing a new candidate, dispatching CI and publishing releases require owner authority. No remote state was changed."
+  ],
+  "comparisons": "No new hands-on comparison against licensed self-managed systems. No parity, performance or superiority conclusion.",
+  "open_defect_records": {
+    "DEFECT.0122": "GitHub ARM durable-jobs journey fails after68assertions; raw failure detail was not collected",
+    "DEFECT.0126": "Stock Go1.27.3 retains an unexpected ZIP sum after rejection; controlled retry extracts altered inert bytes on all three native hosts",
+    "DEFECT.0149": "macOS ARM64 NuGet SDK reads a different number of dependencies from HTTP registration and the original Nuspec for a supplementary Unicode flag case"
+  },
+  "open_defect_scope": "Entries explicitly labeled open in docs/qualification/defects.json. Local repairs also need the corresponding accepted replays.",
+  "candidate": "25c781912898faabd6cb2030079672cc1644c0f1",
+  "ledger_commit": "b24e31cea9e12132c887eb5cb4396a4f0a3593fb",
+  "binary_sha256": {
+    "cratectl": "2900605e835d62bed4379803dcafc99e86c72a8deec29f558b97aef9b8925542",
+    "cratectld": "264542b9173a0cb3f46163eff42f35c84a1efc736147e5d865990941c1432960"
+  },
+  "deployment": "Project Go toolchain, isolated go-build cache and candidate binaries in a clean detached checkout. Real disposable PostgreSQL databases on loopback 35432. Owned HTTP and HTTPS fixtures on loopback 38443. Local content storage.",
+  "tools": {
+    "Go": "1.27.5",
+    "OpenSSL": "4.1.1",
+    "curl": "8.7.1",
+    "huggingface_hub": "2.5.0",
+    "PostgreSQL": "16.15",
+    "Chromium": "156.0.8078.4"
+  },
+  "progress": {
+    "implementing": 179,
+    "verified": 230,
+    "planned": 38,
+    "implemented": 3
+  },
+  "local_evidence": {
+    "report": "evidence/2026-12-21/go-lifecycle-25c78191-local.json",
+    "sha256": "8074039ab714889ecf0100378ea1c43e90506229ce0f5d6acc134ecb0ccda2dc",
+    "scope": "Go version retirement, whole-version purge, historical export, reference protection, expiry, console and service credential controls. Tests use disposable PostgreSQL fixtures, real clients and a separate browser stand-in."
+  },
+  "credential_review": {
+    "report": "evidence/2026-12-21/credentials-7f7b1b9-review.json",
+    "sha256": "94d04a9dca84917adb1295f63b45a5b1d6da8dd11acc46317e24f180283211e0",
+    "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+    "scope": "Service credential rotation only. This is a retrospective verification on an earlier accepted campaign."
+  },
+  "gates": {
+    "build": {
+      "exit_code": 0,
+      "vcs_modified": false
+    },
+    "lint_test_race": {
+      "command": "make lint console-check test race",
+      "exit_code": 0,
+      "log_sha256": "e1efa9b833a96ca37df8a88f45816b78a33e8362dea017dbbe3cb89eda2ee018",
+      "limits": "Project Go 1.27.5 on PATH. Go may reuse unit test results. Each focused integration run used -count=1."
+    },
+    "security": {
+      "exit_code": 2,
+      "log_sha256": "1a63ad8cf8983f0aa04bf685f63813d7967d0db1fa44c2cdbf3539e510064da7",
+      "reason": "The security campaign remains incomplete."
+    },
+    "packaging": {
+      "exit_code": 2,
+      "log_sha256": "b65b226188984b62ba524ede630406993f011e566e05f147a04af350e5f0eae6",
+      "reason": "Release packaging remains unqualified."
+    },
+    "integration_scope": "28 named cases in ordinary and race runs, 56 top-level passes and no skips. One Chromium workflow with eight automated accessibility scans and simulated management responses. No complete integration or conformance campaign at this candidate."
+  },
+  "earlier_evidence": {
+    "report": "evidence/2026-12-21/readiness-a1973282-local.json",
+    "sha256": "7ce2e7c7d26ec0702fe625f0c49505faa92c02213773735f1d612e264a1f3e0b",
+    "candidate": "a197328221aad203db2b84757455c408178905aa",
+    "scope": "Earlier client and deployment records apply to their original candidates."
+  },
+  "verdicts": {
+    "assisted_design_partner": {
+      "status": "not qualified",
+      "basis": "The new local paths require an accepted campaign, deployment exercises and supported operator recovery."
+    },
+    "ordinary_operator": {
+      "status": "not qualified",
+      "basis": "First-use, upgrade, disconnected installation and recovery through all shipped packages remain incomplete."
+    },
+    "enterprise": {
+      "status": "not qualified",
+      "basis": "Security, high availability, restore, representative performance and release qualification remain incomplete."
+    }
+  },
+  "next_local_work": [
+    "Exercise scheduled Go retirement and purge followed by collection in the local and bucket storage journeys, including session expiry and release references.",
+    "Exercise the retired-version console against real API responses.",
+    "Check already-issued sign-in session revocation and service credential recovery across daemon restart."
+  ],
+  "cleanup": "Removed the exact temporary detached checkout and its dependencies, temporary binaries, build cache, Playwright outputs and two residual test telemetry directories. No containers, images or volumes created. Retained the pre-existing PostgreSQL service, toolchains and private state."
+}

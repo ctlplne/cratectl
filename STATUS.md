@@ -11,6 +11,19 @@ Broad readiness, security and packaging remain unqualified.
 230 capabilities are verified at their recorded candidates, 179 are
 implementing, 38 are planned and 3 are implemented pending verification.
 
+- [Readiness at `25c78191`](evidence/2026-12-21/readiness-25c78191-local.json)
+  remains unqualified for assisted use, ordinary installation and
+  enterprise release. Build, lint, console reproduction, unit and race
+  checks passed. Security and packaging returned 2. Full integration
+  and conformance remain outstanding.
+- [Go lifecycle at `25c78191`](evidence/2026-12-21/go-lifecycle-25c78191-local.json)
+  passed 28 local cases in ordinary and race runs. The purge planner kept
+  each version together. Collection retained shared bytes and active
+  export pins. Stock Go downloaded the original archive after source
+  shutdown from a signed historical export. Chromium checked the built
+  console using simulated management responses. The temporary checkout
+  and caches are gone. Next, exercise the live export console, scheduled
+  Go collection and remote storage. Linux replay remains open.
 - [Credential review at `7f7b1b9`](evidence/2026-12-21/credentials-7f7b1b9-review.json)
   verifies rotation of cratectl service credentials. The accepted Linux
   campaign covered both architectures and the prior schema upgrades.
@@ -22,9 +35,7 @@ implementing, 38 are planned and 3 are implemented pending verification.
   enterprise release. The build, lint, unit and race checks passed.
   Security and packaging returned 2. Full integration and conformance
   have yet to run on this series. Review with `git log 9a26973d..main`.
-  Next, check rotation and revocation evidence against the accepted Linux
-  test inventory and continue Go collection and offline export for retired
-  versions. The temporary checkout, build cache and containers are gone.
+  The temporary checkout, build cache and containers are gone.
 - [NuGet and content permissions at `a1973282`](evidence/2026-12-21/nuget-access-a1973282-local.json)
   passed 16 local cases in both ordinary and race runs. After a daemon
   restart with an unavailable origin, fresh dotnet clients listed both
