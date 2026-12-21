@@ -75,8 +75,13 @@ already hides retired artifacts.
   again once restored. The pinned micromamba saw the same for Conda.
   Approved schedules retired Composer, CRAN and Conda versions without a
   reviewed run.
-- **Proven over HTTP only.** CRAN and NuGet were checked through their
-  native indexes over HTTP, without stock R or dotnet.
+- **CRAN and Conda follow-up.** At `83afd86d`, stock R 4.6.2 and
+  micromamba 2.9.0 checked hosted retirement, exact restore across
+  restart, scheduled retirement and collection on macOS arm64.
+  [Local replay](../../evidence/2026-12-21/conda-cran-lifecycle-83afd86d-local.json)
+  covers three CRAN archives and two Conda builds.
+- **NuGet.** The original retention check used the native HTTP index
+  without dotnet.
 - **Hub objects stay current.** Hugging Face objects are shared between
   commits, so they are not retention units. Retiring a commit removes that
   revision, while the branch keeps serving its newest commit.

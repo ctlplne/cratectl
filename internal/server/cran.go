@@ -31,7 +31,7 @@ func (s *Server) cran(w http.ResponseWriter, r *http.Request, i store.Identity, 
 	directory, name := request[:separator], request[separator:]
 	channel, binary := cran.ParseBinaryChannel(directory)
 	if name == "PACKAGES" || name == "PACKAGES.gz" {
-		if directory != cran.SourceDirectory && (!binary || repo.Mode != "hosted") {
+		if directory != cran.SourceDirectory && (!binary || repo.Mode != "hosted" && repo.Mode != "group") {
 			respondErr(w, store.ErrNotFound)
 			return
 		}
@@ -71,13 +71,18 @@ func (s *Server) cran(w http.ResponseWriter, r *http.Request, i store.Identity, 
 }
 
 func (s *Server) serveCRANGroupPackage(w http.ResponseWriter, r *http.Request, i store.Identity, group store.Repository, request string) {
-	coordinate, digest, ok := cran.ParsePinnedSourcePath(request)
-	if !ok {
-		respondErr(w, store.ErrNotFound)
-		return
+	coordinate, digest, isSource := cran.ParsePinnedSourcePath(request)
+	path := coordinate.Path()
+	if !isSource {
+		var valid bool
+		path, digest, valid = cran.ParsePinnedBinaryPath(request)
+		if !valid {
+			respondErr(w, store.ErrNotFound)
+			return
+		}
 	}
-	artifact, source, err := s.DB.CRANGroupArtifact(r.Context(), i, group.Name, coordinate.Path(), digest, group.SourceRevision)
-	if errors.Is(err, store.ErrNotFound) {
+	artifact, source, err := s.DB.CRANGroupArtifact(r.Context(), i, group.Name, path, digest, group.SourceRevision)
+	if isSource && errors.Is(err, store.ErrNotFound) {
 		if resolved, ok, err := s.cranGroupProxyArchive(r, i, group, coordinate.Name, request); ok || err != nil {
 			if err != nil {
 				respondErr(w, err)
@@ -232,13 +237,13 @@ func (s *Server) serveCRANArchive(w http.ResponseWriter, r *http.Request, i stor
 func (s *Server) serveCRANIndex(w http.ResponseWriter, r *http.Request, i store.Identity, repo store.Repository, name string, channel cran.BinaryChannel) {
 	var index string
 	var err error
-	if channel.Directory() != "" {
-		index, err = s.DB.CRANBinaryIndex(r.Context(), i, repo.Name, channel, s.NativeVersionLimit, s.NativeMetadataBytes)
-	} else if repo.Mode == "group" {
-		index, err = s.DB.CRANGroupIndex(r.Context(), i, repo.Name, repo.SourceRevision, s.NativeVersionLimit, s.NativeMetadataBytes)
-		if err == nil {
+	if repo.Mode == "group" {
+		index, err = s.DB.CRANGroupIndex(r.Context(), i, repo.Name, repo.SourceRevision, channel, s.NativeVersionLimit, s.NativeMetadataBytes)
+		if err == nil && channel.Directory() == "" {
 			index, err = s.cranGroupProxyIndex(r, i, repo, index)
 		}
+	} else if channel.Directory() != "" {
+		index, err = s.DB.CRANBinaryIndex(r.Context(), i, repo.Name, channel, s.NativeVersionLimit, s.NativeMetadataBytes)
 	} else if repo.Mode == "proxy" {
 		index, err = s.cranProxyIndex(r, i, repo)
 	} else {

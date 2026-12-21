@@ -3,6 +3,30 @@ package cran
 
 import "testing"
 
+func TestPinnedBinaryPathKeepsTheExactChannel(t *testing.T) {
+	const digest = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	const prefix = "sha256/" + digest + "/"
+	const windows = "bin/windows/contrib/4.6/"
+	const mac = "bin/macosx/sonoma-arm64/contrib/4.6/"
+	const app = "CratectlBinary_1.0"
+	for dir, extension := range map[string]string{windows: ".zip", mac: ".tgz", "bin/macosx/big-sur-x86_64/contrib/4.5/": ".tgz", "bin/macosx/big-sur-arm64/contrib/4.3/": ".tgz"} {
+		path, got, ok := ParsePinnedBinaryPath(dir + prefix + app + extension)
+		if !ok || path != dir+app+extension || got != digest {
+			t.Fatal(path, got, ok)
+		}
+	}
+	for _, bad := range []string{
+		windows + app + ".zip", windows + prefix + app + ".tgz", mac + prefix + app + ".zip",
+		SourceDirectory + prefix + app + ".tar.gz", windows + "sha256/" + digest[:63] + "/" + app + ".zip",
+		windows + "sha256/X" + digest[1:] + "/" + app + ".zip", windows + prefix + "extra/" + app + ".zip",
+		"bin/windows/contrib/4.06/" + prefix + app + ".zip", windows + prefix + prefix + app + ".zip",
+	} {
+		if _, _, ok := ParsePinnedBinaryPath(bad); ok {
+			t.Errorf("admitted %q", bad)
+		}
+	}
+}
+
 func TestBinaryChannelBindsNativeCoordinatesAndBuiltMetadata(t *testing.T) {
 	for _, row := range []struct {
 		directory, extension, built string

@@ -23,6 +23,14 @@ type CRANPackage struct {
 	Built       string       `json:"built,omitempty"`
 }
 
+func (p CRANPackage) indexEntry(digest string) string {
+	entry := p.Description.IndexEntry(p.MD5, digest)
+	if p.Built != "" {
+		return "Built: " + p.Built + "\n" + entry
+	}
+	return entry
+}
+
 func ValidateCRANArtifact(a Artifact) (CRANPackage, error) {
 	coordinate, ok := cran.ParsePath(a.Path)
 	media := CRANMedia
@@ -82,10 +90,7 @@ func (s *Store) cranPackageIndex(ctx context.Context, i Identity, repo, director
 	byteLimit = min(byteLimit, 8<<20)
 	var output strings.Builder
 	err := s.readCRANReferences(ctx, i, repo, directory, media, limit, func(metadata CRANPackage) error {
-		entry := metadata.Description.IndexEntry(metadata.MD5, "")
-		if metadata.Built != "" {
-			entry = "Built: " + metadata.Built + "\n" + entry
-		}
+		entry := metadata.indexEntry("")
 		if int64(output.Len()+len(entry)) > byteLimit {
 			return ErrMetadataLimit
 		}

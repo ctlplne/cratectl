@@ -3,6 +3,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	"ctlplne.dev/cratectl/internal/cran"
@@ -12,25 +13,31 @@ import (
 // CRANGroupIndex assigns a package to its first retaining member before
 // filtering versions. A denied or retired preferred row still claims its name.
 // The stock Repository column uses the index's digest-bound Path field.
-func (s *Store) CRANGroupIndex(ctx context.Context, i Identity, repo string, revision int64, limit int, byteLimit int64) (string, error) {
+func (s *Store) CRANGroupIndex(ctx context.Context, i Identity, repo string, revision int64, channel cran.BinaryChannel, limit int, byteLimit int64) (string, error) {
 	if limit < 1 || byteLimit < 1 {
 		return "", ErrMetadataLimit
 	}
 	limit, byteLimit = min(limit, 10000), min(byteLimit, 8<<20)
+	directory, media := cran.SourceDirectory, CRANMedia
+	if channel.Directory() != "" {
+		directory, media = channel.Directory(), channel.MediaType()
+	}
 	var body strings.Builder
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
 		group, sources, err := groupInTx(ctx, tx, i, repo, "cran", revision, true)
 		if err != nil {
 			return err
 		}
+		// The first retained package claims its name across all channels.
+		// Project the full description only for the requested index.
 		rows, err := tx.Query(ctx, `SELECT a.repository,left(a.path,257),left(a.digest,65),a.size,
-CASE WHEN octet_length(a.metadata::text)<=$6 THEN a.metadata ELSE NULL END,
+left(a.metadata->'description'->>'Package',129),
+CASE WHEN starts_with(a.path,$3) AND a.media_type=$4 AND octet_length(a.metadata::text)<=$6 THEN a.metadata ELSE NULL END,
 COALESCE(d.decision,a.decision),COALESCE(nl.deleted,false)
 FROM unnest($1::text[]) WITH ORDINALITY AS m(name,position)
 JOIN cratectl.artifacts a ON a.tenant=$2 AND a.repository=m.name `+decisionJoin+nativeLifecycleJoin+`
-WHERE starts_with(a.path,$3) AND a.media_type=$4
 ORDER BY m.position,a.path COLLATE "C" LIMIT $5`, hostedMembers(group.Settings.Members, sources), i.Tenant,
-			cran.SourceDirectory, CRANMedia, limit+1, cranMetadataLimit)
+			directory, media, limit+1, cranMetadataLimit)
 		if err != nil {
 			return err
 		}
@@ -40,16 +47,15 @@ ORDER BY m.position,a.path COLLATE "C" LIMIT $5`, hostedMembers(group.Settings.M
 			if count == limit {
 				return ErrMetadataLimit
 			}
-			a := Artifact{MediaType: CRANMedia}
+			a := Artifact{MediaType: media}
+			var name string
 			var deleted bool
-			if err := rows.Scan(&a.Repository, &a.Path, &a.Digest, &a.Size, &a.Metadata, &a.Decision, &deleted); err != nil {
+			if err := rows.Scan(&a.Repository, &a.Path, &a.Digest, &a.Size, &name, &a.Metadata, &a.Decision, &deleted); err != nil {
 				return err
 			}
-			metadata, err := ValidateCRANArtifact(a)
-			if err != nil {
-				return err
+			if !cran.ValidName(name) {
+				return ErrConflict
 			}
-			name := metadata.Description["Package"]
 			owner := group.Settings.NamespaceOwners[name+"/"]
 			if owner == "" {
 				owner = owners[name]
@@ -58,11 +64,15 @@ ORDER BY m.position,a.path COLLATE "C" LIMIT $5`, hostedMembers(group.Settings.M
 					owners[name] = owner
 				}
 			}
-			if owner != a.Repository || deleted || a.Decision == "denied" ||
+			if owner != a.Repository || !strings.HasPrefix(a.Path, directory) || deleted || a.Decision == "denied" ||
 				((group.RequireReview || sources[a.Repository].RequireReview) && a.Decision != "allowed") {
 				continue
 			}
-			entry := metadata.Description.IndexEntry(metadata.MD5, a.Digest)
+			metadata, err := ValidateCRANArtifact(a)
+			if err != nil {
+				return err
+			}
+			entry := metadata.indexEntry(a.Digest)
 			if int64(body.Len()+len(entry)) > byteLimit {
 				return ErrMetadataLimit
 			}
@@ -76,10 +86,27 @@ ORDER BY m.position,a.path COLLATE "C" LIMIT $5`, hostedMembers(group.Settings.M
 	return body.String(), nil
 }
 
+// cranHostedOwner selects by package name before checking the requested
+// file or its lifecycle. All channels in a group share this owner.
+func cranHostedOwner(ctx context.Context, tx pgx.Tx, i Identity, members []string, sources map[string]Repository, name string) (string, error) {
+	var member string
+	err := tx.QueryRow(ctx, `SELECT m.name FROM unnest($1::text[]) WITH ORDINALITY AS m(name,position)
+WHERE EXISTS (SELECT 1 FROM cratectl.artifacts a WHERE a.tenant=$2 AND a.repository=m.name
+AND a.metadata->'description'->>'Package'=$3)
+ORDER BY m.position LIMIT 1`, hostedMembers(members, sources), i.Tenant, name).Scan(&member)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return member, err
+}
+
 // CRANGroupArtifact binds a stock download locator to the current owner,
 // current group and member policy, and the exact advertised SHA-256.
 func (s *Store) CRANGroupArtifact(ctx context.Context, i Identity, repo, path, digest string, revision int64) (Artifact, Repository, error) {
 	coordinate, valid := cran.ParsePath(path)
+	if !valid {
+		_, coordinate, valid = cran.ParseBinaryPath(path)
+	}
 	if !valid || !uploadDigest.MatchString(digest) {
 		return Artifact{}, Repository{}, ErrNotFound
 	}
@@ -90,34 +117,25 @@ func (s *Store) CRANGroupArtifact(ctx context.Context, i Identity, repo, path, d
 		if err != nil {
 			return err
 		}
-		for _, member := range MembersForPath(group, coordinate.Name+"/") {
-			source := sources[member]
-			if source.Mode != "hosted" {
-				continue
-			}
-			var retains bool
-			if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM cratectl.artifacts
-WHERE tenant=$1 AND repository=$2 AND starts_with(path,$3) AND media_type=$4)`,
-				i.Tenant, member, cran.SourceDirectory+coordinate.Name+"_", CRANMedia).Scan(&retains); err != nil {
-				return err
-			}
-			if !retains {
-				continue
-			}
-			selected = source
-			budget := repositoryReadBudget(source)
-			budget.sqlMetadataBytes = cranMetadataLimit
-			file, err = readArtifact(ctx, tx, member, path, group.RequireReview || source.RequireReview, budget)
-			if err != nil {
-				return err
-			}
-			if file.Digest != digest {
-				return ErrConflict
-			}
-			_, err = ValidateCRANArtifact(file)
+		member, err := cranHostedOwner(ctx, tx, i, MembersForPath(group, coordinate.Name+"/"), sources, coordinate.Name)
+		if err != nil {
 			return err
 		}
-		return ErrNotFound
+		if member == "" {
+			return ErrNotFound
+		}
+		selected = sources[member]
+		budget := repositoryReadBudget(selected)
+		budget.sqlMetadataBytes = cranMetadataLimit
+		file, err = readArtifact(ctx, tx, member, path, group.RequireReview || selected.RequireReview, budget)
+		if err != nil {
+			return err
+		}
+		if file.Digest != digest {
+			return ErrConflict
+		}
+		_, err = ValidateCRANArtifact(file)
+		return err
 	})
 	return file, selected, err
 }
@@ -154,10 +172,14 @@ func (s *Store) CRANGroupNames(ctx context.Context, i Identity, repo string, rev
 }
 
 // cranRetainedNames returns the package names a hosted member holds any
-// source archive of, whatever its state, bounded by limit.
+// source or binary archive of, whatever its state, bounded by limit.
 func cranRetainedNames(ctx context.Context, tx pgx.Tx, i Identity, member string, limit int) (map[string]bool, error) {
-	rows, err := tx.Query(ctx, `SELECT DISTINCT left(metadata->'description'->>'Package',200) FROM cratectl.artifacts
-WHERE tenant=$1 AND repository=$2 AND starts_with(path,$3) AND media_type=$4 LIMIT $5`, i.Tenant, member, cran.SourceDirectory, CRANMedia, limit+1)
+	if limit < 1 {
+		return nil, ErrMetadataLimit
+	}
+	limit = min(limit, 10000)
+	rows, err := tx.Query(ctx, `SELECT DISTINCT left(metadata->'description'->>'Package',129) FROM cratectl.artifacts
+WHERE tenant=$1 AND repository=$2 LIMIT $3`, i.Tenant, member, limit+1)
 	if err != nil {
 		return nil, err
 	}
@@ -168,7 +190,7 @@ WHERE tenant=$1 AND repository=$2 AND starts_with(path,$3) AND media_type=$4 LIM
 		if err := rows.Scan(&name); err != nil {
 			return nil, err
 		}
-		if name == nil {
+		if name == nil || !cran.ValidName(*name) {
 			return nil, ErrConflict
 		}
 		names[*name] = true

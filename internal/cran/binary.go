@@ -64,6 +64,22 @@ func ParseBinaryPath(request string) (BinaryChannel, Coordinate, bool) {
 	return channel, coordinate, ok
 }
 
+// ParsePinnedBinaryPath recovers the exact hosted path and the SHA-256
+// advertised in a group's Path field. The platform and R series are part
+// of the coordinate and cannot be supplied by the filename.
+func ParsePinnedBinaryPath(value string) (string, string, bool) {
+	directory, rest, pinned := strings.Cut(value, "/"+DigestDirectory)
+	digest, file, split := strings.Cut(rest, "/")
+	if !pinned || !split || !sha256Checksum.MatchString(digest) || strings.Contains(file, "/") {
+		return "", "", false
+	}
+	path := directory + "/" + file
+	if _, _, ok := ParseBinaryPath(path); !ok {
+		return "", "", false
+	}
+	return path, digest, true
+}
+
 // ValidBuilt binds the inspected DESCRIPTION to the requested R series and
 // target metadata. The marker and opaque compiled files cannot prove ABI fit.
 func (c BinaryChannel) ValidBuilt(line string, p Package) bool {

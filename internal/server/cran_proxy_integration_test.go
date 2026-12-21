@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/hex"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -217,6 +218,36 @@ func TestCRANProxyChecksCatalogArchiveAndReviewAgainstPostgreSQL(t *testing.T) {
 		t.Fatal("a package pinned to the hosted member came through the proxy", pinned)
 	}
 	group(pinnedMix, path, 404)
+
+	// Recheck the owner after selection and object verification. A hosted
+	// package can arrive while the mirror's bytes are being read.
+	consumer, err := s.DB.Authenticate(ctx, reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mergedRepo, err := s.DB.Repository(ctx, consumer, mix)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest("GET", "/cran/"+mix+"/"+path, nil).WithContext(ctx)
+	selected, ok, err := s.cranGroupProxyArchive(req, consumer, mergedRepo, coordinate.Name, path)
+	if err != nil || !ok {
+		t.Fatal("select mirrored package", ok, err)
+	}
+	if _, err = s.guardResolved(ctx, consumer, selected); err != nil {
+		t.Fatal("current mirror owner", err)
+	}
+	preferred := cranSourceFixture(t, coordinate.Name, coordinate.Version, deps, "now hosted locally\n")
+	if w := nugetHTTP(t, s, owner, "PUT", "/cran/"+local+"/"+coordinate.Path(), preferred, "application/gzip"); w.Code != 201 {
+		t.Fatal("publish local owner", w.Code, w.Body.String())
+	}
+	if _, err = s.guardResolved(ctx, consumer, selected); !errors.Is(err, store.ErrSourceChanged) {
+		t.Fatal("old mirror selection remained current after hosted publication", err)
+	}
+	if w := group(mix, index, 200); strings.Contains(w.Body.String(), digest) || !strings.Contains(w.Body.String(), crypt.Digest(preferred)) {
+		t.Fatal("group retained mirror ownership")
+	}
+	group(mix, path, 409)
 
 	mode.Store(wrongRequirements)
 	if w := get(s, index, 200, "Cache-Control", "no-cache"); w.Body.Len() != 0 {

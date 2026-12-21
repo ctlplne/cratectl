@@ -70,22 +70,26 @@ is unavailable even while the object still exists on disk.
 
 Create a `cran` group with an ordered list of hosted or proxy CRAN members.
 Consumers need read access to the group and every member. The first hosted
-member retaining any version of a package owns all its versions in the group. A denied or
-retired version still reserves its package name. You can assign an exact
-case-sensitive package name to a specific member through `namespace_owners`.
+member retaining any source or binary archive owns that package name across
+all versions, platforms and R series. Even a denied or retired build reserves
+its name. Publish every desired build to the same member. A missing Windows
+build, for example, stays absent even if another member has one. You can
+assign a case-sensitive package name to a specific member through
+`namespace_owners`.
 
 Run the same stock R commands using the group root as `repo`. The group index
-adds a digest-bound `Path` field that native R uses for the source URL. At
-download time cratectl checks the current owner, both review policies and
-the exact SHA-256. Publish and restore source archives in the hosted members.
+adds a digest-bound `Path` field for each source and binary URL. Keep this
+field when passing the index to `download.packages`. At download time
+cratectl checks the current owner, both review policies and the exact SHA-256.
+Publish and restore archives in the hosted members.
 Historical directories are available on the hosted members.
 
-A proxy member supplies only packages that no hosted member holds, whatever
-the order, so a public repository cannot shadow a private package; a
-package pinned to a hosted member with `namespace_owners` never comes from a
-proxy. The group index adds the proxy's entries for such packages, with
-their pinned `Path`, and serves their archives under the group's review as
-well as the proxy's policy.
+A source mirror can supply an unclaimed dependency. For example, host
+your application and its binaries in one member, add a CRAN proxy to
+the group, and let R resolve the dependency from the same group URL.
+A name pinned to a hosted member stays there even when that member has
+no matching archive. If a hosted member claims a mirrored package during
+a transfer, refresh the group index before retrying.
 
 ## Publish and consume hosted binaries
 
@@ -107,8 +111,9 @@ compatibility and execution testing to the target system.
 Each directory has its own `PACKAGES` and `PACKAGES.gz` views. A source and
 two binaries can share a package name and version, with separate reviews
 for their original SHA-256 digests. On a supported R distribution, use
-`.Platform$pkgType` in place of `"source"` in both commands above. Serialized
-indexes and groups with binary channels remain open.
+`.Platform$pkgType` in place of `"source"` in both commands above. Use
+the hosted or group root. Binary indexes in groups read hosted members
+only. Serialized indexes remain open.
 
 ## Proxy a source mirror with SHA-256 metadata
 
@@ -130,9 +135,8 @@ exact retained path and digest to make it eligible for discovery and reads.
 Reads recheck the current catalog, source configuration and review, so a
 replaced catalog entry or denied archive stops an old download URL.
 
-Run the same stock R source commands with the proxy root as `repo`. Binaries,
-historical archive listings and stock R through groups containing proxy
-members need separate qualification.
+Run the same stock R source commands with the proxy root as `repo`.
+Binary proxies and historical proxy archive listings remain open.
 
 [Writing R Extensions](https://cran.r-project.org/doc/manuals/R-exts.html)
 [R Installation and Administration](https://cran.r-project.org/doc/manuals/r-release/R-admin.html)

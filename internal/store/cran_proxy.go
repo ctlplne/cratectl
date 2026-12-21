@@ -219,7 +219,7 @@ func (s *Store) CRANProxyBinding(ctx context.Context, i Identity, repo Repositor
 	return entry, err
 }
 
-func (s *Store) CRANProxyArtifact(ctx context.Context, i Identity, repo Repository, path, expected string, admissions []NativeAdmission) (Artifact, error) {
+func (s *Store) CRANProxyArtifact(ctx context.Context, i Identity, repo Repository, path, expected string, admissions []NativeAdmission, groups map[string]int64) (Artifact, error) {
 	var a Artifact
 	err := s.Tx(ctx, i, false, func(tx pgx.Tx) error {
 		current, err := checkCRANProxySource(ctx, tx, i, repo)
@@ -231,7 +231,33 @@ func (s *Store) CRANProxyArtifact(ctx context.Context, i Identity, repo Reposito
 		}
 		budget := repositoryReadBudget(current)
 		budget.sqlMetadataBytes = cranMetadataLimit
-		a, err = readArtifact(ctx, tx, current.Name, path, current.RequireReview, budget)
+		// A hosted upload may have claimed the package during a mirror
+		// fetch. Recheck all grants and the current group owner before
+		// admitting the advertised digest under both review policies.
+		review := current.RequireReview
+		if len(groups) > 1 {
+			return ErrSourceChanged
+		}
+		for name, revision := range groups {
+			group, sources, err := groupInTx(ctx, tx, i, name, "cran", revision, true)
+			if err != nil {
+				return err
+			}
+			coordinate, _, valid := cran.ParsePinnedSourcePath(path)
+			members := MembersForPath(group, coordinate.Name+"/")
+			if !valid || !slices.Contains(members, current.Name) || sources[current.Name].SourceRevision != current.SourceRevision {
+				return ErrSourceChanged
+			}
+			owner, err := cranHostedOwner(ctx, tx, i, members, sources, coordinate.Name)
+			if err != nil {
+				return err
+			}
+			if owner != "" {
+				return ErrSourceChanged
+			}
+			review = review || group.RequireReview
+		}
+		a, err = readArtifact(ctx, tx, current.Name, path, review, budget)
 		if err != nil {
 			return err
 		}

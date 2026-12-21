@@ -515,7 +515,7 @@ func (s *Server) proxyArtifact(ctx context.Context, i store.Identity, repo store
 		if p == store.CRANProxyCatalogPath {
 			return s.DB.NativeCatalogArtifact(ctx, i, repo.Name, "source", "cran", store.CRANProxyCatalogMedia)
 		}
-		return s.DB.CRANProxyArtifact(ctx, i, repo, p, "", admissions)
+		return s.DB.CRANProxyArtifact(ctx, i, repo, p, "", admissions, nil)
 	}
 	if repo.Format == store.AnsibleFormat {
 		if namespace, name, ok := store.ParseAnsibleProxyCatalogPath(p); ok {
@@ -1052,12 +1052,10 @@ func (s *Server) guardResolved(ctx context.Context, i store.Identity, a resolved
 		return current, s.guardGroupReview(ctx, i, a.groups, current)
 	}
 	if a.cranProxy != nil {
-		current, err := s.DB.CRANProxyArtifact(ctx, i, a.source, a.artifact.Path, a.cranProxy.CatalogDigest, a.admissions)
-		if err != nil {
-			return current, err
+		if len(a.groups) != len(a.groupRevisions) {
+			return current, store.ErrSourceChanged
 		}
-		// Served through a group, the group's review applies too.
-		return current, s.guardGroupReview(ctx, i, a.groups, current)
+		return s.DB.CRANProxyArtifact(ctx, i, a.source, a.artifact.Path, a.cranProxy.CatalogDigest, a.admissions, a.groupRevisions)
 	}
 	if a.helmProxy != nil {
 		current, err := s.DB.HelmProxyArtifact(ctx, i, a.source, a.artifact.Path, a.helmProxy.CatalogDigest, a.admissions)
