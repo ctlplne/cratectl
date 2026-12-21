@@ -120,6 +120,65 @@ a retained version can make it visible to compatible builds again. Include
 dependency plugins explicitly in each release manifest. Promotion checks
 the packaging and version at the target.
 
+## Proxy a custom gallery
+
+Set the HTTPS upstream to the directory containing `updatePlugins.xml`.
+Use a dedicated upstream reader and authorize its exact URL prefix.
+For example, supply the following repository settings after configuring
+the credential reference and the permitted networks.
+
+```json
+{
+  "name": "mirror",
+  "format": "jetbrains",
+  "mode": "proxy",
+  "access": "restricted",
+  "require_review": true,
+  "settings": {
+    "upstream": {
+      "url": "https://source.example/jetbrains/team-plugins/",
+      "networks": ["0.0.0.0/0", "::/0"],
+      "credential_ref": "source-gallery"
+    },
+    "cache": {
+      "fresh_seconds": 300,
+      "negative_seconds": 30,
+      "stale_seconds": 0,
+      "require_checksum": true
+    }
+  }
+}
+```
+
+The simple `<plugins>` feed can list one release per plugin ID.
+Every URL must point inside the configured directory and identify a
+JAR or ZIP. Supply its lowercase SHA-256 in a `sha256` attribute on
+`<plugin>` or as the only query parameter of its URL. When both are
+present they must match. Each item needs an `idea-version` range.
+Use a different repository for each upstream. Other download hosts,
+redirects, arbitrary queries, unpinned sources and the public JetBrains
+Marketplace API are outside this profile.
+
+A reviewed mirror initially returns 404 for the index. For a known
+upstream plugin, use the approved source digest to request
+`/jetbrains/mirror/plugins/ID/VERSION.jar?sha256=DIGEST` or its ZIP
+equivalent. Append `&build=IC-241.3` if the release is listed only for
+that build. This stages the verified distribution and returns 403
+while review is pending. Inspect the cached file record and apply
+the exact-digest decision. Only approved files appear in a reviewed
+mirror. The upstream reader must also have access to them.
+
+Default and build-specific feeds use separate cache entries. Cratectl
+rewrites download URLs to the local gallery and checks the current
+feed and local policy on download. The source digest, ID, version,
+build range and any advertised name and required dependencies must
+match the descriptor. A different digest for the same cached file
+requires operator intervention. A failed catalog refresh blocks reads.
+A transient archive failure can use a verified file within its configured
+stale window only while the catalog is current. A source that requires
+revalidation is checked on each request. Use `Cache-Control: no-cache`
+to force a refresh.
+
 ## Replication
 
 A hosted gallery can supply an authenticated pull feed or push to
@@ -140,5 +199,6 @@ XML includes, indirect identity fields, prerelease strings and other
 distribution layouts are unsupported. Discovery examines at most
 10,000 stored versions across the selected members, including hidden
 versions. Smaller configured native metadata limits apply. A limit error
-returns 503 without a partial listing. Upstream proxy support
-and broader native IDE compatibility remain open.
+returns 503 without a partial listing. Proxy feeds and their normalized
+metadata are each limited to 4 MiB and 10,000 entries. Groups currently
+accept hosted members only. Broader native IDE compatibility remains open.

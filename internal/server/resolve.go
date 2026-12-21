@@ -37,6 +37,7 @@ type resolvedArtifact struct {
 	composerProxy        *composerProxyRead
 	cranProxy            *store.CRANProxyAdmission
 	helmProxy            *store.HelmProxyAdmission
+	jetBrainsProxy       *store.JetBrainsAdmission
 	pubProxy             *store.PubProxyAdmission
 	ansibleProxy         *store.AnsibleProxyAdmission
 	rubyGemsProxy        *store.RubyGemsProxyAdmission
@@ -167,12 +168,13 @@ func (b *pollBudget) next(now time.Time) bool {
 func (s *Server) resolveProxy(ctx context.Context, i store.Identity, repo store.Repository, p string, force bool) (resolvedArtifact, error) {
 	result := resolvedArtifact{source: repo}
 	nugetCatalog := repo.Format == "nuget" && strings.HasPrefix(p, "nuget-catalog/")
-	needsFreshCatalog := repo.Format == "composer" || repo.Format == "cran" || repo.Format == "conda"
+	jetBrainsCatalog := repo.Format == store.JetBrainsFormat && strings.HasPrefix(p, store.JetBrainsFormat+"-catalog/")
+	needsFreshCatalog := jetBrainsCatalog || repo.Format == "composer" || repo.Format == "cran" || repo.Format == "conda"
 	// A proxy whose downloads bind to an admitted catalog (ADR 0081) admits
 	// the catalog and file generations a request observed, so one that is
 	// never fresh, as after an origin's no-cache, or that turns stale during
 	// the request still serves what the request was admitted from.
-	catalogBound := repo.Format == store.HelmFormat || repo.Format == store.PubFormat || repo.Format == store.RubyGemsFormat || repo.Format == store.AnsibleFormat
+	catalogBound := repo.Format == store.JetBrainsFormat || repo.Format == store.HelmFormat || repo.Format == store.PubFormat || repo.Format == store.RubyGemsFormat || repo.Format == store.AnsibleFormat
 	admitGeneration := repo.Format == "oci" || repo.Format == "go" || repo.Format == "cargo" || repo.Format == "nuget" || repo.Format == store.GitLFSFormat || needsFreshCatalog || catalogBound
 	allowStale := func(entry store.Retrieval) bool {
 		return !nugetCatalog && !needsFreshCatalog && entry.StalePermitted() && (repo.Format != "cargo" || entry.SourceStale > 0)
@@ -559,6 +561,13 @@ func (s *Server) proxyArtifact(ctx context.Context, i store.Identity, repo store
 		}
 		return s.DB.Artifact(ctx, i, repo.Name, p)
 	}
+	if repo.Format == store.JetBrainsFormat {
+		if name, ok := store.JetBrainsCatalogName(p); ok {
+			return s.DB.NativeCatalogArtifact(ctx, i, repo.Name, name, store.JetBrainsFormat, store.JetBrainsCatalogMedia)
+		}
+		plan, _ := ctx.Value(jetBrainsProxyContextKey{}).(*store.JetBrainsAdmission)
+		return s.DB.JetBrainsProxyArtifact(ctx, i, repo, p, plan, admissions)
+	}
 	if repo.Format == store.SkillsFormat {
 		if slug, ok := store.ParseSkillsProxyCatalogPath(p); ok {
 			return s.DB.NativeCatalogArtifact(ctx, i, repo.Name, slug, store.SkillsFormat, store.SkillsProxyCatalogMedia)
@@ -744,6 +753,9 @@ func (s *Server) fillProxyOnce(parent context.Context, i store.Identity, repo st
 	}
 	if repo.Format == store.PubFormat {
 		return s.fillPubProxy(parent, i, repo, lease)
+	}
+	if repo.Format == store.JetBrainsFormat {
+		return s.fillJetBrainsProxy(parent, i, repo, lease)
 	}
 	if repo.Format == store.SkillsFormat {
 		return s.fillSkillsProxy(parent, i, repo, lease)
@@ -1012,6 +1024,9 @@ func (s *Server) fillProxyOnce(parent context.Context, i store.Identity, repo st
 func (s *Server) guardResolved(ctx context.Context, i store.Identity, a resolvedArtifact) (store.Artifact, error) {
 	var current store.Artifact
 	var e error
+	if a.jetBrainsProxy != nil {
+		return s.DB.JetBrainsProxyArtifact(ctx, i, a.source, a.artifact.Path, a.jetBrainsProxy, a.admissions)
+	}
 	if a.source.Format == store.JetBrainsFormat && len(a.groups) == 1 {
 		group := a.groups[0]
 		current, source, err := s.DB.JetBrainsArtifact(ctx, i, store.Repository{Name: group, Mode: "group", SourceRevision: a.groupRevisions[group]}, a.artifact.Path)

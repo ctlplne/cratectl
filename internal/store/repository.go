@@ -381,7 +381,7 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 		!(r.Format == HexFormat && (r.Mode == "proxy" || r.Mode == "group")) &&
 		!(r.Format == P2Format && (r.Mode == "group" || r.Mode == "proxy")) &&
 		!(r.Format == BowerFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
-		!(r.Format == JetBrainsFormat && r.Mode == "group") &&
+		!(r.Format == JetBrainsFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
 		!(r.Format == SkillsFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
 		!(r.Format == VCSFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
 		!(r.Format == VagrantFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
@@ -428,6 +428,9 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 	case "proxy":
 		if r.Settings.Upstream == nil || len(r.Settings.Members) != 0 {
 			return errors.New("proxy requires exactly one upstream")
+		}
+		if r.Format == JetBrainsFormat && (!strings.HasPrefix(r.Settings.Upstream.URL, "https://") || len(r.Settings.Upstream.RedirectSources) > 0) {
+			return errors.New("a JetBrains proxy requires one HTTPS gallery directory without redirects")
 		}
 		if r.Format == HexFormat {
 			if _, e := crypt.HexPublicKey([]byte(r.Settings.HexPublicKey)); e != nil {
@@ -503,7 +506,7 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 		if c.FreshSeconds < 0 || c.FreshSeconds > 86400 || c.NegativeSeconds < 0 || c.NegativeSeconds > 3600 || c.StaleSeconds < 0 || c.StaleSeconds > 604800 {
 			return errors.New("cache windows exceed configured safety bounds")
 		}
-		if r.Format == "cargo" || r.Format == "composer" || r.Format == "cran" || r.Format == "conda" {
+		if r.Format == "cargo" || r.Format == "composer" || r.Format == "cran" || r.Format == "conda" || r.Format == JetBrainsFormat {
 			r.Settings.Cache.RequireChecksum = true
 		}
 	case "group":

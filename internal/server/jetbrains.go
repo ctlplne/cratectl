@@ -47,30 +47,43 @@ func (s *Server) jetBrains(w http.ResponseWriter, r *http.Request, i store.Ident
 		respondErr(w, store.ErrNotFound)
 		return
 	}
-	if r.Method == http.MethodPut {
+	if r.Method == http.MethodPut && repo.Mode == "hosted" {
 		s.publishJetBrains(w, r, i, repo.Name, c)
 		return
 	}
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		if repo.Mode != "hosted" {
+			w.Header().Set("Allow", "GET, HEAD")
+			fail(w, 405, "method_not_allowed", "Publish to a hosted plugin repository.")
+			return
+		}
 		w.Header().Set("Allow", "GET, HEAD, PUT")
 		fail(w, 405, "method_not_allowed", "Publish with PUT or read with GET or HEAD.")
 		return
 	}
-	digest, pinned := strings.CutPrefix(r.URL.RawQuery, "sha256=")
-	if (repo.Mode == "group" || r.URL.RawQuery != "") && (!pinned || !digestRule.MatchString(digest)) {
+	query, build, hasBuild := strings.Cut(r.URL.RawQuery, "&build=")
+	digest, pinned := strings.CutPrefix(query, "sha256=")
+	_, validBuild := jetbrains.Build(build)
+	if hasBuild && (repo.Mode != "proxy" || !validBuild) || (repo.Mode != "hosted" || r.URL.RawQuery != "") && (!pinned || !digestRule.MatchString(digest)) {
 		fail(w, 400, "invalid_plugin_pin", "Use the download URL in updatePlugins.xml.")
 		return
 	}
-	a, source, err := s.DB.JetBrainsArtifact(r.Context(), i, repo, path)
+	var resolved resolvedArtifact
+	var err error
+	if repo.Mode == "proxy" {
+		resolved, err = s.jetBrainsProxyArchive(r.Context(), i, repo, path, digest, build, forceRefresh(r))
+	} else {
+		resolved.artifact, resolved.source, err = s.DB.JetBrainsArtifact(r.Context(), i, repo, path)
+		resolved.selectedAtSnapshot = true
+	}
 	if err != nil {
 		respondErr(w, err)
 		return
 	}
-	if pinned && digest != a.Digest {
+	if pinned && digest != resolved.artifact.Digest {
 		respondErr(w, store.ErrConflict)
 		return
 	}
-	resolved := resolvedArtifact{artifact: a, source: source, selectedAtSnapshot: true}
 	if repo.Mode == "group" {
 		resolved.groups = []string{repo.Name}
 		resolved.groupRevisions = map[string]int64{repo.Name: repo.SourceRevision}
@@ -80,7 +93,7 @@ func (s *Server) jetBrains(w http.ResponseWriter, r *http.Request, i store.Ident
 	// Keep a bounded, coordinate-specific filename free of query text.
 	name := c.ID + "-" + c.Version + c.Extension
 	if len(name) > 240 {
-		name = a.Digest + c.Extension
+		name = resolved.artifact.Digest + c.Extension
 	}
 	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
 	s.serveResolvedArtifact(w, r, i, resolved)
@@ -92,11 +105,12 @@ func (s *Server) jetBrainsIndex(w http.ResponseWriter, r *http.Request, i store.
 		fail(w, 405, "method_not_allowed", "Read the plugin repository with GET or HEAD.")
 		return
 	}
-	build := ""
+	build, rawBuild := "", ""
 	if r.URL.RawQuery != "" {
 		q, err := url.ParseQuery(r.URL.RawQuery)
 		var ok bool
-		build, ok = jetbrains.Build(q.Get("build"))
+		rawBuild = q.Get("build")
+		build, ok = jetbrains.Build(rawBuild)
 		if err != nil || len(q) != 1 || len(q["build"]) != 1 || !ok {
 			fail(w, 400, "invalid_ide_build", "Supply one IDE build number, optionally prefixed by its product code.")
 			return
@@ -107,7 +121,22 @@ func (s *Server) jetBrainsIndex(w http.ResponseWriter, r *http.Request, i store.
 		fail(w, 503, "gallery_url_required", "Configure the public HTTPS gallery URL for downloads.")
 		return
 	}
-	entries, err := s.DB.JetBrainsGallery(r.Context(), i, repo, build, s.NativeVersionLimit, s.NativeMetadataBytes)
+	var entries []store.JetBrainsEntry
+	var suffix string
+	if repo.Mode == "proxy" {
+		var plan store.JetBrainsAdmission
+		var cache string
+		plan, cache, err = s.jetBrainsProxyCatalog(r.Context(), i, repo, rawBuild, forceRefresh(r))
+		if err == nil {
+			entries, err = s.DB.JetBrainsProxyIndex(r.Context(), i, repo, plan, s.NativeVersionLimit)
+			w.Header().Set("X-Cratectl-Cache", cache)
+		}
+		if rawBuild != "" {
+			suffix = "&build=" + rawBuild
+		}
+	} else {
+		entries, err = s.DB.JetBrainsGallery(r.Context(), i, repo, build, s.NativeVersionLimit, s.NativeMetadataBytes)
+	}
 	if err != nil {
 		respondErr(w, err)
 		return
@@ -116,12 +145,12 @@ func (s *Server) jetBrainsIndex(w http.ResponseWriter, r *http.Request, i store.
 	var index jetBrainsIndex
 	remaining := s.NativeMetadataBytes
 	for _, entry := range entries {
-		remaining -= int64(len(base) + len(entry.Path()) + len(entry.Digest))
+		remaining -= int64(len(base) + len(entry.Path()) + len(entry.Digest) + len(suffix))
 		if remaining < 0 {
 			respondErr(w, store.ErrMetadataLimit)
 			return
 		}
-		p := jetBrainsUpdate{Name: entry.Name, Depends: entry.Depends, ID: entry.ID, Version: entry.Version, URL: base + entry.Path() + "?sha256=" + entry.Digest}
+		p := jetBrainsUpdate{Name: entry.Name, Depends: entry.Depends, ID: entry.ID, Version: entry.Version, URL: base + entry.Path() + "?sha256=" + entry.Digest + suffix}
 		p.Range.Since, p.Range.Until = entry.Since, entry.Until
 		index.Plugins = append(index.Plugins, p)
 	}

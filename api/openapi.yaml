@@ -895,7 +895,7 @@ paths:
                 access: {type: string, enum: [tenant, restricted], default: tenant}
                 settings:
                   type: object
-                  description: Proxy and group implementations exist for generic, Maven, npm, PyPI, OCI and sparse Cargo. JetBrains supports hosted repositories and ordered groups of hosted members. A JetBrains namespace owner key is a plugin ID followed by a slash. The versioned configuration endpoint replaces the complete source settings. Cargo proxy settings always enforce the sparse index SHA-256. An upstream Cargo token uses the cargo-token authentication scheme.
+                  description: Proxy and group implementations exist for generic, Maven, npm, PyPI, OCI and sparse Cargo. JetBrains supports hosted repositories, read-only proxies of SHA-256-pinned custom galleries and ordered groups of hosted members. Use the directory containing updatePlugins.xml as the HTTPS upstream. A JetBrains namespace owner key is a plugin ID followed by a slash. The versioned configuration endpoint replaces the complete source settings. Cargo proxy settings always enforce the sparse index SHA-256. An upstream Cargo token uses the cargo-token authentication scheme.
                   properties:
                     upstream:
                       type: object

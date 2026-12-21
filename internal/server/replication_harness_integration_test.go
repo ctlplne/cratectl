@@ -43,6 +43,8 @@ type replicationPair struct {
 	ownerDSN                                 string
 	// replicaDSN owns the replica tenant's database.
 	replicaDSN string
+	// Stop only the replica listener when replacing it with a client-authenticating gateway.
+	stopReplica func()
 	// caFile holds the test server's CA in PEM when the pair serves HTTPS.
 	caFile string
 	// pushMode runs a journey with push replication: the source pushes its
@@ -176,6 +178,7 @@ func newReplicationPairTLS(t *testing.T, replicaTenant string, secure, installat
 	})}}}
 	if installations {
 		servers = append(servers, &httptest.Server{Listener: replicaListener, Config: &http.Server{Handler: p.rs}})
+		p.stopReplica = servers[1].Close
 	}
 	closeAll := func() {
 		for _, server := range servers {

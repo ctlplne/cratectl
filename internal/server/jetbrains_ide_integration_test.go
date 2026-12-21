@@ -32,6 +32,8 @@ func TestJetBrainsIDEInstallsFromPrivateGroup(t *testing.T)   { installJetBrains
 func TestJetBrainsIDEInstallsFromPrivateHosted(t *testing.T)  { installJetBrainsPlugins(t, "hosted") }
 func TestJetBrainsIDEInstallsFromPrivateReplica(t *testing.T) { installJetBrainsPlugins(t, "replica") }
 
+func TestJetBrainsIDEInstallsFromPrivateProxy(t *testing.T) { installJetBrainsPlugins(t, "proxy") }
+
 type ideDiagnostic struct{ buf bytes.Buffer }
 
 func (d *ideDiagnostic) Write(b []byte) (int, error) {
@@ -103,7 +105,7 @@ func installJetBrainsPlugins(t *testing.T, mode string) {
 		t.Fatal(err)
 	}
 
-	p, done := newReplicationPairWith(t, "gallery-copy", true)
+	p, done := newReplicationPairOn(t, "gallery-copy", true, mode == "proxy")
 	stop := sync.OnceFunc(done)
 	defer stop()
 	s, adminToken, admin := p.s, p.sourceOwner, p.source
@@ -137,8 +139,21 @@ func installJetBrainsPlugins(t *testing.T, mode string) {
 	}
 	// Reuse the same loopback address for the authenticated gateway.
 	// The registry, storage and tenant databases remain live.
-	stop()
-	reader := galleryToken(t, p.ownerDSN, admin.Tenant, "gallery-reader", "reader")
+	dsn := p.ownerDSN
+	if mode == "proxy" {
+		p.stopReplica()
+		upstreamReader := galleryToken(t, p.ownerDSN, p.source.Tenant, "gallery-origin-reader", "reader")
+		galleryGrant(t, p.s, p.source, source, "gallery-origin-reader", true, false)
+		url := p.base + prefix
+		s, admin, dsn = p.rs, p.replica, p.replicaDSN
+		s.UpstreamCredentials[admin.Tenant+"/gallery-reader"] = UpstreamCredential{AllowedURL: url, Value: upstreamReader}
+		mavenRepositories(t, s, admin, store.Repository{Name: source, Mode: "proxy", Format: "jetbrains", Access: "restricted", Settings: store.RepositorySettings{
+			Upstream: &upstream.Config{URL: url, Networks: s.PrivateUpstreamNetworks, CredentialRef: "gallery-reader"},
+			Cache:    store.CacheSettings{FreshSeconds: 120, NegativeSeconds: 30, RequireChecksum: true}}})
+	} else {
+		stop()
+	}
+	reader := galleryToken(t, dsn, admin.Tenant, "gallery-reader", "reader")
 	galleryGrant(t, s, admin, source, "gallery-reader", true, false)
 	if mode == "group" {
 		galleryGrant(t, s, admin, feed, "gallery-reader", true, false)

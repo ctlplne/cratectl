@@ -217,6 +217,7 @@ type RetrievalResult struct {
 	CargoBinding      *CargoArchiveBinding
 	CRANProxy         *CRANProxyAdmission
 	HelmProxy         *HelmProxyAdmission
+	JetBrainsProxy    *JetBrainsAdmission
 	PubProxy          *PubProxyAdmission
 	AnsibleProxy      *AnsibleProxyAdmission
 	RubyGemsProxy     *RubyGemsProxyAdmission
@@ -341,6 +342,15 @@ func (s *Store) CompleteRetrieval(ctx context.Context, i Identity, lease Retriev
 				}
 				rejectedPublication = e
 				result = RetrievalResult{Status: result.Status, Failure: "upstream_luarocks_binding_changed"}
+			}
+		}
+		if repo.Format == JetBrainsFormat {
+			if e = validateJetBrainsRetrieval(ctx, tx, repo, lease, result); e != nil {
+				if !errors.Is(e, ErrSourceChanged) && !errors.Is(e, ErrConflict) && !errors.Is(e, ErrDenied) && !errors.Is(e, ErrNotFound) && !errors.Is(e, ErrMetadataLimit) {
+					return e
+				}
+				rejectedPublication = e
+				result = RetrievalResult{Status: result.Status, Failure: "upstream_jetbrains_binding_changed"}
 			}
 		}
 		if repo.Format == SkillsFormat {

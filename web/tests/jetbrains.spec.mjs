@@ -20,38 +20,46 @@ test('JetBrains private gallery setup and release review',async({page,request,br
     expect(result.violations).toEqual([]);
     accessibility.push({state,violations:0});
   }
-  async function create(name,member){
+  async function create(name,member,proxy=false){
     await button('＋ Create repository').click();
     await field('Repository name').fill(name);
     await field('Mode').selectOption('proxy');
     await field('Format').selectOption('jetbrains');
-    await expect(field('Mode')).toHaveValue('hosted');
-    expect(await field('Mode').locator('option').evaluateAll(options=>options.map(o=>o.value))).toEqual(['hosted','group']);
+    await expect(field('Mode')).toHaveValue('proxy');
+    expect(await field('Mode').locator('option').evaluateAll(options=>options.map(o=>o.value))).toEqual(['hosted','proxy','group']);
     await expect(field('Access')).toHaveValue('restricted');
+    if(proxy){
+      await expect(dialog).toContainText('SHA-256 pin');
+      await field('Approved upstream URL').fill('https://plugins.example/team/');
+    }else if(!member)await field('Mode').selectOption('hosted');
     if(member){
       await field('Mode').selectOption('group');
       await expect(dialog).toContainText('first member holding a plugin ID');
       await field('Existing source repository names, in order').fill(member);
     }
-    await axe(member?'Private group creation':'Private hosted creation');
+    await axe(proxy?'Private proxy creation':member?'Private group creation':'Private hosted creation');
     await dialog.getByRole('button',{name:'Create repository',exact:true}).click();
     await expect(dialog).toHaveCount(0);
     const created=await (await api('/api/v1/repositories/'+name)).json();
-    expect([created.format,created.mode,created.access,created.require_review]).toEqual(['jetbrains',member?'group':'hosted','restricted',true]);
+    expect([created.format,created.mode,created.access,created.require_review]).toEqual(['jetbrains',proxy?'proxy':member?'group':'hosted','restricted',true]);
+    if(proxy){
+      expect(created.settings.upstream.url).toBe('https://plugins.example/team/');
+      expect(created.settings.cache.require_checksum).toBe(true);
+    }
     if(member)expect(created.settings.members).toEqual([member]);
     await button('Configure new repository').click();
     await expect(dialog).toContainText('/jetbrains/'+name+'/updatePlugins.xml');
     await expect(dialog).toContainText('authenticated gateway');
     await expect(dialog).toContainText('Configure an HTTPS public URL first');
-    if(member){
-      await expect(dialog).toContainText('group is read-only');
+    if(member||proxy){
+      await expect(dialog).toContainText(proxy?'proxy is read-only':'group is read-only');
       await expect(dialog).not.toContainText('--upload-file');
     }else{
       await expect(dialog).toContainText('CRATECTL_WRITER_URL');
       await expect(dialog).toContainText('/jetbrains/'+name+'/plugins/dev.example.editor/1.10.zip');
     }
     await expect(dialog).not.toContainText(admin);
-    await axe(member?'Read-only group configuration':'Hosted client configuration');
+    await axe(proxy?'Read-only proxy configuration':member?'Read-only group configuration':'Hosted client configuration');
     await button('Close dialog').click();
   }
   page.on('pageerror',e=>errors.push(e.message));
@@ -63,6 +71,8 @@ test('JetBrains private gallery setup and release review',async({page,request,br
     await expect(page.getByRole('heading',{name:'Repositories',exact:true})).toBeVisible();
     await create(hosted);
     await create(group,hosted);
+    await create('plugin-proxy-'+fixture.run,null,true);
+    checks.push('Restricted proxy creation enforces upstream checksums and shows read-only client configuration.');
     checks.push('Restricted reviewed hosted and group galleries offer HTTPS gateway instructions and a separate hosted writer route.');
     const data=await fs.readFile(fixture.jetbrains_jar);
     const ref='plugins/dev.example.editor/1.10.jar';

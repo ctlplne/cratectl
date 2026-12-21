@@ -8,6 +8,23 @@ import (
 	"ctlplne.dev/cratectl/internal/upstream"
 )
 
+func TestJetBrainsProxyAuthority(t *testing.T) {
+	config := upstream.Config{URL: "https://gallery.example/updates/", Networks: []string{"0.0.0.0/0"}}
+	r := Repository{Name: "gallery", Format: JetBrainsFormat, Mode: "proxy", Settings: RepositorySettings{Upstream: &config}}
+	if err := ValidateRepository(&r); err != nil || !r.Settings.Cache.RequireChecksum {
+		t.Fatal("digest verification required", err)
+	}
+	config.RedirectSources = []string{"https://cdn.example/"}
+	if err := ValidateRepository(&r); err == nil {
+		t.Fatal("accepted redirect authority")
+	}
+	config.RedirectSources = nil
+	config.URL = "http://127.0.0.1:38443/updates/"
+	if err := ValidateRepository(&r); err == nil {
+		t.Fatal("accepted insecure gallery")
+	}
+}
+
 func TestSignedDeliveryPermissionIsOCIOnly(t *testing.T) {
 	for _, format := range []string{"oci", "npm", "pypi", "generic"} {
 		for _, where := range []string{"origin", "download", "realm"} {
