@@ -1,0 +1,121 @@
+{
+  "candidate": "9f547f4c2540ac1a13e95aa9d2b1470f01461104",
+  "date": "2026-12-21",
+  "platform": "macOS 27.2 arm64",
+  "go": "1.27.5",
+  "postgresql": "16.15",
+  "qualification": "local scoped replay",
+  "verified_capabilities_added": 0,
+  "broad_readiness": false,
+  "build": {
+    "command": "make build",
+    "vcs_modified": false,
+    "vcs_revision": "9f547f4c2540ac1a13e95aa9d2b1470f01461104",
+    "sha256": {
+      "cratectl": "ec95d319acdbf7aba77b36e9698e09514acc76ec2a5788d886af9fbe591ed5f1",
+      "cratectld": "bca8e1495706ecf201de759de3a4bf61db4ff4677496a95777d11a46af30df31"
+    }
+  },
+  "first_observations": "evidence/2026-12-21/jetbrains-first-observations.json",
+  "defects": [
+    "DEFECT.0239"
+  ],
+  "tools": {
+    "IntelliJ IDEA Community": "IC-252.28539.187 (2025.2.6.6), macOS aarch64",
+    "distribution": "https://download.jetbrains.com/idea/ideaIC-2025.2.6.6-aarch64.dmg",
+    "installer_sha256": "e5e04be7cfc55768250ae98e0522210f457c879e30ba0b73255d63be6f486582",
+    "JDK jar": "21.0.13",
+    "curl": "8.7.1"
+  },
+  "integration": {
+    "plain": {
+      "command": "go test -v -count=1 -p=1 -timeout 8m -tags=integration,jetbrains_ide -run '^(TestJetBrainsPluginRepositoryLifecycle|TestJetBrainsAuthenticatedGateway|TestJetBrainsPublicationAndDiscovery|TestJetBrainsGroupOwnershipAndReview|TestConsoleSessionUsesCurrentCredentialAndDoesNotExposeSecrets|TestJetBrainsConcurrentPublication|TestJetBrainsReleasePromotion|TestJetBrainsPluginReplicationPull|TestJetBrainsPluginReplicationPush|TestReplicationFeedListsPolicyAndLifecycleAndRefusesReplicaWrites|TestReplicationPushesGenericRepositoriesToAPushReplica|TestJetBrainsReplicaRebuildsTheDescriptor|TestJetBrainsIDEInstallsFromPrivateGroup|TestJetBrainsIDEInstallsFromPrivateHosted|TestJetBrainsIDEInstallsFromPrivateReplica)$' ./internal/server",
+      "passed": [
+        "TestConsoleSessionUsesCurrentCredentialAndDoesNotExposeSecrets",
+        "TestJetBrainsAuthenticatedGateway",
+        "TestJetBrainsIDEInstallsFromPrivateGroup",
+        "TestJetBrainsIDEInstallsFromPrivateHosted",
+        "TestJetBrainsIDEInstallsFromPrivateReplica",
+        "TestJetBrainsPluginRepositoryLifecycle",
+        "TestJetBrainsPublicationAndDiscovery",
+        "TestJetBrainsGroupOwnershipAndReview",
+        "TestJetBrainsConcurrentPublication",
+        "TestJetBrainsReleasePromotion",
+        "TestReplicationFeedListsPolicyAndLifecycleAndRefusesReplicaWrites",
+        "TestJetBrainsPluginReplicationPull",
+        "TestJetBrainsPluginReplicationPush",
+        "TestJetBrainsReplicaRebuildsTheDescriptor",
+        "TestReplicationPushesGenericRepositoriesToAPushReplica"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 97.615,
+      "sha256": "d4de1eb36a9c79602abae265810b47e3864b5d3d9b663b8b2a55c9dad3a14e52"
+    },
+    "race": {
+      "command": "go test -v -count=1 -p=1 -timeout 8m -tags=integration,jetbrains_ide -race -run '^(TestJetBrainsPluginRepositoryLifecycle|TestJetBrainsAuthenticatedGateway|TestJetBrainsPublicationAndDiscovery|TestJetBrainsGroupOwnershipAndReview|TestConsoleSessionUsesCurrentCredentialAndDoesNotExposeSecrets|TestJetBrainsConcurrentPublication|TestJetBrainsReleasePromotion|TestJetBrainsPluginReplicationPull|TestJetBrainsPluginReplicationPush|TestReplicationFeedListsPolicyAndLifecycleAndRefusesReplicaWrites|TestReplicationPushesGenericRepositoriesToAPushReplica|TestJetBrainsReplicaRebuildsTheDescriptor|TestJetBrainsIDEInstallsFromPrivateGroup|TestJetBrainsIDEInstallsFromPrivateHosted|TestJetBrainsIDEInstallsFromPrivateReplica)$' ./internal/server",
+      "passed": [
+        "TestConsoleSessionUsesCurrentCredentialAndDoesNotExposeSecrets",
+        "TestJetBrainsAuthenticatedGateway",
+        "TestJetBrainsIDEInstallsFromPrivateGroup",
+        "TestJetBrainsIDEInstallsFromPrivateHosted",
+        "TestJetBrainsIDEInstallsFromPrivateReplica",
+        "TestJetBrainsPluginRepositoryLifecycle",
+        "TestJetBrainsPublicationAndDiscovery",
+        "TestJetBrainsGroupOwnershipAndReview",
+        "TestJetBrainsConcurrentPublication",
+        "TestJetBrainsReleasePromotion",
+        "TestReplicationFeedListsPolicyAndLifecycleAndRefusesReplicaWrites",
+        "TestJetBrainsPluginReplicationPull",
+        "TestJetBrainsPluginReplicationPush",
+        "TestJetBrainsReplicaRebuildsTheDescriptor",
+        "TestReplicationPushesGenericRepositoriesToAPushReplica"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 110.546,
+      "sha256": "181ea86102ee4498f28020526e02fb68c5d2560752857867bbef838bd9d62f95"
+    }
+  },
+  "topology": [
+    "One Apple Silicon host. PostgreSQL 16.15 on 127.0.0.1:35432. Disposable tenant databases with a restricted runtime. No external gallery account or publication.",
+    "The lifecycle and gateway tests ran the recorded daemon over HTTPS with file-backed objects. The lifecycle ran the CLI, worker, JDK and curl. The isolated gateway used a generated caller credential and a distinct scoped reader on the daemon.",
+    "The stock IDE cases used the committed Go handler and a test-only gateway requiring a per-run TLS client certificate. Each installer ran headlessly with an isolated empty profile against 127.0.0.1:38443. The native replica test used separate tenants on a shared database.",
+    "The separate push and pull tests used two HTTPS installations with separate databases and object roots on [::1]:38443 and 127.0.0.1:38443. JDK and curl consumed these fixtures. Native IDE installation on that topology is unverified."
+  ],
+  "native_command": "idea installPlugins dev.cratectl.base dev.cratectl.editor https://127.0.0.1:38443/jetbrains/REPOSITORY/updatePlugins.xml",
+  "environment": "CRATECTL_IDEA_HOME points to the signed Community application Contents directory. Put the JDK bin directory on PATH. Set CRATECTL_QUALIFICATION_BIN_DIR to the candidate build and use scripts/native_db.py to supply the owned database environment.",
+  "observed": [
+    "The unmodified IDE fetched the XML and selected 1.10 over 1.9 from each of hosted, group and pull replica. The installed standalone JAR and both JARs unpacked from the editor ZIP matched the published bytes. No plugin code or package scripts ran.",
+    "Retirement, restore after restart, scheduled retirement and physical collection changed build-specific XML, pinned archive access and exact package search together. The CLI observed the older version disappearing, returning, then disappearing again.",
+    "Group ownership, build ranges, unapproved and denied owners, namespace pins, ACL loss, credential revocation, tenant collisions, invalid archives, conflicting publication, concurrent packaging, immutable replay, archive ranges, conditional responses, bounded discovery and promotion conflicts were exercised.",
+    "Both replication directions copied four files across installations. A second pass made no duplicate copies, denial withdrew one release and approval restored it. The replica rebuilt descriptor data from the stored archive and refused a coordinate mismatch."
+  ],
+  "console": {
+    "proof": "evidence/2026-12-21/console-6172ea6e15.json",
+    "candidate": "bbc3712ab8723488a1f9ec873d671765da500b02",
+    "workflow": "jetbrains",
+    "browser": "156.0.8078.4",
+    "coverage": "Restricted hosted and group creation, access instructions, digest review, group read and denial on development loopback HTTP. Five axe states with no reported violations. Earlier clean candidate."
+  },
+  "limits": [
+    "Only the explicit two-ID invocation installed both distributions. The single-ID experiment failed to fetch its dependency even when listed. No implicit dependency resolution, interactive plugin manager, installed upgrade or executing plugin claim.",
+    "Scoped numeric versions and bounded distributions. No public marketplace, upstream proxy, signed plugin, interrupted install or other IDE build qualification. The gateway is a test fixture. Customer access providers and production PKI are outside this run.",
+    "No Linux or Windows rerun, full integration, full conformance, packaging, security, external comparison or release qualification at this candidate."
+  ],
+  "integration_vet": "go vet -tags=integration,jetbrains_ide ./internal/jetbrains ./internal/store ./internal/server passed",
+  "gates": {
+    "make lint": {
+      "exit": 0,
+      "sha256": "77d89a179a19a1e443357853a6090ee5bc9ccf2023945eeeb5422726cb7028c5"
+    },
+    "make test": {
+      "exit": 0,
+      "sha256": "4aa4db8b2bb4d75af4f4903d4eca1265f7e56cd905a0905afcaede77793cc9f9"
+    },
+    "make race": {
+      "exit": 0,
+      "sha256": "c1b3e8d7d51e0f286654c3847783a5e4629ef77b214986c9938648ea7c4af7b0"
+    }
+  }
+}

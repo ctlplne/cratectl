@@ -1,0 +1,68 @@
+{
+  "date": "2026-12-21",
+  "platform": "macOS 27.2 arm64",
+  "scope": "Local development observations before the corresponding implementations and repairs. These runs cannot qualify acceptance.",
+  "hosted": {
+    "candidate": "5d8e86c2f11d99cabaff5c3e2ba1b44880360075",
+    "binaries": {
+      "cratectl": "dec44dbf471a0bd3c37a01650b41a831ab7784ff003ce0f87e8f094c68434470",
+      "cratectld": "e247210ef50e323e25c8fab8c3e65769193b81791f6683a5818b20a3a3cb3648"
+    },
+    "observed": "The previous daemon rejected creation of a hosted JetBrains repository as invalid_repository.",
+    "sha256": "1f057efaecc08da72d5d01fc5d203bb5dc3b2f00d50582116854986c3dc26886",
+    "exit": 1,
+    "tests": [
+      "TestJetBrainsPluginRepositoryLifecycle"
+    ]
+  },
+  "replication": {
+    "base": "bbc3712ab8723488a1f9ec873d671765da500b02",
+    "observed": "Both new two-installation tests stopped at configuration. The store refused JetBrains replication.",
+    "sha256": "59a1838ae036eb3eb40bd7d64f4a15f42bd3f6cdd02010af0e18270e895bac28",
+    "exit": 1,
+    "tests": [
+      "TestJetBrainsPluginReplicationPull",
+      "TestJetBrainsPluginReplicationPush"
+    ]
+  },
+  "ide": {
+    "defect": "DEFECT.0239",
+    "base": "bbc3712ab8723488a1f9ec873d671765da500b02",
+    "changes": "Development tree with the replication work subsequently committed at 127a1cef and the new native IDE fixture. The in-process registry served both downloads without a Content-Disposition filename.",
+    "tool": "IntelliJ IDEA Community IC-252.28539.187 on Apple Silicon",
+    "command": "installPlugins dev.cratectl.base dev.cratectl.editor https://127.0.0.1:38443/jetbrains/gallery/updatePlugins.xml",
+    "observed": "The client requested the XML and both pinned archives through the authenticated gateway. It exited 1. A diagnostic replay reported Invalid filename returned by a server while installing the standalone JAR.",
+    "diagnostic_replay": {
+      "sha256": "4d64d75ad6f8fcfab3348cd8fa52ec610dfe236ca4566ead61e24172e9a8797a",
+      "exit": 1,
+      "tests": [
+        "TestJetBrainsIDEInstallsFromPrivateGroup"
+      ]
+    },
+    "sha256": "a7bdc31f5f12da1069b4c8b9a3279fec75e2eec9e6a2944db274a9339ae70d92",
+    "exit": 1,
+    "tests": [
+      "TestJetBrainsIDEInstallsFromPrivateGroup"
+    ]
+  },
+  "dependency_only_check": {
+    "base": "127a1cef3ca0d16cea6f11348992990cfe25a6bd",
+    "scope": "Development tree with the filename repair. The editor-only invocation was tried before and after adding the custom index depends elements.",
+    "command": "installPlugins dev.cratectl.editor https://127.0.0.1:38443/jetbrains/gallery/updatePlugins.xml",
+    "observed": "The IDE exited zero but fetched only the editor ZIP. Both tests failed the two-archive requirement. The supported invocation names both IDs explicitly. No automatic dependency claim.",
+    "before_depends": {
+      "sha256": "75057d73dfdeabbfbc7e5ada070af842fc84fb65e75a39bf6bb87e05ed3f8b48",
+      "exit": 1,
+      "tests": [
+        "TestJetBrainsIDEInstallsFromPrivateGroup"
+      ]
+    },
+    "with_depends": {
+      "sha256": "c6a961b93dbae79b1dd9ee3d8053c4a8d874297babab1879e2815248dfeed6b6",
+      "exit": 1,
+      "tests": [
+        "TestJetBrainsIDEInstallsFromPrivateGroup"
+      ]
+    }
+  }
+}

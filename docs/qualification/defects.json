@@ -2424,6 +2424,16 @@
       "repair": "Keep cancellation pending across renewal, release, lease recovery and backoff while a removal is outstanding. Persist the stop request across an exhausted attempt budget and clear it with the result.",
       "replay": "evidence/2026-12-21/reclaim-cancellation-2ecb1329-local.json",
       "limits": "Local staging and scheduled Go bucket cases in ordinary and race modes. Replay on native Linux and managed storage."
+    },
+    {
+      "id": "DEFECT.0239",
+      "summary": "IntelliJ Community rejected the standalone plugin JAR filename after downloading a digest-pinned archive.",
+      "state": "repaired and replayed locally",
+      "candidate": "9f547f4c2540ac1a13e95aa9d2b1470f01461104",
+      "first_failure": "evidence/2026-12-21/jetbrains-first-observations.json",
+      "repair": "Return an explicit bounded Content-Disposition filename with the distribution extension for each hosted or grouped download. Include plugin names and required dependency IDs in the XML.",
+      "replay": "evidence/2026-12-21/jetbrains-9f547f4c-local.json",
+      "limits": "IntelliJ Community IC-252.28539.187 installed the explicitly named plugin and dependency from a hosted gallery, ordered group and pull replica. Requesting only the editor did not fetch its dependency. Other IDE builds, proxy and interactive updates remain open."
     }
   ]
 }

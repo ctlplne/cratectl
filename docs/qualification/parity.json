@@ -20398,11 +20398,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Publish a descriptor-bound JAR or ZIP and serve build-specific XML. Replayed a stock two-ID install and immutable retries. See internal/jetbrains, internal/server/jetbrains.go, internal/store/jetbrains.go and docs/operator/jetbrains.md.",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/jetbrains/{repo}/updatePlugins.xml and /jetbrains/{repo}/plugins/{id}/{version}.jar or .zip, management search and repository APIs",
+        "cli": "IntelliJ installPlugins with both IDs, curl PUT and cratectl management commands",
+        "ui": "Console hosted and group creation, private configuration and digest review"
       },
       "core": true,
       "dependencies": [
@@ -20414,7 +20414,11 @@
       "clients": [
         "JetBrains IDE"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "IntelliJ IDEA Community": "2025.2.6.6 macOS arm64",
+        "curl": "8.7.1",
+        "JDK jar": "21.0.13"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -20430,11 +20434,15 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement jetbrains hosted and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "9f547f4c2540ac1a13e95aa9d2b1470f01461104",
+      "evidence": [
+        "evidence/2026-12-21/jetbrains-first-observations.json",
+        "evidence/2026-12-21/jetbrains-9f547f4c-local.json",
+        "evidence/2026-12-21/console-6172ea6e15.json"
+      ],
+      "limits": "Local macOS Apple Silicon only. Publish a descriptor-bound JAR or ZIP and serve build-specific XML. Replayed a stock two-ID install and immutable retries. Explicit plugin IDs, numeric versions, test gateway and inert archives. No automatic dependency installation, interactive update or full campaign proof.",
+      "next_action": "Check installed updates and interrupted transfers in additional supported IDE builds. Run the complete native qualification campaign."
     },
     {
       "id": "FMT.JETBRAINS.PROXY",
@@ -20524,11 +20532,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Resolve the first owning member per plugin ID with namespace pins and combined review. Replayed a stock two-ID install through a private group. See internal/jetbrains, internal/server/jetbrains.go, internal/store/jetbrains.go and docs/operator/jetbrains.md.",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/jetbrains/{repo}/updatePlugins.xml and /jetbrains/{repo}/plugins/{id}/{version}.jar or .zip, management search and repository APIs",
+        "cli": "IntelliJ installPlugins with both IDs, curl PUT and cratectl management commands",
+        "ui": "Console hosted and group creation, private configuration and digest review"
       },
       "core": true,
       "dependencies": [
@@ -20540,7 +20548,11 @@
       "clients": [
         "JetBrains IDE"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "IntelliJ IDEA Community": "2025.2.6.6 macOS arm64",
+        "curl": "8.7.1",
+        "JDK jar": "21.0.13"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -20556,11 +20568,15 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement jetbrains group and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "9f547f4c2540ac1a13e95aa9d2b1470f01461104",
+      "evidence": [
+        "evidence/2026-12-21/jetbrains-first-observations.json",
+        "evidence/2026-12-21/jetbrains-9f547f4c-local.json",
+        "evidence/2026-12-21/console-6172ea6e15.json"
+      ],
+      "limits": "Local macOS Apple Silicon only. Resolve the first owning member per plugin ID with namespace pins and combined review. Replayed a stock two-ID install through a private group. Explicit plugin IDs, numeric versions, test gateway and inert archives. No automatic dependency installation, interactive update or full campaign proof.",
+      "next_action": "Exercise changing member configuration during native installation and mixed hosted and proxy groups. Run the complete native qualification campaign."
     },
     {
       "id": "FMT.JETBRAINS.REPLICATION",
@@ -20587,11 +20603,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Push and pull hosted distributions, validate their archive descriptors at the replica and follow source withdrawal and restoration. The IDE installed from a local pull replica. See internal/jetbrains, internal/server/jetbrains.go, internal/store/jetbrains.go and docs/operator/jetbrains.md.",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/jetbrains/{repo}/updatePlugins.xml and /jetbrains/{repo}/plugins/{id}/{version}.jar or .zip, management search and repository APIs",
+        "cli": "IntelliJ installPlugins with both IDs, curl PUT and cratectl management commands",
+        "ui": "Console hosted and group creation, private configuration and digest review"
       },
       "core": true,
       "dependencies": [
@@ -20603,7 +20619,11 @@
       "clients": [
         "JetBrains IDE"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "IntelliJ IDEA Community": "2025.2.6.6 macOS arm64",
+        "curl": "8.7.1",
+        "JDK jar": "21.0.13"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -20619,11 +20639,15 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement jetbrains replication and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "9f547f4c2540ac1a13e95aa9d2b1470f01461104",
+      "evidence": [
+        "evidence/2026-12-21/jetbrains-first-observations.json",
+        "evidence/2026-12-21/jetbrains-9f547f4c-local.json",
+        "evidence/2026-12-21/console-6172ea6e15.json"
+      ],
+      "limits": "Local macOS Apple Silicon only. Push and pull hosted distributions, validate their archive descriptors at the replica and follow source withdrawal and restoration. The IDE installed from a local pull replica. Explicit plugin IDs, numeric versions, test gateway and inert archives. No automatic dependency installation, interactive update or full campaign proof.",
+      "next_action": "Check native IDE consumption across independent hosts, interrupted reconciliation, conflicts and scheduled recovery. Run the complete native qualification campaign."
     },
     {
       "id": "FMT.JETBRAINS.SEARCH",
@@ -20650,11 +20674,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Look up exact case-sensitive plugin IDs and versions through package search. The CLI followed retirement and restore. See internal/jetbrains, internal/server/jetbrains.go, internal/store/jetbrains.go and docs/operator/jetbrains.md.",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/jetbrains/{repo}/updatePlugins.xml and /jetbrains/{repo}/plugins/{id}/{version}.jar or .zip, management search and repository APIs",
+        "cli": "IntelliJ installPlugins with both IDs, curl PUT and cratectl management commands",
+        "ui": "Console hosted and group creation, private configuration and digest review"
       },
       "core": true,
       "dependencies": [
@@ -20666,7 +20690,11 @@
       "clients": [
         "JetBrains IDE"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "IntelliJ IDEA Community": "2025.2.6.6 macOS arm64",
+        "curl": "8.7.1",
+        "JDK jar": "21.0.13"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -20682,11 +20710,15 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement jetbrains search and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "9f547f4c2540ac1a13e95aa9d2b1470f01461104",
+      "evidence": [
+        "evidence/2026-12-21/jetbrains-first-observations.json",
+        "evidence/2026-12-21/jetbrains-9f547f4c-local.json",
+        "evidence/2026-12-21/console-6172ea6e15.json"
+      ],
+      "limits": "Local macOS Apple Silicon only. Look up exact case-sensitive plugin IDs and versions through package search. The CLI followed retirement and restore. Explicit plugin IDs, numeric versions, test gateway and inert archives. No automatic dependency installation, interactive update or full campaign proof.",
+      "next_action": "Check pagination and filters on mixed galleries, native interactive browsing and proxy search. Run the complete native qualification campaign."
     },
     {
       "id": "FMT.JETBRAINS.AUTHORIZATION",
@@ -20713,11 +20745,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Require standard repository access for metadata and bytes. Exercise scoped grants, TLS gateway authentication, denial and revocation. See internal/jetbrains, internal/server/jetbrains.go, internal/store/jetbrains.go and docs/operator/jetbrains.md.",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/jetbrains/{repo}/updatePlugins.xml and /jetbrains/{repo}/plugins/{id}/{version}.jar or .zip, management search and repository APIs",
+        "cli": "IntelliJ installPlugins with both IDs, curl PUT and cratectl management commands",
+        "ui": "Console hosted and group creation, private configuration and digest review"
       },
       "core": true,
       "dependencies": [
@@ -20729,7 +20761,11 @@
       "clients": [
         "JetBrains IDE"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "IntelliJ IDEA Community": "2025.2.6.6 macOS arm64",
+        "curl": "8.7.1",
+        "JDK jar": "21.0.13"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -20745,11 +20781,15 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement jetbrains authorization and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "9f547f4c2540ac1a13e95aa9d2b1470f01461104",
+      "evidence": [
+        "evidence/2026-12-21/jetbrains-first-observations.json",
+        "evidence/2026-12-21/jetbrains-9f547f4c-local.json",
+        "evidence/2026-12-21/console-6172ea6e15.json"
+      ],
+      "limits": "Local macOS Apple Silicon only. Require standard repository access for metadata and bytes. Exercise scoped grants, TLS gateway authentication, denial and revocation. Explicit plugin IDs, numeric versions, test gateway and inert archives. No automatic dependency installation, interactive update or full campaign proof.",
+      "next_action": "Replay with an operator-supplied gateway, multi-user identity mapping and additional IDE clients. Run the complete native qualification campaign."
     },
     {
       "id": "FMT.JETBRAINS.LIFECYCLE",
@@ -20776,11 +20816,11 @@
           "observed_on": "2026-10-28"
         }
       ],
-      "implementation": null,
+      "implementation": "Retire, restore and reclaim plugin releases through manual and scheduled policies. Exercise CLI search and approval for exact files. See internal/jetbrains, internal/server/jetbrains.go, internal/store/jetbrains.go and docs/operator/jetbrains.md.",
       "surfaces": {
-        "api": null,
-        "cli": null,
-        "ui": null
+        "api": "/jetbrains/{repo}/updatePlugins.xml and /jetbrains/{repo}/plugins/{id}/{version}.jar or .zip, management search and repository APIs",
+        "cli": "IntelliJ installPlugins with both IDs, curl PUT and cratectl management commands",
+        "ui": "Console hosted and group creation, private configuration and digest review"
       },
       "core": true,
       "dependencies": [
@@ -20792,7 +20832,11 @@
       "clients": [
         "JetBrains IDE"
       ],
-      "client_versions": {},
+      "client_versions": {
+        "IntelliJ IDEA Community": "2025.2.6.6 macOS arm64",
+        "curl": "8.7.1",
+        "JDK jar": "21.0.13"
+      },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
         "reader denial on publish",
@@ -20808,11 +20852,15 @@
         "upstream outage",
         "delete/restore"
       ],
-      "state": "planned",
-      "candidate": null,
-      "evidence": [],
-      "limits": "No implementation or native-client proof yet.",
-      "next_action": "Implement jetbrains lifecycle and execute the complete stock-client journey."
+      "state": "implementing",
+      "candidate": "9f547f4c2540ac1a13e95aa9d2b1470f01461104",
+      "evidence": [
+        "evidence/2026-12-21/jetbrains-first-observations.json",
+        "evidence/2026-12-21/jetbrains-9f547f4c-local.json",
+        "evidence/2026-12-21/console-6172ea6e15.json"
+      ],
+      "limits": "Local macOS Apple Silicon only. Retire, restore and reclaim plugin releases through manual and scheduled policies. Exercise CLI search and approval for exact files. Explicit plugin IDs, numeric versions, test gateway and inert archives. No automatic dependency installation, interactive update or full campaign proof.",
+      "next_action": "Exercise holds, interrupted publication and deletion, recovery after worker loss and updates in a previously used IDE profile. Run the complete native qualification campaign."
     },
     {
       "id": "FMT.LUAROCKS.HOSTED",
