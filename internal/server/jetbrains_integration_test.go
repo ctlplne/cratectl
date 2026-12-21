@@ -72,6 +72,22 @@ func jetBrainsFixture(t *testing.T, id, version, since, until, dependency string
 	return b
 }
 
+func jetBrainsRead(t *testing.T, ca, reader, url string) []byte {
+	t.Helper()
+	home := t.TempDir()
+	header := filepath.Join(home, "reader.header")
+	if err := os.WriteFile(header, []byte("Authorization: Bearer "+reader+"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.CommandContext(t.Context(), "curl", "--silent", "--fail", "--noproxy", "*", "--max-time", "10", "--cacert", ca, "--header", "@"+header, url)
+	cmd.Env = []string{"HOME=" + home, "PATH=/usr/bin:/bin"}
+	data, err := cmd.Output()
+	if err != nil {
+		t.Fatal("curl read", err)
+	}
+	return data
+}
+
 func TestJetBrainsPluginRepositoryLifecycle(t *testing.T) {
 	const tenant, repo = "jetbrains-life", "private-plugins"
 	const dep, app = "dev.cratectl.base", "dev.cratectl.editor"
@@ -101,20 +117,7 @@ func TestJetBrainsPluginRepositoryLifecycle(t *testing.T) {
 		if code != 0 || json.Unmarshal(raw, &search) != nil || len(search.Items) != map[bool]int{true: 1, false: 0}[visible] || visible && (search.Items[0].Path != old[1] || search.Items[0].Digest != crypt.Digest(files[old[1]])) {
 			t.Fatal(stage, "CLI search", code, len(search.Items))
 		}
-		header := filepath.Join(f.private, "gallery-reader")
-		if err := os.WriteFile(header, []byte("Authorization: Bearer "+reader+"\n"), 0600); err != nil {
-			t.Fatal(err)
-		}
-		read := func(url string) []byte {
-			t.Helper()
-			cmd := exec.CommandContext(t.Context(), "curl", "--silent", "--fail", "--noproxy", "*", "--max-time", "10", "--cacert", f.ca, "--header", "@"+header, url)
-			cmd.Env = []string{"HOME=" + f.private, "PATH=/usr/bin:/bin"}
-			data, err := cmd.Output()
-			if err != nil {
-				t.Fatal(stage, "curl read", err)
-			}
-			return data
-		}
+		read := func(url string) []byte { return jetBrainsRead(t, f.ca, reader, url) }
 		for _, q := range []struct{ query, version, since, until string }{{"", "1.10", "242", ""}, {"?build=IU-241.100", "1.9", "241.1", "241.*"}, {"?build=242.1", "1.10", "242", ""}} {
 			index := base + "updatePlugins.xml" + q.query
 			if !visible && q.version == "1.9" {

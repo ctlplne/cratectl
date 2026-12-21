@@ -99,6 +99,17 @@ a retained version can make it visible to compatible builds again. Include
 dependency plugins explicitly in each release manifest. Promotion checks
 the packaging and version at the target.
 
+## Replication
+
+A hosted gallery can supply an authenticated pull feed or push to
+a read-only replica. Configure the standard repository replication
+settings. Cratectl reopens each staged file under its SHA-256,
+checks the ID and version in the descriptor and rebuilds the build
+range at the destination. The replica advertises its own public URL.
+Grant its gateway reader access separately. Source denial withdraws
+the affected release after reconciliation. Until then the replica
+serves its last local state under local policy.
+
 ## Limits
 
 The upload limit is 64 MiB. The outer ZIP and inspected JARs share

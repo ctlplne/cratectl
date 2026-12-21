@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"ctlplne.dev/cratectl/internal/blob"
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/jetbrains"
 	"ctlplne.dev/cratectl/internal/store"
@@ -126,6 +127,30 @@ func (s *Server) jetBrainsIndex(w http.ResponseWriter, r *http.Request, i store.
 	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
 	w.Header().Set("ETag", `"sha256:`+crypt.Digest(data)+`"`)
 	http.ServeContent(w, r, "updatePlugins.xml", time.Time{}, bytes.NewReader(data))
+}
+
+// Rebuild the gallery from the descriptor inside the verified bytes.
+// Only the expected coordinate comes from the replication feed.
+func (s *Server) replicationDeriveJetBrains(ctx context.Context, i store.Identity, e *store.ReplicationEntry, object blob.Object) string {
+	c, ok := jetbrains.ParsePath(e.Path)
+	if !ok {
+		return "upstream_metadata_invalid"
+	}
+	f, err := s.Blobs.OpenVerified(ctx, i.Tenant, object.Digest, object.Size)
+	if err != nil {
+		return "upstream_integrity_failure"
+	}
+	defer f.Close()
+	p, err := jetbrains.Inspect(ctx, f, object.Size, c)
+	if err != nil {
+		return "upstream_archive_invalid"
+	}
+	e.Metadata, err = json.Marshal(store.JetBrainsVersion{Plugin: p, Validated: true})
+	if err != nil {
+		return "upstream_metadata_invalid"
+	}
+	e.MediaType = store.JetBrainsMedia(c)
+	return ""
 }
 
 func (s *Server) publishJetBrains(w http.ResponseWriter, r *http.Request, i store.Identity, repo string, c jetbrains.Coordinate) {

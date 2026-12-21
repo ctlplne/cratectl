@@ -362,6 +362,15 @@ ON CONFLICT(tenant,repository,path) DO UPDATE SET origin=excluded.origin,generat
 // and anything else as an artifact row.
 func insertReplicatedArtifact(ctx context.Context, tx pgx.Tx, i Identity, repo Repository, e ReplicationEntry) error {
 	a := Artifact{Path: e.Path, Digest: e.Digest, Size: e.Size, MediaType: e.MediaType, Metadata: e.Metadata}
+	if repo.Format == JetBrainsFormat {
+		p, err := ValidateJetBrainsArtifact(a)
+		if err != nil {
+			return err
+		}
+		if err := jetBrainsTarget(ctx, tx, repo.Name, p.Coordinate); err != nil {
+			return err
+		}
+	}
 	if repo.Format != "oci" {
 		return InsertArtifacts(ctx, tx, i, repo.Name, []Artifact{a})
 	}
