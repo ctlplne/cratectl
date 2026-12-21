@@ -16,6 +16,55 @@ from qualification_contract import CONSOLE_FOCUSED_SPECS, CONSOLE_TEST_COUNT, na
 ROOT = Path(__file__).resolve().parents[1]
 
 
+class QualificationLedgers(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        def read(name):
+            return json.loads((ROOT / 'docs/qualification' / (name + '.json')).read_bytes())
+
+        cls.capabilities = read('parity')['capabilities']
+        cls.journeys = read('journeys')['journeys']
+        cls.remaining = read('remaining')
+        cls.review = read('verification-review')
+
+    def test_one_matching_journey_per_capability(self):
+        journeys = {row['capability']: row for row in self.journeys}
+        self.assertEqual(len(journeys), len(self.journeys))
+        self.assertEqual(len({row['id'] for row in self.journeys}), len(journeys))
+        self.assertCountEqual([row['id'] for row in self.capabilities], journeys.keys())
+        for row in self.capabilities:
+            with self.subTest(capability=row['id']):
+                journey = journeys[row['id']]
+                self.assertEqual(row['acceptance_journey'], journey['id'])
+                self.assertEqual(row['state'], journey['state'])
+                self.assertEqual(row['candidate'], journey['candidate'])
+                self.assertEqual(len(row['evidence']), len(set(row['evidence'])))
+                self.assertCountEqual(row['evidence'], journey['evidence'])
+        for path in {path for row in self.capabilities for path in row['evidence']}:
+            self.assertTrue((ROOT / path).is_file(), path)
+
+    def test_unfinished_inventory_and_verified_candidates(self):
+        pending = [row['id'] for row in self.capabilities if row['state'] != 'verified']
+        self.assertCountEqual(self.remaining['unfinished_capabilities'], pending)
+        if pending:
+            self.assertIs(self.remaining['goal_complete'], False)
+        decisions = {(row['id'], row['candidate']): row for row in self.review['reviews']}
+        campaigns = {}
+        for row in self.capabilities:
+            if row['state'] != 'verified':
+                continue
+            with self.subTest(capability=row['id']):
+                decision = decisions[row['id'], row['candidate']]
+                self.assertEqual(decision['decision'], 'verified')
+                self.assertTrue(decision['reasons'])
+                path = decision.get('campaign', self.review['campaign'])
+                self.assertIn(path, row['evidence'])
+                if path not in campaigns:
+                    campaigns[path] = json.loads((ROOT / path).read_bytes())
+                self.assertIs(campaigns[path]['whole_accepted'], True)
+                self.assertEqual(campaigns[path]['candidate'], row['candidate'])
+
+
 class CandidateArtifacts(unittest.TestCase):
     def test_native_manifest_requires_exact_owned_database_and_roles(self):
         suffix = '@127.0.0.1:35432/cratectl?sslmode=disable'

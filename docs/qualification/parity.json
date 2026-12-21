@@ -25568,8 +25568,7 @@
         "evidence/2026-10-29/installation-17fe431ba4.json",
         "evidence/2026-10-29/init-clean-postgres-race.txt",
         "evidence/2026-10-29/installation-5d218e61f9.json",
-        "evidence/2026-10-29/installation-cb7efcadcd.json",
-        "evidence/2026-10-29/init-clean-postgres-race.txt"
+        "evidence/2026-10-29/installation-cb7efcadcd.json"
       ],
       "limits": "Verified subset: dedicated empty native database initialization, durable private preparation and atomic first tenant/credentials/audit/receipt, actual initializer kill/resume, config-only runtime, verified local TLS and stock npm first publish/review/approval/install/restart/denial. Strict certificate regression retained. Operator supplies database/login and clients. Full console, production packaging/offline bundle, cratectl TLS/trust configuration, own service-token lifecycle and identity-provider integration, native platforms and broad product qualification remain required.",
       "next_action": "Complete the basic React/TypeScript/Vite console and first-use UI, production packaging and cratectl TLS/trust configuration and own service-token lifecycle, plus native platform and full scope qualification.",
@@ -25738,14 +25737,15 @@
         "recovery"
       ],
       "state": "implementing",
-      "candidate": "a848b9d7e3bc12b99d5269ed4e7669bf7e055e2c",
+      "candidate": "a940de8c42c8066926e0fff00aa24af42fb9c46b",
       "evidence": [
         "evidence/2026-10-28/conformance-732d2ed67e.json",
         "evidence/2026-10-28/conformance-122db557f4.json",
-        "evidence/2026-10-28/npm-postgres-race.txt"
+        "evidence/2026-10-28/npm-postgres-race.txt",
+        "evidence/2026-12-21/mcp-a940de8c-local.json"
       ],
-      "limits": "Repository grants and digest-alias decisions plus forced-RLS integration proof only. Full selectors, identity/federation, all concurrency/fault and production migration paths remain open.",
-      "next_action": "Qualify remaining native semantics and fault campaigns; no full-format result follows from this proof.",
+      "limits": "Repository grants and digest-alias decisions plus forced-RLS integration proof only. Full selectors, identity/federation, all concurrency/fault and production migration paths remain open. At a940de8c on macOS arm64, the local run used real PostgreSQL. The restricted npm repository denied the ungranted reader. After the grant, policy still withheld the pending digest. The approved reader could inspect the reference after restart and was refused the lifecycle read that requires write access. Evidence before the history reset is historical only.",
+      "next_action": "Qualify content selectors and group membership changes across concurrent policy updates.",
       "scope_boundary": "Repository/content authorization and external identity mapping only; no enterprise credential graph or access-management product.",
       "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04"
     },
@@ -28567,7 +28567,7 @@
         "recovery"
       ],
       "state": "implementing",
-      "candidate": "a848b9d7e3bc12b99d5269ed4e7669bf7e055e2c",
+      "candidate": "a940de8c42c8066926e0fff00aa24af42fb9c46b",
       "evidence": [
         "evidence/2026-10-28/conformance-66bf8ca75a.json",
         "evidence/2026-10-28/conformance-122db557f4.json",
@@ -28579,10 +28579,11 @@
         "evidence/2026-11-07/go-module-fca2d4a-native-checkpoint.json",
         "evidence/2026-11-07/github-fca2d4a-upgrades-checkpoint.json",
         "evidence/2026-11-07/github-fbe3bf9-final-checkpoint.json",
-        "evidence/2026-11-07/go-export-portability-development.json"
+        "evidence/2026-11-07/go-export-portability-development.json",
+        "evidence/2026-12-21/mcp-a940de8c-local.json"
       ],
-      "limits": "Repository grants and digest-alias decisions plus forced-RLS integration proof only. Full selectors, identity/federation, all concurrency/fault and production migration paths remain open.",
-      "next_action": "Complete remaining client, permission, mode and failure cases from GOAL.md; record candidate replay."
+      "limits": "Repository grants and digest-alias decisions plus forced-RLS integration proof only. Full selectors, identity/federation, all concurrency/fault and production migration paths remain open. At a940de8c on macOS arm64, the local run used real PostgreSQL. The manifest run on PostgreSQL 16.15 counted 99 tenant tables on schema 22. All 99 forced RLS and the nonsuperuser runtime role owned none and lacked BYPASSRLS. A second tenant could independently plan a repository of the same name. Evidence before the history reset is historical only.",
+      "next_action": "Repeat forced RLS checks during migration and restore. Confirm denial of cross-tenant data access for every new table."
     },
     {
       "id": "STATE.JOURNAL",
@@ -28694,12 +28695,13 @@
         "recovery"
       ],
       "state": "implementing",
-      "candidate": null,
+      "candidate": "93c418a20f7af222e1dc2c6b96abb82cb4f97f1d",
       "evidence": [
-        "evidence/2026-10-28/conformance-66bf8ca75a.json"
+        "evidence/2026-10-28/conformance-66bf8ca75a.json",
+        "evidence/2026-12-21/mcp-integration-93c418a-local.json"
       ],
-      "limits": "Early hosted proof only. Broad acceptance contract is incomplete; no full-format or production qualification.",
-      "next_action": "Complete remaining client, permission, mode and failure cases from GOAL.md; record candidate replay."
+      "limits": "Early hosted proof only. Broad acceptance contract is incomplete; no full-format or production qualification. At 93c418a2 on macOS arm64, the local run used real PostgreSQL. The restricted generic fixture published bytes, withheld pending content, recorded an approval and read back the original bytes after two daemon stops and a delete and restore cycle. Evidence before the history reset is historical only.",
+      "next_action": "Cover interrupted writes and simultaneous publication of conflicting bytes across independent hosts."
     },
     {
       "id": "STATE.IDEMPOTENCY",
@@ -29154,12 +29156,13 @@
         "recovery"
       ],
       "state": "implementing",
-      "candidate": null,
+      "candidate": "93c418a20f7af222e1dc2c6b96abb82cb4f97f1d",
       "evidence": [
-        "evidence/2026-10-28/conformance-66bf8ca75a.json"
+        "evidence/2026-10-28/conformance-66bf8ca75a.json",
+        "evidence/2026-12-21/mcp-integration-93c418a-local.json"
       ],
-      "limits": "Early hosted proof only. Broad acceptance contract is incomplete; no full-format or production qualification.",
-      "next_action": "Complete remaining client, permission, mode and failure cases from GOAL.md; record candidate replay."
+      "limits": "Early hosted proof only. Broad acceptance contract is incomplete; no full-format or production qualification. At 93c418a2 on macOS arm64, the local run used real PostgreSQL. The local filesystem fixture preserved a digest-bound reference across two daemon stops. Its deleted path returned 404 and its restored path returned the original bytes. Evidence before the history reset is historical only.",
+      "next_action": "Repeat storage faults and recovery under capacity pressure. Confirm repair and safe reclamation on each supported filesystem."
     },
     {
       "id": "STORE.S3",

@@ -11,6 +11,11 @@ Broad readiness, security and packaging remain unqualified.
 229 capabilities are verified at their recorded candidates, 180 are
 implementing, 38 are planned and 3 are implemented pending verification.
 
+- Capability and journey records now agree on state, candidate and
+  evidence for all 450 operations. The reconciliation restored missing
+  links in 24 journeys and used local replay evidence for three
+  outdated planned states. All three remain in progress. The lint
+  checks compare the ledgers, unfinished list and review decisions.
 - [The fourth review at `7f7b1b9`](docs/qualification/verification-review.json)
   verified SCIM account provisioning, Pub groups and NuGet replication.
   The macOS NuGet registration issue in DEFECT.0149 remains open.
