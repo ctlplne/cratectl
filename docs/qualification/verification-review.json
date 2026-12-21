@@ -3497,6 +3497,206 @@
         "TestGitLFSWithStockGitLFSAcrossPolicyLifecycleAndTenants",
         "TestReplicationPullsGitLFSProxyObjectsWithStockGitLFS"
       ]
+    },
+    {
+      "id": "DIST.SIGNED-BUNDLES",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Stock OpenSSL signed the release document externally. The destination verified the trusted signature, rejected a different key and imported the 1,000-file limit case. VCS tag bundles include the referenced objects.",
+        "Separate installations ran on one host. A reader could not open, acknowledge or withdraw a distribution. Another tenant could not see the release. After the DEFECT.0212 repair, denying a file blocked the entire bundle until the file was allowed again.",
+        "The listed server journeys passed normally and under the race detector on both Linux architectures in the accepted schema 22 campaign. No open defect was found affecting this behavior."
+      ],
+      "server_tests": [
+        "TestAcrossInstallationsEdgeSyncKeepsAnEdgeInStep",
+        "TestAcrossInstallationsReleaseDistributionToDisconnectedDestination",
+        "TestEdgeSyncKeepsAnEdgeInStep",
+        "TestReleaseDistributionCarriesTheLargestRelease",
+        "TestReleaseDistributionCarriesVCSTagsWithStockGit",
+        "TestReleaseDistributionToDisconnectedDestination",
+        "TestReleasesPromoteVCSTagsWithStockGit"
+      ]
+    },
+    {
+      "id": "DIST.RESUMABLE",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "A curl transfer resumed after byte 10,000 and exactly matched the complete bundle. A separate edge resumed an interrupted pass with a validator and acknowledged the verified bytes.",
+        "Separate installations ran on one host. A reader could not open, acknowledge or withdraw a distribution. Another tenant could not see the release. After the DEFECT.0212 repair, denying a file blocked the entire bundle until the file was allowed again.",
+        "The listed server journeys passed normally and under the race detector on both Linux architectures in the accepted schema 22 campaign. No open defect was found affecting this behavior."
+      ],
+      "server_tests": [
+        "TestAcrossInstallationsEdgeSyncKeepsAnEdgeInStep",
+        "TestAcrossInstallationsReleaseDistributionToDisconnectedDestination",
+        "TestEdgeSyncKeepsAnEdgeInStep",
+        "TestReleaseDistributionCarriesTheLargestRelease",
+        "TestReleaseDistributionCarriesVCSTagsWithStockGit",
+        "TestReleaseDistributionToDisconnectedDestination",
+        "TestReleasesPromoteVCSTagsWithStockGit"
+      ]
+    },
+    {
+      "id": "DIST.INTEGRITY",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "The importer rejected a modified file before publication, verified the VCS object closure and served the accepted files byte for byte.",
+        "Separate installations ran on one host. A reader could not open, acknowledge or withdraw a distribution. Another tenant could not see the release. After the DEFECT.0212 repair, denying a file blocked the entire bundle until the file was allowed again.",
+        "The listed server journeys passed normally and under the race detector on both Linux architectures in the accepted schema 22 campaign. No open defect was found affecting this behavior."
+      ],
+      "server_tests": [
+        "TestAcrossInstallationsEdgeSyncKeepsAnEdgeInStep",
+        "TestAcrossInstallationsReleaseDistributionToDisconnectedDestination",
+        "TestEdgeSyncKeepsAnEdgeInStep",
+        "TestReleaseDistributionCarriesTheLargestRelease",
+        "TestReleaseDistributionCarriesVCSTagsWithStockGit",
+        "TestReleaseDistributionToDisconnectedDestination",
+        "TestReleasesPromoteVCSTagsWithStockGit"
+      ]
+    },
+    {
+      "id": "DIST.ACKNOWLEDGMENTS",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "A changed digest blocked acknowledgment. The receipt for the exact imported release, destination, manifest and files advanced the distribution. Chromium showed the transition.",
+        "Separate installations ran on one host. A reader could not open, acknowledge or withdraw a distribution. Another tenant could not see the release. After the DEFECT.0212 repair, denying a file blocked the entire bundle until the file was allowed again.",
+        "The listed server journeys passed normally and under the race detector on both Linux architectures in the accepted schema 22 campaign. No open defect was found affecting this behavior."
+      ],
+      "server_tests": [
+        "TestAcrossInstallationsEdgeSyncKeepsAnEdgeInStep",
+        "TestAcrossInstallationsReleaseDistributionToDisconnectedDestination",
+        "TestEdgeSyncKeepsAnEdgeInStep",
+        "TestReleaseDistributionCarriesTheLargestRelease",
+        "TestReleaseDistributionCarriesVCSTagsWithStockGit",
+        "TestReleaseDistributionToDisconnectedDestination",
+        "TestReleasesPromoteVCSTagsWithStockGit"
+      ]
+    },
+    {
+      "id": "DIST.RATE-LIMITS",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "The resumed transfer of a bundle of at least 160 KiB took over a second under the operator limit of 64 KiB/s. This checks the per-bundle throttle on loopback, without measuring aggregate network capacity.",
+        "Separate installations ran on one host. A reader could not open, acknowledge or withdraw a distribution. Another tenant could not see the release. After the DEFECT.0212 repair, denying a file blocked the entire bundle until the file was allowed again.",
+        "The listed server journeys passed normally and under the race detector on both Linux architectures in the accepted schema 22 campaign. No open defect was found affecting this behavior."
+      ],
+      "server_tests": [
+        "TestAcrossInstallationsEdgeSyncKeepsAnEdgeInStep",
+        "TestAcrossInstallationsReleaseDistributionToDisconnectedDestination",
+        "TestEdgeSyncKeepsAnEdgeInStep",
+        "TestReleaseDistributionCarriesTheLargestRelease",
+        "TestReleaseDistributionCarriesVCSTagsWithStockGit",
+        "TestReleaseDistributionToDisconnectedDestination",
+        "TestReleasesPromoteVCSTagsWithStockGit"
+      ]
+    },
+    {
+      "id": "DIST.ROLLOUT",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Wave two stayed closed until the wave-one destination acknowledged the verified import. The CLI and Chromium journeys exercised the receipt and the newly available second wave.",
+        "Separate installations ran on one host. A reader could not open, acknowledge or withdraw a distribution. Another tenant could not see the release. After the DEFECT.0212 repair, denying a file blocked the entire bundle until the file was allowed again.",
+        "The listed server journeys passed normally and under the race detector on both Linux architectures in the accepted schema 22 campaign. No open defect was found affecting this behavior."
+      ],
+      "server_tests": [
+        "TestAcrossInstallationsEdgeSyncKeepsAnEdgeInStep",
+        "TestAcrossInstallationsReleaseDistributionToDisconnectedDestination",
+        "TestEdgeSyncKeepsAnEdgeInStep",
+        "TestReleaseDistributionCarriesTheLargestRelease",
+        "TestReleaseDistributionCarriesVCSTagsWithStockGit",
+        "TestReleaseDistributionToDisconnectedDestination",
+        "TestReleasesPromoteVCSTagsWithStockGit"
+      ]
+    },
+    {
+      "id": "DIST.WITHDRAWAL",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Withdrawal stopped source downloads with HTTP 410. On its next sync a separate edge retired its own copy. A disconnected destination learns of the withdrawal on reconnection.",
+        "Separate installations ran on one host. A reader could not open, acknowledge or withdraw a distribution. Another tenant could not see the release. After the DEFECT.0212 repair, denying a file blocked the entire bundle until the file was allowed again.",
+        "The listed server journeys passed normally and under the race detector on both Linux architectures in the accepted schema 22 campaign. No open defect was found affecting this behavior."
+      ],
+      "server_tests": [
+        "TestAcrossInstallationsEdgeSyncKeepsAnEdgeInStep",
+        "TestAcrossInstallationsReleaseDistributionToDisconnectedDestination",
+        "TestEdgeSyncKeepsAnEdgeInStep",
+        "TestReleaseDistributionCarriesTheLargestRelease",
+        "TestReleaseDistributionCarriesVCSTagsWithStockGit",
+        "TestReleaseDistributionToDisconnectedDestination",
+        "TestReleasesPromoteVCSTagsWithStockGit"
+      ]
+    },
+    {
+      "id": "RELEASE.CI-IDENTITIES",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "A live GitHub-issued token exchanged under the configured trust policy. Public issuer discovery passed after the DEFECT.0204 repair. Local discovery accepted a rotated key and refused the retired key.",
+        "An exchanged credential published an artifact and recorded an attributed build. Readers could not change trust. The wrong tenant, mismatched claims and a disabled policy prevented exchange.",
+        "The listed server journeys passed normally and under the race detector on both Linux architectures in the accepted schema 22 campaign. No open defect was found affecting this behavior.",
+        "The separate live GitHub Actions token exchange passed once in run 50680478642. Both Linux architectures ran the local issuer and discovery journeys in both phases."
+      ],
+      "server_tests": [
+        "TestBuildInfoAndDependencyGraphWithCurl",
+        "TestReleaseEvidenceVerifiesOfflineWithCurlAndOpenSSL",
+        "TestWorkloadDiscoveryReachesPublicIssuersWithoutNetworks",
+        "TestWorkloadIdentityExchangeWithDiscoveredIssuerKeys",
+        "TestWorkloadIdentityExchangeWithOpenSSLAndCurl"
+      ],
+      "live_identity": {
+        "run_id": 50680478642,
+        "job_id": 156384680715,
+        "log_sha256": "4279d244e76b09a3e0df244ee820639d9824bb0670e404622ea2538a632a1a5e",
+        "log_bytes": 45363,
+        "passed": [
+          "TestWorkloadIdentityExchangeWithALiveGitHubActionsToken"
+        ]
+      }
+    },
+    {
+      "id": "RELEASE.NOTATION",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Stock Notation verified the JWS and COSE signatures. Trust, revocation and timestamp requirements blocked unsigned, untrusted, revoked or incorrectly timestamped content. The same images became available when their policy permitted them.",
+        "The shared OCI signature policy and report endpoints use the same authorization for Cosign and Notation. The Cosign journey refused a reader policy change and returned 404 on another tenant\u2019s verification report.",
+        "The listed server journeys passed normally and under the race detector on both Linux architectures in the accepted schema 22 campaign. No open defect was found affecting this behavior."
+      ],
+      "server_tests": [
+        "TestCosignSignaturePolicyWithStockCosign",
+        "TestNotationRevocationListsWithStockNotation",
+        "TestNotationSignaturePolicyWithStockNotation",
+        "TestNotationTimestampsWithStockNotationAndOpenSSL"
+      ]
+    },
+    {
+      "id": "LEGAL.CORE-NO-ENTITLEMENTS",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "The core started without a vendor account or network route. It published and read bytes, restarted, upgraded from schema 21 and restored a verified cold backup to a second cluster with both packages intact.",
+        "This row concerns a deployment prerequisite. It defines no tenant operation, entitlement policy or actor permission to deny. Package access and release policy have their own rows. The review makes no licensing or release approval claim.",
+        "The listed server journeys passed normally and under the race detector on both Linux architectures in the accepted schema 22 campaign. No open defect was found affecting this behavior."
+      ],
+      "server_tests": [
+        "TestCoreRunsWithNoNetwork",
+        "TestCoreUpgradesAndRestoresWithNoNetwork"
+      ]
     }
   ],
   "amendments": [

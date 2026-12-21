@@ -8,9 +8,17 @@ Broad readiness, security and packaging remain unqualified.
 
 ## 2026-12-21 progress
 
-203 capabilities are verified at their recorded candidates, 206 are
+213 capabilities are verified at their recorded candidates, 196 are
 implementing, 38 are planned and 3 are implemented pending verification.
 
+- [A second review at `7f7b1b9`](docs/qualification/verification-review.json)
+  verified ten more operations. Signed release bundles, resumption,
+  integrity, acknowledgments, rate limits, rollout and withdrawal passed
+  between separate installations on one host. The source blocked a bundle
+  after a file was denied. The review also covered external CI identity
+  exchange, Notation verification and running the core without an
+  entitlement service through an offline upgrade and restore. The live
+  GitHub identity exchange passed once in its own workflow.
 - [CocoaPods retention and exact search at `b859804`](evidence/2026-12-21/cocoapods-retention-b859804-local.json)
   passed seven local server journeys on macOS arm64 normally and under
   the race detector. Only published versions count toward keep-one.
