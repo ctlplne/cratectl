@@ -29,7 +29,7 @@ func TestGoPurgeCollectsOnlyUnpinnedBucketCopies(t *testing.T) {
 
 // The server uses the in-process HTTP harness, leaving the owned port
 // for stock Versity Gateway. Inspect bytes independently with stock curl.
-func goPurgeBucket(t *testing.T, s *Server, tenant string, processes *reclaimProcesses) func(string, string) {
+func goPurgeBucket(t *testing.T, s *Server, tenant string, processes *reclaimProcesses) (verify func(string, string), offline func(), restart func()) {
 	t.Helper()
 	access, err := crypt.RandomHex(10)
 	if err != nil {
@@ -40,8 +40,23 @@ func goPurgeBucket(t *testing.T, s *Server, tenant string, processes *reclaimPro
 		t.Fatal(err)
 	}
 	const bucket = "cratectl-go-purge"
-	endpoint, stop := objectStoreGatewayAt(t, "127.0.0.1:38443", access, secret)
-	t.Cleanup(stop)
+	const bind = "127.0.0.1:38443"
+	data := t.TempDir()
+	endpoint, stop := startObjectStoreGateway(t, data, bind, access, secret)
+	offline = func() {
+		if stop != nil {
+			stop()
+			stop = nil
+		}
+	}
+	t.Cleanup(offline)
+	restart = func() {
+		t.Helper()
+		if stop != nil {
+			t.Fatal("gateway still running")
+		}
+		_, stop = startObjectStoreGateway(t, data, bind, access, secret)
+	}
 	if code, _ := s3curl(t, access, secret, "--request", "PUT", endpoint+"/"+bucket); code != "200" {
 		t.Fatal("create bucket", code)
 	}
@@ -61,20 +76,21 @@ func goPurgeBucket(t *testing.T, s *Server, tenant string, processes *reclaimPro
 		}
 		processes.workerArgs = workerObjectStoreArgs(file)
 	}
-	return func(digest, want string) {
+	verify = func(digest, want string) {
 		t.Helper()
 		code, body := s3curl(t, access, secret, endpoint+"/"+bucket+"/"+remote.Key(tenant, digest))
 		if code != want || code == "200" && crypt.Digest([]byte(body)) != digest {
 			t.Fatal("bucket content", digest, code, "want", want)
 		}
 	}
+	return verify, offline, restart
 }
 
 func testGoPurge(t *testing.T, bucket bool) {
 	s, d, token, i := schemaServer(t)
 	var verify func(string, string)
 	if bucket {
-		verify = goPurgeBucket(t, s, i.Tenant, nil)
+		verify, _, _ = goPurgeBucket(t, s, i.Tenant, nil)
 	}
 	ctx := context.Background()
 	api := lifecycleHTTP(t, s, token)
@@ -308,14 +324,18 @@ func testGoPurge(t *testing.T, bucket bool) {
 // A scheduled purge closes the online version. Until a terminal export
 // event commits, the worker must still retain all of the package's bytes.
 func TestGoScheduledPurgeRetainsBucketUntilWorkerExpiry(t *testing.T) {
-	runGoScheduledCollection(t, false)
+	runGoScheduledCollection(t, "resume")
 }
 
 func TestGoScheduledCollectionRecoversAfterWorkerDiesRecordingRemoval(t *testing.T) {
-	runGoScheduledCollection(t, true)
+	runGoScheduledCollection(t, "worker-loss")
 }
 
-func runGoScheduledCollection(t *testing.T, crash bool) {
+func TestGoScheduledCollectionRetriesBucketOutageAfterLocalRemoval(t *testing.T) {
+	runGoScheduledCollection(t, "bucket-outage")
+}
+
+func runGoScheduledCollection(t *testing.T, scenario string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 120*time.Second)
 	defer cancel()
@@ -335,7 +355,7 @@ func runGoScheduledCollection(t *testing.T, crash bool) {
 		t.Fatal(err)
 	}
 	s := New(initial, local, "")
-	verify := goPurgeBucket(t, s, admin.Tenant, f)
+	verify, offline, restart := goPurgeBucket(t, s, admin.Tenant, f)
 	api := lifecycleHTTP(t, s, token)
 	const repo = "scheduled-go"
 	const base = "/api/v1/repositories/" + repo
@@ -497,7 +517,12 @@ func runGoScheduledCollection(t *testing.T, crash bool) {
 		t.Fatal(err)
 	}
 	defer db.Pool.Close()
-	if crash {
+	switch scenario {
+	case "bucket-outage":
+		interrupted := interruptGoBucketRemoval(t, ctx, f, owner, paths, retained, offline, restart, verify)
+		collected(1, 2, "collection after bucket outage")
+		checkGoRemovalRecovery(t, ctx, owner, interrupted, paths, retained)
+	case "worker-loss":
 		interrupted := killAfterGoRemoval(t, ctx, f, owner, paths, retained, verify)
 		// Let the original lease expire naturally. Only the two new
 		// removals count toward LastReclaimed.
@@ -505,11 +530,13 @@ func runGoScheduledCollection(t *testing.T, crash bool) {
 		defer stopProcess(t, next)
 		collected(1, 2, "collection after abrupt worker loss")
 		checkGoRemovalRecovery(t, ctx, owner, interrupted, paths, retained)
-	} else {
+	case "resume":
 		replacement := New(db, s.Blobs, "")
 		finish := repairWorker(t, replacement, d)
 		defer finish()
 		collected(1, 3, "resumed collection")
+	default:
+		t.Fatal("unknown scenario", scenario)
 	}
 	if completed, err := db.Job(ctx, admin, job); err != nil || completed.State != "succeeded" {
 		t.Fatal("original inventory job", completed.State, err)
@@ -581,6 +608,27 @@ func killAfterGoRemoval(t *testing.T, ctx context.Context, f *reclaimProcesses, 
 		t.Fatal(err)
 	}
 	child := f.worker()
+	waitGoRemovalGate(t, ctx, owner)
+	var digest string
+	if err := owner.QueryRow(ctx, `SELECT payload->>'removing' FROM cratectl.jobs WHERE kind='storage.cas_reclaim' AND state='running'`).Scan(&digest); err != nil || paths[digest] == "" || retained[digest] {
+		t.Fatal("uncommitted or unexpected removal intent", err)
+	}
+	if _, err := os.Stat(paths[digest]); !os.IsNotExist(err) {
+		t.Fatal("worker had not removed local object", err)
+	}
+	verify(digest, "404")
+	stopProcess(t, child)
+	releaseGoRemovalGate(t, ctx, owner)
+	// The interrupted write must roll back before the replacement starts.
+	if _, err := owner.Exec(ctx, "DROP TRIGGER test_pause_reclaim_result ON cratectl.events"); err != nil {
+		t.Fatal(err)
+	}
+	requireNoGoRemovalEvents(t, ctx, owner)
+	return digest
+}
+
+func waitGoRemovalGate(t *testing.T, ctx context.Context, owner *pgx.Conn) {
+	t.Helper()
 	for {
 		var blocked bool
 		if err := owner.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype='advisory'
@@ -594,30 +642,96 @@ func killAfterGoRemoval(t *testing.T, ctx context.Context, f *reclaimProcesses, 
 		select {
 		case <-time.After(50 * time.Millisecond):
 		case <-ctx.Done():
-			t.Fatal("worker never reached the removal event")
+			t.Fatal("worker never reached the removal gate")
 		}
 	}
-	var digest string
-	if err := owner.QueryRow(ctx, `SELECT payload->>'removing' FROM cratectl.jobs WHERE kind='storage.cas_reclaim' AND state='running'`).Scan(&digest); err != nil || paths[digest] == "" || retained[digest] {
-		t.Fatal("uncommitted or unexpected removal intent", err)
-	}
-	if _, err := os.Stat(paths[digest]); !os.IsNotExist(err) {
-		t.Fatal("worker had not removed local object", err)
-	}
-	verify(digest, "404")
-	stopProcess(t, child)
+}
+
+func releaseGoRemovalGate(t *testing.T, ctx context.Context, owner *pgx.Conn) {
+	t.Helper()
 	var released bool
 	if err := owner.QueryRow(ctx, "SELECT pg_advisory_unlock(7391,38443)").Scan(&released); err != nil || !released {
-		t.Fatal("release result gate", err)
+		t.Fatal("release removal gate", err)
 	}
-	// The interrupted write must roll back before the replacement starts.
-	if _, err := owner.Exec(ctx, "DROP TRIGGER test_pause_reclaim_result ON cratectl.events"); err != nil {
-		t.Fatal(err)
-	}
+}
+
+func requireNoGoRemovalEvents(t *testing.T, ctx context.Context, owner *pgx.Conn) {
+	t.Helper()
 	var committed int
 	if err := owner.QueryRow(ctx, `SELECT count(*) FROM cratectl.events WHERE payload::jsonb->>'kind'='storage.cas.reclaimed'`).Scan(&committed); err != nil || committed != 0 {
 		t.Fatal("unexpected committed result", committed, err)
 	}
+}
+
+// Pause the first intent before commit so the worker can check the bucket
+// during startup, but cannot reach it when deleting the first object.
+func interruptGoBucketRemoval(t *testing.T, ctx context.Context, f *reclaimProcesses, owner *pgx.Conn, paths map[string]string, retained map[string]bool, offline, restart func(), verify func(string, string)) string {
+	t.Helper()
+	if _, err := owner.Exec(ctx, `
+ CREATE FUNCTION cratectl.test_pause_reclaim_intent() RETURNS trigger LANGUAGE plpgsql AS $$
+ BEGIN
+  PERFORM pg_advisory_xact_lock(7391,38443);
+  RETURN NEW;
+ END $$;
+ CREATE TRIGGER test_pause_reclaim_intent BEFORE UPDATE OF payload ON cratectl.jobs FOR EACH ROW
+ WHEN (NEW.kind='storage.cas_reclaim' AND NEW.payload->>'removing' IS NOT NULL)
+ EXECUTE FUNCTION cratectl.test_pause_reclaim_intent();
+ SELECT pg_advisory_lock(7391,38443)`); err != nil {
+		t.Fatal(err)
+	}
+	child := f.worker()
+	waitGoRemovalGate(t, ctx, owner)
+	offline()
+	releaseGoRemovalGate(t, ctx, owner)
+	var digest string
+	for {
+		var state, code string
+		var attempts, outcomes int
+		var backoff bool
+		if err := owner.QueryRow(ctx, `SELECT state,last_error,attempts,coalesce(payload->>'removing',''),jsonb_array_length(payload->'outcomes'),
+			available_at-updated_at >= interval '4 seconds' AND lease_token='' AND lease_until='epoch' AND finished_at IS NULL
+			FROM cratectl.jobs WHERE kind='storage.cas_reclaim'`).Scan(&state, &code, &attempts, &digest, &outcomes, &backoff); err != nil {
+			t.Fatal(err)
+		}
+		if attempts != 1 || outcomes != 0 || state != "running" && state != "retry" {
+			t.Fatal("expected durable retry on first deletion failure", state, code, attempts, outcomes)
+		}
+		if state == "retry" {
+			if code != "reclaim_attempt_unconfirmed" || !backoff || paths[digest] == "" || retained[digest] {
+				t.Fatal("invalid retry or lost intent", code, backoff)
+			}
+			break
+		}
+		select {
+		case <-time.After(50 * time.Millisecond):
+		case <-ctx.Done():
+			t.Fatal("no durable retry after bucket outage")
+		}
+	}
+	stopProcess(t, child)
+	requireNoGoRemovalEvents(t, ctx, owner)
+	var retries int
+	if err := owner.QueryRow(ctx, `SELECT count(*) FROM cratectl.events e JOIN cratectl.jobs j
+ ON e.tenant=j.tenant AND e.payload::jsonb->'data'->>'job'=j.sequence::text||':'||j.task
+ WHERE j.kind='storage.cas_reclaim' AND e.payload::jsonb->>'kind'='job.retry'`).Scan(&retries); err != nil || retries != 1 {
+		t.Fatal("retry must be journalled once", retries, err)
+	}
+	if _, err := os.Stat(paths[digest]); !os.IsNotExist(err) {
+		t.Fatal("local copy should be gone before the failed bucket deletion", err)
+	}
+	if _, err := owner.Exec(ctx, "DROP TRIGGER test_pause_reclaim_intent ON cratectl.jobs"); err != nil {
+		t.Fatal(err)
+	}
+	restart()
+	for d, p := range paths {
+		verify(d, "200")
+		if d != digest {
+			if b, err := os.ReadFile(p); err != nil || crypt.Digest(b) != d {
+				t.Fatal("unexpected second removal or change during outage", err)
+			}
+		}
+	}
+	f.worker()
 	return digest
 }
 

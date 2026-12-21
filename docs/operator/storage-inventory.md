@@ -204,6 +204,26 @@ on retry. The schedule's `last_reclaimed` counts only `removed` results.
 For example, a job with one `absent_after_intent` and two `removed`
 results reports two. Check the job outcomes and journal together.
 
+### Recover from a bucket outage during removal
+
+With an S3-compatible bucket, the worker removes the local copy first. A
+failed bucket request can leave the local file absent while the bucket
+still holds it. Read `GET /api/v1/jobs/JOB_ID`. A job in `retry` with
+`last_error` set to `reclaim_attempt_unconfirmed` has no confirmed
+result for this step. If `target.removing` holds a digest, the worker
+has committed its intent to remove that object.
+
+Restore access to the same bucket and prefix. Keep the same local storage
+root and object store configuration on every worker. Leave a job in
+`retry` to the integrity queue. The worker repeats the bucket delete
+even when the local name is missing. If the attempt limit has already
+left the job in `failed`, check the cause and submit `{}` with a fresh
+idempotency key to `POST /api/v1/jobs/JOB_ID/retry` after recovery.
+Use the original job because a new disk inventory cannot see a missing
+file. Verify the result for the digest in the job and the journal.
+In versioned storage a delete marker may hide older versions. Inspect
+the provider's retention settings before estimating space saved.
+
 ### Scheduled reclamation
 
 The worker can run this whole procedure on an interval

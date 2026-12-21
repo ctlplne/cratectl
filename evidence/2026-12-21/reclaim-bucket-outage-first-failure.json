@@ -1,0 +1,36 @@
+{
+  "candidate": "93f81af8b7a1634368fa3c0dbce443c7efde1790",
+  "date": "2026-12-21",
+  "platform": "macOS 27.2 arm64",
+  "go": "1.27.5",
+  "postgresql": "16.15",
+  "qualification": "first failing local regression against the unchanged committed worker",
+  "verified_capabilities_added": 0,
+  "broad_readiness": false,
+  "build": {
+    "command": "make build",
+    "vcs_modified": false,
+    "vcs_revision": "93f81af8b7a1634368fa3c0dbce443c7efde1790",
+    "sha256": {
+      "cratectl": "cc60230284f87c0f664da36fd98c240beda4220ee20e09f9e9f24df90e70293e",
+      "cratectld": "aae0791f9dc3a1bbf394164ccfa98f15cf1d60e7e931bc7d45d01158bbfab130"
+    }
+  },
+  "defect": "DEFECT.0237",
+  "command": "go test -v -count=1 -p=1 -timeout 8m -tags=integration -run '^(TestGoScheduledCollectionRetriesBucketOutageAfterLocalRemoval)$' ./internal/server",
+  "test_source": "New local regression in internal/server/go_purge_integration_test.go and a reusable private gateway data directory in internal/server/object_store_integration_test.go. The subsequent test commit adds another assertion after the failing check.",
+  "exit": 1,
+  "log_sha256": "269f90f101fcbbe3e0b0ff29bd15aaf6f755dd10d77c2803aeb2fcf7e15e50c4",
+  "output": [
+    "=== RUN   TestGoScheduledCollectionRetriesBucketOutageAfterLocalRemoval",
+    "    go_purge_integration_test.go:335: expected durable retry on first deletion failure running  2 0",
+    "--- FAIL: TestGoScheduledCollectionRetriesBucketOutageAfterLocalRemoval (8.87s)",
+    "FAIL",
+    "FAIL\tctlplne.dev/cratectl/internal/server\t9.528s",
+    "FAIL"
+  ],
+  "setup": "A disposable PostgreSQL database gates the first CAS removal intent after worker startup. Stop stock Versity Gateway 1.12.0 before committing the intent. Observe state and attempts from the database.",
+  "expected": "First failure records retry, last_error reclaim_attempt_unconfirmed and a backoff, with original intent retained and no recorded deletion.",
+  "observed": "The row returned to running with two attempts, empty last_error and zero outcomes. The worker emitted a failure code that FailJob rejected, so another attempt had to wait for lease expiry.",
+  "limits": "One macOS host. No successful recovery claimed for this run. This fixture does not exercise a managed storage service."
+}

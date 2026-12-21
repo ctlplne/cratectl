@@ -185,22 +185,32 @@ func (s *Store) FinishIntegrity(ctx context.Context, i WorkerIdentity, j Job, st
 		return "retry", "integrity_" + status, nil
 	})
 }
-func (s *Store) FailJob(ctx context.Context, i WorkerIdentity, j Job, code string, permanent bool) (string, error) {
+
+// validJobFailure limits persisted failure codes to the handlers that emit
+// them. An unrecognized code would leave a worker waiting for lease expiry.
+func validJobFailure(j Job, code string) bool {
 	switch code {
+	case "reclaim_attempt_unconfirmed", "reclaim_requester_authorization", "reclaim_cancelled":
+		return j.Queue == "integrity" && (j.Kind == "storage.cas_reclaim" || j.Kind == "storage.staging_reclaim")
+	case "reclaim_storage_busy":
+		return j.Queue == "integrity" && j.Kind == "storage.cas_reclaim"
+	case "reclaim_legacy_repairs":
+		return j.Queue == "integrity" && j.Kind == "storage.staging_reclaim"
 	case "hold_matter_authorization", "hold_matter_changed":
-		if j.Kind != "hold.matter.operation" {
-			return "", ErrConflict
-		}
+		return j.Kind == "hold.matter.operation"
 	case "retention_requester_authorization", "retention_plan_changed", "retention_schedule_changed":
-		if j.Kind != "repository.retention" {
-			return "", ErrConflict
-		}
+		return j.Kind == "repository.retention"
 	case "invalid_event", "invalid_target", "event_budget", "worker_stopped", "handler_timeout", "handler_failure", "inventory_budget", "storage_changed", "unsupported_storage":
+		return true
 	case "repair_attempt_unconfirmed", "repair_requester_authorization", "repair_target_changed", "repair_storage_changed", "repair_unsupported_storage", "repair_source_integrity", "repair_object_limit", "repair_invalid_intent", "repair_cancelled", "repair_completion_authority_changed", "repair_reference_conflict":
-		if j.Kind != "storage.repair" {
-			return "", ErrConflict
-		}
+		return j.Kind == "storage.repair"
 	default:
+		return false
+	}
+}
+
+func (s *Store) FailJob(ctx context.Context, i WorkerIdentity, j Job, code string, permanent bool) (string, error) {
+	if !validJobFailure(j, code) {
 		return "", ErrConflict
 	}
 	return s.finishJob(ctx, i, j, func(pgx.Tx) (string, string, error) {

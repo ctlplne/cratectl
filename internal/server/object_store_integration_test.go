@@ -35,6 +35,12 @@ func objectStoreGateway(t *testing.T, access, secret string, extra ...string) (s
 
 func objectStoreGatewayAt(t *testing.T, bind, access, secret string, extra ...string) (string, func()) {
 	t.Helper()
+	return startObjectStoreGateway(t, t.TempDir(), bind, access, secret, extra...)
+}
+
+// A restart against the same private data directory keeps the real bucket.
+func startObjectStoreGateway(t *testing.T, data, bind, access, secret string, extra ...string) (string, func()) {
+	t.Helper()
 	root, _ := filepath.Abs("../..")
 	binary := filepath.Join(root, ".cache/cratectl-versitygw-1.12.0/versitygw")
 	if _, err := os.Stat(binary); err != nil {
@@ -46,7 +52,6 @@ func objectStoreGatewayAt(t *testing.T, bind, access, secret string, extra ...st
 	}
 	address := listener.Addr().String()
 	listener.Close()
-	data := t.TempDir()
 	args := append([]string{"--access", access, "--secret", secret, "--port", address, "posix"}, extra...)
 	cmd := exec.Command(binary, append(args, data)...)
 	var logs bytes.Buffer

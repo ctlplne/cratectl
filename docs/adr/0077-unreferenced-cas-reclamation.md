@@ -50,12 +50,11 @@ references are created in two ways:
    lock exclusively for each object. While holding it, the reclaimer:
    - checks that no reference names the digest in the trigger tables, Go
      checksum receipts or a non-terminal sweep's captured items;
-   - records the reclamation row and the job's removal intent;
-   - removes the file;
-   - commits.
+   - records the reclamation row and the job's removal intent together,
+     then commits before changing storage.
    An insert that raced with removal rolls back and retries. On retry, a `Put`
    recreates the bytes, and a derived reference finds that its source is gone.
-4. **Quarantine, then recheck.** Inside that transaction the worker renames the
+4. **Quarantine, then recheck.** After that commit the worker renames the
    CAS name to a `staged/reclaim-TOKEN` name and compares the renamed inode with
    the inventory observation. It unlinks only an identical inode. Otherwise it
    links the inode back. If a newer object already holds the name, it removes
@@ -78,4 +77,9 @@ references are created in two ways:
 - Retention, holds and exports keep bytes alive only through rows the fence
   checks. A future table that names CAS bytes must join the trigger set; a
   regression test enumerates digest-bearing tables to enforce this.
-- Only the local filesystem object store exists in this checkout.
+- With a configured bucket, the worker deletes the bucket copy after local
+  removal. If the request fails, the integrity queue records the failure
+  and applies its retry policy. A retry follows the committed intent even
+  when the local name is already absent. The result and its journal event
+  commit together after the storage operation. See the
+  [operator recovery steps](../operator/storage-inventory.md#recover-from-a-bucket-outage-during-removal).
