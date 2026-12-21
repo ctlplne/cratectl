@@ -1,0 +1,81 @@
+{
+  "candidate": "1365eee0e8667c93f124cd4cbb077283c248504c",
+  "date": "2026-12-21",
+  "platform": "macOS 27.2 arm64",
+  "go": "1.27.5",
+  "postgresql": "16.15",
+  "qualification": "local scoped replay",
+  "verified_capabilities_added": 0,
+  "broad_readiness": false,
+  "build": {
+    "command": "make build",
+    "vcs_modified": false,
+    "vcs_revision": "1365eee0e8667c93f124cd4cbb077283c248504c",
+    "sha256": {
+      "cratectl": "76e6b89aa2797e778f1216d74d16fd985b9fb72297c810381892754e223556cf",
+      "cratectld": "8ac2f73d39925454c8e9d885e688ed56499840bcc416525d52d08a12a392b87f"
+    }
+  },
+  "run": {
+    "plain": {
+      "command": "go test -v -count=1 -p=1 -timeout 8m -tags=integration -run '^(TestGoScheduledCollectionRecoversAfterWorkerDiesRecordingRemoval|TestGoScheduledPurgeRetainsBucketUntilWorkerExpiry|TestGoPurgeRequiresWholeRetiredVersion|TestGoPurgeCollectsOnlyUnpinnedBucketCopies|TestCASReclamationRecordsRemovalIntentAcrossLostWorker|TestCASReclamationRetainsObjectsWhenJournalDivergesAfterAdmission|TestCredentialRotationLostResponseRecoversAfterDaemonRestart)$' ./internal/server",
+      "passed": [
+        "TestCASReclamationRecordsRemovalIntentAcrossLostWorker",
+        "TestCASReclamationRetainsObjectsWhenJournalDivergesAfterAdmission",
+        "TestCredentialRotationLostResponseRecoversAfterDaemonRestart",
+        "TestGoPurgeRequiresWholeRetiredVersion",
+        "TestGoPurgeCollectsOnlyUnpinnedBucketCopies",
+        "TestGoScheduledPurgeRetainsBucketUntilWorkerExpiry",
+        "TestGoScheduledCollectionRecoversAfterWorkerDiesRecordingRemoval"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 24.137,
+      "sha256": "61f3a33a6e4e7307e160e7ec2484d204d5b80460bbc381fded437d0e73bdec22"
+    },
+    "race": {
+      "command": "go test -v -count=1 -p=1 -timeout 8m -tags=integration -race -run '^(TestGoScheduledCollectionRecoversAfterWorkerDiesRecordingRemoval|TestGoScheduledPurgeRetainsBucketUntilWorkerExpiry|TestGoPurgeRequiresWholeRetiredVersion|TestGoPurgeCollectsOnlyUnpinnedBucketCopies|TestCASReclamationRecordsRemovalIntentAcrossLostWorker|TestCASReclamationRetainsObjectsWhenJournalDivergesAfterAdmission|TestCredentialRotationLostResponseRecoversAfterDaemonRestart)$' ./internal/server",
+      "passed": [
+        "TestCASReclamationRecordsRemovalIntentAcrossLostWorker",
+        "TestCASReclamationRetainsObjectsWhenJournalDivergesAfterAdmission",
+        "TestCredentialRotationLostResponseRecoversAfterDaemonRestart",
+        "TestGoPurgeRequiresWholeRetiredVersion",
+        "TestGoPurgeCollectsOnlyUnpinnedBucketCopies",
+        "TestGoScheduledPurgeRetainsBucketUntilWorkerExpiry",
+        "TestGoScheduledCollectionRecoversAfterWorkerDiesRecordingRemoval"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 28.278,
+      "sha256": "39a6123ba8920f569b767170fd58c8ebbe5c841a1ff12ffbbe83250fd6eadc31"
+    }
+  },
+  "deployment": "One macOS ARM64 host, disposable PostgreSQL 16.15 on loopback 35432, local filesystem and stock Versity Gateway 1.12.0 on loopback 38443. Stock curl 8.7.1 checks the test-owned bucket. The collection test uses the registry handler in process and two ordinary candidate worker processes. The service credential restart test separately uses the real CLI and HTTPS daemon. The race detector covers Go test code and linked libraries.",
+  "interruption": {
+    "cause": "A trigger in the disposable database waits at the first storage.cas.reclaimed insertion using a database-scoped advisory lock. The test observes the waiting transaction, durable removal intent, absent local path and HTTP 404 for the bucket copy. It kills only its worker child, releases the lock, removes the test trigger and verifies zero committed removal events. No product fault injection code.",
+    "recovery": "A replacement worker uses the same database, private worker identity, object directory and S3 configuration. The prior lease expires naturally. The original inventory completes and the interrupted entry is recorded as absent_after_intent. Two other objects are recorded as removed. The schedule reports exactly two removals, and three journal records commit.",
+    "retained": "All three Go release representations and the historical export manifest matched their original digests in local storage and the S3-compatible bucket. All three unpinned representations were gone from both."
+  },
+  "checks": {
+    "architecture_and_integration_vet": {
+      "exit_code": 0,
+      "sha256": "304484513d28c8fcf6a7c9cd5fec70d681f129835aa641ca81348b1cf72e66a8",
+      "command": "python3 scripts/check_architecture.py && go vet -tags=integration ./internal/store ./internal/server"
+    },
+    "make security": {
+      "exit_code": 2,
+      "sha256": "1a63ad8cf8983f0aa04bf685f63813d7967d0db1fa44c2cdbf3539e510064da7",
+      "observed": "Security campaign is not yet complete; see docs/qualification/remaining.json"
+    },
+    "make packaging": {
+      "exit_code": 2,
+      "sha256": "b65b226188984b62ba524ede630406993f011e566e05f147a04af350e5f0eae6",
+      "observed": "Release packaging is not yet qualified; see docs/qualification/remaining.json"
+    }
+  },
+  "limits": [
+    "Abrupt termination at the first result event. This test does not inject power loss, simultaneous host failures, database failover, provider outages or faults during the physical delete.",
+    "Versity is a local S3-compatible implementation. No managed cloud provider, enterprise retention lock or vendor-specific storage claim.",
+    "Scoped ordinary and race integration. The closest full unit, race and lint gates ran at d7a003e4. Security and packaging remain incomplete on this candidate."
+  ]
+}

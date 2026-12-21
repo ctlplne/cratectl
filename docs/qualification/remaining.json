@@ -8,6 +8,7 @@
   },
   "next": [
     "Full owner-amendedGOAL4.1 stays active:all450 capabilities/41families/14exportcases/7environments/alllater stages. Excludedtrstctl CA/vault/issuer/signing-platform scope stays excluded; artifact verification/external adapters/own accessTLS required.",
+    "2026-12-21. The 1365eee0 worker-loss regression covers deletion before result commit on local disk and Versity. Replay at both Linux architectures, then check outage during deletion and managed storage.",
     "2026-12-21. d7a003e4 qualified the scoped lost-rotation-response handoff on macOS arm64. Replay on both Linux architectures, then check concurrent rotations and other sign-in session types.",
     "2026-12-21. c508c2c2 exercised one 1,024-version Go repository on local PostgreSQL. This maximum-batch check leaves representative mixed inventory and Linux measurements open.",
     "2026-12-21. Replay 0949ba08 CRAN source and binary groups on Linux, including ownership changes during reads. The architecture-only follow-up c78cf997 passed build, lint, unit and race checks locally.",
@@ -1420,6 +1421,22 @@
       "A disposable PostgreSQL database and local filesystem on a single macOS host. No live account or external identity provider. No recovery of lost token values.",
       "The rotation response body was deliberately discarded after HTTP 201. No actual packet-loss injection, power interruption, partial write, network partition or multiple overlapping rotations. Federated session revocation remains separate.",
       "Normal and race integration used fresh tests. The Go race detector instruments test code and linked libraries. The separate CLI and daemon came from the ordinary build. Project unit gates can reuse cached results. No accepted Linux replay for this new test."
+    ]
+  },
+  "go_collection_worker_loss_local_checkpoint": {
+    "candidate": "1365eee0e8667c93f124cd4cbb077283c248504c",
+    "capabilities": [
+      "FMT.GO.LIFECYCLE",
+      "REPO.GC",
+      "STORE.S3"
+    ],
+    "evidence": [
+      "evidence/2026-12-21/go-collection-worker-loss-1365eee0-local.json"
+    ],
+    "limits": [
+      "Abrupt termination at the first result event. This test does not inject power loss, simultaneous host failures, database failover, provider outages or faults during the physical delete.",
+      "Versity is a local S3-compatible implementation. No managed cloud provider, enterprise retention lock or vendor-specific storage claim.",
+      "Scoped ordinary and race integration. The closest full unit, race and lint gates ran at d7a003e4. Security and packaging remain incomplete on this candidate."
     ]
   }
 }

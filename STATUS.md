@@ -11,6 +11,12 @@ Broad readiness, security and packaging remain unqualified.
 232 capabilities are verified at their recorded candidates, 177 are
 implementing, 38 are planned and 3 are implemented pending verification.
 
+- [Worker loss at `1365eee0`](evidence/2026-12-21/go-collection-worker-loss-1365eee0-local.json)
+  passed seven scoped tests in ordinary and race modes. After the worker
+  died between physical deletion and result commit, its replacement
+  reconciled one object and removed two more. Released Go archives and
+  the export manifest remained intact locally and on Versity. Integration
+  vet passed. Security and packaging both returned exit code 2.
 - [Service credential recovery at `d7a003e4`](evidence/2026-12-21/service-credential-recovery-d7a003e4-local.json)
   passed two focused tests in both modes. A discarded rotation response
   was reconciled by public ID across restart. The operator revoked the
