@@ -12,6 +12,7 @@ SERVER_EXEC_TESTS={pathlib.Path('internal/server/go_module_export_collect_integr
                    pathlib.Path('internal/server/hosted_lifecycle_integration_test.go'),
                    pathlib.Path('internal/server/jetbrains_integration_test.go'),
                    pathlib.Path('internal/server/jetbrains_ide_integration_test.go'),
+                   pathlib.Path('internal/server/vsix_client_integration_test.go'),
                    pathlib.Path('internal/server/release_oci_integration_test.go'),
                    pathlib.Path('internal/server/release_packages_integration_test.go'),
                    pathlib.Path('internal/server/release_registries_integration_test.go'),
