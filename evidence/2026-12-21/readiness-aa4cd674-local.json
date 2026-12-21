@@ -1,0 +1,113 @@
+{
+  "as_of": "2026-12-21",
+  "goal_complete": false,
+  "broad_readiness": false,
+  "branch": "main",
+  "starting_commit": "9a26973dfa4970e620123197f2048354372ccf1e",
+  "external_inputs": {
+    "LEGAL.GRANT": "Owner-approved cratectl Additional Use Grant before distribution",
+    "QUAL.PAID-COMPARISON": "Licensed self-managed benchmark systems",
+    "QUAL.LARGE-PROFILE": "Independent hosts and standard/large capacity",
+    "QUAL.WINDOWS": "A Windows host (amd64 and arm64) for native CLI and package-client qualification",
+    "OPS.CLUSTER": "Independent hosts and an HA PostgreSQL for multi-host HA, database failover and partition runs",
+    "FMT.AI-EDITOR-EXTENSIONS": "Owner decision on anonymous or proxy-injected read access: VS Code-family galleries and JetBrains plugin repositories send no credentials, and cratectl authenticates every read",
+    "FMT.SKILLS": "Owner confirmation, or redefinition, of the formats JFrog now documents (pages updated 2026-11-05 to 2026-11-24): Skills (local, ClawHub-compatible; implemented provisionally on that definition with stock clawhub 0.28.0, ADR 0158), Agent Plugins (local, marketplace JSON over plugin ZIPs; its stock client Claude Code refuses agent-driven plugin installs, so only CI can drive it), NVIDIA NIM (remote of api.ngc.nvidia.com and nvcr.io; needs an NVIDIA Personal Key and NIM containers) and Machine Learning (local; its only documented client, FrogML, targets the Artifactory REST API).",
+    "FMT.SWIFT": "Configured macOS runner with Xcode first-launch components. The current workstation reported missing CoreSimulator. No system install or licence acceptance was performed."
+  },
+  "other_owner_decisions": [
+    "Hex remains owner-gated.",
+    "Pushing a new candidate, dispatching CI and publishing releases require owner authority. No remote state was changed."
+  ],
+  "comparisons": "No new hands-on comparison against licensed self-managed systems. No parity, performance or superiority conclusion.",
+  "open_defect_records": {
+    "DEFECT.0122": "GitHub ARM durable-jobs journey fails after68assertions; raw failure detail was not collected",
+    "DEFECT.0126": "Stock Go1.27.3 retains an unexpected ZIP sum after rejection; controlled retry extracts altered inert bytes on all three native hosts",
+    "DEFECT.0149": "macOS ARM64 NuGet SDK reads a different number of dependencies from HTTP registration and the original Nuspec for a supplementary Unicode flag case"
+  },
+  "open_defect_scope": "Entries explicitly labeled open in docs/qualification/defects.json. Local repairs also need the corresponding accepted replays.",
+  "verdicts": {
+    "assisted_design_partner": {
+      "status": "not qualified",
+      "basis": "The new local paths require an accepted campaign, deployment exercises and supported operator recovery."
+    },
+    "ordinary_operator": {
+      "status": "not qualified",
+      "basis": "First-use, upgrade, disconnected installation and recovery through all shipped packages remain incomplete."
+    },
+    "enterprise": {
+      "status": "not qualified",
+      "basis": "Security, high availability, restore, representative performance and release qualification remain incomplete."
+    }
+  },
+  "candidate": "aa4cd674b4c3c2e54bfbde0489e1f174949c3411",
+  "ledger_commit": "ec7073cb9587e75547831f23428660937a24bfa0",
+  "binary_sha256": {
+    "cratectl": "f1f83f22b834d98b8d24b20463dd8cf4c316c63f1e74961f073d144b1b1f0f89",
+    "cratectld": "f7a6ffca6cae10908a79c9a6e05550ca8abf02bd535b30e604e596bffac6e3b4"
+  },
+  "deployment": "Disposable PostgreSQL databases on loopback 35432. Worker and registry handlers run in process for the scheduled bucket journey. Stock Versity Gateway uses a private directory on loopback 38443. Stock curl reads stored bytes. Separate client tests use that port sequentially.",
+  "tools": {
+    "Go": "1.27.5",
+    "curl": "8.7.1",
+    "PostgreSQL": "16.15",
+    "Versity Gateway": "1.12.0"
+  },
+  "progress": {
+    "implementing": 179,
+    "verified": 230,
+    "planned": 38,
+    "implemented": 3
+  },
+  "local_evidence": {
+    "report": "evidence/2026-12-21/go-collection-aa4cd674-local.json",
+    "sha256": "2373feb5e3a285550e5f7400b15881d0708a59b55f391c803569a343140b9b43",
+    "candidate": "aa4cd674b4c3c2e54bfbde0489e1f174949c3411",
+    "scope": "Scheduled purge with whole versions, protected and recent paths, inventory, collection and expiry on local and S3-compatible storage."
+  },
+  "browser_evidence": {
+    "report": "evidence/2026-12-21/go-live-console-be60b36b-local.json",
+    "sha256": "7a81e463fe36dbbe1f823c425140a316c78cd611259e44db52873223ebace431",
+    "candidate": "be60b36b26e6f8929490b684fca8984c58a8d010",
+    "scope": "24 Chromium tests and 201 assertions at be60b36b. The new live export workflow accounts for one test and four of the assertions. No skips or flaky results."
+  },
+  "follow_up": {
+    "report": "evidence/2026-12-21/go-release-retention-8aab783b-local.json",
+    "sha256": "6f3c9a03666259ef40ae369155f0ea88933459bb178e7c0ad59b1abc0e6b484d",
+    "candidate": "8aab783b4e4c39df50321c1e905697a94ca68784",
+    "scope": "At 8aab783b, the build and three focused tests in ordinary and race modes passed. The inventory handoff used a new runtime pool in one process and checked release digests after collection. Changes since the broader gate run affect only an integration test, records and documentation."
+  },
+  "gates": {
+    "build": {
+      "exit_code": 0,
+      "vcs_modified": false
+    },
+    "lint_test_race": {
+      "command": "make lint console-check test race",
+      "exit_code": 0,
+      "log_sha256": "324aa5156fef1a886d35be3e087ea9c4e866db474df8078b9ef0f94470a4aba8",
+      "limits": "Project Go 1.27.5 on PATH. Go may reuse unit test results. Each focused integration run used -count=1."
+    },
+    "security": {
+      "exit_code": 2,
+      "log_sha256": "1a63ad8cf8983f0aa04bf685f63813d7967d0db1fa44c2cdbf3539e510064da7",
+      "reason": "The security campaign remains incomplete."
+    },
+    "packaging": {
+      "exit_code": 2,
+      "log_sha256": "b65b226188984b62ba524ede630406993f011e566e05f147a04af350e5f0eae6",
+      "reason": "Release packaging remains unqualified."
+    },
+    "integration_scope": "11 named server integration tests passed in each of ordinary and race runs without skips. No full integration or conformance verdict. See the separate browser and follow-up records for their source identities."
+  },
+  "earlier_evidence": {
+    "report": "evidence/2026-12-21/readiness-25c78191-local.json",
+    "sha256": "9970d6a35aa70a8a5fa954477f031a76f5080c94ecce9d444d8c5569f013dacd",
+    "candidate": "25c781912898faabd6cb2030079672cc1644c0f1",
+    "scope": "Earlier Go lifecycle and credential reviews retain their original scope and candidates."
+  },
+  "next_local_work": [
+    "Measure purge selection against larger retained inventories and exercise physical removal interrupted after a recorded job intent.",
+    "Exercise service credential rotation recovery across restart. Continue independent client, automation and format journeys."
+  ],
+  "cleanup": "Removed the three disposable console databases and private run directories, the temporary checkout, isolated dependencies, browser outputs, binaries and build cache. Native subprocesses stopped. No containers, images or volumes created in this series. Existing toolchains and the PostgreSQL instance were retained."
+}

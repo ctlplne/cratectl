@@ -1,0 +1,55 @@
+{
+  "candidate": "8aab783b4e4c39df50321c1e905697a94ca68784",
+  "date": "2026-12-21",
+  "platform": "macOS 27.2 arm64",
+  "go": "1.27.5",
+  "postgresql": "16.15",
+  "qualification": "local scoped replay",
+  "verified_capabilities_added": 0,
+  "broad_readiness": false,
+  "build": {
+    "command": "make build",
+    "vcs_modified": false,
+    "vcs_revision": "8aab783b4e4c39df50321c1e905697a94ca68784",
+    "sha256": {
+      "cratectl": "3a2d9d31037daabd36f9a70a331c83805ddf48341f22364e03305f477b4155a3",
+      "cratectld": "f349337e5d612fbbd10258fd1f7e32bdceae8c84cc54450f821bbfa5c452a1a6"
+    }
+  },
+  "environment": "PostgreSQL 16.15, stock curl 8.7.1 and Versity Gateway 1.12.0. Local nonowner application pool. The test uses a new pool for the replacement worker and reloads the existing inventory job.",
+  "run": {
+    "plain": {
+      "command": "go test -v -count=1 -p=1 -timeout 8m -tags=integration -run '^(TestGoScheduledPurgeRetainsBucketUntilWorkerExpiry|TestGoPurgeCollectsOnlyUnpinnedBucketCopies|TestGoPurgeRequiresWholeRetiredVersion)$' ./internal/server",
+      "passed": [
+        "TestGoPurgeRequiresWholeRetiredVersion",
+        "TestGoPurgeCollectsOnlyUnpinnedBucketCopies",
+        "TestGoScheduledPurgeRetainsBucketUntilWorkerExpiry"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 11.103,
+      "sha256": "5cc5885b95b491c2995e0ba83b4fc2e4407ad3cc20fb1fba4b3ed75e7111e71f"
+    },
+    "race": {
+      "command": "go test -v -count=1 -p=1 -timeout 8m -tags=integration -race -run '^(TestGoScheduledPurgeRetainsBucketUntilWorkerExpiry|TestGoPurgeCollectsOnlyUnpinnedBucketCopies|TestGoPurgeRequiresWholeRetiredVersion)$' ./internal/server",
+      "passed": [
+        "TestGoPurgeRequiresWholeRetiredVersion",
+        "TestGoPurgeCollectsOnlyUnpinnedBucketCopies",
+        "TestGoScheduledPurgeRetainsBucketUntilWorkerExpiry"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 12.784,
+      "sha256": "27e12820e1a8f7ef0eebd51f23df3319bdfc53e7aac002c6f6d90c54c0942514"
+    }
+  },
+  "results": [
+    "Published two different Go modules with six distinct object digests. Naming the second ZIP in a release expanded the manifest to the exact info, mod and zip paths. A scheduled purge marked all six paths. The first collection retained every file while an export held the first module.",
+    "The worker expired the historical export. An independent worker identity committed inventory admission for a new scheduled collection. A replacement worker with a fresh runtime pool finished that original job ID. The run removed exactly the three unreferenced objects locally and from the bucket.",
+    "Read and verified all three release digests and the historical export manifest in both storage locations. The separate manual journey recovered the surviving version\u2019s shared go.mod after local loss."
+  ],
+  "limits": [
+    "Deterministic handoff at a committed admission boundary within one process and one PostgreSQL instance. Abrupt daemon loss during physical removal, server failover, production cloud storage and scale remain open.",
+    "Aged disposable fixture timestamps. The test records an immutable release manifest. The test does not qualify stage approval or promotion. Normal and race runs used the changed test and two companion tests. The broader checks remain bound to aa4cd674."
+  ]
+}

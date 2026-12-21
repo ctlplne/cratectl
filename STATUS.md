@@ -11,6 +11,18 @@ Broad readiness, security and packaging remain unqualified.
 230 capabilities are verified at their recorded candidates, 179 are
 implementing, 38 are planned and 3 are implemented pending verification.
 
+- [Readiness at `aa4cd674`](evidence/2026-12-21/readiness-aa4cd674-local.json)
+  remains unqualified for assisted use, ordinary installation and
+  enterprise release. Build, lint, console reproduction, unit and race
+  checks passed. Security and packaging returned 2. Full integration
+  and conformance remain open. Temporary databases, the checkout and
+  its build cache are gone.
+- [Release retention at `8aab783b`](evidence/2026-12-21/go-release-retention-8aab783b-local.json)
+  passed three focused tests in ordinary and race runs. A replacement
+  worker using a fresh database pool completed an existing inventory
+  job. Both storage locations kept the three release files and the
+  export manifest. Recovery after abrupt process loss during physical
+  removal and large inventory measurements remain open.
 - [Scheduled collection at `aa4cd674`](evidence/2026-12-21/go-collection-aa4cd674-local.json)
   passed 11 cases each in ordinary and race runs. The worker stopped a
   Go schedule too small to purge one version. It selected eligible
@@ -18,7 +30,7 @@ implementing, 38 are planned and 3 are implemented pending verification.
   a scheduled run retained the files of an open export. After worker
   expiry, the next run removed the three unshared files from disk and
   the bucket and retained the manifest. Tests aged fixture timestamps.
-  Linux, provider and restart coverage remain open.
+  Linux and production provider coverage remain open.
 - [Console at `be60b36b`](evidence/2026-12-21/go-live-console-be60b36b-local.json)
   passed all 24 Chromium tests and 201 assertions. The retired Go
   journey used the live registry and PostgreSQL. It verified the
