@@ -313,12 +313,14 @@ def validate_summary(summary, candidate, run_id, spec, baselines, source=None):
     _, os_name, arch_name = spec['platform']
     arch = {'X64': 'amd64', 'ARM64': 'arm64'}[arch_name]
     fields = {'candidate', 'run_id', 'runner_os', 'runner_arch', 'generated_at', 'records', 'limits'}
-    if 'not_run' in summary:
-        # Journeys whose stock tools have no build for this architecture are
-        # recorded as not run, never as passes, exactly as the candidate's own
-        # workflow declares them for it.
-        require(spec['kind'] == 'native' and source is not None and summary['not_run']
-                and summary['not_run'] == declared_not_native(source, arch), 'summary_not_run')
+    # Omitting the declaration is as misleading as changing its contents.
+    if (spec['kind'] == 'native' and source is not None and '.github/workflows/ci.yml' in source.paths
+            and b'not_native:' in source('.github/workflows/ci.yml')):
+        excluded = declared_not_native(source, arch)
+    else:
+        excluded = []
+    require((summary.get('not_run') == excluded if excluded else 'not_run' not in summary), 'summary_not_run')
+    if excluded:
         fields.add('not_run')
     require(set(summary) == fields, 'summary_fields')
     records = summary['records']

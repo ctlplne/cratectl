@@ -880,7 +880,8 @@ class CampaignReports(unittest.TestCase):
         name = 'ci-summary-arm64'
         report = self.report(name)
         next(x for x in report['records'] if x['report'].startswith('conformance-'))['checks'] = CONFORMANCE_CHECKS
-        validate_summary(report, report['candidate'], int(report['run_id']), SPECS[name], self.baselines, current)
+        with self.assertRaisesRegex(EvidenceError, 'summary_not_run'):
+            validate_summary(report, report['candidate'], int(report['run_id']), SPECS[name], self.baselines, current)
         report['not_run'] = list(declared)
         validate_summary(report, report['candidate'], int(report['run_id']), SPECS[name], self.baselines, current)
         for variant, source in [(declared[:-1], current), (declared[::-1], current), (declared + ['TestOwned'], current), ([], current),

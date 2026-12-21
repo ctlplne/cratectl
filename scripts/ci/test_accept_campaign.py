@@ -508,6 +508,74 @@ class CampaignAcceptance(unittest.TestCase):
             with self.subTest(raw=raw[:120]), self.assertRaises(EvidenceError):
                 acceptance.check_log(raw.encode(), spec, source)
 
+    def test_native_log_binds_each_test_to_its_package_and_phase(self):
+        source = Source()
+        packages = ('store', 'server', 'conformance', 'observability')
+        source.native_cases = {(p, 'TestShared') for p in packages} | {('server', 'FuzzMetadata')}
+        spec = next(s for s in jobs('main').values() if s['kind'] == 'native')
+        stamp = '2026-12-21T01:04:02.0Z '
+        lines = [f'--- PASS: {name} (0.10s) [ctlplne.dev/cratectl/internal/{p}]'
+                 for p, name in sorted(source.native_cases)]
+        lines += [f'PASS ctlplne.dev/cratectl/internal/{p} (1.0s): {2 if p == "server" else 1} passed, 0 failed, 0 skipped'
+                  for p in packages]
+        def phase(name, output):
+            return ''.join(stamp + line + '\n' for line in ['##[group]Run make ' + name, *output])
+        normal = phase('integration', lines)
+        race = phase('integration-race', lines)
+        acceptance.check_log((normal + race).encode(), spec, source)
+        for bad in (normal + normal, race + normal, normal + race.replace(lines[0], ''),
+                    normal + race.replace(lines[0], lines[1]), normal + race.replace('FuzzMetadata', 'TestOther'),
+                    normal + race.replace('2 passed', '1 passed'), normal + race.replace(lines[-1], ''),
+                    normal + race.replace('/observability]', '/store]'), normal + race + stamp + lines[0],
+                    normal + race + stamp + '--- UNFINISHED: TestOther [ctlplne.dev/cratectl/internal/server]'):
+            with self.subTest(bad=bad[-120:]), self.assertRaises(EvidenceError):
+                acceptance.check_log(bad.encode(), spec, source)
+
+    def test_native_cases_follow_build_tags_and_declared_architecture(self):
+        body = "func TestHosted(t *testing.T) {}\nfunc FuzzData(f *testing.F) {}\n"
+        for constraint in ('', '//go:build integration\n', '//go:build integration && (darwin || linux)\n'):
+            self.assertEqual(acceptance.native_file_cases('server', constraint + body),
+                             {('server', 'TestHosted'), ('server', 'FuzzData')})
+        self.assertEqual(acceptance.native_file_cases('server', '//go:build integration && github_oidc\n' + body), set())
+        with self.assertRaises(EvidenceError):
+            acceptance.native_file_cases('server', '//go:build windows\n' + body)
+
+        class Scoped(Source):
+            paths = {'.github/workflows/ci.yml'}
+            native_cases = {('server', 'TestHosted'), ('server', 'TestVagrant')}
+
+            def __call__(self, name):
+                return (b" - arch: amd64\n   runner: ubuntu-24.04\n   not_native: ''\n"
+                        b" - arch: arm64\n   runner: ubuntu-24.04-arm\n   not_native: '^(TestVagrant)$'\n")
+
+        log = ''.join(f'2026-12-21T00:00:00Z ##[group]Run make {step}\n'
+                      '2026-12-21T00:00:01Z --- PASS: TestHosted (1.00s) [ctlplne.dev/cratectl/internal/server]\n'
+                      '2026-12-21T00:00:02Z PASS ctlplne.dev/cratectl/internal/server (1.00s): 1 passed, 0 failed, 0 skipped\n'
+                      for step in ('integration', 'integration-race'))
+        self.assertEqual(acceptance.native_outcomes(log, Scoped(), 'arm64'), [('server', 'TestHosted')])
+        with self.assertRaises(EvidenceError):
+            acceptance.native_outcomes(log, Scoped(), 'amd64')
+
+    def test_stock_analyzers_must_pass_twice_on_linux(self):
+        class Scanner(Source):
+            paths = {'.github/workflows/ci.yml'}
+
+            def __call__(self, name):
+                return b'go test -tags sandbox_tools -run ^TestScannerSandboxRunsStockAnalyzers$'
+
+        line = b'2026-12-21T00:00:00Z --- PASS: TestScannerSandboxRunsStockAnalyzers (29.06s)\n'
+        for spec in jobs('main').values():
+            if spec['kind'] != 'source':
+                continue
+            if spec['platform'][1] == 'macOS':
+                acceptance.check_log(b'', spec, Scanner())
+                continue
+            acceptance.check_log(line * 2, spec, Scanner())
+            acceptance.check_log(b'', spec, Source())
+            for count in (0, 1, 3):
+                with self.assertRaises(EvidenceError):
+                    acceptance.check_log(line * count, spec, Scanner())
+
     def test_cocoapods_macos_log_names_every_candidate_journey_once(self):
         source = Source()
         source.cocoapods = ['TestCocoaPodsGovernanceWithStockPod', 'TestCocoaPodsTrunkPushWithStockPod']

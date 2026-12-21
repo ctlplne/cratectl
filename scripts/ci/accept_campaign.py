@@ -8,9 +8,10 @@ import os
 from pathlib import Path
 import re
 import sys
+from collections import Counter
 
 from campaign_contract import COMPATIBLE_FILES, OPTIONAL_CONTRACTS, WORKFLOWS, jobs as job_contracts
-from campaign_reports import validate_custom, validate_summary
+from campaign_reports import declared_not_native, validate_custom, validate_summary
 from compose_evidence import CHECKS as COMPOSE_CHECKS
 from linux_install_evidence import CHECKS as LINUX_INSTALL_CHECKS
 from terraform_provider_evidence import BASE_CHECKS as IAC_BASE, CLIENT_CHECKS as IAC_CHECKS
@@ -151,10 +152,16 @@ class Source:
         self.baselines = strict_json(self('docs/qualification/upgrade-baselines.json'))['baselines']
         validate_baselines(self.baselines, self.schema)
         pg, go, fuzz = [], [], []
+        # The --packages reporter emits every top-level test and fuzz seed
+        # target, including ordinary unit tests compiled with -tags=integration.
+        self.native_cases = set() if b'go_test_outcomes.py --packages' in self('Makefile') else None
         for name in sorted(self.paths):
             if not name.endswith('_test.go') or not name.startswith(('internal/', 'cmd/')):
                 continue
             body = self(name).decode()
+            package = re.fullmatch(r'internal/(store|server|conformance|observability)/[^/]+_test.go', name)
+            if package and self.native_cases is not None:
+                self.native_cases.update(native_file_cases(package[1], body))
             fuzz.extend((name, n) for n in re.findall(r'^func\s+(Fuzz\w+)\s*\(', body, re.M))
             if re.fullmatch(r'internal/(store|server|conformance)/.*_integration_test.go', name):
                 require(not re.search(r'\.Skip(?:f|Now)?\s*\(', body), 'source_integration_skip')
@@ -217,10 +224,70 @@ def safe_artifact(client, artifact, candidate, run_id, member):
     return value, {'artifact_id': artifact['id'], 'archive_sha256': hashlib.sha256(raw).hexdigest(), 'member_sha256': digest}
 
 
+def native_file_cases(package, body):
+    """Inventory the reviewed Linux build constraints without running candidate code."""
+    constraints = re.findall(r'^//go:build (.+)$', body, re.M)
+    if constraints == ['integration && github_oidc']:
+        # This journey has a separate workflow with a live Actions identity.
+        return set()
+    require(constraints in ([], ['integration'], ['integration && (darwin || linux)']),
+            'native_build_constraint')
+    return {(package, name) for name in re.findall(r'^func\s+((?:Test|Fuzz)\w+)\s*\(', body, re.M)}
+
+
+def native_outcomes(text, source, arch):
+    """Bind each named outcome to the make step that actually emitted it."""
+    excluded = []
+    if '.github/workflows/ci.yml' in source.paths and b'not_native:' in source('.github/workflows/ci.yml'):
+        excluded = declared_not_native(source, arch)
+    cases = {(p, name) for p, name in source.native_cases if name not in excluded}
+    require(cases and len(cases) + len(excluded) == len(source.native_cases)
+            and len(set(excluded)) == len(excluded), 'native_exclusion_inventory')
+    counts = Counter(p for p, _ in cases)
+    phases = {}
+    phase = None
+    for line in text.splitlines():
+        _, _, message = line.partition(' ')
+        if message.startswith('##[group]Run '):
+            step = re.match(r'##\[group\]Run make (integration(?:-race)?)(?: |$)', message)
+            phase = step[1] if step else None
+            if phase:
+                require(phase not in phases, 'native_step_inventory')
+                phases[phase] = (set(), {})
+        elif message.startswith('--- PASS: '):
+            result = re.fullmatch(r'--- PASS: (\w+) \([0-9.]+s\) \[ctlplne\.dev/cratectl/internal/(\w+)\]', message)
+            require(phase and result, 'native_test_result')
+            key = (result[2], result[1])
+            seen, _ = phases[phase]
+            require(key in cases and key not in seen, 'native_case_inventory')
+            seen.add(key)
+        elif message.startswith('PASS ctlplne.dev/cratectl/internal/'):
+            summary = re.fullmatch(r'PASS ctlplne\.dev/cratectl/internal/(\w+) \([0-9.]+s\): ([1-9][0-9]{0,5}) passed, 0 failed, 0 skipped', message)
+            require(phase and summary, 'native_test_summary')
+            _, totals = phases[phase]
+            require(summary[1] not in totals, 'native_package_duplicate')
+            totals[summary[1]] = int(summary[2])
+    require(list(phases) == ['integration', 'integration-race'], 'native_step_inventory')
+    for seen, totals in phases.values():
+        require(seen == cases and totals == counts, 'native_case_inventory')
+    return sorted(cases)
+
+
+def stock_analyzers(spec, source):
+    return (spec['kind'] == 'source' and spec['platform'][1] == 'Linux'
+            and '.github/workflows/ci.yml' in source.paths
+            and b'TestScannerSandboxRunsStockAnalyzers' in source('.github/workflows/ci.yml'))
+
+
 def check_log(raw, spec, source):
     text = raw.decode('utf-8', errors='replace')
-    require('--- FAIL:' not in text and '--- SKIP:' not in text, 'native_test_failure_or_skip')
+    require(not re.search(r'--- (?:FAIL|SKIP|UNFINISHED):', text), 'native_test_failure_or_skip')
     kind = spec['kind']
+    if kind == 'native' and getattr(source, 'native_cases', None) is not None:
+        native_outcomes(text, source, spec['arch'])
+    if stock_analyzers(spec, source):
+        require(len(re.findall(r'(?m)^\S+ --- PASS: TestScannerSandboxRunsStockAnalyzers \([0-9.]+s\)$', text)) == 2,
+                'stock_analyzer_inventory')
     if kind == 'windows':
         require(text.count('Native Windows private configuration and owned-job controls passed (15 functions,5 managed commands)') == 1,
                 'windows_native_inventory')
@@ -467,7 +534,10 @@ def accept(client, source, expected_ids):
             steps = job.get('steps')
             require(isinstance(steps, list) and len(steps) <= 100
                     and not any(s.get('conclusion') in ('failure', 'cancelled', 'timed_out') for s in steps), 'job_step_failure')
-            for name in spec['required']:
+            required = spec['required']
+            if stock_analyzers(spec, source):
+                required = [*required, 'Fetch pinned scanner sandbox analyzers', 'Scanner sandbox runs stock analyzers under Landlock']
+            for name in required:
                 matches = [s for s in steps if s.get('name') == name]
                 require(len(matches) == 1 and matches[0].get('status') == 'completed' and matches[0].get('conclusion') == 'success', 'required_step_not_passed')
             if spec['kind'] == 'native' and spec['arch'] == 'arm64':
