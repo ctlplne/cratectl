@@ -1,0 +1,77 @@
+{
+  "candidate": "b061974d4f24e0ba9eeecd1707fe4ac6bef5d889",
+  "date": "2026-12-21",
+  "platform": "macOS 27.2 arm64",
+  "go": "1.27.5",
+  "postgresql": "16.15",
+  "qualification": "local scoped replay",
+  "verified_capabilities_added": 0,
+  "broad_readiness": false,
+  "build": {
+    "command": "make build",
+    "vcs_modified": false,
+    "vcs_revision": "b061974d4f24e0ba9eeecd1707fe4ac6bef5d889",
+    "sha256": {
+      "cratectl": "6e80cb67bfd15bad5a863dc55f047ec28636e232a014991111d1975b0f2b9826",
+      "cratectld": "5fa8a3a436e781949167495ee22ae0c066aa7087b1af11e60ec9ad2eb017e383"
+    }
+  },
+  "server": {
+    "plain": {
+      "command": "go test -v -count=1 -p=1 -timeout 8m -tags=integration -run '^(TestComposerAuthorizationWithStockComposer|TestComposerGroupSelectsOneOwnerAndFencesOldDownloadURLs|TestComposerHostedBindsArchiveAndCurrentTenantPolicy|TestComposerHostedLifecycleRestoresExactRetainedDistribution|TestComposerHostedSearchAndListFollowCurrentPolicy|TestComposerHostedSeparatesDevelopmentMetadataFromTaggedVersions|TestComposerProxyBindsStrongCatalogAndSeparateDownloadAuthority|TestComposerProxyPinsChecksumlessDistributionsAtFirstFetch|TestReplicationAcrossInstallationsComposerPackagesWithStockComposer|TestReplicationPullsComposerPackagesWithStockComposer)$' ./internal/server",
+      "passed": [
+        "TestComposerAuthorizationWithStockComposer",
+        "TestComposerGroupSelectsOneOwnerAndFencesOldDownloadURLs",
+        "TestComposerHostedBindsArchiveAndCurrentTenantPolicy",
+        "TestComposerHostedSeparatesDevelopmentMetadataFromTaggedVersions",
+        "TestComposerHostedLifecycleRestoresExactRetainedDistribution",
+        "TestComposerProxyBindsStrongCatalogAndSeparateDownloadAuthority",
+        "TestComposerProxyPinsChecksumlessDistributionsAtFirstFetch",
+        "TestComposerHostedSearchAndListFollowCurrentPolicy",
+        "TestReplicationPullsComposerPackagesWithStockComposer",
+        "TestReplicationAcrossInstallationsComposerPackagesWithStockComposer"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 19.824,
+      "sha256": "9f12d9ea5de55b77a02a7f69eafc8e74198537fdef0d9d173d0bb5e536df97c2"
+    },
+    "race": {
+      "command": "go test -v -count=1 -p=1 -timeout 8m -tags=integration -race -run '^(TestComposerAuthorizationWithStockComposer|TestComposerGroupSelectsOneOwnerAndFencesOldDownloadURLs|TestComposerHostedBindsArchiveAndCurrentTenantPolicy|TestComposerHostedLifecycleRestoresExactRetainedDistribution|TestComposerHostedSearchAndListFollowCurrentPolicy|TestComposerHostedSeparatesDevelopmentMetadataFromTaggedVersions|TestComposerProxyBindsStrongCatalogAndSeparateDownloadAuthority|TestComposerProxyPinsChecksumlessDistributionsAtFirstFetch|TestReplicationAcrossInstallationsComposerPackagesWithStockComposer|TestReplicationPullsComposerPackagesWithStockComposer)$' ./internal/server",
+      "passed": [
+        "TestComposerAuthorizationWithStockComposer",
+        "TestComposerGroupSelectsOneOwnerAndFencesOldDownloadURLs",
+        "TestComposerHostedBindsArchiveAndCurrentTenantPolicy",
+        "TestComposerHostedSeparatesDevelopmentMetadataFromTaggedVersions",
+        "TestComposerHostedLifecycleRestoresExactRetainedDistribution",
+        "TestComposerProxyBindsStrongCatalogAndSeparateDownloadAuthority",
+        "TestComposerProxyPinsChecksumlessDistributionsAtFirstFetch",
+        "TestComposerHostedSearchAndListFollowCurrentPolicy",
+        "TestReplicationPullsComposerPackagesWithStockComposer",
+        "TestReplicationAcrossInstallationsComposerPackagesWithStockComposer"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 24.677,
+      "sha256": "f9ed6510047b24908c1122b57fba04ce6027bd9e7e94052ce4d7e37e30a77ea4"
+    }
+  },
+  "deployment": "Single macOS arm64 host, temporary PostgreSQL 16.15 databases on 35432 and isolated HTTP or TLS listeners on 38443. Stock Composer 2.11.4 under PHP 8.6.0, stock curl 8.7.1 and private test credentials. No package scripts or plugins. The tests use linked registry handlers. The clean CLI and daemon build identifies the candidate.",
+  "first_observations": "evidence/2026-12-21/composer-discovery-first-observations.json",
+  "observations": [
+    "Cold proxy discovery returns no results without origin traffic. Current validated cached distributions appear after review, including a first-fetch pin. Retained bytes alone cannot authorize a result after metadata mismatch, failed refill, digest denial or expiration.",
+    "Stock Composer searched a mixed group, returned two group URLs and installed the hosted library and proxy application with their exact expected file contents. A withheld hosted owner and a namespace assignment prevented proxy fallback. A lower mirror appeared only after a fresh negative result at the earlier mirror.",
+    "Two tenants used identical group, repository and package names. Only the tenant with the denied digest lost that result. An ungranted reader saw no restricted names. Current group decisions and member rights were checked. Name and byte budgets failed without partial output.",
+    "The ordinary hosted, lifecycle and replication cases passed, including two local installations on IPv6 and IPv4 loopback."
+  ],
+  "other_checks": {
+    "command": "python3 scripts/check_architecture.py && go vet -tags=integration ./internal/store ./internal/server && go test -count=1 ./internal/composer ./internal/store && go test -race -count=1 ./internal/composer ./internal/store",
+    "sha256": "48fc4877ecf5df591c2ad00518110c5221e160eef3cc716a1f79ada225e3fb17",
+    "exit_code": 0
+  },
+  "limits": [
+    "Discovery operates on retained, validated archives. It does not query an uncached public package index. The Packagist and GitHub network case was not selected. No count for it.",
+    "Controlled origins on one machine. No managed external integration, workload scale or native Linux campaign on this candidate.",
+    "The latest full build, lint, unit and race source gates together were at 2ecb1329. Broad enterprise qualification is incomplete."
+  ]
+}

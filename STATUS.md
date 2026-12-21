@@ -11,6 +11,14 @@ Broad readiness, security and packaging remain unqualified.
 232 capabilities are verified at their recorded candidates, 177 are
 implementing, 38 are planned and 3 are implemented pending verification.
 
+- [Composer discovery at `b061974d`](evidence/2026-12-21/composer-discovery-b061974d-local.json)
+  passed ten integration cases in each mode. After
+  [the initial 404s](evidence/2026-12-21/composer-discovery-first-observations.json),
+  Composer 2.11.4 found and installed the hosted library and cached
+  application through one group. Tenant, grant, policy, freshness,
+  precedence and budget checks passed locally. The public Packagist
+  case and native Linux campaign remain open.
+
 - [Owner decisions for five package families](docs/adr/0233-private-galleries-and-package-formats.md)
   allow implementation to proceed on all 35 operations. For private VS Code
   and JetBrains clients that omit credentials, use an authenticated gateway
