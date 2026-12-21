@@ -11,6 +11,12 @@ Broad readiness, security and packaging remain unqualified.
 226 capabilities are verified at their recorded candidates, 183 are
 implementing, 38 are planned and 3 are implemented pending verification.
 
+- [Frozen installs at `0f3b0dd`](evidence/2026-12-21/locked-clients-0f3b0dd-local.json)
+  passed on macOS arm64 with and without the race detector. pnpm, Yarn,
+  uv and Poetry reused unchanged lockfiles after policy approval. pnpm
+  and uv also exercised group grant removal, restoration, revocation
+  and proxy outages. Both proxies refused stale responses when the
+  upstream required revalidation. Linux replay of the new cases is open.
 - [Chromium at `df92866`](evidence/2026-12-21/console-4ea9314aac.json)
   passed 23 tests and 196 checks with no skips or flaky results. The
   [scheduled retention run](evidence/2026-12-21/console-126721e30c.json)

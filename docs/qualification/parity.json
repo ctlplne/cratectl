@@ -1644,7 +1644,9 @@
       ],
       "client_versions": {
         "npm": "11.16.0",
-        "Node": "26.0.0"
+        "Node": "26.0.0",
+        "pnpm": "12.30.1",
+        "Yarn": "4.19.0"
       },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
@@ -1662,17 +1664,18 @@
         "delete/restore"
       ],
       "state": "implementing",
-      "candidate": "06156af19b9759035e96d63cf7a8bf52903235f7",
+      "candidate": "0f3b0dd6e0919e557891369149246f5c6bb46230",
       "evidence": [
         "evidence/2026-10-28/conformance-66bf8ca75a.json",
         "evidence/2026-10-28/conformance-122db557f4.json",
         "evidence/2026-10-28/conformance-ff864edb95.json",
         "evidence/2026-10-29/source-configuration-checkpoint.json",
         "evidence/2026-10-29/source-clean-postgres-race.txt",
-        "evidence/2026-12-20/npm-clients-be3a9bf-local.json"
+        "evidence/2026-12-20/npm-clients-be3a9bf-local.json",
+        "evidence/2026-12-21/locked-clients-0f3b0dd-local.json"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. pnpm and Yarn at be3a9bf (DEFECT.0213, ADR 0205): stock npm 11.16.0, pnpm 12.30.1 and Yarn 4.19.0 each published (pnpm refused a reader's publication); pnpm and Yarn installed a package with its dependency, wrote lockfiles with the registry's integrity and reinstalled frozen from them with empty caches, followed a dist-tag Yarn added, and, with the older versions two days old, took them under their default one-day release-age gates, hosted, through a group and through a proxy in another tenant; a wrong token installed nothing, another tenant's repository of the same name served only its own package, and denying a version left fresh resolutions on the older one and failed frozen installs naming it. Before the repair, default Yarn refused every version and pnpm's gate held nothing back. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/npm-clients-be3a9bf-local.json.",
-      "next_action": "Replay TestNPMRepositoriesWithStockPnpmAndYarn on Linux CI, then review the row against an accepted campaign that includes it."
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. pnpm and Yarn at be3a9bf (DEFECT.0213, ADR 0205): stock npm 11.16.0, pnpm 12.30.1 and Yarn 4.19.0 each published (pnpm refused a reader's publication); pnpm and Yarn installed a package with its dependency, wrote lockfiles with the registry's integrity and reinstalled frozen from them with empty caches, followed a dist-tag Yarn added, and, with the older versions two days old, took them under their default one-day release-age gates, hosted, through a group and through a proxy in another tenant; a wrong token installed nothing, another tenant's repository of the same name served only its own package, and denying a version left fresh resolutions on the older one and failed frozen installs naming it. Before the repair, default Yarn refused every version and pnpm's gate held nothing back. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/npm-clients-be3a9bf-local.json. The earlier client journey passed on Linux at 7f7b1b9. At 0f3b0dd the extended case passed on macOS arm64 in ordinary and race runs. pnpm and Yarn, uv and Poetry refused the denied version with empty caches and used the same lockfiles again after approval. The original lockfile bytes were unchanged.",
+      "next_action": "Replay the expanded TestNPMRepositoriesWithStockPnpmAndYarn in an accepted Linux campaign and review this operation against permission, failure and recovery evidence."
     },
     {
       "id": "FMT.NPM.PROXY",
@@ -1727,7 +1730,9 @@
       ],
       "client_versions": {
         "npm": "11.16.0",
-        "Node": "26.0.0"
+        "Node": "26.0.0",
+        "pnpm": "12.30.1",
+        "Yarn": "4.19.0"
       },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
@@ -1745,7 +1750,7 @@
         "delete/restore"
       ],
       "state": "implementing",
-      "candidate": "06156af19b9759035e96d63cf7a8bf52903235f7",
+      "candidate": "0f3b0dd6e0919e557891369149246f5c6bb46230",
       "evidence": [
         "evidence/2026-10-28/conformance-ff864edb95.json",
         "evidence/2026-10-29/source-configuration-checkpoint.json",
@@ -1753,10 +1758,11 @@
         "evidence/2026-12-18/fmt-npm-proxy-2aac0ab-signatures-and-provenance-local.json",
         "evidence/2026-12-19/conformance-b5ed57c0ed.json",
         "evidence/2026-12-19/defect-0209-conformance-review-first-failure-ci.json",
-        "evidence/2026-12-20/npm-clients-be3a9bf-local.json"
+        "evidence/2026-12-20/npm-clients-be3a9bf-local.json",
+        "evidence/2026-12-21/locked-clients-0f3b0dd-local.json"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. Signatures and provenance at 2aac0ab: Stock npm 11.16.0 installed semver 7.8.6, @sigstore/core 4.0.2 and ms 2.1.3 through a cratectl proxy of the public registry.npmjs.org, and npm audit signatures through the proxy verified their 3 registry signatures and 2 packages' attestations. Packuments carried the registry's signatures unchanged and attestation links on the proxy. Conformance at e62beff (macOS ARM64, native PostgreSQL 16.15, binaries built from the clean candidate): the npmproxy mode's 40 assertions passed, its review-required checks corrected to ADR 0173's first-request quarantine (DEFECT.0209). A review-required proxy lists the versions it never fetched; the conventional route and the advertised tarball link store a version's bytes for review and are refused; held versions leave the metadata; and an allowed version returns. Linux CI at 2acf086 had failed the check that predated ADR 0173; the corrected check has not yet run on Linux. pnpm and Yarn at be3a9bf (DEFECT.0213, ADR 0205): stock npm 11.16.0, pnpm 12.30.1 and Yarn 4.19.0 each published (pnpm refused a reader's publication); pnpm and Yarn installed a package with its dependency, wrote lockfiles with the registry's integrity and reinstalled frozen from them with empty caches, followed a dist-tag Yarn added, and, with the older versions two days old, took them under their default one-day release-age gates, hosted, through a group and through a proxy in another tenant; a wrong token installed nothing, another tenant's repository of the same name served only its own package, and denying a version left fresh resolutions on the older one and failed frozen installs naming it. Before the repair, default Yarn refused every version and pnpm's gate held nothing back. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/npm-clients-be3a9bf-local.json.",
-      "next_action": "Replay TestNPMRepositoriesWithStockPnpmAndYarn on Linux CI, then review the row against an accepted campaign that includes it."
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. Signatures and provenance at 2aac0ab: Stock npm 11.16.0 installed semver 7.8.6, @sigstore/core 4.0.2 and ms 2.1.3 through a cratectl proxy of the public registry.npmjs.org, and npm audit signatures through the proxy verified their 3 registry signatures and 2 packages' attestations. Packuments carried the registry's signatures unchanged and attestation links on the proxy. Conformance at e62beff (macOS ARM64, native PostgreSQL 16.15, binaries built from the clean candidate): the npmproxy mode's 40 assertions passed, its review-required checks corrected to ADR 0173's first-request quarantine (DEFECT.0209). A review-required proxy lists the versions it never fetched; the conventional route and the advertised tarball link store a version's bytes for review and are refused; held versions leave the metadata; and an allowed version returns. Linux CI at 2acf086 had failed the check that predated ADR 0173; the corrected check has not yet run on Linux. pnpm and Yarn at be3a9bf (DEFECT.0213, ADR 0205): stock npm 11.16.0, pnpm 12.30.1 and Yarn 4.19.0 each published (pnpm refused a reader's publication); pnpm and Yarn installed a package with its dependency, wrote lockfiles with the registry's integrity and reinstalled frozen from them with empty caches, followed a dist-tag Yarn added, and, with the older versions two days old, took them under their default one-day release-age gates, hosted, through a group and through a proxy in another tenant; a wrong token installed nothing, another tenant's repository of the same name served only its own package, and denying a version left fresh resolutions on the older one and failed frozen installs naming it. Before the repair, default Yarn refused every version and pnpm's gate held nothing back. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/npm-clients-be3a9bf-local.json. The earlier client journey passed on Linux at 7f7b1b9. At 0f3b0dd the extended case passed on macOS arm64 in ordinary and race runs. Both proxy fixtures revalidated online and served two stale responses during the outage. With must-revalidate each refused both stale responses. The extended grant and outage checks used pnpm and uv.",
+      "next_action": "Replay the expanded TestNPMRepositoriesWithStockPnpmAndYarn in an accepted Linux campaign and review this operation against permission, failure and recovery evidence."
     },
     {
       "id": "FMT.NPM.GROUP",
@@ -1811,7 +1817,9 @@
       ],
       "client_versions": {
         "npm": "11.16.0",
-        "Node": "26.0.0"
+        "Node": "26.0.0",
+        "pnpm": "12.30.1",
+        "Yarn": "4.19.0"
       },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
@@ -1829,16 +1837,17 @@
         "delete/restore"
       ],
       "state": "implementing",
-      "candidate": "06156af19b9759035e96d63cf7a8bf52903235f7",
+      "candidate": "0f3b0dd6e0919e557891369149246f5c6bb46230",
       "evidence": [
         "evidence/2026-10-28/conformance-ff864edb95.json",
         "evidence/2026-10-29/source-configuration-checkpoint.json",
         "evidence/2026-10-29/source-clean-postgres-race.txt",
         "evidence/2026-12-18/fmt-npm-group-2aac0ab-signatures-and-provenance-local.json",
-        "evidence/2026-12-20/npm-clients-be3a9bf-local.json"
+        "evidence/2026-12-20/npm-clients-be3a9bf-local.json",
+        "evidence/2026-12-21/locked-clients-0f3b0dd-local.json"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. Signatures and provenance at 2aac0ab: Through a group of a hosted repository and a proxy of registry.npmjs.org, stock npm 11.16.0 installed a hosted package and semver 7.8.6. npm audit signatures used the keys the group served from its proxy member, verified semver's registry signature and attestations, and reported the hosted package's missing registry signature, since cratectl does not sign. pnpm and Yarn at be3a9bf (DEFECT.0213, ADR 0205): stock npm 11.16.0, pnpm 12.30.1 and Yarn 4.19.0 each published (pnpm refused a reader's publication); pnpm and Yarn installed a package with its dependency, wrote lockfiles with the registry's integrity and reinstalled frozen from them with empty caches, followed a dist-tag Yarn added, and, with the older versions two days old, took them under their default one-day release-age gates, hosted, through a group and through a proxy in another tenant; a wrong token installed nothing, another tenant's repository of the same name served only its own package, and denying a version left fresh resolutions on the older one and failed frozen installs naming it. Before the repair, default Yarn refused every version and pnpm's gate held nothing back. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/npm-clients-be3a9bf-local.json.",
-      "next_action": "Replay TestNPMRepositoriesWithStockPnpmAndYarn on Linux CI, then review the row against an accepted campaign that includes it."
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. Signatures and provenance at 2aac0ab: Through a group of a hosted repository and a proxy of registry.npmjs.org, stock npm 11.16.0 installed a hosted package and semver 7.8.6. npm audit signatures used the keys the group served from its proxy member, verified semver's registry signature and attestations, and reported the hosted package's missing registry signature, since cratectl does not sign. pnpm and Yarn at be3a9bf (DEFECT.0213, ADR 0205): stock npm 11.16.0, pnpm 12.30.1 and Yarn 4.19.0 each published (pnpm refused a reader's publication); pnpm and Yarn installed a package with its dependency, wrote lockfiles with the registry's integrity and reinstalled frozen from them with empty caches, followed a dist-tag Yarn added, and, with the older versions two days old, took them under their default one-day release-age gates, hosted, through a group and through a proxy in another tenant; a wrong token installed nothing, another tenant's repository of the same name served only its own package, and denying a version left fresh resolutions on the older one and failed frozen installs naming it. Before the repair, default Yarn refused every version and pnpm's gate held nothing back. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/npm-clients-be3a9bf-local.json. The earlier client journey passed on Linux at 7f7b1b9. At 0f3b0dd the extended case passed on macOS arm64 in ordinary and race runs. pnpm and uv refused a locked install after removal of the group read grant, recovered after restoration and refused a revoked credential. The extended grant and outage checks used pnpm and uv.",
+      "next_action": "Replay the expanded TestNPMRepositoriesWithStockPnpmAndYarn in an accepted Linux campaign and review this operation against permission, failure and recovery evidence."
     },
     {
       "id": "FMT.NPM.REPLICATION",
@@ -2056,7 +2065,9 @@
       ],
       "client_versions": {
         "npm": "11.16.0",
-        "Node": "26.0.0"
+        "Node": "26.0.0",
+        "pnpm": "12.30.1",
+        "Yarn": "4.19.0"
       },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
@@ -2074,17 +2085,18 @@
         "delete/restore"
       ],
       "state": "implementing",
-      "candidate": "06156af19b9759035e96d63cf7a8bf52903235f7",
+      "candidate": "0f3b0dd6e0919e557891369149246f5c6bb46230",
       "evidence": [
         "evidence/2026-10-28/conformance-66bf8ca75a.json",
         "evidence/2026-10-28/conformance-122db557f4.json",
         "evidence/2026-10-28/conformance-ff864edb95.json",
         "evidence/2026-10-29/source-configuration-checkpoint.json",
         "evidence/2026-10-29/source-clean-postgres-race.txt",
-        "evidence/2026-12-20/npm-clients-be3a9bf-local.json"
+        "evidence/2026-12-20/npm-clients-be3a9bf-local.json",
+        "evidence/2026-12-21/locked-clients-0f3b0dd-local.json"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. pnpm and Yarn at be3a9bf (DEFECT.0213, ADR 0205): stock npm 11.16.0, pnpm 12.30.1 and Yarn 4.19.0 each published (pnpm refused a reader's publication); pnpm and Yarn installed a package with its dependency, wrote lockfiles with the registry's integrity and reinstalled frozen from them with empty caches, followed a dist-tag Yarn added, and, with the older versions two days old, took them under their default one-day release-age gates, hosted, through a group and through a proxy in another tenant; a wrong token installed nothing, another tenant's repository of the same name served only its own package, and denying a version left fresh resolutions on the older one and failed frozen installs naming it. Before the repair, default Yarn refused every version and pnpm's gate held nothing back. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/npm-clients-be3a9bf-local.json.",
-      "next_action": "Replay TestNPMRepositoriesWithStockPnpmAndYarn on Linux CI, then review the row against an accepted campaign that includes it."
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. pnpm and Yarn at be3a9bf (DEFECT.0213, ADR 0205): stock npm 11.16.0, pnpm 12.30.1 and Yarn 4.19.0 each published (pnpm refused a reader's publication); pnpm and Yarn installed a package with its dependency, wrote lockfiles with the registry's integrity and reinstalled frozen from them with empty caches, followed a dist-tag Yarn added, and, with the older versions two days old, took them under their default one-day release-age gates, hosted, through a group and through a proxy in another tenant; a wrong token installed nothing, another tenant's repository of the same name served only its own package, and denying a version left fresh resolutions on the older one and failed frozen installs naming it. Before the repair, default Yarn refused every version and pnpm's gate held nothing back. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/npm-clients-be3a9bf-local.json. The earlier client journey passed on Linux at 7f7b1b9. At 0f3b0dd the extended case passed on macOS arm64 in ordinary and race runs. pnpm and uv refused a locked install after removal of the group read grant, recovered after restoration and refused a revoked credential. The extended grant and outage checks used pnpm and uv.",
+      "next_action": "Replay the expanded TestNPMRepositoriesWithStockPnpmAndYarn in an accepted Linux campaign and review this operation against permission, failure and recovery evidence."
     },
     {
       "id": "FMT.NPM.LIFECYCLE",
@@ -2245,8 +2257,10 @@
       ],
       "client_versions": {
         "twine": "7.0.0",
-        "pip": "26.1.2",
-        "Python": "3.14.6"
+        "pip": "26.1.2, 26.2.2",
+        "Python": "3.14.6, 3.15.2",
+        "uv": "0.14.0",
+        "Poetry": "2.5.3"
       },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
@@ -2264,17 +2278,18 @@
         "delete/restore"
       ],
       "state": "implementing",
-      "candidate": "06156af19b9759035e96d63cf7a8bf52903235f7",
+      "candidate": "0f3b0dd6e0919e557891369149246f5c6bb46230",
       "evidence": [
         "evidence/2026-10-28/conformance-66bf8ca75a.json",
         "evidence/2026-10-28/conformance-122db557f4.json",
         "evidence/2026-10-28/conformance-7fecdeccdf.json",
         "evidence/2026-10-29/source-configuration-checkpoint.json",
         "evidence/2026-10-29/source-clean-postgres-race.txt",
-        "evidence/2026-12-20/pypi-clients-276c538-local.json"
+        "evidence/2026-12-20/pypi-clients-276c538-local.json",
+        "evidence/2026-12-21/locked-clients-0f3b0dd-local.json"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. uv and Poetry at 276c538 (DEFECT.0214, DEFECT.0215, ADR 0206): stock uv 0.14.0 and Poetry 2.5.3 built and published (uv refused a reader's publication); the JSON project page reported API version 1.1 with its versions and an upload time on each file; with the older files two days old, uv's --exclude-newer and pip 26.2.2's --uploaded-prior-to took them, hosted, through a group and through a proxy in another tenant; uv and Poetry locked a project with its dependency, recorded the index's hashes, reinstalled from their lockfiles into new environments, and installed through the group and the proxy; a wrong token resolved nothing, another tenant's repository of the same name served only its own project, and denying a version left fresh resolutions on the older one and failed a frozen install naming it. Before the repair, uv's and Poetry's builds of projects without a readme were refused, uv's cutoff found no version and pip refused the index. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/pypi-clients-276c538-local.json.",
-      "next_action": "Replay TestPyPIRepositoriesWithStockUVAndPoetry on Linux CI, then review the row against an accepted campaign that includes it."
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. uv and Poetry at 276c538 (DEFECT.0214, DEFECT.0215, ADR 0206): stock uv 0.14.0 and Poetry 2.5.3 built and published (uv refused a reader's publication); the JSON project page reported API version 1.1 with its versions and an upload time on each file; with the older files two days old, uv's --exclude-newer and pip 26.2.2's --uploaded-prior-to took them, hosted, through a group and through a proxy in another tenant; uv and Poetry locked a project with its dependency, recorded the index's hashes, reinstalled from their lockfiles into new environments, and installed through the group and the proxy; a wrong token resolved nothing, another tenant's repository of the same name served only its own project, and denying a version left fresh resolutions on the older one and failed a frozen install naming it. Before the repair, uv's and Poetry's builds of projects without a readme were refused, uv's cutoff found no version and pip refused the index. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/pypi-clients-276c538-local.json. The earlier client journey passed on Linux at 7f7b1b9. At 0f3b0dd the extended case passed on macOS arm64 in ordinary and race runs. pnpm and Yarn, uv and Poetry refused the denied version with empty caches and used the same lockfiles again after approval. The original lockfile bytes were unchanged.",
+      "next_action": "Replay the expanded TestPyPIRepositoriesWithStockUVAndPoetry in an accepted Linux campaign and review this operation against permission, failure and recovery evidence."
     },
     {
       "id": "FMT.PYPI.PROXY",
@@ -2330,8 +2345,10 @@
       ],
       "client_versions": {
         "twine": "7.0.0",
-        "pip": "26.1.2",
-        "Python": "3.14.6"
+        "pip": "26.1.2, 26.2.2",
+        "Python": "3.14.6, 3.15.2",
+        "uv": "0.14.0",
+        "Poetry": "2.5.3"
       },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
@@ -2349,17 +2366,18 @@
         "delete/restore"
       ],
       "state": "implementing",
-      "candidate": "06156af19b9759035e96d63cf7a8bf52903235f7",
+      "candidate": "0f3b0dd6e0919e557891369149246f5c6bb46230",
       "evidence": [
         "evidence/2026-10-28/conformance-7fecdeccdf.json",
         "evidence/2026-10-29/source-configuration-checkpoint.json",
         "evidence/2026-10-29/source-clean-postgres-race.txt",
         "evidence/2026-12-19/conformance-e21c62c901.json",
         "evidence/2026-12-19/defect-0209-conformance-review-first-failure-ci.json",
-        "evidence/2026-12-20/pypi-clients-276c538-local.json"
+        "evidence/2026-12-20/pypi-clients-276c538-local.json",
+        "evidence/2026-12-21/locked-clients-0f3b0dd-local.json"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. Conformance at e62beff (macOS ARM64, native PostgreSQL 16.15, binaries built from the clean candidate): the pypiproxy mode's 30 assertions passed, its review-required checks corrected to ADR 0173's first-request quarantine (DEFECT.0209). A review-required proxy lists files it never fetched; a download stores the bytes for review and is refused; held files leave the index; and an allowed file returns with its PEP 658 sidecar. The corrected check has not yet run on Linux. uv and Poetry at 276c538 (DEFECT.0214, DEFECT.0215, ADR 0206): stock uv 0.14.0 and Poetry 2.5.3 built and published (uv refused a reader's publication); the JSON project page reported API version 1.1 with its versions and an upload time on each file; with the older files two days old, uv's --exclude-newer and pip 26.2.2's --uploaded-prior-to took them, hosted, through a group and through a proxy in another tenant; uv and Poetry locked a project with its dependency, recorded the index's hashes, reinstalled from their lockfiles into new environments, and installed through the group and the proxy; a wrong token resolved nothing, another tenant's repository of the same name served only its own project, and denying a version left fresh resolutions on the older one and failed a frozen install naming it. Before the repair, uv's and Poetry's builds of projects without a readme were refused, uv's cutoff found no version and pip refused the index. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/pypi-clients-276c538-local.json.",
-      "next_action": "Replay TestPyPIRepositoriesWithStockUVAndPoetry on Linux CI, then review the row against an accepted campaign that includes it."
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. Conformance at e62beff (macOS ARM64, native PostgreSQL 16.15, binaries built from the clean candidate): the pypiproxy mode's 30 assertions passed, its review-required checks corrected to ADR 0173's first-request quarantine (DEFECT.0209). A review-required proxy lists files it never fetched; a download stores the bytes for review and is refused; held files leave the index; and an allowed file returns with its PEP 658 sidecar. The corrected check has not yet run on Linux. uv and Poetry at 276c538 (DEFECT.0214, DEFECT.0215, ADR 0206): stock uv 0.14.0 and Poetry 2.5.3 built and published (uv refused a reader's publication); the JSON project page reported API version 1.1 with its versions and an upload time on each file; with the older files two days old, uv's --exclude-newer and pip 26.2.2's --uploaded-prior-to took them, hosted, through a group and through a proxy in another tenant; uv and Poetry locked a project with its dependency, recorded the index's hashes, reinstalled from their lockfiles into new environments, and installed through the group and the proxy; a wrong token resolved nothing, another tenant's repository of the same name served only its own project, and denying a version left fresh resolutions on the older one and failed a frozen install naming it. Before the repair, uv's and Poetry's builds of projects without a readme were refused, uv's cutoff found no version and pip refused the index. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/pypi-clients-276c538-local.json. The earlier client journey passed on Linux at 7f7b1b9. At 0f3b0dd the extended case passed on macOS arm64 in ordinary and race runs. Both proxy fixtures revalidated online and served two stale responses during the outage. With must-revalidate each refused both stale responses. The extended grant and outage checks used pnpm and uv.",
+      "next_action": "Replay the expanded TestPyPIRepositoriesWithStockUVAndPoetry in an accepted Linux campaign and review this operation against permission, failure and recovery evidence."
     },
     {
       "id": "FMT.PYPI.GROUP",
@@ -2415,8 +2433,10 @@
       ],
       "client_versions": {
         "twine": "7.0.0",
-        "pip": "26.1.2",
-        "Python": "3.14.6"
+        "pip": "26.1.2, 26.2.2",
+        "Python": "3.14.6, 3.15.2",
+        "uv": "0.14.0",
+        "Poetry": "2.5.3"
       },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
@@ -2434,15 +2454,16 @@
         "delete/restore"
       ],
       "state": "implementing",
-      "candidate": "06156af19b9759035e96d63cf7a8bf52903235f7",
+      "candidate": "0f3b0dd6e0919e557891369149246f5c6bb46230",
       "evidence": [
         "evidence/2026-10-28/conformance-7fecdeccdf.json",
         "evidence/2026-10-29/source-configuration-checkpoint.json",
         "evidence/2026-10-29/source-clean-postgres-race.txt",
-        "evidence/2026-12-20/pypi-clients-276c538-local.json"
+        "evidence/2026-12-20/pypi-clients-276c538-local.json",
+        "evidence/2026-12-21/locked-clients-0f3b0dd-local.json"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. uv and Poetry at 276c538 (DEFECT.0214, DEFECT.0215, ADR 0206): stock uv 0.14.0 and Poetry 2.5.3 built and published (uv refused a reader's publication); the JSON project page reported API version 1.1 with its versions and an upload time on each file; with the older files two days old, uv's --exclude-newer and pip 26.2.2's --uploaded-prior-to took them, hosted, through a group and through a proxy in another tenant; uv and Poetry locked a project with its dependency, recorded the index's hashes, reinstalled from their lockfiles into new environments, and installed through the group and the proxy; a wrong token resolved nothing, another tenant's repository of the same name served only its own project, and denying a version left fresh resolutions on the older one and failed a frozen install naming it. Before the repair, uv's and Poetry's builds of projects without a readme were refused, uv's cutoff found no version and pip refused the index. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/pypi-clients-276c538-local.json.",
-      "next_action": "Replay TestPyPIRepositoriesWithStockUVAndPoetry on Linux CI, then review the row against an accepted campaign that includes it."
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. uv and Poetry at 276c538 (DEFECT.0214, DEFECT.0215, ADR 0206): stock uv 0.14.0 and Poetry 2.5.3 built and published (uv refused a reader's publication); the JSON project page reported API version 1.1 with its versions and an upload time on each file; with the older files two days old, uv's --exclude-newer and pip 26.2.2's --uploaded-prior-to took them, hosted, through a group and through a proxy in another tenant; uv and Poetry locked a project with its dependency, recorded the index's hashes, reinstalled from their lockfiles into new environments, and installed through the group and the proxy; a wrong token resolved nothing, another tenant's repository of the same name served only its own project, and denying a version left fresh resolutions on the older one and failed a frozen install naming it. Before the repair, uv's and Poetry's builds of projects without a readme were refused, uv's cutoff found no version and pip refused the index. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/pypi-clients-276c538-local.json. The earlier client journey passed on Linux at 7f7b1b9. At 0f3b0dd the extended case passed on macOS arm64 in ordinary and race runs. pnpm and uv refused a locked install after removal of the group read grant, recovered after restoration and refused a revoked credential. The extended grant and outage checks used pnpm and uv.",
+      "next_action": "Replay the expanded TestPyPIRepositoriesWithStockUVAndPoetry in an accepted Linux campaign and review this operation against permission, failure and recovery evidence."
     },
     {
       "id": "FMT.PYPI.REPLICATION",
@@ -2664,8 +2685,10 @@
       ],
       "client_versions": {
         "twine": "7.0.0",
-        "pip": "26.1.2",
-        "Python": "3.14.6"
+        "pip": "26.1.2, 26.2.2",
+        "Python": "3.14.6, 3.15.2",
+        "uv": "0.14.0",
+        "Poetry": "2.5.3"
       },
       "test_data": "Two nontrivial versions plus a dependency package; same coordinates in two tenants.",
       "permission_cases": [
@@ -2683,17 +2706,18 @@
         "delete/restore"
       ],
       "state": "implementing",
-      "candidate": "06156af19b9759035e96d63cf7a8bf52903235f7",
+      "candidate": "0f3b0dd6e0919e557891369149246f5c6bb46230",
       "evidence": [
         "evidence/2026-10-28/conformance-66bf8ca75a.json",
         "evidence/2026-10-28/conformance-122db557f4.json",
         "evidence/2026-10-28/conformance-7fecdeccdf.json",
         "evidence/2026-10-29/source-configuration-checkpoint.json",
         "evidence/2026-10-29/source-clean-postgres-race.txt",
-        "evidence/2026-12-20/pypi-clients-276c538-local.json"
+        "evidence/2026-12-20/pypi-clients-276c538-local.json",
+        "evidence/2026-12-21/locked-clients-0f3b0dd-local.json"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. uv and Poetry at 276c538 (DEFECT.0214, DEFECT.0215, ADR 0206): stock uv 0.14.0 and Poetry 2.5.3 built and published (uv refused a reader's publication); the JSON project page reported API version 1.1 with its versions and an upload time on each file; with the older files two days old, uv's --exclude-newer and pip 26.2.2's --uploaded-prior-to took them, hosted, through a group and through a proxy in another tenant; uv and Poetry locked a project with its dependency, recorded the index's hashes, reinstalled from their lockfiles into new environments, and installed through the group and the proxy; a wrong token resolved nothing, another tenant's repository of the same name served only its own project, and denying a version left fresh resolutions on the older one and failed a frozen install naming it. Before the repair, uv's and Poetry's builds of projects without a readme were refused, uv's cutoff found no version and pip refused the index. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/pypi-clients-276c538-local.json.",
-      "next_action": "Replay TestPyPIRepositoriesWithStockUVAndPoetry on Linux CI, then review the row against an accepted campaign that includes it."
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. uv and Poetry at 276c538 (DEFECT.0214, DEFECT.0215, ADR 0206): stock uv 0.14.0 and Poetry 2.5.3 built and published (uv refused a reader's publication); the JSON project page reported API version 1.1 with its versions and an upload time on each file; with the older files two days old, uv's --exclude-newer and pip 26.2.2's --uploaded-prior-to took them, hosted, through a group and through a proxy in another tenant; uv and Poetry locked a project with its dependency, recorded the index's hashes, reinstalled from their lockfiles into new environments, and installed through the group and the proxy; a wrong token resolved nothing, another tenant's repository of the same name served only its own project, and denying a version left fresh resolutions on the older one and failed a frozen install naming it. Before the repair, uv's and Poetry's builds of projects without a readme were refused, uv's cutoff found no version and pip refused the index. Local macOS ARM64 with real PostgreSQL; Linux replay pending; evidence/2026-12-20/pypi-clients-276c538-local.json. The earlier client journey passed on Linux at 7f7b1b9. At 0f3b0dd the extended case passed on macOS arm64 in ordinary and race runs. pnpm and uv refused a locked install after removal of the group read grant, recovered after restoration and refused a revoked credential. The extended grant and outage checks used pnpm and uv.",
+      "next_action": "Replay the expanded TestPyPIRepositoriesWithStockUVAndPoetry in an accepted Linux campaign and review this operation against permission, failure and recovery evidence."
     },
     {
       "id": "FMT.PYPI.LIFECYCLE",
