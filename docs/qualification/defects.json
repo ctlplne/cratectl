@@ -2314,6 +2314,16 @@
       "repair": "Keep a complete cached revision visible for a transient failure only while its stale deadline, current source and policy permit it.",
       "replay": "evidence/2026-12-21/conan-d89993c7-local.json",
       "limits": "The expanded restart and deployment replay passed at d89993c7 on macOS arm64. Both native Linux architectures remain open."
+    },
+    {
+      "id": "DEFECT.0228",
+      "summary": "A second NuGet exact lookup failed during a registration outage even when the proxy had recently read every description and still had the current flat listing.",
+      "state": "repaired and replayed locally",
+      "candidate": "a197328221aad203db2b84757455c408178905aa",
+      "first_failure": "evidence/2026-12-21/nuget-8c7e907d-local.json",
+      "repair": "Retain the complete normalized registration through the common retrieval lease. Keep the shortest fresh and stale windows, require fresh catalogs and recompute visibility and URLs under current policy after each fill.",
+      "replay": "evidence/2026-12-21/nuget-access-a1973282-local.json",
+      "limits": "Both Linux architectures await an accepted replay. See ADR 0230."
     }
   ]
 }

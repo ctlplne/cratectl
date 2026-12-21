@@ -1,0 +1,114 @@
+{
+  "candidate": "a197328221aad203db2b84757455c408178905aa",
+  "date": "2026-12-21",
+  "platform": "macOS 27.2 arm64",
+  "go": "1.27.5",
+  "postgresql": "16.15",
+  "qualification": "local scoped replay",
+  "verified_capabilities_added": 0,
+  "broad_readiness": false,
+  "build": {
+    "command": "make build",
+    "vcs_modified": false,
+    "vcs_revision": "a197328221aad203db2b84757455c408178905aa",
+    "sha256": {
+      "cratectl": "7b7fbf0a2d6c7f027ab5fb190b6824088127467c24cd69f173e184e836690ca5",
+      "cratectld": "a3540b5cf477945c49e22cf7af9927541677be01bb41630293153f587ee33c24"
+    }
+  },
+  "before": {
+    "report": "evidence/2026-12-21/nuget-8c7e907d-local.json",
+    "sha256": "533d567d91bf0a68d9e5fe3df5bf12897903df75293125ae60594c25bb01e9dd",
+    "observation": "The original exact lookup failure returned 502 on 6af5ca57 with the new test. The initial cache implementation passed the 14 client and PostgreSQL cases at 8c7e907d. The wider unit suite identified a discarded stale window there. The 79e56abf follow-up retains the shortest windows and preserves fresh-only selection."
+  },
+  "decision": "docs/adr/0230-nuget-registration-cache.md",
+  "topology": "Real disposable PostgreSQL databases on 127.0.0.1:35432 and local storage. The process test used cratectld on 127.0.0.1:38443 with a fixture origin on [::1]:38443. Other tests used server handlers or loopback listeners. PowerShell ran on Linux in an auto-removed Docker container on this Mac. The selector process test also used an IPv6 loopback upstream with a controlled pause during a transfer.",
+  "clients": {
+    "dotnet_sdk": "10.0.403",
+    "PowerShell": "7.7.1",
+    "PSResourceGet": "1.3.1",
+    "preexisting_client_image": "docker.io/library/ubuntu@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391",
+    "curl": "8.7.1"
+  },
+  "results": {
+    "plain": {
+      "command": "go test -p=1 -count=1 -timeout=12m -tags=integration -v -run '^(TestNuGetConcurrentCoordinatesAndCompleteIndexBudget|TestNuGetDiscoveryUsesCurrentCatalogPolicyAndGrants|TestNuGetGroupKeepsPackageAuthorityAcrossPolicyAndUpstreamChanges|TestNuGetHostedPublicationPolicyBytesAndLifecycle|TestNuGetListingIsDurableAndPreservesConsumption|TestNuGetProxyCatalogRefreshesWithoutFreshness|TestNuGetProxyFlatContainerUsesCurrentPolicyAndImmutableArchives|TestNuGetProxyRegistrationsAcrossDaemonRestartWithStockDotnet|TestNuGetProxyRegistrationsFromRemoteAndStoredPackages|TestNuGetRebuildRollsBackMetadataWhenOutboxIsFull|TestNuGetRepositoriesWithStockPowerShell|TestNuGetSearchThroughProxiesAndGroups|TestNuGetSearchThroughProxiesAndGroupsWithStockDotnet|TestNuGetServiceIndexBindsApprovedPackageAuthorityAndSeparateCredentials|TestContentSelectorsAcrossGroupChangesAndDaemonRestartWithCurl|TestPathSelectorsScopeRestrictedRepositoryAccessWithCurl)$' ./internal/server",
+      "passed": [
+        "TestNuGetDiscoveryUsesCurrentCatalogPolicyAndGrants",
+        "TestNuGetRebuildRollsBackMetadataWhenOutboxIsFull",
+        "TestNuGetGroupKeepsPackageAuthorityAcrossPolicyAndUpstreamChanges",
+        "TestNuGetListingIsDurableAndPreservesConsumption",
+        "TestNuGetHostedPublicationPolicyBytesAndLifecycle",
+        "TestNuGetConcurrentCoordinatesAndCompleteIndexBudget",
+        "TestNuGetRepositoriesWithStockPowerShell",
+        "TestNuGetProxyFlatContainerUsesCurrentPolicyAndImmutableArchives",
+        "TestNuGetProxyCatalogRefreshesWithoutFreshness",
+        "TestNuGetProxyRegistrationsFromRemoteAndStoredPackages",
+        "TestNuGetProxyRegistrationsAcrossDaemonRestartWithStockDotnet",
+        "TestNuGetSearchThroughProxiesAndGroupsWithStockDotnet",
+        "TestNuGetSearchThroughProxiesAndGroups",
+        "TestNuGetServiceIndexBindsApprovedPackageAuthorityAndSeparateCredentials",
+        "TestPathSelectorsScopeRestrictedRepositoryAccessWithCurl",
+        "TestContentSelectorsAcrossGroupChangesAndDaemonRestartWithCurl"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 63.16,
+      "sha256": "21f6ca1b2a06578b26b66515fb5a0f303a56f44787fb3b4d6d6d3d7e0bafc1f8"
+    },
+    "race": {
+      "command": "go test -p=1 -count=1 -timeout=12m -tags=integration -race -v -run '^(TestNuGetConcurrentCoordinatesAndCompleteIndexBudget|TestNuGetDiscoveryUsesCurrentCatalogPolicyAndGrants|TestNuGetGroupKeepsPackageAuthorityAcrossPolicyAndUpstreamChanges|TestNuGetHostedPublicationPolicyBytesAndLifecycle|TestNuGetListingIsDurableAndPreservesConsumption|TestNuGetProxyCatalogRefreshesWithoutFreshness|TestNuGetProxyFlatContainerUsesCurrentPolicyAndImmutableArchives|TestNuGetProxyRegistrationsAcrossDaemonRestartWithStockDotnet|TestNuGetProxyRegistrationsFromRemoteAndStoredPackages|TestNuGetRebuildRollsBackMetadataWhenOutboxIsFull|TestNuGetRepositoriesWithStockPowerShell|TestNuGetSearchThroughProxiesAndGroups|TestNuGetSearchThroughProxiesAndGroupsWithStockDotnet|TestNuGetServiceIndexBindsApprovedPackageAuthorityAndSeparateCredentials|TestContentSelectorsAcrossGroupChangesAndDaemonRestartWithCurl|TestPathSelectorsScopeRestrictedRepositoryAccessWithCurl)$' ./internal/server",
+      "passed": [
+        "TestNuGetDiscoveryUsesCurrentCatalogPolicyAndGrants",
+        "TestNuGetRebuildRollsBackMetadataWhenOutboxIsFull",
+        "TestNuGetGroupKeepsPackageAuthorityAcrossPolicyAndUpstreamChanges",
+        "TestNuGetListingIsDurableAndPreservesConsumption",
+        "TestNuGetHostedPublicationPolicyBytesAndLifecycle",
+        "TestNuGetConcurrentCoordinatesAndCompleteIndexBudget",
+        "TestNuGetRepositoriesWithStockPowerShell",
+        "TestNuGetProxyFlatContainerUsesCurrentPolicyAndImmutableArchives",
+        "TestNuGetProxyCatalogRefreshesWithoutFreshness",
+        "TestNuGetProxyRegistrationsFromRemoteAndStoredPackages",
+        "TestNuGetProxyRegistrationsAcrossDaemonRestartWithStockDotnet",
+        "TestNuGetSearchThroughProxiesAndGroupsWithStockDotnet",
+        "TestNuGetSearchThroughProxiesAndGroups",
+        "TestNuGetServiceIndexBindsApprovedPackageAuthorityAndSeparateCredentials",
+        "TestPathSelectorsScopeRestrictedRepositoryAccessWithCurl",
+        "TestContentSelectorsAcrossGroupChangesAndDaemonRestartWithCurl"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 65.107,
+      "sha256": "fd69abe06cc6d9e8567b2c1f0dc48733e059bc302d348aa0da457e28280d27df"
+    }
+  },
+  "observations": [
+    "Fresh dotnet package search --exact-match clients listed Fixture.Words 1.0.0 and 2.0.0 through the group and proxy during a registration outage. A local denial removed 2.0.0 from both. No warm registration request contacted the unavailable upstream.",
+    "A separate dotnet restart journey counted exactly one upstream flat index and one registration index on the cold request. A new daemon with the same storage served both endpoints to clients with fresh homes while the origin returned 503. Zero origin requests were made after restart. No archives had been downloaded.",
+    "The gzip fixture covered inline and external pages, missing and short pages, duplicate versions, foreign IDs, the second Cache-Control header, no-store, no-cache, expiry, a newly listed version, forced failure, retry suppression, recovery, local nuspec preference, and ungranted reads.",
+    "During page fetch, the response reflected a newly denied digest. After reapproval it listed all versions. Switching group ownership during refresh returned 503 and the next group request returned 404 from its empty member. Direct access to the original proxy still succeeded.",
+    "The existing PowerShell module installation, search, service index, group ownership, listing, grants and publication cases passed.",
+    "The retrieval recorded 600 seconds of stale time with the fixture defaults, zero after a single page required revalidation, and 600 again after recovery. Expiry of only the registration returned 502 during HTTP 503 even when stale time remained.",
+    "The generic group required path access to both the group and consulted member. An unavailable grant on the first member prevented fallback to a later member with the same path. The regular generic path selector test also covered reader and writer behavior, removal of grants and selectors, and another tenant.",
+    "In separate in-flight curl reads, withdrawing the group expression and denying the proxy digest each returned 403 without the fixture bytes. Reapproval restored the original exact bytes. Switching to the hosted owner during a fill returned 503 and the next request returned the hosted bytes.",
+    "After a real daemon restart, a revoked member selector still returned 403. Regranting the exact path restored the hosted bytes. Revoking the group expression denied the group and left direct member access intact."
+  ],
+  "prior_selector_review": {
+    "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+    "accepted": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+    "test_inventory": "evidence/2026-12-21/linux-ci-7f7b1b9-integration.json",
+    "inventory_sha256": "f9cf58e7584c04a28a51ceaa135dc0ef828f452af6c07069bf7d158403361637",
+    "passed_in_both_phases_on_linux_amd64_and_arm64": [
+      "server/TestExpressionSelectorsScopeMavenCoordinatesWithStockMaven",
+      "server/TestPathSelectorsScopeRestrictedRepositoryAccessWithCurl",
+      "store/TestExpressionSelectorsReadMavenCoordinates"
+    ],
+    "limit": "These are the previously accepted selector tests at 7f7b1b9. The new daemon case was added at a1973282."
+  },
+  "limits": [
+    "The race detector covered the Go test process. The CLI and restarted daemon used ordinary builds. The two Linux native architectures still require an accepted replay on a candidate containing these changes.",
+    "Only fresh registration metadata and current flat listings can support these offline lookups. Uncached packages still require their upstream. Remote search remains live. Full registration refresh fetches all pages.",
+    "Local upstream fixtures only. Windows nuget.exe, Chocolatey, symbols and the macOS registration difference in DEFECT.0149 remain open. No new native CI or external registry was used.",
+    "The new selector scenario uses generic path-addressed reads. Maven expression tests belong to 7f7b1b9. Broader format selectors, federated mapping and multi-host concurrency still require qualification."
+  ]
+}

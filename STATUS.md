@@ -11,13 +11,23 @@ Broad readiness, security and packaging remain unqualified.
 229 capabilities are verified at their recorded candidates, 180 are
 implementing, 38 are planned and 3 are implemented pending verification.
 
+- [NuGet and content permissions at `a1973282`](evidence/2026-12-21/nuget-access-a1973282-local.json)
+  passed 16 local cases in both ordinary and race runs. After a daemon
+  restart with an unavailable origin, fresh dotnet clients listed both
+  previously described versions without downloading either archive.
+  NuGet checks included PowerShell installation, cache expiry, reapproval
+  and a group change during a refresh. Stock curl checked generic group
+  selectors across revocation, digest denial, owner change and restart.
+  The [initial replay](evidence/2026-12-21/nuget-8c7e907d-local.json)
+  records DEFECT.0228 and the subsequent unit failure. At `79e56abf`
+  the proxy began retaining both cache windows while admitting only fresh
+  metadata. Replay the expanded tests on native Linux amd64 and arm64.
+  Windows NuGet clients, symbols and DEFECT.0149 remain open.
 - [Readiness at `e89c5c82`](evidence/2026-12-21/readiness-e89c5c82-local.json)
   remains unqualified for assisted use, ordinary installation and
   enterprise release. Build, lint, unit and race checks passed. Security
   and packaging both returned exit code 2. Review this local series with
   `git log 9a26973d..main`. No new Linux campaign has run on this series.
-  Next local checks cover NuGet registrations during an upstream outage
-  and content permissions across concurrent group changes.
 - [SAML at `e89c5c82`](evidence/2026-12-21/saml-e89c5c82-local.json)
   passed with stock Keycloak 26.8.3 and SimpleSAMLphp 2.5.6 on macOS
   arm64. Before and after restarting the daemon, Chromium saw both

@@ -1,0 +1,112 @@
+{
+  "candidate": "8c7e907df166ae7b3b91cdbcbd3e25cb30f57f1a",
+  "date": "2026-12-21",
+  "platform": "macOS 27.2 arm64",
+  "go": "1.27.5",
+  "postgresql": "16.15",
+  "qualification": "local scoped replay",
+  "verified_capabilities_added": 0,
+  "broad_readiness": false,
+  "build": {
+    "command": "make build",
+    "vcs_modified": false,
+    "vcs_revision": "8c7e907df166ae7b3b91cdbcbd3e25cb30f57f1a",
+    "sha256": {
+      "cratectl": "30dfedf98d3612e83b185f3453a3e9d3bebc472e8bb37d76eec06e8916c4ed81",
+      "cratectld": "13d16202087a7bf7cf3a36f1b4889df5de99bb3025f42d356be4ee9dff9e95d5"
+    }
+  },
+  "decision": "docs/adr/0230-nuget-registration-cache.md",
+  "before": {
+    "base": "6af5ca57305ca1dcd5997222a7013f653202d386",
+    "test_uncommitted": true,
+    "test": "TestNuGetSearchThroughProxiesAndGroupsWithStockDotnet",
+    "failure_log_sha256": "c27880142a90046fe973f8e52872bd334429dbc0c5cc06084ce3fa72b352bcdd",
+    "observation": "An exact dotnet lookup through the proxy succeeded. The next exact lookup through a group over that proxy exited 1 with HTTP 502 when the upstream registration endpoint returned HTTP 503. Neither nupkg had been requested."
+  },
+  "topology": "Real disposable PostgreSQL databases on 127.0.0.1:35432 and local storage. The process test used cratectld on 127.0.0.1:38443 with a fixture origin on [::1]:38443. Other tests used server handlers or loopback listeners. PowerShell ran on Linux in an auto-removed Docker container on this Mac.",
+  "clients": {
+    "dotnet_sdk": "10.0.403",
+    "PowerShell": "7.7.1",
+    "PSResourceGet": "1.3.1",
+    "preexisting_client_image": "docker.io/library/ubuntu@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391"
+  },
+  "results": {
+    "plain": {
+      "command": "go test -p=1 -count=1 -timeout=12m -tags=integration -v -run '^(TestNuGetConcurrentCoordinatesAndCompleteIndexBudget|TestNuGetDiscoveryUsesCurrentCatalogPolicyAndGrants|TestNuGetGroupKeepsPackageAuthorityAcrossPolicyAndUpstreamChanges|TestNuGetHostedPublicationPolicyBytesAndLifecycle|TestNuGetListingIsDurableAndPreservesConsumption|TestNuGetProxyCatalogRefreshesWithoutFreshness|TestNuGetProxyFlatContainerUsesCurrentPolicyAndImmutableArchives|TestNuGetProxyRegistrationsAcrossDaemonRestartWithStockDotnet|TestNuGetProxyRegistrationsFromRemoteAndStoredPackages|TestNuGetRebuildRollsBackMetadataWhenOutboxIsFull|TestNuGetRepositoriesWithStockPowerShell|TestNuGetSearchThroughProxiesAndGroups|TestNuGetSearchThroughProxiesAndGroupsWithStockDotnet|TestNuGetServiceIndexBindsApprovedPackageAuthorityAndSeparateCredentials)$' ./internal/server",
+      "passed": [
+        "TestNuGetDiscoveryUsesCurrentCatalogPolicyAndGrants",
+        "TestNuGetRebuildRollsBackMetadataWhenOutboxIsFull",
+        "TestNuGetGroupKeepsPackageAuthorityAcrossPolicyAndUpstreamChanges",
+        "TestNuGetListingIsDurableAndPreservesConsumption",
+        "TestNuGetHostedPublicationPolicyBytesAndLifecycle",
+        "TestNuGetConcurrentCoordinatesAndCompleteIndexBudget",
+        "TestNuGetRepositoriesWithStockPowerShell",
+        "TestNuGetProxyFlatContainerUsesCurrentPolicyAndImmutableArchives",
+        "TestNuGetProxyCatalogRefreshesWithoutFreshness",
+        "TestNuGetProxyRegistrationsFromRemoteAndStoredPackages",
+        "TestNuGetProxyRegistrationsAcrossDaemonRestartWithStockDotnet",
+        "TestNuGetSearchThroughProxiesAndGroupsWithStockDotnet",
+        "TestNuGetSearchThroughProxiesAndGroups",
+        "TestNuGetServiceIndexBindsApprovedPackageAuthorityAndSeparateCredentials"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 61.295,
+      "sha256": "7278505571eb2e72a81678a75127a9a95585abaff8fc1ca7bad9b1460fad8453"
+    },
+    "race": {
+      "command": "go test -p=1 -count=1 -timeout=12m -tags=integration -race -v -run '^(TestNuGetConcurrentCoordinatesAndCompleteIndexBudget|TestNuGetDiscoveryUsesCurrentCatalogPolicyAndGrants|TestNuGetGroupKeepsPackageAuthorityAcrossPolicyAndUpstreamChanges|TestNuGetHostedPublicationPolicyBytesAndLifecycle|TestNuGetListingIsDurableAndPreservesConsumption|TestNuGetProxyCatalogRefreshesWithoutFreshness|TestNuGetProxyFlatContainerUsesCurrentPolicyAndImmutableArchives|TestNuGetProxyRegistrationsAcrossDaemonRestartWithStockDotnet|TestNuGetProxyRegistrationsFromRemoteAndStoredPackages|TestNuGetRebuildRollsBackMetadataWhenOutboxIsFull|TestNuGetRepositoriesWithStockPowerShell|TestNuGetSearchThroughProxiesAndGroups|TestNuGetSearchThroughProxiesAndGroupsWithStockDotnet|TestNuGetServiceIndexBindsApprovedPackageAuthorityAndSeparateCredentials)$' ./internal/server",
+      "passed": [
+        "TestNuGetDiscoveryUsesCurrentCatalogPolicyAndGrants",
+        "TestNuGetRebuildRollsBackMetadataWhenOutboxIsFull",
+        "TestNuGetGroupKeepsPackageAuthorityAcrossPolicyAndUpstreamChanges",
+        "TestNuGetListingIsDurableAndPreservesConsumption",
+        "TestNuGetHostedPublicationPolicyBytesAndLifecycle",
+        "TestNuGetConcurrentCoordinatesAndCompleteIndexBudget",
+        "TestNuGetRepositoriesWithStockPowerShell",
+        "TestNuGetProxyFlatContainerUsesCurrentPolicyAndImmutableArchives",
+        "TestNuGetProxyCatalogRefreshesWithoutFreshness",
+        "TestNuGetProxyRegistrationsFromRemoteAndStoredPackages",
+        "TestNuGetProxyRegistrationsAcrossDaemonRestartWithStockDotnet",
+        "TestNuGetSearchThroughProxiesAndGroupsWithStockDotnet",
+        "TestNuGetSearchThroughProxiesAndGroups",
+        "TestNuGetServiceIndexBindsApprovedPackageAuthorityAndSeparateCredentials"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 62.36,
+      "sha256": "6e228b65fbdd7507b88e18b23971b962e22165347322bd22c81e02a743e336fc"
+    }
+  },
+  "observations": [
+    "Fresh dotnet package search --exact-match clients listed Fixture.Words 1.0.0 and 2.0.0 through the group and proxy during a registration outage. A local denial removed 2.0.0 from both. No warm registration request contacted the unavailable upstream.",
+    "A separate dotnet restart journey counted exactly one upstream flat index and one registration index on the cold request. A new daemon with the same storage served both endpoints to clients with fresh homes while the origin returned 503. Zero origin requests were made after restart. No archives had been downloaded.",
+    "The gzip fixture covered inline and external pages, missing and short pages, duplicate versions, foreign IDs, the second Cache-Control header, no-store, no-cache, expiry, a newly listed version, forced failure, retry suppression, recovery, local nuspec preference, and ungranted reads.",
+    "During page fetch, the response reflected a newly denied digest. After reapproval it listed all versions. Switching group ownership during refresh returned 503 and the next group request returned 404 from its empty member. Direct access to the original proxy still succeeded.",
+    "The existing PowerShell module installation, search, service index, group ownership, listing, grants and publication cases passed."
+  ],
+  "limits": [
+    "The race detector covered the Go test process. The CLI and restarted daemon used ordinary builds. The two Linux native architectures still require an accepted replay on a candidate containing these changes.",
+    "Only fresh registration metadata and current flat listings can support these offline lookups. Uncached packages still require their upstream. Remote search remains live. Full registration refresh fetches all pages.",
+    "Local upstream fixtures only. Windows nuget.exe, Chocolatey, symbols and the macOS registration difference in DEFECT.0149 remain open. No new native CI or external registry was used."
+  ],
+  "gates": {
+    "build": {
+      "exit_code": 0
+    },
+    "lint": {
+      "exit_code": 0,
+      "log_sha256": "fc10bb53ab7f013df0ef8b57450988b39cf99fd7a7abf1fe8ac629c604ab5b7a",
+      "first_attempt": "The Go file proxy test in the detached checkout found host Go 1.26.3. Retried with the project Go 1.27.5 on PATH.",
+      "first_log_sha256": "f07a1497448ef0dc64c0d16ebcb7934ffe459f2bfcbfef41027c330a95ff7b30"
+    },
+    "test": {
+      "exit_code": 2,
+      "log_sha256": "5f97c11fe25e0308bde4a96385b8b90162106f20ee8818c00233bfb8e2b4820c",
+      "failure": "TestProxyFillsKeepTheStaleWindow identified a discarded stale window for NuGet registrations.",
+      "followup_commit": "79e56abf6e86c6d154fb7a37ca7dd675d997bc3b"
+    },
+    "race": "The combined unit gate stopped before make race. The two focused integration phases above ran independently."
+  }
+}
