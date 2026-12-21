@@ -41,13 +41,14 @@ type observation struct {
 		Next string `json:"next"`
 	} `json:"page"`
 	Record struct {
-		Name          string `json:"name"`
-		Role          string `json:"role"`
-		Repository    string `json:"repository"`
-		Path          string `json:"path"`
-		Digest        string `json:"digest"`
-		Decision      string `json:"decision"`
-		RequireReview bool   `json:"require_review"`
+		Name          string   `json:"name"`
+		Role          string   `json:"role"`
+		Formats       []string `json:"formats"`
+		Repository    string   `json:"repository"`
+		Path          string   `json:"path"`
+		Digest        string   `json:"digest"`
+		Decision      string   `json:"decision"`
+		RequireReview bool     `json:"require_review"`
 	} `json:"record"`
 }
 
@@ -127,6 +128,13 @@ func qualify(ctx context.Context, p profile) (record result, err error) {
 		slices.Sort(names)
 		if err := check("exact inventory of five read-only tools",
 			reflect.DeepEqual(names, []string{"cratectl_get_artifact", "cratectl_get_repository", "cratectl_list_artifacts", "cratectl_list_repositories", "cratectl_session"})); err != nil {
+			return record, err
+		}
+		if err := expect("admin session includes npm and git-lfs in the expanded registry format inventory",
+			"cratectl_session", nil, "", func(v observation) bool {
+				return v.Record.Role == "admin" && len(v.Record.Formats) > 16 &&
+					slices.Contains(v.Record.Formats, "npm") && slices.Contains(v.Record.Formats, "git-lfs")
+			}); err != nil {
 			return record, err
 		}
 		first, msg, err := call("cratectl_list_repositories", map[string]any{"limit": 1, "search": "cratectl-"})

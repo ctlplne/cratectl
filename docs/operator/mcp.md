@@ -19,7 +19,10 @@ cratectl-mcp --client-config "$CLIENT" --authority https://localhost:38443 \
 Configure the MCP client to start this command with stdio transport. The
 current SDK supports MCP 2026-07-28 and negotiation with earlier supported
 versions. The adapter checks the authority and current tenant credential on
-every request.
+every request. It accepts up to 64 distinct format names in a session.
+An invalid format list returns `registry_response` before any repository
+or artifact request. For `registry_scope`, check the configured authority,
+tenant and role.
 
 The tool inventory includes the current session, repository list and
 repository inspection, artifact reference list and exact artifact reference

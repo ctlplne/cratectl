@@ -23,6 +23,7 @@ import (
 
 const managementRoot = "/api/v1/repositories"
 const maxResponse = 256 << 10
+const maxSessionFormats = 64
 
 var (
 	cursorPattern = regexp.MustCompile(`^p1\.[a-zA-Z0-9_-]+$`)
@@ -162,14 +163,18 @@ func (b *bridge) read(ctx context.Context, route string, query url.Values, outpu
 	if err = get(ctx, client, token, b.scope.Registry+"/api/v1/session", &current); err != nil {
 		return identity{}, err
 	}
-	if current.Tenant != b.scope.Tenant || !slices.Contains([]string{"admin", "writer", "reader"}, current.Role) ||
-		current.Formats == nil || len(current.Formats) > 16 {
+	if current.Tenant != b.scope.Tenant || !slices.Contains([]string{"admin", "writer", "reader"}, current.Role) {
 		return identity{}, errors.New("registry_scope: current credential is outside the expected tenant")
 	}
+	if current.Formats == nil || len(current.Formats) > maxSessionFormats {
+		return identity{}, errors.New("registry_response: invalid format inventory")
+	}
+	seen := make(map[string]bool, len(current.Formats))
 	for _, format := range current.Formats {
-		if format == "" || !boundedText(format, 32) {
+		if format == "" || !boundedText(format, 32) || seen[format] {
 			return identity{}, errors.New("registry_response: invalid format inventory")
 		}
+		seen[format] = true
 	}
 	if route != "" {
 		target := b.scope.Registry + route

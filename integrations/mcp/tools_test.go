@@ -29,6 +29,12 @@ func TestMCPRegistryScopeAndExactToolProjection(t *testing.T) {
 	digest := strings.Repeat("f", 64)
 	var denied, wrongTenant, revoked atomic.Bool
 	var protectedReads atomic.Int64
+	var inventory atomic.Value
+	formats := []string{"npm", "helm-http", "git-lfs"}
+	for len(formats) < 64 {
+		formats = append(formats, fmt.Sprintf("format-%d", len(formats)))
+	}
+	inventory.Store(formats[:36])
 	origin := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet || r.Header.Get("Authorization") != "Bearer "+token {
 			t.Error("registry received an unscoped request")
@@ -46,7 +52,9 @@ func TestMCPRegistryScopeAndExactToolProjection(t *testing.T) {
 			if wrongTenant.Load() {
 				effectiveTenant = "cratectl-other"
 			}
-			_, _ = fmt.Fprintf(w, `{"tenant":%q,"role":"reader","formats":["npm"],"actor":%q}`, effectiveTenant, private)
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"tenant": effectiveTenant, "role": "reader", "formats": inventory.Load(), "actor": private,
+			})
 			return
 		}
 		protectedReads.Add(1)
@@ -141,8 +149,12 @@ func TestMCPRegistryScopeAndExactToolProjection(t *testing.T) {
 		}
 		return body
 	}
-	if result := call("cratectl_session", nil, ""); !strings.Contains(result, tenant) {
-		t.Fatal("missing current tenant evidence")
+	if result := call("cratectl_session", nil, ""); !strings.Contains(result, tenant) || !strings.Contains(result, "format-35") {
+		t.Fatal("missing current tenant evidence or truncated format inventory")
+	}
+	inventory.Store(formats)
+	if result := call("cratectl_session", nil, ""); !strings.Contains(result, "format-63") {
+		t.Fatal("missing final format at the inventory limit")
 	}
 	if result := call("cratectl_list_repositories", map[string]any{"limit": 1, "search": "ordinary search"}, ""); !strings.Contains(result, "p1.owned") {
 		t.Fatal("missing original page continuation")
@@ -157,6 +169,11 @@ func TestMCPRegistryScopeAndExactToolProjection(t *testing.T) {
 	denied.Store(true)
 	call("cratectl_get_artifact", coordinate, "registry_denied")
 	reads := protectedReads.Load()
+	for _, invalid := range [][]string{nil, append(slices.Clone(formats), "overflow"), {"npm", "npm"}, {""}, {"x\ny"}, {strings.Repeat("x", 33)}} {
+		inventory.Store(invalid)
+		call("cratectl_get_artifact", coordinate, "registry_response")
+	}
+	inventory.Store(formats[:36])
 	wrongTenant.Store(true)
 	call("cratectl_get_artifact", coordinate, "registry_scope")
 	wrongTenant.Store(false)
