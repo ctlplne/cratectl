@@ -2404,6 +2404,16 @@
       "repair": "Register the exact hosted and Conda lifecycle integration test paths. Test untagged and widened build constraints, production filenames and the crypto boundary.",
       "replay": "evidence/2026-12-21/architecture-checks-c78cf997-local.json",
       "limits": "Clean local lint, unit and race targets passed. Full campaign remains open."
+    },
+    {
+      "id": "DEFECT.0237",
+      "summary": "The job store rejected the failure codes from both reclamation handlers. A failed bucket removal waited for lease expiry instead of recording its error and retry delay.",
+      "state": "repaired and replayed locally",
+      "candidate": "8699d479ea00b906e65825cd95d2525f98f617a3",
+      "first_failure": "evidence/2026-12-21/reclaim-bucket-outage-first-failure.json",
+      "repair": "Allow only the appropriate integrity job kind to record each reclamation error. Apply the existing attempt and backoff policy and retain unfinished removal intent.",
+      "replay": "evidence/2026-12-21/reclaim-bucket-outage-8699d479-local.json",
+      "limits": "Clean macOS arm64 ordinary and race replay. Native Linux and managed object storage remain open."
     }
   ]
 }

@@ -1,0 +1,120 @@
+{
+  "candidate": "8699d479ea00b906e65825cd95d2525f98f617a3",
+  "date": "2026-12-21",
+  "platform": "macOS 27.2 arm64",
+  "go": "1.27.5",
+  "postgresql": "16.15",
+  "qualification": "local scoped replay",
+  "verified_capabilities_added": 0,
+  "broad_readiness": false,
+  "build": {
+    "command": "make build",
+    "vcs_modified": false,
+    "vcs_revision": "8699d479ea00b906e65825cd95d2525f98f617a3",
+    "sha256": {
+      "cratectl": "8c98422ba506f820f8eedb5dc1933d699454d495244fb4e80751cec67ad17d19",
+      "cratectld": "d7f99f5724ad0b0d0ff4c913ef95b46fa6d1fc349107b94eadcf69bbd06644b2"
+    }
+  },
+  "server": {
+    "plain": {
+      "command": "go test -v -count=1 -p=1 -timeout 8m -tags=integration -run '^(TestCASReclamationAfterMetadataRestoreKeepsNewerObjects|TestCASReclamationRecordsRemovalIntentAcrossLostWorker|TestCASReclamationRemovesOnlyUnreferencedObservedObjects|TestCASReclamationRetainsObjectsWhenJournalDivergesAfterAdmission|TestCASReclamationThroughCLIAndSeparateDaemonProcesses|TestCASReferenceFenceCoversEveryDigestColumn|TestGoPurgeCollectsOnlyUnpinnedBucketCopies|TestGoPurgeRequiresWholeRetiredVersion|TestGoScheduledCollectionRecoversAfterWorkerDiesRecordingRemoval|TestGoScheduledCollectionRetriesBucketOutageAfterLocalRemoval|TestGoScheduledPurgeRetainsBucketUntilWorkerExpiry|TestLegacyUploadReclamationThroughCLIAndSeparateDaemonProcesses|TestScheduledCASReclamationRunsAsItsAdministratorWithStockCurl|TestStagingReclamationRecordsRemovalIntentAcrossLostWorker|TestStagingReclamationRemovesOnlyDeadLegacyUploadFiles|TestStagingReclamationRemovesOnlyObservedAbandonedFiles|TestStagingReclamationThroughCLIAndSeparateDaemonProcesses)$' ./internal/server",
+      "passed": [
+        "TestCASReclamationRemovesOnlyUnreferencedObservedObjects",
+        "TestCASReferenceFenceCoversEveryDigestColumn",
+        "TestCASReclamationRecordsRemovalIntentAcrossLostWorker",
+        "TestCASReclamationRetainsObjectsWhenJournalDivergesAfterAdmission",
+        "TestScheduledCASReclamationRunsAsItsAdministratorWithStockCurl",
+        "TestGoPurgeRequiresWholeRetiredVersion",
+        "TestGoPurgeCollectsOnlyUnpinnedBucketCopies",
+        "TestGoScheduledPurgeRetainsBucketUntilWorkerExpiry",
+        "TestGoScheduledCollectionRecoversAfterWorkerDiesRecordingRemoval",
+        "TestGoScheduledCollectionRetriesBucketOutageAfterLocalRemoval",
+        "TestStagingReclamationRemovesOnlyObservedAbandonedFiles",
+        "TestStagingReclamationRecordsRemovalIntentAcrossLostWorker",
+        "TestStagingReclamationRemovesOnlyDeadLegacyUploadFiles",
+        "TestStagingReclamationThroughCLIAndSeparateDaemonProcesses",
+        "TestCASReclamationThroughCLIAndSeparateDaemonProcesses",
+        "TestCASReclamationAfterMetadataRestoreKeepsNewerObjects",
+        "TestLegacyUploadReclamationThroughCLIAndSeparateDaemonProcesses"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 55.242,
+      "sha256": "aa9cb5bb3680e766bc1d2b93acdfedab13ce1d1acb0485376627f7e41dc3fc29"
+    },
+    "race": {
+      "command": "go test -v -count=1 -p=1 -timeout 8m -tags=integration -race -run '^(TestCASReclamationAfterMetadataRestoreKeepsNewerObjects|TestCASReclamationRecordsRemovalIntentAcrossLostWorker|TestCASReclamationRemovesOnlyUnreferencedObservedObjects|TestCASReclamationRetainsObjectsWhenJournalDivergesAfterAdmission|TestCASReclamationThroughCLIAndSeparateDaemonProcesses|TestCASReferenceFenceCoversEveryDigestColumn|TestGoPurgeCollectsOnlyUnpinnedBucketCopies|TestGoPurgeRequiresWholeRetiredVersion|TestGoScheduledCollectionRecoversAfterWorkerDiesRecordingRemoval|TestGoScheduledCollectionRetriesBucketOutageAfterLocalRemoval|TestGoScheduledPurgeRetainsBucketUntilWorkerExpiry|TestLegacyUploadReclamationThroughCLIAndSeparateDaemonProcesses|TestScheduledCASReclamationRunsAsItsAdministratorWithStockCurl|TestStagingReclamationRecordsRemovalIntentAcrossLostWorker|TestStagingReclamationRemovesOnlyDeadLegacyUploadFiles|TestStagingReclamationRemovesOnlyObservedAbandonedFiles|TestStagingReclamationThroughCLIAndSeparateDaemonProcesses)$' ./internal/server",
+      "passed": [
+        "TestCASReclamationRemovesOnlyUnreferencedObservedObjects",
+        "TestCASReferenceFenceCoversEveryDigestColumn",
+        "TestCASReclamationRecordsRemovalIntentAcrossLostWorker",
+        "TestCASReclamationRetainsObjectsWhenJournalDivergesAfterAdmission",
+        "TestScheduledCASReclamationRunsAsItsAdministratorWithStockCurl",
+        "TestGoPurgeRequiresWholeRetiredVersion",
+        "TestGoPurgeCollectsOnlyUnpinnedBucketCopies",
+        "TestGoScheduledPurgeRetainsBucketUntilWorkerExpiry",
+        "TestGoScheduledCollectionRecoversAfterWorkerDiesRecordingRemoval",
+        "TestGoScheduledCollectionRetriesBucketOutageAfterLocalRemoval",
+        "TestStagingReclamationRemovesOnlyObservedAbandonedFiles",
+        "TestStagingReclamationRecordsRemovalIntentAcrossLostWorker",
+        "TestStagingReclamationRemovesOnlyDeadLegacyUploadFiles",
+        "TestStagingReclamationThroughCLIAndSeparateDaemonProcesses",
+        "TestCASReclamationThroughCLIAndSeparateDaemonProcesses",
+        "TestCASReclamationAfterMetadataRestoreKeepsNewerObjects",
+        "TestLegacyUploadReclamationThroughCLIAndSeparateDaemonProcesses"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 63.688,
+      "sha256": "453fb5438f305f164d8189b01b255db5f930822b674a381725e2aa6d06027171"
+    }
+  },
+  "store": {
+    "plain": {
+      "command": "go test -v -count=1 -p=1 -timeout 8m -tags=integration -run '^(TestDurableJobsConcurrentClaimsRLSAndExpiredCancellation|TestDurableJobsPublicationFencesCancellationAndCapacity|TestQueueSaturationDoesNotStrandProxyLease|TestReclamationFailureCodesAreScopedToTheirHandlers|TestStoppingWorkerReleasesUnfinishedAttemptWithoutSpendingBudget|TestWorkerActivityDoesNotLoseLateProjection|TestWorkerExpiryIsRecheckedAfterTenantLockWait)$' ./internal/store",
+      "passed": [
+        "TestDurableJobsPublicationFencesCancellationAndCapacity",
+        "TestStoppingWorkerReleasesUnfinishedAttemptWithoutSpendingBudget",
+        "TestDurableJobsConcurrentClaimsRLSAndExpiredCancellation",
+        "TestWorkerActivityDoesNotLoseLateProjection",
+        "TestWorkerExpiryIsRecheckedAfterTenantLockWait",
+        "TestQueueSaturationDoesNotStrandProxyLease",
+        "TestReclamationFailureCodesAreScopedToTheirHandlers"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 3.63,
+      "sha256": "ae9220178caac4f35a7c2114424e0167508e078874ab5c46c8da04783c7457c6"
+    },
+    "race": {
+      "command": "go test -v -count=1 -p=1 -timeout 8m -tags=integration -race -run '^(TestDurableJobsConcurrentClaimsRLSAndExpiredCancellation|TestDurableJobsPublicationFencesCancellationAndCapacity|TestQueueSaturationDoesNotStrandProxyLease|TestReclamationFailureCodesAreScopedToTheirHandlers|TestStoppingWorkerReleasesUnfinishedAttemptWithoutSpendingBudget|TestWorkerActivityDoesNotLoseLateProjection|TestWorkerExpiryIsRecheckedAfterTenantLockWait)$' ./internal/store",
+      "passed": [
+        "TestDurableJobsPublicationFencesCancellationAndCapacity",
+        "TestStoppingWorkerReleasesUnfinishedAttemptWithoutSpendingBudget",
+        "TestDurableJobsConcurrentClaimsRLSAndExpiredCancellation",
+        "TestWorkerActivityDoesNotLoseLateProjection",
+        "TestWorkerExpiryIsRecheckedAfterTenantLockWait",
+        "TestQueueSaturationDoesNotStrandProxyLease",
+        "TestReclamationFailureCodesAreScopedToTheirHandlers"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 4.477,
+      "sha256": "c8d5ca8d268e924bb4c5cd719941f045af4408fa7beb94fdcc146deb51b1b681"
+    }
+  },
+  "deployment": "Local macOS arm64, isolated PostgreSQL 16.15 databases on 35432. Stock Versity Gateway 1.12.0 on 127.0.0.1:38443 and curl 8.7.1. The Go outage case exercises the HTTP handlers in process and starts two ordinary cratectld worker processes. The race detector covers test code and linked packages.",
+  "reproduction": "The gateway is available during startup. A trigger in the disposable database blocks the initial intent before commit. Stop the gateway, let the transaction commit, then observe the worker remove the local file and fail to delete the bucket copy.",
+  "first_failure": "evidence/2026-12-21/reclaim-bucket-outage-first-failure.json",
+  "outcomes": [
+    "The first failed removal left the exact digest in the job with no committed result, no removal event and one job.retry event. The retry row had a cleared lease, no finish time, code reclaim_attempt_unconfirmed and a delay consistent with the default five seconds.",
+    "With the first worker stopped, restart the actual gateway on the original directory. Stock curl verified all six package representations still in the bucket. Only the interrupted object was missing locally.",
+    "A fresh worker resumed the same job. The first local name was absent and the bucket delete completed. The result was absent_after_intent, followed by two removed results. Three removal events committed. Curl and local digest checks verified the release files and historical export manifest survived.",
+    "Job code tests covered both cleanup handlers, cross-handler rejection and unknown reason rejection. Existing PostgreSQL queue checks covered attempt limits, leases, isolation, cancellation and saturation."
+  ],
+  "limits": [
+    "Local S3-compatible storage only. Managed provider, multi-host failure, version deletion and prolonged outages beyond the retry budget remain open.",
+    "This run did not exercise cancellation of an in-flight deletion. Subsequent recovery work is tracked separately. No full campaign or release qualification."
+  ]
+}

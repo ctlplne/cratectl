@@ -8,6 +8,7 @@
   },
   "next": [
     "Full owner-amendedGOAL4.1 stays active:all450 capabilities/41families/14exportcases/7environments/alllater stages. Excludedtrstctl CA/vault/issuer/signing-platform scope stays excluded; artifact verification/external adapters/own accessTLS required.",
+    "2026-12-21. DEFECT.0237 passed at 8699d479 on macOS with Versity Gateway. The job now records the outage and retries the bucket delete under its queue policy. Check cancellation during retry and prolonged outages. Replay on Linux and managed storage.",
     "2026-12-21. The 1365eee0 worker-loss regression covers deletion before result commit on local disk and Versity. Replay at both Linux architectures, then check outage during deletion and managed storage.",
     "2026-12-21. d7a003e4 qualified the scoped lost-rotation-response handoff on macOS arm64. Replay on both Linux architectures, then check concurrent rotations and other sign-in session types.",
     "2026-12-21. c508c2c2 exercised one 1,024-version Go repository on local PostgreSQL. This maximum-batch check leaves representative mixed inventory and Linux measurements open.",
@@ -1437,6 +1438,22 @@
       "Abrupt termination at the first result event. This test does not inject power loss, simultaneous host failures, database failover, provider outages or faults during the physical delete.",
       "Versity is a local S3-compatible implementation. No managed cloud provider, enterprise retention lock or vendor-specific storage claim.",
       "Scoped ordinary and race integration. The closest full unit, race and lint gates ran at d7a003e4. Security and packaging remain incomplete on this candidate."
+    ]
+  },
+  "reclaim_bucket_outage_local_checkpoint": {
+    "candidate": "8699d479ea00b906e65825cd95d2525f98f617a3",
+    "capabilities": [
+      "FMT.GO.LIFECYCLE",
+      "REPO.GC",
+      "STORE.S3",
+      "STATE.BOUNDED-QUEUES"
+    ],
+    "evidence": [
+      "evidence/2026-12-21/reclaim-bucket-outage-8699d479-local.json"
+    ],
+    "limits": [
+      "Local S3-compatible storage only. Managed provider, multi-host failure, version deletion and prolonged outages beyond the retry budget remain open.",
+      "This run did not exercise cancellation of an in-flight deletion. Subsequent recovery work is tracked separately. No full campaign or release qualification."
     ]
   }
 }

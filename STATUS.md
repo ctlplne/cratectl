@@ -11,6 +11,13 @@ Broad readiness, security and packaging remain unqualified.
 232 capabilities are verified at their recorded candidates, 177 are
 implementing, 38 are planned and 3 are implemented pending verification.
 
+- [Bucket outage at `8699d479`](evidence/2026-12-21/reclaim-bucket-outage-8699d479-local.json)
+  passed 17 server and seven store tests in both modes. After
+  [the initial failure](evidence/2026-12-21/reclaim-bucket-outage-first-failure.json),
+  the worker now records a retry when the local copy is gone and
+  the bucket is unavailable. A new worker completed deletion on
+  Versity. Both Linux architectures and managed storage remain open.
+
 - [Readiness at `1365eee0`](evidence/2026-12-21/readiness-1365eee0-local.json)
   records the exact build and separate assisted, ordinary operator and
   enterprise verdicts. All three remain unqualified. The temporary
