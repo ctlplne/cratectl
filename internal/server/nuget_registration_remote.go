@@ -220,7 +220,10 @@ func (s *Server) fetchNuGetRegistration(ctx context.Context, i store.Identity, r
 		}
 		return store.RetrievalResult{Status: response.StatusCode, FreshSeconds: fresh}
 	}
-	result := store.RetrievalResult{FreshSeconds: repo.Settings.Cache.FreshSeconds}
+	// Record both windows for operators, as for the flat index. The NuGet
+	// catalog resolver still requires fresh metadata regardless of the
+	// recorded stale window.
+	result := store.RetrievalResult{FreshSeconds: repo.Settings.Cache.FreshSeconds, StaleSeconds: repo.Settings.Cache.StaleSeconds}
 	read := func(resp *http.Response, into any) bool {
 		result.Status = resp.StatusCode
 		if resp.StatusCode != http.StatusOK {
@@ -231,16 +234,17 @@ func (s *Server) fetchNuGetRegistration(ctx context.Context, i store.Identity, r
 			}
 			return false
 		}
-		fresh, _, err := cachePolicy(joinedCacheHeaders(resp.Header), repo, store.Retrieval{}, resp.StatusCode)
+		fresh, stale, err := cachePolicy(joinedCacheHeaders(resp.Header), repo, store.Retrieval{}, resp.StatusCode)
 		if err != nil {
 			resp.Body.Close()
 			result.Failure = "upstream_cache_policy_failure"
 			return false
 		}
 		if len(resp.Header.Values("Age")) > 1 || len(resp.Header.Values("Expires")) > 1 {
-			fresh = 0
+			fresh, stale = 0, 0
 		}
 		result.FreshSeconds = min(result.FreshSeconds, fresh)
+		result.StaleSeconds = min(result.StaleSeconds, stale)
 		raw, err := readNuGetDocument(resp, remaining)
 		if err != nil {
 			result.Failure = "upstream_metadata_invalid"
@@ -315,7 +319,9 @@ func (s *Server) fetchNuGetRegistration(ctx context.Context, i store.Identity, r
 		return store.RetrievalResult{Failure: "upstream_transfer_failure"}
 	}
 	result.Object, result.Metadata, result.MediaType = &object, data, store.NuGetRegistrationMedia
-	result.FreshSeconds = max(0, result.FreshSeconds-int(time.Since(started)/time.Second))
+	elapsed := int(time.Since(started) / time.Second)
+	result.StaleSeconds = max(0, result.StaleSeconds-max(0, elapsed-result.FreshSeconds))
+	result.FreshSeconds = max(0, result.FreshSeconds-elapsed)
 	return result
 }
 

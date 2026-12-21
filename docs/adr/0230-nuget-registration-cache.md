@@ -26,7 +26,9 @@ page counts, malformed entries and failed pages invalidate the fill.
 An index 404 follows the negative cache policy. A missing linked page
 fails the refresh.
 
-Use the shortest freshness permitted by the repository and every response.
+Record the shortest fresh and stale windows permitted by the repository
+and every response. The NuGet resolver uses only the fresh window for
+catalogs, even when the retrieval records a positive stale window.
 A page requiring revalidation makes the entire snapshot require it.
 An index validator alone cannot establish that external pages are unchanged,
 so a refresh fetches them again. No expired or failed snapshot can supply

@@ -102,7 +102,7 @@ func TestNuGetProxyRegistrationsFromRemoteAndStoredPackages(t *testing.T) {
 				}
 				items := []any{leaf(id, "2.0.0"), leaf(id, "3.0.0")}
 				switch mode := pageMode.Load(); mode {
-				case "no-cache", "no-store":
+				case "no-cache", "no-store", "must-revalidate":
 					w.Header().Add("Cache-Control", "max-age=600")
 					w.Header().Add("Cache-Control", mode.(string))
 				case "missing":
@@ -262,6 +262,14 @@ func TestNuGetProxyRegistrationsFromRemoteAndStoredPackages(t *testing.T) {
 		t.Fatal("fresh registration contacted the origin")
 	}
 	regPath := "registration/" + key + "/index.json"
+	checkWindow := func(stale int) {
+		t.Helper()
+		state, err := s.DB.Retrieval(ctx, admin, name, store.NuGetRegistrationPath(key))
+		if err != nil || state.State != "ready" || state.SourceStale != stale {
+			t.Fatal("registration stale window", state.State, state.SourceStale, err)
+		}
+	}
+	checkWindow(600)
 	// Expire only the registration, leaving both the flat listing and a
 	// deliberately long stale window in place.
 	if err := s.DB.Tx(ctx, admin, true, func(tx pgx.Tx) error {
@@ -288,12 +296,22 @@ WHERE repository=$1 AND path=$2 AND state='ready'`, name, store.NuGetRegistratio
 	}
 	pageMode.Store("no-cache")
 	get(token, native+regPath, 200, "Cache-Control", "no-cache")
-	pageMode.Store("before-third")
+	checkWindow(0)
+	pageMode.Store("must-revalidate")
 	reads := registrations.Load()
 	get(token, groupNative+regPath, 200)
+	checkWindow(0)
 	if registrations.Load() != reads+2 {
 		t.Fatal("a page's second Cache-Control field was ignored")
 	}
+	pageMode.Store("before-third")
+	reads = registrations.Load()
+	get(token, groupNative+regPath, 200)
+	if registrations.Load() != reads {
+		t.Fatal("must-revalidate discarded the fresh lifetime")
+	}
+	get(token, native+regPath, 200, "Cache-Control", "no-cache")
+	checkWindow(600)
 
 	// Stored versions are described by their own nuspec, from no origin
 	// request; a denied one is withheld like its flat-container listing.

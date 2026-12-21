@@ -93,7 +93,7 @@ func validateNuGetRetrieval(ctx context.Context, repo Repository, lease Retrieva
 	}
 	if coordinate.Registration {
 		reg := repo.Settings.NuGetRegistration
-		if reg == nil || result.MediaType != NuGetRegistrationMedia || result.Object.Digest != crypt.Digest(result.Metadata) || result.Object.Size != int64(len(result.Metadata)) || result.StaleSeconds != 0 {
+		if reg == nil || result.MediaType != NuGetRegistrationMedia || result.Object.Digest != crypt.Digest(result.Metadata) || result.Object.Size != int64(len(result.Metadata)) {
 			return ErrNuGetUnvalidated
 		}
 		_, err := decodeNuGetRegistration(result.Metadata, coordinate.ID, reg.URL, 10000, NuGetRegistrationLimit)
