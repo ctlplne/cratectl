@@ -21,6 +21,12 @@ build-mcp:
 	$(GO) -C integrations/mcp build -mod=readonly -trimpath -o "$(abspath $(BINDIR))/cratectl-mcp" .
 test-mcp:
 	$(GO) -C integrations/mcp test -mod=readonly -race ./...
+.PHONY: build-mcp-qualification build-mcp-qualification-race
+build-mcp-qualification-race: MCP_TEST_FLAGS := -race
+build-mcp-qualification build-mcp-qualification-race:
+	mkdir -p "$(BINDIR)/mcp-qualification"
+	$(GO) -C integrations/mcp build -mod=readonly -trimpath $(MCP_TEST_FLAGS) -o "$(abspath $(BINDIR))/mcp-qualification/cratectl-mcp" .
+	$(GO) -C integrations/mcp build -mod=readonly -trimpath $(MCP_TEST_FLAGS) -o "$(abspath $(BINDIR))/mcp-qualification/client" ./qualify
 test:
 	$(GO) test ./...
 race:
@@ -98,14 +104,14 @@ INTEGRATION_SKIP ?=
 integration_skip = $(if $(value INTEGRATION_SKIP),-skip '$(value INTEGRATION_SKIP)')
 # Integration runs print each top-level test's outcome, and output only for
 # tests and packages that did not pass (scripts/ci/go_test_outcomes.py).
-integration: build
+integration: build build-mcp-qualification
 	# Package suites share the owned loopback ports; never run their listeners concurrently.
 	# The server package exceeds go test's default 10-minute timeout on CI runners;
 	# under the race detector on arm64 runners it now takes more than 45 minutes.
 	@mkdir -p .cache
 	$(GO) test -p=1 -count=1 -timeout=150m -tags=integration -json $(integration_skip) ./internal/store ./internal/server ./internal/conformance ./internal/observability > .cache/integration-tests.json; status=$$?; python3 scripts/ci/go_test_outcomes.py --packages .cache/integration-tests.json && exit $$status
 	python3 scripts/test_sql_timing.py
-integration-race:
+integration-race: build-mcp-qualification-race
 	@mkdir -p .cache
 	$(GO) test -p=1 -race -count=1 -timeout=150m -tags=integration -json $(integration_skip) ./internal/store ./internal/server ./internal/conformance ./internal/observability > .cache/integration-race-tests.json; status=$$?; python3 scripts/ci/go_test_outcomes.py --packages .cache/integration-race-tests.json && exit $$status
 conformance: build
