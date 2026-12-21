@@ -111,6 +111,12 @@ try:
             info=tarfile.TarInfo(name);info.size=len(value);info.mode=0o644;info.mtime=1767225600;archive.addfile(info,io.BytesIO(value))
     fixture.update(helm_admin_token=str(PRIVATE/'helm-admin.token'),helm_reader_token=str(PRIVATE/'helm-reader.token'),helm_chart=str(private('console-chart-1.0.0.tgz',chart.getvalue())))
     fixture.update(credential_admin_token=str(PRIVATE/'credential-admin.token'),credential_target_token=str(PRIVATE/'credential-target.token'),credential_grace_token=str(PRIVATE/'credential-grace.token'))
+    if args.workflow in ('jetbrains','all'):
+        plugin=io.BytesIO()
+        with zipfile.ZipFile(plugin,'w',compression=zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr('META-INF/plugin.xml','<idea-plugin><id>dev.example.editor</id><name>Owned editor</name><version>1.10</version><idea-version since-build="241"/></idea-plugin>')
+            archive.writestr('fixture.txt','Owned inert plugin resource')
+        fixture['jetbrains_jar']=str(private('editor.jar',plugin.getvalue()))
     fixture_path=private('browser-fixture.json',fixture)
     token=(install/'admin.token').read_text().strip()
     private('npmrc',f'registry={base}/npm/web-packages/\n//127.0.0.1:38443/npm/web-packages/:_authToken={token}\n'.encode())
@@ -144,6 +150,7 @@ try:
     (PRIVATE/'browser-results.json').write_text(json.dumps(report)+'\n');result['browser_stats']=report['stats'];check('selected real-browser workflows passed without skips or flaky results',report['stats']['unexpected']==0 and report['stats']['skipped']==0 and report['stats']['flaky']==0 and report['stats']['expected']==(CONSOLE_TEST_COUNT if args.workflow=='all' else 1))
     proofs=[(args.workflow.replace('-','_')+'_browser',args.workflow+'-browser-proof.json')] if args.workflow!='all' else [
         ('credentials_browser','credentials-browser-proof.json'),
+        ('jetbrains_browser','jetbrains-browser-proof.json'),
         ('go_export_browser','go-export-browser-proof.json'),
         ('go_retired_export_browser','go-retired-export-browser-proof.json'),
         ('journal_export_browser','journal-export-browser-proof.json'),
