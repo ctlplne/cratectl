@@ -2284,6 +2284,16 @@
       "repair": "Require candidate test names by package and phase, exact declared exclusions and stock analyzer steps and results on Linux.",
       "replay": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
       "limits": "Only candidates with the per-test reporter have name-level evidence. No missing result was found at 7f7b1b9."
+    },
+    {
+      "id": "DEFECT.0225",
+      "summary": "A Go module export made at a replica carried the ordinary hosted manifest and omitted the observed replication route.",
+      "state": "repaired and replayed locally",
+      "candidate": "689a2ef2d05a982a048687d6a77dbf1cb923516a",
+      "first_failure": "evidence/2026-12-21/go-replica-export-689a2ef-local.json",
+      "repair": "A replica manifest binds the ordered source identifiers for all three representations to the creation event. Refuse incomplete, conflicting and inconsistent routes. Preserve the identifiers in the offline receipt.",
+      "replay": "evidence/2026-12-21/go-replica-export-689a2ef-local.json",
+      "limits": "macOS arm64. The source identities describe the replica\u2019s observation. Native Linux qualification remains open."
     }
   ]
 }

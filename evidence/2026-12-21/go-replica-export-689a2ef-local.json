@@ -1,0 +1,164 @@
+{
+  "date": "2026-12-21",
+  "candidate": "689a2ef2d05a982a048687d6a77dbf1cb923516a",
+  "defect": "DEFECT.0225",
+  "scope": "Clean detached checkout on macOS arm64. Real PostgreSQL 16.15, stock curl, Go 1.27.5 and OpenSSL 4.1.1. One host, using one installation and a second journey between two installations. The ordinary fixture serves HTTPS on loopback. External test signing stays outside cratectl.",
+  "build": {
+    "command": "make build",
+    "vcs.modified": false,
+    "sha256": {
+      "cratectl": "b7396e540dbfb3c468657342c86731c7cf3304f979a98c1dcbc48c56e2c5b21b",
+      "cratectld": "00f33500d36965119f41c1db1dab52c1dd287f81e1834961b96b5ce87a07bf6a"
+    }
+  },
+  "first_failure": {
+    "base": "8db595955b648b84122dc65504b52c165bed4a89",
+    "observation": "The new two-installation check stopped after reading a replica export. The original hosted manifest lacked the opaque replication source.",
+    "test_log": {
+      "sha256": "d5b727da9844595884a7cbdde511fa4cfca453f8a147faef1b408e603286aac1",
+      "passes": [],
+      "failures": [
+        "TestReplicationAcrossInstallationsGoModulesWithStockGo"
+      ]
+    }
+  },
+  "observations": [
+    "Both replication journeys required administrator authority to export, compared the opaque source identity and checked that the feed URL was absent. The replica journal checkpoint was signed separately with stock OpenSSL.",
+    "Changing only the route in the manifest prevented offline output. The original produced the same manifest and source in the CLI receipt. Stock Go downloaded the exact ZIP from the file proxy with a fresh cache.",
+    "Changing the recorded route of just the go.mod file made preview fail with 409. A replica pass reconciled it. After the source denial, a previously opened session returned 404 artifact_deleted."
+  ],
+  "attempt": {
+    "status": "failed",
+    "pattern": "^(TestReplication(Pulls|AcrossInstallations)GoModulesWithStockGo|TestGoModule(Requirement)?Export.*|TestGoModuleCommonSetOfflineNativeGraphAndUncertainAcknowledgement|TestGoModuleRequirementCollectionNativeSignedCompetingVersionsAndOffline)$",
+    "command": "go test -p=1 -count=1 -timeout=12m -tags=integration -v -run PATTERN ./internal/store ./internal/server",
+    "log": {
+      "sha256": "ebafffbb8c79663e366ca2da1bad89076e6b335b0d3e56923f692d4b3c6654dc",
+      "passes": [
+        "TestGoModuleExportWorkerExpiryQueueRollbackReplicasAndReferenceSafety",
+        "TestGoModuleExportWorkerExpiryRequiresCurrentPurposeAndTenant",
+        "TestGoModuleExportExpiryIndexBoundsIdleAndDueWorkThroughRetainedHistory",
+        "TestGoModuleExportSchema14UpgradePreservesReceiptsRowsAndRLS",
+        "TestGoModuleExportSchema15UpgradePreservesRowsAndRequiresExactExpiryIndex",
+        "TestGoModuleExportSetSchema16UpgradePreservesAllOldRowsReceiptsAndRLS",
+        "TestGoModuleRequirementExportSchema17UpgradePreservesEveryOldRowReceiptAndImmutableRLS",
+        "TestGoModuleExportSetRevalidatesUnselectedResolutionInputAfterExternalReads",
+        "TestGoModuleExportSetPlansEveryOriginalOrReturnsNoPartialMetadata",
+        "TestGoModuleExportSetUsesOneActualRepeatableReadSnapshot",
+        "TestGoModuleExportSetAtomicPinsReplayCurrentPolicyAndTerminalRelease",
+        "TestGoModuleExportSetLateChangeQueueAndQuotaRollbackHaveNoPartialReferences",
+        "TestGoModuleExportSetWorkerExpiryQueueRollbackAndReplicaFence",
+        "TestGoModuleExportImmutableSnapshotStageReplayAndOriginalJournal",
+        "TestGoModuleExportRevalidatesPolicyBytesEpochAndStagedHandle",
+        "TestGoModuleExportQueueRollbackConcurrentReplayAndRetainedBudget",
+        "TestGoModuleExportCurrentPolicyRenewAcknowledgeCancelAndPins",
+        "TestGoModuleExportForcedRLSImmutableRuntimeAndDurableExpiry",
+        "TestGoModuleExportSignedManifestNativeOfflineSDK",
+        "TestGoModuleRequirementExportPlanStagesEveryOriginalMetadataReferenceWithoutSession",
+        "TestGoModuleRequirementExportAtomicGraphReplayOriginalEventAndAuditRetention",
+        "TestGoModuleRequirementExportUnselectedInputFencesCreationLegacyDeliveryAndRenewal",
+        "TestGoModuleRequirementExportQueueQuotaAndMissingStageRollbackAndConcurrentReplay",
+        "TestGoModuleRequirementExportNativeTLSCLICreationReplayAndOriginalGraph",
+        "TestGoModuleExportCollectorNativeSocketKillRenewalReplayAndOffline",
+        "TestGoModuleExportBackgroundWorkerReconcilesWithoutAdministratorRead",
+        "TestGoModuleExportSetPreviewUsesCommonStoreAndCreatesNoSession",
+        "TestGoModuleExportSetActualHTTPPhysicalBytesRangesPolicyAndReceiptReplay",
+        "TestGoModuleExportSetPhysicalLateFailureCreatesNoDurableSet",
+        "TestGoModuleExportManagementActualHTTPAndResumableCurrentPolicy",
+        "TestGoModuleExportManagementHeartbeatFencesCancelledTransfer",
+        "TestGoModuleRequirementExportActualHTTPOriginalMetadataRangeReplayAndCurrentFence",
+        "TestGoModuleRequirementExportMissingPhysicalSelectedPayloadCommitsNoGraph",
+        "TestReplicationPullsGoModulesWithStockGo",
+        "TestReplicationAcrossInstallationsGoModulesWithStockGo"
+      ],
+      "failures": [
+        "TestGoModuleRequirementCollectionNativeSignedCompetingVersionsAndOffline",
+        "TestGoModuleCommonSetOfflineNativeGraphAndUncertainAcknowledgement"
+      ]
+    },
+    "reason": "The store package passed 23 tests. Two server journeys stopped at Native ordinary-user Linux required. The package failed. The two Linux-only cases were not included in the macOS server replay or race selection."
+  },
+  "macos_replay": {
+    "status": "passed for the selected cases only",
+    "command": "go test -p=1 -count=1 -timeout=12m -tags=integration [-race] -v -run PATTERN ./internal/PACKAGE",
+    "pattern": "^(TestReplication(Pulls|AcrossInstallations)GoModulesWithStockGo|TestGoModule(Requirement)?Export.*)$",
+    "store_plain": "23 passes from the store package in the initial attempt, 88.105 seconds. The same names passed under race.",
+    "store_race": {
+      "sha256": "e8bd681776471b4e924bfd675028a0e31974c542ae416d9dbefb125407416472",
+      "passes": [
+        "TestGoModuleExportWorkerExpiryQueueRollbackReplicasAndReferenceSafety",
+        "TestGoModuleExportWorkerExpiryRequiresCurrentPurposeAndTenant",
+        "TestGoModuleExportExpiryIndexBoundsIdleAndDueWorkThroughRetainedHistory",
+        "TestGoModuleExportSchema14UpgradePreservesReceiptsRowsAndRLS",
+        "TestGoModuleExportSchema15UpgradePreservesRowsAndRequiresExactExpiryIndex",
+        "TestGoModuleExportSetSchema16UpgradePreservesAllOldRowsReceiptsAndRLS",
+        "TestGoModuleRequirementExportSchema17UpgradePreservesEveryOldRowReceiptAndImmutableRLS",
+        "TestGoModuleExportSetRevalidatesUnselectedResolutionInputAfterExternalReads",
+        "TestGoModuleExportSetPlansEveryOriginalOrReturnsNoPartialMetadata",
+        "TestGoModuleExportSetUsesOneActualRepeatableReadSnapshot",
+        "TestGoModuleExportSetAtomicPinsReplayCurrentPolicyAndTerminalRelease",
+        "TestGoModuleExportSetLateChangeQueueAndQuotaRollbackHaveNoPartialReferences",
+        "TestGoModuleExportSetWorkerExpiryQueueRollbackAndReplicaFence",
+        "TestGoModuleExportImmutableSnapshotStageReplayAndOriginalJournal",
+        "TestGoModuleExportRevalidatesPolicyBytesEpochAndStagedHandle",
+        "TestGoModuleExportQueueRollbackConcurrentReplayAndRetainedBudget",
+        "TestGoModuleExportCurrentPolicyRenewAcknowledgeCancelAndPins",
+        "TestGoModuleExportForcedRLSImmutableRuntimeAndDurableExpiry",
+        "TestGoModuleExportSignedManifestNativeOfflineSDK",
+        "TestGoModuleRequirementExportPlanStagesEveryOriginalMetadataReferenceWithoutSession",
+        "TestGoModuleRequirementExportAtomicGraphReplayOriginalEventAndAuditRetention",
+        "TestGoModuleRequirementExportUnselectedInputFencesCreationLegacyDeliveryAndRenewal",
+        "TestGoModuleRequirementExportQueueQuotaAndMissingStageRollbackAndConcurrentReplay"
+      ],
+      "failures": []
+    },
+    "server_plain": {
+      "sha256": "c819aa66b192852423fc7eb8134b3a41721d6536be9a0a5bf6b9cea443502943",
+      "passes": [
+        "TestGoModuleRequirementExportNativeTLSCLICreationReplayAndOriginalGraph",
+        "TestGoModuleExportCollectorNativeSocketKillRenewalReplayAndOffline",
+        "TestGoModuleExportBackgroundWorkerReconcilesWithoutAdministratorRead",
+        "TestGoModuleExportSetPreviewUsesCommonStoreAndCreatesNoSession",
+        "TestGoModuleExportSetActualHTTPPhysicalBytesRangesPolicyAndReceiptReplay",
+        "TestGoModuleExportSetPhysicalLateFailureCreatesNoDurableSet",
+        "TestGoModuleExportManagementActualHTTPAndResumableCurrentPolicy",
+        "TestGoModuleExportManagementHeartbeatFencesCancelledTransfer",
+        "TestGoModuleRequirementExportActualHTTPOriginalMetadataRangeReplayAndCurrentFence",
+        "TestGoModuleRequirementExportMissingPhysicalSelectedPayloadCommitsNoGraph",
+        "TestReplicationPullsGoModulesWithStockGo",
+        "TestReplicationAcrossInstallationsGoModulesWithStockGo"
+      ],
+      "failures": []
+    },
+    "server_race": {
+      "sha256": "c77111f5eecb5894a6eca008bd950db5b805905bc912a607e31f1723310549b9",
+      "passes": [
+        "TestGoModuleRequirementExportNativeTLSCLICreationReplayAndOriginalGraph",
+        "TestGoModuleExportCollectorNativeSocketKillRenewalReplayAndOffline",
+        "TestGoModuleExportBackgroundWorkerReconcilesWithoutAdministratorRead",
+        "TestGoModuleExportSetPreviewUsesCommonStoreAndCreatesNoSession",
+        "TestGoModuleExportSetActualHTTPPhysicalBytesRangesPolicyAndReceiptReplay",
+        "TestGoModuleExportSetPhysicalLateFailureCreatesNoDurableSet",
+        "TestGoModuleExportManagementActualHTTPAndResumableCurrentPolicy",
+        "TestGoModuleExportManagementHeartbeatFencesCancelledTransfer",
+        "TestGoModuleRequirementExportActualHTTPOriginalMetadataRangeReplayAndCurrentFence",
+        "TestGoModuleRequirementExportMissingPhysicalSelectedPayloadCommitsNoGraph",
+        "TestReplicationPullsGoModulesWithStockGo",
+        "TestReplicationAcrossInstallationsGoModulesWithStockGo"
+      ],
+      "failures": []
+    },
+    "skipped": 0,
+    "note": "The collector journey tests bad certificates. Its server logs included TLS handshake diagnostics."
+  },
+  "local_gates": {
+    "command": "make lint test race",
+    "status": "passed",
+    "packages_reporting_ok_per_phase": 50,
+    "cached_package_results": 92,
+    "log_sha256": "7a34f2ed045700e8126a50e8f9f6a698b3e12f9402c773765e04fcfd1460833f"
+  },
+  "limits": [
+    "The route records the replica\u2019s observation. Authenticating the original upstream publication requires its own signed journal. No deployment-wide or independent-host claim.",
+    "The two failed Linux-specific graph journeys need a native non-root Linux run. Repeat the new replication and export journeys on both Linux architectures in an accepted campaign. Prior campaigns predate this change."
+  ]
+}

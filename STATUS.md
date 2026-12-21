@@ -11,6 +11,15 @@ Broad readiness, security and packaging remain unqualified.
 226 capabilities are verified at their recorded candidates, 183 are
 implementing, 38 are planned and 3 are implemented pending verification.
 
+- [Go replica export at `689a2ef`](evidence/2026-12-21/go-replica-export-689a2ef-local.json)
+  now records the route observed by the replica. The CLI checked a
+  separately signed journal, refused a changed source and preserved the
+  original manifest. Stock Go downloaded the exact ZIP offline. A mixed
+  route blocked preview until another pass reconciled the files. Source
+  withdrawal blocked a previously opened export. Twelve server and 23
+  store cases passed locally in both modes. Two additional offline graph
+  tests failed their native Linux prerequisite on macOS. Both remain
+  required. Lint, unit and race targets passed.
 - [The third review at `7f7b1b9`](docs/qualification/verification-review.json)
   verified Chef proxy, replication, search, authorization and lifecycle.
   Knife publication remains open. Eight other decisions cover scanner
