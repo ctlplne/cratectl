@@ -1,13 +1,15 @@
 # SPDX-License-Identifier: BUSL-1.1
 import pathlib,re,sys
 
-# This exact integration-only test invokes owned candidate CLI/external tools.
-# It is excluded from every product binary; no production HTTP file is exempt.
+# These exact integration tests invoke owned candidate CLIs or external tools.
+# Product binaries exclude all of them. No production HTTP file is exempt.
 SERVER_EXEC_TESTS={pathlib.Path('internal/server/go_module_export_collect_integration_test.go'),pathlib.Path('internal/server/cargo_git_index_integration_test.go'),pathlib.Path('internal/server/puppet_restart_integration_test.go'),pathlib.Path('internal/server/gitlfs_public_host_integration_test.go'),pathlib.Path('internal/server/gitlfs_failover_integration_test.go'),pathlib.Path('internal/server/offline_upgrade_integration_test.go'),pathlib.Path('internal/server/scim_authentik_integration_test.go'),pathlib.Path('internal/server/gitlfs_locks_remote_integration_test.go'),pathlib.Path('internal/server/rubygems_signatures_integration_test.go'),pathlib.Path('internal/server/nuget_search_dotnet_integration_test.go'),pathlib.Path('internal/server/npm_clients_integration_test.go'),pathlib.Path('internal/server/p2_group_integration_test.go'),pathlib.Path('internal/server/cocoapods_trunk_integration_test.go'),pathlib.Path('internal/server/package_restart_integration_test.go'),pathlib.Path('internal/server/p2_restart_integration_test.go'),pathlib.Path('internal/server/nuget_powershell_integration_test.go'),pathlib.Path('internal/server/pypi_clients_integration_test.go'),
                    pathlib.Path('internal/server/cli_pages_integration_test.go'),
                    pathlib.Path('internal/server/mcp_integration_test.go'),
                    pathlib.Path('internal/server/client_configuration_integration_test.go'),
                    pathlib.Path('internal/server/conda_proxy_integration_test.go'),
+                   pathlib.Path('internal/server/conda_lifecycle_integration_test.go'),
+                   pathlib.Path('internal/server/hosted_lifecycle_integration_test.go'),
                    pathlib.Path('internal/server/release_oci_integration_test.go'),
                    pathlib.Path('internal/server/release_packages_integration_test.go'),
                    pathlib.Path('internal/server/release_registries_integration_test.go'),
