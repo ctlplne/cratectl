@@ -11,11 +11,27 @@ import unittest
 from unittest.mock import patch
 
 from qualification_contract import CURRENT_SCHEMA, candidate_artifact_names, candidate_binary_directory, validate_historical_build, dotnet_sdk_pin
+from qualification_contract import CONSOLE_FOCUSED_SPECS, CONSOLE_TEST_COUNT
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class CandidateArtifacts(unittest.TestCase):
+    def test_console_selection_matches_the_reviewed_browser_inventory(self):
+        specs = {path.name: path.read_text() for path in (ROOT/'web/tests').glob('*.spec.mjs')}
+        def count(source):
+            return sum(line.startswith('test(') for line in source.splitlines())
+        self.assertEqual(sum(map(count, specs.values())), CONSOLE_TEST_COUNT)
+        self.assertIn('retention-schedule', CONSOLE_FOCUSED_SPECS)
+        for workflow, filename in CONSOLE_FOCUSED_SPECS.items():
+            with self.subTest(workflow=workflow):
+                self.assertEqual(count(specs[filename]), 1)
+                self.assertIn(workflow + '-browser-proof.json', specs[filename])
+        result = subprocess.run([sys.executable, ROOT/'scripts/conformance_console.py',
+                                 '--workflow', 'retention-schedule', '--help'],
+                                capture_output=True, timeout=5)
+        self.assertEqual(result.returncode, 0, result.stderr.decode())
+
     def test_every_pinned_historical_lifecycle_input_is_admitted_before_resource_setup(self):
         manifest=json.loads((ROOT/'docs/qualification/upgrade-baselines.json').read_text())
         # The real driver parses before loading binaries, credentials or opening

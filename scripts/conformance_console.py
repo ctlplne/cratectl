@@ -4,8 +4,9 @@
 import argparse,datetime,gzip,hashlib,io,json,os,subprocess,tarfile,time,urllib.parse,urllib.request,uuid,zipfile
 from pathlib import Path
 from qualification_contract import candidate_binary_directory, candidate_artifact_names
+from qualification_contract import CONSOLE_FOCUSED_SPECS, CONSOLE_TEST_COUNT
 from bounded_client import run_owned_client
-parser=argparse.ArgumentParser();parser.add_argument('--require-clean-build',action='store_true');parser.add_argument('--serve',action='store_true');parser.add_argument('--binary-directory',type=Path,help='Owned candidate binary directory; defaults to bin without replacing active primary binaries');parser.add_argument('--workflow',choices=['all','repair','retention','nuget','helm','staging-reclaim','cas-reclaim','credentials'],default='all',help='Run the complete console or a selected real database/browser journey');args=parser.parse_args()
+parser=argparse.ArgumentParser();parser.add_argument('--require-clean-build',action='store_true');parser.add_argument('--serve',action='store_true');parser.add_argument('--binary-directory',type=Path,help='Owned candidate binary directory; defaults to bin without replacing active primary binaries');parser.add_argument('--workflow',choices=['all', *CONSOLE_FOCUSED_SPECS],default='all',help='Run the complete console or a selected real database/browser journey');args=parser.parse_args()
 ROOT=Path(__file__).resolve().parents[1];os.chdir(ROOT);RUN=uuid.uuid4().hex[:10];PRIVATE=ROOT/'.private/console-conformance'/RUN;PRIVATE.mkdir(parents=True,mode=0o700);PRIVATE.chmod(0o700)
 BIN=candidate_binary_directory(args.binary_directory)
 ARTIFACTS=[str((BIN/name).relative_to(ROOT))for name in ['cratectld','cratectl']]
@@ -22,7 +23,8 @@ scope=['cmd','internal','scripts','web','api','go.mod','go.sum','Makefile']
 result={'run':RUN,'candidate':subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(),'source_scope':scope,'source_dirty':bool(subprocess.check_output(['git','status','--porcelain','--',*scope],text=True).strip()),'artifact_digests':{n:hashlib.sha256((ROOT/n).read_bytes()).hexdigest()for n in ARTIFACTS},'build_identity':{n:settings(n)for n in ARTIFACTS},'checks':checks,'topology':'Real Chromium, native registry/worker and nonowner forced-RLS PostgreSQL. An empty owned database and two newly provisioned tenants; explicit loopback-only HTTP development profile on port 38443.','limits':['This browser run exercises the explicit loopback HTTP test profile. Normal native TLS trust remains separately qualified; browser CA deployment and network/production PKI are not established by this run.','Only tested views and named interactions are qualified. Full console, all WCAG behavior/assistive technologies/native browsers, production packaging and complete product scope remain open.','Management repository/artifact pages use current grants/policy, scoped encrypted scan cursors, bounded live traversal and server search. This is not a multi-page snapshot or full native-format index qualification.']}
 result['build_source_matches_candidate']=all(s.get('vcs.modified')=='false'and s.get('vcs.revision')==result['candidate']for s in result['build_identity'].values())
 result['workflow']=args.workflow
-if args.workflow!='all':result['limits'].append('Only the '+args.workflow+' browser workflow is selected; the complete console remains a separate 19-workflow gate.')
+if args.workflow != 'all':
+    result['limits'].append(f'This run selected only {args.workflow}. The complete console suite contains {CONSOLE_TEST_COUNT} tests.')
 if args.workflow=='all':result['limits'].append('The journal export and two checksum inspection/recovery browser workflows use explicitly owned management response stand-ins while public Go proxy creation remains gated. They verify rendering, explicit review, replay, privacy, pagination and precision behavior only. Actual database authorization, migration, durable fork/review state and exact evidence downloads have separate Go integration tests.')
 def check(label,value):
     if not value:raise AssertionError(label)
@@ -123,18 +125,17 @@ try:
         while all(p.poll()is None for p in processes.values()):worker_control();time.sleep(.05)
         raise AssertionError('owned process exited during UI review')
     browser_env=dict(runtime_env,CRATECTL_CONSOLE_FIXTURE_JSON=str(fixture_path),PLAYWRIGHT_BROWSERS_PATH=str(ROOT/'.cache/playwright-browsers'),PLAYWRIGHT_JSON_OUTPUT_NAME=str(PRIVATE/'browser-results.json'))
-    selected={'repair':['zzzz-repair.spec.mjs'],'retention':['zzzzzz-retention.spec.mjs'],'nuget':['zzzzzzzzzzzz-nuget.spec.mjs'],'helm':['zzzzzzzzzzzzzzz-helm.spec.mjs'],'staging-reclaim':['zzzzzzzzzzzzz-staging-reclaim.spec.mjs'],'cas-reclaim':['zzzzzzzzzzzzzz-cas-reclaim.spec.mjs'],'credentials':['zzzzzzzzzzzzzzzz-credentials.spec.mjs']}.get(args.workflow,[])
     # The reclamation journeys inventory everything earlier workflows stored, so
     # the full suite runs them as a second batch within the owned client bound.
-    reclaim=['zzzzzzzzzzzzz-staging-reclaim.spec.mjs','zzzzzzzzzzzzzz-cas-reclaim.spec.mjs']
-    batches=[['--grep-invert','previews and reclaims only'],reclaim] if args.workflow=='all' else [selected]
+    reclaim = [CONSOLE_FOCUSED_SPECS[key] for key in ('staging-reclaim', 'cas-reclaim')]
+    batches=[['--grep-invert','previews and reclaims only'],reclaim] if args.workflow=='all' else [[CONSOLE_FOCUSED_SPECS[args.workflow]]]
     report={'stats':{key:0 for key in ['expected','unexpected','skipped','flaky']}}
     for n,batch in enumerate(batches):
         output=PRIVATE/f'browser-results-{n}.json'
         command([ROOT/'web/node_modules/.bin/playwright','test','--config',ROOT/'web/playwright.config.mjs',*batch],dict(browser_env,PLAYWRIGHT_JSON_OUTPUT_NAME=str(output)))
         stats=json.loads(output.read_text())['stats']
         for key in report['stats']:report['stats'][key]+=stats[key]
-    (PRIVATE/'browser-results.json').write_text(json.dumps(report)+'\n');result['browser_stats']=report['stats'];check('selected real-browser workflows passed without skips or flaky results',report['stats']['unexpected']==0 and report['stats']['skipped']==0 and report['stats']['flaky']==0 and report['stats']['expected']==(23 if args.workflow=='all' else 1))
+    (PRIVATE/'browser-results.json').write_text(json.dumps(report)+'\n');result['browser_stats']=report['stats'];check('selected real-browser workflows passed without skips or flaky results',report['stats']['unexpected']==0 and report['stats']['skipped']==0 and report['stats']['flaky']==0 and report['stats']['expected']==(CONSOLE_TEST_COUNT if args.workflow=='all' else 1))
     proofs=[(args.workflow.replace('-','_')+'_browser',args.workflow+'-browser-proof.json')] if args.workflow!='all' else [
         ('credentials_browser','credentials-browser-proof.json'),
         ('go_export_browser','go-export-browser-proof.json'),

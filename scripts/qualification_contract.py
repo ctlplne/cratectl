@@ -13,6 +13,19 @@ from pathlib import Path
 CURRENT_SCHEMA = 22
 CURRENT_TENANT_TABLES = 99
 
+# A focused run must select exactly one test and its own browser proof.
+CONSOLE_TEST_COUNT = 23
+CONSOLE_FOCUSED_SPECS = {
+    'repair': 'zzzz-repair.spec.mjs',
+    'retention': 'zzzzzz-retention.spec.mjs',
+    'retention-schedule': 'zzzzzzz-retention-schedule.spec.mjs',
+    'nuget': 'zzzzzzzzzzzz-nuget.spec.mjs',
+    'helm': 'zzzzzzzzzzzzzzz-helm.spec.mjs',
+    'staging-reclaim': 'zzzzzzzzzzzzz-staging-reclaim.spec.mjs',
+    'cas-reclaim': 'zzzzzzzzzzzzzz-cas-reclaim.spec.mjs',
+    'credentials': 'zzzzzzzzzzzzzzzz-credentials.spec.mjs',
+}
+
 
 def dotnet_sdk_pin(root=None):
     """Keep native feed and library comparisons on one exact stable SDK."""
