@@ -1,0 +1,410 @@
+{
+  "candidate": "c508c2c2840b74b45bc78bca46cef96dfa3b3d02",
+  "date": "2026-12-21",
+  "platform": "macOS 27.2 arm64",
+  "go": "1.27.5",
+  "postgresql": "16.15",
+  "qualification": "local scoped replay",
+  "verified_capabilities_added": 0,
+  "broad_readiness": false,
+  "build": {
+    "command": "make build",
+    "vcs_modified": false,
+    "vcs_revision": "c508c2c2840b74b45bc78bca46cef96dfa3b3d02",
+    "sha256": {
+      "cratectl": "199c2d3203bf45f51d24cd9336a2869a203546855edd7565dba70d0797a3b9ce",
+      "cratectld": "1ef2a3e9fc3f970d7084b34082242efd3a9ae01fddad4374f85dd3c375362866"
+    }
+  },
+  "store": {
+    "plain": {
+      "command": "go test -v -count=1 -p=1 -timeout 8m -tags=integration -run '^(TestPurgeBatchRollsBackEveryPathOnStaleSelection)$' ./internal/store",
+      "passed": [
+        "TestPurgeBatchRollsBackEveryPathOnStaleSelection"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 2.602,
+      "sha256": "5d56486d1b817c06d49010afef868dd9bf31da79d059eb9bf4b483155d1382e8"
+    },
+    "race": {
+      "command": "go test -v -count=1 -p=1 -timeout 8m -tags=integration -race -run '^(TestPurgeBatchRollsBackEveryPathOnStaleSelection)$' ./internal/store",
+      "passed": [
+        "TestPurgeBatchRollsBackEveryPathOnStaleSelection"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 4.706,
+      "sha256": "4705b0773dd9047ee511c8f220f120a6a03da23805628bc57606eb07201ad410"
+    }
+  },
+  "server": {
+    "plain": {
+      "command": "go test -v -count=1 -p=1 -timeout 15m -tags=integration -run '^(TestScheduledPurgeRunsAsItsAdministratorWithStockCurl|TestScheduledPurgeOnlyRepeatsAfterProgress|TestGoPurgeRequiresWholeRetiredVersion|TestGoPurgeCollectsOnlyUnpinnedBucketCopies|TestGoScheduledPurgeRetainsBucketUntilWorkerExpiry|TestPurgeLetsCASReclamationRemoveRetiredBytes|TestPurgedReplicaCopyStaysRetiredWhenTheSourcePresentsItAgain|TestGoPurgeFullBatchAfterProtectedVersions|TestCRANRetirementRestoreAndCollectionWithStockR|TestCondaRetirementRestoreAndCollectionWithStockMicromamba)$' ./internal/server",
+      "passed": [
+        "TestCondaRetirementRestoreAndCollectionWithStockMicromamba",
+        "TestCRANRetirementRestoreAndCollectionWithStockR",
+        "TestGoPurgeFullBatchAfterProtectedVersions",
+        "TestGoPurgeRequiresWholeRetiredVersion",
+        "TestGoPurgeCollectsOnlyUnpinnedBucketCopies",
+        "TestGoScheduledPurgeRetainsBucketUntilWorkerExpiry",
+        "TestPurgeLetsCASReclamationRemoveRetiredBytes",
+        "TestPurgedReplicaCopyStaysRetiredWhenTheSourcePresentsItAgain",
+        "TestScheduledPurgeRunsAsItsAdministratorWithStockCurl",
+        "TestScheduledPurgeOnlyRepeatsAfterProgress"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 246.048,
+      "sha256": "5e94a0e1c59611037831d7cd171f427a76d57e67a627f8b8675be844f9efd9df"
+    },
+    "race": {
+      "command": "go test -v -count=1 -p=1 -timeout 15m -tags=integration -race -run '^(TestScheduledPurgeRunsAsItsAdministratorWithStockCurl|TestScheduledPurgeOnlyRepeatsAfterProgress|TestGoPurgeRequiresWholeRetiredVersion|TestGoPurgeCollectsOnlyUnpinnedBucketCopies|TestGoScheduledPurgeRetainsBucketUntilWorkerExpiry|TestPurgeLetsCASReclamationRemoveRetiredBytes|TestPurgedReplicaCopyStaysRetiredWhenTheSourcePresentsItAgain|TestGoPurgeFullBatchAfterProtectedVersions|TestCRANRetirementRestoreAndCollectionWithStockR|TestCondaRetirementRestoreAndCollectionWithStockMicromamba)$' ./internal/server",
+      "passed": [
+        "TestCondaRetirementRestoreAndCollectionWithStockMicromamba",
+        "TestCRANRetirementRestoreAndCollectionWithStockR",
+        "TestGoPurgeFullBatchAfterProtectedVersions",
+        "TestGoPurgeRequiresWholeRetiredVersion",
+        "TestGoPurgeCollectsOnlyUnpinnedBucketCopies",
+        "TestGoScheduledPurgeRetainsBucketUntilWorkerExpiry",
+        "TestPurgeLetsCASReclamationRemoveRetiredBytes",
+        "TestPurgedReplicaCopyStaysRetiredWhenTheSourcePresentsItAgain",
+        "TestScheduledPurgeRunsAsItsAdministratorWithStockCurl",
+        "TestScheduledPurgeOnlyRepeatsAfterProgress"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 160.834,
+      "sha256": "949321cfce5086ac20727d5dadb710eadf588e0a8e9792742f0dae2c29a470c5"
+    }
+  },
+  "environment": {
+    "hardware": "Apple M1 Max, MacBookPro18,4, 10 logical CPUs, 64 GiB RAM",
+    "application": "One Go test client, in-process authenticated HTTP handler for timing. No application network hop. PostgreSQL 16.15 on the same host at 127.0.0.1:35432 with forced tenant RLS. No separate scanner or feed in the timed operation.",
+    "storage": "Local filesystem for staged bytes. No storage traffic in the purge API operation beyond local PostgreSQL. Additional tests use stock Versity Gateway 1.12.0 and curl 8.7.1 over the owned loopback port, including cancellation and release pins.",
+    "runtime": "Fresh disposable database per test. No CPU or disk isolation, no deliberate concurrent clients during timing. The race detector covers the Go test and libraries, separate candidate process binaries are ordinary builds."
+  },
+  "fixture": {
+    "test": "TestGoPurgeFullBatchAfterProtectedVersions",
+    "source_sha256": "792e3d097d54587be8c64465c499deda6b9134384cc33b8b0bbeb99164d91884",
+    "scope": "Local maximum-batch regression. One repository, one tenant, one Go module. Every archive was published via authenticated in-process HTTP and produced three artifact references with original bytes. Only the lifecycle rows and ages were seeded directly in a tenant-scoped test transaction.",
+    "count": {
+      "versions": 1024,
+      "paths": 3072,
+      "retired": 2842,
+      "protected_paths": 1840,
+      "partially_retired_versions": 230,
+      "only_mod_held_versions": 230,
+      "only_zip_recent_versions": 230,
+      "eligible_versions": 334
+    },
+    "sequence": "Five full previews, one three-path preview, approved first batch, idempotent replay, final preview, final approval, empty preview. Each response checks path order, exact skip counts, continuation and stable preview identity where applicable. Elapsed time covers each handler call including admission, SQL, JSON and HTTP recording. It excludes client-side validation."
+  },
+  "initial_observation": {
+    "base": "47b03781356c7b5192d19fa085cbff0b9987d750",
+    "test_committed_in": "ea80c3539f59f6616154aa0c6257f5ddb254bc00",
+    "scope": "Development measurement. Original per-path SQL implementation with the new test as the sole Go source change. Excluded from candidate pass counts.",
+    "measurement": {
+      "log_sha256": "92dd7c71833fca6cc1f352bad146347825cd07adb430a8331f50f917e6c30655",
+      "publish_ms": 152416,
+      "preview_median_us": 54934,
+      "apply_us": 1723053,
+      "replay_us": 21261,
+      "requests": [
+        {
+          "dry_run": true,
+          "limit": 1000,
+          "selected": 999,
+          "more": true,
+          "elapsed_us": 54934,
+          "response_bytes": 195676
+        },
+        {
+          "dry_run": true,
+          "limit": 1000,
+          "selected": 999,
+          "more": true,
+          "elapsed_us": 54344,
+          "response_bytes": 195676
+        },
+        {
+          "dry_run": true,
+          "limit": 1000,
+          "selected": 999,
+          "more": true,
+          "elapsed_us": 59168,
+          "response_bytes": 195676
+        },
+        {
+          "dry_run": true,
+          "limit": 1000,
+          "selected": 999,
+          "more": true,
+          "elapsed_us": 96746,
+          "response_bytes": 195676
+        },
+        {
+          "dry_run": true,
+          "limit": 1000,
+          "selected": 999,
+          "more": true,
+          "elapsed_us": 40326,
+          "response_bytes": 195676
+        },
+        {
+          "dry_run": true,
+          "limit": 3,
+          "selected": 3,
+          "more": true,
+          "elapsed_us": 20715,
+          "response_bytes": 792
+        },
+        {
+          "dry_run": false,
+          "limit": 1000,
+          "selected": 999,
+          "more": true,
+          "elapsed_us": 1723053,
+          "response_bytes": 195689
+        },
+        {
+          "dry_run": false,
+          "limit": 1000,
+          "selected": 999,
+          "more": true,
+          "elapsed_us": 21261,
+          "response_bytes": 195689
+        },
+        {
+          "dry_run": true,
+          "limit": 1000,
+          "selected": 3,
+          "more": false,
+          "elapsed_us": 17047,
+          "response_bytes": 793
+        },
+        {
+          "dry_run": false,
+          "limit": 1000,
+          "selected": 3,
+          "more": false,
+          "elapsed_us": 16300,
+          "response_bytes": 804
+        },
+        {
+          "dry_run": true,
+          "limit": 1000,
+          "selected": 0,
+          "more": false,
+          "elapsed_us": 9901,
+          "response_bytes": 207
+        }
+      ]
+    }
+  },
+  "measured": {
+    "plain": {
+      "log_sha256": "5e94a0e1c59611037831d7cd171f427a76d57e67a627f8b8675be844f9efd9df",
+      "publish_ms": 180254,
+      "preview_median_us": 24025,
+      "apply_us": 153091,
+      "replay_us": 3920,
+      "requests": [
+        {
+          "dry_run": true,
+          "limit": 1000,
+          "selected": 999,
+          "more": true,
+          "elapsed_us": 29371,
+          "response_bytes": 196675
+        },
+        {
+          "dry_run": true,
+          "limit": 1000,
+          "selected": 999,
+          "more": true,
+          "elapsed_us": 25289,
+          "response_bytes": 196675
+        },
+        {
+          "dry_run": true,
+          "limit": 1000,
+          "selected": 999,
+          "more": true,
+          "elapsed_us": 23720,
+          "response_bytes": 196675
+        },
+        {
+          "dry_run": true,
+          "limit": 1000,
+          "selected": 999,
+          "more": true,
+          "elapsed_us": 23304,
+          "response_bytes": 196675
+        },
+        {
+          "dry_run": true,
+          "limit": 1000,
+          "selected": 999,
+          "more": true,
+          "elapsed_us": 24025,
+          "response_bytes": 196675
+        },
+        {
+          "dry_run": true,
+          "limit": 3,
+          "selected": 3,
+          "more": true,
+          "elapsed_us": 13031,
+          "response_bytes": 795
+        },
+        {
+          "dry_run": false,
+          "limit": 1000,
+          "selected": 999,
+          "more": true,
+          "elapsed_us": 153091,
+          "response_bytes": 196688
+        },
+        {
+          "dry_run": false,
+          "limit": 1000,
+          "selected": 999,
+          "more": true,
+          "elapsed_us": 3920,
+          "response_bytes": 196688
+        },
+        {
+          "dry_run": true,
+          "limit": 1000,
+          "selected": 3,
+          "more": false,
+          "elapsed_us": 9917,
+          "response_bytes": 796
+        },
+        {
+          "dry_run": false,
+          "limit": 1000,
+          "selected": 3,
+          "more": false,
+          "elapsed_us": 25066,
+          "response_bytes": 807
+        },
+        {
+          "dry_run": true,
+          "limit": 1000,
+          "selected": 0,
+          "more": false,
+          "elapsed_us": 8905,
+          "response_bytes": 207
+        }
+      ]
+    },
+    "race": {
+      "log_sha256": "949321cfce5086ac20727d5dadb710eadf588e0a8e9792742f0dae2c29a470c5",
+      "publish_ms": 122653,
+      "preview_median_us": 127309,
+      "apply_us": 185438,
+      "replay_us": 3778,
+      "requests": [
+        {
+          "dry_run": true,
+          "limit": 1000,
+          "selected": 999,
+          "more": true,
+          "elapsed_us": 143946,
+          "response_bytes": 196675
+        },
+        {
+          "dry_run": true,
+          "limit": 1000,
+          "selected": 999,
+          "more": true,
+          "elapsed_us": 127797,
+          "response_bytes": 196675
+        },
+        {
+          "dry_run": true,
+          "limit": 1000,
+          "selected": 999,
+          "more": true,
+          "elapsed_us": 125733,
+          "response_bytes": 196675
+        },
+        {
+          "dry_run": true,
+          "limit": 1000,
+          "selected": 999,
+          "more": true,
+          "elapsed_us": 127309,
+          "response_bytes": 196675
+        },
+        {
+          "dry_run": true,
+          "limit": 1000,
+          "selected": 999,
+          "more": true,
+          "elapsed_us": 127225,
+          "response_bytes": 196675
+        },
+        {
+          "dry_run": true,
+          "limit": 3,
+          "selected": 3,
+          "more": true,
+          "elapsed_us": 13999,
+          "response_bytes": 795
+        },
+        {
+          "dry_run": false,
+          "limit": 1000,
+          "selected": 999,
+          "more": true,
+          "elapsed_us": 185438,
+          "response_bytes": 196688
+        },
+        {
+          "dry_run": false,
+          "limit": 1000,
+          "selected": 999,
+          "more": true,
+          "elapsed_us": 3778,
+          "response_bytes": 196688
+        },
+        {
+          "dry_run": true,
+          "limit": 1000,
+          "selected": 3,
+          "more": false,
+          "elapsed_us": 9981,
+          "response_bytes": 796
+        },
+        {
+          "dry_run": false,
+          "limit": 1000,
+          "selected": 3,
+          "more": false,
+          "elapsed_us": 14014,
+          "response_bytes": 807
+        },
+        {
+          "dry_run": true,
+          "limit": 1000,
+          "selected": 0,
+          "more": false,
+          "elapsed_us": 7997,
+          "response_bytes": 207
+        }
+      ]
+    }
+  },
+  "outcomes": [
+    "A full batch updated 999 paths across 333 whole versions in one statement. Replay did not consume the final triple. The next approval removed that triple. Empty selection retained correct skip counts.",
+    "PostgreSQL rolled back the full transaction when one selected revision, digest or path failed to match or a path was duplicated. A valid retry advanced each revision once."
+  ],
+  "limits": [
+    "One local trial per mode with all recorded samples. Differences between runs do not establish a throughput claim. No standard or large-profile, soak, comparator or multi-host qualification.",
+    "Directly seeded retirement history. This measurement covers selection and transactional marking only. The independent integration journeys include physical collection.",
+    "Native Linux, interrupted scheduled physical removal and production inventory measurements remain open."
+  ]
+}

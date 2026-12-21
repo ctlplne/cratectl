@@ -11,6 +11,13 @@ Broad readiness, security and packaging remain unqualified.
 232 capabilities are verified at their recorded candidates, 177 are
 implementing, 38 are planned and 3 are implemented pending verification.
 
+- [Batched purge at `c508c2c2`](evidence/2026-12-21/go-purge-batch-c508c2c2-local.json)
+  passed ten server tests and one store test in each mode. From 1,024 Go
+  versions, the first purge selected 999 paths beyond 1,840 protected
+  paths. Retry preserved the last three for the next approval. The first
+  ordinary apply took 153 ms on local PostgreSQL. A stale path, digest
+  or revision rolled the entire batch back. Larger mixed loads and
+  native Linux replay remain open.
 - [CRAN group ownership at `0949ba08`](evidence/2026-12-21/cran-group-0949ba08-local.json)
   passed 11 scoped tests in each mode. Stock R fetched a mixed graph
   through the group before and after restart. Source, macOS and Windows
