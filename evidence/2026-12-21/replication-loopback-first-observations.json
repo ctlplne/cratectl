@@ -1,0 +1,12 @@
+{
+  "date": "2026-12-21",
+  "candidate": "7a33d0e41e526456871d1ffcb8c4236504d9121f",
+  "files": [
+    "internal/server/replication_harness_integration_test.go",
+    "internal/server/replication_installations_integration_test.go"
+  ],
+  "observation": "The separate replica used 127.0.0.1:0, so two replication fixtures bound an ephemeral loopback port in the first 26-test run. That run is excluded. Both listeners closed. The race compilation was stopped before test execution.",
+  "trial": "In the uncommitted IPv6-source adjustment, micromamba and R worked. npm 11.16.0 on Node 26.0.0 attempted to resolve the literal brackets in http://[::1]:38443 and returned getaddrinfo ENOTFOUND [::1] at publication.",
+  "trial_log_sha256": "7d70518602726379bcf17ee42737eb7fce2bb7a56db4e5939ee088e0803e4d03",
+  "scope": "Test fixture only. No change to product listener settings."
+}

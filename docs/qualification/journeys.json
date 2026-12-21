@@ -3772,7 +3772,7 @@
       "id": "J.CONDA.LIFECYCLE",
       "capability": "FMT.CONDA.LIFECYCLE",
       "state": "implementing",
-      "candidate": "85fcca521aa09993de0d5d259accdf953ac84d52",
+      "candidate": "83afd86d943db3a10130b8f67b595a17d9fc61b5",
       "evidence": [
         "evidence/2026-11-19/conda-5b86b01-hosted-postgres.json",
         "evidence/2026-11-19/conda-85fcca5-hosted-micromamba-native.json",
@@ -3782,7 +3782,8 @@
         "evidence/2026-12-18/linux-ci-70641e4-integration.json",
         "evidence/2026-12-18/linux-ci-b97a6e8-integration.json",
         "evidence/2026-12-19/linux-ci-2acf086-integration.json",
-        "evidence/2026-12-21/linux-ci-155ef30-integration.json"
+        "evidence/2026-12-21/linux-ci-155ef30-integration.json",
+        "evidence/2026-12-21/conda-cran-lifecycle-83afd86d-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3790,8 +3791,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "The exact PostgreSQL 16.16 hosted test removed a retired archive from current indexes and bytes, then restored the exact retained reference. Stock micromamba linked the same approved archives after a registry restart and refused them after current digest denial. Retention at 3b82b2a: With two noarch builds per version of cratectl-kept, a keep-one retention run retired both builds of 1.0.0 and 1.1.0 and kept both of 2.0.0 (ADR 0155): the pinned stock micromamba 2.9.0 search listed only the 2.0.0 builds, a dry-run solve for ==1.1.0 failed and a solve for the package chose 2.0.0; after both 1.1.0 builds were restored micromamba listed and solved 1.1.0 again; once 3.0.0 was published an approved schedule retired both builds of 2.0.0 and of the restored 1.1.0, and micromamba listed only 3.0.0 and could not solve ==2.0.0. Linux CI at 4a2e8af (run 50180360869): the 1 journeys behind this row's local evidence (TestRetentionWithStockMicromambaRetiresWholeVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 1 journeys behind this row's local evidence (TestRetentionWithStockMicromambaRetiresWholeVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 1 journeys behind this row's local evidence (TestRetentionWithStockMicromambaRetiresWholeVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. Linux CI at 2acf086 (run 50498956479): the 1 journeys behind this row's local evidence (TestRetentionWithStockMicromambaRetiresWholeVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json. Linux CI at 155ef30 (run 50652291890): the 1 journeys behind this row's local evidence (TestRetentionWithStockMicromambaRetiresWholeVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-21/linux-ci-155ef30-integration.json.",
-      "next_action": "Qualify physical collection."
+      "limits": "The exact PostgreSQL 16.16 hosted test removed a retired archive from current indexes and bytes, then restored the exact retained reference. Stock micromamba linked the same approved archives after a registry restart and refused them after current digest denial. Retention at 3b82b2a: With two noarch builds per version of cratectl-kept, a keep-one retention run retired both builds of 1.0.0 and 1.1.0 and kept both of 2.0.0 (ADR 0155): the pinned stock micromamba 2.9.0 search listed only the 2.0.0 builds, a dry-run solve for ==1.1.0 failed and a solve for the package chose 2.0.0; after both 1.1.0 builds were restored micromamba listed and solved 1.1.0 again; once 3.0.0 was published an approved schedule retired both builds of 2.0.0 and of the restored 1.1.0, and micromamba listed only 3.0.0 and could not solve ==2.0.0. Linux CI at 4a2e8af (run 50180360869): the 1 journeys behind this row's local evidence (TestRetentionWithStockMicromambaRetiresWholeVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-4a2e8af-integration.json. Linux CI at 70641e4 (run 50227590342): the 1 journeys behind this row's local evidence (TestRetentionWithStockMicromambaRetiresWholeVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-70641e4-integration.json. Linux CI at b97a6e8 (run 50249814838): the 1 journeys behind this row's local evidence (TestRetentionWithStockMicromambaRetiresWholeVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-b97a6e8-integration.json. Linux CI at 2acf086 (run 50498956479): the 1 journeys behind this row's local evidence (TestRetentionWithStockMicromambaRetiresWholeVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-19/linux-ci-2acf086-integration.json. Linux CI at 155ef30 (run 50652291890): the 1 journeys behind this row's local evidence (TestRetentionWithStockMicromambaRetiresWholeVersions) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-21/linux-ci-155ef30-integration.json. At 83afd86d on macOS arm64, ordinary and race integration passed manual and scheduled retirement, restore across restart, irreversible purge and local collection. Micromamba 2.9.0 verified two builds per version and downloaded the current dependency graph after physical removal of both old builds.",
+      "next_action": "Replay the new collection journey on Linux amd64 and arm64, then qualify larger graphs and production storage."
     },
     {
       "id": "J.CRAN.HOSTED",
@@ -3942,14 +3943,15 @@
       "id": "J.CRAN.LIFECYCLE",
       "capability": "FMT.CRAN.LIFECYCLE",
       "state": "implementing",
-      "candidate": "530472ad9b54e409fcee712d55e40d023fc52063",
+      "candidate": "83afd86d943db3a10130b8f67b595a17d9fc61b5",
       "evidence": [
         "evidence/2026-11-19/cran-d25394c-hosted-postgres.json",
         "evidence/2026-11-19/cran-530472a-hosted-stock-r-native.json",
         "evidence/2026-11-19/cran-588a24e-historical-source-native.json",
         "evidence/2026-11-19/cran-fc54a58-ordered-group-stock-r-native.json",
         "evidence/2026-11-19/github-fc54a58-cran-hosted-stock-r-native.json",
-        "evidence/2026-11-19/cran-c4570e8-platform-binary-native.json"
+        "evidence/2026-11-19/cran-c4570e8-platform-binary-native.json",
+        "evidence/2026-12-21/conda-cran-lifecycle-83afd86d-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -3957,8 +3959,8 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "The real PostgreSQL 16.16 regression removed the exact source version from both discovery and download, then verified its retained bytes and restored the exact earlier index after restart. The separate stock profile checked digest denial and exact restarts. Both original fc54a58 Linux x64 and ARM64 jobs passed the hosted source installation and historical archive profile with stock R 4.3.3 and PostgreSQL 16.15. Binary channel checks covered separate source and platform coordinates, immutability, discovery and exact bytes under current digest review.",
-      "next_action": "Qualify stock reference retirement and restore, scheduled retention and physical collection."
+      "limits": "The real PostgreSQL 16.16 regression removed the exact source version from both discovery and download, then verified its retained bytes and restored the exact earlier index after restart. The separate stock profile checked digest denial and exact restarts. Both original fc54a58 Linux x64 and ARM64 jobs passed the hosted source installation and historical archive profile with stock R 4.3.3 and PostgreSQL 16.15. Binary channel checks covered separate source and platform coordinates, immutability, discovery and exact bytes under current digest review. At 83afd86d on macOS arm64, ordinary and race integration passed manual and scheduled retirement, restore across restart, irreversible purge and local collection. R 4.6.2 checked the source archive alias and Windows and macOS channels. Three retired objects were removed and four current objects retained.",
+      "next_action": "Replay the new collection journey on Linux amd64 and arm64, then qualify larger graphs and production storage."
     },
     {
       "id": "J.COCOAPODS.HOSTED",

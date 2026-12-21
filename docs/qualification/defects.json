@@ -2374,6 +2374,16 @@
       "repair": "Classify all retired paths before limiting the SQL result. Report more only for eligible paths and require a nonempty applied batch before immediately rescheduling.",
       "replay": "evidence/2026-12-21/go-collection-aa4cd674-local.json",
       "limits": "Disposable PostgreSQL fixtures on macOS arm64. Linux replay and production-scale measurements remain."
+    },
+    {
+      "id": "DEFECT.0234",
+      "summary": "The two-installation replication tests assigned an ephemeral port to the replica.",
+      "state": "repaired and replayed locally",
+      "candidate": "83afd86d943db3a10130b8f67b595a17d9fc61b5",
+      "first_failure": "evidence/2026-12-21/replication-loopback-first-observations.json",
+      "repair": "Bind the source on [::1]:38443 and the replica on 127.0.0.1:38443. For npm publication, use localhost with IPv6 first and disable family fallback. Disable package scripts and compare installed bytes.",
+      "replay": "evidence/2026-12-21/conda-cran-lifecycle-83afd86d-local.json",
+      "limits": "Scoped to the replication test fixtures. Linux and other stock clients remain open."
     }
   ]
 }

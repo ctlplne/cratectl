@@ -8,6 +8,7 @@
   },
   "next": [
     "Full owner-amendedGOAL4.1 stays active:all450 capabilities/41families/14exportcases/7environments/alllater stages. Excludedtrstctl CA/vault/issuer/signing-platform scope stays excluded; artifact verification/external adapters/own accessTLS required.",
+    "2026-12-21. Replay the two hosted CRAN and Conda collection journeys and fixed-port two-installation fixtures from 83afd86d on both native Linux architectures. The 27 local ordinary and race checks are scoped evidence only.",
     "2026-12-21. The accepted 7f7b1b9 main workflow verifies Conda and CRAN authorization on Linux amd64 and arm64. Its separate hosted and proxy workflows for those formats were unselected. The current ledger has 232 verified, 177 implementing, 38 planned and 3 implemented pending verification. Historical totals below apply only to their own reviews.",
     "2026-12-21. Local replays at be60b36b, aa4cd674 and 8aab783b cover live Go export, scheduled purge, worker expiry, inventory handoff, release retention and collection on a local S3-compatible bucket. Replay DEFECT.0232 and DEFECT.0233 on Linux. Exercise abrupt worker loss during removal and measure selection at scale.",
     "2026-12-21. The accepted campaign at 7f7b1b9 supersedes the replay requests below for tests it ran. Eight workflows and 28 jobs passed, including live CI identity and macOS CocoaPods. DEFECT.0222 and DEFECT.0223 passed on Linux. Review each applicable row against the actual names in evidence/2026-12-21/linux-ci-7f7b1b9-integration.json. The 21 workflows not selected and every outstanding requirement remain open. Three reviews verified 77 more operations, including five Chef operations and eight scanner, SBOM and assessment operations. A fourth review verified SCIM, Pub groups and NuGet replication. Totals are 229 verified, 180 implementing, 38 planned and 3 implemented. CocoaPods retention and exact lookup passed locally at b859804. Repeat the new cases in an accepted campaign. The p2 and Bower reader publication checks passed locally at ed893fd. Both need an accepted campaign replay. Go replica offline export at 689a2ef passed 35 local cases in both phases. Two more offline graph cases failed their native Linux prerequisite on macOS. Run both on Linux and include the new replica checks in the next accepted campaign. Continue with further reviews and implementation work. The frozen client journeys at 0f3b0dd passed ordinary and race runs locally. Include the new grant, outage and policy recovery cases in the next native Linux campaign. DEFECT.0226 and scoped MCP lifecycle passed locally. Repeat on both native Linux architectures. Review actions for Conan groups and proxies, Swift groups and SAML are recorded in the corresponding journeys. At d89993c7 Conan proxy restart, DEFECT.0227, Conan group replication and an Ansible group regression passed locally. Repeat both new Conan tests in the next accepted native Linux campaign. SwiftPM at 35b3b54d passed the hosted, proxy and group restart checks locally. Xcode lacked CoreSimulator. Run the updated macOS workflow and pinned Linux jobs on an authorized candidate. At e89c5c82 both SAML providers passed independent tenant mapping and restart checks locally in Chromium. Replay both new journeys on Linux and retain ADR 0144 limits. The 7f7b1b9 review confirms both Linux phases for the requested NuGet registration, search and PowerShell cases. See verification-review.json and the four updated NuGet journeys for the Windows, symbol, metadata and platform gaps. See the earlier scoped readiness report at evidence/2026-12-21/readiness-e89c5c82-local.json. At a1973282 the 14 selected NuGet cases including DEFECT.0228 and both curl selector cases passed locally in both phases. Repeat the registration restart, cache and concurrent policy changes on native Linux. Windows, symbols and DEFECT.0149 remain open. The current scoped readiness report is evidence/2026-12-21/readiness-a1973282-local.json. All three readiness levels remain unqualified. Next local work includes reviewing service-token rotation and revocation evidence and completing retired Go version collection and offline export.",
@@ -1353,6 +1354,21 @@
     ],
     "limits": [
       "Authorization only at this historical source. The main suite ran its own stock-client journeys. The separate conda-hosted, conda-proxy and cran-hosted workflows were unselected. They contribute no passes. The review does not change any hosted, proxy, group, search, replication or lifecycle verdict."
+    ]
+  },
+  "conda_cran_lifecycle_local_checkpoint": {
+    "candidate": "83afd86d943db3a10130b8f67b595a17d9fc61b5",
+    "capabilities": [
+      "FMT.CONDA.LIFECYCLE",
+      "FMT.CRAN.LIFECYCLE"
+    ],
+    "evidence": [
+      "evidence/2026-12-21/conda-cran-lifecycle-83afd86d-local.json"
+    ],
+    "limits": [
+      "Scoped local integration. Native Linux replay on both architectures, production datasets and the final common candidate remain open.",
+      "R read prebuilt archive fixtures. No native Windows run, ABI qualification or package installation. The Conda solver targets linux-64 on a macOS host. No package scripts executed in the new journeys.",
+      "Other replication clients and external environments have not been replayed against this fixture change. No full integration, conformance, release or comparator claim."
     ]
   }
 }

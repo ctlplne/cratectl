@@ -11,6 +11,13 @@ Broad readiness, security and packaging remain unqualified.
 232 capabilities are verified at their recorded candidates, 177 are
 implementing, 38 are planned and 3 are implemented pending verification.
 
+- [Conda and CRAN lifecycle at `83afd86d`](evidence/2026-12-21/conda-cran-lifecycle-83afd86d-local.json)
+  passed 27 focused integration tests in each of ordinary and race mode
+  on macOS arm64. Stock R and micromamba checked retirement, restore
+  across restart, scheduled retirement, permanent purge and physical
+  collection. The two-installation tests now share port 38443 on IPv4
+  and IPv6. The [earlier fixture runs](evidence/2026-12-21/replication-loopback-first-observations.json)
+  are excluded. Native Linux replay remains open.
 - [Conda and CRAN authorization at `7f7b1b9`](evidence/2026-12-21/conda-cran-authorization-7f7b1b9-review.json)
   passed review against the accepted Linux campaign. Both architectures
   exercised reader restrictions, grant and credential revocation,

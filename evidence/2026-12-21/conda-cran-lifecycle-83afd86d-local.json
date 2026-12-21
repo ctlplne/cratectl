@@ -1,0 +1,120 @@
+{
+  "candidate": "83afd86d943db3a10130b8f67b595a17d9fc61b5",
+  "date": "2026-12-21",
+  "platform": "macOS 27.2 arm64",
+  "go": "1.27.5",
+  "postgresql": "16.15",
+  "qualification": "local scoped replay",
+  "verified_capabilities_added": 0,
+  "broad_readiness": false,
+  "build": {
+    "command": "make build",
+    "vcs_modified": false,
+    "vcs_revision": "83afd86d943db3a10130b8f67b595a17d9fc61b5",
+    "sha256": {
+      "cratectl": "b94ecdf170e2cd5526d6ddbb95a27cd1c16da41cefa61438438c9ed1f145732e",
+      "cratectld": "4d615448298a85c2deaf9c1eb96fa06051a4309efa2cc79360bb9d99c5955019"
+    }
+  },
+  "run": {
+    "plain": {
+      "command": "go test -v -count=1 -p=1 -timeout 8m -tags=integration -run '^(TestCRANCredentialRevocationWithStockR|TestCRANHostedBinaryChannelsBindOriginalArchiveAndCurrentPolicy|TestCRANHostedSourceIndexAndRetainedBytes|TestCRANOrderedGroupBindsOwningSourceAndCurrentPolicy|TestCRANProxyChecksCatalogArchiveAndReviewAgainstPostgreSQL|TestCRANRetirementRestoreAndCollectionWithStockR|TestCondaCompressedIndexIsExactBoundedHTTPRepresentation|TestCondaCredentialRevocationWithStockMicromamba|TestCondaGroupBindsCurrentPlatformSnapshotAndOwnership|TestCondaGroupComposesProxyMemberUnderPlatformOwnership|TestCondaHostedPlatformReviewAndRetainedBytes|TestCondaModernArchivesKeepSeparateRepodataBucketsAndExactBytes|TestCondaProxyDaemonCrashMidCatalogPublishesNothingAndRecovers|TestCondaProxyDaemonCrashMidFillPublishesNothingAndRecovers|TestCondaProxyInterruptedArchiveDoesNotPublishPartialBytes|TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement|TestCondaRetirementRestoreAndCollectionWithStockMicromamba|TestCondaSurviveDaemonRestartInterruptedAndConcurrentTransfer|TestReleasesPromoteCRANPackagesWithStockR|TestReleasesPromoteCondaPackagesWithStockMicromamba|TestReplicationAcrossInstallationsCRANPackagesWithStockR|TestReplicationAcrossInstallationsCondaPackagesWithStockMicromamba|TestReplicationPullsCRANPackagesWithStockR|TestReplicationPullsCondaPackagesWithStockMicromamba|TestRetentionRetiresCRANSourceAndBinariesTogether|TestRetentionWithStockMicromambaRetiresWholeVersions|TestReplicationAcrossTwoInstallationsWithStockClients)$' ./internal/server",
+      "passed": [
+        "TestCondaGroupBindsCurrentPlatformSnapshotAndOwnership",
+        "TestCondaGroupComposesProxyMemberUnderPlatformOwnership",
+        "TestCondaCompressedIndexIsExactBoundedHTTPRepresentation",
+        "TestCondaHostedPlatformReviewAndRetainedBytes",
+        "TestCondaRetirementRestoreAndCollectionWithStockMicromamba",
+        "TestCondaModernArchivesKeepSeparateRepodataBucketsAndExactBytes",
+        "TestCondaProxyDaemonCrashMidFillPublishesNothingAndRecovers",
+        "TestCondaProxyDaemonCrashMidCatalogPublishesNothingAndRecovers",
+        "TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement",
+        "TestCondaProxyInterruptedArchiveDoesNotPublishPartialBytes",
+        "TestCondaSurviveDaemonRestartInterruptedAndConcurrentTransfer",
+        "TestCRANHostedBinaryChannelsBindOriginalArchiveAndCurrentPolicy",
+        "TestCRANOrderedGroupBindsOwningSourceAndCurrentPolicy",
+        "TestCRANHostedSourceIndexAndRetainedBytes",
+        "TestCRANRetirementRestoreAndCollectionWithStockR",
+        "TestCRANProxyChecksCatalogArchiveAndReviewAgainstPostgreSQL",
+        "TestReleasesPromoteCondaPackagesWithStockMicromamba",
+        "TestReleasesPromoteCRANPackagesWithStockR",
+        "TestReplicationPullsCondaPackagesWithStockMicromamba",
+        "TestReplicationAcrossInstallationsCondaPackagesWithStockMicromamba",
+        "TestReplicationPullsCRANPackagesWithStockR",
+        "TestReplicationAcrossInstallationsCRANPackagesWithStockR",
+        "TestReplicationAcrossTwoInstallationsWithStockClients",
+        "TestRetentionWithStockMicromambaRetiresWholeVersions",
+        "TestRetentionRetiresCRANSourceAndBinariesTogether",
+        "TestCondaCredentialRevocationWithStockMicromamba",
+        "TestCRANCredentialRevocationWithStockR"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 66.139,
+      "sha256": "b23fe9fa0630a29ca39c0d276bb31af4040c5bd7d1c2d71c2242d2fe50207c58"
+    },
+    "race": {
+      "command": "go test -v -count=1 -p=1 -timeout 8m -tags=integration -race -run '^(TestCRANCredentialRevocationWithStockR|TestCRANHostedBinaryChannelsBindOriginalArchiveAndCurrentPolicy|TestCRANHostedSourceIndexAndRetainedBytes|TestCRANOrderedGroupBindsOwningSourceAndCurrentPolicy|TestCRANProxyChecksCatalogArchiveAndReviewAgainstPostgreSQL|TestCRANRetirementRestoreAndCollectionWithStockR|TestCondaCompressedIndexIsExactBoundedHTTPRepresentation|TestCondaCredentialRevocationWithStockMicromamba|TestCondaGroupBindsCurrentPlatformSnapshotAndOwnership|TestCondaGroupComposesProxyMemberUnderPlatformOwnership|TestCondaHostedPlatformReviewAndRetainedBytes|TestCondaModernArchivesKeepSeparateRepodataBucketsAndExactBytes|TestCondaProxyDaemonCrashMidCatalogPublishesNothingAndRecovers|TestCondaProxyDaemonCrashMidFillPublishesNothingAndRecovers|TestCondaProxyInterruptedArchiveDoesNotPublishPartialBytes|TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement|TestCondaRetirementRestoreAndCollectionWithStockMicromamba|TestCondaSurviveDaemonRestartInterruptedAndConcurrentTransfer|TestReleasesPromoteCRANPackagesWithStockR|TestReleasesPromoteCondaPackagesWithStockMicromamba|TestReplicationAcrossInstallationsCRANPackagesWithStockR|TestReplicationAcrossInstallationsCondaPackagesWithStockMicromamba|TestReplicationPullsCRANPackagesWithStockR|TestReplicationPullsCondaPackagesWithStockMicromamba|TestRetentionRetiresCRANSourceAndBinariesTogether|TestRetentionWithStockMicromambaRetiresWholeVersions|TestReplicationAcrossTwoInstallationsWithStockClients)$' ./internal/server",
+      "passed": [
+        "TestCondaGroupBindsCurrentPlatformSnapshotAndOwnership",
+        "TestCondaGroupComposesProxyMemberUnderPlatformOwnership",
+        "TestCondaCompressedIndexIsExactBoundedHTTPRepresentation",
+        "TestCondaHostedPlatformReviewAndRetainedBytes",
+        "TestCondaRetirementRestoreAndCollectionWithStockMicromamba",
+        "TestCondaModernArchivesKeepSeparateRepodataBucketsAndExactBytes",
+        "TestCondaProxyDaemonCrashMidFillPublishesNothingAndRecovers",
+        "TestCondaProxyDaemonCrashMidCatalogPublishesNothingAndRecovers",
+        "TestCondaProxyPinsOriginalBytesAndFencesCatalogReplacement",
+        "TestCondaProxyInterruptedArchiveDoesNotPublishPartialBytes",
+        "TestCondaSurviveDaemonRestartInterruptedAndConcurrentTransfer",
+        "TestCRANHostedBinaryChannelsBindOriginalArchiveAndCurrentPolicy",
+        "TestCRANOrderedGroupBindsOwningSourceAndCurrentPolicy",
+        "TestCRANHostedSourceIndexAndRetainedBytes",
+        "TestCRANRetirementRestoreAndCollectionWithStockR",
+        "TestCRANProxyChecksCatalogArchiveAndReviewAgainstPostgreSQL",
+        "TestReleasesPromoteCondaPackagesWithStockMicromamba",
+        "TestReleasesPromoteCRANPackagesWithStockR",
+        "TestReplicationPullsCondaPackagesWithStockMicromamba",
+        "TestReplicationAcrossInstallationsCondaPackagesWithStockMicromamba",
+        "TestReplicationPullsCRANPackagesWithStockR",
+        "TestReplicationAcrossInstallationsCRANPackagesWithStockR",
+        "TestReplicationAcrossTwoInstallationsWithStockClients",
+        "TestRetentionWithStockMicromambaRetiresWholeVersions",
+        "TestRetentionRetiresCRANSourceAndBinariesTogether",
+        "TestCondaCredentialRevocationWithStockMicromamba",
+        "TestCRANCredentialRevocationWithStockR"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 69.213,
+      "sha256": "0e4c98194c6fe1bd2b732ad53fb8d82fcec37525caea41692a85f33770fec929"
+    }
+  },
+  "environment": {
+    "clients": [
+      "R 4.6.2, libcurl",
+      "micromamba 2.9.0",
+      "curl 8.7.1",
+      "npm 11.16.0, Node 26.0.0"
+    ],
+    "processes": "Production CLI, HTTPS daemon, independent worker and test-owned PostgreSQL databases for the two collection cases. Other selected journeys use the server or real subprocesses as named in their source. The race detector instruments the integration test and in-process Go dependencies. Separately built CLI and daemon binaries are ordinary builds.",
+    "listeners": [
+      "127.0.0.1:38443",
+      "[::1]:38443",
+      "127.0.0.1:35432"
+    ],
+    "storage": "Local filesystem. The fixture advances publication, retirement and object age timestamps. A fresh client cache is used at every checkpoint."
+  },
+  "observed": {
+    "both": "Stock curl uploads. Preview and manual keep-last retention, exact restoration, daemon restart, authorized scheduled retention and worker completion, reviewed purge, artifact_purged on attempted restore before collection, inventory and reviewed CAS reclamation. The retired files were absent from disk and all other files matched the inputs.",
+    "cran": "Stock R resolved the source dependency and downloaded its exact archive plus the current source, macOS Sonoma arm64 and Windows archives at five checkpoints. Old source history and binary paths followed the expected visibility. Three retired objects removed and four kept.",
+    "conda": "Stock micromamba searched every noarch build, solved the previous version when visible and reported solver problems when hidden. The latest download-only operation cached the newest build and a linux-64 dependency at each checkpoint. Two retired objects removed and three kept.",
+    "replication": "Separate source and replica on the fixed IPv6 and IPv4 loopbacks for Conda, CRAN and the two-installation generic and npm exercise. npm published to localhost via IPv6, installed from IPv4 with scripts disabled, and the test compared both installed manifests and module files."
+  },
+  "limits": [
+    "Scoped local integration. Native Linux replay on both architectures, production datasets and the final common candidate remain open.",
+    "R read prebuilt archive fixtures. No native Windows run, ABI qualification or package installation. The Conda solver targets linux-64 on a macOS host. No package scripts executed in the new journeys.",
+    "Other replication clients and external environments have not been replayed against this fixture change. No full integration, conformance, release or comparator claim."
+  ],
+  "fixture_correction": "evidence/2026-12-21/replication-loopback-first-observations.json"
+}
