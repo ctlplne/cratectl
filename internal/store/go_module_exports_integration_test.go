@@ -502,5 +502,15 @@ func verifySignedGoExport(t *testing.T, retired bool) {
 			t.Fatal(err)
 		}
 	}
+	if retired {
+		// Reconcile a due historical snapshot after all bytes have been
+		// collected. Offline verification must still use the original event.
+		worker := exportExpiryWorker(t, f, f.i.Tenant)
+		ageGoExport(t, f, v.ID)
+		expired, err := f.s.ExpireNextGoExport(ctx, worker)
+		if err != nil || expired.ID != v.ID || !expired.Retired || expired.State != "expired" || expired.PayloadPinsRetained || !expired.ManifestRetained || expired.Manifest != v.Manifest {
+			t.Fatal("retired expiry lost snapshot identity", err)
+		}
+	}
 	verifyNativeGoOffline(t, private, files, journal.Bytes(), head, v.CreatedSequence, req.Repository, req.Module, req.Version, nativeGoExportSnapshot{id: v.ID, raw: p.Bytes(), retired: retired})
 }

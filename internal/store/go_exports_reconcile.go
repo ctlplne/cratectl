@@ -3,14 +3,15 @@ package store
 
 import (
 	"context"
+	"errors"
 
 	"github.com/jackc/pgx/v5"
 )
 
-// Do not filter every row using volatile clock_timestamp(). The ordered partial
-// index returns one earliest nonterminal session; scanGoExport compares its
-// deadline to database time. An idle visit need not scan later live sessions.
-const nextGoExportExpirySQL = `SELECT ` + goExportColumns + ` FROM cratectl.artifact_exports WHERE state IN ('open','acknowledged') ORDER BY expires_at,id LIMIT 1`
+// Compare only the earliest nonterminal deadline to database time. An
+// idle visit needs neither a journal lookup nor the full session. Load
+// the complete receipt including its creation mode for the expiry event.
+const nextGoExportExpirySQL = `SELECT id,generation,expires_at<=clock_timestamp() FROM cratectl.artifact_exports WHERE state IN ('open','acknowledged') ORDER BY expires_at,id LIMIT 1`
 
 // ExpireNextGoExport releases one due session's payload roots. It cannot renew,
 // acknowledge, download, or grant artifact access. Dedicated worker credentials
@@ -20,14 +21,20 @@ const nextGoExportExpirySQL = `SELECT ` + goExportColumns + ` FROM cratectl.arti
 func (s *Store) ExpireNextGoExport(ctx context.Context, i WorkerIdentity) (GoExportSession, error) {
 	var out GoExportSession
 	err := s.workerTx(ctx, i, func(tx pgx.Tx) error {
-		v, err := scanGoExport(tx.QueryRow(ctx, nextGoExportExpirySQL))
+		var id string
+		var generation int64
+		var due bool
+		err := tx.QueryRow(ctx, nextGoExportExpirySQL).Scan(&id, &generation, &due)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
 		if err != nil {
 			return err
 		}
-		if v.State != "expired_unreconciled" {
+		if !due {
 			return ErrNotFound
 		}
-		if v.Generation == int64(^uint64(0)>>1) {
+		if generation < 1 || generation == int64(^uint64(0)>>1) {
 			return ErrGoExportChanged
 		}
 		identity := Identity{Tenant: i.Tenant, Actor: i.Actor, Role: "worker"}
@@ -35,10 +42,10 @@ func (s *Store) ExpireNextGoExport(ctx context.Context, i WorkerIdentity) (GoExp
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, `UPDATE cratectl.artifact_exports SET state='expired',generation=generation+1,change_sequence=$1,changed_at=clock_timestamp() WHERE id=$2`, seq, v.ID); err != nil {
+		if _, err := tx.Exec(ctx, `UPDATE cratectl.artifact_exports SET state='expired',generation=generation+1,change_sequence=$1,changed_at=clock_timestamp() WHERE id=$2`, seq, id); err != nil {
 			return err
 		}
-		out, err = scanGoExport(tx.QueryRow(ctx, `SELECT `+goExportColumns+` FROM cratectl.artifact_exports WHERE id=$1`, v.ID))
+		out, err = scanGoExport(tx.QueryRow(ctx, `SELECT `+goExportColumns+` FROM cratectl.artifact_exports WHERE id=$1`, id))
 		if err != nil {
 			return err
 		}
