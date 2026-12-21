@@ -15,14 +15,17 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
 	"ctlplne.dev/cratectl/internal/testnet"
+	"ctlplne.dev/cratectl/internal/upstream"
 	"ctlplne.dev/cratectl/internal/vsix"
 )
 
@@ -83,26 +86,29 @@ func TestVSCEPackageDescriptor(t *testing.T) {
 	}
 }
 
-func TestVSCodiumPrivateGallery(t *testing.T) { exerciseVSCodium(t, false) }
-func TestVSCodiumGroupUpdate(t *testing.T)    { exerciseVSCodium(t, true) }
+func TestVSCodiumPrivateGallery(t *testing.T)      { exerciseVSCodium(t, "hosted") }
+func TestVSCodiumGroupUpdate(t *testing.T)         { exerciseVSCodium(t, "group") }
+func TestVSCodiumReplica(t *testing.T)             { exerciseVSCodium(t, "replica") }
+func TestVSCodiumInterruptedDownload(t *testing.T) { exerciseVSCodium(t, "interrupted") }
 
 // The stock CLI can authenticate to a proxy even when the gallery API
 // omits registry credentials. Authorize only this disposable profile and
 // map it to a restricted registry reader. No registry token enters the CLI.
-func exerciseVSCodium(t *testing.T, upgrade bool) {
+func exerciseVSCodium(t *testing.T, mode string) {
+	upgrade := mode == "group"
 	t.Helper()
 	cli := os.Getenv("CRATECTL_CODIUM")
 	if !filepath.IsAbs(cli) {
 		t.Fatal("CRATECTL_CODIUM must name the absolute path of the stock codium command")
 	}
-	s, d, owner, admin := schemaServer(t)
+	p, done := newReplicationPairOn(t, "vsix-copy", true, mode == "replica")
+	stop := sync.OnceFunc(done)
+	defer stop()
+	s, dsn, owner, admin := p.s, p.ownerDSN, p.sourceOwner, p.source
 	const origin = "https://127.0.0.1:38443"
 	prefix := "/vscode/private/"
 	target := map[string]string{"base": "private", "helpers": "private"}
-	s.PublicURL = origin
 	mavenRepositories(t, s, admin, store.Repository{Name: "private", Access: "restricted", Format: store.VSIXFormat, RequireReview: true})
-	reader := galleryToken(t, d.OwnerDSN, admin.Tenant, "vsix-reader", "reader")
-	galleryGrant(t, s, admin, "private", "vsix-reader", true, false)
 	if upgrade {
 		prefix = "/vscode/team/"
 		target["base"] = "libraries"
@@ -133,6 +139,26 @@ func exerciseVSCodium(t *testing.T, upgrade bool) {
 			manifests[c.ID+"@"+version] = manifest
 		}
 	}
+	if mode == "replica" {
+		galleryGrant(t, s, admin, "private", "replication-feed-reader", true, false)
+		s, admin, dsn = p.rs, p.replica, p.replicaDSN
+		mavenRepositories(t, s, admin, store.Repository{Name: "private", Format: store.VSIXFormat, Access: "restricted", RequireReview: true,
+			Settings: store.RepositorySettings{Replication: &store.ReplicationSettings{IntervalSeconds: 300, Deletion: "mirror", Source: upstream.Config{URL: p.base + "/api/v1/repositories/private/replication/", Networks: s.PrivateUpstreamNetworks, CredentialRef: "source-feed"}}}})
+		if result := p.sync("private"); result["copied"] != 4 {
+			t.Fatal("replication", result)
+		}
+		for id, raw := range packages {
+			name, version, _ := strings.Cut(id, "@")
+			c := vsix.Coordinate{ID: name, Version: version}
+			galleryDecide(t, s, admin, "private", c.Path(), raw, "allowed")
+		}
+	}
+	// Close the transport used by the replication harness. Serve the selected
+	// registry through the private gateway on the same approved port.
+	stop()
+	s.PublicURL = origin
+	reader := galleryToken(t, dsn, admin.Tenant, "vsix-reader", "reader")
+	galleryGrant(t, s, admin, "private", "vsix-reader", true, false)
 	home := t.TempDir()
 	profile := filepath.Join(home, "profile")
 	installed := filepath.Join(home, "extensions")
@@ -161,6 +187,9 @@ func exerciseVSCodium(t *testing.T, upgrade bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var interrupt atomic.Bool
+	interrupt.Store(mode == "interrupted")
+	var cut atomic.Int32
 	var mu sync.Mutex
 	requests := map[string]int{}
 	refused := 0
@@ -215,7 +244,13 @@ func exerciseVSCodium(t *testing.T, upgrade bool) {
 			for k, v := range rr.Header() {
 				w.Header()[k] = v
 			}
+			w.Header().Set("Content-Length", strconv.Itoa(rr.Body.Len()))
 			w.WriteHeader(rr.Code)
+			if interrupt.Load() && parts[4] == vsix.ArchiveAsset && parts[1] == "cratectl.helpers" {
+				cut.Add(1)
+				w.Write(rr.Body.Bytes()[:rr.Body.Len()/2])
+				return
+			}
 			w.Write(rr.Body.Bytes())
 		})}
 	ln, err := testnet.ListenOwned()
@@ -263,7 +298,14 @@ func exerciseVSCodium(t *testing.T, upgrade bool) {
 		cmd.WaitDelay = 3 * time.Second
 		output := new(vsixDiagnostics)
 		cmd.Stdout, cmd.Stderr = output, output
-		if err := cmd.Run(); err != nil {
+		err := cmd.Run()
+		if interrupt.Load() {
+			if _, exited := err.(*exec.ExitError); !exited || ctx.Err() != nil || cut.Load() == 0 {
+				t.Fatal("expected interrupted extension install", err, ctx.Err(), cut.Load())
+			}
+			return ""
+		}
+		if err != nil {
 			mu.Lock()
 			t.Log("Gateway accepted", requests, "refused", refused)
 			mu.Unlock()
@@ -313,6 +355,17 @@ func exerciseVSCodium(t *testing.T, upgrade bool) {
 			if err != nil || !bytes.Contains(snippet, []byte(strings.TrimPrefix(name, "cratectl.")+" "+version)) {
 				t.Fatal("installed snippet", err)
 			}
+		}
+	}
+	if interrupt.Load() {
+		run("--install-extension", "cratectl.helpers", "--force")
+		interrupt.Store(false)
+		t.Log("Interrupted VSIX responses", cut.Load())
+		if strings.Contains(run("--list-extensions", "--show-versions"), "cratectl.helpers@") {
+			t.Fatal("client accepted incomplete package")
+		}
+		if _, err := os.Stat(filepath.Join(installed, "cratectl.helpers-1.10.0")); !os.IsNotExist(err) {
+			t.Fatal("partial installation", err)
 		}
 	}
 	run("--install-extension", "cratectl.helpers", "--force")

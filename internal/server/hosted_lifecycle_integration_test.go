@@ -27,6 +27,10 @@ func exerciseHostedLifecycle(f *reclaimProcesses, tenant, format, repo string, f
 	t := f.t
 	t.Helper()
 	base := "/api/v1/repositories/" + repo
+	prefix := "/" + format + "/" + repo + "/"
+	if format == store.VSIXFormat {
+		prefix = "/vscode/" + repo + "/"
+	}
 	curl, err := exec.LookPath("curl")
 	if err != nil {
 		t.Fatal("stock curl required", err)
@@ -61,7 +65,7 @@ func exerciseHostedLifecycle(f *reclaimProcesses, tenant, format, repo string, f
 		if err := os.WriteFile(src, data, 0600); err != nil {
 			t.Fatal(err)
 		}
-		cmd := exec.CommandContext(ctx, curl, "--silent", "--noproxy", "*", "--max-time", "15", "--cacert", f.ca, "--output", "/dev/null", "--write-out", "%{http_code}", "--header", "@"+header, "--upload-file", src, f.url()+"/"+format+"/"+repo+"/"+target)
+		cmd := exec.CommandContext(ctx, curl, "--silent", "--noproxy", "*", "--max-time", "15", "--cacert", f.ca, "--output", "/dev/null", "--write-out", "%{http_code}", "--header", "@"+header, "--upload-file", src, f.url()+prefix+target)
 		cmd.Env = []string{"PATH=/usr/bin:/bin", "HOME=" + f.private}
 		if code, err := cmd.Output(); err != nil || string(code) != "201" {
 			t.Fatal("curl publish", target, string(code), err)
@@ -70,7 +74,7 @@ func exerciseHostedLifecycle(f *reclaimProcesses, tenant, format, repo string, f
 	verify := func(stage string, visible bool) {
 		t.Helper()
 		for _, path := range old {
-			code, data := f.hosted("GET", "/"+format+"/"+repo+"/"+path, nil)
+			code, data := f.hosted("GET", prefix+path, nil)
 			if (visible && (code != 200 || !bytes.Equal(data, files[path]))) || (!visible && code != 404) {
 				t.Fatal(stage, path, code)
 			}

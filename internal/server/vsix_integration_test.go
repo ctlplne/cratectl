@@ -202,6 +202,65 @@ func TestVSIXPublicationAndVisibility(t *testing.T) {
 	check(401, reader, "GET", base+prior, nil)
 }
 
+func TestVSIXConcurrentPublication(t *testing.T) {
+	s, _, token, admin := schemaServer(t)
+	s.PublicURL = "https://gallery.example"
+	mavenRepositories(t, s, admin, store.Repository{Name: "editors", Format: store.VSIXFormat})
+	const base = "/vscode/editors/"
+	const path = "extensions/cratectl.helpers/1.2.0.vsix"
+	first, _ := localVSIX(t, "helpers", "1.2.0", "first")
+	second, _ := localVSIX(t, "helpers", "1.2.0", "second")
+	type result struct {
+		data   []byte
+		status int
+	}
+	done := make(chan result, 6)
+	start := make(chan struct{})
+	for n := range 6 {
+		data := [][]byte{first, second}[n%2]
+		go func() {
+			<-start
+			w := galleryRequest(s, token, "PUT", base+path, data, "Idempotency-Key", "helpers-1.2.0")
+			done <- result{data, w.Code}
+		}()
+	}
+	close(start)
+	var responses []result
+	for range 6 {
+		responses = append(responses, <-done)
+	}
+	current := galleryRequest(s, token, "GET", base+path, nil)
+	if current.Code != 200 {
+		t.Fatal("download", current.Code)
+	}
+	winners := 0
+	for _, r := range responses {
+		if bytes.Equal(r.data, current.Body.Bytes()) {
+			if r.status != 201 {
+				t.Fatal("publication replay", r.status)
+			}
+			winners++
+		} else if r.status != 409 {
+			t.Fatal("conflicting publication", r.status)
+		}
+	}
+	events, err := s.DB.Events(t.Context(), admin, 0)
+	count := 0
+	for _, e := range events {
+		if strings.Contains(e.Payload, "vsix.extension.published") {
+			count++
+		}
+	}
+	if winners != 3 || err != nil || count != 1 {
+		t.Fatal("successful publications and events", winners, count, err)
+	}
+	query := galleryRequest(s, token, "POST", base+vsix.QueryPath, []byte(extensionQuery))
+	versions := parseGallery(t, query.Body.Bytes(), 1)[0].Versions
+	if len(versions) != 1 || !strings.HasSuffix(versions[0].Fallback, "/"+crypt.Digest(current.Body.Bytes())) {
+		t.Fatal("advertised wrong digest")
+	}
+}
+
 func TestVSIXGroupOwnerAndPins(t *testing.T) {
 	s, d, token, admin := schemaServer(t)
 	s.PublicURL = "https://gallery.example"

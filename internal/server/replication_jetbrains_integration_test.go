@@ -41,7 +41,7 @@ func jetBrainsReplication(t *testing.T, push bool) {
 	check := func(version string) {
 		t.Helper()
 		var updates jetBrainsIndex
-		raw := jetBrainsRead(t, p.caFile, p.replicaReader, p.rbase+base+"updatePlugins.xml?build=IC-252.25000")
+		raw := galleryRead(t, p.caFile, p.replicaReader, p.rbase+base+"updatePlugins.xml?build=IC-252.25000")
 		if err := xml.Unmarshal(raw, &updates); err != nil || len(updates.Plugins) != 2 {
 			t.Fatal("replica gallery", len(updates.Plugins), err)
 		}
@@ -52,7 +52,7 @@ func jetBrainsReplication(t *testing.T, push bool) {
 			if v.ID != id || v.Version != want || v.Range.Since != "241" || v.URL != p.rbase+base+path+"?sha256="+crypt.Digest(files[path]) {
 				t.Fatal("replica entry", v.ID, v.Version)
 			}
-			if !bytes.Equal(jetBrainsRead(t, p.caFile, p.replicaReader, v.URL), files[path]) {
+			if !bytes.Equal(galleryRead(t, p.caFile, p.replicaReader, v.URL), files[path]) {
 				t.Fatal("replica bytes", path)
 			}
 		}

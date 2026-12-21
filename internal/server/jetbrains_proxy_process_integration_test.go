@@ -101,7 +101,7 @@ func TestJetBrainsProxyRestartsAndSharesOneRetry(t *testing.T) {
 		t.Fatal("grant reader", code)
 	}
 	var feed jetBrainsIndex
-	if err := xml.Unmarshal(jetBrainsRead(t, f.ca, reader, f.url()+index), &feed); err != nil || len(feed.Plugins) != 1 || feed.Plugins[0].URL != f.url()+file+"?sha256="+digest {
+	if err := xml.Unmarshal(galleryRead(t, f.ca, reader, f.url()+index), &feed); err != nil || len(feed.Plugins) != 1 || feed.Plugins[0].URL != f.url()+file+"?sha256="+digest {
 		t.Fatal("pinned gallery", err)
 	}
 	link := feed.Plugins[0].URL
@@ -181,7 +181,7 @@ func TestJetBrainsProxyRestartsAndSharesOneRetry(t *testing.T) {
 	stopProcess(t, second)
 	origin.Close()
 	f.serveTLS("cratectld-read-fresh-cache")
-	if !bytes.Equal(jetBrainsRead(t, f.ca, reader, link), archive) {
+	if !bytes.Equal(galleryRead(t, f.ca, reader, link), archive) {
 		t.Fatal("lost verified file")
 	}
 	if catalogs.Load() != 1 || files.Load() != 2 || unexpected.Load() != 0 {

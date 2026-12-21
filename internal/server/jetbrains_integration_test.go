@@ -72,7 +72,7 @@ func jetBrainsFixture(t *testing.T, id, version, since, until, dependency string
 	return b
 }
 
-func jetBrainsRead(t *testing.T, ca, reader, url string) []byte {
+func galleryRead(t *testing.T, ca, reader, url string) []byte {
 	t.Helper()
 	home := t.TempDir()
 	header := filepath.Join(home, "reader.header")
@@ -117,7 +117,7 @@ func TestJetBrainsPluginRepositoryLifecycle(t *testing.T) {
 		if code != 0 || json.Unmarshal(raw, &search) != nil || len(search.Items) != map[bool]int{true: 1, false: 0}[visible] || visible && (search.Items[0].Path != old[1] || search.Items[0].Digest != crypt.Digest(files[old[1]])) {
 			t.Fatal(stage, "CLI search", code, len(search.Items))
 		}
-		read := func(url string) []byte { return jetBrainsRead(t, f.ca, reader, url) }
+		read := func(url string) []byte { return galleryRead(t, f.ca, reader, url) }
 		for _, q := range []struct{ query, version, since, until string }{{"", "1.10", "242", ""}, {"?build=IU-241.100", "1.9", "241.1", "241.*"}, {"?build=242.1", "1.10", "242", ""}} {
 			index := base + "updatePlugins.xml" + q.query
 			if !visible && q.version == "1.9" {

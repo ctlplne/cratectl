@@ -77,7 +77,7 @@ func TestJetBrainsPrivateGalleryProxy(t *testing.T) {
 	read := func(query, version string) string {
 		t.Helper()
 		var feed jetBrainsIndex
-		if err := xml.Unmarshal(jetBrainsRead(t, p.caFile, p.replicaReader, p.rbase+index+query), &feed); err != nil || len(feed.Plugins) != 2 {
+		if err := xml.Unmarshal(galleryRead(t, p.caFile, p.replicaReader, p.rbase+index+query), &feed); err != nil || len(feed.Plugins) != 2 {
 			t.Fatal("mirror index", err, len(feed.Plugins))
 		}
 		for n, entry := range feed.Plugins {
@@ -86,7 +86,7 @@ func TestJetBrainsPrivateGalleryProxy(t *testing.T) {
 			if entry.ID != id || entry.Version != version || !strings.HasPrefix(entry.URL, p.rbase+mirror+path+"?sha256="+crypt.Digest(files[path])) {
 				t.Fatal("mirror selection", n, entry.ID, entry.Version)
 			}
-			if !bytes.Equal(jetBrainsRead(t, p.caFile, p.replicaReader, entry.URL), files[path]) {
+			if !bytes.Equal(galleryRead(t, p.caFile, p.replicaReader, entry.URL), files[path]) {
 				t.Fatal("mirrored bytes", path)
 			}
 		}

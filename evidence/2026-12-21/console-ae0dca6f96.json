@@ -1,0 +1,104 @@
+{
+  "run": "ae0dca6f96",
+  "candidate": "467e3adf11a431a3094e7576d90b427c416f0a45",
+  "source_scope": [
+    "cmd",
+    "internal",
+    "scripts",
+    "web",
+    "api",
+    "go.mod",
+    "go.sum",
+    "Makefile"
+  ],
+  "source_dirty": false,
+  "artifact_digests": {
+    ".cache/ci-build/cratectld": "4af58513c92b9c522ac1e1a35bc5d1c4ef44c3a07b7c5ab00e6974823d412c54",
+    ".cache/ci-build/cratectl": "c2ec192cad4c0b99f331fde35f9fdb87dd5a1ec9bc2a4a9bf625f5196f62f86d"
+  },
+  "build_identity": {
+    ".cache/ci-build/cratectld": {
+      "-buildmode": "exe",
+      "-compiler": "gc",
+      "-trimpath": "true",
+      "CGO_ENABLED": "1",
+      "GOARCH": "arm64",
+      "GOOS": "darwin",
+      "GOARM64": "v8.0",
+      "vcs": "git",
+      "vcs.revision": "467e3adf11a431a3094e7576d90b427c416f0a45",
+      "vcs.time": "2026-12-21T08:58:08Z",
+      "vcs.modified": "false"
+    },
+    ".cache/ci-build/cratectl": {
+      "-buildmode": "exe",
+      "-compiler": "gc",
+      "-trimpath": "true",
+      "CGO_ENABLED": "1",
+      "GOARCH": "arm64",
+      "GOOS": "darwin",
+      "GOARM64": "v8.0",
+      "vcs": "git",
+      "vcs.revision": "467e3adf11a431a3094e7576d90b427c416f0a45",
+      "vcs.time": "2026-12-21T08:58:08Z",
+      "vcs.modified": "false"
+    }
+  },
+  "checks": [
+    "console source and binaries match a clean candidate",
+    "packaged console shell is public and contains no tenant credential",
+    "selected real-browser workflows passed without skips or flaky results",
+    "Hosted and group galleries default to restricted review. Client templates separate the authenticated query route from publication.",
+    "Approving the exact digest admits the archive and package manifest. Denial stops both links.",
+    "No browser errors or registry credential in the rendered page. Browser storage stayed empty."
+  ],
+  "topology": "Real Chromium, native registry/worker and nonowner forced-RLS PostgreSQL. An empty owned database and two newly provisioned tenants; explicit loopback-only HTTP development profile on port 38443.",
+  "limits": [
+    "This browser run exercises the explicit loopback HTTP test profile. Normal native TLS trust remains separately qualified; browser CA deployment and network/production PKI are not established by this run.",
+    "Only tested views and named interactions are qualified. Full console, all WCAG behavior/assistive technologies/native browsers, production packaging and complete product scope remain open.",
+    "Management repository/artifact pages use current grants/policy, scoped encrypted scan cursors, bounded live traversal and server search. This is not a multi-page snapshot or full native-format index qualification.",
+    "This run selected only vsix. The complete console suite contains 26 tests."
+  ],
+  "build_source_matches_candidate": true,
+  "workflow": "vsix",
+  "browser_stats": {
+    "expected": 1,
+    "unexpected": 0,
+    "skipped": 0,
+    "flaky": 0
+  },
+  "vsix_browser": {
+    "checks": [
+      "Hosted and group galleries default to restricted review. Client templates separate the authenticated query route from publication.",
+      "Approving the exact digest admits the archive and package manifest. Denial stops both links.",
+      "No browser errors or registry credential in the rendered page. Browser storage stayed empty."
+    ],
+    "accessibility": [
+      {
+        "state": "Create VSIX hosted",
+        "violations": 0
+      },
+      {
+        "state": "Configure VSIX hosted",
+        "violations": 0
+      },
+      {
+        "state": "Create VSIX group",
+        "violations": 0
+      },
+      {
+        "state": "Configure VSIX group",
+        "violations": 0
+      },
+      {
+        "state": "VSIX digest approval",
+        "violations": 0
+      }
+    ],
+    "browser": "156.0.8078.4",
+    "scope": "Development loopback console and API. Native gallery queries and editor installation run separately over TLS."
+  },
+  "database": "cratectl_console_ae0dca6f96",
+  "worker_controls": [],
+  "status": "passed"
+}
