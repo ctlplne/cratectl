@@ -11,12 +11,32 @@ import unittest
 from unittest.mock import patch
 
 from qualification_contract import CURRENT_SCHEMA, candidate_artifact_names, candidate_binary_directory, validate_historical_build, dotnet_sdk_pin
-from qualification_contract import CONSOLE_FOCUSED_SPECS, CONSOLE_TEST_COUNT
+from qualification_contract import CONSOLE_FOCUSED_SPECS, CONSOLE_TEST_COUNT, native_database_passwords
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 class CandidateArtifacts(unittest.TestCase):
+    def test_native_manifest_requires_exact_owned_database_and_roles(self):
+        suffix = '@127.0.0.1:35432/cratectl?sslmode=disable'
+        owner, runtime = 'a_' * 21, 'b-' * 21
+        environment = {'CRATECTL_OWNER_DSN': 'postgres://cratectl_owner:' + owner + suffix,
+                       'CRATECTL_DSN': 'postgres://cratectl_app:' + runtime + suffix}
+        self.assertEqual(native_database_passwords(environment), (owner, runtime))
+        for key, value in environment.items():
+            for bad in ('', value.replace('127.0.0.1', 'localhost'), value.replace(':35432', ':5432'),
+                        value.replace('/cratectl?', '/other?'), value + '&host=other', value + '\n',
+                        environment['CRATECTL_DSN' if key == 'CRATECTL_OWNER_DSN' else 'CRATECTL_OWNER_DSN']):
+                with self.assertRaises(ValueError):
+                    native_database_passwords({**environment, key: bad})
+
+    def test_native_manifest_rejects_ci_reporting(self):
+        for flag in ('--ci-architecture', '--npm-search-ci-architecture'):
+            result = subprocess.run([sys.executable, ROOT / 'scripts/conformance_repository_manifest.py',
+                                     '--native-db', flag, 'arm64'], capture_output=True, timeout=5)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn(b'local fixture only', result.stderr)
+
     def test_console_selection_matches_the_reviewed_browser_inventory(self):
         specs = {path.name: path.read_text() for path in (ROOT/'web/tests').glob('*.spec.mjs')}
         def count(source):

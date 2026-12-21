@@ -25,7 +25,7 @@ from cargo_ownership_upgrade_fixture import BASELINE as CARGO_UPGRADE_BASELINE, 
 from cargo_proxy_fixture import evaluate_proxy, INDEX_ORIGIN, DOWNLOAD_ORIGIN
 from ci.cargo_evidence import PINS as CARGO_PINS, SOURCE_PATHS as CARGO_SOURCE_PATHS, validate as validate_cargo
 from ci.terraform_provider_evidence import ARCHIVE_PINS, SOURCE_PATHS, postgres_version, validate
-from qualification_contract import CURRENT_SCHEMA, CURRENT_TENANT_TABLES, candidate_binary_directory
+from qualification_contract import CURRENT_SCHEMA, CURRENT_TENANT_TABLES, candidate_binary_directory, native_database_passwords
 from terraform_repository_fixture import evaluate_tools
 
 
@@ -50,7 +50,10 @@ def evaluate(args):
     private = ROOT / '.private'
     if private.is_symlink() or private.stat().st_mode & 0o077:
         raise ValueError('use the existing owner-only .private directory')
-    for port in (35432, 38443):
+    if args.native_db:
+        owner, runtime = native_database_passwords(os.environ)
+    ports = (38443,) if args.native_db else (35432, 38443)
+    for port in ports:
         with socket.socket() as listener:
             listener.bind(('127.0.0.1', port))
     work = Path(tempfile.mkdtemp(prefix='cratectl-manifest-', dir=private))
@@ -145,6 +148,11 @@ def evaluate(args):
               'limits': ['Hosted npm and the version 1 manifest fields on one native server.',
                          'Broader source configuration and production provider distribution remain open.']}
     started = False
+    created = False
+    database = 'cratectl_manifest'
+    if args.native_db:
+        database += '_' + secrets.token_hex(8)
+        report['limits'].append('Disposable database on the existing project PostgreSQL cluster. Local replay only.')
     server_log = (work / 'registry.log').open('ab')
     try:
         candidate = call('candidate', 'git', 'rev-parse', 'HEAD')[1].strip()
@@ -164,28 +172,35 @@ def evaluate(args):
         check('real reviewed PostgreSQL 16 patch release', postgres_version(report['postgres']))
         print('Reviewed native PostgreSQL version', report['postgres'].split()[2], flush=True)
         report['npm'] = call('stock-npm-version', 'npm', '--version')[1].strip()
-        owner, runtime = secrets.token_hex(24), secrets.token_hex(24)
-        password = work / 'pg-init-password'
-        password.write_text(owner + '\n')
-        try:
-            call('initialize-owned-postgres', postgres / 'initdb', '-D', data, '--username=cratectl_owner',
-                 '--pwfile=' + str(password), '--auth=scram-sha-256', '--locale=C', '--encoding=UTF8')
-        finally:
-            password.unlink(missing_ok=True)
-        call('start-owned-postgres', postgres / 'pg_ctl', '-D', data, '-l', work / 'postgres.log',
-             '-o', "-h 127.0.0.1 -p 35432 -c unix_socket_directories='' -c max_connections=24", 'start', '-w')
-        started = True
+        if not args.native_db:
+            owner, runtime = secrets.token_hex(24), secrets.token_hex(24)
+            password = work / 'pg-init-password'
+            password.write_text(owner + '\n')
+            try:
+                call('initialize-owned-postgres', postgres / 'initdb', '-D', data, '--username=cratectl_owner',
+                     '--pwfile=' + str(password), '--auth=scram-sha-256', '--locale=C', '--encoding=UTF8')
+            finally:
+                password.unlink(missing_ok=True)
+            call('start-owned-postgres', postgres / 'pg_ctl', '-D', data, '-l', work / 'postgres.log',
+                 '-o', "-h 127.0.0.1 -p 35432 -c unix_socket_directories='' -c max_connections=24", 'start', '-w')
+            started = True
         pg_env = dict(public_env, PGHOST='127.0.0.1', PGPORT='35432', PGUSER='cratectl_owner',
                       PGPASSWORD=owner, PGDATABASE='postgres')
-        call('create-database', postgres / 'createdb', 'cratectl_manifest', environment=pg_env)
-        pg_env['PGDATABASE'] = 'cratectl_manifest'
-        roles = work / 'pg-runtime.sql'
-        roles.write_text("CREATE ROLE cratectl_app LOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT PASSWORD '" + runtime + "';\n")
-        try:
-            call('create-runtime-role', postgres / 'psql', '-X', '-v', 'ON_ERROR_STOP=1', '-f', roles, environment=pg_env)
-        finally:
-            roles.unlink(missing_ok=True)
-        suffix = '@127.0.0.1:35432/cratectl_manifest?sslmode=disable'
+        if args.native_db:
+            version = call('native-postgres-version', postgres / 'psql', '-XAt', '-c',
+                           'SHOW server_version', environment=pg_env)[1].strip()
+            check('native cluster matches the reviewed PostgreSQL binary', version == report['postgres'].split()[2])
+        call('create-database', postgres / 'createdb', database, environment=pg_env)
+        created = True
+        pg_env['PGDATABASE'] = database
+        if not args.native_db:
+            roles = work / 'pg-runtime.sql'
+            roles.write_text("CREATE ROLE cratectl_app LOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT PASSWORD '" + runtime + "';\n")
+            try:
+                call('create-runtime-role', postgres / 'psql', '-X', '-v', 'ON_ERROR_STOP=1', '-f', roles, environment=pg_env)
+            finally:
+                roles.unlink(missing_ok=True)
+        suffix = f'@127.0.0.1:35432/{database}?sslmode=disable'
         owner_env = dict(public_env, CRATECTL_OWNER_DSN='postgres://cratectl_owner:' + owner + suffix,
                          CRATECTL_DSN='postgres://cratectl_app:' + runtime + suffix)
         bootstrap = daemon
@@ -540,7 +555,10 @@ def evaluate(args):
     finally:
         stop_server(server)
         server_log.close()
-        if started or (data / 'postmaster.pid').exists():
+        if args.native_db and created:
+            call('drop-database', postgres / 'dropdb', database, environment=dict(pg_env, PGDATABASE='postgres'))
+            report['disposable_database_removed'] = True
+        elif not args.native_db and (started or (data / 'postmaster.pid').exists()):
             call('stop-owned-postgres', postgres / 'pg_ctl', '-D', data, 'stop', '-m', 'fast', '-w')
         (work / 'safe-report.json').write_text(json.dumps(report, indent=2) + '\n')
     print(f'PASS: {len(checks)} native declarative repository checks')
@@ -825,6 +843,8 @@ def record_cran_ci(report, architecture):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--binary-directory', type=Path)
+    parser.add_argument('--native-db', action='store_true',
+                        help='use scripts/native_db.py and remove only the fresh local fixture database')
     parser.add_argument('--pg-bin', type=Path, default=ROOT / '.cache/postgresql-16.15-install/bin')
     parser.add_argument('--provider-binary', type=Path)
     parser.add_argument('--terraform', type=Path)
@@ -880,6 +900,8 @@ if __name__ == '__main__':
                         help='also fetch a pinned dependency graph from the public crates.io index and CDN')
     parser.add_argument('--legacy-cargo-daemon', type=Path)
     options = parser.parse_args()
+    if options.native_db and any(value for name, value in vars(options).items() if name.endswith('ci_architecture')):
+        parser.error('--native-db is a local fixture only and cannot record CI evidence')
     cran_tools = (options.cran_r, options.cran_r_home, options.cran_tool_archive)
     if any(cran_tools) and not all(cran_tools):
         parser.error('native CRAN evidence requires the original R interpreter, its home and pinned distribution archive')

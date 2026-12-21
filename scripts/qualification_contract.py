@@ -27,6 +27,19 @@ CONSOLE_FOCUSED_SPECS = {
 }
 
 
+def native_database_passwords(environment):
+    """Only accept the two local DSNs issued by scripts/native_db.py."""
+    def password(key, role):
+        match = re.fullmatch(
+            rf'postgres://{role}:([A-Za-z0-9_-]{{32,128}})@127\.0\.0\.1:35432/cratectl\?sslmode=disable',
+            environment.get(key, ''))
+        if not match:
+            raise ValueError('Use scripts/native_db.py with the owned loopback database')
+        return match[1]
+
+    return password('CRATECTL_OWNER_DSN', 'cratectl_owner'), password('CRATECTL_DSN', 'cratectl_app')
+
+
 def dotnet_sdk_pin(root=None):
     """Keep native feed and library comparisons on one exact stable SDK."""
     path = Path(root or Path(__file__).resolve().parents[1]) / 'global.json'
