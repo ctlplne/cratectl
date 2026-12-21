@@ -826,7 +826,7 @@
       "id": "J.NPM.LIFECYCLE",
       "capability": "FMT.NPM.LIFECYCLE",
       "state": "implementing",
-      "candidate": "5483878b211f9d30ebf4e72a9bc6ed20fc9d7040",
+      "candidate": "a940de8c42c8066926e0fff00aa24af42fb9c46b",
       "evidence": [
         "evidence/2026-10-29/source-configuration-checkpoint.json",
         "evidence/2026-10-29/source-clean-postgres-race.txt",
@@ -836,7 +836,8 @@
         "evidence/2026-10-31/native-lifecycle-clients-checkpoint.json",
         "evidence/2026-10-31/native-lifecycle-clients-runtime.json",
         "evidence/2026-10-31/native-lifecycle-primary-schema11.json",
-        "evidence/2026-12-17/fmt-npm-lifecycle-38f2bdc-retention-local.json"
+        "evidence/2026-12-17/fmt-npm-lifecycle-38f2bdc-retention-local.json",
+        "evidence/2026-12-21/mcp-a940de8c-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -844,7 +845,7 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. Retention at 38f2bdc: A retention policy keeping one version and protecting tagged versions retired only 1.1.0 of retained-words 1.0.0 (dist-tag lts), 1.1.0, 2.0.0 (latest) and 3.0.0-beta.1 (next); the plan listed each version's dist-tags; stock npm view listed 1.0.0, 2.0.0 and 3.0.0-beta.1, installed latest, lts and next, failed ETARGET for 1.1.0, and installed 1.1.0 again after restore.",
+      "limits": "Named clean PostgreSQL, stock-client source replacement/rollback/controlled credential reload and Chromium source administration workflows are qualified. Full source/grant/network races, formats/clients/providers/platforms, repair, retention/GC and production recovery remain required. Retention at 38f2bdc: A retention policy keeping one version and protecting tagged versions retired only 1.1.0 of retained-words 1.0.0 (dist-tag lts), 1.1.0, 2.0.0 (latest) and 3.0.0-beta.1 (next); the plan listed each version's dist-tags; stock npm view listed 1.0.0, 2.0.0 and 3.0.0-beta.1, installed latest, lts and next, failed ETARGET for 1.1.0, and installed 1.1.0 again after restore. At a940de8c on macOS arm64, stock npm refused a deleted version and recovered the identical approved archive after restore and restart. MCP reported the matching revision and digest. This covers one version.",
       "next_action": "Continue whole-package and remaining-format lifecycle, non-OCI cases/matters/legal/bulk approvals, retention and safe physical GC plus all original requirements when owner resumes the paused goal.",
       "materialized_native_development": {
         "record": "evidence/2026-10-31/native-lifecycle-development-checkpoint.json",
@@ -11045,16 +11046,20 @@
       "id": "J.UX.DECLARATIVE",
       "capability": "UX.DECLARATIVE",
       "state": "implemented",
-      "candidate": "12b04b6868b4c062fd97e3af14ca2f12aeaaf7d6",
+      "candidate": "a940de8c42c8066926e0fff00aa24af42fb9c46b",
       "evidence": [
-        "evidence/2026-11-18/repository-manifest-12b04b6-native.json"
+        "evidence/2026-11-18/repository-manifest-12b04b6-native.json",
+        "evidence/2026-12-21/mcp-051d5b07-local.json",
+        "evidence/2026-12-21/mcp-a940de8c-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Native macOS ARM64, real PostgreSQL 16.15 and stock npm verify 19 scoped hosted repository checks. Version 1 covers approved creation, exact import and read-only drift. Other operational resources and full reconciliation remain open. At a940de8c the manifest fixture passed 25 macOS arm64 checks including the MCP build, consent, npm lifecycle and PostgreSQL checks. The manifest still manages hosted creation, import and drift.",
+      "next_action": "Extend declarative coverage to additional managed resources with revision-checked reconciliation and native platform qualification."
     },
     {
       "id": "J.UX.TERRAFORM-PROVIDER",
@@ -11076,16 +11081,20 @@
       "id": "J.UX.MCP",
       "capability": "UX.MCP",
       "state": "implemented",
-      "candidate": "2b1ec795f0f672d2287de4c080109ea418c45fc8",
+      "candidate": "a940de8c42c8066926e0fff00aa24af42fb9c46b",
       "evidence": [
-        "evidence/2026-11-18/mcp-2b1ec79-native.json"
+        "evidence/2026-11-18/mcp-2b1ec79-native.json",
+        "evidence/2026-12-21/mcp-051d5b07-local.json",
+        "evidence/2026-12-21/mcp-a940de8c-local.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
         "permissions/tenant isolation",
         "policy denial",
         "failure/recovery"
-      ]
+      ],
+      "limits": "Five read-only tools passed 16 scoped checks on macOS ARM64 with the official SDK, PostgreSQL 16.15, TLS and stock npm. Scope includes tenant, grant, policy, digest evidence, restart and revocation. Additional evidence resources and native host coverage remain open. At a940de8c six read-only tools passed 28 native checks. The new lifecycle tool requires write access and an exact digest. Hold, deletion, restoration, role, tenant, credential and restart checks used the live registry. The earlier 16-format session limit was fixed in 9ddff306.",
+      "next_action": "Replay with the official SDK on native Linux and extend remaining scoped operations."
     },
     {
       "id": "J.UX.ACCESSIBILITY",

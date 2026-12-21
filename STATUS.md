@@ -11,6 +11,15 @@ Broad readiness, security and packaging remain unqualified.
 226 capabilities are verified at their recorded candidates, 183 are
 implementing, 38 are planned and 3 are implemented pending verification.
 
+- [MCP at `a940de8c`](evidence/2026-12-21/mcp-a940de8c-local.json)
+  passed 28 SDK checks and 25 repository checks on macOS arm64. A
+  [prior run](evidence/2026-12-21/mcp-051d5b07-local.json) confirmed
+  the repair for DEFECT.0226. The adapter now accepts the expanded
+  format list. Operators with write access can inspect a digest's
+  lifecycle through a sixth read-only tool. Stock npm refused the
+  deleted archive and recovered identical bytes after restoration.
+  Both runs removed their disposable databases. Lint, unit, race and
+  MCP race checks passed. Native Linux replay remains open.
 - [Frozen installs at `0f3b0dd`](evidence/2026-12-21/locked-clients-0f3b0dd-local.json)
   passed on macOS arm64 with and without the race detector. pnpm, Yarn,
   uv and Poetry reused unchanged lockfiles after policy approval. pnpm

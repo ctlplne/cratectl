@@ -2294,6 +2294,16 @@
       "repair": "A replica manifest binds the ordered source identifiers for all three representations to the creation event. Refuse incomplete, conflicting and inconsistent routes. Preserve the identifiers in the offline receipt.",
       "replay": "evidence/2026-12-21/go-replica-export-689a2ef-local.json",
       "limits": "macOS arm64. The source identities describe the replica\u2019s observation. Native Linux qualification remains open."
+    },
+    {
+      "id": "DEFECT.0226",
+      "summary": "MCP refused a valid registry session when the server advertised more than 16 formats.",
+      "state": "repaired and replayed locally",
+      "candidate": "9ddff30678b5a7d6e21e88c3daad9adf91e8b200",
+      "first_failure": "evidence/2026-12-21/mcp-051d5b07-local.json",
+      "repair": "Accept up to 64 distinct format names within the existing name and response limits. Report invalid inventories separately from tenant or role failures.",
+      "replay": "evidence/2026-12-21/mcp-a940de8c-local.json",
+      "limits": "macOS arm64. Repeat the native expanded inventory and lifecycle journey in an accepted campaign."
     }
   ]
 }

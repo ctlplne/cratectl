@@ -1,0 +1,147 @@
+{
+  "schema": 1,
+  "profile": "cratectl-repository-manifest-native-v1",
+  "status": "passed",
+  "checks": [
+    "clean exact source",
+    "cratectl matches the clean candidate",
+    "cratectld matches the clean candidate",
+    "real reviewed PostgreSQL 16 patch release",
+    "native cluster matches the reviewed PostgreSQL binary",
+    "absent repository has an authority and tenant bound creation plan",
+    "plan, wrong approval and denied callers leave the tenant journal unchanged",
+    "concurrent approved requests produce one creation or a safe retry",
+    "retry after successful creation returns unchanged",
+    "one repository creation event despite concurrent retry",
+    "second tenant can plan an independent same-name repository",
+    "import returns the exact active hosted fields",
+    "plan exposes review drift without writing",
+    "stock npm published its exact bytes and unassessed input was denied",
+    "cratectl-mcp matches the clean candidate",
+    "cratectl-mcp-qualify matches the clean candidate",
+    "MCP binary requires explicit scoped metadata consent",
+    "registry restart preserves the declared state",
+    "fresh stock npm downloads the exact approved archive after restart",
+    "fresh stock npm cannot download the deleted reference",
+    "fresh stock npm downloads the identical restored archive",
+    "stale approval leaves suspended repository retained",
+    "suspended repository cannot be imported as active",
+    "revoked administrator cannot plan",
+    "schema 22 with all 99 tenant tables forced RLS and a restricted runtime role"
+  ],
+  "platform": "macOS-27.2-arm64-arm-64bit-Mach-O",
+  "goal_complete": false,
+  "broad_readiness": false,
+  "limits": [
+    "Hosted npm and the version 1 manifest fields on one native server.",
+    "Broader source configuration and production provider distribution remain open.",
+    "Disposable database on the existing project PostgreSQL cluster. Local replay only.",
+    "macOS arm64 with stock npm over TLS and local MCP over stdio. No Linux or Windows verdict."
+  ],
+  "candidate": "a940de8c42c8066926e0fff00aa24af42fb9c46b",
+  "binary_sha256": {
+    "cratectl": "930e782bf1565396549fd01e37af9a78b4109b0f739171fe1e86f82ba0e6ad83",
+    "cratectld": "674b9db1dee4316f3483ad6ef3296b26d379e3e636eb107e4ec3908cb3d38697"
+  },
+  "postgres": "postgres (PostgreSQL) 16.15",
+  "npm": "11.16.0",
+  "archive_sha256": "a2694827c507c96f5fa663bf6216761bb74777d84f49d9b0d9ab8cc6c58e58de",
+  "mcp": {
+    "server_sha256": "f1bcb5df531a98e32a5186f2cf378794ccf722b03c6741ff6ce5814866281227",
+    "client_sha256": "91b93b941e73e1dbe054b03f8d0db20762abcbd25ce178caecba424098d3dd95",
+    "phases": [
+      {
+        "phase": "admin-pending",
+        "protocol": "2026-07-28",
+        "checks": [
+          "native candidate stdio over MCP 2026-07-28",
+          "exact inventory of six read-only tools",
+          "admin session includes npm and git-lfs in the expanded registry format inventory",
+          "authorized repository cursor returns the next distinct repository",
+          "initial unheld lifecycle revision matches the published digest",
+          "different digest cannot receive lifecycle evidence",
+          "administrator sees the exact unassessed artifact digest"
+        ]
+      },
+      {
+        "phase": "reader-ungranted",
+        "protocol": "2026-07-28",
+        "checks": [
+          "native candidate stdio over MCP 2026-07-28",
+          "current repository grant denies the reader"
+        ]
+      },
+      {
+        "phase": "reader-pending",
+        "protocol": "2026-07-28",
+        "checks": [
+          "native candidate stdio over MCP 2026-07-28",
+          "granted reader can inspect repository review settings",
+          "unassessed digest is withheld by current policy",
+          "pending references stay outside the reader inventory"
+        ]
+      },
+      {
+        "phase": "other-tenant",
+        "protocol": "2026-07-28",
+        "checks": [
+          "native candidate stdio over MCP 2026-07-28",
+          "different tenant cannot inspect lifecycle",
+          "different live tenant credential is refused by the adapter"
+        ]
+      },
+      {
+        "phase": "admin-held",
+        "protocol": "2026-07-28",
+        "checks": [
+          "native candidate stdio over MCP 2026-07-28",
+          "hold survives restart without disclosing its reason"
+        ]
+      },
+      {
+        "phase": "admin-deleted",
+        "protocol": "2026-07-28",
+        "checks": [
+          "native candidate stdio over MCP 2026-07-28",
+          "released and deleted digest remains retained at revision three"
+        ]
+      },
+      {
+        "phase": "admin-restored",
+        "protocol": "2026-07-28",
+        "checks": [
+          "native candidate stdio over MCP 2026-07-28",
+          "restored digest is active after restart at revision four"
+        ]
+      },
+      {
+        "phase": "reader-approved",
+        "protocol": "2026-07-28",
+        "checks": [
+          "native candidate stdio over MCP 2026-07-28",
+          "read grant alone cannot inspect lifecycle after approval",
+          "approved artifact identity survives restart under the same reader grant"
+        ]
+      },
+      {
+        "phase": "revoked",
+        "protocol": "2026-07-28",
+        "checks": [
+          "native candidate stdio over MCP 2026-07-28",
+          "revoked credential cannot inspect lifecycle",
+          "currently revoked credential cannot return registry metadata"
+        ]
+      }
+    ]
+  },
+  "disposable_database_removed": true,
+  "go": "1.27.5",
+  "mcp_sdk": "1.8.0",
+  "source_dirty": false,
+  "additional_checks": {
+    "command": "make lint test race test-mcp",
+    "result": "passed",
+    "log_sha256": "0570437dfb2368904139fd6cf1c35d0784a7b6b66b1dd3f0561cd83640d4b5b6",
+    "limits": "Go reused some cached package tests. The native registry ran separately."
+  }
+}
