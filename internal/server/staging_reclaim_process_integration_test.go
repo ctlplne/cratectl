@@ -44,7 +44,7 @@ type reclaimProcesses struct {
 	// public and ca are set once serveTLS has issued the daemon a loopback
 	// certificate; until then requests use plain loopback HTTP.
 	public, ca string
-	// advertised, when set, is the plain HTTP public URL serve gives the
+	// advertised, when set, is the public URL serve or serveTLS gives the
 	// daemon in place of its loopback one, such as http://example.com:38443
 	// for clients in containers; requests from the test still use loopback.
 	advertised string
@@ -91,7 +91,11 @@ func (f *reclaimProcesses) serveTLS(label string) *exec.Cmd {
 		}
 		f.ca, f.public = filepath.Join(f.private, "tls-ca.pem"), "https://127.0.0.1:38443"
 	}
-	cmd := f.process(label, "serve", "--listen", "127.0.0.1:38443", "--public-url", f.public,
+	public := f.public
+	if f.advertised != "" {
+		public = f.advertised
+	}
+	cmd := f.process(label, "serve", "--listen", "127.0.0.1:38443", "--public-url", public,
 		"--tls-cert", filepath.Join(f.private, "tls-cert.pem"), "--tls-key", filepath.Join(f.private, "tls-key.pem"),
 		"--objects", f.objects, "--pagination-key-file", filepath.Join(f.private, "pagination.key"),
 		"--allow-private-upstreams", "::1/128", "--proxy-lease", "2s")

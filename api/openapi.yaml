@@ -889,13 +889,13 @@ paths:
               required: [name, format]
               properties:
                 name: {type: string, pattern: '^[a-z][a-z0-9-]{0,62}$'}
-                format: {type: string, enum: [generic, maven, npm, pypi, oci, nuget, go, cargo, apt, composer, conda, cran, helm-http, swift, rubygems, terraform, git-lfs, pub, luarocks, conan, ansible, huggingface, bazel, puppet, chef]}
+                format: {type: string, enum: [generic, maven, npm, pypi, oci, nuget, go, cargo, apt, composer, conda, cran, helm-http, swift, rubygems, terraform, git-lfs, pub, luarocks, conan, ansible, huggingface, bazel, puppet, chef, cocoapods, rpm, apk, opkg, hex, p2, bower, jetbrains, skills, vcs, vagrant, nix]}
                 require_review: {type: boolean, default: false}
                 mode: {type: string, enum: [hosted, proxy, group], default: hosted}
                 access: {type: string, enum: [tenant, restricted], default: tenant}
                 settings:
                   type: object
-                  description: Proxy and group implementations exist for generic, Maven, npm, PyPI, OCI and sparse Cargo. The versioned configuration endpoint replaces the complete source settings. Cargo proxy settings always enforce the sparse index SHA-256. An upstream Cargo token uses the cargo-token authentication scheme.
+                  description: Proxy and group implementations exist for generic, Maven, npm, PyPI, OCI and sparse Cargo. JetBrains supports hosted repositories and ordered groups of hosted members. A JetBrains namespace owner key is a plugin ID followed by a slash. The versioned configuration endpoint replaces the complete source settings. Cargo proxy settings always enforce the sparse index SHA-256. An upstream Cargo token uses the cargo-token authentication scheme.
                   properties:
                     upstream:
                       type: object

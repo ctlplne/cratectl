@@ -156,6 +156,10 @@ var releasePackages = map[string]func(context.Context, Artifact) error{
 	NixFormat: func(_ context.Context, a Artifact) error {
 		return ValidateNixArtifact(a)
 	},
+	JetBrainsFormat: func(_ context.Context, a Artifact) error {
+		_, err := ValidateJetBrainsArtifact(a)
+		return err
+	},
 	// One skill version's ZIP, with the owner its slug has at the source.
 	SkillsFormat: func(_ context.Context, a Artifact) error {
 		_, err := ValidateSkillsArtifact(a)
@@ -518,6 +522,18 @@ func releaseCompanionsInTx(ctx context.Context, tx pgx.Tx, i Identity, named []R
 // brings its source owners, so that later publications there need its
 // owners as they did at the source.
 func releasePackageTargetInTx(ctx context.Context, tx pgx.Tx, i Identity, format, source, target string, a Artifact, spellings map[string]string) error {
+	if format == JetBrainsFormat {
+		v, err := ValidateJetBrainsArtifact(a)
+		if err != nil {
+			return err
+		}
+		key := target + "\x00" + v.ID + "\x00" + v.Version
+		if prior, ok := spellings[key]; ok && prior != v.Extension {
+			return ErrConflict
+		}
+		spellings[key] = v.Extension
+		return jetBrainsTarget(ctx, tx, target, v.Coordinate)
+	}
 	if format == SkillsFormat {
 		// A skill's slug belongs to its first publisher at each repository:
 		// a version promoted to a stage where another owner holds the slug

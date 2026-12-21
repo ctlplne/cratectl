@@ -18,6 +18,7 @@ import (
 	"ctlplne.dev/cratectl/internal/galaxy"
 	"ctlplne.dev/cratectl/internal/gomodule"
 	"ctlplne.dev/cratectl/internal/helmchart"
+	"ctlplne.dev/cratectl/internal/jetbrains"
 	"ctlplne.dev/cratectl/internal/nuget"
 	"ctlplne.dev/cratectl/internal/puppetmod"
 	"ctlplne.dev/cratectl/internal/upstream"
@@ -380,6 +381,7 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 		!(r.Format == HexFormat && (r.Mode == "proxy" || r.Mode == "group")) &&
 		!(r.Format == P2Format && (r.Mode == "group" || r.Mode == "proxy")) &&
 		!(r.Format == BowerFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
+		!(r.Format == JetBrainsFormat && r.Mode == "group") &&
 		!(r.Format == SkillsFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
 		!(r.Format == VCSFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
 		!(r.Format == VagrantFormat && (r.Mode == "group" || r.Mode == "proxy")) &&
@@ -522,6 +524,9 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 			if prefix == "" || !upstream.SafePath(strings.TrimSuffix(prefix, "/")) || !strings.HasSuffix(prefix, "/") || !seen[owner] {
 				return errors.New("namespace owner must be a member and prefix must end in slash")
 			}
+			if r.Format == JetBrainsFormat && !jetbrains.ValidID(strings.TrimSuffix(prefix, "/")) {
+				return errors.New("JetBrains namespace owners require a plugin ID followed by a slash")
+			}
 			if r.Format == "go" {
 				request, e := gomodule.ParseRequest(strings.TrimSuffix(prefix, "/") + "/@v/list")
 				if e != nil || request.Operation != "list" {
@@ -583,7 +588,7 @@ func validateRepository(r *Repository, retainedGoProxy bool) error {
 // A proxy member there is refused when the group is configured, instead of
 // being accepted and failing every request.
 var hostedOnlyGroups = map[string]bool{"apt": true, APKFormat: true, HexFormat: true, NixFormat: true,
-	OPKGFormat: true, RPMFormat: true, VagrantFormat: true}
+	OPKGFormat: true, RPMFormat: true, VagrantFormat: true, JetBrainsFormat: true}
 
 func validGroupMember(group, member Repository) bool {
 	if group.Format != member.Format || member.Mode == "group" {

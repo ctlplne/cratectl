@@ -1,0 +1,112 @@
+# Private JetBrains plugin repositories
+
+Use a hosted `jetbrains` repository for publication. A group can serve
+multiple hosted members at one HTTPS URL. This profile supports numeric
+plugin versions and explicit IDE build ranges. It has been exercised
+with JDK archives and HTTP clients. Installation and update in an
+unmodified JetBrains IDE still need qualification.
+
+## Set up access
+
+Create a repository through the console or send this body to
+`POST /api/v1/repositories` with an administrator credential and a fresh
+`Idempotency-Key`.
+
+```json
+{"name":"team-plugins","format":"jetbrains","mode":"hosted","access":"restricted","require_review":true}
+```
+
+Grant the publisher read and write access to the hosted repository.
+Grant a separate tenant reader access only to the private galleries
+and their required sources. Keep the reader credential in the trusted
+gateway. The [gateway decision](../adr/0233-private-galleries-and-package-formats.md)
+describes the access boundary. Configure the public HTTPS origin with
+`cratectld serve --public-url` so that returned download URLs route back
+through that gateway.
+
+1. Require a trusted identity and a gallery-specific grant on every
+   request, including downloads. Reject unknown callers and galleries.
+2. Permit only the intended gallery GET and HEAD paths. Strip incoming
+   registry authorization and supply the scoped reader on the trusted
+   connection. Keep the caller audit trail at the gateway.
+3. Forward the build and download queries unchanged. Preserve private
+   caching, conditional and range headers. Keep administration and
+   upload routes separate. Never put a token in a plugin URL.
+4. In the IDE's **Manage Plugin Repositories** dialog, add the
+   [custom repository](https://plugins.jetbrains.com/docs/intellij/custom-plugin-repository.html)
+   URL `https://gallery.example/jetbrains/team-plugins/updatePlugins.xml`.
+   Ensure the gateway authentication method works with the IDE. A bare
+   request without registry authentication gets 401 from cratectl.
+
+## Publish and check a version
+
+Use a standalone JAR with `META-INF/plugin.xml` or a ZIP containing
+one plugin directory with `lib/*.jar`. Exactly one such JAR must contain
+the main descriptor. See JetBrains' [plugin layout](https://plugins.jetbrains.com/docs/intellij/plugin-content.html)
+and [descriptor reference](https://plugins.jetbrains.com/docs/intellij/plugin-configuration-file.html).
+Cratectl inspects the archives without running any plugin. Publish
+required plugins separately. The resolver in the IDE reads dependencies
+from the original descriptor.
+
+The ID, version and `idea-version` must be direct children of
+`idea-plugin`. Supply a numeric `since-build`. An optional
+`until-build` may end in `.*`, following the
+[IDE build range notation](https://plugins.jetbrains.com/docs/intellij/build-number-ranges.html).
+The ID is case sensitive, up to 200 ASCII characters. Each dot-separated
+part begins with a letter or digit and may also contain underscores
+and hyphens. Versions and builds have one to six decimal components
+with at most nine digits each and no redundant leading zeroes.
+
+Publish unchanged bytes with a private header file containing the
+writer's Authorization header. Use a new key for each new publication.
+A retry of the same request can reuse its key.
+
+```sh
+curl --fail --header @/private/path/writer.header \
+  --header 'Idempotency-Key: editor-1.10-release' \
+  --upload-file editor.zip \
+  https://registry.example/jetbrains/team-plugins/plugins/dev.example.editor/1.10.zip
+```
+
+For a standalone plugin, use the `.jar` extension in both paths.
+The first publication fixes the bytes and packaging for that ID and
+version. Changed bytes or an alternate packaging return 409. A successful
+publication returns 201 with `X-Checksum-Sha256`. Review that exact digest
+before allowing it. An approval is separate from a scan.
+
+Query a particular build through the gateway with
+`updatePlugins.xml?build=IU-241.100`. The feed lists the newest compatible
+visible release for each ID. Without a build, it selects the highest
+numeric version. Trailing zero components compare equal, with the first
+stored path in byte order breaking ties. No compatible releases yields
+404. Use the advertised download URL with its SHA-256 pin. If the pin
+no longer matches, retrieve and review the current index. Search by ID
+and version through the management endpoint
+`/api/v1/search?package=dev.example.editor&version=1.10&format=jetbrains`.
+
+## Groups and lifecycle
+
+Supply hosted names in priority order in `settings.members`. Readers need
+the group and every member. The first member retaining the plugin ID
+owns all its versions, even if denied, retired or incompatible with the
+requested build. An explicit `settings.namespace_owners` entry such as
+`{"dev.example.editor/":"team-plugins"}` pins that ID to one member. The
+group and the member both enforce review. Group downloads require the
+advertised digest. Publish, retire and restore through the hosted source.
+
+Retention ranks publications separately for each plugin ID. Restoring
+a retained version can make it visible to compatible builds again. Include
+dependency plugins explicitly in each release manifest. Promotion checks
+the packaging and version at the target.
+
+## Limits
+
+The upload limit is 64 MiB. The outer ZIP and inspected JARs share
+8,192 entries and 128 MiB of expansion. A bundle admits up to 128
+library JARs totaling 16 MiB. The main descriptor is limited to 128 KiB.
+XML includes, indirect identity fields, prerelease strings and other
+distribution layouts are unsupported. Discovery examines at most
+10,000 stored versions across the selected members, including hidden
+versions. Smaller configured native metadata limits apply. A limit error
+returns 503 without a partial listing. Proxying and native IDE
+compatibility remain open.
