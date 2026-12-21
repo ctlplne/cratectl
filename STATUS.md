@@ -24,6 +24,13 @@ implementing, 38 are planned and 3 are implemented pending verification.
   second tenant deployed both group owners' packages and followed
   policy withdrawal, deletion and recovery. Ansible group replication
   also passed. Repeat the new journeys on both Linux architectures.
+- [SwiftPM at `35b3b54d`](evidence/2026-12-21/swift-35b3b54d-local.json)
+  passed the four selected registry pin checks in ordinary and race runs.
+  Fresh clients resolved the group before and after a daemon restart.
+  Xcode 27.1 could not load CoreSimulator on this host. Its two local
+  attempts failed before registry access. The macOS workflow now checks
+  SwiftPM and Xcode separately. The Linux workflow requires Swift 6.4.3
+  and its native target. Both workflow changes await an authorized run.
 - The [client records](docs/qualification/parity.json) now include
   versions for 58 previously empty entries at `72209eb`. Six secondary
   client versions across four operations were absent from the original

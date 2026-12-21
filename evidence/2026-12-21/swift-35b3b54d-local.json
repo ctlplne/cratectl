@@ -1,0 +1,85 @@
+{
+  "candidate": "35b3b54d3a7d2c791cd038ad834b3389fb61dabc",
+  "date": "2026-12-21",
+  "platform": "macOS 27.2 arm64",
+  "go": "1.27.5",
+  "postgresql": "16.15",
+  "swift": "Apple Swift 6.4 (swiftlang-6.4.0.34.1), swift-driver 1.168.6",
+  "build": {
+    "command": "make build",
+    "vcs_modified": false,
+    "vcs_revision": "35b3b54d3a7d2c791cd038ad834b3389fb61dabc",
+    "sha256": {
+      "cratectl": "d0a7ce37d757709d5118feec4f49e16882a02e3ab377deca956a682fc1286ae1",
+      "cratectld": "6a0b2683e5569e34eaaa47428e2f747716976b390527b8ccda70e30ed774db15"
+    }
+  },
+  "swiftpm_only": {
+    "plain": {
+      "command": "go test -p=1 -count=1 -timeout=12m -tags=integration -v -run '^(TestSwiftSurviveDaemonRestartAndInterruptedPublication|TestSwiftProxyWithStockSwiftPMVerifiesReleasesAcrossPolicyAndOutage)$/^SwiftPM-' ./internal/server",
+      "passed": [
+        "TestSwiftProxyWithStockSwiftPMVerifiesReleasesAcrossPolicyAndOutage",
+        "TestSwiftSurviveDaemonRestartAndInterruptedPublication"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 43.285,
+      "sha256": "62c127280d9d925846f53a63f0ca079f91e30a2a56e9512d5964a3303783896c",
+      "subtests": [
+        "TestSwiftProxyWithStockSwiftPMVerifiesReleasesAcrossPolicyAndOutage/SwiftPM-proxy",
+        "TestSwiftSurviveDaemonRestartAndInterruptedPublication/SwiftPM-group-before",
+        "TestSwiftSurviveDaemonRestartAndInterruptedPublication/SwiftPM-group-after",
+        "TestSwiftSurviveDaemonRestartAndInterruptedPublication/SwiftPM-hosted"
+      ]
+    },
+    "race": {
+      "command": "go test -p=1 -count=1 -timeout=12m -tags=integration -race -v -run '^(TestSwiftSurviveDaemonRestartAndInterruptedPublication|TestSwiftProxyWithStockSwiftPMVerifiesReleasesAcrossPolicyAndOutage)$/^SwiftPM-' ./internal/server",
+      "passed": [
+        "TestSwiftProxyWithStockSwiftPMVerifiesReleasesAcrossPolicyAndOutage",
+        "TestSwiftSurviveDaemonRestartAndInterruptedPublication"
+      ],
+      "skips": 0,
+      "failures": 0,
+      "seconds": 45.656,
+      "sha256": "a30d36ea557919b2da110ea936ed10f0d5b47967308bedbe629bdca62ff66f0c",
+      "subtests": [
+        "TestSwiftProxyWithStockSwiftPMVerifiesReleasesAcrossPolicyAndOutage/SwiftPM-proxy",
+        "TestSwiftSurviveDaemonRestartAndInterruptedPublication/SwiftPM-group-before",
+        "TestSwiftSurviveDaemonRestartAndInterruptedPublication/SwiftPM-group-after",
+        "TestSwiftSurviveDaemonRestartAndInterruptedPublication/SwiftPM-hosted"
+      ]
+    }
+  },
+  "broad_readiness": false,
+  "verified_capabilities_added": 0,
+  "setup": "Clean detached checkout and candidate binaries. native_db.py provided isolated test databases. Stock SwiftPM, isolated homes, netrc files, configuration and caches. Logs hashed before cleanup.",
+  "observations": [
+    "Group resolution before and after killing and restarting the daemon selected only example.words 1.1.0 as a registry dependency. The hosted installation used a fresh app and ran against 1.1.0 after restart. The interrupted publication remained absent, and replacement was refused.",
+    "The proxy test checked the registry pins for example.greeter 1.1.0 and example.words 1.0.0. Both the application result and the existing policy and upstream outage assertions passed."
+  ],
+  "xcode": {
+    "result": "blocked before registry access",
+    "client": "Xcode 27.1 (27A9275)",
+    "development_base": "2baa3fc05b955cbe086a2be2ce490146018d0a84",
+    "development_test_uncommitted": true,
+    "development_daemon": "d89993c73f2065daf875891dedbba1352dde6298",
+    "command": "xcodebuild -resolvePackageDependencies",
+    "failed_checks": [
+      "hosted",
+      "group"
+    ],
+    "exit": 70,
+    "first_launch_status": 69,
+    "failure_log_sha256": "0912fccb74248721387020d4d2a49fecb24801982ee6b4f4ae9bc3cff6d21612",
+    "cause": "Missing CoreSimulator.framework during plug-in loading. No system component installation or licence acceptance was attempted. The clean runs deliberately selected only SwiftPM subtests."
+  },
+  "ci_contract": {
+    "checks": "30 tests passed using scripts/ci/test_accept_campaign.py, including wrong release, target and missing or duplicate client results. These are fixtures.",
+    "linux": "Require the Swift 6.4.3 release and native target from the runner, and a matching version record for each job. The release was reported at 3f8813e. Different releases stop qualification.",
+    "macos": "The macOS workflow now requires individual Xcode and SwiftPM results for hosted, proxy and group resolution. It has not run at this commit."
+  },
+  "limits": [
+    "The race detector covered Go tests and the in-process server. Child daemons came from the normal build.",
+    "No Xcode success or Linux or macOS CI result is claimed. Separate hosted and group Xcode attempts failed before registry access. The proxy Xcode case remains unrun."
+  ]
+}
