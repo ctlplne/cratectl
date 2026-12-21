@@ -4208,6 +4208,56 @@
         "TestNuGetProxyFlatContainerUsesCurrentPolicyAndImmutableArchives",
         "TestNuGetRepositoriesWithStockPowerShell"
       ]
+    },
+    {
+      "id": "AUTH.ROTATION",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "The schema 21 campaign at 9601b37 accepted the schema 20 upgrade on both Linux architectures. The accepted schema 22 campaign at 7f7b1b9 repeated controlled upgrades from both 20 and 21. The credential journey ran in ordinary and race modes on Linux amd64 and arm64, with the console on its declared amd64 lane. All earlier evidence candidates are ancestors.",
+        "An administrator used the candidate CLI with a private output file for a grace rotation and the API for immediate replacement. The stock huggingface_hub 2.5.0 client downloaded with both credentials during grace. Immediate rotation stopped the previous credential and the new credential worked. Credential administration itself moves no artifact bytes. The fixture exercised package upload and download, rejected an unauthorized role, a different tenant and a revoked target, and rechecked the replacement and revoked identities through a second server.",
+        "The console directs operators to the CLI for replacement secrets. The capability covers cratectl service credentials. External provider rotation is outside section 4.1. No unresolved defect in the ledger affects this operation."
+      ],
+      "server_tests": [
+        "TestCredentialAdministrationRevokesAndRotatesAcrossClients"
+      ]
+    },
+    {
+      "id": "AUTH.REVOCATION",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "not verified",
+      "reasons": [
+        "The service credential journey in both phases and on both architectures covered immediate and grace revocation, refusal of an earlier transfer grant, tenant separation, administrator protection and independent server state. SCIM covered deactivation and group changes. The main workflow ran the credential console on amd64. The controlled upgrade gap is covered by 9601b37 and the schema 22 upgrade jobs.",
+        "The earlier token evidence predates current browser sign-in methods. It does not demonstrate the lifecycle of already issued federated or passkey sessions across trust changes and daemon restart."
+      ],
+      "server_tests": [
+        "TestCredentialAdministrationRevokesAndRotatesAcrossClients",
+        "TestGoModuleCurrentGrantsRevocationAndTenantCollision",
+        "TestConsoleSessionUsesCurrentCredentialAndDoesNotExposeSecrets",
+        "TestSCIMProvisioningCredentialReachesOnlySCIM",
+        "TestSCIMProvisionsAccounts",
+        "TestSCIMProvisioningFromStockAuthentik"
+      ]
+    },
+    {
+      "id": "AUTH.SERVICE-TOKENS",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "not verified",
+      "reasons": [
+        "Service credential issuance, private output, permission checks, grant revocation and replacement are exercised by the stock client. The original installation records cover a separate bootstrap and recovery path.",
+        "The prior installation evidence does not by itself establish end-to-end service-token recovery across interrupted rotation, config-file replacement and daemon restart, or qualification of the remaining installation and external reference cases."
+      ],
+      "server_tests": [
+        "TestCredentialAdministrationRevokesAndRotatesAcrossClients",
+        "TestGoModuleCurrentGrantsRevocationAndTenantCollision",
+        "TestConsoleSessionUsesCurrentCredentialAndDoesNotExposeSecrets",
+        "TestSCIMProvisioningCredentialReachesOnlySCIM",
+        "TestSCIMProvisionsAccounts",
+        "TestSCIMProvisioningFromStockAuthentik"
+      ]
     }
   ],
   "amendments": [

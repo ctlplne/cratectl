@@ -284,7 +284,6 @@
     "AUTH.MFA",
     "AUTH.PASSKEY",
     "AUTH.SERVICE-TOKENS",
-    "AUTH.ROTATION",
     "AUTH.REVOCATION",
     "AUTH.CONTENT-PERMISSIONS",
     "SEC.LICENSES",
@@ -1271,6 +1270,17 @@
       "Only fresh registration metadata and current flat listings can support these offline lookups. Uncached packages still require their upstream. Remote search remains live. Full registration refresh fetches all pages.",
       "Local upstream fixtures only. Windows nuget.exe, Chocolatey, symbols and the macOS registration difference in DEFECT.0149 remain open. No new native CI or external registry was used.",
       "The new selector scenario uses generic path-addressed reads. Maven expression tests belong to 7f7b1b9. Broader format selectors, federated mapping and multi-host concurrency still require qualification."
+    ]
+  },
+  "service_credential_review": {
+    "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+    "evidence": "evidence/2026-12-21/credentials-7f7b1b9-review.json",
+    "verified": [
+      "AUTH.ROTATION"
+    ],
+    "remaining": [
+      "AUTH.REVOCATION",
+      "AUTH.SERVICE-TOKENS"
     ]
   }
 }

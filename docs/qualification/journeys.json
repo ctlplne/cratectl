@@ -8440,13 +8440,20 @@
       "id": "J.AUTH.SERVICE-TOKENS",
       "capability": "AUTH.SERVICE-TOKENS",
       "state": "implementing",
-      "candidate": "3599faf6fae2ee6f70206d7147371941f64d2f28",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
       "evidence": [
         "evidence/2026-10-29/installation-c49266d94f.json",
         "evidence/2026-10-29/installation-17fe431ba4.json",
         "evidence/2026-10-29/init-clean-postgres-race.txt",
         "evidence/2026-10-29/installation-5d218e61f9.json",
-        "evidence/2026-10-29/installation-cb7efcadcd.json"
+        "evidence/2026-10-29/installation-cb7efcadcd.json",
+        "evidence/2026-12-04/credentials-1171ab5-stock-hf-local.json",
+        "evidence/2026-12-04/lifecycle-fc01979ec0.json",
+        "evidence/2026-12-04/console-25bdf31ef5.json",
+        "evidence/2026-12-04/github-9601b37-exact-local-accepted.json",
+        "evidence/2026-12-21/linux-ci-7f7b1b9-integration.json",
+        "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+        "evidence/2026-12-21/credentials-7f7b1b9-review.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -8454,21 +8461,25 @@
         "policy denial",
         "failure/recovery"
       ],
-      "limits": "Verified subset: dedicated empty native database initialization, durable private preparation and atomic first tenant/credentials/audit/receipt, actual initializer kill/resume, config-only runtime, verified local TLS and stock npm first publish/review/approval/install/restart/denial. Strict certificate regression retained. Operator supplies database/login and clients. Full console, production packaging/offline bundle, cratectl TLS/trust configuration, own service-token lifecycle and identity-provider integration, native platforms and broad product qualification remain required.",
+      "limits": "Verified subset: dedicated empty native database initialization, durable private preparation and atomic first tenant/credentials/audit/receipt, actual initializer kill/resume, config-only runtime, verified local TLS and stock npm first publish/review/approval/install/restart/denial. Strict certificate regression retained. Operator supplies database/login and clients. Full console, production packaging/offline bundle, cratectl TLS/trust configuration, own service-token lifecycle and identity-provider integration, native platforms and broad product qualification remain required. Review of 7f7b1b9 on 2026-12-21. Service credential issuance, private output, permission checks, grant revocation and replacement are exercised by the stock client. The original installation records cover a separate bootstrap and recovery path. The prior installation evidence does not by itself establish end-to-end service-token recovery across interrupted rotation, config-file replacement and daemon restart, or qualification of the remaining installation and external reference cases.",
       "scope_boundary": "Issue/manage credentials authorizing cratectl operations only; protect local credential files and consume external secret references. No external credential issuer, vault or rotation platform.",
-      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04"
+      "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04",
+      "next_action": "Exercise service-token replacement, private configuration handoff and recovery from an interrupted response across daemon restart. Reconcile first-use, external reference and installation coverage separately."
     },
     {
       "id": "J.AUTH.ROTATION",
       "capability": "AUTH.ROTATION",
-      "state": "implementing",
-      "candidate": "1171ab559d74811b5c51fb1a17c3fa7c02906c63",
+      "state": "verified",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
       "evidence": [
         "evidence/2026-12-04/credentials-1171ab5-stock-hf-local.json",
         "evidence/2026-12-04/lifecycle-fc01979ec0.json",
         "evidence/2026-12-04/console-25bdf31ef5.json",
         "evidence/2026-12-04/github-9601b37-exact-local-accepted.json",
-        "evidence/2026-12-18/linux-ci-e6ab856-integration.json"
+        "evidence/2026-12-18/linux-ci-e6ab856-integration.json",
+        "evidence/2026-12-21/linux-ci-7f7b1b9-integration.json",
+        "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+        "evidence/2026-12-21/credentials-7f7b1b9-review.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -8478,20 +8489,23 @@
       ],
       "scope_boundary": "Rotate cratectl-issued service tokens and update credentials/configuration for cratectl own operation; no rotation of credentials in external systems.",
       "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04",
-      "limits": "Candidate cratectl CLI, the API and stock huggingface_hub 2.5.0 on macOS ARM64 with PostgreSQL 16 at 1171ab5 (migration 21): tokens are issued only to new private files and never printed, listed or journaled; idempotent issue replays write no token; only admin credentials list, issue, rotate or revoke, and a reader claiming admin is refused by the transaction recheck and the SECURITY DEFINER functions; another tenant sees and changes nothing; a second server over the same database observes the same state. Rotation with a grace period kept the old token working until its shortened expiry; rotation without one stopped it at once; both replacements worked with the stock client; a revoked credential cannot be rotated. The console only guides rotation to the CLI; tokens never reach it. Native Linux replay and the schema-20 to 21 upgrade campaign remain. Linux CI at e6ab856 (run 50120477360): the 1 journeys behind this row's local evidence (TestCredentialAdministrationRevokesAndRotatesAcrossClients) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-e6ab856-integration.json. The local evidence at 1171ab5 names that journey; its raw logs of 2026-12-04 are no longer retained, so this replay was recorded by hand from the harvested per-test outcomes rather than by the replay tool.",
-      "next_action": "Qualify the remaining permission and recovery cases."
+      "limits": "Candidate cratectl CLI, the API and stock huggingface_hub 2.5.0 on macOS ARM64 with PostgreSQL 16 at 1171ab5 (migration 21): tokens are issued only to new private files and never printed, listed or journaled; idempotent issue replays write no token; only admin credentials list, issue, rotate or revoke, and a reader claiming admin is refused by the transaction recheck and the SECURITY DEFINER functions; another tenant sees and changes nothing; a second server over the same database observes the same state. Rotation with a grace period kept the old token working until its shortened expiry; rotation without one stopped it at once; both replacements worked with the stock client; a revoked credential cannot be rotated. The console only guides rotation to the CLI; tokens never reach it. Native Linux replay and the schema-20 to 21 upgrade campaign remain. Linux CI at e6ab856 (run 50120477360): the 1 journeys behind this row's local evidence (TestCredentialAdministrationRevokesAndRotatesAcrossClients) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-e6ab856-integration.json. The local evidence at 1171ab5 names that journey; its raw logs of 2026-12-04 are no longer retained, so this replay was recorded by hand from the harvested per-test outcomes rather than by the replay tool. Verified at 7f7b1b9 (2026-12-21, verification-review.json). The schema 21 campaign at 9601b37 accepted the schema 20 upgrade on both Linux architectures. The accepted schema 22 campaign at 7f7b1b9 repeated controlled upgrades from both 20 and 21. The credential journey ran in ordinary and race modes on Linux amd64 and arm64, with the console on its declared amd64 lane. All earlier evidence candidates are ancestors. An administrator used the candidate CLI with a private output file for a grace rotation and the API for immediate replacement. The stock huggingface_hub 2.5.0 client downloaded with both credentials during grace. Immediate rotation stopped the previous credential and the new credential worked. Credential administration itself moves no artifact bytes. The fixture exercised package upload and download, rejected an unauthorized role, a different tenant and a revoked target, and rechecked the replacement and revoked identities through a second server. The console directs operators to the CLI for replacement secrets. The capability covers cratectl service credentials. External provider rotation is outside section 4.1. No unresolved defect in the ledger affects this operation.",
+      "next_action": "Repeat the service credential journey after rotation changes. Extend it with overlapping rotations and recovery after a lost replacement response."
     },
     {
       "id": "J.AUTH.REVOCATION",
       "capability": "AUTH.REVOCATION",
       "state": "implementing",
-      "candidate": "1171ab559d74811b5c51fb1a17c3fa7c02906c63",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
       "evidence": [
         "evidence/2026-12-04/credentials-1171ab5-stock-hf-local.json",
         "evidence/2026-12-04/lifecycle-fc01979ec0.json",
         "evidence/2026-12-04/console-25bdf31ef5.json",
         "evidence/2026-12-04/github-9601b37-exact-local-accepted.json",
-        "evidence/2026-12-18/linux-ci-e6ab856-integration.json"
+        "evidence/2026-12-18/linux-ci-e6ab856-integration.json",
+        "evidence/2026-12-21/linux-ci-7f7b1b9-integration.json",
+        "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+        "evidence/2026-12-21/credentials-7f7b1b9-review.json"
       ],
       "required": [
         "publish/consume exact bytes where applicable",
@@ -8501,8 +8515,8 @@
       ],
       "scope_boundary": "Revoke cratectl tokens/sessions/grants and enforce current external identity trust for repository access; no CA/SSH/fleet credential revocation service.",
       "scope_contract": "GOAL.md#41-owner-directed-exclusion-of-trstctl-2026-11-04",
-      "limits": "Candidate cratectl CLI, the API and stock huggingface_hub 2.5.0 on macOS ARM64 with PostgreSQL 16 at 1171ab5 (migration 21): tokens are issued only to new private files and never printed, listed or journaled; idempotent issue replays write no token; only admin credentials list, issue, rotate or revoke, and a reader claiming admin is refused by the transaction recheck and the SECURITY DEFINER functions; another tenant sees and changes nothing; a second server over the same database observes the same state. Revocation took effect on the next request: the stock client's upload and download failed, a transfer grant issued before revocation was refused and stored nothing, repeat and absent revocations were refused, other credentials kept working; a grace revocation only shortened the expiry; the last active admin cannot revoke itself, and a retired admin stopped authenticating once a second admin existed. The console revoked at once and with grace and refused self-revocation in a real browser. Native Linux replay and the schema-20 to 21 upgrade campaign remain. Linux CI at e6ab856 (run 50120477360): the 1 journeys behind this row's local evidence (TestCredentialAdministrationRevokesAndRotatesAcrossClients) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-e6ab856-integration.json. The local evidence at 1171ab5 names that journey; its raw logs of 2026-12-04 are no longer retained, so this replay was recorded by hand from the harvested per-test outcomes rather than by the replay tool.",
-      "next_action": "Qualify the remaining permission and recovery cases."
+      "limits": "Candidate cratectl CLI, the API and stock huggingface_hub 2.5.0 on macOS ARM64 with PostgreSQL 16 at 1171ab5 (migration 21): tokens are issued only to new private files and never printed, listed or journaled; idempotent issue replays write no token; only admin credentials list, issue, rotate or revoke, and a reader claiming admin is refused by the transaction recheck and the SECURITY DEFINER functions; another tenant sees and changes nothing; a second server over the same database observes the same state. Revocation took effect on the next request: the stock client's upload and download failed, a transfer grant issued before revocation was refused and stored nothing, repeat and absent revocations were refused, other credentials kept working; a grace revocation only shortened the expiry; the last active admin cannot revoke itself, and a retired admin stopped authenticating once a second admin existed. The console revoked at once and with grace and refused self-revocation in a real browser. Native Linux replay and the schema-20 to 21 upgrade campaign remain. Linux CI at e6ab856 (run 50120477360): the 1 journeys behind this row's local evidence (TestCredentialAdministrationRevokesAndRotatesAcrossClients) passed on Ubuntu amd64 and arm64, plain and under the race detector; evidence/2026-12-18/linux-ci-e6ab856-integration.json. The local evidence at 1171ab5 names that journey; its raw logs of 2026-12-04 are no longer retained, so this replay was recorded by hand from the harvested per-test outcomes rather than by the replay tool. Review of 7f7b1b9 on 2026-12-21. The service credential journey in both phases and on both architectures covered immediate and grace revocation, refusal of an earlier transfer grant, tenant separation, administrator protection and independent server state. SCIM covered deactivation and group changes. The main workflow ran the credential console on amd64. The controlled upgrade gap is covered by 9601b37 and the schema 22 upgrade jobs. The earlier token evidence predates current browser sign-in methods. It does not demonstrate the lifecycle of already issued federated or passkey sessions across trust changes and daemon restart.",
+      "next_action": "Exercise revocation of credentials issued through federated and passkey sign-in across trust changes and daemon restart, then repeat the existing client and grant cases in an accepted campaign."
     },
     {
       "id": "J.AUTH.CONTENT-PERMISSIONS",

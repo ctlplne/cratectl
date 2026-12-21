@@ -8,8 +8,14 @@ Broad readiness, security and packaging remain unqualified.
 
 ## 2026-12-21 progress
 
-229 capabilities are verified at their recorded candidates, 180 are
+230 capabilities are verified at their recorded candidates, 179 are
 implementing, 38 are planned and 3 are implemented pending verification.
+
+- [Credential review at `7f7b1b9`](evidence/2026-12-21/credentials-7f7b1b9-review.json)
+  verifies rotation of cratectl service credentials. The accepted Linux
+  campaign covered both architectures and the prior schema upgrades.
+  Revocation of existing sign-in sessions across changes in trust and
+  recovery from interrupted service-token rotation remain open.
 
 - [Readiness at `a1973282`](evidence/2026-12-21/readiness-a1973282-local.json)
   remains unqualified for assisted use, ordinary installation and
