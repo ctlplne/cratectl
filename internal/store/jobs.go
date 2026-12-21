@@ -301,6 +301,22 @@ func scanJob(row pgx.Row, j *Job) error {
 func jobAudit(ctx context.Context, tx pgx.Tx, i WorkerIdentity, kind string, j Job) error {
 	return appendEventIntent(ctx, tx, Identity{Tenant: i.Tenant, Actor: i.Actor, Role: "worker"}, kind, map[string]any{"job": j.ID(), "queue": j.Queue, "generation": j.Generation, "worker": j.Worker, "state": j.State}, false)
 }
+
+// cancellationReady runs with the job row locked. A reclamation can stop
+// between files, but an intent may have outlived the worker that performed
+// the delete. Read the current row because the claim predates that intent.
+func cancellationReady(ctx context.Context, tx pgx.Tx, j Job, state string) (bool, error) {
+	if state != "cancel_requested" {
+		return false, nil
+	}
+	if j.Queue != "integrity" || (j.Kind != "storage.staging_reclaim" && j.Kind != "storage.cas_reclaim") {
+		return true, nil
+	}
+	var ready bool
+	err := tx.QueryRow(ctx, `SELECT COALESCE(payload->>'removing','')='' FROM cratectl.jobs WHERE sequence=$1 AND task=$2`, j.Sequence, j.Task).Scan(&ready)
+	return ready, err
+}
+
 func (s *Store) ClaimJob(ctx context.Context, i WorkerIdentity, queue, worker string, lease time.Duration) (Job, error) {
 	var j Job
 	if !QueueName(queue) || !Name.MatchString(worker) || lease < time.Second || lease > 5*time.Minute {
@@ -324,7 +340,7 @@ func (s *Store) ClaimJob(ctx context.Context, i WorkerIdentity, queue, worker st
 			return ErrBusy
 		}
 		for skipped := 0; skipped < 32; skipped++ {
-			e = scanJob(tx.QueryRow(ctx, `SELECT `+jobColumns+` FROM cratectl.jobs WHERE queue=$1 AND (kind<>'storage.repair' OR payload->>'source_ready'='true') AND ((state IN ('pending','retry') AND available_at<=clock_timestamp()) OR (state IN ('running','cancel_requested') AND lease_until<=clock_timestamp())) ORDER BY available_at,sequence,task FOR UPDATE SKIP LOCKED LIMIT 1`, queue), &j)
+			e = scanJob(tx.QueryRow(ctx, `SELECT `+jobColumns+` FROM cratectl.jobs WHERE queue=$1 AND (kind<>'storage.repair' OR payload->>'source_ready'='true') AND ((state IN ('pending','retry') AND available_at<=clock_timestamp()) OR (state IN ('running','cancel_requested') AND lease_until<=clock_timestamp() AND (lease_token<>'' OR available_at<=clock_timestamp()))) ORDER BY available_at,sequence,task FOR UPDATE SKIP LOCKED LIMIT 1`, queue), &j)
 			if errors.Is(e, pgx.ErrNoRows) {
 				empty = true
 				return nil
@@ -332,9 +348,13 @@ func (s *Store) ClaimJob(ctx context.Context, i WorkerIdentity, queue, worker st
 			if e != nil {
 				return e
 			}
-			if j.State == "cancel_requested" || j.CycleAttempts >= p.MaxAttempts {
+			cancelled, e := cancellationReady(ctx, tx, j, j.State)
+			if e != nil {
+				return e
+			}
+			if cancelled || j.CycleAttempts >= p.MaxAttempts {
 				state, code := "failed", "attempts_exhausted"
-				if j.State == "cancel_requested" {
+				if cancelled {
 					state, code = "cancelled", "cancelled"
 				}
 				if _, e = tx.Exec(ctx, `UPDATE cratectl.jobs SET state=$1,last_error=$2,lease_token='',lease_until='epoch',finished_at=clock_timestamp(),updated_at=clock_timestamp() WHERE sequence=$3 AND task=$4`, state, code, j.Sequence, j.Task); e != nil {
@@ -346,7 +366,7 @@ func (s *Store) ClaimJob(ctx context.Context, i WorkerIdentity, queue, worker st
 				}
 				continue
 			}
-			e = scanJob(tx.QueryRow(ctx, `UPDATE cratectl.jobs SET state='running',attempts=attempts+1,cycle_attempts=cycle_attempts+1,generation=generation+1,worker=$1,lease_token=$2,lease_until=clock_timestamp()+make_interval(secs=>$3),last_error='',updated_at=clock_timestamp(),finished_at=NULL WHERE sequence=$4 AND task=$5 RETURNING `+jobColumns, worker, token, lease.Seconds(), j.Sequence, j.Task), &j)
+			e = scanJob(tx.QueryRow(ctx, `UPDATE cratectl.jobs SET state=CASE WHEN state='cancel_requested' THEN state ELSE 'running' END,attempts=attempts+1,cycle_attempts=cycle_attempts+1,generation=generation+1,worker=$1,lease_token=$2,lease_until=clock_timestamp()+make_interval(secs=>$3),last_error='',updated_at=clock_timestamp(),finished_at=NULL WHERE sequence=$4 AND task=$5 RETURNING `+jobColumns, worker, token, lease.Seconds(), j.Sequence, j.Task), &j)
 			if e != nil {
 				return e
 			}
@@ -380,7 +400,7 @@ func leasedJob(ctx context.Context, tx pgx.Tx, j Job) (string, error) {
 // attempt's fence is revoked at once and the job is immediately claimable by a
 // newer generation, so a graceful stop neither holds the queue's running slot
 // until the lease expires nor spends the attempt budget: stopping is not a job
-// failure. A pending cancellation is acknowledged instead. Hard process death
+// failure. Cancellation waits for any committed removal. Hard process death
 // cannot release, so its lease still expires and counts as an attempt.
 func (s *Store) ReleaseJob(ctx context.Context, i WorkerIdentity, j Job) (string, error) {
 	outcome := ""
@@ -389,12 +409,19 @@ func (s *Store) ReleaseJob(ctx context.Context, i WorkerIdentity, j Job) (string
 		if e != nil {
 			return e
 		}
-		if state == "cancel_requested" {
+		cancelled, e := cancellationReady(ctx, tx, j, state)
+		if e != nil {
+			return e
+		}
+		if cancelled {
 			outcome = "cancelled"
 			_, e = tx.Exec(ctx, `UPDATE cratectl.jobs SET state='cancelled',last_error='cancelled',lease_token='',lease_until='epoch',finished_at=clock_timestamp(),updated_at=clock_timestamp() WHERE sequence=$1 AND task=$2`, j.Sequence, j.Task)
 		} else {
 			outcome = "retry"
-			_, e = tx.Exec(ctx, `UPDATE cratectl.jobs SET state='retry',last_error='worker_stopped',cycle_attempts=GREATEST(cycle_attempts-1,0),lease_token='',lease_until='epoch',available_at=clock_timestamp(),finished_at=NULL,updated_at=clock_timestamp() WHERE sequence=$1 AND task=$2`, j.Sequence, j.Task)
+			if state == "cancel_requested" {
+				outcome = state
+			}
+			_, e = tx.Exec(ctx, `UPDATE cratectl.jobs SET state=$3,last_error='worker_stopped',cycle_attempts=GREATEST(cycle_attempts-1,0),lease_token='',lease_until='epoch',available_at=clock_timestamp(),finished_at=NULL,updated_at=clock_timestamp() WHERE sequence=$1 AND task=$2`, j.Sequence, j.Task, outcome)
 		}
 		if e != nil {
 			return e
@@ -413,7 +440,11 @@ func (s *Store) RenewJob(ctx context.Context, i WorkerIdentity, j Job, lease tim
 		if e != nil {
 			return e
 		}
-		if state == "cancel_requested" {
+		cancelled, e := cancellationReady(ctx, tx, j, state)
+		if e != nil {
+			return e
+		}
+		if cancelled {
 			return ErrJobCancelled
 		}
 		_, e = tx.Exec(ctx, `UPDATE cratectl.jobs SET lease_until=clock_timestamp()+make_interval(secs=>$1),updated_at=clock_timestamp() WHERE sequence=$2 AND task=$3`, lease.Seconds(), j.Sequence, j.Task)

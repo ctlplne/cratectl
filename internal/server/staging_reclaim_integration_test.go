@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -276,6 +277,23 @@ func TestStagingReclamationRemovesOnlyObservedAbandonedFiles(t *testing.T) {
 // unlinking, but before recording the result, is resumed by the next worker,
 // which records the absence and journals a tombstone instead of losing it.
 func TestStagingReclamationRecordsRemovalIntentAcrossLostWorker(t *testing.T) {
+	stagingInterruptedRemoval(t, "lost")
+}
+
+func TestStagingReclamationCompletesInterruptedRemovalOnCancellation(t *testing.T) {
+	stagingInterruptedRemoval(t, "cancel")
+}
+
+func TestStagingReclamationKeepsCancellationAcrossReleaseAndBackoff(t *testing.T) {
+	stagingInterruptedRemoval(t, "release")
+}
+
+func TestStagingReclamationReportsFailureWhenCancellationCannotFinish(t *testing.T) {
+	stagingInterruptedRemoval(t, "exhaust")
+}
+
+func stagingInterruptedRemoval(t *testing.T, scenario string) {
+	t.Helper()
 	s, d, token, i := schemaServer(t)
 	api := lifecycleHTTP(t, s, token)
 	ctx := context.Background()
@@ -305,6 +323,16 @@ func TestStagingReclamationRecordsRemovalIntentAcrossLostWorker(t *testing.T) {
 	if e = os.Chtimes(filepath.Join(staged, name), old, old); e != nil {
 		t.Fatal(e)
 	}
+	var spare string
+	if scenario == "exhaust" {
+		spare = stagingName(t)
+		if err := os.WriteFile(filepath.Join(staged, spare), []byte("abandoned"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(filepath.Join(staged, spare), old, old); err != nil {
+			t.Fatal(err)
+		}
+	}
 	w := api("POST", "/api/v1/maintenance/storage-inventories", map[string]int{"page_size": 100}, "intent-inventory")
 	var admitted struct {
 		Job string `json:"job"`
@@ -318,8 +346,24 @@ func TestStagingReclamationRecordsRemovalIntentAcrossLostWorker(t *testing.T) {
 	request := map[string]any{"inventory": admitted.Job, "reason": "intent recovery", "dry_run": true}
 	w = api("POST", "/api/v1/maintenance/staging-reclamations", request, "")
 	var plan stagingPreview
-	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &plan) != nil || len(plan.Entries) != 1 || plan.Entries[0].Name != name {
+	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &plan) != nil || len(plan.Entries) == 0 {
 		t.Fatal(w.Code, w.Body.String())
+	}
+	if spare != "" {
+		if len(plan.Entries) != 2 {
+			t.Fatal("expected two staging files")
+		}
+		if plan.Entries[0].Name == spare {
+			name, spare = spare, name
+		}
+		if plan.Entries[1].Name != spare {
+			t.Fatal("unexpected second staging entry")
+		}
+	} else if len(plan.Entries) != 1 {
+		t.Fatal("expected one staging file")
+	}
+	if plan.Entries[0].Name != name {
+		t.Fatal("unexpected first staging entry")
 	}
 	request["dry_run"] = false
 	request["preview_digest"] = plan.Digest
@@ -351,17 +395,87 @@ func TestStagingReclamationRecordsRemovalIntentAcrossLostWorker(t *testing.T) {
 	if e != nil || result != "removed" {
 		t.Fatal(result, e)
 	}
-	// The process dies here: no result is recorded and its lease lapses.
+	// Interrupt the worker between the unlink and its result commit.
 	var removing string
 	if e = owner.QueryRow(ctx, `SELECT payload->>'removing' FROM cratectl.jobs WHERE kind='storage.staging_reclaim'`).Scan(&removing); e != nil || removing != name {
 		t.Fatal("removal intent was not committed before the effect", removing, e)
 	}
-	if _, e = owner.Exec(ctx, `UPDATE cratectl.jobs SET lease_until='epoch' WHERE kind='storage.staging_reclaim'`); e != nil {
-		t.Fatal(e)
+	want := "succeeded"
+	attempts := 2
+	if scenario != "lost" {
+		w := api("POST", "/api/v1/jobs/"+job.Job+"/cancel", map[string]any{}, "cancel-staging-removal")
+		var pending store.Job
+		if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &pending) != nil || pending.State != "cancel_requested" {
+			t.Fatal("cancelling running reclamation", w.Code, pending.State)
+		}
+		want = "cancelled"
+	}
+	switch scenario {
+	case "release":
+		if e := s.DB.RenewJob(ctx, wi, claimed, time.Minute); e != nil {
+			t.Fatal("renew during reconciliation", e)
+		}
+		if state, e := s.DB.ReleaseJob(ctx, wi, claimed); e != nil || state != "cancel_requested" {
+			t.Fatal("graceful stop lost cancellation", state, e)
+		}
+		if e := s.DB.RecordStagingReclaim(ctx, wi, claimed, step.Entry, result); !errors.Is(e, store.ErrJobLeaseLost) {
+			t.Fatal("released worker still owned the removal", e)
+		}
+		again, e := s.DB.ClaimJob(ctx, wi, "integrity", "reconcile-worker", time.Minute)
+		if e != nil || again.State != "cancel_requested" || again.ID() != job.Job || again.CycleAttempts != 1 || again.Attempts != 2 {
+			t.Fatal("incorrect release accounting", again.State, again.CycleAttempts, again.Attempts, e)
+		}
+		if state, e := s.DB.FailJob(ctx, wi, again, "reclaim_attempt_unconfirmed", false); e != nil || state != "cancel_requested" {
+			t.Fatal("retry lost cancellation", state, e)
+		}
+		pending, e := s.DB.Job(ctx, i, job.Job)
+		if e != nil || pending.FinishedAt != nil || pending.LastError != "reclaim_attempt_unconfirmed" || pending.AvailableAt.Sub(pending.UpdatedAt) < 4*time.Second {
+			t.Fatal("cancellation did not retain retry backoff", pending.State, e)
+		}
+		if _, e := s.DB.ClaimJob(ctx, wi, "integrity", "too-early", time.Minute); !errors.Is(e, store.ErrNotFound) {
+			t.Fatal("cancellation bypassed retry backoff", e)
+		}
+		attempts = 3
+	case "exhaust":
+		if _, e := s.DB.SetQueuePolicy(ctx, i, "cancel-budget", "cancel-budget", store.QueuePolicy{Queue: "integrity", Capacity: 100000, MaxRunning: 2, MaxAttempts: 1, RetrySeconds: 5, RetryMaxSeconds: 300}); e != nil {
+			t.Fatal(e)
+		}
+		if state, e := s.DB.FailJob(ctx, wi, claimed, "reclaim_attempt_unconfirmed", false); e != nil || state != "failed" {
+			t.Fatal("unresolved removal must fail when attempts run out", state, e)
+		}
+		unconfirmed, e := s.DB.Job(ctx, i, job.Job)
+		var progress struct {
+			Removing         string
+			StopAfterRemoval bool `json:"stop_after_removal"`
+		}
+		if e != nil || unconfirmed.FinishedAt == nil || unconfirmed.LastError != "reclaim_attempt_unconfirmed" || json.Unmarshal(unconfirmed.Target, &progress) != nil || progress.Removing != name || !progress.StopAfterRemoval {
+			t.Fatal("missing recovery information", unconfirmed.State, e)
+		}
+		// Redriving the failed reconciliation must not authorize the next file.
+		w := api("POST", "/api/v1/jobs/"+job.Job+"/retry", map[string]any{}, "reconcile-failed-removal")
+		if w.Code != 200 {
+			t.Fatal("operator retry", w.Code)
+		}
+		var retry store.Job
+		if json.Unmarshal(w.Body.Bytes(), &retry) != nil || retry.State != "cancel_requested" || retry.CycleAttempts != 0 || retry.Attempts != 1 {
+			t.Fatal("operator retry lost stop after current file", retry.State)
+		}
+	default:
+		if _, e = owner.Exec(ctx, `UPDATE cratectl.jobs SET lease_until='epoch' WHERE kind='storage.staging_reclaim'`); e != nil {
+			t.Fatal(e)
+		}
 	}
 	stop = repairWorker(t, s, d)
 	defer stop()
-	waitRepair(t, s, i, job.Job, func(j store.Job) bool { return j.State == "succeeded" })
+	final := waitRepair(t, s, i, job.Job, func(j store.Job) bool { return j.State == want })
+	if final.Attempts != attempts {
+		t.Fatal("committed staging intent was not reconciled", final.State, final.Attempts)
+	}
+	if spare != "" {
+		if b, err := os.ReadFile(filepath.Join(staged, spare)); err != nil || string(b) != "abandoned" {
+			t.Fatal("retry continued to a second file after cancellation", err)
+		}
+	}
 	var outcome, tombstone string
 	if e = owner.QueryRow(ctx, `SELECT payload->'outcomes'->0->>'result' FROM cratectl.jobs WHERE kind='storage.staging_reclaim'`).Scan(&outcome); e != nil {
 		t.Fatal(e)

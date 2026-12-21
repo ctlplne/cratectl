@@ -1,0 +1,55 @@
+{
+  "candidate": "8699d479ea00b906e65825cd95d2525f98f617a3",
+  "date": "2026-12-21",
+  "platform": "macOS 27.2 arm64",
+  "go": "1.27.5",
+  "postgresql": "16.15",
+  "qualification": "first failing regressions with unchanged committed products and local test additions",
+  "verified_capabilities_added": 0,
+  "broad_readiness": false,
+  "build": {
+    "command": "make build",
+    "vcs_modified": false,
+    "vcs_revision": "8699d479ea00b906e65825cd95d2525f98f617a3",
+    "sha256": {
+      "cratectl": "8c98422ba506f820f8eedb5dc1933d699454d495244fb4e80751cec67ad17d19",
+      "cratectld": "d7f99f5724ad0b0d0ff4c913ef95b46fa6d1fc349107b94eadcf69bbd06644b2"
+    }
+  },
+  "command": "go test -v -count=1 -p=1 -timeout 8m -tags=integration -run '^(TestGoScheduledCollectionCancelsDuringBucketRetry|TestStagingReclamationCompletesInterruptedRemovalOnCancellation)$' ./internal/server",
+  "exit": 1,
+  "log_sha256": "90d8c4e8c67512e4930c1485e1d7a89bf29a681dd95ab98dcf8a3a411d1a2a0f",
+  "output": [
+    "=== RUN   TestGoScheduledCollectionCancelsDuringBucketRetry",
+    "    go_purge_integration_test.go:339: unconfirmed removal needs cancellation recovery 200 cancelled",
+    "--- FAIL: TestGoScheduledCollectionCancelsDuringBucketRetry (6.32s)",
+    "=== RUN   TestStagingReclamationCompletesInterruptedRemovalOnCancellation",
+    "    staging_reclaim_integration_test.go:283: committed staging intent was not reconciled cancelled 1",
+    "--- FAIL: TestStagingReclamationCompletesInterruptedRemovalOnCancellation (1.39s)",
+    "FAIL",
+    "FAIL\tctlplne.dev/cratectl/internal/server\t8.380s",
+    "FAIL"
+  ],
+  "defect": "DEFECT.0238",
+  "expected": "Cancellation must allow the already committed removal to finish and record its outcome. No subsequent file should be selected.",
+  "observed": [
+    "Cancel during a bucket retry immediately returned cancelled while a copy still existed on Versity after the local copy was gone.",
+    "A staging cancellation after a lost worker reached cancelled after only one attempt. No new worker reconciled the committed staging removal."
+  ],
+  "limits": "One macOS host with PostgreSQL, local disk and Versity Gateway. Tests added to internal/server/go_purge_integration_test.go and internal/server/staging_reclaim_integration_test.go. No recovery claim from this run.",
+  "development_followup": {
+    "status": "failed before persisting the stop request across operator retry",
+    "source": "Uncommitted cancellation changes on af317571. The earlier test exercised one file. This extension uses a second file and checks the control response before a replacement worker starts.",
+    "run": "TestStagingReclamationReportsFailureWhenCancellationCannotFinish with real PostgreSQL and the in-process worker",
+    "sha256": "b76ba1fba6c7e88b4eeb19fa8e4772e1384d30d89a130d0d7f1ee209380c801f",
+    "output": [
+      "=== RUN   TestStagingReclamationReportsFailureWhenCancellationCannotFinish",
+      "    staging_reclaim_integration_test.go:292: operator retry lost stop after current file retry",
+      "--- FAIL: TestStagingReclamationReportsFailureWhenCancellationCannotFinish (1.59s)",
+      "FAIL",
+      "FAIL\tctlplne.dev/cratectl/internal/server\t2.308s",
+      "FAIL"
+    ],
+    "action": "Persist stop_after_removal when the operator cancels an outstanding removal. Preserve the restriction on retry of a failed job."
+  }
+}

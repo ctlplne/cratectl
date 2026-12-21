@@ -138,9 +138,8 @@ The integrity worker handles one file at a time. For each file it:
 Results are `removed`, `changed` (kept), `repair_reference` (kept),
 `upload_session_active` (kept) or `absent_after_intent`. The last means a removal was in progress when its worker
 stopped. Removed and absent files are journalled as `storage.staging.reclaimed`
-events. The job view shows the outcomes, but never the requester fence. Cancelling
-stops before the next file; a file whose intent was already committed is still
-completed and recorded.
+events. The job view shows the outcomes and omits private requester details.
+[Cancellation](#cancel-a-removal-in-progress) stops before the next file.
 
 The endpoint never touches `sha256/`, and touches `uploads/` only as above
 (ADR 0078). If a removed name belonged
@@ -223,6 +222,30 @@ Use the original job because a new disk inventory cannot see a missing
 file. Verify the result for the digest in the job and the journal.
 In versioned storage a delete marker may hide older versions. Inspect
 the provider's retention settings before estimating space saved.
+
+### Cancel a removal in progress
+
+Send `{}` to `POST /api/v1/jobs/JOB_ID/cancel` with an idempotency key.
+Read `GET /api/v1/jobs/JOB_ID` for progress. The response to a replay of
+the cancel request reflects the original decision.
+
+For both staging and stored objects, the worker finishes a removal whose
+intent it already committed. The file may already be gone. The job stays
+in `cancel_requested` while a worker checks that one file, even across a
+restart or a bucket retry. The target shows `removing` and
+`stop_after_removal`. The worker records the outcome and stops before
+the next entry. Check the journal for the final removal and the job for
+`cancelled`. Cancellation cannot restore bytes.
+
+If the retry budget runs out first, the job shows `failed`. Restore
+storage access. When `target.stop_after_removal` is true, retrying
+that failed job opens a fresh attempt budget for the unfinished entry
+only. After the worker records its result the stop request is complete.
+An explicit retry of an already `cancelled` job can resume later entries.
+
+A scheduled run that observes a cancelled job reports `reclaim_cancelled`.
+Cancelling a job leaves the schedule enabled. Disable the schedule
+separately to prevent future runs.
 
 ### Scheduled reclamation
 

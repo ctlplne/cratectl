@@ -148,6 +148,7 @@ type stagingReclaimPublic struct {
 	Actor              string                  `json:"actor"`
 	Cursor             int                     `json:"cursor"`
 	Removing           string                  `json:"removing,omitempty"`
+	StopAfterRemoval   bool                    `json:"stop_after_removal,omitempty"`
 	Outcomes           []StagingReclaimOutcome `json:"outcomes"`
 	AcknowledgedLegacy bool                    `json:"acknowledged_legacy_repairs"`
 }
@@ -158,6 +159,9 @@ type stagingReclaimPayload struct {
 
 func (p stagingReclaimPayload) valid(tenant string) bool {
 	if p.Requester.Tenant != tenant || p.Requester.Actor != p.Actor || len(p.Root) != 64 || len(p.Entries) == 0 || len(p.Entries) > maxStagingReclaimEntries || p.Cursor < 0 || p.Cursor > len(p.Entries) || len(p.Outcomes) != p.Cursor {
+		return false
+	}
+	if p.StopAfterRemoval && p.Removing == "" {
 		return false
 	}
 	if p.Removing != "" && (p.Cursor == len(p.Entries) || p.Entries[p.Cursor].Name != p.Removing) {
@@ -530,6 +534,7 @@ func (s *Store) RecordStagingReclaim(ctx context.Context, i WorkerIdentity, j Jo
 		p.Outcomes = append(p.Outcomes, StagingReclaimOutcome{StagingReclaimEntry: entry, Result: result})
 		p.Cursor++
 		p.Removing = ""
+		p.StopAfterRemoval = false
 		if result != "changed" {
 			data := map[string]any{"job": j.ID(), "generation": j.Generation, "inventory": p.Inventory, "storage_identity": p.Root, "name": entry.Name, "file_identity": entry.FileIdentity, "size": entry.Size, "modified_ns": entry.ModifiedNS, "result": result, "reason": p.Reason}
 			if entry.Area != "" {

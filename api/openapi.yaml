@@ -231,7 +231,7 @@ components:
       properties:
         sequence: {type: integer, format: int64}
         task: {type: string}
-        handler: {type: string, enum: [event.project, storage.integrity, storage.sweep, storage.inventory, storage.repair, leases.reconcile, repository.retention]}
+        handler: {type: string, enum: [event.project, storage.integrity, storage.sweep, storage.inventory, storage.repair, storage.staging_reclaim, storage.cas_reclaim, leases.reconcile, repository.retention, hold.matter.operation, notification.deliver]}
         queue: {type: string, enum: [events, integrity, maintenance]}
         kind: {type: string, description: "Source event kind, artifact.integrity, storage.sweep or leases.reconcile; handler identifies the actual effect."}
         state: {type: string, enum: [pending, running, retry, succeeded, failed, cancel_requested, cancelled, uncertain]}
@@ -260,7 +260,7 @@ components:
         retry_max_seconds: {type: integer, minimum: 1, maximum: 604800, default: 300, description: Must be at least retry_seconds.}
     JobId:
       type: string
-      pattern: '^[1-9][0-9]*:(event|integrity-[a-f0-9]{64}|reconcile-[a-f0-9]{64}|sweep-[a-f0-9]{64}|inventory-[a-f0-9]{64}|repair-[a-f0-9]{64})$'
+      pattern: '^[1-9][0-9]*:(event|integrity-[a-f0-9]{64}|reconcile-[a-f0-9]{64}|sweep-[a-f0-9]{64}|inventory-[a-f0-9]{64}|repair-[a-f0-9]{64}|hold-[a-f0-9]{64}|retention-[a-f0-9]{64}|reclaim-[a-f0-9]{64}|casreclaim-[a-f0-9]{64})$'
       description: Tenant-local source sequence plus effect key; equal IDs may exist in different tenants.
     HoldState:
       type: object
@@ -2352,7 +2352,7 @@ paths:
   /api/v1/jobs/{job_id}/{action}:
     post:
       operationId: controlJob
-      description: Idempotent retry or cancellation. Running cancellation is a request until acknowledged or recovered after lease expiry. Retry preserves total attempts and starts a new cycle. Success cannot be retrospectively cancelled.
+      description: Idempotent retry or cancellation. Cancellation waits for any committed staging or object removal to be recorded, including across lease expiry. Retry preserves total attempts and starts a new cycle. A failed job with target.stop_after_removal set resumes only its outstanding removal. Success cannot be retrospectively cancelled.
       parameters:
         - {$ref: '#/components/parameters/IdempotencyKey'}
         - {in: path, name: job_id, required: true, schema: {$ref: '#/components/schemas/JobId'}}
@@ -2794,7 +2794,7 @@ paths:
   /api/v1/maintenance/staging-reclamations:
     post:
       operationId: reclaimStagingFiles
-      description: "Preview with dry_run true, or apply an exact preview as an integrity job, removing abandoned local staging files observed by a completed inventory of the current storage root. Eligible files have a generated upload- name, are older than 24 hours 5 minutes and are named by no repair job source, recorded backup or retained file identity. Repair jobs from earlier releases are listed and must be acknowledged exactly. The worker commits removal intent per file, rechecks references and file identity, size and time, and journals a storage.staging.reclaimed tombstone. Never touches sha256/ or uploads/. The JSON limit is 16 KiB; duplicate or unknown fields are rejected."
+      description: "Preview with dry_run true, or apply an exact preview as an integrity job, removing abandoned local staging files observed by a completed inventory of the current storage root. Eligible files have a generated upload- name, are older than 24 hours 5 minutes and are named by no repair job source, recorded backup or retained file identity. Repair jobs from earlier releases are listed and must be acknowledged exactly. The worker commits removal intent per file, rechecks references and file identity, size and time, and journals a storage.staging.reclaimed tombstone. The staging handler also covers expired legacy uploads when no active session can import the file. It never touches sha256/. The JSON limit is 16 KiB; duplicate or unknown fields are rejected."
       parameters:
         - {$ref: '#/components/parameters/IdempotencyKey'}
       requestBody:

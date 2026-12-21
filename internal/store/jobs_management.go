@@ -166,13 +166,27 @@ func (s *Store) ControlJob(ctx context.Context, i Identity, key, fingerprint, id
 					return nil, 0, e
 				}
 			}
-			e = scanJob(tx.QueryRow(ctx, `UPDATE cratectl.jobs SET state='retry',generation=generation+1,cycle_attempts=0,available_at=clock_timestamp(),lease_until='epoch',lease_token='',last_error='',finished_at=NULL,updated_at=clock_timestamp() WHERE sequence=$1 AND task=$2 RETURNING `+jobColumns, seq, task), &j)
+			e = scanJob(tx.QueryRow(ctx, `UPDATE cratectl.jobs SET state=CASE
+				WHEN kind IN ('storage.staging_reclaim','storage.cas_reclaim') AND payload->>'stop_after_removal'='true'
+				THEN 'cancel_requested' ELSE 'retry' END,generation=generation+1,cycle_attempts=0,available_at=clock_timestamp(),lease_until='epoch',lease_token='',last_error='',finished_at=NULL,updated_at=clock_timestamp() WHERE sequence=$1 AND task=$2 RETURNING `+jobColumns, seq, task), &j)
 		} else {
 			switch j.State {
-			case "pending", "retry":
-				e = scanJob(tx.QueryRow(ctx, `UPDATE cratectl.jobs SET state='cancelled',generation=generation+1,lease_until='epoch',lease_token='',last_error='cancelled',finished_at=clock_timestamp(),updated_at=clock_timestamp() WHERE sequence=$1 AND task=$2 RETURNING `+jobColumns, seq, task), &j)
-			case "running":
-				e = scanJob(tx.QueryRow(ctx, `UPDATE cratectl.jobs SET state='cancel_requested',updated_at=clock_timestamp() WHERE sequence=$1 AND task=$2 RETURNING `+jobColumns, seq, task), &j)
+			case "pending", "retry", "running":
+				ready, err := cancellationReady(ctx, tx, j, "cancel_requested")
+				if err != nil {
+					return nil, 0, err
+				}
+				if !ready {
+					// A failure can exhaust this cycle. Preserve the stop request
+					// across operator retry as well as automatic backoff.
+					e = scanJob(tx.QueryRow(ctx, `UPDATE cratectl.jobs SET state='cancel_requested',
+						payload=jsonb_set(payload,'{stop_after_removal}','true'),updated_at=clock_timestamp()
+						WHERE sequence=$1 AND task=$2 RETURNING `+jobColumns, seq, task), &j)
+				} else if j.State == "running" {
+					e = scanJob(tx.QueryRow(ctx, `UPDATE cratectl.jobs SET state='cancel_requested',updated_at=clock_timestamp() WHERE sequence=$1 AND task=$2 RETURNING `+jobColumns, seq, task), &j)
+				} else {
+					e = scanJob(tx.QueryRow(ctx, `UPDATE cratectl.jobs SET state='cancelled',generation=generation+1,lease_until='epoch',lease_token='',last_error='cancelled',finished_at=clock_timestamp(),updated_at=clock_timestamp() WHERE sequence=$1 AND task=$2 RETURNING `+jobColumns, seq, task), &j)
+				}
 			case "cancel_requested", "cancelled":
 			default:
 				return nil, 0, ErrConflict

@@ -94,11 +94,12 @@ type CASReclaimOutcome struct {
 
 type casReclaimPublic struct {
 	CASReclaimPlan
-	Reason   string              `json:"reason"`
-	Actor    string              `json:"actor"`
-	Cursor   int                 `json:"cursor"`
-	Removing string              `json:"removing,omitempty"`
-	Outcomes []CASReclaimOutcome `json:"outcomes"`
+	Reason           string              `json:"reason"`
+	Actor            string              `json:"actor"`
+	Cursor           int                 `json:"cursor"`
+	Removing         string              `json:"removing,omitempty"`
+	StopAfterRemoval bool                `json:"stop_after_removal,omitempty"`
+	Outcomes         []CASReclaimOutcome `json:"outcomes"`
 }
 type casReclaimPayload struct {
 	casReclaimPublic
@@ -107,6 +108,9 @@ type casReclaimPayload struct {
 
 func (p casReclaimPayload) valid(tenant string) bool {
 	if p.Requester.Tenant != tenant || p.Requester.Actor != p.Actor || len(p.Root) != 64 || len(p.Entries) == 0 || len(p.Entries) > maxCASReclaimEntries || p.Cursor < 0 || p.Cursor > len(p.Entries) || len(p.Outcomes) != p.Cursor {
+		return false
+	}
+	if p.StopAfterRemoval && p.Removing == "" {
 		return false
 	}
 	if p.Removing != "" && (p.Cursor == len(p.Entries) || p.Entries[p.Cursor].Digest != p.Removing) {
@@ -508,6 +512,7 @@ func (s *Store) RecordCASReclaim(ctx context.Context, i WorkerIdentity, j Job, e
 		p.Outcomes = append(p.Outcomes, CASReclaimOutcome{CASReclaimEntry: entry, Result: result})
 		p.Cursor++
 		p.Removing = ""
+		p.StopAfterRemoval = false
 		if result != "changed" {
 			if e = appendEventIntent(ctx, tx, Identity{Tenant: i.Tenant, Actor: i.Actor, Role: "worker"}, "storage.cas.reclaimed", map[string]any{"job": j.ID(), "generation": j.Generation, "inventory": p.Inventory, "storage_identity": p.Root, "digest": entry.Digest, "file_identity": entry.FileIdentity, "size": entry.Size, "modified_ns": entry.ModifiedNS, "result": result, "reason": p.Reason}, false); e != nil {
 				return e

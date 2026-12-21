@@ -102,9 +102,13 @@ func (s *Store) finishJob(ctx context.Context, i WorkerIdentity, j Job, apply fu
 		if e != nil {
 			return e
 		}
+		cancelled, e := cancellationReady(ctx, tx, j, state)
+		if e != nil {
+			return e
+		}
 		code := ""
 		outcome = "cancelled"
-		if state != "cancel_requested" {
+		if !cancelled {
 			outcome, code, e = apply(tx)
 			if e != nil {
 				return e
@@ -125,11 +129,16 @@ func (s *Store) finishJob(ctx context.Context, i WorkerIdentity, j Job, apply fu
 				}
 			}
 		}
-		if _, e = tx.Exec(ctx, `UPDATE cratectl.jobs SET state=$1,last_error=$2,lease_token='',lease_until='epoch',available_at=clock_timestamp()+make_interval(secs=>$3),finished_at=CASE WHEN $1='retry' THEN NULL ELSE clock_timestamp() END,updated_at=clock_timestamp() WHERE sequence=$4 AND task=$5`, outcome, code, delay, j.Sequence, j.Task); e != nil {
+		event := "job." + outcome
+		if outcome == "retry" && state == "cancel_requested" {
+			// Retry only the committed removal. Never reopen later entries.
+			outcome = state
+		}
+		if _, e = tx.Exec(ctx, `UPDATE cratectl.jobs SET state=$1,last_error=$2,lease_token='',lease_until='epoch',available_at=clock_timestamp()+make_interval(secs=>$3),finished_at=CASE WHEN $1 IN ('retry','cancel_requested') THEN NULL ELSE clock_timestamp() END,updated_at=clock_timestamp() WHERE sequence=$4 AND task=$5`, outcome, code, delay, j.Sequence, j.Task); e != nil {
 			return e
 		}
 		j.State = outcome
-		return jobAudit(ctx, tx, i, "job."+outcome, j)
+		return jobAudit(ctx, tx, i, event, j)
 	})
 	return outcome, e
 }

@@ -104,7 +104,7 @@ capacity repair. Orphan staged bytes are retained; no cleanup is inferred.
 | `succeeded` | The named handler's effect committed; inspect its assessment scope |
 | `failed` | Budget exhausted or permanent input/resource failure; inspect and repair before retry |
 | `cancel_requested` | Stop requested; work has not yet acknowledged stopping |
-| `cancelled` | Acknowledged or recovered cancellation; no success observation from that attempt |
+| `cancelled` | Stopped before further work. Review any effects already committed. |
 | `uncertain` | Reserved for future external adapters with unknown remote outcome; these builtins do not produce it |
 
 POST `{}` to `/api/v1/jobs/JOB_ID/retry` or `/cancel`, with an
@@ -115,12 +115,18 @@ for a new observation; successful effects cannot be retrospectively cancelled.
 An uncertain future external effect requires `{"acknowledge_unknown":true}` to
 retry after the operator reconciles the remote outcome.
 
+A staging or object cleanup job can have a removal in progress when you
+cancel it. The worker must record the outcome of that entry before it
+stops. A failed job with `target.stop_after_removal` set to true keeps
+that restriction on retry. See [how to check a pending removal](storage-inventory.md#cancel-a-removal-in-progress).
+
 Hard process death leaves a lease for later reclaim. The next generation fences
 the old owner; an expired heartbeat cannot resurrect it. Cancellation is checked
 by heartbeat and before committing the effect. Graceful shutdown releases an
 unfinished attempt: its fence is revoked, the job returns to `retry` with
 `worker_stopped` and can be claimed at once, and the stop does not spend the
-attempt budget (a pending cancellation is acknowledged instead). If the release
+attempt budget. A pending cancellation is acknowledged when there is no
+committed removal left to reconcile. If the release
 cannot be confirmed within three seconds the lease is left to expire and counts
 as an attempt. A lost completion acknowledgment requires reading job state
 instead of assuming success. The builtin database effect and job transition are

@@ -335,6 +335,10 @@ func TestGoScheduledCollectionRetriesBucketOutageAfterLocalRemoval(t *testing.T)
 	runGoScheduledCollection(t, "bucket-outage")
 }
 
+func TestGoScheduledCollectionCancelsDuringBucketRetry(t *testing.T) {
+	runGoScheduledCollection(t, "cancel-bucket-retry")
+}
+
 func runGoScheduledCollection(t *testing.T, scenario string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 120*time.Second)
@@ -517,9 +521,56 @@ func runGoScheduledCollection(t *testing.T, scenario string) {
 		t.Fatal(err)
 	}
 	defer db.Pool.Close()
+	var lastRemoval string
 	switch scenario {
+	case "cancel-bucket-retry":
+		lastRemoval = interruptGoBucketRemoval(t, ctx, f, owner, paths, retained, offline, restart, verify)
+		state, err := db.CASReclaimScheduleOf(ctx, admin)
+		if err != nil || state.Phase != "reclaim" || state.ReclaimJob == "" {
+			t.Fatal("lost scheduled job during outage", err)
+		}
+		id := state.ReclaimJob
+		before, err := db.Job(ctx, admin, id)
+		if err != nil || before.State != "retry" {
+			t.Fatal("expected retry", before.State, err)
+		}
+		for n := 0; n < 2; n++ {
+			w := api("POST", "/api/v1/jobs/"+id+"/cancel", map[string]any{}, "stop-after-outage")
+			var pending store.Job
+			if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &pending) != nil || pending.State != "cancel_requested" || !pending.AvailableAt.Equal(before.AvailableAt) || pending.Generation != before.Generation {
+				t.Fatal("unconfirmed removal needs cancellation recovery", w.Code, pending.State)
+			}
+		}
+		f.worker()
+		wait("cancelled reclaim", func() bool {
+			state, err := db.CASReclaimScheduleOf(ctx, admin)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if state.Phase != "idle" {
+				return false
+			}
+			if state.LastError != "reclaim_cancelled" || state.LastReclaimed != 0 || state.Run != 2 {
+				t.Fatal("wrong cancellation result", state.LastError, state.LastReclaimed)
+			}
+			return true
+		})
+		done, err := db.Job(ctx, admin, id)
+		var target struct {
+			Removing string
+			Outcomes []store.CASReclaimOutcome
+			Cursor   int
+		}
+		if err != nil || done.State != "cancelled" || done.Attempts != 2 || json.Unmarshal(done.Target, &target) != nil || target.Cursor != 1 || target.Removing != "" || len(target.Outcomes) != 1 || target.Outcomes[0].Digest != lastRemoval || target.Outcomes[0].Result != "absent_after_intent" {
+			t.Fatal("expected one confirmed outcome before cancellation", done.State, done.Attempts, err)
+		}
+		var count int
+		if err := owner.QueryRow(ctx, `SELECT count(*) FROM cratectl.events WHERE payload::jsonb->>'kind'='storage.cas.reclaimed' AND payload::jsonb->'data'->>'digest'=$1`, lastRemoval).Scan(&count); err != nil || count != 1 {
+			t.Fatal("interrupted deletion journal", count, err)
+		}
 	case "bucket-outage":
 		interrupted := interruptGoBucketRemoval(t, ctx, f, owner, paths, retained, offline, restart, verify)
+		f.worker()
 		collected(1, 2, "collection after bucket outage")
 		checkGoRemovalRecovery(t, ctx, owner, interrupted, paths, retained)
 	case "worker-loss":
@@ -542,11 +593,11 @@ func runGoScheduledCollection(t *testing.T, scenario string) {
 		t.Fatal("original inventory job", completed.State, err)
 	}
 	for digest, p := range paths {
-		if retained[digest] {
+		if retained[digest] || lastRemoval != "" && digest != lastRemoval {
 			verify(digest, "200")
 			b, err := os.ReadFile(p)
 			if err != nil || crypt.Digest(b) != digest {
-				t.Fatal("released object missing or changed", err)
+				t.Fatal("retained object missing or changed", err)
 			}
 			continue
 		}
@@ -731,7 +782,6 @@ func interruptGoBucketRemoval(t *testing.T, ctx context.Context, f *reclaimProce
 			}
 		}
 	}
-	f.worker()
 	return digest
 }
 
