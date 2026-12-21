@@ -11,6 +11,12 @@ Broad readiness, security and packaging remain unqualified.
 232 capabilities are verified at their recorded candidates, 177 are
 implementing, 38 are planned and 3 are implemented pending verification.
 
+- [Owner decisions for five package families](docs/adr/0233-private-galleries-and-package-formats.md)
+  allow implementation to proceed on all 35 operations. For private VS Code
+  and JetBrains clients that omit credentials, use an authenticated gateway
+  with scoped cratectl readers. Agent Plugins use marketplace JSON and
+  ZIPs, NVIDIA NIM uses an NGC proxy and ML repositories use a
+  FrogML-compatible API. Real NGC qualification still needs provider access.
 - [Cancellation at `2ecb1329`](evidence/2026-12-21/reclaim-cancellation-2ecb1329-local.json)
   passed 21 server tests and seven job tests in ordinary and race
   modes. Build, lint, unit and race targets passed. After

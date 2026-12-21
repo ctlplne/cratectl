@@ -8,6 +8,7 @@
   },
   "next": [
     "Full owner-amendedGOAL4.1 stays active:all450 capabilities/41families/14exportcases/7environments/alllater stages. Excludedtrstctl CA/vault/issuer/signing-platform scope stays excluded; artifact verification/external adapters/own accessTLS required.",
+    "2026-12-21. ADR 0233 supersedes earlier requests for gallery authorization design and package definitions. Proceed with authenticated private editor galleries, Agent Plugins, NIM and FrogML. The decision does not qualify any operations.",
     "2026-12-21. DEFECT.0238 passed at 2ecb1329 for staging and a local S3-compatible gateway. This includes cancellation of the bucket retry in DEFECT.0237. Replay on both Linux architectures and test a rolling upgrade and longer managed-provider outages.",
     "2026-12-21. DEFECT.0237 passed at 8699d479 on macOS with Versity Gateway. The job now records the outage and retries the bucket delete under its queue policy. Check cancellation during retry and prolonged outages. Replay on Linux and managed storage.",
     "2026-12-21. The 1365eee0 worker-loss regression covers deletion before result commit on local disk and Versity. Replay at both Linux architectures, then check outage during deletion and managed storage.",
@@ -137,14 +138,9 @@
       "blocks": "Multi-host HA qualification only; single-host cluster behaviour is implemented and measured"
     },
     {
-      "id": "FMT.AI-EDITOR-EXTENSIONS",
-      "input": "Owner decision on anonymous or proxy-injected read access: VS Code-family galleries and JetBrains plugin repositories send no credentials, and cratectl authenticates every read",
-      "blocks": "Editor-extension and JetBrains plugin feeds"
-    },
-    {
-      "id": "FMT.SKILLS",
-      "input": "Owner confirmation, or redefinition, of the formats JFrog now documents (pages updated 2026-11-05 to 2026-11-24): Skills (local, ClawHub-compatible; implemented provisionally on that definition with stock clawhub 0.28.0, ADR 0158), Agent Plugins (local, marketplace JSON over plugin ZIPs; its stock client Claude Code refuses agent-driven plugin installs, so only CI can drive it), NVIDIA NIM (remote of api.ngc.nvidia.com and nvcr.io; needs an NVIDIA Personal Key and NIM containers) and Machine Learning (local; its only documented client, FrogML, targets the Artifactory REST API).",
-      "blocks": "FMT.AGENT-PLUGINS, FMT.NVIDIA, FMT.ML-REPOSITORY; FMT.SKILLS proceeds on the documented definition until the owner says otherwise"
+      "id": "FMT.NVIDIA",
+      "input": "Access to an owner-approved NGC account and appropriate NIM assets for a real provider replay.",
+      "blocks": "Live NGC qualification only. Local implementation and controlled upstream tests can proceed."
     }
   ],
   "unfinished_capabilities": [
@@ -1474,5 +1470,29 @@
       "Local scoped ordinary and race replays on an S3-compatible provider. The staging cases call the store and worker directly, age local files and simulate expiry or a failure in the test database. No full release, managed service, Linux or multi-host claim.",
       "Failed cancellation recovery was exercised with a staging file and the common queue. A long managed-service outage and rolling upgrade with pending intent remain to be qualified."
     ]
+  },
+  "owner_package_decisions_2026_12_21": {
+    "source": "Owner response in the active cratectl goal on 2026-12-21",
+    "record": "docs/adr/0233-private-galleries-and-package-formats.md",
+    "previous_inputs": [
+      {
+        "id": "FMT.AI-EDITOR-EXTENSIONS",
+        "input": "Owner decision on anonymous or proxy-injected read access: VS Code-family galleries and JetBrains plugin repositories send no credentials, and cratectl authenticates every read",
+        "blocks": "Editor-extension and JetBrains plugin feeds"
+      },
+      {
+        "id": "FMT.SKILLS",
+        "input": "Owner confirmation, or redefinition, of the formats JFrog now documents (pages updated 2026-11-05 to 2026-11-24): Skills (local, ClawHub-compatible; implemented provisionally on that definition with stock clawhub 0.28.0, ADR 0158), Agent Plugins (local, marketplace JSON over plugin ZIPs; its stock client Claude Code refuses agent-driven plugin installs, so only CI can drive it), NVIDIA NIM (remote of api.ngc.nvidia.com and nvcr.io; needs an NVIDIA Personal Key and NIM containers) and Machine Learning (local; its only documented client, FrogML, targets the Artifactory REST API).",
+        "blocks": "FMT.AGENT-PLUGINS, FMT.NVIDIA, FMT.ML-REPOSITORY; FMT.SKILLS proceeds on the documented definition until the owner says otherwise"
+      }
+    ],
+    "decisions": {
+      "FMT.AI-EDITOR-EXTENSIONS": "Authenticated gateway supplies a scoped cratectl reader identity for clients that omit credentials.",
+      "FMT.JETBRAINS": "Use the same authenticated gateway model for private feeds.",
+      "FMT.AGENT-PLUGINS": "Marketplace JSON and plugin ZIPs.",
+      "FMT.NVIDIA": "NVIDIA NIM using an NGC proxy.",
+      "FMT.ML-REPOSITORY": "FrogML-compatible API."
+    },
+    "effect": "Design decisions resolved. All 35 operations remain committed and unverified. No release or provider access granted."
   }
 }
