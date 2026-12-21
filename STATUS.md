@@ -11,6 +11,14 @@ Broad readiness, security and packaging remain unqualified.
 229 capabilities are verified at their recorded candidates, 180 are
 implementing, 38 are planned and 3 are implemented pending verification.
 
+- [Readiness at `a1973282`](evidence/2026-12-21/readiness-a1973282-local.json)
+  remains unqualified for assisted use, ordinary installation and
+  enterprise release. The build, lint, unit and race checks passed.
+  Security and packaging returned 2. Full integration and conformance
+  have yet to run on this series. Review with `git log 9a26973d..main`.
+  Next, check rotation and revocation evidence against the accepted Linux
+  test inventory and continue Go collection and offline export for retired
+  versions. The temporary checkout, build cache and containers are gone.
 - [NuGet and content permissions at `a1973282`](evidence/2026-12-21/nuget-access-a1973282-local.json)
   passed 16 local cases in both ordinary and race runs. After a daemon
   restart with an unavailable origin, fresh dotnet clients listed both

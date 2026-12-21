@@ -1,0 +1,104 @@
+{
+  "as_of": "2026-12-21",
+  "goal_complete": false,
+  "broad_readiness": false,
+  "branch": "main",
+  "starting_commit": "9a26973dfa4970e620123197f2048354372ccf1e",
+  "external_inputs": {
+    "LEGAL.GRANT": "Owner-approved cratectl Additional Use Grant before distribution",
+    "QUAL.PAID-COMPARISON": "Licensed self-managed benchmark systems",
+    "QUAL.LARGE-PROFILE": "Independent hosts and standard/large capacity",
+    "QUAL.WINDOWS": "A Windows host (amd64 and arm64) for native CLI and package-client qualification",
+    "OPS.CLUSTER": "Independent hosts and an HA PostgreSQL for multi-host HA, database failover and partition runs",
+    "FMT.AI-EDITOR-EXTENSIONS": "Owner decision on anonymous or proxy-injected read access: VS Code-family galleries and JetBrains plugin repositories send no credentials, and cratectl authenticates every read",
+    "FMT.SKILLS": "Owner confirmation, or redefinition, of the formats JFrog now documents (pages updated 2026-11-05 to 2026-11-24): Skills (local, ClawHub-compatible; implemented provisionally on that definition with stock clawhub 0.28.0, ADR 0158), Agent Plugins (local, marketplace JSON over plugin ZIPs; its stock client Claude Code refuses agent-driven plugin installs, so only CI can drive it), NVIDIA NIM (remote of api.ngc.nvidia.com and nvcr.io; needs an NVIDIA Personal Key and NIM containers) and Machine Learning (local; its only documented client, FrogML, targets the Artifactory REST API).",
+    "FMT.SWIFT": "Configured macOS runner with Xcode first-launch components. The current workstation reported missing CoreSimulator. No system install or licence acceptance was performed."
+  },
+  "other_owner_decisions": [
+    "Hex remains owner-gated.",
+    "Pushing a new candidate, dispatching CI and publishing releases require owner authority. No remote state was changed."
+  ],
+  "comparisons": "No new hands-on comparison against licensed self-managed systems. No parity, performance or superiority conclusion.",
+  "candidate": "a197328221aad203db2b84757455c408178905aa",
+  "ledger_commit": "b3fe00e16eb16e3697b1d6c10012bdab3c799d7c",
+  "binary_sha256": {
+    "cratectl": "7b7fbf0a2d6c7f027ab5fb190b6824088127467c24cd69f173e184e836690ca5",
+    "cratectld": "a3540b5cf477945c49e22cf7af9927541677be01bb41630293153f587ee33c24"
+  },
+  "deployment": "Real disposable PostgreSQL databases on 127.0.0.1:35432 and local storage. The process test used cratectld on 127.0.0.1:38443 with a fixture origin on [::1]:38443. Other tests used server handlers or loopback listeners. PowerShell ran on Linux in an auto-removed Docker container on this Mac. The selector process test also used an IPv6 loopback upstream with a controlled pause during a transfer.",
+  "tools": {
+    "Go": "1.27.5",
+    "PostgreSQL": "16.15",
+    "dotnet_sdk": "10.0.403",
+    "PowerShell": "7.7.1",
+    "PSResourceGet": "1.3.1",
+    "preexisting_client_image": "docker.io/library/ubuntu@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391",
+    "curl": "8.7.1"
+  },
+  "progress": {
+    "implementing": 180,
+    "verified": 229,
+    "planned": 38,
+    "implemented": 3
+  },
+  "local_evidence": {
+    "report": "evidence/2026-12-21/nuget-access-a1973282-local.json",
+    "sha256": "f751d3056ba59f03cb1b73dd940b274741bdece10b1ee2f24b8c793eaebd7a55",
+    "scope": "NuGet proxy and group registration caching, daemon restart, policy, PowerShell, service index and search. Generic repository path and expression grants across group reconfiguration, denial, reapproval and restart."
+  },
+  "gates": {
+    "build": {
+      "exit_code": 0,
+      "vcs_modified": false
+    },
+    "lint_test_race": {
+      "command": "make lint test race",
+      "exit_code": 0,
+      "log_sha256": "f033fe8e0e77b44dea6ccd98668b5886c85e09cf143de3d19fe1fc46a9805c23",
+      "limits": "Project Go 1.27.5 on PATH. Go may reuse unit test results. Each focused integration run used -count=1."
+    },
+    "security": {
+      "exit_code": 2,
+      "log_sha256": "1a63ad8cf8983f0aa04bf685f63813d7967d0db1fa44c2cdbf3539e510064da7",
+      "reason": "The security campaign remains incomplete."
+    },
+    "packaging": {
+      "exit_code": 2,
+      "log_sha256": "b65b226188984b62ba524ede630406993f011e566e05f147a04af350e5f0eae6",
+      "reason": "Release packaging remains unqualified."
+    },
+    "integration_scope": "16 named cases in ordinary and race runs. No full integration or conformance campaign on this candidate."
+  },
+  "earlier_evidence": {
+    "report": "evidence/2026-12-21/readiness-e89c5c82-local.json",
+    "sha256": "60c5bdef8bf4a11e4956a7a905bdf0efcc376ded3539448912396bab4c7a6575",
+    "candidate": "e89c5c82e7e0f8dc691480280834ba96bb178601",
+    "scope": "The earlier SAML, SwiftPM, Conan and other records belong to their original candidates. Xcode could not load CoreSimulator here."
+  },
+  "open_defect_records": {
+    "DEFECT.0122": "GitHub ARM durable-jobs journey fails after68assertions; raw failure detail was not collected",
+    "DEFECT.0126": "Stock Go1.27.3 retains an unexpected ZIP sum after rejection; controlled retry extracts altered inert bytes on all three native hosts",
+    "DEFECT.0149": "macOS ARM64 NuGet SDK reads a different number of dependencies from HTTP registration and the original Nuspec for a supplementary Unicode flag case"
+  },
+  "open_defect_scope": "Entries explicitly labeled open in docs/qualification/defects.json. Local repairs also need the corresponding accepted replays.",
+  "verdicts": {
+    "assisted_design_partner": {
+      "status": "not qualified",
+      "basis": "Local clients recovered from the tested metadata outage and permission changes. Customer deployments, live upstream variations and support and recovery objectives remain unqualified."
+    },
+    "ordinary_operator": {
+      "status": "not qualified",
+      "basis": "Prepared PostgreSQL roles and an existing developer toolchain were used. Blank installation, upgrades, native client coverage and accessibility remain open."
+    },
+    "enterprise": {
+      "status": "not qualified",
+      "basis": "Security and packaging returned 2. Native Windows clients, licensed comparisons, disconnection, sustained capacity and multi-host recovery remain unqualified."
+    }
+  },
+  "next_local_work": [
+    "Review the outstanding service-token rotation and revocation journeys against exact prior evidence and current tests. Exercise remaining concurrent repository permission and restart cases.",
+    "Continue Go lifecycle work on collection and offline export of retired versions.",
+    "Review the release workflows and prepare focused replay instructions for the next authorized campaign, including NuGet and the new group-selector journey."
+  ],
+  "cleanup": "Removed the temporary detached worktree, isolated build cache, binaries, client homes and test logs after checking their hashes. The PowerShell test used an existing Ubuntu image and removed each project container. Only the pre-existing project database remained on the two loopback ports."
+}
