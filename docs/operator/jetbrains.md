@@ -4,9 +4,9 @@ Use a hosted `jetbrains` repository for publication. A group can serve
 multiple hosted members at one HTTPS URL. This profile supports numeric
 plugin versions and explicit IDE build ranges. IntelliJ IDEA Community
 2025.2.6.6 on Apple Silicon installed an inert plugin and its explicitly
-named dependency from a private hosted feed, group and pull replica.
-Interactive browsing, automatic
-dependency installation and upgrades still need qualification.
+named dependency from a private hosted feed, group, pull replica and
+proxy. Interactive browsing, automatic dependency installation and
+upgrades still need qualification.
 
 ## Set up access
 
@@ -105,6 +105,11 @@ even with the dependency listed in XML. Include both IDs. Preserve
 `Content-Disposition` on the gateway so the IDE has a filename for the
 standalone JAR. Check the installed files before relying on an exit status.
 
+If the transfer stops, fix the connection and rerun the same command
+with both IDs. In an isolated Community 2025.2.6.6 profile a truncated
+ZIP failed installation. The next invocation installed the intact plugin
+and its dependency in that profile.
+
 ## Groups and lifecycle
 
 Supply hosted names in priority order in `settings.members`. Readers need
@@ -178,6 +183,13 @@ A transient archive failure can use a verified file within its configured
 stale window only while the catalog is current. A source that requires
 revalidation is checked on each request. Use `Cache-Control: no-cache`
 to force a refresh.
+
+An interrupted proxy can leave a retrieval lease until its deadline.
+Requests that exhaust their wait can receive HTTP 503 with the code
+`retrieval_in_progress`. Honor `Retry-After` before retrying. Keep retries
+bounded. A subsequent request can share another reader's replacement
+transfer. If you receive `source_configuration_changed`, refresh the
+gallery before selecting the download again.
 
 ## Replication
 

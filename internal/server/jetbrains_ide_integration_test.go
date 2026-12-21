@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -33,6 +34,28 @@ func TestJetBrainsIDEInstallsFromPrivateHosted(t *testing.T)  { installJetBrains
 func TestJetBrainsIDEInstallsFromPrivateReplica(t *testing.T) { installJetBrainsPlugins(t, "replica") }
 
 func TestJetBrainsIDEInstallsFromPrivateProxy(t *testing.T) { installJetBrainsPlugins(t, "proxy") }
+
+func TestJetBrainsIDERetriesInterruptedDownload(t *testing.T) {
+	installJetBrainsPlugins(t, "interrupted")
+}
+
+// Preserve the original response headers while terminating the body early.
+// The stock installer must reject this response and leave no partial plugin.
+type interruptedPluginResponse struct {
+	http.ResponseWriter
+	remaining int
+	truncated *atomic.Int32
+}
+
+func (w *interruptedPluginResponse) Write(b []byte) (int, error) {
+	n, err := w.ResponseWriter.Write(b[:min(len(b), w.remaining)])
+	w.remaining -= n
+	if err == nil && n < len(b) {
+		w.truncated.Add(1)
+		err = io.ErrUnexpectedEOF
+	}
+	return n, err
+}
 
 type ideDiagnostic struct{ buf bytes.Buffer }
 
@@ -158,7 +181,11 @@ func installJetBrainsPlugins(t *testing.T, mode string) {
 	if mode == "group" {
 		galleryGrant(t, s, admin, feed, "gallery-reader", true, false)
 	}
+	const dep = "plugins/" + baseID + "/1.10.jar"
+	const app = "plugins/" + appID + "/1.10.zip"
 	var mu sync.Mutex
+	var truncated atomic.Int32
+	interrupt := mode == "interrupted"
 	requests := map[string]int{}
 	gateway := &http.Server{TLSConfig: config, ReadHeaderTimeout: 5 * time.Second, WriteTimeout: 10 * time.Second, ErrorLog: log.New(io.Discard, "", 0),
 		Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -169,6 +196,9 @@ func installJetBrainsPlugins(t *testing.T, mode string) {
 			}
 			mu.Lock()
 			requests[path]++
+			if interrupt && path == app {
+				w = &interruptedPluginResponse{ResponseWriter: w, remaining: len(files[path]) / 2, truncated: &truncated}
+			}
 			mu.Unlock()
 			r.Header.Set("Authorization", "Bearer "+reader)
 			s.ServeHTTP(w, r)
@@ -191,18 +221,41 @@ func installJetBrainsPlugins(t *testing.T, mode string) {
 		"-XX:-HeapDumpOnOutOfMemoryError", "-Xmx1024m",
 	}
 	vm := private("client.vmoptions", []byte(baseVM+"\n"+strings.Join(opts, "\n")+"\n"))
-	cmd := exec.CommandContext(ctx, filepath.Join(idea, "MacOS", "idea"), "installPlugins", baseID, appID, origin+prefix+"updatePlugins.xml")
-	cmd.Env, cmd.Dir = append(env, "IDEA_VM_OPTIONS="+vm), home
-	cmd.WaitDelay = 5 * time.Second
-	diagnostic := new(ideDiagnostic)
-	cmd.Stdout, cmd.Stderr = diagnostic, diagnostic
-	err = cmd.Run()
-	raw := diagnostic.buf.Bytes()
+	install := func(ids ...string) ([]byte, error) {
+		args := append([]string{"installPlugins"}, ids...)
+		cmd := exec.CommandContext(ctx, filepath.Join(idea, "MacOS", "idea"), append(args, origin+prefix+"updatePlugins.xml")...)
+		cmd.Env, cmd.Dir = append(env, "IDEA_VM_OPTIONS="+vm), home
+		cmd.WaitDelay = 5 * time.Second
+		diagnostic := new(ideDiagnostic)
+		cmd.Stdout, cmd.Stderr = diagnostic, diagnostic
+		err := cmd.Run()
+		return diagnostic.buf.Bytes(), err
+	}
+	if interrupt {
+		_, first := install(appID)
+		mu.Lock()
+		attempts := requests[app]
+		interrupt = false
+		requests = map[string]int{}
+		mu.Unlock()
+		if first == nil || attempts == 0 || truncated.Load() == 0 || ctx.Err() != nil {
+			t.Fatal("interrupted archive did not cause an installation failure", attempts, first)
+		}
+		entries, inspectErr := os.ReadDir(filepath.Join(home, "plugins"))
+		if inspectErr != nil && !os.IsNotExist(inspectErr) {
+			t.Fatal(inspectErr)
+		}
+		for _, entry := range entries {
+			if entry.IsDir() || strings.HasSuffix(entry.Name(), ".jar") || strings.HasSuffix(entry.Name(), ".zip") {
+				t.Fatal("interrupted install left plugin content in the profile")
+			}
+		}
+		t.Log("IntelliJ rejected truncated ZIP, attempts", attempts, "retrying in the same profile")
+	}
+	raw, err := install(baseID, appID)
 	mu.Lock()
 	defer mu.Unlock()
 	t.Log("Authenticated requests", requests)
-	const dep = "plugins/" + baseID + "/1.10.jar"
-	const app = "plugins/" + appID + "/1.10.zip"
 	if err != nil || requests["updatePlugins.xml"] == 0 || requests[dep] == 0 || requests[app] == 0 || len(requests) != 3 {
 		// Report only bounded diagnostic categories. IDE logs can contain
 		// user paths, system properties and transient TLS configuration.

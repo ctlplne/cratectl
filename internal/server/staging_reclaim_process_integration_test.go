@@ -95,10 +95,10 @@ func (f *reclaimProcesses) serveTLS(label string) *exec.Cmd {
 	if f.advertised != "" {
 		public = f.advertised
 	}
-	cmd := f.process(label, "serve", "--listen", "127.0.0.1:38443", "--public-url", public,
+	cmd := f.process(label, append([]string{"serve", "--listen", "127.0.0.1:38443", "--public-url", public,
 		"--tls-cert", filepath.Join(f.private, "tls-cert.pem"), "--tls-key", filepath.Join(f.private, "tls-key.pem"),
 		"--objects", f.objects, "--pagination-key-file", filepath.Join(f.private, "pagination.key"),
-		"--allow-private-upstreams", "::1/128", "--proxy-lease", "2s")
+		"--allow-private-upstreams", "::1/128", "--proxy-lease", "2s"}, f.serveArgs...)...)
 	probe := f.client(time.Second)
 	for deadline := time.Now().Add(15 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
 		if response, err := probe.Get(f.public + "/health/ready"); err == nil {
