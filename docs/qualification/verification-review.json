@@ -3982,6 +3982,160 @@
         "arm64": 156388165034,
         "amd64": 156388165098
       }
+    },
+    {
+      "id": "AUTH.SCIM",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "The provisioning-only credential at dbea9f4 and Authentik at d6dd1e0 satisfy the earlier credential and identity-provider gaps. The scim2-cli fixture exercised the supported Users and Groups operations. Authentik used its default mappings with TLS verification.",
+        "A provisioner could change accounts without acquiring repository or role administration access. The second tenant saw no matching account. Deactivation, ungrouping, mapping changes, renaming and deletion revoked access. Reactivating the user allowed new issuance and a read of the writer's upload. The SCIM operation manages accounts, so artifact byte transfer belongs to the repository journey.",
+        "The cited journeys passed on Linux amd64 and arm64 in both phases of the accepted schema 22 campaign. All supporting source revisions are ancestors of the candidate. No unresolved defect affects this operation."
+      ],
+      "server_tests": [
+        "TestCredentialAdministrationRevokesAndRotatesAcrossClients",
+        "TestRepositoryOwnerTeamsFollowSCIMGroupsWithStockClients",
+        "TestSCIMProvisioningCredentialReachesOnlySCIM",
+        "TestSCIMProvisioningFromStockAuthentik",
+        "TestSCIMProvisionsAccounts"
+      ]
+    },
+    {
+      "id": "FMT.PUB.GROUP",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "The Dart group journey exercised ordered hosted members, package ownership and proxy members at a5894e3. At 0668952 the paged replication feed sent the owners\u2019 hosted archives to another tenant. Proxy caches replicate from the proxy separately.",
+        "Stock Dart resolved the owners\u2019 digest-pinned graph. Group publication, an unauthorized member and another tenant were refused. Denial blocked resolution instead of falling through, and approval restored the listing. The shared Pub proxy and publication journeys covered outage, interrupted upload and restart. The common credential journey exercised revocation.",
+        "The cited journeys passed on Linux amd64 and arm64 in both phases of the accepted schema 22 campaign. All supporting source revisions are ancestors of the candidate. No unresolved defect affects this operation."
+      ],
+      "server_tests": [
+        "TestClientConfigurationPubTemplateWorksWithStockDart",
+        "TestCredentialAdministrationRevokesAndRotatesAcrossClients",
+        "TestPubAndAnsibleSearchFindsStockPublicationsWithCurl",
+        "TestPubFlutterPackagesWithStockFlutter",
+        "TestPubGroupWithStockDartOwnsNamesAcrossPolicyAndTenants",
+        "TestPubProxyOfPubDevWithStockDart",
+        "TestPubProxyWithStockDartPinsUpstreamDigestsAcrossPolicyAndRestart",
+        "TestPubSurviveDaemonRestartAndInterruptedPublication",
+        "TestPubWithStockDartAcrossPolicyLifecycleAndTenants",
+        "TestReleasesPromotePubPackagesWithStockDart",
+        "TestReplicationAcrossInstallationsPubPackagesWithStockDart",
+        "TestReplicationAcrossTwoInstallationsWithStockClients",
+        "TestReplicationConflictsNeedAnAdministratorsDecision",
+        "TestReplicationPullsGenericRepositoriesWithStockCurl",
+        "TestReplicationPullsPubGroupPackagesWithStockDart",
+        "TestReplicationPullsPubPackagesWithStockDart",
+        "TestReplicationPullsPubProxyPackagesWithStockDart",
+        "TestReplicationPushesPubPackagesWithStockDart",
+        "TestReplicationRefusesLoopsAcrossAChainOfReplicas"
+      ]
+    },
+    {
+      "id": "FMT.NUGET.REPLICATION",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "verified",
+      "reasons": [
+        "Separate installations at 995ffab and TLS at 34305a0 cover the remaining replication cases. Stock dotnet pushed a package and dependency and restored the exact files from a read-only replica in a different tenant. An untrusted source CA prevented a completed pass.",
+        "The replica refused publication, unlisting and inconsistent package identity. Source unlisting allowed an exact restore, while source denial withdrew the dependency. The shared replication cases covered committed cursor recovery, revoked credentials, conflict handling and loop refusal. DEFECT.0149 remains open for the macOS SDK\u2019s Unicode registration comparison. It does not change the copied archive bytes or this Linux replication result.",
+        "The cited journeys passed on Linux amd64 and arm64 in both phases of the accepted schema 22 campaign. All supporting source revisions are ancestors of the candidate. No unresolved defect affects this operation."
+      ],
+      "server_tests": [
+        "TestReplicationAcrossInstallationsNuGetPackagesWithStockDotnet",
+        "TestReplicationAcrossTwoInstallationsWithStockClients",
+        "TestReplicationConflictsNeedAnAdministratorsDecision",
+        "TestReplicationOverHTTPSNuGetPackagesWithStockDotnet",
+        "TestReplicationPullsGenericRepositoriesWithStockCurl",
+        "TestReplicationPullsNuGetPackagesWithStockDotnet",
+        "TestReplicationRefusesLoopsAcrossAChainOfReplicas"
+      ]
+    },
+    {
+      "id": "FMT.CONAN.PROXY",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "not verified",
+      "reasons": [
+        "The proxy replication gap passed at f28a1bf and in this campaign. The restart test deploys through hosted and group routes. It does not prove that a previously populated proxy works after daemon restart with its source offline."
+      ],
+      "server_tests": [
+        "TestConanConcurrentUploadsOfOneRevisionWithStockClient",
+        "TestConanGroupWithStockClientOwnsRecipeNamesAcrossPolicyAndTenants",
+        "TestConanMetadataAndSignaturesWithStockClient",
+        "TestConanOneWithStockClient",
+        "TestConanProxyWithStockClientFillsVerifiedRevisionsAcrossPolicyAndOutage",
+        "TestConanSearchPagesBeyondTheNativeLimit",
+        "TestConanSurviveDaemonRestartAndInterruptedUpload",
+        "TestConanWithStockClientAcrossPolicyLifecycleAndTenants",
+        "TestReleasesPromoteConanPackagesWithStockConan",
+        "TestReplicationAcrossInstallationsConanPackagesWithStockConan",
+        "TestReplicationPullsConanPackagesWithStockConan",
+        "TestReplicationPullsConanProxyPackagesWithStockConan",
+        "TestReplicationPushesConanPackagesWithStockConan"
+      ]
+    },
+    {
+      "id": "FMT.CONAN.GROUP",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "not verified",
+      "reasons": [
+        "The group restart case at 7887e4a passed. The group replication requirement remains. A hosted or proxy replication test cannot demonstrate selection of a group\u2019s recipe owner. The group feed in internal/store/replication_group.go does not include Conan."
+      ],
+      "server_tests": [
+        "TestConanConcurrentUploadsOfOneRevisionWithStockClient",
+        "TestConanGroupWithStockClientOwnsRecipeNamesAcrossPolicyAndTenants",
+        "TestConanMetadataAndSignaturesWithStockClient",
+        "TestConanOneWithStockClient",
+        "TestConanProxyWithStockClientFillsVerifiedRevisionsAcrossPolicyAndOutage",
+        "TestConanSearchPagesBeyondTheNativeLimit",
+        "TestConanSurviveDaemonRestartAndInterruptedUpload",
+        "TestConanWithStockClientAcrossPolicyLifecycleAndTenants",
+        "TestReleasesPromoteConanPackagesWithStockConan",
+        "TestReplicationAcrossInstallationsConanPackagesWithStockConan",
+        "TestReplicationPullsConanPackagesWithStockConan",
+        "TestReplicationPullsConanProxyPackagesWithStockConan",
+        "TestReplicationPushesConanPackagesWithStockConan"
+      ]
+    },
+    {
+      "id": "FMT.SWIFT.GROUP",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "not verified",
+      "reasons": [
+        "SwiftPM exercised proxy members, group ownership and replication of signed releases. The evidence still calls for Xcode resolution through the group, identification of the pinned Linux toolchain and a fresh group read across a daemon restart."
+      ],
+      "server_tests": [
+        "TestClientConfigurationSwiftTemplateWorksWithStockSwiftPM",
+        "TestReleasesPromoteSwiftPackagesWithStockSwiftPM",
+        "TestReplicationAcrossInstallationsSwiftPackagesWithStockSwiftPM",
+        "TestReplicationPullsSwiftGroupPackagesWithStockSwiftPM",
+        "TestReplicationPullsSwiftPackagesWithStockSwiftPM",
+        "TestReplicationPullsSwiftProxyPackagesWithStockSwiftPM",
+        "TestSwiftGroupWithStockSwiftPMOwnsIdentitiesAcrossPolicyAndTenants",
+        "TestSwiftProxyWithStockSwiftPMVerifiesReleasesAcrossPolicyAndOutage",
+        "TestSwiftRegistryWithStockSwiftPMAcrossPolicyLifecycleAndTenants",
+        "TestSwiftSignedReleasesWithStockSwiftPM",
+        "TestSwiftSurviveDaemonRestartAndInterruptedPublication"
+      ]
+    },
+    {
+      "id": "AUTH.SAML",
+      "candidate": "7f7b1b9f9e5d882a2f44ec552df5467d51faae89",
+      "campaign": "evidence/2026-12-21/github-7f7b1b9-exact-local-accepted.json",
+      "decision": "not verified",
+      "reasons": [
+        "The second provider and encrypted assertion journeys passed. The two tenant configurations exercised separate successful logins. The evidence lacks a direct cross-tenant refusal and restart recovery for this sign-in path. ADR 0144 also records a per-process replay guard and unsigned authentication requests."
+      ],
+      "server_tests": [
+        "TestSAMLEncryptionAdmitsOnlySupportedAlgorithms",
+        "TestSAMLSignInWithStockKeycloak",
+        "TestSAMLSignInWithStockSimpleSAMLphp"
+      ]
     }
   ],
   "amendments": [

@@ -8,9 +8,14 @@ Broad readiness, security and packaging remain unqualified.
 
 ## 2026-12-21 progress
 
-226 capabilities are verified at their recorded candidates, 183 are
+229 capabilities are verified at their recorded candidates, 180 are
 implementing, 38 are planned and 3 are implemented pending verification.
 
+- [The fourth review at `7f7b1b9`](docs/qualification/verification-review.json)
+  verified SCIM account provisioning, Pub groups and NuGet replication.
+  The macOS NuGet registration issue in DEFECT.0149 remains open.
+  The review kept Conan proxy restart, Conan group replication, Swift
+  group qualification and SAML tenant isolation and restart checks open.
 - [MCP integration at `93c418a2`](evidence/2026-12-21/mcp-integration-93c418a-local.json)
   repeated all 28 checks against a generic artifact in ordinary and
   race builds, including two daemon restarts. Both Linux integration
