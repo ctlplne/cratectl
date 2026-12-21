@@ -65,6 +65,27 @@ func newReplicationPairWith(t *testing.T, replicaTenant string, secure bool) (*r
 	return newReplicationPairOn(t, replicaTenant, secure, false)
 }
 
+// Keep clients on IPv4, including clients reaching the replica from
+// containers. In a two-installation run the source listens on the IPv6
+// loopback at the same project-owned port. Never fall back to another port.
+func replicationListeners(t *testing.T, installations bool) (net.Listener, net.Listener) {
+	t.Helper()
+	owned, err := testnet.ListenOwned()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = owned.Close() })
+	if !installations {
+		return owned, nil
+	}
+	source, err := net.Listen("tcp6", "[::1]:38443")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = source.Close() })
+	return source, owned
+}
+
 // newReplicationPairOn puts the replica tenant on a second installation
 // when installations is set: its own server, database, object store and
 // address, reaching the source only over the network with the source's
@@ -103,7 +124,7 @@ func newReplicationPairTLS(t *testing.T, replicaTenant string, secure, installat
 	replicaDSN := database.OwnerDSN
 	if installations {
 		rs, replicaDatabase, _, _ := schemaServer(t)
-		rs.PrivateUpstreamNetworks = []string{"127.0.0.1/32"}
+		rs.PrivateUpstreamNetworks = []string{"::1/128"}
 		p.rs, replicaDSN = rs, replicaDatabase.OwnerDSN
 		p.replicaDSN = replicaDSN
 	}
@@ -114,10 +135,7 @@ func newReplicationPairTLS(t *testing.T, replicaTenant string, secure, installat
 	if p.replica, err = p.rs.DB.Authenticate(ctx, p.replicaAdmin); err != nil {
 		t.Fatal(err)
 	}
-	listener, err := testnet.ListenOwned()
-	if err != nil {
-		t.Fatal(err)
-	}
+	listener, replicaListener := replicationListeners(t, installations)
 	scheme := "http://"
 	if secure {
 		scheme = "https://"
@@ -125,11 +143,7 @@ func newReplicationPairTLS(t *testing.T, replicaTenant string, secure, installat
 	p.base = scheme + listener.Addr().String()
 	s.PublicURL = p.base
 	p.rbase = p.base
-	var replicaListener net.Listener
 	if installations {
-		if replicaListener, err = net.Listen("tcp4", "127.0.0.1:0"); err != nil {
-			t.Fatal(err)
-		}
 		p.rbase = scheme + replicaListener.Addr().String()
 		p.rs.PublicURL = p.rbase
 	}

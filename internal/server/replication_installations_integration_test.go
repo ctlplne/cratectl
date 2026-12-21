@@ -22,7 +22,6 @@ import (
 
 	crypt "ctlplne.dev/cratectl/internal/crypto"
 	"ctlplne.dev/cratectl/internal/store"
-	"ctlplne.dev/cratectl/internal/testnet"
 	"ctlplne.dev/cratectl/internal/upstream"
 )
 
@@ -66,10 +65,10 @@ func TestReplicationAcrossTwoInstallationsWithStockClients(t *testing.T) {
 		}
 		return token
 	}
-	install := func(listener net.Listener) installation {
+	install := func(listener net.Listener, peer string) installation {
 		t.Helper()
 		s, d, owner, admin := schemaServer(t)
-		s.PrivateUpstreamNetworks = []string{"127.0.0.1/32"}
+		s.PrivateUpstreamNetworks = []string{peer}
 		in := installation{s: s, db: d.OwnerDSN, admin: admin, owner: owner, base: "http://" + listener.Addr().String()}
 		in.reader = provision(d.OwnerDSN, admin.Tenant, "consumer", "reader")
 		in.feed = provision(d.OwnerDSN, admin.Tenant, "replication-feed", "reader")
@@ -79,15 +78,8 @@ func TestReplicationAcrossTwoInstallationsWithStockClients(t *testing.T) {
 		t.Cleanup(server.Close)
 		return in
 	}
-	owned, err := testnet.ListenOwned()
-	if err != nil {
-		t.Fatal(err)
-	}
-	ephemeral, err := net.Listen("tcp4", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	a, b := install(owned), install(ephemeral)
+	source, replica := replicationListeners(t, true)
+	a, b := install(source, "127.0.0.1/32"), install(replica, "::1/128")
 	if a.admin.Tenant != b.admin.Tenant || a.db == b.db {
 		t.Fatal("the installations must share a tenant name and nothing else")
 	}
@@ -95,7 +87,7 @@ func TestReplicationAcrossTwoInstallationsWithStockClients(t *testing.T) {
 	a.s.UpstreamCredentials[a.admin.Tenant+"/b-push"] = UpstreamCredential{Value: b.owner, AllowedURL: b.base + "/api/v1/repositories/"}
 	feed := func(repo string) *store.ReplicationSettings {
 		return &store.ReplicationSettings{IntervalSeconds: 300, Deletion: "mirror",
-			Source: upstream.Config{URL: a.base + "/api/v1/repositories/" + repo + "/replication/", Networks: []string{"127.0.0.1/32"}, CredentialRef: "a-feed"}}
+			Source: upstream.Config{URL: a.base + "/api/v1/repositories/" + repo + "/replication/", Networks: b.s.PrivateUpstreamNetworks, CredentialRef: "a-feed"}}
 	}
 	mavenRepositories(t, a.s, a.admin, store.Repository{Name: "files", Format: "generic", Mode: "hosted", Access: "tenant"},
 		store.Repository{Name: "npmpkgs", Format: "npm", Mode: "hosted", Access: "tenant"})
@@ -135,17 +127,23 @@ func TestReplicationAcrossTwoInstallationsWithStockClients(t *testing.T) {
 	npmRuns := 0
 	npmRun := func(registry, token, dir string, args ...string) (string, error) {
 		t.Helper()
+		// npm 11 resolves the brackets in an IPv6 registry as part of
+		// the hostname. Use localhost for the source only and pin Node
+		// to IPv6 so a failed publish cannot fall back to the replica.
+		registry = strings.Replace(registry, "http://[::1]:38443/", "http://localhost:38443/", 1)
 		npmRuns++
 		home := filepath.Join(private, "npm-home", strconv.Itoa(npmRuns))
 		os.MkdirAll(home, 0700)
 		rc := filepath.Join(home, ".npmrc")
 		os.WriteFile(rc, []byte("registry="+registry+"\n"+strings.TrimPrefix(registry, "http:")+":_authToken="+token+"\nfund=false\naudit=false\nupdate-notifier=false\n"), 0600)
 		var out bytes.Buffer
-		cmd := exec.Command(npm, append(args, "--userconfig", rc, "--cache", filepath.Join(home, "cache"))...)
-		cmd.Env = []string{"PATH=" + filepath.Dir(npm) + ":" + filepath.Dir(node) + ":/usr/bin:/bin", "HOME=" + home, "NO_PROXY=*", "no_proxy=*", "NPM_CONFIG_UPDATE_NOTIFIER=false"}
+		timeout, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(timeout, npm, append(args, "--registry", registry, "--userconfig", rc, "--cache", filepath.Join(home, "cache"), "--ignore-scripts", "--fetch-retries=0")...)
+		cmd.Env = []string{"PATH=" + filepath.Dir(npm) + ":" + filepath.Dir(node) + ":/usr/bin:/bin", "HOME=" + home, "NO_PROXY=*", "no_proxy=*", "NPM_CONFIG_UPDATE_NOTIFIER=false", "NODE_OPTIONS=--dns-result-order=ipv6first --no-network-family-autoselection"}
 		cmd.Dir, cmd.Stdout, cmd.Stderr = dir, &out, &out
 		err := cmd.Run()
-		return out.String(), err
+		return strings.ReplaceAll(out.String(), token, "[redacted]"), err
 	}
 	pkg := func(name, dependency, body string) string {
 		dir := filepath.Join(private, "src", name)
@@ -195,10 +193,15 @@ func TestReplicationAcrossTwoInstallationsWithStockClients(t *testing.T) {
 	if out, err := npmRun(b.base+"/npm/npmpkgs/", b.reader, app, "install", "installation-greeter"); err != nil {
 		t.Fatal("npm install from B", err, out)
 	}
-	run := exec.Command(node, "-e", "process.stdout.write(require('installation-greeter')())")
-	run.Dir = app
-	if said, err := run.CombinedOutput(); err != nil || string(said) != "Hello from installation A" {
-		t.Fatal("the package installed from B", err, string(said))
+	// Inspect both installed packages without executing any downloaded code.
+	for _, name := range []string{"installation-greeter", "installation-words"} {
+		for _, file := range []string{"package.json", "index.js"} {
+			expected := mustRead(t, filepath.Join(private, "src", name, file))
+			got := mustRead(t, filepath.Join(app, "node_modules", name, file))
+			if !bytes.Equal(expected, got) {
+				t.Fatal("replicated package changed", name, file)
+			}
+		}
 	}
 	// Each installation's credentials are its own.
 	if code, _ := curlRun(a.reader, "GET", b.base+"/r/files/tools/one.bin", nil); code != 401 {
@@ -229,12 +232,12 @@ func TestReplicationAcrossTwoInstallationsWithStockClients(t *testing.T) {
 	a.s.UpstreamCredentials[a.admin.Tenant+"/b-feed"] = UpstreamCredential{Value: b.feed, AllowedURL: b.base + "/api/v1/repositories/"}
 	mavenRepositories(t, a.s, a.admin, store.Repository{Name: "mirror", Format: "generic", Mode: "hosted", Access: "tenant",
 		Settings: store.RepositorySettings{Replication: &store.ReplicationSettings{IntervalSeconds: 300, Deletion: "mirror",
-			Source: upstream.Config{URL: b.base + "/api/v1/repositories/files/replication/", Networks: []string{"127.0.0.1/32"}, CredentialRef: "b-feed"}}}})
+			Source: upstream.Config{URL: b.base + "/api/v1/repositories/files/replication/", Networks: a.s.PrivateUpstreamNetworks, CredentialRef: "b-feed"}}}})
 	if got := pass(a, "mirror", "run"); got["copied"] != 1 {
 		t.Fatal("mirror of B's replica", got)
 	}
 	settings, _ := json.Marshal(store.RepositorySettings{Replication: &store.ReplicationSettings{IntervalSeconds: 300, Deletion: "mirror",
-		Source: upstream.Config{URL: a.base + "/api/v1/repositories/mirror/replication/", Networks: []string{"127.0.0.1/32"}, CredentialRef: "a-feed"}}})
+		Source: upstream.Config{URL: a.base + "/api/v1/repositories/mirror/replication/", Networks: b.s.PrivateUpstreamNetworks, CredentialRef: "a-feed"}}})
 	if err := b.s.DB.Tx(ctx, b.admin, true, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `UPDATE cratectl.repositories SET settings=$2 WHERE name=$1`, "files", settings)
 		return err
@@ -258,7 +261,7 @@ func TestReplicationAcrossTwoInstallationsWithStockClients(t *testing.T) {
 		Settings: store.RepositorySettings{Replication: &store.ReplicationSettings{Mode: "push", IntervalSeconds: 300, Deletion: "mirror"}}})
 	mavenRepositories(t, a.s, a.admin, store.Repository{Name: "inbound", Format: "generic", Mode: "hosted", Access: "tenant",
 		Settings: store.RepositorySettings{ReplicationPush: &store.ReplicationPush{IntervalSeconds: 300,
-			Target: upstream.Config{URL: b.base + "/api/v1/repositories/inbound/replication/", Networks: []string{"127.0.0.1/32"}, CredentialRef: "b-push"}}}})
+			Target: upstream.Config{URL: b.base + "/api/v1/repositories/inbound/replication/", Networks: a.s.PrivateUpstreamNetworks, CredentialRef: "b-push"}}}})
 	pushed := bytes.Repeat([]byte("pushed between installations\n"), 3000)
 	if code, out := curlRun(a.owner, "PUT", a.base+"/r/inbound/release/app.bin", pushed); code != 201 {
 		t.Fatal("publish to A for push", code, string(out))
